@@ -12,7 +12,7 @@ module: shipping_import
 - `pg_shipping_import_delimiter()` is `pg_csv_separator()`: of the comma, the semicolon (Excel in a Turkish locale) and the tab, the one the header line holds most outside quoted cells; the comma when none. `pg_csv_read_separator()` reads the line and goes back to where it started, never onto the mark.
 
 ## What is a row?
-- A first row whose first cell is `order_number` (any case) is the header and is skipped; blank rows are skipped; cells are trimmed and lose the formula guard an orders export put on them (`pg_csv_formula_unguard()`, `core/csv-formula-guard.md`).
+- The first row that is not blank is the header when its first cell is `order_number` (any case), and is skipped (blank lines before it listed it as a refused row before); blank rows are skipped; cells are trimmed (`pg_shipping_import_trim()`: also a no-break, zero-width or narrow space and U+FEFF at the edges, which a cell copied from a web page carries and `trim()` left on) and lose the formula guard an orders export put on them (`pg_csv_formula_unguard()`, `core/csv-formula-guard.md`).
 - A cell that is not UTF-8 is read as Windows-1254 (Excel's Turkish CSV): before #5717 'Yurtiçi Kargo' was refused as an unknown carrier and shown blank.
 - A row's line is the file line it starts on: a quoted cell holding a line break counts its lines (`pg_csv_row_lines()`).
 
