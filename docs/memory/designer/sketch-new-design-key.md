@@ -17,4 +17,4 @@ description: Where an unsaved new design keeps its sketch (pg_proto_sketch_new_<
 - When a new design settles its token, every other `pg_proto_sketch_new_*` key older than 7 days, or with a token that is not one, is removed (`_sdSketchNewStale()`, pure).
 
 ## How is it checked?
-- `tests/designer_sketch_test.php` (`test_designer_sketch_new_design_key`) runs the token, the stale check, the hand-over, a reload, a plain new design, the save's move and the drop in Node with a stand-in storage. Not run in a browser.
+- PR #16111. `tests/designer_sketch_test.php` (`test_designer_sketch_new_design_key`) runs the token, the stale check, the hand-over, a reload, a plain new design, the save's move and the drop in Node with a stand-in storage. Not run in a browser.

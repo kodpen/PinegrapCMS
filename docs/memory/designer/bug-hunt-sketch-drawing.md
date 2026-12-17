@@ -17,7 +17,7 @@ description: The Sketch tool's drawing hunt (2026-12-17): Alt+arrow sizing that 
 
 ## What was fixed after the hunt?
 - A new design's sketch was kept under one key, `pg_proto_sketch_new`, so a new design abandoned before its first save gave its sketch to the next one. Now each unsaved design has its own key (`sketch-new-design-key.md`).
-- A failed query of `sketch_details` could read as "address free". It now runs on `db_q()` and answers `status: error` with "The address could not be checked. Try again." (`sketch-page-details.md`).
+- A failed query of `sketch_details` could read as "address free". It now runs on `db_q()` and answers `status: error` with "The address could not be checked. Try again." (`sketch-page-details.md`). PR #16111.
 
 ## What was left?
 - A change made in another tab during a drag here is overwritten by the drag's release, as before.
