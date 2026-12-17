@@ -7,7 +7,11 @@ module: ws_file_groups
 ## What bounds a group?
 - At most 10 files (`WS_FILE_GROUP_MAX`); the eleventh is posted alone and heads a new group, which the next files join.
 - A file joins only a head under 10 minutes old (`WS_FILE_GROUP_SECONDS`), of the same writer, in the same channel or discussion.
+- Never a head at or below the channel's floor (`ws_channel_floor()`, a Clear after it): the head is in an earlier version. `ws_file_group_head()` passes the floor as the sender's `floor` to `ws_file_group_check()`. Before, a Clear in the middle of a send drew the head back above the clear and the versions' counts missed the file.
 - A refused group mark never loses a file: it is posted alone (`workspace-file-groups.md`).
+
+## Does the rate limit count a group once?
+- Not yet: `ws_rate_limited()` (`messages.php`, twenty messages a minute) counts each file, so a send of more than 20 files within a minute has its later files refused. Left by the file-groups hunt while #16046 held `messages.php`; the fix appends `ws_file_group_counted_sql()` to its count.
 
 ## What never joins a group?
 - A voice recording, a `/create` command's file and a forwarded file: each is a message alone. Forward takes a chosen file's whole group, but posts each file without `file_group`.
