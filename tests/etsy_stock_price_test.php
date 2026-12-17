@@ -225,6 +225,31 @@ function test_etsy_push_rate_stock_only_and_untracked()
 	pg_assert_same(array(), $calls);
 }
 
+function test_etsy_push_without_a_connection_waits()
+{
+	$slept = array();
+	$rows = array(etsy_stock_test_row(1, 'APRON-M', '5001'), etsy_stock_test_row(2, 'APRON-S', '5002'));
+
+	// No connected account: the rows wait for one rather than close as failed.
+	$result = mp_etsy_push_stock_price(etsy_stock_test_account(), $rows, false, 1, etsy_stock_test_no_sleep($slept), 60);
+
+	pg_assert_false($result['ok']);
+	pg_assert_true($result['retry']);
+	pg_assert_contains('Connections', $result['error']);
+	pg_assert_same(30, $result['data']['retry_after']);
+
+	// A product refused on this side beside them keeps its verdict; the
+	// others are deferred.
+	$rows[] = etsy_stock_test_row(3, 'NEW-1', '');
+	$result = mp_etsy_push_stock_price(etsy_stock_test_account(), $rows, false, 1, etsy_stock_test_no_sleep($slept), 60);
+
+	pg_assert_true($result['ok']);
+	pg_assert_same(array(3), array_keys($result['data']['refused']));
+	pg_assert_same(array(1, 2), $result['data']['deferred']);
+	pg_assert_same(array(), $result['data']['pushed']);
+	pg_assert_same(30, $result['data']['retry_after']);
+}
+
 function test_etsy_push_past_budget_defers()
 {
 	$calls = array();

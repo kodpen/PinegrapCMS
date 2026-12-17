@@ -789,15 +789,34 @@ function mp_etsy_push_stock_price($account, $rows, $call = null, $rate = null, $
 
 	}
 
-	if ($call === null) {
+	$call = ($call === null) ? mp_etsy_api_call() : $call;
 
-		$call = mp_etsy_api_call();
+	// No connected account (removed, or not made yet): the rows wait for one
+	// as after a fault on Etsy's side. Closing them as failed would lose the
+	// change until the product changed again.
+	if (!is_callable($call)) {
 
-		if ($call === null) {
+		$error = lang('Connect an Etsy account on Connections first.');
 
-			return mp_error(lang('Connect an Etsy account on Connections first.'));
+		if (!$refused) {
+
+			return mp_error($error, true, array('retry_after' => 30));
 
 		}
+
+		$deferred = array();
+
+		foreach ($listings as $group) {
+
+			foreach ($group as $row) {
+
+				$deferred[] = (int)$row['product_id'];
+
+			}
+
+		}
+
+		return mp_ok(array('task_id' => '', 'sent' => 0, 'pushed' => array(), 'refused' => $refused, 'deferred' => $deferred, 'retry_after' => 30));
 
 	}
 
