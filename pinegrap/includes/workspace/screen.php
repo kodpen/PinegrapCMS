@@ -1559,15 +1559,17 @@ function ws_record_loader($urls, $fields = '')
  * the module off too, once flows run on the site (pg_flows_enabled()),
  * Incoming e-mail ($mail) once mail is on (ws_mail_on()), and the channel
  * screen ($talks) with direct messages only once they are on
- * (ws_direct_on()): the same team, the same rights.
+ * (ws_direct_on()), and Data ($data) once its tables are there
+ * (pg_data_enabled()): the same team, the same rights.
  *
  * @param array $user  validate_user()
  * @param bool  $flows the Flows screen (workspace_flows.php)
  * @param bool  $mail  Incoming e-mail (messages_mail.php)
  * @param bool  $talks the channel screen (workspace.php)
+ * @param bool  $data  the Data screen (workspace_wtables.php)
  * @return array the viewer
  */
-function ws_screen_gate($user, $flows = false, $mail = false, $talks = false)
+function ws_screen_gate($user, $flows = false, $mail = false, $talks = false, $data = false)
 {
     $settings_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('features', 'pgset-features');
 
@@ -1575,7 +1577,7 @@ function ws_screen_gate($user, $flows = false, $mail = false, $talks = false)
         output_error(lang('The workspace is not installed yet: the database has to be updated first.'));
     }
 
-    if (!ws_enabled() && !($flows && pg_flows_enabled()) && !($mail && ws_mail_on()) && !($talks && ws_direct_on())) {
+    if (!ws_enabled() && !($flows && pg_flows_enabled()) && !($mail && ws_mail_on()) && !($talks && ws_direct_on()) && !($data && pg_data_enabled())) {
         output_error(lang('The workspace is not switched on.') . ' <a href="' . h($settings_url) . '">' . lang('Settings') . '</a>');
     }
 

@@ -36,7 +36,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen_grid.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_calendar.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_gallery.php');
 
-$viewer = ws_screen_gate($user);
+// Data opens with the Workspace off too, once its tables are there.
+$viewer = ws_screen_gate($user, false, false, false, true);
 
 if (!ws_wtables_ready()) {
     output_error(lang('The database has not been upgraded yet. Run the software update first.'));
