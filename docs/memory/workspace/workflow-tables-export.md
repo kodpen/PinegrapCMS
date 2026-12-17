@@ -5,11 +5,11 @@ module: xlsx_write
 ---
 
 ## What does it do?
-- Whoever may view the table (`ws_wtable_for()`, view) downloads it from "⋯", header "Download" (`ws_wtable_export_menu()`, TBM2): Excel and CSV; while the table view's filter or sort is on, also "Filtered Excel" and "Filtered CSV", which download only what the filter shows (short words: a two-line row overlapped the next in the head's menu). Before TBM2 it was one entry, Download as Excel (#8408).
+- Whoever may view the table (`ws_wtable_for()`, view) downloads it from "⋯", header "Download" (`ws_wtable_export_menu()`, #15661): Excel and CSV; while the table view's filter or sort is on, also "Filtered Excel" and "Filtered CSV", which download only what the filter shows (short words: a two-line row overlapped the next in the head's menu). Before #15661 it was one entry, Download as Excel (#8408).
 - `workspace_wtables.php?id=<n>&download=xlsx|csv`, a GET, no token (it changes nothing); the filtered entries add the screen's query (`q`, `join`, `sort`, `dir`, `ws_wtable_query_params()`), read as the rows card reads it (`ws_wtable_query_from_screen()`). A query that does not fit downloads every row, as the screen then shows every row.
 - The entries have no head key: in the document head's menu they read "Download: Excel" and so on, among the kind's own rows.
 - `ws_wtable_export_write()` (wtable_screen.php) reads the rows, applies the query, fills lookups and writes the temporary file; the screen and the API both call it.
-- Excel: one sheet named after the table (`pg_xlsx_sheet_title()`: no `[]*?/\:`, 31 letters), a bold frozen heading row, every row in the table's order (`ws_wtable_rows()`, the 5000-row limit). Before it a table left the Workspace only by copying cells.
+- Excel: one sheet named after the table (`pg_xlsx_sheet_title()`: no `[]*?/\:`, 31 letters), a bold frozen heading row, every row in the table's order (`ws_wtable_rows()`, the 5000-row limit).
 - The file name is the table's name in ASCII (`ws_wtable_export_file_name($name, $id, $format)`, Turkish letters folded), `table-<id>.xlsx` / `.csv` when nothing is left.
 - CSV (`ws_wtable_export_csv()`, pure): a UTF-8 byte order mark, the headings, every cell quoted by `pg_csv_export_line()` (the importers' reader); numbers with a dot, a date ISO, text cells and headings behind `pg_csv_formula_guard()`. The table import does not take the guard off yet: a text `=x` comes back as `'=x`.
 

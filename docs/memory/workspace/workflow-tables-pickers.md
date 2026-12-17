@@ -1,6 +1,6 @@
 ---
 name: workflow-tables-pickers
-description: A Data table's person and record link cells chosen from a search dropdown in the grid and the row drawer (TBM1): the kinds, the ?wt_pick= answer, typed kind:id, keys, styles
+description: A Data table's person and record link cells chosen from a search dropdown in the grid and the row drawer (#15613): the kinds, the ?wt_pick= answer, typed kind:id, keys, styles
 ---
 
 ## What opens the picker?

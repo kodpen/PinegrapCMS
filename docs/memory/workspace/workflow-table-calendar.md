@@ -1,6 +1,6 @@
 ---
 name: workflow-table-calendar
-description: Calendar view of a Data table (TBM3): rows as chips on the day of a date column in the Work Calendar's month grid; a chip opens the row drawer, a day's "+" a new row
+description: Calendar view of a Data table (#15687): rows as chips on the day of a date column in the Work Calendar's month grid; a chip opens the row drawer, a day's "+" a new row
 ---
 
 ## Where is the calendar, and what draws it?

@@ -1,6 +1,6 @@
 ---
 name: workspace-today-tables
-description: Today's "My tables" card (TBM5): the Data tables a person opened last, kept per browser by the table's page, named by ws_home only when still reached, drawn as dashboard tiles
+description: Today's "My tables" card (#15723): the Data tables a person opened last, kept per browser by the table's page, named by ws_home only when still reached, drawn as dashboard tiles
 ---
 
 ## What does the card show?

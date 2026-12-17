@@ -1,6 +1,6 @@
 ---
 name: workflow-tables
-description: Workflow tables (11.0.110, #2746): the four ws_wtable* tables column by column, ws_wtable_access(), column changes; JSON person/link cells and the privacy reader
+description: Workflow tables (11.0.110, #2746): the four ws_wtable* tables column by column, ws_wtable_access(), column changes, person/link cells for privacy; map: workflow-tables-overview.md
 ---
 
 ## What are the four tables, column by column?
@@ -23,7 +23,7 @@ description: Workflow tables (11.0.110, #2746): the four ws_wtable* tables colum
 - The column form changes name and options (`type_fixed`); the type changes in `workflow-tables-column-type.md`.
 - A deleted column's cells stay in the rows' JSON until the row's next write (`ws_wtable_cells_merge()` drops columns the table lacks); reads skip them. Column ids are never reused.
 - A table or row delete goes to the bin (`workflow-tables-bin.md`); a final delete takes the table row first: a request stopped halfway leaves nothing reachable.
-- Results are codes (`not_found` 404, `forbidden` 403, `too_many_*` 409, fields 422).
+- Results: `not_found` 404, `forbidden` 403, `too_many_*` 409, fields 422.
 
 ## How do the privacy paths see person and record-link cells?
 - In JSON, so the privacy export and erasure read them with `pg_privacy_wtable_rows()` (`includes/fn/privacy.php`, `core/personal-data-erasure.md`): the export hands over the cells naming the person, the erasure empties them and keeps the row.
