@@ -3125,6 +3125,63 @@ function ws_voice_heard_line($name, $transcript)
 }
 
 /**
+ * The lines an application agent's brief gives a recording: its transcript
+ * in a data block of its own under one line saying it was spoken, or, with
+ * none, why and that the agent says it could not hear it rather than guess.
+ * The brief reads a message's body, which a recording sent without words
+ * leaves empty, so without these lines the request has no words at all.
+ * '' for $name that is no recording gives no line. Pure.
+ *
+ * @param string $name       the name its file was posted with
+ * @param string $transcript ws_voice.transcript, '' for none
+ * @param string $reason     ws_voice_unheard_reason(), '' for none
+ * @param int    $answered   0 for the request itself, else the id of the
+ *                           message the request answers
+ * @return string[]
+ */
+function ws_voice_brief_lines($name, $transcript, $reason, $answered = 0)
+{
+    if (!ws_voice_is_recording((string) $name)) {
+        return array();
+    }
+
+    $heard = ws_voice_transcript_clean($transcript);
+    $what = ((int) $answered > 0) ? 'The message the request answers (message ' . (int) $answered . ')' : 'The request';
+
+    if ($heard !== '') {
+        return array(
+            $what . ' was spoken: this is the site\'s written copy of it, a machine transcript (a word may have been misheard). Answer what it says.',
+            pg_ai_data_block('voice transcript', $heard),
+        );
+    }
+
+    $words = ws_voice_unheard_words($reason);
+
+    return array($what . ' is a voice message the site has no written copy of' . (($words !== '') ? ': ' . $words : '')
+        . '. Say in your answer that you could not hear it' . (($words !== '') ? ' and why' : '') . '; do not guess at what was said.');
+}
+
+/**
+ * ws_voice_brief_lines() for a message, its state read here. None for a
+ * message that is no recording or one deleted.
+ *
+ * @param array|null $row      ws_messages row
+ * @param int        $answered as ws_voice_brief_lines()
+ * @return string[]
+ */
+function ws_voice_message_brief_lines($row, $answered = 0)
+{
+    if (!is_array($row) || ((int) ($row['deleted_at'] ?? 0) > 0) || !ws_voice_is_recording((string) ($row['file_name'] ?? ''))) {
+        return array();
+    }
+
+    $state = ws_voice_state_of($row);
+    $transcript = ($state && ($state['status'] === 'done')) ? $state['transcript'] : '';
+
+    return ws_voice_brief_lines((string) $row['file_name'], $transcript, ws_voice_unheard_reason(ws_channel((int) $row['channel_id']), $row, $state), $answered);
+}
+
+/**
  * ws_voice_heard_line() for a message: its recording's transcript read once
  * written out, '' for a message that is no recording.
  *
