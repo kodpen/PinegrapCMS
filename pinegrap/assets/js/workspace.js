@@ -23832,6 +23832,10 @@
             self.composerWrap = wrap;
             self.meter = null;
             self.waitBox = null;
+            // The typing line belongs to this box's conversation.
+            self.typedAt = 0;
+            self.typingSent = false;
+            self.typingLine = null;
 
             if (!self.channel.can_post) {
                 // A direct message whose other person left the team stays to
@@ -23863,6 +23867,12 @@
             // (drawStatusLines()); it never stops the send.
             self.statusLines = el('div', 'ws-person-status-lines');
             wrap.appendChild(self.statusLines);
+
+            // Who else is writing here (drawTyping()): it stands over the
+            // box's top edge, so it never moves the messages.
+            self.typingLine = el('div', 'ws-typing-line');
+            self.typingLine.setAttribute('aria-live', 'polite');
+            wrap.appendChild(self.typingLine);
 
             // The rounder look's box (.pg-round): round icon buttons, Send the
             // round filled one; under 576 px one row of "+", the pill field and
@@ -24304,6 +24314,7 @@
                 self.pickerCheck();
                 self.keepDraft();
                 self.drawStatusLines();
+                self.typed();
             });
             input.addEventListener('click', function () { self.pickerCheck(); });
             input.addEventListener('blur', function () { self.flushDraft(); });
@@ -24574,6 +24585,53 @@
 
         inputEmpty: function () {
             return this.rich ? this.rich.isEmpty() : (this.input.value === '');
+        },
+
+        // ── The typing line (includes/workspace/typing.php) ──
+
+        // The box changed: a new message is being written, unless the box
+        // was emptied or holds a message being changed.
+        typed: function () {
+            this.typedAt = (this.editing || this.editingScheduled || this.inputEmpty()) ? 0 : Date.now();
+        },
+
+        // What the next look says of the reader's writing: 1 while the box
+        // changed in the last 4 s, 0 once after that to take the mark away,
+        // and nothing while there is nothing to say.
+        typingMark: function () {
+            var on = !!this.typedAt && ((Date.now() - this.typedAt) < 4000);
+
+            if (on) {
+                this.typingSent = true;
+                return 1;
+            }
+
+            if (this.typingSent) {
+                this.typingSent = false;
+                return 0;
+            }
+
+            return undefined;
+        },
+
+        // "Ada is typing…", "Ada and Linus are typing…", from three people
+        // "Several people are typing…"; the line empties itself.
+        drawTyping: function (names) {
+            var line = this.typingLine;
+
+            if (!line || !line.isConnected) {
+                return;
+            }
+
+            names = names || [];
+
+            var text = !names.length ? ''
+                : (names.length === 1 ? t('typing_one', names[0])
+                    : (names.length === 2 ? t('typing_two', names[0], names[1]) : t('typing_several')));
+
+            if (line.textContent !== text) {
+                line.textContent = text;
+            }
         },
 
         // The microphone in place of Send while the box is empty or holds
@@ -24857,6 +24915,9 @@
             } else if (this.input) {
                 this.input.value = '';
             }
+
+            // A sent or emptied box is no longer being written in.
+            this.typedAt = 0;
 
             this.labels = [];
             this.argDismissed = null;
@@ -29341,7 +29402,9 @@
                 follow: self.isThread ? ((self.channel.thread || {}).follow || '') : undefined,
                 sound: (!self.isThread && soundOn(CFG.api_url, CFG.me)) ? 1 : 0,
                 sound_after: ((self.soundMark === null) || (self.soundMark === undefined)) ? -1 : self.soundMark,
-                answer_after: self.answerAfter || 0
+                answer_after: self.answerAfter || 0,
+                // The reader's own writing, for the others' typing line.
+                typing: self.era ? undefined : self.typingMark()
             }).then(function (data) {
                 self.syncing = false;
 
@@ -29460,6 +29523,7 @@
                 }
 
                 self.sinceTs = data.now;
+                self.drawTyping(data.typing);
 
                 if ((data.scheduled_mine !== undefined) && self.channel && (data.scheduled_mine !== (self.channel.scheduled_mine || 0))) {
                     self.channel.scheduled_mine = data.scheduled_mine;
