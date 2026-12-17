@@ -31,6 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
 
 // Every route of the core and of the modules, switched on or not.
 function api_plugin_scopes_test_routes()
@@ -163,7 +164,7 @@ function test_api_plugin_scopes_money_path_routes_are_pinned()
 
 	sort($marked);
 
-	pg_assert_same(array('erp.expenses.cancel', 'erp.expenses.create'), $marked, 'routes that move money on one path');
+	pg_assert_same(array('erp.expenses.cancel', 'erp.expenses.create', 'orders.update'), $marked, 'routes that move money on one path');
 }
 
 // The body of an ERP API handler, read from its file.
@@ -200,6 +201,39 @@ function test_api_plugin_scopes_money_path_handlers_ask_the_gate()
 	pg_assert_true(($paid !== false) && ($gate !== false), 'cancelling a paid expense asks the gate');
 	pg_assert_true(($gate > $paid) && ($gate < strpos($cancel, 'erp_api_expense_cash_gate()')), 'inside the paid branch, before the cash right');
 	pg_assert_true($gate < strpos($cancel, 'api_dry_run_stop('), 'before the dry run stops');
+}
+
+// Cancelling an order over the API asks the gate as soon as the move is
+// known to be a cancel: before the other checks and before the dry run stops,
+// so nothing is written and a dry run is refused too.
+function test_api_plugin_scopes_order_cancel_asks_the_gate()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
+	$start = strpos($source, 'function api_orders_update(');
+	$end = strpos($source, "\n}\n", $start);
+	$update = substr($source, $start, $end - $start);
+	$cancelling = strpos($update, "\$cancelling = (\$move === 'cancel');");
+	$gate = strpos($update, 'api_orders_cancel_money_gate($id);');
+
+	pg_assert_true(($cancelling !== false) && ($gate !== false), 'a cancel asks the gate');
+	pg_assert_true($gate > $cancelling, 'once the move is known to be a cancel');
+	pg_assert_true($gate < strpos($update, 'api_dry_run_stop('), 'before the dry run stops');
+	pg_assert_true($gate < strpos($update, 'process_order_cancellation('), 'before the order is cancelled');
+}
+
+// A cancel is refused to a closed caller only when it would void the payment.
+function test_api_plugin_scopes_order_cancel_refund_is_closed()
+{
+	$paid = array('total' => 10000, 'refunded_amount' => 0, 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'tx-1', 'paid_at' => null);
+	$unpaid = array('total' => 10000, 'refunded_amount' => 0, 'payment_method' => 'Offline Payment', 'transaction_id' => '', 'paid_at' => 0);
+	$refunded = array('total' => 10000, 'refunded_amount' => 10000, 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'tx-1', 'paid_at' => null);
+
+	pg_assert_true(api_orders_cancel_money_refused(true, $paid, true, 'iyzipay'), 'a paid order with auto refund on is refused to a sign-in connection');
+	pg_assert_false(api_orders_cancel_money_refused(true, $paid, false, 'iyzipay'), 'the same order with auto refund off passes');
+	pg_assert_false(api_orders_cancel_money_refused(true, $unpaid, true, 'iyzipay'), 'an unpaid order passes');
+	pg_assert_false(api_orders_cancel_money_refused(true, $paid, true, ''), 'a payment no driver can void passes');
+	pg_assert_false(api_orders_cancel_money_refused(true, $refunded, true, 'iyzipay'), 'an order refunded in full passes');
+	pg_assert_false(api_orders_cancel_money_refused(false, $paid, true, 'iyzipay'), 'an application key or a team devices session keeps the refunding cancel');
 }
 
 // Who the till path is closed to: what the money tools are closed to.

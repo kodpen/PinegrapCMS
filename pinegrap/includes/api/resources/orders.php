@@ -889,6 +889,15 @@ function api_orders_update($params) {
 	$cancelling = ($move === 'cancel');
 	$restoring  = ($move === 'restore');
 
+	// A cancel that would void the payment moves money ('moves_money_path'):
+	// refused to an app connected by sign-in over MCP before anything else is
+	// checked or written, a dry run included.
+	if ($cancelling) {
+
+		api_orders_cancel_money_gate($id);
+
+	}
+
 	if (isset($params['notes'])) {
 
 		// orders.notes is not part of the base schema. It arrived with an
@@ -1023,6 +1032,74 @@ function api_orders_update($params) {
 // status move is written only while the order still has it, so a
 // cancellation, a restore or an export between the read and the write leaves
 // no row changed instead of being written over. Pure but for escape().
+// Whether cancelling $order is refused to this caller: only to a caller the
+// money tools are closed to ($closed, pg_mcp_caller_money_closed()), and only
+// when the cancel would ask the payment service to void the payment
+// (pg_order_cancel_payment_plan() answers 'void'). An unpaid order, a payment
+// no driver can void, one refunded already or auto refund off leave the
+// cancel open. The cancel is never run without its refund instead: the shop
+// chose that a cancelled order is refunded. $order holds the orders columns
+// total, refunded_amount, payment_method, transaction_id and paid_at (null
+// when the column is missing). Pure.
+function api_orders_cancel_money_refused($closed, $order, $auto_refund, $cancel_driver) {
+
+	if (!$closed) {
+
+		return false;
+
+	}
+
+	$plan = pg_order_cancel_payment_plan(
+		isset($order['total']) ? $order['total'] : 0,
+		isset($order['refunded_amount']) ? $order['refunded_amount'] : 0,
+		isset($order['payment_method']) ? $order['payment_method'] : '',
+		isset($order['transaction_id']) ? (string)$order['transaction_id'] : '',
+		$cancel_driver,
+		(bool)$auto_refund,
+		(isset($order['paid_at']) && $order['paid_at'] !== null) ? (int)$order['paid_at'] : null
+	);
+
+	return $plan['action'] === 'void';
+
+}
+
+// Refuse the cancel of order $id with 403 moves_money_closed when it would
+// void the payment and the caller is an app connected by sign-in over MCP
+// (api_orders_cancel_money_refused()). The REST API, an application key and a
+// team devices session pass; includes/mcp/tools.php is loaded only over MCP.
+// The order is read the way process_order_cancellation() reads it, with the
+// site's auto refund setting.
+function api_orders_cancel_money_gate($id) {
+
+	if (!function_exists('pg_mcp_caller_money_closed') || !pg_mcp_caller_money_closed()) {
+
+		return;
+
+	}
+
+	$order = api_row("SELECT total, payment_method, transaction_id, "
+		. (pg_schema_has('orders', 'refunded_amount') ? 'refunded_amount' : '0 AS refunded_amount') . ", "
+		. (pg_schema_has('orders', 'paid_at') ? 'paid_at' : 'NULL AS paid_at')
+		. " FROM orders WHERE id = '" . (int)$id . "' LIMIT 1");
+
+	if ($order === null) {
+
+		return;
+
+	}
+
+	$auto_refund = defined('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND') && ECOMMERCE_ORDER_CANCEL_AUTO_REFUND === true;
+
+	if (api_orders_cancel_money_refused(true, $order, $auto_refund, pg_payment_cancel_driver((string)$order['payment_method']))) {
+
+		list($status, $code, $message) = pg_mcp_money_closed_refusal();
+
+		api_fail($status, $code, $message, 'status');
+
+	}
+
+}
+
 function api_orders_update_sql($id, $set, $from = null) {
 
 	return "UPDATE orders SET " . implode(', ', $set) . ", " . pg_order_touch_sql()
