@@ -18,6 +18,7 @@
 - security-scan-card.md: Security Scan part of the new dashboard Firewall card (last scan, open findings by severity, Scan now) and the ops alert security_finding, told once for a new critical or high finding [decision: decisions-made-product-231.md]
 - security-scan-file-scan.md: Security Scan file scan - the six file rules, what each reads, the release reference, the resumable walk, the server-config baseline, the job and its state row.
 - security-scan-findings.md: Security Scan findings - the security_finding table (11.0.277), the pure finding model, fingerprint, severities, states and which moves a scan or a person may make.
+- security-scan-hunt.md: Security Scan bug hunt (2026-12-17) - what was fixed in the file walk and the finding actions, what read clean, what is left
 - security-scan-known-php-files.md: Security Scan - PHP files outside the integrity reference that raise no file_php_unknown, and generated data files checked by content (#13025)
 - security-scan-no-reference.md: Security Scan file pass without the release reference: which findings it still closes (file gone from disk), the run line's note, why Clean Up keeps hash_reference_github.json (#14216)
 - security-scan-overview.md: Security Scan as a whole: rule-based self-scan in Site Settings › Maintenance scan and the Firewall card; binding rules, parts, which file holds what, how to add a rule [decision: decisions-made-product-102.md, decisions-made-product-205.md, decisions-made-product-228.md, decisions-made-schema-51.md]

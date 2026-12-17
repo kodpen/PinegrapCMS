@@ -257,6 +257,7 @@
 - picture-text-translation-page.md: Picture text translation's page pass: a page in another language shows a Artifact Canvas picture's drawn language version in src, srcset, og:image, links and style url(); waiting rows, one query
 - picture-text-translation-queue.md: The picture drawing queue (#10266): "Draw the waiting pictures" on the Pictures group, the draw=1 view, which rows it draws, Stop and Continue
 - picture-text-translation-store.md: A Artifact Canvas picture's texts in the translation store: owner type file, layer fields read, file_translation states, what saves, deletes and translation writes do [decision: decisions-made-schema-25.md]
+- picture-translation-hunt.md: Bug hunt of picture texts in translation (2026-12-17): a removed language's pictures, the Workspace assistant's emptied text, the draw's re-check; what read clean, what is left
 - preg-replace-replacement-escaping.md: Text put into a page through preg_replace() goes through pg_regex_replacement(): $NN and \N in it are back references, "$400'dan" printed as "0'dan"; where it applies and the guard test
 - privacy-centre-decisions.md: What binds the Privacy centre (KVKK): opt-in rules off by default, one removal engine, what no rule removes, staff never removed, public request form off, answer by link, who changes rules [decision: decisions-made-schema-36.md]
 - privacy-centre-hunt.md: Bug hunt of Contacts › Privacy centre (2026-12-11, #14994): six faults fixed in the request drawer, the request list and the Retention rules card; what read clean, what was left
