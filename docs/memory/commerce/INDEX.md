@@ -613,6 +613,7 @@
 - shipment-tracking-hunt.md: Bug hunt of the parcel status tracking (agent channel message 10333): files read, marketplace delivered notice fixed (#10661), fresh label "no status yet" stop fixed in the drivers (#10660) [decision: here]
 - shipment-tracking.md: Carrier status polling (2026.11.0, PR #3157): shipment_tracking_job hourly in the light lane, which parcels are open, track() answers written back through the shipment write path, budgets, places
 - shipment-write-path.md: The single shipment write path (includes/fn/shipping.php): pg_shipment_record() upsert, pg_shipment_prune(), pg_shipment_delivered() once per address, the format warning, who calls it [decision: decisions-made-product-12.md, decisions-made-product-7.md]
+- shipping-bulk-import-hunt.md: Bug hunt of Import Tracking Numbers and Mark Shipped Selected (#16123): five import faults fixed, what read clean, what was left
 - shipping-bulk-import.md: Bulk "mark shipped" on the order list and the tracking-number CSV upload (import_shipments.php): what each writes through update_order(), what is refused and why [decision: here]
 - shipping-containers-hunt.md: Bug hunt of the shipping containers (2026-12-06, #14024): Create/Edit Container, All Containers, delete, and the checkout packing that reads a container; what it fixed and what read clean
 - shipping-import-file-reading.md: Import Tracking Numbers: how the CSV is opened and read (pg_csv_open, separator, byte order mark before quoted headings, CR-only line breaks, Windows-1254, row lines) (#9137)

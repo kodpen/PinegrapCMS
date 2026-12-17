@@ -151,6 +151,7 @@
 - image-derivative-upkeep.md: Upkeep of the image derivative cache: the daily sweep and its cursor, the purge that sets the folder aside, the storage line, and the warm-up pass that makes own-address WebP copies ahead of visitors
 - image-derivatives-hunt.md: Bug hunt of image derivatives and the image engine (2026-12-17): the upload's WebP conversion, the engine's failed write, Prepare WebP on ERP documents; what read clean, what was left
 - image-derivatives.md: Image derivatives (PR #589) made by get_file.php for ?w=&f=: fixed widths, WebP/AVIF tested once per server, data/cache/img name and signature, skip and lock files, encode slots, files that get none [decision: decisions-made-product-196.md]
+- image-editor-hunt.md: Image editor bug hunt (2026-12-17): Workspace files closed to staff who do not read them, Files lists without the Workspace folder, content swap audited; what read clean
 - image-editor-jpeg-start-quality.md: A JPEG turned, flipped or cropped (Artifact Canvas, rotate buttons, Optimize) starts at the lower of 92 and its own quality, so a save is not heavier (#9118) [decision: here]
 - image-editor-recycle-bin.md: The Artifact Canvas's server refuses the Recycle Bin: a binned file is not opened, replaced or copied, and a new picture is not written into the bin folder (#4297)
 - image-editor-save.md: The Artifact Canvas's save: image_editor_api.php open and save, the document check, the engine's edit option (turn, flip, straighten, crop, size, overlay, shape): replace, copy, new
