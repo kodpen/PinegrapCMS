@@ -124,9 +124,12 @@ function test_dashboard_v2_notfound_rows()
 		return array('id' => 1, 'path' => $path, 'referrer' => '', 'hit_count' => $hits, 'crawler_hits' => $crawlers, 'first_seen' => 1, 'last_seen' => 2);
 	};
 	$rows = array($row('catalogue-2024.pdf', 118, 40), $row('blog/summer-sale', 42, 0), $row('old', 17, 0), $row('a', 5, 0), $row('b', 4, 0), $row('c', 3, 0));
-	$answers = array('old' => array('state' => 'redirect', 'id' => 7), 'a' => array('state' => 'reserved', 'id' => 0), 'b' => array('state' => 'gone', 'id' => 8));
+	$answers = array('old' => array('state' => 'redirect', 'id' => 7), 'a' => array('state' => 'reserved', 'id' => 0), 'b' => array('state' => 'gone', 'id' => 8), 'c' => array('state' => 'binned', 'id' => 9));
 
 	$out = pg_dashboard_v2_notfound_rows($rows, $answers, '/admin/', '/admin/view_not_found_log.php?who=visitors');
+	$binned = pg_dashboard_v2_notfound_rows(array($row('c', 3, 0)), $answers, '/admin/', '/admin/view_not_found_log.php?who=visitors');
+
+	pg_assert_same(array('', 'In the Recycle Bin'), array($binned[0]['redirect'], $binned[0]['state']), 'a short link in the Recycle Bin holds the name: no Redirect, and the row says why');
 
 	pg_assert_same(5, count($out), 'five rows');
 	pg_assert_same(array('text', 'note', 'redirect', 'state'), array_keys($out[0]), 'shape');

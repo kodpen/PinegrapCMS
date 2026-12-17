@@ -142,6 +142,29 @@ function test_not_found_log_decides_who_is_logged()
 	pg_assert_same('visitor', pg_not_found_log_decide(array('name' => 'x')), 'missing keys are the plain request');
 }
 
+// A one-time link's address is its token: a link whose page was deleted or
+// sits in the Recycle Bin answers 404, and its token must not be kept where
+// the panel, the dashboard and GET /seo/not-found show it.
+function test_not_found_log_leaves_out_a_one_time_link_token()
+{
+	$token = rtrim(strtr(base64_encode(str_repeat("\x9b", 32)), '+/', '-_'), '=');
+
+	pg_assert_same(43, strlen($token));
+	pg_assert_true(pg_not_found_log_token_shaped($token), 'a token is 43 URL-safe base64 characters');
+	pg_assert_false(pg_not_found_log_token_shaped($token . 'a'), 'one more character is a name');
+	pg_assert_false(pg_not_found_log_token_shaped(substr($token, 1)), 'one less is a name');
+	pg_assert_false(pg_not_found_log_token_shaped('blog/' . substr($token, 5)), 'a / is no token');
+	pg_assert_false(pg_not_found_log_token_shaped(str_repeat('ı', 43)), 'only ASCII letters');
+	pg_assert_same('', pg_not_found_log_decide(not_found_log_test_request(array('name' => $token, 'token' => true))), 'a short link token is not logged');
+	pg_assert_same('visitor', pg_not_found_log_decide(not_found_log_test_request(array('name' => $token, 'token' => false))), 'a name of that shape no link has is');
+
+	$source = not_found_log_test_source('includes/fn/not_found_log.php');
+	pg_assert_contains("token_hash = ?", $source, 'the mark asks the hash, as the router does');
+	pg_assert_contains('pg_not_found_log_token_rows_sql()', $source, 'the sweep removes token rows recorded before');
+	pg_assert_contains('SHA2(not_found_log.path, 256)', pg_not_found_log_token_rows_sql(), 'rows matched by the hash of their path');
+	pg_assert_contains("short_links.name = ''", pg_not_found_log_token_rows_sql(), 'only a token link, as the router reads one');
+}
+
 // /blog/live-post/ answers 404 where /blog/live-post answers: the stored form
 // drops the /, and a short link under it would take the live post over.
 function test_not_found_log_leaves_out_a_slash_variant_of_a_live_address()
