@@ -38,7 +38,16 @@ function test_merchant_push_item()
 	pg_assert_same('in_stock', pg_merchant_push_item($product, null, 'TRY')['availability'], 'an untracked product is in stock');
 
 	$product['out_of_stock'] = '1';
+	$product['backorder'] = '0';
 	pg_assert_same('out_of_stock', pg_merchant_push_item($product, null, 'TRY')['availability'], 'flagged out of stock');
+
+	// The flag is set at zero stock whether or not back orders are taken; a
+	// product that keeps selling (back order, pre-order) stays offered.
+	$product['inventory'] = '1';
+	$product['inventory_quantity'] = '0';
+	$product['backorder'] = '1';
+	pg_assert_same('backorder', pg_merchant_push_item($product, null, 'TRY')['availability'], 'flagged at zero stock but taking back orders');
+	pg_assert_same('IN_STOCK', pg_merchant_push_input(pg_merchant_push_item($product, null, 'TRY'), 'tr', 'TR', false, true)['productAttributes']['availability']);
 
 	$product['out_of_stock'] = '0';
 	$product['enabled'] = '0';
@@ -90,7 +99,9 @@ function test_merchant_push_verdict()
 {
 	pg_assert_same('ok', pg_merchant_push_verdict(200));
 	pg_assert_same('refused', pg_merchant_push_verdict(400));
-	pg_assert_same('refused', pg_merchant_push_verdict(404));
+	pg_assert_same('refused', pg_merchant_push_verdict(422));
+	pg_assert_same('account', pg_merchant_push_verdict(403), 'no access to the account: every product would be refused alike');
+	pg_assert_same('account', pg_merchant_push_verdict(404), 'the update source or the account is gone');
 	pg_assert_same('later', pg_merchant_push_verdict(429));
 	pg_assert_same('later', pg_merchant_push_verdict(408));
 	pg_assert_same('later', pg_merchant_push_verdict(401), 'a token being renewed is tried again');

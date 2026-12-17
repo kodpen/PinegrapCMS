@@ -35,8 +35,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // The item one product is pushed as, with the values the Google feed writes
 // for it (pg_product_feed_item()): the stored price, the offer price only when
-// it undercuts it, the feed's availability. A product switched off or flagged
-// out of stock is offered as out of stock until the next fetch drops it.
+// it undercuts it, the feed's availability. A product switched off is offered
+// as out of stock until the next fetch drops it, and so is one flagged out of
+// stock unless it takes back orders: the flag is set at zero stock either
+// way, and a back order or pre-order keeps selling, as the feed offers it.
 // $market is the market the feeds are priced in (pg_product_feed_market(),
 // null for the base currency) and $fixed the product's fixed price there:
 // the price is moved into the market as the feed moves it, in its currency.
@@ -54,7 +56,7 @@ function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, 
 
     $availability = pg_product_feed_availability($product);
 
-    if (empty($product['enabled']) || !empty($product['out_of_stock'])) {
+    if (empty($product['enabled']) || (!empty($product['out_of_stock']) && empty($product['backorder']))) {
         $availability = 'out_of_stock';
     }
 
@@ -90,15 +92,21 @@ function pg_merchant_push_input($item, $language, $country, $with_price, $with_s
 }
 
 // What an answer's HTTP status means for the product it was about: 'ok',
-// 'refused' (Google will refuse it again: written on the mapping row) or
-// 'later' (a rate limit, a timeout, their trouble, an expired token, no
-// answer at all: the product is tried again).
+// 'refused' (Google will refuse it again: written on the mapping row),
+// 'account' (403 or 404: no access to the Merchant Center account, or its
+// update source is gone, so every product would be refused alike) or 'later'
+// (a rate limit, a timeout, their trouble, an expired token, no answer at
+// all: the product is tried again).
 function pg_merchant_push_verdict($status)
 {
     $status = (int) $status;
 
     if (($status >= 200) && ($status < 300)) {
         return 'ok';
+    }
+
+    if (in_array($status, array(403, 404), true)) {
+        return 'account';
     }
 
     if (($status >= 400) && ($status < 500) && !in_array($status, array(401, 408, 429), true)) {

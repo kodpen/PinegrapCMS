@@ -207,6 +207,7 @@ function mp_merchant_center_push($account, $rows) {
 
 		} else {
 
+			// 'later' or 'account': the products not sent yet wait.
 			$failure = $call;
 
 			$deferred[] = $product_id;
@@ -220,8 +221,17 @@ function mp_merchant_center_push($account, $rows) {
 	$retry_after = ($failure === null) ? 0 : (((int)$failure['status'] === 429) ? 60 : 30);
 
 	// The first call already failed: a batch error, so the rows count an
-	// attempt and back off, and stop after six.
+	// attempt and back off, and stop after six. No access to the account or
+	// no update source (403, 404) is refused alike for every product, so the
+	// rows are closed with the reason instead of each written off as the
+	// product's own fault; the rows of a later pass stop at their first call.
 	if ($failure !== null && !$pushed && !$refused) {
+
+		if (pg_merchant_push_verdict($failure['status']) === 'account') {
+
+			return mp_error(lang('Merchant Center refused the price and stock update source; register the feed again on its page of Connections.') . ' ' . $failure['error']);
+
+		}
 
 		return mp_error($failure['error'], true, ((int)$failure['status'] === 429) ? array('retry_after' => $retry_after) : array());
 
