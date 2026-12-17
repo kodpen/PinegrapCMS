@@ -490,6 +490,576 @@ function pg_data_site_limits_valid($limits)
     return !isset($limits['rows']) || ($limits['rows'] <= PG_DATA_SITE_ROWS_MAX);
 }
 
+/* ---------------------------------------------------------------------------
+   data_rows.php: the token, the limits, the rows a site page reads
+   --------------------------------------------------------------------------- */
+
+// How long a token from start is good for, in seconds.
+const PG_DATA_ROWS_TOKEN_TTL = 7200;
+
+// The cookie that binds a token to the browser of a visitor not signed in.
+const PG_DATA_ROWS_COOKIE = 'pg_data';
+
+// Rows one list or mine answer holds.
+const PG_DATA_ROWS_PAGE = 100;
+
+// The largest request body data_rows.php reads, in bytes.
+const PG_DATA_ROWS_BODY_MAX = 65536;
+
+/**
+ * The limits by address: kind => array(requests, window in seconds). start
+ * hands out tokens, read is list and mine, write is add, update and delete.
+ *
+ * @return array
+ */
+function pg_data_rows_limits()
+{
+    return array(
+        'start' => array(30, 300),
+        'read' => array(120, 300),
+        'write' => array(20, 600),
+    );
+}
+
+/**
+ * The kind of limit an operation counts on, '' for no operation. Pure.
+ *
+ * @param string $do
+ * @return string
+ */
+function pg_data_rows_kind($do)
+{
+    $kinds = array('start' => 'start', 'list' => 'read', 'mine' => 'read');
+
+    return (is_string($do) && isset($kinds[$do])) ? $kinds[$do] : '';
+}
+
+/**
+ * Whether a visitor cookie value is one start could have set: 64 lowercase
+ * hex. Pure.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function pg_data_rows_cookie_valid($value)
+{
+    return is_string($value) && (strlen($value) === 64) && ctype_xdigit($value) && (strtolower($value) === $value);
+}
+
+/**
+ * What a token is bound to: the session of a signed-in member, or the
+ * visitor cookie of someone not signed in; '' when there is none, and no
+ * token is then made or accepted. Both are read on the server, never from
+ * the request's body. Pure.
+ *
+ * @param int    $user_id    the signed-in account, 0 when signed out
+ * @param string $session_id session_id()
+ * @param mixed  $cookie     the visitor cookie as sent
+ * @return string
+ */
+function pg_data_rows_binding_for($user_id, $session_id, $cookie)
+{
+    if (pg_data_site_whole($user_id) > 0) {
+        return (is_string($session_id) && ($session_id !== '')) ? 'member:' . $session_id : '';
+    }
+
+    return pg_data_rows_cookie_valid($cookie) ? 'visitor:' . $cookie : '';
+}
+
+/**
+ * A token's signature: an HMAC of the payload and the binding under the
+ * site's key, so a token of another site, session or browser never fits.
+ * Pure.
+ *
+ * @param string $payload table.user.issued
+ * @param string $binding pg_data_rows_binding_for()
+ * @param string $key     ENCRYPTION_KEY
+ * @return string 64 hex
+ */
+function pg_data_rows_token_signature($payload, $binding, $key)
+{
+    return hash_hmac('sha256', 'data:' . $payload . ':' . $binding, $key);
+}
+
+/**
+ * A token for one table, one account (0 signed out) and one binding:
+ * table.user.issued.signature; '' without a binding or a key. Pure.
+ *
+ * @param int    $table_id
+ * @param int    $user_id
+ * @param int    $issued  unix time
+ * @param string $binding
+ * @param string $key
+ * @return string
+ */
+function pg_data_rows_token_make($table_id, $user_id, $issued, $binding, $key)
+{
+    $table_id = pg_data_site_whole($table_id);
+    $user_id = pg_data_site_whole($user_id);
+    $issued = pg_data_site_whole($issued);
+
+    if (($table_id <= 0) || ($user_id < 0) || ($issued <= 0) || !is_string($binding) || ($binding === '') || !is_string($key) || ($key === '')) {
+        return '';
+    }
+
+    $payload = $table_id . '.' . $user_id . '.' . $issued;
+
+    return $payload . '.' . pg_data_rows_token_signature($payload, $binding, $key);
+}
+
+/**
+ * Whether a token holds for this table, account and binding now: its shape,
+ * its table and account, its signature compared timing-safe, then its two
+ * hours. Gives the time it was issued, 0 when it does not hold. Pure.
+ *
+ * @param mixed  $token
+ * @param int    $table_id
+ * @param int    $user_id
+ * @param string $binding
+ * @param string $key
+ * @param int    $now
+ * @return int
+ */
+function pg_data_rows_token_issued($token, $table_id, $user_id, $binding, $key, $now)
+{
+    if (!is_string($token) || !preg_match('/^([1-9][0-9]{0,9})\.(0|[1-9][0-9]{0,9})\.([1-9][0-9]{0,10})\.([0-9a-f]{64})$/D', $token, $parts)) {
+        return 0;
+    }
+
+    if (((int) $parts[1] !== pg_data_site_whole($table_id)) || ((int) $parts[2] !== pg_data_site_whole($user_id))) {
+        return 0;
+    }
+
+    if (!is_string($binding) || ($binding === '') || !is_string($key) || ($key === '')) {
+        return 0;
+    }
+
+    $payload = $parts[1] . '.' . $parts[2] . '.' . $parts[3];
+
+    if (!hash_equals(pg_data_rows_token_signature($payload, $binding, $key), $parts[4])) {
+        return 0;
+    }
+
+    $issued = (int) $parts[3];
+
+    return (($issued <= (int) $now) && ((int) $now - $issued < PG_DATA_ROWS_TOKEN_TTL)) ? $issued : 0;
+}
+
+/**
+ * Why a visitor may take none of some actions on a table: 'sign_in' when
+ * they are signed out and one of the actions is open to members or named
+ * people, else 'closed'; '' when one of them is allowed. Pure.
+ *
+ * @param array    $table   ws_wtables row
+ * @param string[] $actions
+ * @param int      $user_id
+ * @param array    $people  action => user ids
+ * @return string
+ */
+function pg_data_rows_refusal($table, $actions, $user_id, $people)
+{
+    $sign_in = false;
+
+    foreach ((array) $actions as $action) {
+        if (pg_data_site_may($table, $action, $user_id, isset($people[$action]) ? $people[$action] : array())) {
+            return '';
+        }
+
+        $level = pg_data_site_level($table, $action);
+        $sign_in = $sign_in || in_array($level, array(PG_DATA_SITE_NAMED, PG_DATA_SITE_MEMBERS), true);
+    }
+
+    return ($sign_in && (pg_data_site_whole($user_id) <= 0)) ? 'sign_in' : 'closed';
+}
+
+/**
+ * The columns the site reads, in the table's order: those the rules name
+ * that the table still has and whose kind the site may read. Pure.
+ *
+ * @param array $columns column id => column (ws_wtable_columns())
+ * @param array $rules   pg_data_site_rules_read()
+ * @return array column id => column
+ */
+function pg_data_rows_open_columns($columns, $rules)
+{
+    $named = isset($rules['columns']) ? array_map('intval', (array) $rules['columns']) : array();
+    $open = array();
+
+    foreach ((array) $columns as $id => $column) {
+        if (in_array((int) $id, $named, true) && in_array((string) ($column['type'] ?? ''), pg_data_site_open_kinds(), true)) {
+            $open[(string) (int) $id] = $column;
+        }
+    }
+
+    return $open;
+}
+
+/**
+ * The open columns as a page's script is told them: id, name and type.
+ * Pure.
+ *
+ * @param array $open pg_data_rows_open_columns()
+ * @return array[]
+ */
+function pg_data_rows_columns_out($open)
+{
+    $out = array();
+
+    foreach ((array) $open as $id => $column) {
+        $out[] = array('id' => (int) $id, 'name' => (string) ($column['name'] ?? ''), 'type' => (string) ($column['type'] ?? ''));
+    }
+
+    return $out;
+}
+
+/**
+ * The query a list or mine asks for, checked against the open columns
+ * only: its conditions (where, at most WS_WTABLE_WHERE_MAX), join, sort
+ * column, direction and the offset of the page (from). A condition or a
+ * sort on a column that is not open is refused naming it, whether the
+ * table has it or not. Pure but for lang().
+ *
+ * @param array $request the decoded body
+ * @param array $open    pg_data_rows_open_columns()
+ * @return array query (ws_wtable_query()) and from, or error, message and column (0 for none)
+ */
+function pg_data_rows_query($request, $open)
+{
+    $invalid = function ($message, $column = 0) {
+        return array('error' => 'invalid', 'message' => $message, 'column' => (int) $column);
+    };
+
+    $request = is_array($request) ? $request : array();
+
+    foreach (array('join', 'dir') as $key) {
+        if (isset($request[$key]) && !is_string($request[$key])) {
+            return $invalid(lang('Invalid request.'));
+        }
+    }
+
+    $sort = isset($request['sort']) ? pg_data_site_whole($request['sort']) : 0;
+    $from = isset($request['from']) ? pg_data_site_whole($request['from']) : 0;
+
+    if (($sort < 0) || ($from < 0) || ($from > PG_DATA_SITE_ROWS_MAX)) {
+        return $invalid(lang('Invalid request.'));
+    }
+
+    $query = ws_wtable_query(isset($request['where']) ? $request['where'] : array(),
+        isset($request['join']) ? $request['join'] : 'all', $sort, isset($request['dir']) ? $request['dir'] : 'asc');
+
+    foreach (is_array($query['where']) ? $query['where'] : array() as $condition) {
+        if (((int) $condition['column'] > 0) && !isset($open[(string) (int) $condition['column']])) {
+            return $invalid(lang('A column that is not shown here cannot be compared.'), $condition['column']);
+        }
+    }
+
+    if (($sort > 0) && !isset($open[(string) $sort])) {
+        return $invalid(lang('A column that is not shown here cannot be sorted by.'), $sort);
+    }
+
+    $refusal = ws_wtable_query_refusal($open, $query);
+
+    return ($refusal !== '') ? $invalid($refusal) : array('query' => $query, 'from' => $from);
+}
+
+/**
+ * One page of rows as the site gets them: the rows a query keeps, from its
+ * offset, PG_DATA_ROWS_PAGE at most, each holding only the open columns'
+ * cells; with ids, each row's id and revision too (mine). next is the
+ * offset of the next page, null on the last. Pure.
+ *
+ * @param array[] $rows    ws_wtable_rows(), every column worked out
+ * @param array   $open    pg_data_rows_open_columns()
+ * @param array   $asked   pg_data_rows_query()
+ * @param bool    $ids
+ * @return array rows, next
+ */
+function pg_data_rows_page($rows, $open, $asked, $ids = false)
+{
+    $kept = ws_wtable_query_rows($open, (array) $rows, $asked['query']);
+    $page = ws_wtable_query_page($kept, (int) $asked['from'], PG_DATA_ROWS_PAGE);
+    $out = array();
+
+    foreach ($page['rows'] as $row) {
+        $cells = array();
+
+        foreach (array_keys($open) as $id) {
+            $cells[(string) $id] = array_key_exists($id, (array) $row['cells']) ? $row['cells'][$id] : null;
+        }
+
+        $out[] = $ids ? array('id' => (int) $row['id'], 'revision' => (int) $row['revision'], 'cells' => (object) $cells) : (object) $cells;
+    }
+
+    return array('rows' => $out, 'next' => $page['next']);
+}
+
+/**
+ * The rows a member added: created_by is their account. A signed-out
+ * visitor owns none. Pure.
+ *
+ * @param array[] $rows
+ * @param int     $user_id
+ * @return array[]
+ */
+function pg_data_rows_own($rows, $user_id)
+{
+    $user_id = pg_data_site_whole($user_id);
+    $own = array();
+
+    foreach ((array) $rows as $row) {
+        if (($user_id > 0) && (pg_data_site_whole(isset($row['created_by']) ? $row['created_by'] : 0) === $user_id)) {
+            $own[] = $row;
+        }
+    }
+
+    return $own;
+}
+
+/**
+ * The account signed in on this request, 0 when none.
+ *
+ * @return int
+ */
+function pg_data_rows_user_id()
+{
+    if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || !defined('USER_ID')) {
+        return 0;
+    }
+
+    return max(0, (int) USER_ID);
+}
+
+/**
+ * The visitor cookie this request carries; with $create, one is set when
+ * there is none: a random value, a session cookie on the site's path,
+ * HttpOnly, Lax, Secure on https. A necessary cookie, listed in the cookie
+ * notice (pg_consent_catalogue()).
+ *
+ * @param bool $create
+ * @return string '' without one
+ */
+function pg_data_rows_cookie($create)
+{
+    $value = isset($_COOKIE[PG_DATA_ROWS_COOKIE]) ? $_COOKIE[PG_DATA_ROWS_COOKIE] : '';
+
+    if (pg_data_rows_cookie_valid($value)) {
+        return $value;
+    }
+
+    if (!$create || headers_sent()) {
+        return '';
+    }
+
+    $value = bin2hex(random_bytes(32));
+    $secure = function_exists('pg_request_is_https') && pg_request_is_https();
+
+    if (PHP_VERSION_ID >= 70300) {
+        setcookie(PG_DATA_ROWS_COOKIE, $value, array('expires' => 0, 'path' => PATH, 'secure' => $secure, 'httponly' => true, 'samesite' => 'Lax'));
+    } else {
+        setcookie(PG_DATA_ROWS_COOKIE, $value, 0, PATH . '; samesite=Lax', '', $secure, true);
+    }
+
+    $_COOKIE[PG_DATA_ROWS_COOKIE] = $value;
+
+    return $value;
+}
+
+/**
+ * The binding of this request (pg_data_rows_binding_for()).
+ *
+ * @param int  $user_id
+ * @param bool $create  set the visitor cookie when there is none (start)
+ * @return string
+ */
+function pg_data_rows_binding($user_id, $create)
+{
+    if ($user_id > 0) {
+        return pg_data_rows_binding_for($user_id, (string) session_id(), '');
+    }
+
+    return pg_data_rows_binding_for(0, '', pg_data_rows_cookie($create));
+}
+
+/**
+ * Counts one request on its address and answers how many seconds to wait
+ * when it is over the limit, 0 when it is not. An address the firewall does
+ * not count is shared by everyone behind it and is not limited here. A
+ * refusal is logged and counts as one offence a minute toward a ban.
+ *
+ * @param string $kind start, read or write
+ * @return int
+ */
+function pg_data_rows_throttled($kind)
+{
+    $limits = pg_data_rows_limits();
+
+    if (!isset($limits[$kind]) || !function_exists('waf_rate_exceeded') || !function_exists('waf_client_ip') || !function_exists('waf_ip_subject') || !function_exists('waf_ip_is_counted')) {
+        return 0;
+    }
+
+    $ip = (string) waf_client_ip();
+
+    if (($ip === '') || !waf_ip_is_counted($ip)) {
+        return 0;
+    }
+
+    list($limit, $window) = $limits[$kind];
+
+    if (!waf_rate_exceeded(waf_ip_subject($ip), 'data_rows_' . $kind, $limit, $window)) {
+        return 0;
+    }
+
+    $blocking = (!function_exists('waf_mode') || (waf_mode() === 'block'));
+
+    if (function_exists('waf_log_event')) {
+        waf_log_event($blocking ? 'block' : 'would-block', 'rate-data-rows-' . $kind, 'rate', 5, 'data_rows.php', $limit . '/' . (int) round($window / 60) . 'min');
+    }
+
+    if (function_exists('waf_text_log')) {
+        waf_text_log('DENY', $ip, array('status' => 429, 'rule' => 'rate-data-rows-' . $kind));
+    }
+
+    if (function_exists('waf_register_offence')) {
+        waf_register_offence($ip, 5, $blocking, true);
+    }
+
+    return $window;
+}
+
+/**
+ * The people named on a table, by action.
+ *
+ * @param int $table_id
+ * @return array action => user ids
+ */
+function pg_data_rows_people($table_id)
+{
+    $people = array_fill_keys(array_keys(pg_data_site_actions()), array());
+    $names = array_flip(pg_data_site_actions());
+
+    foreach ((array) db_items("SELECT action, user_id FROM ws_wtable_site_people WHERE table_id = '" . (int) $table_id . "'") as $row) {
+        if (isset($names[(int) $row['action']])) {
+            $people[$names[(int) $row['action']]][] = (int) $row['user_id'];
+        }
+    }
+
+    return $people;
+}
+
+/**
+ * A refusal as data_rows.php sends it.
+ *
+ * @param string $code   closed, sign_in, token or invalid
+ * @param string $message
+ * @param int    $column the column a value or a condition is refused on, 0 for none
+ * @return array status, body
+ */
+function pg_data_rows_refused($code, $message = '', $column = 0)
+{
+    $statuses = array('closed' => 403, 'sign_in' => 401, 'token' => 403, 'invalid' => 422);
+    $messages = array(
+        'closed' => lang('This table is not open to you.'),
+        'sign_in' => lang('Sign in to see this table.'),
+        'token' => lang('The page has been open too long. Reload it and try again.'),
+        'invalid' => lang('Invalid request.'),
+    );
+
+    $body = array('ok' => false, 'error' => $code, 'message' => ($message !== '') ? $message : $messages[$code]);
+
+    if ((int) $column > 0) {
+        $body['column'] = (int) $column;
+    }
+
+    return array('status' => $statuses[$code], 'body' => $body);
+}
+
+/**
+ * Answers start, list and mine for the visitor of this request. The table
+ * id comes from the body; whom it is for, the binding, the rows reached and
+ * the columns shown are worked out here. The Workspace's functions are
+ * loaded (includes/workspace/bootstrap.php).
+ *
+ * start -> {ok, token, expires_at, may: {view, add, update, delete}, columns: [{id, name, type}]}
+ * list  -> {ok, rows: [{column id: value}], next}, for whoever may view
+ * mine  -> {ok, rows: [{id, revision, cells}], next}, the signed-in member's own rows
+ *
+ * @param string $do
+ * @param array  $request the decoded body
+ * @param int    $now
+ * @return array status, body
+ */
+function pg_data_rows_answer($do, $request, $now)
+{
+    if (!function_exists('pg_data_enabled') || !pg_data_enabled() || !pg_data_site_ready()) {
+        return pg_data_rows_refused('closed');
+    }
+
+    $table_id = pg_data_site_whole(isset($request['table']) ? $request['table'] : null);
+    $table = ($table_id > 0) ? ws_wtable($table_id) : null;
+
+    if (!is_array($table)) {
+        return pg_data_rows_refused('closed');
+    }
+
+    $user_id = pg_data_rows_user_id();
+    $people = pg_data_rows_people($table_id);
+    $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    $rules = pg_data_site_rules_read(isset($table['site_rules']) ? $table['site_rules'] : null);
+    $columns = ws_wtable_columns($table_id);
+    $open = pg_data_rows_open_columns($columns, $rules);
+
+    if ($do === 'start') {
+        $refusal = pg_data_rows_refusal($table, array_keys(pg_data_site_actions()), $user_id, $people);
+
+        if ($refusal !== '') {
+            return pg_data_rows_refused($refusal);
+        }
+
+        $token = pg_data_rows_token_make($table_id, $user_id, $now, pg_data_rows_binding($user_id, true), $key);
+
+        if ($token === '') {
+            return pg_data_rows_refused('closed');
+        }
+
+        $may = array();
+
+        foreach (array_keys(pg_data_site_actions()) as $action) {
+            $may[$action] = pg_data_site_may($table, $action, $user_id, $people[$action]);
+        }
+
+        return array('status' => 200, 'body' => array('ok' => true, 'token' => $token, 'expires_at' => $now + PG_DATA_ROWS_TOKEN_TTL,
+            'may' => $may, 'columns' => pg_data_rows_columns_out($open)));
+    }
+
+    if (!pg_data_rows_token_issued(isset($request['token']) ? $request['token'] : null, $table_id, $user_id, pg_data_rows_binding($user_id, false), $key, $now)) {
+        return pg_data_rows_refused('token');
+    }
+
+    if (($do === 'mine') && ($user_id <= 0)) {
+        return pg_data_rows_refused('sign_in');
+    }
+
+    $refusal = pg_data_rows_refusal($table, ($do === 'mine') ? array_keys(pg_data_site_actions()) : array('view'), $user_id, $people);
+
+    if ($refusal !== '') {
+        return pg_data_rows_refused($refusal);
+    }
+
+    $asked = pg_data_rows_query($request, $open);
+
+    if (isset($asked['error'])) {
+        return pg_data_rows_refused('invalid', $asked['message'], $asked['column']);
+    }
+
+    $rows = ws_wtable_rows($table_id, $columns);
+
+    if ($do === 'mine') {
+        $rows = pg_data_rows_own($rows, $user_id);
+    }
+
+    return array('status' => 200, 'body' => array('ok' => true) + pg_data_rows_page($rows, $open, $asked, ($do === 'mine')));
+}
+
 /**
  * A removed account is no longer named on any table.
  *

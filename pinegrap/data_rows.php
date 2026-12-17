@@ -1,0 +1,100 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The rows of a Data table that a site page reads, under the table's site
+ * access (includes/fn/data_site.php). POST only, a JSON body of 64 KB at
+ * most; a request from a page of another site is refused before the body is
+ * read.
+ *
+ *   {"do": "start", "table": id}
+ *        -> {"ok": true, "token": "…", "expires_at": unix,
+ *            "may": {"view", "add", "update", "delete"}, "columns": [{id, name, type}]}
+ *   {"do": "list", "table": id, "token": "…", "where"?: [{column, op, value}],
+ *    "join"?: "all"|"any", "sort"?: column id, "dir"?: "asc"|"desc", "from"?: offset}
+ *        -> {"ok": true, "rows": [{column id: value}], "next": offset|null}
+ *   {"do": "mine", … as list}
+ *        -> {"ok": true, "rows": [{"id", "revision", "cells": {column id: value}}], "next"}
+ *
+ * The token is bound to the table, the account and this browser (the
+ * member's session, or a visitor cookie start sets) and is good for two
+ * hours; another one is refused with "token" and the page asks start again.
+ * Only the columns the table's rules open are read, compared or sorted by.
+ * Refusals are {"ok": false, "error": code, "message", "column"?}: method
+ * 405, request 400, too_large 413, closed 403, token 403, sign_in 401,
+ * invalid 422, rate 429 with Retry-After.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+include('init.php');
+
+pg_error_throws(true);
+
+/**
+ * Sends one JSON answer and stops.
+ *
+ * @param array $data
+ * @param int   $status
+ */
+function data_rows_answer($data, $status = 200)
+{
+    if (!headers_sent()) {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: private, no-store');
+        header('X-Robots-Tag: noindex');
+    }
+
+    echo json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit();
+}
+
+if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
+    header('Allow: POST');
+    data_rows_answer(array('ok' => false, 'error' => 'method', 'message' => lang('Method not allowed.')), 405);
+}
+
+// The token proves the request came from a page of this site; a page of
+// another site is refused before anything of its body is read.
+if (pg_request_cross_site($_SERVER)) {
+    data_rows_answer(array('ok' => false, 'error' => 'request', 'message' => lang('Invalid request.')), 403);
+}
+
+if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > PG_DATA_ROWS_BODY_MAX) {
+    data_rows_answer(array('ok' => false, 'error' => 'too_large', 'message' => lang('The request is too large.')), 413);
+}
+
+$body = (string) file_get_contents('php://input', false, null, 0, PG_DATA_ROWS_BODY_MAX + 1);
+
+if (strlen($body) > PG_DATA_ROWS_BODY_MAX) {
+    data_rows_answer(array('ok' => false, 'error' => 'too_large', 'message' => lang('The request is too large.')), 413);
+}
+
+$request = json_decode($body, true);
+$do = (is_array($request) && isset($request['do']) && is_string($request['do'])) ? $request['do'] : '';
+$kind = pg_data_rows_kind($do);
+
+if ($kind === '') {
+    data_rows_answer(array('ok' => false, 'error' => 'request', 'message' => lang('Invalid request.')), 400);
+}
+
+$throttled = pg_data_rows_throttled($kind);
+
+if ($throttled) {
+    header('Retry-After: ' . $throttled);
+    data_rows_answer(array('ok' => false, 'error' => 'rate', 'message' => lang('Too many requests from your address. Please wait a moment and try again.')), 429);
+}
+
+try {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    $answer = pg_data_rows_answer($do, $request, time());
+
+    data_rows_answer($answer['body'], $answer['status']);
+} catch (Throwable $error) {
+    data_rows_answer(array('ok' => false, 'error' => 'failed', 'message' => lang('Something went wrong. Please try again.')), 500);
+}
