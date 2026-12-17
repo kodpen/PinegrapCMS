@@ -1,0 +1,287 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A site page's way to a Data table it was opened to (data_rows.php,
+ * includes/fn/data_site.php). A page that asks for it loads this file and
+ * calls window.PGData.table(id):
+ *
+ *   var t = PGData.table(12);
+ *   t.start()                    -> {may: {view, add, update, delete}, columns: [{id, name, type}]}
+ *   t.list({where, join, sort, dir, from}) -> {rows: [{column id: value}], next}
+ *   t.mine({…as list})           -> {rows: [{id, revision, cells}], next}
+ *   t.add(cells, {captcha})      -> {id, revision}
+ *   t.update(id, revision, cells) -> {id, revision}
+ *   t.remove(id, revision)       -> {id}
+ *
+ * Each answers a Promise. The table's token is asked once by start and kept
+ * until shortly before it runs out; a write or a read refused for its token
+ * (it ran out, the visitor signed in or out) asks start again and is sent
+ * once more. Everything else the endpoint refuses rejects as it was
+ * answered: {code, message, status, column?, revision?, retryAfter?}, the
+ * message already in the site's language, for the page to show. A request
+ * that never reached the endpoint rejects with the code "network" and no
+ * message. The script writes no text of its own into the page and decides
+ * nothing the endpoint decides: what is open, written or refused is the
+ * table's rules on the server.
+ *
+ * The endpoint is data_rows.php beside the assets folder this file was
+ * loaded from; PGData.table(id, {endpoint: url}) names another one.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2026 Erdal Güral. All rights reserved.
+ * @license     Proprietary, see license-editors.txt
+ */
+
+(function (window, document) {
+    'use strict';
+
+    // A token is asked again this long before it runs out, so a request on
+    // its way is not refused for a token that expired meanwhile.
+    var MARGIN_MS = 60000;
+
+    // The src of this script while it runs, for the endpoint beside it.
+    var ownSrc = (document && document.currentScript && document.currentScript.src) ? document.currentScript.src : '';
+
+    // data_rows.php for a script loaded from …/assets/js/pg_data.js; '' when
+    // the address is not of that shape.
+    function endpointFrom(src) {
+        var match = /^(.*\/)assets\/js\/pg_data(?:\.min)?\.js(?:[?#].*)?$/.exec(String(src || ''));
+        return match ? match[1] + 'data_rows.php' : '';
+    }
+
+    // The local time (ms) at which a token should be asked again: its life
+    // (expires_at less the issue time inside the token) counted from when
+    // the answer arrived, so a visitor's clock set wrong does not matter.
+    function renewAt(token, expiresAt, receivedMs) {
+        var parts = String(token || '').split('.');
+        var issued = parts.length === 4 ? parseInt(parts[2], 10) : NaN;
+        var life = (+expiresAt || 0) - issued;
+
+        if (!isFinite(life) || life <= 0) {
+            return receivedMs;
+        }
+
+        return receivedMs + Math.max(0, life * 1000 - MARGIN_MS);
+    }
+
+    // A refusal as the page gets it, from the status, the decoded body (null
+    // when it was not JSON) and the Retry-After header.
+    function refusal(status, body, retryAfter) {
+        var out = {
+            code: (body && typeof body.error === 'string' && body.error) ? body.error : (status ? 'failed' : 'network'),
+            message: (body && typeof body.message === 'string') ? body.message : '',
+            status: +status || 0
+        };
+
+        if (body && +body.column > 0) {
+            out.column = +body.column;
+        }
+        if (body && body.revision !== undefined && isFinite(+body.revision)) {
+            out.revision = +body.revision;
+        }
+        if (+retryAfter > 0) {
+            out.retryAfter = +retryAfter;
+        }
+
+        return out;
+    }
+
+    // The body of a list or mine request: only the fields the endpoint reads.
+    function queryBody(query) {
+        var out = {};
+        var q = query || {};
+
+        if (Object.prototype.toString.call(q.where) === '[object Array]' && q.where.length) {
+            out.where = q.where.map(function (c) {
+                return { column: +(c && c.column) || 0, op: String((c && c.op) || ''), value: (c && c.value !== undefined && c.value !== null) ? c.value : '' };
+            });
+        }
+        if (q.join === 'any' || q.join === 'all') {
+            out.join = q.join;
+        }
+        if (+q.sort > 0) {
+            out.sort = +q.sort;
+        }
+        if (q.dir === 'asc' || q.dir === 'desc') {
+            out.dir = q.dir;
+        }
+        if (+q.from > 0) {
+            out.from = Math.floor(+q.from);
+        }
+
+        return out;
+    }
+
+    // The cells of a write, by column id; anything else is left out, as the
+    // endpoint refuses a cell of a column it does not open for writing.
+    function cellsBody(cells) {
+        var out = {};
+
+        Object.keys(cells || {}).forEach(function (key) {
+            if (/^[1-9][0-9]*$/.test(key)) {
+                out[key] = cells[key];
+            }
+        });
+
+        return out;
+    }
+
+    // POSTs one request; resolves with the body of a success, rejects with
+    // refusal().
+    function send(endpoint, body) {
+        if (!window.fetch || !endpoint) {
+            return Promise.reject(refusal(0, null, 0));
+        }
+
+        return window.fetch(endpoint, {
+            method: 'POST',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify(body)
+        }).then(function (response) {
+            return response.text().then(function (text) {
+                var data = null;
+
+                try {
+                    data = JSON.parse(text);
+                } catch (e) {
+                    data = null;
+                }
+
+                if (response.ok && data && data.ok === true) {
+                    return data;
+                }
+
+                throw refusal(response.status, data, response.headers.get('Retry-After'));
+            });
+        }, function () {
+            throw refusal(0, null, 0);
+        });
+    }
+
+    function Table(id, options) {
+        this.id = +id || 0;
+        this.endpoint = (options && options.endpoint) ? String(options.endpoint) : endpointFrom(ownSrc);
+        this.token = '';
+        this.renewMs = 0;
+        this.info = null;
+        this.starting = null;
+    }
+
+    // The token, from start when there is none or it is about to run out.
+    Table.prototype.start = function (again) {
+        var self = this;
+
+        if (!again && self.token && Date.now() < self.renewMs && self.info) {
+            return Promise.resolve(self.info);
+        }
+        if (self.starting) {
+            return self.starting;
+        }
+
+        self.token = '';
+        self.starting = send(self.endpoint, { do: 'start', table: self.id }).then(function (data) {
+            self.starting = null;
+            self.token = String(data.token || '');
+            self.renewMs = renewAt(self.token, data.expires_at, Date.now());
+            self.info = { may: data.may || {}, columns: data.columns || [] };
+            return self.info;
+        }, function (error) {
+            self.starting = null;
+            throw error;
+        });
+
+        return self.starting;
+    };
+
+    // One request with the token; a refusal for the token starts again and
+    // sends it once more.
+    Table.prototype.call = function (body) {
+        var self = this;
+
+        function once(again) {
+            return self.start(again).then(function () {
+                var out = { table: self.id, token: self.token };
+
+                Object.keys(body).forEach(function (key) {
+                    out[key] = body[key];
+                });
+
+                return send(self.endpoint, out);
+            });
+        }
+
+        return once(false).catch(function (error) {
+            if (error && error.code === 'token') {
+                return once(true);
+            }
+            throw error;
+        });
+    };
+
+    Table.prototype.list = function (query) {
+        var body = queryBody(query);
+        body.do = 'list';
+        return this.call(body).then(function (data) {
+            return { rows: data.rows || [], next: data.next === undefined ? null : data.next };
+        });
+    };
+
+    Table.prototype.mine = function (query) {
+        var body = queryBody(query);
+        body.do = 'mine';
+        return this.call(body).then(function (data) {
+            return { rows: data.rows || [], next: data.next === undefined ? null : data.next };
+        });
+    };
+
+    Table.prototype.add = function (cells, options) {
+        var body = { do: 'add', cells: cellsBody(cells) };
+
+        if (options && options.captcha !== undefined) {
+            body.captcha = options.captcha;
+        }
+
+        return this.call(body).then(function (data) {
+            return { id: +data.id, revision: +data.revision };
+        });
+    };
+
+    Table.prototype.update = function (id, revision, cells) {
+        return this.call({ do: 'update', id: +id || 0, revision: +revision || 0, cells: cellsBody(cells) }).then(function (data) {
+            return { id: +data.id, revision: +data.revision };
+        });
+    };
+
+    Table.prototype.remove = function (id, revision) {
+        var body = { do: 'delete', id: +id || 0 };
+
+        if (revision !== undefined && revision !== null) {
+            body.revision = +revision || 0;
+        }
+
+        return this.call(body).then(function (data) {
+            return { id: +data.id };
+        });
+    };
+
+    var tables = {};
+
+    window.PGData = {
+        // One object a table and endpoint, so a page's parts share its token.
+        table: function (id, options) {
+            var table = new Table(id, options);
+            var key = table.id + ' ' + table.endpoint;
+
+            if (!tables[key]) {
+                tables[key] = table;
+            }
+
+            return tables[key];
+        },
+        // The pure parts, read by tests/data_rows_script_test.php.
+        parts: { endpointFrom: endpointFrom, renewAt: renewAt, refusal: refusal, queryBody: queryBody, cellsBody: cellsBody }
+    };
+})(window, window.document);
