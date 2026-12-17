@@ -40,6 +40,34 @@ function pg_of_product_available($product)
 }
 
 /**
+ * The number of payments a recurring product's schedule posts to
+ * order_form.php: blank is no limit (0), else a whole number of at most nine
+ * digits (the box's maxlength and the unsigned column), within the range of
+ * the two gateways that set one while the card is a payment method.
+ *
+ * @param mixed  $value       the posted value
+ * @param bool   $credit_card ECOMMERCE_CREDIT_DEBIT_CARD
+ * @param string $gateway     ECOMMERCE_PAYMENT_GATEWAY
+ * @return array array(number to store, error message or '')
+ */
+function pg_of_payments_check($value, $credit_card, $gateway)
+{
+    $text = is_scalar($value) ? trim((string)$value) : null;
+    if ($text === '') return array(0, '');
+    if ($text === null || !preg_match('/^\d{1,9}$/', $text)) {
+        return array(0, lang('Number of Payments must be a whole number.'));
+    }
+    $count = (int)$text;
+    if ($credit_card && $gateway === 'ClearCommerce' && ($count < 2 || $count > 999)) {
+        return array($count, lang('Number of Payments requires a value from 2-999.'));
+    }
+    if ($credit_card && $gateway === 'First Data Global Gateway' && ($count < 1 || $count > 99)) {
+        return array($count, lang('Number of Payments requires a value from 1-99.'));
+    }
+    return array($count, '');
+}
+
+/**
  * The product layout a page uses: 'drop-down selection', else 'list'.
  *
  * @param mixed $layout
