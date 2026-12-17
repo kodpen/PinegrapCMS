@@ -59,3 +59,27 @@ function test_express_order_stops_when_the_rate_marks_the_recipient_incomplete()
 	pg_assert_contains("SELECT complete FROM ship_tos", $after, 'the recipient is read again');
 	pg_assert_true(preg_match('/\$liveform->mark_error\(\s*\$prefix \. \'method\'/', $after) === 1, 'the method gets the error');
 }
+
+// submit_order() refuses an order with an incomplete recipient whenever it
+// comes from the order preview, not only on a payment's return: a recipient
+// is incomplete while its cost was not worked out for its address.
+function test_order_preview_submit_checks_incomplete_recipients()
+{
+	$body = _shipping_rates_hunt_function('submit_order.php', 'submit_order');
+	$check = strpos($body, "AND (complete = '0')");
+	pg_assert_true($check !== false, 'the incomplete recipient query');
+	$before = substr($body, 0, $check);
+	$condition = substr($before, strrpos($before, "\n    if ("));
+
+	pg_assert_contains("\$type == 'order preview'", $condition, 'an order preview submit is checked');
+	pg_assert_contains('pg_payment_is_return_mode(', $condition, 'a payment\'s return is still checked');
+}
+
+// The billing check stays on a payment's return only.
+function test_order_preview_submit_billing_check_unchanged()
+{
+	$body = _shipping_rates_hunt_function('submit_order.php', 'submit_order');
+	$start = strpos($body, '$billing_complete = ');
+	pg_assert_true($start !== false, 'the billing check');
+	pg_assert_contains("pg_payment_is_return_mode(\$_GET['mode'] ?? '') ? db(", substr($body, $start, 200), 'read on a return only');
+}
