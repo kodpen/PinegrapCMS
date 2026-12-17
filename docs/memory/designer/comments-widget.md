@@ -24,9 +24,10 @@ module: widgets_comments
 - Row root gets `id="c-<id>"` after `pg_sw_uniquify_row_ids()`, and `pg_comments_row_anchor_links()` takes the row suffix off `href="#c-<n>…"`, so a link to `#^^__comment_anchor^^` reaches it. Output starts with `<a id="software_comments">`.
 
 ## Where is the default layout?
-- `pg_comments_default_tree()`, `_buildStarterTree('comments')` and the server fallback (its loop children, wrapped in `.pg-comments-list`, put first when a stored tree has no loop_area, in the slot of an empty one). Change all three; `test_comments_widget_default_tree_matches_starter` compares bindings, classes and tags in order.
+- `pg_comments_default_tree()` and `_buildStarterTree('comments')`: the thread look ([[comments-widget-new-layout]]); change both, `test_comments_widget_default_tree_matches_starter` compares bindings, classes and tags in order.
+- Server fallback (loop children in `.pg-comments-list`, first when a stored tree has no loop_area, or in an empty one's slot): `pg_comments_classic_tree()`'s card, so a designed widget keeps its rows.
 - A designed list the visitor does not get (below a false flag, in an undrawn form) takes its rows with it.
 
 ## How was it checked?
 - `tests/comments_widget_test.php`, `designer_messages_test`, `check_bindings`.
-- Sandbox, MariaDB, PHP 8.3, 2026-10-24: page and record threads; guest, member, admin; refused post, closed, sign-in, featured modes, own pending, scheduled, CAPTCHA, files, stars, publish picker, two widgets, widget + block. Later fixes (stars: [[widget-default-parts-comments]]): tests.
+- Sandbox 2026-10-24: page and record threads; guests, members, staff; refusals, closed, sign-in, featured modes, pending, CAPTCHA, files, stars, two widgets. Later fixes: tests.

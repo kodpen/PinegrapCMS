@@ -176,9 +176,9 @@ function test_comments_widget_options_defaults_and_clamps()
 	pg_assert_same($defaults, pg_comments_widget_options(array('order' => 'random', 'featured' => 'pinned', 'layout' => 'tree')), 'unknown words');
 
 	$kept = pg_comments_widget_options(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
-		'reply_box' => 'under', 'replies_shown' => '3', 'long_thread' => 'more', 'likes' => true, 'time' => 'ago', 'own_edit' => '1'));
+		'reply_box' => 'under', 'replies_shown' => '3', 'long_thread' => 'more', 'likes' => true, 'time' => 'ago', 'own_edit' => '1', 'look' => 'thread'));
 	pg_assert_same(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
-		'reply_box' => 'under', 'replies_shown' => 3, 'long_thread' => 'more', 'likes' => true, 'time' => 'ago', 'own_edit' => true), $kept, 'every option kept');
+		'reply_box' => 'under', 'replies_shown' => 3, 'long_thread' => 'more', 'likes' => true, 'time' => 'ago', 'own_edit' => true), $kept, 'every option kept, the panel\'s look left out');
 	pg_assert_same($defaults, pg_comments_widget_options(array('time' => 'relative')), 'time: an unknown word');
 	pg_assert_same($defaults, pg_comments_widget_options(array('time' => true)), 'time: not a word');
 
@@ -1715,7 +1715,7 @@ function test_comments_widget_draw_end_to_end()
 	pg_assert_contains('data-pg-comment-label="comment"', $html, 'the label for the leave warning');
 	pg_assert_contains('name="page_id" value="5"', $html, 'the hidden fields');
 	pg_assert_false(strpos($html, '>Sign in</a>'), 'no sign-in link when the visitor may comment');
-	pg_assert_same(1, substr_count($html, '<div id="c-7" data-pg-comment-depth="0" class="d-flex mb-3">'), 'the row root carries its anchor and depth');
+	pg_assert_same(1, substr_count($html, '<div id="c-7" data-pg-comment-depth="0" class="d-flex gap-2 mb-3">'), 'the row root carries its anchor and depth');
 	pg_assert_false(strpos($html, 'name="watcher"'), 'no watch box when it is off');
 	pg_assert_false(strpos($html, 'Featured Links'), 'customName is not printed');
 	pg_assert_false(strpos($html, 'pg-comments-list'), 'the designed loop is used');
@@ -1742,6 +1742,8 @@ function test_comments_widget_draw_end_to_end()
 	$bare['children'][0]['children'][1]['children'] = array();
 	$fallback = pg_comments_widget_draw($bare, comments_widget_test_draw_data());
 	pg_assert_contains('<div class="pg-comments-list">', $fallback, 'the fallback list');
+	pg_assert_contains('class="card flex-grow-1"', $fallback, 'in the classic card, as a widget designed before drew it');
+	pg_assert_false(strpos($fallback, 'rounded-4'), 'not the thread look');
 	pg_assert_same(1, substr_count($fallback, 'id="c-7"'), 'with the comment');
 	pg_assert_true(strpos($fallback, 'pg-comments-list') < strpos($fallback, 'software_add_comment'), 'before the rest of the layout');
 
@@ -1896,9 +1898,9 @@ function test_comments_widget_draw_replies()
 		);
 
 		$html = pg_comments_widget_draw(comments_widget_test_stamped_tree(), $data);
-		pg_assert_contains('<div id="c-7" data-pg-comment-depth="0" class="d-flex mb-3">', $html, 'a top-level comment');
-		pg_assert_contains('<div id="c-8" data-pg-comment-depth="1" class="d-flex mb-3">', $html, 'a reply');
-		pg_assert_same(1, substr_count($html, 'flex-shrink-0 border-start border-2 ms-2 me-3'), 'only the reply is indented');
+		pg_assert_contains('<div id="c-7" data-pg-comment-depth="0" class="d-flex gap-2 mb-3">', $html, 'a top-level comment');
+		pg_assert_contains('<div id="c-8" data-pg-comment-depth="1" class="d-flex gap-2 mb-3">', $html, 'a reply');
+		pg_assert_same(1, substr_count($html, '<div class="flex-shrink-0 ms-4"></div>'), 'only the reply is indented');
 		pg_assert_same(1, substr_count($html, 'Quoted words'), 'the quote, once');
 		pg_assert_true((bool) preg_match('#<a href="\\#c-7" class="fw-semibold link-secondary"[^>]*>Writer 7</a>#', $html), 'naming the comment it answers, linked to it');
 		pg_assert_contains('data-pg-comment-reply="7" data-pg-comment-reply-name="Writer 7">Reply</a>', $html, 'the reply link of a comment the visitor may answer');
@@ -2732,3 +2734,52 @@ function test_comments_widget_draw_time_node()
 		pg_assert_false(strpos($date, 'data-pg-comment-time='), 'but nothing to refresh');
 	});
 }
+
+// The writer's picture: the member's photo, else the first letter of the
+// name on a circle whose colour the account keeps.
+function test_comments_widget_avatar_url()
+{
+	pg_assert_same('/site/p.jpg', pg_comments_avatar_url('Jane', '/site/p.jpg', 7), 'a photo wins');
+	$jane = pg_comments_avatar_url('jane Cooper', '', 7);
+	pg_assert_same(0, strpos($jane, 'data:image/svg+xml,'), 'else a picture of the letter');
+	pg_assert_contains(rawurlencode('>J</text>'), $jane, 'the first letter, upper case');
+	pg_assert_same(pg_initials_avatar_url('J', 'contact', 'user-7'), $jane, 'coloured by the account');
+	pg_assert_same(pg_initials_avatar_url('J', 'contact', 'Jane'), pg_comments_avatar_url('Jane', '', 0), 'a visitor by the name');
+	pg_assert_contains(rawurlencode('>Ç</text>'), pg_comments_avatar_url('çağla', '', 0), 'a letter of any script');
+	pg_assert_contains(rawurlencode('>?</text>'), pg_comments_avatar_url('  ', '', 0), 'no name: a question mark');
+	pg_assert_same(array(), pg_comments_widget_photos(array(0, -3, 'x')), 'no account: no query');
+
+	$values = pg_comments_widget_row_values(array('id' => '4', 'name' => 'Ann', 'user_id' => '9'), array(), array('is_staff' => false, 'show_date' => false,
+		'badge_label' => '', 'sees_pending' => false, 'label_lower' => 'comment'));
+	pg_assert_same(pg_comments_avatar_url('Ann', '', 9), $values['__comment_avatar_url'], 'every comment has its picture');
+}
+
+// The thread look: the default layout's comment binds every part of the
+// thread look; the rest of the layout is the classic one's, whose card the
+// server draws for a stored layout without a loop.
+function test_comments_widget_thread_look_starter()
+{
+	$split = _split_widget_tree(pg_comments_default_tree());
+	$classic = _split_widget_tree(pg_comments_classic_tree());
+	pg_assert_same($classic['static_tree'], $split['static_tree'], 'the same heading, form and boxes');
+	pg_assert_true($classic['loop_children'] !== $split['loop_children'], 'another comment');
+
+	$bindings = array();
+	comments_widget_test_php_walk(array('type' => 'root', 'props' => array(), 'children' => $split['loop_children']), $bindings);
+	foreach (array('eo_visible_if:comment_is_root,src:__comment_avatar_url', 'eo_visible_if:comment_is_reply,src:__comment_avatar_url', 'action:comment_like',
+		'action:comment_reply', 'action:comment_share', 'text:__comment_time', 'eo_visible_if:comment_is_edited', 'action:comment_edit_own',
+		'action:comment_delete_own', 'action:comment_open_replies', 'text:__comment_closed_replies', 'section:comment_reply_place',
+		'eo_visible_if:comment_has_likes', 'text:__comment_like_count', 'eo_visible_if:comment_has_quote') as $binding) {
+		pg_assert_true(in_array($binding, $bindings, true), 'the thread look binds ' . $binding);
+	}
+
+	$json = json_encode($split['loop_children']);
+	pg_assert_contains('pg-comment-like', $json, 'Like carries the class the pressed colour needs');
+	pg_assert_contains('"_sentence":true', $json, '"View N more replies" is one sentence');
+	pg_assert_contains('View {var:1} more replies', $json, 'its words');
+	$once = &_pg_once_state();
+	unset($once['widget_layout']);
+	pg_assert_contains('pg_carousel_layout.css?v=8"', pg_sw_parts_css('<a class="pg-comment-like">'), 'the stylesheet comes with the Like');
+	unset($once['widget_layout']);
+}
+

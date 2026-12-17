@@ -276,6 +276,8 @@ function pg_comments_page_override($row, $override)
  * - own_edit: false (default) or true: a signed-in member edits and deletes
  *   the comments they wrote (comment_own.php); read by
  *   pg_comment_own_switch().
+ * The stored 'look' key (pg_comments_widget_new_look_options()) is the
+ * panel's alone and not read here.
  *
  * The words must be strings; max_depth and per_page take whole numbers or
  * strings of digits. Anything else reads as the default.
@@ -3683,12 +3685,55 @@ function _pg_comments_watchers_prepend(&$node, $add)
 /**
  * The widget's default layout, node for node the editor's starter
  * (_buildStarterTree('comments') in assets/js/style_designer.js; compared by
- * tests/comments_widget_test.php). Its loop_area is also the server's
- * fallback for a stored layout without one (pg_comments_widget_draw()).
+ * tests/comments_widget_test.php): the thread look, each comment a picture
+ * beside a rounded box with the name and the words, a line of actions under
+ * the box, replies set in under their comment. A new widget gets it with
+ * pg_comments_widget_new_look_options().
  *
  * @return array
  */
 function pg_comments_default_tree()
+{
+    return _pg_comments_starter_tree('thread');
+}
+
+/**
+ * The layout a new widget got before the thread look: each comment a card,
+ * its actions at the card's foot. Its loop_area is the server's fallback for
+ * a stored layout without one (pg_comments_widget_draw()), so a widget
+ * designed before keeps the rows it drew.
+ *
+ * @return array
+ */
+function pg_comments_classic_tree()
+{
+    return _pg_comments_starter_tree('classic');
+}
+
+/**
+ * The options a new widget starts with, and those "Switch to the new layout"
+ * writes beside pg_comments_default_tree(): replies under their comment two
+ * deep, the reply box under the comment answered, three replies shown, the
+ * time as how long ago, likes on. 'look' marks a widget given the layout, so
+ * the panel no longer offers the switch; the draw never reads it. The editor's twin is
+ * _sdCommentsNewLookOptions().
+ *
+ * @return array
+ */
+function pg_comments_widget_new_look_options()
+{
+    return array('look' => 'thread', 'layout' => 'threaded', 'max_depth' => 2, 'reply_box' => 'under',
+        'replies_shown' => 3, 'time' => 'ago', 'likes' => true);
+}
+
+/**
+ * The starter layout of a look: 'thread' (the default) or 'classic'. Only
+ * the comment in the loop_area differs.
+ *
+ * @param string $look
+ * @return array
+ */
+function _pg_comments_starter_tree($look)
 {
     $node = function ($type, $props = array(), $children = array()) {
         return array('type' => $type, 'props' => $props, 'children' => $children);
@@ -3703,7 +3748,7 @@ function pg_comments_default_tree()
         return array(array('name' => $name, 'value' => $value));
     };
 
-    $comment = $sem('div', array('cssClass' => 'd-flex mb-3', 'customName' => lang('Comment')), array(
+    $comment = ($look !== 'classic') ? _pg_comments_thread_comment() : $sem('div', array('cssClass' => 'd-flex mb-3', 'customName' => lang('Comment')), array(
         $sem('div', array('cssClass' => 'flex-shrink-0 border-start border-2 ms-2 me-3', 'customName' => lang('Reply Indent'),
             '_bindings' => array('eo_visible_if' => 'comment_is_reply'))),
         $sem('div', array('cssClass' => 'card flex-grow-1', 'customName' => lang('Comment Card')), array(
@@ -3864,6 +3909,125 @@ function pg_comments_default_tree()
     ));
 }
 
+/**
+ * The comment of the thread look (pg_comments_default_tree()): the writer's
+ * picture, larger for a top-level comment; beside it a rounded box with the
+ * name, the badges and the words, its like count at the box's foot; under
+ * the box Like, Reply, Share, the time, Edited and the writer's own Edit and
+ * Delete; then the closed replies' control and the place the reply box
+ * moves to. A reply is set in.
+ *
+ * @return array
+ */
+function _pg_comments_thread_comment()
+{
+    $node = function ($type, $props = array(), $children = array()) {
+        return array('type' => $type, 'props' => $props, 'children' => $children);
+    };
+    $sem = function ($tag, $props = array(), $children = array()) use ($node) {
+        return $node('semantic', array('tag' => $tag) + $props, $children);
+    };
+    $content = function ($content_type, $props = array()) use ($node) {
+        return $node('content', array('contentType' => $content_type) + $props);
+    };
+    $picture = function ($size, $flag) use ($content) {
+        return $content('image', array('src' => '', 'alt' => '', 'loading' => 'lazy', 'cssClass' => 'rounded-circle object-fit-cover',
+            'width' => $size, 'height' => $size, 'customName' => lang('Picture'),
+            '_bindings' => array('src' => '__comment_avatar_url', 'eo_visible_if' => $flag)));
+    };
+    $action = function ($text, $action) use ($content) {
+        return $content('link', array('text' => $text, 'href' => '#', 'cssClass' => 'btn btn-link btn-sm p-0 fw-semibold link-secondary text-decoration-none',
+            '_bindings' => array('action' => $action)));
+    };
+    $like = $action(lang('Like'), 'comment_like');
+    $like['props']['cssClass'] .= ' pg-comment-like';
+
+    return $sem('div', array('cssClass' => 'd-flex gap-2 mb-3', 'customName' => lang('Comment')), array(
+        $sem('div', array('cssClass' => 'flex-shrink-0 ms-4', 'customName' => lang('Reply Indent'),
+            '_bindings' => array('eo_visible_if' => 'comment_is_reply'))),
+        $sem('div', array('cssClass' => 'flex-shrink-0', 'customName' => lang('Picture')), array(
+            $picture('40', 'comment_is_root'),
+            $picture('32', 'comment_is_reply'),
+        )),
+        $sem('div', array('cssClass' => 'flex-grow-1 text-break', 'customName' => lang('Comment Main')), array(
+            $sem('div', array('cssClass' => 'd-inline-block mw-100 position-relative bg-body-tertiary rounded-4 px-3 py-2', 'customName' => lang('Comment Bubble')), array(
+                $sem('div', array('cssClass' => 'small text-danger mb-1', 'text' => lang('Awaiting approval'), 'customName' => lang('Comment Status'),
+                    '_bindings' => array('text' => '__comment_status', 'eo_visible_if' => 'comment_is_pending'))),
+                $sem('div', array('cssClass' => 'text-warning small', 'customName' => lang('Stars'),
+                    '_bindings' => array('eo_visible_if' => 'comment_has_rating')), pg_sw_part_comment_stars()),
+                $sem('div', array('cssClass' => 'd-flex flex-wrap align-items-center gap-1 small', 'customName' => lang('Name Line')), array(
+                    $sem('span', array('cssClass' => 'fw-semibold', 'text' => lang('Jane Cooper'), '_bindings' => array('text' => '__comment_name'))),
+                    $sem('span', array('cssClass' => 'text-body-secondary', 'text' => 'jane',
+                        '_bindings' => array('text' => '__comment_staff_name', 'eo_visible_if' => 'is_staff'))),
+                    $sem('span', array('cssClass' => 'badge rounded-pill text-bg-secondary', 'text' => lang('Badge'),
+                        '_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
+                    $sem('span', array('cssClass' => 'badge rounded-pill text-bg-success', 'text' => lang('Verified purchase'),
+                        '_bindings' => array('eo_visible_if' => 'comment_is_verified'))),
+                    $sem('span', array('cssClass' => 'badge rounded-pill text-bg-primary', 'text' => lang('Featured'),
+                        '_bindings' => array('eo_visible_if' => 'comment_is_featured'))),
+                )),
+                $sem('div', array('cssClass' => 'border-start border-3 ps-2 my-1 small text-body-secondary', 'customName' => lang('Quote'),
+                    '_bindings' => array('eo_visible_if' => 'comment_has_quote')), array(
+                    $content('link', array('text' => lang('Jane Cooper'), 'href' => '#', 'cssClass' => 'fw-semibold link-secondary',
+                        '_bindings' => array('href' => '__comment_parent_url', 'text' => '__comment_parent_name'))),
+                    $sem('div', array('cssClass' => 'pg-hide-if-empty', 'text' => lang('Quoted text'), '_bindings' => array('text' => '__comment_quote'))),
+                )),
+                $sem('div', array('customName' => lang('Message'), 'text' => lang('Comment text'),
+                    '_bindings' => array('text' => '__comment_message_html'))),
+                $sem('div', array('cssClass' => 'mt-2', 'customName' => lang('Photo'),
+                    '_bindings' => array('eo_visible_if' => 'comment_has_image')), array(
+                    $content('image', array('src' => '', 'alt' => lang('Photo'), 'loading' => 'lazy', 'cssClass' => 'img-thumbnail',
+                        'maxWidth' => '160px', 'maxHeight' => '160px', '_bindings' => array('src' => '__comment_file_url'))),
+                )),
+                $sem('div', array('cssClass' => 'small mt-2 d-flex align-items-center gap-2', 'customName' => lang('Attachment'),
+                    '_bindings' => array('eo_visible_if' => 'comment_has_file')), array(
+                    $content('link', array('text' => 'file.pdf', 'href' => '#', 'cssClass' => '', 'target' => '_blank', 'rel' => 'noopener',
+                        '_bindings' => array('href' => '__comment_file_url', 'text' => '__comment_file_name'))),
+                    $sem('span', array('cssClass' => 'text-body-secondary', 'text' => '12 KB', '_bindings' => array('text' => '__comment_file_size'))),
+                )),
+                $sem('span', array('cssClass' => 'position-absolute top-100 end-0 translate-middle-y me-2 badge rounded-pill bg-body text-body-secondary border shadow-sm fw-normal',
+                    'customName' => lang('Like Count'), '_bindings' => array('eo_visible_if' => 'comment_has_likes')), array(
+                    $content('svg', array('html' => _pg_comments_like_svg(), 'customName' => lang('Like Icon'))),
+                    $sem('span', array('text' => '12', '_bindings' => array('text' => '__comment_like_count'))),
+                )),
+            )),
+            $sem('div', array('cssClass' => 'border-start border-3 ps-3 mt-2 small', 'customName' => lang('Store Reply'),
+                '_bindings' => array('eo_visible_if' => 'comment_has_seller_reply')), array(
+                $sem('div', array('cssClass' => 'fw-semibold', 'text' => lang('Reply from the store'))),
+                $sem('div', array('cssClass' => 'text-body-secondary pg-hide-if-empty', '_bindings' => array('text' => '__comment_seller_reply_date'))),
+                $sem('div', array('cssClass' => 'mt-1', 'text' => lang('Reply text'), '_bindings' => array('text' => '__comment_seller_reply_html'))),
+            )),
+            $sem('div', array('cssClass' => 'd-flex flex-wrap align-items-center column-gap-3 row-gap-1 small mt-1 ps-3', 'customName' => lang('Comment Actions')), array(
+                $like,
+                $action(lang('Reply'), 'comment_reply'),
+                $action(lang('Share'), 'comment_share'),
+                $sem('span', array('cssClass' => 'text-body-secondary', 'text' => str_replace('{var:1}', '2', lang('{var:1} h')), 'customName' => lang('Time'),
+                    '_bindings' => array('text' => '__comment_time'))),
+                $sem('span', array('cssClass' => 'text-body-secondary', 'text' => lang('edited'), '_bindings' => array('eo_visible_if' => 'comment_is_edited'))),
+                $action(lang('Edit'), 'comment_edit_own'),
+                $action(lang('Delete'), 'comment_delete_own'),
+            )),
+            $sem('a', array('cssClass' => 'd-inline-block small fw-semibold link-secondary text-decoration-none mt-1 ps-3', 'href' => '#',
+                'text' => lang('View {var:1} more replies'), '_sentence' => true, 'customName' => lang('View Replies'),
+                '_bindings' => array('action' => 'comment_open_replies')), array(
+                $sem('span', array('text' => '3', '_bindings' => array('text' => '__comment_closed_replies'))),
+            )),
+            $sem('div', array('cssClass' => 'mt-2', 'customName' => lang('Reply Box Place'), '_bindings' => array('section' => 'comment_reply_place'))),
+        )),
+    ));
+}
+
+/**
+ * The like count's drawing (Bootstrap Icons' hand-thumbs-up-fill), in the
+ * colour of a link.
+ *
+ * @return string
+ */
+function _pg_comments_like_svg()
+{
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor" class="bi bi-hand-thumbs-up-fill text-primary me-1" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.956 1.745C7.021.81 7.908.087 8.864.325l.261.066c.463.116.874.456 1.012.965.22.816.533 2.511.062 4.51a10 10 0 0 1 .443-.051c.713-.065 1.669-.072 2.516.21.518.173.994.681 1.2 1.273.184.532.16 1.162-.234 1.733q.086.18.138.363c.077.27.113.567.113.856s-.036.586-.113.856c-.039.135-.09.273-.16.404.169.387.107.819-.003 1.148a3.2 3.2 0 0 1-.488.901c.054.152.076.312.076.465 0 .305-.089.625-.253.912C13.1 15.522 12.437 16 11.5 16H8c-.605 0-1.07-.081-1.466-.218a4.8 4.8 0 0 1-.97-.484l-.048-.03c-.504-.307-.999-.609-2.068-.722C2.682 14.464 2 13.846 2 13V9c0-.85.685-1.432 1.357-1.615.849-.232 1.574-.787 2.132-1.41.56-.627.914-1.28 1.039-1.639.199-.575.356-1.539.428-2.59z"/></svg>';
+}
+
 // ============================================================================
 // Drawing
 // ============================================================================
@@ -3903,7 +4067,8 @@ function pg_comments_default_tree()
  *   (id="c-<id>", data-pg-comment-depth) or its anchor links, the output has
  *   no #software_comments anchor, and the fallback rows go in a list-group;
  * - default_tree: the default layout whose loop_area is the fallback
- *   (pg_comments_default_tree() when none is given).
+ *   (pg_comments_classic_tree() when none is given: a widget
+ *   designed before the thread look keeps its rows).
  *
  * Each value is escaped once (pg_comments_widget_escape()) and filled in one
  * strtr() pass, so a visitor's text never forms a token. A stored layout
@@ -3988,7 +4153,7 @@ function pg_comments_widget_draw($tree, $data)
     $rows = ($designed_loop && !is_array($loop_children)) ? array() : $list('rows');
 
     if ($fallback) {
-        $default = _split_widget_tree((isset($data['default_tree']) && is_array($data['default_tree'])) ? $data['default_tree'] : pg_comments_default_tree());
+        $default = _split_widget_tree((isset($data['default_tree']) && is_array($data['default_tree'])) ? $data['default_tree'] : pg_comments_classic_tree());
         $loop_children = $default['loop_children'];
     }
 
@@ -4441,7 +4606,8 @@ function pg_comments_stars_text($rating)
  * The values a comment e-mail's comment takes in place of a live page's,
  * raw. Pure but for the translation.
  *
- * - __comment_date, __comment_seller_reply_date: the absolute dates the
+ * - __comment_date, __comment_time, __comment_seller_reply_date: the
+ *   absolute dates the
  *   sender gives ($dates 'date', 'seller_reply_date'), whatever the page's
  *   date setting: "a moment ago" is wrong once the e-mail is read later.
  * - __comment_file_url: the file on the site's address ($site_base, raw:
@@ -4468,6 +4634,7 @@ function pg_comments_email_row_values($row, $flags, $site_base, $dates)
 
     return array(
         '__comment_date' => $date('date'),
+        '__comment_time' => $date('date'),
         '__comment_seller_reply_date' => $date('seller_reply_date'),
         '__comment_file_url' => (!empty($flags['comment_has_file']) && ($file_name !== '') && ($site_base !== '')) ? $site_base . encode_url_path($file_name) : '',
         '__comment_staff_name' => '',
@@ -4525,9 +4692,10 @@ function pg_comments_email_fill_datetime($html, $datetime)
  * Whether the e-mail branch leaves a node out of the widget's tree: a
  * semantic form, input, select, textarea or button, a button component
  * drawn as a button or an input, a node shown only while the form answers
- * a comment (is_replying), and the control that stops answering
- * (comment_reply_cancel). An e-mail holds no form and no control that needs
- * the page's script; links stay. Pure. The canvas twin is
+ * a comment (is_replying), the control that stops answering
+ * (comment_reply_cancel) and the writer's picture (__comment_avatar_url).
+ * An e-mail holds no form and no control that needs the page's script;
+ * links stay. Pure. The canvas twin is
  * _sdCommentsEmailDrops() in assets/js/style_designer.js.
  *
  * @param mixed $node
@@ -4560,6 +4728,11 @@ function pg_comments_email_drops($node)
     }
 
     if (isset($bindings['eo_visible_if']) && ($bindings['eo_visible_if'] === 'is_replying')) {
+        return true;
+    }
+
+    // The writer's picture: a data: address most mail clients refuse.
+    if (isset($bindings['src']) && ($bindings['src'] === '__comment_avatar_url')) {
         return true;
     }
 
@@ -5266,7 +5439,78 @@ function pg_comments_widget_row_values($row, $flags, $env)
         '__comment_seller_reply_html' => (trim($reply) !== '') ? convert_text_to_html($reply) : '',
         '__comment_seller_reply_date' => ($reply_at > 0) ? get_relative_time(array('timestamp' => $reply_at, 'format' => 'plain_text')) : '',
         '__comment_edit_url' => $is_staff ? pg_sw_backend_edit_url('edit_comment.php', $id) : '',
+        '__comment_avatar_url' => pg_comments_avatar_url(pg_comment_display_name($name), '', _pg_comments_row_int($row, 'user_id')),
     );
+}
+
+/**
+ * A comment's picture (^^__comment_avatar_url^^): the member's photo, else
+ * the first letter of the name shown on a coloured circle
+ * (pg_initials_avatar_url()), its colour kept by the member, or by the name
+ * for a visitor. Pure.
+ *
+ * @param mixed $name  the name the comment shows
+ * @param mixed $photo the member's photo address, '' for none
+ * @param mixed $user_id the writer's account, 0 for a visitor
+ * @return string
+ */
+function pg_comments_avatar_url($name, $photo, $user_id)
+{
+    if (is_string($photo) && ($photo !== '')) {
+        return $photo;
+    }
+
+    $name = trim(is_scalar($name) ? (string) $name : '');
+    $letter = ($name !== '') ? mb_strtoupper(mb_substr($name, 0, 1, 'UTF-8'), 'UTF-8') : '?';
+    $user_id = is_numeric($user_id) ? (int) $user_id : 0;
+
+    return pg_initials_avatar_url($letter, 'contact', ($user_id > 0) ? 'user-' . $user_id : $name);
+}
+
+/**
+ * The photos of the members who wrote the comments drawn, by account: the
+ * picture of each one's contact that has one (as the Login Region shows it).
+ *
+ * @param array $user_ids
+ * @return array user id => address
+ */
+function pg_comments_widget_photos($user_ids)
+{
+    $ids = array();
+
+    foreach ((array) $user_ids as $id) {
+        if ((int) $id > 0) {
+            $ids[(int) $id] = (string) (int) $id;
+        }
+    }
+
+    if (!$ids) {
+        return array();
+    }
+
+    $output = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/');
+    $photos = array();
+    $result = db_q("SELECT user.user_id, contacts.image, contacts.file_id, files.name AS file_name, files.timestamp AS file_timestamp
+        FROM user
+        INNER JOIN contacts ON contacts.id = user.user_contact
+        LEFT JOIN files ON files.id = contacts.file_id
+        WHERE user.user_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")", array_values($ids));
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $photo = '';
+
+        if (!empty($row['file_id']) && ((string) $row['file_name'] !== '')) {
+            $photo = pg_file_stamped_address($output, $row['file_name'], isset($row['file_timestamp']) ? $row['file_timestamp'] : 0);
+        } elseif (!empty($row['image'])) {
+            $photo = preg_match('#^(https?:)?/#i', (string) $row['image']) ? (string) $row['image'] : $output . $row['image'];
+        }
+
+        if ($photo !== '') {
+            $photos[(int) $row['user_id']] = $photo;
+        }
+    }
+
+    return $photos;
 }
 
 /**
@@ -5788,6 +6032,19 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         }
     }
 
+    // The writers' photos, read once for a design that shows the picture.
+    $photos = array();
+
+    if ($drawn && (strpos((string) $tree_json, '__comment_avatar_url') !== false)) {
+        $writer_ids = array();
+
+        foreach ($drawn as $entry) {
+            $writer_ids[] = _pg_comments_row_int($entry['row'], 'user_id');
+        }
+
+        $photos = pg_comments_widget_photos($writer_ids);
+    }
+
     // Who may change their own comments: a member signed in, in this
     // visitor's own render (never the sample account of a Preview).
     $own_user = ($own_on && $audience['session'] && $signed_in && !$as['sample']) ? $user_id : 0;
@@ -5829,6 +6086,12 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         $parent_row = (($entry['parent_id'] > 0) && isset($by_id[$entry['parent_id']])) ? $by_id[$entry['parent_id']] : null;
         $values = pg_comments_widget_row_values($entry['row'], $row_flags, $env)
             + pg_comments_widget_link_values($entry, $parent_row, isset($paged['ids'][$entry['parent_id']]), $path, $params, $reply_ok, $form_names['anchor']);
+        $writer = _pg_comments_row_int($entry['row'], 'user_id');
+
+        if (isset($photos[$writer])) {
+            $values['__comment_avatar_url'] = $photos[$writer];
+        }
+
         $own_link = function ($name) use ($path, $params, $entry) {
             return pg_comments_widget_page_url($path, $params, array('comment', 'reply_to'),
                 array($name => $entry['id']), 'c-' . $entry['id']);
