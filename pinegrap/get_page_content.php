@@ -6153,6 +6153,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $og_image = pg_share_card_og_image(array(
             'on'           => pg_share_card_switch(pg_config_text('share_card')),
             'email'        => false,
+            'staff'        => $pg_sw_form_item_staff,
             'custom_image' => pg_share_card_meta_has_image(pg_meta_tags_normalize($style_meta_tags), pg_meta_tags_normalize($page_meta_tags)),
             'page_id'      => (int) $page_id,
             'page_type'    => (string) $page_type,

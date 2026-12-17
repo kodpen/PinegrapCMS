@@ -305,7 +305,9 @@ function pg_share_card_reason_text($reason)
 
 /**
  * Which item a page's card is for, when it gets one: never in an e-mail,
- * with the switch off, beside a custom og:image tag, or on an answer that
+ * with the switch off, beside a custom og:image tag, in a staff preview of
+ * a record that is not live (its head prints no share tags, and its title
+ * would replace the page's own entry in the order), or on an answer that
  * is not 200; a record or product the page shows; else the page itself,
  * only at its own address (a product group, a filtered list, a page number
  * or a query keep the default picture, as their titles change with the
@@ -314,12 +316,12 @@ function pg_share_card_reason_text($reason)
  * @param array $facts on, email, custom_image, page_id, page_type, own (the
  *                     address is the page's own), status, record, product
  *                     (ids, 0 for none), item (the page shows an item of its
- *                     own)
+ *                     own), staff (a staff preview of a hidden record)
  * @return array|null kind, id
  */
 function pg_share_card_target($facts)
 {
-    if (empty($facts['on']) || !empty($facts['email']) || !empty($facts['custom_image'])
+    if (empty($facts['on']) || !empty($facts['email']) || !empty($facts['custom_image']) || !empty($facts['staff'])
         || ((int) ($facts['status'] ?? 200) !== 200) || (($facts['page_type'] ?? '') === 'error')) {
         return null;
     }
@@ -608,6 +610,53 @@ function pg_share_card_request($query)
     }
 
     return array('kind' => $kind, 'id' => (int) $id, 'signature' => $signature);
+}
+
+/**
+ * A card's entity tag: its signature, which changes with anything the card
+ * shows. Pure.
+ *
+ * @param string $signature
+ * @return string
+ */
+function pg_share_card_etag($signature)
+{
+    return '"' . $signature . '"';
+}
+
+/**
+ * Whether an If-None-Match header names the card's tag (weakly, as a GET
+ * compares), so the answer is 304 with no body. Pure.
+ *
+ * @param mixed  $header $_SERVER['HTTP_IF_NONE_MATCH']
+ * @param string $signature
+ * @return bool
+ */
+function pg_share_card_etag_matches($header, $signature)
+{
+    $header = is_string($header) ? trim($header) : '';
+
+    if (($header === '') || ((string) $signature === '')) {
+        return false;
+    }
+
+    if ($header === '*') {
+        return true;
+    }
+
+    foreach (explode(',', $header) as $tag) {
+        $tag = trim($tag);
+
+        if (strncmp($tag, 'W/', 2) === 0) {
+            $tag = substr($tag, 2);
+        }
+
+        if ($tag === pg_share_card_etag($signature)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -1018,7 +1067,7 @@ function pg_share_card_draw($path, $title, $state, $logo)
  * yet.
  *
  * @param array $request pg_share_card_request()
- * @return array status (200, 404 or 503), path (with 200)
+ * @return array status (200, 404 or 503), path and signature (with 200)
  */
 function pg_share_card_answer($request)
 {
@@ -1070,7 +1119,7 @@ function pg_share_card_answer($request)
     // served from its cache, an item no longer linked).
     pg_share_card_keep(array($path, pg_share_card_order_path($directory, $request['kind'], $request['id'])), time());
 
-    return array('status' => 200, 'path' => $path);
+    return array('status' => 200, 'path' => $path, 'signature' => $request['signature']);
 }
 
 /**

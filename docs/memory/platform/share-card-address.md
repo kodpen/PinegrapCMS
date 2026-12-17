@@ -25,7 +25,7 @@ description: The share card (og:image drawn from the title, logo and site name):
 - A host that cannot draw (`pg_share_card_unable()`: `server` without text drawing, `letters` for letters that need shaping or the bundled font lacks) and a drawing that failed within the hour (`<name>.fail`).
 
 ## How is it drawn and kept?
-- Once, into `dirname(FILE_DIRECTORY_PATH)/cache/share/<kind>-<id>-<signature>.png`, under a non-blocking lock and an encode slot (`image-derivatives.md`); a held lock or no free slot answers 503, `Retry-After: 5`. Then served with `Cache-Control: public, max-age=31536000, immutable`; the card and its order file are touched at most daily when asked for (`share-card-order.md`).
+- Once, into `dirname(FILE_DIRECTORY_PATH)/cache/share/<kind>-<id>-<signature>.png`, under a non-blocking lock and an encode slot (`image-derivatives.md`); a held lock or no free slot answers 503, `Retry-After: 5`. Then served with `Cache-Control: public, max-age=31536000, immutable`, ETag the signature (`share-card-hunt.md`); the card and its order file are touched at most daily when asked for (`share-card-order.md`).
 - The colours are the settings texts `share_card_background` and `share_card_color` (default `#1f2937` and `#ffffff`).
 
 ## How is it swept?
