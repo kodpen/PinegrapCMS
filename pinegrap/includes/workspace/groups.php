@@ -1420,6 +1420,15 @@ function ws_channel_move_group($viewer, $channel, $group_id, $preview = false)
 
     db("UPDATE ws_channels SET group_id = '" . $group_id . "' WHERE id = '" . (int) $channel['id'] . "'");
 
+    $from_id = (int) ($channel['group_id'] ?? 0);
+    $from = ($from_id > 0) ? ws_group($from_id) : null;
+    $line = ws_channel_group_line((int) $viewer['id'], $from_id, is_array($from) ? (string) $from['name'] : '', $group_id,
+        ($group_id > 0) ? (string) ws_group($group_id)['name'] : '');
+
+    if (($line !== '') && ws_channel_state_line_due($channel)) {
+        ws_message_system((int) $channel['id'], $line);
+    }
+
     // What the sync really did: somebody the question named may have been
     // let in or taken out by another change in between.
     $synced = ws_group_sync_channel($viewer, $channel, $group_id);
