@@ -2527,13 +2527,24 @@ function logout()
         ? $_SESSION['software']['logged_in_as_different_user'] : false;
 
     // Revoke this browser's remember-me token in the database before the session
-    // goes, so a copied cookie cannot outlive the logout. Not after "log in as":
-    // the cookie is the operator's own token, kept below so the operator is
-    // signed back in under their own account.
-    if (($logged_in_as_different_user == false) && isset($_COOKIE['software']['auth'])) {
-        $auth_parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
-        if ($auth_parts[0] !== '') {
-            pg_auth_token_revoke($auth_parts[0]);
+    // goes, so a copied cookie cannot outlive the logout: the token the session
+    // is bound to, whether or not the cookie still arrives, and the cookie's
+    // own when its validator verifies (pg_logout_token_plan()). Not the
+    // operator's after "log in as": that cookie is kept below so the operator
+    // is signed back in under their own account.
+    $auth_cookie = (isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) ? $_COOKIE['software']['auth'] : '';
+    $auth_tables = pg_auth_tokens_table_exists();
+    $auth_plan = pg_logout_token_plan(
+        (string) strtok($auth_cookie, ':'),
+        (($auth_cookie !== '') && ($logged_in_as_different_user == false) && $auth_tables) ? (int) pg_auth_token_verify($auth_cookie) : 0,
+        (string) ($_SESSION['software']['auth_selector'] ?? ''),
+        (int) ($_SESSION['software']['auth_user_id'] ?? 0),
+        (int) ($_SESSION['sessionuserid'] ?? 0),
+        ($logged_in_as_different_user != false));
+
+    if ($auth_tables) {
+        foreach ($auth_plan['revoke'] as $auth_selector) {
+            pg_auth_token_revoke($auth_selector);
         }
     }
 
@@ -2544,8 +2555,9 @@ function logout()
     pg_session_end_clear_cache();
     // If the user was not logged in as a different user, then also clear the
     // remember me cookie. We don't clear it when logged in as a different user,
-    // so the user can automatically log back in under their own account now.
-    if ($logged_in_as_different_user == false) {
+    // so the user can automatically log back in under their own account now,
+    // unless the cookie held the left account's own token, revoked above.
+    if ($auth_plan['clear_cookie']) {
         setcookie('software[auth]', '', time() - 1000, '/');
     }
     // remove the device type cookie, so if this visitor is a control panel user that was just previewing

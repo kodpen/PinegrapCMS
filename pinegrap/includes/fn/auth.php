@@ -2663,6 +2663,47 @@ function pg_logout_login_as_return()
         'username' => (string) ($_SESSION['sessionusername'] ?? ''),
     );
 }
+/**
+ * Which remember-me tokens a sign-out revokes, and whether it clears the
+ * browser's software[auth] cookie. Pure.
+ *
+ * The session's own binding (pg_session_bind_token()) is revoked when it is
+ * the signed-in account's: a browser that stopped sending the cookie keeps no
+ * live row behind. The cookie's token only when its validator verified, so a
+ * selector typed into a cookie revokes nobody's device. After "log in as" the
+ * cookie is the operator's own and stays, unless it names the session's
+ * binding (a token minted for the account left).
+ *
+ * @param string $cookie_selector the selector of the software[auth] cookie
+ * @param int    $cookie_owner    pg_auth_token_verify() of the cookie, 0 when not asked or refused
+ * @param string $bound_selector  $_SESSION['software']['auth_selector']
+ * @param int    $bound_user      $_SESSION['software']['auth_user_id']
+ * @param int    $session_user    $_SESSION['sessionuserid']
+ * @param bool   $login_as        the session was opened with "log in as"
+ * @return array{revoke: string[], clear_cookie: bool}
+ */
+function pg_logout_token_plan($cookie_selector, $cookie_owner, $bound_selector, $bound_user, $session_user, $login_as)
+{
+    $cookie_selector = (string) $cookie_selector;
+    $bound_selector = (string) $bound_selector;
+    $session_user = (int) $session_user;
+    $revoke = array();
+
+    if (preg_match('/^[a-f0-9]{24}$/', $bound_selector) && ($session_user > 0) && ((int) $bound_user === $session_user)) {
+        $revoke[] = $bound_selector;
+    }
+
+    if (!$login_as && ((int) $cookie_owner > 0) && preg_match('/^[a-f0-9]{24}$/', $cookie_selector)
+        && !in_array($cookie_selector, $revoke, true)) {
+        $revoke[] = $cookie_selector;
+    }
+
+    return array(
+        'revoke'       => $revoke,
+        'clear_cookie' => !$login_as || (($cookie_selector !== '') && in_array($cookie_selector, $revoke, true)),
+    );
+}
+
 // The username can either be a username or email address for a user.
 function validate_username($username)
 {
@@ -4713,7 +4754,8 @@ function initialize_user()
             $auth_bind_kick = true;
             $auth_bind_reason = 'session carried no device token';
         } elseif (empty($_SESSION['software']['auth_bind_attempted'])
-            && empty($_SESSION['software']['auth_selector'])) {
+            && empty($_SESSION['software']['auth_selector'])
+            && empty($_SESSION['software']['logged_in_as_different_user'])) {
             // No token and no limit: a session from before universal binding.
             // Bind it quietly so it appears in the session lists and can be
             // signed out remotely; from the next request on it is a normal
@@ -4721,7 +4763,9 @@ function initialize_user()
             // does not keep the cookie (blocked, or a Secure cookie reaching
             // it over plain http) would otherwise mint a new auth_tokens row
             // on every request. A session already bound to a live row (the
-            // check above passed) is not minted another.
+            // check above passed) is not minted another. Nor is a "log in
+            // as" session: the token would be the account's, written into the
+            // operator's cookie, and logout() keeps that cookie.
             $_SESSION['software']['auth_bind_attempted'] = time();
             pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
         }
