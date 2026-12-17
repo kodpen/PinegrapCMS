@@ -35,6 +35,12 @@ define('WS_MAIL_FETCH_BUDGET', 15);
 /** Seconds between two reads of one box. */
 define('WS_MAIL_FETCH_EVERY', 60);
 
+/**
+ * Seconds of a box's budget kept for what follows the downloads: marking or
+ * moving the mail taken. No download starts with less left.
+ */
+define('WS_MAIL_FETCH_KEEP', 3);
+
 /** The largest mail downloaded, in bytes; a larger one stays in the box. */
 define('WS_MAIL_FETCH_MAX_BYTES', 26214400);
 
@@ -121,6 +127,49 @@ function ws_mail_fetch_cursor($last_uid, $reset, $uidnext, $outcomes)
 }
 
 /**
+ * Whether a read knows where its position stands. A fresh position that
+ * found no mail starts at the server's UIDNEXT; a server that sent none
+ * leaves it unknown, and the next run searches by date again: a position
+ * of 0 would read the whole folder from its first mail. Pure.
+ *
+ * @param bool  $reset
+ * @param array $outcomes uid => done | held | waiting
+ * @param int   $uidnext  pg_imap_select()
+ * @return bool
+ */
+function ws_mail_fetch_position_known($reset, $outcomes, $uidnext)
+{
+    return !$reset || (bool) $outcomes || ((int) $uidnext > 0);
+}
+
+/**
+ * The outcomes the position moves by when the session broke before the mail
+ * taken was marked or moved: that mail counts as not reached, so the next
+ * run finds it again by its Message-ID (known, not downloaded) and marks or
+ * moves it. Passed by the position, it stayed unread in the box for good,
+ * and a box that moves read mail kept it in its folder. Pure.
+ *
+ * @param array $outcomes uid => done | held | waiting
+ * @param int[] $taken
+ * @param bool  $marked   whether the mark or move command ran
+ * @return array
+ */
+function ws_mail_fetch_unmarked($outcomes, $taken, $marked)
+{
+    if ($marked) {
+        return $outcomes;
+    }
+
+    foreach ((array) $taken as $uid) {
+        if (isset($outcomes[$uid])) {
+            $outcomes[$uid] = 'waiting';
+        }
+    }
+
+    return $outcomes;
+}
+
+/**
  * The Message-ID a header block names, without brackets; '' for none.
  *
  * @param string $headers
@@ -157,17 +206,19 @@ function ws_mail_fetch_head($headers)
  * downloaded), large (over the limit, left in the box), held (its sender
  * is over the hourly limit in this run already: left as it is without a
  * download, so one sender's flood does not spend every download of the run
- * and keep the mail behind it waiting), end (the run's downloads are spent)
- * or download. Pure.
+ * and keep the mail behind it waiting), end (the run's downloads or its
+ * time are spent: a download started with too little time left broke the
+ * session, and the mail taken before it was never marked) or download. Pure.
  *
  * @param array|null $head          the header FETCH item, null when gone
  * @param bool       $known
  * @param string     $sender        ws_mail_fetch_head()'s from
  * @param array      $held_senders  address => true, held in this run
  * @param int        $downloads     done in this run
+ * @param float|null $left          seconds left of the session, null for no limit
  * @return string gone | known | large | held | end | download
  */
-function ws_mail_fetch_step($head, $known, $sender, $held_senders, $downloads)
+function ws_mail_fetch_step($head, $known, $sender, $held_senders, $downloads, $left = null)
 {
     if (!is_array($head)) {
         return 'gone';
@@ -183,6 +234,10 @@ function ws_mail_fetch_step($head, $known, $sender, $held_senders, $downloads)
 
     if (((string) $sender !== '') && isset($held_senders[(string) $sender])) {
         return 'held';
+    }
+
+    if (($left !== null) && ((float) $left < WS_MAIL_FETCH_KEEP)) {
+        return 'end';
     }
 
     return ((int) $downloads >= WS_MAIL_FETCH_MAX) ? 'end' : 'download';
@@ -344,7 +399,8 @@ function ws_mail_fetch_box($box, $out)
         $held_senders = array();
 
         foreach ($candidates as $uid) {
-            $step = ws_mail_fetch_step($heads[$uid] ?? null, isset($hashes[$uid], $known[$hashes[$uid]]), $senders[$uid] ?? '', $held_senders, $downloads);
+            $step = ws_mail_fetch_step($heads[$uid] ?? null, isset($hashes[$uid], $known[$hashes[$uid]]), $senders[$uid] ?? '', $held_senders, $downloads,
+                (float) $session['deadline'] - microtime(true));
 
             if ($step === 'end') {
                 break;
@@ -413,10 +469,16 @@ function ws_mail_fetch_box($box, $out)
         }
     }
 
-    $after = ($session['error'] === '') ? ws_mail_fetch_after($session, (string) $box['after_fetch'], (string) ($settings['move_folder'] ?? ''), $taken) : '';
+    $marked = ($session['error'] === '');
+    $after = $marked ? ws_mail_fetch_after($session, (string) $box['after_fetch'], (string) ($settings['move_folder'] ?? ''), $taken) : '';
+    // A mark or move the broken session could not finish counts as not run.
+    $marked = $marked && ($session['error'] === '');
+    $outcomes = ws_mail_fetch_unmarked($outcomes, $taken, $marked);
 
-    $out['uidvalidity'] = $selected['uidvalidity'];
-    $out['last_uid'] = ws_mail_fetch_cursor((int) $box['last_uid'], $plan['reset'], $selected['uidnext'], $outcomes);
+    if (ws_mail_fetch_position_known($plan['reset'], $outcomes, $selected['uidnext'])) {
+        $out['uidvalidity'] = $selected['uidvalidity'];
+        $out['last_uid'] = ws_mail_fetch_cursor((int) $box['last_uid'], $plan['reset'], $selected['uidnext'], $outcomes);
+    }
 
     if ($session['error'] !== '') {
         return $failed();
