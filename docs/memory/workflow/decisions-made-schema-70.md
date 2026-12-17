@@ -13,7 +13,7 @@ description: Decisions list, schema part 70 (2026-12-15): one integer column for
 - A further column (tokens written to the cache, a price) or a table for this is asked again.
 
 ## Why?
-- Asked for the plan `assistant-prompt-cache`: without the figure the use screens cannot show what the cache saved, and Anthropic's `input_tokens` no longer holds the cached part.
+- Asked for the providers' prompt cache (`workspace/assistant-prompt-cache-overview.md`): without the figure the use screens cannot show what the cache saved, and Anthropic's `input_tokens` no longer holds the cached part.
 
 ## Where is it built?
-- Step APC1 of `plans/assistant-prompt-cache.md`.
+- #15608: step 11.0.327 (`upgrade_2026_11_0_ws_ai_tokens_cached()`); how the column is filled and shown: `workspace/ai-tokens-cached.md`.
