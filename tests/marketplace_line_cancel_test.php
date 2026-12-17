@@ -389,3 +389,111 @@ function test_mp_line_cancel_the_warning_log_line_names_the_order()
 	pg_assert_true(strpos($shipped, 'shipped') !== false, $shipped);
 	pg_assert_true(strpos($shipped, '1 × Mug (10.00 TRY)') !== false, $shipped);
 }
+
+// The import keeps each line's order row id in the record, so a drop takes
+// the row written for the line even when the product mapping changed since:
+// before, today's mapping and the price picked the row, and another
+// product's row at the same price lost the units.
+function test_mp_line_cancel_a_drop_takes_the_row_the_record_names()
+{
+	$lines = array(_mp_line_cancel_line('A', 2), _mp_line_cancel_line('B', 1));
+	$held = mp_line_cancel_with_rows($lines, array(21, 22));
+
+	pg_assert_same(21, $held[0]['order_item_id']);
+	pg_assert_same(22, $held[1]['order_item_id']);
+	pg_assert_same(mp_line_cancel_key($lines[0]), mp_line_cancel_key($held[0]), 'the id is no part of the key');
+
+	// The code A now maps to product 7, which row 22 (line B) also sells at
+	// the same price. Line A's own row 21 is product 5.
+	$rows = array(
+		array('id' => 21, 'product_id' => 5, 'price' => 1000, 'quantity' => 2),
+		array('id' => 22, 'product_id' => 7, 'price' => 1000, 'quantity' => 1),
+	);
+
+	pg_assert_same(0, mp_line_cancel_choose_row($held[0], $rows, 7, 0), 'the row the record names');
+	pg_assert_same(1, mp_line_cancel_choose_row($lines[0], $rows, 7, 0), 'a record without ids keeps today\'s match');
+
+	// The named row was removed on the order screen: no row, never another one.
+	pg_assert_same(-1, mp_line_cancel_choose_row($held[0], array($rows[1]), 7, 0));
+
+	// No id and no product matching: no row.
+	pg_assert_same(-1, mp_line_cancel_choose_row($lines[0], $rows, 0, 0));
+	pg_assert_same(-1, mp_line_cancel_choose_row($lines[0], $rows, 9, 0));
+}
+
+// A drop that finds no row changes nothing on the order. The record still
+// takes the units as cancelled, under their own mark, so the next pass does
+// not try again and no marketplace call names them; one warning note says
+// the order is to be checked by hand.
+function test_mp_line_cancel_a_drop_with_no_row_is_marked_apart()
+{
+	$held = array(_mp_line_cancel_line('A', 3, 1000, 100), _mp_line_cancel_line('B', 1));
+	$live = array(_mp_line_cancel_line('A', 1, 1000, 100), _mp_line_cancel_line('B', 1));
+	$result = mp_line_cancel_compare($held, $live, array(_mp_line_cancel_line('A', 2, 1000, 100)));
+
+	$record = mp_line_cancel_unmatched($result['lines'], 0, 2, 0);
+
+	pg_assert_same(1, $record[0]['quantity'], 'the units are out of the record');
+	pg_assert_same(2, $record[0]['unmatched']);
+	pg_assert_same(200, $record[0]['unmatched_discount']);
+	pg_assert_false(isset($record[0]['dropped']), 'not counted as dropped');
+	pg_assert_false(isset($record[0]['dropped_discount']));
+	pg_assert_same(array(), mp_line_cancel_dropped($record));
+	pg_assert_same(1, count(mp_line_cancel_unmatched_lines($record)));
+	pg_assert_same(1800, mp_line_cancel_unmatched_amount($record[0]));
+
+	// The next pass finds nothing left to drop.
+	pg_assert_same(array(), mp_line_cancel_compare($record, $live, array(_mp_line_cancel_line('A', 2, 1000, 100)))['drops']);
+
+	// Order figures unchanged: no units were taken off a row.
+	$order = array('subtotal' => 4000, 'discount' => 300, 'tax' => 0, 'total' => 4200);
+	pg_assert_same($order, array_intersect_key(mp_order_totals_after_taken($order, array()), $order));
+
+	// One note, a warning.
+	$notes = mp_line_cancel_notes($record, 'TRY');
+	pg_assert_same(array('unmatched'), array_column($notes, 'kind'));
+	pg_assert_same('warning', $notes[0]['tone']);
+	pg_assert_same('Cancelled on the marketplace, no row of this order matched it', $notes[0]['title']);
+	pg_assert_true(strpos($notes[0]['text'], 'Check the order\'s rows and total by hand') !== false, $notes[0]['text']);
+	pg_assert_same(array('2 × Product A (' . mp_line_cancel_money(1800, 'TRY') . ')'), $notes[0]['lines']);
+
+	// Part of a drop found its row (1 of 2 units): the other unit is marked apart.
+	$part = mp_line_cancel_unmatched($result['lines'], 0, 2, 1);
+	pg_assert_same(1, $part[0]['dropped']);
+	pg_assert_same(100, $part[0]['dropped_discount']);
+	pg_assert_same(1, $part[0]['unmatched']);
+	pg_assert_same(100, $part[0]['unmatched_discount']);
+	pg_assert_same(array('unmatched', 'dropped'), array_column(mp_line_cancel_notes($part, 'TRY'), 'kind'));
+
+	// Every unit found its row: the record is as the compare wrote it.
+	pg_assert_same($result['lines'], mp_line_cancel_unmatched($result['lines'], 0, 2, 2));
+}
+
+// A pass with one matched and one unmatched drop lowers the order's total by
+// the matched units alone, from the order's own figures: a total corrected
+// on the order screen is not worked out again from the record.
+function test_mp_line_cancel_the_total_drops_by_the_matched_units_alone()
+{
+	$a = _mp_line_cancel_line('A', 3, 1000, 100);
+	$a['tax'] = 180;
+	$b = _mp_line_cancel_line('B', 1, 500);
+
+	// A corrected total: 50.00 off by hand.
+	$order = array('subtotal' => 3500, 'discount' => 300, 'tax' => 540, 'total' => 3690);
+	$after = mp_order_totals_after_taken($order, array(array('line' => $a, 'units' => 2)));
+
+	pg_assert_same(1500, $after['subtotal']);
+	pg_assert_same(100, $after['discount']);
+	pg_assert_same(180, $after['tax']);
+	pg_assert_same(3690 - (2000 - 200 + 360), $after['total']);
+}
+
+// The Site Log line of a drop that found no row names the order.
+function test_mp_line_cancel_the_unmatched_log_line_names_the_order()
+{
+	$text = mp_line_cancel_unmatched_log_text('TikTok Shop', 2, 'Mug', '20.00 TRY', '10044');
+
+	pg_assert_true(strpos($text, '10044') !== false, $text);
+	pg_assert_true(strpos($text, '2 × Mug (20.00 TRY)') !== false, $text);
+	pg_assert_true(strpos($text, 'no row of the order matched it') !== false, $text);
+}
