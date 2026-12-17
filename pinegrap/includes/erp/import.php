@@ -864,6 +864,37 @@ function erp_import_file_duplicate($account, $line, &$seen)
 }
 
 /**
+ * The earlier row of the file that already matched this account on file.
+ *
+ * Two rows can name one stored account by different keys: one by its tax
+ * number, a later one by its e-mail or its name alone. Each was planned as
+ * an update of that account, so the later row wrote over what the earlier
+ * one had just written and the result counted the account twice. The later
+ * row is now a repeat of the earlier one, like two rows with one key.
+ *
+ * @param int   $existing_id  The account the row matched, 0 for none
+ * @param int   $line         The row's line in the file
+ * @param array $claimed      account id => line of the first row, filled in
+ * @return int  The earlier row's line, 0 when this row is the first
+ */
+function erp_import_claim_existing($existing_id, $line, &$claimed)
+{
+    $existing_id = (int) $existing_id;
+
+    if ($existing_id <= 0) {
+        return 0;
+    }
+
+    if (isset($claimed[$existing_id])) {
+        return (int) $claimed[$existing_id];
+    }
+
+    $claimed[$existing_id] = (int) $line;
+
+    return 0;
+}
+
+/**
  * Work out what the import would do with each row, without writing anything.
  *
  * The preview draws this and the import executes it, so the two cannot
@@ -878,6 +909,7 @@ function erp_import_plan($rows, $mapping, $defaults)
 {
     $plan = array();
     $seen = array();
+    $claimed = array();
 
     foreach ($rows as $row) {
         $account = erp_import_normalize_row($row['cells'], $mapping, $defaults);
@@ -897,8 +929,12 @@ function erp_import_plan($rows, $mapping, $defaults)
 
             if ($entry['duplicate_of'] === 0) {
                 $existing = erp_import_find_existing($account);
-                $entry['existing_id'] = $existing['id'];
-                $entry['match_by'] = $existing['by'];
+                $entry['duplicate_of'] = erp_import_claim_existing($existing['id'], $entry['line'], $claimed);
+
+                if ($entry['duplicate_of'] === 0) {
+                    $entry['existing_id'] = $existing['id'];
+                    $entry['match_by'] = $existing['by'];
+                }
             }
         }
 
