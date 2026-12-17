@@ -21,3 +21,6 @@ description: Webhook events follow the read scope of their data: the event → s
 - The Events tab shows under it, per missing scope, "Not delivered: the application lacks {scope}. Give it that permission and save." with "Open Permissions", which opens the drawer's Permissions tab (`blocked` of the row, `api_webhook_hook_blocked()`).
 - The first skip writes one bell row (`api_webhook_scope_skip_note()`): action `webhook_scope`, `form_id` the subscription, `order_id` the application, `title` the scope; seen by administrators (role 0); opens `api_settings.php`. Once per subscription while that row is kept (looked up by `action` and `form_id`), not once per event.
 - The owner ceiling (`api_owner_scopes()`) is not asked at enqueue: only the application's own scopes.
+
+## And a row queued before the scope was taken away?
+- Dropped when it comes up for delivery (`api_webhook_delivery_scope_lost()` in `api_webhook_deliver()`), with the same bell line: a ladder row or a held row sent by Send again never carries data the application can no longer read (`webhook-delivery-hunt.md`).

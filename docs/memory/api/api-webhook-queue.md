@@ -4,8 +4,8 @@ description: Outgoing webhook queue (includes/api/outbound/webhooks.php): which 
 ---
 
 ## Who gets an event?
-- `api_webhook_enqueue()` reads subscriptions whose status is `active` or `failing` and whose application is active; `disabled` gets nothing and its queued rows are dropped at delivery. Narrowed and addressed events: `webhook_channel_group_test.php`, `workspace_app_mention_test.php`.
-- For `failing` the row is written on hold (`api_webhook_queue_hold()`): `attempts = 0`, `next_attempt_at = 0`, which the dispatcher never picks up. Symptom (#914, PR #1077): failing subscriptions were left out of the queue, so every event while the address was down was lost and Retry answered `requeued: 0`.
+- `api_webhook_enqueue()` reads subscriptions whose status is `active` or `failing` whose application is active and unexpired (`api_webhook_app_usable()`); `disabled` gets nothing and its queued rows are dropped at delivery. Narrowed and addressed events: `webhook_channel_group_test.php`, `workspace_app_mention_test.php`.
+- For `failing` the row is written on hold (`api_webhook_queue_hold()`): `attempts = 0`, `next_attempt_at = 0`, which the dispatcher never picks up. Symptom (#914, PR #1077): they were left out of the queue, so events were lost while the address was down.
 
 ## How is the queued body written?
 - `api_webhook_body()` writes the envelope (`event`, `created_at`, `data`) with `pg_json_encode_answer()`: bytes that are not UTF-8 become U+FFFD; a payload with INF or NAN gives null and nothing is queued. Symptom: plain `json_encode()` answered false on a broken byte and the row went out signed with an empty body. Test: `webhook_queue_test.php`.
