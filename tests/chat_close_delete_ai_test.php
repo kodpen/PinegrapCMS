@@ -89,3 +89,18 @@ function test_chat_ai_snippet_gets_panel_texts_and_colours()
 	pg_assert_true(strpos($styles, '--search-snippet-background: var(--pg-bg-body)') !== false, 'the snippet background follows the panel theme');
 	pg_assert_true(strpos($styles, '--search-snippet-text-color: var(--pg-fg-body)') !== false, 'the snippet text colour follows the panel theme');
 }
+
+// Two staff closing one chat at once: the status flips only while the row is
+// still open, and only the request that flipped it writes the closing line.
+function test_chat_close_writes_one_closing_line()
+{
+	$close = chat_close_delete_function(chat_close_delete_source('chat.php'), "\nfunction pg_chat_close(");
+	$flip = strpos($close, "status = 'closed'");
+	$guard = strpos($close, "AND status = 'open'");
+	$affected = strpos($close, 'mysqli_affected_rows(db::$con) !== 1');
+	$line = strpos($close, 'INSERT INTO chat_messages');
+
+	pg_assert_true($flip !== false && $guard !== false && $affected !== false && $line !== false, 'the close has the guarded flip, the check and the line');
+	pg_assert_true($flip < $guard && $guard < $affected && $affected < $line, 'the line is written only after this request flipped the status');
+	pg_assert_same(1, substr_count($close, "status = 'closed'"), 'the status is set in one place');
+}
