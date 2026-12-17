@@ -1792,6 +1792,7 @@
     "It waits on its queue: it reads its requests itself, and it has not read it yet.": "Yoklama: kendi kuyruğunu bekler ve isteklerini kendisi okur; kuyruğunu henüz okumadı.",
     "It waits on its queue: it reads its requests itself, last {var:1}.": "Yoklama: kendi kuyruğunu bekler ve isteklerini kendisi okur; kuyruğunu son okuması {var:1}.",
     "It was deleted from the mail queue before it was sent.": "Gönderilmeden önce e-posta kuyruğundan silindi.",
+    "It was deleted from the queue before it was sent.": "Gönderilmeden önce kuyruktan silindi.",
     "It was made after the update.": "Güncellemeden sonra oluşturuldu.",
     "It was paid after its hold ran out, when the time had been taken. Get in touch with the customer: refund the deposit, or confirm this booking if its time is free again.": "Tutma süresi dolduktan sonra, saat başkasına geçmişken ödendi. Müşteriyle iletişime geçin: kaporayı iade edin ya da saati yeniden boşaldıysa bu randevuyu onaylayın.",
     "It was returned.": "İade edildi.",

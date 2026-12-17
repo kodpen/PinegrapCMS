@@ -22,6 +22,7 @@ module: sms_reply
 - `pg_sms_enqueue_reply()` → `pg_sms_enqueue('+'.number, text, 'reply', reference, expires_at = the 7 days' end)`. `reply` is a transactional kind in `pg_sms_kinds()` (no marketing footer, no consent asked); its Sends label is "Answer to a customer". Refused on a demo site, before the upgrade, without SMS.
 - The reference is the WhatsApp answer's `wsr:<item>:<previous row>`. `pg_sms_queue_run()` reads it and, on sent, failed or uncertain, calls `pg_sms_reply_outcome()`, which writes the item by `pg_whatsapp_reply_outcome()`'s rules. Uncertain reads Not sent; never sent again by itself.
 - A row a dead run left in `sending` and the next run turns uncertain tells its item too (bug hunt `sms`, 2026-11-29: before, the answer read as waiting in the queue for good; `test_sms_reply_stuck_row_learns_it_is_uncertain`).
+- Delete of an answer's row on Communication › Sends while it is queued or sending tells its item failed ("It was deleted from the queue before it was sent."), so it reads Not sent with Send again; WhatsApp's Delete the same (`pg_sms_queue_delete_outcome()`; bug hunt 2026-12-17: before, it read Waiting to be sent for good).
 - Send again: `ws_mail_phone_resend()` takes the box's transport, only inside the 7 days. Badge "Sent by SMS" (`bi-chat-dots`).
 
 ## How was it verified?

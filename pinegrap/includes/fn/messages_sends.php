@@ -1212,16 +1212,30 @@ function pg_messages_sends_whatsapp_retry($id)
 }
 
 /**
- * Removes a WhatsApp message from the queue, sent or not.
+ * Removes a WhatsApp message from the queue, sent or not; a Workspace answer
+ * that had not left is told it failed, as an SMS answer is
+ * (pg_sms_queue_delete_outcome()).
  *
  * @param int $id
  * @return bool whether a message was removed
  */
 function pg_messages_sends_whatsapp_delete($id)
 {
-    db("DELETE FROM whatsapp_outbox WHERE id = '" . (int) $id . "'");
+    $id = (int) $id;
+    $row = db_item("SELECT status, kind, reference FROM whatsapp_outbox WHERE id = '" . $id . "'");
 
-    return mysqli_affected_rows(db::$con) > 0;
+    db("DELETE FROM whatsapp_outbox WHERE id = '" . $id . "'");
+
+    if (mysqli_affected_rows(db::$con) <= 0) {
+        return false;
+    }
+
+    if (pg_sms_queue_delete_outcome($row) !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_reply.php');
+        pg_whatsapp_reply_outcome($id, (string) $row['reference'], 'failed', lang('It was deleted from the queue before it was sent.'));
+    }
+
+    return true;
 }
 
 /**

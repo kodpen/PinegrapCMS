@@ -137,3 +137,29 @@ function test_sms_reply_stuck_row_learns_it_is_uncertain()
 	pg_assert_contains("pg_sms_reply_outcome((int) \$stuck['id'], (string) \$stuck['reference'], 'uncertain', \$stuck_error);", $run, 'and each is told');
 	pg_assert_true(strpos($run, "pg_sms_reply_outcome((int) \$stuck['id']") > strpos($run, "status = 'uncertain',"), 'after the row is marked');
 }
+
+// An answer deleted from the SMS queue on Communication › Sends before it
+// left will never leave: its Workspace message reads Not sent, with Send
+// again, instead of Waiting to be sent for good. The same for WhatsApp.
+function test_sms_reply_deleted_from_the_queue()
+{
+	pg_assert_same('failed', pg_sms_queue_delete_outcome(array('kind' => 'reply', 'status' => 'queued')), 'waiting');
+	pg_assert_same('failed', pg_sms_queue_delete_outcome(array('kind' => 'reply', 'status' => 'sending')), 'being sent');
+
+	foreach (array('sent', 'failed', 'uncertain') as $status) {
+		pg_assert_same('', pg_sms_queue_delete_outcome(array('kind' => 'reply', 'status' => $status)), $status . ': told already');
+	}
+
+	pg_assert_same('', pg_sms_queue_delete_outcome(array('kind' => 'order', 'status' => 'queued')), 'no Workspace message');
+	pg_assert_same('', pg_sms_queue_delete_outcome(null), 'no row');
+
+	$read = function ($path, $function) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+		$start = strpos($source, 'function ' . $function . '(');
+
+		return substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
+	};
+
+	pg_assert_contains('pg_sms_reply_outcome(', $read('includes/fn/sms.php', 'pg_sms_queue_delete'), 'the SMS answer is told');
+	pg_assert_contains('pg_whatsapp_reply_outcome(', $read('includes/fn/messages_sends.php', 'pg_messages_sends_whatsapp_delete'), 'the WhatsApp answer is told');
+}

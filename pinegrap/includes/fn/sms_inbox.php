@@ -68,14 +68,18 @@ function pg_sms_stop_words()
 }
 
 /**
- * Whether a message is a stop word alone. Pure.
+ * Whether a message is a stop word alone. Pure. Punctuation around it
+ * ("Stop,", quotes, brackets), invisible format characters (a byte-order
+ * mark, a zero-width space a pasted text carries) and combining marks (the
+ * dot a phone leaves on "i" when it lowercases "İ") are dropped first:
+ * each made a stop read as a question, and no refusal was written.
  *
  * @param string $text
  * @return bool
  */
 function pg_sms_is_stop_word($text)
 {
-    $text = trim((string) preg_replace('/[\s.!]+/u', ' ', (string) $text));
+    $text = trim((string) preg_replace('/[\s\p{P}\p{Cf}\p{Mn}]+/u', ' ', (string) $text));
     $text = strtr($text, array('İ' => 'I', 'ı' => 'i', 'Ş' => 'S', 'ş' => 's', 'Ğ' => 'G', 'ğ' => 'g', 'Ü' => 'U', 'ü' => 'u', 'Ö' => 'O', 'ö' => 'o', 'Ç' => 'C', 'ç' => 'c'));
     $text = strtoupper(str_replace(' ', '', $text));
 
@@ -139,9 +143,9 @@ function pg_sms_twilio_signed($url, $fields, $header, $token)
  * The message of a Twilio post, in the shape ws_mail_phone_ingest() reads,
  * or null when it is not one. Pure but for pg_sms_number().
  *
- * @param array $fields MessageSid, From, Body, NumMedia
+ * @param array $fields MessageSid, From, Body, NumMedia, OptOutType
  * @return array|null wamid (the provider's id), from (E.164 digits), text,
- *                    kind (text or image), name, at (0: now)
+ *                    kind (text or image), name, at (0: now), stop
  */
 function pg_sms_twilio_message($fields)
 {
@@ -163,6 +167,9 @@ function pg_sms_twilio_message($fields)
         'kind'  => ((int) $read('NumMedia', 3) > 0) ? 'image' : 'text',
         'name'  => '',
         'at'    => 0,
+        // Twilio's Advanced Opt-Out took it as an opt-out, by whatever
+        // keyword the account set for it.
+        'stop'  => (strtoupper($read('OptOutType', 16)) === 'STOP'),
     );
 }
 
