@@ -14,6 +14,7 @@
  *   pg_panel_assistant_talk_decide  Apply, Dismiss or Undo on a proposal's card
  *   pg_panel_assistant_talk_leave   a button of a job's leave card
  *   pg_panel_assistant_talk_piece   a piece drawn in the background by this tab
+ *   pg_panel_assistant_talk_download a design's, a presentation's or a document's download
  *
  * Every role with a seat in the Workspace may use them: they are exempt
  * from the general gate and check the session, the token and the
@@ -148,6 +149,14 @@ function pg_panel_assistant_talk_piece($request, $action)
     pg_panel_assistant_session();
     validate_token();
     respond(pg_assistant_talk_piece(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_talk_download($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    respond(ws_talk_download(ws_viewer($user), $request));
 }
 
 function pg_panel_assistant_talk_command($request, $action)

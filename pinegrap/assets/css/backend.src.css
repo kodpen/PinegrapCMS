@@ -6713,6 +6713,18 @@ body.toolbar {
 .pg-assistant-doc-text {
   overflow-wrap: anywhere;
 }
+/* A design's Download menu: each row its label, a quiet hint under it;
+   the card's status line counts the pages or frames while a file is
+   drawn, and takes no room while it is empty. */
+.pg-assistant-download-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: normal;
+}
+.pg-assistant-card p.pg-assistant-download-status:empty {
+  display: none;
+}
 /* "Apply all (9)" and "Dismiss all" under an answer's last card, and the
    sentence after them. */
 .pg-assistant-bulk[hidden] {

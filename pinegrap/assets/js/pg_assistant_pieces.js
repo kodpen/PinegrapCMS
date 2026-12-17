@@ -20,6 +20,13 @@
  * A tab closed mid-drawing says nothing more; its hold on the piece ends on
  * the server and another tab takes it from its first frame.
  *
+ * - download(fileId, kind, progress): a file of a design of the talk for
+ *   the browser to save: the canvas opened (action assistant_talk_download,
+ *   the talk's read gate), drawn by PgImageEditor.parts.makeDownload() as
+ *   a picture, a PDF or a video; a .pptx's slides are written by the same
+ *   action. documentPdf(messageId, index): an answer's document as the PDF
+ *   the server writes. Nothing is kept on the site.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -199,5 +206,68 @@
         return word;
     }
 
-    window.pgAssistantPieces = {take: take, drawing: drawing};
+    // A file handed to the browser to save under name. Its address is
+    // let go at the next one: a browser may still read it after the click.
+    var saved = "";
+
+    function save(name, blob) {
+        var link = document.createElement("a");
+
+        if (saved) {
+            URL.revokeObjectURL(saved);
+        }
+        saved = URL.createObjectURL(blob);
+        link.href = saved;
+        link.download = name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    }
+
+    // An action's base64 file, saved; a refusal rejects with its message.
+    function saveAnswer(answer) {
+        if (!answer || answer.status !== "success" || !answer.data) {
+            throw new Error((answer && answer.message) || "");
+        }
+
+        return fetch("data:application/octet-stream;base64," + answer.data.data).then(function (r) {
+            return r.blob();
+        }).then(function (blob) {
+            save(answer.data.name, blob);
+        });
+    }
+
+    var EXTENSIONS = {png: ".png", pdf: ".pdf"};
+
+    function download(fileId, kind, progress) {
+        var opened = null;
+
+        return Promise.resolve(send({action: "assistant_talk_download", file_id: fileId, kind: "open"})).then(function (answer) {
+            if (!answer || answer.status !== "success" || !answer.data) {
+                throw new Error((answer && answer.message) || "");
+            }
+
+            opened = answer.data;
+
+            return editor(opened.editor);
+        }).then(function (E) {
+            if (!E || !E.parts || !E.parts.makeDownload) {
+                throw new Error("");
+            }
+
+            return E.parts.makeDownload(opened.doc, kind, fileId, opened.name, {progress: progress});
+        }).then(function (made) {
+            if (kind === "pptx") {
+                return Promise.resolve(send({action: "assistant_talk_download", file_id: fileId, kind: "pptx", slides: made})).then(saveAnswer);
+            }
+
+            save(opened.name + (EXTENSIONS[kind] || ((made.type.indexOf("webm") >= 0) ? ".webm" : ".mp4")), made);
+        });
+    }
+
+    function documentPdf(messageId, index) {
+        return Promise.resolve(send({action: "assistant_talk_download", kind: "document", message_id: messageId, index: index})).then(saveAnswer);
+    }
+
+    window.pgAssistantPieces = {take: take, drawing: drawing, download: download, documentPdf: documentPdf};
 })();

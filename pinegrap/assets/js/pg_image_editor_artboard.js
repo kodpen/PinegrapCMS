@@ -2274,6 +2274,59 @@
         });
     };
 
+    // A file of a canvas for the panel's Assistant to hand to the browser
+    // (pg_assistant_pieces.js), drawn by the save's own code with no
+    // editor open: kind png (the first scene), pdf (every scene a page,
+    // pdfJob()), pptx (the slides of drawSlides(), which the server writes)
+    // or video (MP4 where the browser makes it, else WebM: animJob()).
+    // watch.progress(done, count) follows the pages or frames. Answers a
+    // Blob, or the slides for pptx; rejects with a message.
+    X.makeDownload = function (doc, kind, sourceId, name, watch) {
+        var opened = M.canvasOpenDoc(doc), progress = (watch && watch.progress) || function () {};
+
+        if (!opened) {
+            return Promise.reject(new Error(t('langDrawError')));
+        }
+
+        delete opened.animation;
+
+        var painter = animPainter(opened, { source: sourceId }, name || ''), a = opened.artboard;
+
+        return painter.layersReady().then(function () {
+            if (kind === 'png') {
+                var canvas = document.createElement('canvas');
+
+                return painter.renderFrame(null, a.width, a.height, canvas, M.sceneView(opened, 0)).then(function () {
+                    return new Promise(function (resolve, reject) {
+                        canvas.toBlob(function (blob) { return blob ? resolve(blob) : reject(new Error(t('langDrawError'))); }, 'image/png');
+                    });
+                });
+            }
+
+            if (kind === 'pptx') {
+                return painter.drawSlides();
+            }
+
+            if (kind === 'pdf') {
+                return painter.pdfJob({ format: 'pdf', edge: 0 }, false, function (stage, done, count) { progress(done, count); }).promise;
+            }
+
+            return painter.animReady().then(function () {
+                var via = painter.animVia || {}, format = via.mp4 ? 'mp4' : (via.webm ? 'webm' : '');
+
+                if (!format) {
+                    throw new Error(t('langAnimFormat'));
+                }
+
+                return painter.animJob(M.animDefaults(opened, format, false), false, function (stage, done, count) {
+                    if (stage === 'frames') {
+                        progress(done, count);
+                    }
+                }).promise;
+            });
+        });
+    };
+
     // ---- The queue's drawing: a waiting row drawn with no editor open ----
 
     // Shared by "Draw the waiting pictures" (picture_queue.js), the panel's

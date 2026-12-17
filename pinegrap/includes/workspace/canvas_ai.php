@@ -313,6 +313,11 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker)
 
         ws_canvas_draw_now($message);
 
+        // A talk's design: its card under the answer (assistant_talk_design.php).
+        if (function_exists('ws_talk_design_kept')) {
+            ws_talk_design_kept($row, $message, (int) $asker['id']);
+        }
+
         $state['canvas_done'] = 1;
 
         return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => 1,
@@ -360,6 +365,11 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker)
 
     pg_file_versions_prune((int) $message['file_id']);
     ws_canvas_draw_now($message);
+
+    // A talk's design drawn again: its picture, where the server left it.
+    if (function_exists('ws_talk_design_pending')) {
+        ws_talk_design_pending($row, $message, (int) $asker['id']);
+    }
 
     // A person's canvas: its author hears that an assistant changed it.
     if (($message['sender_kind'] === 'user') && ((int) $message['sender_id'] !== (int) $writer['id'])) {
