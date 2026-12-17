@@ -48,6 +48,7 @@
 - chat-attachment-access.md: Panel team chat attachments open only for the conversation's sides or a role-0 administrator, served private, no-store, whatever their folder allows (#5973)
 - clean-up-tool-file-list.md: The Cleanup tool's list (pg_clean_up_file_list()) and data/temp sweep: never list a live file name, how to verify before adding, and $temp_keep for non-regenerable temp files. [decision: decisions-made-product-205.md, decisions-made.md]
 - cloud-file-picker-download.md: How the cloud picker's server side reads a picked Google, OneDrive or Dropbox file: the address per provider, the size limit, the streamed download and the store
+- cloud-file-picker-hunt.md: Bug hunt of the cloud file picker (2026-12-17): files read, the five faults fixed, what read clean, what was left
 - cloud-file-picker-onedrive.md: OneDrive in the Upload window's cloud picker (#3261): the v8 picker with OneDrive/SharePoint tokens per resource, the Graph download through its pre-authenticated address, the Entra setup
 - cloud-file-picker.md: The File Manager Upload window's cloud picker (#3238, #3261; FS6): Google, OneDrive and Dropbox pickers hand back an id or link; the server downloads and stores it [decision: decisions-made-product-5.md]
 - cloudflare-account-token.md: Connections › Cloudflare "Check the token" accepts an account-owned API token: user/tokens/verify refuses it as unknown, so its zones' account verifies it (#14239, PR #14268)
