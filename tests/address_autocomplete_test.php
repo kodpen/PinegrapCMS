@@ -169,6 +169,37 @@ function test_address_autocomplete_boxes_tr_province_as_district()
 	pg_assert_same('', pg_addr_boxes($photon)['city']);
 }
 
+// A field of the wrong type in one suggestion drops that suggestion only:
+// the endpoint turns every warning into an error, and a cast of an array
+// ended the whole answer as "no suggestions".
+function test_address_autocomplete_wrong_field_types()
+{
+	$google = pg_addr_google_places_items(array('suggestions' => array(
+		array('placePrediction' => array('placeId' => array('x'), 'text' => array('text' => 'A'))),
+		array('placePrediction' => array('placeId' => 'ChIJ7cv00DwsDogRAMDACa2m4K8', 'text' => 'Moda')),
+		array('placePrediction' => array('placeId' => 'ChIJ7cv00DwsDogRAMDACa2m4K8', 'text' => array('text' => array('Moda')))),
+		array('placePrediction' => array('placeId' => 'ChIJ7cv00DwsDogRAMDACa2m4K9', 'text' => array('text' => 'Moda Caddesi'))),
+	)));
+	pg_assert_same(1, count($google));
+	pg_assert_same('Moda Caddesi', $google[0]['label']);
+
+	$address = pg_addr_google_places_address(array('addressComponents' => array(
+		array('longText' => array('x'), 'shortText' => 'x', 'types' => array('route')),
+		array('longText' => 'Ankara', 'shortText' => array('x'), 'types' => array('administrative_area_level_1')),
+		array('longText' => 'Türkiye', 'shortText' => 'TR', 'types' => array('country')),
+	)));
+	pg_assert_same('', $address['street']);
+	pg_assert_same('Ankara', $address['state']);
+	pg_assert_same('', $address['state_code']);
+
+	$mapbox = pg_addr_mapbox_items(array('features' => array(
+		array('properties' => array('feature_type' => 'street', 'name' => array('x'), 'context' => array('country' => array('country_code' => 'DE')))),
+		array('properties' => array('full_address' => array('x'), 'context' => array('street' => array('name' => 'Hauptstraße'), 'country' => array('country_code' => 'DE')))),
+	)));
+	pg_assert_same(1, count($mapbox));
+	pg_assert_same('Hauptstraße, DE', $mapbox[0]['label']);
+}
+
 // A Turkish pick keeps its neighbourhood (mahalle): each provider's field.
 function test_address_autocomplete_neighbourhood_by_provider()
 {

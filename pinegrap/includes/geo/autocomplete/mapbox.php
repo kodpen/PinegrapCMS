@@ -79,7 +79,7 @@ function pg_addr_mapbox_items($data)
         }
 
         $address = pg_addr_mapbox_address($properties);
-        $label = isset($properties['full_address']) ? trim((string) $properties['full_address']) : '';
+        $label = isset($properties['full_address']) ? pg_addr_string($properties['full_address']) : '';
 
         $label = ($label === '') ? pg_addr_label($address) : pg_addr_label_with_neighbourhood($label, $address);
 
@@ -118,7 +118,7 @@ function pg_addr_mapbox_address($properties)
 
     // A street feature has no address context: its own name is the street.
     if (($street === '') && isset($properties['feature_type']) && ($properties['feature_type'] === 'street') && isset($properties['name'])) {
-        $street = trim((string) $properties['name']);
+        $street = pg_addr_string($properties['name']);
     }
 
     $address = pg_addr_empty();

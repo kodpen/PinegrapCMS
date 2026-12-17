@@ -233,6 +233,18 @@ function pg_addr_empty()
 }
 
 /**
+ * A provider's field as a trimmed string: '' when it is missing or not a
+ * scalar, so one malformed field drops a value, not the whole answer.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_addr_string($value)
+{
+    return is_scalar($value) ? trim((string) $value) : '';
+}
+
+/**
  * The first non-empty value.
  *
  * @param array $values
