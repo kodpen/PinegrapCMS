@@ -9,7 +9,7 @@ description: Share links of agent channel items (SL1, SL2): ws_share_links (11.0
 
 ## What does share_links.php hold?
 - Pure: `ws_share_link_kinds()` (file, note, table, list), `ws_share_link_days_clean()` (1, 7, 30; nothing given is 7, anything else 0), `ws_share_link_expiry()`, `ws_share_link_state()` (revoked, then expired, then closed, else open), `ws_share_link_item_in()`, `ws_share_link_maker()`, `ws_share_link_made_by()`.
-- Closed: channel gone or archived (a discussion's channel too), message gone or deleted, before the clear floor (`ws_message_in_past()`), or the item gone (a file: the message's `file_id`, with its `files` row; a note, a table, a checklist: `share-links-table-list.md`, `share-links.md`).
+- Closed: channel gone, archived or no longer an agent channel (a discussion's channel too, `ws_share_link_channel_closed()`), message gone or deleted, before the clear floor (`ws_message_in_past()`), or the item gone (a file: the message's `file_id`, with its `files` row; a note, a table, a checklist: `share-links-table-list.md`, `share-links.md`).
 - `ws_share_link_make_check()` is shared by the API and its dry run (the panel in SL3): an agent channel or a discussion of one, `ws_can_post_channel()`, an application key needs an allowed `ws_channel_agents` row of an app agent, the kind, the item, the days, one open link an item (refused with its end), 200 open a channel.
 - `ws_share_link_find($token)` gives the row with its state for `workspace_share.php`.
 - `ws_share_links_sweep()` in `workspace_recurring_job.php`: rows taken back or expired more than 30 days ago, and rows of a channel that is gone.
