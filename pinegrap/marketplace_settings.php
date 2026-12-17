@@ -1925,6 +1925,14 @@ function mp_settings_pr_rule_row($index, $rule, $categories, $brands, $error = '
 
 	$options = '<option value="">' . h(lang('Choose a category or brand')) . '</option>';
 
+	// A rule whose category was removed shows as such, so the line is not
+	// read as an empty one; the save asks for it to be removed.
+	if ((strpos($scope, 'c:') === 0) && !isset($categories[(int) substr($scope, 2)])) {
+
+		$options .= '<option value="' . h($scope) . '" selected>' . h(lang('Removed category')) . '</option>';
+
+	}
+
 	if ($categories) {
 
 		$options .= '<optgroup label="' . h(lang('Categories')) . '">';
