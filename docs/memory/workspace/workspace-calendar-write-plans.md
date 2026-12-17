@@ -14,7 +14,7 @@ description: A person's own plans written one way to their Google or Outlook cal
 - Tasks off and plans on is a valid entry (`calendar_id` ''): `ws_calsync_tasks_on()` tells the tasks part. "Stop writing" of the tasks card keeps the plans part (`ws_calsync_stop_tasks()`).
 
 ## Which plans are written?
-- Owner (2026-11-14): the person's own (`user_id` = the person, whatever their visibility), read by `ws_personal_plans_between()` and passed again through `ws_personal_plan_can_see()` in `ws_calsync_plan_items()` (pure, tested). A plan someone else shared with the person is never written.
+- Owner (2026-11-14): the person's own (`user_id` = the person, whatever their visibility), read by `ws_personal_plans_between()` with `$own` (own rows alone: others' plans never fill its 1000-row cap) and passed again through `ws_personal_plan_can_see()` in `ws_calsync_plan_items()` (pure, tested). A plan someone else shared with the person is never written.
 - Items go into the writer only, uid `ws-plan-<id>`; never into `ws_calendar_feed_task_items()` or `workspace_ical.php`, the outgoing iCal subscription (a test holds it).
 
 ## What does an event carry?
@@ -30,6 +30,6 @@ description: A person's own plans written one way to their Google or Outlook cal
 - `ws_calsync_sync()`: the tasks part as before (read back, moves, writes), then `ws_calsync_sync_plans()` with the calls the tasks left of `WS_CALSYNC_WRITES_MAX`; `left` adds both. A deleted plans calendar: `workspace-calendar-write-job.md`.
 
 ## Where do repeating plans fit?
-- `ws_calsync_plan_times()` writes a repeating plan (PC11a, #9565) one event per time in the writer's window, skipped days left out, uid `ws-plan-<id>-<Ymd>` (its `key`); the writer reads plan rows (`ws_personal_plans_between(..., false)`).
+- `ws_calsync_plan_times()` writes a repeating plan (PC11a, #9565) one event per time in the writer's window, skipped days left out, uid `ws-plan-<id>-<Ymd>` (its `key`); the writer reads plan rows (`ws_personal_plans_between(..., false, true)`).
 
 Related: `workspace-calendar-write.md`, `workspace-personal-plans.md`. Test: `tests/workspace_calendar_sync_plans_test.php`.
