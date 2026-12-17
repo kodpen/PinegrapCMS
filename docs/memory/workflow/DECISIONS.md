@@ -2151,6 +2151,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/calls-call-back.md: Call back and Call again on a missed or declined Workspace call (CLC2), the line tied to its call by ws_refs, Voice call and Video call on a person's card, People and the Direct messages list
 - workspace/calls-caller-side.md: The caller's side of a Workspace call of two (CLC1): ringback, "Calling {name}…", the away line, a sentence for each ending, busy in another call, the ring held in quiet hours
 - workspace/calls-choices.md: Workspace calls remember the chosen microphone, camera and speaker and the mute and camera state in the browser (CN1, #11384): the key, the fallback, the Speaker or headphones select
+- workspace/calls-failures.md: Call failures and a phone (CLC5): a video call joined with the voice, the microphone's Try again dialog, an unplugged microphone, wake lock, Tap to hear, a pair that cannot connect
 - workspace/calls-group-ring.md: A group's Workspace call (CRE3): the `call` line each member gets when it starts, its words started/ended, read on join or opening the channel; the silent card with Join on every screen
 - workspace/calls-leave-page.md: Leaving the Workspace during a call (CN3, #11386): links that leave the page open in a new tab, a reload or a close asks first
 - workspace/calls-notification.md: A Workspace call's notification (CRE1): the `call` inbox line for the person a call rings, sent to their devices at once, its words while it rings and once missed, read on Accept or Decline

@@ -157,6 +157,7 @@
 - calls-caller-side.md: The caller's side of a Workspace call of two (CLC1): ringback, "Calling {name}…", the away line, a sentence for each ending, busy in another call, the ring held in quiet hours [decision: here]
 - calls-choices.md: Workspace calls remember the chosen microphone, camera and speaker and the mute and camera state in the browser (CN1, #11384): the key, the fallback, the Speaker or headphones select [decision: here]
 - calls-endurance.md: Workspace calls on a phone and a changing network (CL8, #11156): call buttons at phone width, window places, ICE restart, a vanished member out after 90 s, Join here
+- calls-failures.md: Call failures and a phone (CLC5): a video call joined with the voice, the microphone's Try again dialog, an unplugged microphone, wake lock, Tap to hear, a pair that cannot connect [decision: here]
 - calls-group-ring.md: A group's Workspace call (CRE3): the `call` line each member gets when it starts, its words started/ended, read on join or opening the channel; the silent card with Join on every screen [decision: here]
 - calls-group.md: A group's Workspace call (CL3): no ring in a group, the head's Join button (n/4, full), the mesh grid of four, the speaking mark, five minutes alone
 - calls-guest.md: A guest in a Workspace call (CL5): the guest page's bar with Join (no start), the call window on the guest page, call_sync, a guest room's call on the staff's side (no ring, no decline)
