@@ -21,6 +21,7 @@ description: New dashboard My goals card: twelve goals, its spans day to year, t
 
 ## How are goals moved?
 - By the grip (shown on hover, focus or touch, in the corner opposite Remove) or the arrow keys on it, Left/Up earlier, Right/Down later, read out as "Position {position} of {total}"; on the card only among the shown rings, in the drawer among all.
+- Remove takes the goal out of the list's numbering at once (`goalLeaves()`, `pgDash.goalsRenumbered()`, `tests/dashboard_goals_js_test.php`), so a second Remove or a move before the save answers takes the right goal; a refused Remove draws the card again.
 - Each move saves the whole list; saves run one at a time, and a refused one puts back the list before it. The card edits the drawn goals only: a goal on a metric the person can no longer count leaves with the first save, as any goal save drops it.
 
 Related: docs/memory/ui/dashboard-v2-goal-drawer.md, docs/memory/ui/dashboard-v2-goal-metrics.md, docs/memory/ui/dashboard-v2-personal-cards.md, docs/memory/plans/dashboard-goals.md

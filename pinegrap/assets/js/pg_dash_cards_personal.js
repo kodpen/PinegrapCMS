@@ -499,6 +499,42 @@
         };
     }
 
+    // The drawn numbers after the goal numbered `index` left its list: it
+    // takes none (null) and the later ones move up one. Pure.
+    pgDash.goalsRenumbered = function (numbers, index) {
+        return numbers.map(function (at) {
+            return (at === index) ? null : ((at > index) ? at - 1 : at);
+        });
+    };
+
+    // Takes a removed goal out of its list's numbering at once, so a second
+    // Remove or a move made before its save answers reads the list it made.
+    function goalLeaves(item, index) {
+        var nodes = Array.prototype.slice.call(item.parentNode.querySelectorAll(":scope > [data-goal]"));
+        var numbers = pgDash.goalsRenumbered(nodes.map(function (node) {
+            return parseInt(node.getAttribute("data-goal"), 10);
+        }), index);
+        nodes.forEach(function (node, i) {
+            if (numbers[i] === null) {
+                node.removeAttribute("data-goal");
+            } else {
+                node.setAttribute("data-goal", String(numbers[i]));
+            }
+        });
+        item.hidden = true;
+    }
+
+    // The card drawn again from the stored goals, through the list's drawer
+    // when it is open (closing it draws the card).
+    function goalsRedraw(entry) {
+        var all = document.getElementById("pg_dash_goals_all");
+        if (all) {
+            pgUI.drawer.hide(all);
+        } else {
+            pgDash.reload(entry);
+        }
+    }
+
     // One goal: its ring over its name, figure and toned state; with the
     // grip and Remove when the dashboard is not locked.
     function goalItem(goal, data, state, className) {
@@ -538,13 +574,16 @@
         remove.appendChild(icon("bi-x-lg"));
         remove.addEventListener("click", function () {
             var index = parseInt(item.getAttribute("data-goal"), 10);
-            remove.disabled = true;
-            state.write(state.stored.filter(function (_goal, i) {
+            var next = state.stored.filter(function (_goal, i) {
                 return i !== index;
-            }), function () {
-                state.removed(item, index);
+            });
+            remove.disabled = true;
+            goalLeaves(item, index);
+            state.write(next, function () {
+                state.removed(item);
             }, function () {
-                remove.disabled = false;
+                // The list is put back as stored; the drawn one follows.
+                goalsRedraw(state.entry);
             });
         });
         item.appendChild(remove);
@@ -738,14 +777,9 @@
             hintId: state.hintId + "_all",
             entry: entry,
             write: state.write,
-            removed: function (item, index) {
+            // Out of the numbering since Remove was pressed (goalLeaves()).
+            removed: function (item) {
                 item.remove();
-                list.querySelectorAll(":scope > [data-goal]").forEach(function (node) {
-                    var at = parseInt(node.getAttribute("data-goal"), 10);
-                    if (at > index) {
-                        node.setAttribute("data-goal", String(at - 1));
-                    }
-                });
             },
             get stored() {
                 return state.stored;

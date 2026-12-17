@@ -230,6 +230,28 @@ function pg_dashboard_v2_goals_clean($goals, $metrics, $known = null)
 }
 
 /**
+ * The stored goals the card draws, in their order and numbered from 0 as
+ * the card's script numbers them: a goal on a metric the person can no
+ * longer count stays stored but is not drawn, so it takes no number. Pure.
+ *
+ * @param array    $goals   cleaned goals, as stored
+ * @param string[] $allowed the metric keys the person may count
+ * @return array list of goals
+ */
+function pg_dashboard_v2_goals_drawn($goals, $allowed)
+{
+    $out = array();
+
+    foreach ($goals as $goal) {
+        if (in_array($goal['metric'] ?? '', $allowed, true)) {
+            $out[] = $goal;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The records a pin may open, as the panel's search names them: the screen
  * that edits one and its icon.
  *
@@ -581,6 +603,28 @@ function pg_dashboard_v2_goals_told($goals, $marks)
     }
 
     return $changed ? $goals : null;
+}
+
+/**
+ * The stored goals as the card is sent them: with the spans the bell told
+ * on this read marked, once the marks were written. The card saves its list
+ * back on a move, a delete or an edit, so a list sent without the mark
+ * would drop it and the bell would tell the same span again. Pure.
+ *
+ * @param array $goals   cleaned goals, as stored before the read
+ * @param array $marks   index => array(goal, start)
+ * @param bool  $written whether pg_dashboard_v2_goals_told_write() wrote them
+ * @return array
+ */
+function pg_dashboard_v2_goals_sent($goals, $marks, $written)
+{
+    if (!$marks || !$written) {
+        return $goals;
+    }
+
+    $marked = pg_dashboard_v2_goals_told($goals, $marks);
+
+    return ($marked === null) ? $goals : $marked;
 }
 
 /**

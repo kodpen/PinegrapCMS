@@ -337,3 +337,31 @@ function test_dashboard_v2_goal_span_name()
 	pg_assert_same('2026 4. çeyrek', pg_dashboard_v2_goal_span_name('quarter', mktime(0, 0, 0, 10, 1, 2026), $words));
 	pg_assert_same('2026', pg_dashboard_v2_goal_span_name('year', mktime(0, 0, 0, 1, 1, 2026), $words));
 }
+
+// The card's script numbers the goals it draws from 0, so a goal on a metric
+// the person can no longer count, left out of the card, shifts every later
+// number: the drawer's history finds its goal among the drawn ones.
+function test_dashboard_v2_goals_drawn()
+{
+	$hidden = array('name' => 'Revenue', 'metric' => 'revenue', 'target' => 900, 'span' => 'month');
+	$visits = array('name' => 'Visits', 'metric' => 'visits', 'target' => 10, 'span' => 'month');
+	$forms = array('name' => 'Forms', 'metric' => 'forms', 'target' => 3, 'span' => 'week');
+	$drawn = pg_dashboard_v2_goals_drawn(array($hidden, $visits, $forms), array('visits', 'forms'));
+	pg_assert_same(array($visits, $forms), $drawn, 'numbered as the card draws them');
+	pg_assert_same(array(), pg_dashboard_v2_goals_drawn(array($hidden), array('visits')));
+}
+
+// The goals the card is sent carry the bell's mark written on this read:
+// the card saves its list back on a move or a delete, and a list without
+// the mark would have the bell tell the same span again.
+function test_dashboard_v2_goals_sent()
+{
+	$goal = array('name' => 'Visits', 'metric' => 'visits', 'target' => 10, 'span' => 'month');
+	$other = array('name' => 'Forms', 'metric' => 'forms', 'target' => 3, 'span' => 'week');
+	$marks = array(1 => array($goal, 2000));
+	$sent = pg_dashboard_v2_goals_sent(array($other, $goal), $marks, true);
+	pg_assert_same(2000, $sent[1]['told'], 'the mark written now');
+	pg_assert_false(isset($sent[0]['told']));
+	pg_assert_same(array($other, $goal), pg_dashboard_v2_goals_sent(array($other, $goal), $marks, false), 'a mark not written is not sent');
+	pg_assert_same(array($goal), pg_dashboard_v2_goals_sent(array($goal), array(), true), 'nothing told');
+}
