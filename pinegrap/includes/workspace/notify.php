@@ -179,8 +179,7 @@ function ws_quiet_hours_delay($user_id, $now = null)
     }
 
     $zone = (string) db_value("SELECT timezone FROM user WHERE user_id = '" . $user_id . "'");
-    $zone = (($zone !== '') && function_exists('pg_timezone_canonical')) ? (string) pg_timezone_canonical($zone) : $zone;
-    $zone = in_array($zone, DateTimeZone::listIdentifiers(), true) ? $zone : (string) date_default_timezone_get();
+    $zone = pg_timezone_person($zone, (string) date_default_timezone_get());
     $capacity = ws_capacity($user_id);
 
     return pg_quiet_hours_left($setting, $zone, (int) $capacity['workdays'], ($now === null) ? time() : (int) $now);
