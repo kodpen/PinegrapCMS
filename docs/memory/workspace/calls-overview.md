@@ -5,8 +5,8 @@ description: Start here for Workspace voice and video calls (CL1-CL8, then CN1-C
 
 ## What are Workspace calls?
 - Voice and video calls in the Workspace, browser to browser (WebRTC, a mesh of every pair), between two people, a channel's members (four at most) and a guest in its room; screen sharing, several members at once. Owner (2026-11-20): asked in agent channel message 9832, scope poll 157 ("Aşamalı"), tables poll 158 (`workflow/decisions-made-workspace-40.md`, `workflow/decisions-made-schema-29.md`).
-- Owner (2026-11-24): the second round (agent channel message 12760) asked for remembered devices, a call that survives a click on an order, several shares, a window that grows, the usual features of a modern call and background removal (`workflow/decisions-made-workspace-50.md`).
-- About one participant in ten needs a relay (TURN) the site's owner enters; a larger meeting would be an outside meeting service in a plan of its own.
+- Owner (2026-11-24): the second round (agent channel message 12760): remembered devices, a call that survives a click on an order, several shares, a growing window, a modern call's usual features, background removal (`workflow/decisions-made-workspace-50.md`).
+- About one participant in ten needs a relay (TURN) the site's owner enters.
 
 ## Which rules does every change keep?
 - No library, no CDN, no outside service but the STUN and TURN addresses of the Calls card, and the background effects' pinned files, which the server fetches once when their switch is turned on (`calls-background.md`). No recording, no transcript, nothing of the media stored. No schema beyond the CL1 tables: new marks are signal kinds (`calls-share.md`, `calls-hand.md`).
@@ -30,11 +30,12 @@ description: Start here for Workspace voice and video calls (CL1-CL8, then CN1-C
 - The channel's call lines: `calls-lines.md` (CL7, #11125).
 - Phone, ICE restart, a closed tab, a second window: `calls-endurance.md` (CL8, #11156).
 - Remembered microphone, camera, speaker, mute; the Speaker or headphones select: `calls-choices.md` (CN1, #11384).
-- Make larger / smaller, Full screen, a pinned tile, Hide my picture: `calls-window.md` (CN2, #11415).
+- Larger / smaller, Full screen, a pin, Hide my picture: `calls-window.md` (CN2, #11415).
 - Links open in a new tab during a call, a reload asks first: `calls-leave-page.md` (CN3, #11386).
 - Pop out (Document Picture-in-Picture): `calls-popout.md` (CN5, #11455).
 - Raise hand, the weak-connection mark, "You are muted": `calls-hand.md` (CN6, #11385).
 - The caller's ringback and endings, busy, quiet hours: `calls-caller-side.md` (CLC1).
 - Call back and Call again, calls from a person: `calls-call-back.md` (CLC2).
 - Muted and camera marks, a voice call's camera: `calls-marks.md`.
+- Device failures, wake lock, Tap to hear, unmade pairs: `calls-failures.md`.
 - Blur background, Remove background, the Background effects switch: `calls-background.md` (CN7, #11412).

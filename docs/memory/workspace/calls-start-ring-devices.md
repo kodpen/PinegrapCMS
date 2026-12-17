@@ -22,5 +22,6 @@ description: Calls (#15822): who may not write joins but never starts, no ring o
 - Never the browser's own message. `deviceErrorKey()`: refused (`NotAllowedError`, `SecurityError`) "Microphone or camera permission was denied.".
 - Not found (`NotFoundError`, `OverconstrainedError`) named by `missingDevice()` from `enumerateDevices()`: "No microphone was found.", "No camera was found." (a video call) or "The microphone or camera was not found.".
 - Busy (`NotReadableError`, `AbortError`) "The microphone or camera is in use by another program."; anything else "The microphone or camera could not be started.".
+- What each key then does (a video call joined with the voice, the microphone's dialog with Try again, a toast): `deviceOutcome()`, `calls-failures.md`.
 - After the devices were given, a server refusal shows the server's own (translated) words; a request lost on the network reads "The connection was lost.".
 - Tests: `tests/workspace_calls_faults_test.php`.

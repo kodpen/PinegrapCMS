@@ -1458,6 +1458,62 @@ div.pg-guest-poll-option {
   color: var(--pg-fg-3);
 }
 
+/* "Tap to hear" over the tiles while the browser holds the others' sound
+   back (a phone, a tab not yet touched). */
+.ws-call-hear {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+}
+.ws-call-hear[hidden],
+.ws-call-hint[hidden] {
+  display: none;
+}
+/* The call's own dialog (a refused or missing microphone, a connection
+   that could not be made): the confirm card of the Design examples over
+   the page's scrim, above the call window. */
+.ws-call-ask-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 1090;
+  display: grid;
+  place-items: center;
+  padding: var(--ws-space-3);
+  background: var(--pg-scrim);
+}
+.ws-call-ask {
+  width: min(470px, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+}
+/* The guest page has no panel sheet: the card's parts drawn here. */
+.ws-call-ask.pg-card {
+  border: 1px solid var(--pg-border-color-translucent);
+  border-radius: .75rem;
+  background: var(--pg-bg-body);
+  box-shadow: var(--pg-shadow-lg);
+}
+.ws-call-ask .pg-icon-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  color: var(--pg-tone-rose);
+  background: color-mix(in srgb, var(--pg-tone-rose) 14%, transparent);
+}
+.ws-call-ask .pg-title-section {
+  margin: 0;
+  font-weight: var(--pg-weight-strong);
+}
+.ws-call-ask .pg-card-sub {
+  margin: 2px 0 0;
+  color: var(--pg-fg-2);
+}
+
 /* Another member's shared screen: the stage, as on the staff's screen. */
 .ws-call-body {
   position: relative;

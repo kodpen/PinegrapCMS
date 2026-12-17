@@ -1231,7 +1231,9 @@ function ws_screen_config($viewer, $mode, $extra = array())
         'poll'         => array('active' => 4),
         // Calls from the channel's head (workspace_calls.js): the public
         // route the browsers ask for, null while the database has no calls.
-        'calls'        => ws_calls_on() ? array('ice' => ws_call_ice_servers(), 'ring' => WS_CALL_RING, 'max' => WS_CALL_MAX_MEMBERS, 'background' => ws_call_background_config(ws_calls_settings())) : null,
+        // relay: the Calls card's address, for who may open it, named when
+        // a pair cannot connect.
+        'calls'        => ws_calls_on() ? array('ice' => ws_call_ice_servers(), 'ring' => WS_CALL_RING, 'max' => WS_CALL_MAX_MEMBERS, 'background' => ws_call_background_config(ws_calls_settings()), 'relay' => ws_calls_settings_allowed($viewer) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('workspace_channels', 'pgset-ws-calls') : '') : null,
         'open_channel' => 0,
         // Direct messages are on (direct.php): a person's Message opens
         // theirs, and the list's "+" offers a new one.

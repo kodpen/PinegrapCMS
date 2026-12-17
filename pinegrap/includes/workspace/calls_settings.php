@@ -314,6 +314,7 @@ function ws_calls_settings_card_html($settings, $admin, $api_url)
                             ' . (($admin && $settings['secret_set']) ? '<label class="pg-text-2" for="ws_calls_turn_secret_clear"><input class="pg-checkbox" type="checkbox" name="ws_calls_turn_secret_clear" value="1" id="ws_calls_turn_secret_clear"> <span>' . h(lang('Remove the stored secret')) . '</span></label>' : '') . '
                         </div>
                     </div>
+                    <div class="pg-field-help mb-5" data-ws-calls-no-relay' . (empty($settings['turn_url']) ? '' : ' hidden') . '>' . h(lang('No relay is entered. About one pair of people in ten cannot connect directly, as one of the two networks blocks it: their calls need a relay.')) . '</div>
                     ' . ($admin ? '' : '<div class="pg-field-help mb-5">' . h(lang('Only an administrator can change the relay.')) . '</div>') . '
                     <div class="d-flex flex-wrap align-items-center gap-3">
                         <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-calls-test>' . h(lang('Test the connection')) . '</button>
@@ -394,6 +395,17 @@ function ws_calls_settings_script()
 
                 if (more) {
                     more.hidden = !box.checked;
+                }
+            });
+
+            // The line that no relay is entered goes once one is typed.
+            document.addEventListener(\'input\', function (event) {
+                var box = event.target;
+                var card = (box.name === \'ws_calls_turn_url\') ? box.closest(\'[data-ws-calls-card]\') : null;
+                var line = card ? card.querySelector(\'[data-ws-calls-no-relay]\') : null;
+
+                if (line) {
+                    line.hidden = box.value.trim() !== \'\';
                 }
             });
 

@@ -100,6 +100,10 @@
     // this call (milliseconds).
     var CALLED_HINT_HOLD = 10000;
 
+    // How long "Your microphone was disconnected." stays once another
+    // microphone took its place (milliseconds).
+    var MIC_LOST_HOLD = 8000;
+
     // The one call of this screen and the Workspace's helpers.
     var call = null;
     var hooks = null;
@@ -267,11 +271,21 @@
     }
 
     // The window's quiet line: a call missed while in this one (busy), for
-    // a while; else, while a call of two rings, that the person is not at
-    // the Workspace now.
+    // a while; one's microphone unplugged, until another one is taken (and
+    // a while after); a group's connection that could not be made; else,
+    // while a call of two rings, that the person is not at the Workspace
+    // now.
     function hintKey(state) {
         if (state.calledUntil > state.now) {
             return 'call_called_you';
+        }
+
+        if ((state.micLostUntil || 0) > state.now) {
+            return 'call_mic_lost';
+        }
+
+        if (state.unmade) {
+            return 'call_unmade';
         }
 
         return (state.ringing && state.away) ? 'call_away' : '';
@@ -456,6 +470,77 @@
         }
 
         return 'call_no_device';
+    }
+
+    // What a failed ask of the devices leads to (devicesGet()), from its
+    // deviceErrorKey() and, for a device not found, missingDevice(): a
+    // video call whose camera is missing or refused joins with the voice
+    // alone (voice, with its sentence), tried once; a refused or missing
+    // microphone opens the dialog that asks again (ask: denied or
+    // missing); anything else is a toast with its sentence.
+    function deviceOutcome(kind, key, missing, voiceTried) {
+        if (key === 'call_no_device') {
+            key = missing || key;
+        }
+
+        if ((kind === 'video') && !voiceTried) {
+            if (key === 'call_denied') {
+                return { action: 'voice', key: 'call_voice_camera_denied' };
+            }
+
+            if (key === 'call_no_camera') {
+                return { action: 'voice', key: 'call_voice_no_camera' };
+            }
+        }
+
+        if (key === 'call_denied') {
+            return { action: 'ask', key: 'denied' };
+        }
+
+        if (key === 'call_no_microphone') {
+            return { action: 'ask', key: 'missing' };
+        }
+
+        return { action: 'toast', key: key };
+    }
+
+    // The microphone dialog's words (askDraw()): refused, it says where the
+    // browser allows it again; missing, to plug one in.
+    function micAskWords(which) {
+        return (which === 'denied')
+            ? { title: 'call_mic_denied', text: 'call_mic_denied_how' }
+            : { title: 'call_no_microphone', text: 'call_mic_missing_how' };
+    }
+
+    // One connection of the call: unmade, never connected LOST_AFTER after
+    // it began (one of the two networks blocks a direct connection); lost,
+    // broken for longer than LOST_AFTER after it was made; '' it holds or
+    // may still come.
+    function pairState(since, madeAt, lostAt, now) {
+        if (!madeAt) {
+            return ((now - since) > LOST_AFTER) ? 'unmade' : '';
+        }
+
+        return (lostAt && ((now - lostAt) > LOST_AFTER)) ? 'lost' : '';
+    }
+
+    // What the connections' states say of the call: every one gone, it
+    // ends, with the sentence of a connection that could not be made when
+    // one of them never was (call_unmade), else call_lost; '' it goes on.
+    function pairsOutcome(states) {
+        var gone = (states || []).filter(function (state) { return (state === 'unmade') || (state === 'lost'); });
+
+        if (!gone.length || (gone.length !== states.length)) {
+            return '';
+        }
+
+        return (gone.indexOf('unmade') >= 0) ? 'call_unmade' : 'call_lost';
+    }
+
+    // Was a member's sound held back by the browser until the person
+    // touches the page (play()'s rejection)? Then "Tap to hear" shows.
+    function soundHeldBack(error) {
+        return !!error && (error.name === 'NotAllowedError');
     }
 
     // A call's length: m:ss, or h:mm:ss past an hour.
@@ -970,8 +1055,20 @@
 
         var mine = call;
 
-        navigator.mediaDevices.getUserMedia(mediaAsk(kind, mine.devices, true)).then(function (stream) {
+        devicesGet(kind, mine.devices).then(function (got) {
+            var stream = got.stream;
+
             mine.stream = stream;
+            micWatch(mine, stream.getAudioTracks()[0]);
+
+            // A video call without a camera (missing or refused) is joined
+            // with the voice: the camera's mark says so to the others.
+            if (got.voice) {
+                mine.voiceOnly = true;
+                mine.cameraOff = true;
+                h().toast(t(got.voice));
+            }
+
             // Silent from the first moment when the last call ended muted.
             stream.getAudioTracks().forEach(function (track) { track.enabled = !chosen.muted; });
             stream.getVideoTracks().forEach(function (track) { track.enabled = !chosen.cameraOff; });
@@ -1005,15 +1102,16 @@
                 mute(true);
             }
 
-            if (chosen.cameraOff && (mine.kind === 'video')) {
+            if ((chosen.cameraOff || mine.voiceOnly) && (mine.kind === 'video')) {
                 camera(true);
             }
 
             // The background effect of the last call, where it can run here.
-            if (chosen.background && (mine.kind === 'video')) {
+            if (chosen.background && (mine.kind === 'video') && !mine.voiceOnly) {
                 backgroundSet(mine, chosen.background, true);
             }
 
+            wakeHold(mine);
             look();
             // The keep-alive renews a share, a raised hand, the muted
             // microphone and the camera's mark too.
@@ -1034,18 +1132,65 @@
                 return;
             }
 
-            var key = deviceErrorKey(error);
+            var outcome = (error && error.device) || deviceOutcome(kind, deviceErrorKey(error), '', true);
 
-            if ((key !== 'call_no_device') || !navigator.mediaDevices.enumerateDevices) {
-                h().toast(t(key), 'danger');
+            // A refused or missing microphone: the dialog says which and
+            // asks again.
+            if (outcome.action === 'ask') {
+                var words = micAskWords(outcome.key);
+
+                askDraw({ title: t(words.title), text: t(words.text), again: function () {
+                    begin(channelId, kind, callId, name, group, again);
+                } });
                 return;
             }
 
-            navigator.mediaDevices.enumerateDevices().then(function (devices) {
-                h().toast(t(missingDevice(kind, devices)), 'danger');
-            }, function () {
-                h().toast(t(key), 'danger');
+            h().toast(t(outcome.key), 'danger');
+        });
+    }
+
+    // Asks the browser for the call's devices: { stream, voice } where
+    // voice names the sentence of a video call joined without its camera
+    // (deviceOutcome()). A failure that ends the ask is rejected with its
+    // outcome as the error's device.
+    function devicesGet(kind, devices) {
+        var asked = function (askKind, voiceTried) {
+            return navigator.mediaDevices.getUserMedia(mediaAsk(askKind, devices, true)).then(function (stream) {
+                return { stream: stream, voice: '' };
+            }, function (error) {
+                var key = deviceErrorKey(error);
+
+                return missingOf(askKind, key).then(function (missing) {
+                    var outcome = deviceOutcome(kind, key, missing, voiceTried);
+
+                    if (outcome.action === 'voice') {
+                        return asked('voice', true).then(function (got) {
+                            return { stream: got.stream, voice: outcome.key };
+                        });
+                    }
+
+                    var failed = new Error(outcome.key);
+
+                    failed.device = outcome;
+                    throw failed;
+                });
             });
+        };
+
+        return asked(kind, false);
+    }
+
+    // Which device a "not found" missed, from the browser's list of them
+    // (missingDevice()); '' for any other failure or no list.
+    function missingOf(kind, key) {
+        if ((key !== 'call_no_device') || !navigator.mediaDevices.enumerateDevices) {
+            return Promise.resolve('');
+        }
+
+        return navigator.mediaDevices.enumerateDevices().then(function (list) {
+            return missingDevice(kind, list);
+        }, function () {
+            return '';
         });
     }
 
@@ -1158,7 +1303,7 @@
 
     function peer(mine, id, offer) {
         var pc = new RTCPeerConnection({ iceServers: mine.ice || hooks.ice || [] });
-        var held = { id: id, pc: pc, queue: [], lostAt: 0, restartAt: 0, offerer: !!offer, tile: tile(mine, id) };
+        var held = { id: id, pc: pc, queue: [], since: Date.now(), madeAt: 0, lostAt: 0, restartAt: 0, offerer: !!offer, tile: tile(mine, id) };
 
         mine.peers[id] = held;
         // A voice call's camera, once on, rides its own line (below).
@@ -1175,6 +1320,10 @@
             if (mine.kind !== 'video') {
                 held.cam = pc.addTransceiver('video', { direction: 'sendrecv', streams: [mine.stream] });
                 cameraOn(held, mine.camTrack);
+            } else if (mine.voiceOnly) {
+                // A video call joined without a camera keeps the camera's
+                // line in its place, so the screen's stays the second.
+                held.cam = pc.addTransceiver('video', { direction: 'recvonly' });
             }
 
             held.slot = pc.addTransceiver('video', { direction: 'sendrecv' });
@@ -1221,6 +1370,7 @@
 
                 held.tile.video.srcObject = stream;
                 listen(mine, held.tile, stream);
+                soundPlay(mine, held.tile.video);
             }
         };
 
@@ -1229,6 +1379,7 @@
 
             if (state === 'connected') {
                 held.lostAt = 0;
+                held.madeAt = held.madeAt || Date.now();
                 mine.connectedAt = mine.connectedAt || Date.now();
             } else if ((state === 'failed') || (state === 'disconnected')) {
                 held.lostAt = held.lostAt || Date.now();
@@ -1897,6 +2048,12 @@
         mine.hint.setAttribute('role', 'status');
         win.appendChild(mine.hint);
 
+        if (hooks.relay) {
+            mine.relay = relayDraw('pg-text-meta ws-call-hint');
+            mine.relay.hidden = true;
+            win.appendChild(mine.relay);
+        }
+
         // The grid: one tile a member, one's own first (its picture never
         // plays its own sound back).
         var body = el('div', 'ws-call-body');
@@ -1905,6 +2062,12 @@
         mine.grid = el('div', 'ws-call-stage');
         mine.grid.setAttribute('role', 'list');
         body.appendChild(mine.grid);
+
+        // Over the tiles while the browser holds the others' sound back.
+        mine.hearButton = makeButton('pg-button pg-button-fill ws-call-hear', t('call_tap_to_hear'), 'bi-volume-up');
+        mine.hearButton.hidden = true;
+        mine.hearButton.addEventListener('click', function () { soundStart(mine); });
+        body.appendChild(mine.hearButton);
         win.appendChild(body);
         mine.selfTile = tile(mine, 0);
         mine.selfTile.video.muted = true;
@@ -1926,7 +2089,12 @@
         });
         tools.appendChild(mine.muteButton);
 
-        if (mine.kind === 'video') {
+        if ((mine.kind === 'video') && mine.voiceOnly) {
+            // Joined without a camera: the button says why it is off.
+            mine.cameraButton = makeButton('pg-icon-button', '', 'bi-camera-video-off', t('call_camera_none'));
+            mine.cameraButton.disabled = true;
+            tools.appendChild(mine.cameraButton);
+        } else if (mine.kind === 'video') {
             mine.cameraButton = makeButton('pg-icon-button', '', 'bi-camera-video', t('call_camera_off'));
             mine.cameraButton.addEventListener('click', function () {
                 camera(!mine.cameraOff);
@@ -2333,24 +2501,26 @@
 
         restartAll(mine, false);
 
-        var lost = ids.filter(function (id) {
+        var now = Date.now();
+        var states = ids.map(function (id) {
             var held = mine.peers[id];
 
-            return held.lostAt && ((Date.now() - held.lostAt) > LOST_AFTER);
+            return pairState(held.since, held.madeAt, held.lostAt, now);
         });
+        var gone = pairsOutcome(states);
 
-        // Every connection broken: the call is lost here. One of a group's
-        // broken: its tile says so while the others go on.
-        if (ids.length && (lost.length === ids.length)) {
-            hangUp('call_lost');
+        // Every connection broken or never made: the call ends here. One
+        // of a group's: its tile says so while the others go on.
+        if (gone) {
+            hangUp(gone);
             return;
         }
 
-        ids.forEach(function (id) {
+        ids.forEach(function (id, index) {
             var held = mine.peers[id];
 
             if (held.tile) {
-                held.tile.node.classList.toggle('is-lost', lost.indexOf(id) >= 0);
+                held.tile.node.classList.toggle('is-lost', states[index] !== '');
             }
         });
 
@@ -2377,10 +2547,15 @@
             window.PGCallRing.ringback(ringing);
         }
 
-        var hint = hintKey({ ringing: ringing, away: !!mine.away, calledUntil: mine.calledUntil || 0, now: Date.now() });
+        var hint = hintKey({ ringing: ringing, away: !!mine.away, calledUntil: mine.calledUntil || 0, micLostUntil: mine.micLostUntil || 0, unmade: states.indexOf('unmade') >= 0, now: now });
 
         mine.hint.hidden = !hint;
         mine.hint.textContent = hint ? t(hint, (hint === 'call_called_you') ? mine.calledName : mine.name) : '';
+
+        // Who may open the Calls card reads where a relay is entered.
+        if (mine.relay) {
+            mine.relay.hidden = hint !== 'call_unmade';
+        }
         mine.node.classList.toggle('is-connected', connected);
     }
 
@@ -2423,8 +2598,11 @@
         if (mine.rawVideo) {
             mine.rawVideo.enabled = !off;
         }
-        mine.cameraButton.setAttribute('aria-pressed', off ? 'true' : 'false');
-        iconSwap(mine.cameraButton, off ? 'bi-camera-video-off' : 'bi-camera-video', t(off ? 'call_camera_on' : 'call_camera_off'));
+        if (!mine.voiceOnly) {
+            mine.cameraButton.setAttribute('aria-pressed', off ? 'true' : 'false');
+            iconSwap(mine.cameraButton, off ? 'bi-camera-video-off' : 'bi-camera-video', t(off ? 'call_camera_on' : 'call_camera_off'));
+        }
+
         mine.node.classList.toggle('is-camera-off', off);
         mine.selfTile.node.classList.toggle('is-camera-off', off);
         send(0, off ? 'camoff' : 'camon', '');
@@ -2482,8 +2660,11 @@
             done(false);
         }).catch(function (error) {
             if (call === mine) {
+                var key = deviceErrorKey(error);
+
                 mine.cameraButton.disabled = false;
-                h().toast(t(deviceErrorKey(error)), 'danger');
+                // Only the camera was asked for.
+                h().toast(t((key === 'call_no_device') ? 'call_no_camera' : key), 'danger');
             }
         });
     }
@@ -2503,7 +2684,7 @@
             h().clear(panel);
 
             [['audio', 'audioinput', 'call_microphone'], ['video', 'videoinput', 'call_camera'], ['speaker', 'audiooutput', 'call_speaker']].forEach(function (one) {
-                if ((one[0] === 'video') && (mine.kind !== 'video')) {
+                if ((one[0] === 'video') && ((mine.kind !== 'video') || mine.voiceOnly)) {
                     return;
                 }
 
@@ -2657,12 +2838,18 @@
         });
     }
 
-    function useDevice(kind, deviceId) {
+    // A microphone or camera chosen in the window; fallback: the
+    // microphone was unplugged, the browser's default takes its place and
+    // the choice stays remembered for when it is back.
+    function useDevice(kind, deviceId, fallback) {
         var mine = call;
         var ask = {};
 
-        mine.devices[kind] = deviceId;
-        ask[kind] = mediaAsk(mine.kind, mine.devices)[kind];
+        if (!fallback) {
+            mine.devices[kind] = deviceId;
+        }
+
+        ask[kind] = mediaAsk(mine.kind, fallback ? {} : mine.devices)[kind];
 
         navigator.mediaDevices.getUserMedia(ask).then(function (stream) {
             var fresh = (kind === 'audio') ? stream.getAudioTracks()[0] : stream.getVideoTracks()[0];
@@ -2708,7 +2895,12 @@
             }
 
             mine.stream.addTrack(fresh);
-            choicesSave(kind === 'audio' ? { audio: deviceId } : { video: deviceId });
+
+            if (fallback) {
+                mine.micLostUntil = Date.now() + MIC_LOST_HOLD;
+            } else {
+                choicesSave(kind === 'audio' ? { audio: deviceId } : { video: deviceId });
+            }
 
             if (effectMode) {
                 backgroundSet(mine, effectMode, true);
@@ -2716,11 +2908,197 @@
 
             // The speaking mark hears the new microphone.
             if (kind === 'audio') {
+                micWatch(mine, fresh);
                 selfListen(mine);
             }
-        }).catch(function () {
-            h().toast(t('call_denied'), 'danger');
+        }).catch(function (error) {
+            // Unplugged with no other one: the window's line stays.
+            if (!fallback && (call === mine)) {
+                h().toast(t(deviceErrorKey(error)), 'danger');
+            }
         });
+    }
+
+    // A microphone unplugged in the call (its track ends; one stopped here
+    // does not): the window says so and takes the browser's default one
+    // where there is one.
+    function micWatch(mine, track) {
+        if (!track) {
+            return;
+        }
+
+        track.addEventListener('ended', function () {
+            if ((call !== mine) || (mine.stream.getAudioTracks().indexOf(track) < 0)) {
+                return;
+            }
+
+            mine.micLostUntil = Infinity;
+            status();
+            useDevice('audio', '', true);
+        });
+    }
+
+    // Keeps a phone's screen awake while the person is in a call (the
+    // browser's wake lock), asked again when the page comes back to sight,
+    // as the browser lets it go when the page is hidden. Where the browser
+    // has none, nothing is said.
+    function wakeHold(mine) {
+        if (!navigator.wakeLock || !navigator.wakeLock.request) {
+            return;
+        }
+
+        var ask = function () {
+            if ((call !== mine) || (document.visibilityState !== 'visible') || (mine.wake && !mine.wake.released)) {
+                return;
+            }
+
+            navigator.wakeLock.request('screen').then(function (lock) {
+                if (call === mine) {
+                    mine.wake = lock;
+                } else {
+                    lock.release().catch(function () {});
+                }
+            }).catch(function () {});
+        };
+
+        mine.onSight = ask;
+        document.addEventListener('visibilitychange', ask);
+        ask();
+    }
+
+    // A member's sound started on its tile; where the browser holds it
+    // back until the person touches the page (a phone, a tab not yet
+    // clicked), "Tap to hear" shows over the tiles.
+    function soundPlay(mine, video) {
+        var played = video.play();
+
+        if (!played || !played.then) {
+            return;
+        }
+
+        played.then(function () {
+            soundHeld(mine, false);
+        }, function (error) {
+            if ((call === mine) && soundHeldBack(error)) {
+                soundHeld(mine, true);
+            }
+        });
+    }
+
+    // "Tap to hear": the tap lets every member's sound play.
+    function soundStart(mine) {
+        if (mine.audio && (mine.audio.state === 'suspended')) {
+            mine.audio.resume().catch(function () {});
+        }
+
+        Object.keys(mine.peers).forEach(function (id) {
+            var held = mine.peers[id];
+
+            if (held.tile && held.tile.video.srcObject) {
+                soundPlay(mine, held.tile.video);
+            }
+        });
+    }
+
+    function soundHeld(mine, on) {
+        if (mine.hearButton && (mine.hearButton.hidden === on)) {
+            mine.hearButton.hidden = !on;
+        }
+    }
+
+    // The line with the way to the Calls card, for who may open it: a
+    // relay lets through the calls a blocked network keeps from
+    // connecting directly.
+    function relayDraw(className) {
+        var line = h().el('p', className);
+        var link = h().el('a', '', t('call_relay_link'));
+
+        link.href = hooks.relay;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        line.appendChild(document.createTextNode(t('call_relay') + ' '));
+        line.appendChild(link);
+
+        return line;
+    }
+
+    // A small dialog of the call's own (the guest page has no Bootstrap
+    // script): a refused or missing microphone with Try again and Cancel,
+    // or a call whose connection could not be made with Close. Esc and
+    // Cancel close it; again() runs after Try again closes it.
+    function askDraw(words) {
+        var el = h().el;
+        var old = document.querySelector('.ws-call-ask-wrap');
+
+        if (old) {
+            old.remove();
+        }
+
+        var wrap = el('div', 'ws-call-ask-wrap');
+        var box = el('div', 'pg-card pg-card-sheet ws-call-ask');
+        var top = el('div', 'd-flex align-items-start gap-3 p-5 pb-0');
+        var tile = el('span', 'pg-icon-tile pg-icon-tile-lg pg-tone-rose');
+        var text = el('div', 'min-w-0');
+        var title = el('div', 'pg-title-section', words.title);
+        var foot = el('div', 'border-top p-5 d-flex flex-wrap align-items-center justify-content-end gap-3');
+        var before = document.activeElement;
+        var close = function () {
+            wrap.remove();
+            document.removeEventListener('keydown', onKey, true);
+
+            if (before && before.focus && document.contains(before)) {
+                before.focus();
+            }
+        };
+        var onKey = function (event) {
+            if (event.key === 'Escape') {
+                event.stopPropagation();
+                close();
+            }
+        };
+
+        title.id = 'ws-call-ask-title';
+        box.setAttribute('role', 'alertdialog');
+        box.setAttribute('aria-modal', 'true');
+        box.setAttribute('aria-labelledby', title.id);
+        tile.setAttribute('aria-hidden', 'true');
+        tile.appendChild(h().icon(words.again ? 'bi-mic-mute' : 'bi-wifi-off'));
+        top.appendChild(tile);
+        text.appendChild(title);
+        text.appendChild(el('p', 'pg-card-sub', words.text));
+
+        if (words.relay && hooks.relay) {
+            text.appendChild(relayDraw('pg-card-sub'));
+        }
+
+        top.appendChild(text);
+        box.appendChild(top);
+
+        var first = null;
+
+        if (words.again) {
+            var cancel = makeButton('pg-button pg-button-quiet', t('call_ask_cancel'), '');
+            var retry = makeButton('pg-button pg-button-fill', t('call_ask_again'), '');
+
+            cancel.addEventListener('click', close);
+            retry.addEventListener('click', function () {
+                close();
+                words.again();
+            });
+            foot.appendChild(cancel);
+            foot.appendChild(retry);
+            first = retry;
+        } else {
+            first = makeButton('pg-button pg-button-fill', t('call_ask_close'), '');
+            first.addEventListener('click', close);
+            foot.appendChild(first);
+        }
+
+        box.appendChild(foot);
+        wrap.appendChild(box);
+        document.body.appendChild(wrap);
+        document.addEventListener('keydown', onKey, true);
+        first.focus();
     }
 
     function useSpeaker(deviceId) {
@@ -2801,6 +3179,15 @@
             document.removeEventListener('fullscreenchange', mine.onFull);
         }
 
+        if (mine.onSight) {
+            document.removeEventListener('visibilitychange', mine.onSight);
+        }
+
+        if (mine.wake) {
+            mine.wake.release().catch(function () {});
+            mine.wake = null;
+        }
+
         if (document.fullscreenElement && mine.node && (document.fullscreenElement === mine.node)) {
             document.exitFullscreen().catch(function () {});
         }
@@ -2819,7 +3206,11 @@
             window.PGCallRing.ringback(false);
         }
 
-        if (reason) {
+        // A connection that could not be made says why, and to who may
+        // open the Calls card, where a relay is entered.
+        if (reason === 'call_unmade') {
+            askDraw({ title: t('call_unmade_title'), text: t('call_unmade_why'), relay: true });
+        } else if (reason) {
             h().toast(t(reason, mine.name || ''));
         }
     }
@@ -2902,6 +3293,11 @@
         startsCalls: startsCalls,
         deviceErrorKey: deviceErrorKey,
         missingDevice: missingDevice,
+        deviceOutcome: deviceOutcome,
+        micAskWords: micAskWords,
+        pairState: pairState,
+        pairsOutcome: pairsOutcome,
+        soundHeldBack: soundHeldBack,
         joinState: joinState,
         restartDue: restartDue,
         placeOutcome: placeOutcome,
