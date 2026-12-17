@@ -19,7 +19,7 @@ description: A call's background effect (#16141): its track sent at once, never 
 - The first refused frame of an effect: one `console.warn` with the segmenter's error. A give-up: one `console.warn` "Background effect given up: no frame from the timer|video|segmenter." with the counts since the last drawn frame (`starvedPlace()`, pure).
 
 ## How do frames follow the camera?
-- `requestVideoFrameCallback` on the helper video, one segmentation a camera frame; a 24 a second timer where the browser lacks it. The helper video is kept in the document, 1 px and transparent, for every browser; a paused one is played again by the watch.
+- `requestVideoFrameCallback` on the helper video, one segmentation a camera frame; a 24 a second timer where the browser lacks it. The helper video and the sent canvas are kept in the document, fixed, 1 px, `opacity: 0`, no pointer events, never `display: none`, as a precaution in every browser; a paused video is played again by the watch.
 - Chromium 2026-12-17 (fake camera): a video outside the document advances too (60 frames in 2 s). Firefox, Safari, Edge not checked.
 
 ## Can two effects run at once?

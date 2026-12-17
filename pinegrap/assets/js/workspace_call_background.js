@@ -52,6 +52,9 @@
     var STALL_WAIT = 2000;
     var WATCH_EVERY = 500;
 
+    // Out of sight but in the document: fixed, 1 px, transparent.
+    var HIDDEN = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+
     // The smallest module using a WASM SIMD instruction: the runtime is
     // built for SIMD only.
     var SIMD_PROBE = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11];
@@ -289,14 +292,17 @@
 
         ready.catch(function () {});
 
-        // Kept in the document, out of sight: a video that is not in it
-        // may stop advancing in some browsers.
+        // The helper video and the sent canvas are kept in the document,
+        // out of sight (never display: none), as a precaution: one that is
+        // not in it may stop advancing or painting in some browsers.
         video.muted = true;
         video.playsInline = true;
-        video.setAttribute('aria-hidden', 'true');
-        video.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;';
         video.srcObject = new MediaStream([track]);
-        document.body.appendChild(video);
+        [video, out].forEach(function (node) {
+            node.setAttribute('aria-hidden', 'true');
+            node.style.cssText = HIDDEN;
+            document.body.appendChild(node);
+        });
         video.play().catch(function () {});
 
         var draw = function (result) {
@@ -417,9 +423,11 @@
             sent.stop();
             video.srcObject = null;
 
-            if (video.parentNode) {
-                video.parentNode.removeChild(video);
-            }
+            [video, out].forEach(function (node) {
+                if (node.parentNode) {
+                    node.parentNode.removeChild(node);
+                }
+            });
 
             settle.reject(new Error('stopped'));
         };
