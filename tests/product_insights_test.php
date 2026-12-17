@@ -350,6 +350,68 @@ function test_product_insights_base_unit_sql()
 	pg_assert_true(strpos(pg_product_insights_base_unit_sql("X'Y", true), "= 'XY'") !== false, 'only the letters of the code reach the SQL');
 }
 
+// Revenue reads every line in base units: a line of an order charged in
+// another currency used to be added as base when the order was a web order
+// (a market's), and left out when a marketplace order had a known rate.
+function test_product_insights_revenue_sql()
+{
+	$line = 'order_items.price * order_items.quantity';
+	$old = pg_product_insights_revenue_sql($line, 'TRY', true, false);
+
+	pg_assert_true(strpos($old, "orders.type <> 'marketplace'") !== false, 'without the charged columns: base-unit orders only');
+	pg_assert_true(strpos($old, 'charged_') === false);
+
+	$sql = pg_product_insights_revenue_sql($line, 'TRY', true, true);
+
+	pg_assert_true(strpos($sql, "orders.charged_currency IN ('', 'TRY') THEN (" . $line . ")") !== false, 'a base order as it is');
+	pg_assert_true(strpos($sql, 'ROUND((' . $line . ') * orders.charged_rate)') !== false, 'a charged order at its rate, rounded');
+	pg_assert_true(strpos($sql, "orders.charged_currency = '' AND NOT") !== false, 'a marketplace order not yet filled adds no money');
+	pg_assert_true(strpos(pg_product_insights_revenue_sql($line, 'TRY', false, true), "orders.charged_currency = '' AND NOT") === false,
+		'no type column: no marketplace guard');
+}
+
+// Conversion counts the orders a view can lead to and is never above 100%:
+// marketplace orders have no view on the site.
+function test_product_insights_conversion_counts_web_orders()
+{
+	pg_assert_same(100.0, pg_product_insights_conversion(30, 25), 'capped');
+
+	$window = array('prev_start' => 100, 'buckets' => array(200));
+	$fold = pg_product_insights_sales_fold($window, array(
+		array('slot' => '1', 'units' => '1', 'revenue' => '10', 'orders' => '1', 'web_orders' => '1'),
+		array('slot' => '2', 'units' => '9', 'revenue' => '90', 'orders' => '9', 'web_orders' => '2'),
+	));
+
+	pg_assert_same(9, $fold['orders']);
+	pg_assert_same(2, $fold['web_orders']);
+	pg_assert_same(array('units' => 1, 'revenue' => 10, 'orders' => 1), $fold['before']);
+
+	$window = array('period' => '30d', 'unit' => 'day', 'prev_start' => 1, 'buckets' => array(2));
+	$sales = array('units' => 9, 'revenue' => 90, 'orders' => 9, 'web_orders' => 2, 'before' => null, 'chart' => array());
+	$out = pg_product_insights_figures($window, $sales, 0, array('views' => 40, 'before' => null, 'since' => '2026-01-01'),
+		null, false, array(), array(), 1);
+
+	pg_assert_same(9, $out['figures']['orders']);
+	pg_assert_same(5.0, $out['figures']['conversion'], 'two web orders over 40 views');
+}
+
+// A counter sale left open at the till (orders.type = 'local') is the
+// till's cart, no shopper's: it used to count under Left in carts and In
+// open carts. Nor is a counter sale or a marketplace order a conversion of
+// a view on the site.
+function test_product_insights_till_sales_left_out()
+{
+	$where = pg_product_insights_cart_where(7, true);
+
+	pg_assert_true(strpos($where, "order_items.product_id = '7'") !== false);
+	pg_assert_true(strpos($where, "orders.status = 'incomplete'") !== false);
+	pg_assert_true(strpos($where, "orders.type <> 'local'") !== false, 'the till is no cart');
+	pg_assert_true(strpos(pg_product_insights_cart_where(7, false), 'orders.type') === false, 'no type column');
+
+	pg_assert_same("orders.type NOT IN ('marketplace', 'local')", pg_product_insights_web_order_sql(true));
+	pg_assert_same('1 = 1', pg_product_insights_web_order_sql(false));
+}
+
 // Try again reads the period on screen: with storage blocked the stored one
 // is always 30 days, so it used to answer another period than the pressed one.
 function test_product_insights_script_retries_the_period_shown()
