@@ -505,6 +505,8 @@ function pg_consent_hold_scripts($html, $category)
  * Such a tag gets type="text/plain" and its src as data-pg-src, as if its
  * author had held it; its other attributes stay, so pg_consent_page_services()
  * still lists it and pg_consent.js starts it once the category is allowed.
+ * A module keeps its type as data-pg-type, which pg_consent.js gives the
+ * started script back: run as a classic script, its imports fail.
  * A tag already held, a tag of no known category and a plain script are left
  * as they are.
  *
@@ -523,10 +525,11 @@ function pg_consent_hold_marked($content)
             return $match[0];
         }
 
+        $kept = preg_match('/\stype\s*=\s*(?:"\s*module\s*"|\'\s*module\s*\'|module(?=[\s\/]|$))/i', $attributes) ? ' data-pg-type="module"' : '';
         $attributes = preg_replace('/\stype\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $attributes);
         $attributes = preg_replace('/\ssrc\s*=/i', ' data-pg-src=', $attributes);
 
-        return '<script type="text/plain"' . $attributes . '>';
+        return '<script type="text/plain"' . $kept . $attributes . '>';
     }, $content);
 
     // A regex failure (null) keeps the page as it is.

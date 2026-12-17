@@ -225,6 +225,15 @@
                 }
             });
 
+            // A module was held with its type kept aside
+            // (pg_consent_hold_marked()); as a classic script its imports
+            // would fail.
+            var type = node.getAttribute('data-pg-type');
+
+            if (type) {
+                live.setAttribute('type', type);
+            }
+
             var src = node.getAttribute('data-pg-src') || node.getAttribute('src');
 
             if (src) {

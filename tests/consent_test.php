@@ -142,6 +142,24 @@ function test_consent_holds_marked_scripts_written_to_run()
 	pg_assert_contains('<script type="text/plain" data-pg-consent="marketing" data-pg-src="https://px.example/p.js"></script>', pg_consent_insert($page, array()), 'held on the page');
 }
 
+// A marked module keeps its type for pg_consent.js (data-pg-type): before,
+// holding dropped type="module" and the script started as a classic one,
+// where its import statements fail. A classic type needs nothing kept.
+function test_consent_hold_marked_keeps_a_module_type()
+{
+	pg_assert_same(
+		'<script type="text/plain" data-pg-type="module" data-pg-consent="marketing" data-pg-src="/m.js"></script>',
+		pg_consent_hold_marked('<script type="module" data-pg-consent="marketing" src="/m.js"></script>'),
+		'module'
+	);
+
+	pg_assert_same(
+		"<script type=\"text/plain\" data-pg-type=\"module\" data-pg-consent='analytics'>import a from '/a.js';</script>",
+		pg_consent_hold_marked("<script data-pg-consent='analytics' type='module'>import a from '/a.js';</script>"),
+		'inline module, single quotes'
+	);
+}
+
 // A held tag with its category or name unquoted (valid HTML) is listed:
 // before, the notice missed it, never asked about its category and the
 // script never started.
