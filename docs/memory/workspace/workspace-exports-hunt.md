@@ -7,7 +7,7 @@ description: Bug hunt of the Workspace exports (2026-12-17): a channel's Markdow
 - An MCP agent's answer in a channel export (Markdown and the API's) carried the stored first line "who answered through which tool" under the agent's name; the screen drops it. Now `ws_channel_export_row_body()` writes the text after it, for messages and decisions.
 - A range that ended long ago read every newer message, 200 at a time, before reaching it: minutes on a large channel. Reading now starts at `ws_channel_export_start()` (the last message written by `to`); the files the same way. The route raises the time limit to 300 seconds.
 - A note titled `aux.backup` or `LPT1.old` became a file Windows will not make (a device name before a dot); `ws_note_export_name()` now adds the id as it does for a bare `CON`.
-- PR number: see the hunt's PR, `[iş] Bug hunt — Workspace channel and notes export`.
+- PR #16118.
 
 ## What read clean?
 - Access: `ws_screen_gate()` (no guest, no site member), `ws_can_read_channel()` on the channel and each discussion, direct messages and assistant talks refused, `ws_note_for(…, 'view')` and the notes lock on every single-note format, locked notes left out of the vault.
