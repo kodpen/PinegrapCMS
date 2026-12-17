@@ -15,7 +15,7 @@ module: marketplace_line_cancel
 
 ## What stops a drop?
 - `mp_line_cancel_block()`: an address with a ship date or any tracking number on the order ('shipped'); a Paraşüt invoice id on the order or any ERP sales invoice not cancelled ('invoiced', the e-document hangs off it). Architect (2026-12-12): an ERP invoice on paper counts too, its total would no longer match.
-- Then the order is unchanged. The held line in `lines_json` gets `warned` (units) and `warned_as` (shipped/invoiced) through `mp_line_cancel_warn_lines()`, with the same guarded write, recorded and logged once (Site Log) however many passes see it.
+- Then the order is unchanged. The held line in `lines_json` gets `warned` (units) and `warned_as` (shipped/invoiced) through `mp_line_cancel_warn_lines()`, with the same guarded write, recorded and logged once (Site Log, with the order number) however many passes see it.
 - Never in `last_error`. Architect (2026-12-12): it means "this package left the job"; the shipment report and auto-accept select `last_error = ''`.
 
 ## How is a drop recorded, and why does stock come back once?
@@ -23,7 +23,7 @@ module: marketplace_line_cancel
 - The notes name a dropped line's amount with `mp_line_cancel_dropped_amount()` (`dropped_discount`, else the unit discount per unit). Before #15623 they shared the shrunk `discount_total` out: 2 of 3 units at 10.00 less 1.00 read 19.00.
 - Other readers go through `mp_sync_package_from_row()` (auto-accept, shipment report, invoice push, labels, pack); a line with `quantity` 0 is left out, so no marketplace call names a line the order no longer holds.
 - The claim: `UPDATE … SET lines_json = new WHERE lines_json = old`; only the pass that changes it writes. A webhook and the scheduled pull seeing the same line give the stock back once (like the `'already'` rule of `marketplace-order-status-sync.md`).
-- `mp_order_line_drop()`: the order line (same product and price) loses the units or is deleted; stock back is `pg_stock_taken_put_back()` (source `marketplace`); `stock_taken` lowered, `stock_returned` set back so a later Restore does not retake them.
+- `mp_order_line_drop()`: the line's own order row loses the units or is deleted; stock back is `pg_stock_taken_put_back()` (source `marketplace`); `stock_taken` lowered, `stock_returned` set back so a later Restore does not retake them.
 - Total: `mp_order_totals()` over the lines held plus shipping; audit line, `erp_order_profit_mark()`, a Site Log line.
 
 ## Where is it shown?
