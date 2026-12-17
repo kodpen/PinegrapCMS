@@ -546,10 +546,10 @@ function pg_explorer_handle_webp($type, $request, $user)
             continue;
         }
 
-        // Attachments and withheld files get no derivatives (get_file.php).
+        // Attachments, ERP documents and withheld files get no derivatives
+        // (get_file.php): personal data is not copied into the cache.
         if (
-            (in_array(mb_strtolower($file['type']), $source_types, true) == false)
-            || ($file['attachment'] == 1)
+            !pg_explorer_webp_copy_allowed($file, $source_types, pg_files_include_erp_document(array($file['id'])))
             || pg_file_withheld($file['name'])
         ) {
             continue;
@@ -592,4 +592,16 @@ function pg_explorer_handle_webp($type, $request, $user)
 function pg_explorer_webp_source_types()
 {
     return array('jpg', 'jpeg', 'jpe', 'png');
+}
+
+// Whether Prepare WebP may make a file's WebP copy: a JPEG or PNG that is
+// neither a form or comment attachment nor an ERP document, the files
+// get_file.php answers with no derivative (personal data is not copied into
+// the image cache). Pure.
+function pg_explorer_webp_copy_allowed($file, $source_types, $erp_document)
+{
+    return is_array($file)
+        && in_array(mb_strtolower((string) ($file['type'] ?? '')), (array) $source_types, true)
+        && ((int) ($file['attachment'] ?? 0) !== 1)
+        && !$erp_document;
 }
