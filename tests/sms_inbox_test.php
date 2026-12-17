@@ -45,6 +45,21 @@ function test_sms_inbox_stop_words()
 	}
 }
 
+// A stop word alone, as phones and people really send it: with a comma or
+// quotes around it, a byte-order mark or a zero-width space a pasted text
+// carries, or the "İ" a phone lowercased into "i" and a combining dot. Each
+// was read as a question and no refusal was written.
+function test_sms_inbox_stop_words_as_sent()
+{
+	foreach (array('Stop,', '"STOP"', '«İptal»', "\u{FEFF}STOP", "STOP\u{200B}", "i\u{0307}ptal", 'RET...', '(dur)', 'İPTAL!!') as $text) {
+		pg_assert_true(pg_sms_is_stop_word($text), json_encode($text));
+	}
+
+	foreach (array('stop?! no, go on', 'iptal mi?', 'ret-ur') as $text) {
+		pg_assert_false(pg_sms_is_stop_word($text), $text);
+	}
+}
+
 function test_sms_inbox_twilio_signature()
 {
 	// Twilio's rule: the address, then each field's name and value with the
@@ -65,11 +80,23 @@ function test_sms_inbox_twilio_message()
 {
 	$message = pg_sms_twilio_message(array('MessageSid' => 'SM0123456789abcdef0123456789abcdef', 'From' => '+905321112233', 'Body' => ' Siparişim nerede? ', 'NumMedia' => '0'));
 
-	pg_assert_same(array('wamid' => 'SM0123456789abcdef0123456789abcdef', 'from' => '905321112233', 'text' => 'Siparişim nerede?', 'kind' => 'text', 'name' => '', 'at' => 0), $message);
+	pg_assert_same(array('wamid' => 'SM0123456789abcdef0123456789abcdef', 'from' => '905321112233', 'text' => 'Siparişim nerede?', 'kind' => 'text', 'name' => '', 'at' => 0, 'stop' => false), $message);
 	pg_assert_same('image', pg_sms_twilio_message(array('MessageSid' => 'SM0123456789', 'From' => '+905321112233', 'NumMedia' => '1'))['kind']);
 	pg_assert_same(null, pg_sms_twilio_message(array('MessageSid' => 'x', 'From' => '+905321112233')), 'no message id');
 	pg_assert_same(null, pg_sms_twilio_message(array('MessageSid' => 'SM0123456789', 'From' => 'Kodpen')), 'a sender name is no number');
 	pg_assert_same(null, pg_sms_twilio_message('nothing'));
+}
+
+// Twilio's Advanced Opt-Out names a message it took as an opt-out
+// (OptOutType STOP), whatever keyword the account set for it: as İleti
+// Merkezi's UNSUBSCRIBE, it is a stop even when the word is not one of ours.
+function test_sms_inbox_twilio_opt_out()
+{
+	$fields = array('MessageSid' => 'SM0123456789abcdef0123456789abcdef', 'From' => '+905321112233', 'Body' => 'ABONELIK BITIR');
+
+	pg_assert_true(pg_sms_twilio_message($fields + array('OptOutType' => 'STOP'))['stop'], 'an opt-out');
+	pg_assert_false(pg_sms_twilio_message($fields + array('OptOutType' => 'START'))['stop'], 'an opt-in is no stop');
+	pg_assert_false(pg_sms_twilio_message($fields)['stop'], 'no opt-out named');
 }
 
 function test_sms_inbox_box_and_field()
