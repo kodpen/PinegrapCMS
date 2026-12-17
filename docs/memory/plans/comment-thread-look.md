@@ -17,14 +17,14 @@ priority: 5
 - No schema but the one step of CTL1. Texts through `_sdT()` in the designer, `lang()` on the site, Turkish by `tools/tr_add.php`.
 
 ## The steps (claim as `[plan:comment-thread-look] CTL1 — …`)
-The plan's holder marks lines `free`; a line without the word waits.
+The plan's holder marks lines `free`; a line without the word waits. A `free` line that says "after" is given out once the steps it names have landed.
 
 - CTL1 (M) `free` Likes on the server: the schema step, the like's rule and its door, the counts kept right, a member's likes in their data export and erasure, `like_count` on the Site API's Comment. Tests of the rule, red first; the step run twice on a dev database. The PR names the `[SCHEME]` item.
 - CTL2 (M) `free` Replies in place: the reply box under the comment answered, replies closed behind "View N replies", "Show more comments". Tests of the order and of what is closed. Screen check: the widget's panel, and a page at 1440 and 390 px, with and without script.
 - CTL3 (M) after CTL1 and CTL2: likes in the widget: the switch, the button, the count, the canvas state. Screen check as CTL2, signed in and out.
-- CTL4 (S) after CTL3: the short time and the device's share. Screen check: a phone's width.
-- CTL5 (M) after CTL4: the writer's own Edit and Delete, the "Edited" mark. Tests of who may, red first. Screen check: own and another's comment, a page that holds comments for approval.
-- CTL6 (M) after CTL5: the new starter layout, a new widget's options, "Switch to the new layout". Screen check: a new widget, a designed one before and after the button, dark, 390 px.
+- CTL4 (S) `free` after CTL3: the short time and the device's share. Screen check: a phone's width.
+- CTL5 (M) `free` after CTL4: the writer's own Edit and Delete, the "Edited" mark. Tests of who may, red first. Screen check: own and another's comment, a page that holds comments for approval.
+- CTL6 (M) `free` after CTL5: the new starter layout, a new widget's options, "Switch to the new layout". Screen check: a new widget, a designed one before and after the button, dark, 390 px.
 - CTL7 (S) after all: close-out, by the architect: the `comments-widget-*` files corrected, `designer/comments-widget-thread-look.md` written, the `[NEW]` line named, the plan's three files deleted.
 
 Related: docs/memory/plans/comment-thread-look-server.md, docs/memory/plans/comment-thread-look-widget.md

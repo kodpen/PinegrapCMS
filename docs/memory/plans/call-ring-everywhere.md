@@ -18,11 +18,11 @@ priority: 4
 - Every new word through `lang()` with its Turkish (`tools/tr_add.php`).
 
 ## The steps (claim as `[plan:call-ring-everywhere] CRE1 — …`)
-The plan's holder marks lines `free`; a line without the word waits.
+The plan's holder marks lines `free`; a line without the word waits. A `free` line that says "after" is given out once the steps it names have landed.
 
 - CRE1 (M) `free` The notification of a call: the `call` line written when a call starts to ring, sent to the person's devices without the chat's wait, its words while it rings and after it was missed, read when the person answers or declines; the bell's row, the Workspace inbox's row, the Site API's inbox. Tests of who is notified and of the line's words and state, red first. Screen check: the bell and the inbox with a ringing and a missed call, 1440 and 390 px.
-- CRE2 (M) after CRE1: the call's card on every panel screen and on the Workspace's screens with no channel open: the look that carries the rings, the card, its tones, Decline, Accept. Tests of the look's answer and of the pure browser parts. Screen check with two signed-in browsers: the dashboard, an order, the Workspace's start, a phone's width, dark.
-- CRE3 (M) after CRE2: a group's call, as `call-ring-everywhere-parts.md` says under "A group's call". Tests; screen check with three accounts.
+- CRE2 (M) `free` after CRE1: the call's card on every panel screen and on the Workspace's screens with no channel open: the look that carries the rings, the card, its tones, Decline, Accept. Tests of the look's answer and of the pure browser parts. Screen check with two signed-in browsers: the dashboard, an order, the Workspace's start, a phone's width, dark.
+- CRE3 (M) `free` after CRE2: a group's call, as `call-ring-everywhere-parts.md` says under "A group's call". Tests; screen check with three accounts.
 - CRE4 (S) after all: close-out, by the architect: `workspace/calls-overview.md`, `calls-screen.md` and `calls-group.md` corrected, `workspace/calls-ring-everywhere.md` written, this plan and its parts file deleted.
 
 Related: docs/memory/plans/call-ring-everywhere-parts.md, docs/memory/workflow/decisions-made-workspace-74.md
