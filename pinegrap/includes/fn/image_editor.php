@@ -837,6 +837,125 @@ function pg_image_editor_refusal($message, $status = 200, $code = '')
 }
 
 /**
+ * Whether a file is a Workspace conversation's that this person does not
+ * read, so the editor neither opens, sends nor writes it: the rule
+ * get_file.php applies to its address (pg_ws_channel_file_verdict(),
+ * pg_ws_note_file_verdict()). Staff pass every folder's edit check, so
+ * without it a manager outside a private channel, mailbox room, direct
+ * message or note read its pictures through the editor (open, versions,
+ * base) and could write over them.
+ *
+ * @param array $row  files row: id, name, folder
+ * @param array $user validate_user(): id, role, manage_workspace
+ * @return bool
+ */
+function pg_image_editor_workspace_closed($row, $user)
+{
+    $folder = (int) $row['folder'];
+    $me = (int) $user['id'];
+    $role = (int) $user['role'];
+    $channel = null;
+    $legacy = false;
+
+    if (($folder > 0) && pg_schema_has('ws_channels', 'folder_id')) {
+        $channel = db_item("SELECT id AS channel_id, kind, 0 AS deleted_at FROM ws_channels WHERE folder_id = '" . $folder . "' LIMIT 1");
+
+        // A channel's own note is read by whoever reads its channel.
+        if (!$channel && pg_schema_has('ws_notes', 'owner_channel_id')) {
+            $channel = db_item("SELECT c.id AS channel_id, c.kind, 0 AS deleted_at FROM ws_notes n
+                INNER JOIN ws_channels c ON c.id = n.owner_channel_id
+                WHERE n.folder_id = '" . $folder . "' AND n.owner_channel_id > 0 LIMIT 1");
+        }
+
+        // A person's note shared in a public channel is read by the team.
+        if (!$channel && pg_schema_has('ws_notes', 'folder_id') && pg_schema_has('ws_note_shares')) {
+            $channel = db_item("SELECT c.id AS channel_id, c.kind, 0 AS deleted_at FROM ws_notes n
+                INNER JOIN ws_note_shares s ON s.note_id = n.id AND s.channel_id > 0
+                INNER JOIN ws_channels c ON c.id = s.channel_id AND c.kind = 'public'
+                WHERE n.folder_id = '" . $folder . "' LIMIT 1");
+        }
+    } elseif (($folder <= 0) && preg_match('/^ws-[0-9]+-[0-9]+-[0-9a-f]+\./i', (string) $row['name']) && pg_schema_has('ws_messages')) {
+        // An attachment from before the channels' folders.
+        $legacy = true;
+        $channel = db_item("SELECT m.channel_id, m.deleted_at, c.kind FROM ws_messages m
+            LEFT JOIN ws_channels c ON c.id = m.channel_id
+            WHERE m.file_id = '" . (int) $row['id'] . "' ORDER BY m.id LIMIT 1");
+        $channel = $channel ? $channel : array('channel_id' => 0, 'deleted_at' => 0, 'kind' => '');
+    }
+
+    $note = null;
+
+    if (!$channel && ($folder > 0) && pg_schema_has('ws_notes', 'folder_id')) {
+        $note = db_item("SELECT id, user_id, " . (pg_schema_has('ws_notes', 'owner_channel_id') ? 'owner_channel_id' : '0 AS owner_channel_id') . "
+            FROM ws_notes WHERE folder_id = '" . $folder . "' LIMIT 1");
+    }
+
+    if (!$channel && !$note) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_file_gate.php');
+
+    $excluded = pg_schema_has('ws_profiles') && ((int) db_value("SELECT excluded FROM ws_profiles WHERE user_id = '" . $me . "'") === 1);
+    $team = pg_ws_file_team($role, $excluded, !empty($user['manage_workspace']));
+
+    if ($note) {
+        if ((int) $note['owner_channel_id'] > 0) {
+            $reader = (bool) db_value("SELECT 1 FROM ws_channel_members WHERE channel_id = '" . (int) $note['owner_channel_id'] . "' AND user_id = '" . $me . "' LIMIT 1");
+        } else {
+            $reader = ((int) $note['user_id'] === $me) || (bool) db_value("SELECT 1 FROM ws_note_shares s
+                LEFT JOIN ws_channel_members m ON m.channel_id = s.channel_id AND s.channel_id > 0 AND m.user_id = '" . $me . "'
+                WHERE s.note_id = '" . (int) $note['id'] . "' AND (s.user_id = '" . $me . "' OR m.user_id IS NOT NULL) LIMIT 1");
+        }
+
+        return (pg_ws_note_file_verdict($role, $reader, $team) === 'refuse') || pg_image_editor_note_locked($folder, $me);
+    }
+
+    $id = (int) $channel['channel_id'];
+    $kind = (string) $channel['kind'];
+    $in = ($id > 0) && ($kind !== 'public') && (bool) db_value("SELECT 1 FROM ws_channel_members WHERE channel_id = '" . $id . "' AND user_id = '" . $me . "' LIMIT 1");
+
+    // Staff who opened a private channel for inspection while no member of
+    // staff is in it.
+    $audit = ($id > 0) && $team && !$in && ($role < 3) && !empty($_SESSION['software']['ws_audit'][$id])
+        && !db_value("SELECT 1 FROM ws_channel_members m JOIN user u ON u.user_id = m.user_id WHERE m.channel_id = '" . $id . "' AND u.user_role < 3 LIMIT 1");
+
+    return (pg_image_editor_workspace_verdict($legacy, $kind, $role, $team, $in, $audit, (int) $channel['deleted_at'] > 0) === 'refuse')
+        || (!$legacy && pg_image_editor_note_locked($folder, $me));
+}
+
+// Whether the folder is a note's behind this person's closed notes lock, as
+// get_file.php asks it after the readers' verdict.
+function pg_image_editor_note_locked($folder, $user_id)
+{
+    if (((int) $folder <= 0) || !pg_schema_has('ws_note_locks') || !pg_schema_has('ws_notes', 'folder_id')) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    return ws_note_lock_folder_closed((int) $folder, (int) $user_id);
+}
+
+/**
+ * The address rule of get_file.php for a channel's file, as the editor asks
+ * it: open (a reader of the channel), folder (the folder's own rights
+ * decide) or refuse. An attachment from before the channels' folders
+ * (legacy) opens only to the channel's readers while its message stands.
+ * Pure.
+ *
+ * @return string
+ */
+function pg_image_editor_workspace_verdict($legacy, $kind, $role, $team, $in, $audit, $deleted)
+{
+    if (!$legacy) {
+        return pg_ws_channel_file_verdict($kind, $role, $team, $in, $audit);
+    }
+
+    return ($team && ($kind !== '') && !$deleted && (($kind === 'public') || $in || $audit)) ? 'open' : 'refuse';
+}
+
+/**
  * The files row the editor opens or saves, and what this user may do with it.
  *
  * @return array refusal (pg_image_editor_refusal()) or null; row, path, type,
@@ -866,6 +985,11 @@ function pg_image_editor_file($file_id, $user)
 
     if (!check_edit_access((int) $row['folder'])) {
         return array('refusal' => pg_image_editor_refusal(lang('Access denied'), 403));
+    }
+
+    // A conversation's file opens only for its readers, as by its address.
+    if (pg_image_editor_workspace_closed($row, $user)) {
+        return array('refusal' => pg_image_editor_refusal(lang('Sorry, we could not find the file.')));
     }
 
     // Read from the object store's cached copy for a stored file; every
@@ -2037,6 +2161,62 @@ function pg_image_editor_sticker_where($search, $folders, $bin, $erp_ready = nul
 }
 
 /**
+ * The folders whose files the editor's lists of Files leave out: the
+ * Recycle Bin's, and the Workspace folder with every folder below it, whose
+ * files belong to the conversation they were posted in (the File Manager's
+ * lists and the picker close it too). Without it a member of staff saw the
+ * names of every private channel's and note's pictures, sounds and videos.
+ *
+ * @return int[]
+ */
+function pg_image_editor_closed_folder_ids()
+{
+    $workspace = pg_schema_has('config', 'ws_folder_id') ? (int) db_value("SELECT ws_folder_id FROM config") : 0;
+
+    return pg_image_editor_closed_folders_of(pg_recycle_bin_folder_ids(), $workspace, ($workspace > 0) ? db_items("SELECT folder_id, folder_parent FROM folder") : array());
+}
+
+/**
+ * pg_image_editor_closed_folder_ids() from its parts: the bin's ids, the
+ * Workspace folder's id (0 for none) and the folder rows (folder_id,
+ * folder_parent). Pure.
+ *
+ * @return int[]
+ */
+function pg_image_editor_closed_folders_of($bin, $workspace, $rows)
+{
+    $ids = array_map('intval', (array) $bin);
+
+    if ((int) $workspace <= 0) {
+        return $ids;
+    }
+
+    $children = array();
+
+    foreach ((array) $rows as $row) {
+        $children[(int) $row['folder_parent']][] = (int) $row['folder_id'];
+    }
+
+    $stack = array((int) $workspace);
+
+    while ($stack) {
+        $folder = array_pop($stack);
+
+        if (in_array($folder, $ids, true)) {
+            continue;
+        }
+
+        $ids[] = $folder;
+
+        foreach (isset($children[$folder]) ? $children[$folder] : array() as $child) {
+            $stack[] = $child;
+        }
+    }
+
+    return $ids;
+}
+
+/**
  * Action sticker_files: the newest pictures in Files, or those whose name
  * holds the search, for the sticker panel's "Picture from Files" and, with
  * svg, SVG files too for Import in the top bar. Read only; a role-3 user
@@ -2051,7 +2231,7 @@ function pg_image_editor_action_sticker_files($request, $user)
     $search = (isset($request['search']) && is_string($request['search'])) ? trim(mb_substr($request['search'], 0, 100)) : '';
     $folders = ((int) $user['role'] === 3) ? get_folders_that_user_has_access_to($user['id']) : null;
     $svg = !empty($request['svg']);
-    $where = pg_image_editor_sticker_where($search, $folders, pg_recycle_bin_folder_ids(), null, $svg);
+    $where = pg_image_editor_sticker_where($search, $folders, pg_image_editor_closed_folder_ids(), null, $svg);
     $rows = ($where === null) ? array() : db_items(
         "SELECT id, name, type, folder, image_width, image_height
         FROM files
@@ -3612,6 +3792,11 @@ function pg_image_editor_canvas_file($file_id, $user)
         return array('refusal' => pg_image_editor_refusal(lang('Access denied'), 403));
     }
 
+    // A conversation's file opens only for its readers, as by its address.
+    if (pg_image_editor_workspace_closed($row, $user)) {
+        return array('refusal' => pg_image_editor_refusal(lang('Sorry, we could not find the file.')));
+    }
+
     $path = pg_file_local_copy((int) $row['id']);
 
     return array(
@@ -4896,6 +5081,11 @@ function pg_image_editor_svg_file($file_id, $user)
         return array('refusal' => pg_image_editor_refusal(lang('Access denied'), 403));
     }
 
+    // A conversation's file opens only for its readers, as by its address.
+    if (pg_image_editor_workspace_closed($row, $user)) {
+        return array('refusal' => pg_image_editor_refusal(lang('Sorry, we could not find the file.')));
+    }
+
     return array(
         'refusal' => null,
         'row'     => $row,
@@ -5395,7 +5585,7 @@ function pg_image_editor_action_sound_files($request, $user)
 {
     $search = (isset($request['search']) && is_string($request['search'])) ? trim(mb_substr($request['search'], 0, 100)) : '';
     $folders = ((int) $user['role'] === 3) ? get_folders_that_user_has_access_to($user['id']) : null;
-    $where = pg_image_editor_sound_where($search, $folders, pg_recycle_bin_folder_ids());
+    $where = pg_image_editor_sound_where($search, $folders, pg_image_editor_closed_folder_ids());
     $rows = ($where === null) ? array() : db_items(
         "SELECT id, name, type, folder, size
         FROM files
@@ -5865,6 +6055,10 @@ function pg_image_editor_animation_open($file_id, $user)
         return null;
     }
 
+    if (pg_image_editor_workspace_closed($row, $user)) {
+        return pg_image_editor_refusal(lang('Sorry, we could not find the file.'));
+    }
+
     // A clip or sound whose file was renamed since the save plays from its
     // address now.
     $made['doc'] = pg_image_editor_doc_media_fresh($made['doc'], $user);
@@ -6160,6 +6354,10 @@ function pg_image_editor_action_animation($request, $user)
                 return pg_image_editor_refusal(lang('ERP documents are read-only in the file manager.'), 403);
             }
 
+            if (pg_image_editor_workspace_closed($self['row'], $user)) {
+                return pg_image_editor_refusal(lang('Sorry, we could not find the file.'));
+            }
+
             $folder = (int) $self['row']['folder'];
             $stem = (string) $self['row']['name'];
             $source_id = (int) $self['animation']['source'];
@@ -6212,7 +6410,8 @@ function pg_image_editor_action_animation($request, $user)
 
         $target = $made['row'];
 
-        if (pg_folder_binned((int) $target['folder']) || !check_edit_access((int) $target['folder']) || (((int) $target['design'] === 1) && ($user['role'] > 1))) {
+        if (pg_folder_binned((int) $target['folder']) || !check_edit_access((int) $target['folder']) || (((int) $target['design'] === 1) && ($user['role'] > 1))
+            || pg_image_editor_workspace_closed($target, $user)) {
             return pg_image_editor_refusal(lang('Access denied'), 403);
         }
 
@@ -6996,9 +7195,16 @@ function pg_image_editor_action_content($request, $user)
         $content = update_image_in_content((string) db_value("SELECT `$field` FROM `$table` WHERE `$key` = '" . e($id) . "'"), $from, $name);
     }
 
+    // Recorded as the object's own screen records a change: the audit trail
+    // of a product or a page's header and footer, and the activity log.
+    $before = pg_audit_fetch($table, $id);
+
     if (!db_q("UPDATE `$table` SET `$field` = ? WHERE `$key` = ?", array($content, $id))) {
         return pg_image_editor_refusal(lang('Sorry, the file could not be saved.'));
     }
+
+    pg_audit_record('update', $table, $id, $before);
+    log_activity(lang(array('string' => 'picture ({var:1}) was put in place of ({var:2}) from the Artifact Canvas', 'vars' => array($name, $from))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
 
     return array(array('status' => 'success'), 200);
 }
@@ -7331,7 +7537,7 @@ function pg_image_editor_action_video_files($request, $user)
 {
     $search = (isset($request['search']) && is_string($request['search'])) ? trim(mb_substr($request['search'], 0, 100)) : '';
     $folders = ((int) $user['role'] === 3) ? get_folders_that_user_has_access_to($user['id']) : null;
-    $where = pg_image_editor_sound_where($search, $folders, pg_recycle_bin_folder_ids(), null, pg_image_editor_clip_types());
+    $where = pg_image_editor_sound_where($search, $folders, pg_image_editor_closed_folder_ids(), null, pg_image_editor_clip_types());
     $rows = ($where === null) ? array() : db_items(
         "SELECT id, name, type, folder, size, timestamp
         FROM files
