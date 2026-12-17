@@ -587,6 +587,56 @@ function pg_picture_tr_forget($file_id, $keep_texts = false)
 }
 
 /**
+ * A target language removed: its rows go and each of its pictures is
+ * deleted, with what it needs handed in. A code other than letters, digits
+ * and hyphens touches nothing. Pure.
+ *
+ * @param string   $language
+ * @param callable $query  SQL => rows (a SELECT) or bool
+ * @param callable $delete picture id => deletes that picture
+ * @return int pictures deleted
+ */
+function pg_picture_tr_language_forget_with($language, $query, $delete)
+{
+    if (!is_string($language) || !preg_match('/^[A-Za-z0-9-]{1,10}$/', $language)) {
+        return 0;
+    }
+
+    $rows = $query("SELECT picture_file_id FROM file_translation WHERE language = '" . $language . "' AND picture_file_id > 0");
+    $query("DELETE FROM file_translation WHERE language = '" . $language . "'");
+    $count = 0;
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        call_user_func($delete, (int) $row['picture_file_id']);
+        $count++;
+    }
+
+    return $count;
+}
+
+/**
+ * A target language removed with its translations (pg_tr_language_purge()):
+ * its pictures, drawn with words that are gone, go too. Left, a language
+ * added again showed them as drawn, and they stayed as hidden files.
+ *
+ * @param string $language
+ */
+function pg_picture_tr_language_forget($language)
+{
+    if (!pg_picture_tr_ready()) {
+        return;
+    }
+
+    $count = pg_picture_tr_language_forget_with((string) $language, function ($sql) {
+        return (strpos($sql, 'SELECT') === 0) ? db_items($sql) : db($sql);
+    }, 'pg_picture_tr_picture_delete');
+
+    if ($count > 0) {
+        pg_page_cache_mark_dirty();
+    }
+}
+
+/**
  * Deletes a language's picture: its files row, its bytes and its versions.
  *
  * @param int $picture_id
@@ -2410,6 +2460,19 @@ function pg_picture_tr_draw_answer($request, $user)
 
     if ($drawn['refusal']) {
         return $drawn['refusal'];
+    }
+
+    // Taking and compressing the picture takes time: a save or a changed
+    // translation meanwhile only turns a drawn row out of date, so a row
+    // kept drawn now would show the earlier words for good. Read again, as
+    // the server's draw does before it keeps.
+    $now = pg_picture_tr_live_doc($file_id, $file['row']['name']);
+
+    if (!$now || !hash_equals(pg_picture_tr_stamp($file_id, $language, $canvas['hash'], $texts),
+        pg_picture_tr_stamp($file_id, $language, $now['hash'], pg_picture_tr_language_texts($file_id, $language)))) {
+        @unlink($drawn['path']);
+
+        return pg_image_editor_refusal(lang('This picture or its translations changed meanwhile. Open the Languages list again.'), 409);
     }
 
     $fit = empty($request['fit']) ? 0 : 1;
