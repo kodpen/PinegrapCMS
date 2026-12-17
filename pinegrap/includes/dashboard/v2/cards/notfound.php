@@ -55,6 +55,9 @@ function pg_dashboard_v2_notfound_rows(array $rows, array $answers, $base, $log_
         // A short link has the name, but its page or file was deleted: the
         // address still answers 404, and the log's Edit fixes the link.
         'gone'     => lang('Broken short link'),
+        // A short link in the Recycle Bin holds the name: no new one can take
+        // it until it is restored or deleted for good.
+        'binned'   => lang('In the Recycle Bin'),
         'page'     => lang('A page answers now'),
         'file'     => lang('A file answers now'),
     );
