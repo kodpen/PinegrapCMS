@@ -510,7 +510,8 @@ function pg_legal_document_billing_fields()
  *
  * The total is the hidden "total" field (major units, as submit_order.php
  * reads it). Only input values and the selected option of the country list
- * are read; a field the page draws empty is left out.
+ * are read; a field the page draws empty is left out. The payment method is
+ * the ticked choice, or the hidden field a page with one method draws.
  *
  * @param string $html
  * @return array  total (minor units or null), billing (field => value), payment_method
@@ -520,6 +521,10 @@ function pg_legal_document_form_snapshot($html)
     $html = (string) $html;
     $wanted = array_flip(pg_legal_document_billing_fields());
     $snapshot = array('total' => null, 'billing' => array(), 'payment_method' => '');
+    // A checkout with one payment method draws it as a hidden field instead
+    // of a choice; it names the method only where the page offers no choice.
+    $choices = false;
+    $hidden_method = '';
 
     $attribute = function ($tag, $name) {
         if (preg_match('/\s' . $name . '\s*=\s*"([^"]*)"/i', $tag, $match) || preg_match("/\\s" . $name . "\\s*=\\s*'([^']*)'/i", $tag, $match)) {
@@ -546,8 +551,14 @@ function pg_legal_document_form_snapshot($html)
                     $snapshot['total'] = (int) round((float) $amount * 100);
                 }
             } elseif (($name === 'payment_method') && in_array($type, array('radio', 'checkbox'), true)) {
+                $choices = true;
+
                 if (preg_match('/\schecked\b/i', $tag)) {
                     $snapshot['payment_method'] = $value;
+                }
+            } elseif (($name === 'payment_method') && ($type === 'hidden')) {
+                if (($hidden_method === '') && (trim($value) !== '')) {
+                    $hidden_method = $value;
                 }
             } elseif (isset($wanted[$name]) && !in_array($type, array('radio', 'checkbox', 'hidden'), true) && (trim($value) !== '')) {
                 $snapshot['billing'][$name] = $value;
@@ -562,6 +573,10 @@ function pg_legal_document_form_snapshot($html)
         if (($code !== null) && (trim($code) !== '')) {
             $snapshot['billing']['billing_country'] = trim($code);
         }
+    }
+
+    if (!$choices && ($hidden_method !== '')) {
+        $snapshot['payment_method'] = $hidden_method;
     }
 
     return $snapshot;
@@ -1095,7 +1110,9 @@ function pg_legal_document_payment_label($payment_method)
 /**
  * Fill every document type for an order from its stored rows.
  *
- * Amounts are shown in the visitor's currency, as the checkout showed them.
+ * Amounts are shown in the visitor's currency, as the checkout showed them;
+ * an order or cart kept in a market's currency prints them in that currency
+ * (pg_order_display_begin()).
  * A placed order is read as stored. A cart (status incomplete) carries no
  * totals on its row yet, so its amounts come from its item and recipient
  * rows and from what the checkout page showed ($seen, see
@@ -1240,6 +1257,11 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
     $billing_country = trim((string) ($order['billing_country'] ?? ''));
     $order['billing_country'] = ($billing_country !== '') ? pg_geo_country_label_site($billing_country) : '';
 
+    // An order or a cart kept in a market's currency holds its amounts in
+    // that currency: printed as they are, as its receipt and the checkout
+    // print them, not converted by the visitor's rate once more.
+    $display = function_exists('pg_order_display_begin') ? pg_order_display_begin($order_id) : null;
+
     // The plain-text price keeps a symbol stored as an entity (&#8378;); the
     // renderer escapes every value, so the entity becomes the character here.
     $money = function ($minor) {
@@ -1257,6 +1279,10 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         ),
         $money
     );
+
+    if (function_exists('pg_order_display_end')) {
+        pg_order_display_end($display);
+    }
 
     $documents = array();
 
