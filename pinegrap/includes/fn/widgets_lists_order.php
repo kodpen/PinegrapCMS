@@ -604,6 +604,41 @@ function pg_sw_order_steps_settled($events)
     return array_values(array_filter($events, function ($e) { return !is_array($e) || empty($e['estimate']); }));
 }
 
+// When the order view's "Payment Received" step happened, a unix time, 0
+// for no such step. $order: payment_method, transaction_id, paid_at,
+// gift_card_short, status and order_date (a unix time). paid_at wins; an
+// order from before the column ($paid_at_ready false) has a transaction
+// reference stand in for it at the order's date. A payment that may still
+// pend, or a part the gift cards left unpaid, is no payment while paid_at
+// is 0, whatever the status: a cancelled order is asked as the complete one
+// it was, as its debit that failed is why it was cancelled. Pure.
+function pg_sw_order_paid_step_ts(array $order, $paid_at_ready)
+{
+    $paid = (int)($order['paid_at'] ?? 0);
+    if ($paid > 0) return $paid;
+    $created = (int)($order['order_date'] ?? 0);
+    if ($created <= 0 || trim((string)($order['transaction_id'] ?? '')) === '') return 0;
+    if ($paid_at_ready) {
+        $asked = $order;
+        if ((string)($asked['status'] ?? '') === 'cancelled') $asked['status'] = 'complete';
+        if (pg_order_awaiting_payment($asked)) return 0;
+    }
+    return $created;
+}
+
+// An order line's link to its product: the product's address under the
+// page product links open (pg_sw_catalog_detail_page_name()), as the cart
+// and the product lists build it; a bare /<address> does not resolve. ''
+// for a removed or switched-off product, one without an address, or a site
+// without a detail page. $base: the site's output path. Pure.
+function pg_sw_order_item_url($address_name, $enabled, $detail_page_name, $base)
+{
+    $address_name = (string)$address_name;
+    $detail_page_name = (string)$detail_page_name;
+    if ($address_name === '' || !$enabled || $detail_page_name === '') return '';
+    return (string)$base . encode_url_path($detail_page_name) . '/' . encode_url_path($address_name);
+}
+
 // The rows of the order lists, as pg_sw_list_publish('order') files them:
 // source => key => rows. $shipments: shipment rows
 // (pg_sw_list_order_shipment_row()); $items: the order view's items, each
