@@ -853,7 +853,26 @@ function ws_direct_unread_count($user_id)
             . ws_file_group_counted_sql('msg')
             // A message deleted for oneself is no longer there to read.
             . ws_unread_hidden_sql($user_id, 'msg') . "
-        WHERE m.user_id = '" . $user_id . "'");
+        WHERE m.user_id = '" . $user_id . "'"
+        // Only a talk the list draws (ws_directs_for()): one whose other
+        // person's account was deleted left their membership with it, and
+        // the list leaves it out.
+        . ws_direct_listed_sql('c', $user_id));
+}
+
+/**
+ * The condition that keeps a direct message the person's list draws
+ * (ws_directs_for()): another person in it whose account is still there.
+ * Appended to a WHERE on the talk's ws_channels row. Pure.
+ *
+ * @param string $alias   the ws_channels table's alias
+ * @param int    $user_id the reader
+ * @return string
+ */
+function ws_direct_listed_sql($alias, $user_id)
+{
+    return " AND EXISTS (SELECT 1 FROM ws_channel_members o INNER JOIN user ou ON ou.user_id = o.user_id
+            WHERE o.channel_id = " . (string) $alias . ".id AND o.user_id <> '" . (int) $user_id . "')";
 }
 
 /**

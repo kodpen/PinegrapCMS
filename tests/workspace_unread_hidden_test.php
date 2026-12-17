@@ -53,3 +53,17 @@ function test_workspace_unread_counts_leave_out_hidden_messages()
 		pg_assert_contains($call, pg_test_function_source($function), $function);
 	}
 }
+
+// A direct message whose other person's account was deleted leaves the list
+// (ws_directs_for() reads the other member and their account); the Workspace
+// row's count left it in, so the row promised lines no list held.
+function test_workspace_direct_unread_count_only_counts_listed_talks()
+{
+	pg_assert_same(" AND EXISTS (SELECT 1 FROM ws_channel_members o INNER JOIN user ou ON ou.user_id = o.user_id
+            WHERE o.channel_id = c.id AND o.user_id <> '7')", ws_direct_listed_sql('c', 7), 'the condition');
+	pg_assert_contains("ws_direct_listed_sql('c', \$user_id)", pg_test_function_source('ws_direct_unread_count'), 'the Workspace row\'s count');
+
+	$directs = pg_test_function_source('ws_directs_for');
+	pg_assert_contains("INNER JOIN ws_channel_members o ON o.channel_id = c.id AND o.user_id <> '\" . \$me . \"'", $directs, 'the list reads the other member');
+	pg_assert_contains('if (!isset($people[$other]))', $directs, 'the list leaves out a person whose account is gone');
+}
