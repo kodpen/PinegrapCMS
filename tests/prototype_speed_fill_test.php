@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Checks the pages tools/prototype_speed/fill.php puts into the sandbox
- * design the Prototype view is measured on (plan prototype-speed, PVS1):
+ * designs the Prototype view's speed is measured on (20, 50 and 100 pages):
  * the names, that every page links to pages of the same design so the view
  * draws arrows, that the links are kept by name (not by page id, which the
  * pages do not have yet when their trees are built) and that a page is
@@ -65,9 +65,9 @@ function test_prototype_speed_fill_names_are_unique_and_numbered()
 	pg_assert_same('proto-speed-20-020', pg_proto_speed_page_names(20)[19], 'the size is in the name, so the three designs never share a page name');
 }
 
-function test_prototype_speed_fill_sizes_are_the_plans()
+function test_prototype_speed_fill_sizes_are_twenty_fifty_and_a_hundred()
 {
-	pg_assert_same(array(20, 50, 100), pg_proto_speed_sizes(), 'the plan measures 20, 50 and 100 pages');
+	pg_assert_same(array(20, 50, 100), pg_proto_speed_sizes(), 'the view is measured with 20, 50 and 100 pages');
 	pg_assert_same('Prototype speed 50', pg_proto_speed_design_name(50), 'the design name');
 }
 

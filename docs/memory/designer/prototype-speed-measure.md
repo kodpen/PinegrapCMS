@@ -5,8 +5,7 @@ description: The Prototype view measured on designs of 20, 50 and 100 pages befo
 
 ## How is it measured?
 - On a sandbox (`tools/setup_sandbox.sh`): `php tools/prototype_speed/fill.php` makes the designs "Prototype speed 20", "50" and "100" (pages `proto-speed-<size>-<nnn>`, `tools/prototype_speed/pages.php`: header, hero with a picture, three cards, long text, footer, about 2,400 px tall, 13 links each to other pages of the design). Run again it finds them and clears their editor locks.
-- `node tools/prototype_speed/measure.js --out=<dir outside the repo>` opens each design, clicks Prototype, waits for the pictures, then sends the wheel for 5 s (pan) and Ctrl+wheel for 5 s (zoom, 1 s in, 1 s out), each event awaited, at most one per 16 ms. Writes `results.json`.
-- The pan and the zoom start at the opening zoom (Fit). Since #15688 no picture lives below 15 %, so at 100 pages they move a map of sketches; to pan among live pictures, zoom in first.
+- `node tools/prototype_speed/measure.js --out=<dir outside the repo>` opens each design, clicks Prototype, waits for the pictures, clicks the bar's Zoom In until pictures live (above 15 %; it writes the zoom), then sends the wheel for 5 s (pan) and Ctrl+wheel for 5 s (zoom, 1 s in, 1 s out), each event awaited, at most one per 16 ms. Writes `results.json`.
 - Frames are `requestAnimationFrame` gaps; "where" is main-thread self time from a Chromium trace (script, style, layout, paint, parse, other). Memory: editor JS heap, documents in the tab, the whole browser's RSS.
 - Where (2026-12-15): headless Chromium in a 4-core cloud container, no GPU, 1440 x 900. Paint and RSS are higher than on a desktop with a GPU; compare runs on the same machine only. Two runs agreed within about 10 %.
 

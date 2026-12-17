@@ -1,6 +1,6 @@
 ---
 name: prototype-speed-results
-description: Prototype view speed on 20, 50 and 100 pages: why, each PR and its file, the figures before and after (opening, longest and median frame, pictures alive, memory), the 50 ms bar met
+description: Prototype view speed on 20, 50 and 100 pages: why, each PR and its file, the figures before and after all the changes (opening, frames while moving among live pictures, memory), the 50 ms bar met
 ---
 
 ## Why was the view made faster?
@@ -9,30 +9,31 @@ description: Prototype view speed on 20, 50 and 100 pages: why, each PR and its 
 - A stored screenshot stays out: a picture is the real page (`workflow/decisions-made-product-35.md`). The live frames were made cheaper instead.
 
 ## Which PR changed what?
-- #15611 the measure, `tools/prototype_speed/`: prototype-speed-measure.md. #15660 opening: prototype-picture-opening.md. #15665 moving: prototype-moving-still.md. #15688 pictures alive by zoom: prototype-pictures-alive.md. #15915 the bug hunt after them: prototype-view-hunt.md.
+- #15611 the measure, `tools/prototype_speed/`: prototype-speed-measure.md. #15660 opening: prototype-picture-opening.md. #15665 moving: prototype-moving-still.md. #15688 pictures alive by zoom: prototype-pictures-alive.md. #15915 the bug hunt after them.
 
 ## Where were the figures measured?
-- Each PR's own run of `measure.js`: headless Chromium without a GPU, 1440 x 900, a 4-core cloud container. A PR's before and after are one container; two PRs' figures are not one run, so each is read with its PR. A desktop with a GPU was never measured.
+- Headless Chromium without a GPU, 1440 x 900, a 4-core cloud container. "Before" is #15611's run (prototype-speed-measure.md). "After" is one run of two passes on 2026-12-17, `development` with all the changes in (#16085, issue #16074); ranges cover both passes. A desktop with a GPU was never measured.
+- After: the run clicks the bar's Zoom In until pictures live (above 15 %), then pans and zooms. 20 pages open at 39 %, 50 at 23 % (no click); 100 open at Fit, 12 %, with no picture alive, and move at 17 % with 48.
 
-## Opening (after it settled)?
-| Pages | Before (#15611) | After (#15688, with #15660 and #15665 in) |
-|---|---|---|
-| 20 | first frame 170-220 ms; 20 pictures in 0.7-0.8 s, 20 alive; heap 30 MB, 48 documents, RSS 920 MB | 20 alive; heap 29 MB, 48 documents, RSS 1,007 MB (its own before: 30 MB, 50, 918 MB) |
-| 50 | 240-260 ms; 1.7-1.9 s, 48 alive; 38 MB, 76-84 documents, 995 MB | not measured |
-| 100 | 335 ms; 3.7-4.4 s, 48 alive; 61-68 MB, 171-191 documents, 1,150 MB | at Fit (12 %) none loads, 0 alive; 33 MB, 8 documents, 831 MB (its own before: 100 in 4.4 s, 48 alive, 63 MB, 191, 1,174 MB) |
+## Opening?
+| Pages | First frame drawn, before / after | Pictures near the view loaded, before / after | Alive after |
+|---|---|---|---|
+| 20 | 170-220 / 132-140 ms | 0.7-0.8 / 0.54-0.58 s | 20 |
+| 50 | 240-260 / 170-188 ms | 1.7-1.9 / 1.33-1.35 s | 48 |
+| 100 | 335 / 247-271 ms | 3.7-4.4 s / none at Fit | 0 |
+- 100 pages: the 48 pictures load 3.7-4.4 s after the first Zoom In (about 1.3 s of it the tool's pauses and the 300 ms refill): the cost opening had before, now paid on the first zoom in past 15 %. Not a moving figure.
+- Main thread opening after, script / style ms: 135-141 / 184-203, 332 / 434-457, 209-273 / 184-192 (before 200 / 250, 490 / 580, 1,160 / 1,290).
 
 ## Moving (5 s pan, 5 s zoom)?
-| Pages | Before (#15611): pan / zoom, longest ms and frames over 50 | #15665 alone (its own before) | #15688 |
-|---|---|---|---|
-| 20 | 16.8, 0 / 50, 1 | 16.8, 0 / 16.8, 0 (16.8, 0 / 50, 0) | 16.8, 0 / 16.8, 0 |
-| 50 | 16.8, 0 / 100-117, 44-46 | 16.8, 0 / 33.4, 0 (16.8, 0 / 117, 32) | not measured |
-| 100 | 83-117, 1-2 / 167, 28 | 33.2, 0 / 33.4, 0 (83, 4 / 217, 31) | 16.8, 0 / 16.8, 0 |
-- Median frame: 16.7 ms for pan and zoom at every size before; not recorded after (never above the longest). Zoom at 100 pages in #15665's pair: wheel events taken 31 → 131, style 3,286 → 730 ms.
-- After the zoom at 100 pages (#15688): 44 alive, RSS 1,029 MB (its own before 48, 1,245 MB).
-- Since #15688 the run at 100 pages moves from Fit, where no picture lives: its 16.8 ms is a map of sketches. Panning among 48 live pictures is #15665's 33.2 ms.
+| Pages | Before: pan / zoom, longest ms, over 50 | After, among live pictures: median, longest ms, over 50 |
+|---|---|---|
+| 20 | 16.8, 0 / 50, 1 | 16.7, 16.8, 0 / 16.7, 16.8, 0 |
+| 50 | 16.8, 0 / 100-117, 44-46 | 16.7, 16.8, 0 / 16.7, 16.8, 0 |
+| 100 | 83-117, 1-2 / 167, 28 | 16.7, 16.8, 0 / 16.7, 33.3, 0 |
+- Zoom wheel events taken, before / after: 90 / 151, 49 / 150, 28 / 147-149. Zoom style ms: 2,700 / 483-492, 3,280 / 520-522, 3,550 / 605-699. Paint is now the largest kind at 100 pages (772-938 ms).
+
+## Memory after?
+- 100 pages: heap 29-30 MB at Fit (8-11 documents, RSS 869-874 MB), 50-52 MB with 48 pictures (108-113 documents, 1,151-1,156 MB), RSS 1,314-1,472 MB after zooming. 50: 38-48 MB, 63-78 documents, 1,000-1,023 MB. 20: 30 MB, 50-52 documents, 931-943 MB.
 
 ## Was the bar met?
-- Bar: with 100 pages no frame longer than 50 ms while moving. Met: #15665 33.2 ms pan and 33.4 ms zoom, none over 50, two more runs agreeing; with all three changes in (#15688) 16.8 ms.
-
-## What was never measured after?
-- 50 pages after #15688; the first drawn frame and the pictures' load time at every size; medians; the main-thread split but zoom style. One `measure.js` run on a sandbox gives them (prototype-speed-measure.md); it needs a Linux sandbox with MariaDB and Playwright (issue #16074).
+- Bar: with 100 pages no frame longer than 50 ms while moving. Met among live pictures with every change in: longest 16.8 ms panning, 33.3 ms zooming, none over 50, no long task (2026-12-17).

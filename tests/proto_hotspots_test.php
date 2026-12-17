@@ -412,7 +412,7 @@ function test_proto_hotspots_layout_arranges_sections_in_flow_order()
 	pg_assert_same(array(array('pages', 0), array('g', 220)), $lead['headings'], '"Pages" first, then the group');
 }
 
-// Many shared parts (F4): fifty shared frames beside forty pages wrap
+// Many shared parts: fifty shared frames beside forty pages wrap
 // into columns no taller than the grid, at least four frames each, under
 // one heading; at 1440 that design then fits whole; one too large for the
 // smallest zoom fits to the start frame's corner (its band's heading
@@ -479,7 +479,7 @@ JS
 	pg_assert_true($result['small'][0] > 48, 'and stands in the middle');
 }
 
-// The list beside the canvas (F15) and the problems (F19, F20), from the
+// The list beside the canvas and the problems, from the
 // marked design: the selected page's links out with their targets, a
 // broken one with why; the links into it, a shared part's said so; the
 // shared parts on the page, nested ones too; nothing selected and a chip
@@ -551,7 +551,7 @@ function test_proto_hotspots_list_and_problems()
 	pg_assert_same(array('p:p1' => 1, 's:5' => 3), $result['broken']['count'], 'each frame\'s count');
 }
 
-// The view's links panel and problems (F15-F20, F24): an aside beside the
+// The view's links panel and problems: an aside beside the
 // stage drawn from listOf(), never from the canvas; a frame row and a list
 // row pick one link; the target control and "Open in the editor" go through
 // today's menu and row opening; "N broken" and its list and each frame's
@@ -582,7 +582,7 @@ function test_proto_hotspots_view_list_and_problems()
 	}
 }
 
-// The view turns on the core's right-angle arrows (F14).
+// The view turns on the core's right-angle arrows.
 function test_proto_hotspots_view_routes_arrows()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
@@ -815,7 +815,7 @@ function test_proto_hotspots_focus_of_a_frame()
 	pg_assert_same($empty, $out['gone'], 'a frame no longer there, nothing drawn');
 }
 
-// The shortest click path (PX5): breadth first over the arrows, a shared
+// The shortest click path: breadth first over the arrows, a shared
 // part's links counted on the pages that place it, the fewest clicks and of
 // those the first by the arrows' order; none when no arrow leads there or
 // an end is no page.
@@ -868,7 +868,7 @@ function test_proto_hotspots_path_of_two_pages()
 	pg_assert_same(null, $out['none'], 'no map, no path');
 }
 
-// The view's shortest path (PX5): Shift+click, Shift+Enter or the bar's
+// The view's shortest path: Shift+click, Shift+Enter or the bar's
 // button and a click pick the page to go to; pathOf() answers, the core's
 // trail() draws its arrows, the frames are ringed and the pages named at
 // the canvas's foot, "No path" in amber; Esc, Close, another selection and
@@ -1388,7 +1388,7 @@ function test_proto_hotspots_view_pictures_alive_by_zoom()
 	pg_assert_contains('if (_sdProtoMoving() || !_sdProtoPicMax()) return;', $bodies['_sdProtoPicPump'], 'far away no picture starts');
 }
 
-// Opening (PVS4): the pictures' widgets asked for in batches of at most
+// Opening: the pictures' widgets asked for in batches of at most
 // PIC_BATCH, each picture's answer read back by its place; the documents
 // built in idle time nearest the view first, the ones built skipped.
 function test_proto_hotspots_picture_widgets_batched_and_built_in_idle_time()
@@ -1519,7 +1519,7 @@ function test_proto_hotspots_link_named_by_its_children()
 	pg_assert_same(array('Clinic Care Logo', 'Home', ''), $out[0], 'the children\'s words, its own first, nothing for a bare link (the address stands in)');
 }
 
-// Drawing from a mark (F21, F22, F23): a press on an arrow's head re-points
+// Drawing from a mark: a press on an arrow's head re-points
 // it within 14 screen pixels at any zoom; the keys of a mark.
 function test_proto_hotspots_head_and_mark_keys()
 {
@@ -1535,7 +1535,7 @@ function test_proto_hotspots_head_and_mark_keys()
 	pg_assert_same(array('pick', 'pick', 'menu', 'menu', '', 'menu', 'menu', '', '', ''), $out['keys'], 'Enter and Space pick, L and the menu key open the target menu');
 }
 
-// Drawing from a mark (F21, F22, F23): a mark's drag and an arrow head's
+// Drawing from a mark: a mark's drag and an arrow head's
 // drag become the core's connect once they move; the selected frame's
 // marks take Tab, Enter and L; the pointer on a mark or a row lifts its
 // arrow.
@@ -1587,7 +1587,7 @@ function test_proto_hotspots_menu_inside_the_canvas()
 	pg_assert_same(array('left' => 142, 'top' => 44), $out['tall'], 'a menu taller than the canvas starts at its top');
 }
 
-// An empty link (F26): its address is empty or '#' alone; '#name' stays an
+// An empty link: its address is empty or '#' alone; '#name' stays an
 // anchor, a toggle is no link at all, a link kept by page id reads its page.
 // An empty link gets no chip and no arrow.
 function test_proto_hotspots_empty_links_marked()
@@ -1614,7 +1614,7 @@ function test_proto_hotspots_empty_links_marked()
 	pg_assert_same(array('anchor'), $out['chips'], 'and no chip');
 }
 
-// The problems of a design (F27, F28, F29): broken links, empty links with
+// The problems of a design: broken links, empty links with
 // each frame's count, the pages nothing reaches. A page reached only by a
 // shared part's link is reached; the Start page never counts, linked or
 // not; shared parts and chips are never unreached. "To check" is empty
@@ -1659,7 +1659,7 @@ function test_proto_hotspots_problems_of_a_design()
 	pg_assert_same(array('broken' => array('list' => array(), 'count' => array()), 'empty' => array('list' => array(), 'count' => array()), 'unreached' => array(), 'check' => 0), $out['none'], 'nothing laid out');
 }
 
-// What to check in the view (F26 to F29): the bar's amber "N to check",
+// What to check in the view: the bar's amber "N to check",
 // the problems list's three groups, a frame's amber count and "No link
 // leads here", a link without a target saying so in the list; all amber.
 function test_proto_hotspots_view_what_to_check()
@@ -2015,7 +2015,7 @@ function test_proto_hotspots_bound_fields_reach_widget_pages()
 	pg_assert_same(array('p:p13', 'p:p14'), $out['unreached'], 'hesabim by the header\'s My account, profilim by the widget\'s Profile; no field leads to cikis; an unknown field leads nowhere');
 }
 
-// Which marks a picture shows (F5, F13): the selected frame all of its own;
+// Which marks a picture shows: the selected frame all of its own;
 // another frame those starting an arrow into it; a shared part's link into
 // the selected page in amber. Nothing selected shows none.
 function test_proto_hotspots_mark_state()
@@ -2356,7 +2356,7 @@ function test_proto_hotspots_picture_marker_flag_never_reaches_save()
 	pg_assert_same('<p>Hi</p>', $out['plain'], 'no link, unchanged');
 }
 
-// The target suggested for a link without one (F31): label, page name and
+// The target suggested for a link without one: label, page name and
 // page title folded (lower case, Turkish letters plain, punctuation to
 // spaces, the filler words dropped); sure, unsure with at most three
 // candidates best first, or nothing; the link's own page and a page in the
@@ -2406,7 +2406,7 @@ function test_proto_hotspots_suggest_targets()
 	pg_assert_same(array('odeme', 'simdi', 'ilik'), $out['fold'], 'folded words: Turkish letters plain, punctuation a space, fillers dropped');
 }
 
-// The dialog's rows (F30, F32): one per link without a target in the
+// The dialog's rows: one per link without a target in the
 // frames' order, a shared part's once; the nearest heading of a link's
 // block comes from the tree (headingOf()); the head's three counts.
 function test_proto_hotspots_suggest_rows()
@@ -2464,7 +2464,7 @@ function test_proto_hotspots_suggest_rows()
 	pg_assert_same(array('rows' => array(), 'count' => array('sure' => 0, 'ask' => 0, 'none' => 0)), $out['none'], 'nothing laid out');
 }
 
-// Apply's batch (F34): the ticked rows grouped by the tab they are written
+// Apply's batch: the ticked rows grouped by the tab they are written
 // on, a tab once in the order of its first row (one undo entry each); a row
 // on a tab closed to the operator, on no tab or with no page chosen stays
 // unwritten with its reason.
@@ -2491,7 +2491,7 @@ function test_proto_hotspots_suggest_batch()
 	pg_assert_same(array('tabs' => array(), 'refused' => array()), $out['none'], 'nothing ticked');
 }
 
-// The Suggest targets view (F30 to F34): the bar's button, the dialog from
+// The Suggest targets view: the bar's button, the dialog from
 // the panel's dialog parts without a backdrop, the proposed arrows through
 // the core's dashed(), Apply writing one undo entry per tab, and the
 // dialog closed with the view.
@@ -2733,7 +2733,7 @@ function test_proto_hotspots_zoom_tap_of_a_double_click()
 	pg_assert_same(array(450, 'p:t1', 's:5', null, null, null, null, null, null, null, null, null), $out, 'two taps on one frame of the layout within 450 ms, else none');
 }
 
-// The view's side of the zoom to a frame (PX1): every release on the
+// The view's side of the zoom to a frame: every release on the
 // canvas is a tap or breaks a pair, two taps or Enter on a frame zoom to it
 // with the core's zoomTo(), Esc and "All" put back the view from before;
 // Fit, a new arrangement and closing the view forget it.
@@ -2874,7 +2874,7 @@ function test_proto_hotspots_empty_links_of_a_frame()
 	pg_assert_same(array(), $out['none'], 'no answer');
 }
 
-// A frame's amber count is a button (PX3): it lists that frame's links
+// A frame's amber count is a button: it lists that frame's links
 // without a target under itself; a row picks the link, opens the links
 // panel and puts the focus on its target box. The canvas leaves the
 // button its clicks and keys; Tab reaches it on the selected frame.
@@ -2897,7 +2897,7 @@ function test_proto_hotspots_view_badge_lists_links_without_a_target()
 	pg_assert_contains('button.sd-proto-badge-empty:hover, button.sd-proto-badge-empty:focus-visible', $css, 'the focus is seen');
 }
 
-// The view's search (PX4): page names and link texts, folded as Suggest
+// The view's search: page names and link texts, folded as Suggest
 // targets folds them (case, accents, Turkish i and ı alike); frames in
 // reading order, each frame's own name before its links; a chip by the
 // text it shows; the frames to mark; an empty query finds nothing.
@@ -2965,7 +2965,7 @@ function test_proto_hotspots_search_key()
 	pg_assert_same(array(1, -1, 1, -1, 0, 0, 0, 0, 0, 0), $out, 'next, back, next, back, then none');
 }
 
-// Ctrl+F in the view (PX4): taken only while the view is open and the
+// Ctrl+F in the view: taken only while the view is open and the
 // pointer or the focus is in it, never from the tree search or another
 // text field; a search button in the bar for a phone; Enter and the arrows
 // go through the matches with the zoom to a frame; Esc closes and puts the
@@ -3030,7 +3030,7 @@ function test_proto_hotspots_filled_address_in_each_source()
 	pg_assert_same(array('__field_file_url', 'id', 'url', 'slug'), $out['urls'], 'each filled field once');
 }
 
-// The widgets' next pages (PM3): a checkout's next step, the cart a
+// The widgets' next pages: a checkout's next step, the cart a
 // product goes to, the terms a checkout links are read as the pages a
 // widget leads to. A page outside the design is no frame; one that is
 // gone, 0, '' and a key ending in '_email_page_id' give nothing; two keys
@@ -3060,7 +3060,7 @@ function test_proto_hotspots_widget_next_pages()
 	pg_assert_same(array('p:p42', 'p:p43'), $out['unreached'], 'odeme by the cart\'s setting, the unsaved urun by its tab reference; ozet is not; the receipt e-mail is no link');
 }
 
-// What counts as a problem (PM3): a system widget's own buttons without an
+// What counts as a problem: a system widget's own buttons without an
 // address are no links without a target; an e-mail page and the Page not
 // found page are no pages no link leads to. A button with an address, a
 // button outside a widget and an ordinary page nothing reaches stay.
@@ -3101,7 +3101,7 @@ function test_proto_hotspots_problems_only_fixable()
 	pg_assert_same(4, $out['check'], 'three links and one page to check');
 }
 
-// The Problems list (PM3, board S5): one list, its groups in the order
+// The Problems list: one list, its groups in the order
 // broken, without a target, unreached, each with its count; a link without
 // a target has "Set a target"; with none the button still opens and the
 // list says so; a long name is cut with an ellipsis.
@@ -3124,7 +3124,7 @@ function test_proto_hotspots_view_problems_one_list()
 	}
 }
 
-// A system widget placed by one frame is part of it (PM4, boards S3, S4):
+// A system widget placed by one frame is part of it:
 // no box of its own, its links are rows of that frame after the widget's
 // name, the pages its settings lead to read-only rows with arrows; placed
 // on two pages it stays a box; placed once inside a shared part it is part
@@ -3187,7 +3187,7 @@ function test_proto_hotspots_widget_part_of_its_frame()
 	pg_assert_same(array(array('p:p1', 'p:p2', 'p:p3', 'p:p4'), 0, 0), $out['bare'], 'Shared parts off: no shared frame, arrow or heading');
 }
 
-// The view's side of PM4: a widget's link drawn into the widget's entry, its
+// The view's side of a widget placed by one frame: a widget's link drawn into the widget's entry, its
 // setting rows opening the widget, the Links tab's group, and View ›
 // "Shared parts" kept in this browser, the problems counted on every frame.
 function test_proto_hotspots_view_widget_part_of_its_frame()
@@ -3202,7 +3202,7 @@ function test_proto_hotspots_view_widget_part_of_its_frame()
 	pg_assert_contains("_sdProto.issues = H.problemsOf(whole);", $source, 'its links still count');
 }
 
-// The e-mail pages' band (PM5, board S3): with opts.emails the pages marked
+// The e-mail pages' band: with opts.emails the pages marked
 // e-mail leave their band and form the last one, headed "E-mail pages · N".
 // Folded (the start) no frame is laid for them: the heading carries the
 // action "show", the frames are marked folded at the band's chip row, a
@@ -3246,7 +3246,7 @@ function test_proto_hotspots_email_band()
 	pg_assert_same($out['counts'][0], $out['counts'][2], 'open counts the same links and problems');
 }
 
-// The view's side of PM5 (boards S3, S7): the e-mail band behind View ›
+// The view's side of the e-mail pages' band: the e-mail band behind View ›
 // "E-mail pages" and its heading's Show, a folded frame opened first when
 // something inside it is gone to, names far away, the legend, the four
 // states.
@@ -3426,7 +3426,7 @@ function test_proto_hotspots_status_of()
 	pg_assert_same(array(true, true, true, false, true, true), $out['match'], 'a chip keeps its pages lit; no chip or All keeps every page');
 }
 
-// The Visitors lens's arrows (board F6): each element's address resolved
+// The Visitors lens's arrows: each element's address resolved
 // as a link of the map, its clicks summed by the tab frame it opens; an
 // address that opens no tab (a site page not in the design, a draft not a
 // tab, an outside address, a button without one) is drawn nowhere but
@@ -3534,7 +3534,7 @@ function test_proto_hotspots_view_status_lens()
 	}
 }
 
-// "Export site map…" (board F7): the rows both the printed sheet and the
+// "Export site map…": the rows both the printed sheet and the
 // CSV are built from (siteMapRows), by clicks from the start page, each
 // page under the page that first leads to it as in the site map, the
 // pages no link leads to last; an e-mail page left out as the site map
