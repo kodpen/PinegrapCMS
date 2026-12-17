@@ -1428,7 +1428,10 @@ function pg_ai_write_usage_take($cap)
    --------------------------------------------------------------------------- */
 
 /**
- * May this person ask for a draft of this record's fields? The people who
+ * May this person ask for a draft of this record's fields? Never while their
+ * "May use assistants" is off (ws_user_may_use_assistants(), the switch the
+ * Studio and the image editor ask): no button is drawn and the endpoint
+ * refuses, whichever model would write. Otherwise the people who
  * may edit the record: roles 0-2 always; a basic user (role 3) for products
  * with the store right, for a saved page whose folder they may edit, for a
  * custom form's records with the forms right and edit rights to the form's
@@ -1448,6 +1451,10 @@ function pg_ai_write_user_may($user, $record, $record_id = 0)
     }
 
     if (!in_array($record, array('product', 'page', 'form', 'message'), true)) {
+        return false;
+    }
+
+    if (!pg_ai_write_assistants_on($user)) {
         return false;
     }
 
@@ -1486,6 +1493,23 @@ function pg_ai_write_user_may($user, $record, $record_id = 0)
     }
 
     return pg_designer_page_access((int) $record_id, $user) === 'edit';
+}
+
+/**
+ * The person's switch "May use assistants" (ws_user_may_use_assistants()),
+ * with the Workspace's gates loaded for it: the panel frame loads them
+ * without the module. Yes before the schema step adds the column.
+ *
+ * @param array $user validate_user()
+ * @return bool
+ */
+function pg_ai_write_assistants_on($user)
+{
+    if (!function_exists('ws_user_may_use_assistants')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
+    }
+
+    return ws_user_may_use_assistants($user);
 }
 
 /**
@@ -2459,7 +2483,7 @@ function pg_ai_write_field($user, $args)
     }
 
     if (!pg_ai_write_user_may($user, $record, $record_id)) {
-        return array('ok' => false, 'error' => lang('You do not have access to edit this.'));
+        return array('ok' => false, 'error' => (is_array($user) && !pg_ai_write_assistants_on($user)) ? ws_assistants_off_note() : lang('You do not have access to edit this.'));
     }
 
     $field = array(

@@ -322,6 +322,51 @@ function test_ai_write_user_may()
 	pg_assert_false(pg_ai_write_user_may(null, 'product'), 'nobody');
 }
 
+// "May use assistants" off: no button anywhere and every draft refused, by
+// Pinegrap AI and by the browser's own model alike; on, or before the column
+// exists, the record's rights decide as before. Ids of their own: the switch's
+// answer is kept per id for the request.
+function test_ai_write_assistants_switch()
+{
+	$off = array('id' => 9101, 'role' => 0, 'use_assistants' => '0');
+	$on = array('id' => 9102, 'role' => 3, 'manage_ecommerce' => true, 'use_assistants' => '1');
+	$before = array('id' => 9103, 'role' => 2);
+	$note = 'Assistants are switched off for your account. An administrator can switch them on.';
+
+	foreach (array(array('product', 0), array('page', 0), array('form', 313), array('message', 0)) as $case) {
+		pg_assert_false(pg_ai_write_user_may($off, $case[0], $case[1]), 'off: ' . $case[0]);
+		pg_assert_same('', pg_ai_write_available($off, $case[0], $case[1]), 'off: no model for ' . $case[0]);
+	}
+
+	pg_assert_true(pg_ai_write_user_may($on, 'product'), 'on: as today');
+	pg_assert_false(pg_ai_write_user_may(array('id' => 9104, 'role' => 3, 'manage_ecommerce' => false, 'use_assistants' => '1'), 'product'), 'on: the store right still asked');
+	pg_assert_true(pg_ai_write_user_may($before, 'product'), 'before the column: as today');
+
+	$args = array('target' => 'product_short', 'record' => 'product', 'record_id' => 0, 'field' => 'short_description', 'context' => array('name' => 'name'));
+	pg_assert_same('', pg_ai_write_button($off, $args), 'off: no button');
+	pg_assert_same('', pg_ai_write_button($off, array('target' => 'image_alt', 'record' => 'page', 'record_id' => 5, 'field' => 'alt', 'context' => array())), 'off: no alt text button');
+
+	$ask = array('target' => 'product_short', 'record' => 'product', 'record_id' => 0, 'context' => array('name' => 'Mug'));
+	$pinegrap = pg_ai_write($off, $ask);
+	pg_assert_false($pinegrap['ok'], 'off: Pinegrap AI refuses');
+	pg_assert_same($note, $pinegrap['error'], 'the switch named');
+
+	$prompt = pg_ai_write_browser_prompt($off, $ask + array('language' => 'en'));
+	pg_assert_false($prompt['ok'], 'off: the browser is told nothing');
+	pg_assert_same($note, $prompt['error'], 'the switch named for the browser');
+
+	$finish = pg_ai_write_browser_finish($off, $ask + array('text' => 'A mug.'));
+	pg_assert_false($finish['ok'], 'off: the browser\'s answer is not taken');
+
+	$field = pg_ai_write_field($on, $ask);
+	pg_assert_true($field['ok'], 'on: the field is checked as before');
+	pg_assert_same('You do not have access to edit this.', pg_ai_write_field(null, $ask)['error'], 'nobody: the access refusal');
+
+	// The Workspace composer's "Rewrite with AI" asks the same switch.
+	pg_assert_same('', ws_screen_ai_rewrite('channels', $off), 'off: no rewrite in the composer');
+	pg_assert_same('', ws_screen_ai_rewrite('tasks', $on), 'no composer, no rewrite');
+}
+
 // A language code becomes a name the model reads.
 function test_ai_write_language_name()
 {
