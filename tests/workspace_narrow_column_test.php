@@ -107,3 +107,14 @@ function test_workspace_narrow_poll_row_picture_above_words()
 	// panel: they take a line of their own under it.
 	pg_assert_true(strpos($rule, 'flex-basis: 100%') !== false, 'the words of a row with a picture take the whole width');
 }
+
+function test_workspace_narrow_picture_and_name_keep_the_column()
+{
+	$css = workspace_narrow_css();
+	$link = workspace_narrow_rule($css, '.ws-image-link');
+
+	// The link is shrink-to-fit: the name's nowrap line made it as wide as
+	// 26rem, past a phone's column, and the picture's 100% followed it.
+	pg_assert_true(strpos($link, 'max-width: 100%') !== false, 'a picture message is never wider than its column');
+	pg_assert_true(strpos(workspace_narrow_rule($css, '.ws-image-link .ws-image-name'), 'max-width: min(26rem, 100%)') !== false, 'the file name is cut at the column');
+}
