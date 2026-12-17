@@ -1286,7 +1286,7 @@ function pg_sw_url_param_reserved()
         'pid', 'pmin', 'pmax', 'sort', 'stock', 'q', 'search', 'calendar_id',
         'recurrence_number', 'folder_id', 'comments', 'comment', 'comments_page', 'reply_to',
         'order_id', 'oid', 'cancelled', 'token', 'password', 'add_watcher', 'connect_to_contact',
-        'comment_replies',
+        'comment_replies', 'comment_edit', 'comment_delete',
     );
 }
 

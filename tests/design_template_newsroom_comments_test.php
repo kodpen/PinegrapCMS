@@ -95,15 +95,15 @@ function _newsroom_comments_threads()
 	return array(
 		'post_comments' => array(
 			'page' => 'blog_post', 'view' => 'blog_post', 'reply' => true, 'watch' => true,
-			'options' => array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date'),
+			'options' => array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date', 'own_edit' => false),
 		),
 		'conversation_replies' => array(
 			'page' => 'conversation', 'view' => 'conversation', 'reply' => false, 'watch' => false,
-			'options' => array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date'),
+			'options' => array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date', 'own_edit' => false),
 		),
 		'desk_messages' => array(
 			'page' => 'submission', 'view' => 'submission_view', 'reply' => false, 'watch' => true,
-			'options' => array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date'),
+			'options' => array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date', 'own_edit' => false),
 		),
 	);
 }
@@ -389,7 +389,7 @@ function test_newsroom_comments_email_card()
 		$tpl = _newsroom_comments_tpl($id);
 		$w = $tpl['widgets']['email_comment'];
 		pg_assert_same('email_reply', $w['page'], $id . ': owned by the reply e-mail');
-		pg_assert_same(array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date'),
+		pg_assert_same(array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date', 'own_edit' => false),
 			pg_comments_widget_options($w['config']), $id . ': flat and alone');
 		pg_assert_true(is_array($w['tree']), $id . ': ships its layout (the installer\'s preview shows the e-mail)');
 

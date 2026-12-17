@@ -169,16 +169,16 @@ function comments_widget_test_column($entries, $key)
 function test_comments_widget_options_defaults_and_clamps()
 {
 	$defaults = array('order' => 'oldest', 'featured' => 'first', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0,
-		'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date');
+		'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date', 'own_edit' => false);
 	pg_assert_same($defaults, pg_comments_widget_options(array()), 'defaults');
 	pg_assert_same($defaults, pg_comments_widget_options('x'), 'not an array');
 	pg_assert_same($defaults, pg_comments_widget_options(array('order' => 1, 'featured' => true, 'layout' => array('threaded'))), 'enums that are not strings');
 	pg_assert_same($defaults, pg_comments_widget_options(array('order' => 'random', 'featured' => 'pinned', 'layout' => 'tree')), 'unknown words');
 
 	$kept = pg_comments_widget_options(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
-		'reply_box' => 'under', 'replies_shown' => '3', 'long_thread' => 'more', 'likes' => true, 'time' => 'ago'));
+		'reply_box' => 'under', 'replies_shown' => '3', 'long_thread' => 'more', 'likes' => true, 'time' => 'ago', 'own_edit' => '1'));
 	pg_assert_same(array('order' => 'newest', 'featured' => 'filter', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20,
-		'reply_box' => 'under', 'replies_shown' => 3, 'long_thread' => 'more', 'likes' => true, 'time' => 'ago'), $kept, 'every option kept');
+		'reply_box' => 'under', 'replies_shown' => 3, 'long_thread' => 'more', 'likes' => true, 'time' => 'ago', 'own_edit' => true), $kept, 'every option kept');
 	pg_assert_same($defaults, pg_comments_widget_options(array('time' => 'relative')), 'time: an unknown word');
 	pg_assert_same($defaults, pg_comments_widget_options(array('time' => true)), 'time: not a word');
 
@@ -568,11 +568,15 @@ function test_comments_widget_row_flags_table()
 	$keys = array('comment_is_featured', 'comment_is_pending', 'comment_is_own_pending', 'comment_is_scheduled', 'comment_has_rating',
 		'comment_has_file', 'comment_has_image', 'comment_has_badge', 'comment_is_verified', 'comment_has_seller_reply', 'comment_can_edit',
 		'comment_is_root', 'comment_is_reply', 'comment_has_quote', 'comment_has_replies', 'comment_has_closed_replies',
-		'comment_has_likes', 'comment_liked_by_me');
+		'comment_has_likes', 'comment_liked_by_me', 'comment_is_edited', 'comment_is_mine');
 	$root_only = array('comment_is_root' => true) + array_fill_keys($keys, false);
 
 	$plain = pg_comments_widget_row_flags(array('id' => '5', 'published' => '1', 'publish_date_and_time' => $zero), false, comments_widget_test_state());
-	pg_assert_same($keys, array_keys($plain), 'exactly the 18 row flags');
+	pg_assert_same($keys, array_keys($plain), 'exactly the 20 row flags');
+	$own = pg_comments_widget_row_flags(array('id' => '5'), false, comments_widget_test_state(), array('edited' => true, 'own' => true));
+	pg_assert_true($own['comment_is_edited'] && $own['comment_is_mine'], 'edited, and the visitor may change it');
+	$not = pg_comments_widget_row_flags(array('id' => '5'), false, comments_widget_test_state(), array('edited' => 1, 'own' => '1'));
+	pg_assert_false($not['comment_is_edited'] || $not['comment_is_mine'], 'both must be true themselves');
 	$liked = pg_comments_widget_row_flags(array('id' => '5'), false, comments_widget_test_state(), array('likes' => 3, 'liked' => true));
 	pg_assert_true($liked['comment_has_likes'] && $liked['comment_liked_by_me'], 'liked, by the member too');
 	$other = pg_comments_widget_row_flags(array('id' => '5'), false, comments_widget_test_state(), array('likes' => '0', 'liked' => 1));
@@ -2183,9 +2187,13 @@ var tree = n('root', {}, [n('container', {}, [
         keep(sem('div', { action: 'comment_open_replies' }, [], 'open replies on a div')),
         keep(link('comment_like', 'like inside')),
         keep(sem('span', { eo_visible_if: 'comment_has_likes' }, [], 'like count box')),
-        keep(sem('span', { text: '__comment_like_count' }, [], 'like count'))
+        keep(sem('span', { text: '__comment_like_count' }, [], 'like count')),
+        keep(link('comment_edit_own', 'edit inside')),
+        keep(btn('comment_delete_own', 'delete inside')),
+        keep(sem('span', { eo_visible_if: 'comment_is_mine' }, [], 'mine box'))
     ])]),
     keep(link('comment_like', 'like outside')),
+    keep(link('comment_edit_own', 'edit outside')),
     keep(link('comment_open_replies', 'open replies outside')),
     keep(sem('div', { section: 'comment_reply_place' }, [], 'reply place outside')),
     keep(link('comment_reply_cancel', 'cancel outside')),
@@ -2212,6 +2220,8 @@ var inPlace = { regionType: 'comments', per_page: 10, layout: 'threaded', replie
 var liking = { regionType: 'comments', likes: true };
 ['like inside', 'like count box', 'like count'].forEach(function (k) { res['likes: ' + k] = _sdCommentsBindingOff(named[k], liking); });
 res['questions: like inside'] = _sdCommentsBindingOff(named['like inside'], { regionType: 'comments', likes: true, shows: 'questions' });
+['edit inside', 'delete inside', 'mine box'].forEach(function (k) { res['own: ' + k] = _sdCommentsBindingOff(named[k], { regionType: 'comments', own_edit: '1' }); });
+res['questions: edit inside'] = _sdCommentsBindingOff(named['edit inside'], { regionType: 'comments', own_edit: true, shows: 'questions' });
 process.stdout.write(JSON.stringify(res));
 JS;
 
@@ -2232,7 +2242,12 @@ JS;
 		pg_assert_same('', $res['likes: ' . $name], $name . ': drawn with it on');
 	}
 	pg_assert_same('Off — questions take no likes', $res['questions: like inside'], 'questions take no likes');
-	foreach (array('reply outside', 'share outside', 'open replies outside', 'reply place outside', 'like outside') as $name) {
+	foreach (array('edit inside', 'delete inside', 'mine box') as $name) {
+		pg_assert_same('Off — Writers edit their comments is off in the widget', $res[$name], $name . ': faded while the switch is off');
+		pg_assert_same('', $res['own: ' . $name], $name . ': drawn with it on');
+	}
+	pg_assert_same('Off — questions keep their words', $res['questions: edit inside'], 'questions keep their words');
+	foreach (array('reply outside', 'share outside', 'open replies outside', 'reply place outside', 'like outside', 'edit outside') as $name) {
 		pg_assert_same('Off — works only inside a comment', $res[$name], $name);
 	}
 	pg_assert_same('Off — replies are not drawn under their comment', $res['open replies inside'], 'closed replies need threaded replies');

@@ -11,7 +11,7 @@ module: widgets_comments
 
 ## What does a comment draw?
 - `pg_comments_widget_like_row($row, $likes_on, $user_id, $liked_ids)` (pure): count, liked, control. Control on a published comment for a visitor signed out or a member who did not write it; the writer sees only the count.
-- Token `__comment_like_count` ('' at none or while off); row flags `comment_has_likes`, `comment_liked_by_me` (18 row flags).
+- Token `__comment_like_count` ('' at none or while off); row flags `comment_has_likes`, `comment_liked_by_me` (20 row flags with the own-edit pair, [[comments-widget-own-edit]]).
 - Action `comment_like` on a link or a button inside a comment (outside one it is dropped), wrapped under the internal flag `pg_comment_like_ok`: `_pg_comments_like_control()`.
 
 ## How does it work without script?

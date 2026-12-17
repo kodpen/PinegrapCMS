@@ -273,6 +273,9 @@ function pg_comments_page_override($row, $override)
  * - time: 'date' (default: ^^__comment_time^^ is the date) or 'ago' (how
  *   long ago, "5 min", "2 h", "3 d", the date from a week on;
  *   pg_comments_widget_short_time()), which the browser keeps fresh.
+ * - own_edit: false (default) or true: a signed-in member edits and deletes
+ *   the comments they wrote (comment_own.php); read by
+ *   pg_comment_own_switch().
  *
  * The words must be strings; max_depth and per_page take whole numbers or
  * strings of digits. Anything else reads as the default.
@@ -315,6 +318,7 @@ function pg_comments_widget_options($cfg)
         'long_thread' => $word('long_thread', array('pages', 'more'), 'pages'),
         'likes' => pg_comment_likes_switch($cfg),
         'time' => $word('time', array('date', 'ago'), 'date'),
+        'own_edit' => pg_comment_own_switch($cfg),
     );
 }
 
@@ -721,6 +725,57 @@ function pg_comments_widget_like_row($row, $likes_on, $user_id, $liked_ids)
 }
 
 /**
+ * The writer's own form in place of a comment's words. Pure.
+ *
+ * - 'edit': the words in a textarea with Save and Cancel; on a page that
+ *   holds comments for approval ($data held) one line says the comment
+ *   waits for approval again once saved.
+ * - 'delete': the words, then "Delete this comment?" with Delete and
+ *   Cancel: the one question a delete asks.
+ *
+ * Both post to comment_own.php ($data action_url) with the comment's id,
+ * the action and $data hidden_html (the token, send_to); the form names the
+ * comment and its permalink ($data comment_url) for the browser, which
+ * sends it in place and draws the comment again. Cancel is a link to the
+ * thread without the form ($data cancel_url). Every value is escaped here;
+ * the result is the raw value of ^^__comment_message_html^^.
+ *
+ * @param string $mode 'edit' or 'delete'
+ * @param array  $data action_url, hidden_html, comment_id, message (raw
+ *                     text), message_html (the words as drawn), cancel_url,
+ *                     comment_url, held
+ * @return string
+ */
+function pg_comments_own_form_html($mode, $data)
+{
+    $data = is_array($data) ? $data : array();
+    $text = function ($key) use ($data) {
+        return (isset($data[$key]) && is_scalar($data[$key])) ? (string) $data[$key] : '';
+    };
+    $id = (int) $text('comment_id');
+    $edit = ($mode === 'edit');
+    $html = '<form method="post" action="' . h($text('action_url')) . '" class="pg-comment-own-form" data-pg-comment-own-form="' . $id . '"'
+        . ' data-pg-comment-url="' . h($text('comment_url')) . '">'
+        . $text('hidden_html')
+        . '<input type="hidden" name="comment_id" value="' . $id . '">'
+        . '<input type="hidden" name="action" value="' . ($edit ? 'edit' : 'delete') . '">';
+
+    if ($edit) {
+        $html .= '<label class="visually-hidden" for="pg-comment-edit-' . $id . '">' . h(lang('Edit your comment')) . '</label>'
+            . '<textarea class="form-control mb-2" id="pg-comment-edit-' . $id . '" name="message" rows="4" required>' . h($text('message')) . '</textarea>'
+            . (!empty($data['held']) ? '<p class="small text-body-secondary mb-2">' . h(lang('Once saved, your comment waits for approval again before others see it.')) . '</p>' : '')
+            . '<button type="submit" class="btn btn-primary btn-sm">' . h(lang('Save')) . '</button>';
+    } else {
+        $html .= '<div class="mb-2">' . $text('message_html') . '</div>'
+            . '<p class="mb-2">' . h(lang('Delete this comment?')) . '</p>'
+            . '<button type="submit" class="btn btn-primary btn-sm">' . h(lang('Delete')) . '</button>';
+    }
+
+    return $html . ' <a class="btn btn-link btn-sm" href="' . h($text('cancel_url')) . '" rel="nofollow" data-pg-comment-own-cancel="' . $id . '">'
+        . h(lang('Cancel')) . '</a></form>';
+}
+
+/**
  * Give every like control of one comment's markup that is pressed
  * (data-pg-comment-like with aria-pressed="true", as the row template
  * writes them) the class pg-comment-liked, joined to its class attribute or
@@ -949,6 +1004,10 @@ function _pg_comments_row_text($row, $key)
  * - comment_has_likes: members liked it ($place 'likes' above 0; 0 while
  *   the widget's Likes switch is off, pg_comments_widget_like_row()).
  * - comment_liked_by_me: the member signed in liked it ($place 'liked').
+ * - comment_is_edited: its writer changed it after writing it ($place
+ *   'edited', pg_comment_own_edited()).
+ * - comment_is_mine: the visitor wrote it and may edit or delete it ($place
+ *   'own', pg_comment_own_refusal()).
  *
  * The internal per-row flag the reply control waits for
  * (pg_comment_reply_ok, pg_comments_widget_draw()) is not one of these: the
@@ -959,8 +1018,8 @@ function _pg_comments_row_text($row, $key)
  * @param mixed $state
  * @param mixed $place    'depth', 'quoted', 'replies', 'closed_replies' (the
  *                        order's entry), 'likes', 'liked'
- *                        (pg_comments_widget_like_row())
- * @return array the 18 row flags
+ *                        (pg_comments_widget_like_row()), 'edited', 'own'
+ * @return array the 20 row flags
  */
 function pg_comments_widget_row_flags($row, $featured, $state, $place = null)
 {
@@ -1011,6 +1070,8 @@ function pg_comments_widget_row_flags($row, $featured, $state, $place = null)
         'comment_has_closed_replies' => ($closed > 0),
         'comment_has_likes' => ($likes > 0),
         'comment_liked_by_me' => (isset($place['liked']) && ($place['liked'] === true)),
+        'comment_is_edited' => (isset($place['edited']) && ($place['edited'] === true)),
+        'comment_is_mine' => (isset($place['own']) && ($place['own'] === true)),
     );
 
     return $comments_row_flags;
@@ -2857,7 +2918,7 @@ function _pg_comments_control_walk(&$node, $ctx, $form, &$wired)
             continue;
         }
 
-        if (in_array($action, array('comment_reply', 'comment_share', 'comment_open_replies', 'comment_like'), true)) {
+        if (in_array($action, array('comment_reply', 'comment_share', 'comment_open_replies', 'comment_like', 'comment_edit_own', 'comment_delete_own'), true)) {
             if (_pg_comments_is_button($child)) {
                 $child['props']['_pg_comment_drop'] = true;
                 $kept[] = $child;
@@ -2893,8 +2954,9 @@ function _pg_comments_control_walk(&$node, $ctx, $form, &$wired)
  *   answer comments (can_reply): the link goes to cancel_url (the page
  *   without ?reply_to=) and the browser empties the form's parent_id
  *   instead; hidden while the visitor is not replying.
- * - comment_reply, comment_share, comment_open_replies and comment_like
- *   outside the loop_area answer no comment and are dropped, and so is a node bound to
+ * - comment_reply, comment_share, comment_open_replies, comment_like,
+ *   comment_edit_own and comment_delete_own outside the loop_area answer
+ *   no comment and are dropped, and so is a node bound to
  *   the comment_reply_place section, with what it holds.
  *
  * $ctx: pg_comments_widget_draw()'s 'controls'.
@@ -3002,6 +3064,24 @@ function _pg_comments_row_walk(&$node, $ctx)
                 $drop($child);
             } else {
                 $kept[] = array('type' => 'root', 'props' => array('_bindings' => array('eo_visible_if' => 'pg_comment_like_ok')), 'children' => array($like));
+            }
+            continue;
+        }
+
+        // The writer's own Edit and Delete: a link to the thread with the
+        // comment's edit form or its "Delete this comment?" in place of its
+        // words, which the browser opens in place; drawn only on a comment
+        // the visitor may change (pg_comment_own_refusal()).
+        if (($action === 'comment_edit_own') || ($action === 'comment_delete_own')) {
+            $edit = ($action === 'comment_edit_own');
+
+            if (!empty($ctx['own_on']) && _pg_comments_wire_link_or_button($child, $edit ? '^^pg_comment_own_edit_url^^' : '^^pg_comment_own_delete_url^^', true,
+                array($edit ? 'data-pg-comment-edit' : 'data-pg-comment-delete' => '^^__comment_id^^',
+                    'data-pg-comment-own-url' => $edit ? '^^pg_comment_own_edit_url^^' : '^^pg_comment_own_delete_url^^'))
+            ) {
+                $kept[] = array('type' => 'root', 'props' => array('_bindings' => array('eo_visible_if' => 'pg_comment_own_ok')), 'children' => array($child));
+            } else {
+                $drop($child);
             }
             continue;
         }
@@ -3201,6 +3281,13 @@ function _pg_comments_like_control($node, $ctx)
  * - comment_like, on a link or a button, drawn only on a comment the
  *   visitor may like or be asked to sign in for (the internal per-row flag
  *   pg_comment_like_ok): _pg_comments_like_control().
+ * - comment_edit_own and comment_delete_own, on a link or a button, while
+ *   the widget lets writers edit ($ctx own_on), drawn only on a comment the
+ *   visitor may change (the internal per-row flag pg_comment_own_ok): the
+ *   link goes to the thread with the comment's edit form, or its delete
+ *   question, in place of its words (^^pg_comment_own_edit_url^^,
+ *   ^^pg_comment_own_delete_url^^), rel nofollow; both carry the comment's
+ *   id and that address for the browser, which opens it in place.
  * - comment_open_replies, on a link or a button, drawn only on a comment
  *   with closed replies (comment_has_closed_replies): the link goes to
  *   ^^__comment_replies_url^^ (the thread with them open), rel nofollow;
@@ -3927,7 +4014,8 @@ function pg_comments_widget_draw($tree, $data)
         $datetime = (isset($row['datetime']) && is_string($row['datetime'])) ? $row['datetime'] : '';
         // The reply control waits for an internal flag the designer does not
         // offer: whether the visitor may answer this comment.
-        $internal = array('pg_comment_reply_ok' => !empty($row['reply_ok']), 'pg_comment_like_ok' => !empty($row['like_ok']));
+        $internal = array('pg_comment_reply_ok' => !empty($row['reply_ok']), 'pg_comment_like_ok' => !empty($row['like_ok']),
+            'pg_comment_own_ok' => !empty($row['own_ok']));
         $html = _pg_sw_resolve_visibility($loop_tpl, $comments_row_flags + $comments_thread_flags + $internal);
 
         // The date takes the design's format the way a record's date field
@@ -5427,6 +5515,18 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         $read_options['likes'] = true;
     }
 
+    // The writer's own Edit and Delete (includes/fn/comment_own.php): the
+    // widget's switch and the rule the door asks of the page; the "Edited"
+    // mark reads who changed a comment last.
+    $own_on = $options['own_edit'] && !$questions && !$search
+        && pg_comment_likes_page_decision(pg_comment_likes_page_widgets($page_id), pg_comments_page_facts($page_id)['blocks'], $page['page_type'], 'pg_comment_own_switch');
+    $read_options['edited'] = true;
+    // The comment whose edit form (?comment_edit=) or delete question
+    // (?comment_delete=) the visitor opened: its page is drawn.
+    $own_edit_id = $own_on ? max(0, pg_comment_parent_posted_id(isset($_GET['comment_edit']) ? $_GET['comment_edit'] : null)) : 0;
+    $own_delete_id = ($own_on && ($own_edit_id === 0)) ? max(0, pg_comment_parent_posted_id(isset($_GET['comment_delete']) ? $_GET['comment_delete'] : null)) : 0;
+    $own_target = max($own_edit_id, $own_delete_id);
+
     $read = pg_comments_rows($page_id, $read_thread, $viewer, $read_options);
     // The Preview's case "Empty": a thread nobody has written in yet.
     if (pg_preview_as_flag('empty')) $read = array('rows' => array(), 'count' => 0) + $read;
@@ -5453,13 +5553,13 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     // (?comment_replies=, the closed replies' link): its page is drawn, with
     // all of them open.
     $open_id = max(0, pg_comment_parent_posted_id(isset($_GET['comment_replies']) ? $_GET['comment_replies'] : null));
-    $paged = pg_comments_widget_paginate($entries, $search ? 0 : $options['per_page'], $wanted, ($target > 0) ? $target : $open_id);
+    $paged = pg_comments_widget_paginate($entries, $search ? 0 : $options['per_page'], $wanted, ($target > 0) ? $target : (($own_target > 0) ? $own_target : $open_id));
     // A long thread grows by "Show more comments" in place of page links.
     $more = ($options['long_thread'] === 'more') && ($options['per_page'] > 0) && !$search;
     // Replies closed behind their comment's control: threaded only, and
     // never in the search index.
     $drawn = pg_comments_widget_close_replies($paged['entries'],
-        ($options['layout'] === 'threaded') && !$search ? $options['replies_shown'] : 0, $open_id, $target);
+        ($options['layout'] === 'threaded') && !$search ? $options['replies_shown'] : 0, $open_id, ($target > 0) ? $target : $own_target);
     $by_id = array();
 
     foreach ($read['rows'] as $read_row) {
@@ -5613,7 +5713,9 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $label_lower = mb_strtolower($label);
     $count = (int) $read['count'];
     $path = _pg_sw_current_path();
-    $params = _pg_sw_query_params();
+    // An open edit form or delete question is no part of any link the
+    // thread draws: a comment's permalink, its reply or the page links.
+    $params = array_diff_key(_pg_sw_query_params(), array('comment_edit' => true, 'comment_delete' => true));
     $urls = pg_comments_widget_view_urls($path, $params);
     $author = '';
 
@@ -5686,11 +5788,27 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         }
     }
 
+    // Who may change their own comments: a member signed in, in this
+    // visitor's own render (never the sample account of a Preview).
+    $own_user = ($own_on && $audience['session'] && $signed_in && !$as['sample']) ? $user_id : 0;
+    $own_review = !empty($read['review']) || pg_review_gate_applies($post_type, $post_id);
+    $own_held = !$settings['auto_publish'] && !$is_staff;
+    $own_send_to = pg_comments_widget_page_url($path, $params, array(), array(), '');
+
     foreach ($drawn as $entry) {
         $like = pg_comments_widget_like_row($entry['row'], $likes_on, $like_user, $liked_ids);
+        $own_ok = ($own_user > 0) && (pg_comment_own_refusal(array(
+            'user_id' => $own_user,
+            'comment' => array('id' => $entry['id'], 'page_id' => $page_id, 'created_user_id' => _pg_comments_row_int($entry['row'], 'user_id'),
+                'kind' => _pg_comments_row_text($entry['row'], 'kind')),
+            'may_read' => true,
+            'own_on' => true,
+            'review' => $own_review,
+            'allow_new' => $allow_new,
+        )) === '');
         $row_flags = pg_comments_widget_row_flags($entry['row'], $entry['featured'], $row_state,
             array('depth' => $entry['depth'], 'quoted' => $entry['quoted'], 'replies' => $entry['replies'], 'closed_replies' => $entry['closed_replies'],
-                'likes' => $like['count'], 'liked' => $like['liked']));
+                'likes' => $like['count'], 'liked' => $like['liked'], 'edited' => pg_comment_own_edited($entry['row']), 'own' => $own_ok));
         $created = (int) _pg_comments_row_text($entry['row'], 'created_timestamp');
         $reply_ok = false;
 
@@ -5709,11 +5827,32 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         }
 
         $parent_row = (($entry['parent_id'] > 0) && isset($by_id[$entry['parent_id']])) ? $by_id[$entry['parent_id']] : null;
+        $values = pg_comments_widget_row_values($entry['row'], $row_flags, $env)
+            + pg_comments_widget_link_values($entry, $parent_row, isset($paged['ids'][$entry['parent_id']]), $path, $params, $reply_ok, $form_names['anchor']);
+        $own_link = function ($name) use ($path, $params, $entry) {
+            return pg_comments_widget_page_url($path, $params, array('comment', 'reply_to'),
+                array($name => $entry['id']), 'c-' . $entry['id']);
+        };
+
+        // The edit form, or the delete question under the words, in place
+        // of the comment's words while the visitor has it open.
+        if ($own_ok && ($own_target === $entry['id'])) {
+            $values['__comment_message_html'] = pg_comments_own_form_html(($own_edit_id > 0) ? 'edit' : 'delete', array(
+                'action_url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/comment_own.php',
+                'hidden_html' => $token . '<input type="hidden" name="send_to" value="' . pg_sw_filter_value_html($own_send_to) . '">',
+                'comment_id' => $entry['id'],
+                'message' => _pg_comments_row_text($entry['row'], 'message'),
+                'message_html' => $values['__comment_message_html'],
+                'cancel_url' => $own_send_to . '#c-' . $entry['id'],
+                'comment_url' => isset($values['__comment_url']) ? (string) $values['__comment_url'] : '',
+                'held' => $own_held,
+            ));
+        }
+
         $rows[] = array(
             'id' => $entry['id'],
             'flags' => $row_flags,
-            'values' => pg_comments_widget_row_values($entry['row'], $row_flags, $env)
-                + pg_comments_widget_link_values($entry, $parent_row, isset($paged['ids'][$entry['parent_id']]), $path, $params, $reply_ok, $form_names['anchor'])
+            'values' => $values
                 + array(
                     '__comment_closed_replies' => ($entry['closed_replies'] > 0) ? pg_format_number($entry['closed_replies'], 0) : '',
                     '__comment_replies_url' => ($entry['closed_replies'] > 0)
@@ -5734,11 +5873,14 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
                     // whether it shows as pressed.
                     'pg_comment_like_action' => $like['liked'] ? 'unlike' : 'like',
                     'pg_comment_like_pressed' => $like['liked'] ? 'true' : 'false',
+                    'pg_comment_own_edit_url' => $own_ok ? $own_link('comment_edit') : '',
+                    'pg_comment_own_delete_url' => $own_ok ? $own_link('comment_delete') : '',
                 ),
             'datetime' => ($settings['show_date'] && ($created > 0)) ? date('Y-m-d H:i:s', $created) : '',
             'depth' => $entry['depth'],
             'reply_ok' => $reply_ok,
             'like_ok' => $like['control'] && ($like_mode !== ''),
+            'own_ok' => $own_ok,
             'closed' => $entry['closed'],
         );
     }
@@ -5926,6 +6068,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         'time' => $options['time'],
         'time_words' => $time_words,
         'like_mode' => $like_mode,
+        'own_on' => $own_on,
         'like_action' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/comment_like.php',
         'like_hidden' => ($like_mode === 'press')
             ? $token . '<input type="hidden" name="send_to" value="' . pg_sw_filter_value_html(explode('#', (string) get_request_uri())[0]) . '">'

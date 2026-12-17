@@ -129,9 +129,12 @@ function pg_comment_likes_switch($cfg)
  * @param mixed  $blocks    the classic comments blocks it draws
  *                          (pg_comments_page_facts()'s 'blocks')
  * @param mixed  $page_type the page row's page_type
+ * @param string $switch    the widget's switch asked: likes
+ *                          (pg_comment_likes_switch()) or the writer's own
+ *                          edit (pg_comment_own_switch())
  * @return bool
  */
-function pg_comment_likes_page_decision($widgets, $blocks, $page_type)
+function pg_comment_likes_page_decision($widgets, $blocks, $page_type, $switch = 'pg_comment_likes_switch')
 {
     if ((is_scalar($blocks) && ((int) $blocks > 0)) || pg_comments_widget_classic_thread($page_type, false)) {
         return false;
@@ -144,7 +147,7 @@ function pg_comment_likes_page_decision($widgets, $blocks, $page_type)
             continue;
         }
 
-        if (!pg_comment_likes_switch($cfg)) {
+        if (!call_user_func($switch, $cfg)) {
             return false;
         }
 

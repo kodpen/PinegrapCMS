@@ -73,10 +73,10 @@ function test_comment_likes_a_member_never_likes_their_own_comment()
 
 function test_comment_likes_the_switch_is_read_from_the_widget_row()
 {
-	pg_assert_true(pg_comment_likes_switch(array('regionType' => 'comments', 'likes' => true, 'time' => 'date')), 'true');
+	pg_assert_true(pg_comment_likes_switch(array('regionType' => 'comments', 'likes' => true, 'time' => 'date', 'own_edit' => false)), 'true');
 	pg_assert_true(pg_comment_likes_switch(array('regionType' => 'comments', 'likes' => '1')), 'stored as text');
 	pg_assert_false(pg_comment_likes_switch(array('regionType' => 'comments')), 'a widget stored before the switch draws as today');
-	pg_assert_false(pg_comment_likes_switch(array('regionType' => 'comments', 'likes' => false, 'time' => 'date')), 'off');
+	pg_assert_false(pg_comment_likes_switch(array('regionType' => 'comments', 'likes' => false, 'time' => 'date', 'own_edit' => false)), 'off');
 	pg_assert_false(pg_comment_likes_switch(array('regionType' => 'comments', 'likes' => 'yes')), 'anything else');
 	pg_assert_false(pg_comment_likes_switch(null), 'no config');
 }
@@ -187,6 +187,7 @@ function test_comment_likes_every_comment_delete_takes_the_likes()
 		'includes/fn/activitypub_moderation.php' => 'pg_comment_likes_forget_ids($ids);',
 		'includes/import/write_comment.php' => 'pg_comment_likes_forget_ids(array($comment_id));',
 		'includes/fn/comments.php' => 'pg_comment_likes_forget_comments($thread, $id)',
+		'includes/fn/comment_own.php' => 'pg_comment_likes_forget_ids(array((int) $id))',
 	);
 
 	foreach ($files as $file => $call) {

@@ -780,7 +780,7 @@ function test_comment_thread_rules_rows_thread_key()
 	// A comments widget that takes likes reads each comment's count; before
 	// the likes step it reads 0.
 	$queries = array();
-	pg_comments_rows('5', null, $viewer, array('thread_key' => true, 'likes' => true, 'time' => 'date'), comment_thread_rules_test_fetch(array(), $queries));
+	pg_comments_rows('5', null, $viewer, array('thread_key' => true, 'likes' => true, 'time' => 'date', 'own_edit' => false), comment_thread_rules_test_fetch(array(), $queries));
 	pg_assert_same(
 		str_replace('comments.created_timestamp FROM comments', 'comments.created_timestamp, comments.item_type, comments.item_id, '
 			. (pg_comment_likes_ready() ? 'comments.like_count' : '0 AS like_count') . ' FROM comments', $legacy),

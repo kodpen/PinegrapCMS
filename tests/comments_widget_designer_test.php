@@ -231,6 +231,11 @@ JS;
 	pg_assert_contains('data-sw-cfg="likes" data-sw-cfg-kind="bool" checked>', $res['stored'], 'on when stored');
 	pg_assert_true(strpos($res['stored'], 'data-label="A long thread"') < strpos($res['stored'], 'data-label="Likes"'), 'after A long thread');
 	pg_assert_false(strpos($res['questions'], 'data-sw-cfg="likes"'), 'not for questions');
+
+	// Writers edit their comments: a switch after Likes, off until turned on.
+	pg_assert_contains('<input type="checkbox" class="sd-sw-inp" data-sw-id="5" data-sw-cfg="own_edit" data-sw-cfg-kind="bool">', $res['defaults'], 'own edit: a switch, off by default');
+	pg_assert_true(strpos($res['defaults'], 'data-label="Likes"') < strpos($res['defaults'], 'data-label="Writers edit their comments"'), 'after Likes');
+	pg_assert_false(strpos($res['questions'], 'data-sw-cfg="own_edit"'), 'not for questions');
 }
 
 // -- the page settings the editor reads and writes ------------------------------
