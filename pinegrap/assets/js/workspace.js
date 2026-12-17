@@ -17604,7 +17604,8 @@
                     text: parentGone ? '' : self.quoteText(parent),
                     // Not loaded yet is still somewhere to go; deleted is not.
                     gone: !!(parent && parent.deleted),
-                    more: false
+                    more: false,
+                    channel: message.channel_id || 0
                 });
             }
 
@@ -17614,7 +17615,8 @@
                     name: other.deleted ? '' : (other.sender || ''),
                     text: other.deleted ? '' : (other.text || ''),
                     gone: !!other.deleted,
-                    more: true
+                    more: true,
+                    channel: message.channel_id || 0
                 });
             });
 
@@ -17917,9 +17919,20 @@
 
                 event.stopPropagation();
 
-                if (!item.gone && (!target || !target.deleted)) {
-                    self.jumpTo(item.id, true);
+                if (item.gone || (target && target.deleted)) {
+                    return;
                 }
+
+                // A reply of another channel (a decision the Decisions tab
+                // gathered from every agent channel): that channel opens at
+                // the answered message, never this one at an id it lacks.
+                if (item.channel && self.channel && (item.channel !== self.channel.id)) {
+                    self.flashAfterOpen = [item.id];
+                    self.open(item.channel, item.id);
+                    return;
+                }
+
+                self.jumpTo(item.id, true);
             });
 
             return box;
