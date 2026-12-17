@@ -14,7 +14,8 @@
  * reworded. Two checks are the window's own, read from the pages' trees:
  * a class no stylesheet of the canvas defines ("Remove the class") and a
  * written inline style ("Move into a class", "Move all": the declarations
- * go to the element's own custom style class in User Styles), each one
+ * no rule of the design would override go to the element's own custom
+ * style class in User Styles, the others stay in the style), each one
  * undo step of its page. "Check again" forgets the kept answers. Opened from the
  * Studio's top bar beside Publish and from the command list; the core runs
  * this file the first time the window is asked for (_sdPartLoad(),
@@ -84,14 +85,118 @@ StyleDesigner.definePart('issues', function (K) {
         return ok ? I.definedClasses(selectors) : null;
     }
 
+    // The canvas's style rules in cascade order, for the test of which
+    // inline declarations a rule would set over the element's own class:
+    // [{ selector, props: [{ name, important }], us, late, media }] (the
+    // shape PgDesignIssues.cascadeAfter() reads; a nested rule's selector
+    // starts with `&`, which reads as unsure). Null when a sheet cannot be
+    // read: then every declaration stays.
+    function _isRules() {
+        var doc = K.canvasDoc;
+        if (!doc || !doc.styleSheets) return null;
+        var out = [];
+        var ok = true;
+        var late = false;
+        var place = 0;
+        var read = function (container, depth, inAt, nested, inUs) {
+            var rules;
+            try { rules = container.cssRules; } catch (e) { ok = false; return; }
+            if (!rules || depth > 8) return;
+            for (var i = 0; i < rules.length; i++) {
+                var r = rules[i];
+                if (r.styleSheet) { read(r.styleSheet, depth + 1, inAt, nested, inUs); continue; }     // @import
+                if (typeof r.selectorText === 'string' && r.style) {
+                    var props = [];
+                    for (var j = 0; j < r.style.length; j++) {
+                        props.push({ name: r.style[j], important: r.style.getPropertyPriority(r.style[j]) === 'important' });
+                    }
+                    out.push({ selector: (nested ? '& ' : '') + r.selectorText, props: props, us: inUs ? place++ : -1, late: late && !inUs, media: inAt || nested });
+                    if (r.cssRules && r.cssRules.length) read(r, depth + 1, inAt, true, inUs);        // nesting
+                    continue;
+                }
+                if (r.cssRules) read(r, depth + 1, true, nested, inUs);                               // @media, @supports, @layer
+            }
+        };
+        Array.prototype.forEach.call(doc.styleSheets, function (sh) {
+            var owner = sh.ownerNode;
+            if (owner && owner.id && (OWN_SHEETS[owner.id] || owner.id.indexOf('pg-gf-') === 0)) return;
+            if (sh.href && sh.href.indexOf('fonts.googleapis.com') !== -1) return;
+            var us = !!(owner && owner.id === 'pg-user-styles');
+            read(sh, 0, false, false, us);
+            if (us) late = true;
+        });
+        return ok ? out : null;
+    }
+
+    // The listed elements found in the page's own markup (generateHTML(),
+    // without the canvas's wrappers, so child combinators read as on the
+    // site): node id => element, missing when the element is not written.
+    function _isProbe(key, t, ids) {
+        var out = {};
+        if (!ids.length || typeof K.generateHTML !== 'function' || !window.DOMParser) return out;
+        var want = {};
+        ids.forEach(function (id) { want[String(id)] = true; });
+        var copy;
+        try { copy = JSON.parse(JSON.stringify(t)); } catch (e) { return out; }
+        (function mark(n) {
+            if (!n || typeof n !== 'object') return;
+            if (want[String(n._id)] && n.props && Array.isArray(n.props._attrs)) {
+                n.props._attrs = n.props._attrs.concat([{ name: 'data-pg-is-probe', value: String(n._id) }]);
+            }
+            if (n.type !== 'shared_ref') (n.children || []).forEach(mark);
+        })(copy);
+        var nameEl = key === K.activeKey ? document.querySelector('[name="name"]') : null;
+        var bcEl = key === K.activeKey ? document.querySelector('[name="additional_body_classes"]') : null;
+        var doc;
+        try {
+            doc = new DOMParser().parseFromString(String(K.generateHTML(nameEl ? nameEl.value.trim() : '', bcEl ? bcEl.value.trim() : '', copy) || ''), 'text/html');
+        } catch (e) { return out; }
+        ids.forEach(function (id) {
+            var el = doc.querySelector('[data-pg-is-probe="' + CSS.escape(String(id)) + '"]');
+            if (el) out[String(id)] = el;
+        });
+        return out;
+    }
+
+    // Each listed element's inline declarations split into those that move
+    // and those that stay (PgDesignIssues.staying()): node id => { move,
+    // stay }. An element not found in the markup keeps them all.
+    function _isPlans(key, t, ids, rules) {
+        var probe = _isProbe(key, t, ids);
+        var out = {};
+        ids.forEach(function (id) {
+            var n = _isNode(t, id);
+            if (!n || !n.props) return;
+            var decls = K._parseInlineStyle(I.styleOf(n));
+            var el = probe[String(id)];
+            var cls = window.PgCustomStyle ? (PgCustomStyle.classOf(n.props.cssClass) || '') : '';
+            out[String(id)] = el ? I.staying(decls, I.cascadeAfter(rules, cls), function (s) { return el.matches(s); })
+                : { move: [], stay: decls };
+        });
+        return out;
+    }
+
     // The window's own findings on a page: classes defined nowhere and
-    // inline styles that can move.
-    function _isOwn(key, defined) {
+    // inline styles of which at least one declaration can move without
+    // changing the look (`stay`: how many stay in the style).
+    function _isOwn(key, defined, rules) {
         var p = K._pgPageByKey(key);
         var t = p ? K._pgTreeOf(p) : null;
         if (!t) return [];
         var classes = defined ? I.classFindings(t, defined) : [{ id: 'classes', group: 'classes', level: 'failed', code: 'classes_failed' }];
-        return classes.concat(I.inlineFindings(t));
+        var inline = I.inlineFindings(t);
+        if (inline.length && !rules) {
+            inline = [{ id: 'inline', group: 'inline', level: 'failed', code: 'inline_failed' }];
+        } else if (inline.length) {
+            var plans = _isPlans(key, t, inline.map(function (f) { return f.node; }), rules);
+            inline = inline.filter(function (f) {
+                var plan = plans[f.node];
+                if (!plan || !plan.move.length) return false;
+                f.stay = plan.stay.length;
+                return true;
+            });
+        }
+        return classes.concat(inline);
     }
 
     // A row's words for the window's own findings; the path is the Publish
@@ -103,8 +208,10 @@ StyleDesigner.definePart('issues', function (K) {
                 how: _sdT('Remove it, or give it a rule in User Styles. A script of the site may still read it.') };
         }
         var style = f.style.length > 140 ? f.style.slice(0, 140) + '…' : f.style;
-        return { path: w.path || [], text: _sdT('Inline style: {var}', style),
-            how: _sdT('Moved into the element\'s own class, it looks the same and the markup stays clean.') };
+        var how = _sdT('Moved into the element\'s own class, it looks the same and the markup stays clean.');
+        if (f.stay === 1) how = _sdT('Moved into the element\'s own class, it looks the same. One declaration stays in the style: a rule of the design would override the class there.');
+        else if (f.stay > 1) how = _sdT('Moved into the element\'s own class, it looks the same. {var:1} declarations stay in the style: a rule of the design would override the class there.', f.stay);
+        return { path: w.path || [], text: _sdT('Inline style: {var}', style), how: how };
     }
 
     // Every page checked, then the findings gathered. A page whose check
@@ -113,6 +220,7 @@ StyleDesigner.definePart('issues', function (K) {
         var run = ++state.run;
         var pages = _isPages();
         var defined = _isDefined();
+        var rules = _isRules();
         var got = {};
         state.sum = null;
         state.waiting = pages.length;
@@ -127,7 +235,7 @@ StyleDesigner.definePart('issues', function (K) {
                 sum = I.gather(pages.map(function (p, i) {
                     var st = states[i];
                     var shown = (st && st.sum && st.sum.state !== 'failed') ? st.shown : null;
-                    return { key: p.key, name: p.name, found: shown ? shown.concat(_isOwn(p.key, defined)) : null };
+                    return { key: p.key, name: p.name, found: shown ? shown.concat(_isOwn(p.key, defined, rules)) : null };
                 }));
                 // Each row's words: the Publish check's own sentence, the
                 // element's names and the how-to line.
@@ -288,17 +396,19 @@ StyleDesigner.definePart('issues', function (K) {
         return found;
     }
 
-    // One fix on the element: the class removed, or the written style moved
-    // into the element's own custom style class. `text` is the User Styles
-    // being written; gives the new text, or null when nothing changed.
-    function _isFixNode(n, f, text) {
+    // One fix on the element: the class removed, or the declarations of its
+    // written style that `plan` moves (_isPlans()) put into the element's
+    // own custom style class, the others kept in the style. `text` is the
+    // User Styles being written; gives the new text, or null when nothing
+    // changed.
+    function _isFixNode(n, f, text, plan) {
         if (f.group === 'classes') {
             var list = I.withoutClass(n.props.cssClass, f.cls);
             if (list === String(n.props.cssClass || '').split(/\s+/).filter(Boolean).join(' ')) return null;
             n.props.cssClass = list;
             return text;
         }
-        var decls = K._parseInlineStyle(I.styleOf(n));
+        var decls = plan ? plan.move : [];
         if (!decls.length || !window.PgCustomStyle) return null;
         var cls = PgCustomStyle.classOf(n.props.cssClass);
         var fresh = !cls;
@@ -308,7 +418,9 @@ StyleDesigner.definePart('issues', function (K) {
         if (PgCustomStyle.warnings(body).indexOf('brace') !== -1) return null;
         var next = PgCustomStyle.write(text, cls, body);
         if (fresh) n.props.cssClass = String(n.props.cssClass || '').split(/\s+/).filter(Boolean).concat(cls).join(' ');
-        n.props._attrs = n.props._attrs.filter(function (a) { return !(a && String(a.name || '').toLowerCase() === 'style'); });
+        var kept = I.styleText(plan.stay);
+        n.props._attrs = n.props._attrs.filter(function (a) { return kept || !(a && String(a.name || '').toLowerCase() === 'style'); })
+            .map(function (a) { return a && String(a.name || '').toLowerCase() === 'style' ? { name: a.name, value: kept } : a; });
         return next;
     }
 
@@ -324,17 +436,19 @@ StyleDesigner.definePart('issues', function (K) {
         });
         order.sort(function (a, b) { return (a === K.activeKey) - (b === K.activeKey); });
         var done = [];
+        var rules = _isRules();
         order.forEach(function (key) {
             var p = K._pgPageByKey(key);
             var live = p ? K._pgTreeOf(p) : null;
             var mine = byPage[key].filter(function (r) { return live && _isNode(live, r.finding.node); });
             if (!mine.length) return;
+            var plans = _isPlans(key, live, mine.filter(function (r) { return r.group === 'inline'; }).map(function (r) { return r.finding.node; }), rules);
             K._sdPageEdit(key, function (t) {
                 var text = K._userStylesGet();
                 var start = text;
                 mine.forEach(function (r) {
                     var n = _isNode(t, r.finding.node);
-                    var next = n && n.props ? _isFixNode(n, r.finding, text) : null;
+                    var next = n && n.props ? _isFixNode(n, r.finding, text, plans[r.finding.node]) : null;
                     if (next === null) return;
                     text = next;
                     done.push(r);
