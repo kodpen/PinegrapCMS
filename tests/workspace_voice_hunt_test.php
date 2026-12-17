@@ -251,3 +251,21 @@ function test_ws_voice_hunt_speech_answer_refuses_a_text_page()
 	pg_assert_true(ws_voice_speech_answer(200, "ID3\x04\0\0", 'audio/mpeg')['ok'], 'an mp3 is a sound');
 	pg_assert_true(ws_voice_speech_answer(200, "\xFF\xFB\x90", '')['ok'], 'no type still taken');
 }
+
+// A spoken answer is kept only on an answer still there without a file: one
+// deleted while the speech service spoke (deleted_at set, file_id cleared to
+// 0 by the delete) takes no sound, or the file and its transcript would sit
+// on a message nobody can read.
+function test_ws_voice_hunt_spoken_answer_not_kept_on_a_deleted_message()
+{
+	pg_assert_same('', ws_voice_speak_keep_refusal(array('id' => 5, 'file_id' => 0, 'deleted_at' => 0)), 'a live answer takes it');
+	pg_assert_true(ws_voice_speak_keep_refusal(array('id' => 5, 'file_id' => 0, 'deleted_at' => 1700000000)) !== '', 'a deleted answer refuses it');
+	pg_assert_true(ws_voice_speak_keep_refusal(array('id' => 5, 'file_id' => 9, 'deleted_at' => 0)) !== '', 'an answer with a file refuses it');
+	pg_assert_true(ws_voice_speak_keep_refusal(null) !== '', 'no answer refuses it');
+
+	// The write itself is held to an answer still there, for a delete that
+	// lands between the read and the write.
+	$source = pg_test_function_source('ws_voice_speak_keep');
+
+	pg_assert_true(strpos($source, "AND file_id = 0 AND deleted_at = 0") !== false, 'the UPDATE skips a deleted answer');
+}

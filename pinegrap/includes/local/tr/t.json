@@ -6152,6 +6152,7 @@
     "The message that asked was edited after the claim: the request is waiting again; claim it and read the new words.": "Soran mesaj, istek alındıktan sonra düzenlendi: istek yeniden bekliyor; alın ve yeni metni okuyun.",
     "The message that will appear in the email.": "E-postada görünecek mesaj.",
     "The message was deleted from the queue.": "İleti kuyruktan silindi.",
+    "The message was deleted.": "Mesaj silindi.",
     "The message was not found.": "Mesaj bulunamadı.",
     "The message was posted.": "Mesaj gönderildi.",
     "The message was sent.": "İleti gönderildi.",
