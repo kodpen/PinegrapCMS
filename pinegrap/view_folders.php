@@ -16742,6 +16742,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // empty the file.
         if ((fileEdit.kind === 'text') && file.editable && file.on_disk && !file.content_too_large && !file.content_not_utf8) {
             payload.content = fileEdit.editor ? fileEdit.editor.getValue() : document.getElementById('file_edit_code').value;
+
+            // What the text was read from: a file changed since then (the
+            // code editor in another tab) is refused, not written over.
+            if (file.content_digest) { payload.content_digest = file.content_digest; }
         }
 
         // The cells changed in a workbook, or the paragraphs in a document,
@@ -16784,6 +16788,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         function send() {
             api(payload, function (response) {
+
+                // The file as it now is: after a refusal for a change made
+                // elsewhere a second Save writes over it knowingly, and after
+                // a save the next one is checked against the text written.
+                if (response && response.content_digest) { file.content_digest = response.content_digest; }
 
                 if (response.status !== 'success') {
                     failed(response.message || L.request_failed);
