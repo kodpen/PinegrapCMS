@@ -611,10 +611,26 @@ function pg_sw_list_source_rows($source, $wanted, $published)
     return $out;
 }
 
+// The text a list's A to Z order compares for $value: folded as a
+// condition folds it (pg_sw_cond_fold(): lower case, İ and ı as i), each
+// Turkish letter as its base letter followed by '~', so it sorts after
+// every word of its base letter and before the next letter (c, ç, d) instead
+// of after z, and another accented Latin letter as its base letter.
+function pg_sw_list_sort_key($value)
+{
+    static $map = array(
+        'ç' => 'c~', 'ğ' => 'g~', 'ö' => 'o~', 'ş' => 's~', 'ü' => 'u~',
+        'á' => 'a', 'à' => 'a', 'â' => 'a', 'ä' => 'a', 'ã' => 'a', 'å' => 'a', 'æ' => 'ae',
+        'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'í' => 'i', 'ì' => 'i', 'î' => 'i', 'ï' => 'i',
+        'ñ' => 'n', 'ó' => 'o', 'ò' => 'o', 'ô' => 'o', 'õ' => 'o', 'ø' => 'o', 'œ' => 'oe',
+        'ú' => 'u', 'ù' => 'u', 'û' => 'u', 'ý' => 'y', 'ÿ' => 'y', 'ß' => 'ss',
+    );
+    return strtr(pg_sw_cond_fold($value), $map);
+}
+
 // $rows in the list's order, then cut to $limit (0: all). 'az' and 'za'
-// compare the first token's value folded as a condition folds it
-// (pg_sw_cond_fold()), in natural order; equal values keep their stored
-// order either way.
+// compare the first token's value as pg_sw_list_sort_key() writes it, in
+// natural order; equal values keep their stored order either way.
 function pg_sw_list_order($rows, $order, $limit)
 {
     $rows = is_array($rows) ? array_values($rows) : array();
@@ -624,7 +640,7 @@ function pg_sw_list_order($rows, $order, $limit)
         $keyed = array();
         foreach ($rows as $i => $row) {
             $first   = is_array($row) ? reset($row) : '';
-            $keyed[] = array(pg_sw_cond_fold((string)$first), $i, $row);
+            $keyed[] = array(pg_sw_list_sort_key((string)$first), $i, $row);
         }
         $sign = ($order === 'za') ? -1 : 1;
         usort($keyed, function ($a, $b) use ($sign) {
