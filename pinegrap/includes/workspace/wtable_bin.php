@@ -202,6 +202,21 @@ function ws_wtable_row_bin_put($row, $actor_id)
 }
 
 /**
+ * Whether a row delete lost its copy: the bin is there and the stored row
+ * was read, yet no copy was written (a failed insert). The delete then stops,
+ * so the row is never removed without its way back. Pure.
+ *
+ * @param bool       $bin_ready ws_wtable_bin_ready()
+ * @param array|null $stored    the row as read before the delete
+ * @param int        $bin_id    ws_wtable_row_bin_put()
+ * @return bool
+ */
+function ws_wtable_row_bin_copy_failed($bin_ready, $stored, $bin_id)
+{
+    return $bin_ready && is_array($stored) && ((int) $bin_id <= 0);
+}
+
+/**
  * Take one entry out of the bin for good.
  *
  * @param int $bin_id
