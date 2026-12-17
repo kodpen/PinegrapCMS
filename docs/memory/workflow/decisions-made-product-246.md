@@ -27,5 +27,6 @@ description: Decisions made, product part 246 (2026-12-17): a Data table is show
 
 ## Where is it built?
 - `plans/data-on-site.md`. Out of the Workspace: `decisions-made-workspace-76.md`. The schema: `decisions-made-schema-75.md`.
+- Owner (2026-12-17, agent channel message 3158), asked whether the plan's remaining steps are given to workers: "Evet, hepsi açılsın". Until then only DT1 and DT10 had been given out.
 
 Related: docs/memory/workflow/decisions-made.md, docs/memory/plans/data-on-site.md
