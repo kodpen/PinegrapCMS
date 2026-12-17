@@ -12,6 +12,12 @@ description: Board view of a workflow table (T2, #2994): rows as cards by a stat
 ## How is the board read?
 - `GET …&board_json=1&by=COL[&all=1]` answers `ws_wtable_board()` (pure, `includes/workspace/wtable_board.php`): one column per choice in the column's order, then "No status" for rows with no or a removed choice (shown only when a row is in it). 100 cards a column (`WS_WTABLE_BOARD_CARDS`), `more` counts the rest; the component's "more" button reads with `all=1`. The whole table is read (`ws_wtable_rows()`, bounded by the 5000-row limit).
 
+## Does the board keep the filter?
+- Yes (#16037; before, the head hid "Filter" on the Board and the board read every row, so a filtered table showed all rows with no sign). The read carries the query bar's `q`, `join`, `sort`, `dir`; `ws_wtable_board_rows()` keeps the rows the filter keeps before `ws_wtable_board()` groups them, so a column's count is the rows shown. A query that does not fit the table: every row, and the warning line under the head.
+- The board has no order of its own (cards in the table's order), so the query bar's sort orders the cards inside each column.
+- The view switch, "Group by", the filter box (hidden `view=board&by=`), its tags and Clear keep the query both ways; the card head reads "N of M rows" with conditions; the Download entries keep the filter on the Board too.
+- A move is written as before; a card that no longer passes leaves on the board's next read (it reads after every move). "New row" still goes to the table view's row form.
+
 ## How is a move written?
 - POST `wt_action=row_status` (token, `wt_table`, `wt_column`, `wt_row`, `revision`, `value`) answers JSON `{ok, message}`. `ws_wtable_board_move_input()` gives only the status cell (`null` for "No status") on the card's revision; `ws_wtable_row_update()` lays it over the other cells and keeps the rights, the 409 `changed_meanwhile` and the `workspace.wtable.row.updated` event. The board reads again after every move, refused or not.
 - Only an editor (edit+) can drag; a viewer sees the cards. Opening a card goes to the table view's row form (`&row=M`).
