@@ -13,7 +13,7 @@ description: A My goals goal's drawer (DG3): opened by its ring, the figures as 
 - "Last six periods": `pgDash.bars()` with the target as a dashed rule (its fourth argument, `line`, counted in the scale), the running span last in indigo, a reached span in full cyan, the others pale; the spans' names under the bars, "Target {n}" under them.
 
 ## How are the last six spans counted?
-- On opening, by `dashboard_goal_history` {index} (`includes/panel/dashboard.php`, read-only, every panel role, the caller's own stored goal; a goal on a metric they can no longer count is refused): `pg_dashboard_v2_goal_history_answer()` in `cards/goals.php`.
+- On opening, by `dashboard_goal_history` {index} (`includes/panel/dashboard.php`, read-only, every panel role, the caller's own goal by its place among the drawn goals, as the card's script numbers them from 0 (`pg_dashboard_v2_goals_drawn()`); a goal on a metric they can no longer count is not drawn and takes no number.): `pg_dashboard_v2_goal_history_answer()` in `cards/goals.php`.
 - Nothing is stored: one count from each span's start with the card's own queries (`pg_dashboard_v2_goal_raw()`); a closed span is its count less the next span's (`pg_dashboard_v2_goal_less()`), the average order value as amount and orders apart. Spans: `pg_dashboard_v2_goal_spans_back()`, each starting where the one before ended.
 - Names: a day or a week by its first day ("14 Dec"), a month "Dec 2026", a quarter "Q4 2026" (`Q{var:1} {var:2}`), a year (`pg_dashboard_v2_goal_span_name()`).
 - Visits narrowed to a page read `visitor_content_hourly`; spans older than the rollup keeps read 0.

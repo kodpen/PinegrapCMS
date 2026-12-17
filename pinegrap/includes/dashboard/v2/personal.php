@@ -230,6 +230,28 @@ function pg_dashboard_v2_goals_clean($goals, $metrics, $known = null)
 }
 
 /**
+ * The stored goals the card draws, in their order and numbered from 0 as
+ * the card's script numbers them: a goal on a metric the person can no
+ * longer count stays stored but is not drawn, so it takes no number. Pure.
+ *
+ * @param array    $goals   cleaned goals, as stored
+ * @param string[] $allowed the metric keys the person may count
+ * @return array list of goals
+ */
+function pg_dashboard_v2_goals_drawn($goals, $allowed)
+{
+    $out = array();
+
+    foreach ($goals as $goal) {
+        if (in_array($goal['metric'] ?? '', $allowed, true)) {
+            $out[] = $goal;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The records a pin may open, as the panel's search names them: the screen
  * that edits one and its icon.
  *

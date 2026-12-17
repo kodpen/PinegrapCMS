@@ -583,20 +583,22 @@ function pg_dashboard_v2_card_goals($user, $period, $compare)
 /**
  * One goal's last six spans for its drawer, read on opening: the bars, their
  * names and figures, and the target as text. The goal is the caller's own,
- * by its place in their stored goals; one on a metric they can no longer
- * count is refused as the card leaves it out.
+ * by its place among the goals the card draws (the card's script numbers
+ * those from 0; a goal on a metric they can no longer count is not drawn
+ * and takes no number).
  *
  * @param array $user
- * @param mixed $index the goal's place in the stored goals
+ * @param mixed $index the goal's place among the drawn goals
  * @return array status, bars (name, value, text), target
  */
 function pg_dashboard_v2_goal_history_answer($user, $index)
 {
     $stored = pg_dashboard_v2_goals_clean(pg_dashboard_v2_personal($user, 'goals'), array_keys(pg_dashboard_v2_goal_metrics()));
+    $drawn = pg_dashboard_v2_goals_drawn($stored, pg_dashboard_v2_goal_metrics_allowed($user));
     $index = (is_int($index) || (is_string($index) && ctype_digit($index))) ? (int) $index : -1;
-    $goal = $stored[$index] ?? null;
+    $goal = $drawn[$index] ?? null;
 
-    if (!is_array($goal) || !in_array($goal['metric'], pg_dashboard_v2_goal_metrics_allowed($user), true)) {
+    if (!is_array($goal)) {
         return array('status' => 'error', 'message' => lang('This goal is no longer there.'));
     }
 
