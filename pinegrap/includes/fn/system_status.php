@@ -1023,7 +1023,58 @@ function check_directory_file_integrity()
  */
 function check_ssl_status()
 {
-    return check_if_request_is_secure() ? 'success' : 'warning';
+    return pg_ssl_status_reading(
+        check_if_request_is_secure(),
+        function_exists('pg_cron_is_background_run') && pg_cron_is_background_run(),
+        defined('URL_SCHEME') ? URL_SCHEME : ''
+    );
+}
+
+/**
+ * The SSL reading, 'success' or 'warning'. A request that came over HTTPS
+ * answers it. A scheduled run (the command line, the general job's
+ * dispatcher) has no visitor's request to ask: there the scheme the site is
+ * set to serve, Secure Mode's URL_SCHEME, is the reading, or the scheduled
+ * Maintenance scan would cache "SSL is not active" for every reader. Pure.
+ *
+ * @param bool   $request_secure check_if_request_is_secure()
+ * @param bool   $background     pg_cron_is_background_run()
+ * @param string $url_scheme     URL_SCHEME
+ * @return string
+ */
+function pg_ssl_status_reading($request_secure, $background, $url_scheme)
+{
+    if ($request_secure) {
+        return 'success';
+    }
+
+    return ($background && ((string) $url_scheme === 'https://')) ? 'success' : 'warning';
+}
+
+/**
+ * How the Scheduled Tasks check reads one job: 'never' (no finish
+ * recorded), 'ok', 'stopped' (its last finish is older than its stale_after
+ * while somebody still expects it, pg_ops_cron_expected()) or 'off' (as old,
+ * for a job switched off: its own setting stops it, or the general job does
+ * not run it). Pure.
+ *
+ * @param int  $last        its last recorded finish, 0 for none
+ * @param int  $stale_after the catalogue's limit, in seconds
+ * @param int  $now
+ * @param bool $expected    pg_ops_cron_expected()
+ * @return string
+ */
+function pg_system_status_cron_state($last, $stale_after, $now, $expected)
+{
+    if ((int) $last < 1) {
+        return 'never';
+    }
+
+    if (((int) $now - (int) $last) > (int) $stale_after) {
+        return $expected ? 'stopped' : 'off';
+    }
+
+    return 'ok';
 }
 
 /**
@@ -3986,6 +4037,9 @@ function get_system_status_checks()
     if ($cron_runs !== null) {
 
         $cron_jobs = pg_cron_jobs();
+        $cron_dispatched = pg_cron_dispatch_list();
+        $cron_dispatching = (defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED);
+        $cron_inactive = pg_cron_inactive_jobs();
         $cron_ok = 0;
         $cron_never = 0;
         $cron_stalled = array();
@@ -3995,11 +4049,26 @@ function get_system_status_checks()
 
             $cron_seen = isset($cron_runs[$cron_key]) ? (int) $cron_runs[$cron_key] : 0;
 
-            if ($cron_seen < 1) {
+            // A job switched off records no finish, by its own setting or
+            // because the general job no longer runs it: the alert passes it
+            // over (pg_ops_cron_stalled()), and so does the tile.
+            $cron_reading = pg_system_status_cron_state(
+                $cron_seen,
+                (int) $cron_job['stale_after'],
+                time(),
+                pg_ops_cron_expected($cron_key, $cron_job, $cron_dispatched, $cron_dispatching, $cron_inactive)
+            );
+            $cron_word = '';
+
+            if ($cron_reading === 'never') {
                 $cron_never++;
                 $cron_state = 'info';
                 $cron_when = lang('Never');
-            } elseif ((time() - $cron_seen) > (int) $cron_job['stale_after']) {
+            } elseif ($cron_reading === 'off') {
+                $cron_state = 'info';
+                $cron_word = lang('Off');
+                $cron_when = get_relative_time(array('timestamp' => $cron_seen, 'format' => 'plain_text'));
+            } elseif ($cron_reading === 'stopped') {
                 $cron_stalled[] = $cron_job['label'];
                 $cron_state = 'fail';
                 // plain_text: a <time> element would be baked into the cache
@@ -4017,6 +4086,10 @@ function get_system_status_checks()
                 'state' => $cron_state,
                 'when'  => $cron_when,
             );
+
+            if ($cron_word !== '') {
+                $cron_row['word'] = $cron_word;
+            }
 
             // Where the general job's last tick ended the process, until a
             // later tick runs every part (includes/fn/job_parts.php).
@@ -4052,9 +4125,9 @@ function get_system_status_checks()
                 $cron_jobs,
                 $cron_runs,
                 time(),
-                pg_cron_dispatch_list(),
-                (defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED),
-                pg_cron_inactive_jobs(),
+                $cron_dispatched,
+                $cron_dispatching,
+                $cron_inactive,
                 $weights['cron'],
                 $weights['cron_general']
             );
@@ -4970,6 +5043,13 @@ function get_system_status_checks()
         // back in; see the cache read at the top of this function.
         'server_rules' => pg_server_rules_signature(),
     );
+
+    // A scheduled run (the Maintenance scan of the general job) reads without
+    // a visitor's request: whether the panel is reached through a CDN is not
+    // known there. It uses its answer and leaves the shared cache to a page.
+    if (function_exists('pg_cron_is_background_run') && pg_cron_is_background_run()) {
+        return $result;
+    }
 
     // Write cache
     $cache_dir = PG_FUNCTIONS_DIR . '/data/temp';
