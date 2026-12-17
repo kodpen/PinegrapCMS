@@ -268,6 +268,8 @@ function pg_comments_page_override($row, $override)
  * - long_thread: 'pages' (default: page links) or 'more' (one "Show more
  *   comments" link to the next page, which the browser draws under the
  *   list); only with per_page set.
+ * - likes: false (default) or true: signed-in members like comments
+ *   (comment_like.php); read by pg_comment_likes_switch().
  *
  * The words must be strings; max_depth and per_page take whole numbers or
  * strings of digits. Anything else reads as the default.
@@ -308,6 +310,7 @@ function pg_comments_widget_options($cfg)
         'reply_box' => $word('reply_box', array('foot', 'under'), 'foot'),
         'replies_shown' => in_array($shown, array(0, 2, 3, 5), true) ? $shown : 0,
         'long_thread' => $word('long_thread', array('pages', 'more'), 'pages'),
+        'likes' => pg_comment_likes_switch($cfg),
     );
 }
 
@@ -619,6 +622,76 @@ function pg_comments_widget_close_replies($entries, $shown, $open_id, $keep_id)
 }
 
 /**
+ * One comment's likes as the widget draws them. Pure. While the page takes
+ * no likes ($likes_on false: the widget's Likes switch is off, or
+ * pg_comment_likes_page_decision() refuses the page) the count is 0 and
+ * nothing is liked or offered. Otherwise:
+ *
+ * - count: the comment's like_count, never below 0.
+ * - liked: the member signed in ($user_id above 0) is in $liked_ids.
+ * - control: the like control is drawn: the comment is published, and the
+ *   visitor is signed out (the control leads to the sign-in page) or is a
+ *   member who did not write it (pg_comment_like_refusal()'s own). A
+ *   comment's writer sees only the count.
+ *
+ * @param mixed $row       the comment row: id, published, user_id (its
+ *                         writer's account), like_count
+ * @param mixed $likes_on
+ * @param mixed $user_id   the member signed in, 0 for none
+ * @param mixed $liked_ids comment id => true, the member's likes
+ * @return array 'count' (int), 'liked' (bool), 'control' (bool)
+ */
+function pg_comments_widget_like_row($row, $likes_on, $user_id, $liked_ids)
+{
+    $out = array('count' => 0, 'liked' => false, 'control' => false);
+
+    if (($likes_on !== true) || !is_array($row)) {
+        return $out;
+    }
+
+    $user_id = (is_int($user_id) && ($user_id > 0)) ? $user_id : 0;
+    $id = _pg_comments_row_int($row, 'id');
+    $writer = _pg_comments_row_int($row, 'user_id');
+    $out['count'] = max(0, _pg_comments_row_int($row, 'like_count'));
+    $out['liked'] = ($user_id > 0) && ($id > 0) && is_array($liked_ids) && !empty($liked_ids[$id]);
+    $out['control'] = ($id > 0) && (_pg_comments_row_text($row, 'published') === '1')
+        && (($user_id === 0) || ($writer !== $user_id));
+
+    return $out;
+}
+
+/**
+ * Give every like control of one comment's markup that is pressed
+ * (data-pg-comment-like with aria-pressed="true", as the row template
+ * writes them) the class pg-comment-liked, joined to its class attribute or
+ * as one, for the design to style. Other markup is left as it was. Pure.
+ *
+ * @param mixed $html
+ * @return mixed
+ */
+function pg_comments_like_pressed_class($html)
+{
+    if (!is_string($html) || (strpos($html, 'data-pg-comment-like=') === false)) {
+        return $html;
+    }
+
+    return preg_replace_callback('/<([a-zA-Z][a-zA-Z0-9-]*)((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/', function ($m) {
+        if (!preg_match('/\sdata-pg-comment-like="[0-9]+"/', $m[2]) || !preg_match('/\saria-pressed="true"/', $m[2])) {
+            return $m[0];
+        }
+
+        if (preg_match('/\sclass="([^"]*)"/', $m[2], $c)) {
+            $words = preg_split('/\s+/', trim($c[1] . ' pg-comment-liked'), -1, PREG_SPLIT_NO_EMPTY);
+            $attrs = str_replace($c[0], ' class="' . implode(' ', array_unique($words)) . '"', $m[2]);
+        } else {
+            $attrs = $m[2] . ' class="pg-comment-liked"';
+        }
+
+        return '<' . $m[1] . $attrs . '>';
+    }, $html);
+}
+
+/**
  * An address on the current page: $path, the current query parameters
  * ($params, _pg_sw_query_params()) except those named in $drop and any that
  * is not a scalar, then the pairs of $add, each name and value urlencode()d
@@ -813,6 +886,9 @@ function _pg_comments_row_text($row, $key)
  * - comment_has_replies: replies answer it ($place 'replies' above 0).
  * - comment_has_closed_replies: some of its replies are drawn closed
  *   ($place 'closed_replies' above 0, pg_comments_widget_close_replies()).
+ * - comment_has_likes: members liked it ($place 'likes' above 0; 0 while
+ *   the widget's Likes switch is off, pg_comments_widget_like_row()).
+ * - comment_liked_by_me: the member signed in liked it ($place 'liked').
  *
  * The internal per-row flag the reply control waits for
  * (pg_comment_reply_ok, pg_comments_widget_draw()) is not one of these: the
@@ -822,8 +898,9 @@ function _pg_comments_row_text($row, $key)
  * @param mixed $featured pg_comments_widget_order()'s 'featured'
  * @param mixed $state
  * @param mixed $place    'depth', 'quoted', 'replies', 'closed_replies' (the
- *                        order's entry)
- * @return array the 16 row flags
+ *                        order's entry), 'likes', 'liked'
+ *                        (pg_comments_widget_like_row())
+ * @return array the 18 row flags
  */
 function pg_comments_widget_row_flags($row, $featured, $state, $place = null)
 {
@@ -833,6 +910,7 @@ function pg_comments_widget_row_flags($row, $featured, $state, $place = null)
     $depth = (isset($place['depth']) && is_scalar($place['depth']) && !is_bool($place['depth'])) ? max(0, (int) $place['depth']) : 0;
     $replies = (isset($place['replies']) && is_scalar($place['replies']) && !is_bool($place['replies'])) ? max(0, (int) $place['replies']) : 0;
     $closed = (isset($place['closed_replies']) && is_scalar($place['closed_replies']) && !is_bool($place['closed_replies'])) ? max(0, (int) $place['closed_replies']) : 0;
+    $likes = (isset($place['likes']) && is_scalar($place['likes']) && !is_bool($place['likes'])) ? max(0, (int) $place['likes']) : 0;
 
     $pending = (_pg_comments_row_text($row, 'published') === '0');
     $when = _pg_comments_row_text($row, 'publish_date_and_time');
@@ -871,6 +949,8 @@ function pg_comments_widget_row_flags($row, $featured, $state, $place = null)
         'comment_has_quote' => !empty($place['quoted']),
         'comment_has_replies' => ($replies > 0),
         'comment_has_closed_replies' => ($closed > 0),
+        'comment_has_likes' => ($likes > 0),
+        'comment_liked_by_me' => (isset($place['liked']) && ($place['liked'] === true)),
     );
 
     return $comments_row_flags;
@@ -2710,14 +2790,14 @@ function _pg_comments_control_walk(&$node, $ctx, $form, &$wired)
             continue;
         }
 
-        // Reply, share and the closed replies' control belong to one
+        // Reply, share, like and the closed replies' control belong to one
         // comment: outside the loop_area they have none; nor has the place
         // the form moves to.
         if (isset($bindings['section']) && ($bindings['section'] === 'comment_reply_place')) {
             continue;
         }
 
-        if (in_array($action, array('comment_reply', 'comment_share', 'comment_open_replies'), true)) {
+        if (in_array($action, array('comment_reply', 'comment_share', 'comment_open_replies', 'comment_like'), true)) {
             if (_pg_comments_is_button($child)) {
                 $child['props']['_pg_comment_drop'] = true;
                 $kept[] = $child;
@@ -2753,8 +2833,8 @@ function _pg_comments_control_walk(&$node, $ctx, $form, &$wired)
  *   answer comments (can_reply): the link goes to cancel_url (the page
  *   without ?reply_to=) and the browser empties the form's parent_id
  *   instead; hidden while the visitor is not replying.
- * - comment_reply, comment_share and comment_open_replies outside the
- *   loop_area answer no comment and are dropped, and so is a node bound to
+ * - comment_reply, comment_share, comment_open_replies and comment_like
+ *   outside the loop_area answer no comment and are dropped, and so is a node bound to
  *   the comment_reply_place section, with what it holds.
  *
  * $ctx: pg_comments_widget_draw()'s 'controls'.
@@ -2853,6 +2933,19 @@ function _pg_comments_row_walk(&$node, $ctx)
             continue;
         }
 
+        // The like control: drawn on a comment the visitor may like, or be
+        // asked to sign in for (pg_comments_widget_like_row()).
+        if ($action === 'comment_like') {
+            $like = _pg_comments_like_control($child, $ctx);
+
+            if ($like === null) {
+                $drop($child);
+            } else {
+                $kept[] = array('type' => 'root', 'props' => array('_bindings' => array('eo_visible_if' => 'pg_comment_like_ok')), 'children' => array($like));
+            }
+            continue;
+        }
+
         if ($action === 'comment_share') {
             $copied = (isset($ctx['share_copied']) && is_scalar($ctx['share_copied'])) ? (string) $ctx['share_copied'] : '';
             $prompt = (isset($ctx['share_prompt']) && is_scalar($ctx['share_prompt'])) ? (string) $ctx['share_prompt'] : '';
@@ -2876,6 +2969,118 @@ function _pg_comments_row_walk(&$node, $ctx)
 }
 
 /**
+ * The like control of one comment, wired for the way the visitor likes
+ * ($ctx like_mode), or null when it is not drawn ('' mode: the widget takes
+ * no likes, or the node is neither a link nor a button). Pure.
+ *
+ * - 'press' (a member signed in): the node goes in a small form that posts
+ *   to comment_like.php ($ctx like_action) with the comment's id, like or
+ *   unlike (^^pg_comment_like_action^^) and the hidden fields of
+ *   $ctx like_hidden (the token, send_to); a button sends it without
+ *   script, a link (to the comment, ^^__comment_url^^) through the script.
+ *   The node carries data-pg-comment-like with the comment's id and
+ *   aria-pressed (^^pg_comment_like_pressed^^); the form names the
+ *   comment's address for the script, which draws the comment again.
+ * - 'sign_in' (signed out): a link goes to the sign-in page and back to the
+ *   comment ($ctx like_sign_in: url, with ^^__comment_id^^ in its send_to);
+ *   a button goes there in a form that asks for that page (action, params).
+ *
+ * @param array $node
+ * @param array $ctx  pg_comments_widget_draw()'s 'controls'
+ * @return array|null
+ */
+function _pg_comments_like_control($node, $ctx)
+{
+    $mode = (isset($ctx['like_mode']) && is_string($ctx['like_mode'])) ? $ctx['like_mode'] : '';
+    $type = isset($node['type']) ? (string) $node['type'] : '';
+    $tag = isset($node['props']['tag']) ? strtolower((string) $node['props']['tag']) : '';
+    $component = ($type === 'component') && isset($node['props']['componentType']) && ($node['props']['componentType'] === 'btn');
+    $element = $component ? (isset($node['props']['btnElement']) ? (string) $node['props']['btnElement'] : 'a') : '';
+    $button = (($type === 'semantic') && ($tag === 'button')) || ($component && (($element === 'button') || ($element === 'input')));
+    $link = (($type === 'content') && isset($node['props']['contentType']) && ($node['props']['contentType'] === 'link'))
+        || (($type === 'semantic') && ($tag === 'a')) || ($component && !$button);
+
+    if (!$button && !$link) {
+        return null;
+    }
+
+    // A button sends the form it sits in.
+    $submit = function (&$node, $data) use ($type) {
+        $managed = array('type' => 1);
+
+        foreach ($data as $name => $value) {
+            $managed[strtolower($name)] = 1;
+        }
+
+        if ($type === 'component') {
+            $node['props']['btnType'] = 'submit';
+            unset($managed['type']);
+            _pg_comments_set_attrs($node, $managed, $data);
+        } else {
+            _pg_comments_set_attrs($node, $managed, array('type' => 'submit') + $data);
+        }
+    };
+    $form = function ($attrs, $hidden, $child) {
+        return array('type' => 'semantic', 'props' => array('tag' => 'form', 'cssClass' => 'd-inline', '_attrs' => $attrs), 'children' => array(
+            array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => $hidden), 'children' => array()),
+            $child,
+        ));
+    };
+
+    if ($mode === 'press') {
+        $data = array('data-pg-comment-like' => '^^__comment_id^^', 'aria-pressed' => '^^pg_comment_like_pressed^^');
+
+        if ($button) {
+            $submit($node, $data);
+        } else {
+            _pg_comments_wire_link_or_button($node, '^^__comment_url^^', true, $data + array('role' => 'button'));
+        }
+
+        $hidden = '<input type="hidden" name="comment_id" value="^^__comment_id^^">'
+            . '<input type="hidden" name="action" value="^^pg_comment_like_action^^">'
+            . ((isset($ctx['like_hidden']) && is_string($ctx['like_hidden'])) ? $ctx['like_hidden'] : '');
+
+        return $form(array(
+            array('name' => 'action', 'value' => (isset($ctx['like_action']) && is_string($ctx['like_action'])) ? $ctx['like_action'] : ''),
+            array('name' => 'method', 'value' => 'post'),
+            array('name' => 'data-pg-comment-like-form', 'value' => '^^__comment_id^^'),
+            array('name' => 'data-pg-comment-url', 'value' => '^^__comment_url^^'),
+        ), $hidden, $node);
+    }
+
+    if ($mode === 'sign_in') {
+        $sign_in = (isset($ctx['like_sign_in']) && is_array($ctx['like_sign_in'])) ? $ctx['like_sign_in'] : array();
+        $url = (isset($sign_in['url']) && is_string($sign_in['url'])) ? $sign_in['url'] : '';
+
+        if ($url === '') {
+            return null;
+        }
+
+        if ($link) {
+            _pg_comments_wire_link_or_button($node, $url, true, array('data-pg-comment-like-sign-in' => ''));
+            return $node;
+        }
+
+        $submit($node, array('data-pg-comment-like-sign-in' => ''));
+        $hidden = '';
+
+        foreach ((isset($sign_in['params']) && is_array($sign_in['params'])) ? $sign_in['params'] : array() as $name => $value) {
+            if (is_string($name) && is_scalar($value)) {
+                $hidden .= '<input type="hidden" name="' . pg_sw_filter_value_html($name) . '" value="'
+                    . str_replace('PGLIKECID', '^^__comment_id^^', pg_sw_filter_value_html((string) $value)) . '">';
+            }
+        }
+
+        return $form(array(
+            array('name' => 'action', 'value' => (isset($sign_in['action']) && is_string($sign_in['action'])) ? str_replace('^', '%5E', $sign_in['action']) : ''),
+            array('name' => 'method', 'value' => 'get'),
+        ), $hidden, $node);
+    }
+
+    return null;
+}
+
+/**
  * Wire the controls of one comment, in the loop_area's template. Pure.
  *
  * - comment_reply, on a link or a button, for a visitor who may answer
@@ -2888,6 +3093,9 @@ function _pg_comments_row_walk(&$node, $ctx)
  * - comment_share, on a link or a button: the link goes to the comment's
  *   permalink (^^__comment_url^^), rel nofollow; both carry it with the words
  *   the browser shows once it copied it, or asks with.
+ * - comment_like, on a link or a button, drawn only on a comment the
+ *   visitor may like or be asked to sign in for (the internal per-row flag
+ *   pg_comment_like_ok): _pg_comments_like_control().
  * - comment_open_replies, on a link or a button, drawn only on a comment
  *   with closed replies (comment_has_closed_replies): the link goes to
  *   ^^__comment_replies_url^^ (the thread with them open), rel nofollow;
@@ -3614,7 +3822,7 @@ function pg_comments_widget_draw($tree, $data)
         $datetime = (isset($row['datetime']) && is_string($row['datetime'])) ? $row['datetime'] : '';
         // The reply control waits for an internal flag the designer does not
         // offer: whether the visitor may answer this comment.
-        $internal = array('pg_comment_reply_ok' => !empty($row['reply_ok']));
+        $internal = array('pg_comment_reply_ok' => !empty($row['reply_ok']), 'pg_comment_like_ok' => !empty($row['like_ok']));
         $html = _pg_sw_resolve_visibility($loop_tpl, $comments_row_flags + $comments_thread_flags + $internal);
 
         // The date takes the design's format the way a record's date field
@@ -3633,6 +3841,7 @@ function pg_comments_widget_draw($tree, $data)
         $html = pg_sw_sweep_tokens(_pg_sw_fill_tokens($html, pg_comments_widget_escape($values + $thread_values)));
         $html = pg_sw_hide_empty_fields($html);
         $html = pg_sw_uniquify_row_ids($html, $widget_id, $id);
+        $html = pg_comments_like_pressed_class($html);
 
         if (!$recent) {
             $html = pg_comments_row_root_id($html, $id, isset($row['depth']) ? (int) $row['depth'] : 0);
@@ -4743,12 +4952,16 @@ function _pg_comments_widget_email($tree, $widget_id, $cfg, $ctx)
  * sign-in page of the page's design (pg_sw_sign_in_url()), else the
  * registration_entrance.php screen.
  *
- * @param int $page_id
+ * $back, when given, is where the sign-in leads back to in place of the
+ * form (a comment, for the like control).
+ *
+ * @param int         $page_id
+ * @param string|null $back
  * @return string
  */
-function pg_comments_widget_login_url($page_id)
+function pg_comments_widget_login_url($page_id, $back = null)
 {
-    $back = (string) get_request_uri() . '#software_add_comment';
+    $back = is_string($back) ? $back : (string) get_request_uri() . '#software_add_comment';
     $entrance = (int) db_value("SELECT page_id FROM page WHERE page_type = 'registration entrance' LIMIT 1");
 
     if ($entrance > 0) {
@@ -4758,6 +4971,45 @@ function pg_comments_widget_login_url($page_id)
     $fallback = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode($back);
 
     return pg_sw_sign_in_url($back, $fallback, 'registration entrance', true, (int) $page_id);
+}
+
+/**
+ * Where the like control sends a signed-out visitor, for every comment at
+ * once: $url is the sign-in address (pg_comments_widget_login_url()) whose
+ * way back names the comment as PGLIKECID; it comes back with
+ * ^^__comment_id^^ there, which each row fills (a caret of the address
+ * itself as %5E, so no other token can be filled into it). 'action' and
+ * 'params' are the same address split for a form that asks for it (a
+ * button), the params decoded, PGLIKECID kept for the form to replace. An $url
+ * without PGLIKECID, or that is not a string, gives nothing ('url' ''). Pure.
+ *
+ * @param mixed $url
+ * @return array 'url', 'action', 'params' (name => value)
+ */
+function pg_comments_widget_like_sign_in($url)
+{
+    if (!is_string($url) || (strpos($url, 'PGLIKECID') === false)) {
+        return array('url' => '', 'action' => '', 'params' => array());
+    }
+
+    $at = strpos($url, '?');
+    $params = array();
+
+    if ($at !== false) {
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+        foreach ($query as $name => $value) {
+            if (is_string($value)) {
+                $params[(string) $name] = $value;
+            }
+        }
+    }
+
+    return array(
+        'url' => str_replace(array('^', 'PGLIKECID'), array('%5E', '^^__comment_id^^'), $url),
+        'action' => ($at === false) ? $url : substr($url, 0, $at),
+        'params' => $params,
+    );
 }
 
 /**
@@ -5060,6 +5312,16 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         $read_options['kind'] = 'questions';
     }
 
+    // Members' likes (includes/fn/comment_likes.php): the widget's switch,
+    // and the rule the like door asks of the page. Never for questions, nor
+    // in the search index.
+    $likes_on = $options['likes'] && !$questions && !$search && pg_comment_likes_ready()
+        && pg_comment_likes_page_decision(pg_comment_likes_page_widgets($page_id), pg_comments_page_facts($page_id)['blocks'], $page['page_type']);
+
+    if ($likes_on) {
+        $read_options['likes'] = true;
+    }
+
     $read = pg_comments_rows($page_id, $read_thread, $viewer, $read_options);
     // The Preview's case "Empty": a thread nobody has written in yet.
     if (pg_preview_as_flag('empty')) $read = array('rows' => array(), 'count' => 0) + $read;
@@ -5290,9 +5552,33 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     // A question takes one answer: an answered one offers no reply.
     $answered_ids = $questions ? pg_product_question_answered_ids($read['rows']) : array();
 
+    // The member's own likes of the comments drawn. A member likes; a
+    // visitor signed out is led to sign in; a render for nobody (the
+    // Preview as a member) draws the control unpressed.
+    $like_user = ($audience['session'] && $signed_in) ? $user_id : 0;
+    $like_mode = $likes_on ? ($signed_in ? 'press' : 'sign_in') : '';
+    $liked_ids = array();
+
+    if ($likes_on && ($like_user > 0) && $drawn) {
+        $drawn_ids = array();
+
+        foreach ($drawn as $entry) {
+            $drawn_ids[] = (string) (int) $entry['id'];
+        }
+
+        $result = db_q("SELECT comment_id FROM comment_likes WHERE user_id = ? AND comment_id IN (" . implode(',', array_fill(0, count($drawn_ids), '?')) . ")",
+            array_merge(array((string) $like_user), $drawn_ids));
+
+        while ($result && ($liked_row = mysqli_fetch_assoc($result))) {
+            $liked_ids[(int) $liked_row['comment_id']] = true;
+        }
+    }
+
     foreach ($drawn as $entry) {
+        $like = pg_comments_widget_like_row($entry['row'], $likes_on, $like_user, $liked_ids);
         $row_flags = pg_comments_widget_row_flags($entry['row'], $entry['featured'], $row_state,
-            array('depth' => $entry['depth'], 'quoted' => $entry['quoted'], 'replies' => $entry['replies'], 'closed_replies' => $entry['closed_replies']));
+            array('depth' => $entry['depth'], 'quoted' => $entry['quoted'], 'replies' => $entry['replies'], 'closed_replies' => $entry['closed_replies'],
+                'likes' => $like['count'], 'liked' => $like['liked']));
         $created = (int) _pg_comments_row_text($entry['row'], 'created_timestamp');
         $reply_ok = false;
 
@@ -5322,10 +5608,16 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
                         ? pg_comments_widget_page_url($path, $params, array('comment', 'comment_replies', 'reply_to', $list_names['page']),
                             array('comment_replies' => $entry['id']), 'c-' . $entry['id'])
                         : '',
+                    '__comment_like_count' => ($like['count'] > 0) ? pg_format_number($like['count'], 0) : '',
+                    // Internal: what the like control's form sends, and
+                    // whether it shows as pressed.
+                    'pg_comment_like_action' => $like['liked'] ? 'unlike' : 'like',
+                    'pg_comment_like_pressed' => $like['liked'] ? 'true' : 'false',
                 ),
             'datetime' => ($settings['show_date'] && ($created > 0)) ? date('Y-m-d H:i:s', $created) : '',
             'depth' => $entry['depth'],
             'reply_ok' => $reply_ok,
+            'like_ok' => $like['control'] && ($like_mode !== ''),
             'closed' => $entry['closed'],
         );
     }
@@ -5510,6 +5802,14 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         'allow_hidden_html' => $is_staff
             ? pg_comments_small_form_hidden_html($token, get_request_uri(), $page_id, $post_type, $post_id, $allow_new ? 'disallow' : 'allow')
             : '',
+        'like_mode' => $like_mode,
+        'like_action' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/comment_like.php',
+        'like_hidden' => ($like_mode === 'press')
+            ? $token . '<input type="hidden" name="send_to" value="' . pg_sw_filter_value_html(explode('#', (string) get_request_uri())[0]) . '">'
+            : '',
+        'like_sign_in' => ($like_mode === 'sign_in')
+            ? pg_comments_widget_like_sign_in(pg_comments_widget_login_url($page_id, explode('#', (string) get_request_uri())[0] . '#c-PGLIKECID'))
+            : array(),
     );
 
     // A node bound to a token only a list of recent comments fills prints

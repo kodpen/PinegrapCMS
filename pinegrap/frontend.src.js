@@ -2042,6 +2042,118 @@ var software = {
             }
         });
 
+        // Likes (comment_like.php). A member's like control sits in a small
+        // form that names its comment: a button sends it without script, a
+        // link only through here. The script posts it and shows the control
+        // pressed or not, then draws the comment again from its own address,
+        // which brings the count and every part the design shows by it. A
+        // post that is refused or fails is sent the plain way, whose answer
+        // says why. A comment that holds the moved comment form is not drawn
+        // again, so a reply being written stays.
+        var redraw_comment = function(id, url) {
+            var row = document.getElementById('c-' + id);
+
+            if (!url || !row || !window.DOMParser || row.querySelector('form[data-pg-comment-form]')) {
+                return;
+            }
+
+            window.fetch(url, {credentials: 'same-origin'}).then(function(response) {
+                if (!response.ok) {
+                    throw new Error(String(response.status));
+                }
+
+                return response.text();
+            }).then(function(text) {
+                var fresh = new DOMParser().parseFromString(text, 'text/html').getElementById('c-' + id);
+                var now = document.getElementById('c-' + id);
+
+                if (!fresh || !now || now.querySelector('form[data-pg-comment-form]')) {
+                    return;
+                }
+
+                var node = document.importNode(fresh, true);
+                var focused = now.contains(document.activeElement);
+
+                // The comment keeps what the page made of it: open, and in
+                // the list that grows.
+                if (!now.hidden) {
+                    node.removeAttribute('hidden');
+                    node.removeAttribute('data-pg-comment-closed');
+                    node.classList.remove('d-none');
+                }
+
+                if (now.hasAttribute('data-pg-comment-list')) {
+                    node.setAttribute('data-pg-comment-list', now.getAttribute('data-pg-comment-list'));
+                }
+
+                now.parentNode.replaceChild(node, now);
+
+                var control = node.querySelector('[data-pg-comment-like]');
+
+                if (focused && control) {
+                    control.focus();
+                }
+            })['catch'](function() {});
+        };
+
+        // true when the script takes the like (or one is on its way).
+        var like_comment = function(form) {
+            var id = String(parseInt(form.attr('data-pg-comment-like-form'), 10) || 0);
+
+            if ((id === '0') || !window.fetch || !window.FormData) {
+                return false;
+            }
+
+            if (form.attr('aria-busy') === 'true') {
+                return true;
+            }
+
+            form.attr('aria-busy', 'true');
+
+            window.fetch(form.attr('action') || '', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+                body: new FormData(form[0])
+            }).then(function(response) {
+                return response.json().then(function(data) {
+                    if (!response.ok || !data || data.error) {
+                        throw new Error('refused');
+                    }
+
+                    return data;
+                });
+            }).then(function(data) {
+                var liked = (data.liked === true);
+
+                form.removeAttr('aria-busy');
+                form.find('input[name="action"]').val(liked ? 'unlike' : 'like');
+                form.find('[data-pg-comment-like]').attr('aria-pressed', liked ? 'true' : 'false').toggleClass('pg-comment-liked', liked);
+                redraw_comment(id, form.attr('data-pg-comment-url') || '');
+            })['catch'](function() {
+                form.removeAttr('aria-busy');
+                HTMLFormElement.prototype.submit.call(form[0]);
+            });
+
+            return true;
+        };
+
+        software_$(document).on('submit', 'form[data-pg-comment-like-form]', function(event) {
+            if (like_comment(software_$(this))) {
+                event.preventDefault();
+            }
+        });
+
+        software_$(document).on('click', 'form[data-pg-comment-like-form] a[data-pg-comment-like]', function(event) {
+            var form = software_$(this).closest('form');
+
+            event.preventDefault();
+
+            if (!like_comment(form)) {
+                HTMLFormElement.prototype.submit.call(form[0]);
+            }
+        });
+
         // The small forms, found by the ids and the class the server writes
         // on them. A second click while the first post is on its way would
         // send the same change again, and add_or_remove_watcher.php answers

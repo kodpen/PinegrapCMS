@@ -15998,10 +15998,10 @@ const StyleDesigner = (function () {
         var nests = (tag === 'form' && ['comment_form', 'comment_watch_form', 'comment_allow_new_form'].indexOf(b.action) !== -1) ||
             b.section === 'comment_watchers';
         if (nests && _sdCommentsPlace(node).inForm) return _sdT('Off — a form cannot sit inside another form');
-        // Reply and share answer one comment; the thread's controls, small
+        // Reply, share and like answer one comment; the thread's controls, small
         // forms and sections have no place in one; a button sends only the
         // form it is in.
-        var rowOnly = ['comment_reply', 'comment_share', 'comment_open_replies'].indexOf(b.action) !== -1 || b.section === 'comment_reply_place';
+        var rowOnly = ['comment_reply', 'comment_share', 'comment_open_replies', 'comment_like'].indexOf(b.action) !== -1 || b.section === 'comment_reply_place';
         var threadOnly = ['comment_reply_cancel', 'comment_watch', 'comment_unwatch', 'comment_close', 'comment_reopen',
             'comment_watch_form', 'comment_allow_new_form'].indexOf(b.action) !== -1 ||
             b.section === 'comment_watchers' || b.section === 'comment_pagination';
@@ -16023,8 +16023,15 @@ const StyleDesigner = (function () {
         if (b.action === 'comment_submit' && !isButton) {
             return _sdT('Off — only a button sends the comment');
         }
-        if (['comment_reply', 'comment_reply_cancel', 'comment_share', 'comment_open_replies'].indexOf(b.action) !== -1 && !isButton && !isLink) {
+        if (['comment_reply', 'comment_reply_cancel', 'comment_share', 'comment_open_replies', 'comment_like'].indexOf(b.action) !== -1 && !isButton && !isLink) {
             return _sdT('Off — only a link or a button');
+        }
+        // Likes follow the widget's Likes switch (pg_comment_likes_switch());
+        // a product's questions take none.
+        if (b.action === 'comment_like' || b.eo_visible_if === 'comment_has_likes' || b.eo_visible_if === 'comment_liked_by_me' ||
+            b.text === '__comment_like_count') {
+            if (cfg.shows === 'questions') return _sdT('Off — questions take no likes');
+            if (!(cfg.likes === true || cfg.likes === '1' || cfg.likes === 1)) return _sdT('Off — Likes is off in the widget');
         }
         // Closed replies and the reply box under the comment follow the
         // widget's Display options (pg_comments_widget_options()).
@@ -16132,7 +16139,7 @@ const StyleDesigner = (function () {
         if (mode === 'recent') {
             return {
                 actions: ['comment_form', 'comment_submit', 'comment_reply', 'comment_reply_cancel', 'comment_watch_form', 'comment_watch',
-                    'comment_unwatch', 'comment_allow_new_form', 'comment_close', 'comment_reopen', 'comment_open_replies'],
+                    'comment_unwatch', 'comment_allow_new_form', 'comment_close', 'comment_reopen', 'comment_open_replies', 'comment_like'],
                 values: ['comment_message', 'comment_name', 'comment_name_type', 'comment_file', 'comment_watcher'],
                 sections: ['comment_captcha', 'comment_rating_input', 'comment_publish', 'comment_watchers', 'comment_pagination', 'comment_reply_place'],
                 tokens: ['__comments_title', '__comments_label', '__comments_label_plural', '__comments_intro', '__comments_closed_message',
@@ -16141,12 +16148,12 @@ const StyleDesigner = (function () {
                     '__comment_seller_reply_html', '__comment_seller_reply_date', '__comment_reply_url', '__comment_parent_id',
                     '__comment_parent_name', '__comment_parent_url', '__comment_quote', '__comment_depth', '__comment_reply_count',
                     '__comments_item_name', '__comments_likes_count', '__comments_boosts_count', '__comments_reactions_text',
-                    '__comment_closed_replies', '__comment_replies_url'],
+                    '__comment_closed_replies', '__comment_replies_url', '__comment_like_count'],
                 flags: ['comments_open', 'comments_closed', 'can_comment', 'must_sign_in', 'featured_view', 'has_featured', 'name_is_typed',
                     'name_is_chosen', 'name_is_fixed', 'rating_on', 'files_on', 'watching_on', 'is_replying', 'is_watching', 'not_watching',
                     'can_manage_watchers', 'is_email', 'comment_is_reply', 'comment_has_quote', 'comment_has_replies', 'comment_has_file',
                     'comment_has_image', 'comment_is_verified', 'comment_has_seller_reply', 'is_item_thread', 'is_review_thread',
-                    'comment_has_closed_replies']
+                    'comment_has_closed_replies', 'comment_has_likes', 'comment_liked_by_me']
             };
         }
         return {
@@ -16641,7 +16648,7 @@ const StyleDesigner = (function () {
     // While one is drawn, its flags and values are here.
     var _sdCommentSample = null;
 
-    // The samples, as { key, flags (the 16 row flags), values (tokens; a
+    // The samples, as { key, flags (the 18 row flags), values (tokens; a
     // function is called) }. `thread` is the state's thread flags.
     function _sdCommentSamples(cfg, thread) {
         cfg = cfg || {};
@@ -16651,13 +16658,16 @@ const StyleDesigner = (function () {
         var label = String(_getCmtVal('pg_comments_label') || _sdT('Comment'));
         // A product's reviews show only verified purchases.
         var verified = !!thread.is_review_thread;
+        // Members' likes, while the widget's Likes switch is on.
+        var likes = (cfg.likes === true || cfg.likes === '1' || cfg.likes === 1) && cfg.shows !== 'questions';
         var flags = function (over) {
             var f = {
                 comment_is_root: true, comment_is_reply: false, comment_is_featured: false,
                 comment_is_pending: false, comment_is_own_pending: false, comment_is_scheduled: false,
                 comment_has_quote: false, comment_has_replies: false, comment_has_rating: false,
                 comment_has_file: false, comment_has_image: false, comment_has_badge: false, comment_has_seller_reply: false,
-                comment_is_verified: verified, comment_can_edit: staff, comment_has_closed_replies: false
+                comment_is_verified: verified, comment_can_edit: staff, comment_has_closed_replies: false,
+                comment_has_likes: false, comment_liked_by_me: false
             };
             Object.keys(over).forEach(function (k) { f[k] = over[k]; });
             return f;
@@ -16667,8 +16677,10 @@ const StyleDesigner = (function () {
                 key: 'reply',
                 // A flat thread draws a reply in time order, quoting the
                 // comment it answers; a threaded one under it.
-                flags: flags({ comment_is_root: !threaded, comment_is_reply: threaded, comment_has_quote: true }),
+                flags: flags({ comment_is_root: !threaded, comment_is_reply: threaded, comment_has_quote: true,
+                    comment_has_likes: likes, comment_liked_by_me: likes }),
                 values: {
+                    __comment_like_count: likes ? '3' : '',
                     __comment_name: _sdT('Michael Brooks'),
                     __comment_date: _sdT('1 hour ago'),
                     __comment_parent_name: _sdT('Jane Cooper'),
@@ -16688,8 +16700,10 @@ const StyleDesigner = (function () {
             },
             {
                 key: 'rated',
-                flags: flags({ comment_has_rating: _getCmtVal('pg_comments_rating') === '1', comment_has_file: true, comment_has_image: true }),
+                flags: flags({ comment_has_rating: _getCmtVal('pg_comments_rating') === '1', comment_has_file: true, comment_has_image: true,
+                    comment_has_likes: likes }),
                 values: {
+                    __comment_like_count: likes ? '12' : '',
                     __comment_name: _sdT('Daniel Ross'),
                     __comment_rating: '4',
                     __comment_file_name: 'photo.jpg',
@@ -16722,7 +16736,7 @@ const StyleDesigner = (function () {
                 comment_has_quote: false, comment_has_replies: false, comment_has_rating: false,
                 comment_has_file: false, comment_has_image: false, comment_has_badge: false, comment_has_seller_reply: false,
                 comment_is_verified: false, comment_can_edit: staff, comment_on_record: false, comment_on_page: false,
-                comment_has_closed_replies: false
+                comment_has_closed_replies: false, comment_has_likes: false, comment_liked_by_me: false
             };
             Object.keys(over).forEach(function (k) { f[k] = over[k]; });
             if (waiting) f.comment_is_pending = true;
@@ -20126,7 +20140,7 @@ const StyleDesigner = (function () {
                 __comment_id: '42', __comment_anchor: 'c-42', __comment_datetime: day,
                 __comment_rating: '5', __comment_rating_label: _sdT('Rated {var:1} out of 5', ['5']),
                 __comment_stars_text: '★★★★★', __comment_parent_id: '41', __comment_depth: '0',
-                __comment_reply_count: '1', __comment_closed_replies: '3',
+                __comment_reply_count: '1', __comment_closed_replies: '3', __comment_like_count: '12',
                 __watcher_count_text: _sdT('{var:1} {var:2} will be notified when a {var:3} is added.',
                     ['3', _sdT('people'), String(_sdT('Comment')).toLowerCase()])
             };
@@ -43242,7 +43256,17 @@ const StyleDesigner = (function () {
                 ? row(_sdT('A long thread'), choice('long_thread',
                     [['pages', _sdT('Page numbers')], ['more', _sdT('Show more comments')]], word('long_thread', ['pages', 'more'], 'pages')) +
                     hint(_sdT('Show more comments: one link that adds the next page under the list.')))
-                : '')
+                : '') +
+            // Members' likes (pg_comment_likes_switch()): the like control
+            // and the count; a product's questions take none.
+            (shows === 'questions' ? '' :
+            row(_sdT('Likes'),
+                '<label class="sd-prop-switch">' +
+                    '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="likes" data-sw-cfg-kind="bool"' +
+                        ((cfg.likes === true || cfg.likes === '1' || cfg.likes === 1) ? ' checked' : '') + '>' +
+                    '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
+                '</label>' +
+                hint(_sdT('Signed-in members like comments; a visitor is asked to sign in. Every comments widget on a page must have it on.'))))
         );
     }
 
@@ -50860,7 +50884,8 @@ const StyleDesigner = (function () {
             ['__comment_quote',             _sdT('Quote of the comment it answers (start of its text)')],
             ['__comment_depth',             _sdT('Depth in the thread (0 for a top-level comment)')],
             ['__comment_reply_count',       _sdT('Number of replies')],
-            ['__comment_closed_replies',    _sdT('Number of closed replies ("View 3 more replies"; empty at none)')]
+            ['__comment_closed_replies',    _sdT('Number of closed replies ("View 3 more replies"; empty at none)')],
+            ['__comment_like_count',        _sdT('Number of likes (empty at none, or while Likes is off)')]
         ]},
         { label: _sdT('Comment links (href)'), tokens: [
             ['__comment_file_url',          _sdT('Attachment address')],
@@ -56087,7 +56112,9 @@ const StyleDesigner = (function () {
             ['comment_is_reply',         _sdT('Row: a reply drawn under the comment it answers')],
             ['comment_has_quote',        _sdT('Row: quotes the comment it answers')],
             ['comment_has_replies',      _sdT('Row: has replies')],
-            ['comment_has_closed_replies', _sdT('Row: some replies wait behind "View more replies"')]
+            ['comment_has_closed_replies', _sdT('Row: some replies wait behind "View more replies"')],
+            ['comment_has_likes',        _sdT('Row: members liked it')],
+            ['comment_liked_by_me',      _sdT('Row: the member signed in liked it')]
         ],
         // A list of recent comments: the flags of pg_comments_recent_flags()
         // and the row flags it fills; every other one of the thread is off
@@ -56204,6 +56231,7 @@ const StyleDesigner = (function () {
                 aOpts.push(['comment_reply_cancel', _sdT('Stop answering a comment')]);
                 aOpts.push(['comment_share',        _sdT('Share the comment (loop_area)')]);
                 aOpts.push(['comment_open_replies', _sdT('View the closed replies (loop_area)')]);
+                aOpts.push(['comment_like',         _sdT('Like the comment (loop_area)')]);
             }
             // A list of recent comments shares a comment; it has no form.
             if (region === 'comments_recent') {

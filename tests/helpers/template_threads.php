@@ -353,7 +353,7 @@ function _tpl_threads_check_email_card($id, $key, $mail_page, $pages)
 	$tpl = _tpl_threads_tpl($id);
 	$w = $tpl['widgets'][$key];
 	pg_assert_same($mail_page, $w['page'], $id . ': on the reply e-mail');
-	pg_assert_same(array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages'),
+	pg_assert_same(array('order' => 'oldest', 'featured' => 'none', 'layout' => 'flat', 'max_depth' => 1, 'per_page' => 0, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false),
 		pg_comments_widget_options($w['config']), $id . ': flat and alone');
 	pg_assert_true(is_array($w['tree']), $id . ': ships its layout (the installer\'s preview shows the e-mail)');
 	pg_assert_true(isset(pg_design_template_email_pages($tpl)[$mail_page]), $id . ': and lists it');

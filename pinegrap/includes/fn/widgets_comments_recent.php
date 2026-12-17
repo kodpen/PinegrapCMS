@@ -855,7 +855,7 @@ function pg_comments_mode_off_bindings($mode)
     if ($mode === 'recent') {
         return array(
             'actions' => array('comment_form', 'comment_submit', 'comment_reply', 'comment_reply_cancel', 'comment_watch_form', 'comment_watch',
-                'comment_unwatch', 'comment_allow_new_form', 'comment_close', 'comment_reopen', 'comment_open_replies'),
+                'comment_unwatch', 'comment_allow_new_form', 'comment_close', 'comment_reopen', 'comment_open_replies', 'comment_like'),
             'values' => array('comment_message', 'comment_name', 'comment_name_type', 'comment_file', 'comment_watcher'),
             'sections' => array('comment_captcha', 'comment_rating_input', 'comment_publish', 'comment_watchers', 'comment_pagination', 'comment_reply_place'),
             'tokens' => array('__comments_title', '__comments_label', '__comments_label_plural', '__comments_intro', '__comments_closed_message',
@@ -864,12 +864,12 @@ function pg_comments_mode_off_bindings($mode)
                 '__comment_seller_reply_html', '__comment_seller_reply_date', '__comment_reply_url', '__comment_parent_id',
                 '__comment_parent_name', '__comment_parent_url', '__comment_quote', '__comment_depth', '__comment_reply_count',
                 '__comments_item_name', '__comments_likes_count', '__comments_boosts_count', '__comments_reactions_text',
-                '__comment_closed_replies', '__comment_replies_url'),
+                '__comment_closed_replies', '__comment_replies_url', '__comment_like_count'),
             'flags' => array('comments_open', 'comments_closed', 'can_comment', 'must_sign_in', 'featured_view', 'has_featured', 'name_is_typed',
                 'name_is_chosen', 'name_is_fixed', 'rating_on', 'files_on', 'watching_on', 'is_replying', 'is_watching', 'not_watching',
                 'can_manage_watchers', 'is_email', 'comment_is_reply', 'comment_has_quote', 'comment_has_replies', 'comment_has_file',
                 'comment_has_image', 'comment_is_verified', 'comment_has_seller_reply', 'is_item_thread', 'is_review_thread',
-                'comment_has_closed_replies'),
+                'comment_has_closed_replies', 'comment_has_likes', 'comment_liked_by_me'),
         );
     }
 
