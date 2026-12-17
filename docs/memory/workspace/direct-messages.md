@@ -32,4 +32,4 @@ description: Direct messages on the server: the channel kind direct (step 11.0.2
 - The Privacy centre's inventory and a person's export name no Workspace messages.
 
 ## What does it not do?
-- No MCP, close of the whole talk, typing line or agent: `direct-messages-scope.md`. Screens: `direct-messages-screen.md`.
+- No MCP, close of the whole talk or agent: `direct-messages-scope.md`. Screens: `direct-messages-screen.md`.

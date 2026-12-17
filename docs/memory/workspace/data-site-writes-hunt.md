@@ -15,6 +15,6 @@ module: data_site
 - Data table rows have no `audit_log` table (`core/audit-trail-workspace.md`): no line is missing.
 
 ## What was left?
-- A team member's own panel rows count toward their site `rows_per_member` (same user id); not changed.
+- A team member's own panel rows count toward their site `rows_per_member` (same user id). It stays so: a row belongs to the person who added it, wherever (`data-site-access.md`, "Whose is a row?").
 
 Related: docs/memory/workspace/data-site-writes.md, docs/memory/workspace/workflow-tables-bin.md

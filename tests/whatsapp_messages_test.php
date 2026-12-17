@@ -239,3 +239,13 @@ function test_whatsapp_message_slot_chips()
 		'components' => '[{"type":"BODY","text":"Hi {{1}} there"}]', 'samples' => '{"body":[{"label":"Name","value":"Jo"}]}')));
 	pg_assert_same(array('body:1' => 'Name'), $offered['n|tr']['labels'], 'labels offered with the template');
 }
+
+function test_whatsapp_not_queued_log_translated()
+{
+	// The activity log is read in the panel's language: a message that was
+	// not queued is told through lang(), as the queue's own lines are.
+	foreach (array('includes/fn/whatsapp_messages.php', 'includes/fn/whatsapp_forms.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_true(!preg_match("/log_activity\\('/", $source), $file . ': no activity line in English only');
+	}
+}

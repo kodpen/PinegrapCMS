@@ -18,6 +18,7 @@ module: image_editor
 
 ## How is it drawn?
 - `M.dataMarks(d, w, h, read, words)`: the chart guide's look (`workspace/agent-canvas-chart.md`, `DATA_GUIDE` held to `ws_canvas_guide_values()` by the test), laid out at 675 on the shorter side and scaled to the box, as marks: `poly` (filled), `line` (round caps), `text` (baseline, anchor). Numbers rounded to hundredths, curves cut into pieces of three degrees, so a port draws the same list.
+- Values below zero (`M.dataScale()`): zero on a gridline, columns down, lines below it, a donut's slice left out: `workspace/canvas-data-below-zero.md`.
 - `read` null (not read yet) or no rows: "No rows to show."; `{state: 'refused'}`: "You cannot read this table." with the title only.
 - A plain table's numbers are written in full; a chart's by `ws_canvas_chart_number()`'s rule (12.3K / 12,3 B).
 - Browser: `pg_image_editor_data.js` draws the marks as SVG on the stage and on the save's canvas; `editor.dataRead(table, read)` hands it the rows (`{columns, rows}` or `{state: 'refused'}`). Labels in `pg_image_editor_strings_data()`.

@@ -5,18 +5,19 @@ description: A Workspace channel screen as a whole: header, catch-up and pinned 
 
 ## What is it?
 - The screen a channel opens on (`drawCenter()` in `assets/js/workspace.js`): a card in the channel's colour with the header and tabs, the conversation, the writing box, a side panel for the channel info or a discussion.
-- Redrawn in C1-C8 (2026-10-31), card look CL1-CL4 (2026-11-10/11); every feature stayed, a rare one behind More or the menu.
+- Redrawn on 2026-10-31, its card look on 2026-11-10/11; every feature stayed, a rare one behind More or the menu.
 
 ## Which decisions bind it?
-- The redraw, the phone rules and who changes the design: `workflow/decisions-made-workspace-5.md`, kept in `workspace-channel-screen.md`; the card look, its reasons and what it left alone: `workspace-channel-screen.md`, `workflow/decisions-made-workspace-13.md`.
+- The redraw, the phone rules, who changes the design, the card look and what it left alone: `workspace-channel-screen.md` (`workflow/decisions-made-workspace-5.md`, `-13.md`).
 - What the channel menu may hold: `workflow/decisions-made-workspace-2.md` (a key rule). The tour: `workflow/decisions-made-workspace-6.md`. Export: `workflow/decisions-made-workspace-10.md`. When a channel makes a sound: `workflow/decisions-made-workspace-14.md`, built in `workspace-channel-sound.md`.
-- Owner lines of their own: catch-up, composer, Decisions tab, messages, panels, panes, look, Summary/Board/Memory.
+- Each part's file below holds its own owner lines.
 
 ## Which parts are there? (label on screen, code name)
 - Header: name with its tags, people, search, Channel info, New task, the tour, the ⋯ menu (`workspace-channel-head.md`). Search in this channel, "Only in #channel", reads its discussions too (`workspace-channel-search-scope.md`).
 - Over the conversation: "While you were away" with Sum up what I missed, the pinned message (`workspace-channel-catchup.md`); counts with an empty due date: `workspace-channel-greeting-task-counts.md`.
-- Messages: grouped lines, the hover bar (reaction, Reply, discussion, Make a task of it, More), the decision tag, the discussion line, Convert to text (`workspace-channel-messages.md`).
+- Messages: grouped lines, the hover bar (reaction, Reply, discussion, Make a task of it, More), the decision tag, the discussion line, Convert to text (`workspace-channel-messages.md`); a reply's box `reply-box-channel.md`; system lines `channel-event-lines-rule.md`.
 - Writing box: one row, Aa for the marks, a phone's tools switch (`workspace-channel-composer.md`).
+- Menu groups, Mark as unread, typing line, Make the owner: `channel-comforts.md`.
 - Channel info panel, in a discussion's place: Purpose, Status, Members, Add people, Notifications, Time spent (`workspace-channel-panels.md`).
 - Tabs: Board (`workspace-channel-board-tab.md`, `-look.md`, `-automations.md`); Decisions, Files as cards (`workspace-channel-panes.md`, `workspace-channel-decisions-tab.md`, `workspace-channel-files-tab.md`); Summary, empty states (`workspace-channel-summary-board-memory.md`).
 - The card, its colour wash, pill tabs, the day chip and the send, bounce and slide-in motions: `workspace-channel-identity-motion.md`.

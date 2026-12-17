@@ -389,7 +389,10 @@ function pg_whatsapp_form_message($page_id, $form_id)
 
     if (!$filled['ok']) {
         if (function_exists('log_activity')) {
-            log_activity('WhatsApp message of the form on page ' . $page_id . ' was not queued: ' . $filled['error']);
+            log_activity(lang(array(
+                'string' => 'WhatsApp message of the form on page {var:1} was not queued: {var:2}',
+                'vars'   => array($page_id, $filled['error']),
+            )));
         }
 
         return false;

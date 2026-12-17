@@ -187,6 +187,26 @@ function ws_wtable_board($columns, $rows, $status_id, $people = array(), $can_ed
 }
 
 /**
+ * The rows a board shows: those the screen's query keeps, in its sort, so
+ * the cards of a column follow it (the board has no order of its own, only
+ * the table's). No query, or one that does not fit the table (the screen
+ * names it and shows every row): all rows in the table's order. Pure.
+ *
+ * @param array   $columns column id => column
+ * @param array[] $rows    the table's rows, in its order
+ * @param array   $query   ws_wtable_query()
+ * @return array[]
+ */
+function ws_wtable_board_rows($columns, $rows, $query)
+{
+    if (!ws_wtable_query_active($query) || (ws_wtable_query_refusal($columns, $query) !== '')) {
+        return array_values((array) $rows);
+    }
+
+    return ws_wtable_query_rows($columns, (array) $rows, $query);
+}
+
+/**
  * The row change a card moved to another column writes: only the status
  * cell (the store lays it over the others), on the revision the card was
  * drawn with, so a row changed meanwhile is refused, not overwritten.

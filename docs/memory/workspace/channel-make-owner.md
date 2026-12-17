@@ -20,4 +20,4 @@ description: Handing a Workspace channel over: "Make the owner" in Channel setti
 - Tests: `tests/workspace_channel_owner_test.php`.
 
 ## Why?
-- Owner (2026-12-16): plan channel-comforts, step CHC2 (`workflow/decisions-made-workspace-73.md`). Until then a channel changed owner only when its owner left (`ws_channel_leave()`).
+- Owner (2026-12-16, `workflow/decisions-made-workspace-73.md`): the owner, or staff who manage the channel, hands it over by hand; built by #15910 (`channel-comforts.md`). Until then a channel changed owner only when its owner left (`ws_channel_leave()`).

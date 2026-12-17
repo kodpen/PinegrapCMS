@@ -17,6 +17,7 @@ description: The designer's Prototype view, the cluster's start file: one line p
 - `prototype-arrangement.md`: `layout()`, bands, the shared column, chips, Tidy up. `prototype-places.md`: moved frames and chips.
 - `prototype-widget-in-page.md`: a system widget placed once is part of its page.
 - `prototype-page-picture.md`, `prototype-picture-check.md`, `prototype-picture-check-numbers.md`, `prototype-thumbnails.md`, `prototype-page-whole.md`: the frame's picture.
+- `prototype-speed-results.md`: speed on large designs, each change's file, the figures before and after.
 - `prototype-marks.md`, `prototype-grip.md`, `prototype-focus.md`, `prototype-zoom.md`: marks, the + handle, arrows shown, zoom to a frame.
 
 ## Links and problems?

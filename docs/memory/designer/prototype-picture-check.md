@@ -22,5 +22,5 @@ description: The prototype canvas page picture (PV7, architect 2026-11-16): the 
 - Read after `load`: `querySelectorAll('[data-pg-pic]')`, `getBoundingClientRect()` in 1280 units times the scale. Zero size is hidden, a top past 1600 under the cut: both count in the foot. 83 of 83 links had their marker.
 
 ## How many pictures may live at once?
-- Made within 200 px of view; at most 6 loading at once, and the `preview_widgets` requests go through the same queue of six.
-- At most 48 alive (six rows of eight), about 200 MB at 4 MB a picture; past that the one farthest from view goes back to the sketch. PV8 measures once on an image-heavy store template; above 8 MB a picture it lowers the cap itself and writes the number here.
+- Made within 200 px of view; at most 6 loading at once; the widgets of the pictures started together go in one `preview_widgets_batch` request (#15660, prototype-picture-opening.md).
+- At most 48 alive, about 200 MB at 4 MB a picture, fewer as the zoom grows and none below 15 % (#15688, prototype-pictures-alive.md); past the cap the one farthest from view goes back to the sketch. Measured at 3.7 MB a picture, under the 8 MB that would have lowered the 48 (prototype-picture-check-numbers.md).

@@ -5,6 +5,7 @@ description: The rule that every change of a Workspace channel or of who is in i
 
 ## What is the rule?
 - Owner (2026-12-16): every event that changes a channel or who is in it writes a system line in that channel; "bu tarz eksiklerle ileride uğraşmak istemiyorum" (`workflow/decisions-made-workspace-72.md`).
+- Built in 2026.11.0 by #15846, #15875, #15893, #15840, #15842, #15898 and the guard #15911. No table, column or setting: the two new inbox kinds fit `ws_inbox.kind` (`varchar(20)`).
 - The line is written with `ws_message_system()` in the function that makes the change, never in a caller: the panel, the API, the MCP door and the scheduled runs call the same function, so all of them meet the line.
 - Its form is that of the lines there before: the actor as `<@user:N>`, names in “ ”, through `lang()` with its Turkish (`tools/tr_add.php`). A save that changes nothing writes nothing; a save that changes several things writes one line naming them.
 

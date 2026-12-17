@@ -1,6 +1,6 @@
 ---
 name: channel-tie-lines
-description: The lines a channel gets when a mailbox, a table, a GitHub repository or a flow's home is tied to it or taken away, a mailbox room's reader lines, and a guest's link running out (CEL5)
+description: The lines a channel gets when a mailbox, a table, a GitHub repository or a flow's home is tied to it or taken away, a mailbox room's reader lines, and a guest's link running out (#15842)
 ---
 
 ## What writes a line, and where?

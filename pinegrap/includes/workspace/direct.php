@@ -155,7 +155,9 @@ function ws_directs_for($viewer)
                 WHERE msg.channel_id = c.id AND msg.id > m.last_read_id AND msg.deleted_at = 0
                 AND msg.sender_kind <> 'system' AND NOT (msg.sender_kind = 'user' AND msg.sender_id = '" . $me . "')"
                 // A group of files counts once, by its head, as in a channel.
-                . ws_file_group_counted_sql('msg') . ") AS unread
+                . ws_file_group_counted_sql('msg')
+                // A message deleted for oneself is no longer there to read.
+                . ws_unread_hidden_sql($me, 'msg') . ") AS unread
         FROM ws_channel_members m
         INNER JOIN ws_channels c ON c.id = m.channel_id AND c.kind = 'direct' AND c.last_message_id > 0
         INNER JOIN ws_channel_members o ON o.channel_id = c.id AND o.user_id <> '" . $me . "'

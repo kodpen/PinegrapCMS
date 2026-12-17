@@ -18,11 +18,11 @@
 - affiliate-sign-up-widget-signed-out.md: The Affiliate Sign Up Form widget for a visitor who is not signed in: sign in first and come back, the starter's signed-out part, old trees fitted per request, its settings (#14132)
 - affiliate-sign-up-widget.md: The Affiliate Sign Up Form widget (classic "affiliate sign up form" page type): handler and page row, controls by name, prefill, terms, confirmation, what is left out.
 - ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool, "Sort it for me" and a flow say instead of "could not be made"
-- assistant-bind-list-apply.md: How the Studio applies the Assistant's bind_list (DSO8a): the list becomes a form list widget at Apply; why the operation's guide line is the sub-topic designer/bind-list
-- assistant-bind-list.md: "Bind this list to …" in the Studio's Assistant (DSO8a): the bind_list operation, find_collections, the card's lines, the start row, how the Studio turns the list into a form list widget at Apply
+- assistant-bind-list-apply.md: How the Studio applies the Assistant's bind_list (#15724): the list becomes a form list widget at Apply; why the operation's guide line is the sub-topic designer/bind-list
+- assistant-bind-list.md: "Bind this list to …" in the Studio's Assistant (#15724): the bind_list operation, find_collections, the card's lines, the start row, how the Studio turns the list into a form list widget at Apply
 - assistant-draw-picture.md: The Assistant's draw_picture (SA10, #15240): a canvas picture for a picture place, drawn by the server or the browser, saved in the design's folder; its card (Place it, Edit, Draw again)
 - assistant-fix-found.md: The Assistant's "Fix what is found" (SA13): the Studio's findings and the site's own as one request, numbered F1…, each change naming its finding, the card's lines, a request for one screen size
-- assistant-move-to-variables.md: "Move values to variables" in the Studio's Assistant (DSO8b): the move_to_variables operation, which values it reads, the card's checkboxes, how the Studio writes the variables and the places at Apply
+- assistant-move-to-variables.md: "Move values to variables" in the Studio's Assistant (#15764): the move_to_variables operation, which values it reads, the card's checkboxes, how the Studio writes variables and places at Apply
 - assistant-page-conversation.md: The Studio's Assistant tab shows the person's one talk with the chosen assistant: a request is its line, place lines, folded rows, one New conversation [decision: decisions-made-product-215.md, decisions-made-product-233.md]
 - assistant-recipes.md: The recipes (SA12, #15257): six sub-topics of the guide's designer topic, read over guide_read and by the Assistant's read_recipe; the start's link lists them
 - assistant-tab-hunt.md: Bug hunt of the Studio's Assistant tab (2026-12-12): reader's place, every waiting request carried on, the saved assistant, page switch, Apply all; what read clean and was left
@@ -159,8 +159,8 @@
 - common-region-component-usage.md: A converted common region's shared component counts as used on every page printing the region's tag; the delete confirmations and delete_many read it [decision: decisions-made-product-109.md]
 - common-region-duplicate.md: Duplicate Common Region: a converted region's copy is converted too, both or neither (#13924); a designer region id is handed to Duplicate Designer Region (#14010) [decision: decisions-made-product-175.md]
 - common-region-to-shared-component.md: A common region made a shared component (R2): one _editable block opened to content editors, grants carried over, the <cregion> tag drawing the component, the old write paths refused [decision: decisions-made-product-109.md, decisions-made-product-175.md, decisions-made-product-20.md, decisions-made-product-3.md, decisions-made.md]
-- component-options-model.md: Options of a shared component (DSO6): props._options on its root, props._choices on a place, the first value as default, the site and canvas drawing, the save's cleaning
-- component-options-screen.md: A shared component's options on screen (DSO7): the "Options" rows of the "Shared Component" section, the option's form, choosing its element on the canvas, and a place's rows under "This place"
+- component-options-model.md: Options of a shared component (#15679): props._options on its root, props._choices on a place, the first value as default, the site and canvas drawing, the save's cleaning
+- component-options-screen.md: A shared component's options on screen (#15698): the "Options" rows of the "Shared Component" section, the option's form, choosing its element on the canvas, and a place's rows under "This place"
 - component-overrides-fields.md: Opening a shared component's field "Can change per place" in the designer (CO3): the menu and palette row, the list, labels, the marks, the settings list with order, Rename and Close the field
 - component-overrides-model.md: The pure model of a shared component's per-place values: props._open on a component node, props._place on the placing shared_ref, stable field ids, apply, left-overs; PHP and its JS twin
 - component-overrides-overview.md: Start file for "Can change per place" and variants of a shared component: what a place may change, the owner decision, what it keeps, which file holds what [decision: decisions-made-product-106.md, decisions-made-product-110.md]
@@ -221,8 +221,8 @@
 - custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off [decision: here]
 - data-binding-hunt.md: The bug hunt in the designer's data binding (2026-12-17): address checks in list rows and finished values, the Turkish A to Z list order, what read clean
 - data-binding-to-content.md: Bind data to content elements (span, h1-h6, p, a, img), never structural table tags; tooling, the text slot a binding fills inside markup, and the characters a bound field name keeps.
-- data-view-widget-panel.md: The Data widget's panel (DT6): the tables it offers (only those the person manages, closed ones shown closed), its controls, how each write is held to the table's open columns
-- data-view-widget.md: The Data system widget (kind data_view, DT5): where it is registered, its layout's bound part, who it reads for, the staff line, the page cache, the canvas view and its sample
+- data-view-widget-panel.md: The Data widget's panel (#16003): the tables it offers (only those the person manages, closed ones shown closed), its controls, how each write is held to the table's open columns
+- data-view-widget.md: The Data system widget (kind data_view, #15984): where it is registered, its layout's bound part, who it reads for, the staff line, the page cache, the canvas view and its sample
 - describe-start.md: The "Describe it" start of the New design window (SB2): its row and disabled state, the brief's fields, their checks and the browser twin, where the brief is kept, what "Plan my site" does
 - design-asset-path-placeholders.md: {path} and {software_directory} in a design: filled in a linked CSS/JS row before the page's address check and on the canvas; what is saved keeps them
 - design-asset-records.md: The design's CSS/JS asset rows (style_custom_css / style_custom_js JSON): module scripts, the per-page `pages` list and its tab:/key: references, where they are resolved, the Bootstrap Icons sheet.
@@ -611,8 +611,8 @@
 - designer-canvas-theme-view.md: The editor's Dark/Light canvas view and the theme switchers on the canvas are one state on the canvas <html>, never stored: applyCanvasTheme(), pgThemeNoStore, why not <body>.
 - designer-canvas-toolbar-in-cards.md: The selected element's toolbar in a card (#9217, #9246): the ratio rule skips chrome, room counts inside the clip, it shows in see-through wrappers [decision: here]
 - designer-check-for-issues-inline-move.md: Check for issues, Inline styles: which declarations "Move into a class" moves and which stay in style so the look never changes (#15897), the specificity reader, no !important [decision: here]
-- designer-check-for-issues-own.md: Check for issues, its own checks (DSO5): Classes defined nowhere with Remove the class, Inline styles with Move into a class and Move all, what is never listed, undo
-- designer-check-for-issues.md: The Studio's "Check for issues" window (DSO4): every page's Publish check findings in one window, its six groups, a row's Show, Check again, where it opens and who gets it
+- designer-check-for-issues-own.md: Check for issues, its own checks (#15659): Classes defined nowhere with Remove the class, Inline styles with Move into a class and Move all, what is never listed, undo
+- designer-check-for-issues.md: The Studio's "Check for issues" window (#15612): every page's Publish check findings in one window, its six groups, a row's Show, Check again, where it opens and who gets it
 - designer-chrome-measures.md: The Page Design Studio chrome's sizes beside its colour tokens: type, heights, gaps, corners, shadows, focus ring, changed dot, the Options panel's parts in order and each control's states [decision: here]
 - designer-chrome-tokens.md: The Page Design Studio chrome's --sd-* colour tokens in style_designer.css: which token is for what, the measured ratios, the four areas that read tokens only, and the test that checks them
 - designer-class-dedupe.md: How the designer replaces a class of the same family when one is added (deduplicateCssClass, _sdClassFamily): breakpoint, bg- colours only, conflict mark, test
@@ -699,6 +699,7 @@
 - designer-inline-text-editing.md: Canvas in-place text editing: button-label spaces, colour/date/file input labels, no hint on bound text, an ended edit's key handler, shared-component edits, <html lang>.
 - designer-interactions-chapter.md: The chapter interaction (Colour chapter): the page takes a section's background and text colour while it holds the window's middle; fields, script, reduced motion, canvas, panel, tests.
 - designer-interactions-count.md: The count interaction (Count up): fields, how pg_fx.src.js reads the first number and counts it, reduced motion, the canvas, the panel, tests.
+- designer-interactions-hunt.md: Interactions bug hunt (2026-12-17): moving inline boxes drawn inline-block, hover held while pointer or focus stays, reduced motion turned off wakes hover and click; what read clean
 - designer-interactions-more-entrances.md: The four later entrances (Zoom out, Blur in, Rotate in, Reveal, DO18): start and hover states, what Distance means for each, Reveal entrance-only, filter and clip-path composed with the node's own
 - designer-interactions-panel.md: Interactions section of the properties panel and on the canvas: nodes, rows, _sdFxSet(), undo, canvas binding, Play button, code view back to props._fx.
 - designer-interactions-part.md: The Interactions section of the designer's properties panel as the part 'interactions' (D5 part 7): what moved, what the core keeps, when it loads
@@ -732,7 +733,8 @@
 - designer-node-attributes.md: The attributes every designer content, semantic and grid node writes on the page and in the editor HTML: one style order, font quoting, title and tooltip, Attributes panel rules, sizing on content
 - designer-node-ids.md: The designer's node ids (sd_N): each saved tree numbers its own, the counter kept above every loaded tree, a filled-in id never repeats one of its tree, issue badges on the issue's own node (#9958)
 - designer-note-author-stamping.md: Node notes get their author stamped in pg_designer_save_page via pg_stamp_note_authors, not in save_system_style; unchanged notes keep their stamp.
-- designer-open-items-hunt.md: Bug hunt of the designer-open-items plan (Balance lines, Check for issues, component options, Assistant bind_list and move_to_variables): fixes, what read clean
+- designer-open-items-built.md: The Page Design Studio's seven open items as built (2026-12-15 to 17): State row for several elements, layers under a state, Balance lines, Check for issues, component options, two Assistant tools [decision: here]
+- designer-open-items-hunt.md: Bug hunt of the designer's open items (Balance lines, Check for issues, component options, Assistant bind_list and move_to_variables): fixes, what read clean, what it left
 - designer-opens-row.md: The "Opens on click" row of a button's and a link's Options: the page's modals and offcanvases, the pair it writes, a hand-wired button, a missing target (#15350) [decision: here]
 - designer-option-change-panels.md: One Options panel select or switch change draws the Options panel and the node now; Layers rows, status bar, Attributes, HTML tree after the pause; badges of the redrawn element (#10013)
 - designer-options-balance-lines.md: Balance lines in Style › Text for a heading and a text element: text-wrap balance on the element's class per screen size, off as wrap above a size that balances, the hint, where it is not shown
@@ -923,6 +925,7 @@
 - designer-video-autoplay.md: Play by itself on a Video item (B9): the autoplay interaction, muted and looping, its pause button (data-pg-video-toggle, pg-video-toggle rule), still under reduced motion and without script [decision: decisions-made-product-44.md]
 - designer-video-item.md: Palette > Content > Video: a <video> with controls, no autoplay; its panel (file, poster, "Use a frame of the video", switches), "Fill its box", what a player holds
 - designer-widget-ghosts-and-edit-chips.md: Canvas ghost records of listing widgets (designer/widget_ghosts); the edit pencil on records (pg_sw_add_edit_chip()): who sees it, inline !important look, its page stylesheet.
+- display-conditions-hunt.md: Bug hunt of the display conditions outside widgets (visit facts, audience, page record) (2026-12-17): two faults fixed, what read clean, what was left
 - document-paragraphs.md: A .docx, .md or .txt turned into the paragraphs the designer's document reader takes (includes/fn/document_paragraphs.php): styles, bold leads, pictures taken out, limits, how much was read
 - document-reader.md: The designer's document reader (assets/js/pg_document_reader.js): paragraphs with their styles in, sections with kinds, items and unsure marks out; pasted text to paragraphs; rules, test
 - document-sort.md: "Sort it for me" on the "From a document" rows (FD4): when it shows, what is sent, the proposals and their answers, limits, designer_document.php sort, includes/fn/document_sort.php, tests
@@ -1089,7 +1092,7 @@
 - no-form-in-form.md: No form inside a form in the designer: semantic forms at any depth, widgets the server wraps in a form (_SD_FORM_WIDGET_TYPES), blocks, widgets and components that bring one.
 - no-image-placeholder.md: assets/images/no-image.svg, the fallback for a missing or failed image on the page and the canvas (#9199): an icon without words; its address in data-pg-fallback, never in the onerror code
 - node-text-and-whitespace.md: Designer node props.text: innerHTML (content nodes) vs plain text (semantic nodes); whitespace-sensitive tags pre/textarea/code and inline text runs in generateHTML() and _render_tree_node().
-- options-panel-census-bss.md: Options panel census, part 4, as built: what Bootstrap Studio has beside the Page Design Studio, as have or partly, with where ours lives (DO19 to DO26) [decision: here]
+- options-panel-census-bss.md: Options panel census, part 4, as built: what Bootstrap Studio has beside the Page Design Studio, all of it now in ours, with where each lives (DO19 to DO26, Check for issues, component options) [decision: here]
 - options-panel-census-layout.md: Options panel census, part 2, as built: grid tracks and areas, position presets, per size values, hide and sticky by size, scroll snap, aspect ratio, object fit
 - options-panel-census-look.md: Options panel census, part 3, as built: states, transition, easing curve, background layers, filters, transform, text effects, clip shape and mask, cursor
 - options-panel-census-today.md: Options panel census, part 1: every Options panel control on 2026-11-24 per element kind and Style/Advanced section, and which rows take a per screen size value
@@ -1129,6 +1132,7 @@
 - page-revisions-retention.md: How long page revisions are kept: the count and age rules, the trim after each write, the daily sweep and which pages it picks (#12850), the Features settings [decision: decisions-made-product-171.md]
 - page-revisions-reused-id.md: A new page whose id was used before starts with an empty History: every page INSERT calls pg_page_revisions_forget() on the new id (#13808); delete paths still leave rows to the sweep [decision: decisions-made-product-171.md]
 - page-revisions-schedule-api.md: External API and MCP for page revisions and scheduled publishing: the three design routes, how times are read, what a restore keeps, the 409 for a page open in the editor [decision: decisions-made-product-139.md]
+- page-revisions-schedule-hunt.md: Bug hunt of page revisions and scheduled publishing (2026-12-17): search kept a page taken off the site, the repeated autumn hour moved a time; what read clean and was left
 - page-revisions.md: Page revisions (page_revisions, 11.0.15): what a row holds, when a save writes one, the lazy first row of a page without one, source labels, where retention is, what is not covered [decision: decisions-made-product.md]
 - page-schedule-editor-and-list.md: Page schedule in the designer: Page Settings boxes and the Draft switch (forced state vs own choice), tab badge, where a tab takes the stored times, designs list badge and chips
 - page-schedule.md: Scheduled publishing of visual-designer pages (page.publish_at/unpublish_at, 11.0.17): what is stored, what a save does with the two times, the general job's pass, manual moves [decision: here]
@@ -1191,8 +1195,8 @@
 - prototype-page-whole.md: The Prototype view's selected page opened whole (PL3): the foot as a button, Show the whole page and Show less, the 6400 px limit, pinned viewport heights, the frames below moved, one open at a time [decision: decisions-made-product-78.md]
 - prototype-picture-check-numbers.md: The prototype canvas page picture check's measurements (PV7): both ways on a 41-page design, how and where each number was taken
 - prototype-picture-check.md: The prototype canvas page picture (PV7, architect 2026-11-16): the Preview document in a script-free readable frame, its sandbox and CSP, the link marker, the cap on live pictures [decision: here]
-- prototype-picture-opening.md: The Prototype view opening a large design (PVS4): the pictures' markup built in idle slices, their widgets asked for in batches of twelve, what is kept while the design is open
-- prototype-pictures-alive.md: How many page pictures the Prototype view keeps alive: a cap that follows the zoom (fewer when each is large, none below 15 %, at most 48), applied when a move ends; PVS3's figures
+- prototype-picture-opening.md: The Prototype view opening a large design (#15660): the pictures' markup built in idle slices, their widgets asked for in batches of twelve, what is kept while the design is open
+- prototype-pictures-alive.md: How many page pictures the Prototype view keeps alive: a cap that follows the zoom (fewer when each is large, none below 15 %, at most 48), applied when a move ends; #15688's figures
 - prototype-places.md: Where the Prototype view keeps a moved frame or chip: frames shared on the design in the tab layout's proto (#6232), the rest per browser; the twin normalisers; what Tidy up clears
 - prototype-problems-what-counts.md: What the Prototype view no longer counts as a problem (PM3): addresses the server fills, a system widget's own buttons, e-mail and Page not found pages; the widgets' next-page settings read as links
 - prototype-problems.md: The Prototype view's problems (PV11a, PM3): links without a target, pages no link leads to, the bar's "Problems · N" and its one list of three groups, the amber count and badge [decision: decisions-made-product-124.md, decisions-made-product-57.md]
@@ -1204,12 +1208,13 @@
 - prototype-sketch-keys.md: The Sketch tool's keys and Add a box (B, More, command palette), Alt+arrows sizing a box, the undo, the links panel's sentence on a sketch page (SX1, #11907)
 - prototype-sketch-picture.md: The Sketch tool's reference picture (SK7): "More" in the selected sketch page's head, the picture's rows, how it lies under the boxes and is kept
 - prototype-sketch-tool.md: The Prototype view's Sketch tool (SK2): Sketch and New page, frames k:<n>, boxes with snapping (snapRect) and guides, chips and kinds, typed headings, where it is kept; keys in prototype-sketch-keys
-- prototype-speed-measure.md: The Prototype view measured on designs of 20, 50 and 100 pages before any speed change (PVS1): opening, panning, zooming, pictures alive, memory, main-thread time by kind; how to run it again
+- prototype-speed-measure.md: The Prototype view measured on designs of 20, 50 and 100 pages before any speed change (#15611): opening, panning, zooming, pictures alive, memory, main-thread time by kind; how to run it again
+- prototype-speed-results.md: Prototype view speed on 20, 50 and 100 pages: why, each PR and its file, the figures before and after (opening, longest and median frame, pictures alive, memory), the 50 ms bar met [decision: here]
 - prototype-status-lens.md: The Prototype view's Status lens (PF3): View › Show on pages, a page's pill and top edge, the review mark and comments bubble, the filter chips, the read prototype_status
 - prototype-suggest.md: The Prototype view's Suggest targets (PV11b): how a link without a target is matched to a page, the dialog's rows and keys, the dashed proposed arrows, what Apply writes [decision: decisions-made-product-57.md]
 - prototype-thumbnails.md: The Prototype view's frame sketch (PGProtoHotspots.sketch() bands, sketchBoxes(), _sdProtoThumb()): the page picture's loading state and fallback, and the 84 floor of a shared part's height
 - prototype-view-decisions.md: What was decided for the designer's Prototype view (owner 2026-10-24, #2446, 2026-11-01): where it lives, hrefs by name or page id, who draws, read-only sources, breakpoint, how an arrow saves [decision: decisions-made-product-23.md, decisions-made-product-63.md, decisions-made-product-72.md, decisions-made-product-78.md]
-- prototype-view-hunt.md: Bug hunt of the Prototype view after the prototype-speed steps (PVS2 to PVS4, PR #15915): the three fixes and what read clean
+- prototype-view-hunt.md: Bug hunt of the Prototype view after the speed changes #15660, #15665 and #15688 (PR #15915): the three fixes and what read clean
 - prototype-view-rules.md: What a later change to the designer's Prototype view must keep (K1 to K9), how its parts are split between the view and the graph canvas core, and what was left out of its rebuild [decision: decisions-made-product-124.md, decisions-made-product-57.md]
 - prototype-view.md: The designer's Prototype view (_sdProtoOpen()): what it is, its controls in the canvas bar, how a drawing is built, how an arrow is written and opened in the editor, and which file covers each part [decision: decisions-made-product-124.md, decisions-made-product-57.md]
 - prototype-viewer-missed-click.md: The prototype viewer's missed click (PX6): a click on nothing clickable flashes the page's links in the frame; when it does not; Play's start page and its title [decision: here]

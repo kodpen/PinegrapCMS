@@ -920,11 +920,11 @@ function pg_push_queue_still_relevant($row)
 	if ($row['source'] == 'ws') {
 
 		// The reference is the workspace inbox row: worth a banner while it
-		// is unread and its channel or task is still the person's to see.
-		if ((!defined('WORKSPACE_ENABLED')) || (!WORKSPACE_ENABLED)) {
-			return false;
-		}
-
+		// is unread, its kind gets through the bell's ladder (every kind with
+		// the Workspace on; with it off a flow's, mail's or Data's line,
+		// pg_notification_off_kinds()) and its channel or task is still the
+		// person's to see (ws_push_still_relevant()).
+		include_once(dirname(__FILE__) . '/notifications.php');
 		require_once(dirname(__FILE__) . '/workspace/bootstrap.php');
 
 		return ws_ready() && ws_push_still_relevant($user_id, $reference_id);

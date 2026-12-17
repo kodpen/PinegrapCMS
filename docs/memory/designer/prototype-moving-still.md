@@ -25,7 +25,7 @@ description: While the Prototype view pans, zooms or is dragged its pictures sta
 | 20 | 16.8 / 0 / 150 (before 16.8 / 0 / 151) | 16.8 / 0 / 141 (before 50 / 0 / 104) | 709 (2,595) |
 | 50 | 16.8 / 0 / 149 (16.8 / 0 / 145) | 33.4 / 0 / 132 (117 / 32 / 58) | 748 (3,167) |
 | 100 | 33.2 / 0 / 141 (83 / 4 / 108) | 33.4 / 0 / 131 (217 / 31 / 31) | 730 (3,286) |
-- Opening is unchanged (PVS4's part).
+- Opening is unchanged (#15660's part). The figures with all the speed changes in: prototype-speed-results.md.
 
 ## Tests?
 - `tests/graph_canvas_test.php` (`test_graph_canvas_zoom_written_when_the_move_ends`, the pointer test's moving state) and `tests/proto_hotspots_test.php` (`test_proto_hotspots_view_pictures_wait_while_moving`).

@@ -1,6 +1,6 @@
 ---
 name: channel-agent-lines
-description: The system lines an agent's change writes into a channel: added, how it wakes, removed, deleted; which channels take them; what writes nothing (channel-event-lines CEL4)
+description: The system lines an agent's change writes into a channel: added, how it wakes, removed, deleted; which channels take them; what writes nothing (#15840)
 ---
 
 ## Which lines does an agent's change write?

@@ -492,9 +492,11 @@ function pg_panel_push_pending($request, $action)
     $array = array();
 
     // Seconds left of the person's quiet hours, 0 outside them: Workspace
-    // lines held for the range's end are not drawn by another wake.
+    // lines held for the range's end are not drawn by another wake. With the
+    // Workspace off the lines of flows, mail and Data still wake a device
+    // (pg_notification_off_kinds()), so the range holds them too.
     $quiet = 0;
-    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
+    if ((defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) || pg_notification_off_lines_on()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
         $quiet = (int) ws_quiet_hours_delay($user['id']);
     }

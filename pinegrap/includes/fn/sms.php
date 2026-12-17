@@ -770,20 +770,45 @@ function pg_sms_opt_in_label()
 }
 
 /**
- * Why a marketing message may not go to a number, read from the database:
- * the contacts whose mobile number it is, and the contacts whose answer at a
- * checkout was about it (the billing phone of their latest order, as
- * pg_iys_push_number() pushes it), with their consent rows and İYS status.
+ * The contacts a marketing message to a number is about, from the rows the
+ * lookup found: each contact whose phone pg_sms_number() reads as the number,
+ * once, with its İYS status. Pure.
+ *
+ * @param array[] $rows   id, phone, iys
+ * @param string  $number E.164 digits
+ * @return array contact_id => contacts.iys_sms_status, by contact id
+ */
+function pg_sms_marketing_contacts_pick($rows, $number)
+{
+    $contacts = array();
+
+    foreach ((array) $rows as $row) {
+        if (is_array($row) && isset($row['id'], $row['phone']) && (pg_sms_number((string) $row['phone']) === (string) $number)) {
+            $contacts[(int) $row['id']] = isset($row['iys']) ? (string) $row['iys'] : '';
+        }
+    }
+
+    ksort($contacts);
+
+    return $contacts;
+}
+
+/**
+ * The contacts a marketing message to a number is about: those whose mobile
+ * number it is, and those whose answer at a checkout was about it (the
+ * billing phone of their latest order, as pg_iys_push_number() pushes it).
+ * A stop word received from the number is written for the same contacts, so
+ * a refusal sent from a checkout phone stops what this lookup would send.
  *
  * @param string $number E.164 digits (pg_sms_check())
- * @return string '' when it may go
+ * @return array contact_id => contacts.iys_sms_status
  */
-function pg_sms_marketing_permission($number)
+function pg_sms_marketing_contacts($number)
 {
     $variants = pg_sms_number_variants($number);
 
-    if (!$variants || !function_exists('pg_consent_log_ready') || !pg_consent_log_ready()) {
-        return pg_sms_marketing_refusal(array(), array());
+    if (!$variants) {
+        return array();
     }
 
     $in = "('" . implode("', '", array_map('e', $variants)) . "')";
@@ -811,13 +836,24 @@ function pg_sms_marketing_permission($number)
                     AND (consent_log.channel = 'sms')
                     AND (consent_log.source = 'checkout'))"));
 
-    $iys = array();
+    return pg_sms_marketing_contacts_pick($found, $number);
+}
 
-    foreach ($found as $contact) {
-        if (pg_sms_number((string) $contact['phone']) === $number) {
-            $iys[(int) $contact['id']] = (string) $contact['iys'];
-        }
+/**
+ * Why a marketing message may not go to a number, read from the database:
+ * the contacts pg_sms_marketing_contacts() finds for it, with their consent
+ * rows and İYS status.
+ *
+ * @param string $number E.164 digits (pg_sms_check())
+ * @return string '' when it may go
+ */
+function pg_sms_marketing_permission($number)
+{
+    if (!function_exists('pg_consent_log_ready') || !pg_consent_log_ready()) {
+        return pg_sms_marketing_refusal(array(), array());
     }
+
+    $iys = pg_sms_marketing_contacts($number);
 
     if (!$iys) {
         return pg_sms_marketing_refusal(array(), array());

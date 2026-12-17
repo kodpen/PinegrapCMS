@@ -65,6 +65,7 @@ function data_rows_script_test_fetch()
 		. "window.fetch = function (url, init) {\n"
 		. "  sent.push({url: url, body: JSON.parse(init.body), credentials: init.credentials, method: init.method});\n"
 		. "  var a = answers.shift() || {status: 500, body: null};\n"
+		. "  if (a.network) { return Promise.reject(new TypeError('Failed to fetch')); }\n"
 		. "  return Promise.resolve({ok: a.status >= 200 && a.status < 300, status: a.status,\n"
 		. "    headers: {get: function () { return a.retry || null; }},\n"
 		. "    text: function () { return Promise.resolve(a.body === null ? '<html>' : JSON.stringify(a.body)); }});\n"
@@ -204,4 +205,57 @@ function test_data_rows_script_other_refusals_are_not_sent_again()
 	pg_assert_same(3, $out['got'][0]['column'], 'with its column');
 	pg_assert_same(array('code' => 'closed', 'message' => 'Not open.', 'status' => 403), $out['got'][1], 'a closed table refuses start');
 	pg_assert_same(3, $out['sent'], 'nothing sent twice');
+}
+
+function test_data_rows_script_an_add_carries_a_key()
+{
+	$out = data_rows_script_test_node(data_rows_script_test_fetch()
+		. "answers = [START, {status: 201, body: {ok: true, id: 41, revision: 1}}, {status: 201, body: {ok: true, id: 41, revision: 1, repeat: true}}];\n"
+		. "var t = D.table(11), got = [];\n"
+		. "t.add({3: 'a'}).then(function (r) { got.push(r); return t.add({3: 'a'}, {key: 'page_key_0123456789'}); })\n"
+		. ".then(function (r) { got.push(r); done({got: got, keys: [sent[1].body.key, sent[2].body.key],"
+		. " valid: [P.keyValid(P.addKey()), P.keyValid('short'), P.keyValid('a.b.c.d.e.f.g.h.i'), P.addKey() !== P.addKey()]}); });");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true((bool) preg_match('/^[A-Za-z0-9_-]{32}$/', (string) $out['keys'][0]), 'the script makes a key for an add');
+	pg_assert_same('page_key_0123456789', $out['keys'][1], 'the page\'s key is sent as given');
+	pg_assert_same(array('id' => 41, 'revision' => 1), $out['got'][0], 'a first add');
+	pg_assert_same(array('id' => 41, 'revision' => 1, 'repeat' => true), $out['got'][1], 'a repeat says so');
+	pg_assert_same(array(true, false, false, true), $out['valid'], 'a made key passes the endpoint\'s check; each add a new one');
+}
+
+function test_data_rows_script_a_lost_add_is_sent_again_once_under_its_key()
+{
+	$out = data_rows_script_test_node(data_rows_script_test_fetch()
+		. "answers = [START, {network: true}, {status: 201, body: {ok: true, id: 41, revision: 1, repeat: true}}, {network: true}, {network: true},"
+		. " {status: 201, body: {ok: true, id: 42, revision: 1, repeat: true}}, {network: true}];\n"
+		. "var t = D.table(12), got = [];\n"
+		. "t.retryMs = 0;\n"
+		. "t.add({3: 'a'}).then(function (r) { got.push(r); return t.add({3: 'b'}); })\n"
+		. ".then(null, function (e) { got.push(e); return t.add({3: 'b'}, {key: e.key}); })\n"
+		. ".then(function (r) { got.push(r); return t.update(42, 1, {3: 'c'}); })\n"
+		. ".then(null, function (e) { got.push(e); done({got: got, sent: sent.map(function (s) { return s.body.do + ':' + (s.body.key || ''); })}); });");
+
+	if ($out === null) {
+		return;
+	}
+
+	$sent = $out['sent'];
+	$first = substr($sent[1], 4);
+	$second = substr($sent[3], 4);
+
+	pg_assert_same(array('id' => 41, 'revision' => 1, 'repeat' => true), $out['got'][0], 'a lost answer: sent once more, the first row comes back');
+	pg_assert_same('add:' . $first, $sent[2], 'sent again under the same key');
+	pg_assert_same('network', $out['got'][1]['code'], 'lost twice: network reaches the page');
+	pg_assert_same($second, $out['got'][1]['key'], 'with the key to send it again');
+	pg_assert_same('add:' . $second, $sent[4], 'one resend by itself, never a loop');
+	pg_assert_same('add:' . $second, $sent[5], 'the page sends it again under the key');
+	pg_assert_true($first !== $second, 'another add, another key');
+	pg_assert_same(array('id' => 42, 'revision' => 1, 'repeat' => true), $out['got'][2], 'the page\'s resend is the same add');
+	pg_assert_same(array('update:'), array_slice($sent, 6), 'an update carries no key and is not sent again by itself');
+	pg_assert_same('network', $out['got'][3]['code'], 'an update\'s network reaches the page as before');
+	pg_assert_true(!isset($out['got'][3]['key']), 'with no key');
 }

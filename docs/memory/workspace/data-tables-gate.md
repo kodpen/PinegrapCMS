@@ -15,8 +15,8 @@ module: data_tables
 - `workspace_recurring_job.php`: `ws_wtable_bin_purge()` on `ws_enabled() || pg_data_enabled()`, so binned tables and rows are deleted for good with the Workspace off.
 - `includes/api/modules.php`: the `data` module, the table routes alone with the Workspace off (`data-tables-api.md`).
 - The Data screen, `workspace_wtables.php`, through `ws_screen_gate()`'s `$data` flag (`data-tables-screen.md`).
-- The bell, `pg_notification_off_lines_on()` and `pg_notification_off_line()`: a table shared with one (`wtable_shared`) shows with the Workspace off (`automation-flows-bell.md`).
-- To come, each in its own step of `plans/data-on-site.md`: the main menu row, the site widget and `data_rows.php`.
+- The bell, `pg_notification_off_lines_on()` and `pg_notification_off_line()`: a table shared with one (`wtable_shared`) shows with the Workspace off and wakes the person's devices, its banner opening Shared with me (#16047, `automation-flows-bell.md`).
+- Main menu row 31, `pg_data_menu_row()` through `pg_data_user_may()` (`ui/main-menu-data-row.md`). The Data widget: `pg_data_view_table()`, `pg_data_view_html()`, its renderer, and its panel's tables through `pg_data_user_may()` (`data-view.md`). `data_rows.php`: `pg_data_rows_answer()`, `pg_data_rows_add_repeat()` (`data-site-rows.md`).
 
 ## Where is it tested?
 - `tests/data_tables_gate_test.php`: the four tables, no tables no gate, no switch asked, loaded everywhere, the recurring job's purge.

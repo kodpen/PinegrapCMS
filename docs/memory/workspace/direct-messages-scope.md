@@ -1,13 +1,14 @@
 ---
 name: direct-messages-scope
-description: What a direct message does not do, and why: no close or delete of the whole talk, no typing line, no "AI Chat", only its two people's own session over the API, no talk of three, no agent yet
+description: What a direct message does not do, and why: no close or delete of the whole talk, no "AI Chat", only its two people's session over the API, no talk of three or agent; typing line, Mark as unread
 ---
 
 ## Can a direct message be closed or deleted whole?
 - No. Architect (2026-11-29): Close and Delete conversation by rank stay the chat's (`pg_chat_can_manage()`), for a visitor's talk or one with an account outside the team. In a direct message each person edits and deletes their own lines, as in a channel; the owner asked for direct messages "as in Slack" (message 15991).
 
-## Why is there no typing line?
-- The Workspace's channel view has none and none was added for direct messages. The chat's talk (`workspace.php?chat=N`) keeps its own.
+## Does a direct message show who is writing?
+- Yes, since #15927: the typing line of a channel and a discussion, over the writing box (`channel-typing-line.md`). Before it neither the channel view nor a direct message had one. The chat's talk (`workspace.php?chat=N`) keeps its own.
+- Its menu also has "Mark as unread" (`channel-mark-unread.md`), shown in More's place, as More holds nothing else there; the Site API's route takes a direct message's id.
 
 ## Where is "AI Chat"?
 - Staff's search of the help pages (`ui/chat-window-close-delete-ai.md`) is no direct message: it stays the chat's row, last in "Site visitors" (`?chat=ai`, `direct-messages-site-visitors.md`).

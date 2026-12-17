@@ -1,6 +1,6 @@
 ---
 name: designer-check-for-issues
-description: The Studio's "Check for issues" window (DSO4): every page's Publish check findings in one window, its six groups, a row's Show, Check again, where it opens and who gets it
+description: The Studio's "Check for issues" window (#15612): every page's Publish check findings in one window, its six groups, a row's Show, Check again, where it opens and who gets it
 ---
 
 ## Where does it open, and for whom?

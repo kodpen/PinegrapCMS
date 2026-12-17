@@ -26,6 +26,6 @@ description: Decisions made, product part 246 (2026-12-17): a Data table is show
 - So no rule is loosened for one use; proving a score by replaying a game is the game's own work and is not built.
 
 ## Where is it built?
-- `plans/data-on-site.md`. Out of the Workspace: `decisions-made-workspace-76.md`. The schema: `decisions-made-schema-75.md`.
+- `workspace/data-site-overview.md`. Out of the Workspace: `decisions-made-workspace-76.md`. The schema: `decisions-made-schema-75.md`.
 
-Related: docs/memory/workflow/decisions-made.md, docs/memory/plans/data-on-site.md
+Related: docs/memory/workflow/decisions-made.md, docs/memory/workspace/data-site-overview.md

@@ -32,6 +32,5 @@ description: The eleven Workspace call comforts (busy, ringback, Call back, quie
 - A camera refused at the browser's own prompt; a network that blocks a direct connection (two real networks, no relay).
 - The guest page's microphone dialog and "Tap to hear"; the keyboard over the call window.
 - The ringback by ear; the busy person's banner on a phone; Safari taking a camera in a voice call.
-- A touch screen shows no Direct messages row "⋯" (it shows on hover); the card and People are the doors there.
 
 Related: docs/memory/workspace/calls-overview.md, docs/memory/workspace/calls-ring-everywhere.md

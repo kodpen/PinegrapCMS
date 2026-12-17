@@ -192,7 +192,7 @@ function test_iys_sms_change_reaches_checkout_contacts()
 	pg_assert_contains('pg_iys_sms_contacts_by_number($found)', $apply);
 
 	// The same contacts the permission check reads before sending.
-	$permission = iys_sms_test_function_source('includes/fn/sms.php', 'pg_sms_marketing_permission');
+	$permission = iys_sms_test_function_source('includes/fn/sms.php', 'pg_sms_marketing_contacts');
 	pg_assert_contains("pg_sms_number_sql('orders.billing_phone_number')", $permission);
 	pg_assert_contains("(consent_log.source = 'checkout')", $permission);
 }
@@ -209,7 +209,7 @@ function test_iys_sms_checkout_order_skips_open_basket()
 	pg_assert_contains('(other.id = (SELECT MAX(latest.id) FROM orders AS latest WHERE (latest.contact_id = other.contact_id)', pg_sms_checkout_order_sql('other'), 'the alias is used');
 
 	$functions = array(
-		array('includes/fn/sms.php', 'pg_sms_marketing_permission'),
+		array('includes/fn/sms.php', 'pg_sms_marketing_contacts'),
 		array('includes/iys/client.php', 'pg_iys_apply_sms_changes'),
 		array('includes/iys/client.php', 'pg_iys_push_rows'),
 	);
@@ -247,4 +247,30 @@ function test_iys_change_older_than_answer_here_is_passed_over()
 		pg_assert_true(strpos($source, 'pg_iys_change_outdated(') !== false, $function);
 		pg_assert_true(strpos($source, $key) !== false, $function);
 	}
+}
+
+// A refusal goes to İYS for every number marketing to the contact is sent
+// to: the mobile number and the checkout billing phone. Pushed for one
+// number alone, the yes a checkout pushed for the billing phone stayed in
+// İYS after the person said no on another screen or by a stop word.
+function test_iys_sms_push_numbers()
+{
+	$yes = array('source' => 'account', 'status' => 'granted', 'phone' => '0532 123 45 67', 'order_phone' => '0533 000 00 00');
+	pg_assert_same(array('0532 123 45 67'), pg_iys_push_numbers($yes), 'a yes goes with the number it was asked about');
+	pg_assert_same(array('0533 000 00 00'), pg_iys_push_numbers(array('source' => 'checkout') + $yes), 'a checkout yes with the billing phone');
+	pg_assert_same(array(), pg_iys_push_numbers(array('source' => 'signup', 'status' => 'granted', 'phone' => null, 'order_phone' => null)), 'no number');
+
+	$no = array('source' => 'message', 'status' => 'refused', 'phone' => '0532 123 45 67', 'order_phone' => '0533 000 00 00');
+	pg_assert_same(array('0532 123 45 67', '0533 000 00 00'), pg_iys_push_numbers($no), 'a refusal for both numbers');
+	pg_assert_same(array('0533 000 00 00'), pg_iys_push_numbers(array('phone' => '') + $no), 'a contact with the billing phone alone');
+	pg_assert_same(array('0532 123 45 67'), pg_iys_push_numbers(array('order_phone' => '+90 532 123 4567') + $no), 'one number in two forms once');
+	pg_assert_same(array('0532 123 45 67'), pg_iys_push_numbers(array('order_phone' => '0212 000 00 00') + $no), 'a landline is no İYS recipient');
+	pg_assert_same(array(), pg_iys_push_numbers(array('phone' => null, 'order_phone' => null) + $no), 'none');
+
+	// The rows carry the billing phone for a refusal of a contact who
+	// answered at a checkout, and the push sends each number's consent.
+	$rows = iys_sms_test_function_source('includes/iys/client.php', 'pg_iys_push_rows');
+	pg_assert_contains("(consent_log.status = 'refused')", $rows);
+	pg_assert_contains("(asked.source = 'checkout')", $rows);
+	pg_assert_contains('pg_iys_push_numbers($row)', iys_sms_test_function_source('includes/iys/client.php', 'pg_iys_push'));
 }

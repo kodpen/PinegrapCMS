@@ -12,7 +12,8 @@
  *     from the bottom (reveal, an entrance only). view waits until it scrolls into sight
  *     (IntersectionObserver); data-pg-fx-repeat plays it on every entry.
  *   • hover / click: the node goes to the effect's state while pointed at
- *     or focused, or toggles it on each click (class pg-fx-on).
+ *     or while focus is inside it (back once both have left), or toggles it
+ *     on each click (class pg-fx-on).
  *   • sticky: position sticky (the head style), top at the offset.
  *   • parallax: the node moves against the scroll by speed percent of its
  *     distance from the middle of the window, while in sight.
@@ -55,7 +56,8 @@
  *
  * CSS transitions only. Under prefers-reduced-motion nothing moves (sticky
  * still sticks, a scroll effect shows its own state, a number does not
- * count); turned on while the page is open, every node is put back.
+ * count); turned on while the page is open, every node is put back, and
+ * turned off, a hover or click node first bound under it moves.
  * The node's own opacity, transform and transition are kept and restored.
  *
  * window.pgFxBind(root) binds the nodes under root that are not bound yet
@@ -330,8 +332,14 @@
         return Math.min(n, Math.floor(p * n) + 1);
     }
 
+    // Whether the effect moves the node with a transform, which a browser
+    // does not apply to an inline box (a text link, an icon, a span).
+    function moves(effect) {
+        return /^(slide-(up|down|left|right)|scale|zoom-out|rotate-in|parallax|scroll-zoom|scroll-rise)$/.test(effect);
+    }
+
     window.pgFx = {
-        read: read, shift: shift, rest: rest, transition: transition, parallax: parallax,
+        moves: moves, read: read, shift: shift, rest: rest, transition: transition, parallax: parallax,
         progress: progress, scrollState: scrollState, riseFrom: riseFrom, number: number, countText: countText,
         chapterAt: chapterAt, chapterColours: chapterColours, sceneStep: sceneStep
     };
@@ -423,6 +431,22 @@
         setTimeout(function () {
             if (b.puts === puts) t.style.transition = b.transition;
         }, ms + 50);
+    }
+
+    // An inline box (not a picture or another replaced element) is drawn
+    // inline-block, so the transform of its effect applies, while it can
+    // move; unboxed() gives it its own display back once nothing moves.
+    function boxed(t) {
+        if (!window.getComputedStyle || /^(img|svg|video|canvas|iframe|embed|object)$/i.test(String(t.tagName || ''))) return;
+        if (window.getComputedStyle(t).display !== 'inline') return;
+        var b = base(t);
+        if (b.display === undefined) b.display = t.style.display || '';
+        t.style.display = 'inline-block';
+    }
+
+    function unboxed(t) {
+        var b = t.pgFxBase;
+        if (b && b.display !== undefined) t.style.display = b.display;
     }
 
     function restore(t) {
@@ -827,8 +851,10 @@
         }
         if (reduced()) {
             el.classList.add('pg-fx-armed');
+            if (o.trigger === 'hover' || o.trigger === 'click') interact(rec);
             return;
         }
+        if (moves(o.effect)) rec.targets.forEach(boxed);
         if (o.effect === 'parallax' || o.scroll) {
             floating.push(rec);
             floatSoon();
@@ -860,18 +886,50 @@
             }
             return;
         }
-        var on = function () { if (!reduced()) put(el, shift(o), transition(o, o.delay)); };
+        interact(rec);
+    }
+
+    // The listeners of a hover or click node, bound whatever the motion
+    // setting: under reduced motion they do nothing, so a node first bound
+    // then moves once reduced motion is turned off. A hover holds while the
+    // pointer is over the node or focus is inside it, and goes back only
+    // once both have left.
+    function interact(rec) {
+        var el = rec.el, o = rec.o, over = false, inside = false;
+        var on = function () {
+            if (reduced()) return;
+            if (moves(o.effect)) boxed(el);
+            put(el, shift(o), transition(o, o.delay));
+        };
         var off = function () {
+            if (reduced()) return;
             put(el, rest(o), transition(o, 0));
             settle(el, o.duration);
         };
         if (o.trigger === 'hover') {
-            el.addEventListener('mouseenter', on);
-            el.addEventListener('mouseleave', off);
-            el.addEventListener('focusin', on);
-            el.addEventListener('focusout', off);
+            el.addEventListener('mouseenter', function () {
+                var was = over || inside;
+                over = true;
+                if (!was) on();
+            });
+            el.addEventListener('mouseleave', function () {
+                over = false;
+                if (!inside) off();
+            });
+            el.addEventListener('focusin', function () {
+                var was = over || inside;
+                inside = true;
+                if (!was) on();
+            });
+            // Focus moving from one child to another stays inside.
+            el.addEventListener('focusout', function (e) {
+                var to = e && e.relatedTarget;
+                inside = !!(to && el.contains && el.contains(to));
+                if (!inside && !over) off();
+            });
         } else {
             el.addEventListener('click', function () {
+                if (reduced()) return;
                 if (el.classList.toggle('pg-fx-on')) on(); else off();
             });
         }
@@ -930,7 +988,7 @@
             rec.y = 0;
             rec.last = null;
             finish(rec);
-            if (rec.o.effect !== 'sticky') rec.targets.forEach(restore);
+            if (rec.o.effect !== 'sticky') rec.targets.forEach(function (t) { restore(t); unboxed(t); });
         });
     }
 
@@ -957,6 +1015,7 @@
         if (!rec || !rec.o.trigger) return false;
         var o = rec.o, ts = o.entrance ? rec.targets : [el];
         var still = rest(o);
+        if (moves(o.effect)) ts.forEach(boxed);
         var go = function (s, wait) {
             ts.forEach(function (t, i) {
                 put(t, s);
@@ -971,7 +1030,12 @@
         rec.replay = setTimeout(function () {
             if (!o.entrance) go(still, 0);
             rec.replay = setTimeout(function () {
-                ts.forEach(function (t) { t.style.removeProperty('transition'); restore(t); });
+                ts.forEach(function (t) {
+                    t.style.removeProperty('transition');
+                    restore(t);
+                    // Played where nothing else moves (the paused canvas).
+                    if (reduced()) unboxed(t);
+                });
             }, o.entrance ? 50 : o.duration + 50);
         }, total + (o.entrance ? 0 : 300));
         return true;

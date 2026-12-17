@@ -1,6 +1,6 @@
 ---
 name: main-menu-data-row
-description: Main menu row 31, Data tables (DT12): its place under Automation flows, its gate pg_data_user_may() with the Workspace on or off, the screen it lights, its icon
+description: Main menu row 31, Data tables (#15978): its place under Automation flows, its gate pg_data_user_may() with the Workspace on or off, the screen it lights, its icon
 module: data_tables
 ---
 
@@ -23,4 +23,4 @@ module: data_tables
 ## How is it checked?
 - `tests/data_tables_menu_test.php`: the place, the gate, the fields, the screen lit, the list's entry kept.
 
-Related: docs/memory/ui/main-menu-categories.md, docs/memory/ui/main-menu-automation-flows-row.md, docs/memory/plans/data-on-site-move.md
+Related: docs/memory/ui/main-menu-categories.md, docs/memory/ui/main-menu-automation-flows-row.md, docs/memory/workspace/data-site-overview.md

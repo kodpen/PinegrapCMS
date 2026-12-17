@@ -696,6 +696,7 @@
     "{name} is saved in Files.": "{name} Dosyalara kaydedildi.",
     "{name} left the programme.": "{name} programdan ayrıldı.",
     "{name} paused their volunteering.": "{name} gönüllülüğüne ara verdi.",
+    "{name} saved a newer version on {when}.": "{name}, {when} tarihinde daha yeni bir sürüm kaydetti.",
     "{name}, place {i} of {n}": "{name}, sıra {i} / {n}",
     "{name}: {kind} ends on {date}": "{name}: {kind} belgesinin süresi {date} tarihinde doluyor",
     "{notebook}: the notebook the note goes into": "{notebook}: notun gireceği defter",

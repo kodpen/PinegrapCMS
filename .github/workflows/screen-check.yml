@@ -2,7 +2,9 @@
 # (tools/check_pr.php --screen-only): a change that adds markup under
 # pinegrap/ needs the section filled, not empty and not a bare "none"; a
 # change that adds none is not asked
-# (docs/memory/workflow/screen-step-opens-screen.md).
+# (docs/memory/workflow/screen-step-opens-screen.md). The same run refuses a
+# body with an @ word outside a code span, which GitHub reads as a mention
+# (docs/memory/workflow/pr-text-at-words.md).
 #
 # A workflow of its own, so that an edited body is judged again in seconds
 # without running the other checks: php-checks.yml does not start on
@@ -12,7 +14,8 @@
 # newer one: a cancelled run would stay on the head beside the green one.
 #
 # The body is text anyone with a pull request can write: it reaches the tool
-# only through env: and is never put into a run: line or printed.
+# only through env: and is never put into a run: line or printed; a refusal
+# names only the @ words it found.
 name: Screen check
 
 on:

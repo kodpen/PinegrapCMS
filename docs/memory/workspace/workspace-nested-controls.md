@@ -4,7 +4,7 @@ description: Why the channel list's pin and the search palette's account link ar
 ---
 
 ## Why is the channel pin aria-hidden with no button role?
-- `channelLink()` in `workspace_side.js` builds the pin, "⋯" and Join with `rowShortcut()` inside the `<a class="ws-channel-link">`; since #11079 they show on pointing only, a pinned row's pin included. A `role="button"` there was a control nested in a link that the keyboard could not reach, and on a pinned channel (pin always visible) its title joined the link's name ("general Unpin, link").
+- `channelLink()` in `workspace_side.js` builds the pin, "⋯" and Join with `rowShortcut()` inside the `<a class="ws-channel-link">`; since #11079 they show on pointing only, a pinned row's pin included; on a touch screen the "⋯" always shows and the pin not (`workspace-menu-row-touch.md`). A `role="button"` there was a control nested in a link that the keyboard could not reach, and on a pinned channel (pin always visible) its title joined the link's name ("general Unpin, link").
 - It is now `aria-hidden="true"` and stays a mouse shortcut. The keyboard pins from the channel's context menu: Shift+F10 or the menu key on the focused link opens `channelActions()` with Pin/Unpin (workspace.js).
 - "⋯" opens the same `channelActions()` menu (`hooks.channelMenu`); Join is reached by opening the channel, whose screen has its button.
 

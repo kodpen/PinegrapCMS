@@ -12,7 +12,7 @@ description: Start file of the designer-options-* files: what the Options panel 
 - The three tabs, which section goes where, the tab kept per kind, only the open tab built: `designer-options-tabs.md`.
 - Style and Advanced: section names, order and which open by themselves: `designer-options-style-advanced.md`. Advanced › Layout by context: `designer-options-layout.md`.
 - A row's controls: button groups, the changed dot and its reset, the size badge, fields that refuse a bad value: `designer-options-controls.md`. Style › Spacing's box: `designer-spacing-box.md`.
-- Several elements selected: `designer-options-multiple.md`. Under 300 px: `designer-options-narrow.md`. Sizes and control states: `designer-chrome-measures.md`.
+- Several elements selected: `designer-options-multiple.md`; their State row: `designer-options-states-several.md` (#15607). Under 300 px: `designer-options-narrow.md`. Sizes and control states: `designer-chrome-measures.md`.
 - Accessible names and keyboard section heads: `designer-options-panel-names.md`.
 - "Search or add an option…" (results, Enter, the class offered): `designer-options-search.md`; the label filter under it: `designer-options-panel-search.md`.
 - "Only what I changed" (the switch at the bottom, the list of changed rows, "Reset all"): `designer-options-review.md`.
@@ -20,6 +20,7 @@ description: Start file of the designer-options-* files: what the Options panel 
 
 ## How does a new option enter the panel?
 - Its section, its row kind, unset drawing as before, one writer, User Styles or a Bootstrap class: `designer-options-new-row.md`. The rows the census added (states, transition, transform, layers, shapes, effects, text, cursor, grid, per size) and their files: `options-panel-census.md`.
+- Added since: background layers under a state (`designer-options-states-bg-layers.md`), "Balance lines" (`designer-options-balance-lines.md`), a shared component's "Options" (`component-options-screen.md`); the Studio's seven open items: `designer-open-items-built.md`.
 
 ## How is a part added?
 - New code a page does not need to open goes into a part (`designer-parts-on-demand.md`), a decision into a pure module tested under Node (`pg_spacing_box.js`, `pg_options_search.js`); the core gets the hooks.

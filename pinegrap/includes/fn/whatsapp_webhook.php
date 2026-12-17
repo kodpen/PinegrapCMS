@@ -362,11 +362,16 @@ function pg_whatsapp_template_change($event)
         return array('action' => 'delete', 'set' => array());
     }
 
+    // REINSTATED is an event, not a state: Meta lifted a pause and the
+    // template is APPROVED again. Stored as the event, it would read as not
+    // approved to every sender until the next six-hourly refresh.
+    $status = ($event['event'] === 'REINSTATED') ? 'APPROVED' : (string) $event['event'];
+
     // The reason belongs to a refusal or a pause; any other state clears it.
-    $keeps_reason = in_array($event['event'], array('REJECTED', 'PAUSED', 'DISABLED', 'FLAGGED'), true);
+    $keeps_reason = in_array($status, array('REJECTED', 'PAUSED', 'DISABLED', 'FLAGGED'), true);
 
     return array('action' => 'update', 'set' => array(
-        'status' => (string) $event['event'],
+        'status' => $status,
         'reason' => $keeps_reason ? (string) $event['reason'] : '',
     ));
 }
@@ -567,8 +572,8 @@ function pg_whatsapp_inbox_receive($event, $now)
 }
 
 /**
- * Whether a customer's message is a stop word alone (pg_sms_is_stop_word())
- * from a number, which refuses marketing messages to that number. A user
+ * Whether a customer's message, typed or a tapped button, is a stop word
+ * alone (pg_sms_is_stop_word()) from a number, which refuses marketing messages to that number. A user
  * known only by a username has no number whose consent could be refused.
  * Pure.
  *
@@ -579,7 +584,10 @@ function pg_whatsapp_inbox_stops($event)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
 
-    return ((string) ($event['kind'] ?? '') === 'text') && ((string) ($event['from'] ?? '') !== '')
+    // A tapped quick-reply button (button) or a chosen reply button or list
+    // item (interactive) is the customer's answer as much as typed text; its
+    // body is the button's own words.
+    return in_array((string) ($event['kind'] ?? ''), array('text', 'button', 'interactive'), true) && ((string) ($event['from'] ?? '') !== '')
         && pg_sms_is_stop_word((string) ($event['body'] ?? ''));
 }
 

@@ -20,6 +20,7 @@ description: Start file of the visual designer's Publish sheet and its Publish c
 - The finding shape, the blocking table, a failed check: `designer-publish-findings.md`. "Fix", "Show me", "Ignore on this page", the Weight bars and unused rules: `designer-publish-check-fix-ignore.md`.
 - The weight measure and budget: `designer-publish-weight.md`; what `seo_check` answers: `designer-publish-weight-seo-check.md`. The Content group: `designer-publish-content.md`.
 - The drawings, their values and the owner's words on them: `designer-publish-check-drawing.md`.
+- "Check for issues" by the top bar's Publish gathers every page's Publish check findings in one window (#15612): `designer-check-for-issues.md`.
 
 ## What is still open?
 - Component field leftovers and `unreached`: built in the reader, but the sheet never asks (`designer-publish-check-results.md`).

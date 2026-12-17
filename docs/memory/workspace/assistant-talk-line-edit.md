@@ -4,7 +4,7 @@ description: Edit on the person's own line of a talk with an assistant: the box,
 ---
 
 ## Where is Edit offered?
-- On the person's own line of the talk only: the line's bar (pencil, after Copy) and its menu (after Copy), from `can_edit` of `ws_talk_line()`: the server's `can_edit` of the message, never on an answer or a quiet line (owner 2026-12-16, `plans/reply-box.md`). No Delete.
+- On the person's own line of the talk only: the line's bar (pencil, after Copy) and its menu (after Copy), from `can_edit` of `ws_talk_line()`: the server's `can_edit` of the message, never on an answer or a quiet line (the owner's words of 2026-12-16 in `assistant-talk-line-bar.md`; built by #15850). No Delete.
 - `ws_talk_line()` also carries `raw` (the words as written, the box's start), `edited` and `edited_time`.
 
 ## How does the box work?

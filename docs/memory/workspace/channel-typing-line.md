@@ -1,6 +1,6 @@
 ---
 name: channel-typing-line
-description: The typing line above the writing box of a channel, a discussion and a direct message (CHC3): the mark sent with ws_sync, the data/temp/ws_typing_<channel> stamp, its 8 s life, who gets none
+description: The typing line above the writing box of a channel, a discussion and a direct message (#15927): the mark sent with ws_sync, the data/temp/ws_typing_<channel> stamp, its 8 s life, who gets none
 ---
 
 ## What does the reader see?

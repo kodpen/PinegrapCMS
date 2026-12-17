@@ -1,6 +1,6 @@
 ---
 name: channel-state-lines
-description: The system lines a channel writes when the channel itself changes: name, a discussion's title, topic, customer, department, watch switch, summary, group (channel-event-lines CEL3)
+description: The system lines a channel writes when the channel itself changes: name, a discussion's title, topic, customer, department, watch switch, summary, group (#15893)
 ---
 
 ## Which lines does a change of the channel write?

@@ -1,6 +1,6 @@
 ---
 name: data-site-access-tab
-description: The Share window's Site access tab of a Data table (DT2): who sees it, what it holds, the user picker's right, the site_save action and its checks
+description: The Share window's Site access tab of a Data table (#15980): who sees it, what it holds, the user picker's right, the site_save action and its checks
 module: data_site
 ---
 
@@ -16,9 +16,9 @@ module: data_site
 - The save holds the same rule (#16025): `pg_data_site_people_kept()` keeps a person already named on the table (any action) and a new one only from `pg_data_site_people_reachable()`, the enabled accounts in the viewer's users-list scope (`pg_panel_search_scope_sql()`). Before, any table manager (a role-3 Workspace member too) could post an account id and read its name back in the picker. The API's save goes through it too.
 
 ## How is it saved?
-- `wt_action=site_save` → `pg_data_site_form_read()` (pure: `site_level[]`, `site_people[action][]`, `site_columns[]`, `site_write[]`, `site_fixed[id]` with `site_fixed_value[id]`, `site_check[id][…]`, `site_limit[…]`) → `ws_wtable_site_save()`. Captcha and events are not on the tab and keep what is stored.
+- `wt_action=site_save` → `pg_data_site_form_read()` (pure: `site_level[]`, `site_people[action][]`, `site_columns[]`, `site_write[]`, `site_fixed[id]` with `site_fixed_value[id]`, `site_check[id][…]`, `site_limit[…]`) → `ws_wtable_site_save()`. Captcha and events are not on the tab (nor in the API) and keep what is stored: no screen turns them on.
 - `ws_wtable_site_save_check()`: the manager only (404/403), the posted `revision` equal to the table's (`revision_missing`, 409), then the levels, people and rules checks (`data-site-access.md`); the first problem is said by `pg_data_site_problem_text()`. A number typed wrong is kept as text so the check refuses it; a check of a column the site does not write is dropped.
 - It writes the four levels, `site_rules` (NULL while nothing is open, `pg_data_site_rules_text()`), the named people of each action at Named people (ids without an account dropped) and a Site Log line. The revision does not move. `site_save` is in `ws_wtable_actions_without_workspace()`.
 - Tests: `tests/data_site_test.php` (the form's reading, the prices, the stored text, the screen's field names).
 
-Related: docs/memory/workspace/data-site-access.md, docs/memory/plans/data-on-site-access.md, docs/memory/workspace/workflow-table-shares.md
+Related: docs/memory/workspace/data-site-access.md, docs/memory/workspace/data-site-overview.md, docs/memory/workspace/workflow-table-shares.md
