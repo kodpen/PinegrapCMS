@@ -19,9 +19,10 @@ module: privacy_export
 - Back-in-stock requests (`stock_notify`, after `wishlist`): by account or address, with SKU and name.
 - Bookings (`bookings`): `commerce/booking-retention.md`.
 - Tickets (`event_tickets`), no code, `commerce/event-tickets-api.md`.
+- Subscriptions, no `card_ref`: `data/personal-data-hunt.md`.
 - Bounces (`mail_bounces`, after `mail`): by the person's addresses.
 - SMS and WhatsApp: `personal-data-export-messages.md`.
-- Passkeys (`passkeys`, after `identities`, PR #1384): name, aaguid, transports, backup flags and dates; the credential (id, hash, public key, user handle, sign count, alg) is never read (tested).
+- Passkeys (`passkeys`, after `identities`, PR #1384): name, aaguid, transports, backup flags, dates; never the credential (tested).
 - Privacy requests (`privacy_requests`, last): `personal-data-export-privacy-requests.md`.
 - References only: ERP documents (number, date, totals, status) and Workspace customer channels. Not read, by the owner's decision (#2434): site log, `audit_log`, `visitors`; nor Workspace guest rooms (a guest has only a name).
 
