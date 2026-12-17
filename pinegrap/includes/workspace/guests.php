@@ -1970,31 +1970,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
         }
 
         if (isset($polls[$id])) {
-            $poll = $polls[$id];
-            $options = array();
-
-            foreach ($poll['options'] as $option) {
-                $options[] = array(
-                    'id'      => (int) $option['id'],
-                    'label'   => (string) $option['label'],
-                    'count'   => (int) $option['count'],
-                    'mine'    => !empty($option['mine']),
-                    'leading' => !empty($option['leading']),
-                    'voters'  => array_map(function ($voter) { return (string) $voter['name']; }, (array) $option['voters']),
-                );
-            }
-
-            $message['poll'] = array(
-                'id'       => (int) $poll['id'],
-                // An agent's question is the team's to answer (ws_guest_vote()).
-                'readonly' => $agent,
-                'multiple' => !empty($poll['multiple']),
-                'closed'   => !empty($poll['closed']),
-                'closes'   => (string) $poll['closes'],
-                'voters'   => (int) $poll['voters'],
-                'voted'    => !empty($poll['voted']),
-                'options'  => $options,
-            );
+            $message['poll'] = ws_guest_poll_view($polls[$id], $agent, time());
         }
 
         if (isset($approvals[$id])) {
@@ -2045,6 +2021,52 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
     }
 
     return $out;
+}
+
+/**
+ * A poll as the guest page draws it (pure): voters by name only, the
+ * "Other" row marked with the guest's own words, and no choice where the
+ * vote would be refused: an agent's poll (the team's to answer), one taken
+ * back, or one past its closing time that nothing has closed yet.
+ *
+ * @param array $poll  ws_polls_map() entry
+ * @param bool  $agent the poll's message is an agent's
+ * @param int   $now
+ * @return array id, readonly, withdrawn, multiple, closed, closes, voters, voted, options
+ */
+function ws_guest_poll_view($poll, $agent, $now)
+{
+    $options = array();
+
+    foreach ((array) ($poll['options'] ?? array()) as $option) {
+        $options[] = array(
+            'id'      => (int) $option['id'],
+            'label'   => (string) $option['label'],
+            'count'   => (int) $option['count'],
+            'mine'    => !empty($option['mine']),
+            'leading' => !empty($option['leading']),
+            'voters'  => array_map(function ($voter) { return (string) $voter['name']; }, (array) ($option['voters'] ?? array())),
+            'other'   => !empty($option['other']),
+            'my_text' => (string) ($option['my_text'] ?? ''),
+        );
+    }
+
+    $withdrawn = !empty($poll['withdrawn']);
+    $closes_at = (int) ($poll['closes_at'] ?? 0);
+    $closed = !empty($poll['closed']) || (($closes_at > 0) && ($closes_at <= (int) $now));
+
+    return array(
+        'id'        => (int) $poll['id'],
+        // An agent's question is the team's to answer (ws_guest_vote()).
+        'readonly'  => (bool) $agent || $withdrawn,
+        'withdrawn' => $withdrawn,
+        'multiple'  => !empty($poll['multiple']),
+        'closed'    => $closed,
+        'closes'    => (string) ($poll['closes'] ?? ''),
+        'voters'    => (int) ($poll['voters'] ?? 0),
+        'voted'     => !empty($poll['voted']),
+        'options'   => $options,
+    );
 }
 
 /**
@@ -2805,6 +2827,8 @@ function ws_guest_page_strings()
         'poll_closed'  => lang('The poll is closed.'),
         'poll_closes'  => ws_js_template('Closes {var:1}', 1),
         'poll_multiple' => lang('You can choose more than one.'),
+        'poll_taken_back' => lang('The asker took this poll back.'),
+        'poll_other'   => lang('Write your own answer'),
         'approval'     => lang('Approval request'),
         'privacy'      => lang('Only the people of the site in this conversation read what you write here.'),
         'read_only'    => lang('This conversation was shared with you to read only.'),

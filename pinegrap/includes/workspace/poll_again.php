@@ -247,7 +247,11 @@ function ws_poll_withdraw($viewer, $poll, $as_app = 0)
         return $checked;
     }
 
-    ws_poll_withdraw_write($poll, (int) $viewer['id']);
+    // The write takes only a poll still open: an answer or a close that came
+    // in after the check has closed it, so nothing was taken back.
+    if (!ws_poll_withdraw_write($poll, (int) $viewer['id'])) {
+        return array('ok' => false, 'error' => lang('The poll is closed.'), 'field' => 'closes_at');
+    }
 
     return array('ok' => true, 'error' => '', 'field' => '');
 }

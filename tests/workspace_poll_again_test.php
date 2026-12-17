@@ -244,3 +244,14 @@ function test_ws_poll_asker_rights_in_past()
 	$map = ws_poll_again_test_source('ws_polls_map');
 	pg_assert_contains('ws_poll_asker_rights(', $map, 'the box asks the rights');
 }
+
+// The write is conditional (open, not closed, not past its time): when an
+// answer or a close lands between the check and the write, nothing was taken
+// back and the asker is told so, rather than an ok that greys nothing.
+function test_ws_poll_withdraw_reports_a_write_that_changed_nothing()
+{
+	$source = ws_poll_again_test_source('ws_poll_withdraw');
+
+	pg_assert_true((bool) preg_match('/if\s*\(\s*!\s*ws_poll_withdraw_write\(/', $source), 'the write\'s answer is read');
+	pg_assert_contains("lang('The poll is closed.')", $source);
+}
