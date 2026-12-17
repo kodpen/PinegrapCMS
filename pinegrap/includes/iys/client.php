@@ -350,6 +350,40 @@ function pg_iys_push_number($row)
 }
 
 /**
+ * The numbers an SMS answer is pushed for. A yes goes with the number it was
+ * asked about (pg_iys_push_number()). A refusal goes with every number a
+ * marketing message to the contact is sent to: the mobile number and, for a
+ * contact who answered at a checkout, the billing phone of the latest order
+ * (pg_sms_marketing_contacts()). The refusal stops both here, so İYS has to
+ * hold it for both: pushed for one number alone, the yes a checkout pushed
+ * for the billing phone stayed in İYS after the person said no. Pure.
+ *
+ * @param array $row pg_iys_push_rows() row: source, status, phone, order_phone
+ * @return string[] numbers as stored, one per İYS recipient; empty when none
+ */
+function pg_iys_push_numbers($row)
+{
+    if (!isset($row['status']) || ($row['status'] !== 'refused')) {
+        $number = pg_iys_push_number($row);
+
+        return ($number !== '') ? array($number) : array();
+    }
+
+    $numbers = array();
+
+    foreach (array('phone', 'order_phone') as $key) {
+        $number = isset($row[$key]) ? (string) $row[$key] : '';
+        $recipient = pg_iys_sms_recipient($number);
+
+        if (($recipient !== '') && !isset($numbers[$recipient])) {
+            $numbers[$recipient] = $number;
+        }
+    }
+
+    return array_values($numbers);
+}
+
+/**
  * The forms a stored mobile number can take once spaces, dashes, brackets,
  * dots and slashes are dropped, all read back by pg_sms_number() as the
  * same number. One query with them finds the contacts of a number although
@@ -686,7 +720,8 @@ function pg_iys_state_save($state)
  * (pg_consent_log_answers()) is in the log: a contact opted in by a default,
  * an import or the API has no row and is never pushed. Rows pulled from İYS
  * are not sent back. An SMS row carries the contact's mobile number and, for
- * a checkout answer, the billing phone of the contact's latest order.
+ * a checkout answer, or a refusal of a contact who answered at a checkout,
+ * the billing phone of the contact's latest order (pg_iys_push_numbers()).
  *
  * @param int  $after_id
  * @param int  $limit
@@ -707,7 +742,17 @@ function pg_iys_push_rows($after_id, $limit, $sms = false)
             COALESCE(NULLIF(contacts.email_address, ''), user.user_email, '') AS email,
             COALESCE(contacts.mobile_phone, '') AS phone,
             IF(
-                (consent_log.channel = 'sms') AND (consent_log.source = 'checkout') AND (consent_log.contact_id > 0),
+                (consent_log.channel = 'sms') AND (consent_log.contact_id > 0)
+                AND (
+                    (consent_log.source = 'checkout')
+                    OR (
+                        (consent_log.status = 'refused')
+                        AND EXISTS (
+                            SELECT 1 FROM consent_log AS asked
+                            WHERE
+                                (asked.contact_id = consent_log.contact_id)
+                                AND (asked.channel = 'sms')
+                                AND (asked.source = 'checkout')))),
                 (SELECT orders.billing_phone_number FROM orders WHERE (orders.contact_id = consent_log.contact_id) AND " . pg_sms_checkout_order_sql('orders') . "),
                 NULL) AS order_phone
         FROM consent_log
@@ -760,16 +805,30 @@ function pg_iys_push($app, $limit = 500, $sms = false)
 
     foreach ($rows as $row) {
         $is_sms = ($row['channel'] === 'sms');
-        $consent = $is_sms
-            ? pg_iys_sms_consent_body(pg_iys_push_number($row), $row['status'], $row['created_at'])
-            : pg_iys_consent_body($row['email'], $row['status'], $row['created_at']);
+        $consents = array();
 
-        if ($consent !== null) {
+        if ($is_sms) {
+            foreach (pg_iys_push_numbers($row) as $number) {
+                $consents[] = pg_iys_sms_consent_body($number, $row['status'], $row['created_at']);
+            }
+        } else {
+            $consents[] = pg_iys_consent_body($row['email'], $row['status'], $row['created_at']);
+        }
+
+        $consents = array_values(array_filter($consents));
+
+        if (!$consents) {
+            $result['skipped']++;
+        }
+
+        // A refusal may go to İYS for two numbers; a stop on the second one
+        // keeps the cursor before the row, so both go again next time.
+        foreach ($consents as $consent) {
             $answer = pg_iys_call(pg_iys_consent_request($app, $token['token'], $consent));
 
             if ($answer['outcome'] === 'stop') {
                 $result['error'] = $answer['error'];
-                break;
+                break 2;
             }
 
             if (($answer['outcome'] === 'ok') && $is_sms) {
@@ -796,8 +855,6 @@ function pg_iys_push($app, $limit = 500, $sms = false)
                     $result['error'] = $answer['error'];
                 }
             }
-        } else {
-            $result['skipped']++;
         }
 
         $result['last_id'] = (int) $row['id'];

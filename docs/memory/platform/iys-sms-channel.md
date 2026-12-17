@@ -12,6 +12,7 @@ description: İYS MESAJ channel (PR #3806): contacts.iys_sms_status (11.0.136), 
 
 ## Which number does a row go to?
 - `consent_log` rows `sms`/`marketing`, source not `iys`. `pg_iys_push_number()`: a `checkout` answer goes with the billing phone of the contact's latest placed order (the box asked about it) while that is a mobile; else the contact's `mobile_phone`.
+- A refusal goes with every number marketing to the contact is sent to (`pg_iys_push_numbers()`, bug hunt 2026-12-17): the `mobile_phone` and, when the contact answered at a checkout, that billing phone; before, a checkout yes stayed in İYS for the billing phone after a no given elsewhere.
 - `pg_iys_sms_recipient()`: Turkish mobiles only, as `+905xxxxxxxxx` (`pg_sms_number()`); a landline, a number abroad or none is `skipped`. `pg_iys_sms_consent_body()` = the e-mail body with `type` MESAJ.
 - A 2xx sets `iys_sms_status` on the row's own contact only; other contacts with the number get it from the pull.
 

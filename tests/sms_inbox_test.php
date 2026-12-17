@@ -217,3 +217,25 @@ function test_sms_inbox_dates_in_turkish_time()
 
 	date_default_timezone_set($zone);
 }
+
+// A stop word is written for the contacts a marketing message to the number
+// is sent for: a checkout contact reached through the billing phone of its
+// latest order too. Found by the mobile number alone, a stop sent from a
+// checkout phone wrote nothing and the campaigns to that phone went on.
+function test_sms_inbox_stop_reaches_checkout_contacts()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
+	$start = strpos($source, 'function pg_sms_stop_refusal(');
+	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
+	pg_assert_contains('pg_sms_marketing_contacts(', $body, 'the stop reads the marketing lookup');
+	pg_assert_false(strpos($body, 'pg_sms_number_contacts(') !== false, 'not the mobile numbers alone');
+
+	$picked = pg_sms_marketing_contacts_pick(array(
+		array('id' => 7, 'phone' => '0532 123 45 67', 'iys' => ''),
+		array('id' => 3, 'phone' => '+90 (532) 123-45-67', 'iys' => 'refused'),
+		array('id' => 7, 'phone' => '905321234567', 'iys' => ''),
+		array('id' => 9, 'phone' => '0533 000 00 00', 'iys' => ''),
+	), '905321234567');
+	pg_assert_same(array(3 => 'refused', 7 => ''), $picked, 'each contact of the number once, by id');
+	pg_assert_same(array(), pg_sms_marketing_contacts_pick(array(), '905321234567'));
+}
