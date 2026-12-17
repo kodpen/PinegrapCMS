@@ -16,11 +16,11 @@ description: A cash till (drawer, received-cheque portfolio) never goes below ze
 ## Who skips it?
 - Only the cheque module (`includes/erp/cheques.php`), and only for money leaving the cheque's own till (`portfolio_till_id`): the entry and the endorse or bounce payment pass `'allow_below_zero' => true`; the collect and pay transfer passes `erp_cheque_step_skips_below_zero($from_till, $cheque)`. The given-cheques till is below zero by design between the giving and the bank's payment (`erp-cheques.md`). The API files never pass the flag (pinned by the test).
 - The pay step's money leaves the till chosen as the bank, so it keeps the check: a cash drawer chosen there refuses what it does not hold. Before (the tills hunt, `erp-tills-hunt.md`), the flag covered both sides and Mark as paid took the drawer below zero.
-- Corrections stay free: a cancel's reversal (`erp_receipt_cancel()`, an expense's cancel) and a till's opening figure.
+- Corrections stay free: a cancel's reversal (`erp_receipt_cancel()`, an expense's cancel) and a till's opening figure. The opening figure is held by the period lock instead (`erp-till-opening-lock.md`, #15949).
 
 ## And a movement dated ahead?
 - Refused before this check by `erp_till_future_date_refusal()` (`erp-till-future-date.md`, #5581): the cached balance counts every date.
 
 ## And a kind change on the till form?
-- `edit_erp_till.php` refuses switching a bank, POS or credit card till to `cash` while its balance (the posted opening figure plus every movement) is below zero: `erp_till_kind_refusal()` in `includes/erp/cash.php`, error on the Type field. A till already `cash` keeps its kind; the opening figure stays a free correction.
+- `edit_erp_till.php` refuses switching a bank, POS or credit card till to `cash` while its balance (the posted opening figure plus every movement) is below zero: `erp_till_kind_refusal()` in `includes/erp/cash.php`, error on the Type field. A till already `cash` keeps its kind; the opening figure is not asked by the below-zero check, only by the period lock (`erp-till-opening-lock.md`).
 - The same form refuses an opening figure that is not a number (`erp_till_opening_refusal()`) and an IBAN failing the ISO 13616 mod-97 check (`erp_till_iban_refusal()`); the IBAN is stored upper case without spaces (`includes/erp/till_form.php`).

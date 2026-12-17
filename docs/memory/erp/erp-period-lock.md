@@ -19,6 +19,8 @@ description: ERP period lock (config.erp_lock_date, 4.79): what it refuses, the 
 - A payment or receipt: its own date, so an unpaid invoice or expense of a closed period can be paid in the open period.
 - The e-document "move to today" step refuses an invoice that sits inside the closed period.
 
+- A till's opening figure, which has no date: held once the lock covers a movement of the till (`erp-till-opening-lock.md`, #15949).
+
 Related: docs/memory/erp/erp-invoice-cancel-and-open-amount.md
 
 ## Which screens hide a step the lock would refuse?
