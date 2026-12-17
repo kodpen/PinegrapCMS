@@ -95,7 +95,7 @@ function pg_data_user_may($user)
 /**
  * The Data screen's own actions (workspace_wtables.php, its wt_action
  * posts) that answer on a site whose Workspace is off: tables, columns,
- * rows, the bin, shares and imports from a file. Refused off are the parts
+ * rows, the bin, shares, the site access and imports from a file. Refused off are the parts
  * that live in a channel: moving a table into a channel (table_home),
  * posting its card (card_post), a table from a note (import_note) and Run
  * from table (flow_from_table), whose task boxes need the Workspace. The
@@ -110,7 +110,7 @@ function ws_wtable_actions_without_workspace()
         'table_create', 'table_update', 'table_delete', 'table_bulk_delete', 'table_restore',
         'column_create', 'column_update', 'column_retype', 'column_delete', 'column_move',
         'row_move', 'row_save', 'row_delete', 'row_restore', 'bin_row_delete', 'row_status', 'row_cell',
-        'share_set', 'share_remove',
+        'share_set', 'share_remove', 'site_save',
         'import_read', 'import_write', 'import_cancel',
     );
 }
