@@ -95,6 +95,10 @@
     // (milliseconds).
     var MUTED_HINT_HOLD = 3000;
 
+    // How long "{name} called you" stays in the window of a person busy in
+    // this call (milliseconds).
+    var CALLED_HINT_HOLD = 10000;
+
     // The one call of this screen and the Workspace's helpers.
     var call = null;
     var hooks = null;
@@ -217,6 +221,36 @@
         }
 
         return ((now - aloneSince) > ring * 1000) ? 'call_unanswered' : '';
+    }
+
+    // The caller's words for a call of two nobody came into: ended on the
+    // other side while it still rang, the person declined it (the window
+    // rings out itself, so only they end it then); rung out, they did not
+    // answer. Every other ending keeps its words; one's own Hang up says
+    // nothing.
+    function endKey(outcome, outgoing, group, ever, ringOver) {
+        if ((outcome !== 'call_unanswered') || !outgoing || group || ever) {
+            return outcome;
+        }
+
+        return ringOver ? 'call_no_answer' : 'call_declined';
+    }
+
+    // Does the caller hear the ringback? While the call of two it started
+    // rings: its start answered, nobody else came yet.
+    function ringbackOn(state) {
+        return !!state.id && !!state.outgoing && !state.group && !state.ever && !state.peers;
+    }
+
+    // The window's quiet line: a call missed while in this one (busy), for
+    // a while; else, while a call of two rings, that the person is not at
+    // the Workspace now.
+    function hintKey(state) {
+        if (state.calledUntil > state.now) {
+            return 'call_called_you';
+        }
+
+        return (state.ringing && state.away) ? 'call_away' : '';
     }
 
     // A voice's loudness, 0-1: the root mean square of an analyser's
@@ -855,6 +889,7 @@
             mine.aloneSince = mine.since;
             // The member's own servers, the relay's credentials among them.
             mine.ice = result.ice || null;
+            mine.away = !!result.away;
             mine.readAt = Date.now();
             draw();
 
@@ -885,7 +920,8 @@
                 var lost = !!error && (error.name === 'TypeError');
                 var said = (!lost && error && error.message) ? error.message : t(lost ? 'call_lost' : 'call_ended');
 
-                h().toast(said, 'danger');
+                // The person is in another call: a sentence, not a fault.
+                h().toast(said, (error && (error.code === 'busy')) ? '' : 'danger');
                 return;
             }
 
@@ -933,7 +969,7 @@
             // The call is gone (ended, or no longer readable); a read lost
             // on the network is tried again a while.
             if ((call === mine) && readGiveUp(error, mine.readAt, Date.now())) {
-                hangUp((error && (error.name === 'TypeError')) ? 'call_lost' : (mine.ever ? 'call_ended' : 'call_unanswered'));
+                hangUp((error && (error.name === 'TypeError')) ? 'call_lost' : ending(mine, mine.ever ? 'call_ended' : 'call_unanswered'));
             }
         }).then(function () {
             if (call === mine) {
@@ -942,8 +978,13 @@
         });
     }
 
+    // The words a call's ending says on this side (endKey()).
+    function ending(mine, outcome) {
+        return endKey(outcome, mine.outgoing, mine.group, mine.ever, (Date.now() - mine.since) >= (hooks.ring || 45) * 1000);
+    }
+
     function heard(mine, part) {
-        var outcome = placeOutcome(part, mine.id, mine.memberId, mine.ever);
+        var outcome = ending(mine, placeOutcome(part, mine.id, mine.memberId, mine.ever));
 
         if (outcome) {
             // Its place is gone: nothing is left to leave on the server.
@@ -991,7 +1032,7 @@
         if (Object.keys(mine.peers).length) {
             mine.aloneSince = Date.now();
         } else if (mine.ever || mine.outgoing || mine.group) {
-            var alone = aloneOutcome(mine.group, mine.ever, mine.ever ? mine.aloneSince : mine.since, Date.now(), hooks.ring || 45);
+            var alone = ending(mine, aloneOutcome(mine.group, mine.ever, mine.ever ? mine.aloneSince : mine.since, Date.now(), hooks.ring || 45));
 
             if (alone) {
                 hangUp(alone);
@@ -1113,6 +1154,15 @@
     }
 
     function signalHeard(mine, signal) {
+        // A call that rang this person while busy here (written by the
+        // server, from nobody): its caller is named a while.
+        if (signal.kind === 'called') {
+            mine.calledName = signal.body || '';
+            mine.calledUntil = Date.now() + CALLED_HINT_HOLD;
+            status();
+            return;
+        }
+
         var held = mine.peers[signal.from_member_id] || peer(mine, signal.from_member_id, false);
         var pc = held.pc;
         var body = null;
@@ -1650,6 +1700,12 @@
 
         win.appendChild(headDraw(mine, win));
 
+        // The quiet line under the head (hintKey()).
+        mine.hint = el('p', 'pg-text-meta ws-call-hint');
+        mine.hint.hidden = true;
+        mine.hint.setAttribute('role', 'status');
+        win.appendChild(mine.hint);
+
         // The grid: one tile a member, one's own first (its picture never
         // plays its own sound back).
         var body = el('div', 'ws-call-body');
@@ -2077,8 +2133,20 @@
             return mine.peers[id].pc.connectionState === 'connected';
         });
 
+        var ringing = ringbackOn({ id: mine.id, outgoing: mine.outgoing, group: mine.group, ever: mine.ever, peers: ids.length });
+
         mine.state.textContent = connected ? clock((Date.now() - mine.connectedAt) / 1000)
+            : (ringing && mine.name) ? t('call_calling_to', mine.name)
             : t(ids.length ? 'call_connecting' : (mine.group ? 'call_waiting' : (mine.ever ? 'call_connecting' : 'call_calling')));
+
+        if (window.PGCallRing && window.PGCallRing.ringback) {
+            window.PGCallRing.ringback(ringing);
+        }
+
+        var hint = hintKey({ ringing: ringing, away: !!mine.away, calledUntil: mine.calledUntil || 0, now: Date.now() });
+
+        mine.hint.hidden = !hint;
+        mine.hint.textContent = hint ? t(hint, (hint === 'call_called_you') ? mine.calledName : mine.name) : '';
         mine.node.classList.toggle('is-connected', connected);
     }
 
@@ -2451,8 +2519,12 @@
             mine.node.remove();
         }
 
+        if (window.PGCallRing && window.PGCallRing.ringback && !call) {
+            window.PGCallRing.ringback(false);
+        }
+
         if (reason) {
-            h().toast(t(reason));
+            h().toast(t(reason, mine.name || ''));
         }
     }
 
@@ -2536,6 +2608,9 @@
         placeOutcome: placeOutcome,
         readGiveUp: readGiveUp,
         aloneOutcome: aloneOutcome,
+        endKey: endKey,
+        ringbackOn: ringbackOn,
+        hintKey: hintKey,
         level: level,
         speaking: speaking,
         offers: offers,

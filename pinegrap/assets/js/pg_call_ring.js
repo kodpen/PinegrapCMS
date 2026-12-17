@@ -74,7 +74,7 @@
     var host = null;
     var channelAt = 0;
     var soundKey = '';
-    var tone = { ctx: null, timer: null, waking: false };
+    var tone = { ctx: null, timer: null, back: null, waking: false };
 
     // ── Pure parts (tests/call_ring_card_test.php) ──
 
@@ -372,6 +372,48 @@
         tone.timer = null;
     }
 
+    // The caller's ringback while a call of two rings: a soft two-pitch
+    // tone, 1.5 s every 4.5 s, made here as the ring's tones are, under the
+    // same sound switch (assets/js/workspace_calls.js turns it on and off).
+    function ringback(on) {
+        if (!on) {
+            clearInterval(tone.back);
+            tone.back = null;
+            return;
+        }
+
+        if (tone.back || !soundOn() || !(window.AudioContext || window.webkitAudioContext)) {
+            return;
+        }
+
+        var play = function () {
+            try {
+                var ctx = toneContext();
+                var at = ctx.currentTime;
+
+                [440, 480].forEach(function (pitch) {
+                    var osc = ctx.createOscillator();
+                    var gain = ctx.createGain();
+
+                    osc.frequency.value = pitch;
+                    gain.gain.setValueAtTime(0.0001, at);
+                    gain.gain.exponentialRampToValueAtTime(0.04, at + 0.05);
+                    gain.gain.setValueAtTime(0.04, at + 1.4);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, at + 1.5);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(at);
+                    osc.stop(at + 1.55);
+                });
+            } catch (error) {
+                // A context the browser would not make: the call goes on.
+            }
+        };
+
+        play();
+        tone.back = setInterval(play, 4500);
+    }
+
     // The cards' place: on the body, or inside the top open dialog or
     // drawer, above its backdrop (asked again with every card).
     function place() {
@@ -648,6 +690,7 @@
     window.PGCallRing = {
         take: take,
         frame: frame,
+        ringback: ringback,
         attach: attach,
         claim: claim,
         // The pure parts, for the tests.

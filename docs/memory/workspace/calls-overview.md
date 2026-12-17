@@ -34,4 +34,5 @@ description: Start here for Workspace voice and video calls (CL1-CL8, then CN1-C
 - Links open in a new tab during a call, a reload asks first: `calls-leave-page.md` (CN3, #11386).
 - Pop out (Document Picture-in-Picture): `calls-popout.md` (CN5, #11455).
 - Raise hand, the weak-connection mark, "You are muted": `calls-hand.md` (CN6, #11385).
+- The caller's ringback and endings, busy, quiet hours: `calls-caller-side.md` (CLC1).
 - Blur background, Remove background, the Background effects switch: `calls-background.md` (CN7, #11412).

@@ -6601,8 +6601,9 @@ function ws_handle_action($action, $request)
             }
 
             // The relay's short-lived credentials go to a member of the
-            // call only, with the start or join that made it one.
-            return ws_action_ok(array('call_id' => $result['call_id'], 'member_id' => $result['member_id'], 'ice' => ws_call_member_ice()));
+            // call only, with the start or join that made it one; away: the
+            // person a call of two rings was not at the Workspace lately.
+            return ws_action_ok(array('call_id' => $result['call_id'], 'member_id' => $result['member_id'], 'ice' => ws_call_member_ice(), 'away' => !empty($result['away'])));
 
         case 'ws_calls_test_ice':
             $result = ws_calls_test_ice($viewer, $request);
