@@ -456,6 +456,8 @@ if ($_POST) {
 
 		db("DELETE FROM marketplace_product_map WHERE account_id = '" . e($account_id) . "'");
 
+		mp_pricing_account_forget($account_id);
+
 		db("DELETE FROM marketplace_accounts WHERE id = '" . e($account_id) . "'");
 
 		log_activity(lang(array(

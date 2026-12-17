@@ -796,6 +796,31 @@ function mp_pricing_account_own_prices($account_id)
 }
 
 /**
+ * Remove a removed account's rules, listing states and price log, which no
+ * screen reaches once the account is gone. Its rows in the price history
+ * (channel marketplace:<account id>) stay with the product's history.
+ *
+ * @param int $account_id
+ * @return bool  false when a statement failed
+ */
+function mp_pricing_account_forget($account_id)
+{
+    $account_id = (int) $account_id;
+
+    if (($account_id <= 0) || !mp_pricing_ready()) {
+        return true;
+    }
+
+    $ok = true;
+
+    foreach (array('marketplace_price_rules', 'marketplace_price_state', 'marketplace_price_log') as $table) {
+        $ok = (db_q("DELETE FROM " . $table . " WHERE account_id = ?", array($account_id)) !== false) && $ok;
+    }
+
+    return $ok;
+}
+
+/**
  * A listing's cost, commission, typed floor, typed price, strategy and the
  * robot's columns, in one statement.
  *
