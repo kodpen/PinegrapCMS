@@ -43,3 +43,18 @@ function test_workspace_reply_box_opens_the_answered_messages_channel()
 	pg_assert_true(strpos($box, 'self.open(item.channel, item.id)') !== false, 'a box of another channel opens that channel at the answered message');
 	pg_assert_true(strpos($box, 'self.flashAfterOpen = [item.id]') !== false, 'the answered message is lit up once that channel stands');
 }
+
+// The guest page's box: words longer than the excerpt end with "…", as the
+// panel's do, so a cut sentence does not read as the whole message.
+function test_workspace_reply_box_guest_excerpt_marks_its_cut()
+{
+	pg_assert_true(function_exists('ws_guest_quote_excerpt'), 'ws_guest_quote_excerpt() exists');
+	pg_assert_same('Short words', ws_guest_quote_excerpt('Short words'), 'short words stay whole');
+	pg_assert_same(str_repeat('a', 120), ws_guest_quote_excerpt(str_repeat('a', 120)), 'exactly 120 characters stay whole');
+
+	$cut = ws_guest_quote_excerpt(str_repeat('ğ', 130));
+
+	pg_assert_same(120, mb_strlen($cut), 'a longer one is 120 characters with its mark');
+	pg_assert_same('…', mb_substr($cut, -1), 'and ends with "…"');
+	pg_assert_same('Tom & Jerry', ws_guest_quote_excerpt('Tom &amp; Jerry'), 'entities are read before counting');
+}

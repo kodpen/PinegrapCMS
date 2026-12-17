@@ -10,13 +10,14 @@ description: A channel reply's answered message drawn as a small box hooked to t
 - No reply icon any more: the box and the hook say it is a reply.
 
 ## What does a click or a tooltip do?
-- A click brings the answered message into view and lights it up (`jumpTo(id, true)`); a deleted one goes nowhere. One not loaded yet reads "An earlier message" and still jumps (the jump loads it).
+- A click brings the answered message into view and lights it up (`jumpTo(id, true)`); a deleted one goes nowhere. A reply of another channel (a decision the Decisions tab gathered from every agent channel) opens that channel at the answered message (`item.channel`). One not loaded yet reads "An earlier message" and still jumps (the jump loads it).
 - The tooltip is `quoteTitle()`: "Name: excerpt", then "Show the message this answers". A deleted one reads "An earlier message".
 
 ## Where else is the same box drawn?
 - Decisions tab: the same node; `.ws-pane-decisions > .ws-msg .ws-msg-replyto` only sets its bottom margin.
 - Discussion panel (320 px, `message-parts-narrow-column.md`): the same node; the box follows the column by `max-width: 100%` and `overflow-wrap: anywhere`.
-- Guest page (`workspace_guest.js` `drawMessage()`, `workspace_guest.css`): `.pg-guest-quote-wrap` with its own `::after` hook holds `.pg-guest-quote` inside the bubble, the box on the page's surface colour. The server sends no box for a deleted or hidden answered message (`ws_guest_quote_reached()`), so the guest sees none. The guest's message carries only `parent` (120 characters, cut without "…"), not the further `quotes`, so an answer to several shows one box there.
+- Guest page (`workspace_guest.js` `drawMessage()`, `workspace_guest.css`): `.pg-guest-quote-wrap` with its own `::after` hook holds `.pg-guest-quote` inside the bubble, the box on the page's surface colour.
+- The server sends no box for a deleted or hidden answered message (`ws_guest_quote_reached()`), so the guest sees none. The guest's message carries only `parent` (at most 120 characters, a longer text cut with "…" by `ws_guest_quote_excerpt()`), not the further `quotes`, so an answer to several shows one box there.
 
 ## Why?
 - Owner (2026-12-16, agent channel message 2799): a reply shows the message it answers as a small bordered box above it, hooked to the reply; it replaced the 2 px quotation line. Plan `plans/reply-box.md` step RB1.

@@ -1517,6 +1517,21 @@ function ws_guest_quote_reached($row, $channel_id, $floor, $agent_apps, $mcp_ans
 }
 
 /**
+ * The words of the message a guest's line answers, as its box shows them:
+ * entities read, at most 120 characters, a longer text cut with "…" so a
+ * cut sentence does not read as the whole message. Pure.
+ *
+ * @param string $plain the answered message's text, tags stripped
+ * @return string
+ */
+function ws_guest_quote_excerpt($plain)
+{
+    $text = html_entity_decode((string) $plain, ENT_QUOTES, 'UTF-8');
+
+    return (mb_strlen($text) > 120) ? rtrim(mb_substr($text, 0, 119)) . '…' : $text;
+}
+
+/**
  * How a guest is shown a canvas: its drawn picture only (no editor, layers,
  * versions or document), or a line saying the preview is not ready while
  * an agent's picture waits to be drawn. The version goes into the file's
@@ -1916,7 +1931,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
                 $message['parent'] = array(
                     'id'   => (int) $quoted['id'],
                     'name' => (string) ($quoted_sender['name'] ?? ''),
-                    'text' => mb_substr(html_entity_decode($plain, ENT_QUOTES, 'UTF-8'), 0, 120),
+                    'text' => ws_guest_quote_excerpt($plain),
                 );
             }
         }
