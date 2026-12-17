@@ -2810,6 +2810,7 @@ $(document).ready(function () {
     pgBindTitlePopovers(document);
     pgSyncCollapseSwitchers(document);
     pgBindRanges(document);
+    pgFitTextAreas(document);
 
     // A picker field's hidden value (data-pg-picker-value) opens and closes
     // its section as a select does.
@@ -12859,6 +12860,45 @@ function pgBindRanges(scope) {
     });
 }
 
+// A text area marked .pg-fit-text opens tall enough for the text it holds,
+// up to a third of the window, then scrolls. It only ever grows past the
+// height its rows give it, so an empty field or one whose text fits keeps
+// its rows, and a height the person dragged it to is never taken back.
+// A field in a hidden part has no height to measure: it is fitted when it
+// takes the focus, and again as its text grows while typing.
+function pgFitTextArea(el) {
+    if (!el.value || !el.offsetParent) {
+        return;
+    }
+
+    var style = window.getComputedStyle(el);
+    var frame = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+    var wanted = el.scrollHeight + frame;
+    var now = el.offsetHeight;
+
+    if (wanted <= now) {
+        return;
+    }
+
+    var cap = Math.round(window.innerHeight / 3);
+
+    if (now >= cap) {
+        return;
+    }
+
+    el.style.height = Math.min(wanted, cap) + 'px';
+}
+
+function pgFitTextAreas(scope) {
+    $(scope).find('textarea.pg-fit-text').each(function () {
+        pgFitTextArea(this);
+    });
+}
+
+$(document).on('focus input', 'textarea.pg-fit-text', function () {
+    pgFitTextArea(this);
+});
+
 function pgInitInjected(scope) {
 
     var $scope = $(scope);
@@ -12870,6 +12910,7 @@ function pgInitInjected(scope) {
     pgBindTitlePopovers($scope);
     pgSyncCollapseSwitchers($scope);
     pgBindRanges($scope);
+    pgFitTextAreas($scope);
 
     if ($.fn.inputmask) {
         $scope.find('.input-mask-key-code').inputmask(pgLicenseKeyMask());

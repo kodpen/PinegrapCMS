@@ -5030,6 +5030,19 @@ a.link-top-row {
   min-height: 6rem;
 }
 
+/* A text area that opens as tall as its text (pgFitTextArea() in
+   backend.src.js) resizes up and down only, so it never runs past its
+   column. On a touch screen the browser gives no usable grip: the field
+   already shows its text and grows while typing, so it draws none. */
+textarea.pg-fit-text {
+  resize: vertical;
+}
+@media (pointer: coarse) {
+  textarea.pg-fit-text {
+    resize: none;
+  }
+}
+
 #notifications .list-group-item.warning .notification-title {
   color: var(--pg-warning-fg-emphasis);
 }
