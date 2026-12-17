@@ -547,6 +547,14 @@ function api_bookings_move_write($row, $status, $reason, $scope) {
 
 	if (!$done) {
 
+		// 1062: a request without its slot (a deposit paid after its hold
+		// ran out) confirmed while another booking sits on its start.
+		if ((int)mysqli_errno(db::$con) === 1062) {
+
+			api_fail(409, 'slot_taken', lang('Another booking has this time. Move or cancel it before confirming this one.'));
+
+		}
+
 		api_fail(409, 'booking_state', lang('The booking was changed meanwhile. Check it and save again.'));
 
 	}

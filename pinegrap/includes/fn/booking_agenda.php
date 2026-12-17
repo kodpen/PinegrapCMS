@@ -940,11 +940,34 @@ function pg_booking_agenda_link($state, $changes = array())
 }
 
 /**
+ * The slot columns a status change writes beside the status. Pure. A cancel
+ * frees the slot (slot_at NULL) and ends a hold's time. A request confirmed
+ * takes its slot again (slot_at = start_at): a deposit paid after its hold
+ * ran out and found the time taken leaves a request without a slot, and
+ * confirmed without one, nothing kept another booking off its start. On a
+ * request that has its slot the write changes nothing.
+ *
+ * @param string $from the status read
+ * @param string $to   the status written
+ * @return string SQL, '' or starting with ", "
+ */
+function pg_booking_agenda_status_sets($from, $to)
+{
+    if (($to === 'cancelled') && ($from !== 'cancelled')) {
+        return ', slot_at = NULL, hold_until = 0';
+    }
+
+    return (($from === 'requested') && ($to === 'confirmed')) ? ', slot_at = start_at' : '';
+}
+
+/**
  * Writes a booking's status, customer details and notes as one UPDATE that
  * names the status it moves from, so a booking changed meanwhile (by another
  * screen or the API) is not overwritten. A cancel frees the slot in the same
- * UPDATE (slot_at NULL). A hold becoming a request or a confirmed booking
- * goes through pg_booking_confirm() instead, which stores the manage token.
+ * UPDATE (slot_at NULL); a confirmed request takes it again
+ * (pg_booking_agenda_status_sets()), refused with 1062 when another booking
+ * sits on the start. A hold becoming a request or a confirmed booking goes
+ * through pg_booking_confirm() instead, which stores the manage token.
  *
  * @param array  $booking  the bookings row read before
  * @param string $status   the status it moves to (or keeps)
@@ -954,11 +977,9 @@ function pg_booking_agenda_link($state, $changes = array())
  */
 function pg_booking_agenda_status_write($booking, $status, $customer, $now)
 {
-    $cancel = ($status === 'cancelled') && ((string) $booking['status'] !== 'cancelled');
-
     $result = db_q(
         "UPDATE bookings
-        SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . ($cancel ? ", slot_at = NULL, hold_until = 0" : "") . "
+        SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . pg_booking_agenda_status_sets((string) $booking['status'], (string) $status) . "
         WHERE id = ? AND status = ?",
         array((string) $status, $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now, (int) $booking['id'], (string) $booking['status']));
 

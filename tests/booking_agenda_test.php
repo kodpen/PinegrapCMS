@@ -417,3 +417,21 @@ function test_booking_agenda_week_from_a_day_without_midnight()
 	pg_assert_same($from_wednesday['start'], $from_skip_day['start']);
 	pg_assert_same($from_wednesday['end'], $from_skip_day['end']);
 }
+
+// A request confirmed from the agenda or the API takes its slot again: a
+// deposit paid after its hold ran out leaves a request without one
+// (slot_at NULL), and confirmed without it the unique key let another
+// booking sit on the same start. A cancel frees the slot; other moves keep it.
+function test_booking_agenda_status_sets()
+{
+	pg_assert_same(', slot_at = start_at', pg_booking_agenda_status_sets('requested', 'confirmed'));
+	pg_assert_same(', slot_at = NULL, hold_until = 0', pg_booking_agenda_status_sets('requested', 'cancelled'));
+	pg_assert_same(', slot_at = NULL, hold_until = 0', pg_booking_agenda_status_sets('confirmed', 'cancelled'));
+	pg_assert_same('', pg_booking_agenda_status_sets('cancelled', 'cancelled'));
+	pg_assert_same('', pg_booking_agenda_status_sets('confirmed', 'confirmed'));
+	pg_assert_same('', pg_booking_agenda_status_sets('confirmed', 'done'));
+	pg_assert_same('', pg_booking_agenda_status_sets('confirmed', 'no_show'));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+	pg_assert_contains('pg_booking_agenda_status_sets((string) $booking[\'status\'], (string) $status)', $source, 'the status write uses it');
+}
