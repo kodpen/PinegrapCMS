@@ -506,3 +506,51 @@ function test_contact_list_merge_selected_reads_each_contact_once()
 	pg_assert_true(strpos($merge, 'contacts_contact_groups_xref') === false, 'the merge read has no group join');
 	pg_assert_contains('LEFT JOIN user AS contact_user ON contacts.id = contact_user.user_contact', $merge, 'the account join stays');
 }
+
+// The Organize Selected dialog's two Select All switches carry ids of their
+// own: the advanced filters' groups list already uses
+// multiselect-checkbox-checker-0, and a label pointing at a shared id ticked
+// the other list's switch.
+function test_contact_list_organize_select_all_ids_are_its_own()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+
+	pg_assert_contains("\$checker = 'organize_groups_checker_' . \$organize_list[0];", $screen, 'the dialog names its own switches');
+	pg_assert_contains('<input id="multiselect-checkbox-checker-0" class="multiselect-checkbox-checker"', $screen, 'the advanced filters keep theirs');
+	pg_assert_false(strpos($screen, "\$checker = 'multiselect-checkbox-checker-'") !== false, 'the dialog no longer shares the advanced filters\' id');
+}
+
+// Organize Selected adds only to groups that still exist: a dialog left open
+// while the group was deleted wrote rows for a group id nobody has, and the
+// contact dropped out of [None] while it showed in no group.
+function test_contact_list_existing_group_ids()
+{
+	pg_assert_same(array(3, 7), pg_contact_list_existing_group_ids(array(3, 9, 7), array('7', '3', '12')), 'a deleted group is left out');
+	pg_assert_same(array(), pg_contact_list_existing_group_ids(array(9), array()), 'no group left, nothing added');
+	pg_assert_same(array(), pg_contact_list_existing_group_ids(array(), array('3')), 'nothing asked, nothing added');
+
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contacts.php');
+	pg_assert_contains("pg_contact_list_existing_group_ids(\$add_split['hand'], db_values(\"SELECT id FROM contact_groups\"))", $save, 'the save asks which groups exist');
+}
+
+// A merge pairs contacts by e-mail address: contacts without one are no
+// copies of each other. Fed a view with them, every contact without an
+// address was merged into one.
+function test_contact_merge_addressed_leaves_out_blank_addresses()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
+
+	$rows = array(
+		array('id' => '1', 'email_address' => 'a@example.com'),
+		array('id' => '2', 'email_address' => ''),
+		array('id' => '3', 'email_address' => '  '),
+		array('id' => '4', 'email_address' => 'A@example.com'),
+		array('id' => '5'),
+	);
+
+	pg_assert_same(array('1', '4'), array_column(pg_contact_merge_addressed($rows), 'id'), 'only contacts with an address are merged');
+	pg_assert_same(array(), pg_contact_merge_addressed(array()), 'nothing in, nothing out');
+
+	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
+	pg_assert_contains('$contacts = pg_contact_merge_addressed($contacts);', $module, 'merge_contacts() reads only addressed contacts');
+}
