@@ -16,7 +16,7 @@
     "VAT exemption": "KDV istisnası",
     "VAT exemption code": "KDV istisna kodu",
     "VAT from the store's tax zone; the product has no rate of its own.": "KDV mağazanın vergi bölgesinden; ürünün kendi oranı yok.",
-    "VAT id verified: the order is invoiced without VAT under the reverse charge.": "KDV numarası doğrulandı: sipariş tersine vergilendirme (reverse charge) kapsamında KDV'siz faturalanır.",
+    "VAT id verified: the order is invoiced without VAT under the reverse charge, except goods delivered in the country of the seller, which are charged VAT.": "KDV numarası doğrulandı: sipariş tersine vergilendirme (reverse charge) kapsamında KDV'siz faturalanır; satıcının ülkesinde teslim edilen mallara KDV uygulanır.",
     "VAT included": "KDV dahil",
     "VAT rate": "KDV oranı",
     "VAT rate (%)": "KDV oranı (%)",

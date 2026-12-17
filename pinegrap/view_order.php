@@ -464,17 +464,26 @@ if (!$_POST) {
         $opt_in = lang('No');
     }
 
-    if ($row['tax_exempt']) {
+    // A VAT id VIES confirmed at checkout: the reverse charge behind the
+    // tax-exempt flag, with the time of the check and the consultation number,
+    // shown while at least one line is without VAT by it.
+    // Taken now: $row holds other result sets by the time the card is drawn.
+    $order_vat_id = (string) ($row['vat_id'] ?? '');
+    $order_vat_row = $row;
+
+    if (trim($order_vat_id) !== '') {
+        $order_vat_row['vat_lines'] = pg_vat_order_lines($id);
+    }
+
+    $order_vat_note = pg_vat_order_note($order_vat_row);
+
+    $order_tax_exempt_shown = pg_vat_order_tax_exempt_shown($order_vat_row);
+
+    if ($order_tax_exempt_shown) {
         $tax_exempt = lang('Yes');
     } else {
         $tax_exempt = lang('No');
     }
-
-    // A VAT id VIES confirmed at checkout: the reverse charge behind the
-    // tax-exempt flag, with the time of the check and the consultation number.
-    $order_vat_note = pg_vat_order_note($row);
-    // Taken now: $row holds other result sets by the time the card is drawn.
-    $order_vat_id = (string) ($row['vat_id'] ?? '');
 
     $output_gift_card_discount_row = '';
 
@@ -2777,7 +2786,7 @@ if (!$_POST) {
     $output_billing_rows = pg_order_view_kv((pg_erp_store_country() === 'TR') ? lang('VKN / TCKN') : lang('Tax number'), h($contact_tax_number))
         . pg_order_view_kv(lang('Tax Office'), h($contact_tax_office))
         . pg_order_view_kv(lang('EU VAT ID'), (($order_vat_note !== '') ? h($order_vat_id) . '<span class="pg-kv-note">' . h($order_vat_note) . '</span>' : ''))
-        . (!empty($head_order['tax_exempt']) ? pg_order_view_kv(lang('Tax-Exempt'), $tax_exempt) : '')
+        . ($order_tax_exempt_shown ? pg_order_view_kv(lang('Tax-Exempt'), $tax_exempt) : '')
         . pg_order_view_kv(lang('PO Number'), h($po_number))
         . pg_order_view_kv(lang('Salutation'), h($billing_salutation))
         . pg_order_view_kv(lang('Custom Field') . ' #1', h($custom_field_1))

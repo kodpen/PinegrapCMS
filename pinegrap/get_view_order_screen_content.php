@@ -1573,8 +1573,9 @@ function get_view_order_screen_content($properties)
         }
         
         if (ECOMMERCE_TAX_EXEMPT == true) {
-            // if tax-exempt was checked
-            if ($tax_exempt) {
+            // if tax-exempt was checked, or the reverse charge left a line
+            // without VAT
+            if ($tax_exempt && pg_vat_order_tax_exempt_shown(array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id))) {
                 $output_billing_information .= 'Tax-Exempt<br />';
             }
         }

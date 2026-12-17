@@ -16,7 +16,7 @@
     "VAT exemption": "MwSt.-Befreiung",
     "VAT exemption code": "MwSt.-Befreiungscode",
     "VAT from the store's tax zone; the product has no rate of its own.": "MwSt. aus der Steuerzone des Shops; das Produkt hat keinen eigenen Satz.",
-    "VAT id verified: the order is invoiced without VAT under the reverse charge.": "USt-IdNr. bestätigt: Die Bestellung wird im Reverse-Charge-Verfahren ohne MwSt. in Rechnung gestellt.",
+    "VAT id verified: the order is invoiced without VAT under the reverse charge, except goods delivered in the country of the seller, which are charged VAT.": "USt-IdNr. bestätigt: Die Bestellung wird im Reverse-Charge-Verfahren ohne Umsatzsteuer berechnet, außer Waren, die im Land des Verkäufers geliefert werden; auf diese wird Umsatzsteuer erhoben.",
     "VAT included": "inkl. MwSt.",
     "VAT rate": "MwSt.-Satz",
     "VAT rate (%)": "MwSt.-Satz (%)",

@@ -10,7 +10,7 @@ module: tax_oss_report
 
 ## What does an order line store?
 - `order_items.tax_country` CHAR(2) NULL, step 11.0.287 (`upgrade_2026_11_0_order_item_tax_country()`), approved by the owner (`workflow/decisions-made-schema-55.md`).
-- `update_order_item_taxes()` writes it with `tax_total` and `tax_rate`: `pg_tax_line_country()` (pure, includes/fn/ecommerce.php) of the address that taxed the line, the recipient's else the billing one. The ISO code (GR for EL) when it is an EU member state, whether a tax zone, a product's own rate or the EU list set the rate; '' with Tax off, an exempt (VIES) order or a non-EU address.
+- `update_order_item_taxes()` writes it with `tax_total` and `tax_rate`: `pg_tax_line_country()` (pure, includes/fn/ecommerce.php) of the address that taxed the line, the recipient's else the billing one. The ISO code (GR for EL) when it is an EU member state, whether a tax zone, a product's own rate or the EU list set the rate; '' with Tax off, the tax-exempt box, a reverse-charged line (`eu-vat-reverse-charge-lines.md`) or a non-EU address.
 - NULL: every line stored before the step, and lines of the doors that write no buyer's country: counter sale and `POST /orders`, renewals, marketplace imports. No stored line is rewritten.
 
 ## What does the report count?

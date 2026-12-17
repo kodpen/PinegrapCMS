@@ -58,7 +58,7 @@ function test_vat_checkout_outcome_valid_sets_the_flag_and_the_proof()
 	pg_assert_same(1, $outcome['tax_exempt']);
 	pg_assert_same(array('vat_id' => 'DE123456789', 'vat_checked_at' => 1762200000, 'vat_request_id' => 'WAPIAAAAW1234567'), $outcome['fields']);
 	pg_assert_same('', $outcome['error']);
-	pg_assert_same('VAT id verified: the order is invoiced without VAT under the reverse charge.', $outcome['notice']);
+	pg_assert_same('VAT id verified: the order is invoiced without VAT under the reverse charge, except goods delivered in the country of the seller, which are charged VAT.', $outcome['notice']);
 }
 
 function test_vat_checkout_outcome_unavailable_charges_vat_with_a_note()
@@ -232,4 +232,151 @@ function test_vat_customer_billing_shows_the_reverse_charge_whatever_the_exempt_
 	$charged = array('tax_exempt' => '0', 'vat_id' => 'DE123456789', 'vat_checked_at' => 1762200000, 'vat_request_id' => '');
 	pg_assert_same(array('tax_exempt' => false, 'note' => ''), pg_vat_customer_billing($charged, false), 'an id kept on an order charged VAT is no reverse charge');
 	pg_assert_same(array('tax_exempt' => false, 'note' => ''), pg_vat_customer_billing(array('tax_exempt' => '0'), true), 'an ordinary order');
+}
+
+/**
+ * A line as update_order_item_taxes() gathers it: 10.00 at 19 %.
+ */
+function _vat_rc_line($ship_to_id, $country, $amount = 1000, $rate = 19.0)
+{
+	return array('amount' => $amount, 'rate' => $rate, 'country' => $country, 'ship_to_id' => $ship_to_id, 'alone' => false);
+}
+
+function test_vat_order_tax_mode_tells_the_box_from_the_reverse_charge()
+{
+	pg_assert_same('taxed', pg_vat_order_tax_mode('0', ''), 'an ordinary order');
+	pg_assert_same('taxed', pg_vat_order_tax_mode('', 'DE123456789'), 'an id kept on an order charged VAT');
+	pg_assert_same('exempt', pg_vat_order_tax_mode('1', ''), 'the ticked tax-exempt box');
+	pg_assert_same('exempt', pg_vat_order_tax_mode(1, ' '), 'a blank id is no id');
+	pg_assert_same('reverse_charge', pg_vat_order_tax_mode('1', 'FR12345678901'), 'a VAT id VIES confirmed');
+}
+
+function test_vat_reverse_charge_every_line_to_the_shops_country_is_taxed()
+{
+	// Billing in France with a confirmed FR id, the shop in Germany, every
+	// line delivered in Germany: a domestic sale, VAT due as without an id.
+	$lines = array(
+		11 => _vat_rc_line(5, 'DE'),
+		12 => _vat_rc_line(5, 'de', 2550),
+	);
+	$taxed = pg_vat_reverse_charge_lines($lines, 'reverse_charge', 'DE');
+
+	pg_assert_same($lines[11]['rate'], $taxed[11]['rate'], 'the rate is kept');
+	pg_assert_same('DE', $taxed[11]['country'], 'the line stays taxed in Germany');
+	pg_assert_same(array(11 => 190, 12 => 485), pg_order_line_taxes($taxed), 'VAT in minor units');
+}
+
+function test_vat_reverse_charge_every_line_to_another_member_state_stays_exempt()
+{
+	$lines = array(
+		11 => _vat_rc_line(5, 'FR'),
+		12 => _vat_rc_line(6, 'AT'),
+	);
+	$taxed = pg_vat_reverse_charge_lines($lines, 'reverse_charge', 'DE');
+
+	pg_assert_same(array(11 => 0, 12 => 0), pg_order_line_taxes($taxed), 'no VAT');
+	pg_assert_same('', $taxed[11]['country'], 'no member state of taxation');
+	pg_assert_same(0.0, (float) $taxed[12]['rate'], 'charged at no rate');
+}
+
+function test_vat_reverse_charge_mixed_order_taxes_only_the_domestic_line()
+{
+	$lines = array(
+		11 => _vat_rc_line(5, 'DE', 1999),
+		12 => _vat_rc_line(6, 'FR', 1999),
+	);
+	$taxes = pg_order_line_taxes(pg_vat_reverse_charge_lines($lines, 'reverse_charge', 'DE'));
+
+	pg_assert_same(380, $taxes[11], 'the line delivered in Germany: 19.99 at 19 % is 3.80');
+	pg_assert_same(0, $taxes[12], 'the line delivered in France');
+}
+
+function test_vat_reverse_charge_line_without_a_recipient_stays_exempt()
+{
+	// A service or a digital product: the buyer's country decides, as before.
+	$lines = array(11 => _vat_rc_line(0, 'FR'));
+	$taxed = pg_vat_reverse_charge_lines($lines, 'reverse_charge', 'DE');
+
+	pg_assert_same(array(11 => 0), pg_order_line_taxes($taxed));
+	pg_assert_false(pg_vat_line_reverse_charged(0, 'DE', 'DE'), 'no recipient, billed in the shop country: no reverse charge applies anyway');
+	pg_assert_true(pg_vat_line_reverse_charged(0, 'FR', 'DE'), 'no recipient, billed abroad');
+	pg_assert_false(pg_vat_line_reverse_charged(7, 'DE', 'DE'), 'a recipient in the shop country');
+	pg_assert_false(pg_vat_line_reverse_charged(7, 'EL', 'GR'), 'Greece by either code');
+	pg_assert_true(pg_vat_line_reverse_charged(7, 'US', 'DE'), 'a recipient outside the EU');
+}
+
+function test_vat_reverse_charge_ticked_box_exempts_the_whole_order()
+{
+	$lines = array(
+		11 => _vat_rc_line(5, 'DE'),
+		12 => _vat_rc_line(0, 'FR'),
+	);
+	$taxed = pg_vat_reverse_charge_lines($lines, 'exempt', 'DE');
+
+	pg_assert_same(array(11 => 0, 12 => 0), pg_order_line_taxes($taxed), 'the box exempts every line');
+	pg_assert_same('', $taxed[11]['country']);
+	pg_assert_same($lines, pg_vat_reverse_charge_lines($lines, 'taxed', 'DE'), 'an ordinary order is left as it is');
+}
+
+function test_vat_line_split_reads_the_lines_own_tax()
+{
+	// With the column: a line taxed in a member state is taxed; '' or NULL
+	// (an order placed before the rule) is reverse-charged.
+	$stored = array(
+		array('ship_to_id' => 5, 'ship_country' => 'DE', 'tax_country' => 'DE'),
+		array('ship_to_id' => 6, 'ship_country' => 'FR', 'tax_country' => ''),
+		array('ship_to_id' => 5, 'ship_country' => 'DE', 'tax_country' => null),
+	);
+	pg_assert_same(array('exempt' => 2, 'taxed' => 1), pg_vat_line_split($stored, 'DE', true));
+
+	// Without it the recipient decides.
+	$bare = array(
+		array('ship_to_id' => 5, 'ship_country' => 'DE'),
+		array('ship_to_id' => 0, 'ship_country' => null),
+	);
+	pg_assert_same(array('exempt' => 1, 'taxed' => 1), pg_vat_line_split($bare, 'DE', false, 'FR'));
+}
+
+function test_vat_order_note_follows_the_lines()
+{
+	$order = array('tax_exempt' => '1', 'vat_id' => 'FR12345678901', 'vat_checked_at' => 1762200000, 'vat_request_id' => '');
+
+	pg_assert_same('', pg_vat_order_note($order + array('vat_lines' => array('exempt' => 0, 'taxed' => 2))), 'every line taxed: no reverse charge note');
+
+	$all = pg_vat_order_note($order + array('vat_lines' => array('exempt' => 2, 'taxed' => 0)));
+	$mixed = pg_vat_order_note($order + array('vat_lines' => array('exempt' => 1, 'taxed' => 1)));
+
+	pg_assert_contains('FR12345678901', $all);
+	pg_assert_contains('FR12345678901', $mixed);
+	pg_assert_true(strlen($mixed) > strlen($all), 'a mixed order says which part is taxed');
+	pg_assert_same($all, pg_vat_order_note($order), 'without the lines the note stands as before');
+
+	$billing = pg_vat_customer_billing($order + array('vat_lines' => array('exempt' => 0, 'taxed' => 2)), true);
+	pg_assert_same(array('tax_exempt' => false, 'note' => ''), $billing, 'an order whose every line is taxed is not shown tax-exempt');
+	pg_assert_false(pg_vat_order_tax_exempt_shown($order + array('vat_lines' => array('exempt' => 0, 'taxed' => 1))), 'view order: not tax-exempt');
+	pg_assert_true(pg_vat_order_tax_exempt_shown($order + array('vat_lines' => array('exempt' => 1, 'taxed' => 1))), 'view order: a mixed order');
+	pg_assert_true(pg_vat_order_tax_exempt_shown(array('tax_exempt' => '1', 'vat_id' => '')), 'view order: the box');
+	pg_assert_false(pg_vat_order_tax_exempt_shown(array('tax_exempt' => '0')), 'view order: an ordinary order');
+}
+
+function test_vat_checkout_notice_names_the_taxed_part()
+{
+	$notice = pg_vat_checkout_outcome(_vat_checkout_answer('valid', 'FR'), array('exempt' => true, 'reason' => 'exempt'))['notice'];
+
+	pg_assert_contains('country of the seller', $notice, 'the exempt notice says domestic goods are taxed');
+}
+
+function test_vat_both_express_paths_tax_after_the_check()
+{
+	// Both express order doors run the check before the lines are taxed, and
+	// the taxes go through the per-line rule.
+	foreach (array('express_order.php', 'submit_order.php') as $file) {
+		$body = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$check = strpos($body, 'pg_vat_checkout_apply(');
+		$tax = strpos($body, 'update_order_item_taxes();', (int) $check);
+		pg_assert_true(($check !== false) && ($tax !== false), $file . ': taxes taken after the VAT check');
+	}
+
+	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	pg_assert_true(strpos($fn, 'pg_vat_reverse_charge_lines(') !== false, 'update_order_item_taxes() applies the per-line rule');
 }

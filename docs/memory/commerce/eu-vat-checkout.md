@@ -9,7 +9,7 @@ module: vat_checkout
 - It runs only with tax on (`ECOMMERCE_TAX`), the columns present (`pg_vat_order_ready()`), the tax number box on the form and `pg_vat_checkout_applies()`: an id typed, billing country and site country (`pg_erp_store_country()`, the default country) both member states and different. A Turkish VKN never reaches VIES.
 
 ## What does each answer do? (`pg_vat_checkout_outcome()`, pure)
-- Valid, same member state as the billing country: `tax_exempt = 1` (reverse charge on the existing flag), the id, check time and consultation number written, notice "VAT id verified …".
+- Valid, same member state as the billing country: `tax_exempt = 1`, the id, check time and consultation number written, notice "VAT id verified …" naming domestic goods as taxed. Architect (2026-12-17): decided per line (`eu-vat-reverse-charge-lines.md`).
 - VIES down (`unavailable`): the posted tax-exempt box decides as before (normally taxed), columns cleared, a notice that VAT is charged; the next submit asks again.
 - Invalid, malformed or another member state's id: an error on the tax number box; the customer corrects it or clears the box to order with VAT.
 - Not applicable, or no check can run (tax off, no tax number box): columns cleared, box decides. The tax-exempt checkbox (ECOMMERCE_TAX_EXEMPT) still works as before: a failed check never clears it, so sites that use it keep working.
@@ -20,7 +20,7 @@ module: vat_checkout
 - The notices on the billing and express forms, the order preview, the receipt and its e-mails: `eu-vat-customer-views.md`.
 
 ## Where do the order screen, the printout, the API and the invoice show it?
-- `pg_vat_order_note($order)` (pure) gives the line: reverse charge, the id, the check time and the VIES consultation number; '' unless `vat_id` is set and `tax_exempt` is 1.
+- `pg_vat_order_note($order)` (pure) gives the line: reverse charge, the id, the check time and the VIES consultation number; '' unless `vat_id` is set, `tax_exempt` is 1 and a line is exempt (`vat_lines`).
 - `view_order.php`: an "EU VAT ID" row under Tax-Exempt with the note; `print_order.php`: the note under the billing block.
 - API `orders` (list and get): `vat_id`, `vat_checked_at` (ISO, null when never), `vat_request_id`, through `api_order_state_columns()` (null without the columns).
 - ERP: an order's invoice is issued with the note in `erp_invoices.notes` (`erp_order_invoice_notes()` in `order_bridge.php`); the invoice template prints it.

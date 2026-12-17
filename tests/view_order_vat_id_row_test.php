@@ -23,7 +23,7 @@ function test_view_order_vat_id_read_with_the_order()
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/view_order.php');
 
 	$capture = strpos($source, "\$order_vat_id = (string) (\$row['vat_id'] ?? '');");
-	$note = strpos($source, '$order_vat_note = pg_vat_order_note($row);');
+	$note = strpos($source, '$order_vat_note = pg_vat_order_note($order_vat_row);');
 	$reused = strpos($source, 'while ($row = mysqli_fetch_assoc($result))');
 
 	pg_assert_true($capture !== false, 'the VAT id is taken with the order columns');

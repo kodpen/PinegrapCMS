@@ -333,6 +333,33 @@ function pg_vat_exempt_decision(array $check, $billing_country, $site_country)
 }
 
 /**
+ * Is a line of an order whose VAT id VIES confirmed invoiced without VAT
+ * under the reverse charge? The reverse charge is decided per line: goods
+ * delivered to a recipient in the seller's own member state never leave it
+ * and are a domestic sale, taxed as without an id. A line delivered to
+ * another country, and a line without a recipient (a service, a digital
+ * product, taxed on the billing country), keep the exemption. The country is
+ * the one the line's tax is worked out on (order_items.tax_country's source):
+ * the recipient's, else the billing one. Pure.
+ *
+ * @param int    $ship_to_id   the line's recipient, 0 for none
+ * @param string $line_country ISO code the line is taxed on
+ * @param string $site_country ISO code of the seller
+ * @return bool
+ */
+function pg_vat_line_reverse_charged($ship_to_id, $line_country, $site_country)
+{
+    $site = pg_vat_vies_prefix(strtoupper(trim((string) $site_country)) === 'EL' ? 'GR' : $site_country);
+    $line = pg_vat_vies_prefix(strtoupper(trim((string) $line_country)) === 'EL' ? 'GR' : $line_country);
+
+    if ($site === '') {
+        return true;
+    }
+
+    return $line !== $site;
+}
+
+/**
  * The cache file of a cleaned id.
  *
  * @param string $id
