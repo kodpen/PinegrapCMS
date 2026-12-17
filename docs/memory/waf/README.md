@@ -26,7 +26,7 @@ Firewall (waf.php): rules, bans, rate limits, bots, logs, security headers.
 
 ## Clusters
 
-- `security-scan-*`: 12 files; start at `security-scan-overview.md`.
+- `security-scan-*`: 13 files; start at `security-scan-overview.md`.
 
 ## Files
 
