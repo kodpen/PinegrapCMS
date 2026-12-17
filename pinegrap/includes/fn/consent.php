@@ -763,7 +763,9 @@ function pg_consent_revoke_names()
         // matches software[auto_dialog_<id>] by prefix.
         // The visitor journey's key: the server also deletes its browser row
         // on the same answer (pg_lead_consent_changed()).
-        'marketing' => array('software[affiliate_code]', PG_POPUP_COOKIE, 'software[auto_dialog_*', 'pg_lead'),
+        // An older front end wrote the per-row name encoded
+        // (software%5Bauto_dialog_<id>%5D); popup_memory() still reads it.
+        'marketing' => array('software[affiliate_code]', PG_POPUP_COOKIE, 'software[auto_dialog_*', 'software%5Bauto_dialog_*', 'pg_lead'),
     );
 }
 

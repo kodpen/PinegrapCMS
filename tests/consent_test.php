@@ -160,6 +160,16 @@ function test_consent_hold_marked_keeps_a_module_type()
 	);
 }
 
+// The pop-up cookies an older front end wrote with an encoded name
+// (software%5Bauto_dialog_<id>%5D, still read by popup_memory()) go with a
+// marketing refusal too, as the unencoded ones do.
+function test_consent_revokes_the_encoded_pop_up_cookies()
+{
+	$revoke = pg_consent_revoke_names();
+
+	pg_assert_true(in_array('software%5Bauto_dialog_*', $revoke['marketing'], true), 'encoded per-row cookies by prefix');
+}
+
 // A held tag with its category or name unquoted (valid HTML) is listed:
 // before, the notice missed it, never asked about its category and the
 // script never started.
