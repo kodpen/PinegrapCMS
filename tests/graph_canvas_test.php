@@ -381,14 +381,14 @@ var canvas = G.create({
     move: function (event, drag, dx, dy) { log.push('move ' + dx + ',' + dy); },
     release: function (event, drag) { log.push('release ' + drag.kind + ' ' + drag.moved); },
     cancel: function (drag) { log.push('cancel ' + (drag ? drag.kind : 'none')); },
-    key: function (event) { log.push('key ' + event.key); return event.key === 'Delete'; }
+    key: function (event) { log.push('key ' + (event.altKey ? 'Alt+' : '') + event.key); return (event.key === 'Delete') || (event.altKey && (event.key === 'ArrowDown')); }
 });
 canvas.bind();
 function pointer(type, id, x, y, name) {
     ui.viewport.fire(type, { type: type, pointerId: id, clientX: x, clientY: y, button: 0, target: new Target(name || 'empty'), preventDefault: function () {} });
 }
-function key(name, target) {
-    var event = { key: name, target: new Target(target || 'canvas'), shiftKey: false, altKey: false, prevented: false, preventDefault: function () { event.prevented = true; } };
+function key(name, target, alt) {
+    var event = { key: name, target: new Target(target || 'canvas'), shiftKey: false, altKey: !!alt, prevented: false, preventDefault: function () { event.prevented = true; } };
     ui.viewport.fire('keydown', event);
     return event.prevented;
 }
@@ -418,6 +418,9 @@ out.pinchEnd = canvas.view.moving();
 pointer('pointerup', 5, 300, 300);
 state.view = { x: 0, y: 0, k: 1 };
 out.keys = [key('Delete'), key('ArrowRight'), state.view.x, key('+'), state.view.k, key('x'), key('ArrowLeft', 'link')];
+state.view = { x: 0, y: 0, k: 1 };
+out.alt = [key('ArrowDown', 'canvas', true), key('ArrowUp', 'canvas', true), key('+', 'canvas', true), key('x', 'canvas', true), state.view.y, state.view.k];
+out.altArrow = [G.altArrow({ key: 'ArrowRight', altKey: true }), G.altArrow({ key: 'ArrowRight', altKey: true, ctrlKey: true }), G.altArrow({ key: 'ArrowRight' }), G.altArrow({ key: 'z', altKey: true }), G.altArrow(null)];
 document.fire('keydown', { key: ' ', target: new Target('canvas'), preventDefault: function () {} });
 out.space = !!ui.viewport.classes['is-space'];
 pointer('pointerdown', 7, 10, 10, 'box');
@@ -446,6 +449,8 @@ JS
 	pg_assert_same(array(null, 1.5, true), $result['pinch'], 'a second finger cancels the drag and pinches');
 	pg_assert_false($result['pinchEnd'], 'the pinch\'s move ends when a finger lifts');
 	pg_assert_same(array(true, true, -32, true, 1.2, false, false), $result['keys'], 'the adapter\'s key, then arrows pan, + zooms; other keys and a link\'s keys are left');
+	pg_assert_same(array(true, false, false, false, 0, 1), $result['alt'], 'Alt and an arrow reaches the adapter, which takes Alt+Down; with Alt nothing pans or zooms');
+	pg_assert_same(array(true, false, false, false, false), $result['altArrow'], 'altArrow(): an arrow with Alt, not with Ctrl');
 	pg_assert_same(array(true, false), array($result['space'], $result['spaceUp']), 'Space held on the canvas');
 	pg_assert_same(array(
 		'press empty', 'release pan true',
@@ -453,6 +458,7 @@ JS
 		'press field',
 		'press box', 'cancel thread',
 		'key Delete', 'key ArrowRight', 'key +', 'key x',
+		'key Alt+ArrowDown', 'key Alt+ArrowUp',
 		'press box space', 'release thread false',
 	), $result['log'], 'the adapter hears each press, drag, release, cancel and key');
 	pg_assert_same(array(), $result['left'], 'destroy() removes every listener');
