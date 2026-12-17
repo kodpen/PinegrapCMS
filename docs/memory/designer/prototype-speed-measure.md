@@ -5,7 +5,7 @@ description: The Prototype view measured on designs of 20, 50 and 100 pages befo
 
 ## How is it measured?
 - On a sandbox (`tools/setup_sandbox.sh`): `php tools/prototype_speed/fill.php` makes the designs "Prototype speed 20", "50" and "100" (pages `proto-speed-<size>-<nnn>`, `tools/prototype_speed/pages.php`: header, hero with a picture, three cards, long text, footer, about 2,400 px tall, 13 links each to other pages of the design). Run again it finds them and clears their editor locks.
-- `node tools/prototype_speed/measure.js --out=<dir outside the repo>` opens each design, clicks Prototype, waits for the pictures, then sends the wheel for 5 s (pan) and Ctrl+wheel for 5 s (zoom, 1 s in, 1 s out), each event awaited, at most one per 16 ms. Writes `results.json`.
+- `node tools/prototype_speed/measure.js --out=<dir outside the repo>` opens each design, clicks Prototype, waits for the pictures, clicks the bar's Zoom In until pictures live (above 15 %; it writes the zoom), then sends the wheel for 5 s (pan) and Ctrl+wheel for 5 s (zoom, 1 s in, 1 s out), each event awaited, at most one per 16 ms. Writes `results.json`.
 - Frames are `requestAnimationFrame` gaps; "where" is main-thread self time from a Chromium trace (script, style, layout, paint, parse, other). Memory: editor JS heap, documents in the tab, the whole browser's RSS.
 - Where (2026-12-15): headless Chromium in a 4-core cloud container, no GPU, 1440 x 900. Paint and RSS are higher than on a desktop with a GPU; compare runs on the same machine only. Two runs agreed within about 10 %.
 
@@ -37,5 +37,8 @@ description: The Prototype view measured on designs of 20, 50 and 100 pages befo
 ## Memory?
 - 20 pages: heap 18 → 30 MB, 48 documents, RSS 690 → 920 MB after opening. 50: 20 → 38 MB, 76-84 documents, RSS 790 → 995 MB. 100: 20 → 61-68 MB, 171-191 documents (dropped pictures not yet collected), RSS 800 → 1,150 MB after opening and 1,340-1,470 MB after zooming.
 
-## What do the figures point at?
+## Where are the figures after the changes?
+- `prototype-speed-results.md` (2026-12-17): the same run on `development` after all the changes, moved among live pictures.
+
+## What did the figures point at?
 - PVS2 first (moving): the style cost of `--pgc-zoom` during a gesture. PVS4 (opening) is worth it at 100 pages (3.7-4.4 s to the pictures); the map's own draw is not.

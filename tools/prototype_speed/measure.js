@@ -235,14 +235,15 @@ async function zoomPct(page) {
 }
 
 // Below 15 % no picture lives (PGProtoHotspots.picAlive()): the bar's
-// Zoom In is clicked until the zoom is above it and a picture is alive, so
-// the pan and the zoom move among live pictures.
+// Zoom In (found by its icon: its label is in the panel's language) is
+// clicked until the zoom is above it and a picture is alive, so the pan
+// and the zoom move among live pictures.
 async function liven(page) {
     const start = await page.evaluate(() => performance.now());
     let clicks = 0;
     while (clicks < 20) {
         if ((await zoomPct(page)) > 15 && (await pictures(page)).alive > 0) break;
-        await page.click('.sd-bp-pmap button[aria-label="Zoom In"]');
+        await page.click('.sd-bp-pmap button:has(.bi-plus-lg)');
         clicks++;
         await page.waitForTimeout(500);
     }
