@@ -106604,6 +106604,7 @@ const StyleDesigner = (function () {
             _sdContentSizingNode: _sdContentSizingNode,
             _sdCurveNums: _sdCurveNums,
             _sdCurveSign: _sdCurveSign,
+            _sdCustomStyleClassLists: _sdCustomStyleClassLists,
             _sdDecodeEntities: _sdDecodeEntities,
             _sdDocLang: _sdDocLang,
             _sdDockSetOpen: _sdDockSetOpen,
