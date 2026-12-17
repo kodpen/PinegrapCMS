@@ -21,6 +21,6 @@ description: The lines a channel gets when a mailbox, a table, a GitHub reposito
 - A timed link whose time fell in the stretch writes "The link of {guest} ran out." in the guest's channel, when it is the guest's last link and the share was not ended (pure `ws_guest_link_ran_out()`). A link a person took back (a new link, Stop sharing, End the conversation) keeps its line of today. A one-time link never runs out by time.
 
 ## Are they quiet?
-- Through `ws_message_system()` alone: no ring, not counted as unread (the count leaves `sender_kind = 'system'` out), no agent woken. The test reads the three.
+- Yes, as every channel event line (`channel-event-lines-rule.md`); the test reads the three.
 
-Related: docs/memory/plans/channel-event-lines-list.md, docs/memory/workspace/mail-room.md, docs/memory/workspace/workflow-table-channel.md, docs/memory/api/api-github-channel-links.md
+Related: docs/memory/workspace/channel-event-lines-rule.md, docs/memory/workspace/mail-room.md, docs/memory/workspace/workflow-table-channel.md, docs/memory/api/api-github-channel-links.md

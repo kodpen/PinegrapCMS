@@ -8,7 +8,7 @@ description: Decisions made, workspace part 72 (2026-12-16): what changes a chan
 
 ## Does a channel say what happened to it? (owner, 2026-12-16, agent channel messages 2859 to 2872)
 - What he met: he joined a public channel with a test account, went back to his own, and the channel said nothing: "kanalda katılan kullanıcı için bildirim yoktu". Then: "bu tarz eksiklerle ileride uğraşmak istemiyorum o yüzden bir inceleme yap ve eksikleri tamamlayalım".
-- Before: a person joining a public channel wrote nothing; leaving or being removed wrote a line in a private channel and a discussion only. A review of the same day found more of the kind: the owner passing on, a channel renamed, an agent added, a mailbox tied. They are listed in `plans/channel-event-lines-list.md`.
+- Before: a person joining a public channel wrote nothing; leaving or being removed wrote a line in a private channel and a discussion only. A review of the same day found more of the kind: the owner passing on, a channel renamed, an agent added, a mailbox tied. Each event and its line: `workspace/channel-event-lines-rule.md`.
 - Owner, joining (message 2861): "Satır yazılsın, zil çalmasın".
 - Owner, leaving a public channel (message 2864): "Ayrılma da satır yazsın".
 - Owner, the rule for the rest (message 2871): "Hepsi satır yazsın, iki olay bildirim de versin".
@@ -24,4 +24,4 @@ description: Decisions made, workspace part 72 (2026-12-16): what changes a chan
 - Decided: a disabled account and one taken out of the team stay members, so their channels are in place when they come back; only the channels they own pass on, with the line.
 - For running sites: the step passes on once the channels whose owner is already gone, with the line; memberships of people deleted before it are taken away without a line.
 
-Related: docs/memory/workflow/decisions-made.md, docs/memory/plans/channel-event-lines.md
+Related: docs/memory/workflow/decisions-made.md, docs/memory/workspace/channel-event-lines-rule.md

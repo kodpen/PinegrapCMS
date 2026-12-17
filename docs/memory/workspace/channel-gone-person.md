@@ -24,3 +24,5 @@ description: The Workspace channels of a deleted, disabled or taken out account:
 - `ws_people()` names a deleted account by a stand-in ("Former member"), so `ws_channel_gone_person_name()` asks the user row first; without it the pass wrote "Former member is no longer on the team".
 - Rerun: finds only channels nobody of the team could take over and changes nothing (sandbox run twice, PR of CEL6).
 - Decision: `workflow/decisions-made-workspace-72.md` ("Silinen ayrılır, devre dışı kalan üye kalır"). Tests: `tests/workspace_channel_gone_test.php`.
+
+Related: docs/memory/workspace/channel-event-lines-rule.md
