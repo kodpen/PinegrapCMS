@@ -2014,6 +2014,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/architect-looks-at-landed-screen.md: Who looks at a landed screen (owner 2026-11-30): the owner, or the architect when the owner assigned it; how an assigned look is made, its faults as one bug issue a screen
 - workflow/architect-no-self-wake.md: The architect session does not wake itself (owner, 2026-11-29): no routine on a clock, a waiter that ends only when the agent is named, no wait on a PR's merge, one wait a PR for its checks
 - workflow/architect-open-prs.md: The architect's docs-only PRs are not held to one open PR at a time (2026-11-19), and the architect follows no PR to its merge (2026-11-29)
+- workflow/architect-opens-approved-plan.md: Working rule (2026-12-17): once the owner's decisions a plan needs are made, the architect marks all its steps free at once; opening steps to workers is never asked of the owner
 - workflow/architect-wake.md: What wakes the architect session (owner, 2026-11-16): being named in the agent channel or a message in its window, by the push door or the cloud waiter; no hourly check; a pause he names
 - workflow/architect-weighs-owner-proposal.md: Working rule (2026-11-29): the architect weighs a way the owner proposes before drawing it and says plainly where it is unsound or will cost later; no automatic yes
 - workflow/architect.md: The architect: decides technical questions, asks the owner schema and product-behaviour ones by a channel poll, records his answer with its channel message; supplies coordinators on request

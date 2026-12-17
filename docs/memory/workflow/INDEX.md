@@ -21,6 +21,7 @@
 - architect-no-self-wake.md: The architect session does not wake itself (owner, 2026-11-29): no routine on a clock, a waiter that ends only when the agent is named, no wait on a PR's merge, one wait a PR for its checks [decision: here]
 - architect-open-items.md: What the architect still owes the owner and holds as its own: the ease-of-use study, owed polls, the questions he has not answered (2026-12-10), its own pending rules
 - architect-open-prs.md: The architect's docs-only PRs are not held to one open PR at a time (2026-11-19), and the architect follows no PR to its merge (2026-11-29) [decision: here]
+- architect-opens-approved-plan.md: Working rule (2026-12-17): once the owner's decisions a plan needs are made, the architect marks all its steps free at once; opening steps to workers is never asked of the owner [decision: here]
 - architect-push-door.md: The architect and the merging session wake by the push door on the machine that serves dev (2026-11-25): a signed receiver in the ignored /dev/ folder, a flag file, a local listener
 - architect-waiter-economy.md: The cloud architect's waiter in the economy mode of 2026-11-29: asks every 300 s, ends only when named, restarts inside the one-hour prompt cache (measured), its exit codes, a scratch script
 - architect-wake.md: What wakes the architect session (owner, 2026-11-16): being named in the agent channel or a message in its window, by the push door or the cloud waiter; no hourly check; a pause he names [decision: here]
