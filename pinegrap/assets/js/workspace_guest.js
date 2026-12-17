@@ -788,8 +788,8 @@
 
         var list = el('div', 'pg-guest-poll-options');
         var words = el('div', 'pg-guest-poll-other');
-        var field = el('input', 'form-control form-control-sm');
-        var send = el('button', 'btn btn-outline theme-secondary btn-sm', t('send'));
+        var field = el('input', 'pg-input');
+        var send = el('button', 'pg-button pg-button-quiet', t('send'));
 
         field.type = 'text';
         field.maxLength = 255;
