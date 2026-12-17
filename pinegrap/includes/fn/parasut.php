@@ -2969,6 +2969,45 @@ function parasut_shipment_invoice_link($invoice_id, $get)
 }
 
 /**
+ * The order's outgoing shipment_documents body: "Order #number" in the
+ * presser's language, the order's day (orders.order_date is a UNIX
+ * timestamp; today when it is missing or zero), the buyer card and the
+ * stock movements. The search after an unanswered create reads the
+ * description and the date from it (parasut_order_shipment_find()).
+ *
+ * @param array  $order            orders row: order_number, order_date
+ * @param string $contact_id       The order's Paraşüt contact
+ * @param array  $stock_movements  parasut_shipment_stock_movement() items
+ * @return array
+ */
+function parasut_order_shipment_body($order, $contact_id, $stock_movements)
+{
+    $ts = (int) ($order['order_date'] ?? 0);
+    if ($ts <= 0) {
+        $ts = time();
+    }
+
+    return array(
+        'data' => array(
+            'type' => 'shipment_documents',
+            'attributes' => array(
+                'description' => lang('Order') . ' #' . ($order['order_number'] ?? ''),
+                'issue_date' => date('Y-m-d', $ts),
+                // inflow: false = outgoing (a sale shipped to the customer),
+                //         true  = incoming (a purchase from a supplier)
+                'inflow' => false,
+            ),
+            'relationships' => array(
+                'contact' => array(
+                    'data' => array('type' => 'contacts', 'id' => (string) $contact_id),
+                ),
+                'stock_movements' => array('data' => array_values((array) $stock_movements)),
+            ),
+        ),
+    );
+}
+
+/**
  * The order's outgoing shipment_documents body naming its sales invoice
  * (relationships.invoices), when parasut_shipment_invoice_link() gave one.
  *
@@ -3705,6 +3744,187 @@ function parasut_order_invoice_status_badge($value, $in_button = false, $edoc_co
     }
 
     return $in_button ? '' : '<span class="badge theme-secondary">' . lang('Not Sent') . '</span>';
+}
+
+/**
+ * Whether orders.parasut_shipment_id holds the unsure mark rather than a
+ * shipment document's id: the order's last POST shipment_documents got no
+ * answer that settled it (parasut_order_shipment_id_after_create()), so
+ * Paraşüt may or may not hold the document. The same bare mark Create
+ * Invoice leaves on parasut_invoice_id (ERP_EDOC_PARASUT_UNSURE). Readable
+ * without the driver loaded, for the order screen.
+ *
+ * @param string|null $value  orders.parasut_shipment_id
+ * @return bool
+ */
+function parasut_order_shipment_unsure($value)
+{
+    return parasut_order_invoice_unsure($value);
+}
+
+/**
+ * What orders.parasut_shipment_id keeps after the order's POST
+ * shipment_documents: the document's id when Paraşüt names one, '' when it
+ * refused the request (a 4xx wrote nothing), and the unsure mark when no
+ * answer, a 5xx or a success naming no record leaves open that it wrote one
+ * (erp_edoc_parasut_answer_unsure()). Needs the driver loaded.
+ *
+ * @param array $result  _parasut_request() answer
+ * @return string
+ */
+function parasut_order_shipment_id_after_create($result)
+{
+    return parasut_order_invoice_id_after_create($result);
+}
+
+/**
+ * The order screen's badge for the order's Paraşüt shipment document,
+ * beside E-Shipment ($in_button) or in the Order Information card's status
+ * row: "Sent" with the document's id, and for the unsure mark a warning
+ * that the last create got no answer, so Paraşüt is to be checked. The mark
+ * is never shown as "Sent" or as an id. '' for an order with no document;
+ * the row says itself why.
+ *
+ * @param string|null $value      orders.parasut_shipment_id
+ * @param bool        $in_button
+ * @return string HTML
+ */
+function parasut_order_shipment_status_badge($value, $in_button = false)
+{
+    $value = trim((string) $value);
+
+    if ($value === '') {
+        return '';
+    }
+
+    if (parasut_order_shipment_unsure($value)) {
+        return ($in_button ? ' ' : '')
+            . '<span class="badge theme-warning fg-black' . ($in_button ? ' ms-1' : '') . '" title="' . h(lang('The last try to ship this order got no answer from Paraşüt, which may hold its shipment document.')) . '">'
+            . h(lang('Check Paraşüt')) . '</span>';
+    }
+
+    return $in_button
+        ? ' <span class="badge theme-success ms-1" title="' . lang('Parasut ID') . ': ' . h($value) . '">' . lang('Sent') . '</span>'
+        : '<span class="badge theme-success">' . lang('Sent') . '</span>'
+            . ' <small class="fg-secondary">' . lang('Parasut ID') . ': ' . h($value) . '</small>';
+}
+
+/**
+ * Why an order whose shipment column holds the unsure mark
+ * (parasut_order_shipment_unsure()) is not invoiced at Paraşüt by the order
+ * screen's Create Invoice: Paraşüt may hold its shipment document, so an
+ * invoice with the shipment would count the goods out twice and one without
+ * it cannot name the document. E-Shipment's next press looks for it first.
+ *
+ * @param string $value  orders.parasut_shipment_id
+ * @return string  '' when the column holds no mark
+ */
+function parasut_order_shipment_unsure_refusal($value)
+{
+    if (!parasut_order_shipment_unsure($value)) {
+        return '';
+    }
+
+    return lang('The last E-Shipment of this order got no answer from Paraşüt, which may hold its shipment document. Press E-Shipment again first: it looks for that document at Paraşüt and writes one only if none is there. No invoice was created.');
+}
+
+/**
+ * The shipment documents in a list answer that an unanswered E-Shipment of
+ * this order may have written: outgoing (inflow false; the stock seeds
+ * E-Shipment writes are incoming), the same description ("Order #number" in
+ * the presser's language) and the same issue date (the order's day). A
+ * document naming another contact is left out; one whose contact the answer
+ * does not carry is kept in, as the invoice search does
+ * (erp_edoc_parasut_written_matches()).
+ *
+ * @param array  $body        The decoded answer of GET shipment_documents
+ * @param array  $payload     The shipment_documents body the order goes with
+ * @param string $contact_id  The order's Paraşüt contact
+ * @return array  id => attributes
+ */
+function parasut_order_shipment_matches($body, $payload, $contact_id)
+{
+    $wanted = (array) ($payload['data']['attributes'] ?? array());
+    $description = trim((string) ($wanted['description'] ?? ''));
+    $date = (string) ($wanted['issue_date'] ?? '');
+    $matches = array();
+
+    if (($description === '') || ($date === '')) {
+        return $matches;
+    }
+
+    foreach ((array) ($body['data'] ?? array()) as $item) {
+        if (!is_array($item) || (trim((string) ($item['id'] ?? '')) === '')) {
+            continue;
+        }
+
+        $attributes = (array) ($item['attributes'] ?? array());
+        $contact = trim((string) ($item['relationships']['contact']['data']['id'] ?? ''));
+
+        if (!empty($attributes['inflow'])
+            || (trim((string) ($attributes['description'] ?? '')) !== $description)
+            || (substr((string) ($attributes['issue_date'] ?? ''), 0, 10) !== $date)
+            || (($contact !== '') && ((string) $contact_id !== '') && ($contact !== (string) $contact_id))) {
+            continue;
+        }
+
+        $matches[trim((string) $item['id'])] = $attributes;
+    }
+
+    return $matches;
+}
+
+/**
+ * Looks at Paraşüt for the outgoing shipment document an unanswered
+ * E-Shipment may have written: the contact's shipment documents of the
+ * issue date, newest first, up to ERP_EDOC_PARASUT_FIND_PAGES pages,
+ * matched by parasut_order_shipment_matches(). The list filters are the
+ * ones the sales invoice search uses (UNVERIFIED on shipment_documents:
+ * every item is matched again here, so a filter Paraşüt ignores only
+ * widens the pages read). A page that is not answered, or nothing matched
+ * with pages left unread (erp_edoc_parasut_search_incomplete()), is an
+ * error: the order is then not taken for never shipped. Needs the driver
+ * loaded.
+ *
+ * @param array    $payload     The shipment_documents body the order goes with
+ * @param string   $contact_id  The order's Paraşüt contact
+ * @param callable $get         function (string $path): the _parasut_request() answer of
+ *                              GET _parasut_prefix() . $path
+ * @return array ['records' => id => attributes, 'error' => string]
+ */
+function parasut_order_shipment_find($payload, $contact_id, $get)
+{
+    $records = array();
+    $date = (string) ($payload['data']['attributes']['issue_date'] ?? '');
+    $page = 0;
+    $total_pages = 1;
+
+    while ($page < (int) ERP_EDOC_PARASUT_FIND_PAGES) {
+        $page++;
+        $list = $get('/shipment_documents?filter[contact_id]=' . rawurlencode((string) $contact_id)
+            . '&filter[issue_date]=' . rawurlencode($date) . '&sort=-id'
+            . '&page[number]=' . $page . '&page[size]=' . ERP_EDOC_PARASUT_PAGE_SIZE);
+
+        if (!erp_edoc_parasut_ok($list) || !is_array($list['body'] ?? null)) {
+            return array('records' => array(), 'error' => lang(array(
+                'string' => 'The last try got no answer from Paraşüt, and Paraşüt could not be asked whether it kept the shipment document: {var:1}. Nothing was sent; try again in a minute.',
+                'vars' => array(_parasut_extract_error($list)),
+            )));
+        }
+
+        $records += parasut_order_shipment_matches($list['body'], $payload, $contact_id);
+        $total_pages = max(1, (int) ($list['body']['meta']['total_pages'] ?? 1));
+
+        if ($page >= $total_pages) {
+            break;
+        }
+    }
+
+    if (erp_edoc_parasut_search_incomplete($records, $page, $total_pages)) {
+        return array('records' => array(), 'error' => lang('The last try got no answer from Paraşüt, and the buyer has more shipment documents on that day than can be looked through. Nothing was sent; look for the document on Paraşüt\'s screen.'));
+    }
+
+    return array('records' => $records, 'error' => '');
 }
 
 /**
@@ -4597,6 +4817,15 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
         $existing_invoice_id = '';
     }
 
+    // An E-Shipment that got no answer may have written the order's
+    // shipment document: an invoice sent with the shipment would count the
+    // goods out a second time beside it, one naming it cannot name what is
+    // not known. Only E-Shipment's own search settles the mark.
+    $shipment_refusal = parasut_order_shipment_unsure_refusal((string) ($order['parasut_shipment_id'] ?? ''));
+    if ($shipment_refusal !== '') {
+        return ['success' => false, 'parasut_invoice_id' => null, 'error' => $shipment_refusal];
+    }
+
     // The lines, read the way the ERP reads them for the order's invoice.
     $items = (array) db_items("SELECT order_items.*, products.short_description,
             products.tax_rate AS product_tax_rate, products.start AS product_start
@@ -5062,10 +5291,14 @@ function _parasut_create_shipment_claimed($order_id, &$notices)
     // clears. One Paraşüt names as not found is forgotten and the order
     // shipped as one never shipped; one still there refuses as before, and a
     // read that does not say (a 401 for a company number the token cannot
-    // reach among them) refuses with Paraşüt's words.
+    // reach among them) refuses with Paraşüt's words. The unsure mark of a
+    // create that got no answer is no record to read: this press looks for
+    // the document at Paraşüt before it writes one
+    // (parasut_order_shipment_find()).
     $existing_shipment_id = trim((string) ($order['parasut_shipment_id'] ?? ''));
+    $shipment_unsure = parasut_order_shipment_unsure($existing_shipment_id);
 
-    if ($existing_shipment_id !== '') {
+    if (($existing_shipment_id !== '') && !$shipment_unsure) {
         $stored = _parasut_stored_record_check('shipment_documents', $existing_shipment_id);
 
         if ($stored['state'] === 'unknown') {
@@ -5167,7 +5400,13 @@ function _parasut_create_shipment_claimed($order_id, &$notices)
     // seeded again: that product now has stock movements, and
     // parasut_ensure_product_stock_tracking() returns before seeding.
     $skip_warehouse = '';
-    $send = function () use ($order_id, $token, $invoice_link, &$order, &$skip_warehouse) {
+    $send = function () use ($order_id, $token, $invoice_link, $shipment_unsure, &$order, &$skip_warehouse, &$notices) {
+        // The unsure mark, the search and the reading of the answer are the
+        // driver's.
+        if (!function_exists('erp_edoc_parasut_answer_unsure')) {
+            _parasut_order_invoice_load();
+        }
+
         // What this try takes from what Pinegrap keeps rather than asks
         // Paraşüt for (parasut_stale_kept_action()).
         $kept = array('Contact' => array(), 'Warehouse' => array(), 'Product' => array());
@@ -5187,6 +5426,46 @@ function _parasut_create_shipment_claimed($order_id, &$notices)
         // stored it): a try made once more goes on it rather than opening a
         // second one.
         $order['parasut_contact_id'] = $parasut_contact_id;
+
+        // After a create that got no answer the document may be at Paraşüt
+        // all the same. It is looked for before any stock is seeded or any
+        // document written, with the description, issue date and contact
+        // this request carries, which are the unanswered one's (the order
+        // holds its date and its buyer card). One found is the order's
+        // document; none found, the document is written now; a search that
+        // fails or finds several keeps the mark, and nothing is written
+        // beside what may be there.
+        if ($shipment_unsure) {
+            $found = parasut_order_shipment_find(
+                parasut_order_shipment_body($order, $parasut_contact_id, array()),
+                $parasut_contact_id,
+                function ($path) use ($token) {
+                    return _parasut_request('GET', _parasut_prefix() . $path, null, $token);
+                }
+            );
+
+            if ($found['error'] !== '') {
+                return ['success' => false, 'parasut_shipment_id' => null, 'error' => $found['error']];
+            }
+
+            if (count($found['records']) > 1) {
+                return ['success' => false, 'parasut_shipment_id' => null, 'error' => lang(array(
+                    'string' => 'Paraşüt holds {var:1} shipment documents of this order from earlier tries (ids {var:2}). Delete all but one of them on Paraşüt\'s screen, then press E-Shipment again; the one left is taken over.',
+                    'vars' => array(count($found['records']), implode(', ', array_keys($found['records']))),
+                ))];
+            }
+
+            foreach (array_keys($found['records']) as $found_id) {
+                $found_id = (string) $found_id;
+                db("UPDATE orders SET parasut_shipment_id = '" . escape($found_id) . "' WHERE id = '" . escape($order_id) . "'");
+                $notices[] = lang(array(
+                    'string' => 'The last try got no answer, but Paraşüt had written this order\'s shipment document (ID: {var:1}). The order keeps it now, and no second one was created.',
+                    'vars' => array($found_id),
+                ));
+
+                return ['success' => true, 'parasut_shipment_id' => $found_id, 'error' => ''];
+            }
+        }
 
         // Fetch order items (join products to get display name and Parasut product ID).
         $items_query = "SELECT
@@ -5305,34 +5584,23 @@ function _parasut_create_shipment_claimed($order_id, &$notices)
             ];
         }
 
-        // orders.order_date is a UNIX timestamp; fall back to today when it is missing or zero.
-        $ts = (int) ($order['order_date'] ?? 0);
-        if ($ts <= 0) {
-            $ts = time();
-        }
-        $issue_date = date('Y-m-d', $ts);
+        $body = parasut_shipment_with_invoice(parasut_order_shipment_body($order, $parasut_contact_id, $stock_movements), $invoice_link['invoice_id']);
 
-        $body = [
-            'data' => [
-                'type' => 'shipment_documents',
-                'attributes' => [
-                    'description' => lang('Order') . ' #' . $order['order_number'],
-                    'issue_date' => $issue_date,
-                    // inflow: false = outgoing (giden irsaliye, sale/shipment to customer)
-                    //         true  = incoming (gelen irsaliye, purchase from supplier)
-                    'inflow' => false,
-                ],
-                'relationships' => [
-                    'contact' => [
-                        'data' => ['type' => 'contacts', 'id' => $parasut_contact_id],
-                    ],
-                    'stock_movements' => ['data' => $stock_movements],
-                ],
-            ],
-        ];
-        $body = parasut_shipment_with_invoice($body, $invoice_link['invoice_id']);
+        // Marked before the request goes: a request whose answer never comes
+        // (a timeout, a dropped connection, a 5xx) may still have written the
+        // document, and so may one whose process dies waiting. The order row
+        // already holds the date and the buyer card the request carries, so
+        // the mark is the bare one.
+        db("UPDATE orders SET parasut_shipment_id = '" . escape(ERP_EDOC_PARASUT_UNSURE) . "' WHERE id = '" . escape($order_id) . "'");
 
         $result = _parasut_request('POST', _parasut_prefix() . '/shipment_documents', $body, $token);
+        $shipment_id = parasut_order_shipment_id_after_create($result);
+
+        // A definite answer replaces the mark: the document's id, or nothing
+        // after a refusal (a 4xx wrote nothing).
+        if ($shipment_id !== ERP_EDOC_PARASUT_UNSURE) {
+            db("UPDATE orders SET parasut_shipment_id = '" . escape($shipment_id) . "' WHERE id = '" . escape($order_id) . "'");
+        }
 
         // One request, one outcome. A failed create is reported as it stands and is
         // never retried here with a reshaped body: shipment_documents has no
@@ -5340,7 +5608,20 @@ function _parasut_create_shipment_claimed($order_id, &$notices)
         // in Parasut that this code cannot see and the operator has to delete by hand.
         // The one exception is a 404 naming a kept id as not found, which wrote
         // nothing: the answer goes back, and the try is made once more without it.
-        if (!in_array($result['http_code'], [200, 201]) || empty($result['body']['data']['id'])) {
+        if ($shipment_id === ERP_EDOC_PARASUT_UNSURE) {
+            return [
+                'success' => false,
+                'parasut_shipment_id' => null,
+                'error' => lang(array(
+                    'string' => 'Paraşüt did not say whether it took the shipment document ({var:1}). The next press of E-Shipment looks for it at Paraşüt first, so it is not written twice.',
+                    'vars' => array(_parasut_extract_error($result)),
+                )),
+                'answer' => $result,
+                'kept' => $kept,
+            ];
+        }
+
+        if ($shipment_id === '') {
             $msg = _parasut_extract_error($result);
             return [
                 'success' => false,
@@ -5350,10 +5631,6 @@ function _parasut_create_shipment_claimed($order_id, &$notices)
                 'kept' => $kept,
             ];
         }
-
-        $shipment_id = (string) $result['body']['data']['id'];
-
-        db("UPDATE orders SET parasut_shipment_id = '" . escape($shipment_id) . "' WHERE id = '" . escape($order_id) . "'");
 
         return ['success' => true, 'parasut_shipment_id' => $shipment_id, 'error' => ''];
     };

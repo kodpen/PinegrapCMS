@@ -1254,7 +1254,9 @@ function erp_edoc_parasut_total_refusal($lines, $currency)
  * typically for an order shipped before the store switched the ERP's
  * Paraşüt provider on. A real record id is digits, kept as a string (ids
  * outgrow a 32-bit integer); an empty column, anything else in it and a
- * typed invoice name none.
+ * typed invoice name none. The unsure mark of an unanswered E-Shipment
+ * names none either: the send refuses it first
+ * (erp_edoc_parasut_legacy_shipment_refusal()).
  *
  * @param array $invoice  An erp_invoices row; an order's invoice carries
  *                        order_shipment_id (orders.parasut_shipment_id)
@@ -1300,6 +1302,28 @@ function erp_edoc_parasut_kept_ids($invoice, $product_cards)
         'Product' => $cards,
         'ShipmentDocument' => ($shipment_id !== '') ? array($shipment_id) : array(),
     );
+}
+
+/**
+ * Why an order's invoice is not sent while the order's shipment column
+ * holds the unsure mark of an E-Shipment that got no answer
+ * (parasut_order_shipment_unsure()): Paraşüt may hold the shipment
+ * document, and erp_edoc_parasut_order_shipment_id() names none for the
+ * mark, so the invoice would go with the shipment and count the goods out
+ * twice. Only E-Shipment's own search settles the mark, and the order
+ * screen draws that button only while no provider is on, so the refusal
+ * names the way out.
+ *
+ * @param string $value  orders.parasut_shipment_id
+ * @return string  '' when the send may go on
+ */
+function erp_edoc_parasut_legacy_shipment_refusal($value)
+{
+    if (!parasut_order_shipment_unsure($value)) {
+        return '';
+    }
+
+    return lang('The order screen\'s E-Shipment got no answer from Paraşüt for this order, so Paraşüt may already hold its shipment document. This invoice was not sent there, so that the goods are not counted out twice. While the provider is on, nothing settles that try: set the e-Document Provider to Off in the E-Invoice settings, press E-Shipment on the order screen (it looks for that shipment document at Paraşüt first and writes one only if none is there), then set the provider back to Paraşüt and send this invoice again.');
 }
 
 /**
@@ -2019,6 +2043,18 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
 
         if ($legacy['state'] === 'gone') {
             $legacy_gone = (string) $legacy['id'];
+        }
+    }
+
+    // An order whose E-Shipment got no answer may have its shipment document
+    // at Paraşüt: an invoice with the shipment would count the goods out a
+    // second time beside it, and the document cannot be named while its id
+    // is not known.
+    if ((int) ($invoice['order_id'] ?? 0) > 0) {
+        $shipment_refusal = erp_edoc_parasut_legacy_shipment_refusal((string) ($invoice['order_shipment_id'] ?? ''));
+
+        if ($shipment_refusal !== '') {
+            return $fail($shipment_refusal);
         }
     }
 

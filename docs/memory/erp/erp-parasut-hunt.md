@@ -11,7 +11,7 @@ module: parasut
 - Test: `tests/erp_edoc_parasut_test.php` `..._cancel_invoice_reads_only_the_record_404`.
 
 ## What was left as an issue?
-- #16005: View Order › E-Shipment whose `POST shipment_documents` got no answer (timeout, 5xx) keeps nothing on the order, so the next press writes a second waybill and counts the stock out twice. Create Invoice has the unsure mark `?` and a search; E-Shipment has neither.
+- #16005: View Order › E-Shipment whose `POST shipment_documents` got no answer (timeout, 5xx) kept nothing on the order, so the next press wrote a second waybill. Fixed: the unsure mark and a search, erp-parasut-legacy-shipment-unsure.md.
 
 ## What read clean?
 - Press lock per order; Create Invoice's unsure mark and search (`parasut_order_invoice_find()`); kept-id reads (`parasut_stored_record_state()`), the stale-id resend.

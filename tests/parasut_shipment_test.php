@@ -70,7 +70,7 @@ function test_parasut_shipment_documents_send_stock_movements()
 		pg_assert_true($body !== '', $function . '() is found');
 		pg_assert_contains("'/shipment_documents'", $body);
 		pg_assert_contains('parasut_shipment_stock_movement(', $body);
-		pg_assert_contains("'stock_movements' => ", $body);
+		pg_assert_contains($function === '_parasut_create_shipment_claimed' ? 'parasut_order_shipment_body($order, $parasut_contact_id, $stock_movements)' : "'stock_movements' => ", $body);
 		pg_assert_false(strpos($body, 'shipment_document_details') !== false, $function . '() builds no detail line');
 		pg_assert_false(strpos($body, "'details' =>") !== false, $function . '() sends no relationships.details');
 	}
