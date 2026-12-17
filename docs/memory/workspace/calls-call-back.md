@@ -20,7 +20,7 @@ description: Call back and Call again on a missed or declined Workspace call (#1
 - The bell's address comes from `ws_call_notice_back_url()` (pure): only once missed, through `ws_bell_describe()` → `pg_notification_display()` → the row's `call_back`. Its word is in output.php's `$translate` list: without it the bell's `pgLang()` reads the English.
 
 ## Where do Voice call and Video call sit for a person?
-- As the head's two `pg-icon-button`s (`personCallTools()`): on a person's card beside Message (only where Message shows: not oneself, not in the direct message with them), on each row of Channel info's People and of a discussion's "People in the discussion", and in a "⋯" on a Direct messages row (shown on hover, as the channel rows' "⋯"; `hooks.directMenu()`), which a touch screen does not show: the card and People are the doors there.
+- As the head's two `pg-icon-button`s (`personCallTools()`): on a person's card beside Message (only where Message shows: not oneself, not in the direct message with them), on each row of Channel info's People and of a discussion's "People in the discussion", and in a "⋯" on a Direct messages row (`hooks.directMenu()`; on pointing with a mouse, always on a touch screen, as the channel rows' "⋯": `workspace-menu-row-touch.md`).
 - Only where the head would show them (`personCalls()`, pure): calls on, direct messages on, not oneself, not a guest, an agent, an application, someone gone from the team, or a direct message that became read-only.
 
 ## Tests?

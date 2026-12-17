@@ -1,6 +1,6 @@
 ---
 name: workspace-menu-rows
-description: The Workspace list's rows (#11079, board L3): 30 px rows, the notices count in the accent, unread quiet, the sums on folds, muted dot, draft pencil, pin and "⋯" on pointing
+description: The Workspace list's rows (#11079, board L3): 30 px rows, the notices count in the accent, unread quiet, the sums on folds, muted dot, draft pencil, pin and "⋯" on pointing, "⋯" always on touch
 ---
 
 ## How is a channel row drawn?
@@ -21,6 +21,8 @@ description: The Workspace list's rows (#11079, board L3): 30 px rows, the notic
 
 ## What does pointing show?
 - Where the screen hands in `pin` or `channelMenu` (the channel screen), the row gets `.ws-side-has-tools`: pointing hides the marks and shows the pin and "⋯" (`ws-side-row-tools`). A pinned row's pin no longer stands there all the time. Both are aria-hidden mouse shortcuts (`workspace-nested-controls.md`).
+- A Direct messages row gets the same class and a lone "⋯" (Voice call, Video call) where `hooks.directMenu()` offers a call.
+- On a touch screen the "⋯" always shows: `workspace-menu-row-touch.md`.
 
 ## Where are the channels not joined?
 - Those in no group wait behind one row "N channels you could join" (`.ws-side-join`, word `side_join`); open or shut is the person's (`ws-side-open`, key `join`). Shut, the open channel still shows. Inside a group they stay dimmed in place.
