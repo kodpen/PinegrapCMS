@@ -542,7 +542,8 @@ function ws_github_webhook_throttled()
 }
 
 /**
- * A wrong link or signature, as an offence for the firewall.
+ * A wrong signature for a link's own hook, as an offence for the firewall
+ * (pg_github_refusal_is_offence()).
  */
 function ws_github_webhook_offence()
 {
@@ -556,7 +557,8 @@ function ws_github_webhook_offence()
  *
  * 405 not POST; 429 over the allowance; 503 the database not upgraded or the
  * Workspace off; 401 no such link or a wrong X-Hub-Signature-256 (an offence
- * for the firewall); 413 too large; 400 not JSON or no delivery id; else 200:
+ * for the firewall only for the link's own hook); 413 too large; 400 not
+ * JSON or no delivery id; else 200:
  * a ping, a delivery already written, an event the link does not follow, or
  * the line written. A line that could not be written answers 500, so GitHub
  * shows the delivery as failed, and the reason goes on the link's card.
@@ -594,9 +596,14 @@ function ws_github_webhook_receive()
     }
 
     // An unknown link and a wrong signature answer alike, so the address
-    // tells nobody which links exist.
+    // tells nobody which links exist. Only a refusal for the link's own hook
+    // is an offence: a hook its removal left behind posts from GitHub's
+    // servers, whose ban would stop every other link.
     if (!pg_github_signature_valid($secret, $body, (string) ($_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? ''))) {
-        ws_github_webhook_offence();
+        if (pg_github_refusal_is_offence(is_array($row) ? (int) $row['hook_id'] : null, $secret !== '', (string) ($_SERVER['HTTP_X_GITHUB_HOOK_ID'] ?? ''))) {
+            ws_github_webhook_offence();
+        }
+
         ws_github_webhook_answer(401, array('status' => 'wrong_signature'));
     }
 
