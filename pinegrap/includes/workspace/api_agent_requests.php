@@ -687,6 +687,11 @@ function ws_api_agent_request_claim($params)
         api_fail(409, 'already_claimed', lang('Another run is working on this request.'));
     }
 
+    // A request taken again (its message was edited after an earlier
+    // claim, edit_hold.php) still holds that run's note: this run starts
+    // without it, so the line under the message shows no stale note.
+    ws_agent_progress_clear((int) $row['id']);
+
     ws_agent_react((int) $agent['app_id'], (int) $row['message_id'], '👀', true);
 
     if ($job) {

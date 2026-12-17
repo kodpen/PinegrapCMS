@@ -62,3 +62,10 @@ function test_workspace_agent_request_fail_not_told_under_deleted_message()
 {
 	pg_assert_contains('ws_agent_request_message_deleted(', pg_test_agent_door_source('ws_api_agent_request_fail'), 'no reason line under a deleted message');
 }
+
+function test_workspace_agent_request_claim_clears_old_progress()
+{
+	// A request the edit of its message put back in the queue keeps the
+	// last run's note; the new claim starts without it.
+	pg_assert_contains('ws_agent_progress_clear(', pg_test_agent_door_source('ws_api_agent_request_claim'), 'a new claim shows no note of the run before');
+}

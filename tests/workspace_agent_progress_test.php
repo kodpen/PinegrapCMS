@@ -139,7 +139,7 @@ function test_workspace_agent_progress_wiring()
 {
 	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
 
-	pg_assert_same(2, substr_count($api, 'ws_agent_progress_clear('), 'answer and fail clear the note');
+	pg_assert_same(3, substr_count($api, 'ws_agent_progress_clear('), 'answer and fail clear the note, a new claim starts without the old one');
 	pg_assert_contains('ws_agent_request_progress_line($row)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agent_shown.php'), 'the state line carries it');
 	pg_assert_contains('state.since', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'claudeStateLine() shows it');
 }
