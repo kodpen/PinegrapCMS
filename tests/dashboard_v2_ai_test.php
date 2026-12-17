@@ -580,7 +580,10 @@ function test_dashboard_v2_ai_talk_gate()
 
 	pg_assert_contains('ws_talk_ready()', $body, 'not before the talk\'s schema step');
 	pg_assert_contains('ws_talk_open_refusal(true, $key, !empty($viewer[\'member\']), ws_user_may_use_assistants((int) $viewer[\'id\']), ws_talk_assistant_on($key))', $body, 'the talk\'s own gate: of the team, May use assistants, switched on');
-	pg_assert_contains('pg_assistant_panel_pick($assistants, \'\')', $body, 'the assistant the column opens on');
+	// The column opens on the assistant chosen in its picker this session
+	// (assistant_talk_open); the field asks that one, or its line lands in
+	// a talk the column does not show.
+	pg_assert_contains('pg_assistant_panel_pick($assistants, pg_assistant_panel_chosen())', $body, 'the assistant the column opens on');
 	pg_assert_contains('ws_talk_last_line($viewer, $talk)', $body, 'the newest line read through the talk module');
 
 	$card = pg_test_function_source('pg_dashboard_v2_card_ai');
