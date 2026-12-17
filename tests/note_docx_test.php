@@ -110,7 +110,7 @@ function test_note_docx_table_with_head_row_and_formula()
 	$out = note_docx_test_read('T', "| Item | Price |\n|---|--:|\n| Tea | 4 |\n| Total | =SUM(B2:B2) |");
 	$xml = $out['parts']['word/document.xml'];
 
-	pg_assert_contains('<table class="office-table"><tr><td><p data-p="1"><strong>Item</strong></p></td><td><p style="text-align:end" data-p="2"><strong>Price</strong></p></td></tr>', $out['html'], 'the head row, bold, its alignment kept');
+	pg_assert_contains('<table class="office-table office-table-sized" style="width:100%"><colgroup><col style="width:50%"><col style="width:50%"></colgroup><tr><td><p data-p="1"><strong>Item</strong></p></td><td><p style="text-align:end" data-p="2"><strong>Price</strong></p></td></tr>', $out['html'], 'the head row, bold, its alignment kept');
 	pg_assert_contains('<td><p style="text-align:end" data-p="6">4</p></td></tr></table>', $out['html'], 'a formula cell as what it comes to');
 	pg_assert_contains('<w:trPr><w:tblHeader/></w:trPr>', $xml, 'the head row repeats on each page');
 	pg_assert_false(strpos($xml, 'SUM(') !== false, 'no formula written');
