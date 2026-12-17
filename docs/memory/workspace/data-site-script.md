@@ -1,0 +1,26 @@
+---
+name: data-site-script
+description: pg_data.js (DT9), a site page's script for data_rows.php: PGData.table(id) and its calls, the token kept and started again, how refusals reach the page, where it is loaded from, what it never does
+---
+
+## What is it?
+- `assets/js/pg_data.js`, of the Pinegrap Artifacts family (`core/artifacts-family-licence.md`, listed in `license-editors.txt`). Plain ES5 with `fetch` and Promises, no jQuery, no bundle: a page that wants it loads it with its own `<script src="{path}pinegrap/assets/js/pg_data.js">`; no site page loads it by default.
+- `window.PGData.table(id, {endpoint?})` answers one object a table and endpoint, so a page's parts share its token. Calls, each a Promise: `start()` -> `{may, columns}`; `list(query)` and `mine(query)` -> `{rows, next}`; `add(cells, {captcha?})`, `update(id, revision, cells)` -> `{id, revision}`; `remove(id, revision?)` -> `{id}` (the endpoint's `delete`).
+- The endpoint is `data_rows.php` beside the `assets/js/` folder the script was loaded from (`document.currentScript`), or `options.endpoint`.
+
+## How is the token kept?
+- `start` once; kept until a minute before it runs out, its life (`expires_at` less the issue time inside the token) counted from the answer's arrival, so a visitor's wrong clock does not matter.
+- Any call refused with `token` (it ran out, the visitor signed in or out, another session) calls `start` again and is sent once more; a second `token` refusal reaches the page. Never a loop.
+- An `add` that sets `elapsed` after such a restart counts the seconds from the new token: the page cannot carry the old issue time over.
+
+## How do refusals reach the page?
+- Rejected as `{code, message, status, column?, revision?, retryAfter?}`, the code and the message as data_rows.php answered them, already in the site's language: the script has no text of its own and writes nothing into the page.
+- An answer that is not JSON is `failed`, no answer at all `network`, both with an empty message; the page says what it wants.
+- Bodies carry only what the endpoint reads: `queryBody()` keeps `where`, `join`, `sort`, `dir`, `from`; `cellsBody()` keeps keys that are column ids. What is open or written is still the server's rules alone.
+
+## Where is it tested?
+- `tests/data_rows_script_test.php`, in Node with a stub `fetch` (`PGData.parts`): the endpoint beside the script, the renewal time, refusals, the bodies, start once then writes with the token, one restart on `token`, other refusals not sent again.
+- Screen check (DT9, sandbox, 2026-12-17): a site page with a table opened view and add to everyone, update and delete to members, a 40-character check on one column and `elapsed` fixed on another.
+- Signed out: start, list, add (201, elapsed 2 s). After signing in on another tab: the old token refused, start again, add as the member. Reloaded: mine, an update refused `invalid` with its column, an update (revision 2), a remove. DT7's and DT8's paths worked against a database as written; nothing needed fixing.
+
+Related: docs/memory/workspace/data-site-rows.md, docs/memory/workspace/data-site-writes.md, docs/memory/plans/data-on-site-endpoint.md
