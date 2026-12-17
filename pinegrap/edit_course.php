@@ -217,6 +217,13 @@ if ($course_view === 'learners') {
 // The course view. Pages are offered from every private folder, each
 // option naming its folder; the script shows only the chosen folder's.
 $course_folders = pg_course_folder_options();
+
+// The stored folder stays on offer once it is no longer private, so the
+// course can still be saved while its summary names that problem.
+if ($course !== null) {
+    $course_stored_folder = db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $course['folder_id'] . "'");
+    $course_folders = pg_course_folder_choices($course_folders, (int) $course['folder_id'], ($course_stored_folder === null) ? null : (string) $course_stored_folder);
+}
 $course_pages = pg_course_folder_pages(array_keys($course_folders), array_merge(array_column($course_lessons, 'page_id'), array($course_values['classroom_page_id'])));
 // A quiz a lesson already asks stays on offer even when its form is no
 // longer a quiz or its page was deleted (the summary names it).
