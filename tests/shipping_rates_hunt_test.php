@@ -25,7 +25,7 @@ function _shipping_rates_hunt_function($file, $name)
 	$start = strpos($src, 'function ' . $name . '(');
 	pg_assert_true($start !== false, $name . ' is found');
 	$end = strpos($src, "\nfunction ", $start + 1);
-	return substr($src, $start, ($end === false) ? null : $end - $start);
+	return ($end === false) ? substr($src, $start) : substr($src, $start, $end - $start);
 }
 
 // A recipient whose lines are all saved for later ships nothing: its cost is
