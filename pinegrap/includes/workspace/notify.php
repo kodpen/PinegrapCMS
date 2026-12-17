@@ -36,6 +36,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *
  * @param int    $user_id
  * @param string $kind     mention | assigned | completed | invited | note | note_shared | note_updated | note_answer
+ *                         | removed (somebody else removed one from a channel: channels.php)
  *                         | unblocked (a task waited for is done: task_links.php)
  *                         | agent_answer (an MCP agent answered what one asked it: mcp_agent.php)
  *                         | approval_requested | approval_decided | approval_reminder | ack_reminder
@@ -592,6 +593,18 @@ function ws_inbox_describe($viewer, $row)
                 'place' => $place,
             );
 
+        // Removed from a channel by somebody else: the channel while the
+        // person still reads it, else the Workspace.
+        case 'removed':
+            return array(
+                'title' => lang(array('string' => '{var:1} removed you from {var:2}', 'vars' => array($actor, $channel_name))),
+                'body'  => '',
+                'url'   => $base . 'workspace.php' . (($channel && ws_can_read_channel($viewer, $channel)) ? '?channel=' . (int) $row['channel_id'] : ''),
+                'icon'  => 'bi-box-arrow-left',
+                'who'   => $actor,
+                'place' => $place,
+            );
+
         case 'note_shared':
             $note = function_exists('ws_note') ? ws_note((int) ($row['note_id'] ?? 0)) : null;
 
@@ -1074,6 +1087,18 @@ function ws_inbox_visible_rows($viewer, $rows)
 }
 
 /**
+ * Is a line of this kind about the person going out of the channel's reach,
+ * so it stays while the channel is there, read or not? Pure.
+ *
+ * @param string $kind the inbox row's kind
+ * @return bool
+ */
+function ws_inbox_kind_outlives_reach($kind)
+{
+    return in_array((string) $kind, array('removed'), true);
+}
+
+/**
  * May the person still see what the row is about?
  *
  * @param array $viewer
@@ -1086,8 +1111,12 @@ function ws_inbox_row_visible($viewer, $row)
         return false;
     }
 
-    if (((int) $row['channel_id'] > 0) && !ws_can_read_channel($viewer, ws_channel($row['channel_id']))) {
-        return false;
+    if ((int) $row['channel_id'] > 0) {
+        $channel = ws_channel($row['channel_id']);
+
+        if (ws_inbox_kind_outlives_reach((string) $row['kind']) ? !$channel : !ws_can_read_channel($viewer, $channel)) {
+            return false;
+        }
     }
 
     if (((int) $row['task_id'] > 0)) {
@@ -1253,7 +1282,9 @@ function ws_inbox_reach_lost($channel, $user_ids = null)
             continue;
         }
 
-        db("UPDATE ws_inbox SET read_at = '" . $now . "' WHERE user_id = '" . $user_id . "' AND channel_id IN (" . $in . ")");
+        // A line that outlives the reach (ws_inbox_kind_outlives_reach())
+        // keeps its state.
+        db("UPDATE ws_inbox SET read_at = '" . $now . "' WHERE user_id = '" . $user_id . "' AND channel_id IN (" . $in . ") AND kind <> 'removed'");
 
         $moved = mysqli_affected_rows(db::$con);
         $gone = array();
@@ -1574,6 +1605,10 @@ function ws_bell_title($kind, $who, $place)
 
         case 'invited':
             $title = lang(array('string' => '{var:1} added you to a channel', 'vars' => $who));
+            break;
+
+        case 'removed':
+            $title = lang(array('string' => '{var:1} removed you from a channel', 'vars' => $who));
             break;
 
         case 'agent_answer':

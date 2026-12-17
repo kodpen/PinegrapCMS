@@ -381,6 +381,89 @@ function ws_channel_name_taken($name, $except_id = 0)
 }
 
 /**
+ * People as the mentions a system line names them by, comma separated.
+ * Pure.
+ *
+ * @param int[] $user_ids
+ * @return string
+ */
+function ws_channel_people_mentions($user_ids)
+{
+    $mentions = array();
+
+    foreach ((array) $user_ids as $user_id) {
+        if ((int) $user_id > 0) {
+            $mentions[] = '<@user:' . (int) $user_id . '>';
+        }
+    }
+
+    return implode(', ', $mentions);
+}
+
+/**
+ * The line a person joining a public channel on their own writes in it.
+ * Pure.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function ws_channel_join_line($user_id)
+{
+    return lang(array('string' => '{var:1} joined the channel', 'vars' => '<@user:' . (int) $user_id . '>'));
+}
+
+/**
+ * The line a person going out of a channel writes in it: left on their own,
+ * or removed by somebody who manages it. A concluded discussion is kept as
+ * it was (threads.php), and an archived channel says only that it was
+ * archived, so neither gets one. Pure.
+ *
+ * @param array  $channel   the channel as it was before
+ * @param bool   $concluded a discussion already concluded
+ * @param int    $actor_id  who did it
+ * @param int    $user_id   who went out
+ * @return string the line, '' for none
+ */
+function ws_channel_leave_line($channel, $concluded, $actor_id, $user_id)
+{
+    if ($concluded || ((int) ($channel['archived_at'] ?? 0) > 0)) {
+        return '';
+    }
+
+    $vars = array('<@user:' . (int) $actor_id . '>', '<@user:' . (int) $user_id . '>');
+
+    if ((int) $actor_id !== (int) $user_id) {
+        return lang(array('string' => '{var:2} was removed by {var:1}', 'vars' => $vars));
+    }
+
+    return ((string) ($channel['kind'] ?? '') === 'thread')
+        ? lang(array('string' => '{var:1} left the discussion', 'vars' => $vars))
+        : lang(array('string' => '{var:1} left the channel', 'vars' => $vars));
+}
+
+/**
+ * The line a saved department writes in its channel for the people it
+ * brought in, one line for them all. Pure.
+ *
+ * @param string $name     the department's name
+ * @param int[]  $user_ids the people it brought in
+ * @return string the line, '' when it brought nobody
+ */
+function ws_channel_department_line($name, $user_ids)
+{
+    $people = ws_channel_people_mentions($user_ids);
+
+    if ($people === '') {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'The department “{var:1}” brought {var:2} into this channel.',
+        'vars'   => array((string) $name, $people),
+    ));
+}
+
+/**
  * Adds people to a channel; the ones who were not in it hear about it.
  *
  * @param array $viewer
@@ -434,15 +517,9 @@ function ws_channel_add_members($viewer, $channel, $user_ids, $announce = true)
     }
 
     if ($announce && !empty($added)) {
-        $mentions = array();
-
-        foreach ($added as $user_id) {
-            $mentions[] = '<@user:' . $user_id . '>';
-        }
-
         ws_message_system($channel['id'], lang(array(
             'string' => '{var:1} added {var:2}',
-            'vars'   => array('<@user:' . (int) $viewer['id'] . '>', implode(', ', $mentions)),
+            'vars'   => array('<@user:' . (int) $viewer['id'] . '>', ws_channel_people_mentions($added)),
         )));
 
         // The scheduled actions that greet newcomers (scheduled.php). Not for
@@ -868,6 +945,10 @@ function ws_channel_join($viewer, $channel)
         ws_channel_membership_forget();
         ws_channel_folder_access($channel, array((int) $viewer['id']), true);
 
+        if ((int) ($channel['archived_at'] ?? 0) === 0) {
+            ws_message_system($channel['id'], ws_channel_join_line((int) $viewer['id']));
+        }
+
         if (function_exists('ws_scheduled_joined')) {
             ws_scheduled_joined($channel, array((int) $viewer['id']));
         }
@@ -928,15 +1009,16 @@ function ws_channel_leave($viewer, $channel, $user_id = 0)
     $thread = (($channel['kind'] === 'thread') && function_exists('ws_thread')) ? ws_thread($channel['id']) : null;
     $concluded = $thread && ((int) $thread['closed_at'] > 0);
 
-    if (($channel['kind'] !== 'public') && !$concluded) {
-        $vars = array('<@user:' . (int) $viewer['id'] . '>', '<@user:' . $user_id . '>');
-        $left = ($channel['kind'] === 'thread')
-            ? lang(array('string' => '{var:1} left the discussion', 'vars' => $vars))
-            : lang(array('string' => '{var:1} left the channel', 'vars' => $vars));
+    $line = ws_channel_leave_line($channel, $concluded, (int) $viewer['id'], $user_id);
 
-        ws_message_system($channel['id'], ($user_id === (int) $viewer['id'])
-            ? $left
-            : lang(array('string' => '{var:2} was removed by {var:1}', 'vars' => $vars)));
+    if ($line !== '') {
+        ws_message_system($channel['id'], $line);
+    }
+
+    // Somebody removed by another hears it, in every kind of channel; the
+    // line outlives their reach of it (ws_inbox_kind_outlives_reach()).
+    if ($user_id !== (int) $viewer['id']) {
+        ws_notify($user_id, 'removed', array('channel_id' => $channel['id'], 'actor_id' => $viewer['id']));
     }
 
     // A discussion its last person left is concluded, whichever door they

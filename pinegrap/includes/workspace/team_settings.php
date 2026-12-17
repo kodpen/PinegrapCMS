@@ -318,7 +318,14 @@ function ws_settings_department_save($viewer, $checked, $input, $team_ids)
             $warning = lang(array('string' => 'The department was saved, but its channel could not be opened: {var:1}', 'vars' => $created['error']));
         }
     } elseif ($channel && !empty($members)) {
-        ws_channel_add_members($viewer, $channel, $members, false);
+        // The people it brought in are named in one line; an archived
+        // channel gets no line but its own archiving.
+        $added = ws_channel_add_members($viewer, $channel, $members, false);
+        $line = ((int) $channel['archived_at'] > 0) ? '' : ws_channel_department_line($name, $added);
+
+        if ($line !== '') {
+            ws_message_system($channel['id'], $line);
+        }
     }
 
     // The mailboxes kept in no channel that name the department as their
