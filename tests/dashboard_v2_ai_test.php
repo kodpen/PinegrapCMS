@@ -631,3 +631,16 @@ function test_dashboard_v2_ai_talk_asks_into_the_talk()
 	pg_assert_same('panel', pg_assistant_panel_place(null), 'none: the panel');
 	pg_assert_contains("pg_assistant_panel_place(\$request['place'] ?? '')", pg_test_function_source('pg_assistant_talk_send'), 'the send action takes it');
 }
+
+function test_dashboard_v2_ai_talk_data_file_line()
+{
+	// A file sent with no words: its name stands for them.
+	$file = dashboard_v2_ai_talk_line('', true);
+	$file['file'] = array('name' => 'price-list.pdf', 'url' => 'get_file.php?f=1');
+	pg_assert_same('You · 15:24 · price-list.pdf', dashboard_v2_ai_talk_part($file)['last'], 'the file\'s name, not a line of who and when alone');
+
+	// Words beside the file are the line, as before.
+	$both = dashboard_v2_ai_talk_line('<p>Read this</p>', true);
+	$both['file'] = array('name' => 'price-list.pdf', 'url' => 'get_file.php?f=1');
+	pg_assert_same('You · 15:24 · Read this', dashboard_v2_ai_talk_part($both)['last'], 'the words first');
+}
