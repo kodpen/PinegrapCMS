@@ -630,13 +630,16 @@ function api_order_full($id) {
 	// ship_to_id says which delivery (shipments[].id) the line went in: a
 	// return names lines of one delivery (POST /orders/{id}/returns). null
 	// for a line sent to no address, which cannot be returned.
+	//
+	// A basket's line saved for later counts in no total and View Order does
+	// not list it, so neither does the answer.
 	$item_rows = api_rows("SELECT order_items.id, order_items.product_id, order_items.quantity,
 			order_items.price, order_items.tax_total, order_items.shipping,
 			order_items.product_name, order_items.ship_to_id,
 			products.name AS catalogue_name
 		FROM order_items
 		LEFT JOIN products ON order_items.product_id = products.id
-		WHERE order_items.order_id = '" . $id . "'
+		WHERE order_items.order_id = '" . $id . "'" . pg_order_item_active_sql('order_items') . "
 		ORDER BY order_items.id ASC");
 
 	$items = array();
