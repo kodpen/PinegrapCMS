@@ -97,6 +97,23 @@ function test_product_form_uploads_who_opens_the_file()
 	pg_assert_false(pg_pfu_access_verdict($lines, array('user_id' => 0, 'role' => 0)), 'a role without a user opened the file');
 }
 
+function test_product_form_uploads_viewer_reads_the_commerce_right_as_stored()
+{
+	$lines = array(array('order_id' => '40', 'order_user_id' => '7', 'order_status' => 'complete'));
+
+	// pg_load_user_row() keeps the right as the column holds it: 'yes' or 'no'.
+	$member = array('id' => '9', 'role' => '3', 'manage_ecommerce' => 'no');
+	$staff = array('id' => '9', 'role' => '3', 'manage_ecommerce' => 'yes');
+	$buyer = array('id' => '7', 'role' => '3', 'manage_ecommerce' => 'no');
+
+	pg_assert_false(pg_pfu_access_verdict($lines, pg_pfu_viewer($member, 0, 0)), 'a member without the commerce right opened another order\'s file');
+	pg_assert_true(pg_pfu_access_verdict($lines, pg_pfu_viewer($staff, 0, 0)), 'order staff was refused');
+	pg_assert_true(pg_pfu_access_verdict($lines, pg_pfu_viewer($buyer, 0, 0)), 'the buyer was refused');
+	pg_assert_true(pg_pfu_access_verdict($lines, pg_pfu_viewer(null, 40, 0)), 'the cart owner was refused');
+	pg_assert_false(pg_pfu_access_verdict($lines, pg_pfu_viewer(null, 0, 0)), 'a visitor opened the file');
+	pg_assert_same(3, pg_pfu_viewer(null, 0, 0)['role'], 'a visitor was not read as role 3');
+}
+
 function test_product_form_uploads_guest_opens_the_file_of_the_order_just_placed()
 {
 	$lines = array(array('order_id' => '40', 'order_user_id' => '0', 'order_status' => 'complete'));
