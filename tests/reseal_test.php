@@ -348,6 +348,48 @@ function test_reseal_subscription_card_ref()
 	pg_assert_same('skipped', pg_reseal_value($entry, 'cus_plain_token', '', 'old-key', 'new-key')['status']);
 }
 
+// Whether a value matches the card_ref entry's WHERE: each "card_ref LIKE
+// '<pattern>'" in it, joined by OR, with % as any run of characters.
+function reseal_test_card_ref_where_matches($where, $value)
+{
+	preg_match_all("/card_ref LIKE '([^']*)'/", $where, $patterns);
+
+	foreach ($patterns[1] as $pattern) {
+		$regex = '/^' . str_replace('%', '.*', preg_quote($pattern, '/')) . '$/s';
+
+		if (preg_match($regex, $value) === 1) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+// Reset Encryption Key picks every sealed card reference: an authenticated
+// "pgenc2:" value ends in '==', '=' or no padding by its length, and each is
+// read, as is an older "<ciphertext>:<iv>" one.
+function test_reseal_subscription_card_ref_where_picks_every_sealed_form()
+{
+	$entry = reseal_test_entry('subscriptions', 'card_ref');
+
+	foreach (array('cus_12345/card_1', 'cus_12345/card_12', 'cus_12345/card_123') as $token) {
+		$sealed = reseal_test_card_ref_sealed($token);
+		pg_assert_true(pg_subscription_card_ref_is_sealed($sealed), $token);
+		pg_assert_true(reseal_test_card_ref_where_matches($entry['where'], $sealed), 'picked: ' . $sealed);
+	}
+
+	pg_assert_true(reseal_test_card_ref_where_matches($entry['where'], base64_encode(str_repeat('c', 32)) . ':' . base64_encode(str_repeat('i', 16))));
+	pg_assert_false(reseal_test_card_ref_where_matches($entry['where'], 'cus_plain_token'));
+}
+
+// A card reference sealed as pg_subscription_card_ref_seal() writes it.
+function reseal_test_card_ref_sealed($token)
+{
+	$sealed = encrypt_string_with_iv($token, 'old-key');
+
+	return $sealed[0] . ':' . $sealed[1];
+}
+
 // A two-step key (base32 text) and the Google client secret, whose IV has its
 // own column.
 function test_reseal_mfa_and_google_entries()
