@@ -182,7 +182,8 @@ function pg_cloud_picker_source($provider, $choice)
  * end in an extension, while the file library reads a file's type (how it
  * is served, whether it is an image) from its name. A name without one gets
  * the extension of the MIME type the provider reports; a name that has one,
- * or a type not listed here, is left as it is.
+ * or a type not listed here, is left as it is. Digits alone after the last
+ * dot are no extension.
  *
  * @param string $name
  * @param string $mime
@@ -192,7 +193,9 @@ function pg_cloud_picker_name_with_extension($name, $mime)
 {
     $name = (string) $name;
 
-    if (($name === '') || (preg_match('/\.[A-Za-z0-9]{1,10}$/', $name) === 1)) {
+    // An ending of digits alone ("Scan 12.03.2025", "Plan 1.2") is a date
+    // or a version in the title, not an extension.
+    if (($name === '') || ((preg_match('/\.[A-Za-z0-9]{1,10}$/', $name) === 1) && (preg_match('/\.[0-9]+$/', $name) !== 1))) {
         return $name;
     }
 
