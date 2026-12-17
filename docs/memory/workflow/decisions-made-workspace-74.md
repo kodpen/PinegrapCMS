@@ -19,6 +19,6 @@ description: Decisions made, workspace part 74 (2026-12-16): a call's card shows
 - So a group's members are notified, on their devices too, and see a silent card with Join on every screen: no tones, no Decline, so a channel of fifty never rings at once.
 
 ## For running sites?
-- Nothing stored changes its meaning and no setting is added; with calls switched off nothing shows. The plan: `plans/call-ring-everywhere.md`.
+- Nothing stored changes its meaning and no setting is added; with calls switched off nothing shows. Built: `workspace/calls-ring-everywhere.md`.
 
-Related: docs/memory/workflow/decisions-made.md, docs/memory/plans/call-ring-everywhere.md
+Related: docs/memory/workflow/decisions-made.md, docs/memory/workspace/calls-ring-everywhere.md

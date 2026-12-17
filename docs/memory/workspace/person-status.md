@@ -21,7 +21,7 @@ module: person_status
 - The Status dialog, the account menu's row, the mark beside names, the card's and the composer's lines: `person-status-screens-ui.md`.
 - The briefs' "People" block, the instructions' lines, `status` on the API person card and members, the line under an agent question: `person-status-agents.md`.
 - The `/mystatus · /durumum` command: `person-status-command.md`.
-- "In a call" beside the status, read from the calls (CLC3): `person-in-call.md`.
+- "In a call" beside the status, read from the calls (#15828): `person-in-call.md`.
 
 ## What was left out? (each a later yes of the owner)
 - A status that holds notifications; a history; a status taken from the calendar; an agent's own status; kinds a site adds.

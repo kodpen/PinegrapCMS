@@ -1,10 +1,10 @@
 ---
 name: calls-failures
-description: Call failures and a phone (CLC5): a video call joined with the voice, the microphone's Try again dialog, an unplugged microphone, wake lock, Tap to hear, a pair that cannot connect
+description: Call failures and a phone (#16011): a video call joined with the voice, the microphone's Try again dialog, an unplugged microphone, wake lock, Tap to hear, a pair that cannot connect
 ---
 
 ## What happens when a camera or microphone fails at the start?
-- Owner (2026-12-16): one of the eleven call comforts (`workflow/decisions-made-workspace-75.md`), plan call-comforts step CLC5.
+- Owner (2026-12-16): one of the eleven call comforts (`workflow/decisions-made-workspace-75.md`, `calls-comforts.md`), built by #16011.
 - `devicesGet()` asks the browser; a failure goes through `deviceOutcome()` (pure), from `deviceErrorKey()` and `missingDevice()` (`calls-start-ring-devices.md`).
 - A video call with the camera missing (`call_no_camera`) or refused (`call_denied`) asks once more for the voice alone and joins: "No camera was found, so you joined with your voice." / "The camera is not allowed, so you joined with your voice." (a plain toast).
 - A refused or missing microphone does not join: the call's own dialog (`askDraw()`, `role="alertdialog"`) says "The microphone is not allowed." with how to allow it in the address bar, or "No microphone was found." with plug one in; "Try again" runs `begin()` again, "Cancel" and Esc close it.
@@ -29,6 +29,6 @@ description: Call failures and a phone (CLC5): a video call joined with the voic
 
 ## How was it checked?
 - `tests/workspace_calls_failures_test.php`; screen check at 390 px on a sandbox (PR #16011).
-- Only a real phone shows the wake lock, an iPhone's held-back sound, an unplugged microphone; a blocked network needs two real networks (named in the PR).
+- Only a real phone shows the wake lock, an iPhone's held-back sound, an unplugged microphone; a blocked network needs two real networks (`calls-comforts.md`, "What was not tried on a real phone?").
 
-Related: docs/memory/workspace/calls-start-ring-devices.md, docs/memory/workspace/calls-marks.md, docs/memory/workspace/calls-settings.md, docs/memory/plans/call-comforts-during.md
+Related: docs/memory/workspace/calls-start-ring-devices.md, docs/memory/workspace/calls-marks.md, docs/memory/workspace/calls-settings.md

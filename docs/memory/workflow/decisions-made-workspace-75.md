@@ -12,6 +12,6 @@ description: Decisions made, workspace part 75 (2026-12-16): the eleven things a
 - Decided: the caller is told the person is busy; a ringback tone and a sentence for each ending; "Call back"; Voice call and Video call on a person's card and the direct message list; no card or tone inside quiet hours; "In a call" shown to colleagues.
 - B, during a call. Before: nobody saw that another member was muted or had the camera off; a voice call could not take a camera; a video call without a camera was not set up at all; a phone's screen went dark; sound a browser blocked had no way back; a pair that could not connect read only "The connection was lost.".
 - Decided: marks for muted and camera off on every tile; the camera turned on in a voice call; joining with the voice when there is no camera; the screen kept awake; "Tap to hear"; a sentence that names the relay.
-- For running sites: nothing stored changes its meaning and no setting is added. The plan: `plans/call-comforts.md`.
+- For running sites: nothing stored changes its meaning and no setting is added. Built: `workspace/calls-comforts.md`.
 
-Related: docs/memory/workflow/decisions-made.md, docs/memory/plans/call-comforts.md
+Related: docs/memory/workflow/decisions-made.md, docs/memory/workspace/calls-comforts.md

@@ -1,10 +1,10 @@
 ---
 name: calls-caller-side
-description: The caller's side of a Workspace call of two (CLC1): ringback, "Calling {name}…", the away line, a sentence for each ending, busy in another call, the ring held in quiet hours
+description: The caller's side of a Workspace call of two (#15931): ringback, "Calling {name}…", the away line, a sentence for each ending, busy in another call, the ring held in quiet hours
 ---
 
 ## What does the caller hear and read while it rings?
-- Owner (2026-12-16): one of the eleven call comforts (`workflow/decisions-made-workspace-75.md`), plan call-comforts step CLC1.
+- Owner (2026-12-16): one of the eleven call comforts (`workflow/decisions-made-workspace-75.md`, `calls-comforts.md`), built by #15931.
 - A ringback made in the browser (no sound file): `PGCallRing.ringback(on)` in `assets/js/pg_call_ring.js`, two pitches (440 and 480 Hz) for 1.5 s every 4.5 s, on the ring's own `toneContext()`, under the same sound switch (`soundOn()`).
 - `workspace_calls.js` turns it on in `status()` while `ringbackOn()` (pure) holds: the start answered, an outgoing call of two, nobody else came yet; `finish()` turns it off.
 - The window's head then reads "Calling {name}…" (`call_calling_to`) in place of the name, its state hidden (the name and a state beside it squeezed the name to "ays…"); a group still reads "Waiting for others…".

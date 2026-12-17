@@ -1,6 +1,6 @@
 ---
 name: calls-notification
-description: A Workspace call's notification (CRE1): the `call` inbox line for the person a call rings, sent to their devices at once, its words while it rings and once missed, read on Accept or Decline
+description: A Workspace call's notification (#15825): the `call` inbox line for the person a call rings, sent to their devices at once, its words while it rings and once missed, read on Accept or Decline
 ---
 
 ## When is a call line written?

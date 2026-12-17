@@ -1,10 +1,10 @@
 ---
 name: calls-group-ring
-description: A group's Workspace call (CRE3): the `call` line each member gets when it starts, its words started/ended, read on join or opening the channel; the silent card with Join on every screen
+description: A group's Workspace call (#15917): the `call` line each member gets when it starts, its words started/ended, read on join or opening the channel; the silent card with Join on every screen
 ---
 
 ## What is told when a call starts in a group?
-- Owner (2026-12-16, poll of message 2946): "Bildirim gitsin, zil çalmasın": a group's call notifies, it never rings (`plans/call-ring-everywhere-parts.md`).
+- Owner (2026-12-16, poll of message 2946): "Bildirim gitsin, zil çalmasın": a group's call notifies, it never rings (`workflow/decisions-made-workspace-74.md`, `calls-ring-everywhere.md`).
 - A channel of three people or more (`ws_channel_members` rows): `ws_call_notice_send()` writes each member but the starter one `ws_inbox` line of kind `call` (`ws_call_notice_group_to()`, pure), not where the member set the channel's notifications to "none". A guest room's call tells nobody.
 - Sent as any line: `ws_notify()`'s `chat_wait` flag gives the chat's minute while the person has the Workspace open; quiet hours as every line.
 - One line a call: joining writes none.
