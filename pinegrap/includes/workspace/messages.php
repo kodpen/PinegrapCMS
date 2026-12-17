@@ -885,7 +885,8 @@ function ws_message_system($channel_id, $body, $task_id = 0)
 
 /**
  * Is this person writing too fast? Twenty messages a minute is more than
- * anyone types; beyond it is a stuck key or a script.
+ * anyone types; beyond it is a stuck key or a script. Files sent together
+ * count once, by their group's head, so a large send is not cut off midway.
  *
  * @param int $user_id
  * @return bool
@@ -893,7 +894,8 @@ function ws_message_system($channel_id, $body, $task_id = 0)
 function ws_rate_limited($user_id)
 {
     return (int) db_value("SELECT COUNT(*) FROM ws_messages
-        WHERE sender_kind = 'user' AND sender_id = '" . (int) $user_id . "' AND created_at > '" . (time() - 60) . "'") >= 20;
+        WHERE sender_kind = 'user' AND sender_id = '" . (int) $user_id . "' AND created_at > '" . (time() - 60) . "'"
+        . ws_file_group_counted_sql()) >= 20;
 }
 
 /**
