@@ -176,10 +176,11 @@ function test_workspace_calls_faults_no_ring_once_calls_are_off()
 
 function test_workspace_calls_faults_the_ring_tone_resumes()
 {
-	$start = workspace_calls_faults_test_function('assets/js/workspace_calls.js', 'ringStart');
-	$context = workspace_calls_faults_test_function('assets/js/workspace_calls.js', 'ringContext');
+	// The card and its tone are the panel's, on every screen (CRE2).
+	$start = workspace_calls_faults_test_function('assets/js/pg_call_ring.js', 'toneStart');
+	$context = workspace_calls_faults_test_function('assets/js/pg_call_ring.js', 'toneContext');
 
-	pg_assert_true(strpos($start, 'ringContext()') !== false, 'each ring takes its context through ringContext()');
+	pg_assert_true(strpos($start, 'toneContext()') !== false, 'each ring takes its context through toneContext()');
 	pg_assert_true(strpos($context, '.resume()') !== false, 'which resumes a suspended context');
 	pg_assert_true(strpos($context, "addEventListener('pointerdown'") !== false && strpos($context, "addEventListener('keydown'") !== false, 'and again on the page\'s next click or key');
 }

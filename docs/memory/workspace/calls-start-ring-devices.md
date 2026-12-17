@@ -13,7 +13,7 @@ description: Calls (#15822): who may not write joins but never starts, no ring o
 - No: `ws_call_rings_for()` answers null once `ws_calls_on()` is false (after the file check), and the screen drops a card no longer in `rings`. Before, a ring begun before calls were turned off showed until it ended.
 
 ## Why could the ring be silent, and what now?
-- The ring's one `AudioContext` made before the person's first click starts suspended and stayed so for the page's life. `ringContext()` resumes it on every ring and, while it is still suspended, on the page's next click or key (`pointerdown`, `keydown`).
+- The ring's one `AudioContext` made before the person's first click starts suspended and stayed so for the page's life. `toneContext()` (`assets/js/pg_call_ring.js`, since CRE2) resumes it on every ring and, while it is still suspended, on the page's next click or key (`pointerdown`, `keydown`).
 
 ## When do the caller's 45 seconds start?
 - When `ws_call_start` answers (`call.since` set there), so the time the browser's permission prompt took is not taken from the caller's ring.

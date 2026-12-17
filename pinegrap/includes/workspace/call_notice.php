@@ -4,7 +4,9 @@
  *
  * Workspace - the notification of a call: the inbox line (kind call) written
  * for the person a call rings, sent to their devices at once, its words
- * while it rings and after it was missed, read when they accept or decline.
+ * while it rings and after it was missed, read when they accept or decline;
+ * and every panel page's look at calls, which draws the call's card there
+ * (ws_call_frame_look(), assets/js/pg_call_ring.js).
  *
  * Nothing is stored for the line's state: the call it is about is found by
  * its channel and the moment the line was written, and its state is read
@@ -233,5 +235,57 @@ function ws_call_notice_describe($row, $actor, $base, $place)
         'who'        => $actor,
         'place'      => $place,
         'call_state' => $now['state'],
+    );
+}
+
+/**
+ * The browser's key of the person's sound switch, the one soundKey() in
+ * assets/js/workspace.js reads and writes: the card's tones on a screen
+ * outside the Workspace follow the same switch. Pure.
+ *
+ * @param string $api_url the panel's api.php address, as the Workspace's CFG.api_url
+ * @param int    $user_id
+ * @return string
+ */
+function ws_call_sound_key($api_url, $user_id)
+{
+    return 'ws-sound:' . (string) $api_url . ':' . (int) $user_id;
+}
+
+/**
+ * Every panel page's look at calls, part of the bell's 20 s look
+ * (check_unread_notifications): null while no call is live on the site or
+ * the person is not of the team; else whether a call is live (the page then
+ * looks every 5 s until none is), the calls ringing the person
+ * (ws_call_rings_for(), with the card's words) and their sound switch's key.
+ *
+ * @param array $user the signed-in user
+ * @return array|null live, rings, sound
+ */
+function ws_call_frame_look($user)
+{
+    if (!ws_ready() || !ws_calls_live_somewhere() || !ws_calls_ready() || !ws_calls_on()) {
+        return null;
+    }
+
+    $viewer = ws_viewer($user);
+
+    if (empty($viewer['member'])) {
+        return null;
+    }
+
+    // The stamp can outlive the last call until a clean-up takes it away,
+    // and a site that cannot keep it says yes each time: the 5 s look runs
+    // only while a call is really live.
+    $live = (bool) db_value("SELECT id FROM ws_calls WHERE state = 'live' LIMIT 1");
+
+    if (!$live) {
+        return null;
+    }
+
+    return array(
+        'live'  => true,
+        'rings' => (array) ws_call_rings_for($viewer),
+        'sound' => ws_call_sound_key(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php', (int) $viewer['id']),
     );
 }

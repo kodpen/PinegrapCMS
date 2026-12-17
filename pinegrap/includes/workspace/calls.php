@@ -1375,12 +1375,13 @@ function ws_call_channel_people($channel_id)
 
 /**
  * The calls ringing a person now, in any channel of theirs: the part of the
- * channel screen's look (ws_sync) that rings them where a mention would.
- * null while no call is live on the site, so an idle look asks nothing, and
- * while calls are turned off, so a ring shown before the switch goes.
+ * channel screen's look (ws_sync) and of every panel page's look
+ * (ws_call_frame_look()). null while no call is live on the site, so an idle
+ * look asks nothing, and while calls are turned off, so a ring shown before
+ * the switch goes.
  *
  * @param array $viewer
- * @return array[]|null call_id, channel_id, kind, caller_id, caller
+ * @return array[]|null call_id, channel_id, kind, caller_id, caller, title, body
  */
 function ws_call_rings_for($viewer)
 {
@@ -1401,12 +1402,19 @@ function ws_call_rings_for($viewer)
         $live_users = ws_call_live_users(ws_call_members_live($call['id']));
 
         if (ws_call_rings($call, (int) $viewer['id'], $live_users, ws_call_channel_people($call['channel_id']), $now)) {
+            $caller = (string) ws_person_name($call['started_by']);
+            // The card's words, the notification's while it rings
+            // (call_notice.php): one wording on every screen.
+            $words = ws_call_notice_words('ringing', (string) $call['kind'], $caller);
+
             $rings[] = array(
                 'call_id'    => (int) $call['id'],
                 'channel_id' => (int) $call['channel_id'],
                 'kind'       => (string) $call['kind'],
                 'caller_id'  => (int) $call['started_by'],
-                'caller'     => (string) ws_person_name($call['started_by']),
+                'caller'     => $caller,
+                'title'      => $words['title'],
+                'body'       => $words['body'],
             );
         }
     }
@@ -1457,10 +1465,6 @@ function ws_call_js_strings()
     return array(
         'call_voice'      => lang('Voice call'),
         'call_video'      => lang('Video call'),
-        'call_ringing'    => ws_js_template('{var:1} is calling you', 1),
-        'call_ringing_video' => ws_js_template('{var:1} is calling you with video', 1),
-        'call_accept'     => lang('Accept'),
-        'call_decline'    => lang('Decline'),
         'call_calling'    => lang('Calling…'),
         'call_connecting' => lang('Connecting…'),
         'call_mute'       => lang('Mute'),

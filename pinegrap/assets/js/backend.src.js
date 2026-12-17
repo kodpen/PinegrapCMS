@@ -4756,6 +4756,12 @@ function check_unread_notifications(refresh_type) {
                     }
                     // we set callback equal to unreads we need this for check to new notifications is really new one or we seen old one.
                     $unreadsCallback = $unreads;
+
+                    // A Workspace call ringing the person: its card on this
+                    // screen (assets/js/pg_call_ring.js).
+                    if (window.PGCallRing) {
+                        window.PGCallRing.frame(response.calls || null);
+                    }
                 } else {
                     // there is a error from api.php so we log in console user may check. this notification check is not done.
                     console.log(response.message);
