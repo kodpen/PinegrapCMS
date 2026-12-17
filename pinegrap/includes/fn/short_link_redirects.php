@@ -187,13 +187,18 @@ function pg_short_link_answer_posted($value)
  * query string and a fragment go, the path is decoded (left as it was when
  * decoding does not give UTF-8), the site's base path comes off the front,
  * spaces become _, runs of / and of * become one, and no / is kept at either
- * end. Only http:// and https:// make a full address.
+ * end. Only http:// and https:// make a full address. A language prefix the
+ * site serves (/en/old) goes too: router.php cuts it before it looks a name
+ * up, so a name that kept it could never be reached
+ * (pg_short_link_without_language(), as pg_short_link_url_name() reads a
+ * destination).
  *
- * @param mixed  $address
- * @param string $base_path The site's base path (PATH)
+ * @param mixed      $address
+ * @param string     $base_path The site's base path (PATH)
+ * @param array|null $prefixes  prefix => language code; null reads the site's
  * @return string
  */
-function pg_short_link_name_from_address($address, $base_path = null)
+function pg_short_link_name_from_address($address, $base_path = null, $prefixes = null)
 {
     if (!is_scalar($address)) {
         return '';
@@ -232,7 +237,7 @@ function pg_short_link_name_from_address($address, $base_path = null)
         $name = trim((string) substr($name, strlen($base)), '/');
     }
 
-    return $name;
+    return pg_short_link_without_language($name, $prefixes);
 }
 
 /**
