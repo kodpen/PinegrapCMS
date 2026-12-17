@@ -685,6 +685,8 @@ function pg_notification_display($notification, $reader_role = null)
 		'glyph'       => '',
 		'join'        => '',
 		'fold'        => '',
+		// A missed call's Call back address (ws_call_notice_back_url()).
+		'call_back'   => '',
 		// The bell's short title and the channel under it (ws_bell_title());
 		// the push banner keeps the whole sentence in title.
 		'short'       => '',
@@ -849,6 +851,7 @@ function pg_notification_display($notification, $reader_role = null)
 				$display['kind']        = (string) ($described['kind'] ?? '');
 				$display['glyph']       = (string) ($described['icon'] ?? '');
 				$display['join']        = (string) ($described['join'] ?? '');
+				$display['call_back']   = (string) ($described['call_back'] ?? '');
 				$display['fold']        = (string) ($described['fold'] ?? '');
 				$display['short']       = pg_notification_title_name((string) ($described['short'] ?? ''), (string) ($described['who'] ?? ''));
 				$display['place']       = h((string) ($described['place'] ?? ''));

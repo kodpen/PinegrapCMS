@@ -286,7 +286,8 @@ function ws_call_notice_now($row)
  * @param string $actor the caller's name
  * @param string $base  the panel's address
  * @param array  $place ws_inbox_place()
- * @return array title, body, url, icon, who, place, call_state
+ * @return array title, body, url, icon, who, place, call_state, call_kind, call_back
+ *               (the address that calls back once missed, '' else)
  */
 function ws_call_notice_describe($row, $actor, $base, $place)
 {
@@ -302,7 +303,29 @@ function ws_call_notice_describe($row, $actor, $base, $place)
         'who'        => $actor,
         'place'      => $place,
         'call_state' => $now['state'],
+        'call_kind'  => $kind,
+        'call_back'  => ws_call_notice_back_url($now['state'], $kind, (int) $row['channel_id'], $base),
     );
+}
+
+/**
+ * The address of a call line's "Call back": the conversation, opened to
+ * start a call of the same kind (ws_call_address_kind()); only once the
+ * call was missed or declined, '' else. Pure.
+ *
+ * @param string $state      ws_call_notice_state()
+ * @param string $kind       voice | video
+ * @param int    $channel_id
+ * @param string $base       the panel's address
+ * @return string
+ */
+function ws_call_notice_back_url($state, $kind, $channel_id, $base)
+{
+    if (($state !== 'missed') || ((int) $channel_id <= 0)) {
+        return '';
+    }
+
+    return $base . 'workspace.php?channel=' . (int) $channel_id . '&call=' . (((string) $kind === 'video') ? 'video' : 'voice');
 }
 
 /**

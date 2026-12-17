@@ -1708,6 +1708,9 @@ function ws_call_js_strings()
     return array(
         'call_voice'      => lang('Voice call'),
         'call_video'      => lang('Video call'),
+        // Call back on a missed or declined call, Call again for its caller.
+        'call_back'       => lang('Call back'),
+        'call_again'      => lang('Call them again'),
         'call_calling'    => lang('Calling…'),
         'call_connecting' => lang('Connecting…'),
         'call_mute'       => lang('Mute'),
