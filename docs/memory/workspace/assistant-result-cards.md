@@ -18,7 +18,7 @@ description: The video's and the document's cards in a talk (AC7): write_documen
 
 ## What is a document's card?
 - Its title with a document icon, its first lines (`ws_talk_document_lines()`: Markdown marks off, three lines, 220 characters), then "Save as note" (filled), "Send to channel" (quiet), "Open" (ghost, at the right).
-- Open: a window that reads it, drawn from the server's `ws_render_body()` markup (`html`).
+- Open: a window that reads it, drawn from the server's `ws_render_body()` markup in note mode (`html`: headings and rules too).
 - Save as note: a window with "A note is yours alone until you share it.", the title to change and the first lines; its "Save as note" runs `ws_note_save` (note_id 0, the person's own note); the toast "Saved to your notes." links "Open the note".
 - Send to channel: a window with "The channel gets the document as a note.", the channels the person may write in (`ws_library_channels`), the title; its "Send" runs `ws_note_channel_write`, the Workspace's own "Write a note", so a document longer than a message (4,000) arrives whole. "There is no channel you can write in." when none.
 - Neither writes anything before that last button; a refusal shows under the fields and the button can be pressed again. Both actions are the Workspace's, called through api.php with the person's own rights.

@@ -347,7 +347,7 @@ function pg_assistant_panel_words()
         'drawing'       => lang('Drawing the picture…'),
         // A video's and a document's cards and their windows
         // (assistant_talk_results.php).
-        'open'          => lang('Open'),
+        'open'          => lang('Open it'),
         'draw_again_video_text' => lang('Draw the video again in another way.'),
         'save_note'     => lang('Save as note'),
         'doc_title'     => lang('Title'),

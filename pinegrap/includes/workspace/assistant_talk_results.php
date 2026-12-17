@@ -277,7 +277,8 @@ function ws_talk_result_cards($files)
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $render = function ($text) {
-        return function_exists('ws_render_body') ? ws_render_body($text, array()) : nl2br(h($text));
+        // As a note is drawn: its headings and rules too.
+        return function_exists('ws_render_body') ? ws_render_body($text, array(), null, false, null, null, true) : nl2br(h($text));
     };
     $out = array();
 
