@@ -7,6 +7,7 @@ description: The connector form of Claude's directory, opening it and its first 
 - `claude.ai/directory/manage/new/connector`. On a Team plan only an organization Owner: a member's account is sent back to the Submissions list, which tells it to ask an owner (`claude.com/docs/directory/publish`: the Directory permission for members is Enterprise only).
 - Seen on 2026-12-11 with the Owner account of Kodpen, in the Turkish interface: the names below are the pages' English ones, or a translation where the pages have none.
 - Seven steps, not the ten of the page `/connectors/building/submission`: Source, Content, Listing, Test & launch, Data handling, Compliance, Review and submit. Every step opens from the step list with the earlier ones empty. The draft is kept in the browser tab until it is closed.
+- The Claude app's built-in browser lets a session read these pages but not click or type on them (seen 2026-12-17): a person fills the form in.
 - No step takes a test account or a password. The steps after Source: `claude-connector-form-steps.md`.
 
 ## What does Source ask?

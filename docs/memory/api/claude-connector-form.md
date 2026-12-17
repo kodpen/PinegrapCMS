@@ -11,7 +11,7 @@ description: The directory's MCP connector submission: the URL pattern for per-c
 ## Is "URL pattern" offered to Kodpen? (form seen 2026-12-11)
 - It can be chosen and filled in, under a note. Once chosen the form says (read in the Turkish interface): every listing may submit several URLs or a URL pattern, but for technical reasons these connection modes are at present supported for partner servers only, and submitting one makes review and approval take longer.
 - So the form takes a pattern from Kodpen and does not say what becomes of it for a server that is no partner's. The pages' example is still the vendor's own subdomain; none says whether a pattern may take any customer domain.
-- Open, the architect's: submit with the pattern under that note, or ask `mcp-review@anthropic.com` first (plan `claude-site-skills`, step KS5).
+- Owner (2026-12-17): the form is submitted with the pattern under that note, without waiting for an answer by mail (`workflow/decisions-made-product-247.md`).
 - The form's fields: `claude-connector-form-source.md` and `claude-connector-form-steps.md`. The answers proposed to the owner: `claude-connector-form-answers.md`; what is open: `claude-connector-form-open.md`.
 
 ## What do reviewers reject? (`/connectors/building/review-criteria`)
