@@ -437,6 +437,7 @@
             };
 
             console.warn('Background effect given up: no frame from the ' + info.place + '.', info);
+            settle.reject(new Error('no frame from the ' + info.place));
             stop();
 
             if (info.started) {

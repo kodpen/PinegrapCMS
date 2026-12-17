@@ -117,6 +117,7 @@
     "Background color": "Arka plan rengi",
     "Background colour button": "Arka plan rengi düğmesi",
     "Background effects": "Arka plan efektleri",
+    "Background effects are not available here, so your camera is off. Turn it on to send it without an effect.": "Arka plan efektleri burada kullanılamıyor, bu yüzden kameranız kapalı. Efektsiz göndermek için kamerayı açın.",
     "Background layers": "Arka plan katmanları",
     "Background layers, {var}": "Arka plan katmanları, {var}",
     "Background, Borders and Spacing": "Arka Plan, Kenarlıklar ve Boşluklar",

@@ -1081,6 +1081,13 @@
             stream.getAudioTracks().forEach(function (track) { track.enabled = !chosen.muted; });
             stream.getVideoTracks().forEach(function (track) { track.enabled = !chosen.cameraOff; });
 
+            // The background effect of the last call, started before any
+            // connection: the camera's own picture is held until the
+            // effect draws, and is never sent where the effect cannot run.
+            if (chosen.background && (mine.kind === 'video') && !mine.voiceOnly) {
+                backgroundStart(mine, chosen.background);
+            }
+
             var ask = { channel_id: channelId, call_id: callId };
 
             if (again) {
@@ -1110,13 +1117,8 @@
                 mute(true);
             }
 
-            if ((chosen.cameraOff || mine.voiceOnly) && (mine.kind === 'video')) {
+            if ((chosen.cameraOff || mine.voiceOnly || mine.effectDown) && (mine.kind === 'video')) {
                 camera(true);
-            }
-
-            // The background effect of the last call, where it can run here.
-            if (chosen.background && (mine.kind === 'video') && !mine.voiceOnly) {
-                backgroundSet(mine, chosen.background, true);
             }
 
             wakeHold(mine);
@@ -2108,6 +2110,17 @@
         } else if (mine.kind === 'video') {
             mine.cameraButton = makeButton('pg-icon-button', '', 'bi-camera-video', t('call_camera_off'));
             mine.cameraButton.addEventListener('click', function () {
+                // Turned on after the effect was given up: the effect
+                // starts again and the camera follows its first frame.
+                if (mine.cameraOff && mine.effectDown) {
+                    mine.cameraButton.disabled = true;
+                    backgroundSet(mine, mine.background, true).then(function () {
+                        mine.cameraButton.disabled = false;
+                    });
+                    choicesSave({ cameraOff: false });
+                    return;
+                }
+
                 camera(!mine.cameraOff);
                 choicesSave({ cameraOff: mine.cameraOff });
             });
@@ -2703,7 +2716,8 @@
                     return;
                 }
 
-                var track = (one[0] === 'audio') ? mine.stream.getAudioTracks()[0] : mine.stream.getVideoTracks()[0];
+                // With an effect on, the camera in use is the one behind it.
+                var track = (one[0] === 'audio') ? mine.stream.getAudioTracks()[0] : (mine.rawVideo || mine.stream.getVideoTracks()[0]);
                 var using = (track && track.getSettings) ? (track.getSettings().deviceId || '') : '';
 
                 if (one[0] === 'speaker') {
@@ -2761,10 +2775,19 @@
             var button = makeButton('pg-button pg-button-quiet pg-button-sm' + (on ? ' is-active' : ''), t(one[2]), one[1]);
 
             button.setAttribute('aria-pressed', on ? 'true' : 'false');
+
+            // Busy while its effect loads, until the first frame.
+            if (on && mine.effect && !mine.effectShown) {
+                button.disabled = true;
+                button.setAttribute('aria-busy', 'true');
+            }
             button.addEventListener('click', function () {
                 var mode = (mine.background === one[0]) ? '' : one[0];
 
+                // Busy while the effect loads; the panel is drawn again on
+                // every path.
                 button.disabled = true;
+                button.setAttribute('aria-busy', 'true');
                 backgroundSet(mine, mode, false).then(function () {
                     if (call === mine) {
                         h().clear(panel);
@@ -2809,43 +2832,151 @@
         }
     }
 
-    // Switches the background effect ('' for none) and remembers it. A
-    // remembered effect that cannot run here is left off without a word.
-    function backgroundSet(mine, mode, quiet) {
+    // The remembered effect at the call's start: where it is not offered
+    // here the call starts with the camera off and says why.
+    function backgroundStart(mine, mode) {
+        var effects = window.PGWsCallBackground;
+        var raw = mine.stream.getVideoTracks()[0];
+
+        if (!raw) {
+            return;
+        }
+
+        if (!effects || !effects.offer(effects.can(raw, hooks.background))[mode]) {
+            mine.effectDown = true;
+            raw.enabled = false;
+            h().toast(t('call_background_unavailable'), 'warning');
+            return;
+        }
+
+        backgroundSet(mine, mode, true);
+    }
+
+    // The effect was given up (key: the toast saying why): the camera is
+    // turned off as its button does, the effect stays chosen so that
+    // turning the camera on starts it again, and nothing is remembered.
+    function backgroundGiveUp(mine, effect, key) {
+        if (effect) {
+            effect.stop();
+        }
+
+        if ((call !== mine) || (mine.effect !== effect)) {
+            return;
+        }
+
+        mine.effect = null;
+        mine.effectDown = true;
+
+        if (!mine.cameraOff) {
+            if (mine.selfTile) {
+                camera(true);
+            } else {
+                // Before the window is drawn: turned off once it is.
+                mine.stream.getVideoTracks().forEach(function (track) { track.enabled = false; });
+            }
+        }
+
+        if (mine.rawVideo) {
+            mine.rawVideo.enabled = false;
+        }
+
+        h().toast(t(key), 'warning');
+    }
+
+    // Switches the background effect ('' for none); keep: the remembered
+    // choice is left as it is. The switch is made at once, so switches run
+    // one after another and the effect before is always stopped. While an
+    // effect is chosen its own track is sent, without a frame until the
+    // effect draws: the camera's own picture never goes out. Resolves true
+    // once the chosen picture shows.
+    function backgroundSet(mine, mode, keep) {
         var effects = window.PGWsCallBackground;
         var raw = mine.rawVideo || mine.stream.getVideoTracks()[0];
         var before = mine.effect;
+        var wasDown = !!mine.effectDown;
 
-        if (!effects || !raw) {
-            return Promise.resolve();
+        if ((call !== mine) || !raw) {
+            return Promise.resolve(false);
         }
 
-        return (mode ? effects.apply(raw, mode, hooks.background) : Promise.resolve(null)).then(function (effect) {
-            if (call !== mine) {
-                if (effect && (effect.track !== raw)) {
-                    effect.stop();
-                }
+        if (!keep) {
+            choicesSave({ background: mode });
+        }
 
-                return;
-            }
+        mine.effectDown = false;
 
-            videoSwap(mine, effect ? effect.track : raw);
+        if (!mode) {
+            videoSwap(mine, raw);
 
             if (before) {
                 before.stop();
             }
 
-            mine.effect = effect;
-            mine.rawVideo = effect ? raw : null;
-            mine.background = effect ? mode : '';
+            mine.effect = null;
+            mine.rawVideo = null;
+            mine.background = '';
 
-            if (!quiet) {
-                choicesSave({ background: mine.background });
+            // Given up before: the camera's own picture is sent now.
+            if (wasDown && mine.cameraOff && mine.selfTile) {
+                camera(false);
             }
+
+            return Promise.resolve(true);
+        }
+
+        var offered = !!effects && effects.offer(effects.can(raw, hooks.background))[mode];
+        var effect = offered ? effects.start(raw, mode, hooks.background, function () {
+            backgroundGiveUp(mine, effect, 'call_background_stopped');
+        }) : null;
+
+        mine.background = mode;
+        mine.rawVideo = raw;
+
+        if (!effect || !effect.track) {
+            mine.effect = before;
+            backgroundGiveUp(mine, before, 'call_background_failed');
+            return Promise.resolve(false);
+        }
+
+        mine.effect = effect;
+        mine.effectShown = false;
+        // The camera behind the effect runs after a give-up too, so the
+        // effect can draw; the sent track follows the camera button.
+        raw.enabled = wasDown || !mine.cameraOff;
+        videoSwap(mine, effect.track);
+
+        if (before) {
+            before.stop();
+        }
+
+        // The camera's own blur: held dark until the camera says it blurs.
+        if (effect.track === raw) {
+            raw.enabled = false;
+        }
+
+        return effect.ready.then(function () {
+            if ((call !== mine) || (mine.effect !== effect)) {
+                return false;
+            }
+
+            mine.effectShown = true;
+
+            if (effect.track === raw) {
+                raw.enabled = !mine.cameraOff;
+            }
+
+            if (wasDown && mine.cameraOff && mine.selfTile) {
+                camera(false);
+            }
+
+            return true;
         }, function () {
-            if (!quiet && (call === mine)) {
-                h().toast(t('call_background_failed'), 'warning');
+            // Stopped by a later switch or the hang-up: nothing to say.
+            if ((call === mine) && (mine.effect === effect)) {
+                backgroundGiveUp(mine, effect, 'call_background_failed');
             }
+
+            return false;
         });
     }
 
@@ -2871,20 +3002,29 @@
             }
 
             var old = (kind === 'audio') ? mine.stream.getAudioTracks()[0] : mine.stream.getVideoTracks()[0];
-            var effectMode = '';
 
-            // A background effect is stopped with the old camera and
-            // started again on the new one.
-            if ((kind === 'video') && mine.effect) {
-                effectMode = mine.background;
-                mine.effect.stop();
-
-                if (mine.rawVideo && (mine.rawVideo !== old)) {
-                    mine.rawVideo.stop();
+            // With an effect chosen the new camera goes behind it: the
+            // effect is started again on it, and the connections keep the
+            // effect's track, so the camera's own picture is not sent.
+            if ((kind === 'video') && mine.background && mine.rawVideo) {
+                if (mine.effect) {
+                    mine.effect.stop();
+                    mine.effect = null;
                 }
 
-                mine.effect = null;
-                mine.rawVideo = null;
+                mine.rawVideo.stop();
+                mine.rawVideo = fresh;
+                fresh.enabled = !mine.cameraOff;
+
+                if (!fallback) {
+                    choicesSave({ video: deviceId });
+                }
+
+                if (!mine.effectDown) {
+                    backgroundSet(mine, mine.background, true);
+                }
+
+                return;
             }
 
             fresh.enabled = (kind === 'audio') ? !mine.muted : !mine.cameraOff;
@@ -2911,10 +3051,6 @@
                 mine.micLostUntil = Date.now() + MIC_LOST_HOLD;
             } else {
                 choicesSave(kind === 'audio' ? { audio: deviceId } : { video: deviceId });
-            }
-
-            if (effectMode) {
-                backgroundSet(mine, effectMode, true);
             }
 
             // The speaking mark hears the new microphone.
