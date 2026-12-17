@@ -1025,6 +1025,15 @@ function pg_cloud_picker_store($user, $request)
 
     $fetched = pg_cloud_picker_fetch($provider, $choice, pg_cloud_picker_connection($provider, (int) $user['id']), $upload_limits['file_max']);
 
+    // A download can take minutes, in which the folder can be deleted or
+    // moved to the Recycle Bin: a file stored then would sit in no listed
+    // folder.
+    if ($fetched['ok'] && !pg_upload_folder_open($folder)) {
+        pg_cloud_picker_remove_temp($fetched['path']);
+
+        $fetched = array('ok' => false, 'message' => lang('The folder was deleted or moved to the Recycle Bin while the file was downloading.'), 'path' => '', 'name' => $fetched['name'], 'size' => 0);
+    }
+
     $stored = $fetched['ok']
         ? pg_file_store_upload($fetched['path'], $fetched['name'], $fetched['size'], array(
             'folder'         => $folder,

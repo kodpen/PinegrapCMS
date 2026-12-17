@@ -5056,6 +5056,7 @@
     "The folder tree": "Klasör ağacı",
     "The folder tree and the preview panel are switched on and off in this menu, and so are the views across everything -- which is how a phone reaches them. So is Watch the tour, if you would like to see this again.": "Klasör ağacı ile önizleme paneli bu menüden açılıp kapanır; her şeyi listeleyen görünümler de burada — telefonda onlara buradan ulaşılır. Turu İzle de burada, bunu yeniden görmek isterseniz.",
     "The folder was created successfully.": "Klasör başarıyla oluşturuldu.",
+    "The folder was deleted or moved to the Recycle Bin while the file was downloading.": "Dosya indirilirken klasör silindi ya da Geri Dönüşüm Kutusu'na taşındı.",
     "The folder was deleted successfully.": "Klasör başarıyla silindi.",
     "The folder was edited successfully.": "Klasör başarıyla düzenlendi.",
     "The folder was left alone on {var:1} of them, because a draft leaves the Drafts folder only when it is published in the Page Design Studio.": "{var:1} tanesinde klasör değiştirilmedi, çünkü taslak Taslaklar klasöründen yalnızca Sayfa Tasarım Stüdyosu'nda yayımlanınca çıkar.",
