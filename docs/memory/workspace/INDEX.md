@@ -75,6 +75,7 @@
 - agent-report-hunt.md: Bug hunt of the Workspace application agent's report about itself (includes/workspace/agent_report.php, #13681): the two faults fixed and what read clean
 - agent-report.md: An agent's report of model, plan usage, context, project and branch (POST /workspace/agent-report, #9322, #10810): what refuses it, the stored object, the card line and its age [decision: decisions-made-schema-17.md, decisions-made-workspace-22.md, decisions-made-workspace-32.md]
 - agent-request-closed-by-site.md: When the site closes an app agent's request itself: unclaimed for a day (cancelled), claimed and silent for a day (failed) [decision: here]
+- agent-request-door-hunt.md: Bug hunt of the app agent's request door (agent-requests routes, instructions, queue): three faults fixed and what read clean
 - agent-requests-kept-version.md: No agent request, claim, answer, emoji or eye on a message of an earlier version of a cleared conversation; the clear cancels the open requests it freezes (#9593, bug #9588)
 - agent-risk-tiers.md: Agent risk tiers (agent_tiers.php, A7): the tier of a change, when an application agent's proposal is applied at once, the undo journal in ws_ai_changes (step 11.0.174), who may undo and when [decision: decisions-made-product-130.md, decisions-made-workspace-63.md]
 - agent-role.md: An agent's role from a fixed list (ws_agents.role, step 11.0.195, #9302): the list in code, an unknown key as no role, form, Agents card, member list, API; report columns for AP2 [decision: decisions-made-workspace-22.md]
@@ -224,6 +225,7 @@
 - channel-templates-hunt.md: Bug hunt of channel templates (2026-12-15): a channel saved as a template splits each task's checklist out of its description with the renderer's code-fence rule
 - channel-tie-lines.md: The lines a channel gets when a mailbox, a table, a GitHub repository or a flow's home is tied to it or taken away, a mailbox room's reader lines, and a guest's link running out (CEL5) [decision: here]
 - channel-tools-list.md: The one list of what an agent makes in a channel (ws_channel_tools()): routes, guide, assistant twins, Claude's lines; Claude's canvas, live page, agent question and voice held to its request
+- channel-typing-line.md: The typing line above the writing box of a channel, a discussion and a direct message (CHC3): the mark sent with ws_sync, the data/temp/ws_typing_<channel> stamp, its 8 s life, who gets none
 - claude-code-channel-check.md: Claude Code channels tried on 2026-10-28 (Claude Code 2.1.309): a stdio MCP server with the claude/channel capability pushes into a running CLI session; start flag, handshake, what is open
 - claude-code-channel-plugin.md: The Claude Code channel plugin for the Workspace (kodpen/pinegrap-claude-channel, 0.1.0, 2026-12-11): what it does, its tools, what was tried on a site and what was not, the directory
 - claude-draft-decide-once.md: A task Claude or Pinegrap AI proposes in a channel (ws_ai_drafts) is decided once: conditional claim checked by affected rows; a claim left with no task opens again after 10 minutes, never twice
