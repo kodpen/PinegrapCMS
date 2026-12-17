@@ -101,7 +101,9 @@
   box-sizing: border-box;
 }
 
-.pgie button {
+/* The Assistant tab's talk keeps the panel's own button colours
+   (pg_image_editor_assistant.js). */
+.pgie button:where(:not(.pgie-assist button)) {
   font: inherit;
   color: inherit;
 }
@@ -6470,4 +6472,100 @@ button.pgie-sndfile:hover {
 
 .pgie-phfold.on .pgie-ic:last-child {
   transform: rotate(90deg);
+}
+
+
+/* -- The Assistant tab (pg_image_editor_assistant.js) -- */
+
+/* The tab holder at the panel's top: the look's segment at the panel's
+   full width, More and (on a small screen) the sheet's close beside it. */
+.pgie-tabrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 12px 0 16px;
+}
+
+.pgie-tabrow .pgie-tabs {
+  flex: 1;
+  margin: 0;
+}
+
+.pgie-tabrow .pg-assistant-more:empty,
+.pgie-tabrow .pg-assistant-more[hidden],
+.pgie-panel:not(.pgie-assist-on) .pgie-tabrow .pgie-sheet-close {
+  display: none;
+}
+
+/* The talk takes the panel's height; it scrolls itself. */
+.pgie-panel.pgie-assist-on {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pgie-assist {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: 8px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* The writing box marks its focus with its own ring. */
+.pgie .pgie-assist textarea:focus-visible {
+  outline: none;
+}
+
+.pgie-assist[aria-busy="true"] {
+  cursor: progress;
+}
+
+.pgie-assist .pg-assistant-talk {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Above the writing box: the scope's segment and its target line. */
+.pgie-ascope {
+  flex: none;
+  padding: 6px 16px 0;
+}
+
+.pgie-ascope[hidden] {
+  display: none;
+}
+
+.pgie-ascope .pgie-seg {
+  margin-bottom: 4px;
+}
+
+.pgie-ascope .pgie-seg button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pgie-atarget {
+  margin: 0;
+  overflow: hidden;
+  color: var(--pgie-muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pgie-anote {
+  padding: 12px 0;
+}
+
+/* On a phone held upright the sheet gives the talk more room than a
+   tool's fields take. */
+@media (max-width: 599.98px) {
+  .pgie-panel.pgie-assist-on {
+    max-height: 70%;
+  }
 }

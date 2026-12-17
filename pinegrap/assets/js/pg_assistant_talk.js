@@ -50,7 +50,11 @@
  * .pg-assistant-talk and .pg-assistant-foot (and .pg-assistant-more in its
  * head). opts: id (the field's id prefix), screen (the panel screen's
  * file), view (a list's line), source (its source), place ("workspace"
- * where no screen is behind the talk). mount() returns {focus, pause, resume}: a paused
+ * or "canvas" where no panel screen is behind the talk), placeId (the
+ * record of the place's own kind, or a function answering it: the canvas's
+ * file), extra (a function answering more fields for the line: the
+ * canvas's outline), here (the place whose lines do not fold). mount()
+ * returns {focus, pause, resume}: a paused
  * talk stops reading; resumed, it reads what came meanwhile.
  *
  * @author      Erdal Güral (Kodpen)
@@ -1606,9 +1610,23 @@
             }
 
             // A holder with no screen behind it names its own place (the
-            // Workspace's talk: "workspace").
+            // Workspace's talk: "workspace"), and the record of its own
+            // kind that place names (the canvas's saved file).
             if (opts.place) {
                 request.place = opts.place;
+
+                var placeId = (typeof opts.placeId === "function") ? opts.placeId() : (opts.placeId || 0);
+                if (placeId > 0) {
+                    request.place_id = placeId;
+                }
+            }
+
+            // What the holder sends beside the line (the canvas's outline).
+            if (typeof opts.extra === "function") {
+                var extra = opts.extra() || {};
+                Object.keys(extra).forEach(function (key) {
+                    request[key] = extra[key];
+                });
             }
 
             // The record the about line names goes as the line's place; a

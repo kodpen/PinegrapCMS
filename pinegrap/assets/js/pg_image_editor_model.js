@@ -15611,6 +15611,72 @@
 
     var OPENVERSE = { openverseListUrl: openverseListUrl, openverseRecord: openverseRecord, openverseList: openverseList, openverseLayer: openverseLayer, openverseCredit: openverseCredit };
 
+    // ---- the Assistant tab (pg_image_editor_assistant.js) ----
+
+    // The most layers an outline names and the characters of a layer's
+    // text (the server checks the same, assistant_talk_canvas.php).
+    var ASSIST_LAYERS = 200;
+    var ASSIST_TEXT = 200;
+
+    // The scope a request goes with: Selection only while something is
+    // chosen and the person picked it, else the whole canvas.
+    function assistScope(picked, sel) {
+        return ((picked === 'selection') && sel && sel.length) ? 'selection' : 'canvas';
+    }
+
+    function assistWords(text, max) {
+        text = (typeof text === 'string') ? text.replace(/\s+/g, ' ').trim() : '';
+
+        return (text.length > max) ? text.slice(0, max) : text;
+    }
+
+    // What a request is told of the open canvas, built from the document:
+    // its name and size, its scenes, and the layers in scope, bottom first
+    // (id, kind, name, box, text cut to ASSIST_TEXT, fill), at most
+    // ASSIST_LAYERS with the count of the rest. Never a picture's bytes.
+    // opts: name, scope, sel, size ({w, h}, else the document's),
+    // layerName(l).
+    function assistOutline(doc, opts) {
+        var scope = assistScope(opts.scope, opts.sel), sel = opts.sel || [], size = opts.size || docSize(doc);
+        var layers = (doc.layers || []).filter(function (l) {
+            return (scope === 'canvas') || (sel.indexOf(l.id) >= 0);
+        });
+        var scenes = (doc.scenes && (doc.scenes.length > 1)) ? doc.scenes : [];
+        var open = scenes.filter(function (s) { return s.id === doc.scene; })[0];
+
+        return {
+            name: assistWords(opts.name, 120),
+            size: { w: Math.max(1, Math.round(size.w)), h: Math.max(1, Math.round(size.h)) },
+            scenes: scenes.map(function (s, i) { return assistWords(s.name, 80) || String(i + 1); }),
+            scene: open ? assistWords(open.name, 80) : '',
+            scope: scope,
+            chosen: (scope === 'selection') ? layers.length : 0,
+            layers: layers.slice(0, ASSIST_LAYERS).map(function (l) {
+                var b = bounds([l]) || { x: l.x || 0, y: l.y || 0, w: l.w || 0, h: l.h || 0 };
+                var fill = ((typeof l.fill === 'string') && (l.fill !== 'none') && l.fill) ? l.fill : ((typeof l.color === 'string') ? l.color : '');
+
+                return {
+                    id: String(l.id), kind: String(l.type || 'layer'), name: assistWords(opts.layerName ? opts.layerName(l) : (l.name || ''), 80),
+                    box: [Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)], text: assistWords(l.text, ASSIST_TEXT), fill: fill
+                };
+            }),
+            left_out: Math.max(0, layers.length - ASSIST_LAYERS)
+        };
+    }
+
+    // Whether an operation of the assistant may run in the scope the
+    // request went with: with Selection, an operation on a layer outside it
+    // is refused, with its reason; a new layer is no layer outside it.
+    function assistAllowed(request, op) {
+        if (!op || !op.layer || (request.scope !== 'selection') || ((request.sel || []).indexOf(op.layer) >= 0)) {
+            return { ok: true, reason: '' };
+        }
+
+        return { ok: false, reason: 'outside' };
+    }
+
+    var ASSIST = { ASSIST_LAYERS: ASSIST_LAYERS, ASSIST_TEXT: ASSIST_TEXT, assistScope: assistScope, assistOutline: assistOutline, assistAllowed: assistAllowed };
+
     var api = {
         mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp,
         flipRot: flipRot, coverScale: coverScale, fitZoom: fitZoom, centred: centred, fitView: fitView, zoomAt: zoomAt,
@@ -15628,7 +15694,7 @@
 
     // A name taken twice would hide a function: the model refuses to load,
     // so the tests stop it.
-    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE].forEach(function (part) {
+    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST].forEach(function (part) {
         Object.keys(part).forEach(function (name) {
             if (api.hasOwnProperty(name)) {
                 throw new Error('PgImageEditorModel: ' + name + ' is named twice');
