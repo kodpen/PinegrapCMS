@@ -621,6 +621,9 @@ function pg_user_delete($user_id)
     pg_comment_likes_forget_user($user_id);
     pg_stock_notify_forget_user($user_id);
 
+    // Nor is it named any longer on a Data table's site access.
+    pg_data_site_forget_user($user_id);
+
     // Open store credit is voided with its note and audit line while the
     // account still exists: afterwards no screen could void it, and a
     // customer's card cannot be deleted from the gift card screen.

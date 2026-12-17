@@ -1054,6 +1054,8 @@ function pg_privacy_erase_tables()
         // The comments the person liked count one like fewer
         // (_pg_privacy_erase_apply_comment_likes()).
         'comment_likes'                => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        // The person is no longer named on a Data table's site access.
+        'ws_wtable_site_people'        => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         'stock_notify'                 => array('find' => array('user_id' => 'user_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         // The person's order rhythm, by the Customers Report's key of their
         // addresses or by their contact; the next nightly pass works it out
@@ -1306,6 +1308,7 @@ function pg_privacy_erase_labels()
         'watchers'                     => lang('Watched items'),
         'wishlist_items'               => lang('Favourites'),
         'comment_likes'                => lang('Comment likes'),
+        'ws_wtable_site_people'        => lang('Named on a data table\'s site access'),
         'stock_notify'                 => lang('Back-in-stock requests'),
         'customer_rhythm'              => lang('Order rhythm'),
         'bookings'                     => lang('Appointment bookings'),

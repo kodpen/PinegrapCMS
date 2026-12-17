@@ -1,0 +1,27 @@
+---
+name: data-site-access
+description: A Data table's site access (11.0.331): the five ws_wtables columns, ws_wtable_site_people, pg_data_site_may() and the row scope, the rules' check, what goes with an account or a table
+module: data_site
+---
+
+## What is stored?
+- Owner (2026-12-17): `workflow/decisions-made-schema-75.md`. Step 11.0.331 `upgrade_2026_11_0_ws_wtable_site_access()`.
+- `ws_wtables`: `site_view`, `site_add`, `site_update`, `site_delete` (`TINYINT UNSIGNED`, default 0: 0 nobody, 1 named people, 2 every signed-in member, 3 everyone) and `site_rules` (`MEDIUMTEXT NULL`, JSON).
+- `ws_wtable_site_people` (`table_id`, `action` 1 view 2 add 3 update 4 delete, `user_id`; that primary key, `idx_user`): at most 200 people an action (`PG_DATA_SITE_PEOPLE_MAX`).
+- Every table starts closed: the four levels 0, rules NULL. `pg_data_site_ready()` tells whether the step ran.
+
+## Who may what?
+- `pg_data_site_may($table, $action, $user_id, $people)` in `includes/fn/data_site.php`, pure: 1 the user is among the action's people; 2 any `$user_id > 0`; 3 yes. `pg_data_site_level()` reads 3 on update or delete, or a value out of range, as 0.
+- `pg_data_site_row_scope()`: 'all' for view, add and named people on update and delete; 'own' for a member at level 2 on update and delete; '' when not allowed. `pg_data_site_row_reached()` checks a row: 'own' needs `created_by` equal to the member's id (a signed-out visitor's row is nobody's own).
+- Before a save: `pg_data_site_levels_check()` (3 refused on update and delete), `pg_data_site_people_check()`.
+
+## What do the rules hold?
+- `pg_data_site_rules_read()` gives every key, nothing open where the text is empty or broken: `columns` (ids the site reads), `write` (ids it writes), `fixed` (id => a constant, `now` on a date, `elapsed` on a number), `checks` (id => `min`, `max`, `max_length`, `pattern`, `one_of`), `limits` (`rows_per_member`, `adds_per_day`, `rows` up to 5000; 0 no limit), `captcha`, `events` (`flows`, `webhooks`, `notifications`; all off).
+- `pg_data_site_rules_check($rules, $columns)` lists what is wrong (`'rules'`, `'limits'`, `'write:12'`…). Read: text, number, money, date, status, checkbox, list, formula; written: the same but formula. A fixed column is not also written; checks only on written columns; a pattern is a body without delimiters, matched as UTF-8.
+
+## What goes with an account or a table?
+- `pg_user_delete()` and the privacy erasure (`ws_wtable_site_people` in `pg_privacy_erase_tables()`) remove the person's rows; the inventory lists the table.
+- `ws_wtable_delete_final()` removes a table's rows; a table in the bin keeps them.
+- No baseline rebuild: a new site reruns the open version's steps (`platform/install-baseline-build.md`).
+
+Related: docs/memory/plans/data-on-site-access.md, docs/memory/workspace/workflow-tables.md

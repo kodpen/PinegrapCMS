@@ -317,6 +317,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_flow_variables();       // 11.0.328
 	upgrade_2026_11_0_volunteer_doc_seen_drop(); // 11.0.329
 	upgrade_2026_11_0_comment_likes();           // 11.0.330
+	upgrade_2026_11_0_ws_wtable_site_access(); // 11.0.331
 
 }
 
@@ -11098,5 +11099,46 @@ function upgrade_2026_11_0_comment_likes() {
 	}
 
 	install_note('Comments: signed-in members can like comments where a comments widget turns likes on. Existing comments start with no likes.');
+
+}
+
+// 11.0.331 - A Data table's site access (includes/fn/data_site.php): one
+// level per action in site_view, site_add, site_update and site_delete (0
+// nobody, 1 named people, 2 every signed-in member, 3 everyone, the last for
+// view and add only) and the rules as JSON in site_rules, read in PHP.
+// ws_wtable_site_people holds the people chosen by name, one row a table,
+// action (1 view, 2 add, 3 update, 4 delete) and account; idx_user finds an
+// account's rows when it is deleted. Every table starts closed: the four
+// levels 0, the rules NULL, and no data is moved. ws_wtables is one row a
+// table, so a copy where the server cannot add in place is short.
+function upgrade_2026_11_0_ws_wtable_site_access() {
+
+	$columns = array(
+		'site_view'    => "TINYINT UNSIGNED NOT NULL DEFAULT 0",
+		'site_add'     => "TINYINT UNSIGNED NOT NULL DEFAULT 0",
+		'site_update'  => "TINYINT UNSIGNED NOT NULL DEFAULT 0",
+		'site_delete'  => "TINYINT UNSIGNED NOT NULL DEFAULT 0",
+		'site_rules'   => "MEDIUMTEXT NULL",
+	);
+
+	if (!install_add_columns_instant('ws_wtables', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			install_add_column('ws_wtables', $column, $definition);
+
+		}
+
+	}
+
+	install_create_table('ws_wtable_site_people', "CREATE TABLE ws_wtable_site_people (
+		table_id INT UNSIGNED NOT NULL,
+		action   TINYINT UNSIGNED NOT NULL,
+		user_id  INT UNSIGNED NOT NULL,
+		PRIMARY KEY (table_id, action, user_id),
+		KEY idx_user (user_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note('Data tables: each table can be opened to the site for viewing, adding, updating and deleting rows. Every table starts closed to the site.');
 
 }

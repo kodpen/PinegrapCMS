@@ -9084,6 +9084,7 @@ function get_tables() {
 		'ws_wtable_columns',
 		'ws_wtable_rows',
 		'ws_wtable_shares',
+		'ws_wtable_site_people',
 		'ws_wtable_row_bin',
 		'ws_canvas_tables',
 		'ws_canvas_consents',
