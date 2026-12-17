@@ -38,7 +38,16 @@ function test_merchant_push_item()
 	pg_assert_same('in_stock', pg_merchant_push_item($product, null, 'TRY')['availability'], 'an untracked product is in stock');
 
 	$product['out_of_stock'] = '1';
+	$product['backorder'] = '0';
 	pg_assert_same('out_of_stock', pg_merchant_push_item($product, null, 'TRY')['availability'], 'flagged out of stock');
+
+	// The flag is set at zero stock whether or not back orders are taken; a
+	// product that keeps selling (back order, pre-order) stays offered.
+	$product['inventory'] = '1';
+	$product['inventory_quantity'] = '0';
+	$product['backorder'] = '1';
+	pg_assert_same('backorder', pg_merchant_push_item($product, null, 'TRY')['availability'], 'flagged at zero stock but taking back orders');
+	pg_assert_same('IN_STOCK', pg_merchant_push_input(pg_merchant_push_item($product, null, 'TRY'), 'tr', 'TR', false, true)['productAttributes']['availability']);
 
 	$product['out_of_stock'] = '0';
 	$product['enabled'] = '0';

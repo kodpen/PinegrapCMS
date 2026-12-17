@@ -35,8 +35,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // The item one product is pushed as, with the values the Google feed writes
 // for it (pg_product_feed_item()): the stored price, the offer price only when
-// it undercuts it, the feed's availability. A product switched off or flagged
-// out of stock is offered as out of stock until the next fetch drops it.
+// it undercuts it, the feed's availability. A product switched off is offered
+// as out of stock until the next fetch drops it, and so is one flagged out of
+// stock unless it takes back orders: the flag is set at zero stock either
+// way, and a back order or pre-order keeps selling, as the feed offers it.
 // $market is the market the feeds are priced in (pg_product_feed_market(),
 // null for the base currency) and $fixed the product's fixed price there:
 // the price is moved into the market as the feed moves it, in its currency.
@@ -54,7 +56,7 @@ function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, 
 
     $availability = pg_product_feed_availability($product);
 
-    if (empty($product['enabled']) || !empty($product['out_of_stock'])) {
+    if (empty($product['enabled']) || (!empty($product['out_of_stock']) && empty($product['backorder']))) {
         $availability = 'out_of_stock';
     }
 
