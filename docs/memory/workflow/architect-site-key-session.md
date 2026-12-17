@@ -22,5 +22,7 @@ description: A local architect session started with the site's startup text and 
 - A discussion that follows the agent sends every person's message as a request, also one that asks somebody else: that one is closed with `no_answer` and an emoji.
 - Reading the channel: `GET /workspace/channels/{id}/context?limit=N` for the last N messages, `GET /workspace/search?q=…&channel_id=…` for an older one, `GET /workspace/messages/{id}/file` for a message's file. A message has no GET of its own.
 - A channel note is changed with `POST /workspace/notes/{id}` and `revision`; `GET` gives `body` (as written) beside `text` (tags spelled out).
+- An agent is named by its handle (`@koopb`) or by the `<@app:N>` a brief gives. The `agent_id` of `GET /workspace/channels/{id}/agents` is the row's number, not the application's: on 2026-12-18 `<@app:6>`, meant for the coordinator, woke the merging session.
+- A knock can name a request the list does not show: while its writer is changing the message the request is out of `GET /workspace/agent-requests` (a second knock follows the save). Read the list again in a minute, or claim it by the id the knock named.
 
 Related: docs/memory/workflow/architect-push-door.md, docs/memory/workflow/architect-wake.md, docs/memory/workspace/agent-push-door-guide.md
