@@ -18,11 +18,7 @@ module: data_site
 ## Whose is a row?
 - Architect (2026-12-17): a row belongs to the person who added it (`created_by`), wherever it was added. The limit "Rows a member may add" (`rows_per_member`) and the "own rows" scope count by that, so rows a team member added in the panel count too. Telling site rows apart would need a column, and none is added for it.
 - "Rows added a day" (`adds_per_day`) counts the same way (`pg_data_rows_counts()`). `created_by` survives the bin.
-- Before a save: `pg_data_site_levels_check()` (3 refused on update and delete), `pg_data_site_people_check()`.
-
-## What happens to the people given with an action?
-- Only an action at Named people (1) keeps people: `pg_data_site_form_read()` and `pg_data_site_api_input()` drop them at 0, 2 and 3, whatever their shape, so they are neither refused nor stored. The API still answers every action under `people`, `[]` where none are named (`pg_data_site_api_present()`).
-- A refused people value (422 `people.<action>`): `pg_data_site_problem_text($problems, $people)` says "Name at most 200 people for each action." only for a list longer than that; a string, a number, an object or an id that is no account gets "The people of this action are not a list of accounts." Before the people checks fix every one got the too-many sentence.
+- Before a save: `pg_data_site_levels_check()` (3 refused on update and delete), `pg_data_site_people_check()`; the people given with an action: `data-site-access-people.md`.
 
 ## What do the rules hold?
 - `pg_data_site_rules_read()` gives every key, nothing open where the text is empty or broken: `columns` (ids the site reads), `write` (ids it writes), `fixed` (id => a constant, `now` on a date, `elapsed` on a number), `checks` (id => `min`, `max`, `max_length`, `pattern`, `one_of`), `limits` (`rows_per_member`, `adds_per_day`, `rows` up to 5000; 0 no limit), `captcha`, `events` (`flows`, `webhooks`, `notifications`; all off).
@@ -33,4 +29,4 @@ module: data_site
 - `ws_wtable_delete_final()` removes a table's rows; a table in the bin keeps them.
 - No baseline rebuild: a new site reruns the open version's steps (`platform/install-baseline-build.md`).
 
-Related: docs/memory/workspace/data-site-overview.md, docs/memory/workspace/workflow-tables.md
+Related: docs/memory/workspace/data-site-access-people.md, docs/memory/workspace/data-site-overview.md, docs/memory/workspace/workflow-tables.md
