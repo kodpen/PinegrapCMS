@@ -1175,7 +1175,8 @@ function pg_connect_revoke_allowed($provider, $sharing)
  * the row is deleted.
  *
  * @param int $id
- * @return array|null the connection that was ended
+ * @return array|null the connection that was ended, with hooks_kept: the
+ *                    GitHub repositories whose webhook could not be deleted
  */
 function pg_connect_disconnect($id)
 {
@@ -1186,10 +1187,14 @@ function pg_connect_disconnect($id)
     }
 
     // The webhooks this account added to repositories go first, while its
-    // token still works (includes/workspace/github_links.php).
+    // token still works (includes/workspace/github_links.php). The
+    // repositories whose hook GitHub kept are given back, since nothing
+    // tracks them once the links are gone.
+    $hooks_kept = array();
+
     if ($row['provider'] === 'github') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/github_links.php');
-        ws_github_links_account_removed((int) $row['id']);
+        $hooks_kept = ws_github_links_account_removed((int) $row['id']);
     }
 
     $provider = pg_connect_provider($row['provider']);
@@ -1276,7 +1281,7 @@ function pg_connect_disconnect($id)
 
     db("DELETE FROM connect_accounts WHERE id = '" . (int) $row['id'] . "'");
 
-    return pg_connect_account_public($row);
+    return pg_connect_account_public($row) + array('hooks_kept' => $hooks_kept);
 }
 
 

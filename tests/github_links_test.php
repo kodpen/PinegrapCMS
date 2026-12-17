@@ -372,3 +372,30 @@ function test_channel_activity_repo_counts_only_the_application_lines_of_today()
 	pg_assert_true(strpos($source, "strtotime('today'") !== false, 'since local midnight');
 	pg_assert_true(strpos($source, 'deleted_at = 0') !== false, 'a deleted line counts nothing');
 }
+
+function test_github_refusal_counts_only_for_the_links_own_hook()
+{
+	pg_assert_true(pg_github_refusal_is_offence(41, true, ''), 'a wrong signature on a link with its secret');
+	pg_assert_true(pg_github_refusal_is_offence(41, true, '41'), 'sent by the link\'s own hook');
+	pg_assert_true(pg_github_refusal_is_offence(0, true, '57'), 'a link whose hook id is not stored yet');
+	pg_assert_true(!pg_github_refusal_is_offence(null, false, '41'), 'no such link: a hook its removal left behind');
+	pg_assert_true(!pg_github_refusal_is_offence(null, false, ''), 'no such link, no hook id');
+	pg_assert_true(!pg_github_refusal_is_offence(41, false, '41'), 'a secret the site can no longer open');
+	pg_assert_true(!pg_github_refusal_is_offence(41, true, '57'), 'another hook posting to a reused link id');
+	pg_assert_true(pg_github_refusal_is_offence(41, true, 'x57'), 'a hook id that is not a number is no hook');
+}
+
+function test_github_account_ended_names_the_hooks_github_kept()
+{
+	$removed = pg_test_function_source('ws_github_links_account_removed');
+	pg_assert_true(strpos($removed, "if (!\$removed['hook_deleted'])") !== false, 'a hook GitHub kept is noted');
+	pg_assert_true(strpos($removed, 'return $kept;') !== false, 'and given back');
+
+	$disconnect = pg_test_function_source('pg_connect_disconnect');
+	pg_assert_true(strpos($disconnect, '$hooks_kept = ws_github_links_account_removed(') !== false, 'ending the account keeps the list');
+	pg_assert_true(strpos($disconnect, "array('hooks_kept' => \$hooks_kept)") !== false, 'and returns it');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
+	pg_assert_true(strpos($screen, "\$ended = pg_connect_disconnect(\$account['id']);") !== false, 'Disconnect reads the answer');
+	pg_assert_true(strpos($screen, "!empty(\$ended['hooks_kept'])") !== false, 'and names the repositories');
+}

@@ -1951,7 +1951,15 @@ if ($_POST) {
 		if (is_array($account) && ($account['user_id'] === 0)) {
 
 			$return_provider = $account['provider'];
-			pg_connect_disconnect($account['id']);
+			$ended = pg_connect_disconnect($account['id']);
+
+			// A webhook GitHub would not delete still posts to the site, and
+			// with its link gone nothing on the site names it any more.
+			if (is_array($ended) && !empty($ended['hooks_kept'])) {
+				$liveform->add_warning(lang(array(
+					'string' => 'GitHub kept the webhooks of these repositories; delete them there under Settings › Webhooks: {var:1}',
+					'vars'   => h(implode(', ', $ended['hooks_kept'])))));
+			}
 
 			// The organisation and accounts read through it go with it.
 			if ($account['provider'] === 'xero') {

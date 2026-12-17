@@ -178,6 +178,37 @@ function pg_github_signature_valid($secret, $body, $header)
 }
 
 /**
+ * Whether a delivery refused for its signature counts as a firewall offence.
+ * A hook left in a repository after its link went (a removal GitHub refused
+ * to delete, a save whose answer was lost, a link id given again) keeps
+ * posting from GitHub's own servers; counted, those refusals ban GitHub's
+ * addresses and stop every other link's deliveries. So only a wrong
+ * signature on a link that exists, whose secret the site can open and whose
+ * hook it is (X-GitHub-Hook-ID, when it names one, is the link's stored
+ * hook) counts. The answer is the same 401 either way.
+ *
+ * @param int|null $link_hook_id the link's stored hook id, null when there
+ *                               is no such link (0: not stored yet)
+ * @param bool     $has_secret   whether the link's secret could be opened
+ * @param string   $hook_header  the X-GitHub-Hook-ID value
+ * @return bool
+ */
+function pg_github_refusal_is_offence($link_hook_id, $has_secret, $hook_header)
+{
+    if (($link_hook_id === null) || !$has_secret) {
+        return false;
+    }
+
+    $hook_header = trim((string) $hook_header);
+
+    if (((int) $link_hook_id > 0) && ($hook_header !== '') && ctype_digit($hook_header) && ($hook_header !== (string) (int) $link_hook_id)) {
+        return false;
+    }
+
+    return true;
+}
+
+/**
  * Reads the X-GitHub-Delivery id (a GUID) that makes a delivery idempotent.
  *
  * @param string $header
