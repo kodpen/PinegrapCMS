@@ -394,3 +394,64 @@ function test_shipping_import_request()
 		array('id' => 42, 'shipped_quantity' => 5),
 	), $kept['items']);
 }
+
+// A cell copied from a web page or a carrier's portal can carry a no-break or
+// zero-width space at its edges; it is cut like an ordinary space, so the
+// number is not stored as a second parcel with a broken tracking link.
+function test_shipping_import_read_trims_invisible_spaces()
+{
+	$read = pg_shipping_import_read(shipping_import_test_stream("1001\xC2\xA0,\xE2\x80\x8B123456789\xC2\xA0,aras\xE2\x80\xAF\n"), 100);
+
+	pg_assert_same(1, count($read['rows']));
+	pg_assert_same('1001', $read['rows'][0]['order_number']);
+	pg_assert_same('123456789', $read['rows'][0]['number']);
+	pg_assert_same('aras', $read['rows'][0]['carrier']);
+}
+
+// A header row after blank lines is still the header, not a refused row.
+function test_shipping_import_read_header_after_blank_lines()
+{
+	$read = pg_shipping_import_read(shipping_import_test_stream("\n\norder_number,number\n1001,123456789\n"), 100);
+
+	pg_assert_same(1, count($read['rows']));
+	pg_assert_same('1001', $read['rows'][0]['order_number']);
+	pg_assert_same(4, $read['rows'][0]['line']);
+}
+
+// Order number 0 is no order: carts and number-less rows hold it, so it would
+// reach another customer's order.
+function test_shipping_import_row_error_zero_order_number()
+{
+	$row = array('line' => 1, 'order_number' => '0', 'number' => '123456789', 'carrier' => '');
+
+	pg_assert_true(pg_shipping_import_row_error($row) !== '');
+	pg_assert_true(pg_shipping_import_row_error(array('order_number' => '000') + $row) !== '');
+	pg_assert_same('', pg_shipping_import_row_error(array('order_number' => '010045') + $row));
+}
+
+// A long number Excel saved in scientific notation has lost its digits.
+function test_shipping_import_row_error_scientific_notation()
+{
+	$row = array('line' => 1, 'order_number' => '1001', 'number' => '1.23457E+11', 'carrier' => '');
+
+	pg_assert_true(pg_shipping_import_row_error($row) !== '');
+	pg_assert_true(pg_shipping_import_row_error(array('number' => '1,23457E+11') + $row) !== '');
+	pg_assert_true(pg_shipping_import_row_error(array('number' => '9E+15') + $row) !== '');
+	pg_assert_same('', pg_shipping_import_row_error(array('number' => '1Z999E10') + $row));
+	pg_assert_same('', pg_shipping_import_row_error(array('number' => 'RE123456785TR') + $row));
+}
+
+// A number the address has, written with spaces or none, is the same parcel.
+function test_shipping_import_entries_ignore_spaces()
+{
+	$rows = array(
+		array('line' => 2, 'order_number' => '1001', 'number' => '1Z 999 AA1', 'carrier' => ''),
+		array('line' => 3, 'order_number' => '1001', 'number' => '7770 1234', 'carrier' => ''),
+		array('line' => 4, 'order_number' => '1001', 'number' => '77701234', 'carrier' => ''),
+	);
+
+	$out = pg_shipping_import_entries(array('1z999aa1'), $rows);
+
+	pg_assert_same(array('1z999aa1', '7770 1234'), $out['entries']);
+	pg_assert_same(array(2 => 'present', 3 => 'add', 4 => 'present'), $out['status']);
+}

@@ -85,6 +85,7 @@ function pg_shipping_import_read($handle, $limit)
     $delimiter = pg_csv_read_separator($handle);
 
     $next_line = 1;
+    $seen_row = false;
 
     while (($cells = fgetcsv($handle, 10000, $delimiter, '"', '\\')) !== false) {
 
@@ -99,16 +100,20 @@ function pg_shipping_import_read($handle, $limit)
             }
 
             // A cell an order export guarded ('-…) reads back as it was.
-            return pg_csv_formula_unguard(trim($cell));
+            return pg_csv_formula_unguard(pg_shipping_import_trim($cell));
         }, (array) $cells);
-
-        if (($line === 1) && (strtolower($cells[0]) === 'order_number')) {
-            continue;
-        }
 
         if (implode('', $cells) === '') {
             continue;
         }
+
+        // The header is the first row that is not blank.
+        if (!$seen_row && (strtolower($cells[0]) === 'order_number')) {
+            $seen_row = true;
+            continue;
+        }
+
+        $seen_row = true;
 
         if (count($out['rows']) >= $limit) {
             $out['more'] = true;
@@ -124,6 +129,37 @@ function pg_shipping_import_read($handle, $limit)
     }
 
     return $out;
+}
+
+/**
+ * A cell without the spaces at its edges, the invisible ones included: a
+ * no-break space (U+00A0, U+2007, U+202F), a zero-width space or joiner
+ * (U+200B-U+200D, U+2060) and a byte order mark (U+FEFF), which a cell copied
+ * from a web page or a carrier's portal carries and trim() leaves on.
+ *
+ * @param  string $cell UTF-8
+ * @return string
+ */
+function pg_shipping_import_trim($cell)
+{
+    $trimmed = preg_replace('/^[\s\x{00A0}\x{2007}\x{202F}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+|[\s\x{00A0}\x{2007}\x{202F}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+$/u', '', (string) $cell);
+
+    return is_string($trimmed) ? $trimmed : trim((string) $cell);
+}
+
+/**
+ * The form a tracking number is compared in when the import decides whether
+ * an address has it already: lower case, without spaces, so '1Z 999 AA1' and
+ * '1z999aa1' are one parcel.
+ *
+ * @param  string $number
+ * @return string
+ */
+function pg_shipping_import_number_key($number)
+{
+    $key = preg_replace('/[\s\x{00A0}\x{2007}\x{202F}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+/u', '', (string) $number);
+
+    return mb_strtolower(is_string($key) ? $key : (string) $number);
 }
 
 /**
@@ -173,12 +209,25 @@ function pg_shipping_import_row_error($row)
         return lang('An order number is made of digits only.');
     }
 
+    // Carts and rows without an order number hold 0, so it would find
+    // another customer's order.
+    if (ltrim($row['order_number'], '0') === '') {
+        return lang('No order has this order number.');
+    }
+
     if ($row['number'] === '') {
         return lang('The tracking number is missing.');
     }
 
     if (mb_strlen($row['number']) > 100) {
         return lang('A tracking number cannot be longer than 100 characters.');
+    }
+
+    // Excel saves a long number it shows in scientific notation as shown
+    // ('1.23457E+11'): the digits are lost, and the customer would be mailed
+    // a number no carrier knows.
+    if (preg_match('/^[0-9]+([.,][0-9]+)?E\+[0-9]+$/i', $row['number'])) {
+        return lang('The spreadsheet shortened this tracking number. Format the column as text and save the file again.');
     }
 
     $refusal = pg_tracking_number_refusal($row['number']);
@@ -201,7 +250,9 @@ function pg_shipping_import_row_error($row)
  * are (plain, so each keeps its own carrier); a new one names its carrier
  * when the row gave one. A number the address has, or one an earlier row
  * added, is not added again (compared without regard to case, as the
- * shipment rows' unique key does).
+ * shipment rows' unique key does, and without spaces: a re-upload that
+ * spells a number with or without them would otherwise add a second parcel
+ * and mail the customer again).
  *
  * @param  string[] $existing the address's numbers
  * @param  array    $rows     the order's valid rows
@@ -215,12 +266,12 @@ function pg_shipping_import_entries($existing, $rows)
 
     foreach ((array) $existing as $number) {
         $out['entries'][] = $number;
-        $seen[mb_strtolower($number)] = true;
+        $seen[pg_shipping_import_number_key($number)] = true;
     }
 
     foreach ($rows as $row) {
 
-        $key = mb_strtolower($row['number']);
+        $key = pg_shipping_import_number_key($row['number']);
 
         if (isset($seen[$key])) {
             $out['status'][$row['line']] = 'present';
