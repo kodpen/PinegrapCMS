@@ -123,9 +123,11 @@ function pg_reseal_registry()
     $registry[] = $rows('mfa', 'user_mfa', 'totp_secret', 'user_id', 'iv');
     $registry[] = $rows('mfa', 'user_mfa', 'pending_secret', 'user_id', 'iv');
 
-    // A card_ref may hold a service's plain token: only the sealed shape is
+    // A card_ref may hold a service's plain token: only the sealed shapes are
     // picked, and a plain one that slips through does not open and is skipped.
-    $registry[] = $rows('subscriptions', 'subscriptions', 'card_ref', 'id', 'iv', array('where' => "card_ref LIKE '%:%=='"));
+    // The older shape ends in its IV's '=='; the authenticated one has its
+    // prefix and ends in '==', '=' or nothing by its length.
+    $registry[] = $rows('subscriptions', 'subscriptions', 'card_ref', 'id', 'iv', array('where' => "(card_ref LIKE '%:%==' OR card_ref LIKE 'pgenc2:%')"));
 
     $registry[] = $config('translation', 'translation_google_key', 'iv');
     $registry[] = $config_text('activitypub', 'ap_keys', 'connect', array('fields' => array('private')));
