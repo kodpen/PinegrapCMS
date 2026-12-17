@@ -19,15 +19,15 @@ module: etsy
 - The account's five choices not made; a product with no code or no picture; title empty or over 140 (never cut); variations as above; a picture that is not JPEG, PNG, GIF or WebP. After the shop read: no rate to the shop's currency, no price, nothing in stock.
 
 ## How is the price worked out?
-- `pg_etsy_price()`: minor units times `mp_etsy_rate()`, `1 / pg_currency_rate()` of today (`pg_etsy_market_rate()`; the table holds base per unit; unturned before #12687), `round()` to the cent.
+- `pg_etsy_price($price_major, $rate, $currency)`: minor units times `mp_etsy_rate()` (`1 / pg_currency_rate()` today, `pg_etsy_market_rate()`), `round()` to the cent; a currency without decimals (`pg_currency_decimals()`) once to the whole unit (`etsy-hunt.md`).
 
 ## How is the listing kept without a column?
 - No listing by SKU on Etsy: each verdict carries `content_id` = listing id. `mp_sync_apply_results()` writes a verdict's `content_id` on the mapping's `remote_id`, refused or not (a connector may omit it). The next send reads it (`mp_etsy_known_listing()`) and updates that listing; one Etsy no longer has (404) gets a new draft.
-- No answer, 429 or 5xx before a draft exists gives the article back to the queue; after it, every failure is the verdict with the listing id. Pictures above the ones sent stay on Etsy.
+- No answer, 429 or 5xx before a draft exists gives the article back to the queue; after it, every failure is the verdict with the listing id. Extra pictures stay on Etsy.
 - `mp_listing_value()` also gives a listed value's text as `value`; Trendyol and n11 ignore it.
 
 ## Where is the fee said?
-- Connector entry `listing_fee` (`mp_etsy_listing_fee()`): Marketplace Products › Listings of an Etsy account shows it in an info alert until a mapping of the account has a listing id. USD 0.20 a listing, again at renewal or a sale of one of several, 6.5% of a sale.
+- Connector entry `listing_fee` (`mp_etsy_listing_fee()`): Marketplace Products › Listings of an Etsy account shows it in an info alert until a mapping of the account has a listing id. The fee itself: `marketplace-etsy.md`.
 
 ## What is not verified?
 - Built in ET3 (`marketplace-etsy.md`) from Etsy's documentation; fixtures `tests/fixtures/etsy/listing-*.json`, `error-listing.json`; tests `tests/etsy_listings_test.php`. Not settled: JSON accepted on createDraftListing and updateListingProperty (documented as form fields), empty `value_ids` for a value of the shop's own, `readiness_state_id` on an offering. No `listing_status`: the id is known at once. The first try on a test shop is the owner's.

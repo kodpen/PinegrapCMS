@@ -111,6 +111,17 @@ function test_etsy_price_converts_through_the_minor_unit()
 	pg_assert_same('', pg_etsy_price(10, null), 'no rate');
 }
 
+function test_etsy_price_of_a_currency_without_decimals_is_rounded_once()
+{
+	// 1 x 12.495: rounding to the cent first gave 12.50, which a yen shop
+	// would take as 13; the exact product rounds to 12.
+	pg_assert_same('12', pg_etsy_price(1, 12.495, 'JPY'));
+	pg_assert_same('2500', pg_etsy_price(10, 249.95, 'jpy'), '2,499.5 yen rounds half away from zero');
+	pg_assert_same('12.50', pg_etsy_price(1, 12.495, 'USD'), 'a currency with cents keeps them');
+	pg_assert_same('12.50', pg_etsy_price(1, 12.495), 'no currency named: cents');
+	pg_assert_same('', pg_etsy_price(0.001, 1, 'JPY'), 'less than a yen is no price');
+}
+
 function test_etsy_market_rate_turns_the_stored_rate_round()
 {
 	// The rates table holds base units per one unit of the currency: 38.5

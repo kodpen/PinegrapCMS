@@ -17,6 +17,7 @@ module: etsy
 
 ## How is it paced?
 - Every Etsy call asks for its answer's headers (`response_headers` in `mp_etsy_api_call()`). `pg_etsy_pace()`: `x-remaining-this-second` 0 sleeps a second before the next call; a 429 stops the batch for its `retry-after` (else 60 s); `x-remaining-today` 0 stops it for an hour (the queue's longest wait).
+- No connected account: the batch fails as retryable, 30 s (with a product refused beside it, the rest is deferred); before the Etsy bug hunt it closed every row as failed.
 - Stopped, 5xx or no answer: that listing and the rest are deferred (`data['deferred']`, `retry_after` as above, 30 s for a fault). With nothing pushed and nothing refused, the batch fails as retryable with that `retry_after`. Past `PG_ETSY_PUSH_BUDGET` (20 s) the rest is deferred.
 - Another error answer refuses that listing's products with Etsy's message.
 

@@ -314,6 +314,8 @@ function test_connect_github_redirect_issuer()
 // its issuer and says the redirect carries it.
 function test_connect_etsy_redirect_issuer()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/etsy.php');
+
 	$etsy = pg_etsy_provider();
 
 	pg_assert_true(pg_connect_issuer_matches($etsy, 'https://openapi.etsy.com'), 'Etsy\'s issuer');
