@@ -5,7 +5,7 @@ module: ws_file_groups
 ---
 
 ## What is refused, and why?
-- `POST /workspace/agent-requests/{id}/answer` of an app agent's own channel request: when the asking message carries files (every file of its group, a voice message left out by `ws_file_group_readable()`) and the agent's key fetched none, the first answer is refused: 409 `files_unread` (#15863, PR #PRNUM).
+- `POST /workspace/agent-requests/{id}/answer` of an app agent's own channel request: when the asking message carries files (every file of its group, a voice message left out by `ws_file_group_readable()`) and the agent's key fetched none, the first answer is refused: 409 `files_unread` (#15863, PR #15870).
 - Owner (2026-12-17): the first answer is refused. Why: a brief that orders the read (#15838) still rests on the model's attention; an agent answered a PDF it never opened.
 - The error names each file as `name (kind, message N; GET /workspace/messages/N/file/content)` and says: read them, answer again, and when a file cannot be read say so in the answer, naming it. Said once a request.
 - `no_answer` (closing with an emoji alone) is refused the same way. A dry run meets the 409 without using it up.
