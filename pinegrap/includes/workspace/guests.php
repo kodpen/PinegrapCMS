@@ -2343,6 +2343,28 @@ function ws_guest_rate_limited($context)
 }
 
 /**
+ * The WHERE part of the kinds of line a guest answers ('reply') or leaves
+ * an emoji on ('react'): every line the guest page offers it on. An answer
+ * is quoted back only from a message, a decision or a note
+ * (ws_guest_quote_reached()); an emoji goes on a task card too, as on the
+ * panel. Pure.
+ *
+ * @param string $what  reply | react
+ * @param string $alias table prefix with its dot, e.g. 'm.'
+ * @return string
+ */
+function ws_guest_kinds_sql($what, $alias = '')
+{
+    $kinds = array('message', 'decision', 'note');
+
+    if ($what === 'react') {
+        $kinds[] = 'task';
+    }
+
+    return $alias . "kind IN ('" . implode("', '", $kinds) . "')";
+}
+
+/**
  * A message from the guest, into their room. Staff in the room hear about
  * it in their inbox (one notice until they have read it).
  *
@@ -2370,7 +2392,7 @@ function ws_guest_send($context, $text, $parent_id = 0)
     // Only a message of the current conversation: one from before a clear
     // is never quoted back to the guest.
     if (($parent_id > 0) && ((int) db_value("SELECT COUNT(*) FROM ws_messages
-        WHERE id = '" . $parent_id . "' AND " . ws_guest_message_reach_sql($channel['id'], ws_guest_room_floor($channel['id'])) . " AND kind = 'message'
+        WHERE id = '" . $parent_id . "' AND " . ws_guest_message_reach_sql($channel['id'], ws_guest_room_floor($channel['id'])) . " AND " . ws_guest_kinds_sql('reply') . "
         AND " . ws_guest_lines_sql(array_keys(ws_guest_agent_apps()))) === 0)) {
         $parent_id = 0;
     }
@@ -2425,7 +2447,7 @@ function ws_guest_react($context, $message_id, $emoji)
 
     $message = db_item("SELECT id FROM ws_messages
         WHERE id = '" . (int) $message_id . "' AND " . ws_guest_message_reach_sql($context['channel']['id'], ws_guest_room_floor($context['channel']['id'])) . "
-        AND kind = 'message' AND " . ws_guest_lines_sql(array_keys(ws_guest_agent_apps())));
+        AND " . ws_guest_kinds_sql('react') . " AND " . ws_guest_lines_sql(array_keys(ws_guest_agent_apps())));
 
     if (!is_array($message)) {
         return array('ok' => false, 'error' => lang('That message could not be found.'));

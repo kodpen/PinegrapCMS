@@ -74,3 +74,26 @@ function test_closing_a_guests_way_in_sweeps_the_calls()
 		pg_assert_true(strpos($body, 'ws_guest_calls_left(') !== false, $name);
 	}
 }
+
+function test_ws_guest_kinds_sql_takes_the_lines_the_page_offers()
+{
+	// The page offers an emoji and Reply on a marked decision or note too;
+	// an emoji also on a task card, as on the panel.
+	pg_assert_same("kind IN ('message', 'decision', 'note')", ws_guest_kinds_sql('reply'));
+	pg_assert_same("m.kind IN ('message', 'decision', 'note', 'task')", ws_guest_kinds_sql('react', 'm.'));
+}
+
+function test_ws_guest_send_and_react_ask_the_kinds()
+{
+	pg_assert_true(strpos(workspace_guest_shared_hunt_test_function('includes/workspace/guests.php', 'ws_guest_send'), "ws_guest_kinds_sql('reply')") !== false);
+	pg_assert_true(strpos(workspace_guest_shared_hunt_test_function('includes/workspace/guests.php', 'ws_guest_react'), "ws_guest_kinds_sql('react')") !== false);
+}
+
+function test_the_guest_page_offers_no_reply_on_a_task_card()
+{
+	// A task card is never quoted (ws_guest_quote_reached()), so an answer
+	// to it would lose its box.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_guest.js');
+
+	pg_assert_true(strpos($source, 'if (!message.task) {') !== false);
+}
