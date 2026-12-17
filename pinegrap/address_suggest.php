@@ -89,5 +89,5 @@ try {
 
     address_suggest_answer(array('ok' => $result['ok'], 'boxes' => $result['boxes']));
 } catch (Throwable $error) {
-    address_suggest_answer(array('ok' => false, 'suggestions' => array()));
+    address_suggest_answer(($action === 'fill') ? array('ok' => false, 'boxes' => null) : array('ok' => false, 'suggestions' => array()));
 }
