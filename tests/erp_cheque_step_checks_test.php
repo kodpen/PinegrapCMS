@@ -92,3 +92,30 @@ function test_erp_api_cheque_step_asks_the_date_refusal()
 
 	pg_assert_contains('erp_cheque_step_date_refusal(', $step, 'the API step checks the date before the dry run');
 }
+
+// Only money leaving the cheque's own till skips the balance check: the
+// given-cheques till lives below zero until the bank pays. Paying a given
+// cheque takes the money out of the till chosen as the bank, and a cash
+// drawer chosen there went below zero because the step skipped the check
+// for both sides of its transfer.
+function test_erp_cheque_step_below_zero_skip_only_for_its_own_till()
+{
+	$cheque = array('portfolio_till_id' => 4, 'bank_till_id' => 7);
+
+	pg_assert_true(erp_cheque_step_skips_below_zero(4, $cheque), 'collect, endorse and bounce move money out of the portfolio');
+	pg_assert_false(erp_cheque_step_skips_below_zero(7, $cheque), 'pay moves money out of the bank till, which is checked');
+	pg_assert_false(erp_cheque_step_skips_below_zero('7', array('portfolio_till_id' => '4')), 'database strings are compared as numbers');
+	pg_assert_false(erp_cheque_step_skips_below_zero(0, array()), 'no till named skips nothing');
+}
+
+// The step asks it for the till the money leaves, so Mark as paid out of a
+// cash drawer meets "Not enough balance in the till." like a transfer does.
+function test_erp_cheque_step_asks_the_below_zero_skip()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
+	$step = substr($src, (int) strpos($src, 'function erp_cheque_step('));
+	$step = substr($step, 0, (int) strpos($step, "\nfunction ", 1));
+
+	pg_assert_contains("'allow_below_zero' => erp_cheque_step_skips_below_zero(\$from_till, \$cheque),", $step, 'the transfer skips the check only for the cheque\'s own till');
+	pg_assert_false(strpos($step, "'allow_below_zero' => true,") === false, 'endorse and bounce still leave the portfolio free');
+}
