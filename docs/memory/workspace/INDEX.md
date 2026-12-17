@@ -96,7 +96,7 @@
 - ai-search-runs-hunt.md: Bug hunt of Pinegrap AI's search_messages, filtered search_records, read_flow_runs and list_waiting (search_ai.php, runs_ai.php): what was fixed, what read clean
 - ai-token-counter-hunt.md: Bug hunt of Pinegrap AI's daily token counter (includes/fn/ai_quota.php, ws_ai_quota_refresh(), the licence card and the settings row): the three faults fixed in PR #13848 and what read clean
 - ai-tokens-cached-screens.md: Where the tokens an assistant read from the provider's prompt cache are shown: an agent's token line, Use by person's Tokens column, the panel Assistant's Context row
-- ai-tokens-cached.md: How an assistant answer's usage is read for each provider (OpenAI, Responses, Anthropic, Gemini), the cached input tokens, the tokens_cached column of ws_ai_requests and ws_assist_jobs
+- ai-tokens-cached.md: How an assistant answer's usage is read for each provider (OpenAI, Responses, Anthropic, Gemini), the cached input tokens, the tokens_cached column of ws_ai_requests and ws_assist_jobs [decision: decisions-made-schema-70.md]
 - anthropic-cache-marks.md: The prompt cache marks an Anthropic (Claude) model assistant request carries: where they go, the least cached length, why the newest message is left out, what Anthropic's page said (2026-12-16)
 - api-board-imports-hunt.md: Bug hunt of the Trello import's API routes (POST /workspace/board-imports, /{id}/run in api_board_imports.php), 2026-12-08: four faults fixed, what read clean, what was left
 - api-canvases-hunt.md: The bug hunt of the Workspace canvases in the external API and MCP (includes/workspace/api_canvases.php, #13656): what it fixed and what read clean
@@ -120,7 +120,8 @@
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: here]
 - assistant-picture-card.md: A picture an assistant draws in a talk (AC3): the talk's private folder, its card, Claude's picture route, a record carrying it copied to a public folder on apply [decision: here]
-- assistant-prompt-cache-hunt.md: Bug hunt of the assistant prompt cache (cached tokens, stable start, Anthropic's cache marks, use screens), 2026-12-17: what was fixed and what read clean
+- assistant-prompt-cache-hunt.md: Bug hunt of the assistant prompt cache (cached tokens, stable start, Anthropic's cache marks, use screens), 2026-12-17, #15922: what was fixed and what read clean
+- assistant-prompt-cache-overview.md: Start file of the assistant prompt cache (Context caching): why, what was found, which PR built what, the rules a change keeps, the share read from the cache on the test site [decision: decisions-made-schema-70.md]
 - assistant-reach-census-contact-file.md: Census AR2, contact and file: Edit Contact (groups, photo, affiliate) and the file window (rename, design flag, office files, SVG) parts no kind writes
 - assistant-reach-census-order.md: Census AR2, order: View Order buttons no kind has (refund, Mark as paid, ship dates and carriers of every address, delete, ERP and Paraşüt documents) and their functions
 - assistant-reach-census-page.md: Census AR2, page: Edit Page parts no kind writes (address, folder and access, page type, style and layout, home page, canonical, comment texts) and their code

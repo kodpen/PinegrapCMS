@@ -19,7 +19,6 @@
 - agent-channel-trial.md: Live trial of the agent channel on dev (2026-11-10): what is still to try and what the trial found wrong, fixed or not
 - agent-channel.md: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace channel from which the owner runs coordinators and agents: registry with @handles, wake rules and doors, scheduled wakes, queue, memory
 - assistant-daily-digest.md: Plan (owner 2026-12-10): a daily digest Pinegrap AI or Claude writes, switched on in Site Settings and shown on the dashboard's Assistant card, which is improved with it; steps DD1-DD3
-- assistant-prompt-cache.md: Plan (owner 2026-12-15): assistant requests use the providers' prompt caching: cached tokens counted, a stable start of every request, Anthropic's cache marks, the use screens; the steps
 - assistant-reach-design.md: Plan assistant-reach, step AR1: a page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card with Apply, Open in the Studio, Dismiss, Take back
 - assistant-reach-records.md: Plan assistant-reach, steps AR5-AR7, written from census AR2: a product's pictures, options and prices, a page's address, folder and search engine fields, an order marked as shipped
 - assistant-reach-settings.md: Plan assistant-reach, step AR3: site settings as a proposal kind (setting): which fields may be on the list and which never, who is offered one, who applies, the card
