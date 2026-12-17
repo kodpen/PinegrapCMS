@@ -538,7 +538,8 @@
         }
 
         function copyLine(item) {
-            var text = plainText(item);
+            // A line of a file alone copies the file's name.
+            var text = plainText(item) || ((item.file && item.file.name) ? item.file.name : "");
             var done = function () {
                 say.textContent = "";
                 say.textContent = words.copied;
