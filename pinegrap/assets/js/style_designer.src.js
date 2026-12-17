@@ -19966,7 +19966,11 @@ const StyleDesigner = (function () {
             var c = w ? byId[String(w.column)] : null;
             return c && (c.ops || []).some(function (o) { return o[0] === w.op; });
         }).slice(0, 3).map(function (w) {
-            return { column: parseInt(w.column, 10), op: w.op, value: (w.value == null) ? '' : String(w.value) };
+            var v = (w.value == null) ? '' : String(w.value);
+            // A checkbox as the site reads it (ws_wtable_where_value()):
+            // ticked is 1, anything else an unticked box.
+            if (byId[String(w.column)].type === 'checkbox') v = (['1', 'true'].indexOf(v.trim().toLowerCase()) !== -1) ? '1' : '0';
+            return { column: parseInt(w.column, 10), op: w.op, value: v };
         });
         cfg.colours = (Array.isArray(cfg.colours) ? cfg.colours : []).filter(function (c) {
             return /^#[0-9a-f]{6}$/i.test(String(c));
@@ -19977,6 +19981,12 @@ const StyleDesigner = (function () {
         if (typeof cfg.title !== 'string') cfg.title = '';
         cfg.title = cfg.title.replace(/[\r\n]+/g, ' ').slice(0, 120);
         return cfg;
+    }
+
+    // A condition as it starts on a column: its first comparison, and a
+    // checkbox ticked, the first choice its list shows.
+    function _sdDataViewWhereStart(col) {
+        return { column: parseInt(col.id, 10) || 0, op: (col.ops && col.ops[0]) ? col.ops[0][0] : '', value: (col.type === 'checkbox') ? '1' : '' };
     }
 
     // The colours a chart may take: the design's own (the worn palette's
@@ -20121,7 +20131,11 @@ const StyleDesigner = (function () {
             if (takes) {
                 if (c.type === 'checkbox') {
                     val = '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv-where="value" data-sw-dv-at="' + i + '" aria-label="' + esc(_sdT('Value')) + '">' +
-                        [['1', _sdT('Ticked')], ['0', _sdT('Not ticked')]].map(function (p) { return '<option value="' + p[0] + '"' + (String(w.value) === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select>';
+                        [['1', _sdT('Ticked')], ['0', _sdT('Not ticked')]].map(function (p) {
+                            // What the site reads: an empty value is unticked.
+                            var ticked = ['1', 'true'].indexOf(String(w.value == null ? '' : w.value).trim().toLowerCase()) !== -1;
+                            return '<option value="' + p[0] + '"' + ((ticked ? '1' : '0') === p[0] ? ' selected' : '') + '>' + esc(p[1]) + '</option>';
+                        }).join('') + '</select>';
                 } else if (c.type === 'status' && Array.isArray(c.choices) && c.choices.length) {
                     val = '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv-where="value" data-sw-dv-at="' + i + '" aria-label="' + esc(_sdT('Value')) + '">' +
                         '<option value=""></option>' + c.choices.map(function (p) { return '<option value="' + esc(p[0]) + '"' + (String(w.value) === String(p[0]) ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select>';
@@ -20242,7 +20256,7 @@ const StyleDesigner = (function () {
                     if (part === 'column') {
                         // Another column takes its own first comparison.
                         var col = (_sdDataViewTableOf(cfg.table) || { columns: [] }).columns.filter(function (c) { return c.id === v; })[0];
-                        list[at] = { column: parseInt(v, 10) || 0, op: (col && col.ops[0]) ? col.ops[0][0] : '', value: '' };
+                        list[at] = col ? _sdDataViewWhereStart(col) : { column: parseInt(v, 10) || 0, op: '', value: '' };
                     } else if (part === 'op') {
                         list[at].op = v;
                     } else {
@@ -20265,7 +20279,7 @@ const StyleDesigner = (function () {
                 _sdDataViewWrite(sidOf(el), function (cfg) {
                     var col = (_sdDataViewTableOf(cfg.table) || { columns: [] }).columns[0];
                     if (!col) return;
-                    cfg.where = (Array.isArray(cfg.where) ? cfg.where : []).concat([{ column: parseInt(col.id, 10), op: col.ops[0] ? col.ops[0][0] : '', value: '' }]);
+                    cfg.where = (Array.isArray(cfg.where) ? cfg.where : []).concat([_sdDataViewWhereStart(col)]);
                 });
             });
         });

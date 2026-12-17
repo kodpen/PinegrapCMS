@@ -141,6 +141,39 @@ function test_data_view_panel_fit()
 	pg_assert_same(array('99'), $out['untouched']['values'], 'without the table\'s columns the description is left as it is');
 }
 
+// A checkbox condition holds 1 or 0 as the site reads it: an empty value
+// is an unticked box there (ws_wtable_where_value()), never a ticked one.
+function test_data_view_panel_fit_checkbox_condition()
+{
+	$table = json_encode(array('id' => 3, 'columns' => array(
+		array('id' => '11', 'type' => 'text', 'number' => false, 'ops' => array(array('eq', 'is'))),
+		array('id' => '17', 'type' => 'checkbox', 'number' => false, 'ops' => array(array('eq', 'is'), array('neq', 'is not'))),
+	)));
+	$out = data_view_panel_fit_run('var T = ' . $table . ';
+		out = _sdDataViewFit({ table: 3, show: "table", where: [
+			{ column: 17, op: "eq", value: "" }, { column: 17, op: "neq", value: "true" }, { column: 11, op: "eq", value: "" }
+		] }, T).where;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('column' => 17, 'op' => 'eq', 'value' => '0'),
+		array('column' => 17, 'op' => 'neq', 'value' => '1'),
+		array('column' => 11, 'op' => 'eq', 'value' => ''),
+	), $out, 'a checkbox condition stores 1 or 0, an empty value as the unticked box the site reads; a text keeps its value');
+	pg_assert_same(0, ws_wtable_where_value(array('type' => 'checkbox'), ''), 'the site reads an empty checkbox value as unticked');
+}
+
+function test_data_view_panel_checkbox_condition_starts_ticked()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_true(strpos($js, 'function _sdDataViewWhereStart(col)') !== false, 'a condition\'s start is one function');
+	pg_assert_same(3, substr_count($js, '_sdDataViewWhereStart(col)'), 'a new condition and a condition moved to another column start from it');
+	pg_assert_true(strpos($js, "value: (col.type === 'checkbox') ? '1' : ''") !== false, 'a checkbox condition starts as Ticked, the first choice its list shows');
+}
+
 function test_data_view_panel_wired()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
