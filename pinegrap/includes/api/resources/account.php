@@ -1192,9 +1192,15 @@ function api_push_subscribe($params) {
 
 	api_dry_run_stop('created', 'push_subscription', array());
 
-	if (isset($params['old_endpoint']) && $params['old_endpoint'] !== '') {
+	// The endpoint the browser replaced goes only when it is one of this
+	// person's own browser rows, as POST /push/unsubscribe rules. A native
+	// push row is ended through the broker (POST /push/devices/delete).
+	if (isset($params['old_endpoint']) && (trim((string)$params['old_endpoint']) !== '')) {
 
-		pg_push_subscription_delete($params['old_endpoint']);
+		api_exec("DELETE FROM push_subscriptions
+			WHERE endpoint_hash = '" . escape(hash('sha256', trim((string)$params['old_endpoint']))) . "'
+			AND user_id = '" . (int)$app['owner']['id'] . "'"
+			. (pg_push_has_provider() ? " AND provider = ''" : ""));
 
 	}
 
