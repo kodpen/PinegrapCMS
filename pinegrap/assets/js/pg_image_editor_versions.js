@@ -453,6 +453,11 @@
 
         this.toggleVersions(false);
 
+        // The newer version is one more in the list: the count follows.
+        if (this.hasVersions()) {
+            this.loadVersions();
+        }
+
         var line = newest.mine ? t('conflictMine') : (newest.by ? t('conflictBy').replace('{name}', newest.by) : t('conflictWhen'));
         var save = el('button', { type: 'button', class: 'pgie-btn pgie-primary', text: t('conflictSave'), onclick: function () {
             // Saved over the newer one, which stays among the versions.
@@ -464,7 +469,7 @@
         var cancel = el('button', { type: 'button', class: 'pgie-btn', text: t('cancel'), onclick: function () { self.closeConfirm(); } });
 
         this.confirmBox = el('div', { class: 'pgie-confirm', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'pgie-confirm-title', 'aria-describedby': 'pgie-confirm-text' }, [
-            el('div', { class: 'pgie-confirm-box' }, [
+            el('div', { class: 'pgie-confirm-box pgie-conflict-box' }, [
                 el('h2', { id: 'pgie-confirm-title', text: t('conflictTitle') }),
                 el('p', { id: 'pgie-confirm-text', text: line.replace('{when}', newest.when || '') }),
                 el('p', { text: t('conflictKeep') }),
