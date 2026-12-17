@@ -15,4 +15,4 @@ description: Bug hunt of the Data table views, pickers, downloads, My tables and
 - Pickers: the search answers writers only and kinds the column and reader allow. The customer card's table rows pass `ws_wtable_access()`.
 
 ## What was left?
-- The Board view takes no filter (the head hides "Filter" there), while Table, Calendar and Gallery take the query bar's filter and sort; left out (`workflow-tables-later.md`).
+- The Board view took no filter (the head hid "Filter" there), while Table, Calendar and Gallery took the query bar's filter and sort; since #16037 it keeps it (`workflow-table-board.md`).

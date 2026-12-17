@@ -5,7 +5,6 @@ description: Board view of a workflow table (T2, #2994): rows as cards by a stat
 
 ## Where is the board, and what draws it?
 - `workspace_wtables.php?id=N&view=board&by=COL`: "Board" is in the head's view switch while the table has a status column with choices (`workflow-tables-screen-bar.md`); more than one status column gives a "Group by" choice. `by` not a status column → the first one (`ws_wtable_board_column_id()`).
-- The query bar's filter and sort do not reach the Board: the head hides "Filter" there and every row is read (`workflow-tables-later.md`).
 - The cards are drawn by `assets/js/workspace_board_channel.js` (the channel Board tab), not a second board: `PGWsChannelBoard.mountSource(pane, source)` with `source.load({all})`, `move(item, drop)`, `open(item)`, `texts`. A source board draws no toolbar of its own and, since the tables screen does not load `workspace.js` (no `PGWsKit`), brings a small kit (elements, select, toasts through `pgToast`). `mount()` for channels is unchanged.
 - Card kind `row`: `#position`, title = first filled text cell (else "Row n"), up to three other filled cells as lines. A column carries its choice colour on its icon.
 
