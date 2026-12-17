@@ -66,3 +66,18 @@ function test_widget_href_scheme_inline_picture_in_img_src()
 	pg_assert_same('<video poster="#"></video>', _href_scheme_fill('<video poster="^^website^^"></video>', 'data:image/png,x'), 'a player poster never');
 	pg_assert_same('<form action="#">', _href_scheme_fill('<form action="^^website^^">', 'data:image/png,x'), 'a form never');
 }
+
+// A value the renderer finished ($extra: the value a URL filter took from
+// the page address, an entity's value) is escaped already, yet a visitor
+// wrote it: it opens an address only when its scheme runs no script. The
+// renderer's own addresses (a page address, '#') stay.
+function test_widget_href_scheme_finished_value()
+{
+	$fill = function ($tpl, $value) {
+		return pg_sw_apply_tokens($tpl, array(), array(), array('__filter_value' => pg_sw_filter_value_html($value)));
+	};
+	pg_assert_same('<a href="#">javascript:alert(1)</a>', $fill('<a href="^^__filter_value^^">^^__filter_value^^</a>', 'javascript:alert(1)'), 'a URL filter value');
+	pg_assert_same('<a href="#">', $fill('<a href="^^__filter_value^^%%upper%%">', ' JavaScript:x'), 'with a filter');
+	pg_assert_same('<a href="/blog?r=a&amp;b">', $fill('<a href="^^__filter_value^^">', '/blog?r=a&b'), 'a path stays');
+	pg_assert_same('<img src="data:image/png;base64,AAAA">', $fill('<img src="^^__filter_value^^">', 'data:image/png;base64,AAAA'), 'a picture keeps an inline image');
+}

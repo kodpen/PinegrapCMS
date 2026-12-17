@@ -17,10 +17,10 @@ module: widgets_lists
 ## How is a list drawn?
 - Render: `_render_tree_node()` keeps the row template aside (registry `_pg_sw_list_templates()`) and writes `<!--pg-list:NONCE:N-->`, carriers `<!--pg-lv:NONCE:N:I-->token<!--/…-->` (I 0: `^^submitted_form_id^^`; then each other token text, `%%format%%` kept), `<!--/pg-list:NONCE:N-->`. The renderer's fill fills them per record.
 - Publish: the form views pass their form_data rows to `pg_sw_list_publish()` (only if the widget drew a list of that family).
-- Pass stage 2 ([[widget-finish-pass]]): `pg_sw_list_take()` first, then `pg_sw_lists_expand()`: spans by `strpos()`, one provider call per source per level, each row filled in one `strtr()`.
+- Pass stage 2 ([[widget-finish-pass]]): `pg_sw_list_take()`, then `pg_sw_lists_expand()`: one provider call per source per level.
 
 ## Why published rows, not a query?
-- The renderer already chose the records (viewer filter, access, URL filters) and the translation; the lists add no query.
+- The renderer chose the records (viewer filter, access, URL filters) and the translation; no query.
 
 ## What do position tokens mean in a list?
 - The list's own rows, after order and limit ([[widget-loop-position]]). A list's tokens never mark the main rows. A row token's format is read (`pg_sw_lists_fill_row()`: strtr without a format, else one pass that never rescans); a position token's is dropped.
@@ -29,13 +29,13 @@ module: widgets_lists
 - A cut point; in the two form kinds the pg-hide-if-empty rerun drops the box the list alone filled. `pg_sw_has_content()` counts a span as content until then.
 
 ## How are values escaped, ids kept apart?
-- Row values once by `pg_sw_escape_token_values()`; carrier values as the renderer escaped them. Ids: `pg_sw_uniquify_row_ids()` by list and row, then by widget and span copy.
+- Row values once by `pg_sw_escape_token_values()`; carrier values as the renderer escaped them. One opening an href, action, src or poster with a script scheme prints `#` (`pg_sw_lists_guard_addresses()`). Ids: `pg_sw_uniquify_row_ids()` by list and row, then by widget and span copy.
 
 ## How deep do lists nest?
-- Four levels; deeper spans, unregistered ones and stray markers go with their carriers. A nested list reads its parent row's tokens through carriers.
+- Four levels; deeper or stray spans go with their carriers. A nested list reads its parent row's tokens through carriers.
 
 ## Where does the edit pencil go?
-- The renderer puts it in: a record starting with a list gets it in the first element after the span (a leading comment). Deferred with a condition or a marked box ([[widget-finish-pass]]).
+- A record starting with a list gets it in the first element after the span. Deferred with a condition or a marked box ([[widget-finish-pass]]).
 
 ## How does get_file open a listed attachment?
 - `pg_record_file_tree_binds()`: a files list naming the field, or none for an upload not office use only (`$listed`, carried in the facts to `pg_record_file_view_grants()`). As with a condition, the list's limit is not read. Tests: `record_files_test.php`.

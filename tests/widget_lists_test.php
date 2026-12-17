@@ -721,3 +721,59 @@ function test_widget_lists_edit_pencil_past_an_emptied_box()
 		pg_assert_contains('>Yemek</li>', $out, $kind);
 	}
 }
+
+// -- addresses ---------------------------------------------------------------------
+
+// A row value, or a record value standing in a row, that opens a link's
+// address with a scheme that runs script prints '#', as the record
+// template's own fill does (pg_sw_apply_tokens()); the same value as text
+// prints as it is, and an ordinary address stays.
+function test_widget_lists_row_address_refuses_script()
+{
+	$link = function ($token, $class) {
+		return array('type' => 'semantic', 'props' => array('tag' => 'a', 'cssClass' => $class, 'href' => '#', 'text' => 'Go',
+			'_bindings' => array('href' => $token)), 'children' => array());
+	};
+	$tree = _widget_lists_card_tree('form_record.values', 'site', array(), array(
+		$link('__value_text', 'vlink'),
+		$link('title', 'tlink'),
+		_widget_lists_text('__value_text', 'val'),
+		array('type' => 'semantic', 'props' => array('tag' => 'img', 'cssClass' => 'pic', 'src' => '', '_bindings' => array('src' => '__value_text')), 'children' => array()),
+	));
+	$data = array(
+		_widget_lists_data(4, 3, 'site', 'data:image/png;base64,AAAA', 'text box'),
+		_widget_lists_data(5, 1, 'site', 'javascript:alert(1)', 'text box'),
+		_widget_lists_data(6, 2, 'site', 'https://example.com/a', 'text box'),
+	);
+	$html = _widget_lists_finished($tree, array(4 => 'Pic', 5 => " JaVa\tScript:alert(2)", 6 => '/about'), $data);
+	_widget_lists_no_markers($html, 'addresses');
+	preg_match_all('#<a class="(vlink|tlink)" href="([^"]*)"#', $html, $m, PREG_SET_ORDER);
+	$got = array();
+	foreach ($m as $hit) $got[] = $hit[1] . '=' . $hit[2];
+	pg_assert_same(array('vlink=#', 'tlink=Pic', 'vlink=#', 'tlink=#', 'vlink=https://example.com/a', 'tlink=/about'), $got, 'links');
+	pg_assert_same(array('data:image/png;base64,AAAA', 'javascript:alert(1)', 'https://example.com/a'), _widget_lists_texts($html, 'val'), 'the value as text stays');
+	preg_match_all('#<img class="pic" src="([^"]*)"#', $html, $img);
+	pg_assert_same(array('data:image/png;base64,AAAA', '#', 'https://example.com/a'), $img[1], 'a picture keeps an inline image only');
+}
+
+// -- order ---------------------------------------------------------------------------
+
+function _widget_lists_order_values($values, $order)
+{
+	$rows = array();
+	foreach ($values as $v) $rows[] = array('__value_text' => $v, '__value_param' => rawurlencode($v));
+	return array_map(function ($r) { return $r['__value_text']; }, pg_sw_list_order($rows, $order, 0));
+}
+
+// A to Z puts a Turkish letter after its base letter (c, ç, d), not after z,
+// and İ/I with i; an accented letter of another language reads as its base
+// letter. Numbers stay in natural order.
+function test_widget_lists_order_turkish_letters()
+{
+	pg_assert_same(array('Armut', 'Ceviz', 'Çilek', 'Dut', 'Gül', 'Ğ harfi', 'Hurma', 'İncir', 'Kiraz', 'Ordu', 'Özlem', 'Su', 'Şeftali', 'Uzum', 'Üzüm', 'Zeytin'),
+		_widget_lists_order_values(array('Zeytin', 'Çilek', 'Üzüm', 'Şeftali', 'Armut', 'Özlem', 'İncir', 'Ğ harfi', 'Ceviz', 'Dut', 'Su', 'Ordu', 'Gül', 'Kiraz', 'Hurma', 'Uzum'), 'az'), 'a to z');
+	pg_assert_same(array('Zeytin', 'Çilek', 'Ceviz'), _widget_lists_order_values(array('Ceviz', 'Zeytin', 'Çilek'), 'za'), 'z to a');
+	pg_assert_same(array('éclair', 'fig'), _widget_lists_order_values(array('fig', 'éclair'), 'az'), 'an accented letter reads as its base');
+	pg_assert_same(array('Kat 2', 'Kat 10'), _widget_lists_order_values(array('Kat 10', 'Kat 2'), 'az'), 'natural order');
+	pg_assert_same(array('ISTANBUL', 'istanbul'), _widget_lists_order_values(array('ISTANBUL', 'istanbul'), 'az'), 'equal values keep their order');
+}
