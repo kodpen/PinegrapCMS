@@ -14,12 +14,12 @@ description: Flow variables on the editor (FX5): the Variables group under the f
 ## What does the "Set a variable" box do? (kind set_variable, logic group)
 - Settings `{name, op: set | add | subtract, value}` (`ws_flow_set_variable_normalize()`); the form is the variable, a "Set to / Add / Subtract" segmented control (Add and Subtract off for a text) and the value, a value field that takes the run's values and the variables.
 - Problems (`ws_flow_set_variable_problems()`): no variable, one not declared, Add or Subtract on a text, no amount, a typed value that is no number for a number variable.
-- A run (`ws_flow_set_variable_run()`): the began mark first (never twice), the value filled, then `ws_flow_variable_set()` or `ws_flow_variable_add()` (one UPDATE; the value after is read back). It gives `value`, the value after; outcomes done and failed. Tier 2 (reversible) for agents.
+- A run (`ws_flow_set_variable_run()`): the began mark first (never twice), the value filled as given (`ws_flow_set_variable_filled()`: no word joiner after a brace is stored, #15884), then `ws_flow_variable_set()` or `ws_flow_variable_add()` (one UPDATE; the value after is read back; adding 0 takes, `ws_flow_variable_add_took()`, though MySQL counts no row changed). It gives `value`, the value after; outcomes done and failed. Tier 2 (reversible) for agents.
 - Left out of the quick setup (`ws_flow_quick_kinds_left_out()`); not in `ws_flow_member_kinds()` (an owner question for role-3 members).
 
 ## How does every box read a variable?
 - `ws_step_run_values()` and `ws_flow_box_try()` put the flow's variables under `WS_FLOW_VARIABLES_KEY` ('@var'), read from the table when the box runs (`ws_flow_variables_now()`: a new draft variable reads its start value).
-- `ws_step_fill_nodes()` fills `{{var.<name>}}` first (fallback after `|`); `ws_flow_derived_fill()` too; a Calculate formula takes a number variable as its number (`ws_flow_variables_fill_numbers()`).
+- `ws_step_fill_nodes()` and `ws_flow_derived_fill()` fill `{{var.<name>}}` (fallback after `|`) in the same pass as the run's values (`ws_flow_variables_around()`), so a variable's value is never read again as `{{node.*}}`/`{{trigger.*}}` (before #15884 a derived box and a tool's JSON arguments did). A Calculate formula takes a number variable as its number (`ws_flow_variables_fill_numbers()`).
 - A condition on a value may compare `{{var.<name>}}` (`ws_flow_condition_ref()`), named "Variables › name". Every value list ("Add value", the condition's value) offers a Variables group; a chip reads "Variables › name".
 
 ## What do Try and a trial write?
