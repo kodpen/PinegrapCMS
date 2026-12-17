@@ -247,6 +247,25 @@ function pg_lang_map($code, $local = null, $temp = null)
     return $map;
 }
 
+// The site language lang() speaks before the software language: one held for
+// a part of the request (pg_tr_hold_language()), else the page's
+// (FRONTEND_LANGUAGE); '' for none, or while pg_tr_suspend() holds the
+// request in the software language for staff text.
+function pg_lang_frontend_language()
+{
+    if (function_exists('pg_tr_suspend') && pg_tr_suspend()) {
+        return '';
+    }
+
+    $held = function_exists('pg_tr_held_language') ? pg_tr_held_language() : '';
+
+    if ($held !== '') {
+        return $held;
+    }
+
+    return (defined('FRONTEND_LANGUAGE') && FRONTEND_LANGUAGE) ? (string) FRONTEND_LANGUAGE : '';
+}
+
 // Software localization / translation helper.
 // Usage scenarios:
 //   echo lang('Hello World');
@@ -299,9 +318,10 @@ function lang($properties = false)
     // If explicit info request (get current software language)
     if (is_array($properties) && isset($properties['info'])) {
         // A front-end page drawn in another language (router.php found a
-        // language prefix) speaks that language, whatever the panel is set to.
-        if (defined('FRONTEND_LANGUAGE') && FRONTEND_LANGUAGE && !(function_exists('pg_tr_suspend') && pg_tr_suspend())) {
-            return FRONTEND_LANGUAGE;
+        // language prefix) speaks that language, whatever the panel is set to;
+        // so does a part of the request held in one (pg_tr_hold_language()).
+        if (pg_lang_frontend_language() !== '') {
+            return pg_lang_frontend_language();
         }
         if (defined('ENFORCEMENT_SOFTWARE_LANGUAGE') && ENFORCEMENT_SOFTWARE_LANGUAGE) {
             return ENFORCEMENT_SOFTWARE_LANGUAGE;
@@ -340,8 +360,8 @@ function lang($properties = false)
     // another language comes first: the enforced language is the panel's.
     $selected_software_language = 'en';
     $frontend_language_selected = false;
-    if (defined('FRONTEND_LANGUAGE') && FRONTEND_LANGUAGE && !(function_exists('pg_tr_suspend') && pg_tr_suspend())) {
-        $selected_software_language = FRONTEND_LANGUAGE;
+    if (pg_lang_frontend_language() !== '') {
+        $selected_software_language = pg_lang_frontend_language();
         $frontend_language_selected = true;
     } elseif (defined('ENFORCEMENT_SOFTWARE_LANGUAGE') && ENFORCEMENT_SOFTWARE_LANGUAGE) {
         $selected_software_language = ENFORCEMENT_SOFTWARE_LANGUAGE;

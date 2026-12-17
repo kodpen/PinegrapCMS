@@ -9,7 +9,7 @@ module: order_completion
 
 ## What calls it?
 - PayTR's callback too (`payment-driver-paytr.md`).
-- `pg_payment_callback_receive()` when `pg_payment_notify_outcome()` answers `complete` (`payment-callback.md`): the order's own payment, for its total, in the store's currency. Returns `completed` (order number), `nothing` (no longer incomplete, or `pg_order_complete()`'s lock went to another request) or `refused` (reason).
+- `pg_payment_callback_receive()` when `pg_payment_notify_outcome()` answers `complete` (`payment-callback.md`): the order's own payment, for its total, in the store's currency. Returns `completed` (order number), `nothing` (no longer incomplete, or the lock went to another request) or `refused` (reason).
 
 ## Where do the values come from?
 - The order row as the visitor's redirect left it (`pg_order_payment_started_query()`): payment method, figures, total, payment id; `pg_order_payment_completion_values()` (pure) adds the order date, `paid_at` (`pg_order_checkout_paid_at()`), the commission (`pg_order_commission()`, total without surcharge = `total - surcharge`), the key code's offer code, `checkout_page_id`. The IP, tracking and UTM columns stay as the cart kept them.
@@ -28,6 +28,7 @@ module: order_completion
 
 ## Legal documents? (#3001)
 - `pg_order_legal_acceptance_read()` (pure) decodes `orders.legal_acceptance`; NULL or unreadable: preinfo and contract accepted, kvkk not, the order's IPv4 (`INET_NTOA`), no browser, now. The types are `pg_order_complete()`'s documents; ip, user_agent, at go in `$context['legal_acceptance']` to `pg_legal_documents_store($order_id, $types, $ip, $agent, $at)` (`accepted_at` and the consent rows take `at`; `created_at` stays the store moment).
+- Drawn in the checkout's language (`pg_lang` key, #15973; order-legal-documents-language.md).
 
 ## After it?
 - `pg_erp_auto_invoice($order_id, 'order_paid', true)`, only when this request completed the order. No post-save hook, no recurring profiles of the frozen gateways.

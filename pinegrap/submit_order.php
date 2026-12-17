@@ -2107,7 +2107,8 @@ function submit_order($type) {
                                 ))),
                                 pg_auth_request_address(),
                                 $_SERVER['HTTP_USER_AGENT'] ?? '',
-                                time())
+                                time(),
+                                pg_tr_active() ? pg_tr_language() : '')
                             : null,
                     ),
                     array_values(array_filter(array('checkout_page_id', 'legal_acceptance'), function ($column) {

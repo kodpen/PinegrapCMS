@@ -618,7 +618,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
     }
 
     $now = time();
-    $legal = pg_order_legal_acceptance_read($legal_column ? $order['legal_acceptance'] : null, (string) $order['ip_text'], $now);
+    $legal = pg_order_legal_acceptance_read($legal_column ? $order['legal_acceptance'] : null, (string) $order['ip_text'], $now, pg_tr_served_languages());
 
     $order_number = pg_order_complete(
         $order_id,
@@ -642,7 +642,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
             'created_user_id' => 0,
             'actor' => '',
             'visitor_id' => 0,
-            'legal_acceptance' => array('ip' => $legal['ip'], 'user_agent' => $legal['user_agent'], 'at' => $legal['at']),
+            'legal_acceptance' => array('ip' => $legal['ip'], 'user_agent' => $legal['user_agent'], 'at' => $legal['at'], 'language' => $legal['language']),
         )
     );
 
@@ -718,21 +718,25 @@ function pg_order_checkout_page_id($page_id)
 /**
  * What orders.legal_acceptance keeps of the legal documents a visitor
  * accepted before being sent to the payment service: the types (preinfo,
- * contract, kvkk), the visitor's address and browser, and when. Pure.
+ * contract, kvkk), the visitor's address and browser, when, and the language
+ * the checkout was served in (pg_lang; '' for the site's own), so a later
+ * completion keeps the texts the visitor read. Pure.
  *
  * @param string[] $types
  * @param string   $ip
  * @param string   $user_agent
  * @param int      $at
+ * @param string   $language   the checkout's pg_lang, '' for the site's own
  * @return string JSON
  */
-function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at)
+function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at, $language = '')
 {
     return (string) json_encode(array(
         'types' => array_values(array_intersect(array('preinfo', 'contract', 'kvkk'), $types)),
         'ip' => substr((string) $ip, 0, 45),
         'user_agent' => mb_substr((string) $user_agent, 0, 255),
         'at' => (int) $at,
+        'pg_lang' => substr((string) $language, 0, 16),
     ));
 }
 
@@ -741,19 +745,30 @@ function pg_order_legal_acceptance_json(array $types, $ip, $user_agent, $at)
  * the documents with: orders.legal_acceptance as the visitor's redirect wrote
  * it, else (NULL or unreadable: an order started before step 11.0.121) the
  * two documents the checkout requires accepted, no KVKK consent, the
- * order's IPv4 address ('' for none), no browser, now. Pure.
+ * order's IPv4 address ('' for none), no browser, now, the site's own
+ * language. The language is the checkout's while the site still serves it
+ * ($served), else '' (the site's own): a row written before the key has
+ * none. Pure.
  *
  * @param string|null $json        orders.legal_acceptance
  * @param string      $order_ip    the order's address as text ('' for none)
  * @param int         $now
- * @return array types, ip, user_agent, at
+ * @param string[]    $served      the languages the site serves besides its
+ *                                 own (pg_tr_served_languages())
+ * @return array types, ip, user_agent, at, language
  */
-function pg_order_legal_acceptance_read($json, $order_ip, $now)
+function pg_order_legal_acceptance_read($json, $order_ip, $now, array $served = array())
 {
     $data = is_string($json) ? json_decode($json, true) : null;
 
     if (!is_array($data) || !isset($data['types']) || !is_array($data['types'])) {
-        return array('types' => array('preinfo', 'contract'), 'ip' => (string) $order_ip, 'user_agent' => '', 'at' => (int) $now);
+        return array('types' => array('preinfo', 'contract'), 'ip' => (string) $order_ip, 'user_agent' => '', 'at' => (int) $now, 'language' => '');
+    }
+
+    $language = (isset($data['pg_lang']) && is_string($data['pg_lang'])) ? $data['pg_lang'] : '';
+
+    if (($language === '') || !preg_match('/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $language) || !in_array($language, $served, true)) {
+        $language = '';
     }
 
     $types = array();
@@ -769,6 +784,7 @@ function pg_order_legal_acceptance_read($json, $order_ip, $now)
         'ip' => (isset($data['ip']) && is_string($data['ip'])) ? substr($data['ip'], 0, 45) : '',
         'user_agent' => (isset($data['user_agent']) && is_string($data['user_agent'])) ? mb_substr($data['user_agent'], 0, 255) : '',
         'at' => (isset($data['at']) && is_int($data['at']) && ($data['at'] > 0)) ? $data['at'] : (int) $now,
+        'language' => $language,
     );
 }
 
@@ -997,17 +1013,22 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // now that the order has its number. Only reads the order; its totals are
     // final by this point.
     // A payment service's message passes the visitor's address, browser and
-    // time of acceptance; the visitor's own request leaves them to the store.
+    // time of acceptance, and the language the checkout was served in: its
+    // request has no page language, so the documents are drawn in that one
+    // and the request gets its own back for the receipt. The visitor's own
+    // request leaves them to the store and draws in its own language.
     // A subscription renewal keeps none: no checkout showed it any document.
     if (pg_order_complete_keeps_legal_documents($context)) {
         $legal = (isset($context['legal_acceptance']) && is_array($context['legal_acceptance'])) ? $context['legal_acceptance'] : array();
 
-        pg_legal_documents_store(
-            $order_id,
-            array_values(array_intersect(array('preinfo', 'contract', 'kvkk'), $documents)),
-            $legal['ip'] ?? null,
-            $legal['user_agent'] ?? null,
-            $legal['at'] ?? null);
+        pg_tr_in_language((string) ($legal['language'] ?? ''), function () use ($order_id, $documents, $legal) {
+            return pg_legal_documents_store(
+                $order_id,
+                array_values(array_intersect(array('preinfo', 'contract', 'kvkk'), $documents)),
+                $legal['ip'] ?? null,
+                $legal['user_agent'] ?? null,
+                $legal['at'] ?? null);
+        });
     }
 
     // Tell whoever is subscribed that an order was placed, once the order
