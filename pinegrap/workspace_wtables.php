@@ -1929,7 +1929,7 @@ if (!$table) {
                         ' . get_token_field() . '
                         <input type="hidden" name="wt_action" value="share_set">
                         <input type="hidden" name="wt_table" value="' . $id . '">
-                        <div class="mb-3"><label class="pg-field-label" for="ws_wt_share_target">' . h(lang('Share with')) . '</label>
+                        <div class="mb-3"><label class="pg-field-label" for="ws_wt_share_target">' . h($workspace_on ? lang('Share with') : lang('Colleague to share with')) . '</label>
                             <select class="pg-input pg-input-sm" name="target" id="ws_wt_share_target" required data-pg-combobox>' . $targets . '</select></div>
                         <div class="mb-3"><label class="pg-field-label" for="ws_wt_share_level">' . h(lang('They may')) . '</label>
                             <select class="pg-input pg-input-sm" name="level" id="ws_wt_share_level">' . $level_options . '</select>
