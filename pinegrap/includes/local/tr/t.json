@@ -8958,6 +8958,7 @@
     "The table now belongs to the channel {var:1}.": "Tablo artık {var:1} kanalına ait.",
     "The table of paragraph {var:1} has merged or uneven cells, so its rows and columns are not changed here.": "{var:1}. paragrafın tablosunda birleştirilmiş ya da düzensiz hücreler var, bu yüzden satırları ve sütunları burada değiştirilmez.",
     "The table of paragraph {var:1} is in a content control or holds tracked changes, so it is not changed here.": "{var:1}. paragrafın tablosu bir içerik denetiminde ya da izlenen değişiklikler içeriyor, bu yüzden burada değiştirilmez.",
+    "The table was changed meanwhile. Read its site access again and send its revision.": "Tablo bu arada değişti. Site erişimini yeniden okuyun ve revizyonunu gönderin.",
     "The table was in use (a long query or a backup was running), so it was left as it is. The general job tries again at the quietest hour of the day.": "Tablo kullanımdaydı (uzun bir sorgu ya da yedek çalışıyordu), bu yüzden olduğu gibi bırakıldı. Genel görev günün en sakin saatinde yeniden dener.",
     "The table was made from the starter.": "Tablo başlangıç şablonundan oluşturuldu.",
     "The table was made: add its columns.": "Tablo oluşturuldu: sütunlarını ekleyin.",

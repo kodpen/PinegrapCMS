@@ -1914,6 +1914,169 @@ function pg_data_site_rules_text($rules)
 }
 
 /**
+ * The name the external API gives each level. Pure.
+ *
+ * @return array level => name
+ */
+function pg_data_site_level_keys()
+{
+    return array(
+        PG_DATA_SITE_NOBODY   => 'nobody',
+        PG_DATA_SITE_NAMED    => 'named',
+        PG_DATA_SITE_MEMBERS  => 'members',
+        PG_DATA_SITE_EVERYONE => 'everyone',
+    );
+}
+
+/**
+ * The level a name stands for, -1 for anything that is not one of the four
+ * names exactly, so the levels' check refuses it. Pure.
+ *
+ * @param mixed $key
+ * @return int
+ */
+function pg_data_site_level_of_key($key)
+{
+    $level = is_string($key) ? array_search($key, pg_data_site_level_keys(), true) : false;
+
+    return ($level === false) ? -1 : (int) $level;
+}
+
+/**
+ * A table's site access as the external API hands it out: the levels as
+ * they are applied, by name; the named people of an action at Named people,
+ * by user id; the rules as stored. A map left empty stays a JSON object.
+ * Pure.
+ *
+ * @param array $table  ws_wtables row with id, revision, site_*
+ * @param array $people pg_data_site_people_named() or action => ids
+ * @return array
+ */
+function pg_data_site_api_present($table, $people)
+{
+    $rules = pg_data_site_rules_read($table['site_rules'] ?? null);
+    $out = array(
+        'table_id' => (int) ($table['id'] ?? 0),
+        'revision' => (int) ($table['revision'] ?? 0),
+    );
+    $named = array();
+
+    foreach (array_keys(pg_data_site_actions()) as $action) {
+        $level = pg_data_site_level($table, $action);
+        $out[$action] = pg_data_site_level_keys()[$level];
+        $ids = array();
+
+        if ($level === PG_DATA_SITE_NAMED) {
+            foreach (array_keys((array) ($people[$action] ?? array())) as $id) {
+                $ids[] = (int) $id;
+            }
+
+            sort($ids);
+        }
+
+        $named[$action] = $ids;
+    }
+
+    return $out + array(
+        'people'  => $named,
+        'columns' => $rules['columns'],
+        'write'   => $rules['write'],
+        'fixed'   => (object) $rules['fixed'],
+        'checks'  => (object) $rules['checks'],
+        'limits'  => (object) $rules['limits'],
+        'captcha' => (bool) $rules['captcha'],
+        'events'  => $rules['events'],
+    );
+}
+
+/**
+ * The body POST /workspace/tables/{id}/site-access takes, read into what
+ * the Site access tab's save stores (pg_data_site_form_read()'s shape), so
+ * one check and one save serve both. The body replaces the whole access as
+ * the tab's Save does: a rule left out is cleared. A value of the wrong
+ * shape is passed on as it came for the checks to refuse. The captcha and
+ * the events keep what is stored, as on the tab. Pure.
+ *
+ * @param array $params the route's validated input
+ * @param array $stored pg_data_site_rules_read() of the table
+ * @return array levels, people, rules
+ */
+function pg_data_site_api_input($params, $stored)
+{
+    $params = is_array($params) ? $params : array();
+    $levels = array();
+    $people = array();
+    $posted_people = (isset($params['people']) && is_array($params['people'])) ? $params['people'] : array();
+    // An id list: whole numbers as ints, each once; anything else kept.
+    $ids = function ($values) {
+        $list = array();
+
+        foreach ((array) $values as $value) {
+            $whole = is_scalar($value) ? pg_data_site_whole($value) : -1;
+            $list[] = ($whole > 0) ? $whole : $value;
+        }
+
+        return array_values(array_unique($list, SORT_REGULAR));
+    };
+
+    foreach (array_keys(pg_data_site_actions()) as $action) {
+        $levels[$action] = pg_data_site_level_of_key($params[$action] ?? null);
+
+        if ($levels[$action] === PG_DATA_SITE_NAMED) {
+            $given = $posted_people[$action] ?? array();
+
+            // More than an action holds, or not a list, is passed on whole
+            // for the check to refuse.
+            $people[$action] = (is_array($given) && (count($given) <= PG_DATA_SITE_PEOPLE_MAX)) ? $ids($given) : $given;
+        }
+    }
+
+    $map = function ($key) use ($params) {
+        $out = array();
+
+        if (!isset($params[$key])) {
+            return $out;
+        }
+
+        if (!is_array($params[$key])) {
+            return $params[$key];
+        }
+
+        foreach ($params[$key] as $id => $value) {
+            $out[is_numeric($id) ? (int) $id : $id] = $value;
+        }
+
+        return $out;
+    };
+
+    return array(
+        'levels' => $levels,
+        'people' => $people,
+        'rules'  => array(
+            'columns' => isset($params['columns']) ? $ids($params['columns']) : array(),
+            'write'   => isset($params['write']) ? $ids($params['write']) : array(),
+            'fixed'   => $map('fixed'),
+            'checks'  => $map('checks'),
+            'limits'  => $params['limits'] ?? array(),
+            'captcha' => !empty($stored['captcha']),
+            'events'  => array_values((array) ($stored['events'] ?? array())),
+        ),
+    );
+}
+
+/**
+ * The field a refusal names for a problem of the save's check:
+ * 'people:add' as people.add, 'fixed:4' as fixed.4. Pure.
+ *
+ * @param string $problem
+ * @return string
+ */
+function pg_data_site_api_problem_field($problem)
+{
+    return str_replace(':', '.', (string) $problem);
+}
+
+/**
  * May the person store a table's site access, and is it right? Only who
  * manages the table, against the table's revision as the page read it.
  *

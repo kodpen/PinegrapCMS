@@ -571,6 +571,52 @@ function ws_wtable_api_routes()
             'description' => 'The same as DELETE /workspace/tables/{id}/shares/{share_id}, for clients and servers that cannot send DELETE.',
             'params'      => array($id, $share_id),
         ),
+
+        // A table's site access (includes/fn/data_site.php): who on the site
+        // may view, add, update and delete its rows, and the rules of its
+        // columns, as the Share window's Site access tab sets them. Opening a
+        // table to the site widens who reads it further than a share does,
+        // so the save is the person's own as sharing is: no MCP tool. The
+        // read is one, for whoever manages the table.
+        array(
+            'id'          => 'workspace.tables.site_access',
+            'method'      => 'GET',
+            'path'        => '/workspace/tables/{id}/site-access',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_wtable_site_access_get',
+            'returns'     => 'WorkspaceTableSiteAccess',
+            'summary'     => 'Who on the site may use a workflow table',
+            'description' => 'A table\'s site access, as its Share window\'s Site access tab shows it: for view, add, update and delete the level (nobody, named, members, everyone), the user ids named for an action at named, and the rules of its columns. A table starts closed: every level nobody. Only whoever manages the table may read it (403 for anybody else, 404 for a table the owner does not reach).',
+            'details'     => 'members: every signed-in member; everyone: also visitors not signed in, on view and add only. columns: the column ids the site reads; write: the ones it writes; fixed: column id => a value, now or elapsed, set on a row the site adds; checks: column id => min, max, max_length, pattern, one_of; limits: rows_per_member, adds_per_day, rows (0 is no limit).',
+            'params'      => array($id),
+        ),
+
+        array(
+            'id'          => 'workspace.tables.site_access_set',
+            'method'      => 'POST',
+            'path'        => '/workspace/tables/{id}/site-access',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_wtable_site_access_set',
+            'dry_run'     => true,
+            'mcp'         => false,
+            'returns'     => 'WorkspaceTableSiteAccess',
+            'summary'     => 'Set who on the site may use a workflow table',
+            'description' => 'Replaces a table\'s site access as the Site access tab\'s Save does: a rule left out is cleared, captcha and events keep what is stored. Only whoever manages the table may (403), with the table\'s revision as GET /workspace/tables/{id}/site-access answers it (409 revision_missing when the table changed since). A level or rule that cannot be stored answers 422 validation_failed naming it (view, people.add, columns.4, fixed.4, checks.4, limits): only text, number, money, date, status, checkbox and list columns open, a formula to read only; a fixed value not on a column the site writes, now on a date, elapsed on a number; checks only on a written column; at most ' . PG_DATA_SITE_PEOPLE_MAX . ' people an action; rows at most ' . PG_DATA_SITE_ROWS_MAX . '. Opening a table to the site widens who reads it, so only a team devices session (a Bearer token from POST /auth/login) may; an application key and an OAuth connection are refused with 403 forbidden, and this is no MCP tool.',
+            'params'      => array(
+                $id,
+                array('name' => 'revision', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'The table\'s revision as it was read.'),
+                array('name' => 'view', 'in' => 'body', 'type' => 'enum', 'values' => array_values(pg_data_site_level_keys()), 'required' => true, 'description' => 'Who reads the columns the site sees.'),
+                array('name' => 'add', 'in' => 'body', 'type' => 'enum', 'values' => array_values(pg_data_site_level_keys()), 'required' => true, 'description' => 'Who adds rows.'),
+                array('name' => 'update', 'in' => 'body', 'type' => 'enum', 'values' => array('nobody', 'named', 'members'), 'required' => true, 'description' => 'Who changes rows: named people every row, a member only the rows they added.'),
+                array('name' => 'delete', 'in' => 'body', 'type' => 'enum', 'values' => array('nobody', 'named', 'members'), 'required' => true, 'description' => 'Who deletes rows: named people every row, a member only the rows they added.'),
+                array('name' => 'people', 'in' => 'body', 'type' => 'object', 'description' => 'action => a list of user ids, for each action at named; ids of no account are dropped.'),
+                array('name' => 'columns', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 500, 'description' => 'The column ids the site reads.'),
+                array('name' => 'write', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 500, 'description' => 'The column ids the site writes.'),
+                array('name' => 'fixed', 'in' => 'body', 'type' => 'object', 'description' => 'column id => the value a row the site adds gets: a constant, now (a date column) or elapsed (a number column, the seconds since the page started).'),
+                array('name' => 'checks', 'in' => 'body', 'type' => 'object', 'description' => 'column id => {min, max, max_length, pattern, one_of} of a column the site writes.'),
+                array('name' => 'limits', 'in' => 'body', 'type' => 'object', 'description' => '{rows_per_member, adds_per_day, rows}: whole numbers, 0 for no limit.'),
+            ),
+        ),
     );
 }
 
@@ -831,6 +877,38 @@ function ws_api_wtable_share_schema()
         'name'            => 'string',
         'created_by'      => 'integer',
         'created_at'      => 'datetime?',
+    );
+}
+
+/**
+ * A table's site access as the API hands it out (pg_data_site_api_present()).
+ *
+ * @param array $table ws_wtable() row with site_* and revision
+ * @return array
+ */
+function ws_api_wtable_site_access_present($table)
+{
+    return pg_data_site_api_present($table, pg_data_site_people_named((int) $table['id']));
+}
+
+// What ws_api_wtable_site_access_present() returns.
+function ws_api_wtable_site_access_schema()
+{
+    return array(
+        'table_id' => 'integer',
+        'revision' => 'integer',
+        'view'     => 'string',
+        'add'      => 'string',
+        'update'   => 'string',
+        'delete'   => 'string',
+        'people'   => 'object',
+        'columns'  => 'integer[]',
+        'write'    => 'integer[]',
+        'fixed'    => 'object',
+        'checks'   => 'object',
+        'limits'   => 'object',
+        'captcha'  => 'boolean',
+        'events'   => 'string[]',
     );
 }
 
@@ -2245,6 +2323,100 @@ function ws_api_wtable_shares_set($params)
     }
 
     api_ok(ws_api_wtable_share_answer($viewer, $table, $result['share_id']), $result['created'] ? 201 : 200);
+}
+
+/**
+ * A table whose site access the owner manages, or the API's refusal: 503
+ * before the step that adds it ran, 404 for a table they do not reach, 403
+ * for one they do not manage.
+ *
+ * @param array $viewer
+ * @param int   $id
+ * @return array ws_wtable() row with access
+ */
+function ws_api_wtable_site_access_table($viewer, $id)
+{
+    $table = ws_api_wtable_or_404($viewer, $id);
+
+    if (!pg_data_site_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
+
+    if (!ws_wtable_may($table['access'], 'manage')) {
+        api_fail(403, 'forbidden', lang('Only whoever manages the table may see or change its site access.'));
+    }
+
+    return $table;
+}
+
+function ws_api_wtable_site_access_get($params)
+{
+    $table = ws_api_wtable_site_access_table(ws_api_viewer(), $params['id']);
+
+    api_ok(ws_api_wtable_site_access_present($table));
+}
+
+// Opening a table to the site widens who reads it further than a share:
+// the person's own decision, from their team devices session, as sharing
+// is. The checks and the save are the Site access tab's own.
+function ws_api_wtable_site_access_set($params)
+{
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can open a table to the site; an application key or an OAuth connection cannot do it for them.'));
+
+    $viewer = ws_api_viewer();
+
+    if (ws_api_is_assistant()) {
+        api_fail(403, 'forbidden', lang('An assistant does not open a table to the site; the person does.'));
+    }
+
+    $table = ws_api_wtable_site_access_table($viewer, $params['id']);
+    $input = array('revision' => (int) $params['revision']) + pg_data_site_api_input($params, pg_data_site_rules_read($table['site_rules'] ?? null));
+    $checked = ws_wtable_site_save_check($viewer, $table, $input);
+
+    if (!$checked['ok']) {
+        ws_api_wtable_site_access_refused($checked, $table);
+    }
+
+    $levels = array();
+
+    foreach ($input['levels'] as $action => $level) {
+        $levels[$action] = pg_data_site_level_keys()[$level];
+    }
+
+    api_dry_run_stop('updated', 'workspace_table_site_access', array('table_id' => (int) $table['id']) + $levels);
+
+    $result = ws_api_as_owner(function () use ($viewer, $table, $input) {
+        return ws_wtable_site_save($viewer, $table, $input);
+    });
+
+    if (!$result['ok']) {
+        ws_api_wtable_site_access_refused($result, $table);
+    }
+
+    $table = ws_api_wtable_site_access_table($viewer, $params['id']);
+
+    api_ok(ws_api_wtable_site_access_present($table));
+}
+
+/**
+ * A refused site access save, as the API answers it: the revision and the
+ * rules in their own words, the rest as any table refusal.
+ *
+ * @param array $result ws_wtable_site_save_check()
+ * @param array $table
+ */
+function ws_api_wtable_site_access_refused($result, $table)
+{
+    if ($result['error'] === 'revision_missing') {
+        api_fail(409, 'revision_missing', lang('The table was changed meanwhile. Read its site access again and send its revision.') . ' '
+            . lang(array('string' => 'Revision now: {var:1}.', 'vars' => (string) (int) $table['revision'])), 'revision');
+    }
+
+    if ($result['error'] === 'site_invalid') {
+        api_fail_validation((string) ($result['message'] ?? pg_data_site_problem_text(array($result['field']))), pg_data_site_api_problem_field($result['field']));
+    }
+
+    ws_api_wtable_refused($result, lang('Table'));
 }
 
 // Taking a share back is the owner's own decision as sharing is.
