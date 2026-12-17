@@ -13849,6 +13849,36 @@
         return unit * 10;
     }
 
+    // A value axis that holds lo..hi with zero on a gridline
+    // (pg_image_draw_data_scale()): { step, lo, hi, below, above }, below
+    // and above the gridlines under and over zero. Without a value below
+    // zero it is the axis of 0..hi as before; a side reaching near its last
+    // gridline takes one more step, so its figure has room.
+    function dataScale(lo, hi, steps) {
+        var step, below, above;
+
+        function count(v) {
+            var c = Math.max(1, Math.ceil(v / step - 1e-9));
+
+            return (v > step * (c - 0.25)) ? c + 1 : c;
+        }
+
+        if (!(lo < 0)) {
+            hi = Math.max(hi, 1e-9);
+            step = dataStep(hi, steps);
+            above = count(hi);
+
+            return { step: step, lo: 0, hi: step * above, below: 0, above: above };
+        }
+
+        hi = Math.max(hi, 0);
+        step = dataStep(hi - lo, steps);
+        below = count(-lo);
+        above = (hi > 1e-9) ? count(hi) : 0;
+
+        return { step: step, lo: -step * below, hi: step * above, below: below, above: above };
+    }
+
     // Two labels as a sort orders them: numbers first in numeric order, then
     // the rest as words without case. A number never meets a word as words,
     // so the order is transitive and one whatever the rows' order.
@@ -14061,15 +14091,13 @@
             return y + ((d.title !== '' || over) ? g.spacing.plot : 0);
         }
 
-        function axis(x0, x1, top, bot, max) {
-            var step = dataStep(max, mk.ticksMax), k = Math.max(1, Math.ceil(max / step - 1e-9)), i, y;
+        // The value axis of lo..hi: its gridlines, the zero line drawn as
+        // the baseline, and the figures with their sign.
+        function axis(x0, x1, top, bot, lo, hi) {
+            var sc = dataScale(lo, hi, mk.ticksMax), all = sc.below + sc.above, i, y;
 
-            if (max > step * (k - 0.25)) {
-                k++;
-            }
-
-            for (i = 0; i <= k; i++) {
-                y = bot - (bot - top) * i / k;
+            for (i = -sc.below; i <= sc.above; i++) {
+                y = bot - (bot - top) * (i + sc.below) / all;
 
                 if (i) {
                     rect(x0, y, x1 - x0, mk.grid, p.grid);
@@ -14077,10 +14105,15 @@
                     rect(x0, y - mk.baseline / 2, x1 - x0, mk.baseline, p.baseline);
                 }
 
-                text(x0 - 14, y + 6, dataFormat(step * i, d.format, false, true), 'axis', null, 'end');
+                text(x0 - 14, y + 6, dataFormat(sc.step * i, d.format, false, true), 'axis', null, 'end');
             }
 
-            return step * k;
+            return sc;
+        }
+
+        // A value's height on an axis: zero on its zero line.
+        function level(sc, v) {
+            return bot - (bot - top) * (v - sc.lo) / (sc.hi - sc.lo);
         }
 
         rect(0, 0, W, H, p.background);
@@ -14124,32 +14157,45 @@
             return Math.max(1, Math.ceil(n / 12));
         }
 
+        // Columns grow up from the zero line, and down from it for a value
+        // below zero; a stack keeps its parts above and below zero apart.
+        // The figure stands over the highest column, or under the lowest
+        // when no column rises above zero.
         function dataBars() {
-            var x0 = M0 + g.grid.axis, x1 = W - M0, stacked = (d.kind === 'stacked_bar'), totals = [], peak, band, k, bw, r, mark, i;
-            var Y = function (v) { return bot - (bot - top) * v / peak; };
+            var x0 = M0 + g.grid.axis, x1 = W - M0, stacked = (d.kind === 'stacked_bar'), totals = [], lows = [], sc, band, k, bw, r, mark, under, i;
+            var Y = function (v) { return level(sc, v); }, cap = g.type.label[0] * (DATA_SIZES[d.size] || 1) * 0.8;
 
             for (i = 0; i < n; i++) {
                 totals[i] = 0;
+                lows[i] = 0;
                 series.forEach(function (one) {
-                    var v = Math.max(0, one.values[i]);
+                    var v = Math.max(0, one.values[i]), u = Math.min(0, one.values[i]);
 
                     totals[i] = stacked ? totals[i] + v : Math.max(totals[i], v);
+                    lows[i] = stacked ? lows[i] + u : Math.min(lows[i], u);
                 });
             }
 
-            peak = axis(x0, x1, top, bot, Math.max(Math.max.apply(null, totals), 1e-9));
+            sc = axis(x0, x1, top, bot, Math.min.apply(null, lows), Math.max(Math.max.apply(null, totals), 1e-9));
             band = (x1 - x0) / n;
             k = stacked ? 1 : series.length;
             bw = Math.min(mk.barMax, band * mk.barBand / 100 / k);
             r = Math.min(mk.barRadius, bw / 2);
-            mark = totals.indexOf(Math.max.apply(null, totals));
+            under = (Math.max.apply(null, totals) <= 0) && (Math.min.apply(null, lows) < 0);
+            mark = under ? lows.indexOf(Math.min.apply(null, lows)) : totals.indexOf(Math.max.apply(null, totals));
 
             for (i = 0; i < n; i++) {
                 (function (i) {
-                    var cx = x0 + band * (i + 0.5), acc = 0, last = series.length - 1;
+                    var cx = x0 + band * (i + 0.5), acc = 0, low = 0, last = series.length - 1, lastLow = -1;
 
                     series.forEach(function (one, j) {
-                        var v = Math.max(0, one.values[i]), x = stacked ? cx - bw / 2 : cx - (k * bw + (k - 1) * mk.groupGap) / 2 + j * (bw + mk.groupGap);
+                        if (one.values[i] < 0) {
+                            lastLow = j;
+                        }
+                    });
+
+                    series.forEach(function (one, j) {
+                        var v = Math.max(0, one.values[i]), u = Math.min(0, one.values[i]), x = stacked ? cx - bw / 2 : cx - (k * bw + (k - 1) * mk.groupGap) / 2 + j * (bw + mk.groupGap);
                         var y0 = Y(acc) - ((stacked && j) ? mk.stackGap : 0), y1 = Y(acc + v), rr, q;
 
                         if (y0 - y1 > 0.5) {
@@ -14162,8 +14208,25 @@
                             }
                         }
 
+                        // A part below zero: from the zero line (or the part above it) down.
+                        if (u < 0) {
+                            y0 = Y(low) + ((stacked && (low < 0)) ? mk.stackGap : 0);
+                            y1 = Y(low + u);
+
+                            if (y1 - y0 > 0.5) {
+                                if (!stacked || (j === lastLow)) {
+                                    rr = Math.min(r, (y1 - y0) / 2);
+                                    q = [[x + bw, y0]].concat(dataArc(x + bw - rr, y1 - rr, rr, 0, 0.5 * Math.PI), dataArc(x + rr, y1 - rr, rr, 0.5 * Math.PI, Math.PI), [[x, y0]]);
+                                    poly(q, colours[j % colours.length]);
+                                } else {
+                                    rect(x, y0, bw, y1 - y0, colours[j % colours.length]);
+                                }
+                            }
+                        }
+
                         if (stacked) {
                             acc += v;
+                            low += u;
                         }
                     });
 
@@ -14171,7 +14234,9 @@
                         text(cx, bot + 32, fit(labels[i], 'axis', band * every() - 8), 'axis', null, 'middle');
                     }
 
-                    if (i === mark) {
+                    if ((i === mark) && under) {
+                        text(cx, Y(lows[i]) + 14 + cap, dataFormat(lows[i], d.format), 'label', p.ink, 'middle');
+                    } else if (i === mark) {
                         text(cx, Y(totals[i]) - 14, dataFormat(totals[i], d.format), 'label', p.ink, 'middle');
                     }
                 }(i));
@@ -14179,15 +14244,16 @@
         }
 
         function dataLine() {
-            var x0 = M0 + g.grid.axis, x1 = W - M0 - 90, max = 1e-9, peak, X, Y, i;
+            var x0 = M0 + g.grid.axis, x1 = W - M0 - 90, max = 1e-9, min = 0, sc, X, Y, i;
 
             series.forEach(function (one) {
-                one.values.forEach(function (v) { max = Math.max(max, v); });
+                one.values.forEach(function (v) { max = Math.max(max, v); min = Math.min(min, v); });
             });
 
-            peak = axis(x0, x1, top, bot, max);
+            // A line passes below the zero line; an area fills to it.
+            sc = axis(x0, x1, top, bot, min, max);
             X = function (i) { return (n > 1) ? x0 + 12 + (x1 - x0 - 24) * i / (n - 1) : (x0 + x1) / 2; };
-            Y = function (v) { return bot - (bot - top) * Math.max(0, v) / peak; };
+            Y = function (v) { return level(sc, v); };
 
             for (i = 0; i < n; i++) {
                 if ((i % every() === 0) || (i === n - 1)) {
@@ -14199,7 +14265,7 @@
                 var c = colours[j % colours.length], pts = one.values.map(function (v, i) { return [X(i), Y(v)]; }), end = one.values[n - 1];
 
                 if (d.kind === 'area') {
-                    poly(pts.concat([[X(n - 1), bot], [X(0), bot]]), dataWash(c, p.background));
+                    poly(pts.concat([[X(n - 1), Y(0)], [X(0), Y(0)]]), dataWash(c, p.background));
                 }
 
                 line(pts, c, mk.line);
@@ -14208,6 +14274,9 @@
             });
         }
 
+        // A slice below zero has no share of a whole: it is left out of the
+        // ring and its total, and its legend line keeps its figure with the
+        // sign and a dash for the share.
         function dataDonut() {
             var values = series[0].values.map(function (v) { return Math.max(0, v); }), total = values.reduce(function (a, b) { return a + b; }, 0);
             var wide = (W >= 1000), R = Math.max(40, Math.min(mk.donutOuter, (W - 2 * M0) / 2, wide ? (H - M0 - top) / 2 : (H - M0 - top - 64 * n) / 2));
@@ -14234,8 +14303,8 @@
 
                 rect(lx, y - 16, 18, 18, colour(i));
                 text(lx + 32, y, fit(labels[i], 'label', rx - lx - 180), 'label', p.ink);
-                text(rx, y, (total ? Math.round(v / total * 100) : 0) + ' %', 'label', p.ink, 'end');
-                text(rx - 100, y, dataFormat(v, d.format), 'axis', null, 'end');
+                text(rx, y, (series[0].values[i] < 0) ? '–' : (total ? Math.round(v / total * 100) : 0) + ' %', 'label', p.ink, 'end');
+                text(rx - 100, y, dataFormat(series[0].values[i], d.format), 'axis', null, 'end');
             });
         }
 
@@ -14423,7 +14492,7 @@
         dataTablesOf: dataTablesOf, dataSendBare: dataSendBare,
         DATA_SIZES: DATA_SIZES, DATA_SAMPLE_ROWS: DATA_SAMPLE_ROWS, dataColumns: dataColumns, dataStart: dataStart, dataFits: dataFits, dataShowKinds: dataShowKinds, dataWithKind: dataWithKind,
         DATA_KINDS: DATA_KINDS, DATA_GROUPS: DATA_GROUPS, DATA_SORTS: DATA_SORTS, DATA_MAX: DATA_MAX, DATA_GUIDE: DATA_GUIDE,
-        dataCheck: dataCheck, dataNumber: dataNumber, dataText: dataText, dataFormat: dataFormat, dataStep: dataStep,
+        dataCheck: dataCheck, dataNumber: dataNumber, dataText: dataText, dataFormat: dataFormat, dataStep: dataStep, dataScale: dataScale,
         dataSeries: dataSeries, dataMarks: dataMarks
     };
 
