@@ -313,3 +313,119 @@ function test_data_site_people_go_with_an_import_undone()
 {
 	pg_assert_contains('pg_data_site_forget_user($user_id);', data_site_test_source('includes/import/write_user.php'), 'the import removes a never-used account');
 }
+
+function data_site_test_post($more = array())
+{
+	return array_merge(array(
+		'site_level' => array('view' => '3', 'add' => '1', 'update' => '2', 'delete' => '0'),
+		'site_people' => array('add' => array('7', '7', '0', 'x', '12'), 'view' => array('9')),
+		'site_columns' => array('1', '2', '8'),
+		'site_write' => array('1', '2'),
+	), $more);
+}
+
+function test_data_site_form_read_takes_the_levels_and_the_people_of_named_actions_only()
+{
+	$read = pg_data_site_form_read(data_site_test_post(), pg_data_site_rules_read(null));
+
+	pg_assert_same(array('view' => 3, 'add' => 1, 'update' => 2, 'delete' => 0), $read['levels'], 'levels as whole numbers');
+	pg_assert_same(array('add' => array(7, 12)), $read['people'], 'people only where Named people is chosen, cleaned and once each');
+	pg_assert_same(array(1, 2, 8), $read['rules']['columns'], 'columns the site sees');
+	pg_assert_same(array(1, 2), $read['rules']['write'], 'columns the site writes');
+	pg_assert_same(array(), pg_data_site_rules_check($read['rules'], data_site_test_columns()), 'the read rules pass the check');
+	pg_assert_same(array(), pg_data_site_levels_check($read['levels']), 'the read levels pass the check');
+
+	$missing = pg_data_site_form_read(array('site_level' => array('view' => '0.5')), pg_data_site_rules_read(null));
+	pg_assert_same(array('view', 'add', 'update', 'delete'), pg_data_site_levels_check($missing['levels']), 'a level not posted or not whole is refused');
+}
+
+function test_data_site_form_read_keeps_more_people_than_allowed_for_the_check()
+{
+	$read = pg_data_site_form_read(array('site_level' => array('view' => '1'), 'site_people' => array('view' => range(1, 201))), pg_data_site_rules_read(null));
+
+	pg_assert_same(array('view'), pg_data_site_people_check($read['people']), '201 people are refused, not cut');
+}
+
+function test_data_site_form_read_fixed_values_checks_and_limits()
+{
+	$read = pg_data_site_form_read(data_site_test_post(array(
+		'site_fixed' => array('4' => 'now', '5' => 'value', '6' => '', '3' => 'elapsed'),
+		'site_fixed_value' => array('5' => ' open ', '6' => 'ignored'),
+		'site_check' => array(
+			'1' => array('max_length' => '40', 'pattern' => '^[A-Z]', 'one_of' => "a\r\n\r\n b \nc"),
+			'2' => array('min' => '1', 'max' => '2.5'),
+			'4' => array('min' => '1'),
+		),
+		'site_limit' => array('rows_per_member' => '3', 'adds_per_day' => '', 'rows' => '100'),
+	)), pg_data_site_rules_read(null));
+
+	pg_assert_same(array(4 => 'now', 5 => 'open', 3 => 'elapsed'), $read['rules']['fixed'], 'fixed modes; a value trimmed; not fixed left out');
+	pg_assert_same(array(1 => array('max_length' => 40, 'pattern' => '^[A-Z]', 'one_of' => array('a', 'b', 'c')), 2 => array('min' => 1, 'max' => 2.5)), $read['rules']['checks'], 'checks of written columns only');
+	pg_assert_same(array('rows_per_member' => 3, 'rows' => 100), $read['rules']['limits'], 'an empty limit is no limit');
+	pg_assert_same(array('fixed:3'), pg_data_site_rules_check($read['rules'], data_site_test_columns()), 'elapsed is refused on a money column');
+}
+
+function test_data_site_form_read_keeps_what_is_not_a_number_for_the_check_to_refuse()
+{
+	$read = pg_data_site_form_read(data_site_test_post(array(
+		'site_check' => array('2' => array('min' => 'ten'), '1' => array('max_length' => '4.5')),
+		'site_limit' => array('rows' => 'many'),
+	)), pg_data_site_rules_read(null));
+
+	$problems = pg_data_site_rules_check($read['rules'], data_site_test_columns());
+	pg_assert_true(in_array('checks:2', $problems, true) && in_array('checks:1', $problems, true) && in_array('limits', $problems, true), 'refused: ' . implode(', ', $problems));
+	pg_assert_same(lang('A check does not fit: the lowest above the highest, a length that is not a whole number, or a pattern that does not work.'), pg_data_site_problem_text(array('checks:1')), 'the sentence of the first problem');
+}
+
+function test_data_site_form_read_keeps_the_stored_captcha_and_events()
+{
+	$stored = pg_data_site_rules_read('{"captcha":true,"events":["flows"]}');
+	$read = pg_data_site_form_read(data_site_test_post(), $stored);
+
+	pg_assert_same(true, $read['rules']['captcha'], 'captcha is not on the tab: kept');
+	pg_assert_same(array('flows'), $read['rules']['events'], 'events are not on the tab: kept');
+}
+
+function test_data_site_rules_closed_again_are_stored_as_null()
+{
+	pg_assert_same(null, pg_data_site_rules_text(pg_data_site_rules_read(null)), 'nothing open: NULL, as a table never opened');
+	pg_assert_same('{"columns":[1],"write":[],"fixed":{"4":"now"},"checks":[],"limits":[],"captcha":false,"events":[]}',
+		pg_data_site_rules_text(array_merge(pg_data_site_rules_read(null), array('columns' => array(1), 'fixed' => array(4 => 'now')))), 'JSON with column ids as keys');
+	pg_assert_same(array('columns' => array(1), 'write' => array(), 'fixed' => array(4 => 'now'), 'checks' => array(), 'limits' => array(), 'captcha' => false, 'events' => array()),
+		pg_data_site_rules_read(pg_data_site_rules_text(array_merge(pg_data_site_rules_read(null), array('columns' => array(1), 'fixed' => array(4 => 'now'))))), 'read back as stored');
+}
+
+function test_data_site_levels_offered_and_their_prices()
+{
+	pg_assert_same(array(0, 1, 2, 3), pg_data_site_action_levels('view'), 'view offers everyone');
+	pg_assert_same(array(0, 1, 2, 3), pg_data_site_action_levels('add'), 'add offers everyone');
+	pg_assert_same(array(0, 1, 2), pg_data_site_action_levels('update'), 'update never offers everyone');
+	pg_assert_same(array(0, 1, 2), pg_data_site_action_levels('delete'), 'delete never offers everyone');
+
+	pg_assert_same(lang('Anyone can read these columns, also without the page that shows them.'), pg_data_site_price('view', 3), 'everyone on view');
+	pg_assert_same(lang('Visitors who are not signed in add rows. A value cannot be proven true; only checks, limits and the row ceiling guard the table.'), pg_data_site_price('add', 3), 'everyone on add');
+	pg_assert_same(lang('Each member changes only the rows they added.'), pg_data_site_price('update', 2), 'a member on update');
+	pg_assert_same(lang('Each member changes only the rows they added.'), pg_data_site_price('delete', 2), 'a member on delete');
+	pg_assert_same(lang('These people change every row.'), pg_data_site_price('delete', 1), 'named people on delete');
+	pg_assert_same(lang('Closed to the site.'), pg_data_site_price('add', 0), 'nobody');
+}
+
+function test_data_site_access_tab_on_the_share_window()
+{
+	$screen = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php'));
+	$module = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/data_site.php'));
+
+	pg_assert_true(in_array('site_save', ws_wtable_actions_without_workspace(), true), 'the save answers with the Workspace off');
+	pg_assert_contains("case 'site_save':", $screen, 'the screen saves the tab');
+	pg_assert_contains('ws_wtable_site_save($viewer, $table,', $screen, 'through the save that checks who manages the table');
+	pg_assert_contains('if ($can_manage && pg_data_site_ready()) {', $screen, 'the tab only for whoever manages the table');
+	pg_assert_contains("lang('Site access')", $screen, 'the tab');
+	pg_assert_contains('form="ws_wt_site_form"', $screen, 'Save in the foot posts the tab');
+
+	foreach (array('site_level[', 'site_people[', 'name="site_\' . $name . \'[]"', "\$list('columns'", "\$list('write'", 'site_fixed[', 'site_fixed_value[', 'site_check[', 'site_limit[', 'name="revision"', 'get_token_field()') as $name) {
+		pg_assert_contains($name, $module, 'the tab posts ' . $name);
+	}
+
+	pg_assert_contains("if (!ws_wtable_may(\$access, 'manage')) {", $module, 'only who manages the table saves');
+	pg_assert_contains("return ws_wtable_refusal('revision_missing', '', 409);", $module, 'against the revision the page read');
+}
