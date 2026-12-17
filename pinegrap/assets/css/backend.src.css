@@ -37968,15 +37968,17 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
   font-size: 10px;
 }
 /* The pass of a box an arrow leads back over ("2 of 5"): a gray pill after
-   its state. */
+   its state. On a card it is as high as the head's line (14 px), so a head
+   that wraps under the badge still leaves the title its room. */
 .wsf-run-pass {
   margin-left: .25rem;
 }
 .pgc-node .wsf-run-pass {
   flex: none;
-  height: 16px;
+  height: 14px;
   padding: 0 6px;
   font-size: 10px;
+  line-height: 14px;
 }
 /* A run's flag (runFlag()): Completed green, Waiting amber, Running blue,
    Failed red, each with its mark and word, the run's duration and one line

@@ -2146,8 +2146,8 @@ function pg_look_examples_flow_variables_pattern($p)
     return array(
         'id'      => 'pattern-flow-variables',
         'title'   => lang('Flow variables'),
-        'classes' => array('.wsf-side', '.wsf-variables', '.wsf-side-sub', '.wsf-link-row', '.wsf-link-add', '.wsf-connect', '.pg-icon-button', '.pg-input', '.pg-field-help'),
-        'html'    => '<div class="wsf-side" style="max-width:22.5rem"><div class="wsf-variables mb-5">'
+        'classes' => array('.wsf-pop', '.wsf-variables', '.wsf-side-sub', '.wsf-link-row', '.wsf-link-add', '.wsf-connect', '.pg-icon-button', '.pg-input', '.pg-field-help'),
+        'html'    => '<section class="wsf-pop wsf-pop-flow" role="dialog" aria-label="' . h(lang('About this flow')) . '" style="position: relative; top: auto"><div class="wsf-variables mb-5">'
             . '<h3 class="wsf-side-sub">' . h(lang('Variables')) . '</h3>'
             . '<p class="pg-text-meta fg-secondary mb-2">' . h(lang('Values kept on the flow between its runs. Every box can read one; a Set a variable box changes it.')) . '</p>'
             . $row('reminders_sent', 'bi-123', lang('Number'), lang(array('string' => 'Now {var:1}', 'vars' => 12)) . ' · 17.12.2026 09:40 · Ayşe Demir', true)
@@ -2158,7 +2158,7 @@ function pg_look_examples_flow_variables_pattern($p)
             . '<input type="text" class="pg-input pg-input-sm wsf-connect" maxlength="255" placeholder="' . h(lang('Start value')) . '" aria-label="' . h(lang('Start value')) . '">'
             . '<button type="button" class="pg-button pg-button-ghost pg-button-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add a variable')) . '</button>'
             . '<p class="pg-field-help w-100 mb-0" id="' . $help . '">' . h(lang('Small letters, digits and _, starting with a letter, at most 32 characters.')) . '</p>'
-            . '</div></div></div>'
+            . '</div></div></section>'
             . '<p class="pg-text-meta">' . h(lang('From the flow name\'s window, after Leaving the flow: one row a variable, its name and kind, then its value now with when and by whom it last changed. The pencil, on a variable the live version holds, asks for a new value and writes a Site Log line; × removes it from the draft. One the live version does not hold yet says what it starts at. "Add a variable" takes a name, a kind and a start value, up to 20.')) . '</p>',
     );
 }
