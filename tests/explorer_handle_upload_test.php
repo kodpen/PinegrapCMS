@@ -103,3 +103,58 @@ function test_explorer_batch_status()
 	pg_assert_same('partial', pg_explorer_batch_status(2, 1), 'some done');
 	pg_assert_same('error', pg_explorer_batch_status(1, 0), 'none done');
 }
+
+// Prepare WebP makes a copy only of a JPEG or PNG that get_file.php gives
+// derivatives: never of a form or comment attachment or an ERP document.
+function test_explorer_webp_copy_allowed()
+{
+	$types = pg_explorer_webp_source_types();
+
+	pg_assert_true(pg_explorer_webp_copy_allowed(array('type' => 'JPG', 'attachment' => '0'), $types, false), 'a picture');
+	pg_assert_false(pg_explorer_webp_copy_allowed(array('type' => 'gif', 'attachment' => '0'), $types, false), 'not a JPEG or PNG');
+	pg_assert_false(pg_explorer_webp_copy_allowed(array('type' => 'png', 'attachment' => '1'), $types, false), 'an attachment');
+	pg_assert_false(pg_explorer_webp_copy_allowed(array('type' => 'jpg', 'attachment' => '0'), $types, true), 'an ERP document');
+	pg_assert_false(pg_explorer_webp_copy_allowed(null, $types, false), 'no row');
+}
+
+// An upload converted to WebP is never written over its own name: the
+// engine hands the bytes back and they are stored under the .webp name.
+function test_explorer_upload_webp_not_written_over_the_upload()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_upload.php');
+
+	pg_assert_contains("\$image_options['write'] = false;", $source, 'the conversion is handed back');
+	pg_assert_contains('pg_image_store_converted($file_path, $webp_path, $image_report[\'data\'])', $source, 'stored under the new name');
+	pg_assert_false(strpos($source, '@rename($file_path, $webp_path)') !== false, 'no rename of rewritten bytes');
+}
+
+// The converted bytes land under the new name and the source goes; a write
+// that fails leaves the source as it was and no target.
+function test_image_store_converted()
+{
+	$folder = sys_get_temp_dir() . '/pg_store_converted_test_' . bin2hex(random_bytes(4));
+	@mkdir($folder, 0755, true);
+
+	$jpg = $folder . '/cat.jpg';
+	$webp = $folder . '/cat.webp';
+
+	file_put_contents($jpg, 'jpeg bytes');
+
+	pg_assert_true(pg_image_store_converted($jpg, $webp, 'RIFF webp'), 'stored');
+	pg_assert_same('RIFF webp', (string) @file_get_contents($webp), 'the new name holds the bytes');
+	pg_assert_false(is_file($jpg), 'the source is gone');
+
+	file_put_contents($jpg, 'jpeg bytes');
+
+	pg_assert_false(pg_image_store_converted($jpg, $folder . '/missing/cat.webp', 'RIFF webp'), 'a write that fails');
+	pg_assert_same('jpeg bytes', (string) @file_get_contents($jpg), 'the source stays');
+	pg_assert_same(array(), array_values(array_diff((array) scandir($folder . ''), array('.', '..', 'cat.jpg', 'cat.webp'))), 'nothing left beside it');
+
+	pg_assert_false(pg_image_store_converted($jpg, $webp, ''), 'no bytes');
+	pg_assert_false(pg_image_store_converted($jpg, $jpg, 'RIFF webp'), 'not over itself');
+	pg_assert_same('jpeg bytes', (string) @file_get_contents($jpg), 'still the source');
+
+	@unlink($jpg);
+	@unlink($webp);
+	@rmdir($folder);
+}

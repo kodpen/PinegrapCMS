@@ -994,7 +994,10 @@ function pg_process_image_file($file_path, $options = array())
 
     $temporary_path = $file_path . '.pgopt' . (function_exists('getmypid') ? getmypid() : uniqid()); // disable_functions on some hosts
 
+    // A full disk fails the write part way and leaves what it got beside the
+    // file, in the file directory, where nothing else would remove it.
     if (@file_put_contents($temporary_path, $data) === false) {
+        @unlink($temporary_path);
         $report['status'] = 'error';
         $report['reason'] = 'write_failed';
         return $report;

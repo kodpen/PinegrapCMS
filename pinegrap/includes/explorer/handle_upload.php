@@ -150,18 +150,20 @@ function pg_explorer_handle_upload($type, $request, $user)
 
         $image_options = pg_explorer_upload_image_options(pg_image_settings(), $optimize, $to_webp, $file_extension);
 
+        // A format change is never written over the uploaded name: the
+        // engine hands the WebP bytes back, and they are stored under a
+        // .webp name (back through the namespace check, as ".webp" may be
+        // taken although ".jpg" was free). Written in place and renamed
+        // after, a rename that failed left WebP bytes under the .jpg name.
+        $convert = isset($image_options['format']);
+
+        if ($convert) {
+            $image_options['write'] = false;
+        }
 
         $image_report = pg_process_image_file($file_path, $image_options);
 
-        // pg_process_image_file() writes back over the path it was
-        // given, so after a format change the bytes are webp and the
-        // name still says jpg. The name is the address this file is
-        // served from, so it has to follow -- and it goes back through
-        // the same namespace check, because ".webp" may be taken by
-        // something else even though ".jpg" was free.
-        if (($image_report['status'] === 'success')
-            && (isset($image_options['format']))
-            && ($image_report['changed'])) {
+        if ($convert && ($image_report['status'] === 'success')) {
 
             $webp_name = get_unique_name(array(
                 'name' => prepare_file_name(pathinfo($name, PATHINFO_FILENAME) . '.webp'),
@@ -169,11 +171,17 @@ function pg_explorer_handle_upload($type, $request, $user)
 
             $webp_path = FILE_DIRECTORY_PATH . '/' . $webp_name;
 
-            if (@rename($file_path, $webp_path)) {
+            if (pg_image_store_converted($file_path, $webp_path, $image_report['data'])) {
                 $name = $webp_name;
                 $file_path = $webp_path;
                 $file_extension = 'webp';
+                $image_report['changed'] = true;
+            } else {
+                $image_report['status'] = 'error';
+                $image_report['reason'] = 'write_failed';
             }
+
+            $image_report['data'] = null;
         }
 
         @clearstatcache(true, $file_path);

@@ -477,6 +477,39 @@ function pg_image_upload_cap_apply($file_path, $cap, $quality)
 
 
 /**
+ * Store a picture converted to another format under its new name and remove
+ * the file it was made from: the bytes go to a temporary name beside the
+ * target and are renamed over it, and the source is deleted only once the
+ * target is there. A failed write leaves the source as it was and no target,
+ * so a file's bytes always match its name's extension (a JPEG name never
+ * holds WebP bytes, docs/memory/platform/image-same-address-why.md).
+ *
+ * @param string $source_path the file the bytes were made from
+ * @param string $target_path where the converted picture is stored
+ * @param string $data        the converted bytes
+ * @return bool whether the target holds the bytes and the source is gone
+ */
+function pg_image_store_converted($source_path, $target_path, $data)
+{
+    $data = (string) $data;
+
+    if (($data === '') || ((string) $target_path === '') || ($target_path === $source_path)) {
+        return false;
+    }
+
+    if (!pg_image_derivative_put($target_path, $data)) {
+        return false;
+    }
+
+    @unlink($source_path);
+    @clearstatcache(true, $source_path);
+    @clearstatcache(true, $target_path);
+
+    return true;
+}
+
+
+/**
  * The pixel size of a file row, from the cached columns when they are filled
  * and from the file itself when they are not.
  *
