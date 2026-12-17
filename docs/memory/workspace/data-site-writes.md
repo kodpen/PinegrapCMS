@@ -19,7 +19,7 @@ module: data_site
 - `captcha` on: the active provider checks the token sent as `captcha`; without one, `captcha.key` and `captcha.answer` answer the built-in question (`pg_form_captcha_check()`). Not staff; fails closed; add only.
 
 ## How is an elapsed token taken once?
-- An add that sets `elapsed` spends its token: `waf_rate_record('data_token:' . token, 'dts', 86400)` must answer 1 (`pg_data_rows_token_spend()`), spent last so a refused value keeps it. A token issued before the UTC day in progress is refused with `token` (`pg_data_rows_elapsed_fits()`), so it lives in one bucket; `dts` is in `waf_rate_long_scopes()`, kept 24 h.
+- An add that sets `elapsed` spends its token: `waf_rate_record('data_token:' . token, 'dts', 86400)` must answer 1 (`pg_data_rows_token_spend()`), spent last so a refused value keeps it; the 201 then carries `spent: true`. A token issued before the UTC day in progress is refused with `token` (`pg_data_rows_elapsed_fits()`), so it lives in one bucket; `dts` is in `waf_rate_long_scopes()`, kept 24 h.
 
 ## Who reaches which row?
 - `pg_data_site_row_scope()` then `pg_data_rows_row_reached()`: a member at level 2 only rows whose `created_by` is theirs; named people every row of the table. An update needs the row's revision; a delete checks one when given.

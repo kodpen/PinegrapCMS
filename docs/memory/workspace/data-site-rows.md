@@ -4,9 +4,9 @@ description: data_rows.php's read side (DT7): the endpoint's order of checks, th
 ---
 
 ## What is the endpoint?
-- Root `data_rows.php`, built as `booking_slots.php`: POST only (405), `pg_request_cross_site()` refused (403 `request`) before the body is read, body at most `PG_DATA_ROWS_BODY_MAX` (64 KB, 413 `too_large`), JSON with `do`, then the limit, then `pg_data_rows_answer()` in `includes/fn/data_site.php`. Headers `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`.
+- Root `data_rows.php`: POST only (405), `pg_request_cross_site()` refused (403 `request`) before the body is read, body at most `PG_DATA_ROWS_BODY_MAX` (64 KB, 413 `too_large`), JSON with `do`, then the limit, then `pg_data_rows_answer()` in `includes/fn/data_site.php`. Headers `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`.
 - `do`: `start`, `list`, `mine`; `add`, `update`, `delete` in `workspace/data-site-writes.md`.
-- Refusals `{ok: false, error, message, column?}`: 403 `closed` (Data off, the step not run, no such table or one in the bin, or the visitor may not), 401 `sign_in` (signed out and a level for members or named people would let them), 403 `token`, 422 `invalid` with `column`, 429 `rate` with `Retry-After`, 500 `failed`.
+- Refusals `{ok: false, error, message, column?}`: 403 `closed` (Data off, the step not run, no such table, one in the bin, or the visitor may not), 401 `sign_in` (signed out and a level for members or named people would let them; a write's message asks to sign in to add or change rows, `pg_data_rows_sign_in_message()`), 403 `token`, 422 `invalid` with `column`, 429 `rate` with `Retry-After`, 500 `failed`.
 
 ## What is the token?
 - `table.user.issued.signature`, signature `hash_hmac('sha256', 'data:' . payload . ':' . binding, ENCRYPTION_KEY)`, checked with `hash_equals()` by `pg_data_rows_token_issued()`, good for `PG_DATA_ROWS_TOKEN_TTL` (7200 s); a time in the future is refused. Pure: `pg_data_rows_token_make()`.
@@ -26,6 +26,6 @@ description: data_rows.php's read side (DT7): the endpoint's order of checks, th
 - By address, `pg_data_rows_limits()`: `start` 30 in 300 s, read (list, mine) 120 in 300 s, write 20 in 600 s (add, update, delete). `waf_rate_exceeded(waf_ip_subject(…), 'data_rows_<kind>', …)` gated on `waf_ip_is_counted()`, logged as `rate-data-rows-<kind>` (`waf_log_event()`, `data/firewall.log`), one burst offence a minute (`waf_register_offence(…, true)`). No address is stored.
 
 ## Where is it tested?
-- `tests/data_rows_test.php`: the token (its signature, another table, account, session, browser or site, a changed part, two hours), the binding, `sign_in` against `closed`, the open columns, a closed column in a condition or a sort, paging, mine's own rows, the limits, the cross-site check before the body, the cookie in the notice. Tried against a database and a browser by DT9's screen check (`data-site-script.md`).
+- `tests/data_rows_test.php`: the token (its signature, another table, account, session, browser or site, a changed part, two hours), the binding, `sign_in` against `closed`, the open columns, a closed column in a condition or a sort, paging, mine's own rows, the limits, the cross-site check before the body, the cookie in the notice. Tried in a browser: `data-site-script.md`.
 
 Related: docs/memory/workspace/data-site-writes.md, docs/memory/workspace/data-site-access.md, docs/memory/plans/data-on-site-endpoint.md, docs/memory/platform/cookie-consent-catalogue.md

@@ -10,12 +10,13 @@ description: pg_data.js (DT9), a site page's script for data_rows.php: PGData.ta
 
 ## How is the token kept?
 - `start` once; kept until a minute before it runs out, its life (`expires_at` less the issue time inside the token) counted from the answer's arrival, so a visitor's wrong clock does not matter.
+- An add answered `spent: true` (it set an `elapsed` value, which used its token up) drops the token, unless a restart meanwhile replaced it: the next `start()` asks a new one, so a game's next score counts its seconds from that start. Before the bug hunt (2026-12-17) the spent token was kept: game 2's add was refused `token`, restarted, and stored 0 seconds. `start(true)` asks a new token at once, for a page that times a game from its first move.
 - Any call refused with `token` (it ran out, the visitor signed in or out, another session) calls `start` again and is sent once more; a second `token` refusal reaches the page. Never a loop.
 - An `add` that sets `elapsed` after such a restart counts the seconds from the new token: the page cannot carry the old issue time over.
 
 ## How do refusals reach the page?
 - Rejected as `{code, message, status, column?, revision?, retryAfter?}`, the code and the message as data_rows.php answered them, already in the site's language: the script has no text of its own and writes nothing into the page.
-- An answer that is not JSON is `failed`, no answer at all `network`, both with an empty message; the page says what it wants.
+- An answer that is not JSON is `failed`, no answer at all `network`, both with an empty message; the page says what it wants. A write whose answer was lost on the way back is `network` although the row was written whole (seen on the sandbox): a signed-in page looks at `mine` before it sends the same add again.
 - Bodies carry only what the endpoint reads: `queryBody()` keeps `where`, `join`, `sort`, `dir`, `from`; `cellsBody()` keeps keys that are column ids. What is open or written is still the server's rules alone.
 
 ## Where is it tested?
