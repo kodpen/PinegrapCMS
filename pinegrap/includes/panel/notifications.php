@@ -67,8 +67,44 @@ function pg_panel_check_unread_notifications($request, $action)
         'number_of_unread_notifications' => $number_of_unread,
         'message' => 'Check Success'
     );
+
+    // A Workspace call ringing the person, for the card on every screen
+    // (assets/js/pg_call_ring.js); nothing while no call is live.
+    $calls = pg_panel_call_look($user);
+
+    if ($calls !== null) {
+        $response['calls'] = $calls;
+    }
+
     echo encode_json($response);
     exit();
+}
+
+/**
+ * The bell's look at Workspace calls (ws_call_frame_look()). While no call
+ * is live the stamp file is missing and this is one file check: the
+ * Workspace's code is not loaded. Where data/temp cannot be written there is
+ * no stamp to trust and the Workspace answers each time.
+ *
+ * @param array $user
+ * @return array|null
+ */
+function pg_panel_call_look($user)
+{
+    if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED) {
+        return null;
+    }
+
+    // The same file as ws_calls_stamp_path() (includes/workspace/calls.php).
+    $stamp = PG_FUNCTIONS_DIR . '/data/temp/ws_calls_live';
+
+    if (!is_file($stamp) && is_dir(dirname($stamp)) && is_writable(dirname($stamp))) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    return ws_call_frame_look($user);
 }
 
 function pg_panel_edit_notifications($request, $action)
@@ -477,7 +513,10 @@ function pg_panel_push_pending($request, $action)
             'icon'      => $display['icon'],
             'badge'     => $display['badge'],
             'tag'       => 'pg-notification-' . $notification['id'],
-            'timestamp' => (int) $notification['timestamp']
+            'timestamp' => (int) $notification['timestamp'],
+            // A call ringing: the worker tells the open panel pages, whose
+            // look then draws its card at once (sw.js).
+            'call'      => ($display['kind'] === 'call')
         );
 
         // A device banner is not a list. Three is what the worker will show.

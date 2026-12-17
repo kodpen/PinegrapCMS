@@ -2,9 +2,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - calls, the browser's side: the voice and video buttons in a
- * channel's head (and its Join button while a call is on there), the card
- * that rings the other person of a conversation of two (Accept, Decline),
- * and the call window that stays at the bottom of the screen while the
+ * channel's head (and its Join button while a call is on there), Accept
+ * and Decline of the card that rings the other person of a conversation of
+ * two (drawn on every panel screen by assets/js/pg_call_ring.js), and the
+ * call window that stays at the bottom of the screen while the
  * person moves between channels: a grid of up to four, the one speaking
  * marked; mute, the camera, sharing one's screen (several members at once,
  * one share each), the microphone, camera and speaker in use (remembered
@@ -29,7 +30,7 @@
  * share only puts the screen's track on it and needs no new offer; the
  * server says who shares (the call part's sharers). assets/js/workspace.js
  * draws the head and hands the rings of its look (ws_sync's rings) in here
- * with its own helpers. The guest page (assets/js/workspace_guest.js) shows
+ * with its own helpers, which go on to the card. The guest page (assets/js/workspace_guest.js) shows
  * its room's running call with a Join button only (joinButton()): a guest
  * never starts a call.
  *
@@ -94,11 +95,8 @@
     // (milliseconds).
     var MUTED_HINT_HOLD = 3000;
 
-    // The one call of this screen, the rings shown and the ones answered.
+    // The one call of this screen and the Workspace's helpers.
     var call = null;
-    var shown = {};
-    var answered = {};
-    var ringTone = { ctx: null, timer: null, waking: false };
     var hooks = null;
 
     // The open channel's head: its Join button, shown while a call is on.
@@ -327,22 +325,6 @@
             add: now.filter(function (id) { return known.indexOf(id) < 0; }),
             remove: known.filter(function (id) { return now.indexOf(id) < 0; })
         };
-    }
-
-    // The rings of a look still to be shown: not shown already, not
-    // answered here, not the call this screen is in.
-    function ringsToShow(rings, seen, done, current) {
-        return (rings || []).filter(function (ring) {
-            return !seen[ring.call_id] && !done[ring.call_id] && (ring.call_id !== current);
-        });
-    }
-
-    // The shown rings no longer in the look: the caller gave up, or it was
-    // answered elsewhere.
-    function ringsGone(rings, seen) {
-        var still = (rings || []).map(function (ring) { return ring.call_id; });
-
-        return Object.keys(seen).map(Number).filter(function (id) { return still.indexOf(id) < 0; });
     }
 
     // The Workspace's own sentence for a device that failed to start
@@ -629,170 +611,64 @@
         }
     }
 
-    // The ring's sound context, resumed: a context made before the
-    // person's first click on the page starts suspended and stays so, so it
-    // is resumed on every ring and, while still suspended, on the page's
-    // next click or key.
-    function ringContext() {
-        var Context = window.AudioContext || window.webkitAudioContext;
+    // The card that rings the person is the panel's, on every screen
+    // (assets/js/pg_call_ring.js, PGCallRing): this script takes its Accept
+    // (joined here, the conversation opened where the channel screen is),
+    // sends its Decline and says whether a call is on.
+    function ringPart() {
+        return {
+            accept: function (ring) {
+                if (hooks.opensHere && hooks.opensHere(ring.channel_id) && hooks.openChannel) {
+                    hooks.openChannel(ring.channel_id);
+                }
 
-        if (!Context) {
-            return null;
-        }
-
-        ringTone.ctx = ringTone.ctx || new Context();
-
-        var ctx = ringTone.ctx;
-
-        if ((ctx.state === 'suspended') && ctx.resume) {
-            ctx.resume().catch(function () {});
-
-            if (!ringTone.waking) {
-                var wake = function () {
-                    document.removeEventListener('pointerdown', wake, true);
-                    document.removeEventListener('keydown', wake, true);
-                    ringTone.waking = false;
-
-                    if (ringTone.ctx && (ringTone.ctx.state === 'suspended')) {
-                        ringTone.ctx.resume().catch(function () {});
-                    }
-                };
-
-                ringTone.waking = true;
-                document.addEventListener('pointerdown', wake, true);
-                document.addEventListener('keydown', wake, true);
-            }
-        }
-
-        return ctx;
-    }
-
-    // Two short tones every two seconds while a card rings, when the
-    // person's sound switch is on (the mention's switch).
-    function ringStart() {
-        if (ringTone.timer || !hooks.soundOn()) {
-            return;
-        }
-
-        var Context = window.AudioContext || window.webkitAudioContext;
-
-        if (!Context) {
-            return;
-        }
-
-        var beep = function () {
-            try {
-                var ctx = ringContext();
-
-                [[523, 0], [659, 0.25]].forEach(function (note) {
-                    var osc = ctx.createOscillator();
-                    var gain = ctx.createGain();
-                    var at = ctx.currentTime + note[1];
-
-                    osc.frequency.value = note[0];
-                    gain.gain.setValueAtTime(0.0001, at);
-                    gain.gain.exponentialRampToValueAtTime(0.12, at + 0.03);
-                    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.start(at);
-                    osc.stop(at + 0.25);
-                });
-            } catch (error) {
-                // A context the browser would not make: the card still shows.
+                begin(ring.channel_id, ring.kind, ring.call_id, ring.caller, false);
+            },
+            api: function (action, data) {
+                return h().api(action, data);
+            },
+            busy: function () {
+                return !!call;
+            },
+            current: function () {
+                return call ? call.id : 0;
+            },
+            soundOn: function () {
+                return hooks.soundOn();
             }
         };
-
-        beep();
-        ringTone.timer = setInterval(beep, 2000);
     }
 
-    function ringStop() {
-        clearInterval(ringTone.timer);
-        ringTone.timer = null;
-    }
-
-    function ringHost() {
-        var host = document.querySelector('.ws-call-rings');
-
-        if (!host) {
-            host = h().el('div', 'ws-call-rings');
-            host.setAttribute('aria-live', 'assertive');
-            document.body.appendChild(host);
-        }
-
-        return host;
-    }
-
-    function ringDrop(callId) {
-        var node = shown[callId];
-
-        delete shown[callId];
-
-        if (node && node.parentNode) {
-            node.remove();
-        }
-
-        if (!Object.keys(shown).length) {
-            ringStop();
-        }
-    }
-
-    function ringCard(ring) {
-        var el = h().el;
-        var card = el('div', 'pg-card ws-call-ring');
-        var text = el('div', 'ws-call-ring-text');
-
-        card.setAttribute('role', 'alertdialog');
-        text.appendChild(h().icon(ring.kind === 'video' ? 'bi-camera-video' : 'bi-telephone'));
-        text.appendChild(el('span', '', t(ring.kind === 'video' ? 'call_ringing_video' : 'call_ringing', ring.caller)));
-        card.setAttribute('aria-label', text.textContent);
-        card.appendChild(text);
-
-        var tools = el('div', 'ws-call-ring-tools');
-        var decline = makeButton('pg-button pg-button-danger pg-button-sm', t('call_decline'), 'bi-telephone-x');
-        var accept = makeButton('pg-button pg-button-fill pg-button-sm', t('call_accept'), 'bi-telephone');
-
-        decline.addEventListener('click', function () {
-            answered[ring.call_id] = true;
-            ringDrop(ring.call_id);
-            h().api('ws_call_decline', { call_id: ring.call_id }).catch(function () {});
-        });
-
-        accept.addEventListener('click', function () {
-            answered[ring.call_id] = true;
-            ringDrop(ring.call_id);
-            begin(ring.channel_id, ring.kind, ring.call_id, ring.caller, false);
-        });
-
-        tools.appendChild(decline);
-        tools.appendChild(accept);
-        card.appendChild(tools);
-
-        return card;
-    }
-
-    // The rings of the channel screen's look (ws_sync).
+    // The rings of the channel screen's look (ws_sync). A browser that
+    // cannot call shows none.
     function rings(list, given) {
         hooks = given;
 
-        ringsGone(list, shown).forEach(ringDrop);
-
-        if (!supported()) {
+        if (!window.PGCallRing) {
             return;
         }
 
-        ringsToShow(list, shown, answered, call ? call.id : 0).forEach(function (ring) {
-            // In a call already: this one is not shown; the caller reads
-            // that it was not answered.
-            if (call) {
-                return;
-            }
+        window.PGCallRing.attach(ringPart());
+        window.PGCallRing.take(supported() ? list : [], 'channel');
+    }
 
-            shown[ring.call_id] = ringCard(ring);
-            ringHost().appendChild(shown[ring.call_id]);
-            ringStart();
-        });
+    // A Workspace screen took the card from the bell's look too, with no
+    // channel open; Accept on another panel screen opened this tab and
+    // left its mark (PGCallRing.claim()): the call is joined now.
+    function ringReady(given) {
+        hooks = given;
+
+        if (!window.PGCallRing) {
+            return;
+        }
+
+        window.PGCallRing.attach(ringPart());
+
+        var ring = window.PGCallRing.claim();
+
+        if (ring && supported() && !call) {
+            begin(ring.channel_id, ring.kind, ring.call_id, ring.caller, false);
+        }
     }
 
     // ── The call ──
@@ -2635,6 +2511,7 @@
         headButtons: headButtons,
         joinButton: joinButton,
         rings: rings,
+        ringReady: ringReady,
         channelCall: channelCall,
         busy: function () { return !!call; },
         // The pure parts, for the tests.
@@ -2652,8 +2529,6 @@
         speaking: speaking,
         offers: offers,
         peersDiff: peersDiff,
-        ringsToShow: ringsToShow,
-        ringsGone: ringsGone,
         clock: clock,
         mediaAsk: mediaAsk,
         choicesRead: choicesRead,

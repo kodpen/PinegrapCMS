@@ -72,7 +72,7 @@ function test_workspace_calls_screen_public_route_and_texts()
 	preg_match_all("/'(call_[a-z_]+)'/", $source, $named);
 	$strings = ws_call_js_strings();
 
-	foreach (array_unique(array_merge($used[1], array('call_voice', 'call_video', 'call_ringing', 'call_ringing_video', 'call_ended', 'call_unanswered', 'call_lost'))) as $key) {
+	foreach (array_unique(array_merge($used[1], array('call_voice', 'call_video', 'call_ended', 'call_unanswered', 'call_lost'))) as $key) {
 		pg_assert_true(isset($strings[$key]), 'the text ' . $key . ' is given to the screen');
 	}
 
@@ -126,8 +126,6 @@ console.log(JSON.stringify({
 	later_offers: C.offers(9, 8),
 	earlier_waits: C.offers(8, 9),
 	diff: C.peersDiff([{ member_id: 8 }, { member_id: 9 }, { member_id: 10 }], 8, [9, 12]),
-	show: C.ringsToShow([{ call_id: 1 }, { call_id: 2 }, { call_id: 3 }, { call_id: 4 }], { 1: {} }, { 2: true }, 3),
-	gone: C.ringsGone([{ call_id: 2 }], { 1: {}, 2: {} }),
 	clocks: [C.clock(0), C.clock(65.7), C.clock(3725)],
 	voice: C.mediaAsk('voice', null),
 	video_chosen: C.mediaAsk('video', { audio: 'mic2', video: 'cam1' }),
@@ -154,8 +152,6 @@ JS
 	pg_assert_true($got['later_offers'], 'the later joiner makes the offer');
 	pg_assert_false($got['earlier_waits'], 'the earlier one answers it');
 	pg_assert_same(array('add' => array(10), 'remove' => array(12)), $got['diff'], 'members come and go against the connections held, the viewer left out');
-	pg_assert_same(array(array('call_id' => 4)), $got['show'], 'a ring shows once, never after an answer here, never for the call this screen is in');
-	pg_assert_same(array(1), $got['gone'], 'a ring no longer in the look goes');
 	pg_assert_same(array('0:00', '1:05', '1:02:05'), $got['clocks'], 'the call\'s length reads m:ss, then h:mm:ss');
 	pg_assert_false($got['voice']['video'], 'a voice call asks for no camera');
 	pg_assert_true($got['voice']['audio']['echoCancellation'], 'the microphone cancels its echo');

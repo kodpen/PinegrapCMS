@@ -114,6 +114,9 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Field to set' => lang('Field to set'),
         'New value' => lang('New value'),
         'Close' => lang('Close'),
+        // The card of a call ringing the person (assets/js/pg_call_ring.js).
+        'Decline' => lang('Decline'),
+        'Accept' => lang('Accept'),
         'Unpin' => lang('Unpin'),
         'Mark as unread' => lang('Mark as unread'),
         'Mark as read' => lang('Mark as read'),

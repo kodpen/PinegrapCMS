@@ -3,3 +3,4 @@
 # defer: the inline scripts of the screens call it as they run.
 
 assets/js/backend.src.js
+assets/js/pg_call_ring.js
