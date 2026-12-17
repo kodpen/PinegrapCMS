@@ -16,6 +16,10 @@ module: data_site
 - `pg_data_site_row_scope()`: 'all' for view, add and named people on update and delete; 'own' for a member at level 2 on update and delete; '' when not allowed. `pg_data_site_row_reached()` checks a row: 'own' needs `created_by` equal to the member's id (a signed-out visitor's row is nobody's own).
 - Before a save: `pg_data_site_levels_check()` (3 refused on update and delete), `pg_data_site_people_check()`.
 
+## What happens to the people given with an action?
+- Only an action at Named people (1) keeps people: `pg_data_site_form_read()` and `pg_data_site_api_input()` drop them at 0, 2 and 3, whatever their shape, so they are neither refused nor stored. The API still answers every action under `people`, `[]` where none are named (`pg_data_site_api_present()`).
+- A refused people value (422 `people.<action>`): `pg_data_site_problem_text($problems, $people)` says "Name at most 200 people for each action." only for a list longer than that; a string, a number, an object or an id that is no account gets "The people of this action are not a list of accounts." Before the people checks fix every one got the too-many sentence.
+
 ## What do the rules hold?
 - `pg_data_site_rules_read()` gives every key, nothing open where the text is empty or broken: `columns` (ids the site reads), `write` (ids it writes), `fixed` (id => a constant, `now` on a date, `elapsed` on a number), `checks` (id => `min`, `max`, `max_length`, `pattern`, `one_of`), `limits` (`rows_per_member`, `adds_per_day`, `rows` up to 5000; 0 no limit), `captcha`, `events` (`flows`, `webhooks`, `notifications`; all off).
 - `pg_data_site_rules_check($rules, $columns)` lists what is wrong (`'rules'`, `'limits'`, `'write:12'`…). Read: text, number, money, date, status, checkbox, list, formula; written: the same but formula. A fixed column is not also written; checks only on written columns; a pattern is a body without delimiters, matched as UTF-8.
