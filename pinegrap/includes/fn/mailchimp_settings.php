@@ -169,7 +169,8 @@ function pg_mailchimp_settings_check(array $post, $liveform)
         'key'   => $key,
         'quiet' => true));
 
-    $missing = (($answer['status'] == 'error') && ($answer['mailchimp_response']['status'] == 404));
+    // A timeout has no answer of MailChimp to read a 404 from.
+    $missing = pg_mailchimp_answer_missing($answer);
 
     if (($answer['status'] == 'error') && !$missing) {
         $liveform->mark_error('mailchimp_store_id', lang('Sorry, the Store ID is not valid') . '. ' . $reason($answer));

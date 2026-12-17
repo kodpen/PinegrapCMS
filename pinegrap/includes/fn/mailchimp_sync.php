@@ -133,3 +133,34 @@ function pg_mailchimp_row_refused($response)
         && ($response['status'] === 'error')
         && ((int) $response['mailchimp_response']['status'] === 400);
 }
+
+/**
+ * The method and the body of a mailchimp_request() request: a request
+ * without a method is a GET without a body. Pure.
+ *
+ * @param array $request
+ * @return array [method, data]
+ */
+function pg_mailchimp_request_method_data(array $request)
+{
+    return array(
+        isset($request['method']) ? (string) $request['method'] : 'get',
+        isset($request['data']) ? $request['data'] : null,
+    );
+}
+
+/**
+ * A member's SELF_GIFT merge field, upper-cased, '' when the answer has none.
+ * Pure.
+ *
+ * @param mixed $member the member as MailChimp answered it
+ * @return string
+ */
+function pg_mailchimp_self_gift($member)
+{
+    if (!is_array($member) || !isset($member['merge_fields']['SELF_GIFT']) || !is_scalar($member['merge_fields']['SELF_GIFT'])) {
+        return '';
+    }
+
+    return mb_strtoupper((string) $member['merge_fields']['SELF_GIFT']);
+}

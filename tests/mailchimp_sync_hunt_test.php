@@ -59,3 +59,23 @@ function test_mailchimp_sync_hunt_row_refusal_is_told_apart()
 
 	pg_assert_same(3, substr_count($body, 'pg_mailchimp_row_refused($response)'), 'a group, a product and a variant refused are passed over');
 }
+
+function test_mailchimp_sync_hunt_answers_read_without_unchecked_keys()
+{
+	pg_assert_same(array('get', null), pg_mailchimp_request_method_data(array('path' => '/ping')));
+	pg_assert_same(array('patch', array('a' => 1)), pg_mailchimp_request_method_data(array('method' => 'patch', 'data' => array('a' => 1))));
+
+	pg_assert_same('B', pg_mailchimp_self_gift(array('merge_fields' => array('SELF_GIFT' => 'b'))));
+	pg_assert_same('', pg_mailchimp_self_gift(array('merge_fields' => array())));
+	pg_assert_same('', pg_mailchimp_self_gift(null));
+
+	$request = mailchimp_sync_hunt_test_source('mailchimp.php', 'function mailchimp_request(', 'function mailchimp_request_all(');
+	pg_assert_same(0, preg_match('/\$request\[\'(method|data)\'\]/', $request), 'method and data are read through the helper');
+
+	$orders = mailchimp_sync_hunt_test_source('mailchimp.php', 'function mailchimp_sync_orders()', 'function mailchimp_request(');
+	pg_assert_true(strpos($orders, "is_array(\$product_group) && (\$product_group['display_type'] == 'select')") !== false, 'a line whose product is in no group reads no key of false');
+	pg_assert_true(strpos($orders, 'pg_mailchimp_self_gift(') !== false, 'SELF_GIFT read through the helper');
+
+	$check = mailchimp_sync_hunt_test_source('includes/fn/mailchimp_settings.php', 'function pg_mailchimp_settings_check(', 'function pg_mailchimp_store_list_refused(');
+	pg_assert_same(0, substr_count($check, "\$answer['mailchimp_response']['status'] == 404"), 'a store read that timed out reads no missing key');
+}

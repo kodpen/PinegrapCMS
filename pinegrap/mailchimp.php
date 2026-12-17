@@ -564,8 +564,9 @@ function mailchimp_sync_orders() {
         $sql_limit = "LIMIT " . MAILCHIMP_SYNC_LIMIT;
     }
 
-    // Get completed orders that have not been synced with MailChimp yet and have not generated a
-    // MailChimp error in the past.
+    // Get placed orders that have not been synced with MailChimp yet and have not generated a
+    // MailChimp error in the past. A cancelled order is no purchase: it was sent as one and
+    // counted in the customer's total spent.
 
     $orders = db_items("
         SELECT
@@ -924,7 +925,8 @@ function mailchimp_sync_orders() {
 
             // If the primary product group is a select group, then we want to check for a product
             // group and variant for this product, instead of using a standalone product.
-            if ($product_group['display_type'] == 'select') {
+            // A product deleted since the order, or in no group, has no group (false).
+            if (is_array($product_group) && ($product_group['display_type'] == 'select')) {
 
                 // Check if the product group exists in MailChimp.
                 $mailchimp_product = array_finder($mailchimp_products, 'id', 'pg-' . $product_group['id']);
@@ -1103,7 +1105,7 @@ function mailchimp_sync_orders() {
             continue;
         }
 
-        $old_self_gift = mb_strtoupper($response['mailchimp_response']['merge_fields']['SELF_GIFT']);
+        $old_self_gift = pg_mailchimp_self_gift($response['mailchimp_response']);
 
         // If SELF_GIFT is already "B" (both), then we don't need to do anything.
         if ($old_self_gift == 'B') {
@@ -1220,9 +1222,9 @@ function mailchimp_sync_orders() {
 
 function mailchimp_request($request) {
 
-    $method = $request['method'];
+    // A request without a method is a GET without a body.
+    list($method, $data) = pg_mailchimp_request_method_data($request);
     $path = $request['path'];
-    $data = $request['data'];
 
     // If the key was passed in the request, then use it.
     if (isset($request['key'])) {
