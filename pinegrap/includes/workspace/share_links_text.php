@@ -266,23 +266,39 @@ function ws_share_link_list_markdown($block, $checks, $plain)
 /**
  * The ticks of a message's checklist given since it was written, numbered
  * from the block's first item, as ws_render_body() reads them for the block
- * drawn alone. Pure.
+ * drawn alone. Without $show_people a state keeps only its tick, so the page
+ * says nothing of who ticked an item or when. Pure.
  *
- * @param array $block  ws_share_link_text_blocks() list
- * @param array $checks item index in the message => state
+ * @param array $block       ws_share_link_text_blocks() list
+ * @param array $checks      item index in the message => state
+ * @param bool  $show_people the link's show_people (ws_share_link_text_people())
  * @return array item index in the block => state
  */
-function ws_share_link_list_checks($block, $checks)
+function ws_share_link_list_checks($block, $checks, $show_people = false)
 {
     $out = array();
 
     foreach ((array) $block['items'] as $n => $item) {
         if (isset($checks[(int) $item['index']])) {
-            $out[$n] = $checks[(int) $item['index']];
+            $state = $checks[(int) $item['index']];
+            $out[$n] = $show_people ? $state : array('checked' => !empty($state['checked']));
         }
     }
 
     return $out;
+}
+
+/**
+ * Does a checklist's link name who ticked its items: only with the link's
+ * show_people on, as a board's link shows faces. A link made before the
+ * switch, a table's, a file's and a note's never do. Pure.
+ *
+ * @param array $link ws_share_links row
+ * @return bool
+ */
+function ws_share_link_text_people($link)
+{
+    return (($link['kind'] ?? '') === 'list') && ((int) ($link['show_people'] ?? 0) === 1);
 }
 
 /* ---------------------------------------------------------------------------
@@ -403,7 +419,7 @@ function ws_share_link_text_page($answer)
         $html = ws_render_body($text, $refs, null, false, array('all' => ws_share_link_text_scope($answer['message'])));
     } else {
         $checks = ws_checks_map(array((int) $answer['message']['id']));
-        $html = ws_render_body($text, $refs, ws_share_link_list_checks($block, (array) ($checks[(int) $answer['message']['id']] ?? array())), false);
+        $html = ws_render_body($text, $refs, ws_share_link_list_checks($block, (array) ($checks[(int) $answer['message']['id']] ?? array()), ws_share_link_text_people($answer['link'])), false);
     }
 
     return ws_share_link_page($answer, $html);

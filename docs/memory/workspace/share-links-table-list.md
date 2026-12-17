@@ -14,6 +14,12 @@ description: A table or checklist of an agent channel message shared by link (SL
 
 ## What does the address answer?
 - A read-only page of the block drawn alone (`ws_share_link_text_page()` inside the shared page frame `ws_share_link_page()`): a table with its formulas worked out with the message's hesap names, a checklist with the ticks given since, its boxes disabled.
+
+## Does a shared checklist name who ticked an item?
+- Only when the link's `show_people` is 1 (`ws_share_link_text_people()`): then each ticked item says who and when, as the channel draws it. Off, `ws_share_link_list_checks()` passes the tick alone and `ws_render_body()` draws no `.ws-check-who`. PR for issue #16002.
+- Architect (2026-12-17): a checklist's link follows the board's rule (`workflow/decisions-made-workspace-62.md`); links made before have 0 and stopped naming people. No schema: the board's column.
+- Unchanged: a tag written in the text reads as its plain name; `&raw=1` Markdown names nobody either way; a table's, file's and note's link has no switch.
+- Made by the dialog's switch (`share-links-screens.md`), action `ws_share_link_make` (`show_people`) or the API's `show_people` (a list only).
 - `&raw=1`: a table as CSV (UTF-8 with a byte order mark, every cell quoted and passed through `csv_cell()`, a formula as its value); a checklist as Markdown, `- [x]` from the ticks given since, the title as `#` heading.
 
 ## What does the panel show?

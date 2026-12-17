@@ -3247,7 +3247,8 @@ function ws_handle_action($action, $request)
                 return ws_action_error($checked['error']);
             }
 
-            $made = ws_share_link_make($message, $checked, $kind, $item_id, $maker);
+            // Only a checklist's link takes the switch "Show people's names".
+            $made = ws_share_link_make($message, $checked, $kind, $item_id, $maker, null, ws_share_link_board_flag($request['show_people'] ?? 0));
 
             if (!$made['ok']) {
                 return ws_action_error($made['error']);

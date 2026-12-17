@@ -8,7 +8,7 @@ description: Screens of Share by link: the mark on a shared item, Share by link�
 
 ## How is a link made on the screen?
 - The item's menu, in an agent channel, for who may post: "Share by link…" (a table: "Share table by link…", a checklist: "Share checklist by link…"); with an open link "Stop sharing" in its place, for its maker and the channel's managers.
-- A small dialog: the item's name, "Ends after" with 1 day, 7 days, 30 days (7 pressed), Create. Then the same dialog shows the address in a read-only field with Copy and "Shown once. Anyone with this address can read this item until <date>."; Done closes it.
+- A small dialog: the item's name, "Ends after" with 1 day, 7 days, 30 days (7 pressed), Create. A checklist's adds the board's switch "Show people's names", off, with "Off: the page does not say who ticked an item." under it (`share-links-table-list.md`). Then the same dialog shows the address in a read-only field with Copy and "Shown once. Anyone with this address can read this item until <date>."; Done closes it.
 - "Stop sharing" asks once ("The address stops working at once.").
 - Code and payload: `share-links-item-menu.md`.
 

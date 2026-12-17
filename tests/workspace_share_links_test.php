@@ -444,11 +444,64 @@ function test_share_link_list_markdown_and_page_take_the_ticks_given_since()
 
 	pg_assert_same("- [x] Write\n- [ ] Test\n", ws_share_link_list_markdown($block, $checks, 'strval'));
 	pg_assert_same("# Done\n\n- [ ] Write\n- [x] Test\n", ws_share_link_list_markdown(array('title' => 'Done') + $block, array(), 'strval'), 'as written without ticks');
-	pg_assert_same(array(0 => $checks[0], 1 => $checks[1]), ws_share_link_list_checks($block, $checks));
+	pg_assert_same(array(0 => $checks[0], 1 => $checks[1]), ws_share_link_list_checks($block, $checks, true));
 
 	$second = ws_share_link_text_blocks(share_links_test_text())[2];
 
 	pg_assert_same(array(0 => array('checked' => true)), ws_share_link_list_checks($second, array(2 => array('checked' => true))), 'numbered from the block\'s first item');
+}
+
+// A checklist's link follows the board's rule: who ticked an item, and when,
+// only with the link's show_people; a link made before has it off.
+function test_share_link_list_page_names_who_ticked_only_with_show_people()
+{
+	$block = ws_share_link_text_blocks(share_links_test_text())[1];
+	$checks = array(0 => array('checked' => true, 'user_id' => 2, 'name' => 'Ayşe', 'at' => '1 Dec', 'updated_at' => 9, 'guest' => false, 'app_id' => 0), 1 => array('checked' => false, 'name' => 'Can', 'at' => '2 Dec'));
+	$text = implode("\n", $block['lines']);
+
+	pg_assert_same(array(0 => array('checked' => true), 1 => array('checked' => false)), ws_share_link_list_checks($block, $checks), 'off: the ticks alone');
+	pg_assert_same(array(0 => array('checked' => true), 1 => array('checked' => false)), ws_share_link_list_checks($block, $checks, false));
+
+	$off = ws_render_body($text, array(), ws_share_link_list_checks($block, $checks, false), false);
+	$on = ws_render_body($text, array(), ws_share_link_list_checks($block, $checks, true), false);
+
+	pg_assert_true(strpos($off, 'ws-check-who') === false, 'off: nobody is named');
+	pg_assert_true(strpos($off, 'Ayşe') === false && strpos($off, '1 Dec') === false, 'off: no name and no time');
+	pg_assert_contains('ws-check ws-checked', $off, 'off: the tick still shows');
+	pg_assert_contains('<span class="ws-check-who">Ayşe · 1 Dec</span>', $on, 'on: as the channel draws it');
+
+	pg_assert_true(!ws_share_link_text_people(share_links_test_link(array('kind' => 'list'))), 'a link made before has no switch');
+	pg_assert_true(!ws_share_link_text_people(share_links_test_link(array('kind' => 'list', 'show_people' => 0))));
+	pg_assert_true(ws_share_link_text_people(share_links_test_link(array('kind' => 'list', 'show_people' => '1'))));
+	pg_assert_true(!ws_share_link_text_people(share_links_test_link(array('kind' => 'table', 'show_people' => 1))), 'a table has no switch');
+	pg_assert_same("- [x] Write\n- [ ] Test\n", ws_share_link_list_markdown($block, ws_share_link_list_checks($block, $checks, true), 'strval'), 'the Markdown names nobody either way');
+}
+
+// The switch reaches the dialog, the action, the make and the API.
+function test_share_link_list_show_people_reaches_the_dialog_and_the_routes()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/share_links_text.php');
+	$strings = ws_share_link_js_strings();
+
+	pg_assert_contains("formParts.switchRow(t('cb_share_people'), false)", $js, 'the switch, off');
+	pg_assert_contains("show_people: (people && people.input.checked) ? 1 : 0", $js);
+	pg_assert_same('Off: the page does not say who ticked an item.', $strings['sl_list_people_help']);
+	pg_assert_contains("ws_share_link_make(\$message, \$checked, \$kind, \$item_id, \$maker, null, ws_share_link_board_flag(\$request['show_people'] ?? 0))", $actions);
+	pg_assert_contains('ws_share_link_list_checks($block, (array) ($checks[(int) $answer[\'message\'][\'id\']] ?? array()), ws_share_link_text_people($answer[\'link\']))', $page);
+
+	$names = array();
+
+	foreach (ws_share_link_api_routes() as $route) {
+		if ($route['id'] === 'workspace.share_links.create') {
+			foreach ($route['params'] as $param) {
+				$names[] = $param['name'];
+			}
+		}
+	}
+
+	pg_assert_true(in_array('show_people', $names, true), 'the API takes it for a checklist');
 }
 
 function test_share_link_list_markdown_reads_tags_of_its_title_as_plain_names()
