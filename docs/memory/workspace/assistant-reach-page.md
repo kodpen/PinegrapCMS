@@ -19,7 +19,7 @@ description: A page's address, folder, nofollow, canonical address, noarchive, s
 - A folder as its name and who may open a page in it ("Members · Only members and the folder's editors may open it"), from `ws_page_reach_access_text()`; a style by its name.
 
 ## Which tier?
-- Address and folder 3 (visitors' links, who may open the page), by the kind's `tier3` list read in `ws_change_tier()`; the others 2.
+- Address and folder 3 (visitors' links, who may open the page), by the kind's `tier3` list read in `ws_change_tier()` and in `ws_assist_change_tier()`; the others 2. Until #15900 an assistant's job read them as 2, so a box set to apply page information moved or renamed a page without asking.
 - Tests: `tests/workspace_change_page_test.php`, `tests/workspace_change_limits_test.php`.
 
 Related: docs/memory/workspace/assistant-reach-census-page.md, docs/memory/workspace/workspace-change-proposals.md, docs/memory/plans/assistant-reach-records.md
