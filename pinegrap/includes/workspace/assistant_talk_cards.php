@@ -582,12 +582,14 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     $made = array();
 
     foreach ($files as $id => $file) {
-        if (!empty($file['videos']) || !empty($file['documents'])) {
+        if (!empty($file['videos']) || !empty($file['documents']) || !empty($file['designs'])) {
             $made[$id] = $file;
         }
     }
 
     $results = ($made && function_exists('ws_talk_result_cards')) ? ws_talk_result_cards($made) : array();
+    // The designs each request drew (assistant_talk_design.php).
+    $drawn = ($made && function_exists('ws_talk_design_cards')) ? ws_talk_design_cards($made) : array();
     $refs = ws_refs_resolve($viewer, call_user_func_array('array_merge', array_merge(array(array()), array_values($tokens))));
     $icons = empty($changes) ? array() : ws_talk_change_icons($viewer);
     $screens = ws_talk_report_screens();
@@ -628,6 +630,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['pictures'] = (array) ($pictures[$requests[$id] ?? 0] ?? array());
         $lines[$index]['videos'] = (array) ($results[$id]['videos'] ?? array());
         $lines[$index]['documents'] = (array) ($results[$id]['documents'] ?? array());
+        $lines[$index]['designs'] = (array) ($drawn[$id] ?? array());
         // The operations it carries to the open canvas (assistant_talk_canvas.php).
         $lines[$index]['canvas'] = function_exists('ws_talk_canvas_line_ops') ? ws_talk_canvas_line_ops($files[$id]) : array();
     }

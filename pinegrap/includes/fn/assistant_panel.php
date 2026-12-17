@@ -358,6 +358,12 @@ function pg_assistant_panel_words()
         'doc_sent'      => lang('Sent to the channel.'),
         'doc_open_note' => lang('Open the note'),
         'doc_no_channel' => lang('There is no channel you can write in.'),
+        // A design's card and Download (assistant_talk_design.php).
+        'download'      => lang('Download'),
+        'download_pdf'  => lang('Download as PDF'),
+        'download_busy' => lang('Drawing the file…'),
+        'download_done' => lang(array('string' => 'Drawing the file · {var:1} / {var:2}', 'vars' => array('{n}', '{t}'))),
+        'download_failed' => lang('The file could not be made.'),
         // The picker: {t} is the time of the talk's newest line.
         'pick'          => lang('Choose the assistant'),
         'last'          => lang(array('string' => 'Last line {var:1}', 'vars' => '{t}')),

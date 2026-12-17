@@ -50,7 +50,16 @@
  *   and first lines, then "Save as note" (filled), "Send to channel"
  *   (quiet) and "Open" (ghost, reads it in a window). Save and Send open a
  *   window whose last button writes it (ws_note_save,
- *   ws_note_channel_write); nothing is written before.
+ *   ws_note_channel_write); nothing is written before. A video's card
+ *   also has "Download" (the file as drawn), a document's "Download as
+ *   PDF" (written by the server).
+ * - design(): a canvas the assistant drew in the talk (line.designs,
+ *   ws_talk_design_card()): the first scene's picture, the name, the
+ *   board's size and its pages, then "Open" (filled, the Artifact
+ *   Canvas), "Download" (quiet, a menu of the rows the server lists:
+ *   picture, PDF, presentation, video) and "Send to channel" (ghost). A
+ *   row's file is drawn by this tab (pgAssistantPieces.download()); the
+ *   card's status line counts the pages or frames, or says it failed.
  * - links(): the records and reports the answer names, as small quiet
  *   buttons that open them in the same tab.
  * - picker(): the assistant's picture and name in the writing box; with two
@@ -567,9 +576,14 @@
         var open = el("a", "pg-button pg-button-sm pg-button-fill", words.open);
         var send = el("a", "pg-button pg-button-sm pg-button-quiet", words.send_channel);
 
+        var save = el("a", "pg-button pg-button-sm pg-button-quiet", words.download);
+
         open.href = data.open;
         send.href = data.send;
+        save.href = data.url;
+        save.download = data.name;
         foot.appendChild(open);
+        foot.appendChild(save);
         foot.appendChild(send);
 
         if (again) {
@@ -740,7 +754,7 @@
     // One document's card: its title and first lines; "Save as note"
     // (filled), "Send to channel" (quiet) and "Open" (ghost, at the
     // right). post(request) answers a Promise of the action's data.
-    function documentCard(data, words, post) {
+    function documentCard(data, words, post, pdf) {
         var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-doc");
         var title = el("div", "pg-assistant-card-title");
 
@@ -765,6 +779,25 @@
             foot.appendChild(save);
             foot.appendChild(send);
         }
+        if (pdf) {
+            var status = el("p", "pg-text-meta pg-assistant-download-status");
+            var take = button("pg-button-quiet", words.download_pdf, "bi-filetype-pdf");
+
+            status.setAttribute("role", "status");
+            take.addEventListener("click", function () {
+                take.disabled = true;
+                status.textContent = words.download_busy;
+                pdf().then(function () {
+                    status.textContent = "";
+                }, function () {
+                    status.textContent = words.download_failed;
+                }).then(function () {
+                    take.disabled = false;
+                });
+            });
+            foot.appendChild(take);
+            node.appendChild(status);
+        }
         if (window.pgUI) {
             open.addEventListener("click", function () {
                 readDocument(data, words);
@@ -777,22 +810,106 @@
         return node;
     }
 
-    // The videos and documents of an answer, under its pictures.
+    // A design's card. Its Download menu's rows come from the server; a
+    // row's file is drawn by this tab and handed to the browser.
+    function design(data, words) {
+        var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-picture pg-assistant-design");
+        var frame = el("div", "pg-assistant-picture-frame");
+        var image = el("img", "");
+        var status = el("p", "pg-text-meta pg-assistant-download-status");
+        var pieces = window.pgAssistantPieces;
+
+        image.src = data.url;
+        image.alt = "";
+        image.loading = "lazy";
+        frame.appendChild(image);
+        node.appendChild(frame);
+        node.appendChild(el("div", "pg-assistant-card-title", data.name));
+        node.appendChild(el("p", "pg-text-meta", data.pending ? words.drawing : data.size));
+
+        var foot = el("div", "pg-assistant-card-foot");
+        var open = el("a", "pg-button pg-button-sm pg-button-fill", words.open);
+        var send = el("a", "pg-button pg-button-sm pg-button-ghost", words.send_channel);
+
+        open.href = data.open;
+        send.href = data.send;
+        foot.appendChild(open);
+
+        if (pieces && pieces.download && (data.rows || []).length) {
+            var wrap = el("span", "pg-menu-wrap");
+            var toggle = button("pg-button-quiet", words.download, "bi-download");
+            var menu = el("ul", "menu");
+            var busy = false;
+
+            toggle.setAttribute("data-bs-toggle", "menu");
+            toggle.setAttribute("aria-expanded", "false");
+            toggle.appendChild(icon("bi-chevron-down"));
+            data.rows.forEach(function (row) {
+                var li = el("li", "");
+                var item = el("button", "menu-item pg-assistant-download-row");
+
+                item.type = "button";
+                item.appendChild(el("span", "", row.label));
+                if (row.hint) {
+                    item.appendChild(el("small", "pg-text-meta", row.hint));
+                }
+                item.addEventListener("click", function () {
+                    if (busy) {
+                        return;
+                    }
+                    busy = true;
+                    toggle.disabled = true;
+                    status.textContent = words.download_busy;
+                    pieces.download(data.file_id, row.kind, function (done, total) {
+                        status.textContent = String(words.download_done || "").replace("{n}", done).replace("{t}", total);
+                    }).then(function () {
+                        status.textContent = "";
+                    }, function () {
+                        status.textContent = words.download_failed;
+                    }).then(function () {
+                        busy = false;
+                        toggle.disabled = false;
+                    });
+                });
+                li.appendChild(item);
+                menu.appendChild(li);
+            });
+            wrap.appendChild(toggle);
+            wrap.appendChild(menu);
+            foot.appendChild(wrap);
+        }
+
+        foot.appendChild(send);
+        node.appendChild(foot);
+        status.setAttribute("role", "status");
+        node.appendChild(status);
+
+        return node;
+    }
+
+    // The designs, videos and documents of an answer, under its pictures.
     function results(item, words, job) {
+        var designs = item.designs || [];
         var videos = item.videos || [];
         var documents = item.documents || [];
+        var pieces = window.pgAssistantPieces;
 
-        if (!videos.length && !documents.length) {
+        if (!designs.length && !videos.length && !documents.length) {
             return null;
         }
 
         var box = el("div", "pg-assistant-pictures");
 
+        designs.forEach(function (one) {
+            box.appendChild(design(one, words));
+        });
         videos.forEach(function (one) {
             box.appendChild(video(one, words, job.again));
         });
-        documents.forEach(function (one) {
-            box.appendChild(documentCard(one, words, job.post));
+        documents.forEach(function (one, index) {
+            box.appendChild(documentCard(one, words, job.post, (pieces && pieces.documentPdf && item.id) ? function () {
+                return pieces.documentPdf(item.id, index);
+            } : null));
         });
 
         return box;

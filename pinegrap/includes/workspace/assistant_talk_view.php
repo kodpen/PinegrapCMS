@@ -190,7 +190,8 @@ function ws_talk_line_quotes($viewer, $rows)
  */
 function ws_talk_line_left_out($payload)
 {
-    return ((string) ($payload['kind'] ?? '') === 'decision') && ((int) ($payload['parent_id'] ?? 0) > 0);
+    return (((string) ($payload['kind'] ?? '') === 'decision') && ((int) ($payload['parent_id'] ?? 0) > 0))
+        || (function_exists('ws_talk_design_line') && ws_talk_design_line($payload));
 }
 
 /**
