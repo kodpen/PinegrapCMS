@@ -266,6 +266,10 @@ function ws_mail_bounce_store($raw, $box, $parsed, $hash, $dsn, $sent)
     $body = ws_mail_message_body(lang(array('string' => 'Not delivered to {var:1}.', 'vars' => $recipient)) . (($why !== '') ? ' ' . $why : ''));
     $message_id = ws_mail_message_write($channel['id'], $parent_id, $item_id, $body, 0, '', $now);
 
+    if ($message_id <= 0) {
+        return ws_mail_ingest_unwind($result, $item_id, 0);
+    }
+
     if ($parent_id > 0) {
         ws_message_touch($parent_id);
     }
@@ -866,11 +870,13 @@ function ws_mail_sender_took_part($from_email, $customer_email, $mails)
  */
 function ws_mail_message_write($channel_id, $parent_id, $item_id, $body, $file_id, $file_name, $now)
 {
-    db("INSERT INTO ws_messages (channel_id, parent_id, sender_kind, sender_id, kind, body, file_id, file_name, created_at)
+    $written = db("INSERT INTO ws_messages (channel_id, parent_id, sender_kind, sender_id, kind, body, file_id, file_name, created_at)
         VALUES ('" . (int) $channel_id . "', '" . (int) $parent_id . "', 'mail', '" . (int) $item_id . "', 'message',
             '" . e($body) . "', '" . (int) $file_id . "', '" . e(mb_substr((string) $file_name, 0, 255)) . "', '" . (int) $now . "')");
 
-    $message_id = (int) mysqli_insert_id(db::$con);
+    // A failed INSERT returns false; the connection's last id may still name
+    // an earlier row.
+    $message_id = $written ? (int) mysqli_insert_id(db::$con) : 0;
 
     if ($message_id > 0) {
         db("UPDATE ws_channels SET last_message_id = '" . $message_id . "', last_message_at = '" . (int) $now . "'
@@ -878,6 +884,29 @@ function ws_mail_message_write($channel_id, $parent_id, $item_id, $body, $file_i
     }
 
     return $message_id;
+}
+
+/**
+ * Takes back a mail whose conversation or channel message could not be
+ * written: its item (and the conversation it had just opened) is removed and
+ * the answer is not_saved. A reader then leaves the mail in the mailbox and
+ * reads it again; kept half-written, it would be marked read with no card in
+ * the channel, and its Message-ID would skip it on every later read.
+ *
+ * @param array $result          ws_mail_ingest()'s refusal shape
+ * @param int   $item_id
+ * @param int   $conversation_id opened by this mail, 0 for none
+ * @return array status refused, reason not_saved
+ */
+function ws_mail_ingest_unwind($result, $item_id, $conversation_id)
+{
+    db("DELETE FROM ws_mail_items WHERE id = '" . (int) $item_id . "'");
+
+    if ((int) $conversation_id > 0) {
+        db("DELETE FROM ws_mail_conversations WHERE id = '" . (int) $conversation_id . "'");
+    }
+
+    return array_merge($result, array('status' => 'refused', 'reason' => 'not_saved'));
 }
 
 /**
@@ -1023,6 +1052,10 @@ function ws_mail_ingest($raw, $box, $options = array())
         $parent_id = ($card && ((int) $card['channel_id'] === (int) $channel['id']) && ((int) $card['deleted_at'] === 0)) ? (int) $card['id'] : 0;
         $message_id = ws_mail_message_write($channel['id'], $parent_id, $item_id, $body, 0, '', $now);
 
+        if ($message_id <= 0) {
+            return ws_mail_ingest_unwind($result, $item_id, 0);
+        }
+
         // A new mail opens a conversation that waited or was closed again.
         db("UPDATE ws_mail_conversations SET last_in_at = '" . $now . "', status = 'open', closed_at = 0, updated_at = '" . $now . "'
             WHERE id = '" . $conversation_id . "'");
@@ -1045,13 +1078,18 @@ function ws_mail_ingest($raw, $box, $options = array())
             $user_id = ($auth === 'pass') ? (int) db_value("SELECT user_id FROM user WHERE user_email = '" . e($from_email) . "' ORDER BY user_id LIMIT 1") : 0;
         }
 
-        db("INSERT INTO ws_mail_conversations (box_id, channel_id, subject, customer_email, customer_name, contact_id, user_id,
+        $opened_row = db("INSERT INTO ws_mail_conversations (box_id, channel_id, subject, customer_email, customer_name, contact_id, user_id,
                 status, first_in_at, last_in_at, created_at, updated_at)
             VALUES ('" . $box_id . "', '" . (int) $channel['id'] . "', '" . e($subject) . "', '" . e($from_email) . "', '" . e($from_name) . "',
                 '" . $contact_id . "', '" . $user_id . "', 'open', '" . $now . "', '" . $now . "', '" . $now . "', '" . $now . "')");
 
-        $conversation_id = (int) mysqli_insert_id(db::$con);
-        $message_id = ws_mail_message_write($channel['id'], 0, $item_id, $body, 0, '', $now);
+        $conversation_id = $opened_row ? (int) mysqli_insert_id(db::$con) : 0;
+        $message_id = ($conversation_id > 0) ? ws_mail_message_write($channel['id'], 0, $item_id, $body, 0, '', $now) : 0;
+
+        if ($message_id <= 0) {
+            return ws_mail_ingest_unwind($result, $item_id, $conversation_id);
+        }
+
         $parent_id = $message_id;
 
         db("UPDATE ws_mail_conversations SET message_id = '" . $message_id . "' WHERE id = '" . $conversation_id . "'");

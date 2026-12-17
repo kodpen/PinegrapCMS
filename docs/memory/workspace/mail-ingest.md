@@ -5,10 +5,11 @@ description: ws_mail_ingest() (includes/workspace/mail.php): de-duplication, loo
 
 ## What does ws_mail_ingest($raw, $box) do?
 - Parses with `pg_mail_parse(..., with_content)` (`mail-parse.md`), then answers `status`: `stored` (item, conversation, message ids), `duplicate`, `loop` (reason own | auto | bulk), `held`, `refused` (reason too_large | no_sender | no_channel | not_saved). Only `stored` keeps anything.
-- Callers: the `.eml` upload (`mail-card.md`) and `ws_mail_fetch()` (`mail-fetch.md`).
+- Callers: the `.eml` upload (`mail-card.md`), `ws_mail_fetch()` (`mail-fetch.md`).
 
 ## How is a mail kept once?
 - `rfc_message_hash` = SHA-256 of `id:<Message-ID>`, else of `raw:<whole mail>` (`ws_mail_hash()`); `UNIQUE (box_id, rfc_message_hash)`. A failed item INSERT is read back as `duplicate` (two readers).
+- A failed conversation or card/answer/"Not delivered" message INSERT is taken back (`ws_mail_ingest_unwind()`: item and new conversation deleted, `not_saved`), so the reader reads the mail again. Before: `stored` with no card, marked read, skipped for good.
 
 ## What is the loop gate?
 - A delivery failure of a box answer is read first (`mail-sent-and-bounces.md`).
