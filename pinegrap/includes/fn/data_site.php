@@ -2120,13 +2120,18 @@ function pg_data_site_form_read($post, $stored)
 }
 
 /**
- * The sentence a refused save shows for the first thing wrong. Pure.
+ * The sentence a refused save shows for the first thing wrong. A people
+ * problem says too many only when the action's people are a list longer
+ * than allowed; anything else given there (a string, a number, an object,
+ * an id that is no account) is not a list of accounts. Without the people
+ * the panel's sentence is given: the tab only posts lists of ids. Pure.
  *
- * @param string[] $problems pg_data_site_levels_check(), _people_check()
- *                           as 'people:<action>', _rules_check()
+ * @param string[]   $problems pg_data_site_levels_check(), _people_check()
+ *                             as 'people:<action>', _rules_check()
+ * @param array|null $people   action => what was given for the people
  * @return string
  */
-function pg_data_site_problem_text($problems)
+function pg_data_site_problem_text($problems, $people = null)
 {
     $first = (string) (reset($problems) ?: '');
     $key = strtok($first, ':');
@@ -2137,7 +2142,13 @@ function pg_data_site_problem_text($problems)
 
     switch ($key) {
         case 'people':
-            return lang(array('string' => 'Name at most {var:1} people for each action.', 'vars' => PG_DATA_SITE_PEOPLE_MAX));
+            $given = is_array($people) ? ($people[(string) substr($first, 7)] ?? null) : null;
+
+            if (!is_array($people) || (is_array($given) && (count($given) > PG_DATA_SITE_PEOPLE_MAX))) {
+                return lang(array('string' => 'Name at most {var:1} people for each action.', 'vars' => PG_DATA_SITE_PEOPLE_MAX));
+            }
+
+            return lang('The people of this action are not a list of accounts.');
         case 'columns':
         case 'write':
             return lang('Only text, number, money, date, status, checkbox and list columns open to the site; a formula is only read.');
@@ -2370,7 +2381,7 @@ function ws_wtable_site_save_check($viewer, $table, $input)
     );
 
     if ($problems) {
-        return ws_wtable_refusal('site_invalid', (string) $problems[0]) + array('message' => pg_data_site_problem_text($problems));
+        return ws_wtable_refusal('site_invalid', (string) $problems[0]) + array('message' => pg_data_site_problem_text($problems, $input['people'] ?? array()));
     }
 
     return array('ok' => true, 'error' => '', 'field' => '', 'status' => 200);
