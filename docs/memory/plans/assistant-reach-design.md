@@ -19,7 +19,7 @@ description: Plan assistant-reach, step AR1: a page's content or design asked in
 - "Apply" writes the saved page through `pg_design_ai_apply_to_page()`, the road the Workspace's card and the API take. A proposal with design details has no "Apply": its line says "Open the page in the Page Design Studio to apply it." (`designer/studio-assistant-details.md`).
 - A page open in the Studio by anybody is not written under them: the refusal the API gives is the card's sentence.
 - Applied: one quiet line "Applied · 11:33 · Take back"; "Take back" restores the page as it was before, as it does in the Studio. Dismissed: "Dismissed".
-- "Apply all" of plan `assistant-talk-apply-all` counts these cards as it counts a record's.
+- "Apply all" does not count these cards as built: each is decided on its own card (`ui/assistant-panel-cards-all.md`).
 
 ## What must not be skipped?
 - Search first: how a request over the API is started and answered without a Studio, every caller of `pg_design_ai_apply_to_page()`, and the card the talk draws for a design proposal today.

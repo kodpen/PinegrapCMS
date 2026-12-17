@@ -30,4 +30,4 @@ module: image_editor
 ## Tests?
 - `tests/assistant_canvas_test.php`: the outline's limits, an oversized or misshapen one refused, the block, the place, and under Node the outline built in the browser and an operation outside the selection.
 
-Related: image-editor-parts.md, assistant-panel-talk.md, workspace/assistant-screen-block.md, plans/assistant-capabilities-canvas.md
+Related: image-editor-parts.md, assistant-panel-talk.md, workspace/assistant-screen-block.md, workspace/assistant-talk-overview.md

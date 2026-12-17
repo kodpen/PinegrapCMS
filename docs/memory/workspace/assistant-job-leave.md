@@ -5,14 +5,15 @@ description: A talk's leave for one job: what a job is ("Go on"), the card that 
 
 ## What is a job?
 - Owner (2026-12-14, `workflow/decisions-made-product-234.md`): leave for one job; what cannot be undone asks every time.
-- One request a line of the person asks, and the requests started by a button of its own answers: "Go on". Every line the person types is a new job, so a leave never reaches it.
+- One request a line of the person asks, and the requests started by a button of its own answers: "Go on".
+- Architect (2026-12-16): every line the person types is a new job, so a leave never reaches it; it ends with the job.
 - An answer says more steps follow with `more` true: Pinegrap AI's `answer` tool takes it in a talk only, Claude's `POST /workspace/claude/requests/{id}/answer` as the body's `more`. "Go on" is a quiet button under it (`go_on` on the answer line), never on an answer already taken up, at most `WS_TALK_JOB_MOST` (20) requests a job.
 - A question's options are no button yet (no talk answer carries them); one added ties its request the same way.
 
 ## When does the card ask?
 - On the job's first answer when it proposes two changes or more, or the job says more steps follow, while something is left to decide (`ws_talk_leave_state()`).
 - "May the assistant apply this job's steps without asking?", "Steps that cannot be undone are still asked one by one.", "For this job" (filled), "This time" (quiet, while a change it may apply waits), "No". `pgAssistantCards.leave()`, above the first card, in every holder of the talk.
-- AT15's "Apply all" row stays beside it.
+- The "Apply all" row stays beside it.
 
 ## What does each choice do?
 - `api.php assistant_talk_leave` (assistant, request_id, choice) → `ws_talk_leave_decide()`: only the person's own job's first request.
@@ -35,4 +36,4 @@ description: A talk's leave for one job: what a job is ("Go on"), the card that 
 - `ws_change_apply($person, $id, 'assist')`: `applied_by_kind = 'assist'` with `assist_job_id` 0. Undo is `ws_agent_change_undo()` for 7 days, on the change's card.
 - The job card and "Undo this run" select by `assist_job_id` and never see it; `can_undo` and the undo need no job; the decision reads "Applied at once under the leave given for this job; …" where a flow job's names the work card.
 
-Related: docs/memory/ui/assistant-panel-cards.md, docs/memory/workspace/workspace-flows-assist-applies.md, docs/memory/workspace/agent-risk-tiers.md
+Related: ui/assistant-panel-cards.md, workspace-flows-assist-applies.md, agent-risk-tiers.md

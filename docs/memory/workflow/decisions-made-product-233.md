@@ -11,7 +11,7 @@ description: Decisions made, product part 233 (2026-12-14): one talk between a p
 - A person has one talk with each assistant. The panel's Assistant, the Studio's Assistant tab, the Artifact Canvas, the dashboard's Assistant card and the Workspace show that same talk; a line asked in one place is read in the others.
 - It is private: "bir kullanıcının asistan geçmişini diğer bir kullanıcının asistanı göremez, kullanıcı bazlı olur." Nobody else reads a person's talk, and an assistant asked by one person is never told another person's talk.
 - Why: the Ask drawer and the dashboard card kept their talk in a channel ("kanala yazılırsa uygun olmuyor. kanal hafızası karışıyor"), and the Studio kept another one for each page.
-- Plan: `plans/assistant-talk.md`. Drawn before it was planned (his condition: "her adım iyi planlanır ve cizilirse"): `plans/assistant-talk-drawing.md`.
+- Built: `workspace/assistant-talk-overview.md`. Drawn before it was planned (his condition: "her adım iyi planlanır ve cizilirse"): `ui/assistant-talk-drawing.md`.
 
 ## Where does the panel show the talk? (owner, 2026-12-14, poll message 2289: "Evet, böyle olsun")
 - As a third column at the right of every panel screen, docked like the Workspace's Channel info: the page narrows, nothing lies over it, and it stays open from screen to screen. His words: "ekranın sağına yapışık gelsin. sekme değişse bile açıksa tekrar açılsın".

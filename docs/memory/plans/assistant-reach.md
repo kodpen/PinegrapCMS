@@ -6,12 +6,12 @@ priority: 6
 
 ## What is it for?
 - Owner (2026-12-16): "öneriler sadece basit ayarlarmı? gelişmiş düzenlemeleri de yapabilecek api tarafı eklemelerini yapalım sayfa ürün tasarım, canvas site ayarları".
-- Rules of every step: `assistant-talk-rules.md`. Nothing is written without a person; a person applies with their own rights, through the screen's own save.
+- Rules of every step: `workspace/assistant-talk-rules.md`. Nothing is written without a person; a person applies with their own rights, through the screen's own save.
 
 ## What can a proposal change today, and what not?
 - In the panel's and the Workspace's talk: the fields of the kinds in `ws_change_types()` (`workspace/workspace-change-proposals.md`). A product has some forty (texts, price, tax, shipping, stock, groups), a page only its details (title, description, search, sitemap, noindex, comments), a file its description, folder, content and canvas (never its name, which is its address).
 - A page's content and a design: only asked in the Studio's Assistant tab, or by an application over the API (`designer/designer-assistant-overview.md`). In another place its proposal is a card with "Open in the Studio" alone.
-- The Artifact Canvas: plan `assistant-capabilities`, AC4 and AC5, open to claim since 2026-12-16. Pictures on a proposed record: its AC3.
+- The Artifact Canvas: its Assistant tab changes the open canvas (`ui/image-editor-assistant.md`). Pictures on a proposed record: `workspace/assistant-picture-card.md`.
 - Site settings: nothing. `api/api-settings-no-endpoint.md` keeps them off the external API; a proposal a person applies is not a write route, so that rule stays.
 
 ## Where is each step written?
@@ -34,4 +34,4 @@ The plan's holder marks lines `free`; a line without the word waits.
 
 - AR4 (S) Close-out, by the architect, after AR7: the lasting rules to `workspace/` and `designer/`, the `[NEW]` line, this plan's files deleted.
 
-Related: docs/memory/plans/assistant-capabilities.md, docs/memory/plans/assistant-talk-apply-all.md
+Related: docs/memory/workspace/assistant-talk-overview.md, docs/memory/ui/assistant-panel-cards-all.md

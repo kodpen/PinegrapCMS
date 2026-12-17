@@ -16,7 +16,7 @@ description: Asking in a person's talk with an assistant: the talk's own assista
 ## How does the answer come back?
 - As the talk's next line: not a reply (`parent_id` 0), with no `<@user:N>` mention, carrying its question's place (`ws_talk_answer_send()`), from `ws_ai_deliver()`, `ws_ai_finish_fail()`, Claude's `/answer` and `/fail`.
 - Written through the talk's person, never the owner of the assistant's application (`ws_assistant_writer()` → `ws_talk_answer_writer()`). Claude's key passes the talk's gate only for that one write: `ws_talk_answering()` opens `ws_talk_answer_reach()` for the talk around the check and the send (`access.php`); every read by a key stays refused.
-- No mention means no inbox line, bell or push for an answer. The bell once while the asking panel is closed needs the panel's open state and is not built yet.
+- No mention means no inbox line, bell or push; the bell's line while the panel is shut: `ui/assistant-panel-talk.md`.
 
 ## Are two questions of a talk answered at once?
 - No. Pinegrap AI answers one request at a time site-wide. Claude's list and dispatch leave out a talk's request while an earlier one of the same talk is queued, sent or running (`ws_talk_queue_free_sql()`), and its claim answers 409 held (`ws_talk_request_waits()`).
@@ -29,7 +29,7 @@ description: Asking in a person's talk with an assistant: the talk's own assista
 
 ## What words does a place show?
 - `ws_talk_place_label($tag, $viewer)`: "Orders" for a panel screen, "Order · <label>" for a record the viewer may open, its kind alone when they may not, "Studio · <page>", "Artifact Canvas · <file>", "Workspace", "Dashboard"; "Panel" for a screen with no name.
-- No screen draws it yet.
+- Drawn as the talk's place line (`ui/assistant-panel.md`).
 
 ## Where is it tested?
 - `tests/workspace_assistant_talk_asking_test.php`. Not tried on a database or a sandbox: the request rows, the answer through Claude's routine and the queue.
