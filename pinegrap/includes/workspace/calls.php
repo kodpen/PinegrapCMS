@@ -279,6 +279,65 @@ function ws_call_party_barred($party, $channel)
 }
 
 /**
+ * May a guest in a call no longer stay in it: the guest gone or ended, no
+ * session of theirs open any more (the share stopped, the room ended, a new
+ * link given, a timed link run out), or barred as a party (read only, the
+ * call's channel archived or not theirs)? A guest whose way in closed reads
+ * nothing more, so its own reads never take its place out. Pure.
+ *
+ * @param array|null $guest         ws_guests row: id, channel_id, access, ended_at
+ * @param array|null $channel       the call's ws_channels row
+ * @param int        $open_sessions the guest's sessions still open
+ * @return bool
+ */
+function ws_call_guest_barred($guest, $channel, $open_sessions)
+{
+    if (!is_array($guest) || ((int) ($guest['ended_at'] ?? 0) > 0) || ((int) $open_sessions <= 0)) {
+        return true;
+    }
+
+    return ws_call_party_barred(array(
+        'kind'       => 'guest',
+        'id'         => (int) ($guest['id'] ?? 0),
+        'channel_id' => (int) ($guest['channel_id'] ?? 0),
+        'read_only'  => ((string) ($guest['access'] ?? 'write') === 'read'),
+    ), $channel);
+}
+
+/**
+ * Takes out of live calls the guests who may no longer stay in them
+ * (ws_call_guest_barred()), so the others' windows drop their tiles and
+ * connections at their next read. Returns the calls a place was taken out
+ * of; the caller ends the ones left empty.
+ *
+ * @param int $now
+ * @return int[] call ids
+ */
+function ws_call_guests_barred_out($now)
+{
+    if (!function_exists('ws_guests_ready') || !ws_guests_ready()) {
+        return array();
+    }
+
+    $calls = array();
+
+    foreach ((array) db_items("SELECT m.id, m.call_id, m.guest_id, c.channel_id
+        FROM ws_call_members m JOIN ws_calls c ON c.id = m.call_id
+        WHERE c.state = 'live' AND m.left_at = 0 AND m.guest_id > 0") as $member) {
+        $open = (int) db_value("SELECT COUNT(*) FROM ws_guest_sessions
+            WHERE guest_id = '" . (int) $member['guest_id'] . "' AND ended_at = 0
+            AND ((expires_at > '" . (int) $now . "') OR (expires_at = 0 AND last_seen_at >= '" . ((int) $now - WS_GUEST_IDLE) . "'))");
+
+        if (ws_call_guest_barred(ws_guest((int) $member['guest_id']), ws_channel((int) $member['channel_id']), $open)) {
+            ws_call_member_out((int) $member['id'], $now);
+            $calls[] = (int) $member['call_id'];
+        }
+    }
+
+    return array_values(array_unique($calls));
+}
+
+/**
  * May one more join this call? Pure.
  *
  * @param array|null $call       the ws_calls row
@@ -1187,6 +1246,13 @@ function ws_calls_sweep($force = false)
             $emptied[(int) $member['call_id']] = true;
             $heard[(int) $member['call_id']] = max($heard[(int) $member['call_id']] ?? 0, (int) $member['joined_at'], (int) $member['last_signal_at']);
         }
+    }
+
+    // Guests whose way in closed (ws_call_guest_barred()): the call they
+    // leave empty ends now.
+    foreach (ws_call_guests_barred_out($now) as $call_id) {
+        $emptied[$call_id] = true;
+        $heard[$call_id] = max($heard[$call_id] ?? 0, $now);
     }
 
     foreach (array_keys($emptied) as $call_id) {

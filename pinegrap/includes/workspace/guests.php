@@ -277,6 +277,7 @@ function ws_guest_link_issue($viewer, $guest, $mode, $duration = 0)
         WHERE destination_type = 'workspace_guest' AND ws_guest_id = '" . (int) $guest['id'] . "'
         AND (expires_at = 0 OR expires_at > '" . $now . "')");
     db("UPDATE ws_guest_sessions SET ended_at = '" . $now . "' WHERE guest_id = '" . (int) $guest['id'] . "' AND ended_at = 0");
+    ws_guest_calls_left();
 
     db("INSERT INTO short_links (name, destination_type, link_mode, token_hash, token_hint, expires_at, ws_guest_id,
             created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
@@ -465,6 +466,7 @@ function ws_guest_end($viewer, $channel)
     db("UPDATE short_links SET expires_at = '" . $now . "'
         WHERE destination_type = 'workspace_guest' AND ws_guest_id = '" . (int) $guest['id'] . "'
         AND (expires_at = 0 OR expires_at > '" . $now . "')");
+    ws_guest_calls_left();
 
     ws_message_system($channel['id'], lang(array('string' => '{var:1} ended the conversation with {var:2}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name']))));
 
@@ -729,12 +731,26 @@ function ws_channel_share_change($viewer, $channel, $guest_id, $what, $mode = 'o
     db("UPDATE short_links SET expires_at = '" . $now . "'
         WHERE destination_type = 'workspace_guest' AND ws_guest_id = '" . (int) $guest['id'] . "'
         AND (expires_at = 0 OR expires_at > '" . $now . "')");
+    ws_guest_calls_left();
 
     ws_message_system($channel['id'], lang(array('string' => '{var:1} stopped sharing this channel with {var:2}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name']))));
 
     log_activity(lang(array('string' => 'workspace channel ({var:1}) is no longer shared with a guest ({var:2})', 'vars' => array((string) $channel['name'], (string) $guest['name']))), (string) ($_SESSION['sessionusername'] ?? ''));
 
     return array('ok' => true, 'error' => '', 'url' => '');
+}
+
+/**
+ * A guest's way in was closed: their place in the room's live call is
+ * taken out now (ws_call_guests_barred_out() through the calls' clean-up),
+ * not when they would have gone unheard long enough. Their own page reads
+ * nothing more, so it never takes the place out itself.
+ */
+function ws_guest_calls_left()
+{
+    if (function_exists('ws_calls_sweep') && function_exists('ws_calls_live_somewhere') && ws_calls_live_somewhere()) {
+        ws_calls_sweep(true);
+    }
 }
 
 /**
