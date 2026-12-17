@@ -33,7 +33,8 @@
 - assistant-panel-screen.md: The top bar's Ask the assistant button and its phone item, and what a panel screen names to the Assistant column: its record or its list or report line
 - assistant-panel-talk.md: The panel Assistant column's states and words, the api.php actions assistant_talk_open/_send/_sync/_stop and assistant_panel_state, what they read, polling, focus and Escape
 - assistant-panel.md: The panel's Assistant column #assistant_panel: when it is drawn, docked/over/covering widths, the kept open state, its parts [decision: decisions-made-product-201.md, decisions-made-product-230.md]
-- assistant-writing-box.md: The Assistant's writing box: "+" with From the file manager, the picker in the Workspace, the context ring's look, the picker list's floating surface
+- assistant-talk-drawing.md: Drawing of the assistant talk (owner 2026-12-14, in git at 6bf738f1e0): five sheets, which board shows which screen, what it fixes for every place that shows the talk, what is not on it [decision: decisions-made-product-233.md]
+- assistant-writing-box.md: The Assistant's writing box: "+" with From the file manager, the picker in the Workspace, the context ring's look, the picker list's floating surface [decision: here]
 - assistants-fold-help-hunt.md: Bug hunt of the folded rows and help of Site Settings › Assistants and agents (2026-12-08): three stale guide steps and doubled Still missing lines fixed, what read clean, what was left
 - audit-log-paging.md: The audit trail list (view_audit_log.php) on the list table driver, sorted and searched on the server; changes read when a line's fold opens; filters stay in the address
 - auto-dialog-screens-look.md: The Auto Dialogs list, Create and Edit screens in look A (PU5, #9905): segmented Enabled filter, figure row, Opens and Size columns, field spans, figures in the status column
