@@ -134,6 +134,13 @@ function test_volunteer_documents_state_for_the_applications_pill()
 	pg_assert_same('missing', pg_volunteer_documents_state(array(array('kind' => 'Criminal record certificate', 'valid_until' => '2026-11-21')), $kinds, $today), 'ended yesterday');
 	pg_assert_same('running_out', pg_volunteer_documents_state(array(array('kind' => 'Criminal record certificate', 'valid_until' => '2026-12-22')), $kinds, $today), 'ends within 30 days');
 	pg_assert_same('valid', pg_volunteer_documents_state(array(array('kind' => 'Criminal record certificate', 'valid_until' => '2026-12-23')), $kinds, $today));
+
+	// A kind the 60-character cut left with a space at its end is stored
+	// trimmed by the upload; the pill matches it as the fit rule does.
+	$cut = pg_volunteer_list_text(str_repeat('a', 59) . ' b');
+	pg_assert_same(' ', mb_substr($cut[0], -1), 'the cut leaves a space');
+	$upload = pg_volunteer_doc_input_check(array('kind' => $cut[0], 'valid_until' => '2027-03-01'), $cut, $today);
+	pg_assert_same('valid', pg_volunteer_documents_state(array(array('kind' => $upload['kind'], 'valid_until' => '2027-03-01')), $cut, $today), 'the stored kind counts');
 }
 
 function test_volunteer_state_moves()
