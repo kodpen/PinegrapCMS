@@ -292,7 +292,7 @@ function test_workspace_wtable_screen_list_cells()
 	pg_assert_same(array('Red', 'Blue'), ws_wtable_cell_check($texts, ws_wtable_screen_cell_from_form($texts, "Red\n\nBlue"))['value'], 'empty lines dropped by the store');
 	pg_assert_same("Red\nBlue", ws_wtable_screen_cell_to_form($texts, array('Red', 'Blue')));
 	pg_assert_same('Red, Blue', ws_wtable_screen_cell_text($texts, array('Red', 'Blue')));
-	pg_assert_same("Red\nBlue", ws_wtable_export_cell($texts, array('Red', 'Blue')));
+	pg_assert_same('Red, Blue', ws_wtable_export_cell($texts, array('Red', 'Blue')), 'the download joins as the screen shows');
 	pg_assert_same('', ws_wtable_screen_cell_text($texts, null));
 
 	ws_wtable_screen_test_in(true, function () use ($numbers) {

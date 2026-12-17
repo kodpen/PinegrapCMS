@@ -754,8 +754,9 @@ function ws_wtable_screen_list_items($column, $value, $group = true)
 /**
  * A cell as the Excel download writes it (pg_xlsx_sheet_rows()): number,
  * money and formula cells as numbers (money as its figure, the currency
- * goes to the heading), a date as a date, a checkbox Yes or No, a list one
- * item a line, and the rest as the text the screen shows. Pure.
+ * goes to the heading), a date as a date, a checkbox Yes or No, a list's
+ * items joined (ws_wtable_export_list_text()), and the rest as the text
+ * the screen shows. Pure.
  *
  * @param array       $column
  * @param mixed       $value
@@ -806,12 +807,35 @@ function ws_wtable_export_cell($column, $value, $people = array(), $error = null
 
         case 'date':
             return (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?$/', $value)) ? array('date' => $value) : (is_scalar($value) ? (string) $value : '');
-        // One item a line, as the import reads a list back.
         case 'list':
-            return implode("\n", ws_wtable_screen_list_items($column, $value, false));
+            return ws_wtable_export_list_text(ws_wtable_screen_list_items($column, $value, false));
     }
 
     return ws_wtable_screen_cell_text($column, $value, $people);
+}
+
+/**
+ * A list cell's items as one value of the download: joined with a comma
+ * and a space, as the screen shows them (Excel draws a line break as
+ * nothing, gluing the items). When an item itself holds a comma and a
+ * space or a line break, the items go one a line instead, so the import
+ * (ws_wtable_import_list_items()) splits the value back into the same
+ * items. Pure.
+ *
+ * @param string[] $items
+ * @return string
+ */
+function ws_wtable_export_list_text($items)
+{
+    $items = array_map('strval', (array) $items);
+
+    foreach ($items as $item) {
+        if (preg_match('/,[ \t]|[\r\n]/', $item)) {
+            return implode("\n", $items);
+        }
+    }
+
+    return implode(', ', $items);
 }
 
 /**

@@ -52,6 +52,30 @@ function test_wtable_export_cells_word_the_rest()
 	pg_assert_same("two\nlines", ws_wtable_export_cell(array('type' => 'text'), "two\nlines"), 'text as it is');
 }
 
+// A list cell reads in the file as on the screen, its items joined with a
+// comma and a space; the import splits it back into the same items, and
+// still reads the one-item-a-line cells of older downloads.
+function test_wtable_export_list_cell_joins_as_the_screen_and_reads_back()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
+	$texts = array('type' => 'list', 'options' => array('of' => 'text'));
+	$numbers = array('type' => 'list', 'options' => array('of' => 'number'));
+
+	pg_assert_same('Ceket, Pantolon', ws_wtable_export_cell($texts, array('Ceket', 'Pantolon')), 'choices joined as the screen shows them');
+	pg_assert_same(ws_wtable_screen_cell_text($texts, array('Ceket', 'Pantolon')), ws_wtable_export_cell($texts, array('Ceket', 'Pantolon')));
+	pg_assert_same('Ceket', ws_wtable_export_cell($texts, array('Ceket')), 'one item');
+	pg_assert_same("Paris, France\nRome", ws_wtable_export_cell($texts, array('Paris, France', 'Rome')), 'an item holding a comma and a space keeps one a line');
+
+	foreach (array(array('Ceket', 'Pantolon'), array('Paris, France', 'Rome'), array('a,b', 'c'), array('x')) as $items) {
+		pg_assert_same($items, ws_wtable_import_cell($texts, (string) ws_wtable_export_cell($texts, $items)), 'round trip of ' . implode('|', $items));
+	}
+
+	pg_assert_same(array('1234.5', '2'), ws_wtable_import_cell($numbers, '1.234,5, 2'), 'a decimal comma stays in its number');
+	pg_assert_same(array('Ceket', 'Pantolon'), ws_wtable_import_cell($texts, "Ceket\nPantolon"), 'a file written the old way');
+	pg_assert_same(array('Ceket', 'Pantolon'), ws_wtable_import_list_items('Ceket,  Pantolon , '), 'spaces and an empty item dropped');
+}
+
 function test_wtable_export_sheet_heads_and_orders_the_rows()
 {
 	$columns = array(

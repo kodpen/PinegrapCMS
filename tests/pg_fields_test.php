@@ -1115,9 +1115,50 @@ function remote(out) {
     });
 }
 
+// A multiple select searching the server (Named people of a Data table's
+// Site access): a pick adds to the chosen, a second pick takes it back, an
+// answer marks the chosen with their ticks and opening lists them all.
+function remoteMultiple(out) {
+    var r = load({ fetch: true, fields: [
+        ['select', { id: 'people', name: 'site_people[view][]', multiple: '', 'data-pg-combobox': '', 'data-pg-source': 'users.php' }]
+    ], options: [] });
+    r.win.pgFields.init();
+    var el = r.doc.querySelector('#people'), toggle = el.nextSibling, menu = toggle.nextSibling;
+    var input = menu.children[0].children[0];
+    var chosen = function () { return el.options.filter(function (o) { return o.selected; }).map(function (o) { return o.value + ':' + o.textContent; }); };
+    var items = function () { return menu.querySelectorAll('.menu-item').map(function (c) { return c.getAttribute('data-bs-value') + (c.classList.contains('selected') ? ':selected' : ''); }); };
+    var type = function (text) { input.value = text; input.dispatchEvent({ type: 'input' }); r.win.flush(); };
+    var tick = function () { return new Promise(function (resolve) { setImmediate(resolve); }); };
+    out.remote_multiple = { options: r.calls.map(function (c) { return c[2]; }) };
+    (toggle.listeners['shown.bs.combobox'] || []).forEach(function (f) { f({}); });
+    type('ay');
+    r.win.fetched[0].answer({ results: [{ id: '5', text: 'Ayşe' }, { id: '6', text: 'Ayhan' }] });
+    return tick().then(function () {
+        toggle.instance.pick('5');
+        out.remote_multiple.first = chosen();
+        type('me');
+        r.win.fetched[1].answer({ results: [{ id: '7', text: 'Mehmet' }] });
+        return tick();
+    }).then(function () {
+        toggle.instance.pick('7');
+        out.remote_multiple.second = chosen();
+        out.remote_multiple.text = toggle.children[0].textContent;
+        type('ay');
+        r.win.fetched[2].answer({ results: [{ id: '5', text: 'Ayşe' }, { id: '6', text: 'Ayhan' }] });
+        return tick();
+    }).then(function () {
+        out.remote_multiple.marked = items();
+        toggle.instance.pick('5');
+        out.remote_multiple.taken_back = chosen();
+        (toggle.listeners['shown.bs.combobox'] || []).forEach(function (f) { f({}); });
+        out.remote_multiple.reopened = items();
+        return out;
+    });
+}
+
 try {
     var result = main();
-    remote(result).then(function (o) { console.log(JSON.stringify(o)); }, function (e) { console.log('FAILED ' + (e && e.stack || e)); process.exit(1); });
+    remote(result).then(remoteMultiple).then(function (o) { console.log(JSON.stringify(o)); }, function (e) { console.log('FAILED ' + (e && e.stack || e)); process.exit(1); });
 } catch (e) { console.log('FAILED ' + (e && e.stack || e)); process.exit(1); }
 JS;
 }
@@ -1582,6 +1623,27 @@ function test_pg_fields_combobox_server_search()
 		'opening again starts from the stored choice'
 	);
 	pg_assert_same(array('form-control', 'My own category', 2), $m['destroyed'], 'destroy() leaves the plain select with its value');
+}
+
+// Named people of a Data table's Site access is a multiple select that
+// searches the server: before, each answer was drawn as single choices and
+// the chosen were read from the menu alone, so a second pick took the
+// place of the first.
+function test_pg_fields_combobox_server_search_multiple()
+{
+	$r = pg_fields_test_result();
+	if (!$r) {
+		return;
+	}
+
+	$m = $r['remote_multiple'];
+	pg_assert_same(true, $m['options'][0]['multiple'], 'a multiple combobox');
+	pg_assert_same(array('5:Ayşe'), $m['first'], 'the first pick');
+	pg_assert_same(array('5:Ayşe', '7:Mehmet'), $m['second'], 'a pick from a later answer adds to the chosen');
+	pg_assert_same('Ayşe, Mehmet', $m['text'], 'the toggle shows every chosen');
+	pg_assert_same(array('5:selected', '6'), $m['marked'], 'an answer marks the chosen');
+	pg_assert_same(array('7:Mehmet'), $m['taken_back'], 'a second pick takes one back, the other stays');
+	pg_assert_same(array('7:selected'), $m['reopened'], 'opening lists the chosen');
 }
 
 // Bootstrap 6.0.0-alpha.1's Combobox binds a second component to its own

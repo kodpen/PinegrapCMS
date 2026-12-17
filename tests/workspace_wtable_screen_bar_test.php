@@ -293,3 +293,24 @@ function test_ws_wtable_screen_head_style()
 	pg_assert_contains('.ws-wt-head-line > .ws-wt-head-slot', $css);
 	pg_assert_false((bool) preg_match('/--bs-|!important/', $css));
 }
+
+// A save of the Share window is said in the window, under its title, by the
+// key its way back gives (?said=); the head's toast stands behind the
+// window. An unknown key says nothing.
+function test_ws_wtable_screen_said_html()
+{
+	pg_assert_same('<div class="pg-sm-saved" data-ws-wt-said="' . h(lang('The site access was saved.')) . '"></div>', ws_wtable_screen_said_html('site_saved'));
+	pg_assert_contains(h(lang('The table was shared.')), ws_wtable_screen_said_html('shared'));
+	pg_assert_contains(h(lang('The share was taken back.')), ws_wtable_screen_said_html('share_removed'));
+	pg_assert_same('', ws_wtable_screen_said_html(''));
+	pg_assert_same('', ws_wtable_screen_said_html('<script>'));
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
+	pg_assert_contains("\$back .= \$result['ok'] ? '&said=site_saved' : '';", $screen, 'a Site access save that went through');
+	pg_assert_contains("\$back .= (\$result['ok'] ? '&said=shared' : '') . '#ws-wt-shares';", $screen, 'a share');
+	pg_assert_contains("\$back .= (\$result['ok'] ? '&said=share_removed' : '') . '#ws-wt-shares';", $screen, 'a share taken back');
+	pg_assert_contains('$shares_said = ws_wtable_screen_said_html((string) ($_GET[\'said\'] ?? \'\'));', $screen);
+	pg_assert_contains('window.pgToast({ message: host.dataset.wsWtSaid, variant: "success", delay: 5000, host: host });', $screen, 'drawn as the panel\'s toast in its place');
+	pg_assert_contains('params.delete("said");', $screen, 'a reload does not say it again');
+	pg_assert_contains("'&site_refused=' . rawurlencode(", $screen, 'any other refusal is said on the tab');
+}

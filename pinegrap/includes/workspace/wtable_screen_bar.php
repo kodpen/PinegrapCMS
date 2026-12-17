@@ -435,6 +435,31 @@ function ws_wtable_screen_drawer($id, $icon, $tone, $title, $body, $foot = '')
 }
 
 /**
+ * The place a save of the Share window is said in, under the window's
+ * title (the Site Settings dialog's recipe, .pg-sm-saved): the sentence of
+ * what the save did, by the key its way back gave (?said=), drawn as a
+ * toast by the screen's script once the window is open. '' for a key it
+ * does not know. Pure but for lang().
+ *
+ * @param string $key site_saved, shared or share_removed
+ * @return string HTML
+ */
+function ws_wtable_screen_said_html($key)
+{
+    $texts = array(
+        'site_saved'    => lang('The site access was saved.'),
+        'shared'        => lang('The table was shared.'),
+        'share_removed' => lang('The share was taken back.'),
+    );
+
+    if (!isset($texts[(string) $key])) {
+        return '';
+    }
+
+    return '<div class="pg-sm-saved" data-ws-wt-said="' . h($texts[(string) $key]) . '"></div>';
+}
+
+/**
  * The rows card with nothing to show, as the Workspace's empty screen (the
  * markup of ws_empty_screen_html() inside the card it already stands in):
  * no column yet ("columns"; a writer gets the sentence and New column,

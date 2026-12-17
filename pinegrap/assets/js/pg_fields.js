@@ -552,9 +552,23 @@
         var offs = [
             window.pgUI.combobox.on(toggle, 'change', function () {
                 var items = menu.querySelectorAll('.menu-item'), chosen = {};
+                // Several chosen through a server's search: the menu holds
+                // only the last answer, so the chosen it does not show stay
+                // as the select has them; an item shown adds or takes back.
+                var kept = !!source && multiple;
+                if (kept) {
+                    for (var c = 0; c < el.options.length; c++) {
+                        if (el.options[c].selected && el.options[c].value !== '') {
+                            chosen[el.options[c].value] = el.options[c].textContent.trim();
+                        }
+                    }
+                }
                 for (var n = 0; n < items.length; n++) {
+                    var value = items[n].getAttribute('data-bs-value');
                     if ((' ' + items[n].className + ' ').indexOf(' selected ') >= 0) {
-                        chosen[items[n].getAttribute('data-bs-value')] = items[n].textContent.trim();
+                        chosen[value] = items[n].textContent.trim();
+                    } else if (kept) {
+                        delete chosen[value];
                     }
                 }
                 // A server's answer is not among the options: the pick
@@ -647,9 +661,10 @@
 
     // Server search for a data-pg-source combobox: the typed text is sent
     // as q after a pause, the answer is drawn as the menu's items (the
-    // stored choice marked, the typed text last when data-pg-free-text), an
-    // older answer arriving late is dropped. Opening shows the stored
-    // choice and the empty item. Returns the listeners' off functions.
+    // stored choice marked, every chosen one with its tick on a multiple
+    // select, the typed text last when data-pg-free-text), an older answer
+    // arriving late is dropped. Opening shows the stored choices and the
+    // empty item. Returns the listeners' off functions.
     function serverSearch(el, list, query, status, toggle) {
         var source = el.getAttribute('data-pg-source'), timer = null, asked = 0, aborter = null;
         var min = parseInt(el.getAttribute('data-pg-min-length'), 10) || 0, free = el.hasAttribute('data-pg-free-text');
@@ -675,6 +690,19 @@
             items(found);
             say(label('type', 'Type to search...'));
         };
+        // Whether a value is chosen: the select's value, or any of its
+        // chosen options on a multiple one.
+        var isChosen = function (value) {
+            if (!el.multiple) {
+                return el.value === value;
+            }
+            for (var i = 0; i < el.options.length; i++) {
+                if (el.options[i].selected && el.options[i].value === value) {
+                    return true;
+                }
+            }
+            return false;
+        };
         var answer = function (text, data) {
             var results = (data && data.results) ? data.results : [], found = [], seen = {};
             if (data && data.error) {
@@ -688,10 +716,10 @@
                     return;
                 }
                 seen[id] = true;
-                found.push(comboboxItem({ value: id, textContent: String(r.text === undefined ? id : r.text), selected: el.value === id }, false, placeholder));
+                found.push(comboboxItem({ value: id, textContent: String(r.text === undefined ? id : r.text), selected: isChosen(id) }, !!el.multiple, placeholder));
             });
             if (free && !seen[text]) {
-                found.push(comboboxItem({ value: text, textContent: text, selected: el.value === text }, false, placeholder));
+                found.push(comboboxItem({ value: text, textContent: text, selected: isChosen(text) }, !!el.multiple, placeholder));
             }
             items(found);
             say(found.length ? '' : label('no-results', 'No results'));

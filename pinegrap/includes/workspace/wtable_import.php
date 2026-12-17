@@ -37,15 +37,21 @@ function ws_wtable_import_types()
 }
 
 /**
- * A value of the file as the items of a list: one a line, as the Excel
- * download writes a list cell; empty lines dropped. Pure.
+ * A value of the file as the items of a list, as the download writes a
+ * list cell (ws_wtable_export_list_text()): one a line when the value holds
+ * a line break (the older downloads and items holding a comma), else split
+ * at a comma followed by a space; a comma alone ("2,5") stays in its item.
+ * Empty items dropped. Pure.
  *
  * @param string $text
  * @return string[]
  */
 function ws_wtable_import_list_items($text)
 {
-    return array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $text)), 'strlen'));
+    $text = (string) $text;
+    $items = preg_match('/[\r\n]/', $text) ? preg_split('/\r\n|\r|\n/', $text) : preg_split('/,[ \t]+/', $text);
+
+    return array_values(array_filter(array_map('trim', $items), 'strlen'));
 }
 
 /**
@@ -408,9 +414,10 @@ function ws_wtable_import_options($type, $values)
  * One value of the file as the store's cell check takes it for a column:
  * a number, money in minor units (rounded, never cut), a date in the
  * column's form, a status's key by its label, a tick, a colleague by
- * name or user name ($people), a record link from kind:id, a list one item
- * a line (numbers read as a number column reads them). A value it cannot
- * read is given as written, so that the store answers with its own code.
+ * name or user name ($people), a record link from kind:id, a list as
+ * ws_wtable_import_list_items() splits it (numbers read as a number column
+ * reads them). A value it cannot read is given as written, so that the
+ * store answers with its own code.
  *
  * @param array  $column type, options
  * @param string $text

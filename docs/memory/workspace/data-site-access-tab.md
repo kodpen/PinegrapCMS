@@ -10,7 +10,7 @@ module: data_site
 - The screen's script turns the state line as a level is chosen; until #16025 it said closed on an open table.
 - Under Add, while it is Everyone, the switch "Ask visitors who are not signed in for the captcha" (`pg_data_site_captcha_field()`, `site_captcha`, #16078), its line naming the provider ("Asked with Cloudflare Turnstile, …") or, with none, "No captcha provider is set up: set one up in Site Settings to ask for it.", the switch off and disabled. The script shows it as Add turns to Everyone. Rule: `data-site-captcha.md`.
 - Then "Columns the site sees", "Columns the site writes", and Fixed values, "Checks on values" (lowest/highest on a number, length, pattern, one of on text; the shared key "Checks" reads "Ölçümler" in Turkish) and Limits folded.
-- A refused save comes back with `site_problem=<key>` and says it in an alert on the tab, as the head behind the window cannot be seen.
+- What a save says, in the window, and its refusals' alert on the tab: `data-site-access-tab-save.md`.
 
 ## Who may name people?
 - The picker searches `user_search_action.php`, so only a viewer with the users list's right (manager or above) names new people; any manager of the table keeps or removes those named. The users' privacy rule stays as it was.

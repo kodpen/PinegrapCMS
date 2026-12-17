@@ -41374,17 +41374,24 @@ select.pg-input {
     transition: left 0.15s ease;
   }
 }
+/* The empty box's edge is a border, not an inset shadow: the Workspace's
+   focus rules ([id^="ws-"] *:focus:not(:focus-visible) and its keyboard
+   twin) set box-shadow: none, and a box just cleared by a tap or a click
+   held the focus with nothing left drawn. The keyboard's ring stands
+   around the edge. */
 .pg-checkbox {
   display: inline-grid;
   place-items: center;
+  box-sizing: border-box;
   width: 17px;
   height: 17px;
+  border: 1.5px solid var(--pg-fg-3);
   border-radius: 6px;
-  box-shadow: inset 0 0 0 1.5px var(--pg-fg-3);
+  background-clip: border-box;
 }
 .pg-checkbox:checked {
-  background: linear-gradient(180deg, var(--pg-accent-1), var(--pg-accent-2));
-  box-shadow: none;
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--pg-accent-1), var(--pg-accent-2)) border-box;
 }
 .pg-checkbox:checked::after {
   content: "";
@@ -45264,6 +45271,11 @@ textarea.pg-campaign-text {
 }
 .ws-bar-tags[hidden] {
   display: none;
+}
+/* Under a Data table's document head, whose own line closes it, the row
+   stands clear of that line instead of pulling up into a bar's room. */
+.ws-wt-bar-frame > .ws-bar-tags {
+  margin: 8px 0 0;
 }
 .ws-bar-tag {
   display: inline-flex;
