@@ -256,17 +256,15 @@ function ws_person_status_ready()
 }
 
 /**
- * A person's time zone by its stored name: their own, else the site's.
+ * A person's time zone by its stored name: their own, else the site's
+ * (pg_timezone_person(): any name PHP knows, Etc/Greenwich included).
  *
  * @param string $name user.timezone
  * @return string
  */
 function ws_person_status_zone_name($name)
 {
-    $name = (string) $name;
-    $name = (($name !== '') && function_exists('pg_timezone_canonical')) ? (string) pg_timezone_canonical($name) : $name;
-
-    return in_array($name, DateTimeZone::listIdentifiers(), true) ? $name : (string) date_default_timezone_get();
+    return pg_timezone_person($name, (string) date_default_timezone_get());
 }
 
 /**

@@ -979,18 +979,41 @@ function pg_push_queue_run($budget_seconds = 10)
 
 		$relevant = array();
 		$stale = array();
+		$held = array();
+		$quiet = null;
 
 		foreach ($rows as $row) {
 
-			if (pg_push_queue_still_relevant($row)) {
-				$relevant[] = (int) $row['id'];
-			} else {
+			if (!pg_push_queue_still_relevant($row)) {
 				$stale[] = (int) $row['id'];
+				continue;
 			}
+
+			// A Workspace row that came due inside the person's quiet hours
+			// (queued just before them, a late run of the queue, a retry)
+			// waits for the range's end, as ws_notify() would have held it.
+			// The range is asked once per person, and only for such a row.
+			if ($row['source'] == 'ws') {
+
+				if ($quiet === null) {
+					$quiet = function_exists('ws_quiet_hours_delay') ? (int) ws_quiet_hours_delay($user_id, $now) : 0;
+				}
+
+				if (pg_quiet_hours_push_held($row['source'], $quiet)) {
+					$held[] = (int) $row['id'];
+					continue;
+				}
+			}
+
+			$relevant[] = (int) $row['id'];
 		}
 
 		if ($stale) {
 			db("DELETE FROM push_queue WHERE id IN (" . implode(',', $stale) . ")");
+		}
+
+		if ($held) {
+			db("UPDATE push_queue SET send_after = '" . ($now + (int) $quiet) . "' WHERE id IN (" . implode(',', $held) . ")");
 		}
 
 		if (!$relevant) {

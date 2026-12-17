@@ -119,7 +119,9 @@ function pg_quiet_hours_left($setting, $zone, $workdays, $now)
 
     try {
         $zone = new DateTimeZone((string) $zone);
-    } catch (Exception $error) {
+    } catch (Throwable $error) {
+        // An Exception for an unknown name; a ValueError (PHP 8) for one
+        // with a NUL byte.
         $zone = new DateTimeZone('UTC');
     }
 
@@ -162,6 +164,21 @@ function pg_quiet_hours_left($setting, $zone, $workdays, $now)
 
     // Never quiet for longer than the look ahead: the push goes then.
     return 0;
+}
+
+/**
+ * Whether a queued push that has come due is held for the rest of the
+ * person's quiet range instead of being sent: a Workspace push only, as
+ * ws_notify() holds it (one queued just before the range, a late run of the
+ * queue, a retry of a failed send). Pure.
+ *
+ * @param string $source push_queue.source
+ * @param int    $left   pg_quiet_hours_left() now
+ * @return bool
+ */
+function pg_quiet_hours_push_held($source, $left)
+{
+    return ((string) $source === 'ws') && ((int) $left > 0);
 }
 
 /**

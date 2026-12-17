@@ -253,3 +253,46 @@ function test_quiet_hours_send_after_on_save()
 	pg_assert_same($now + 3600, pg_quiet_hours_send_after($now + 20, $now, 3600, 60), 'quiet now: a push about to go waits for the end');
 	pg_assert_same($now - 5, pg_quiet_hours_send_after($now - 5, $now, 3600, 60), 'a push already due is left to the queue');
 }
+
+// The person's own zone counts whenever PHP knows its name, as on their
+// card: the pick list's Dublin is Etc/Greenwich, which listIdentifiers()
+// leaves out, and quiet hours were counted in the site's zone for it.
+function test_quiet_hours_zone_is_any_name_php_knows()
+{
+	pg_assert_same('Etc/Greenwich', pg_timezone_person('Etc/Greenwich', 'Europe/Istanbul'), 'the pick list\'s Dublin');
+	pg_assert_same('Etc/GMT+3', pg_timezone_person('Etc/GMT+3', 'Europe/Istanbul'));
+	pg_assert_same('Europe/Kyiv', pg_timezone_person('Europe/Kyiv', 'UTC'));
+	pg_assert_same('Europe/Istanbul', pg_timezone_person('', 'Europe/Istanbul'), 'none set: the site\'s');
+	pg_assert_same('Europe/Istanbul', pg_timezone_person('Mars/Olympus', 'Europe/Istanbul'), 'unknown: the site\'s');
+	pg_assert_same('UTC', pg_timezone_person("Europe/Ber\0lin", ''), 'a NUL byte and no site zone: UTC');
+
+	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php');
+	$frame = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
+	pg_assert_contains('pg_timezone_person($zone, (string) date_default_timezone_get())', $notify, 'quiet hours read the person\'s zone through it');
+	pg_assert_contains('pg_timezone_person($name, (string) date_default_timezone_get())', $frame, 'a status\'s ends read the same zone');
+	pg_assert_true(strpos($notify . $frame, 'DateTimeZone::listIdentifiers()') === false, 'no list that leaves out zones PHP knows');
+}
+
+// An unknown or broken zone name counts as UTC, never an error.
+function test_quiet_hours_left_survives_a_broken_zone_name()
+{
+	$setting = array('start' => '22:00', 'end' => '07:00');
+
+	pg_assert_same(3600, pg_quiet_hours_left($setting, "Europe/Ber\0lin", 31, quiet_hours_test_at('2026-11-12 06:00', 'UTC')));
+}
+
+// A Workspace push that comes due inside the range (queued just before it,
+// a late run of the queue, a retry) waits for its end; other sources go.
+function test_quiet_hours_push_held_at_send_time()
+{
+	pg_assert_true(pg_quiet_hours_push_held('ws', 600), 'a Workspace row inside the range');
+	pg_assert_false(pg_quiet_hours_push_held('ws', 0), 'outside the range');
+	pg_assert_false(pg_quiet_hours_push_held('notification', 600), 'a panel row');
+	pg_assert_false(pg_quiet_hours_push_held('chat', 600), 'panel chat');
+
+	$push = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/push.php');
+
+	pg_assert_contains('ws_quiet_hours_delay($user_id, $now)', $push, 'the queue asks the range once per person');
+	pg_assert_contains('pg_quiet_hours_push_held($row[\'source\'], $quiet)', $push, 'and holds the Workspace rows');
+}

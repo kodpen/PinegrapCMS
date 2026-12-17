@@ -2475,6 +2475,30 @@ function pg_timezone_canonical($name, $known = null)
 }
 
 /**
+ * A person's time zone by its stored name (user.timezone): any name this PHP
+ * knows, an old one read as its current one (pg_timezone_canonical()), else
+ * the site's zone, else UTC. Not DateTimeZone::listIdentifiers(), which
+ * leaves out names PHP accepts, such as Etc/Greenwich (the pick list's
+ * Dublin) and the Etc/GMT offsets. Pure but for what PHP knows.
+ *
+ * @param string $name
+ * @param string $site the site's zone, date_default_timezone_get()
+ * @return string
+ */
+function pg_timezone_person($name, $site)
+{
+    $name = pg_timezone_canonical((string) $name);
+
+    if ($name !== '') {
+        return $name;
+    }
+
+    $site = pg_timezone_canonical((string) $site);
+
+    return ($site !== '') ? $site : 'UTC';
+}
+
+/**
  * A stored time zone name as the pick lists (get_timezones()) offer it, so
  * that it stays selected: the name this PHP knows (pg_timezone_canonical()).
  * An old name is its current option, or itself where this PHP's database

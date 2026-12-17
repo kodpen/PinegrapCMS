@@ -10,4 +10,5 @@ description: When a Workspace push wakes a person's devices: at once, a minute l
 - A row whose inbox line was read before it is due is dropped (`ws_push_still_relevant()`), and so is a disabled account's (`core/push-disabled-account.md`).
 
 ## What do quiet hours change?
-- Inside the person's quiet hours the delay becomes the time to the range's end (`ws_quiet_hours_delay()`, the larger of the two delays); a site whose update has not run (`pg_schema_has()` false) works as before. The setting, who sets it and the rule: `quiet-hours.md`.
+- Inside the person's quiet hours the delay becomes the time to the range's end (`ws_quiet_hours_delay()`, the larger of the two delays); a site whose update has not run (`pg_schema_has()` false) works as before.
+- Asked again when the row comes due (`pg_push_queue_run()` in `includes/push.php`, `pg_quiet_hours_push_held()`): a `ws` row due inside the range (queued just before it, a late queue run, a retry) moves to the range's end instead of waking the device. Other sources go as before. The setting, who sets it and the rule: `quiet-hours.md`.
