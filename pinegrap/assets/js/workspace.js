@@ -11002,6 +11002,16 @@
 
         box.appendChild(el('div', 'pg-list-row-title mb-2', t('cm_people') + ' · ' + channel.members.length));
 
+        // Hands the channel over after the look's confirm; the server writes
+        // the line and tells the new owner (ws_channel_make_owner()).
+        function makeOwner(member) {
+            ask(t('make_owner_confirm', member.name, channel.name), t('make_owner'), false, el('p', 'pg-text-meta mb-0', t('make_owner_stays'))).then(function (yes) {
+                if (yes) {
+                    api('ws_channel_owner', { channel_id: channel.id, user_id: member.id }).then(refresh).catch(fail);
+                }
+            });
+        }
+
         channel.members.forEach(function (member) {
             var row = el('div', 'pg-card-inner-row');
             var text = el('div', 'flex-grow-1 min-w-0');
@@ -11020,13 +11030,31 @@
                 row.appendChild(el('span', 'pg-text-meta', member.seen));
             }
 
-            if (member.id !== channel.owner_id && member.id !== BOOT.me.id) {
-                var remove = button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('member_remove', member.name));
+            // The row's menu: Make the owner and Remove from the channel,
+            // never on the owner's row. Only a member of the team may be
+            // made the owner, of a channel that has one to hand over
+            // (ws_channel_owner_refusal()).
+            var mayRemove = member.id !== BOOT.me.id;
+            var mayOwn = !!channel.can_manage && !channel.archived && !member.gone
+                && (channel.kind === 'public' || channel.kind === 'private')
+                && BOOT.people.some(function (person) { return person.id === member.id; });
 
-                remove.addEventListener('click', function () {
-                    api('ws_channel_member_remove', { channel_id: channel.id, user_id: member.id }).then(refresh).catch(fail);
+            if (member.id !== channel.owner_id && (mayRemove || mayOwn)) {
+                var more = menuButton(button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots', t('member_more', member.name)));
+
+                more.addEventListener('click', function (event) {
+                    var place = more.getBoundingClientRect();
+
+                    event.stopPropagation();
+                    ctxMenu(Math.max(8, place.right - 240), place.bottom + 4, [
+                        mayOwn ? { icon: 'bi-person-check', label: t('make_owner'), action: function () { makeOwner(member); } } : null,
+                        '-',
+                        mayRemove ? { icon: 'bi-person-dash', label: t('member_remove_menu'), danger: true, action: function () {
+                            api('ws_channel_member_remove', { channel_id: channel.id, user_id: member.id }).then(refresh).catch(fail);
+                        } } : null
+                    ]);
                 });
-                row.appendChild(remove);
+                row.appendChild(more);
             }
 
             list.appendChild(row);

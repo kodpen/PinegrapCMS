@@ -499,6 +499,97 @@ function ws_channel_leave_after_line($channel, $outcome, $next)
 }
 
 /**
+ * Why a channel cannot be handed to a person ("Make the owner"), '' when it
+ * can. The channel's kind is asked first: nobody hands a direct message, a
+ * mailbox's room or a talk with an assistant over, and a discussion keeps
+ * its starter. Then the right to manage it, then the person: a member of the
+ * channel, on the team, not its owner already. Pure.
+ *
+ * @param array $channel    the channel as it is
+ * @param bool  $can_manage whether the actor manages it (ws_can_manage_channel())
+ * @param int   $user_id    who is to be the owner
+ * @param bool  $member     whether they are in the channel
+ * @param bool  $in_team    whether they are on the team now
+ * @return string kind | thread | archived | forbidden | owner | not_member | not_team | ''
+ */
+function ws_channel_owner_refusal($channel, $can_manage, $user_id, $member, $in_team)
+{
+    $kind = (string) ($channel['kind'] ?? '');
+
+    if (in_array($kind, array('direct', 'mailbox', 'assistant'), true)) {
+        return 'kind';
+    }
+
+    if ($kind === 'thread') {
+        return 'thread';
+    }
+
+    if ((int) ($channel['archived_at'] ?? 0) > 0) {
+        return 'archived';
+    }
+
+    if (!$can_manage) {
+        return 'forbidden';
+    }
+
+    if (((int) $user_id > 0) && ((int) $user_id === (int) ($channel['owner_user_id'] ?? 0))) {
+        return 'owner';
+    }
+
+    if (((int) $user_id <= 0) || !$member) {
+        return 'not_member';
+    }
+
+    return $in_team ? '' : 'not_team';
+}
+
+/**
+ * The words of a refusal of ws_channel_owner_refusal().
+ *
+ * @param string $code
+ * @return string
+ */
+function ws_channel_owner_refusal_text($code)
+{
+    switch ((string) $code) {
+        case 'kind':
+            return lang('This conversation has no owner to hand over.');
+
+        case 'thread':
+            return lang('A discussion keeps the person who started it as its owner.');
+
+        case 'archived':
+            return lang('This channel is archived. It can be read but not written in.');
+
+        case 'forbidden':
+            return lang('Only the owner of the channel can change it.');
+
+        case 'owner':
+            return lang('This person is already the owner of the channel.');
+
+        case 'not_member':
+            return lang('Only a member of the channel can be made its owner.');
+
+        case 'not_team':
+            return lang('Only a member of the team can be made the owner of a channel.');
+    }
+
+    return '';
+}
+
+/**
+ * The line a channel gets when it is handed to somebody. Pure.
+ *
+ * @param int $actor_id who handed it over
+ * @param int $user_id  the new owner
+ * @return string
+ */
+function ws_channel_owner_line($actor_id, $user_id)
+{
+    return lang(array('string' => '{var:1} made {var:2} the owner of this channel.', 'vars' => array('<@user:' . (int) $actor_id . '>', '<@user:' . (int) $user_id . '>')));
+}
+
+/**
  * The line a saved department writes in its channel for the people it
  * brought in, one line for them all. Pure.
  *
@@ -1104,6 +1195,78 @@ function ws_channel_leave($viewer, $channel, $user_id = 0)
     }
 
     return array('ok' => true, 'error' => '');
+}
+
+/**
+ * Whether a person is on the team now (ws_team_condition()): not disabled,
+ * not taken out on Team and working hours, holding the Workspace.
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function ws_channel_owner_in_team($user_id)
+{
+    if ((int) $user_id <= 0) {
+        return false;
+    }
+
+    return (int) db_value("SELECT u.user_id FROM user u
+            LEFT JOIN ws_profiles p ON p.user_id = u.user_id
+        WHERE u.user_id = '" . (int) $user_id . "' AND " . ws_team_condition()) > 0;
+}
+
+/**
+ * Whether the viewer may hand a channel to a person, the panel's "Make the
+ * owner" and POST /workspace/channels/{id}/owner alike.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @param int   $user_id
+ * @return array ok, code (ws_channel_owner_refusal()), error
+ */
+function ws_channel_owner_check($viewer, $channel, $user_id)
+{
+    $user_id = (int) $user_id;
+    $member = ($user_id > 0) && (bool) ws_channel_membership($channel['id'], $user_id);
+    $code = ws_channel_owner_refusal($channel, ws_can_manage_channel($viewer, $channel), $user_id, $member, $member && ws_channel_owner_in_team($user_id));
+
+    return array('ok' => ($code === ''), 'code' => $code, 'error' => ws_channel_owner_refusal_text($code));
+}
+
+/**
+ * Hands a channel to one of its members: the channel row and both roles, the
+ * line "{actor} made {person} the owner of this channel." and the `owner`
+ * notification, unless the new owner did it themselves. The owner before
+ * stays a member.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @param int   $user_id
+ * @return array ok, code, error
+ */
+function ws_channel_make_owner($viewer, $channel, $user_id)
+{
+    $user_id = (int) $user_id;
+    $checked = ws_channel_owner_check($viewer, $channel, $user_id);
+
+    if (!$checked['ok']) {
+        return $checked;
+    }
+
+    $id = (int) $channel['id'];
+
+    db("UPDATE ws_channels SET owner_user_id = '" . $user_id . "' WHERE id = '" . $id . "'");
+    db("UPDATE ws_channel_members SET role = 'member' WHERE channel_id = '" . $id . "' AND role = 'owner' AND user_id <> '" . $user_id . "'");
+    db("UPDATE ws_channel_members SET role = 'owner' WHERE channel_id = '" . $id . "' AND user_id = '" . $user_id . "'");
+    ws_channel_membership_forget();
+
+    ws_message_system($channel['id'], ws_channel_owner_line((int) $viewer['id'], $user_id));
+
+    if ($user_id !== (int) $viewer['id']) {
+        ws_notify($user_id, 'owner', array('channel_id' => $id, 'actor_id' => (int) $viewer['id']));
+    }
+
+    return $checked;
 }
 
 /**

@@ -24,5 +24,5 @@ description: The Channel settings drawer (channelForm(), #9616): four tabs, icon
 ## What stays in Channel info?
 - It tells: the purpose, people and agents with their state (their cards open there), the reader's own notifications, one way into Channel settings.
 - Owner (2026-11-15), to a "My settings" tab for every member: "bildirim ayarları kanal bilgisinde kalsın o zaman aksi taktirde daha büyük karışıklık olur". The notification level and "Read assistant answers aloud to me" stay there; Channel settings stays a manager's.
-- A manager's Add people, remove and Manage moved to the People and agents tab (`channelPeople()`); a member who may add people without managing keeps Add people in Channel info.
+- A manager's Add people, remove and Manage moved to the People and agents tab (`channelPeople()`); a member who may add people without managing keeps Add people in Channel info. A member's row there has a "⋯" menu with "Make the owner" and "Remove from the channel" (`channel-make-owner.md`).
 - Nothing stored, no right and no route changed. Tests: `tests/workspace_channel_settings_test.php`.

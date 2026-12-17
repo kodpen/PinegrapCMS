@@ -17,6 +17,7 @@ description: The system lines a Workspace channel writes when people join, leave
 
 ## What does the new owner get?
 - The inbox kind `owner`: "You are now the owner of #{channel}", bell short form "You are now the owner of a channel", bell alone as `invited`, opening the channel. Not when the new owner is the actor, nor in a direct conversation or a talk with an assistant.
+- The same kind when a manager hands the channel over with "Make the owner" (`channel-make-owner.md`), with its own line "{actor} made {person} the owner of this channel.".
 
 ## What does a removed person get?
 - Somebody removed by another (`ws_channel_leave()` with a user id not the actor's), in every kind of channel, gets the inbox kind `removed`: "{actor} removed you from #{channel}", bell short form "{actor} removed you from a channel", bell alone in the tools dock (`ws_notice_tool_kinds()`), as `invited` is. Never the actor; leaving on one's own notifies nobody.
