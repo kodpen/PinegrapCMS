@@ -22,5 +22,5 @@ description: The table screen's query bar, sort and totals line, and the rows AP
 
 ## How does the API take it?
 - `workspace.table_rows.list` gains `where` (JSON text, max 4000), `join`, `sort`, `dir`; values in the engine's form (money in minor units, a status by key), as the flow box takes them. The MCP tool reads the same params.
-- A refusal is 422 `validation_failed`, field `where`, or `sort` when only the sort is wrong.
+- A refusal is 422 `validation_failed`, field `where`, or `sort` when only the sort is wrong. A `where` that is no JSON list (an object, broken JSON) is refused too: `ws_wtable_query_active()` counts it as a query (#15892; before, the listing and the export kept every row).
 - With a query, `total` is the count of rows kept and the cursor is `(offset, 0)`; a plain listing's cursor (id past 0) sent with a query answers 400 `invalid_cursor`. Without one the listing is unchanged.

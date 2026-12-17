@@ -1,0 +1,18 @@
+---
+name: workflow-tables-views-hunt
+description: Bug hunt of the Data table views (tables-more TBM1–TBM6, #15892): what was fixed, what read clean, what was left
+---
+
+## What was fixed?
+- The API's rows listing and `GET /workspace/tables/{id}/export` kept every row when `where` was no JSON list (`{...}`, broken JSON): `ws_wtable_query_active()` read the null as no query, so the refusal written for it never ran. Now 422 (`workflow-tables-query.md`).
+- "Clear" beside the filter tags led from the Calendar or Gallery back to the Table view; it now keeps `$view_qs` (view, column, month), as each tag's "×" and the bar's own Clear already did.
+
+## What read clean?
+- CSV: the byte order mark, every text cell and heading behind `pg_csv_formula_guard()`, numbers and ISO dates unguarded; xlsx writes text as inline strings only. The screen's filtered download reads the query as the rows card does; the API checks view access.
+- Calendar: wall-clock dates (no zone shift), days stepped at noon, month edges and the weeks around them, rows without a date counted after the filter, the "+" day's value, the address kept on save.
+- Gallery: covers through `ws_task_files_read()` for the reader, linked texts through `ws_wtable_link_texts()`, the page offset kept.
+- My tables on Today: each id passes `ws_wtable_for(..., 'view')`, binned tables left out.
+- Pickers: the search answers writers only and kinds the column and reader allow. The customer card's table rows pass `ws_wtable_access()`.
+
+## What was left?
+- The Board view takes no filter (the bar hides Filter there); the plan's "every view" was not asked of it.
