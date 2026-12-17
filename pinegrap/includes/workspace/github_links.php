@@ -367,6 +367,10 @@ function ws_github_link_save($viewer, $input, $username)
 
     db("UPDATE ws_channel_links SET hook_id = '" . $hook_id . "' WHERE id = '" . $id . "'");
 
+    if (function_exists('ws_channel_tie_lines')) {
+        ws_channel_tie_lines('repository', 0, (int) $checked['channel']['id'], (int) $viewer['id'], $checked['repository']);
+    }
+
     log_activity(lang(array(
         'string' => 'the GitHub repository {var:1} was linked to the channel #{var:2}',
         'vars'   => array($checked['repository'], (string) $checked['channel']['name']))), (string) $username);
@@ -381,10 +385,12 @@ function ws_github_link_save($viewer, $input, $username)
  *
  * @param array  $link     ws_github_link()
  * @param string $username
+ * @param int    $actor_id who removes it, for the channel's line; 0 for the
+ *                         person signed in
  * @return array ok (the row is gone), hook_deleted (the repository has no
  *               hook left), problem (why GitHub kept it, else '')
  */
-function ws_github_link_remove($link, $username)
+function ws_github_link_remove($link, $username, $actor_id = 0)
 {
     $hook_deleted = true;
     $problem = '';
@@ -402,6 +408,12 @@ function ws_github_link_remove($link, $username)
 
     db("DELETE FROM ws_channel_link_deliveries WHERE link_id = '" . (int) $link['id'] . "'");
     $deleted = db("DELETE FROM ws_channel_links WHERE id = '" . (int) $link['id'] . "'");
+
+    // Ending the GitHub account loads this file without the Workspace's.
+    if (($deleted !== false) && function_exists('ws_channel_tie_lines')) {
+        $actor_id = ((int) $actor_id > 0) ? (int) $actor_id : (int) ($_SESSION['sessionuserid'] ?? 0);
+        ws_channel_tie_lines('repository', (int) $link['channel_id'], 0, $actor_id, (string) $link['repository']);
+    }
 
     log_activity(lang(array(
         'string' => 'the link of the GitHub repository {var:1} to a channel was removed',
@@ -672,7 +684,7 @@ function ws_github_links_settings_post($viewer, $action, $liveform, $input = nul
             return;
         }
 
-        $removed = ws_github_link_remove($link, $username);
+        $removed = ws_github_link_remove($link, $username, (int) $viewer['id']);
 
         if (!$removed['ok']) {
             $refuse(lang('The link could not be removed.'));

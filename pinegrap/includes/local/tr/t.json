@@ -5827,6 +5827,7 @@
     "The link must be an address of this site.": "Bağlantı bu sitenin bir adresi olmalı.",
     "The link now goes to {var:1}": "Bağlantı artık {var:1} adresine gidiyor",
     "The link of this cart quote stops working. This cannot be undone.": "Bu sepet teklifinin bağlantısı çalışmayı bırakır. Bu işlem geri alınamaz.",
+    "The link of {var:1} ran out.": "{var:1} için verilen bağlantının süresi doldu.",
     "The link opens the page it is on.": "Bağlantı bulunduğu sayfayı açıyor.",
     "The link puts these products into the customer's cart at the store's prices on the day it is used.": "Bağlantı bu ürünleri, kullanıldığı gündeki mağaza fiyatlarıyla müşterinin sepetine ekler.",
     "The link shows every mail about the request; answer there or simply reply from your mail app.": "Bağlantı talep hakkındaki her e-postayı gösterir; orada yanıtlayın ya da doğrudan e-posta uygulamanızdan cevap verin.",

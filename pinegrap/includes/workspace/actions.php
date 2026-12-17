@@ -643,6 +643,12 @@ function ws_handle_action($action, $request)
                 ws_task_overdue_run();
             }
 
+            // Guests' links that ran out since the last look write their
+            // line once (channel_tie_lines.php).
+            if (function_exists('ws_guest_links_ran_out_run')) {
+                ws_guest_links_ran_out_run();
+            }
+
             // Concluded discussions whose time is up (threads.php).
             if (function_exists('ws_threads_purge')) {
                 ws_threads_purge();

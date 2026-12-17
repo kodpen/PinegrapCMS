@@ -165,6 +165,10 @@ function ws_wtable_home_set($viewer, $table, $channel_id)
         : lang(array('string' => 'workspace table ({var:1}) was taken out of the channel {var:2}', 'vars' => array($table['name'], (string) ($from['name'] ?? '')))),
         (string) ($_SESSION['sessionusername'] ?? ''));
 
+    // The channel it left and the one it came to say so. A table made in a
+    // channel writes no line: its card in the conversation tells it.
+    ws_channel_tie_lines('table', (int) ($from['id'] ?? 0), $target, (int) $viewer['id'], (string) $table['name']);
+
     return $check + array('changed' => true);
 }
 

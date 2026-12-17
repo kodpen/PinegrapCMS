@@ -14,7 +14,7 @@ description: A workflow table of a channel (ws_wtables.channel_id, 11.0.191): ri
 
 ## How does a table get a channel?
 - Made with `channel_id` (`ws_wtable_create_check()`): a channel the person may post in (`ws_wtable_home_writable()`), else `channel_unwritable` 422 on `channel_id`.
-- Moved (`ws_wtable_home_set_check()` / `_set()`, pure `ws_wtable_home_set_refusal()`) by access owner only: into a channel they may post in (keeps `user_id`), to another one, or out to the mover's own tables (`user_id` = mover). Its home again is no change. A share the move made pointless is deleted; Site Log line, no channel line.
+- Moved (`ws_wtable_home_set_check()` / `_set()`, pure `ws_wtable_home_set_refusal()`) by access owner only: into a channel they may post in (keeps `user_id`), to another one, or out to the mover's own tables (`user_id` = mover). Its home again is no change. A share the move made pointless is deleted; Site Log line and a line in each channel (`channel-tie-lines.md`).
 - 500 tables a home (person or channel), `ws_wtable_home_count()` at create, move and restore: `too_many_tables` 409.
 
 ## Why these choices?
