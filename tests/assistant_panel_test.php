@@ -453,3 +453,13 @@ function test_assistant_panel_send_keeps_words_typed_meanwhile()
 	pg_assert_contains('if (field.value.trim() === text) {', $talk, 'only while it still holds the sent words');
 	pg_assert_same(2, substr_count($talk, 'clearSent(text);'), 'after a line and after a command');
 }
+
+function test_assistant_panel_try_again_takes_up_go_on()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	// A failed "Go on" tried again takes up the same answer, never a new
+	// line "Go on" carrying the file and reply waiting in the box.
+	pg_assert_same(2, substr_count($talk, 'failedContinues = continues || 0;'), 'kept on both failures of a send');
+	pg_assert_contains('ask(text, again);', $talk, 'Try again sends it as it was');
+}
