@@ -27,4 +27,4 @@ description: Bug hunt of ERP › Account sync: no empty side aligned over the ot
 - "Only in the ERP" reads at most 5,000 accounts with a tax number before it filters them; a larger store does not see the rest.
 - An account number written with a country prefix (`TR1234567890`) does not match a card's `1234567890`.
 - A manual link (`erp_edoc_account_link()`) checks then writes without a lock; two links at the same moment could give one account two cards.
-- Not opened on a phone width: the pair's comparison table scrolls sideways inside its card.
+- At 390 px the pair's comparison table scrolls sideways inside its card, and the Which is right column with the choices starts off the screen; the rows grow tall around it. Seen on the sandbox, 2026-12-17; a layout of its own for phones is left.
