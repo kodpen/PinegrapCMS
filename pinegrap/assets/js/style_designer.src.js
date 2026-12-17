@@ -7037,6 +7037,13 @@ const StyleDesigner = (function () {
             redoStack[redoStack.length - 1].cfgStep = prev.cfgStep;
             _sdCommentsCfgStep(prev.cfgStep.sid, prev.cfgStep.before);
         }
+        // A step that also made design variables takes them out again; a
+        // History Load that took them out brings them back.
+        if (prev.varStep) {
+            redoStack[redoStack.length - 1].varStep = prev.varStep;
+            if (prev.varStep.load) _sdVarsStepOn(prev.varStep);
+            else _sdVarsStepBack(prev.varStep);
+        }
         if (coVarOut) { _sdCoVar = null; redoStack = []; }
         _sdStepReselect(keep);
         updateUndoRedoState();
@@ -7060,6 +7067,11 @@ const StyleDesigner = (function () {
         if (nxt.cfgStep) {
             undoStack[undoStack.length - 1].cfgStep = nxt.cfgStep;
             _sdCommentsCfgStep(nxt.cfgStep.sid, nxt.cfgStep.after);
+        }
+        if (nxt.varStep) {
+            undoStack[undoStack.length - 1].varStep = nxt.varStep;
+            if (nxt.varStep.load) _sdVarsStepBack(nxt.varStep);
+            else _sdVarsStepOn(nxt.varStep);
         }
         _sdStepReselect(keep);
         updateUndoRedoState();
@@ -73436,13 +73448,17 @@ const StyleDesigner = (function () {
     // the variables are written in one change of the model (part
     // 'variables', adopt), then each place that still holds its value reads
     // the variable. Answers (a promise) how many values could not move.
-    function _sdVarsMoveAll(places, skip) {
+    // `step`: the Apply's undo step, which keeps the own variables made
+    // (varStep), so stepping back over it takes them out again.
+    function _sdVarsMoveAll(places, skip, step) {
         var rows = [];
         places.forEach(function (it) { (it.values || []).forEach(function (v) { rows.push(v); }); });
         rows = rows.filter(function (v, i) { return !(skip && skip[i]); });
         if (!rows.length) return Promise.resolve(0);
         if (!_sdThemes() || !_sdUsesBootstrap()) return Promise.resolve(rows.length);
-        return _sdPartCall('variables', 'adopt', [_sdVarsHost(null), rows]).then(function (tokens) {
+        return _sdPartCall('variables', 'adopt', [_sdVarsHost(null), rows]).then(function (got) {
+            var tokens = got && got.tokens;
+            if (step && got && got.made && got.made.length) step.varStep = { made: got.made.slice(), gone: [] };
             var missed = 0;
             rows.forEach(function (v, i) {
                 var token = tokens && tokens[i];
@@ -73456,6 +73472,41 @@ const StyleDesigner = (function () {
             });
             return missed;
         }).catch(function () { return rows.length; });
+    }
+
+    // Undo over an Apply that moved values to variables (its step's
+    // varStep): the own variables it made that nothing reads now leave the
+    // model; those taken out are kept on the step for Redo.
+    function _sdVarsStepBack(vs) {
+        if (!vs || !vs.made || !vs.made.length || !_sdThemes()) return;
+        _sdPartCall('variables', 'forget', [_sdVarsHost(null), vs.made]).then(function (gone) {
+            vs.gone = gone || [];
+        }).catch(_sdPartFailed);
+    }
+
+    // Redo of that Apply: the variables Undo took out come back with the
+    // same keys and names.
+    function _sdVarsStepOn(vs) {
+        if (!vs || !vs.gone || !vs.gone.length || !_sdThemes()) return;
+        var rows = vs.gone;
+        vs.gone = [];
+        _sdPartCall('variables', 'bring', [_sdVarsHost(null), rows]).catch(_sdPartFailed);
+    }
+
+    // A Load of the History panel (a revision or a local snapshot), taken
+    // as its own undo step, steps back over the Applies still in this tab's
+    // history as well: the variables they made that nothing reads after the
+    // Load leave the model, and Undo of the Load brings them back.
+    function _sdVarsLoadStep() {
+        var step = undoStack.length ? undoStack[undoStack.length - 1] : null;
+        if (!step) return;
+        var made = [];
+        undoStack.forEach(function (e) {
+            if (e && e !== step && e.varStep && !e.varStep.load) made = made.concat(e.varStep.made || []);
+        });
+        if (!made.length) return;
+        step.varStep = { made: made, gone: [], load: true };
+        _sdVarsStepBack(step.varStep);
     }
 
     // The config of a list of a record's rows: the child form's records that
@@ -93707,6 +93758,8 @@ const StyleDesigner = (function () {
                     _replaceTreeWithPrefetch(cloneTree(snap.tree), {
                         selectedNodeId: snap.selectedNodeId || null
                     });
+                    // A snapshot with its own variables model has put it back.
+                    if (!snap.vars) _sdVarsLoadStep();
                     closePanel();
                 });
             });
@@ -93797,6 +93850,7 @@ const StyleDesigner = (function () {
             var go = function () {
                 saveState();
                 _replaceTreeWithPrefetch(cloneTree(rev.tree));
+                _sdVarsLoadStep();
                 p.restoredFrom = no;
                 if (typeof done === 'function') done();
                 sdToast(esc(_sdT('Revision #{var} is on the canvas as unsaved work. Publish to put it on the site; Ctrl+Z brings the previous tree back.', no)), 'success', 6000);
@@ -108255,10 +108309,12 @@ const StyleDesigner = (function () {
             // Values moved to variables are written here too, but for those
             // whose checkbox `skip` names.
             place: function (list, skip) {
+                // The Apply's undo step, taken before anything here writes.
+                var step = undoStack.length ? undoStack[undoStack.length - 1] : null;
                 // A list bound to a collection becomes a list widget.
                 var bound = _swBindAll(list || []);
                 var isVars = function (it) { return it && it.kind === 'variables'; };
-                var moved = _sdVarsMoveAll(bound.rest.filter(isVars), skip);
+                var moved = _sdVarsMoveAll(bound.rest.filter(isVars), skip, step);
                 var jobs = bound.rest.filter(function (it) { return !isVars(it); }).map(function (it) {
                     var made = (it.kind === 'library')
                         ? _sdPartCall('mylibrary', 'place', [it.id]).catch(function () { return null; })
