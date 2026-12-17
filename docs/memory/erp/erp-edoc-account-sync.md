@@ -16,6 +16,7 @@ description: Account sync (4.69): the provider's customer and supplier cards bes
 
 ## How are differences written?
 - Only on the operator's button: a card taken into the ERP (`erp_edoc_account_import()`; an account already carrying the number is linked instead), an account sent as a new card coded `PG-<account id>` (`erp_edoc_account_push()`), or a linked pair aligned field by field with a direction each (`erp_edoc_account_align()`): the provider first (the side that can refuse), then read back; a value it did not keep is named.
+- An alignment never writes an empty side over the other (`erp_edoc_account_empty_source_refusal()`) and says when the provider's card could not be read back (erp-edoc-account-sync-hunt.md).
 - Balance never travels, in either direction: each side's balance belongs to its own ledger.
 - A driver that changes a provider card reads it first and writes it back with only the given fields changed (İşbaşı's `PUT firms` requires the balance fields; Paraşüt's PUT the same way).
 - An ERP account is updated with the full row (`erp_edoc_account_save_data()`): `erp_account_save()` writes every column it knows on an update (erp-account-save-partial-writes.md).
