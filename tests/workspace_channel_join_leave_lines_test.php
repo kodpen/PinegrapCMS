@@ -70,6 +70,21 @@ function test_workspace_channel_leave_line()
 	pg_assert_contains('ws_message_system($channel[\'id\'], $line);', $leave);
 }
 
+// The line of people brought in by somebody: a discussion says so in its
+// own words, as its leaving line does; "added" alone read as "added to the
+// channel" in a discussion (Turkish: "kanala ekledi").
+function test_workspace_channel_added_line()
+{
+	pg_assert_same('<@user:4> added <@user:7>, <@user:9>', ws_channel_added_line(array('kind' => 'public'), 4, array(7, 9)));
+	pg_assert_same('<@user:4> added <@user:7>', ws_channel_added_line(array('kind' => 'private'), 4, array(7)));
+	pg_assert_same('<@user:4> brought <@user:7>, <@user:9> into the discussion', ws_channel_added_line(array('kind' => 'thread'), 4, array(7, 9)));
+	pg_assert_same('', ws_channel_added_line(array('kind' => 'thread'), 4, array()), 'nobody added, no line');
+
+	$add = workspace_join_leave_lines_test_body('channels.php', 'ws_channel_add_members');
+
+	pg_assert_contains('ws_channel_added_line($channel, (int) $viewer[\'id\'], $added)', $add, 'the members\' add writes it');
+}
+
 // Somebody removed by another gets the removed notification, in every kind
 // of channel; the one who leaves on their own and the actor get none.
 function test_workspace_channel_removed_notification()

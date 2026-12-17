@@ -159,6 +159,20 @@ function test_workspace_people_picker_rows_keys_and_callers()
 	pg_assert_true((bool) preg_match('/\n\.ws-pp-row \{[^}]*height: 40px;/', $css), 'a row is 40 px high');
 }
 
+// A chip's cross taken by the keyboard keeps the focus in the picker: on
+// the chip that takes its place, the one before it, or the search. The chips
+// are drawn again on each turn, so the pressed button leaves the page and
+// the focus fell to the page's body.
+function test_workspace_people_picker_chip_out_keeps_focus()
+{
+	$picker = workspace_people_picker_test_function('peoplePicker');
+
+	pg_assert_true($picker !== '', 'peoplePicker() is in workspace.js');
+	pg_assert_contains('function chipOut(', $picker, 'a chip\'s cross has its own handler');
+	pg_assert_contains("out.addEventListener('click', function () { chipOut(row, out); });", $picker, 'the cross takes the person out through it');
+	pg_assert_true((bool) preg_match('/function chipOut\([^)]*\) \{.*?\.focus\(\).*?search\.focus\(\)/s', $picker), 'the focus goes to the next chip\'s cross, else the search');
+}
+
 function test_workspace_people_picker_strings_and_recipe()
 {
 	$strings = workspace_people_picker_test_source('includes/workspace/screen.php');

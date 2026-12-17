@@ -5,9 +5,9 @@ description: A discussion's drawers: "People in the discussion" only shows; "Edi
 
 ## What does "People in the discussion" show?
 - `view.showPeople()` (workspace.js; the head's faces) only shows: "People here" with its count in a pill, the people, a quiet "Bring people in" button; a line; "Agents here" with its count and, for whoever may change them, a "Manage" link at its right end; the rows Channel info draws (`agentInfoRow()`, `channelAgents()`). No foot.
-- "Bring people in" shows when the viewer may post, the discussion is open and somebody who reads the channel is not in it (`discussionOutside()`); it and "Manage" close the drawer and open "Edit discussion" at their part.
+- "Bring people in" shows when the viewer may post, the discussion is open and somebody who reads the channel is not in it (`discussionOutside()`, people of the team only); it and "Manage" close the drawer and open "Edit discussion" at their part.
 - The agent rows: Claude and Pinegrap AI where they can be asked; its own agents; the channel's agents asked there by name (`reach_from`); the one it follows, badge "Follows here" (`following`).
-- The symptom it fixed first: the panel listed people only (owner, 2026-11-17, message 8422). Then (owner 2026-12-15, message 2389): the agents' settings stood at the foot of a drawer named for people, reached only by "Bring people in"; the picker was squeezed to a strip.
+- Symptoms fixed: people only listed (owner 2026-11-17, message 8422); the agents' settings at the foot of a people drawer, the picker a strip (owner 2026-12-15, message 2389). Hunt: `discussion-edit-hunt.md`.
 
 ## What does "Edit discussion" hold?
 - `view.editDiscussion(at)`, drawer `#ws-thread-edit`, three parts with a line between, each saving by itself, no foot. `discussionEditParts(channel, outside)` (pure, `tests/workspace_discussion_edit_test.php`) says which are drawn.
@@ -17,7 +17,7 @@ description: A discussion's drawers: "People in the discussion" only shows; "Edi
 - `at`: 'people' scrolls to that part and focuses the picker's search (or its first row); 'agents' lets the module scroll to its title once drawn; '' focuses the name.
 
 ## What does the menu offer?
-- "Edit discussion" (`bi-sliders`) first, when any part would be drawn; "Bring people in" opens it at the people; Conclude and Leave unchanged. "Rename" and its dialog (`view.rename`, `th_rename`, `th_rename_title`) were deleted.
+- "Edit discussion" (`bi-sliders`) first, when any part would be drawn; "Bring people in" (only with `editParts().people`) opens it at the people; Conclude and Leave unchanged. "Rename" and its dialog (`view.rename`, `th_rename`, `th_rename_title`) were deleted.
 
 ## What do the head's faces show?
 - `memberFaces(faces, channel, true)`, as the channel head: the people, the agents' squares (`channelAgents()`), one count of both. Before, with an agent added the owner still read it as his alone (message 2398). `view.redrawFaces()` draws them again after a sync that brings the follow or the agents, and after an agent change.

@@ -6981,17 +6981,22 @@
 
     // The people who read the channel a discussion is about and are not in
     // it: everybody of a public channel, a private channel's members; none
-    // when the channel open beside it (parent) is another one. Pure
-    // (tests/workspace_discussion_edit_test.php).
+    // when the channel open beside it (parent) is another one. Only people
+    // of the team (people): a disabled or taken-out account stays a member
+    // of its channels, but the server never brings it in and the picker
+    // never lists it. Pure (tests/workspace_discussion_edit_test.php).
     function discussionOutside(channel, parent, people) {
         if (!parent || (parent.id !== (channel.thread || {}).channel_id)) {
             return [];
         }
 
         var inside = (channel.members || []).map(function (member) { return member.id; });
+        var team = (people || []).map(function (member) { return member.id; });
         var readers = (parent.kind === 'public') ? (people || []) : (parent.members || []);
 
-        return readers.filter(function (member) { return inside.indexOf(member.id) === -1; }).map(function (member) { return member.id; });
+        return readers.filter(function (member) {
+            return (inside.indexOf(member.id) === -1) && (team.indexOf(member.id) !== -1);
+        }).map(function (member) { return member.id; });
     }
 
     // The parts "Edit discussion" draws for the viewer: the name and the
@@ -8967,7 +8972,7 @@
                 out.setAttribute('aria-label', t('pp_take_out', row.member.name));
                 out.title = out.getAttribute('aria-label');
                 out.appendChild(icon('bi-x-lg'));
-                out.addEventListener('click', function () { turn(row); });
+                out.addEventListener('click', function () { chipOut(row, out); });
 
                 chip.appendChild(avatar(row.member, '16px'));
                 chip.appendChild(el('span', 'ws-pp-chip-name', row.member.name));
@@ -8998,6 +9003,31 @@
             chosen[row.member.id] = !chosen[row.member.id];
             drawAll();
             box.dispatchEvent(new Event('change'));
+        }
+
+        // A chip's cross: the chips are drawn again, so a cross pressed from
+        // the keyboard hands the focus to the cross now in its place, the one
+        // before it, or the search; never to the page behind the drawer.
+        function chipOut(row, out) {
+            var crosses = Array.prototype.slice.call(chips.querySelectorAll('.ws-pp-chip-out'));
+            var at = crosses.indexOf(out);
+            var had = (document.activeElement === out);
+
+            turn(row);
+
+            if (!had) {
+                return;
+            }
+
+            crosses = Array.prototype.slice.call(chips.querySelectorAll('.ws-pp-chip-out'));
+
+            var next = crosses[Math.min(at, crosses.length - 1)];
+
+            if (next && !next.parentNode.hidden) {
+                next.focus();
+            } else {
+                search.focus();
+            }
         }
 
         function shown() {
@@ -30171,10 +30201,12 @@
             more.addEventListener('click', function (event) {
                 var place = more.getBoundingClientRect();
 
+                // "Bring people in" only while Edit discussion would draw its
+                // people part: somebody who reads the channel is left out.
                 event.stopPropagation();
                 ctxMenu(Math.max(8, place.right - 240), place.bottom + 4, [
                     self.editParts().any ? { icon: 'bi-sliders', label: t('th_edit'), action: function () { self.editDiscussion(''); } } : null,
-                    (channel.can_post && !thread.closed) ? { icon: 'bi-person-plus', label: t('th_add_people'), action: function () { self.editDiscussion('people'); } } : null,
+                    self.editParts().people ? { icon: 'bi-person-plus', label: t('th_add_people'), action: function () { self.editDiscussion('people'); } } : null,
                     '-',
                     (thread.mine && !thread.closed) ? { icon: 'bi-check2-circle', label: t('th_conclude'), action: function () { self.conclude(); } } : null,
                     thread.mine ? { icon: 'bi-box-arrow-right', label: t('th_leave'), danger: true, action: function () { self.leave(); } } : null
