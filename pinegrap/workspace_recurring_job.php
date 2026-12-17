@@ -117,7 +117,8 @@ if (ws_enabled() && function_exists('ws_threads_purge')) {
 
 // Workflow table rows and tables binned longer than the Recycle Bin's
 // days, deleted for good a few at a time (includes/workspace/wtable_bin.php).
-if (ws_enabled() && function_exists('ws_wtable_bin_purge')) {
+// Data tables are on with the Workspace off too (pg_data_enabled()).
+if ((ws_enabled() || pg_data_enabled()) && function_exists('ws_wtable_bin_purge')) {
     ws_wtable_bin_purge();
 }
 
