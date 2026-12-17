@@ -133,8 +133,16 @@ StyleDesigner.definePart('previewas', function (K) {
         return CASES.filter(function (c) { return have[c]; });
     }
 
+    // "Visitor" shows for a page with an audience condition, and for one
+    // holding a Data view whose table shows only to signed-in members or
+    // named people (its setup's `visitor`): there "Signed out" and
+    // "Signed in" alone, the visit rows only with an audience condition.
+    function dataVisitor() {
+        return Object.keys(S.setups).some(function (sid) { return !!(S.setups[sid] || {}).visitor; });
+    }
+
     function offer() {
-        return { record: recordSids().length > 0, visitor: S.audience, case: pageCases().length > 1 };
+        return { record: recordSids().length > 0, visitor: S.audience || dataVisitor(), case: pageCases().length > 1 };
     }
 
     function shown() {
@@ -296,7 +304,7 @@ StyleDesigner.definePart('previewas', function (K) {
             // While a run draws, the choosers show the case on its way, dimmed.
             if (o.record) h += chooserHtml('record', _sdT('Record'), recordValue(c), Object.keys(c.records).length > 0, busy || recordSet(c));
             if (o.visitor) h += chooserHtml('visitor', _sdT('Visitor'), visitorValue(c), c.who !== 'signed_out' || c.visit !== 'first_visit', busy);
-            if (o.case) h += chooserHtml('case', _sdT('Case'), caseNames()[c.case][0], c.case !== 'typical', busy);
+            if (o.case) h += chooserHtml('case', _sdT('Situation'), caseNames()[c.case][0], c.case !== 'typical', busy);
         }
         h += '<span class="pg-pva-end">';
         if (busy) {
@@ -424,7 +432,7 @@ StyleDesigner.definePart('previewas', function (K) {
     function sheetHtml() {
         var c = choice(), o = offer(), h = '<div class="pg-pva-grab"></div>';
         if (S.sheet) {
-            var title = S.sheet === 'record' ? _sdT('Record') : S.sheet === 'visitor' ? _sdT('Visitor') : _sdT('Case');
+            var title = S.sheet === 'record' ? _sdT('Record') : S.sheet === 'visitor' ? _sdT('Visitor') : _sdT('Situation');
             h += '<div class="pg-pva-head"><button type="button" class="pg-pva-x" data-pva-act="back" aria-label="' + esc(_sdT('Back')) + '">' + svg(IC.back, 12) + '</button>' + esc(title) + '</div>';
             return h + (S.sheet === 'record' ? recordMenuHtml() : S.sheet === 'visitor' ? visitorMenuHtml() : caseMenuHtml());
         }
@@ -434,7 +442,7 @@ StyleDesigner.definePart('previewas', function (K) {
         };
         if (o.record) h += row('record', _sdT('Record'), recordValue(c), recordSet(c));
         if (o.visitor) h += row('visitor', _sdT('Visitor'), visitorValue(c), false);
-        if (o.case) h += row('case', _sdT('Case'), caseNames()[c.case][0], false);
+        if (o.case) h += row('case', _sdT('Situation'), caseNames()[c.case][0], false);
         h += K._sdRecEditHtml('row');
         h += checkRowHtml();
         if (!isDefault(c)) {

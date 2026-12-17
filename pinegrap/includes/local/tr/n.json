@@ -3156,7 +3156,7 @@
     "None of the pages could be saved.": "Sayfaların hiçbiri kaydedilemedi.",
     "None of the pages in the archive could be read.": "Arşivdeki sayfaların hiçbiri okunamadı.",
     "None of the products of this cart quote can be ordered now.": "Bu sepet teklifindeki ürünlerin hiçbiri şu anda sipariş edilemiyor.",
-    "None of the tables you manage is open to the site.": "Yönettiğiniz tabloların hiçbiri siteye açık değil.",
+    "None of the tables you read is open to the site.": "Okuduğunuz tabloların hiçbiri siteye açık değil.",
     "None of the texts last read from this page is pending. Run \"Update this page\" so they are read again, then open the page once in this language.": "Bu sayfadan son okunan metinlerin hiçbiri beklemede değil. Metinlerin yeniden okunması için \"Bu sayfayı güncelle\"yi çalıştırın, ardından sayfayı bu dilde bir kez açın.",
     "None of the texts last read from this page is pending. Run \"{var:1}\" so they are read again, then open the page once in this language.": "Bu sayfadan son okunan metinlerin hiçbiri beklemede değil. Yeniden okunmaları için \"{var:1}\" çalıştırın, ardından sayfayı bu dilde bir kez açın.",
     "None of the {var:1} flagged addresses in this period shows signed-in activity or a completed order.": "Bu dönemde işaretlenen {var:1} adresin hiçbiri oturum açmış etkinlik ya da tamamlanmış sipariş göstermiyor.",
