@@ -62,3 +62,24 @@ function test_webhook_queue_and_delivery_ask_whether_the_app_is_usable()
 		pg_assert_true(strpos($body, 'expires_at') !== false, $name . ' reads the expiry');
 	}
 }
+
+// A row is queued while its application holds the scope that reads the
+// event's data. It used to be sent whatever the application held when it
+// went out: a retry ladder runs for hours and rows held for a failing
+// subscription wait a week for Send again, so an application whose
+// permission was taken away in between was still sent that data.
+function test_webhook_delivery_scope_lost()
+{
+	$map = array('order.created' => 'orders:read', 'customer.created' => 'customers:read');
+
+	pg_assert_same('', api_webhook_delivery_scope_lost('["orders:read"]', 'order.created', $map), 'scope held');
+	pg_assert_same('', api_webhook_delivery_scope_lost('["orders:write"]', 'order.created', $map), 'the write gives the read');
+	pg_assert_same('customers:read', api_webhook_delivery_scope_lost('["orders:read"]', 'customer.created', $map), 'scope taken away: named');
+	pg_assert_same('orders:read', api_webhook_delivery_scope_lost(null, 'order.created', $map), 'no scopes stored');
+	pg_assert_same('', api_webhook_delivery_scope_lost('[]', 'webhook.test', $map), 'the test event carries no site data');
+}
+
+function test_webhook_deliver_asks_for_the_scope()
+{
+	pg_assert_true(strpos(webhook_delivery_test_function_body('api_webhook_deliver'), 'api_webhook_delivery_scope_lost(') !== false, 'api_webhook_deliver asks api_webhook_delivery_scope_lost()');
+}

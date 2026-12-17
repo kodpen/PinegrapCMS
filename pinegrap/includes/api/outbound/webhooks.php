@@ -731,6 +731,18 @@ function api_webhook_app_usable($status, $expires_at, $now) {
 
 }
 
+// The scope that reads $event's data when the application's stored scopes
+// ($app_scopes, JSON as in api_apps.scopes) no longer hold it, '' when the
+// event may be sent. $map is api_webhook_event_scopes(); an event outside it
+// (webhook.test) carries no site data and needs none. Pure.
+function api_webhook_delivery_scope_lost($app_scopes, $event, $map) {
+
+	$needed = isset($map[$event]) ? (string)$map[$event] : '';
+
+	return api_webhook_scope_held(json_decode((string)$app_scopes, true), $needed) ? '' : $needed;
+
+}
+
 // One bell line to the administrators the first time a subscription is
 // skipped for a scope its application lacks: once per subscription, kept
 // while its bell row is (action webhook_scope, form_id the subscription,
@@ -1082,7 +1094,7 @@ function api_webhook_deliver($row, &$reached = null) {
 
 	$hook = db_item("SELECT api_webhooks.id, api_webhooks.app_id, api_webhooks.url,
 			api_webhooks.secret, api_webhooks.status, api_apps.status AS app_status,
-			api_apps.expires_at AS app_expires_at
+			api_apps.expires_at AS app_expires_at, api_apps.scopes AS app_scopes
 		FROM api_webhooks
 		LEFT JOIN api_apps ON api_apps.id = api_webhooks.app_id
 		WHERE api_webhooks.id = '" . (int)$row['webhook_id'] . "' LIMIT 1");
@@ -1097,6 +1109,22 @@ function api_webhook_deliver($row, &$reached = null) {
 		// the application that asked for it. A missing application leaves
 		// app_status null, which is not 'active' either.
 		db("DELETE FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
+
+		return true;
+
+	}
+
+	// The application lost the scope that reads the event's data after the
+	// row was queued (a retry ladder runs for hours, a held row waits a week
+	// for Send again): it is sent nothing GET would refuse it now, as at
+	// queue time, and the administrators get the same bell line.
+	$lost = api_webhook_delivery_scope_lost($hook['app_scopes'], $row['event'], api_webhook_event_scopes());
+
+	if ($lost !== '') {
+
+		db("DELETE FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
+
+		api_webhook_scope_skip_note((int)$hook['id'], (int)$hook['app_id'], $lost);
 
 		return true;
 
