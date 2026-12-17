@@ -428,12 +428,23 @@ function ws_github_link_remove($link, $username, $actor_id = 0)
  * (pg_connect_disconnect()).
  *
  * @param int $connection_id
+ * @return string[] the repositories whose hook GitHub kept: with the links
+ *                  gone the site no longer knows of them, so the person
+ *                  ending the account is told to delete them there
  */
 function ws_github_links_account_removed($connection_id)
 {
+    $kept = array();
+
     foreach (ws_github_links((int) $connection_id) as $link) {
-        ws_github_link_remove($link, $_SESSION['sessionusername'] ?? '');
+        $removed = ws_github_link_remove($link, $_SESSION['sessionusername'] ?? '');
+
+        if (!$removed['hook_deleted']) {
+            $kept[] = (string) $link['repository'];
+        }
     }
+
+    return $kept;
 }
 
 /**
