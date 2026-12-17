@@ -1483,8 +1483,9 @@
 
             name.addEventListener('click', function () { hooks.openChannel(mine.channelId); });
             bar.appendChild(name);
+            mine.nameNode = name;
         } else {
-            bar.appendChild(el('span', 'ws-call-name', mine.name));
+            mine.nameNode = bar.appendChild(el('span', 'ws-call-name', mine.name));
         }
         mine.state = el('span', 'ws-call-state');
         bar.appendChild(mine.state);
@@ -2136,8 +2137,15 @@
         var ringing = ringbackOn({ id: mine.id, outgoing: mine.outgoing, group: mine.group, ever: mine.ever, peers: ids.length });
 
         mine.state.textContent = connected ? clock((Date.now() - mine.connectedAt) / 1000)
-            : (ringing && mine.name) ? t('call_calling_to', mine.name)
             : t(ids.length ? 'call_connecting' : (mine.group ? 'call_waiting' : (mine.ever ? 'call_connecting' : 'call_calling')));
+
+        // While a call of two rings, the head's name reads "Calling
+        // {name}…" in place of the name and the state.
+        var calling = ringing && !!mine.name;
+
+        mine.nameNode.textContent = calling ? t('call_calling_to', mine.name) : mine.name;
+        mine.nameNode.classList.toggle('is-calling', calling);
+        mine.state.hidden = calling;
 
         if (window.PGCallRing && window.PGCallRing.ringback) {
             window.PGCallRing.ringback(ringing);
