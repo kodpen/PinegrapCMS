@@ -70,7 +70,8 @@ function ws_flow_member($viewer)
 /**
  * The kinds of box a role-3 member's flow may hold: started by hand, at a
  * time or on an event they see; tasks, approvals, waits, conditions, value
- * boxes; posts, notices, a summary of counts and the task e-mail over their
+ * boxes; "Set a variable" on the flow's own variables (it writes nothing
+ * outside the flow); posts, notices, a summary of counts and the task e-mail over their
  * own reach; rows added or changed in workflow tables they edit, read in
  * those they read; a record
  * change, only as a proposal its owner approves before it is written
@@ -84,7 +85,7 @@ function ws_flow_member_kinds()
 {
     return array(
         'manual', 'schedule', 'event', 'no_order', 'end',
-        'task', 'approval', 'delay', 'condition', 'constants', 'value',
+        'task', 'approval', 'delay', 'condition', 'constants', 'value', 'set_variable',
         'post', 'notify', 'task_open', 'report', 'task_digest',
         'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'change',
     );

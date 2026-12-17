@@ -65,6 +65,14 @@ function test_workspace_flows_member_allowed_kinds_pass()
 	pg_assert_true(in_array('change', ws_flow_member_kinds(), true));
 }
 
+// A variable is the flow's own value: setting it writes nothing outside the
+// flow, so a member's flow, which declares its variables, may set them too.
+function test_workspace_flows_member_sets_own_variables()
+{
+	pg_assert_true(in_array('set_variable', ws_flow_member_kinds(), true));
+	pg_assert_same('', ws_flow_member_node_refusal(ws_flows_member_test_node('b', 'set_variable')));
+}
+
 function test_workspace_flows_member_refused_kinds_stop()
 {
 	foreach (array('webhook', 'web_check', 'mcp', 'email', 'lead', 'checkin', 'start_action',
