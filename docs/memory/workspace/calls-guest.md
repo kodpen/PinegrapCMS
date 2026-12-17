@@ -20,6 +20,7 @@ description: A guest in a Workspace call (CL5): the guest page's bar with Join (
 
 ## What changes on the staff's side?
 - A guest room (kind `guest`) with one member or more carries the head's Voice call and Video call (`callable()`); its call is a group's (`isGroup()`): named by the room, waits alone up to 5 minutes, Join in the head while it runs.
+- A guest whose way in closed (share stopped, room ended, new link, timed link run out) is taken out of the live call by `ws_calls_sweep()` (`ws_call_guest_barred()`), run at once from `ws_guest_calls_left()`: their own page reads nothing more, so it never takes the place out.
 - It rings nobody (`ws_call_rings_for()` leaves out kind `guest`) and cannot be declined (`ws_call_decline()` refuses): a decline would end a call the guest is in. A conversation of two shared with a guest who came into the call cannot be declined either (`ws_call_has_guest()`, #11765).
 
 ## How was it checked?
