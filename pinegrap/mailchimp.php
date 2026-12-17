@@ -574,7 +574,7 @@ function mailchimp_sync_orders() {
         WHERE
             mailchimp_sync_timestamp = '0'
             AND mailchimp_sync_error = '0'
-            AND status != 'incomplete'
+            AND " . pg_mailchimp_order_status_sql() . "
             $sql_date_filter
         ORDER BY order_date, order_number
         $sql_limit");
@@ -685,7 +685,7 @@ function mailchimp_sync_orders() {
         // in: each is read in base, the store's currency in Mailchimp.
         $all_time = db_item("
             SELECT COUNT(*) AS number_of_orders, SUM(" . pg_order_base_sql('orders.total') . ") AS total FROM orders
-            WHERE status != 'incomplete' AND $sql_filter");
+            WHERE " . pg_mailchimp_order_status_sql() . " AND $sql_filter");
 
         $mailchimp_order['customer']['orders_count'] = (int) $all_time['number_of_orders'];
         $mailchimp_order['customer']['total_spent'] = sprintf("%01.2lf", $all_time['total'] / 100);

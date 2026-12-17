@@ -36,3 +36,13 @@ function test_mailchimp_sync_hunt_flag_is_cleared_when_a_run_throws()
 
 	pg_assert_same(1, preg_match('/try\s*\{.*mailchimp_sync_products\(\).*\}\s*finally\s*\{\s*db\("UPDATE config SET mailchimp_sync_running = \'0\'"\);/s', $body), 'the flag is cleared in a finally block around the sync');
 }
+
+function test_mailchimp_sync_hunt_only_placed_orders_count()
+{
+	pg_assert_same("orders.status IN ('complete', 'exported')", pg_mailchimp_order_status_sql());
+
+	$body = mailchimp_sync_hunt_test_source('mailchimp.php', 'function mailchimp_sync_orders()', 'function mailchimp_request(');
+
+	pg_assert_same(0, preg_match("/status != 'incomplete'/", $body), 'no cancelled order is picked or counted');
+	pg_assert_same(2, substr_count($body, 'pg_mailchimp_order_status_sql()'), 'the orders picked and the customer totals both read placed orders');
+}

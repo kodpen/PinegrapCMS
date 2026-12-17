@@ -105,3 +105,15 @@ function pg_mailchimp_opt_in_status($order_opt_in, $contact)
 
     return true;
 }
+
+/**
+ * The orders the sync sends and counts in a customer's totals: placed ones.
+ * A cancelled order is no purchase, as in the other feeds of placed orders;
+ * one restored later is sent then. Pure.
+ *
+ * @return string SQL condition on orders.status
+ */
+function pg_mailchimp_order_status_sql()
+{
+    return "orders.status IN ('complete', 'exported')";
+}
