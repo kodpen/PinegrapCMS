@@ -8972,7 +8972,7 @@
                 out.setAttribute('aria-label', t('pp_take_out', row.member.name));
                 out.title = out.getAttribute('aria-label');
                 out.appendChild(icon('bi-x-lg'));
-                out.addEventListener('click', function () { turn(row); });
+                out.addEventListener('click', function () { chipOut(row, out); });
 
                 chip.appendChild(avatar(row.member, '16px'));
                 chip.appendChild(el('span', 'ws-pp-chip-name', row.member.name));
@@ -9003,6 +9003,31 @@
             chosen[row.member.id] = !chosen[row.member.id];
             drawAll();
             box.dispatchEvent(new Event('change'));
+        }
+
+        // A chip's cross: the chips are drawn again, so a cross pressed from
+        // the keyboard hands the focus to the cross now in its place, the one
+        // before it, or the search; never to the page behind the drawer.
+        function chipOut(row, out) {
+            var crosses = Array.prototype.slice.call(chips.querySelectorAll('.ws-pp-chip-out'));
+            var at = crosses.indexOf(out);
+            var had = (document.activeElement === out);
+
+            turn(row);
+
+            if (!had) {
+                return;
+            }
+
+            crosses = Array.prototype.slice.call(chips.querySelectorAll('.ws-pp-chip-out'));
+
+            var next = crosses[Math.min(at, crosses.length - 1)];
+
+            if (next && !next.parentNode.hidden) {
+                next.focus();
+            } else {
+                search.focus();
+            }
         }
 
         function shown() {
