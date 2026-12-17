@@ -140,3 +140,45 @@ function test_booking_without_range()
 	pg_assert_same($ranges, pg_booking_without_range($ranges, 300, 401), 'nothing equal: unchanged');
 	pg_assert_same(array(), pg_booking_without_range(array(), 1, 2));
 }
+
+// A request whose deposit awaits a refund (paid after its hold ran out, the
+// time taken meanwhile) is not cancelled by the customer: the cancel would
+// turn the badge into "Deposit paid" and the owed refund would leave the
+// agenda. A move keeps the request and its paid deposit, so it stays.
+function test_booking_manage_rights_refund_owed_no_cancel()
+{
+	$now = 1800000000;
+	$policy = array('cancel_hours' => 1, 'reschedule' => true);
+	$booking = array('status' => 'requested', 'start_at' => $now + 86400, 'order_id' => 42, 'paid_at' => $now - 600);
+
+	$rights = pg_booking_manage_rights($booking, $policy, $now);
+	pg_assert_same(false, $rights['cancel'], 'no cancel while the refund is owed');
+	pg_assert_same(true, $rights['refund']);
+	pg_assert_same(true, $rights['reschedule'], 'the move books a time and keeps the request');
+
+	$unpaid = pg_booking_manage_rights(array('paid_at' => 0) + $booking, $policy, $now);
+	pg_assert_same(true, $unpaid['cancel'], 'an unpaid deposit: cancel as before');
+	pg_assert_same(false, $unpaid['refund']);
+
+	$confirmed = pg_booking_manage_rights(array('status' => 'confirmed') + $booking, $policy, $now);
+	pg_assert_same(true, $confirmed['cancel'], 'a confirmed booking with its deposit paid: cancel as before');
+	pg_assert_same(false, $confirmed['refund']);
+
+	pg_assert_same(false, pg_booking_manage_rights(array('status' => 'requested', 'start_at' => $now + 86400), $policy, $now)['refund'], 'no deposit order');
+	pg_assert_same('Our team will get in touch with you about your deposit.', pg_booking_manage_refund_text());
+}
+
+// A cancel posted anyway is refused with the same sentence, and the UPDATE
+// itself leaves a refund-owed request alone.
+function test_booking_manage_posted_cancel_refused_while_refund_owed()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php');
+	$refused = strpos($page, "if ((\$bm_action === 'cancel') && \$bm_rights['refund'])");
+	$cancel = strpos($page, "pg_booking_manage_cancel(\$bm_row, \$bm_now)");
+	pg_assert_same(true, ($refused !== false) && ($cancel !== false) && ($refused < $cancel), 'the refusal comes before the cancel');
+	pg_assert_contains("\$bm_error = pg_booking_manage_refund_text();", $page);
+
+	$reflection = new ReflectionFunction('pg_booking_manage_cancel');
+	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+	pg_assert_contains("AND NOT (status = 'requested' AND order_id > 0 AND paid_at > 0)", $source, 'the write refuses it too');
+}

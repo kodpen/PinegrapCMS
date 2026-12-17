@@ -73,7 +73,13 @@ $bm_error = '';
 if ($bm_post) {
     $bm_action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
 
-    if (($bm_action === 'cancel') && $bm_rights['cancel']) {
+    if (($bm_action === 'cancel') && $bm_rights['refund']) {
+
+        // The deposit awaits a refund: the staff end the request, not the
+        // customer, so the owed refund stays on the agenda.
+        $bm_error = pg_booking_manage_refund_text();
+
+    } elseif (($bm_action === 'cancel') && $bm_rights['cancel']) {
 
         if (pg_booking_manage_cancel($bm_row, $bm_now)) {
             go($bm_link . '&done=cancelled');
@@ -207,6 +213,10 @@ if ($bm_rights['cancel']) {
         . '<p class="mb-5">' . h(lang('The time will be given to someone else.')) . '</p>'
         . '<button type="submit" class="btn btn-solid theme-danger">' . h(lang('Yes, cancel')) . '</button>'
         . '</form></details>';
+} elseif ($bm_rights['refund']) {
+    // In the cancel button's place; a refused cancel already says it above.
+    $bm_content .= ($bm_error !== pg_booking_manage_refund_text())
+        ? '<p class="fg-secondary">' . h(pg_booking_manage_refund_text()) . '</p>' : '';
 } elseif (in_array($bm_status, array('requested', 'confirmed'), true)) {
     $bm_content .= '<p class="fg-secondary">' . h(lang('This booking can no longer be changed online. Please contact us.')) . '</p>';
 }
