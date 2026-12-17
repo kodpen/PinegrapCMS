@@ -20,6 +20,7 @@ description: How a session claims work before starting it: the open-PR check, th
 ## 2. How is the claim made?
 - Branch from `origin/development`, push the first commit (the failing test or the first slice) and open a **draft** PR to `development`.
 - Title: `[plan:<plan file name>] <steps> — <topic>`, or `[iş] <topic>` outside a plan. The body names the step and the files it will touch.
+- Before the body, an issue or a comment is sent, `php tools/check_pr.php --text=<file>` checks it for an @ word outside a code span (`pr-text-at-words.md`).
 - List the open PRs again: if a lower-numbered draft on the same plan or files appeared, close yours and stop.
 - Small fixes, memory-only edits and reviews skip the draft, not the check.
 

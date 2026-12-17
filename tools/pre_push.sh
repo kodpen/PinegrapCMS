@@ -16,7 +16,8 @@
 #                               development and a merge-train/* branch,
 #                               whose landing writes them;
 #                               the branch's commits: no Co-Authored-By: or
-#                               Claude-Session: trailer, Erdal Güral as
+#                               Claude-Session: trailer, no @ word outside
+#                               a code span in a message, Erdal Güral as
 #                               author and committer, no change to
 #                               pinegrap/changelog.txt,
 #                               pinegrap/data/config.php, a generated
