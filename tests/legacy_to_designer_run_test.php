@@ -279,3 +279,69 @@ function test_ltdr_type_kept_reason()
 	pg_assert_same(true, strpos(pg_ltd_type_kept_reason(array('kind' => 'catalog_region', 'state' => 'convert'), $starters, 'Shop'), 'did not come with Convert') !== false);
 	pg_assert_same(true, strpos(pg_ltd_type_kept_reason($file, array(), 'Shop'), '"Shop"') === 0);
 }
+
+function test_ltdr_a_step_that_never_finishes_is_given_up()
+{
+	$s = pg_ltd_state_new(array(4, 8), array(), 1);
+	$s = pg_ltd_state_advance($s);
+	pg_assert_same(null, pg_ltd_state_give_up($s), 'a step not started yet runs');
+	for ($i = 1; $i < PG_LTD_STEP_TRIES; $i++) {
+		$s = pg_ltd_state_attempt($s);
+		pg_assert_same(null, pg_ltd_state_give_up($s), 'a request that ended inside the step runs it again: ' . $i);
+	}
+	pg_assert_same(PG_LTD_STEP_TRIES - 1, $s['attempt']['n']);
+	$s = pg_ltd_state_attempt($s);
+	$after = pg_ltd_state_give_up($s);
+	pg_assert_same(true, is_array($after), 'the last start that ended inside the step gives it up');
+	pg_assert_same(array('done' => 1, 'total' => 2, 'step' => 'regions', 'style' => 8), pg_ltd_state_progress($after), 'the style is skipped');
+	pg_assert_same(1, $after['counts']['failed']);
+	pg_assert_same(4, $after['lines'][0]['style'], 'the line names the style given up');
+	pg_assert_same(false, isset($after['attempt']), 'the next style starts its count afresh');
+}
+
+function test_ltdr_attempts_count_one_step_only()
+{
+	$s = pg_ltd_state_new(array(4), array(), 1);
+	$s = pg_ltd_state_attempt(pg_ltd_state_attempt($s));
+	pg_assert_same(2, $s['attempt']['n']);
+	$s = pg_ltd_state_advance($s);
+	$s = pg_ltd_state_attempt($s);
+	pg_assert_same(array('at' => '0:design', 'n' => 1), $s['attempt'], 'a new step counts from one');
+}
+
+function test_ltdr_a_set_design_that_never_finishes_skips_the_set()
+{
+	$s = pg_ltd_state_new(array(9), array(), 1, array(array('name' => 'S', 'styles' => array(5, 6))));
+	for ($i = 0; $i < PG_LTD_STEP_TRIES; $i++) $s = pg_ltd_state_attempt($s);
+	$after = pg_ltd_state_give_up($s);
+	pg_assert_same(array('done' => 2, 'total' => 3, 'step' => 'regions', 'style' => 9), pg_ltd_state_progress($after));
+}
+
+function test_ltdr_run_counts_starts_and_survives_a_throw()
+{
+	$code = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
+	$body = substr($code, strpos($code, 'function pg_ltd_run($budget)'));
+	$body = substr($body, 0, strpos($body, 'function pg_ltd_job_tick('));
+	pg_assert_same(true, strpos($body, 'pg_ltd_state_give_up($state)') !== false, 'a step started too often is given up');
+	pg_assert_same(true, strpos($body, '$state = pg_ltd_state_attempt($state);') < strpos($body, 'pg_ltd_run_step($state, $user)'), 'the start is counted before the step');
+	pg_assert_same(true, strpos($body, 'catch (Throwable $') !== false, 'a throw releases the lock');
+}
+
+function test_ltdr_body_classes_missing()
+{
+	pg_assert_same(false, pg_ltd_body_classes_missing(array('type' => 'root'), ''));
+	pg_assert_same(true, pg_ltd_body_classes_missing(array('type' => 'root'), 'dark'));
+	pg_assert_same(true, pg_ltd_body_classes_missing(array('type' => 'root', 'props' => array('cssClass' => 'wide')), 'dark wide'));
+	pg_assert_same(false, pg_ltd_body_classes_missing(array('type' => 'root', 'props' => array('cssClass' => 'wide  dark x')), ' dark  wide '), 'order and spaces do not count');
+	pg_assert_same(true, pg_ltd_body_classes_missing(array('type' => 'root', 'props' => 'bad'), 'dark'));
+	pg_assert_same(false, pg_ltd_body_classes_missing(null, 'dark'));
+}
+
+function test_ltdr_design_step_puts_body_classes_on_pages_that_had_a_tree()
+{
+	$code = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
+	$body = substr($code, strpos($code, 'function pg_ltd_run_design('));
+	$body = substr($body, 0, strpos($body, 'function pg_ltd_run_page_regions('));
+	pg_assert_same(true, strpos($body, 'pg_ltd_body_classes_missing(') !== false, 'a page with its own tree gets the classes before the column is cleared');
+	pg_assert_same(true, strpos($body, 'if ($classes !== \'\' && !$classes_left)') !== false, 'a page that could not take them keeps them on the design');
+}

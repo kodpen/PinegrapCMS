@@ -3845,6 +3845,7 @@
     "A step from 0.01 to 10 percent.": "Yüzde 0,01 ile 10 arasında bir adım.",
     "A step of a chain": "Zincirin bir adımı",
     "A step of more than zero.": "Sıfırdan büyük bir adım.",
+    "A step of this style stopped its request {var:1} times before it finished, so the style was skipped. The server's error log names the cause.": "Bu stilin bir adımı bitmeden isteği {var:1} kez durdurdu; bu yüzden stil atlandı. Nedeni sunucunun hata günlüğünde yazar.",
     "A sticker": "Bir çıkartma",
     "A stone hammam, a sauna and massages with olive oil from the hotel's own trees.": "Taş bir hamam, sauna ve otelin kendi ağaçlarının zeytinyağıyla masajlar.",
     "A stone hammam, a sauna and two treatment rooms with massages based on olive oil.": "Taş bir hamam, bir sauna ve zeytinyağlı masajların yapıldığı iki bakım odası.",
