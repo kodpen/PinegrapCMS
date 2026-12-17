@@ -9,7 +9,7 @@ description: W17: a value of the page's record printed by an element outside the
 
 ## How is it drawn?
 - `_render_tree_node()` outside a widget scope (`!pg_sw_finish_active()`), after `pg_tr_props()`, runs `pg_page_record_bind_props()` (`includes/fn/page_facts.php`): each such binding becomes `{pg-rv:TOKEN}` (a text; rich text keeps its markup through `pg_binding_text_slot()`) or `{pg-ru:TOKEN}` (an address) and is taken off, so `_apply_bindings()` never sees it and no `data-pg-bind` is written. A token off the list stays an ordinary binding.
-- Plain characters, so the placeholder passes `h()` in an attribute. The stored body keeps it; `get_page_content.php` fills it in `pg_page_facts_apply()` after the conditions (`pg_page_record_fill()`): `h()` once; an address only when it starts with `http(s)://` or `/`, else empty.
+- Plain characters, so it passes `h()` in an attribute. The stored body keeps it; the page pass marks it per request (`pg_page_record_mark()`) and fills marked ones only (`pg_page_record_fill()`, [[display-conditions-hunt]]): `h()` once; an address only from `http(s)://` or `/`.
 - Inside a widget a `__record` binding is the widget's own (unfilled, swept).
 
 ## Which form record values are public? (W8)
