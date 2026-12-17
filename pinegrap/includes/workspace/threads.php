@@ -725,6 +725,9 @@ function ws_thread_rename($viewer, $channel, $title)
 
     ws_message_touch((int) $thread['message_id']);
 
+    // The rename's line in the discussion (channel_state_lines.php).
+    ws_channel_state_lines_write($channel, (int) $viewer['id']);
+
     return array('ok' => true, 'error' => '');
 }
 

@@ -813,6 +813,9 @@ function ws_channel_update($viewer, $channel, $data)
 
     if (!empty($set)) {
         db("UPDATE ws_channels SET " . implode(', ', $set) . " WHERE id = '" . (int) $channel['id'] . "'");
+
+        // One line naming what the save changed (channel_state_lines.php).
+        ws_channel_state_lines_write($channel, (int) $viewer['id']);
     }
 
     // The channel's folder in the file manager keeps its name.
@@ -1194,12 +1197,18 @@ function ws_channel_set_summary($viewer, $channel, $summary)
     }
 
     $summary = mb_substr(ws_tokens_normalise(trim((string) $summary)), 0, 20000);
+    $changed = ($summary !== (string) ($channel['summary'] ?? ''));
 
     db("UPDATE ws_channels SET
             summary = '" . e($summary) . "',
             summary_updated_by = '" . (int) $viewer['id'] . "',
             summary_updated_at = '" . time() . "'
         WHERE id = '" . (int) $channel['id'] . "'");
+
+    // The line names no words of the summary: the summary is read in its pane.
+    if ($changed && ws_channel_state_line_due($channel)) {
+        ws_message_system((int) $channel['id'], ws_channel_summary_line((int) $viewer['id']));
+    }
 
     return array('ok' => true, 'error' => '');
 }
