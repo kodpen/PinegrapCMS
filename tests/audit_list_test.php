@@ -113,6 +113,24 @@ function test_audit_list_row()
 	pg_assert_false(strpos(pg_list_row_html(pg_audit_list_row($line, array(), array())), 'data-pg-audit-line') !== false, 'no fold without a change');
 }
 
+// "Export this view to Excel" writes the changed fields' names in the
+// Changes column, not the count the fold shows.
+function test_audit_list_row_changes_export_names_the_fields()
+{
+	$line = array(
+		'id' => '9', 'created_at' => (string) mktime(10, 0, 0, 10, 1, 2026), 'request_id' => '', 'source' => 'panel',
+		'user_id' => '3', 'username' => 'ann', 'ip' => '10.0.0.1', 'action' => 'update', 'entity_type' => 'page',
+		'entity_id' => '5', 'label' => 'Home', 'before_json' => '{"page_name":"a","x":"1"}', 'after_json' => '{"page_name":"b"}',
+	);
+
+	$cell = pg_audit_list_row($line, array(), array())['cells']['changes'];
+	pg_assert_same(array('type' => 'text', 'value' => 'page_name, x'), $cell['export'] ?? null, 'the file names the fields');
+
+	$line['before_json'] = null;
+	$line['after_json'] = null;
+	pg_assert_same(array('type' => 'text', 'value' => ''), pg_audit_list_row($line, array(), array())['cells']['changes']['export'] ?? null, 'no change, an empty cell');
+}
+
 // The trail's own line for a view export: the format, the rows written,
 // the filters and the search it was made with.
 function test_audit_list_export_after()

@@ -277,7 +277,8 @@ function pg_audit_list_row(array $line, array $live, array $query, $role = null)
         $record .= ' <a href="' . h($open) . '" class="pg-link-secondary d-inline-flex align-items-center justify-content-center p-1" style="min-width:1.5rem;min-height:1.5rem" title="' . h(lang('Open it')) . '" aria-label="' . h(lang('Open it')) . '"><i class="bi bi-box-arrow-up-right small" aria-hidden="true"></i></a>';
     }
 
-    $fields = count(pg_audit_view_changes($line['before_json'], $line['after_json']));
+    $field_names = array_column(pg_audit_view_changes($line['before_json'], $line['after_json']), 'field');
+    $fields = count($field_names);
     $changes = ($fields > 0)
         ? '<details class="pg-audit-changes" data-pg-audit-line="' . (int) $line['id'] . '"><summary class="small">' . h(lang(array('string' => '{var:1} fields', 'vars' => array($fields)))) . '</summary><div class="pg-audit-changes-body"></div></details>'
         : '';
@@ -291,7 +292,9 @@ function pg_audit_list_row(array $line, array $live, array $query, $role = null)
         'who' => pg_list_cell($who, ''),
         'action' => pg_list_cell('<a href="' . h(pg_audit_list_link($query, array('action' => (string) $line['action']))) . '" class="pg-link-body-emphasis">' . h(pg_audit_view_label('action', $line['action'])) . '</a>', 'text-nowrap'),
         'record' => pg_list_cell('<div class="pg-audit-record">' . $record . '</div>', ''),
-        'changes' => pg_list_cell($changes, ''),
+        // "Export this view to Excel" names the changed fields; the fold's
+        // text would only give their count.
+        'changes' => pg_list_cell_export(pg_list_cell($changes, ''), 'text', implode(', ', $field_names)),
         'ip' => pg_list_cell(h($line['ip']) . $request, 'small text-nowrap'),
     ));
 }
