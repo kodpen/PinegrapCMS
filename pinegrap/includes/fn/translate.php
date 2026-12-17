@@ -64,6 +64,12 @@ function pg_tr_load()
  */
 function pg_tr_language()
 {
+    $held = pg_tr_held_language();
+
+    if ($held !== '') {
+        return $held;
+    }
+
     return defined('FRONTEND_LANGUAGE') ? (string) FRONTEND_LANGUAGE : '';
 }
 
@@ -79,6 +85,12 @@ function pg_tr_active()
     // administrator's copy of a form e-mail) is drawn in the source language.
     if (pg_tr_suspend()) {
         return false;
+    }
+
+    // A language held for one part of the request (pg_tr_in_language())
+    // was checked to be served when it was taken.
+    if (pg_tr_held_language() !== '') {
+        return true;
     }
 
     if ($active !== null) {
@@ -117,6 +129,138 @@ function pg_tr_suspend($on = null)
     }
 
     return ($depth > 0);
+}
+
+/**
+ * The language held for one part of the request (pg_tr_hold_language()),
+ * '' when none is. A constant cannot be taken back, so a request with no
+ * page language (a payment service's message) that must draw something in
+ * the visitor's language holds it here instead of defining
+ * FRONTEND_LANGUAGE; pg_tr_language(), pg_tr_active() and lang() read it
+ * first.
+ *
+ * @param string|null $set the language to hold ('' lets go); null to ask
+ * @return string
+ */
+function pg_tr_held_language($set = null)
+{
+    static $held = '';
+
+    if ($set !== null) {
+        $held = (string) $set;
+    }
+
+    return $held;
+}
+
+/**
+ * Runs $build with $code held as the request's language and gives the
+ * request back the language it had, even when $build throws. No check:
+ * pg_tr_in_language() is the caller for a language read from stored data.
+ * An empty $code runs $build as the request is.
+ *
+ * @param string   $code
+ * @param callable $build
+ * @return mixed what $build returns
+ */
+function pg_tr_hold_language($code, callable $build)
+{
+    $code = (string) $code;
+
+    if ($code === '') {
+        return $build();
+    }
+
+    $before = pg_tr_held_language();
+    pg_tr_held_language($code);
+
+    try {
+        return $build();
+    } finally {
+        pg_tr_held_language($before);
+    }
+}
+
+/**
+ * Runs $build in the site language $code when the site still serves it
+ * (pg_tr_request_language(), the rule a form posted with pg_lang goes
+ * through), else in the request's own language, and gives the request its
+ * language back after.
+ *
+ * @param string   $code
+ * @param callable $build
+ * @return mixed what $build returns
+ */
+function pg_tr_in_language($code, callable $build)
+{
+    return pg_tr_hold_language(pg_tr_request_language((string) $code), $build);
+}
+
+/**
+ * The language a request may be served in when it names $code (pg_lang):
+ * an enabled language that is not the source language, else ''. Pure.
+ *
+ * @param string     $code
+ * @param array|null $row    the language's site_languages row, null for none
+ * @param string     $source pg_tr_source_language()
+ * @return string
+ */
+function pg_tr_served_code($code, $row, $source)
+{
+    $code = trim((string) $code);
+
+    if (($code === '') || !preg_match('/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $code)) {
+        return '';
+    }
+
+    if (!is_array($row) || ((int) ($row['enabled'] ?? 0) !== 1) || ($code === (string) $source)) {
+        return '';
+    }
+
+    return $code;
+}
+
+/**
+ * pg_tr_served_code() against the site's languages now: the code, or ''
+ * when the site does not serve it in another language (or has no
+ * translation schema).
+ *
+ * @param string $code
+ * @return string
+ */
+function pg_tr_request_language($code)
+{
+    if (!pg_tr_ready() || (trim((string) $code) === '')) {
+        return '';
+    }
+
+    $code = trim((string) $code);
+
+    return pg_tr_served_code($code, pg_tr_language_row($code), pg_tr_source_language());
+}
+
+/**
+ * The languages the site serves besides its own: the enabled ones that are
+ * not the source language. array() without the translation schema.
+ *
+ * @return string[]
+ */
+function pg_tr_served_languages()
+{
+    if (!pg_tr_ready()) {
+        return array();
+    }
+
+    $source = pg_tr_source_language();
+    $codes = array();
+
+    foreach (pg_tr_languages() as $code => $row) {
+        if (pg_tr_served_code((string) $code, $row, $source) !== '') {
+            $codes[] = (string) $code;
+        }
+    }
+
+    return $codes;
 }
 
 /**
@@ -347,15 +491,9 @@ function pg_tr_define_from_request($body = null)
         $code = $_POST['pg_lang'];
     }
 
-    $code = trim($code);
+    $code = pg_tr_request_language($code);
 
-    if (($code === '') || !preg_match('/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $code)) {
-        return;
-    }
-
-    $row = pg_tr_language_row($code);
-
-    if (!is_array($row) || ((int) $row['enabled'] !== 1) || ($code === pg_tr_source_language())) {
+    if ($code === '') {
         return;
     }
 
