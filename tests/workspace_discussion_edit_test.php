@@ -69,8 +69,8 @@ function workspace_discussion_edit_test_node($script)
 }
 
 // The people who read the channel and are not in the discussion: everybody
-// of a public channel, a private channel's members; nobody when the
-// channel open beside it is another one.
+// of a public channel, a private channel's members still on the team;
+// nobody when the channel open beside it is another one.
 function test_workspace_discussion_edit_outside()
 {
 	$outside = workspace_discussion_edit_test_function('discussionOutside');
@@ -83,6 +83,7 @@ var discussion = { members: [{ id: 1 }], thread: { channel_id: 9 } };
 console.log(JSON.stringify({
 	publicChannel: discussionOutside(discussion, { id: 9, kind: "public" }, people),
 	privateChannel: discussionOutside(discussion, { id: 9, kind: "private", members: [{ id: 1 }, { id: 3 }] }, people),
+	offTeam: discussionOutside(discussion, { id: 9, kind: "private", members: [{ id: 1 }, { id: 3 }, { id: 7 }] }, people),
 	another: discussionOutside(discussion, { id: 8, kind: "public" }, people),
 	none: discussionOutside(discussion, null, people)
 }));
@@ -94,6 +95,7 @@ console.log(JSON.stringify({
 
 	pg_assert_same(array(2, 3, 4), $result['publicChannel'], 'a public channel: everybody not in it');
 	pg_assert_same(array(3), $result['privateChannel'], 'a private channel: its members not in it');
+	pg_assert_same(array(3), $result['offTeam'], 'a member off the team (disabled, taken out) is nobody to bring in');
 	pg_assert_same(array(), $result['another'], 'another channel open beside it');
 	pg_assert_same(array(), $result['none'], 'no channel open');
 }

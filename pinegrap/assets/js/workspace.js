@@ -6981,17 +6981,22 @@
 
     // The people who read the channel a discussion is about and are not in
     // it: everybody of a public channel, a private channel's members; none
-    // when the channel open beside it (parent) is another one. Pure
-    // (tests/workspace_discussion_edit_test.php).
+    // when the channel open beside it (parent) is another one. Only people
+    // of the team (people): a disabled or taken-out account stays a member
+    // of its channels, but the server never brings it in and the picker
+    // never lists it. Pure (tests/workspace_discussion_edit_test.php).
     function discussionOutside(channel, parent, people) {
         if (!parent || (parent.id !== (channel.thread || {}).channel_id)) {
             return [];
         }
 
         var inside = (channel.members || []).map(function (member) { return member.id; });
+        var team = (people || []).map(function (member) { return member.id; });
         var readers = (parent.kind === 'public') ? (people || []) : (parent.members || []);
 
-        return readers.filter(function (member) { return inside.indexOf(member.id) === -1; }).map(function (member) { return member.id; });
+        return readers.filter(function (member) {
+            return (inside.indexOf(member.id) === -1) && (team.indexOf(member.id) !== -1);
+        }).map(function (member) { return member.id; });
     }
 
     // The parts "Edit discussion" draws for the viewer: the name and the
