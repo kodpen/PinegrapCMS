@@ -448,3 +448,18 @@ function test_data_site_only_people_the_viewer_may_find_are_named_anew()
 	pg_assert_same(array('view' => array()), pg_data_site_people_kept(array('view' => array()), array(), array(3)), 'an empty list stays empty');
 	pg_assert_contains('pg_data_site_people_kept(', data_site_test_source('includes/fn/data_site.php'), 'the save keeps only those');
 }
+
+function test_data_site_the_tab_says_closed_only_while_nothing_is_open()
+{
+	$closed = array('site_view' => 0, 'site_add' => 0, 'site_update' => 3, 'site_delete' => '0');
+
+	pg_assert_false(pg_data_site_is_open($closed), 'everyone on update reads as nobody: still closed');
+	pg_assert_false(pg_data_site_is_open(array()), 'a table never opened');
+	pg_assert_true(pg_data_site_is_open(array('site_view' => 1) + $closed), 'named people on view');
+	pg_assert_true(pg_data_site_is_open(array('site_delete' => '2') + $closed), 'members on delete');
+
+	$module = data_site_test_source('includes/fn/data_site.php');
+	pg_assert_contains("lang('The table is open to the site as set below.')", $module, 'the line of an open table');
+	pg_assert_contains('data-ws-site-state', $module, 'the line follows the levels as they are chosen');
+	pg_assert_contains('[data-ws-site-state]', data_site_test_source('workspace_wtables.php'), 'the screen\'s script turns it');
+}

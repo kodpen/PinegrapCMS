@@ -2187,6 +2187,24 @@ function ws_wtable_site_save($viewer, $table, $input)
 }
 
 /**
+ * Whether the site reaches the table at all: any action above nobody, as
+ * pg_data_site_level() applies it. Pure.
+ *
+ * @param array $table ws_wtables row
+ * @return bool
+ */
+function pg_data_site_is_open($table)
+{
+    foreach (array_keys(pg_data_site_actions()) as $action) {
+        if (pg_data_site_level($table, $action) !== PG_DATA_SITE_NOBODY) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The named people a save keeps: anyone already named on the table, under
  * any action, and a new person only when the viewer could have found them
  * with the tab's picker (the users list's right and scope). Without this a
@@ -2437,6 +2455,12 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
 
     $limits .= '</div><div class="pg-field-help">' . h(lang(array('string' => 'Empty or 0 is no limit of its own; a table holds at most {var:1} rows.', 'vars' => PG_DATA_SITE_ROWS_MAX))) . '</div>';
 
+    // The first line says whether the site reaches the table now; the
+    // screen's script turns it as the levels are chosen.
+    $state = '<p class="pg-text-2 mb-5" data-ws-site-state>'
+        . '<span data-ws-site-state-closed' . (pg_data_site_is_open($table) ? ' hidden' : '') . '><i class="bi bi-lock me-1" aria-hidden="true"></i>' . h(lang('The table is closed to the site until a permission below is opened.')) . '</span>'
+        . '<span data-ws-site-state-open' . (pg_data_site_is_open($table) ? '' : ' hidden') . '><i class="bi bi-unlock me-1" aria-hidden="true"></i>' . h(lang('The table is open to the site as set below.')) . '</span></p>';
+
     $folds = '';
 
     if (function_exists('pg_settings_fold_row')) {
@@ -2478,7 +2502,7 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
                         <input type="hidden" name="wt_action" value="site_save">
                         <input type="hidden" name="wt_table" value="' . (int) $table['id'] . '">
                         <input type="hidden" name="revision" value="' . (int) $table['revision'] . '">
-                        <p class="pg-text-2 mb-5"><i class="bi bi-lock me-1" aria-hidden="true"></i>' . h(lang('The table is closed to the site until a permission below is opened.')) . '</p>
+                        ' . $state . '
                         <div class="pg-card-inner mb-5">' . $rows . '
                         </div>
                         <div class="pg-text-meta mb-2">' . h(lang('Columns the site sees')) . '</div>
