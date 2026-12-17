@@ -18,4 +18,4 @@ module: quiet_hours
 - A change of the person's zone or working days does not retime pushes already waiting; a push held too long still goes at its old time.
 
 ## Which PR?
-- The quiet hours hunt PR (see `git log --grep 'quiet hours'`).
+- #16107.
