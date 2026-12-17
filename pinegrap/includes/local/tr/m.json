@@ -2014,6 +2014,7 @@
     "Moved to the general memory.": "Genel belleğe taşındı.",
     "Moved to the trial design": "Deneme tasarımına taşındı",
     "Moved values to variables": "Değerleri değişkenlere taşıdı",
+    "Moved {var:1}": "{var:1} taşındı",
     "Movement": "Hareket",
     "Movements": "Hareket",
     "Movements from {var:1} to {var:2}": "{var:1} – {var:2} arası hareketler",

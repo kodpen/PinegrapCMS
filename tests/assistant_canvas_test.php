@@ -7,7 +7,10 @@
  * outline's limits and shape, an oversized one refused before anything is
  * sent, the canvas block of the brief, the place the line carries, and the
  * tab's part of the canvas (pg_image_editor_assistant.js): the outline built
- * in the browser and an operation outside the selection refused there.
+ * in the browser and an operation outside the selection refused there;
+ * the answer's operations (change_canvas): checked for their shape and the
+ * scope, offered only on a request asked from the canvas, carried on the
+ * answer's line, and run and undone on the canvas as undo steps.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -116,7 +119,11 @@ function test_assistant_canvas_block()
 	pg_assert_same(array(), ws_talk_canvas_parts(array('ai_state' => null)));
 
 	// The brief of a talk's request carries it.
-	pg_assert_contains('ws_talk_canvas_parts($row)', pg_test_function_source('ws_talk_told_parts'));
+	pg_assert_contains('ws_talk_canvas_parts($row, $claude)', pg_test_function_source('ws_talk_told_parts'));
+
+	// Pinegrap AI changes it with change_canvas; Claude says it in words.
+	pg_assert_contains('call change_canvas', ws_talk_canvas_parts($row)[2]);
+	pg_assert_contains('say in words', ws_talk_canvas_parts($row, true)[2]);
 }
 
 // The line's place is the canvas; only such a line carries an outline, checked before it is sent.
@@ -215,4 +222,162 @@ JS
 
 	// The server takes what the browser builds.
 	pg_assert_true(ws_talk_canvas_check(array('name' => 'kupa.png', 'size' => $got['size'], 'scope' => 'canvas', 'layers' => array()))['ok']);
+}
+
+// The asked canvas kept beside the work list: the scope, the chosen layers, the names.
+function assistant_canvas_test_asked($scope = 'selection')
+{
+	$outline = assistant_canvas_test_outline(3);
+	$outline['scope'] = $scope;
+
+	return ws_talk_canvas_asked_of(ws_talk_canvas_check($outline)['outline']);
+}
+
+// change_canvas's operations: their shape and the scope checked, nothing changed on a fault.
+function test_assistant_canvas_ops_check()
+{
+	$asked = assistant_canvas_test_asked('canvas');
+	pg_assert_same(array('l1' => 'Title 1', 'l2' => 'Title 2', 'l3' => 'Title 3'), $asked['layers']);
+	pg_assert_same(array(), $asked['chosen'], 'Canvas: no layer chosen');
+
+	$ok = ws_talk_canvas_ops_check('[{"op":"box","layer":"l1","x":10,"y":20},{"op":"text","layer":"Title 2","text":"Yaz indirimi"},{"op":"add","type":"shape","shape":"ellipse","color":"#ff0000"},{"op":"background","color":"#fff"}]', $asked);
+	pg_assert_true($ok['ok']);
+	pg_assert_same(4, count($ok['operations']));
+	pg_assert_same(array('op' => 'box', 'layer' => 'l1', 'x' => 10, 'y' => 20), $ok['operations'][0]);
+	pg_assert_true(ws_talk_canvas_ops_check(array('op' => 'remove', 'layer' => 'l3'), $asked)['ok'], 'one object is a list of one');
+
+	$refused = array(
+		'not asked from a canvas' => array('[{"op":"remove","layer":"l1"}]', null),
+		'no list'                 => array('{bad', $asked),
+		'unknown op'              => array('[{"op":"explode","layer":"l1"}]', $asked),
+		'foreign field'           => array('[{"op":"box","layer":"l1","markup":"<svg/>"}]', $asked),
+		'no layer'                => array('[{"op":"remove"}]', $asked),
+		'not a colour'            => array('[{"op":"style","layer":"l1","color":"red"}]', $asked),
+		'not a number'            => array('[{"op":"box","layer":"l1","x":"10"}]', $asked),
+		'too far'                 => array('[{"op":"box","layer":"l1","x":1000000}]', $asked),
+		'add type'                => array('[{"op":"add","type":"video"}]', $asked),
+		'add shape'               => array('[{"op":"add","type":"shape","shape":"cloud"}]', $asked),
+		'order to'                => array('[{"op":"order","layer":"l1","to":"middle"}]', $asked),
+		'lock'                    => array('[{"op":"lock","layer":"l1","locked":"yes"}]', $asked),
+		'too many'                => array(json_encode(array_fill(0, WS_TALK_CANVAS_OPS_CALL + 1, array('op' => 'remove', 'layer' => 'l1'))), $asked),
+	);
+
+	foreach ($refused as $why => $case) {
+		$got = ws_talk_canvas_ops_check($case[0], $case[1]);
+		pg_assert_false($got['ok'], $why);
+		pg_assert_contains('Nothing was changed.', $got['error'], $why);
+		pg_assert_same(array(), $got['operations'], $why);
+	}
+
+	// Selection: a layer of the outline outside the chosen ones is refused,
+	// by its id or its name; a layer the outline does not know is left to
+	// the canvas, which checks again.
+	$asked = ws_talk_canvas_asked_of(array('scope' => 'selection', 'layers' => array(array('id' => 'l1', 'name' => 'Title 1'))));
+	$asked['layers']['l2'] = 'Logo';
+	pg_assert_true(ws_talk_canvas_ops_check('[{"op":"box","layer":"l1","x":1}]', $asked)['ok']);
+	pg_assert_contains('outside the layers the person chose', ws_talk_canvas_ops_check('[{"op":"remove","layer":"l2"}]', $asked)['error']);
+	pg_assert_false(ws_talk_canvas_ops_check('[{"op":"remove","layer":"Logo"}]', $asked)['ok'], 'by its name too');
+	pg_assert_true(ws_talk_canvas_ops_check('[{"op":"add","type":"text","text":"Yeni"}]', $asked)['ok'], 'adding is allowed');
+}
+
+// Offered only on a request asked from the canvas; its operations ride on the answer's line.
+function test_assistant_canvas_tool()
+{
+	pg_assert_contains('ws_talk_canvas_asked(', pg_test_function_source('ws_ai_tools'));
+	pg_assert_contains('ws_talk_canvas_tool(', pg_test_function_source('ws_ai_tools'));
+	pg_assert_contains("'change_canvas'", pg_test_function_source('ws_ai_tool_run'));
+	pg_assert_true(in_array('change_canvas', ws_ai_tool_names(), true));
+	pg_assert_contains('ws_talk_canvas_line_ops(', pg_test_function_source('ws_talk_extras'));
+	pg_assert_contains('canvas_asked', pg_test_function_source('ws_talk_canvas_keep'));
+
+	$tool = ws_talk_canvas_tool(function ($name, $description, $properties, $required) {
+		return array('name' => $name, 'description' => $description, 'properties' => $properties, 'required' => $required);
+	});
+	pg_assert_same('change_canvas', $tool['name']);
+	pg_assert_same(array('operations'), $tool['required']);
+	pg_assert_contains('nothing is saved until they press Save', $tool['description']);
+
+	pg_assert_same(array(array('op' => 'remove', 'layer' => 'l1')), ws_talk_canvas_line_ops(array('canvas' => array(array('op' => 'remove', 'layer' => 'l1'), 'junk'))));
+	pg_assert_same(array(), ws_talk_canvas_line_ops(array('lines' => array())), 'an answer with no operations');
+	pg_assert_same(lang('Prepared changes for the canvas'), ws_talk_work_label('change_canvas'));
+}
+
+// A job of steps applied on the canvas as it stands, each one undo step,
+// then undone together; refused ones change nothing and the rest go on.
+function test_assistant_canvas_steps_applied()
+{
+	$got = assistant_canvas_test_node(<<<'JS'
+var doc = M.newDocument({ blank: { width: 800, height: 600, background: '#ffffff' } });
+doc.layers = [
+    { id: 'l1', type: 'text', text: 'Yaz', name: 'Title', x: 10, y: 10, w: 100, h: 40, rot: 0, color: '#000000', font: 'sans', size: 32, weight: 700 },
+    { id: 'l2', type: 'rect', x: 0, y: 0, w: 50, h: 50, rot: 0, color: '#123456', fill: 'solid' },
+    { id: 'l3', type: 'rect', x: 5, y: 5, w: 20, h: 20, rot: 0, color: '#000000', fill: 'solid', locked: true }
+];
+var opening = M.clone(doc), history = new M.History(100), request = { scope: 'canvas', sel: [] };
+var make = { name: function (l) { return l.name || l.type; } };
+var ops = [
+    { op: 'box', layer: 'Title', x: 200, y: 120 },
+    { op: 'background', color: '#ff8800' },
+    { op: 'remove', layer: 'l9' },
+    { op: 'style', layer: 'l3', color: '#ff0000' },
+    { op: 'add', type: 'text', text: 'İndirim', x: 40, y: 500, size: 48, weight: 650, color: '#FFFFFF' },
+    { op: 'order', layer: 'l2', to: 'front' }
+];
+// As the editor runs them: tried on a copy, then one history step each.
+var rows = [], n = 0;
+ops.forEach(function (op) {
+    var r = M.assistApply(M.clone(doc), op, request, make);
+    if (r.ok) {
+        history.push(M.clone(doc), null);
+        M.assistApply(doc, op, request, make);
+        n++;
+    }
+    rows.push(r);
+});
+var after = M.clone(doc), steps = history.past.length;
+var snap = M.clone(doc);
+for (var i = 0; i < n; i++) { snap = history.undo(snap); }
+var picked = M.assistApply(M.clone(opening), { op: 'text', layer: 'l2', text: 'x' }, { scope: 'selection', sel: ['l1'] }, make);
+var notText = M.assistApply(M.clone(opening), { op: 'text', layer: 'l2', text: 'x' }, request, make);
+var picture = M.assistApply(M.newDocument({ fileId: 4 }), { op: 'background', color: '#000000' }, request, make);
+var unlock = M.assistApply(M.clone(opening), { op: 'lock', layer: 'l3', locked: false }, request, make);
+console.log(JSON.stringify({
+    rows: rows.map(function (r) { return [r.ok, r.reason, r.did, r.name]; }), n: n, steps: steps,
+    title: [after.layers.filter(function (l) { return l.id === 'l1'; })[0].x, after.layers.filter(function (l) { return l.id === 'l1'; })[0].y],
+    background: after.artboard.background, order: after.layers.map(function (l) { return l.id; }),
+    added: after.layers.filter(function (l) { return l.text === 'İndirim'; }).map(function (l) { return [l.x, l.y, l.size, l.weight, l.color]; })[0],
+    locked: after.layers.filter(function (l) { return l.id === 'l3'; })[0].color,
+    undone: M.sameDocument(snap, opening), future: history.future.length,
+    picked: picked.reason, notText: notText.reason, picture: picture.reason, unlock: unlock.did
+}));
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(array(
+		array(true, '', 'box', 'Title'),
+		array(true, '', 'background', ''),
+		array(false, 'gone', 'remove', 'l9'),
+		array(false, 'locked', 'style', 'rect'),
+		array(true, '', 'add', 'text'),
+		array(true, '', 'order', 'rect'),
+	), $got['rows'], 'a refused operation is a row; the rest go on');
+	pg_assert_same(4, $got['n']);
+	pg_assert_same(4, $got['steps'], 'one undo step an applied operation');
+	pg_assert_same(array(200, 120), $got['title']);
+	pg_assert_same('#ff8800', $got['background']);
+	pg_assert_same(array(40, 500, 48, 600, '#ffffff'), $got['added'], 'a weight snapped to the editor\'s, a colour in lower case');
+	pg_assert_same('l2', end($got['order']), 'brought to the front');
+	pg_assert_same('#000000', $got['locked'], 'a locked layer is left alone');
+	pg_assert_true($got['undone'], 'undoing the job brings the canvas back');
+	pg_assert_same(4, $got['future'], 'and Redo can bring the steps back');
+	pg_assert_same('outside', $got['picked'], 'Selection: a layer outside it is refused');
+	pg_assert_same('nottext', $got['notText']);
+	pg_assert_same('noboard', $got['picture'], 'a picture has no background to set');
+	pg_assert_same('unlock', $got['unlock'], 'a locked layer may be unlocked');
 }

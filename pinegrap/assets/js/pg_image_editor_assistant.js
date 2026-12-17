@@ -19,7 +19,18 @@
  * for a person whose "May use assistants" is off the tab stays and a note
  * stands in place of the box. The tab chosen is kept for the person
  * (localStorage). The talk is read the first time the tab opens and is
- * paused while the tab or the editor is shut.
+ * paused while the editor is shut; behind the Layers tab it goes on
+ * reading a running request, so its answer reaches the canvas.
+ *
+ * An answer to a line sent from this canvas may carry operations
+ * (change_canvas, assistant_talk_canvas.php). They run at once on the
+ * document as it stands now, each through editor.change() as one undo
+ * step (M.assistApply()); nothing is saved until Save, and closing
+ * without Save drops them with the person's own. Under the answer each
+ * stands as a row of the work list, a refused one (a layer gone, locked
+ * or outside the layers chosen) with its reason, and a quiet line
+ * "2 changes applied to the canvas · Undo" undoes the job's steps
+ * together while they are still the last steps of the history.
  *
  * The holder is drawn once and put back into the panel on every redraw, so
  * the talk keeps its field, its scroll and its polling.
@@ -168,12 +179,11 @@
         this.assistTab = tab;
         keep(tab);
 
-        if (this.assistTalk) {
-            if (tab === 'assistant') {
-                this.assistTalk.resume();
-            } else {
-                this.assistTalk.pause();
-            }
+        // Behind Layers the talk stays on the page, hidden, and goes on
+        // reading a running request (it reads nothing otherwise), so the
+        // answer's steps still arrive.
+        if (this.assistTalk && (tab === 'assistant')) {
+            this.assistTalk.resume();
         }
 
         this.renderPanel();
@@ -250,6 +260,10 @@
             }
 
             self.assistState = 'drawn';
+            // Only answers that come after this reading run on the canvas.
+            self.assistSeen = (data.lines || []).reduce(function (most, item) {
+                return Math.max(most, Number(item.id) || 0);
+            }, self.assistSeen);
             self.assistTalk = window.pgAssistantTalk.mount(parts.holder, data, {
                 id: 'pgie_assistant',
                 place: 'canvas',
@@ -259,6 +273,8 @@
                 extra: function () { return self.assistExtra(); },
                 // Lines asked in the panel, the Studio or the Workspace fold.
                 here: 'canvas',
+                // Under an answer: the steps it ran on this canvas.
+                under: function (item) { return self.assistUnder(item); },
                 onPick: function (key) {
                     self.assistChosen = key;
 
@@ -271,9 +287,7 @@
                 }
             });
 
-            if (self.assistTalk && (self.assistTab !== 'assistant')) {
-                self.assistTalk.pause();
-            } else if (self.assistTalk) {
+            if (self.assistTalk && (self.assistTab === 'assistant')) {
                 self.assistTalk.focus();
             }
         }).fail(function () {
@@ -289,6 +303,131 @@
         this.assistState = 'failed';
         parts.talkBox.textContent = '';
         parts.talkBox.appendChild(el('p', { class: 'pg-text-2 pg-assistant-failed', role: 'alert', text: message || t('assistFailed') }));
+    };
+
+    // ---- the answer's steps on the canvas ----
+
+    // The most operations one answer runs (the server keeps as many).
+    var JOB_MAX = 60;
+
+    // A row's words: what was done, or why not.
+    var DID = { add: 'assistDidAdd', remove: 'assistDidRemove', text: 'assistDidText', box: 'assistDidBox', style: 'assistDidStyle', order: 'assistDidOrder',
+        name: 'assistDidName', lock: 'assistDidLock', unlock: 'assistDidUnlock', background: 'assistDidBackground', scene: 'assistDidScene' };
+    var WHY = { gone: 'assistGone', outside: 'assistOutside', locked: 'assistLocked', nottext: 'assistNotText', noboard: 'assistNoBoard' };
+
+    function rowText(r) {
+        var key = r.ok ? DID[r.did] : WHY[r.reason];
+
+        return t(key || 'assistRefused').replace('{name}', r.name || t('assistLayer'));
+    }
+
+    // Runs an answer's operations on the document as it stands now, each one
+    // undo step; a refused one changes nothing and the rest go on. Answers
+    // the job: its rows, how many ran and the history's last step then.
+    Editor.prototype.assistRun = function (ops) {
+        var self = this, request = this.assistAsked || { scope: 'canvas', sel: [] }, rows = [], n = 0;
+        var make = { name: function (l) { return self.layerName(l); } };
+
+        if (this.newText) {
+            make.text = function (x, y) { return self.newText(x, y); };
+        }
+
+        if (this.newShape) {
+            make.shape = function (kind) { return self.newShape(kind); };
+        }
+
+        if (this.textEdit && this.endTextEdit) {
+            this.endTextEdit();
+        }
+
+        this.history.key = null;
+
+        ops.slice(0, JOB_MAX).forEach(function (op) {
+            // Tried on a copy first, so a refused one leaves no empty step.
+            var r = M.assistApply(M.clone(self.doc), op, request, make);
+
+            if (r.ok) {
+                self.change(function (doc) { M.assistApply(doc, op, request, make); }, null, true);
+                n++;
+            }
+
+            rows.push({ ok: r.ok, text: rowText(r) });
+        });
+
+        if (n) {
+            this.keepSelection();
+            this.render();
+        }
+
+        return { rows: rows, n: n, top: n ? this.history.past[this.history.past.length - 1] : null, undone: false };
+    };
+
+    // Whether a job's steps are still the history's last ones.
+    Editor.prototype.assistUndoable = function (job) {
+        var past = this.history.past;
+
+        return !!job && (job.n > 0) && !job.undone && (past.length >= job.n) && (past[past.length - 1] === job.top);
+    };
+
+    // The job's steps undone together, as as many presses of Undo.
+    Editor.prototype.assistUndo = function (job) {
+        var snap;
+
+        if (!this.assistUndoable(job)) {
+            return false;
+        }
+
+        snap = M.clone(this.doc);
+
+        for (var i = 0; i < job.n; i++) {
+            snap = this.history.undo(snap);
+        }
+
+        job.undone = true;
+        this.restore(snap);
+
+        return true;
+    };
+
+    // What stands under an answer in the talk: run the first time an
+    // answer to a line sent from here is drawn, then its rows and the quiet
+    // line, drawn again with every redraw of the talk.
+    Editor.prototype.assistUnder = function (item) {
+        var self = this, id = Number(item && item.id) || 0, job = this.assistJobs[id], box, steps, quiet, undo;
+
+        if (!job && item && Array.isArray(item.canvas) && item.canvas.length && this.assistAsked && (id > this.assistSeen)) {
+            job = this.assistJobs[id] = this.assistRun(item.canvas);
+        }
+
+        if (!job) {
+            return null;
+        }
+
+        box = el('div', { class: 'pgie-ajob' });
+        steps = (window.pgAssistantCards && window.pgAssistantCards.steps) ? window.pgAssistantCards.steps(job.rows, {}, false) : null;
+
+        if (steps) {
+            box.appendChild(steps);
+        }
+
+        if (job.n) {
+            quiet = el('p', { class: 'pg-text-meta pgie-aquiet', role: 'status' }, [
+                el('span', { text: job.undone ? t('assistUndone') : ((job.n === 1) ? t('assistAppliedOne') : t('assistApplied').replace('{n}', String(job.n))) })
+            ]);
+
+            if (this.assistUndoable(job)) {
+                undo = el('button', { type: 'button', class: 'pgie-alink', text: t('undo'), onclick: function () {
+                    self.assistUndo(job);
+                    box.parentNode.replaceChild(self.assistUnder(item), box);
+                } });
+                quiet.appendChild(document.createTextNode(' · '));
+                quiet.appendChild(undo);
+            }
+
+            box.appendChild(quiet);
+        }
+
+        return box;
     };
 
     // The panel: the tab holder over Layers' panel as it was, or the
@@ -312,9 +451,19 @@
             renderPanel.apply(this, arguments);
             this.panel.classList.remove('pgie-assist-on');
             this.panel.insertBefore(parts.head, this.panel.firstChild);
+
+            // A drawn talk stays on the page, hidden: a talk taken off the
+            // page stops reading, and a running request's answer must still
+            // reach the canvas.
+            if (this.assistTalk) {
+                parts.holder.hidden = true;
+                this.panel.appendChild(parts.holder);
+            }
+
             return;
         }
 
+        parts.holder.hidden = false;
         this.panel.classList.add('pgie-assist-on');
         this.panel.setAttribute('aria-label', t('assistTab'));
 
@@ -356,5 +505,9 @@
         this.assistChosen = '';
         this.assistBox = null;
         this.assistAsked = null;
+        // The newest line read when the talk was drawn, and the jobs run, by
+        // their answer's line.
+        this.assistSeen = 0;
+        this.assistJobs = {};
     });
 }(window.PgImageEditor.parts));

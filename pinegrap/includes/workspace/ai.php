@@ -2250,7 +2250,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'ask_page_design');
+    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'ask_page_design', 'change_canvas');
 }
 
 /**
@@ -4736,6 +4736,12 @@ function ws_ai_tools($row)
         if ($picture) {
             $tools[] = $picture;
         }
+
+        // Asked from an open Artifact Canvas: its operations go to that
+        // canvas with the answer (assistant_talk_canvas.php).
+        if (function_exists('ws_talk_canvas_asked') && ws_talk_canvas_asked((int) ($row['id'] ?? 0))) {
+            $tools[] = ws_talk_canvas_tool($tool);
+        }
     } elseif (!$note && (!$task || ws_ai_request_channel($row, $asker))) {
         $tools[] = $tool('read_channel', $task ? 'Read more of the task\'s channel: its summary, decisions, latest messages and open tasks.' : 'Read more of the channel the request came from: its summary, decisions, latest messages and open tasks.', array(
             'limit' => array('type' => 'integer', 'description' => 'How many of the latest messages, 1 to 100.'),
@@ -4920,6 +4926,12 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if (in_array($name, ws_page_ai_tool_names(), true)) {
         return ws_page_ai_tool_run($row, $state, $name, $args, $asker);
+    }
+
+    // The open canvas's operations, kept for the answer's line
+    // (assistant_talk_canvas.php).
+    if (($name === 'change_canvas') && function_exists('ws_talk_canvas_tool_run')) {
+        return ws_talk_canvas_tool_run($row, $state, (array) $args);
     }
 
     // draw_picture asked in a talk, not for a Studio page, draws into the
