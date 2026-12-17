@@ -623,7 +623,14 @@ function pg_dashboard_v2_ai_talk_data($assistant, $last, $max)
     $line = null;
 
     if ($last) {
-        $text = pg_dashboard_v2_ai_cut(pg_dashboard_v2_ai_talk_plain($last['html'] ?? ''), PG_DASHBOARD_V2_AI_TALK_LINE);
+        $plain = pg_dashboard_v2_ai_talk_plain($last['html'] ?? '');
+
+        // A file sent with no words: its name stands for them.
+        if (($plain === '') && !empty($last['file']['name'])) {
+            $plain = (string) $last['file']['name'];
+        }
+
+        $text = pg_dashboard_v2_ai_cut($plain, PG_DASHBOARD_V2_AI_TALK_LINE);
         $who = !empty($last['mine']) ? lang('You') : (string) ($assistant['name'] ?? '');
         $line = implode(' · ', array_filter(array($who, (string) ($last['time'] ?? ''), $text), 'strlen'));
     }
