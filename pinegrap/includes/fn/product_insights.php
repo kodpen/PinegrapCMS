@@ -144,8 +144,10 @@ function pg_product_insights_bounds($window)
  * The sales figures folded from the grouped read. Pure.
  *
  * @param array $window  pg_product_insights_window()
- * @param array $rows    list of ['slot' => INTERVAL() index, 'units', 'revenue', 'orders']
- * @return array ['units', 'revenue', 'orders', 'before' => [units, revenue, orders]|null,
+ * @param array $rows    list of ['slot' => INTERVAL() index, 'units', 'revenue', 'orders',
+ *                       'web_orders' (orders not from a marketplace; orders when missing)]
+ * @return array ['units', 'revenue', 'orders', 'web_orders' (the period's only),
+ *                'before' => [units, revenue, orders]|null,
  *                'chart' => list of ['start', 'units']]
  */
 function pg_product_insights_sales_fold($window, $rows)
@@ -154,6 +156,7 @@ function pg_product_insights_sales_fold($window, $rows)
     $first_bucket = $has_before ? 2 : 1;
     $figures = array('units' => 0, 'revenue' => 0, 'orders' => 0);
     $before = $has_before ? $figures : null;
+    $web_orders = 0;
     $chart = array();
 
     foreach (array_values((array) $window['buckets']) as $index => $start) {
@@ -182,13 +185,14 @@ function pg_product_insights_sales_fold($window, $rows)
         $figures['units'] += $units;
         $figures['revenue'] += $revenue;
         $figures['orders'] += $orders;
+        $web_orders += isset($row['web_orders']) ? (int) $row['web_orders'] : $orders;
 
         if ($slot >= $first_bucket) {
             $chart[$slot - $first_bucket]['units'] += $units;
         }
     }
 
-    return $figures + array('before' => $before, 'chart' => array_values($chart));
+    return $figures + array('web_orders' => $web_orders, 'before' => $before, 'chart' => array_values($chart));
 }
 
 /**
@@ -223,7 +227,8 @@ function pg_product_insights_share($part, $whole)
 
 /**
  * Conversion: orders over views, a percent with one decimal, shown only from
- * 20 views. Pure.
+ * 20 views, at most 100 (an order placed without a counted view, such as
+ * one entered in the panel, cannot make it more). Pure.
  *
  * @param int      $orders
  * @param int|null $views  null when views are not known
@@ -235,7 +240,7 @@ function pg_product_insights_conversion($orders, $views)
         return null;
     }
 
-    return pg_product_insights_share((int) $orders, (int) $views);
+    return min(100.0, pg_product_insights_share((int) $orders, (int) $views));
 }
 
 /**
@@ -394,10 +399,53 @@ function pg_product_insights_base_unit_sql($base, $has_type)
 }
 
 /**
+ * The orders a view on the site can lead to, for the conversion: neither a
+ * marketplace order nor a counter sale. Pure.
+ *
+ * @param bool $has_type  orders.type exists
+ * @return string  SQL for a condition
+ */
+function pg_product_insights_web_order_sql($has_type)
+{
+    return $has_type ? "orders.type NOT IN ('marketplace', 'local')" : '1 = 1';
+}
+
+/**
+ * A line amount's expression for the revenue sum, in base minor units.
+ * Without the charged-currency columns: the amount on orders in the base
+ * unit (pg_product_insights_base_unit_sql()), else 0. With them: the
+ * order's charged currency read by pg_order_base_sql_build() (as it is in
+ * the base currency, at the order's rate in another, 0 with no rate), and a
+ * marketplace order in another currency whose charged currency is not yet
+ * filled in still adds 0. Pure.
+ *
+ * @param string $expr           SQL over one line's amounts
+ * @param string $base           BASE_CURRENCY_CODE
+ * @param bool   $has_type       orders.type exists
+ * @param bool   $charged_ready  pg_order_charged_ready()
+ * @return string  SQL
+ */
+function pg_product_insights_revenue_sql($expr, $base, $has_type, $charged_ready)
+{
+    $unit = pg_product_insights_base_unit_sql($base, $has_type);
+
+    if (!$charged_ready) {
+        return "(CASE WHEN " . $unit . " THEN " . $expr . " ELSE 0 END)";
+    }
+
+    $converted = pg_order_base_sql_build($expr, $base, true);
+
+    return $has_type
+        ? "(CASE WHEN orders.charged_currency = '' AND NOT " . $unit . " THEN 0 ELSE " . $converted . " END)"
+        : $converted;
+}
+
+/**
  * Units, revenue and orders of the period, the earlier period and the chart.
- * Revenue sums only lines of orders in the base currency
- * (pg_product_insights_base_unit_sql()); units and orders count every
- * order.
+ * Revenue sums every line in base units
+ * (pg_product_insights_revenue_sql()); units and orders count every order;
+ * web_orders, for the conversion, counts only orders placed on the site
+ * (pg_product_insights_web_order_sql()).
  *
  * @param int   $product_id
  * @param array $window  pg_product_insights_window()
@@ -408,11 +456,14 @@ function pg_product_insights_sales($product_id, $window)
     $bounds = pg_product_insights_bounds($window);
     $slot = "INTERVAL(orders.order_date, " . implode(', ', array_map('intval', $bounds)) . ")";
     $from = ((int) $window['prev_start'] > 0) ? (int) $window['prev_start'] : 0;
+    $has_type = pg_schema_has('orders', 'type');
+    $revenue = pg_product_insights_revenue_sql('CAST(order_items.price AS SIGNED) * CAST(order_items.quantity AS SIGNED)',
+        defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', $has_type, pg_order_charged_ready());
 
     $result = db_q("SELECT " . $slot . " AS slot, SUM(order_items.quantity) AS units,
-            SUM(CASE WHEN " . pg_product_insights_base_unit_sql(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', pg_schema_has('orders', 'type')) . "
-                THEN CAST(order_items.price AS SIGNED) * CAST(order_items.quantity AS SIGNED) ELSE 0 END) AS revenue,
-            COUNT(DISTINCT order_items.order_id) AS orders
+            SUM(" . $revenue . ") AS revenue,
+            COUNT(DISTINCT order_items.order_id) AS orders,
+            COUNT(DISTINCT CASE WHEN " . pg_product_insights_web_order_sql($has_type) . " THEN order_items.order_id END) AS web_orders
         " . pg_product_insights_sales_from($product_id, $from) . "
         GROUP BY slot");
 
@@ -525,6 +576,21 @@ function pg_product_insights_returns($product_id, $window)
 }
 
 /**
+ * The carts holding a line of the product: incomplete orders, but for a
+ * counter sale left open at the till (orders.type = 'local'), which is the
+ * till's cart, as pg_abandoned_order_lines_sql() rules. Pure.
+ *
+ * @param int  $product_id
+ * @param bool $has_type  orders.type exists
+ * @return string  SQL for a WHERE over order_items joined to orders
+ */
+function pg_product_insights_cart_where($product_id, $has_type)
+{
+    return "order_items.product_id = '" . (int) $product_id . "' AND orders.status = 'incomplete'"
+        . ($has_type ? " AND orders.type <> 'local'" : '');
+}
+
+/**
  * The cart figures: left and open carts holding an active line of the
  * product and their units, and carts holding it as a saved line.
  *
@@ -556,7 +622,7 @@ function pg_product_insights_carts($product_id, $window, $now)
             . ($saved_on ? ", COUNT(DISTINCT CASE WHEN order_items.saved_for_later = 1 THEN orders.id END) AS saved_carts" : "") . "
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
-        WHERE order_items.product_id = '" . (int) $product_id . "' AND orders.status = 'incomplete'");
+        WHERE " . pg_product_insights_cart_where($product_id, pg_schema_has('orders', 'type')));
 
     $row = is_array($row) ? $row : array();
 
@@ -750,7 +816,7 @@ function pg_product_insights_figures($window, $sales, $last_sale, $views, $retur
         'orders' => (int) $sales['orders'],
         'views' => $view_count,
         'views_since' => ($view_count !== null) ? (string) $views['since'] : '',
-        'conversion' => pg_product_insights_conversion((int) $sales['orders'], $view_count),
+        'conversion' => pg_product_insights_conversion((int) ($sales['web_orders'] ?? $sales['orders']), $view_count),
         'returns' => $returns,
         'returns_share' => ($returns === null) ? null : pg_product_insights_share((int) $returns, (int) $sales['units']),
         'last_sale' => (int) $last_sale,

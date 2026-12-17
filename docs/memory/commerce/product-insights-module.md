@@ -17,7 +17,8 @@ module: product_insights
 
 ## How is a read kept fast?
 - Every read starts from `order_items.product_id` (indexed) and reaches `orders` by its key; views use `visitor_content_hourly.idx_item`, favourites `wishlist_items.idx_product`, waiting `stock_notify.idx_product_sent`. No index was added.
-- Sales are one query grouped by MySQL `INTERVAL(orders.order_date, bounds…)`: slot 1 the earlier period, then one slot per bucket (`pg_product_insights_bounds()`, folded by `pg_product_insights_sales_fold()`). Revenue is `SUM(CAST(price AS SIGNED) * CAST(quantity AS SIGNED))`, as an unsigned product would fail on a negative price.
+- Sales are one query grouped by MySQL `INTERVAL(orders.order_date, bounds…)`: slot 1 the earlier period, then one slot per bucket (`pg_product_insights_bounds()`, folded by `pg_product_insights_sales_fold()`).
+- Revenue sums `CAST(price AS SIGNED) * CAST(quantity AS SIGNED)` (an unsigned product would fail on a negative price) through `pg_product_insights_revenue_sql()`: `pg_order_base_sql_build()` with the charged columns, else base-unit orders only. A `web_orders` count beside `orders` feeds the conversion.
 
 ## Which choices were made here?
 - Views are left out (with conversion) when the rollup's first day is after the period's start; for All they count from that day (`views_since`).
