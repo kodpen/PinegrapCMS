@@ -124,7 +124,8 @@
 - assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button
 - assistant-talk-ask.md: Asking in a person's talk with an assistant: the talk's own assistant asked with no name, refusals, the answer as the next line through its person, one question at a time, the place tag and its words
 - assistant-talk-channel-consent.md: A channel's first naming of Pinegrap AI or Claude: the card only the writer sees, the held request, the choice kept, Channel info's group, what a channel request is told and reads [decision: here]
-- assistant-talk-line-bar.md: A talk line's bar and menu (reaction, Reply, Copy), the reply's box hooked to the bubble, "Replying to" over the field, and what the assistant is told of a reply [decision: here]
+- assistant-talk-line-bar.md: A talk line's bar and menu (reaction, Reply, Copy, Edit), the reply's box hooked to the bubble, "Replying to" over the field, and what the assistant is told of a reply [decision: here]
+- assistant-talk-line-edit.md: Edit on the person's own line of a talk with an assistant: the box, the hold while it is open, "Being edited, … is waiting", the "edited" mark, the site's run answering only saved words [decision: here]
 - assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out [decision: here]
 - assistant-talk-told.md: What Pinegrap AI and Claude are told of a person's talk with them: whole turns, one-line older turns, the limit and its ceiling, read_talk, Compress, New conversation, the Context figure
 - assistant-talk-workspace-screen.md: A talk with an assistant in the Workspace: the group "Assistants", ?assistant=<tag>, the head and body, the unread dot, the search heading, the top bar button [decision: here]
@@ -159,6 +160,7 @@
 - calls-share-stage.md: How a Workspace call shows shared screens (CL4 #10908, CN4 #11392): the stage, the tile rail, other shares as rail tiles a click swaps, phone layout, smaller and full screen, the sharer's notice
 - calls-share.md: Screen sharing in a Workspace call (CL4 #10908, CN4 #11392): several shares at once, one a member, by share/unshare marks, a share ends when its sharer leaves, the screen line, the share button [decision: here]
 - calls-signalling.md: Which live read carries a Workspace call (CL1 census): ws_sync and the guest page's state, the data/temp/ws_calls_live stamp that keeps an idle channel's cost, how often a browser in a call looks
+- calls-start-ring-devices.md: Calls (#15822): who may not write joins but never starts, no ring once calls are off, the ring tone resumed, the 45 s from the start's answer, device errors in own words
 - calls-window.md: The Workspace call window's head (CN2, #11415): Make larger / Make smaller remembered, Full screen of the whole window, a tile pinned large, Hide my picture in the window's menu
 - canvas-binding-line.md: An application's binding of a table to a canvas shows in the channel as a line with Undo (CO7d): the system line and its ws_refs, the reader's words, who may undo, what Undo puts back
 - canvas-board-hunt.md: The bug hunt of the Workspace canvas board and scenes (canvas_board.php, #13689): two faults fixed, one issue opened, what read clean
@@ -184,6 +186,7 @@
 - channel-info-agents-block.md: Channel info's one agents block over Info and Activity (#11617): where it stands, a row's two lines in each state, an opened row's facts, the head, six rows and "n more", what the read gives it [decision: here]
 - channel-info-agents-drawing.md: The drawing of Channel info's one agents block for both tabs (built in #11617): a calm two-line row that opens in place, what goes, the measures [decision: here]
 - channel-item-tags.md: A tag in a channel item asks the tagged assistant or wakes the tagged agent; outside a message body (polls, tasks, shared notes, table cells) only in agent channels, by managers [decision: decisions-made-workspace-23.md]
+- channel-join-leave-lines.md: The system lines a Workspace channel writes when people join, leave or are removed, a department's people brought in, and the removed notification [decision: here]
 - channel-members-agents.md: A channel's agents and guests among its members (#8936, GV2, #11617): agent faces in the head; People, the agents block, Guests in Channel info; last seen for a manager [decision: decisions-made-workspace-19.md, decisions-made-workspace-24.md]
 - channel-memory-brief-projects.md: An agent's brief tells a memory of more than 40 live records by its pinned records and its projects with their counts (MS2, #11866): headings, the reads it names, the size bound
 - channel-memory-general.md: A memory record's project (ws_channel_memory.project) and the general memory (channel_id 0) the agent channels share: who keeps it, the checks, the routes, the sweep [decision: decisions-made-schema-27.md, decisions-made-workspace-39.md]
@@ -208,6 +211,7 @@
 - channel-table-card.md: A channel Data table's card in the conversation (OT1): ws_wtables.card_message_id, actions ws_wtable_channel_new and ws_wtable_card_post, table_card live/binned/gone [decision: decisions-made-workspace-56.md]
 - channel-table-window.md: The "Add a table" window of Insert › Table (OT3, workspace_table_window.js): Channel table, Small table in the message, Excel file; direct messages, phone sheet, refusals
 - channel-templates-hunt.md: Bug hunt of channel templates (2026-12-15): a channel saved as a template splits each task's checklist out of its description with the renderer's code-fence rule
+- channel-tie-lines.md: The lines a channel gets when a mailbox, a table, a GitHub repository or a flow's home is tied to it or taken away, a mailbox room's reader lines, and a guest's link running out (CEL5) [decision: here]
 - channel-tools-list.md: The one list of what an agent makes in a channel (ws_channel_tools()): routes, guide, assistant twins, Claude's lines; Claude's canvas, live page, agent question and voice held to its request
 - claude-code-channel-check.md: Claude Code channels tried on 2026-10-28 (Claude Code 2.1.309): a stdio MCP server with the claude/channel capability pushes into a running CLI session; start flag, handshake, what is open
 - claude-code-channel-plugin.md: The Claude Code channel plugin for the Workspace (kodpen/pinegrap-claude-channel, 0.1.0, 2026-12-11): what it does, its tools, what was tried on a site and what was not, the directory
