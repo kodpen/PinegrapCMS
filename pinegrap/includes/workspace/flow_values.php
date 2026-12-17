@@ -840,16 +840,18 @@ function ws_flow_derived_fill($text, $values)
 {
     $room = WS_FLOW_DERIVED_VALUE_LENGTH;
 
-    if (function_exists('ws_flow_variables_fill')) {
-        $text = ws_flow_variables_fill((string) $text, $values, '');
-    }
+    $fill = function ($part) use ($values, &$room) {
+        return (string) preg_replace_callback(WS_STEP_VALUE_PATTERN, function ($match) use ($values, &$room) {
+            $value = mb_substr(ws_step_value_of($match, $values), 0, max(0, $room));
+            $room -= mb_strlen($value);
 
-    $text = (string) preg_replace_callback(WS_STEP_VALUE_PATTERN, function ($match) use ($values, &$room) {
-        $value = mb_substr(ws_step_value_of($match, $values), 0, max(0, $room));
-        $room -= mb_strlen($value);
+            return $value;
+        }, (string) $part);
+    };
 
-        return $value;
-    }, (string) $text);
+    // The flow's variables in the same pass, so a value placed is never
+    // read again as a value of the run.
+    $text = function_exists('ws_flow_variables_around') ? ws_flow_variables_around((string) $text, $values, '', $fill) : $fill((string) $text);
 
     return mb_substr($text, 0, WS_FLOW_DERIVED_VALUE_LENGTH);
 }

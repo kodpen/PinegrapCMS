@@ -1407,18 +1407,19 @@ function ws_step_fill_nodes($text, $values, $target = 'text')
 {
     $text = (string) $text;
 
-    // The flow's variables first: a value placed is never read again.
-    if (function_exists('ws_flow_variables_fill')) {
-        $text = ws_flow_variables_fill($text, $values, $target);
-    }
+    $fill = function ($part) use ($values, $target) {
+        if ((strpos($part, '{{node.') === false) && (strpos($part, '{{trigger.') === false)) {
+            return $part;
+        }
 
-    if ((strpos($text, '{{node.') === false) && (strpos($text, '{{trigger.') === false)) {
-        return $text;
-    }
+        return (string) preg_replace_callback(WS_STEP_VALUE_PATTERN, function ($match) use ($values, $target) {
+            return ws_step_fill_value(ws_step_value_of($match, $values), $target);
+        }, $part);
+    };
 
-    return (string) preg_replace_callback(WS_STEP_VALUE_PATTERN, function ($match) use ($values, $target) {
-        return ws_step_fill_value(ws_step_value_of($match, $values), $target);
-    }, $text);
+    // The flow's variables in the same pass: a value placed is never read
+    // again, not even where the target leaves its braces as they are (json).
+    return function_exists('ws_flow_variables_around') ? ws_flow_variables_around($text, $values, $target, $fill) : $fill($text);
 }
 
 /**

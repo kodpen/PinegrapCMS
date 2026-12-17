@@ -153,6 +153,24 @@ function test_workspace_flow_variables_filled()
 	pg_assert_same('(-1) + 1', ws_flow_variables_fill_numbers('{{var.n}} + 1', array(WS_FLOW_VARIABLES_KEY => array('n' => '-1'))));
 }
 
+// A variable's value is placed as it is, never read again as a value of
+// the run, where the value is not made safe with a word joiner after each
+// brace: a derived value box's text and a tool's JSON arguments. A visitor's
+// words kept in a variable cannot pull another box's values in.
+function test_workspace_flow_variables_filled_once()
+{
+	$values = array(
+		WS_FLOW_VARIABLES_KEY => array('note' => '{{node.say.text}} {{trigger.email}}', 'sent' => '7'),
+		'say'                 => array('text' => '{{var.sent}}'),
+		WS_STEP_TRIGGER       => array('email' => 'a@example.com'),
+	);
+
+	pg_assert_same('{{node.say.text}} {{trigger.email}} / {{var.sent}}', ws_flow_derived_fill('{{var.note}} / {{node.say.text}}', $values));
+	pg_assert_same('{{node.say.text}} {{trigger.email}} / {{var.sent}}', ws_step_fill_nodes('{{var.note}} / {{node.say.text}}', $values, 'json'));
+	pg_assert_same('a@example.com 7 {{var.Bad}}', ws_step_fill_nodes('{{trigger.email}} {{var.sent}} {{var.Bad}}', $values, 'json'));
+	pg_assert_same('7, a@example.com', ws_flow_derived_fill('{{var.sent}}, {{trigger.email}}', $values));
+}
+
 // A condition compares a variable as it compares a value of the run, and
 // names it under Variables.
 function test_workspace_flow_condition_on_a_variable()
