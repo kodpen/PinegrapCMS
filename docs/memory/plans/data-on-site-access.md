@@ -4,8 +4,8 @@ description: Plan data-on-site, steps DT1 to DT3 in detail: what a table's site 
 ---
 
 ## What is stored? (DT1)
-- As the owner allows it (the poll of agent channel message 3120; its record becomes `workflow/decisions-made-schema-75.md`). Asked: on `ws_wtables` the columns `site_view`, `site_add`, `site_update`, `site_delete` (`TINYINT UNSIGNED NOT NULL DEFAULT 0`: 0 nobody, 1 named people, 2 every signed-in member, 3 everyone) and `site_rules` (`MEDIUMTEXT NULL`, JSON read in PHP).
-- Asked too: table `ws_wtable_site_people` (`table_id`, `action` 1 view 2 add 3 update 4 delete, `user_id`; the three are the primary key, `KEY idx_user (user_id)`), 200 people a table.
+- Owner (2026-12-17, `workflow/decisions-made-schema-75.md`): on `ws_wtables` the columns `site_view`, `site_add`, `site_update`, `site_delete` (`TINYINT UNSIGNED NOT NULL DEFAULT 0`: 0 nobody, 1 named people, 2 every signed-in member, 3 everyone) and `site_rules` (`MEDIUMTEXT NULL`, JSON read in PHP).
+- Table `ws_wtable_site_people` (`table_id`, `action` 1 view 2 add 3 update 4 delete, `user_id`; the three are the primary key, `KEY idx_user (user_id)`), 200 people a table.
 - 3 is taken only for view and add.
 - `site_rules`: `columns` (ids the site reads), `write` (ids the site writes), `fixed` (column id => a constant, `now` or `elapsed`), `checks` (column id => `min`, `max`, `max_length`, `pattern`, `one_of`), `limits` (`rows_per_member`, `adds_per_day`, `rows`), `captcha`, `events`.
 - Only plain columns open: text, number, money, date, status, checkbox, list, and a formula to read. A person, a row link, a record link, a lookup and a rollup stay closed: they are worked out with a team reader's rights.
