@@ -345,6 +345,19 @@ function pg_assistant_panel_words()
         'draw_again'    => lang('Draw again'),
         'draw_again_text' => lang('Draw the picture again in another way.'),
         'drawing'       => lang('Drawing the picture…'),
+        // A video's and a document's cards and their windows
+        // (assistant_talk_results.php).
+        'open'          => lang('Open'),
+        'draw_again_video_text' => lang('Draw the video again in another way.'),
+        'save_note'     => lang('Save as note'),
+        'doc_title'     => lang('Title'),
+        'doc_channel'   => lang('Channel'),
+        'doc_note_line' => lang('A note is yours alone until you share it.'),
+        'doc_send_line' => lang('The channel gets the document as a note.'),
+        'doc_saved'     => lang('Saved to your notes.'),
+        'doc_sent'      => lang('Sent to the channel.'),
+        'doc_open_note' => lang('Open the note'),
+        'doc_no_channel' => lang('There is no channel you can write in.'),
         // The picker: {t} is the time of the talk's newest line.
         'pick'          => lang('Choose the assistant'),
         'last'          => lang(array('string' => 'Last line {var:1}', 'vars' => '{t}')),

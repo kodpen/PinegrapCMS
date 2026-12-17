@@ -17,7 +17,7 @@ description: A talk's pieces drawn in the background (AC6): make_video, the serv
 
 ## Where are a person's pieces listed?
 - `data/assistant_talk/pieces-<user id>.json` (flock): only that person's tab reads it, so nothing waits on another person's browser. No table.
-- A piece waits 24 hours (`WS_TALK_PIECE_WAIT`); then it is ended and its request's work list says "Not drawn: no panel tab was open." A tab's failure says "Not drawn: the panel tab could not draw it."; a video kept says "Drew a video" and the request's work file gets `videos` (file_id, width, height, ms, size, format) for AC7's card.
+- A piece waits 24 hours (`WS_TALK_PIECE_WAIT`); then it is ended and its request's work list says "Not drawn: no panel tab was open." A tab's failure says "Not drawn: the panel tab could not draw it."; a video kept says "Drew a video" and the request's work file gets `videos` (file_id, width, height, ms, size, format, source) for its card (`assistant-result-cards.md`).
 
 ## How does a tab draw?
 - `assets/js/pg_assistant_pieces.js` (in `pg_assistant.min.js`, before the talk): it runs only on the talk's own poll (`assistant_talk_sync`, AT4), no timer. The sync carries `drawing` (piece, done, failed) and answers `pieces`, the ones this tab may take: waiting, left to a tab, not held by another tab in the last 30 s (`WS_TALK_PIECE_HOLD`), so a tab closed mid-drawing leaves it to another.

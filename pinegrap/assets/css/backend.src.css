@@ -6677,6 +6677,42 @@ body.toolbar {
   margin-bottom: 0;
   overflow-wrap: anywhere;
 }
+/* A video drawn in the background: its first frame in the picture's
+   frame. A document the assistant wrote: its title with the icon, its
+   first lines, then its foot; the windows that read, save or send it. */
+.pg-assistant-video video {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  width: auto;
+  height: auto;
+}
+.pg-assistant-doc .pg-assistant-card-title {
+  align-items: center;
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+.pg-assistant-doc .pg-assistant-card-title .bi {
+  color: var(--pg-accent);
+}
+.pg-assistant-doc-lines {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--pg-fg-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+.pg-assistant-doc-dialog .pg-assistant-doc-lines {
+  margin: 12px 0 0;
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-doc-field {
+  margin-top: 12px;
+}
+.pg-assistant-doc-text {
+  overflow-wrap: anywhere;
+}
 /* "Apply all (9)" and "Dismiss all" under an answer's last card, and the
    sentence after them. */
 .pg-assistant-bulk[hidden] {

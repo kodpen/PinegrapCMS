@@ -254,6 +254,10 @@ function ws_talk_work_label($tool)
         return lang('Started a video');
     }
 
+    if ($tool === 'write_document') {
+        return lang('Wrote a document');
+    }
+
     if ($tool === 'piece_drawn_video') {
         return lang('Drew a video');
     }
@@ -573,6 +577,17 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $work[$id] = array_values((array) ($files[$id]['lines'] ?? array()));
     }
 
+    // The videos and documents each request made (assistant_talk_results.php).
+    // By answer: only the work files that hold any.
+    $made = array();
+
+    foreach ($files as $id => $file) {
+        if (!empty($file['videos']) || !empty($file['documents'])) {
+            $made[$id] = $file;
+        }
+    }
+
+    $results = ($made && function_exists('ws_talk_result_cards')) ? ws_talk_result_cards($made) : array();
     $refs = ws_refs_resolve($viewer, call_user_func_array('array_merge', array_merge(array(array()), array_values($tokens))));
     $icons = empty($changes) ? array() : ws_talk_change_icons($viewer);
     $screens = ws_talk_report_screens();
@@ -611,6 +626,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['go_on'] = (int) ($leaves[$id]['go_on'] ?? 0);
         $lines[$index]['links'] = ws_talk_link_buttons($reports, $tokens[$id], $refs, $screens, $base);
         $lines[$index]['pictures'] = (array) ($pictures[$requests[$id] ?? 0] ?? array());
+        $lines[$index]['videos'] = (array) ($results[$id]['videos'] ?? array());
+        $lines[$index]['documents'] = (array) ($results[$id]['documents'] ?? array());
         // The operations it carries to the open canvas (assistant_talk_canvas.php).
         $lines[$index]['canvas'] = function_exists('ws_talk_canvas_line_ops') ? ws_talk_canvas_line_ops($files[$id]) : array();
     }
