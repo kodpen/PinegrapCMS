@@ -112,9 +112,17 @@ if ($_POST) {
         }
 
         log_activity(lang('erp expense was cancelled'), $_SESSION['sessionusername']);
-        $liveform->add_notice(((string) $expense['status'] === 'paid')
-            ? lang('The expense was cancelled and its money put back into the till.')
-            : lang('The expense was cancelled.'));
+        // The cancel stops a repeat started from this expense; say so now,
+        // not a period later when nothing is written.
+        if (!empty($result['repeat_stopped'])) {
+            $liveform->add_notice(((string) $expense['status'] === 'paid')
+                ? lang('The expense was cancelled, its money put back into the till and its repeat stopped.')
+                : lang('The expense was cancelled and its repeat stopped.'));
+        } else {
+            $liveform->add_notice(((string) $expense['status'] === 'paid')
+                ? lang('The expense was cancelled and its money put back into the till.')
+                : lang('The expense was cancelled.'));
+        }
         go($self);
     }
 
@@ -566,6 +574,11 @@ if ($can_change && ($status === 'paid') && !$can_cash) {
     $output_cancel = '
         <p class="small fg-secondary mb-7">' . lang('Cancelling a paid expense needs the right to the tills.') . '</p>';
 } elseif ($can_change) {
+    // The confirm says when the cancel stops the repeat started from this
+    // expense too.
+    $cancel_confirm = function_exists('erp_expense_recurrences_stopped_by_cancel') && erp_expense_recurrences_stopped_by_cancel($id)
+        ? lang('Cancel this expense? It repeats, so its repeat stops too; the expenses it wrote stay.')
+        : lang('Cancel this expense?');
     $output_cancel = '
         <div class="card mb-7 border-subtle-danger">
             <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Cancel the expense') . '</h2>
@@ -578,7 +591,7 @@ if ($can_change && ($status === 'paid') && !$can_cash) {
                     <input type="hidden" name="id" value="' . $id . '" />
                     <input type="hidden" name="erp_action" value="cancel" />
                     <input type="text" class="form-control form-control-sm flex-grow-1" style="min-width:14rem" name="reason" maxlength="255" placeholder="' . h(lang('Why')) . '" aria-label="' . h(lang('Reason')) . '" required />
-                    <button type="submit" class="btn btn-sm btn-outline theme-danger" data-confirm-content="' . h(lang('Cancel this expense?')) . '"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . lang('Cancel the expense') . '</button>
+                    <button type="submit" class="btn btn-sm btn-outline theme-danger" data-confirm-content="' . h($cancel_confirm) . '"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . lang('Cancel the expense') . '</button>
                 </form>
             </div>
         </div>';

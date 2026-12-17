@@ -566,6 +566,7 @@
     "Cancel this count? No stock is changed.": "Sayım iptal edilsin mi? Hiçbir stok değişmez.",
     "Cancel this delivery note? It keeps its number and stays in the register as cancelled.": "Bu irsaliye iptal edilsin mi? Numarasını korur ve listede iptal olarak kalır.",
     "Cancel this expense?": "Bu gider iptal edilsin mi?",
+    "Cancel this expense? It repeats, so its repeat stops too; the expenses it wrote stay.": "Bu gider iptal edilsin mi? Tekrarlanıyor, tekrarı da durur; yazdığı giderler kalır.",
     "Cancel this purchase order? It stays on the list, marked cancelled; what has already come in stays on its purchase invoices.": "Satın alma siparişi iptal edilsin mi? Listede iptal edilmiş olarak kalır; gelmiş olanlar alış faturalarında kalır.",
     "Cancel this quote? It stays on the list, marked cancelled.": "Teklif iptal edilsin mi? Listede iptal edilmiş olarak kalır.",
     "Cancel this run? Its open boxes are skipped; the tasks it opened stay as they are and its approval requests stay open.": "Bu çalıştırma iptal edilsin mi? Açık kutuları atlanır; açtığı görevler olduğu gibi kalır, onay istekleri açık kalır.",

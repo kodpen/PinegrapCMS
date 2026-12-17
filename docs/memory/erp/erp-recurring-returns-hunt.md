@@ -14,7 +14,7 @@ description: Bug hunt of ERP repeating invoices and expenses and of return docum
 - `add_erp_return.php` and the API return: token, access gate, issued-only refusal, date checks, quantities re-read under `FOR UPDATE`, the parent's currency and rate with the rest of `grand_total_base`, the return series, the stock return shares (`erp_stock_return_moves()`), and a cancelled return giving its quantities back.
 
 ## What was left?
-- A repeating expense whose first expense is cancelled goes on writing; only invoices stop on a cancelled source. Whether cancelling the source expense should stop its repeat is a product question, not fixed here.
+- A repeating expense whose first expense is cancelled went on writing; since #16008 the cancel stops it (erp-expense-recurring-source-cancelled.md).
 - A restart from an invoice the repeat wrote (not the source) is not tied to the stopped repeat: invoices carry no recurrence link.
 
 Related: docs/memory/erp/erp-recurring-documents.md, docs/memory/erp/erp-recurring-invoice-day.md
