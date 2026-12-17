@@ -19,7 +19,7 @@ module: messages_area
 - The Workspace's side list lost its E-mails tile and `ws_side_screen()` no longer knows `workspace_mail.php`; `output.php` lights row 9 for `messages_mail.php`.
 
 ## Where is the unread number?
-- On row 9's badge (`pg_messages_mail_unread()` = `ws_mail_unread_count()`), counted when the person may open the tab; the screen's script no longer finds a tile to update, so the badge changes on the next page.
+- On row 9's badge (`pg_messages_mail_unread()` = `ws_mail_unread_count()`), counted when the person may open the tab and repeated on the row's Incoming e-mail entry; the screen's script no longer finds a tile to update, so the badge changes on the next page.
 - A person who pinned the tab (Pin to main menu on its toolbar) gets row 27 too, with the same count; the tab then lights row 27 (`main-menu-mail-row.md`, IM1 #10408).
 - The new dashboard's Incoming e-mail card shows it in its head, above the newest conversations (`dashboard-v2-mail-card.md`, IM2 #10429).
 

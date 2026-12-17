@@ -4694,13 +4694,16 @@ function output_menu($properties = false)
         $menu_items[9]['color_class'] = 'campaigns-color';
         $menu_items[9]['title'] = 'Communication';
         $menu_items[9]['context'] = true;
-        $menu_items[9]['data-bs-content'] = pg_messages_menu_entries($messages_tabs, OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/', $output_parent_target);
 
-        // The open e-mail conversations unread for the person.
+        // The open e-mail conversations unread for the person, on the row
+        // and on its Incoming e-mail entry, which opens what is counted.
+        $messages_counts = array();
         if (in_array('mail', $messages_tabs, true)) {
             $menu_items[9]['badge'] = pg_messages_mail_unread($user);
             $menu_items[9]['badge_title'] = lang(array('string' => '{var:1} unread e-mail conversation(s)', 'vars' => $menu_items[9]['badge']));
+            $messages_counts['mail'] = array('count' => $menu_items[9]['badge'], 'title' => $menu_items[9]['badge_title']);
         }
+        $menu_items[9]['data-bs-content'] = pg_messages_menu_entries($messages_tabs, OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/', $output_parent_target, $messages_counts);
 
         // Incoming e-mail pinned to the menu by the person (Pin to main menu
         // on the tab, includes/workspace/mail_menu.php): a row of its own

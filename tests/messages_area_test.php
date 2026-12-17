@@ -94,6 +94,29 @@ function test_messages_area_menu_entries()
 	pg_assert_same('', pg_messages_menu_entries(array(), '/p/', ''), 'nothing for nobody');
 }
 
+// The row's unread e-mail count is repeated on the Incoming e-mail entry, the
+// one that opens what is counted, and on no other entry.
+function test_messages_area_menu_entries_carry_the_row_count()
+{
+	$counts = array('mail' => array('count' => 3, 'title' => '3 unread e-mail conversation(s)'));
+	$html = pg_messages_menu_entries(array('mail', 'campaigns'), '/p/', '', $counts);
+	pg_assert_contains("bi-me-2 bi-envelope pg-menu-has-badge'>", $html, 'the entry makes room for the pill');
+	pg_assert_contains(pg_menu_count_badge(3, '3 unread e-mail conversation(s)') . '</a>', $html, 'the same pill and hover as the row');
+	pg_assert_same(1, substr_count($html, 'pg-menu-badge'), 'one pill, on Incoming e-mail only');
+
+	$none = pg_messages_menu_entries(array('mail', 'campaigns'), '/p/', '', array('mail' => array('count' => 0, 'title' => 'x')));
+	pg_assert_false(strpos($none, 'pg-menu-badge') !== false || strpos($none, 'pg-menu-has-badge') !== false, 'no pill and no room for nothing unread');
+	pg_assert_same(pg_messages_menu_entries(array('mail', 'campaigns'), '/p/', ''), $none, 'a zero count draws the plain entries');
+}
+
+// Row 9 hands its count to its entries, after the count is read.
+function test_messages_area_menu_row_passes_its_count()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	pg_assert_contains("pg_messages_menu_entries(\$messages_tabs, OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/', \$output_parent_target, \$messages_counts)", $source, 'row 9 passes its counts');
+	pg_assert_true(strpos($source, "\$messages_counts['mail']") < strpos($source, '$messages_counts)'), 'the count is read before the entries are drawn');
+}
+
 function test_messages_area_place_rows()
 {
 	pg_assert_same('', pg_messages_place_rows('Head', array(array('title' => 'x'), 'junk')), 'rows without an address are left out');

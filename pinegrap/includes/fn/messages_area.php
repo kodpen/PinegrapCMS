@@ -352,12 +352,17 @@ function pg_messages_tab_strip_for($active, $user)
  * The entries of menu row 9's panel: the tabs the person may open, then
  * "New campaign". Markup in the menu's single-quoted attribute style.
  *
+ * A tab given a count in $counts carries the red pill of the row's own
+ * count (pg_menu_count_badge()), so a number on the row is never seen
+ * without the entry that explains it; zero draws nothing.
+ *
  * @param array  $keys   the viewer's tabs
  * @param string $prefix the address before a file name
  * @param string $target the menu's target attribute (may be '')
+ * @param array  $counts tab key => array('count' => int, 'title' => hover text)
  * @return string
  */
-function pg_messages_menu_entries($keys, $prefix, $target = '')
+function pg_messages_menu_entries($keys, $prefix, $target = '', $counts = array())
 {
     $tabs = pg_messages_area_tabs();
     $class = 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-me-2 ';
@@ -368,7 +373,13 @@ function pg_messages_menu_entries($keys, $prefix, $target = '')
             continue;
         }
 
-        $html .= '<a href=\'' . h($prefix . $tabs[$key]['file']) . '\'' . $target . ' class=\'' . $class . h($tabs[$key]['icon']) . '\'>' . h(lang($tabs[$key]['label'])) . '</a>';
+        $badge = '';
+
+        if (isset($counts[$key]) && is_array($counts[$key])) {
+            $badge = pg_menu_count_badge($counts[$key]['count'] ?? 0, (string) ($counts[$key]['title'] ?? ''));
+        }
+
+        $html .= '<a href=\'' . h($prefix . $tabs[$key]['file']) . '\'' . $target . ' class=\'' . $class . h($tabs[$key]['icon']) . (($badge !== '') ? ' pg-menu-has-badge' : '') . '\'>' . h(lang($tabs[$key]['label'])) . $badge . '</a>';
     }
 
     if (in_array('campaigns', $keys, true)) {
