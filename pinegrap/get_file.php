@@ -529,13 +529,10 @@ if (($erp_document === false) && ($workspace_file === false) && ($chat_attachmen
         }
 
         $pfu_user = (USER_LOGGED_IN == true) ? pg_load_user_row((int) USER_ID) : null;
-        $pfu_allowed = pg_pfu_access_verdict($pfu_lines, array(
-            'cart_order_id' => (int) ($_SESSION['ecommerce']['order_id'] ?? 0),
-            'completed_order_id' => (int) ($_SESSION['ecommerce']['completed_order_id'] ?? 0),
-            'user_id' => is_array($pfu_user) ? (int) $pfu_user['id'] : 0,
-            'role' => is_array($pfu_user) ? (int) $pfu_user['role'] : 3,
-            'manage_ecommerce' => is_array($pfu_user) ? !empty($pfu_user['manage_ecommerce']) : false,
-        ));
+        $pfu_allowed = pg_pfu_access_verdict($pfu_lines, pg_pfu_viewer(
+            $pfu_user,
+            (int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+            (int) ($_SESSION['ecommerce']['completed_order_id'] ?? 0)));
 
         if (!$pfu_allowed) {
             header('Cache-Control: no-store');

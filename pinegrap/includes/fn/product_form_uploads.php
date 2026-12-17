@@ -593,6 +593,32 @@ function pg_pfu_file_lines($file_id)
 }
 
 /**
+ * The viewer pg_pfu_access_verdict() takes, from the signed-in person's
+ * pg_load_user_row() row (null: not signed in) and the session's orders.
+ * That row keeps the commerce right as its column holds it, 'yes' or 'no',
+ * and 'no' is a non-empty string, so only 'yes' (or a true a caller already
+ * converted) counts. Pure.
+ *
+ * @param array|null $user_row           pg_load_user_row()
+ * @param int        $cart_order_id      the session's cart
+ * @param int        $completed_order_id the session's order just placed
+ * @return array
+ */
+function pg_pfu_viewer($user_row, $cart_order_id, $completed_order_id)
+{
+    $signed_in = is_array($user_row);
+    $right = $signed_in ? ($user_row['manage_ecommerce'] ?? false) : false;
+
+    return array(
+        'cart_order_id' => (int) $cart_order_id,
+        'completed_order_id' => (int) $completed_order_id,
+        'user_id' => $signed_in ? (int) ($user_row['id'] ?? 0) : 0,
+        'role' => $signed_in ? (int) ($user_row['role'] ?? 3) : 3,
+        'manage_ecommerce' => (($right === true) || ($right === 'yes')),
+    );
+}
+
+/**
  * Who opens a product form answer's file, whatever its folder allows: the
  * visitor whose cart holds the line, the visitor who has just placed the
  * order (the receipt page links the file once the cart has left the
