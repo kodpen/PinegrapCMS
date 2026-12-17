@@ -634,15 +634,19 @@ function pg_lead_score_contact($contact_id, array $settings, $now)
  * score whose newest visit is past the keep period not worked out for a
  * day (its visits are trimmed, so the row goes, as the journey's own rows
  * do, even at interest 0), or a row marked for work (scored_at 0: a contact
- * merge); minus those this pass already scored. Pure.
+ * merge); minus those this pass already scored. Only contacts after the
+ * pass's cursor: a contact worked out but left without a row (deleted, panel
+ * work, no visit any more) has no scored_at to keep it out, and taken again
+ * on every run it would hold the batch until the pass never finished. Pure.
  *
  * @param int $since      the last finished pass's start
  * @param int $started    this pass's start
  * @param int $now
  * @param int $keep_start pg_lead_keep_start()'s answer
+ * @param int $after      the last contact id this pass worked out, 0 at its start
  * @return string SQL
  */
-function pg_lead_score_candidates_sql($since, $started, $now, $keep_start)
+function pg_lead_score_candidates_sql($since, $started, $now, $keep_start, $after = 0)
 {
     return "SELECT c.contact_id FROM (
             SELECT contact_id FROM lead_visits WHERE started_at >= '" . max(0, (int) $since - 86400) . "' AND contact_id > 0
@@ -650,8 +654,33 @@ function pg_lead_score_candidates_sql($since, $started, $now, $keep_start)
             UNION SELECT contact_id FROM contact_scores WHERE ((interest > 0 OR last_visit_at < '" . (int) $keep_start . "') AND scored_at < '" . ((int) $now - 86400) . "') OR scored_at = 0
         ) c
         LEFT JOIN contact_scores s ON s.contact_id = c.contact_id
-        WHERE s.contact_id IS NULL OR s.scored_at < '" . (int) $started . "'
+        WHERE c.contact_id > '" . max(0, (int) $after) . "' AND (s.contact_id IS NULL OR s.scored_at < '" . (int) $started . "')
         ORDER BY c.contact_id LIMIT " . PG_LEAD_SCORE_BATCH;
+}
+
+/**
+ * The pass record a run leaves (config_text 'lead_score_pass'): finished
+ * when it worked out every candidate and they were fewer than a batch, so
+ * the next pass starts from this one's start; otherwise the same pass with
+ * its cursor after the last contact worked out. Pure.
+ *
+ * @param int   $since   the last finished pass's start
+ * @param int   $started this pass's start
+ * @param int[] $ids     this run's candidates, in contact id order
+ * @param int   $done    how many of them this run worked out
+ * @param int   $after   the cursor this run started from
+ * @return array since, started, and after while the pass goes on
+ */
+function pg_lead_score_pass_record($since, $started, array $ids, $done, $after)
+{
+    $ids = array_values($ids);
+    $done = (int) $done;
+
+    if (($done === count($ids)) && (count($ids) < PG_LEAD_SCORE_BATCH)) {
+        return array('since' => (int) $started, 'started' => 0);
+    }
+
+    return array('since' => (int) $since, 'started' => (int) $started, 'after' => ($done > 0) ? (int) $ids[$done - 1] : (int) $after);
 }
 
 /**
@@ -771,6 +800,7 @@ function pg_lead_score_run($now, $budget = PG_LEAD_SCORE_TICK_SECONDS)
     $record = json_decode($raw, true);
     $since = (int) ($record['since'] ?? 0);
     $started = (int) ($record['started'] ?? 0);
+    $after = $started ? (int) ($record['after'] ?? 0) : 0;
 
     if (($started === 0) && ($since > $now - PG_LEAD_SCORE_EVERY)) {
         return 0;
@@ -778,12 +808,12 @@ function pg_lead_score_run($now, $budget = PG_LEAD_SCORE_TICK_SECONDS)
 
     $started = $started ?: $now;
 
-    if (!pg_config_text_claim('lead_score_pass', $raw, json_encode(array('since' => $since, 'started' => $started, 'run' => $now)))) {
+    if (!pg_config_text_claim('lead_score_pass', $raw, json_encode(array('since' => $since, 'started' => $started, 'after' => $after, 'run' => $now)))) {
         return 0;
     }
 
     $settings = pg_lead_settings();
-    $ids = (array) db_values(pg_lead_score_candidates_sql($since, $started, $now, pg_lead_keep_start($now, $settings['keep_months'])));
+    $ids = (array) db_values(pg_lead_score_candidates_sql($since, $started, $now, pg_lead_keep_start($now, $settings['keep_months']), $after));
     $clock = microtime(true);
     $scored = 0;
     $done = 0;
@@ -797,8 +827,9 @@ function pg_lead_score_run($now, $budget = PG_LEAD_SCORE_TICK_SECONDS)
         $done++;
     }
 
-    $finished = ($done === count($ids)) && (count($ids) < PG_LEAD_SCORE_BATCH);
-    pg_config_text_save('lead_score_pass', json_encode($finished ? array('since' => $started, 'started' => 0) : array('since' => $since, 'started' => $started)));
+    $next = pg_lead_score_pass_record($since, $started, $ids, $done, $after);
+    $finished = ($next['started'] === 0);
+    pg_config_text_save('lead_score_pass', json_encode($next));
 
     // The staff's "Hot contacts" alert, once a day (includes/fn/lead_tell.php).
     if ($finished) {

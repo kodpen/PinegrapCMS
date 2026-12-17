@@ -70,3 +70,21 @@ function test_lead_score_settings_change_reworks_the_scores()
 	pg_assert_true(pg_lead_score_settings_rework($defaults, $weights), 'an act\'s points');
 	pg_assert_true(pg_lead_score_settings_rework('', json_encode($weights)), 'stored texts are read');
 }
+
+function test_lead_score_candidates_start_after_the_pass_cursor()
+{
+	$sql = pg_lead_score_candidates_sql(1000, 2000, 90000, 500, 340);
+
+	pg_assert_contains("c.contact_id > '340'", $sql, 'a contact the pass already worked out is not taken again, even when it lost its row');
+	pg_assert_contains("c.contact_id > '0'", pg_lead_score_candidates_sql(1000, 2000, 90000, 500), 'a new pass starts at the first contact');
+}
+
+function test_lead_score_pass_record_moves_the_cursor()
+{
+	$full = range(1, PG_LEAD_SCORE_BATCH);
+
+	pg_assert_same(array('since' => 2000, 'started' => 0), pg_lead_score_pass_record(1000, 2000, array(4, 9), 2, 0), 'every candidate worked out: the pass is finished');
+	pg_assert_same(array('since' => 1000, 'started' => 2000, 'after' => PG_LEAD_SCORE_BATCH), pg_lead_score_pass_record(1000, 2000, $full, PG_LEAD_SCORE_BATCH, 0), 'a full batch: the next run goes on after its last contact');
+	pg_assert_same(array('since' => 1000, 'started' => 2000, 'after' => 9), pg_lead_score_pass_record(1000, 2000, array(4, 9, 12), 2, 0), 'out of time: the next run goes on after the last contact worked out');
+	pg_assert_same(array('since' => 1000, 'started' => 2000, 'after' => 30), pg_lead_score_pass_record(1000, 2000, array(40, 41), 0, 30), 'nothing worked out: the cursor stays');
+}
