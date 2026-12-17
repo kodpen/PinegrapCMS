@@ -245,3 +245,21 @@ function test_comment_own_the_widget_asks_the_rule_for_each_row()
 	pg_assert_contains("\$read_options['edited'] = true;", $source, 'who changed it last is read');
 	pg_assert_contains("&& !\$as['sample']", $source, 'never the sample account of a Preview');
 }
+
+function test_comment_own_an_edit_gives_the_bell_its_new_words()
+{
+	pg_assert_same('Fixed words', pg_comment_own_notification_title('Fixed words'), 'a short comment as it is');
+	pg_assert_same(256, mb_strlen(pg_comment_own_notification_title(str_repeat('ğ', 300))), 'cut to the column, by characters');
+	pg_assert_same('', pg_comment_own_notification_title(array('x')), 'nothing for a value that is not text');
+
+	$save = pg_test_function_source('pg_comment_own_save');
+	pg_assert_contains("UPDATE notifications SET title = ? WHERE (comment_id = ?) AND (action = 'new_comment')", $save, 'the bell line of the comment follows its words');
+	pg_assert_contains('pg_comment_own_notification_title($message)', $save, 'cut to the column');
+}
+
+function test_comment_own_a_deleted_account_leaves_no_writer_on_its_comments()
+{
+	// A later account given the same id (MySQL 5.7 hands the highest id out
+	// again after a restart) must not become the writer of these comments.
+	pg_assert_contains('UPDATE comments SET created_user_id = 0 WHERE created_user_id = ?', pg_test_function_source('pg_user_delete'), 'the account goes from its comments');
+}

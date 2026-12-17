@@ -661,6 +661,11 @@ function pg_user_delete($user_id, $editor_id = 0)
     pg_comment_likes_forget_user($user_id);
     pg_stock_notify_forget_user($user_id);
 
+    // Its comments stay under the name they were written with, but no longer
+    // name the account: a later account given the same id would otherwise
+    // be their writer, and could edit or delete them (comment_own.php).
+    db_q("UPDATE comments SET created_user_id = 0 WHERE created_user_id = ?", array($id));
+
     // Nor is it named any longer on a Data table's site access.
     pg_data_site_forget_user($user_id);
 
