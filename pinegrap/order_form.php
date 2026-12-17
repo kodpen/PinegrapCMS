@@ -557,7 +557,18 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
 
                     // The line is priced in the cart's currency, as add_order_item() prices
                     // any other line: a market's fixed price or the converted base price.
+                    // The cart follows the visitor's market first, or a cart still in
+                    // the market the visitor left priced the line in that one's currency.
+                    pg_market_cart_sync();
                     $donation_amount = pg_market_cart_price($product['price'], $liveform->get_field_value('product_id')) * $actual_quantity;
+
+                    // A donation whose amount the visitor types has no price: this layout
+                    // has no amount box, so it would write a line of amount 0.
+                    if ($donation_amount <= 0) {
+                        $liveform->mark_error('product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(trim($product['name'] . ' - ' . $product['short_description'], ' -')))));
+                        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
+                        exit();
+                    }
 
                 // else product is not a donation, so just prepare quantity
                 } else {
