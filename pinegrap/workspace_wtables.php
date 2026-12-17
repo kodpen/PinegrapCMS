@@ -39,6 +39,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_gallery.php');
 // Data opens with the Workspace off too, once its tables are there.
 $viewer = ws_screen_gate($user, false, false, false, true);
 
+// With the Workspace off, what lives in a channel is not offered: sharing
+// with a channel, a channel's table and its card, a note's table, a canvas
+// and Run from table (ws_wtable_action_switch_allows()).
+$workspace_on = ws_enabled();
+
 if (!ws_wtables_ready()) {
     output_error(lang('The database has not been upgraded yet. Run the software update first.'));
 }
@@ -74,6 +79,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // The page of rows and the query a post from the grid or the row
     // drawer came from, which it goes back to.
     $back_qs = ws_wtable_grid_back_qs($field('wt_back'));
+
+    if (!ws_wtable_action_switch_allows($action, $_POST, $workspace_on)) {
+        $liveform->add_error(h(lang('The workspace is not switched on.')));
+        go($back);
+    }
 
     switch ($action) {
 
@@ -500,7 +510,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     break;
                 }
 
-                $result = ws_wtable_import_create($viewer, $field('name'), $plan, $kept['rows'], $kept['channel']);
+                $result = ws_wtable_import_create($viewer, $field('name'), $plan, $kept['rows'], $workspace_on ? $kept['channel'] : 0);
 
                 if (!$result['ok']) {
                     $liveform->add_error(h((isset($result['column']) ? $result['column'] . ': ' : '') . ws_wtable_screen_error_text($result['error'])));
@@ -827,7 +837,7 @@ if ($kept) {
                 : lang('Each column of the note\'s table becomes a column of the new table, in the type its values suggest. Change a name or type, or leave a column out.')) : ($table
                 ? lang('Each file column fills the table column of its name; choose another, or leave it out. Rows the table refuses are listed afterwards.')
                 : lang('Each column of the file becomes a column of the new table, in the type its values suggest. Change a name or type, or leave a column out.'))) . '</p>
-            ' . ((!$table && ($kept['channel'] > 0) && ($kept_home = ws_wtable_home_channel($kept['channel']))) ? '<p class="small fg-secondary">' . h(lang(array('string' => 'The new table belongs to the channel {var:1}.', 'vars' => '#' . $kept_home['name']))) . '</p>' : '') . '
+            ' . (($workspace_on && !$table && ($kept['channel'] > 0) && ($kept_home = ws_wtable_home_channel($kept['channel']))) ? '<p class="small fg-secondary">' . h(lang(array('string' => 'The new table belongs to the channel {var:1}.', 'vars' => '#' . $kept_home['name']))) . '</p>' : '') . '
             <form method="post" action="' . h($self_url) . '" class="disable_shortcut">
                 ' . get_token_field() . '
                 <input type="hidden" name="wt_action" value="import_write">
@@ -881,7 +891,7 @@ if (!$table) {
     // store keeps them; $channels holds each such table's channel as the
     // store resolved it (table id => id, name, kind). A channel_id naming no
     // public or private channel resolves to none: the table stays its maker's.
-    $with_channels = ws_wtable_home_ready();
+    $with_channels = $workspace_on && ws_wtable_home_ready();
     $channels = array();
     $scope = ws_wtable_list_scope($_GET['scope'] ?? '', $with_channels);
     $reached = ws_wtables_reached($viewer, 'all');
@@ -968,7 +978,8 @@ if (!$table) {
         $empty_list = empty($tables);
         $list_html = $empty_list
             ? ws_empty_screen_html('amber', 'bi-table', ($scope === 'shared') ? lang('Nothing is shared with you yet') : lang('No table yet'),
-                lang('A table keeps rows of your own columns: text, numbers, money, dates, people, statuses and formulas. Share it with a colleague or a channel.'),
+                $workspace_on ? lang('A table keeps rows of your own columns: text, numbers, money, dates, people, statuses and formulas. Share it with a colleague or a channel.')
+                    : lang('A table keeps rows of your own columns: text, numbers, money, dates, people, statuses and formulas. Share it with a colleague.'),
                 '<button type="button" class="pg-button pg-button-fill pg-button-sm" data-bs-toggle="dialog" data-bs-target="#ws_wt_new"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New table')) . '</button>')
             : pg_list_table_html($list['source'], $list['page'], lang('Data'), $bulk_delete);
     }
@@ -1036,9 +1047,11 @@ if (!$table) {
         </div>
         <div class="dialog-body">
             <h6 class="pg-group-label">' . h(lang('Table from a file')) . '</h6>
-            ' . $import_upload(0, lang('A CSV, Excel or OpenDocument file: its first row names the columns.')) . '
+            ' . $import_upload(0, lang('A CSV, Excel or OpenDocument file: its first row names the columns.'))
+            // Notes are the Workspace's.
+            . ($workspace_on ? '
             <h6 class="pg-group-label mt-5" id="ws-wt-import-note">' . h(lang('Table from a note')) . '</h6>
-            ' . $import_note(0, lang('A table in one of your notes: its first row names the columns. The note stays as it is.')) . '
+            ' . $import_note(0, lang('A table in one of your notes: its first row names the columns. The note stays as it is.')) : '') . '
         </div>
     </dialog>';
 
@@ -1823,8 +1836,8 @@ if (!$table) {
     $import_rows_card = ($can_write && !empty($columns) && !$kept) ? ws_wtable_screen_drawer('ws-wt-import-rows', 'bi-file-earmark-arrow-up', 'teal', lang('Import'),
         '<h6 class="pg-group-label mt-0">' . h(lang('Rows from a file')) . '</h6>'
         . $import_upload($id, lang('A CSV, Excel or OpenDocument file whose first row names the columns: each fills the column of its name.'))
-        . '<h6 class="pg-group-label mt-5" id="ws-wt-import-note-rows">' . h(lang('Rows from a note')) . '</h6>'
-        . $import_note($id, lang('A table in one of your notes whose first row names the columns: each fills the column of its name. The note stays as it is.'))) : '';
+        . ($workspace_on ? '<h6 class="pg-group-label mt-5" id="ws-wt-import-note-rows">' . h(lang('Rows from a note')) . '</h6>'
+        . $import_note($id, lang('A table in one of your notes whose first row names the columns: each fills the column of its name. The note stays as it is.')) : '')) : '';
 
     // The name and description.
     $details_card = $can_write ? ws_wtable_screen_drawer('ws-wt-details', 'bi-card-text', 'gray', lang('Name and description'), '
@@ -1841,9 +1854,11 @@ if (!$table) {
 
     // The shares.
     $share_lines = '';
+    $channel_shares = 0;
 
     foreach ((array) ws_wtable_shares_list($viewer, $table) as $share) {
         $is_channel = ((string) $share['target_type'] === 'channel');
+        $channel_shares += $is_channel ? 1 : 0;
         $name = ((string) $share['name'] !== '') ? ($is_channel ? '#' : '') . $share['name'] : ($is_channel ? lang('A channel you do not read') : lang('A former colleague'));
 
         $share_lines .= '<div class="d-flex align-items-center gap-3 py-2 border-bottom">'
@@ -1867,15 +1882,15 @@ if (!$table) {
             }
         }
 
-        $targets .= '</optgroup><optgroup label="' . h(lang('Channels')) . '">';
+        $targets .= '</optgroup>' . ($workspace_on ? '<optgroup label="' . h(lang('Channels')) . '">' : '');
 
-        foreach (ws_channels_for($viewer) as $channel) {
+        foreach ($workspace_on ? ws_channels_for($viewer) : array() as $channel) {
             if (in_array((string) $channel['kind'], array('public', 'private'), true) && empty($channel['archived']) && (($home === null) || ((int) $channel['id'] !== (int) $home['id']))) {
                 $targets .= '<option value="channel:' . (int) $channel['id'] . '">#' . h($channel['name']) . '</option>';
             }
         }
 
-        $targets .= '</optgroup>';
+        $targets .= $workspace_on ? '</optgroup>' : '';
         $level_options = '';
 
         foreach ($levels as $level => $label) {
@@ -1891,7 +1906,7 @@ if (!$table) {
                             <select class="pg-input pg-input-sm" name="target" id="ws_wt_share_target" required data-pg-combobox>' . $targets . '</select></div>
                         <div class="mb-3"><label class="pg-field-label" for="ws_wt_share_level">' . h(lang('They may')) . '</label>
                             <select class="pg-input pg-input-sm" name="level" id="ws_wt_share_level">' . $level_options . '</select>
-                            <div class="pg-field-help">' . h(lang('A channel\'s readers can only view the table. Sharing again with the same one changes what they may do.')) . '</div></div>
+                            <div class="pg-field-help">' . h($workspace_on ? lang('A channel\'s readers can only view the table. Sharing again with the same one changes what they may do.') : lang('Sharing again with the same person changes what they may do.')) . '</div></div>
                         <button type="submit" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Share')) . '</button>
                     </form>';
     }
@@ -1925,10 +1940,15 @@ if (!$table) {
                     <ul class="list-unstyled mb-0">' . $bin_lines . '</ul>');
     }
 
-    $home_card = ws_wtable_home_drawer($viewer, $table, $self_url);
+    $home_card = $workspace_on ? ws_wtable_home_drawer($viewer, $table, $self_url) : '';
     $owner_note = '';
+    $problems = ws_wtable_workspace_problems($workspace_on, ($home !== null) ? (string) $home['name'] : null, $channel_shares);
 
-    if ($home !== null) {
+    if (!empty($problems)) {
+        // A channel's tie kept from the Workspace's days, as a flow's box
+        // that needs the Workspace shows its problem.
+        $owner_note = '<div class="alert theme-warning small py-3 mb-5" role="alert">' . implode('<br>', array_map('h', $problems)) . '</div>';
+    } elseif ($home !== null) {
         $owner_note = ws_wtable_home_note($home, (string) $table['access']);
     } elseif (!$can_manage) {
         $owner = ws_people(array((int) $table['user_id']));
@@ -1937,7 +1957,7 @@ if (!$table) {
     }
 
     // The canvases whose live page uses the table, under its title.
-    $canvas_uses = ws_canvas_uses($viewer, array((int) $table['id']))[(int) $table['id']] ?? array();
+    $canvas_uses = $workspace_on ? (ws_canvas_uses($viewer, array((int) $table['id']))[(int) $table['id']] ?? array()) : array();
     $canvas_note = empty($canvas_uses) ? ''
         : '<p class="small fg-secondary mb-5 d-flex flex-wrap align-items-center gap-2"><span>' . h(lang('Canvases that use it')) . '</span>' . ws_canvas_uses_html($canvas_uses, 10) . '</p>';
 
@@ -2197,7 +2217,7 @@ if (!$table) {
     $flow_window = '';
     $flow_item = null;
 
-    if (ws_flows_ready() && ws_can_schedule($viewer) && !empty($columns)) {
+    if ($workspace_on && ws_flows_ready() && ws_can_schedule($viewer) && !empty($columns)) {
         $prefill = ws_wtable_flow_prefill($columns);
         $flow_fields = '';
         $has_text = in_array('text', array_column($columns, 'type'), true);
@@ -2251,7 +2271,7 @@ if (!$table) {
     // "Show on a canvas": a new canvas with the table as one data layer, in
     // the table's channel for whoever reads it and may post there; a table
     // of no channel asks for the channel when the canvas is sent.
-    $show = pg_image_editor_data_show_check($viewer, (int) $table['id']);
+    $show = $workspace_on ? pg_image_editor_data_show_check($viewer, (int) $table['id']) : array('code' => 'workspace');
     $show_items = ($show['code'] === '') ? pg_image_editor_data_show_items() : array();
     $show_assets = '';
 
@@ -2296,7 +2316,7 @@ if (!$table) {
 
     // A channel's table made in Data has no card in its conversation until
     // this posts one; offered to who may post it, while it has none.
-    if (ws_wtable_card_post_check($viewer, $table)['ok']) {
+    if ($workspace_on && ws_wtable_card_post_check($viewer, $table)['ok']) {
         $menu[] = array('label' => lang('Show in the channel'), 'icon' => 'bi-chat-square-text', 'action' => 'card_post');
     }
 
@@ -2339,7 +2359,7 @@ if (!$table) {
         array('label' => lang('Data'), 'url' => $self_url),
         array('label' => $title),
     );
-    $description = lang('A table in the Data of the Workspace.');
+    $description = $workspace_on ? lang('A table in the Data of the Workspace.') : lang('A table in Data.');
 }
 
 /* ---------------------------------------------------------------------------

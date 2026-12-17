@@ -91,3 +91,93 @@ function pg_data_user_may($user)
 
     return ws_ready() && !empty(ws_rights($user)['member']);
 }
+
+/**
+ * The Data screen's own actions (workspace_wtables.php, its wt_action
+ * posts) that answer on a site whose Workspace is off: tables, columns,
+ * rows, the bin, shares and imports from a file. Refused off are the parts
+ * that live in a channel: moving a table into a channel (table_home),
+ * posting its card (card_post), a table from a note (import_note) and Run
+ * from table (flow_from_table), whose task boxes need the Workspace. The
+ * screen sends no ws_ panel action, so ws_action_switch_allows() is not
+ * asked for it. Pure.
+ *
+ * @return string[]
+ */
+function ws_wtable_actions_without_workspace()
+{
+    return array(
+        'table_create', 'table_update', 'table_delete', 'table_bulk_delete', 'table_restore',
+        'column_create', 'column_update', 'column_retype', 'column_delete', 'column_move',
+        'row_move', 'row_save', 'row_delete', 'row_restore', 'bin_row_delete', 'row_status', 'row_cell',
+        'share_set', 'share_remove',
+        'import_read', 'import_write', 'import_cancel',
+    );
+}
+
+/**
+ * Whether the Workspace's switch lets one of the Data screen's actions
+ * through: every action while it is on; with it off only
+ * ws_wtable_actions_without_workspace(), where a share goes to a person
+ * only (a share made with a channel earlier is still taken back) and a
+ * file is read from an upload only, never from a channel's message. Pure.
+ *
+ * @param string $action       wt_action
+ * @param array  $request      the posted fields
+ * @param bool   $workspace_on ws_enabled()
+ * @return bool
+ */
+function ws_wtable_action_switch_allows($action, $request, $workspace_on)
+{
+    if ($workspace_on) {
+        return true;
+    }
+
+    if (!in_array((string) $action, ws_wtable_actions_without_workspace(), true)) {
+        return false;
+    }
+
+    $request = is_array($request) ? $request : array();
+
+    if ($action === 'share_set') {
+        return strpos((string) ($request['target'] ?? ''), 'channel:') !== 0;
+    }
+
+    if ($action === 'import_read') {
+        return (int) ($request['message'] ?? 0) <= 0;
+    }
+
+    return true;
+}
+
+/**
+ * The problem lines a table's screen shows while the Workspace is off and
+ * the table keeps a tie to a channel: it belongs to one, or it is shared
+ * with channels. The tie is kept as it is and works again once the
+ * Workspace is switched on. None while it is on. Pure.
+ *
+ * @param bool        $workspace_on   ws_enabled()
+ * @param string|null $home           the name of the table's channel, null for none
+ * @param int         $channel_shares how many channels it is shared with
+ * @return string[] texts
+ */
+function ws_wtable_workspace_problems($workspace_on, $home, $channel_shares)
+{
+    if ($workspace_on) {
+        return array();
+    }
+
+    $problems = array();
+
+    if ($home !== null) {
+        $problems[] = lang(array('string' => 'This table belongs to the channel {var:1}, which needs the Workspace, switched off on this site. It is kept as it is.', 'vars' => '#' . $home));
+    }
+
+    if ((int) $channel_shares === 1) {
+        $problems[] = lang('Shared with a channel, which needs the Workspace, switched off on this site. You may still take the share back.');
+    } elseif ((int) $channel_shares > 1) {
+        $problems[] = lang(array('string' => 'Shared with {var:1} channels, which need the Workspace, switched off on this site. You may still take the shares back.', 'vars' => (int) $channel_shares));
+    }
+
+    return $problems;
+}

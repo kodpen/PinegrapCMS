@@ -11842,6 +11842,7 @@
     "This summary lists what the site keeps about the person. The complete record is the JSON file prepared with it.": "Bu özet sitenin kişi hakkında tuttuklarını listeler. Kaydın tamamı onunla birlikte hazırlanan JSON dosyasındadır.",
     "This support request could not be found, or it is not yours to see.": "Bu destek talebi bulunamadı ya da görme yetkiniz yok.",
     "This tab is drawing": "Bu sekme çiziyor",
+    "This table belongs to the channel {var:1}, which needs the Workspace, switched off on this site. It is kept as it is.": "Bu tablo {var:1} kanalına ait; kanal, bu sitede kapalı olan Çalışma Alanı'nı gerektirir. Tablo olduğu gibi korunur.",
     "This table has its card in the channel already.": "Bu tablonun kanalda zaten bir kartı var.",
     "This table has merged or uneven cells, so its rows and columns are not changed here.": "Bu tabloda birleştirilmiş ya da eşit olmayan hücreler var; bu yüzden satırları ve sütunları burada değiştirilmez.",
     "This table has no column a box may write.": "Bu tabloda bir kutunun yazabileceği sütun yok.",
