@@ -64,3 +64,38 @@ function test_workspace_palette_people_order()
 
 	pg_assert_contains('ws_palette_people_order(', pg_test_function_source('ws_palette_people'), 'the @ search sorts through it');
 }
+
+// A / search finds a command whatever case it is typed in, as the writing
+// box runs it: "/INVITE" and "/Invite" find /invite, "/IZIN" finds /izin
+// (a capital I lower-cases to a dotless ı in Turkish), "/ozet" finds /özet.
+function test_workspace_palette_commands_match_any_case()
+{
+	$titles = function ($query) {
+		return array_map(function ($row) { return $row['title']; }, ws_palette_commands($query, null));
+	};
+
+	pg_assert_contains('/invite', $titles('INVITE'), 'capitals');
+	pg_assert_contains('/invite', $titles('Invite'), 'a capital first letter, as a phone types it');
+	pg_assert_contains('/izin', $titles('IZIN'), 'a capital I is an i here');
+	pg_assert_contains('/izin', $titles('İzin'), 'a dotted capital İ');
+	pg_assert_contains('/görev', $titles('gör'), 'the name as typed');
+	pg_assert_same(array('/görev'), array_values(array_filter($titles('gö'), function ($title) { return strpos($title, '/g') === 0; })), 'one line a command, the name as typed');
+	pg_assert_same(array(), $titles('zzq'), 'nothing that no name starts with');
+}
+
+// The box's keyboard and scope (assets/js/workspace_palette.js): Ctrl+K
+// searches everywhere even after a channel's own search, and Enter opens no
+// line of the words before while the answer to the new ones is on its way.
+function test_workspace_palette_script_scope_and_enter()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_palette.js');
+
+	pg_assert_contains("state.scope = (state.here && options && (options.scope === 'here')) ? 'here' : 'all';", $js, 'open() sets the scope every time');
+
+	$enter = substr($js, (int) strpos($js, "if (event.key === 'Enter' && !event.isComposing) {"), 1600);
+
+	pg_assert_contains("if (state.waiting) {\n                return;\n            }", $enter, 'Enter waits while a search is on its way');
+	pg_assert_true(strpos($enter, 'if (state.waiting) {') < strpos($enter, 'choose(state.active);'), 'before a line is chosen');
+	pg_assert_contains("state.waiting = mine;\n\n        k.api('ws_palette', {", $js, 'set as the search is asked');
+	pg_assert_same(2, substr_count($js, "if (mine === state.serial) {\n                state.waiting = 0;"), 'cleared by its answer or its failure');
+}

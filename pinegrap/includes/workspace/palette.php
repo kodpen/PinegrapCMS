@@ -627,39 +627,59 @@ function ws_palette_people($viewer, $query, $channel_id, $limit)
  * /claude and /ai are listed once they are set up. With nothing typed each
  * command shows the name of the screen's language.
  *
+ * A name is matched as typed first ("/gö" shows /görev), then with the
+ * Turkish letters and the i's folded (ws_command_fold()), as the writing
+ * box's own list does: Turkish lower case alone turned "/INVITE" into
+ * "ınvite" and "/IZIN" into "ızın", which no name starts with, though the
+ * writing box runs both.
+ *
  * @param string     $query
  * @param array|null $viewer leaves out the commands this person may not use
  * @return array[]
  */
 function ws_palette_commands($query, $viewer = null)
 {
-    $query = ws_lower((string) $query);
+    $typed = ws_lower((string) $query);
+    $folded = ws_command_fold((string) $query);
     $out = array();
     $labels = ws_command_group_labels();
 
     foreach (ws_commands($viewer) as $entry) {
-        $names = ($query === '') ? array($entry['name']) : $entry['names'];
+        $match = '';
 
-        foreach ($names as $name) {
-            if (($query !== '') && (strpos(ws_lower(ltrim($name, '/')), $query) !== 0)) {
-                continue;
+        if ($typed === '') {
+            $match = (string) $entry['name'];
+        } else {
+            foreach ($entry['names'] as $name) {
+                if (strpos(ws_lower(ltrim($name, '/')), $typed) === 0) {
+                    $match = $name;
+                    break;
+                }
             }
 
+            foreach (($match === '') ? $entry['names'] : array() as $name) {
+                if (strpos(ws_command_fold(ltrim($name, '/')), $folded) === 0) {
+                    $match = $name;
+                    break;
+                }
+            }
+        }
+
+        if ($match !== '') {
             $out[] = array(
                 'type'   => 'command',
                 'id'     => 0,
-                'title'  => $name,
+                'title'  => $match,
                 'sub'    => (string) $entry['description'],
                 'date'   => '',
                 'icon'   => 'bi-slash-square',
-                'insert' => $name . ' ',
+                'insert' => $match . ' ',
                 // The list draws its group headers from these and leaves
                 // out what does not run in the open channel.
                 'group'       => $entry['group'],
                 'group_label' => $labels[$entry['group']] ?? '',
                 'where'       => $entry['where'],
             );
-            break;
         }
     }
 
