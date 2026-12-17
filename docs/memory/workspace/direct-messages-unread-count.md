@@ -10,6 +10,7 @@ module: ws_file_groups
 ## Which counts read it?
 - `ws_directs_for()` (`includes/workspace/direct.php`): the unread subquery of each talk. It feeds the Workspace list's "Direct messages" rows and their sum (`ws_direct_side()`), `GET /workspace/directs` and the `directs` of `GET /workspace/sync` (`ws_api_directs_rows()`).
 - `ws_direct_unread_count()` (`includes/workspace/access.php`): the direct messages' part of slot 23's badge (`fn/output.php`) and of `notice_places.php`.
+- Both also leave out a line the person deleted for themselves (`ws_unread_hidden_sql()`), and the row's count keeps only talks the list draws (`ws_direct_listed_sql()`): `unread-counts-hunt.md`.
 - A new count of direct messages' unread lines appends the same condition; `tests/workspace_direct_test.php` (`test_workspace_direct_unread_counts_a_file_group_once`) holds both.
 
 ## What was wrong before?
