@@ -850,8 +850,52 @@ function ws_direct_unread_count($user_id)
         INNER JOIN ws_messages msg ON msg.channel_id = c.id AND msg.id > m.last_read_id AND msg.deleted_at = 0
             AND msg.sender_kind <> 'system' AND NOT (msg.sender_kind = 'user' AND msg.sender_id = '" . $user_id . "')"
             // A group of files counts once, by its head, as in a channel.
-            . ws_file_group_counted_sql('msg') . "
+            . ws_file_group_counted_sql('msg')
+            // A message deleted for oneself is no longer there to read.
+            . ws_unread_hidden_sql($user_id, 'msg') . "
         WHERE m.user_id = '" . $user_id . "'");
+}
+
+/**
+ * The condition that leaves out of a count of the person's unread messages
+ * the ones they deleted for themselves (ws_message_hides): no view of the
+ * conversation shows them (ws_message_payloads()), so no count promises
+ * them. Appended to a WHERE on ws_messages; empty before the table exists.
+ *
+ * @param int    $user_id
+ * @param string $alias the ws_messages table's alias, or '' for none
+ * @return string
+ */
+function ws_unread_hidden_sql($user_id, $alias = '')
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = function_exists('pg_schema_has') && pg_schema_has('ws_message_hides');
+    }
+
+    return ws_unread_hidden_condition($ready, $user_id, $alias);
+}
+
+/**
+ * The SQL of ws_unread_hidden_sql(). Pure.
+ *
+ * @param bool   $ready   the table exists
+ * @param int    $user_id
+ * @param string $alias   the ws_messages table's alias, or '' for none
+ * @return string
+ */
+function ws_unread_hidden_condition($ready, $user_id, $alias = '')
+{
+    $user_id = (int) $user_id;
+
+    if (!$ready || ($user_id <= 0)) {
+        return '';
+    }
+
+    $table = ((string) $alias !== '') ? (string) $alias : 'ws_messages';
+
+    return " AND NOT EXISTS (SELECT 1 FROM ws_message_hides hd WHERE hd.message_id = " . $table . ".id AND hd.user_id = '" . $user_id . "')";
 }
 
 // ── Talks with an assistant (assistant_talk.php) ─────────────────────
