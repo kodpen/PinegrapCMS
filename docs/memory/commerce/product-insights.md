@@ -16,17 +16,17 @@ module: product_insights
 
 ## Which sales count?
 - Lines of the product (`order_items.product_id`) on orders `pg_customer_value_order_counts()` counts (complete or exported, no `cancelled_at`, not refunded in full; `pg_product_insights_counted_sql()`), by order date in the period. Cancelled and fully refunded orders are out (#11815); a partly refunded one counts in full. A product sold inside a bundle counts by its own line only.
-- Units sold: sum of quantity. Orders: different orders. Revenue: price times quantity as the line shows it, base-currency orders only (`pg_customer_value_order_unit()`): a marketplace order in another currency adds units, no money (#11815). Last sale: the newest order date, whatever the period.
+- Units sold: sum of quantity. Orders: different orders. Revenue: price times quantity in base units, an order charged in another currency at its rate (`pg_product_insights_revenue_sql()`). Last sale: the newest order date, whatever the period.
 - The change line compares with the period of the same length right before; All has none, nor a figure whose earlier value is zero.
 
 ## What are Views, Conversion, Returns and Margin?
 - Views: the product's rows of `visitor_content_hourly` (`visitors/visitors-content.md`). With visitor statistics off, or before the rollup's first day, Views and Conversion are left out.
-- Conversion: orders divided by views, one decimal, shown from 20 views.
+- Conversion: orders placed on the site (no marketplace or till sale) divided by views, one decimal, from 20 views, at most 100%.
 - Returns: units on returns that hold goods (`pg_return_holds_goods()`: open, refunded, or closed after something was sent, received or paid back), with their share of units sold. A request withdrawn before that, or rejected, is no return (#11815).
 - Margin: profit's share of revenue, the cost taken as the order's Profit card takes it; left out with no cost known. Shown only where the Profit card would show (`erp/erp-order-profit-screens.md`).
 
 ## What counts under "Carts and interest"?
-- Left in carts: incomplete orders with an active line of the product, last changed in the period and at least 6 hours ago (`pg_cart_recovery_is_left()`); carts and units. View carts opens All Orders on incomplete orders with the Product Name filter.
+- Left in carts: incomplete orders (not the till's) with an active line of the product, last changed in the period and at least 6 hours ago (`pg_cart_recovery_is_left()`); carts and units. View carts opens All Orders on incomplete orders with the Product Name filter.
 - In open carts: the same, changed under 6 hours ago. Saved for later, Favourites (different owners in `wishlist_items`), Waiting for stock (unsent `stock_notify` rows), Rating: today's state; each line only when its feature is on.
 
 ## How long is a read kept, and what is never shown?
