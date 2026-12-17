@@ -2142,6 +2142,16 @@ function ws_wtable_site_save($viewer, $table, $input)
 
     $table_id = (int) $table['id'];
     $sets = array();
+    $stored_people = pg_data_rows_people($table_id);
+    $posted_people = (array) ($input['people'] ?? array());
+    $new_ids = array();
+
+    foreach ($posted_people as $ids) {
+        $new_ids = array_merge($new_ids, array_map('intval', (array) $ids));
+    }
+
+    $input['people'] = pg_data_site_people_kept($posted_people, $stored_people,
+        pg_data_site_people_reachable(array_unique($new_ids), $viewer['role'] ?? 3));
 
     foreach (array_keys(pg_data_site_actions()) as $action) {
         $sets[] = 'site_' . $action . " = '" . (int) $input['levels'][$action] . "'";
@@ -2174,6 +2184,68 @@ function ws_wtable_site_save($viewer, $table, $input)
     log_activity(lang(array('string' => 'site access of workspace table ({var:1}) was changed', 'vars' => (string) $table['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 
     return $check;
+}
+
+/**
+ * The named people a save keeps: anyone already named on the table, under
+ * any action, and a new person only when the viewer could have found them
+ * with the tab's picker (the users list's right and scope). Without this a
+ * manager without that right could post any account's id and read its name
+ * back in the picker. Pure.
+ *
+ * @param array $posted    action => user ids
+ * @param array $stored    action => user ids named on the table now
+ * @param int[] $reachable new ids the viewer may find
+ * @return array action => user ids
+ */
+function pg_data_site_people_kept($posted, $stored, $reachable)
+{
+    $known = array();
+
+    foreach ((array) $stored as $ids) {
+        foreach ((array) $ids as $id) {
+            $known[(int) $id] = true;
+        }
+    }
+
+    foreach ((array) $reachable as $id) {
+        $known[(int) $id] = true;
+    }
+
+    $kept = array();
+
+    foreach ((array) $posted as $action => $ids) {
+        $kept[$action] = array();
+
+        foreach ((array) $ids as $id) {
+            if (isset($known[(int) $id])) {
+                $kept[$action][] = (int) $id;
+            }
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * The ids among $ids the viewer could find with the tab's picker: enabled
+ * accounts in the users list's scope of the viewer's role, none when the
+ * role may not search the users.
+ *
+ * @param int[] $ids
+ * @param mixed $role
+ * @return int[]
+ */
+function pg_data_site_people_reachable($ids, $role)
+{
+    $ids = array_values(array_filter(array_map('intval', (array) $ids)));
+
+    if (!$ids || !function_exists('pg_user_picker_may_search') || !pg_user_picker_may_search($role)) {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values("SELECT user.user_id FROM user WHERE user.user_id IN ('" . implode("', '", $ids) . "')"
+        . pg_panel_search_scope_sql('user_role', (int) $role, 'user.user_role') . pg_user_enabled_sql('user')));
 }
 
 /**

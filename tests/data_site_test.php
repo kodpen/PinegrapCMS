@@ -429,3 +429,22 @@ function test_data_site_access_tab_on_the_share_window()
 	pg_assert_contains("if (!ws_wtable_may(\$access, 'manage')) {", $module, 'only who manages the table saves');
 	pg_assert_contains("return ws_wtable_refusal('revision_missing', '', 409);", $module, 'against the revision the page read');
 }
+
+function test_data_site_only_people_the_viewer_may_find_are_named_anew()
+{
+	$posted = array('view' => array(4, 9, 12), 'update' => array(5, 7));
+	$stored = array('view' => array(4), 'add' => array(5), 'update' => array(), 'delete' => array());
+
+	pg_assert_same(
+		array('view' => array(4, 12), 'update' => array(5)),
+		pg_data_site_people_kept($posted, $stored, array(12)),
+		'a person named on the table stays, a new one only when the viewer may find them'
+	);
+	pg_assert_same(
+		array('view' => array(4), 'update' => array(5)),
+		pg_data_site_people_kept($posted, $stored, array()),
+		'a viewer who may not search the users names nobody new'
+	);
+	pg_assert_same(array('view' => array()), pg_data_site_people_kept(array('view' => array()), array(), array(3)), 'an empty list stays empty');
+	pg_assert_contains('pg_data_site_people_kept(', data_site_test_source('includes/fn/data_site.php'), 'the save keeps only those');
+}
