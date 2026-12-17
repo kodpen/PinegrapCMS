@@ -2299,6 +2299,7 @@
     "The address can no longer be read on this site: remove the calendar and add it again.": "Adres bu sitede artık okunamıyor: takvimi kaldırıp yeniden ekleyin.",
     "The address cannot contain spaces or control characters.": "Adreste boşluk ya da denetim karakteri olamaz.",
     "The address changed: the coordinates are still those of the address before. Use Find from the address to update them.": "Adres değişti: koordinatlar hâlâ önceki adrese ait. Güncellemek için Adresten bul’u kullanın.",
+    "The address could not be checked. Try again.": "Adres denetlenemedi. Yeniden deneyin.",
     "The address could not be copied.": "Adres kopyalanamadı.",
     "The address could not be copied. It is selected: copy it by hand.": "Adres kopyalanamadı. Seçili durumda: elle kopyalayın.",
     "The address could not be looked up.": "Adres aranamadı.",

@@ -22,7 +22,7 @@ module: site_plan
 - In the foot: "Making these pages takes about N of the M drafts left today."; N is `cost()`, the twin of `pg_site_plan_cost()` (one a page plus one a section; a page with no sections counts `PG_SITE_PLAN_GUESS` = 6), M the `drafts.left` of the plan's answer. When N is larger it turns rose with "Remove a page, or make the site tomorrow." and "Make my site" is disabled.
 
 ## What does "Make my site" do?
-- Keeps in `localStorage` `pg_site_plan` (`{brief, pages, theme}`, the approved plan the editor's run reads) and `pg_proto_sketch_new` (one empty frame a page, the Canva start's places, `details` with the address, typed), then opens `add_system_style.php?framework=bootstrap5&start=describe` with `&answers=` (the given answers only).
+- Keeps in `localStorage` `pg_site_plan` (`{brief, pages, theme}`, the approved plan the editor's run reads) and `pg_proto_sketch_new` (a hand-over the opened design takes once as its own sketch; one empty frame a page, the Canva start's places, `details` with the address, typed), then opens `add_system_style.php?framework=bootstrap5&start=describe` with `&answers=` (the given answers only).
 - `?start=describe` sets `auto_sketch` as `?start=canva` does: the editor opens the Prototype view on the sketch. The first save moves the sketch to the design's id (`canva-start.md`). Nothing is stored on the server; the editor then makes the pages (`site-run.md`).
 
 ## Tests?

@@ -8,9 +8,9 @@
  * file manager and measured on the server. The pages are tiles in their
  * order; "Next" asks the colours of all of them (canva_colors) and shows
  * the colours card. "Create design" writes the pages as the new design's
- * sketch, each with its picture as the reference under the frame (kept in
- * this browser as pg_proto_sketch_new until the design's first save), and
- * opens the design in the Sketch tool (add_system_style.php?start=canva).
+ * sketch, each with its picture as the reference under the frame (handed
+ * over in this browser as pg_proto_sketch_new, which the new design takes
+ * as its own sketch's key when it opens), and opens the design in the Sketch tool (add_system_style.php?start=canva).
  *
  * The texts arrive translated in the pane's data-texts.
  *

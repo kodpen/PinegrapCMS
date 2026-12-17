@@ -87717,14 +87717,81 @@ const StyleDesigner = (function () {
     }
 
     function _sdSketchStoreKey() {
-        return 'pg_proto_sketch_' + ((_design && _design.styleId) ? _design.styleId : 'new');
+        return (_design && _design.styleId) ? 'pg_proto_sketch_' + _design.styleId : SD_SKETCH_NEW.prefix + _sdSketchNewId();
     }
 
-    // A new design's first save gives it an id: the sketch kept under
-    // 'new' (drawn before the save, or the Canva start's pages) moves to
-    // the id's key, so it is still there once the design is saved.
+    // A design not saved yet keeps its sketch under a key of its own,
+    // pg_proto_sketch_new_<token>: the token stands in the address
+    // (?sketch=), so a reload finds the same sketch and the next new design
+    // starts with none. The token is the time it was made (base 36) and six
+    // random characters; a key older than `days` is an abandoned design's
+    // and is removed. The Canva and "Describe it" starts hand their pages
+    // over under `handoff`, which only such a start takes, once.
+    var SD_SKETCH_NEW = { param: 'sketch', prefix: 'pg_proto_sketch_new_', handoff: 'pg_proto_sketch_new', days: 7 };
+    var _sdSketchNewTok = '';
+
+    // The token given in the address when it is one, else a new one from
+    // the time (ms) and a random number in [0, 1). Pure.
+    function _sdSketchNewToken(given, now, rand) {
+        if (typeof given === 'string' && /^[0-9a-z]{12,16}$/.test(given)) return given;
+        return Math.floor(now).toString(36) + ('00000' + Math.floor(rand * 2176782336).toString(36)).slice(-6);
+    }
+
+    // Whether a browser storage key is an unsaved design's sketch to remove
+    // at the time `now` (ms): one of ours whose token is not one or is more
+    // than SD_SKETCH_NEW.days old. Pure.
+    function _sdSketchNewStale(key, now) {
+        if (typeof key !== 'string' || key.indexOf(SD_SKETCH_NEW.prefix) !== 0) return false;
+        var tok = key.slice(SD_SKETCH_NEW.prefix.length);
+        if (!/^[0-9a-z]{12,16}$/.test(tok)) return true;
+        var made = parseInt(tok.slice(0, -6), 36);
+        return !isFinite(made) || now - made > SD_SKETCH_NEW.days * 86400000;
+    }
+
+    // This unsaved design's token, settled once: taken from the address or
+    // made and written into it; a new one takes the start's hand-over, and
+    // abandoned designs' sketches are removed.
+    function _sdSketchNewId() {
+        if (_sdSketchNewTok) return _sdSketchNewTok;
+        var given = '';
+        var u = null;
+        try {
+            u = new URL(window.location.href);
+            given = u.searchParams.get(SD_SKETCH_NEW.param) || '';
+        } catch (e) { u = null; }
+        var now = Date.now();
+        _sdSketchNewTok = _sdSketchNewToken(given, now, Math.random());
+        var own = SD_SKETCH_NEW.prefix + _sdSketchNewTok;
+        try {
+            if (_sdSketchNewTok !== given) {
+                if (u && window.history && history.replaceState) {
+                    u.searchParams.set(SD_SKETCH_NEW.param, _sdSketchNewTok);
+                    history.replaceState(history.state, '', u.toString());
+                }
+                var handed = window.localStorage.getItem(SD_SKETCH_NEW.handoff);
+                if (handed !== null && _design && _design.autoSketch) window.localStorage.setItem(own, handed);
+                window.localStorage.removeItem(SD_SKETCH_NEW.handoff);
+            }
+            for (var i = window.localStorage.length - 1; i >= 0; i--) {
+                var k = window.localStorage.key(i);
+                if (k !== own && _sdSketchNewStale(k, now)) window.localStorage.removeItem(k);
+            }
+        } catch (e2) {}
+        return _sdSketchNewTok;
+    }
+
+    // Leaving a design never saved discards its sketch with it.
+    function _sdSketchNewDrop() {
+        if (!_sdSketchNewTok || (_design && _design.styleId)) return;
+        try { window.localStorage.removeItem(SD_SKETCH_NEW.prefix + _sdSketchNewTok); } catch (e) {}
+    }
+
+    // A new design's first save gives it an id: its sketch (drawn before
+    // the save, or the start's pages) moves to the id's key, so it is
+    // still there once the design is saved.
     function _sdSketchAdopt(styleId) {
-        var from = 'pg_proto_sketch_new';
+        if (!_sdSketchNewTok) return;
+        var from = SD_SKETCH_NEW.prefix + _sdSketchNewTok;
         var to = 'pg_proto_sketch_' + styleId;
         try {
             var raw = window.localStorage.getItem(from);
@@ -100176,6 +100243,7 @@ const StyleDesigner = (function () {
     // nothing left to edit or to lose, so go home without the guard.
     function _pgLeaveEmpty() {
         _suppressUnloadWarn = true;
+        _sdSketchNewDrop();
         clearTimeout(_autosaveTimer);
         var base = (window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/';
         window.location.href = (_design && _design.exitUrl && /view_system_styles|view_pages/.test(_design.exitUrl)) ? _design.exitUrl : base + 'view_system_styles.php';
@@ -100184,7 +100252,7 @@ const StyleDesigner = (function () {
     function _pgExit(url) {
         var target = url || (_design && _design.exitUrl) ||
                      ((window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/view_system_styles.php');
-        var go = function () { _suppressUnloadWarn = true; window.location.href = target; };
+        var go = function () { _suppressUnloadWarn = true; _sdSketchNewDrop(); window.location.href = target; };
         if (!isDirty()) { go(); return; }
         if (typeof window.pgConfirm === 'function') {
             window.pgConfirm({

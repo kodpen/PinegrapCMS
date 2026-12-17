@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-sketch-drawing
-description: The Sketch tool's drawing hunt (2026-12-17): Alt+arrow sizing that never ran, a second tab writing its older sketch over the newer one, and what was read clean
+description: The Sketch tool's drawing hunt (2026-12-17): Alt+arrow sizing that never ran, a second tab writing its older sketch over the newer one, two faults fixed after it
 ---
 
 ## What was hunted?
@@ -15,10 +15,12 @@ description: The Sketch tool's drawing hunt (2026-12-17): Alt+arrow sizing that 
 - The builder escapes headings, names and the site name (`escapeText()` in `pg_sketch_builder.js`); `_sdSketchPicSrc()` keeps only a site path or http(s); the picture comes from the designer's chooser.
 - Typing: the heading input stops its keys; the core ignores keys in inputs, selects and editable text.
 
+## What was fixed after the hunt?
+- A new design's sketch was kept under one key, `pg_proto_sketch_new`, so a new design abandoned before its first save gave its sketch to the next one. Now each unsaved design has its own key (`sketch-new-design-key.md`).
+- A failed query of `sketch_details` could read as "address free". It now runs on `db_q()` and answers `status: error` with "The address could not be checked. Try again." (`sketch-page-details.md`).
+
 ## What was left?
-- An unsaved new design keeps its sketch under `pg_proto_sketch_new`, so a new design abandoned before its first save leaves its sketch to the next new design in that browser (the Canva start writes that key on purpose).
 - A change made in another tab during a drag here is overwritten by the drag's release, as before.
-- `pg_designer_sketch_details()` reads a failed query as "address free"; Save's own check still runs.
 - Not run in a browser.
 
 Related: docs/memory/designer/bug-hunt-sketch.md, docs/memory/designer/prototype-sketch-tool.md

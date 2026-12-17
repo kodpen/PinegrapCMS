@@ -15,8 +15,8 @@
  * page to rename, reorder, remove, put in a menu, a page to add; the
  * theme as the five questions' answers; the line on the day's drafts the
  * run takes, which stops "Make my site" when fewer are left. "Make my
- * site" writes the pages as the new design's sketch (pg_proto_sketch_new,
- * one empty frame a page with its address, as the Canva start does) and
+ * site" hands the pages over as the new design's sketch (pg_proto_sketch_new,
+ * which the design takes as its own when it opens; one empty frame a page with its address, as the Canva start does) and
  * the approved plan (pg_site_plan) for the editor's run, then opens the
  * design with the theme's answers. Nothing is kept on the server.
  *

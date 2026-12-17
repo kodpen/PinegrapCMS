@@ -233,3 +233,21 @@ function test_sketch_details_head_says_built()
 	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
 	pg_assert_same(array('Classes · sketch page, not built yet', 'Classes · draft'), json_decode(implode("\n", $out), true), 'not built yet, then draft');
 }
+
+// An address answer: a failed query (used false) is an error the window
+// shows, never a free address; rows are read from db_q() or false.
+function test_sketch_details_answer_reports_a_fault()
+{
+	$failed = pg_designer_sketch_details_answer('', false, false);
+	pg_assert_same('error', $failed['status'], 'a failed query is a fault');
+	pg_assert_true(isset($failed['message']) && $failed['message'] !== '', 'with a message to show');
+	pg_assert_false(isset($failed['used']), 'not an address answer');
+
+	pg_assert_same(array('status' => 'success', 'error' => '', 'used' => '', 'taken' => false), pg_designer_sketch_details_answer('', '', false), 'free');
+	pg_assert_same(array('status' => 'success', 'error' => '', 'used' => 'about', 'taken' => false), pg_designer_sketch_details_answer('', 'about', false), 'a page has it');
+	pg_assert_same(array('status' => 'success', 'error' => '', 'used' => '', 'taken' => true), pg_designer_sketch_details_answer('', '', true), 'something else answers it');
+	pg_assert_same(array('status' => 'success', 'error' => 'bad', 'used' => '', 'taken' => false), pg_designer_sketch_details_answer('bad', '', false), 'not a page name');
+
+	pg_assert_false(pg_designer_sketch_rows(false), 'a failed query stays false');
+	pg_assert_same(array(), pg_designer_sketch_rows(true), 'no result set: no rows');
+}

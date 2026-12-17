@@ -488,3 +488,115 @@ JS
 	pg_assert_same(1, $result['undo'], 'Ctrl+Z goes back to this tab\'s sketch');
 	pg_assert_same(0, $result['removed'], 'a sketch emptied in the other tab is empty here');
 }
+
+// An unsaved new design's sketch key: its token is taken from the address
+// or made from the time; a key of ours older than seven days or with a
+// token that is not one is removed; the start's hand-over goes to a new
+// token only, and the sketch is dropped on leaving and moved on the save.
+function test_designer_sketch_new_design_key()
+{
+	$js = designer_sketch_test_source();
+	$at = strpos($js, "\n    var SD_SKETCH_NEW = {");
+	$conf = ($at === false) ? '' : substr($js, $at, strpos($js, "\n", $at + 1) - $at);
+	pg_assert_true($conf !== '', 'SD_SKETCH_NEW is there');
+	$parts = $conf . "\n    var _sdSketchNewTok = '';\n"
+		. designer_sketch_test_js('function _sdSketchStoreKey(')
+		. designer_sketch_test_js('function _sdSketchNewToken(')
+		. designer_sketch_test_js('function _sdSketchNewStale(')
+		. designer_sketch_test_js('function _sdSketchNewId(')
+		. designer_sketch_test_js('function _sdSketchNewDrop(')
+		. designer_sketch_test_js('function _sdSketchAdopt(');
+
+	$result = designer_sketch_test_node($parts . <<<'JS'
+var store = {};
+var ls = {
+	getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+	setItem: function (k, v) { store[k] = String(v); },
+	removeItem: function (k) { delete store[k]; },
+	key: function (i) { return Object.keys(store)[i]; },
+	get length() { return Object.keys(store).length; }
+};
+window.localStorage = ls;
+window.location = { href: 'https://x.test/pinegrap/add_system_style.php?start=canva' };
+var history = { state: null, replaceState: function (s, t, u) { window.location.href = u; } };
+window.history = history;
+var _design = { styleId: 0, autoSketch: true };
+_sdProto.sk = { key: null };
+var now = Date.now();
+var DAY = 86400000;
+var out = {};
+out.made = _sdSketchNewToken('', 1700000000000, 0.5);
+out.kept = _sdSketchNewToken('abcdefghijkl', 1, 0);
+out.badGiven = _sdSketchNewToken('ABC', 1700000000000, 0) === _sdSketchNewToken('', 1700000000000, 0);
+out.stale = [
+	_sdSketchNewStale('pg_proto_sketch_new_' + _sdSketchNewToken('', now - 8 * DAY, 0.1), now),
+	_sdSketchNewStale('pg_proto_sketch_new_' + _sdSketchNewToken('', now - DAY, 0.1), now),
+	_sdSketchNewStale('pg_proto_sketch_new_x', now),
+	_sdSketchNewStale('pg_proto_sketch_new', now),
+	_sdSketchNewStale('pg_proto_sketch_7', now),
+	_sdSketchNewStale(null, now)
+];
+var old = 'pg_proto_sketch_new_' + _sdSketchNewToken('', now - 9 * DAY, 0.2);
+var other = 'pg_proto_sketch_new_' + _sdSketchNewToken('', now - DAY, 0.3);
+store[old] = '{"n":1,"pages":[]}';
+store[other] = '{"other":1}';
+store['pg_proto_sketch_new'] = '{"canva":1}';
+store['pg_proto_sketch_7'] = '{"saved":1}';
+var key = _sdSketchStoreKey();
+out.inUrl = window.location.href.indexOf('sketch=' + _sdSketchNewTok) > 0;
+out.taken = store[key] || null;
+out.handoffGone = store['pg_proto_sketch_new'] === undefined;
+out.oldGone = store[old] === undefined;
+out.otherKept = store[other] === '{"other":1}';
+out.savedKept = store['pg_proto_sketch_7'] === '{"saved":1}';
+// A reload of the same new design: the token comes from the address and a
+// hand-over written since is not taken.
+var tok = _sdSketchNewTok;
+_sdSketchNewTok = '';
+store['pg_proto_sketch_new'] = '{"later":1}';
+out.reload = _sdSketchStoreKey() === key && _sdSketchNewTok === tok && store[key] === '{"canva":1}';
+// A plain new design (no start) takes no hand-over.
+_sdSketchNewTok = '';
+window.location.href = 'https://x.test/pinegrap/add_system_style.php';
+_design.autoSketch = false;
+store['pg_proto_sketch_new'] = '{"canva":2}';
+var plain = _sdSketchStoreKey();
+out.plainOwn = plain !== key && store[plain] === undefined && store['pg_proto_sketch_new'] === undefined;
+// The first save moves it to the design's id.
+store[plain] = '{"mine":1}';
+_sdProto.sk.key = plain;
+_sdSketchAdopt(9);
+out.adopted = store['pg_proto_sketch_9'] === '{"mine":1}' && store[plain] === undefined && _sdProto.sk.key === 'pg_proto_sketch_9';
+// Leaving an unsaved design drops its sketch; a saved one keeps it.
+store[plain] = '{"mine":2}';
+_sdSketchNewDrop();
+out.dropped = store[plain] === undefined;
+_design.styleId = 9;
+_sdSketchNewDrop();
+out.savedStays = store['pg_proto_sketch_9'] === '{"mine":1}';
+out.savedKey = _sdSketchStoreKey();
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(1, preg_match('/^[0-9a-z]{12,16}$/', $result['made']), 'a made token: base 36 time and six random characters');
+	pg_assert_same('abcdefghijkl', $result['kept'], 'a token in the address is kept');
+	pg_assert_true($result['badGiven'], 'a token that is not one is replaced');
+	pg_assert_same(array(true, false, true, false, false, false), $result['stale'], 'old or broken keys of ours only');
+	pg_assert_true($result['inUrl'], 'the token is written into the address');
+	pg_assert_same('{"canva":1}', $result['taken'], 'a start\'s new design takes the hand-over');
+	pg_assert_true($result['handoffGone'], 'the hand-over is taken once');
+	pg_assert_true($result['oldGone'], 'an abandoned design\'s sketch is removed');
+	pg_assert_true($result['otherKept'], 'a recent other new design keeps its sketch');
+	pg_assert_true($result['savedKept'], 'a saved design\'s sketch is not touched');
+	pg_assert_true($result['reload'], 'a reload finds the same sketch');
+	pg_assert_true($result['plainOwn'], 'a plain new design starts with no sketch');
+	pg_assert_true($result['adopted'], 'the first save moves it to the id\'s key');
+	pg_assert_true($result['dropped'], 'leaving an unsaved design drops its sketch');
+	pg_assert_true($result['savedStays'], 'leaving a saved design keeps it');
+	pg_assert_same('pg_proto_sketch_9', $result['savedKey'], 'a saved design\'s key');
+}
