@@ -124,6 +124,9 @@ function test_data_tables_screen_channel_parts_left_out()
 		'if ($workspace_on && ws_flows_ready() && ws_can_schedule($viewer) && !empty($columns)) {' => 'Run from table',
 		'$show = $workspace_on ? pg_image_editor_data_show_check('                               => 'Show on a canvas',
 		'$problems = ws_wtable_workspace_problems($workspace_on,'                                 => 'the problem line',
+		'h($workspace_on ? lang(\'Share with\') : lang(\'Colleague to share with\'))'            => 'the Share window names no channel',
+		'$list_columns = ws_wtable_list_columns($workspace_on);'                                  => 'the list\'s Canvases column',
+		'\'canvases\' => $workspace_on ? ws_canvas_uses($viewer, array_column($tables, \'id\')) : array(),' => 'no canvases read',
 	) as $needle => $label) {
 		pg_assert_contains($needle, $page, $label);
 	}

@@ -927,6 +927,21 @@ function ws_api_wtables_ready()
 }
 
 /**
+ * A call that lives in a channel or needs the Workspace is answered 403 while
+ * the Workspace is switched off (ws_wtable_api_switch_allows()): Data's
+ * tables answer without it, their channel parts do not.
+ *
+ * @param string $route_id the route's id
+ * @param array  $params
+ */
+function ws_api_wtable_workspace_check($route_id, $params)
+{
+    if (!ws_wtable_api_switch_allows($route_id, $params, ws_enabled())) {
+        api_fail(403, 'forbidden', lang('This needs the Workspace, which is switched off on this site.'));
+    }
+}
+
+/**
  * Whether the current application reaches a table the owner reads: always,
  * except for the application Claude works through and a table that reaches
  * the owner only through a channel Claude may not be asked in, be it the
@@ -1179,6 +1194,7 @@ function ws_api_wtables_create($params)
     $viewer = ws_api_viewer();
 
     ws_api_wtables_ready();
+    ws_api_wtable_workspace_check('workspace.tables.create', $params);
 
     $data = ws_api_wtable_input($params, array('name', 'description', 'channel_id'));
     $channel_id = (int) ($data['channel_id'] ?? 0);
@@ -1246,6 +1262,7 @@ function ws_api_wtables_card($params)
     $viewer = ws_api_viewer();
 
     ws_api_wtables_ready();
+    ws_api_wtable_workspace_check('workspace.tables.card', $params);
 
     $table = ws_api_wtable_or_404($viewer, $params['id']);
     $home = ws_wtable_home($table);
@@ -1419,6 +1436,7 @@ function ws_api_wtables_import($params)
     $viewer = ws_api_viewer();
 
     ws_api_wtables_ready();
+    ws_api_wtable_workspace_check('workspace.tables.import', $params);
 
     $file_id = (int) ($params['file_id'] ?? 0);
     $note_id = (int) ($params['note_id'] ?? 0);
@@ -1575,6 +1593,8 @@ function ws_api_wtables_home($params)
     if (ws_api_is_assistant()) {
         api_fail(403, 'forbidden', lang('An assistant does not move a table; the person does.'));
     }
+
+    ws_api_wtable_workspace_check('workspace.tables.home', $params);
 
     $table = ws_api_wtable_or_404($viewer, $params['id']);
     $channel_id = (int) ($params['channel_id'] ?? 0);
@@ -2156,6 +2176,8 @@ function ws_api_wtable_rows_purge($params)
 function ws_api_wtable_flow($params)
 {
     $viewer = ws_api_viewer();
+
+    ws_api_wtable_workspace_check('workspace.tables.flow', $params);
     $table = ws_api_wtable_or_404($viewer, $params['id']);
     $chosen = array();
 
@@ -2290,6 +2312,8 @@ function ws_api_wtable_shares_set($params)
     if (ws_api_is_assistant()) {
         api_fail(403, 'forbidden', lang('An assistant does not share a table; the person does.'));
     }
+
+    ws_api_wtable_workspace_check('workspace.table_shares.set', $params);
 
     $table = ws_api_wtable_or_404($viewer, $params['id']);
     $data = array(

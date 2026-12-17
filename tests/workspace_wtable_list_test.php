@@ -239,6 +239,10 @@ function test_ws_wtable_list_columns()
 	pg_assert_true(in_array(WS_WTABLE_LIST, pg_list_table_printed_lists(), true), 'the list keeps a heading sort');
 	pg_assert_true(!in_array(WS_WTABLE_LIST_DELETED, pg_list_table_printed_lists(), true), 'the deleted tables stay in the order the bin gives them');
 
+	// Canvases are the Workspace's: with it off the list has no such column.
+	pg_assert_same(array('name', 'rows', 'columns', 'place', 'updated', 'actions'), array_keys(ws_wtable_list_columns(false)), 'no Canvases column with the Workspace off');
+	pg_assert_same(array_keys($columns), array_keys(ws_wtable_list_columns(true)), 'the Workspace on keeps every column');
+
 	$deleted = ws_wtable_list_deleted_columns();
 
 	pg_assert_same(array('name', 'rows', 'deleted', 'expires', 'actions'), array_keys($deleted));

@@ -275,13 +275,15 @@ function ws_wtable_list_bar($list, array $scopes, $deleted, $empty = false)
 
 /**
  * The columns of the list, as pg_list_table_printed() takes them. The name
- * leads (it opens the table); the row's buttons do not sort.
+ * leads (it opens the table); the row's buttons do not sort. Canvases are
+ * the Workspace's, so with it switched off the list has no Canvases column.
  *
+ * @param bool $with_canvases ws_enabled()
  * @return array key => spec
  */
-function ws_wtable_list_columns()
+function ws_wtable_list_columns($with_canvases = true)
 {
-    return array(
+    $columns = array(
         'name'    => array('heading' => lang('Name'), 'kind' => 'link'),
         'rows'    => array('heading' => lang('Rows'), 'kind' => 'number'),
         'columns' => array('heading' => lang('Columns'), 'kind' => 'number'),
@@ -290,6 +292,12 @@ function ws_wtable_list_columns()
         'updated' => array('heading' => lang('Updated'), 'kind' => 'date'),
         'actions' => array('heading' => lang('Action'), 'kind' => 'actions'),
     );
+
+    if (!$with_canvases) {
+        unset($columns['canvases']);
+    }
+
+    return $columns;
 }
 
 /**

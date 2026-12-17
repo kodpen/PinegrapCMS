@@ -133,3 +133,51 @@ function test_data_tables_api_scopes()
 
 	pg_assert_true(strpos($flows, "lang('Automation flows and data tables')") !== false, 'the flows row names the tables');
 }
+
+// With the Workspace off a call refuses what lives in a channel and what
+// needs the Workspace, as the Data screen does: a table's card, its move into
+// or out of a channel, a draft flow of task boxes, a channel's new table, a
+// share with a channel and an import from a note. Every call passes while
+// it is on.
+function test_data_tables_api_switch_allows()
+{
+	foreach (array('workspace.tables.card', 'workspace.tables.home', 'workspace.tables.flow') as $route) {
+		pg_assert_false(ws_wtable_api_switch_allows($route, array(), false), $route . ' is refused off');
+		pg_assert_true(ws_wtable_api_switch_allows($route, array(), true), $route . ' passes on');
+	}
+
+	pg_assert_true(ws_wtable_api_switch_allows('workspace.tables.create', array('name' => 'Leads'), false), 'a table of one\'s own');
+	pg_assert_true(ws_wtable_api_switch_allows('workspace.tables.create', array('name' => 'Leads', 'channel_id' => 0), false), 'channel_id 0 is one\'s own');
+	pg_assert_false(ws_wtable_api_switch_allows('workspace.tables.create', array('channel_id' => 4), false), 'a channel\'s table');
+	pg_assert_false(ws_wtable_api_switch_allows('workspace.tables.create', array('card' => true), false), 'a card posted');
+	pg_assert_true(ws_wtable_api_switch_allows('workspace.tables.create', array('channel_id' => 4, 'card' => true), true), 'both while on');
+
+	pg_assert_true(ws_wtable_api_switch_allows('workspace.tables.import', array('file_id' => 3), false), 'a file');
+	pg_assert_false(ws_wtable_api_switch_allows('workspace.tables.import', array('note_id' => 3), false), 'a note');
+
+	pg_assert_true(ws_wtable_api_switch_allows('workspace.table_shares.set', array('target_type' => 'user', 'target_id' => 5), false), 'a colleague');
+	pg_assert_false(ws_wtable_api_switch_allows('workspace.table_shares.set', array('target_type' => 'channel', 'target_id' => 5), false), 'a channel');
+	pg_assert_true(ws_wtable_api_switch_allows('workspace.table_shares.delete', array(), false), 'a share taken back');
+
+	foreach (ws_data_alone_api_routes() as $route) {
+		if (!in_array($route['id'], array('workspace.tables.card', 'workspace.tables.home', 'workspace.tables.flow'), true)) {
+			pg_assert_true(ws_wtable_api_switch_allows($route['id'], array(), false), $route['id'] . ' passes off without channel fields');
+		}
+	}
+
+	pg_assert_false(ws_wtable_api_switch_allows('workspace.tables.card', 'x', false), 'a request that is no list');
+}
+
+// Each handler that can reach a channel or the Workspace asks the switch.
+function test_data_tables_api_handlers_ask_the_switch()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_wtables.php');
+
+	foreach (array('ws_api_wtables_create' => 'workspace.tables.create', 'ws_api_wtables_card' => 'workspace.tables.card', 'ws_api_wtables_import' => 'workspace.tables.import',
+		'ws_api_wtables_home' => 'workspace.tables.home', 'ws_api_wtable_flow' => 'workspace.tables.flow', 'ws_api_wtable_shares_set' => 'workspace.table_shares.set') as $handler => $route) {
+		$start = strpos($source, 'function ' . $handler . '(');
+		pg_assert_true($start !== false, $handler . ' is there');
+		$body = substr($source, (int) $start, (int) strpos($source, "\n}\n", (int) $start) - (int) $start);
+		pg_assert_contains("ws_api_wtable_workspace_check('" . $route . "', \$params);", $body, $handler . ' asks the switch');
+	}
+}

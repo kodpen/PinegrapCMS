@@ -204,3 +204,41 @@ function ws_wtable_workspace_problems($workspace_on, $home, $channel_shares)
 
     return $problems;
 }
+
+/**
+ * Whether the Workspace's switch lets one Data API call through, as
+ * ws_wtable_action_switch_allows() does for the Data screen: every call
+ * while it is on; with it off none that lives in a channel or needs the
+ * Workspace: a table's card (workspace.tables.card), its move into or out of
+ * a channel (workspace.tables.home), a draft flow of task boxes
+ * (workspace.tables.flow), a new table in a channel or with its card, a
+ * share with a channel, an import from a note. Pure.
+ *
+ * @param string $route_id     the route's id (api_schema())
+ * @param array  $params       the call's fields
+ * @param bool   $workspace_on ws_enabled()
+ * @return bool
+ */
+function ws_wtable_api_switch_allows($route_id, $params, $workspace_on)
+{
+    if ($workspace_on) {
+        return true;
+    }
+
+    $params = is_array($params) ? $params : array();
+
+    switch ((string) $route_id) {
+        case 'workspace.tables.card':
+        case 'workspace.tables.home':
+        case 'workspace.tables.flow':
+            return false;
+        case 'workspace.tables.create':
+            return ((int) ($params['channel_id'] ?? 0) <= 0) && empty($params['card']);
+        case 'workspace.tables.import':
+            return (int) ($params['note_id'] ?? 0) <= 0;
+        case 'workspace.table_shares.set':
+            return (string) ($params['target_type'] ?? '') !== 'channel';
+    }
+
+    return true;
+}

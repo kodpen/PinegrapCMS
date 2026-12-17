@@ -64,11 +64,20 @@ function pg_notification_targets_available()
 
 // The kinds of Workspace inbox line a flow writes: a run of one's flow
 // ended or failed (flow_finished), a Let people know box told one
-// (scheduled_notice). With the Workspace switched off the bell shows these
-// lines alone. Pure.
+// (scheduled_notice), a flow was shared with one (flow_shared; the Flows
+// screen opens with the Workspace off). With the Workspace switched off the
+// bell shows these lines while flows run. Pure.
 function pg_notification_flow_kinds()
 {
-	return array('flow_finished', 'scheduled_notice');
+	return array('flow_finished', 'scheduled_notice', 'flow_shared');
+}
+
+// The kinds of Workspace inbox line Data writes: a table was shared with one
+// (wtable_shared). Data answers with the Workspace off (pg_data_enabled()),
+// so the bell shows them then too. Pure.
+function pg_notification_data_kinds()
+{
+	return array('wtable_shared');
 }
 
 // The kinds of Workspace inbox line incoming e-mail writes: a conversation
@@ -87,22 +96,26 @@ function pg_notification_mail_kinds()
 }
 
 // The kinds of Workspace inbox line the bell shows with the Workspace off:
-// a flow's while flows run, mail's while mail is on. Pure.
+// a flow's while flows run, mail's while mail is on, Data's while Data is
+// on. Pure.
 //
 // @param bool $flows_on pg_flows_enabled()
 // @param bool $mail_on  ws_mail_on()
+// @param bool $data_on  pg_data_enabled()
 // @return string[]
-function pg_notification_off_kinds($flows_on, $mail_on)
+function pg_notification_off_kinds($flows_on, $mail_on, $data_on = false)
 {
-	return array_merge($flows_on ? pg_notification_flow_kinds() : array(), $mail_on ? pg_notification_mail_kinds() : array());
+	return array_merge($flows_on ? pg_notification_flow_kinds() : array(), $mail_on ? pg_notification_mail_kinds() : array(),
+		$data_on ? pg_notification_data_kinds() : array());
 }
 
-// Does the bell show any Workspace line with the Workspace off: flows run or
-// mail is on?
+// Does the bell show any Workspace line with the Workspace off: flows run,
+// mail is on or Data is on?
 function pg_notification_off_lines_on()
 {
 	return (function_exists('pg_flows_enabled') && pg_flows_enabled())
-		|| (function_exists('ws_mail_on') && ws_mail_on());
+		|| (function_exists('ws_mail_on') && ws_mail_on())
+		|| (function_exists('pg_data_enabled') && pg_data_enabled());
 }
 
 // Is this Workspace inbox line one a flow or incoming e-mail wrote, for the
@@ -119,7 +132,8 @@ function pg_notification_off_line($user_id, $inbox_id)
 		return false;
 	}
 
-	$kinds = pg_notification_off_kinds(function_exists('pg_flows_enabled') && pg_flows_enabled(), function_exists('ws_mail_on') && ws_mail_on());
+	$kinds = pg_notification_off_kinds(function_exists('pg_flows_enabled') && pg_flows_enabled(), function_exists('ws_mail_on') && ws_mail_on(),
+		function_exists('pg_data_enabled') && pg_data_enabled());
 
 	if (empty($kinds)) {
 		return false;

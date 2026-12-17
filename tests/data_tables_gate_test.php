@@ -100,3 +100,22 @@ function test_data_tables_gate_recurring_job_bin_purge()
 {
 	pg_assert_contains("if ((ws_enabled() || pg_data_enabled()) && function_exists('ws_wtable_bin_purge')) {", data_tables_gate_test_file('workspace_recurring_job.php'), 'the bin purge');
 }
+
+// The bell keeps a table shared with one while the Workspace is off: Data
+// answers without it, so the line Data writes (wtable_shared) is one of the
+// kinds the ladder lets through, beside a flow's and mail's; a flow shared
+// with one, whose screen also opens without it, likewise.
+function test_data_tables_gate_bell_kinds()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+	pg_assert_same(array('wtable_shared'), pg_notification_data_kinds(), 'a table shared with one');
+	pg_assert_same(array('wtable_shared'), pg_notification_off_kinds(false, false, true), 'Data alone');
+	pg_assert_same(array(), pg_notification_off_kinds(false, false, false), 'nothing on');
+	pg_assert_same(array_merge(pg_notification_flow_kinds(), pg_notification_mail_kinds(), pg_notification_data_kinds()), pg_notification_off_kinds(true, true, true), 'all three');
+	pg_assert_true(in_array('flow_shared', pg_notification_flow_kinds(), true), 'a flow shared with one');
+
+	$ladder = data_tables_gate_test_php('includes/notifications.php', 'pg_notification_off_line');
+	pg_assert_contains("function_exists('pg_data_enabled') && pg_data_enabled()", $ladder, 'the ladder asks Data\'s gate');
+	pg_assert_contains("function_exists('pg_data_enabled') && pg_data_enabled()", data_tables_gate_test_php('includes/notifications.php', 'pg_notification_off_lines_on'), 'described and read with Data on');
+}
