@@ -1465,6 +1465,36 @@ function pg_data_rows_captcha_passes($given)
 }
 
 /**
+ * Whether a site write is checked and written under the table's lock
+ * (ws_wtable_key_lock()): every write to a table with a key, so two cannot
+ * both find a key free, and an add to a table whose rules hold a limit,
+ * so the rows counted are the rows there. Pure.
+ *
+ * @param string $do     add, update or delete
+ * @param array  $limits pg_data_site_rules_read()['limits']
+ * @param bool   $keyed  the table has a key column
+ * @return bool
+ */
+function pg_data_rows_write_locked($do, $limits, $keyed)
+{
+    if ($keyed) {
+        return true;
+    }
+
+    if ($do !== 'add') {
+        return false;
+    }
+
+    foreach (array('rows', 'rows_per_member', 'adds_per_day') as $key) {
+        if (is_array($limits) && isset($limits[$key]) && is_int($limits[$key]) && ($limits[$key] > 0)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * How many rows count toward a new row's limits: the table's, and the
  * member's, all and in the last day (with those in the bin, so deleting a
  * row frees no add of the day). Only the counts a limit asks for are read.
@@ -1478,7 +1508,10 @@ function pg_data_rows_captcha_passes($given)
 function pg_data_rows_counts($table, $limits, $user_id, $now)
 {
     $table_id = (int) $table['id'];
-    $counts = array('rows' => (int) ($table['row_count'] ?? 0), 'member_rows' => 0, 'member_day' => 0);
+    // Read again: the table row read before the lock may be behind an add
+    // that landed meanwhile.
+    $stored = db_value("SELECT row_count FROM ws_wtables WHERE id = '" . $table_id . "'");
+    $counts = array('rows' => is_numeric($stored) ? (int) $stored : (int) ($table['row_count'] ?? 0), 'member_rows' => 0, 'member_day' => 0);
 
     if ($user_id <= 0) {
         return $counts;
@@ -1576,9 +1609,10 @@ function pg_data_rows_write($do, $request, $table, $user_id, $people, $rules, $c
         $cells = $given['cells'] + pg_data_rows_fixed_cells($rules, $columns, $issued, $now);
     }
 
-    // Checked and written under the table's key lock when it has a key, as
-    // the team's writes are.
-    $taken = (ws_wtable_key_column($columns) !== null) ? ws_wtable_key_lock($table_id) : false;
+    // Checked and written under the table's lock when it has a key, as the
+    // team's writes are, and for an add the rules limit, so that two adds at
+    // once cannot both be counted under the same limit.
+    $taken = pg_data_rows_write_locked($do, $rules['limits'], ws_wtable_key_column($columns) !== null) ? ws_wtable_key_lock($table_id) : false;
 
     try {
         if ($do === 'add') {
