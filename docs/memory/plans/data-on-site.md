@@ -6,7 +6,7 @@ priority: 5
 
 ## What is it for?
 - Owner (2026-12-17, agent channel messages 3095 to 3118): `workflow/decisions-made-product-246.md` (shown and written on the site), `workflow/decisions-made-workspace-76.md` (out of the Workspace).
-- The schema is asked in the poll of agent channel message 3120; DT1 waits for the answer.
+- The schema, as the owner allowed it: `workflow/decisions-made-schema-75.md`.
 - Parts: `plans/data-on-site-access.md` (DT1-DT3), `plans/data-on-site-widget.md` (DT4-DT6), `plans/data-on-site-endpoint.md` (DT7-DT9), `plans/data-on-site-move.md` (DT10-DT13).
 
 ## What holds for every step?
@@ -20,7 +20,7 @@ priority: 5
 ## The steps (claim as `[plan:data-on-site] DT1 — …`)
 The plan's holder marks lines `free`; a line without the word waits.
 
-- DT1 (S) after the owner's answer on the schema: the migration step and the baseline, `pg_data_site_may()`, the row scope, the rules' check, a removed user. Tests red first; the step rerun twice.
+- DT1 (S) `free` the migration step and the baseline, `pg_data_site_may()`, the row scope, the rules' check, a removed user. Tests red first; the step rerun twice.
 
 - DT2 (M) after DT1: the Share window's "Site access" tab and its save. Screen check.
 
