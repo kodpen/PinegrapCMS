@@ -751,9 +751,32 @@ function pg_contact_delete_refusal_text(array $refusal)
     return lang(array('string' => 'This contact is linked to the ERP account "{var:1}" and is not deleted.', 'vars' => $refusal['holder']));
 }
 
+/**
+ * The contacts a merge may pair: those with an e-mail address. A merge
+ * pairs copies by address, so contacts without one are no copies of each
+ * other; fed them, it merged every contact without an address into one.
+ * Pure.
+ *
+ * @param array $contacts contact rows with email_address
+ * @return array the rows with an address, re-indexed
+ */
+function pg_contact_merge_addressed(array $contacts)
+{
+    $kept = array();
+
+    foreach ($contacts as $contact) {
+        if (trim((string) ($contact['email_address'] ?? '')) !== '') {
+            $kept[] = $contact;
+        }
+    }
+
+    return $kept;
+}
+
 function merge_contacts($contacts, &$refused = 0)
 {
     $refused = 0;
+    $contacts = pg_contact_merge_addressed($contacts);
     $child_contacts = array();
     $organized_contacts = array();
     /*** Start contacts array organization: ***/

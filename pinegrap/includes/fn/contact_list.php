@@ -314,6 +314,35 @@ function pg_contact_list_posted_group_ids($value)
 }
 
 /**
+ * The group ids of an Organize Selected add that still name a group: a
+ * dialog left open while a group was deleted wrote rows for a group id
+ * nobody has, and the contact then showed in no group yet dropped out of
+ * [None]. Pure.
+ *
+ * @param array $ids      the group ids to add to (whole numbers)
+ * @param array $existing the ids of every contact group
+ * @return array the ids kept, in their order, as whole numbers
+ */
+function pg_contact_list_existing_group_ids(array $ids, array $existing)
+{
+    $known = array();
+
+    foreach ($existing as $id) {
+        $known[(int) $id] = true;
+    }
+
+    $kept = array();
+
+    foreach ($ids as $id) {
+        if (isset($known[(int) $id])) {
+            $kept[] = (int) $id;
+        }
+    }
+
+    return $kept;
+}
+
+/**
  * The list's group choices kept to the ones the screen offers: the picked
  * group must be [All], [None] (above the user role) or a group the user may
  * edit, else it falls back to [All]; the advanced filters' checked groups

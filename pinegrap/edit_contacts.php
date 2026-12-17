@@ -54,7 +54,8 @@ if ($contact_ids) {
             // nor taken from here.
             $add_split = pg_audience_hand_ids($add_to_contact_groups, pg_audience_dynamic_group_ids());
             $remove_split = pg_audience_hand_ids($remove_from_contact_groups, pg_audience_dynamic_group_ids());
-            $add_to_contact_groups = $add_split['hand'];
+            // A group deleted while the dialog was open gets no rows.
+            $add_to_contact_groups = pg_contact_list_existing_group_ids($add_split['hand'], db_values("SELECT id FROM contact_groups"));
             $remove_from_contact_groups = $remove_split['hand'];
             $refused_by_rule = $add_split['rule'] || $remove_split['rule'];
 
