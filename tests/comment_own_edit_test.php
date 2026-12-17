@@ -245,3 +245,10 @@ function test_comment_own_the_widget_asks_the_rule_for_each_row()
 	pg_assert_contains("\$read_options['edited'] = true;", $source, 'who changed it last is read');
 	pg_assert_contains("&& !\$as['sample']", $source, 'never the sample account of a Preview');
 }
+
+function test_comment_own_a_deleted_account_leaves_no_writer_on_its_comments()
+{
+	// A later account given the same id (MySQL 5.7 hands the highest id out
+	// again after a restart) must not become the writer of these comments.
+	pg_assert_contains('UPDATE comments SET created_user_id = 0 WHERE created_user_id = ?', pg_test_function_source('pg_user_delete'), 'the account goes from its comments');
+}
