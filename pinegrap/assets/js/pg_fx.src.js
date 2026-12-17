@@ -330,8 +330,14 @@
         return Math.min(n, Math.floor(p * n) + 1);
     }
 
+    // Whether the effect moves the node with a transform, which a browser
+    // does not apply to an inline box (a text link, an icon, a span).
+    function moves(effect) {
+        return /^(slide-(up|down|left|right)|scale|zoom-out|rotate-in|parallax|scroll-zoom|scroll-rise)$/.test(effect);
+    }
+
     window.pgFx = {
-        read: read, shift: shift, rest: rest, transition: transition, parallax: parallax,
+        moves: moves, read: read, shift: shift, rest: rest, transition: transition, parallax: parallax,
         progress: progress, scrollState: scrollState, riseFrom: riseFrom, number: number, countText: countText,
         chapterAt: chapterAt, chapterColours: chapterColours, sceneStep: sceneStep
     };
@@ -423,6 +429,22 @@
         setTimeout(function () {
             if (b.puts === puts) t.style.transition = b.transition;
         }, ms + 50);
+    }
+
+    // An inline box (not a picture or another replaced element) is drawn
+    // inline-block, so the transform of its effect applies, while it can
+    // move; unboxed() gives it its own display back once nothing moves.
+    function boxed(t) {
+        if (!window.getComputedStyle || /^(img|svg|video|canvas|iframe|embed|object)$/i.test(String(t.tagName || ''))) return;
+        if (window.getComputedStyle(t).display !== 'inline') return;
+        var b = base(t);
+        if (b.display === undefined) b.display = t.style.display || '';
+        t.style.display = 'inline-block';
+    }
+
+    function unboxed(t) {
+        var b = t.pgFxBase;
+        if (b && b.display !== undefined) t.style.display = b.display;
     }
 
     function restore(t) {
@@ -829,6 +851,7 @@
             el.classList.add('pg-fx-armed');
             return;
         }
+        if (moves(o.effect)) rec.targets.forEach(boxed);
         if (o.effect === 'parallax' || o.scroll) {
             floating.push(rec);
             floatSoon();
@@ -930,7 +953,7 @@
             rec.y = 0;
             rec.last = null;
             finish(rec);
-            if (rec.o.effect !== 'sticky') rec.targets.forEach(restore);
+            if (rec.o.effect !== 'sticky') rec.targets.forEach(function (t) { restore(t); unboxed(t); });
         });
     }
 
@@ -957,6 +980,7 @@
         if (!rec || !rec.o.trigger) return false;
         var o = rec.o, ts = o.entrance ? rec.targets : [el];
         var still = rest(o);
+        if (moves(o.effect)) ts.forEach(boxed);
         var go = function (s, wait) {
             ts.forEach(function (t, i) {
                 put(t, s);
@@ -971,7 +995,12 @@
         rec.replay = setTimeout(function () {
             if (!o.entrance) go(still, 0);
             rec.replay = setTimeout(function () {
-                ts.forEach(function (t) { t.style.removeProperty('transition'); restore(t); });
+                ts.forEach(function (t) {
+                    t.style.removeProperty('transition');
+                    restore(t);
+                    // Played where nothing else moves (the paused canvas).
+                    if (reduced()) unboxed(t);
+                });
             }, o.entrance ? 50 : o.duration + 50);
         }, total + (o.entrance ? 0 : 300));
         return true;
