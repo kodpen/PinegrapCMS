@@ -4,14 +4,14 @@ description: The directory's MCP connector submission: the URL pattern for per-c
 ---
 
 ## Can a site's server be listed without breaking the policy?
-- By the pages, yes: a server whose URL differs per customer is one listing with a URL pattern, an anchored regular expression; each person enters their own URL and Claude takes it only when it matches (`claude.com/docs/connectors/building/authentication`, "Servers with per-customer URLs").
+- By the pages, yes; the form itself says no for a customer's own domain (next section). The pages: a server whose URL differs per customer is one listing with a URL pattern, an anchored regular expression; each person enters their own URL and Claude takes it only when it matches (`claude.com/docs/connectors/building/authentication`, "Servers with per-customer URLs").
 - "You can choose any option under Users connect to different URLs … in a new submission. A listing that uses one can be published only once it has the Verified label, and its review takes longer." Verified is not applied for: Anthropic escalates a listing to it.
 - The checklist says "The MCP server domain should match your service". A site's API is Pinegrap's own code on the customer's domain.
 
-## Is "URL pattern" offered to Kodpen? (form seen 2026-12-11)
-- It can be chosen and filled in, under a note. Once chosen the form says (read in the Turkish interface): every listing may submit several URLs or a URL pattern, but for technical reasons these connection modes are at present supported for partner servers only, and submitting one makes review and approval take longer.
-- So the form takes a pattern from Kodpen and does not say what becomes of it for a server that is no partner's. The pages' example is still the vendor's own subdomain; none says whether a pattern may take any customer domain.
-- Owner (2026-12-17): the form is submitted with the pattern under that note, without waiting for an answer by mail (`workflow/decisions-made-product-247.md`).
+## Is "URL pattern" offered to Kodpen? (form seen 2026-12-11, filled in 2026-12-17)
+- It can be chosen, under a note (read in the Turkish interface): several URLs or a URL pattern are at present supported for partner servers only, and submitting one makes review take longer.
+- A pattern that takes any domain is refused on Next (2026-12-17, `^https://[a-z0-9.-]+/mcp\.php$`): only the subdomain may vary, and the host name must end with the submitter's own domain with no variable part, as in `^https://[a-z0-9-]+\.mcp\.example\.com/mcp$`. The refusal does not name partners.
+- So a site on a customer's own domain cannot be listed with a pattern. Owner (2026-12-17): the form is left and Anthropic is asked (`workflow/decisions-made-product-248.md`).
 - The form's fields: `claude-connector-form-source.md` and `claude-connector-form-steps.md`. The answers proposed to the owner: `claude-connector-form-answers.md`; what is open: `claude-connector-form-open.md`.
 
 ## What do reviewers reject? (`/connectors/building/review-criteria`)

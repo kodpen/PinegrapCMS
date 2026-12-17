@@ -13,7 +13,8 @@ description: The connector form of Claude's directory, opening it and its first 
 ## What does Source ask?
 - The server: "Add custom connector", or one of the custom connectors the account already has. The tool list is taken from it; without one nothing can be submitted.
 - URL configuration, four options: "Everyone uses the same URL" (the default), "Multiple URLs", "URL pattern", "Customer-specific URL".
-- "URL pattern" opens two fields: the regular expression (200 characters at most) and "Test URL", a real URL that matches it, used in review to verify the server. Its note: `claude-connector-form.md`.
+- "URL pattern" opens two fields: the regular expression (200 characters at most) and "Test URL", a real URL that matches it, used in review to verify the server. Its note, and the rule that the host ends with the submitter's own domain: `claude-connector-form.md`.
+- With a server chosen the step shows its tools and resources (375 and 3 on 2026-12-17) and what it detected: sign-in required, OAuth with a client ID metadata document, the three probes answered 401, 200, 200.
 - "Customer-specific URL" opens a URL template with `${user_config.key}` for the part each customer fills in, and for that part a title, an example value, a description and the allowed characters ("Lowercase": lowercase letters, digits and hyphens, 63 at most; "Mixed case"; "Custom"). Its note: at present for partner servers only, and a longer review.
 - Authentication requirement: "Always required" (default), "Required when the server asks", "None". OAuth client: "Dynamic client registration" (default), "Client ID metadata document", "Anthropic-held client credentials", "Installing organizations provide their own OAuth clients". Extra request headers and a static header can be added.
 
