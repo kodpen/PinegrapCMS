@@ -23,6 +23,7 @@ description: A mail's HTML in the E-mails reading pane (WM12, PR #8861): the gua
 
 ## How does the height reach the pane?
 - `screen()` in `workspace_mail.js` takes `{pg: 'guarded-frame', height}` only from this site's origin and from the window of one of the pane's `.ws-mail-frame`s; `frameHeight()` keeps it to whole pixels, 0 to 100000. A frame starts 12rem high.
+- A mail sized by its own window (100vh) stops growing the frame after two steps and scrolls in it (`platform/guarded-frame-hunt.md`).
 
 ## What changes in the list?
 - With the pane open (`.ws-mail-reading`) a row's last line hides all but its Not sent and Waiting to be sent badges, and the columns are 1fr / 2fr (were 2fr / 3fr). Below 768 px the pane still takes the list's place.
