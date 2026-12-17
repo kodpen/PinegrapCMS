@@ -12,7 +12,7 @@ description: A talk line's bar and menu (reaction, Reply, Copy, Edit), the reply
 
 ## How are reactions and Copy done?
 - A reaction is the Workspace's `ws_react` (classed `message` for a talk); it asks nobody. The line comes back with its `reactions` (`ws_reactions_map()` groups) and is drawn as chips (`.pg-assistant-react`, `.is-mine`), who in the tooltip.
-- Copy writes the line's words as plain text (a block a line) to the clipboard and says "Copied." to a screen reader.
+- Copy writes the line's words as plain text (a block a line) to the clipboard and says "Copied." to a screen reader; a line of a file alone copies the file's name (before #15901 it wrote an empty text over the clipboard).
 
 ## How is a reply sent and drawn?
 - Reply puts "Replying to {name}: {first words}" over the field (`.pg-assistant-reply`, close button, Escape); the next line sends `parent_id` with `assistant_talk_send` (and `assistant_talk_attach` for a file of this device; a copy from the file manager goes without it). "Go on" never replies.
