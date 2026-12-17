@@ -67,7 +67,7 @@ function test_erp_stock_count_save_checks_before_writing()
 	$start = strpos($source, 'function erp_stock_count_save(');
 	$body = substr($source, $start, strpos($source, "\n}", $start) - $start);
 
-	pg_assert_true(strpos($body, 'db(') > strpos($body, 'erp_stock_count_value_refusal('), 'no write before the checks');
+	pg_assert_true(strpos($body, 'erp_query(') > strpos($body, 'erp_stock_count_value_refusal('), 'no write before the checks');
 	pg_assert_contains('erp_stock_count_line_label($product_id)', $body, 'the refusal names the product');
 
 	$start = strpos($source, 'function erp_stock_count_add(');

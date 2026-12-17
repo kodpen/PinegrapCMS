@@ -646,10 +646,11 @@ function erp_api_stock_counts_apply($params)
 {
     $count = erp_api_stock_count_for_write((int) $params['id']);
 
-    // A line whose product stopped tracking stock is not applied, so it is
-    // no change (erp_stock_count_line_skip()); the others change by
-    // erp_stock_count_target().
-    $lines = db_item("SELECT COUNT(*) AS line_count, SUM(p.inventory = '1' AND " . (erp_stock_count_scan_stock_ready()
+    // A line whose product stopped tracking stock or became a bundle is not
+    // applied, so it is no change (erp_stock_count_line_skip()); the others
+    // change by erp_stock_count_target().
+    $lines = db_item("SELECT COUNT(*) AS line_count, SUM(p.inventory = '1' AND "
+        . (pg_bundles_ready() ? "p.bundle <> '1' AND " : "") . (erp_stock_count_scan_stock_ready()
             ? "GREATEST(0, IF(i.scan_stock IS NULL, i.counted, CAST(i.counted AS SIGNED) + CAST(p.inventory_quantity AS SIGNED) - i.scan_stock)) <> p.inventory_quantity"
             : "i.counted <> p.inventory_quantity") . ") AS changes
         FROM erp_stock_count_items i

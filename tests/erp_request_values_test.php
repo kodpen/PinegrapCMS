@@ -167,7 +167,7 @@ function erp_request_values_single_value_calls($source)
 // handed over.
 function test_erp_request_values_post_fields_dropped_before_first_read()
 {
-	$lists = array('token', 'lines', 'choice', 'invoice_ids', 'map', 'categories', 'allocate', 'counted', 'quantities');
+	$lists = array('token', 'lines', 'choice', 'invoice_ids', 'map', 'categories', 'allocate', 'counted', 'counted_shown', 'quantities');
 	$files = array_merge(glob(PG_FUNCTIONS_DIR . '/erp_*.php'), glob(PG_FUNCTIONS_DIR . '/get_erp_*.php'), glob(PG_FUNCTIONS_DIR . '/add_erp_*.php'), glob(PG_FUNCTIONS_DIR . '/edit_erp_*.php'));
 	$checked = 0;
 
@@ -389,9 +389,10 @@ function test_erp_request_values_posted_list_entries_checked()
 	// The counted figures go to the count's own save, which skips an entry
 	// that is not one figure rather than reading it as "Array".
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/stock_counts.php');
-	$start = strpos($source, 'function erp_stock_count_save(');
+	$start = strpos($source, 'function erp_stock_count_changed_values(');
 	$body = substr($source, $start, strpos($source, "\n}", $start) - $start);
 	pg_assert_true(strpos($body, 'if (!is_scalar($text))') !== false, 'stock count save checks each entry');
+	pg_assert_true(strpos($body, 'is_scalar($shown[$product_id])') !== false, 'stock count save checks each shown figure');
 }
 
 // The e-document card of the commerce settings: the provider and each box are

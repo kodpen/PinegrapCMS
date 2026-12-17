@@ -45,6 +45,11 @@ if ($_POST) {
 
     $action = (string) ($_POST['erp_action'] ?? 'scan');
 
+    // The figure each box showed when the screen was drawn: only the boxes
+    // the operator changed are saved, so reads scanned on this count since
+    // the screen was opened are not set back.
+    $counted_shown = is_array($_POST['counted_shown'] ?? null) ? $_POST['counted_shown'] : array();
+
     if ($action === 'scan') {
         $quantity = erp_stock_count_scan_quantity((string) ($_POST['quantity'] ?? ''));
 
@@ -65,7 +70,7 @@ if ($_POST) {
     }
 
     if ($action === 'save') {
-        $saved = erp_stock_count_save($count_id, (array) ($_POST['counted'] ?? array()));
+        $saved = erp_stock_count_save($count_id, (array) ($_POST['counted'] ?? array()), $counted_shown);
 
         if (!$saved['success']) {
             $liveform->mark_error('_error', h($saved['error']));
@@ -80,7 +85,7 @@ if ($_POST) {
         // What is typed in the boxes counts as saved: the operator applies
         // what the screen shows.
         if (isset($_POST['counted'])) {
-            $saved = erp_stock_count_save($count_id, (array) $_POST['counted']);
+            $saved = erp_stock_count_save($count_id, (array) $_POST['counted'], $counted_shown);
 
             if (!$saved['success']) {
                 $liveform->mark_error('_error', h($saved['error']));
@@ -156,6 +161,7 @@ foreach ($items as $item) {
             <td class="text-end" data-sort="' . $system . '">' . h(erp_quantity_text($system)) . (($skip !== '') ? '<div class="pg-text-2 fg-warning">' . h(erp_stock_count_line_skip_text($skip)) . '</div>' : '') . (($note !== '') ? '<div class="pg-text-2 fg-secondary">' . h($note) . '</div>' : '') . '</td>
             <td style="width:6rem" data-sort="' . (int) $item['counted'] . '">' . ($open
                 ? '<input type="text" class="form-control form-control-sm text-end" name="counted[' . (int) $item['product_id'] . ']" value="' . (int) $item['counted'] . '" inputmode="numeric" maxlength="7" aria-label="' . h(lang('Counted')) . '" />'
+                    . '<input type="hidden" name="counted_shown[' . (int) $item['product_id'] . ']" value="' . (int) $item['counted'] . '" />'
                 : '<span class="d-block text-end">' . h(erp_quantity_text((int) $item['counted'])) . '</span>') . '</td>
             <td class="text-end fw-semibold ' . (($diff < 0) ? 'fg-danger' : (($diff > 0) ? 'fg-success' : 'fg-secondary')) . '" data-sort="' . $diff . '">' . (($skip !== '') ? '&ndash;' : (($diff > 0) ? '+' : '') . h(erp_quantity_text($diff))) . '</td>
         </tr>';
