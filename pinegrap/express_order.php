@@ -1975,6 +1975,16 @@ if (ECOMMERCE_SHIPPING) {
         // If the recipient is complete, then update shipping cost for recipient
         if ($complete) {
             update_shipping_cost_for_ship_to($recipient['id']);
+
+            // A live rate that cannot be had now marks the recipient
+            // incomplete and leaves its cost as it was (0 for a new one).
+            // submit_order() checks the recipients' state only on a payment's
+            // return, so the page stops here with an error on the method.
+            if ((string) db_value("SELECT complete FROM ship_tos WHERE id = '" . e($recipient['id']) . "'") === '0') {
+                $liveform->mark_error(
+                    $prefix . 'method',
+                    lang('Sorry, we could not find a shipping method for this recipient because we could not get the real-time rate. Please check that the address is correct.  If it is already correct, then you might try again in a few minutes.') . $output_message_ship_to_name);
+            }
         }
 
         // If user is logged in and not ghosting, then update address book. Every

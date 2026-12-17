@@ -43,3 +43,19 @@ function test_shipping_recipient_without_cart_lines_is_charged_nothing()
 	pg_assert_contains('pg_order_item_active_sql()', substr($body, $count, 400), 'a saved line is not counted');
 	pg_assert_contains("=== '0'", substr($body, $count, 600), 'only a count of 0 empties the cost');
 }
+
+// The express order prices a picked method at submit; a live rate that
+// cannot be had then marks the recipient incomplete. The page stops there
+// with an error on the method, instead of placing the order at the cost the
+// recipient held before (0 for a new one), as submit_order() only checks
+// the recipients' state on a payment's return.
+function test_express_order_stops_when_the_rate_marks_the_recipient_incomplete()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/express_order.php');
+	$call = strpos($src, "update_shipping_cost_for_ship_to(\$recipient['id']);");
+	pg_assert_true($call !== false, 'the recipient is priced');
+	$after = substr($src, $call, 900);
+
+	pg_assert_contains("SELECT complete FROM ship_tos", $after, 'the recipient is read again');
+	pg_assert_true(preg_match('/\$liveform->mark_error\(\s*\$prefix \. \'method\'/', $after) === 1, 'the method gets the error');
+}
