@@ -463,3 +463,16 @@ function test_erp_auto_invoice_marketplace_setting_save()
 	$card = erp_auto_invoice_test_source('includes/settings/accounting.php');
 	pg_assert_contains("pg_accounting_settings_switch('erp_auto_invoice_marketplace'", $card);
 }
+
+// A marketplace order is paid to the marketplace, which settles with the store
+// later: its e-Archive states a payment intermediary, as PayPal and the
+// redirect services do. The import leaves orders.payment_method empty, which
+// stated no method at all (Paraşüt then sent "Other", İşbaşı no type).
+function test_erp_auto_invoice_marketplace_order_pays_through_an_intermediary()
+{
+	pg_assert_same('ODEMEARACISI', erp_order_payment_method_code(array('type' => 'marketplace', 'payment_method' => '')));
+	pg_assert_same('ODEMEARACISI', erp_order_payment_method_code(array('type' => 'marketplace', 'payment_method' => 'Offline Payment')));
+	pg_assert_same('DIGER', erp_order_payment_method_code(array('type' => 'online', 'payment_method' => 'Offline Payment', 'erp_on_account' => '1')));
+	pg_assert_same('EFT/HAVALE', erp_order_payment_method_code(array('type' => 'online', 'payment_method' => 'Offline Payment')));
+	pg_assert_same('', erp_order_payment_method_code(array('type' => 'online', 'payment_method' => '')));
+}

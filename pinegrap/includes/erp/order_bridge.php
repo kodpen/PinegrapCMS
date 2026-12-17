@@ -637,7 +637,8 @@ function erp_payment_method_code($order_payment_method)
  * The e-archive payment method of an order. An order the customer put on
  * their account (orders.erp_on_account, 10.60) is stored as an offline
  * payment, but no transfer is made for it: it is a sale on account, which
- * the vocabulary knows only as DIGER.
+ * the vocabulary knows only as DIGER. A marketplace order is paid through
+ * the marketplace, an intermediary (ODEMEARACISI).
  *
  * @param array $order  The orders row
  * @return string  Code, or '' when the method is unknown
@@ -646,6 +647,13 @@ function erp_order_payment_method_code($order)
 {
     if (!empty($order['erp_on_account'])) {
         return 'DIGER';
+    }
+
+    // A marketplace took the buyer's money and settles with the store later:
+    // a payment intermediary. Its import leaves payment_method empty (none
+    // of the store's gateways charged it).
+    if ((string) ($order['type'] ?? '') === 'marketplace') {
+        return 'ODEMEARACISI';
     }
 
     return erp_payment_method_code($order['payment_method'] ?? '');
