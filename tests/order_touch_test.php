@@ -69,7 +69,11 @@ function test_order_touch_restore()
 
 function test_order_touch_api_status_and_notes()
 {
-	order_touch_test_assert_touched(pg_test_function_source('api_orders_update'), 'API status and notes', 1);
+	// The handler writes through api_orders_update_sql(), which guards a
+	// status move with the status the order was read with.
+	pg_assert_true(strpos(pg_test_function_source('api_orders_update'), 'api_orders_update_sql(') !== false, 'API status and notes: written through api_orders_update_sql()');
+	order_touch_test_assert_touched(pg_test_function_source('api_orders_update'), 'API status and notes', 0);
+	order_touch_test_assert_touched(pg_test_function_source('api_orders_update_sql'), 'API status and notes SQL', 1);
 }
 
 function test_order_touch_workspace_status_and_fields()

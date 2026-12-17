@@ -980,9 +980,12 @@ function api_orders_update($params) {
 
 	}
 
-	if (!empty($set)) {
+	// A plain status move lands only while the order still has the status it
+	// was read with (api_orders_update_sql()): a cancellation that came in
+	// between is not written over, as the order list and the Workspace keep it.
+	if (!empty($set) && (api_exec(api_orders_update_sql($id, $set, ($move === 'set') ? $existing['status'] : null)) < 1) && ($move === 'set')) {
 
-		api_exec("UPDATE orders SET " . implode(', ', $set) . ", " . pg_order_touch_sql() . " WHERE id = '" . $id . "' LIMIT 1");
+		api_fail(409, 'order_changed', lang('The order changed in the meantime. Read it again and repeat the change.'), 'status');
 
 	}
 
@@ -1012,6 +1015,19 @@ function api_orders_update($params) {
 
 }
 
+// The UPDATE of POST /orders/{id}: $set the assignments, stamped in the same
+// statement. $from, when given, is the status the order was read with: a
+// status move is written only while the order still has it, so a
+// cancellation, a restore or an export between the read and the write leaves
+// no row changed instead of being written over. Pure but for escape().
+function api_orders_update_sql($id, $set, $from = null) {
+
+	return "UPDATE orders SET " . implode(', ', $set) . ", " . pg_order_touch_sql()
+		. " WHERE id = '" . (int)$id . "'"
+		. (($from === null) ? '' : " AND status = '" . escape((string)$from) . "'")
+		. " LIMIT 1";
+
+}
 
 // Recording that an order went out.
 //
