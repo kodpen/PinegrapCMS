@@ -340,6 +340,11 @@ function test_workspace_agent_queue_expire_redraws()
 	pg_assert_contains('ws_agent_queue_expired_where($now)', $expire);
 	pg_assert_contains('ws_message_touch(', $expire, 'the message is stamped');
 	pg_assert_true(strpos($expire, "status = 'cancelled'") < strpos($expire, 'ws_message_touch('), 'after the cancel');
+
+	// A flow's agent box waiting on the cancelled request goes on at once,
+	// not at its hourly look.
+	$cancel = substr($expire, strpos($expire, "status = 'cancelled'"), strpos($expire, 'ws_agent_queue_stalled_where($now)') - strpos($expire, "status = 'cancelled'"));
+	pg_assert_contains('ws_step_agent_request_closed(', $cancel, 'the unclaimed cancel settles a waiting flow box');
 }
 
 function test_workspace_agent_queue_expire_closes_stalled()

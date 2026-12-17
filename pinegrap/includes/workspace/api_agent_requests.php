@@ -600,6 +600,32 @@ function ws_api_agent_request_kept_stop($row)
     api_fail(409, 'conversation_cleared', ws_agent_request_cleared_reason());
 }
 
+/**
+ * Stops a claim or an answer of a request whose asking message was deleted
+ * (ws_agent_request_message_deleted()): the request is cancelled with that
+ * reason (not on a dry run), so it leaves the list, the agent's eye is taken
+ * off, and nothing is written under the deleted message. 409 closed.
+ *
+ * @param array $agent the raw ws_agents row
+ * @param array $row   ws_ai_requests
+ */
+function ws_api_agent_request_deleted_stop($agent, $row)
+{
+    $message = ((int) ($row['message_id'] ?? 0) > 0) ? ws_message((int) $row['message_id']) : null;
+
+    if (!ws_agent_request_message_deleted($row, $message)) {
+        return;
+    }
+
+    $reason = lang('The message that asked was deleted.');
+
+    if (!api_dry_run_requested() && ws_agent_request_cancel((int) $row['id'], $reason)) {
+        ws_agent_react((int) $agent['app_id'], (int) $row['message_id'], '👀', false);
+    }
+
+    api_fail(409, 'closed', $reason);
+}
+
 function ws_api_agent_requests_list($params)
 {
     $agent = ws_api_agent_caller();
@@ -635,6 +661,7 @@ function ws_api_agent_request_claim($params)
     }
 
     ws_api_agent_request_kept_stop($row);
+    ws_api_agent_request_deleted_stop($agent, $row);
 
     // Taken out of the channel: no eye and no "is working on it" there.
     ws_api_agent_request_reach_stop($agent, $row);
@@ -659,6 +686,11 @@ function ws_api_agent_request_claim($params)
     if (mysqli_affected_rows(db::$con) < 1) {
         api_fail(409, 'already_claimed', lang('Another run is working on this request.'));
     }
+
+    // A request taken again (its message was edited after an earlier
+    // claim, edit_hold.php) still holds that run's note: this run starts
+    // without it, so the line under the message shows no stale note.
+    ws_agent_progress_clear((int) $row['id']);
 
     ws_agent_react((int) $agent['app_id'], (int) $row['message_id'], '👀', true);
 
@@ -825,6 +857,7 @@ function ws_api_agent_request_answer($params)
     }
 
     ws_api_agent_request_kept_stop($row);
+    ws_api_agent_request_deleted_stop($agent, $row);
 
     // Held while the message is edited; edited after the claim, the
     // request waits again for a claim that reads the new words.
@@ -1106,9 +1139,11 @@ function ws_api_agent_request_fail($params)
     }
 
     // A message in an earlier version of the conversation is kept as it
-    // was: the failure is recorded, nothing is written under it.
+    // was, and a deleted one takes no reply: the failure is recorded,
+    // nothing is written under it.
     $kept = function_exists('ws_agent_request_in_past') && ws_agent_request_in_past($row);
-    $place = $kept ? null : ws_api_agent_request_place($viewer, $agent, $row);
+    $gone = ((int) $row['message_id'] > 0) && ws_agent_request_message_deleted($row, ws_message((int) $row['message_id']));
+    $place = ($kept || $gone) ? null : ws_api_agent_request_place($viewer, $agent, $row);
 
     api_dry_run_stop('failed', 'workspace_agent_request', array('id' => (int) $row['id'], 'told_in_channel' => (bool) $place));
 

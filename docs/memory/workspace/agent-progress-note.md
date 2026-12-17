@@ -13,7 +13,7 @@ description: An app agent's progress note on a request it holds: the progress ro
 
 ## Where is it kept?
 - In the request's `ai_state` JSON as `progress` and `progress_at` (`ws_agent_progress_state()`), beside a wake, question, approval or item state, which stay. No column.
-- Cleared when the request closes: the answer and fail routes call `ws_agent_progress_clear()`; the site's own closes (cancel, clear, edit hold's requeue, timeouts) already set `ai_state = NULL`.
+- Cleared when the request closes: the answer and fail routes call `ws_agent_progress_clear()`; the site's own closes (cancel, clear, timeouts) set `ai_state = NULL`. The edit hold's requeue keeps `ai_state` (it holds the wake or item state), so the claim clears the note too: a request taken again showed the last run's note (#15929).
 
 ## Where does it show?
 - `ws_agent_request_state()` adds `note` and `since` (`ws_agent_request_progress_line()`, only while `running` with a claim time): "since HH:MM" is the claim's time in the site's time zone, shown also without a note. `claudeStateLine()` (`workspace.js`) draws them after "@handle is working on it" as `· since HH:MM` and the note (italic, wraps). Claude's, Pinegrap AI's and MCP lines carry neither.

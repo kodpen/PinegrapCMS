@@ -857,6 +857,24 @@ function ws_agent_request_stalled($row, $now)
 }
 
 /**
+ * Whether the message that asked a request was deleted: nothing is left to
+ * claim or answer, and an answer or a reason would stand under a deleted
+ * message. A wake, a task run and a flow job have their own checks. Pure.
+ *
+ * @param array      $row     ws_ai_requests: message_id, task_id, assist_job_id
+ * @param array|null $message the asking message as read now
+ * @return bool
+ */
+function ws_agent_request_message_deleted($row, $message)
+{
+    if (((int) ($row['message_id'] ?? 0) <= 0) || ((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0)) {
+        return false;
+    }
+
+    return is_array($message) && ((int) ($message['deleted_at'] ?? 0) > 0);
+}
+
+/**
  * Cancels the app agents' requests no one claimed within a day, as the
  * other assistants' are: under a message the line says so; a wake has no
  * message and closes silently. Then closes as failed the claimed ones whose
@@ -873,10 +891,19 @@ function ws_agent_queue_expire($now = null)
         db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(lang('The agent did not take it within a day.')) . "'
             WHERE id = '" . (int) $row['id'] . "' AND " . $where);
 
+        if (mysqli_affected_rows(db::$con) < 1) {
+            continue;
+        }
+
         // The open screens redraw the line under the message only when
         // the message is stamped.
-        if ((mysqli_affected_rows(db::$con) > 0) && ((int) $row['message_id'] > 0)) {
+        if ((int) $row['message_id'] > 0) {
             ws_message_touch((int) $row['message_id']);
+        }
+
+        // A flow's agent box waiting on it goes on now, not at its hourly look.
+        if (function_exists('ws_step_agent_request_closed')) {
+            ws_step_agent_request_closed((int) $row['id']);
         }
     }
 
