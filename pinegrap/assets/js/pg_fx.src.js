@@ -12,7 +12,8 @@
  *     from the bottom (reveal, an entrance only). view waits until it scrolls into sight
  *     (IntersectionObserver); data-pg-fx-repeat plays it on every entry.
  *   • hover / click: the node goes to the effect's state while pointed at
- *     or focused, or toggles it on each click (class pg-fx-on).
+ *     or while focus is inside it (back once both have left), or toggles it
+ *     on each click (class pg-fx-on).
  *   • sticky: position sticky (the head style), top at the offset.
  *   • parallax: the node moves against the scroll by speed percent of its
  *     distance from the middle of the window, while in sight.
@@ -55,7 +56,8 @@
  *
  * CSS transitions only. Under prefers-reduced-motion nothing moves (sticky
  * still sticks, a scroll effect shows its own state, a number does not
- * count); turned on while the page is open, every node is put back.
+ * count); turned on while the page is open, every node is put back, and
+ * turned off, a hover or click node first bound under it moves.
  * The node's own opacity, transform and transition are kept and restored.
  *
  * window.pgFxBind(root) binds the nodes under root that are not bound yet
@@ -849,6 +851,7 @@
         }
         if (reduced()) {
             el.classList.add('pg-fx-armed');
+            if (o.trigger === 'hover' || o.trigger === 'click') interact(rec);
             return;
         }
         if (moves(o.effect)) rec.targets.forEach(boxed);
@@ -883,18 +886,50 @@
             }
             return;
         }
-        var on = function () { if (!reduced()) put(el, shift(o), transition(o, o.delay)); };
+        interact(rec);
+    }
+
+    // The listeners of a hover or click node, bound whatever the motion
+    // setting: under reduced motion they do nothing, so a node first bound
+    // then moves once reduced motion is turned off. A hover holds while the
+    // pointer is over the node or focus is inside it, and goes back only
+    // once both have left.
+    function interact(rec) {
+        var el = rec.el, o = rec.o, over = false, inside = false;
+        var on = function () {
+            if (reduced()) return;
+            if (moves(o.effect)) boxed(el);
+            put(el, shift(o), transition(o, o.delay));
+        };
         var off = function () {
+            if (reduced()) return;
             put(el, rest(o), transition(o, 0));
             settle(el, o.duration);
         };
         if (o.trigger === 'hover') {
-            el.addEventListener('mouseenter', on);
-            el.addEventListener('mouseleave', off);
-            el.addEventListener('focusin', on);
-            el.addEventListener('focusout', off);
+            el.addEventListener('mouseenter', function () {
+                var was = over || inside;
+                over = true;
+                if (!was) on();
+            });
+            el.addEventListener('mouseleave', function () {
+                over = false;
+                if (!inside) off();
+            });
+            el.addEventListener('focusin', function () {
+                var was = over || inside;
+                inside = true;
+                if (!was) on();
+            });
+            // Focus moving from one child to another stays inside.
+            el.addEventListener('focusout', function (e) {
+                var to = e && e.relatedTarget;
+                inside = !!(to && el.contains && el.contains(to));
+                if (!inside && !over) off();
+            });
         } else {
             el.addEventListener('click', function () {
+                if (reduced()) return;
                 if (el.classList.toggle('pg-fx-on')) on(); else off();
             });
         }

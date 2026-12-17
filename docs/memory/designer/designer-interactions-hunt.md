@@ -1,6 +1,6 @@
 ---
 name: designer-interactions-hunt
-description: Bug hunt of the designer's Interactions (2026-12-17): an inline link, icon or span with a moving effect stood still on the page, now drawn inline-block; what read clean
+description: Interactions bug hunt (2026-12-17): moving inline boxes drawn inline-block, hover held while pointer or focus stays, reduced motion turned off wakes hover and click; what read clean
 module: designer_fx
 ---
 
@@ -18,11 +18,13 @@ module: designer_fx
 - The code view hands `data-pg-fx*` back to `props._fx`; panel texts go through `_sdT()`.
 - Interactions are effects only: there is no "open modal", "scroll to" or show/hide action with a target id, so no id can dangle after a copy or delete.
 
-## What was left?
-- A hover effect goes back on `mouseleave` while focus is still inside the node, and on `focusout` while the pointer is still over it.
-- Hover and click listeners are not bound on a node first bound under reduced motion; turning reduced motion off while the page is open does not add them.
+## How do hover and focus work together?
+- A hover effect holds while the pointer is over the node or focus is inside it, and goes back only once both have left; focus moving from one child to another stays inside. Before, `mouseleave` sent it back with focus still inside, and `focusout` with the pointer still over it.
+
+## What happens when reduced motion is turned off while the page is open?
+- Hover and click listeners (`interact()`) are bound on every hover or click node, also one first bound under reduced motion; under reduced motion they do nothing (no move, no `pg-fx-on` toggle). Turned off, such a node moves on the next hover or click and is drawn inline-block then if it is an inline box. Before, a node first bound under reduced motion never got its listeners.
 
 ## How is it tested?
-- `test_designer_fx_script_moves_an_inline_box` in `tests/designer_fx_test.php`; checked in Chromium on a static page with the source script.
+- `test_designer_fx_script_moves_an_inline_box` and `test_designer_fx_script_hover_holds_and_wakes` in `tests/designer_fx_test.php`; the inline box was checked in Chromium on a static page with the source script.
 
 Related: docs/memory/designer/designer-interactions-script.md, docs/memory/designer/designer-interactions.md

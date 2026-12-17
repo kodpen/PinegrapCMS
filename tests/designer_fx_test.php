@@ -976,6 +976,60 @@ JS;
 	pg_assert_same('inline-block', $got['playedAfter'], 'a hover node played once keeps moving on hover');
 }
 
+// A hover holds while the pointer is over the node or focus is inside it
+// and goes back once both have left; focus moving between its children
+// stays inside. A hover or click node first bound under reduced motion
+// does nothing until reduced motion is turned off, then moves.
+function test_designer_fx_script_hover_holds_and_wakes()
+{
+	$fake = _test_fx_fake_dom() . <<<'JS'
+window.pgFxEditing = false;
+var card = new El({ 'data-pg-fx': 'slide-up', 'data-pg-fx-trigger': 'hover' });
+var kid = new El({}), kid2 = new El({});
+card.contains = function (e) { return e === kid || e === kid2; };
+nodes.push(card);
+JS;
+	$steps = <<<'JS'
+var out = {};
+var fire = function (el, t, e) { el.listeners[t].forEach(function (f) { f(e || {}); }); };
+var up = function (el) { return el.style.transform.indexOf('translate3d') !== -1; };
+fire(card, 'mouseenter'); fire(card, 'focusin');
+fire(card, 'mouseleave');
+out.focusStays = up(card);
+fire(card, 'focusout', { relatedTarget: kid2 }); fire(card, 'focusin');
+out.childToChild = up(card);
+fire(card, 'mouseenter');
+fire(card, 'focusout', { relatedTarget: null });
+out.pointerStays = up(card);
+fire(card, 'mouseleave');
+out.bothLeft = up(card);
+reducedNow = true;
+var late = new El({ 'data-pg-fx': 'slide-up', 'data-pg-fx-trigger': 'hover' });
+var press = new El({ 'data-pg-fx': 'scale', 'data-pg-fx-trigger': 'click' });
+nodes.push(late, press);
+window.pgFxBind(document);
+fire(late, 'mouseenter'); fire(press, 'click');
+out.reduced = [up(late), press.style.transform, press.classList.contains('pg-fx-on')];
+fire(late, 'mouseleave');
+reducedNow = false;
+mmChange();
+fire(late, 'mouseenter'); fire(press, 'click');
+out.turnedOff = [up(late), press.style.transform.indexOf('scale(') !== -1, press.classList.contains('pg-fx-on')];
+console.log(JSON.stringify(out));
+JS;
+	$got = _test_fx_node($fake . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_fx.src.js') . $steps);
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_true($got['focusStays'], 'the pointer left while focus is inside: the effect holds');
+	pg_assert_true($got['childToChild'], 'focus moving to another child stays inside');
+	pg_assert_true($got['pointerStays'], 'focus left while the pointer is over: the effect holds');
+	pg_assert_false($got['bothLeft'], 'both left: the node goes back');
+	pg_assert_same(array(false, '', false), $got['reduced'], 'under reduced motion a hover or click does nothing');
+	pg_assert_same(array(true, true, true), $got['turnedOff'], 'reduced motion turned off: the node bound under it moves');
+}
+
 // Once an entrance has played, or a hover effect has gone back, the node
 // has its own transition again: the effect's, with its delay, would stay
 // inline over the stylesheet's (a button's colour change, a Transition or
