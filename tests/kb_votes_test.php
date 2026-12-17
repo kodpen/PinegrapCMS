@@ -64,16 +64,21 @@ function test_kb_votes_given_reads_the_cookie()
 	if ($before !== null) $_COOKIE[PG_KB_VOTE_COOKIE] = $before;
 }
 
-// One form in the simple view or the advanced one; [All] or several is none.
-function test_kb_votes_list_form_id()
+// The forms the list is narrowed to: Custom Form in the simple view (a form
+// name on several pages is their ids joined with commas, and the Page
+// filter picks one of them) or the forms of the advanced one; [All] is none.
+function test_kb_votes_list_form_ids()
 {
-	pg_assert_same(0, pg_kb_vote_list_form_id(array()));
-	pg_assert_same(0, pg_kb_vote_list_form_id(array('custom_form' => '[All]')));
-	pg_assert_same(42, pg_kb_vote_list_form_id(array('custom_form' => '42')));
-	pg_assert_same(0, pg_kb_vote_list_form_id(array('custom_form' => array('42'))));
-	pg_assert_same(7, pg_kb_vote_list_form_id(array('advanced_filters' => true, 'custom_form' => '42', 'custom_forms' => array('7'))));
-	pg_assert_same(0, pg_kb_vote_list_form_id(array('advanced_filters' => true, 'custom_forms' => array('7', '8'))));
-	pg_assert_same(0, pg_kb_vote_list_form_id(array('advanced_filters' => true, 'custom_forms' => array('-3'))));
+	pg_assert_same(array(), pg_kb_vote_list_form_ids(array()));
+	pg_assert_same(array(), pg_kb_vote_list_form_ids(array('custom_form' => '[All]')));
+	pg_assert_same(array(42), pg_kb_vote_list_form_ids(array('custom_form' => '42')));
+	pg_assert_same(array(), pg_kb_vote_list_form_ids(array('custom_form' => array('42'))));
+	pg_assert_same(array(12, 15), pg_kb_vote_list_form_ids(array('custom_form' => '12,15')), 'a form name on two pages');
+	pg_assert_same(array(15), pg_kb_vote_list_form_ids(array('custom_form' => '12,15', 'form_page' => '15')), 'the page picked in it');
+	pg_assert_same(array(12, 15), pg_kb_vote_list_form_ids(array('custom_form' => '12,15', 'form_page' => '99')), 'a page not in it');
+	pg_assert_same(array(7), pg_kb_vote_list_form_ids(array('advanced_filters' => true, 'custom_form' => '42', 'custom_forms' => array('7'))));
+	pg_assert_same(array(7, 8), pg_kb_vote_list_form_ids(array('advanced_filters' => true, 'custom_forms' => array('7', '8,7'))));
+	pg_assert_same(array(), pg_kb_vote_list_form_ids(array('advanced_filters' => true, 'custom_forms' => array('-3'))));
 }
 
 function test_kb_votes_count_cell()
@@ -157,6 +162,9 @@ function test_kb_votes_call_sites()
 	pg_assert_contains('pg_kb_vote_throttled()', $endpoint);
 	pg_assert_contains('pg_kb_vote_record_form($record_id)', $endpoint);
 	pg_assert_contains("HTTP_X_PG_VOTE", $endpoint);
+	// A deleted record takes its answers with it, as the import's undo does.
+	pg_assert_contains('pg_kb_vote_delete_records(array($form_id));', file_get_contents($root . 'includes/fn/submitted_form_writes.php'));
+	pg_assert_contains('pg_kb_vote_delete_records(array($form_id));', file_get_contents($root . 'includes/import/write_record.php'));
 	pg_assert_contains("'kb_votes',", file_get_contents($root . 'install/index.php'));
 	pg_assert_contains('upgrade_2026_11_0_kb_votes();', file_get_contents($root . 'includes/migrations/2026.11.0.php'));
 }
