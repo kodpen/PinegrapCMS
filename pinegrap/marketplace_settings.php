@@ -1896,10 +1896,11 @@ function mp_settings_pr_rounding_seg($name, $current) {
 
 	$out = '<span class="pg-seg" role="radiogroup" aria-label="' . h(lang('Rounding')) . '">';
 
+	// PHP turns the keys '90' and '99' into integers: compared as strings.
 	foreach ($labels as $value => $label) {
 
 		$out .= '<label class="pg-seg-item"><input type="radio" class="visually-hidden" name="' . h($name) . '" value="' . h($value) . '"'
-			. ((mp_pricing_rounding($current) === $value) ? ' checked' : '') . '>' . h($label) . '</label>';
+			. ((mp_pricing_rounding($current) === (string) $value) ? ' checked' : '') . '>' . h($label) . '</label>';
 
 	}
 
@@ -1976,7 +1977,7 @@ function mp_settings_pr_rule_row($index, $rule, $categories, $brands, $error = '
 
 	foreach (array('none' => lang('None'), 'whole' => lang('Whole'), '90' => ',90', '99' => ',99') as $value => $label) {
 
-		$roundings .= '<option value="' . h($value) . '"' . (($rule && (mp_pricing_rounding($rule['rounding']) === $value)) ? ' selected' : '') . '>' . h($label) . '</option>';
+		$roundings .= '<option value="' . h($value) . '"' . (($rule && (mp_pricing_rounding($rule['rounding']) === (string) $value)) ? ' selected' : '') . '>' . h($label) . '</option>';
 
 	}
 
