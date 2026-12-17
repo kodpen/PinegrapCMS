@@ -17,6 +17,7 @@
 - schema-probe-rules.md: Code that reads a table/column added by a migration probes first with pg_schema_has() (cache file, invalidation, pg_schema_forget() for a recheck); which hot probes use it, the router's config check
 - schema-probe-without-db.md: waf_table_has_column() with no db class loaded answers false, so pure functions that probe a column run in unit tests alone
 - schema-probe-workspace.md: The Workspace's readiness checks ask pg_schema_has() and pg_schema_column_type() (cached ENUM/type answer); a test keeps information_schema and SHOW COLUMNS out of includes/workspace/
+- source-archives.md: What GitHub's "Source code" ZIP/tar.gz of a release holds, and the export-ignore list that sets it [decision: here]
 - stale-migration-file-protection.md: Why a stale migration file survived a zip upload (0555 folders) and the protection layers: permission scan, update screen, status card, repair, extraction. [decision: decisions-made-access.md]
 - upgrade-automation-and-testing.md: Cron/automated upgrade entry points (AUTOMATED_UPGRADE_SECRET), admin-session behavior, and where the upgrade system test protocol lives.
 - upgrade-bridge-rule.md: Upgrade bridge rule: code lands before the schema, so login, install lock and initialize_user() must run on the previous schema; gate and mandatory test. [decision: decisions-made-schema-12.md]
