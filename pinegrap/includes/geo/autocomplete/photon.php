@@ -149,9 +149,12 @@ function pg_addr_photon_address($properties)
     $address['country'] = $country;
 
     if ($country === 'TR') {
-        $city = ($value('city') !== $address['state']) ? $value('city') : '';
+        // The city tag is free text: "ISTANBUL" beside the state "İstanbul"
+        // is the province, named once.
+        $province = pg_addr_fold($value('city')) === pg_addr_fold($address['state']);
+        $city = $province ? '' : $value('city');
         $address['district'] = pg_addr_first(array($value('county'), $city));
-        $address['city'] = pg_addr_first(array($value('city'), $address['district']));
+        $address['city'] = $province ? pg_addr_first(array($address['state'], $address['district'])) : pg_addr_first(array($value('city'), $address['district']));
         $address['neighbourhood'] = $value('district');
     } else {
         $address['city'] = pg_addr_first(array($value('city'), $value('county')));

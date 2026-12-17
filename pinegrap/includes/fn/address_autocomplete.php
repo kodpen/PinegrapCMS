@@ -374,11 +374,19 @@ function pg_addr_boxes($address)
     $country = strtoupper((string) $address['country']);
     $city = (string) $address['city'];
 
-    // Turkey: with no district, a city that is the province (Google's
-    // locality "İstanbul") is no İlçe; the box keeps what was typed.
+    // Turkey: a district or city that is the province (Google's locality
+    // "İstanbul", a Mapbox place that is the region) is no İlçe: no
+    // province has a district of its own name. The box keeps what was typed.
     if ($country === 'TR') {
-        $city = ((string) $address['district'] !== '') ? (string) $address['district']
-            : ((pg_addr_fold($city) === pg_addr_fold($address['state'])) ? '' : $city);
+        $state = pg_addr_fold($address['state']);
+        $district = (string) $address['district'];
+
+        if (($state !== '') && (pg_addr_fold($district) === $state)) {
+            $district = '';
+        }
+
+        $city = ($district !== '') ? $district : ((pg_addr_fold($city) === $state) ? '' : $city);
+        $address['district'] = $district;
     }
 
     $address_1 = (string) $address['street'];

@@ -140,6 +140,35 @@ function test_address_autocomplete_boxes_tr()
 	pg_assert_same('Ankara', $tr_city_only['city'], 'no district: the city');
 }
 
+// Turkey: a district that is the province (İl) is no İlçe. Mapbox names the
+// province as the place of some addresses; Photon's city tag is free text
+// ("ISTANBUL" beside the state "İstanbul"). The city box keeps what was typed.
+function test_address_autocomplete_boxes_tr_province_as_district()
+{
+	$boxes = pg_addr_boxes(array('street' => 'Moda Caddesi 12', 'district' => 'İstanbul', 'city' => 'İstanbul', 'state' => 'İstanbul', 'country' => 'TR'));
+	pg_assert_same('', $boxes['city'], 'the İl is not written as the İlçe');
+	pg_assert_same('İstanbul', $boxes['state']);
+
+	$boxes = pg_addr_boxes(array('street' => 'Moda Caddesi 12', 'district' => 'ISTANBUL', 'state' => 'İstanbul', 'country' => 'TR'));
+	pg_assert_same('', $boxes['city'], 'case and dotted I ignored');
+
+	$mapbox = pg_addr_mapbox_address(array('context' => array(
+		'address' => array('address_number' => '100', 'street_name' => 'Bağdat Caddesi'),
+		'place'   => array('name' => 'İstanbul'),
+		'region'  => array('name' => 'İstanbul', 'region_code' => '34'),
+		'country' => array('country_code' => 'TR'),
+	)));
+	pg_assert_same('', pg_addr_boxes($mapbox)['city'], 'Mapbox place that is the region');
+
+	$photon = pg_addr_photon_address(array('type' => 'house', 'street' => 'Moda Caddesi', 'housenumber' => '12', 'county' => 'Kadıköy', 'city' => 'ISTANBUL', 'state' => 'İstanbul', 'countrycode' => 'TR'));
+	pg_assert_same('Kadıköy', $photon['district']);
+	pg_assert_same('Moda Caddesi 12, Kadıköy, İstanbul, TR', pg_addr_label($photon), 'the province named once');
+
+	$photon = pg_addr_photon_address(array('type' => 'house', 'street' => 'Moda Caddesi', 'housenumber' => '12', 'city' => 'istanbul', 'state' => 'İstanbul', 'countrycode' => 'TR'));
+	pg_assert_same('', $photon['district'], 'a city that is the province is no district');
+	pg_assert_same('', pg_addr_boxes($photon)['city']);
+}
+
 // A Turkish pick keeps its neighbourhood (mahalle): each provider's field.
 function test_address_autocomplete_neighbourhood_by_provider()
 {
