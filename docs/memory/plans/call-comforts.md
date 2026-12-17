@@ -17,13 +17,13 @@ priority: 5
 - Not in this plan: a call's history list, a decline with a message, adding a person by name, a link to a call, key shortcuts, a share with the computer's sound, call routes for the Site API.
 
 ## The steps (claim as `[plan:call-comforts] CLC1 — …`)
-The plan's holder marks lines `free`; a line without the word waits. CLC1, CLC2, CLC4 and CLC5 change the call's script one after another, after the steps of `plans/call-ring-everywhere.md` and the fix of issue #15822, never two at once.
+The plan's holder marks lines `free`; a line without the word waits. A `free` line that says "after" is given out once the steps it names have landed. CLC1, CLC2, CLC4 and CLC5 change the call's script one after another, after the steps of `plans/call-ring-everywhere.md` and the fix of issue #15822, never two at once.
 
-- CLC1 (M) after CRE3 of `call-ring-everywhere` and #15822: the caller's side: the ringback tone, a sentence for each ending, busy, quiet hours. Tests of the endings and of who is busy, red first. Screen check with two and three accounts.
-- CLC2 (M) after CLC1: "Call back" on a missed call, and Voice call and Video call on a person's card, the direct message list and People. Tests of who is offered the buttons. Screen check: each door at 1440 and 390 px.
+- CLC1 (M) `free` after CRE3 of `call-ring-everywhere` and #15822: the caller's side: the ringback tone, a sentence for each ending, busy, quiet hours. Tests of the endings and of who is busy, red first. Screen check with two and three accounts.
+- CLC2 (M) `free` after CLC1: "Call back" on a missed call, and Voice call and Video call on a person's card, the direct message list and People. Tests of who is offered the buttons. Screen check: each door at 1440 and 390 px.
 - CLC3 (S) `free` "In a call" shown to colleagues, beside the person's own status. Tests of the pure rule. Screen check: a member row, a person's card, the direct message's head.
-- CLC4 (M) after CLC2: the marks for muted and camera off on every tile; the camera turned on and off in a voice call. Tests of the marks' signal kinds and the pure browser parts. Screen check with three accounts.
-- CLC5 (M) after CLC4: no camera, a refused microphone and "Try again", the awake screen, "Tap to hear", the sentence when a pair cannot connect and the Calls card's hint. Tests of which sentence each failure gives. Screen check: a phone's width; what a real phone alone shows is named in the PR for the tester.
+- CLC4 (M) `free` after CLC2: the marks for muted and camera off on every tile; the camera turned on and off in a voice call. Tests of the marks' signal kinds and the pure browser parts. Screen check with three accounts.
+- CLC5 (M) `free` after CLC4: no camera, a refused microphone and "Try again", the awake screen, "Tap to hear", the sentence when a pair cannot connect and the Calls card's hint. Tests of which sentence each failure gives. Screen check: a phone's width; what a real phone alone shows is named in the PR for the tester.
 - CLC6 (S) after all: close-out, by the architect: the `calls-*.md` files corrected, `workspace/calls-comforts.md` written, this plan and its two parts files deleted.
 
 Related: docs/memory/plans/call-comforts-before.md, docs/memory/plans/call-comforts-during.md, docs/memory/plans/call-ring-everywhere.md

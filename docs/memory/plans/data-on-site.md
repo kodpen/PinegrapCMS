@@ -22,7 +22,7 @@ The plan's holder marks lines `free`; a line without the word waits.
 
 - DT1 (S) `free` the migration step and the baseline, `pg_data_site_may()`, the row scope, the rules' check, a removed user. Tests red first; the step rerun twice.
 
-- DT2 (M) after DT1: the Share window's "Site access" tab and its save. Screen check.
+- DT2 (M) after DT1 and DT11 (the same screen): the Share window's "Site access" tab and its save. Screen check.
 
 - DT3 (S) after DT2: site access in the API and MCP.
 
@@ -40,7 +40,7 @@ The plan's holder marks lines `free`; a line without the word waits.
 
 - DT10 (S) `free` the gate `pg_data_enabled()` and who asks it. Tests.
 
-- DT11 (M) after DT10, never beside DT2 (the same screen): the screen and its actions with the Workspace off. Screen check.
+- DT11 (M) after DT10: the screen and its actions with the Workspace off. Screen check.
 
 - DT12 (S) after DT11: the main menu row, slot 31.
 
