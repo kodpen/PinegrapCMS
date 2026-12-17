@@ -91,9 +91,12 @@ function erp_till_form_cards($liveform, $currency_locked = false, $with_status =
                         <span class="form-adorn-text" aria-hidden="true">' . (erp_fx_enabled() ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>
                         ' . $liveform->output_field($opening_attributes) . '
                     </label>
-                    <div class="form-text">' . lang('What was in it before the first movement was recorded here.') . '</div>' . (($opening_lock_note !== '') ? '
-                    <div class="form-text" id="opening_balance_lock_note">' . h($opening_lock_note) . '</div>' : '') . '
-                </div>
+                    <div class="form-text">' . lang('What was in it before the first movement was recorded here.') . '</div>
+                </div>' . (($opening_lock_note !== '') ? '
+                <!-- The lock sentence is long, so it takes the full width under the field. -->
+                <div class="col-12 mb-3">
+                    <div class="form-text mt-0" id="opening_balance_lock_note"><i class="bi bi-lock me-2" aria-hidden="true"></i>' . h($opening_lock_note) . '</div>
+                </div>' : '') . '
             </div>
             ' . erp_currency_form_row($liveform, $currency_locked, lang('The currency the till or bank account holds. Every movement through it is in this currency.')) . '
         </div>
