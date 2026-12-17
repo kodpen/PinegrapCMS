@@ -696,7 +696,7 @@ description: Generated from the module field of the memory files: each includes/
 - `widgets_calendar`: [[calendar-widgets-open-slots]]
 - `widgets_cart`: [[cart-open-blocks]], [[cart-tax-estimate]], [[express-order-tax-address]], [[gift-card-line-credit-cap]]
 - `widgets_catalog`: [[catalog-item-checkout-options-tab]], [[catalog-listing-open-blocks]], [[catalog-listing-subtree-sort]], [[comments-block-product-page]], [[cross-sell-hunt]], [[feature-off-widget-badge]], [[list-add-to-cart-open-amount-donation]], [[product-attribute-no-thanks]], [[product-variants-hunt]], [[setup-missing-widget-badge]], [[variant-switch-page-parity]], [[variant-switch-text-values]], [[widget-currency-symbol-once]]
-- `widgets_comments`: [[comments-widget]], [[comments-widget-decisions]], [[comments-widget-email-items]], [[comments-widget-form]], [[comments-widget-likes]], [[comments-widget-open-slots]], [[comments-widget-pages]], [[comments-widget-replies]], [[comments-widget-replies-in-place]], [[comments-widget-watch-staff]]
+- `widgets_comments`: [[comments-widget]], [[comments-widget-decisions]], [[comments-widget-email-items]], [[comments-widget-form]], [[comments-widget-likes]], [[comments-widget-open-slots]], [[comments-widget-pages]], [[comments-widget-replies]], [[comments-widget-replies-in-place]], [[comments-widget-time-share]], [[comments-widget-watch-staff]]
 - `widgets_comments_recent`: [[comments-widget-recent]], [[comments-widget-recent-reads]]
 - `widgets_conditions`: [[widget-conditions]]
 - `widgets_entity_fields`: [[widget-entity-fields]]

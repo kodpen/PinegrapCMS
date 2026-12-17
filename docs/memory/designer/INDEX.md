@@ -145,6 +145,7 @@
 - comments-widget-replies-in-place.md: Comments widget, replies in place (comment-thread-look CTL2): the reply box under the comment, replies closed behind "View N more replies", "Show more comments"; options, bindings, the browser's part
 - comments-widget-replies.md: Replies in the comments widget: order units, quotes, reply/cancel/share on links and buttons, the kept parent_id and ?reply_to=, pg_comment_reply_ok, init_comment_actions
 - comments-widget-save-warnings.md: Save warnings about a page's comments not drawn (block plus widget, two widgets, nested record widget, comments off; an e-mail page only two widgets): census, approximation, codes
+- comments-widget-time-share.md: The comments widget's Time option (date or how long ago, the __comment_time token) and the Share link's use of the device's share sheet.
 - comments-widget-turns-on.md: Placing the Comments widget on a page turns its comments on (pg_comments) with a toast; the "Turn comments on" button; what never turns them on (#15214, #15185)
 - comments-widget-two-forms.md: A product page's reviews and questions widgets keep apart: form state, Messages, form id and anchor, which comment each form answers, the Reply script's scope
 - comments-widget-watch-staff.md: The comments widget's watch form, watcher list and staff open-or-close form: wiring, who gets them, address masking, count text, where their messages print, canvas fades by place
