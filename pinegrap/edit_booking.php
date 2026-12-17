@@ -194,7 +194,11 @@ if ($_POST) {
     // The status it moves from is part of the write, so two screens cannot
     // both move it.
     if (!pg_booking_agenda_status_write($booking, $status, $customer, $booking_now)) {
-        $liveform->add_error(lang('The booking was changed meanwhile. Check it and save again.'));
+        // 1062: a request without its slot (a deposit paid after its hold ran
+        // out) was confirmed while another booking sits on its start.
+        $liveform->add_error(((int) mysqli_errno(db::$con) === 1062)
+            ? lang('Another booking has this time. Move or cancel it before confirming this one.')
+            : lang('The booking was changed meanwhile. Check it and save again.'));
         go($back);
     }
 
