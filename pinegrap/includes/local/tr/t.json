@@ -10585,6 +10585,7 @@
     "This account is already linked to a card of {var:1}.": "Bu cari zaten bir {var:1} kartına bağlı.",
     "This account is already linked to another card of {var:1} ({var:2}).": "Bu cari zaten başka bir {var:1} kartına bağlı ({var:2}).",
     "This account is already signed in on the maximum number of devices. Sign out on one of those devices and try again, or ask the site owner for help.": "Bu hesap izin verilen en fazla sayıda cihazda açık. Cihazlardan birinde çıkış yapıp tekrar deneyin ya da site sahibinden yardım isteyin.",
+    "This account is being sent already. Read the list again in a moment.": "Bu hesap şu anda zaten gönderiliyor. Biraz sonra listeyi yeniden okuyun.",
     "This account is connected to Apple.": "Bu hesap Apple'a bağlı.",
     "This account is connected to Google.": "Bu hesap Google'a bağlı.",
     "This account is connected to Microsoft.": "Bu hesap Microsoft'a bağlı.",

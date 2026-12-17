@@ -107,6 +107,13 @@ if ($_POST) {
                     'vars' => array($provider_label, implode(', ', $result['not_taken'])),
                 ))));
             }
+
+            if (!empty($result['unchecked'])) {
+                $liveform->add_warning(h(lang(array(
+                    'string' => '{var:1} answered that it saved the card, but the card could not be read back to check it. Read the card again.',
+                    'vars' => $provider_label,
+                ))));
+            }
         } else {
             $liveform->mark_error('_error', h($result['error']));
         }

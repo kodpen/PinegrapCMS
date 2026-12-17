@@ -1574,6 +1574,32 @@ function erp_edoc_account_import($id, $user_id = 0)
  */
 function erp_edoc_account_push($account_id, $user_id = 0)
 {
+    // One send per account at a time. The provider answers slowly, and a
+    // second click (or a second tab) meanwhile passed every check below and
+    // opened a second card at the provider for the same account. GET_LOCK
+    // names belong to the whole database server, so the database is part of
+    // the name.
+    $lock = "CONCAT('pg_erp_edoc_push_', MD5(CONCAT(DATABASE(), ':', " . (int) $account_id . ")))";
+
+    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", 0)") !== 1) {
+        return array('success' => false, 'error' => lang('This account is being sent already. Read the list again in a moment.'), 'card_id' => 0, 'message' => '');
+    }
+
+    $result = erp_edoc_account_push_now($account_id, $user_id);
+    db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+
+    return $result;
+}
+
+/**
+ * The send of erp_edoc_account_push(), run under its lock.
+ *
+ * @param int $account_id
+ * @param int $user_id
+ * @return array ['success' => bool, 'error' => string, 'card_id' => int, 'message' => string]
+ */
+function erp_edoc_account_push_now($account_id, $user_id = 0)
+{
     $fail = function ($message) {
         return array('success' => false, 'error' => $message, 'card_id' => 0, 'message' => '');
     };
@@ -1653,7 +1679,7 @@ function erp_edoc_account_push($account_id, $user_id = 0)
         return $fail(lang(array('string' => '{var:1} answered with card {var:2}, which is linked to another account here.', 'vars' => array($label, $external_id))));
     }
 
-    erp_query("UPDATE erp_edoc_accounts SET
+    $linked = erp_query("UPDATE erp_edoc_accounts SET
             status = 'linked',
             account_id = '" . (int) $account['id'] . "',
             link_source = 'created',
@@ -1663,6 +1689,12 @@ function erp_edoc_account_push($account_id, $user_id = 0)
             handled_at = '" . time() . "',
             updated_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "'");
+
+    // The card is open at the provider either way; one left unlinked here
+    // would be offered to be sent again.
+    if ($linked === false) {
+        return $fail(lang(array('string' => '{var:1} opened the card (id {var:2}), but it could not be linked here: {var:3}', 'vars' => array($label, $external_id, erp_db_error()))));
+    }
 
     erp_edoc_accounts_erp_set_aside($provider, array((int) $account['id']), false);
 
@@ -1691,12 +1723,13 @@ function erp_edoc_account_push($account_id, $user_id = 0)
  * @param array $choices  field => 'erp' (the ERP's value goes to the provider) |
  *                        'provider' (the provider's value comes into the ERP) | 'keep'
  * @param int   $user_id
- * @return array ['success' => bool, 'error' => string, 'message' => string, 'not_taken' => string[]]
+ * @return array ['success' => bool, 'error' => string, 'message' => string, 'not_taken' => string[],
+ *                'unchecked' => bool (the provider took the write but its card could not be read back)]
  */
 function erp_edoc_account_align($id, $choices, $user_id = 0)
 {
     $fail = function ($message) {
-        return array('success' => false, 'error' => $message, 'message' => '', 'not_taken' => array());
+        return array('success' => false, 'error' => $message, 'message' => '', 'not_taken' => array(), 'unchecked' => false);
     };
 
     $row = erp_edoc_account_row($id);
@@ -1766,6 +1799,7 @@ function erp_edoc_account_align($id, $choices, $user_id = 0)
     }
 
     $not_taken = array();
+    $unchecked = false;
 
     if (!empty($to_provider)) {
         // A person's name is split into its parts at the provider, so a
@@ -1792,6 +1826,10 @@ function erp_edoc_account_align($id, $choices, $user_id = 0)
                     $not_taken[] = $labels[$field];
                 }
             }
+        } else {
+            // The write went through but nothing proves what the card now
+            // holds, and the kept row still shows the old values.
+            $unchecked = true;
         }
     }
 
@@ -1848,7 +1886,7 @@ function erp_edoc_account_align($id, $choices, $user_id = 0)
         $message[] = lang(array('string' => '{var:1} field(s) written to the ERP account.', 'vars' => count($to_erp)));
     }
 
-    return array('success' => true, 'error' => '', 'message' => implode(' ', $message), 'not_taken' => $not_taken);
+    return array('success' => true, 'error' => '', 'message' => implode(' ', $message), 'not_taken' => $not_taken, 'unchecked' => $unchecked);
 }
 
 /* ---------------------------------------------------------------------------
