@@ -15327,7 +15327,7 @@
             find.addEventListener('click', function () { self.searchChannel(); });
             actions.appendChild(find);
 
-            var callTools = window.PGWsCalls ? window.PGWsCalls.headButtons(channel, { calls: !!CFG.calls && channel.can_post, era: !!self.era, thread: false }, callHooks()) : null;
+            var callTools = window.PGWsCalls ? window.PGWsCalls.headButtons(channel, { calls: !!CFG.calls, post: !!channel.can_post, era: !!self.era, thread: false }, callHooks()) : null;
 
             if (callTools) {
                 actions.appendChild(callTools);
@@ -15530,7 +15530,7 @@
             actions.appendChild(info);
 
             // A voice or video call, in a channel of two people or more.
-            var callTools = window.PGWsCalls ? window.PGWsCalls.headButtons(channel, { calls: !!CFG.calls, era: !!self.era, thread: !!self.isThread }, callHooks()) : null;
+            var callTools = window.PGWsCalls ? window.PGWsCalls.headButtons(channel, { calls: !!CFG.calls, post: !!channel.can_post, era: !!self.era, thread: !!self.isThread }, callHooks()) : null;
 
             if (callTools) {
                 actions.appendChild(callTools);

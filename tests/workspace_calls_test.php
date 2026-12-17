@@ -40,7 +40,7 @@ function workspace_calls_test_function($name)
 
 function test_workspace_calls_members_of_the_channel_take_part()
 {
-	$member = array('kind' => 'user', 'id' => 3, 'member' => true);
+	$member = array('kind' => 'user', 'id' => 3, 'member' => true, 'may_post' => true);
 	$outsider = array('kind' => 'user', 'id' => 4, 'member' => false);
 
 	pg_assert_same('', ws_call_party_check($member, workspace_calls_test_channel('public'), true), 'a member starts a call in a public channel');
