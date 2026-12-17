@@ -480,9 +480,12 @@ function pg_tr_sitemap_render($content)
 
     $source = pg_tr_source_language();
     $count = substr_count($content, '<url>');
+    $namespace = ' xmlns:xhtml="http://www.w3.org/1999/xhtml"';
+    // The file as it grows, the namespace the alternates need counted in.
+    $size = strlen($content) + strlen($namespace);
     $added = false;
 
-    $content = preg_replace_callback('~([ \t]*)<url>\s*<loc>([^<]+)</loc>(.*?)</url>\n?~s', function ($match) use ($targets, $source, &$count, &$added) {
+    $content = preg_replace_callback('~([ \t]*)<url>\s*<loc>([^<]+)</loc>(.*?)</url>\n?~s', function ($match) use ($targets, $source, &$count, &$size, &$added) {
         $indent = $match[1];
         $loc = html_entity_decode($match[2], ENT_QUOTES | ENT_XML1, 'UTF-8');
         $rest = $match[3];
@@ -504,51 +507,94 @@ function pg_tr_sitemap_render($content)
             return $match[0];
         }
 
-        $added = true;
+        $out = pg_tr_sitemap_entry($match[0], $indent, $loc, $rest, $source, $versions, $count, $size, PG_TR_SITEMAP_LIMIT, PG_SITEMAP_BYTE_LIMIT);
 
-        $links = $indent . '    <xhtml:link rel="alternate" hreflang="' . h($source) . '" href="' . h($loc) . '"/>' . "\n";
-
-        foreach ($versions as $code => $url) {
-            $links .= $indent . '    <xhtml:link rel="alternate" hreflang="' . h($code) . '" href="' . h($url) . '"/>' . "\n";
-        }
-
-        $links .= $indent . '    <xhtml:link rel="alternate" hreflang="x-default" href="' . h($loc) . '"/>' . "\n";
-
-        // The lastmod of the source entry holds for its translations too:
-        // a translation changes the page only together with its source.
-        $lastmod = '';
-
-        if (preg_match('~<lastmod>[^<]*</lastmod>~', $rest, $lm)) {
-            $lastmod = $indent . '    ' . $lm[0] . "\n";
-        }
-
-        $out = $indent . '<url>' . "\n"
-             . $indent . '    <loc>' . h($loc) . '</loc>' . rtrim($rest) . "\n"
-             . $links
-             . $indent . '</url>' . "\n";
-
-        foreach ($versions as $code => $url) {
-            if ($count >= PG_TR_SITEMAP_LIMIT) {
-                break;
-            }
-
-            $count++;
-
-            $out .= $indent . '<url>' . "\n"
-                  . $indent . '    <loc>' . h($url) . '</loc>' . "\n"
-                  . $lastmod
-                  . $links
-                  . $indent . '</url>' . "\n";
+        if ($out !== $match[0]) {
+            $added = true;
         }
 
         return $out;
     }, $content);
 
     if ($added && (strpos($content, 'xmlns:xhtml=') === false)) {
-        $content = preg_replace('~<urlset\b~', '<urlset xmlns:xhtml="http://www.w3.org/1999/xhtml"', $content, 1);
+        $content = preg_replace('~<urlset\b~', '<urlset' . $namespace, $content, 1);
     }
 
     return $content;
+}
+
+/**
+ * One sitemap entry with its alternates (the source, each language version,
+ * x-default on the source) and an entry of its own for each language version,
+ * within what one file may hold: $count_limit addresses and $byte_limit
+ * bytes. The pages come first in the file, so on a large site the items
+ * behind them give way. A version that does not fit is left out; when the
+ * alternates themselves do not fit, the entry stays as it was. Pure.
+ *
+ * @param string $entry       the entry as the sitemap holds it
+ * @param string $indent      the whitespace before its <url>
+ * @param string $loc         its address, unescaped
+ * @param string $rest        what follows </loc> up to </url>
+ * @param string $source      the source language code
+ * @param array  $versions    code => address of each language version, unescaped
+ * @param int    $count       addresses in the file (updated)
+ * @param int    $size        bytes in the file with $entry in it (updated)
+ * @param int    $count_limit
+ * @param int    $byte_limit
+ * @return string
+ */
+function pg_tr_sitemap_entry($entry, $indent, $loc, $rest, $source, array $versions, &$count, &$size, $count_limit, $byte_limit)
+{
+    $links = $indent . '    <xhtml:link rel="alternate" hreflang="' . h($source) . '" href="' . h($loc) . '"/>' . "\n";
+
+    foreach ($versions as $code => $url) {
+        $links .= $indent . '    <xhtml:link rel="alternate" hreflang="' . h($code) . '" href="' . h($url) . '"/>' . "\n";
+    }
+
+    $links .= $indent . '    <xhtml:link rel="alternate" hreflang="x-default" href="' . h($loc) . '"/>' . "\n";
+
+    // The lastmod of the source entry holds for its translations too:
+    // a translation changes the page only together with its source.
+    $lastmod = '';
+
+    if (preg_match('~<lastmod>[^<]*</lastmod>~', $rest, $lm)) {
+        $lastmod = $indent . '    ' . $lm[0] . "\n";
+    }
+
+    $out = $indent . '<url>' . "\n"
+         . $indent . '    <loc>' . h($loc) . '</loc>' . rtrim($rest) . "\n"
+         . $links
+         . $indent . '</url>' . "\n";
+
+    $grown = $size - strlen($entry) + strlen($out);
+
+    if ($grown > $byte_limit) {
+        return $entry;
+    }
+
+    $size = $grown;
+
+    foreach ($versions as $code => $url) {
+        if ($count >= $count_limit) {
+            break;
+        }
+
+        $copy = $indent . '<url>' . "\n"
+              . $indent . '    <loc>' . h($url) . '</loc>' . "\n"
+              . $lastmod
+              . $links
+              . $indent . '</url>' . "\n";
+
+        if (($size + strlen($copy)) > $byte_limit) {
+            break;
+        }
+
+        $count++;
+        $size += strlen($copy);
+        $out .= $copy;
+    }
+
+    return $out;
 }
 
 /**

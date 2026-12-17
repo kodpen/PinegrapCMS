@@ -21,6 +21,7 @@ module: seo
 - A page whose own canonical address (`page.canonical_url`) names another address is not listed at its own address (`pg_sitemap_canonical_elsewhere()`, #13907); its items keep theirs.
 - A Catalog widget on the home page lists no browse group (the home page shows one only through `?cat=`) but lists its products and select groups under its detail page (`pg_sitemap_widget_catalog_item_target()`, #13907). Before, a shop whose catalog sat only there listed no product.
 - One file holds at most `PG_SITEMAP_URL_LIMIT` (50,000) addresses, pages first, room kept for the additional content (`pg_sitemap_cap_urls()`, #13907): a larger file is refused whole.
+- And 50 MB: `sitemap-noindex-hunt.md`.
 
 ## Does the Pages screen count the same pages?
 - Its SEO summary (`view_pages.php`, `pg_seo_pages_summary()`, #2042) counts each number under its list's condition: archived pages out everywhere, the site map counts public pages only (it once summed the whole page table).
