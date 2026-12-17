@@ -1209,7 +1209,7 @@
 - prototype-sketch-picture.md: The Sketch tool's reference picture (SK7): "More" in the selected sketch page's head, the picture's rows, how it lies under the boxes and is kept
 - prototype-sketch-tool.md: The Prototype view's Sketch tool (SK2): Sketch and New page, frames k:<n>, boxes with snapping (snapRect) and guides, chips and kinds, typed headings, where it is kept; keys in prototype-sketch-keys
 - prototype-speed-measure.md: The Prototype view measured on designs of 20, 50 and 100 pages before any speed change (#15611): opening, panning, zooming, pictures alive, memory, main-thread time by kind; how to run it again
-- prototype-speed-results.md: Prototype view speed on 20, 50 and 100 pages: why, each PR and its file, the figures before and after (opening, longest and median frame, pictures alive, memory), the 50 ms bar met [decision: here]
+- prototype-speed-results.md: Prototype view speed on 20, 50 and 100 pages: why, each PR and its file, the figures before and after all the changes (opening, frames while moving among live pictures, memory), the 50 ms bar met [decision: here]
 - prototype-status-lens.md: The Prototype view's Status lens (PF3): View › Show on pages, a page's pill and top edge, the review mark and comments bubble, the filter chips, the read prototype_status
 - prototype-suggest.md: The Prototype view's Suggest targets (PV11b): how a link without a target is matched to a page, the dialog's rows and keys, the dashed proposed arrows, what Apply writes [decision: decisions-made-product-57.md]
 - prototype-thumbnails.md: The Prototype view's frame sketch (PGProtoHotspots.sketch() bands, sketchBoxes(), _sdProtoThumb()): the page picture's loading state and fallback, and the 84 floor of a shared part's height

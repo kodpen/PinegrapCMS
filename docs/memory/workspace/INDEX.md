@@ -240,6 +240,7 @@
 - channel-tie-lines.md: The lines a channel gets when a mailbox, a table, a GitHub repository or a flow's home is tied to it or taken away, a mailbox room's reader lines, and a guest's link running out (#15842) [decision: here]
 - channel-tools-list.md: The one list of what an agent makes in a channel (ws_channel_tools()): routes, guide, assistant twins, Claude's lines; Claude's canvas, live page, agent question and voice held to its request
 - channel-typing-line.md: The typing line above the writing box of a channel, a discussion and a direct message (#15927): the mark sent with ws_sync, the data/temp/ws_typing_<channel> stamp, its 8 s life, who gets none
+- chat-requests-hunt.md: Bug hunt of site chat requests (2026-12-17): a visitor's new chats limited per address, one closing line when two staff close at once, what was read clean, what was left
 - claude-code-channel-check.md: Claude Code channels tried on 2026-10-28 (Claude Code 2.1.309): a stdio MCP server with the claude/channel capability pushes into a running CLI session; start flag, handshake, what is open
 - claude-code-channel-plugin.md: The Claude Code channel plugin for the Workspace (kodpen/pinegrap-claude-channel, 0.1.0, 2026-12-11): what it does, its tools, what was tried on a site and what was not, the directory
 - claude-draft-decide-once.md: A task Claude or Pinegrap AI proposes in a channel (ws_ai_drafts) is decided once: conditional claim checked by affected rows; a claim left with no task opens again after 10 minutes, never twice

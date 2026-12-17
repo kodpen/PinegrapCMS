@@ -443,6 +443,7 @@
 - sms-codes.md: One-time codes by SMS (includes/fn/sms_codes.php): session hash bound to purpose, subject and number, ten minutes, five guesses, queue reference and expires_at per send
 - sms-erp-overdue.md: ERP overdue receivable SMS (PR #3626): event erp_overdue (kind reminder, off by default), one text per account per notice, which number, the reference, digest count, invoice screen line
 - sms-iletimerkezi-driver.md: İleti Merkezi SMS driver (includes/sms/iletimerkezi.php, PR #3623): REST v1 send-sms and get-sender, panel-issued key and hash, answer codes, retry and uncertain rules
+- sms-inbox-hunt.md: The bug hunt in customers' SMS and SMS answers (2026-12-17): the inbox, the Twilio webhook, stop words, the answer and its queue row; what was fixed, read clean and left
 - sms-incoming-providers.md: Which SMS providers can receive a customer's message, how and at what cost (Twilio, İleti Merkezi, Netgsm; read 2026-11-13 for WA12, not tried live)
 - sms-incoming-stop-words.md: A stop word received by SMS (or WhatsApp): the words, the sms/marketing refusal per contact of the number, written once per answer and never over a newer one
 - sms-incoming.md: A customer's SMS into a channel (WA16a #9412, WA16b): Twilio's webhook sms_webhook.php, Netgsm and İleti Merkezi asked by the general job, the Channel field, stop words to the consent log [decision: decisions-made-workspace-23.md]
