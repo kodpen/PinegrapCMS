@@ -75,7 +75,7 @@
 - content-review.md: Content review start file: a person and a "review by" date for a page or collection record, the Content review screen, what binds it, which file holds what, what is left out [decision: decisions-made-product-10.md, decisions-made-product-65.md]
 - conversation-sums-hunt.md: Bug hunt of the sums worked out over a conversation (includes/workspace/calc.php, 2026-12-08, PR #14285): four faults fixed, what read clean, what was left
 - cookie-consent-catalogue.md: Which cookies the cookie notice lists (pg_consent_catalogue()), the conditional rows, and what a new cookie needs
-- cookie-consent-hunt.md: Cookie consent bug hunt (#15061): close label after an answer, card height on phones, right-to-left pages; what read clean
+- cookie-consent-hunt.md: Cookie consent bug hunts (#15061, 2026-12-17): close label, card height on phones, right-to-left pages, held modules, encoded pop-up cookies; what read clean
 - cookie-consent-new-cookies.md: Adding a front-end cookie or third-party tag under the cookie notice: necessary or not, pg_consent_setcookie() plus a session copy, pg_consent_catalogue(), revoke names, pg_consent_hold_scripts(). [decision: decisions-made-product-194.md]
 - cookie-consent-new-question.md: A page that asks about a category the visitor has not answered yet: allowed scripts start while it waits, closing refuses only the new category (PR #11461)
 - cookie-consent-notice.md: Cookie notice: Settings, Reject all and Accept all drawn alike, nothing pre-ticked; Consent Mode v2 default at the top of <head>, update before held scripts start; focus [decision: decisions-made-product-194.md, decisions-made-product-87.md, decisions-made-product.md]
