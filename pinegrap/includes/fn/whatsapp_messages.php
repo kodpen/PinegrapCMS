@@ -922,7 +922,10 @@ function pg_whatsapp_message_queue($event, $to, $values, $reference)
 
     if (!$filled['ok']) {
         if (function_exists('log_activity')) {
-            log_activity('WhatsApp message "' . $definitions[$event]['label'] . '" was not queued: ' . $filled['error']);
+            log_activity(lang(array(
+                'string' => 'WhatsApp message "{var:1}" was not queued: {var:2}',
+                'vars'   => array($definitions[$event]['label'], $filled['error']),
+            )));
         }
 
         return false;
