@@ -56,7 +56,7 @@ function test_workspace_channel_mark_read_reads_the_notices()
 
 	$notices = pg_test_function_source('ws_channel_notices_read');
 
-	pg_assert_contains('ws_channel_notices_condition($channel_id, $user_id, $message_id)', $notices);
+	pg_assert_contains('ws_channel_notices_condition($channel_id, $user_id, $message_id, $group)', $notices);
 	pg_assert_contains('ws_bell_sync_read($user_id)', $notices);
 }
 
