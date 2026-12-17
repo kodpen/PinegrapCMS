@@ -21,7 +21,7 @@ description: The Data widget's panel (DT6): the tables it offers (only those the
 - Every control writes through `_sdDataViewWrite()`: `_patchSysCfg()` with the change, then `_sdDataViewFit(cfg, table)` (pure), then the panel and canvas redrawn.
 - The fit keeps label, values, columns and filter on open columns only; a new chart takes the first column that is no number as labels and the first number column as value; no number column means Group Count; a table with no columns shows every open one; a condition with a comparison its column does not take is dropped; colours only `#rrggbb`; the limit in range. Without the table's columns (not read, not managed) it leaves the description as it is.
 - Choosing another table clears label, values, columns and filter (another table's column ids).
-- A checkbox condition stores `1` or `0` as the site reads it (empty is unticked, `ws_wtable_where_value()`); a new one starts at `1`, "Ticked" (`_sdDataViewWhereStart()`). Before #PR it showed "Ticked" but stored empty, so the site showed unticked rows.
+- A checkbox condition stores `1` or `0` as the site reads it (empty is unticked, `ws_wtable_where_value()`); a new one starts at `1`, "Ticked" (`_sdDataViewWhereStart()`). Before #16035 it showed "Ticked" but stored empty, so the site showed unticked rows.
 
 ## Where is it tested?
 - `tests/data_view_panel_test.php`: the shape (closed tables and columns), `_sdDataViewFit()` under Node, the wiring.
