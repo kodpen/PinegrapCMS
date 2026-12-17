@@ -412,7 +412,7 @@ function pg_data_view_date($value, $format)
 
 /**
  * A cell of a table view as words: a number, money or formula figure by
- * the format, every digit; a date by the format; the rest as the data
+ * the format, every digit (money's cents always two); a date by the format; the rest as the data
  * layer writes it. Pure.
  *
  * @param string $type   the column's kind
@@ -423,7 +423,10 @@ function pg_data_view_date($value, $format)
 function pg_data_view_cell_text($type, $value, $format)
 {
     if (in_array($type, array('number', 'money', 'formula'), true) && (pg_image_draw_data_number($value) !== null)) {
-        return pg_image_draw_data_format((float) pg_image_draw_data_number($value), $format, true);
+        $text = pg_image_draw_data_format((float) pg_image_draw_data_number($value), $format, true);
+
+        // Money keeps its cents in pairs: 1,200.50, never 1,200.5.
+        return (($type === 'money') && preg_match('/[.,]\d$/D', $text)) ? $text . '0' : $text;
     }
 
     return ($type === 'date') ? pg_data_view_date($value, $format) : pg_image_draw_data_text($value);

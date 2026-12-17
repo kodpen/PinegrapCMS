@@ -81,6 +81,15 @@ function test_data_view_widget_registered()
 	pg_assert_contains("{ type: 'data_view'", $js, 'in SW_TYPES');
 	pg_assert_contains("case 'data_view': {", $js, 'has a starter tree');
 	pg_assert_contains("newType === 'data_view'", $js, 'has its defaults');
-	pg_assert_contains('google_reviews: 1, data_view: 1 };', $js, 'draws no Messages block');
+	pg_assert_contains('cart_link: 1, data_view: 1, login_region: 1,', $js, 'draws no Messages block');
 	pg_assert_contains('_sdAppendDataView(doc, inner, sid, cached, _sysCfg);', $js, 'the canvas draws the view or its sample');
+}
+
+function test_data_view_money_cell_keeps_two_cents()
+{
+	pg_assert_same('1,200.50', pg_data_view_cell_text('money', 1200.5, 'en'), 'en money with one decimal digit gets its second');
+	pg_assert_same('1.200,50', pg_data_view_cell_text('money', 1200.5, 'tr'), 'tr too');
+	pg_assert_same('49', pg_data_view_cell_text('money', 49, 'en'), 'a whole amount stays whole');
+	pg_assert_same('3.25', pg_data_view_cell_text('money', 3.25, 'en'), 'two digits stay');
+	pg_assert_same('1,200.5', pg_data_view_cell_text('number', 1200.5, 'en'), 'a number keeps every digit as it is');
 }

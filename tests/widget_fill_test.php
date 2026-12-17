@@ -465,8 +465,9 @@ function test_widget_fill_php_js_parity()
 	preg_match_all("/\\{ type: '([a-z_]+)'/", $types, $t);
 	pg_assert_true(count($t[1]) >= 30, 'SW_TYPES is read');
 	// The kinds whose fill reads no format (the favourites list, the recent
-	// comments list): the editor offers them no Format row.
-	$part_two = array('wishlist', 'comments_recent');
+	// comments list, the Data view, which fills no token): the editor
+	// offers them no Format row.
+	$part_two = array('wishlist', 'comments_recent', 'data_view');
 	$kinds = _widget_fill_js_literal($js, '_SD_FILTER_KINDS');
 	preg_match_all('/\b([a-z_]+): 1\b/', $kinds, $k);
 	$expected = array_values(array_diff($t[1], $part_two));

@@ -5,7 +5,7 @@ module: data_view
 ---
 
 ## Where is it?
-- `includes/fn/data_view.php`, not in the `functions.php` manifest: the widget's renderer (DT5) loads it with `require_once`; it loads `image_draw_data.php` and, when it reads, the Workspace module's functions (`includes/workspace/bootstrap.php`). No URL-called file: the view is drawn while the page is, so there is no new public endpoint and no `waf/` rule.
+- `includes/fn/data_view.php`, not in the `functions.php` manifest: the widget's renderer (`designer/data-view-widget.md`) loads it with `require_once`; it loads `image_draw_data.php` and, when it reads, the Workspace module's functions (`includes/workspace/bootstrap.php`). No URL-called file: the view is drawn while the page is, so there is no new public endpoint and no `waf/` rule.
 - Plan: `plans/data-on-site-widget.md`. Site access it obeys: `data-site-access.md`.
 
 ## What does the description hold?
@@ -22,10 +22,10 @@ module: data_view
 ## How is it drawn?
 - `pg_data_view_html($cfg, $user_id, $staff)`: a chart is the layer's marks at 800 x 450 written by `pg_data_view_svg()` in a `figure.pg-data-view`; a table is `pg_data_view_table_html()`: `table table-sm` in `table-responsive`, a caption (title, else the table's name), heads, numbers at the end, "%d more rows" under it.
 - `pg_data_view_svg()`: `polygon`, round-capped `polyline`, `text` with `text-anchor`; `role="img"` and a `<title>`; no font named, so the page's font. Numbers only as numbers, colours only `#rrggbb` (else none), anchor and weight from their lists, every word through `h()`.
-- Table cells: number, money, formula every digit by `format` (`pg_image_draw_data_format()`); a date en `Dec 1, 2026`, tr `01.12.2026`, with its time.
+- Table cells: number, money, formula every digit by `format` (`pg_image_draw_data_format()`), money's cents always two (`1,200.50`); a date en `Dec 1, 2026`, tr `01.12.2026`, with its time.
 - Not shown: a visitor gets nothing; staff (`$staff`, the caller's call) one muted line saying why (`pg_data_view_staff_line()`).
 
 ## Where is it tested?
 - `tests/data_view_test.php`: the check, each view level, closed columns never in the output, every fixture case as SVG, escaping, the table, 100 rows, the staff line.
 
-Related: docs/memory/plans/data-on-site-widget.md, docs/memory/workspace/data-site-access.md
+Related: docs/memory/plans/data-on-site-widget.md, docs/memory/workspace/data-site-access.md, docs/memory/designer/data-view-widget.md

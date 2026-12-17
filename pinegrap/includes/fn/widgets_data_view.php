@@ -189,6 +189,9 @@ function _render_system_widget_data_view($tree_json, $widget_id, $cfg = array(),
         $view = pg_data_view_html($description, $viewer['user_id'], $viewer['staff'], null, is_array($table) ? $table : array());
     }
 
+    // No form posts to this widget: its Messages block, if a layout
+    // carries one, is named for it alone and takes no other form's alerts.
+    _pg_inject_messages_node($tree, 'data_view');
     $marker = '<!--pg-data-view-' . (int) $widget_id . '-->';
     pg_data_view_widget_mark($tree, $marker);
     $drawn = '';
