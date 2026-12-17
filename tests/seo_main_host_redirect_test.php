@@ -37,6 +37,18 @@ function test_main_host_redirect_not_needed()
 	pg_assert_same('', pg_main_host_redirect_url(true, 'GET', 'example.com', 'bad host/', '/', 'https://'));
 }
 
+// A proxy that names the port in the Host it forwards (Host: $host:$server_port)
+// sends the main host with one on every request: the 301 drops it and the next
+// request brings it again, so the visitor went round until the browser gave
+// up. A main host without a port is the same host on any port.
+function test_main_host_redirect_port_behind_a_proxy()
+{
+	pg_assert_same('', pg_main_host_redirect_url(true, 'GET', 'www.example.com:443', 'www.example.com', '/a', 'https://'));
+	pg_assert_same('', pg_main_host_redirect_url(true, 'GET', 'www.example.com:8080', 'www.example.com', '/a', 'http://'));
+	pg_assert_same('https://www.example.com/a', pg_main_host_redirect_url(true, 'GET', 'example.com:443', 'www.example.com', '/a', 'https://'));
+	pg_assert_same('http://example.com:8080/a', pg_main_host_redirect_url(true, 'GET', 'example.com', 'example.com:8080', '/a', 'http://'));
+}
+
 // A server reached by its address or a local copy is never sent away.
 function test_main_host_redirect_addresses_and_localhost()
 {
