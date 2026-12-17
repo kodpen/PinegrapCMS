@@ -18438,14 +18438,38 @@ window.pgSubmitConfirmed = function (form, submitter) {
 
         list.innerHTML = '';
 
+        // The first red lines by name, the rest counted: a confirm never
+        // lists the whole selection.
+        var reds = [];
+        var room = parseInt(dialog.getAttribute('data-pg-lines'), 10) || 10;
+
         asks.forEach(function (box) {
             JSON.parse(box.getAttribute('data-pg-mscan-effects') || '[]').forEach(function (text) {
-                var line = go.content.firstElementChild.cloneNode(true);
-
-                line.querySelector('div').textContent = text;
-                list.appendChild(line);
+                reds.push(text);
             });
         });
+
+        reds.slice(0, room).forEach(function (text) {
+            var line = go.content.firstElementChild.cloneNode(true);
+
+            line.querySelector('div').textContent = text;
+            list.appendChild(line);
+        });
+
+        if (reds.length > room) {
+            var more = document.createElement('li');
+            var dots = document.createElement('i');
+            var words = document.createElement('div');
+
+            more.className = 'pg-effect fg-2';
+            more.setAttribute('data-pg-mscan-effect', 'more');
+            dots.className = 'bi bi-three-dots';
+            dots.setAttribute('aria-hidden', 'true');
+            words.textContent = counted(dialog.getAttribute('data-pg-more'), reds.length - room);
+            more.appendChild(dots);
+            more.appendChild(words);
+            list.appendChild(more);
+        }
 
         if (ticked.length > asks.length) {
             list.appendChild(keep.cloneNode(true));

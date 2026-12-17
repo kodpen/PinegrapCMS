@@ -32,6 +32,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan.php');
 // answered "Not run yet" and sent again by the client.
 define('PG_MAINTENANCE_SCAN_FIX_SECONDS', 8);
 
+// Lines the confirm names before it counts the rest as "+N more".
+define('PG_MAINTENANCE_SCAN_FIX_CONFIRM_LINES', 10);
+
 /**
  * The finding ids a security line acts on: its own, or each of its group.
  *
@@ -243,8 +246,10 @@ function pg_maintenance_scan_fix_effects(array $line)
 
 /**
  * The confirm of a run with a line that asks, copied from "Confirm with its
- * effects": the rose tile, the question, the effects (filled by the client
- * from the ticked rows), the note for an Ignore, Cancel quiet and the
+ * effects", in the dialog's head, body and foot so the panel's rule scrolls
+ * the body: the rose tile, the question, the effects (filled by the client
+ * from the ticked rows; the first PG_MAINTENANCE_SCAN_FIX_CONFIRM_LINES by
+ * name, then "+N more"), the note for an Ignore, Cancel quiet and the
  * danger button that names the count.
  *
  * @return string HTML
@@ -258,10 +263,13 @@ function pg_maintenance_scan_fix_confirm_html()
     return '
             <dialog class="dialog pg-dialog-centered" id="pg_mscan_confirm" aria-labelledby="pg_mscan_confirm_title" aria-modal="true" role="dialog"'
         . ' data-pg-title-one="' . h(lang('Fix 1 problem?')) . '" data-pg-title-many="' . h(lang('Fix {var:1} problems?')) . '"'
-        . ' data-pg-button-one="' . h(lang('Fix 1 problem')) . '" data-pg-button-many="' . h(lang('Fix {var:1} problems')) . '">
-                <div class="d-flex align-items-start gap-3 p-5 pb-0"><span class="pg-icon-tile pg-icon-tile-lg pg-tone-rose" aria-hidden="true"><i class="bi bi-wrench-adjustable"></i></span>
-                    <div class="min-w-0"><div class="pg-title-section" id="pg_mscan_confirm_title"></div></div></div>
-                <div class="p-5">
+        . ' data-pg-button-one="' . h(lang('Fix 1 problem')) . '" data-pg-button-many="' . h(lang('Fix {var:1} problems')) . '"'
+        . ' data-pg-lines="' . PG_MAINTENANCE_SCAN_FIX_CONFIRM_LINES . '" data-pg-more="' . h(lang('+{var:1} more')) . '">
+                <div class="dialog-header align-items-start gap-3">
+                    <span class="pg-icon-tile pg-icon-tile-lg pg-tone-rose" aria-hidden="true"><i class="bi bi-wrench-adjustable"></i></span>
+                    <h5 class="dialog-title min-w-0" id="pg_mscan_confirm_title"></h5>
+                </div>
+                <div class="dialog-body">
                     <ul class="pg-card-inner pg-effects" id="pg_mscan_effects"></ul>
                     <template id="pg_mscan_effect_go">' . $effect('go', 'bi-x-circle-fill', '') . '</template>
                     <ul hidden>' . $effect('keep', 'bi-check-circle-fill', lang('Safe fixes run as they are'))
@@ -271,7 +279,7 @@ function pg_maintenance_scan_fix_confirm_html()
                         <input type="text" class="form-control" id="pg_mscan_note" maxlength="255"/>
                     </div>
                 </div>
-                <div class="border-top p-5 d-flex justify-content-end gap-3">
+                <div class="dialog-footer">
                     <button type="button" class="pg-button pg-button-quiet no-submit" data-pg-mscan-cancel>' . h(lang('Cancel')) . '</button>
                     <button type="button" class="pg-button pg-button-danger no-submit" data-pg-mscan-go></button>
                 </div>

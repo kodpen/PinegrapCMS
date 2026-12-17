@@ -5,7 +5,7 @@ module: maintenance_scan_fix
 ---
 
 ## Where is it?
-- `includes/fn/maintenance_scan_fix.php` (plan, confirm, run, the fix jobs); the boxes and the bar in `maintenance_scan_pane.php`; client in `backend.src.js`. Built in #15407 (plan maintenance-scan, MS3). Test `tests/maintenance_scan_fix_test.php`.
+- `includes/fn/maintenance_scan_fix.php` (plan, confirm, run, the fix jobs); the boxes and the bar in `maintenance_scan_pane.php`; client in `backend.src.js`. Built in #15407. Test `tests/maintenance_scan_fix_test.php`.
 
 ## Which lines have a box?
 - `pg_maintenance_scan_tickable()`: kind `safe` (drawn ticked) or `asks` (unticked) for this person. Kind `none` and a fix above the role show a dash in the box's slot (`.pg-mscan-tick`). Clean Up is `asks` (#15413): its delete runs from the box (`settings-maintenance-scan-clean-up.md`).
@@ -13,7 +13,8 @@ module: maintenance_scan_fix
 - The bar (`pg_maintenance_scan_fix_bar_html()`): "4 selected", Select all / Select none (only boxed lines), "Fix the selected" ("Fix the selected one" at 1), off at 0. No bar when no line has a box.
 
 ## When does the confirm open?
-- Only when a ticked line asks. `pg_maintenance_scan_fix_confirm_html()`: rose tile, "Fix 3 problems?", a red line per file moved to quarantine and for Turn it off (`pg_maintenance_scan_fix_effects()`, carried on the box), green "Safe fixes run as they are" when a safe line is ticked too, blue "A quarantined file can be put back with Restore" for a quarantine; Cancel quiet, danger "Fix 3 problems".
+- Only when a ticked line asks. `pg_maintenance_scan_fix_confirm_html()`, in head, body and foot so the body scrolls (#15869): rose tile, "Fix 3 problems?", a red line per file moved to quarantine and for Turn it off (`pg_maintenance_scan_fix_effects()`, carried on the box).
+- The first 10 red lines by name (`PG_MAINTENANCE_SCAN_FIX_CONFIRM_LINES`), then "+N more"; green "Safe fixes run as they are", blue "…put back with Restore"; Cancel quiet, danger "Fix 3 problems".
 - Any Ignore ticked adds "Why are they ignored?" (255); the button stays off until it is filled.
 
 ## What does maintenance_scan_fix do?
@@ -30,4 +31,4 @@ module: maintenance_scan_fix
 ## What does a row show?
 - While it runs: its box off, a spinner and "Fixing" in place of its sentence. Then "Repaired" (teal; "Fixed" is "Sabit" in Turkish), or "Could not be fixed" (rose) with the reason; a failed or refused line keeps its box. A fixed line leaves at the next draw. Above it `#pg_mscan_result` (`role="status"`): "3 fixed, 1 could not be fixed".
 
-Related: docs/memory/ui/settings-maintenance-scan-pane.md, docs/memory/ui/settings-maintenance-scan.md, docs/memory/ui/settings-maintenance-scan-problem-rule.md
+Related: docs/memory/ui/settings-maintenance-scan-pane.md, docs/memory/ui/dialog-tall-content.md

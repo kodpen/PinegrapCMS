@@ -95,6 +95,121 @@ function test_dialog_tall_content_library_save_opts_out()
 	pg_assert_contains("'dialog pg-dialog-centered pg-dialog-overflow sd-lib-save'", $js, 'the save dialog keeps its body unclipped');
 }
 
+// The one list of dialogs that keep no .dialog-body on purpose: each has a
+// scroll chain of its own (ui/dialog-tall-content.md). Matched against a
+// class of the dialog.
+function dialog_tall_content_test_own_scroll()
+{
+	return array(
+		'pg-settings-modal', // Site Settings: .pg-sm-body scrolls the pane
+		'sd-sg-dialog',      // Style guide: the guide's frame fills .sd-sg-body
+		'ws-palette',        // Workspace palette: its list scrolls
+	);
+}
+
+// The panel's and the Workspace's sources: PHP, and scripts but bundles and
+// libraries.
+function dialog_tall_content_test_sources()
+{
+	$root = PG_FUNCTIONS_DIR;
+	$files = array();
+	$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+
+	foreach ($it as $file) {
+		$path = str_replace('\\', '/', $file->getPathname());
+
+		if (!preg_match('/\.(php|js)$/', $path) || preg_match('/\.min\.js$/', $path) || strpos($path, '/assets/lib/') !== false || strpos($path, '/vendor/') !== false) {
+			continue;
+		}
+
+		$files[substr($path, strlen($root) + 1)] = (string) file_get_contents($path);
+	}
+
+	return $files;
+}
+
+// Whether a dialog's classes put it under the body rule: a panel .dialog,
+// not full screen at every width and not on the own-scroll list.
+function dialog_tall_content_test_needs_body($classes)
+{
+	$list = preg_split('/\s+/', trim($classes));
+
+	if (!in_array('dialog', $list, true) || in_array('dialog-fullscreen', $list, true)) {
+		return false;
+	}
+
+	return !array_intersect($list, dialog_tall_content_test_own_scroll());
+}
+
+// A dialog drawn by hand without a .dialog-body never gets the rule: a tall
+// one runs off the screen with its buttons. Markup is read up to its
+// </dialog>; one built in script (createElement('dialog'), el('dialog', …))
+// in the lines that fill it.
+function test_dialog_tall_content_every_dialog_has_a_body()
+{
+	$missing = array();
+
+	foreach (dialog_tall_content_test_sources() as $name => $text) {
+		if (preg_match_all('/<dialog\b[^>]*\bclass="([^"]*)"[^>]*>/', $text, $m, PREG_OFFSET_CAPTURE | PREG_SET_ORDER)) {
+			foreach ($m as $hit) {
+				if (!dialog_tall_content_test_needs_body($hit[1][0])) {
+					continue;
+				}
+
+				$end = strpos($text, '</dialog>', $hit[0][1]);
+				$inside = substr($text, $hit[0][1], ($end === false) ? 3000 : $end - $hit[0][1]);
+
+				if (strpos($inside, 'dialog-body') === false) {
+					$missing[] = $name . ':' . (substr_count(substr($text, 0, $hit[0][1]), "\n") + 1);
+				}
+			}
+		}
+
+		if (substr($name, -3) !== '.js' || !preg_match_all('/(?:createElement\(\s*[\'"]dialog[\'"]\s*\)|\bel\(\s*[\'"]dialog[\'"])/', $text, $m, PREG_OFFSET_CAPTURE)) {
+			continue;
+		}
+
+		foreach ($m[0] as $hit) {
+			$line = substr_count(substr($text, 0, $hit[1]), "\n") + 1;
+			$build = implode("\n", array_slice(explode("\n", $text), $line - 1, 40));
+
+			// Its classes: given to el(), or set as className next.
+			if (!preg_match('/^[^\n]*\bel\(\s*[\'"]dialog[\'"]\s*,\s*([\'"])(.*?)\1/', $build, $c) && !preg_match('/\.className\s*=\s*([\'"])(.*?)\1/', $build, $c)) {
+				continue;
+			}
+
+			// A window that draws its parts by kind ('dialog' or 'drawer')
+			// names the body as kind + '-body'.
+			if (dialog_tall_content_test_needs_body($c[2]) && !preg_match('/dialog-body|\+\s*[\'"]-body/', $build)) {
+				$missing[] = $name . ':' . $line;
+			}
+		}
+	}
+
+	pg_assert_same(array(), $missing, 'every dialog under the rule has a .dialog-body (or is on the own-scroll list)');
+}
+
+// The census's hand-drawn dialogs carry their three parts.
+function test_dialog_tall_content_hand_drawn_have_parts()
+{
+	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$confirm = pg_maintenance_scan_fix_confirm_html();
+
+	foreach (array('id="new_file_modal"', 'id="file_close_modal"') as $id) {
+		$at = strpos($folders, $id);
+		pg_assert_true($at !== false, $id . ' is found');
+		$dialog = substr($folders, (int) $at, (int) strpos($folders, '</dialog>', (int) $at) - (int) $at);
+
+		foreach (array('dialog-header', 'dialog-body', 'dialog-footer') as $part) {
+			pg_assert_contains('class="' . $part, $dialog, $id . ' has its ' . $part);
+		}
+	}
+
+	foreach (array('dialog-header', 'dialog-body', 'dialog-footer') as $part) {
+		pg_assert_contains('class="' . $part, $confirm, 'the Fix confirm has its ' . $part);
+	}
+}
+
 function dialog_tall_content_test_run()
 {
 	static $result = false;
