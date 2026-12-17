@@ -2525,9 +2525,12 @@ function pg_file_versions_matches_file($row, $path)
  * @param int    $user_id
  * @param bool   $redacted a save that burned a redaction in
  * @param string $animation the format of an animation the editor saved
+ * @param int    $after     the version the write was made against: when
+ *                          another version came since, nothing is written
+ *                          (0 writes over whatever is newest)
  * @return array|null the row written
  */
-function pg_file_versions_add($file_id, $source_path, $doc_json, $source, $user_id, $redacted = false, $animation = '')
+function pg_file_versions_add($file_id, $source_path, $doc_json, $source, $user_id, $redacted = false, $animation = '', $after = 0)
 {
     $size = @getimagesize($source_path);
     $bytes = (int) @filesize($source_path);
@@ -2554,7 +2557,12 @@ function pg_file_versions_add($file_id, $source_path, $doc_json, $source, $user_
         return null;
     }
 
-    $version_no = (int) db_value("SELECT MAX(version_no) FROM file_versions WHERE file_id = '" . (int) $file_id . "'") + 1;
+    $version_no = pg_file_versions_next_no((int) db_value("SELECT MAX(version_no) FROM file_versions WHERE file_id = '" . (int) $file_id . "'"), $after);
+
+    if ($version_no === 0) {
+        return null;
+    }
+
     $name = pg_file_versions_stored_name($file_id, $version_no, $formats[$size[2]], sha1(uniqid((string) mt_rand(), true) . $source_path));
     $path = $dir . '/' . $name;
 
@@ -2572,6 +2580,26 @@ function pg_file_versions_add($file_id, $source_path, $doc_json, $source, $user_
     }
 
     return pg_file_versions_row($file_id, mysqli_insert_id(db::$con));
+}
+
+/**
+ * The number of the version a write adds: the one after the newest. A write
+ * made against version $after (> 0) gets 0 when the newest is another one,
+ * so a save that came in meanwhile is not buried under it; two writes
+ * against the same version both get $after + 1 and the unique key
+ * (file_id, version_no) refuses the second. Pure.
+ *
+ * @param int $max   the newest version_no, 0 for none
+ * @param int $after the version the write was made against, 0 for any
+ * @return int
+ */
+function pg_file_versions_next_no($max, $after = 0)
+{
+    if (((int) $after > 0) && ((int) $max !== (int) $after)) {
+        return 0;
+    }
+
+    return (int) $max + 1;
 }
 
 function pg_file_versions_delete_row($row)
@@ -4106,16 +4134,19 @@ function pg_image_editor_canvas_doc_json($doc)
  * @param string $source
  * @param bool   $words   whether its texts enter the site's translation: a
  *                        canvas in Files; a Workspace canvas's do not
+ * @param int    $after   the version the change was made against: nothing
+ *                        is kept when another version came since (0 for
+ *                        any, pg_file_versions_add())
  * @return bool kept (a .pptx too, under its own format)
  */
-function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', $words = false)
+function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', $words = false, $after = 0)
 {
     $json = pg_image_editor_canvas_doc_json($doc);
     $stored = ($json !== '') ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'") : '';
     // A presentation's .pptx is kept under its own extension, without a size.
     $format = (pg_image_editor_canvas_kind_of($stored) === 'pptx') ? 'pptx' : '';
     $kept = ($stored !== '') && pg_file_versions_ready()
-        && (bool) pg_file_versions_add((int) $file_id, FILE_DIRECTORY_PATH . '/' . basename($stored), $json, $source, $user_id, false, $format);
+        && (bool) pg_file_versions_add((int) $file_id, FILE_DIRECTORY_PATH . '/' . basename($stored), $json, $source, $user_id, false, $format, (int) $after);
 
     // The texts of the canvas are the kept document's (none when it was not
     // kept: the file holds flat pixels now).

@@ -359,8 +359,14 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker)
 
     $message = $target['message'];
 
-    if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $writer['id'], 'agent')) {
-        return array('error' => 'The canvas could not be saved.');
+    // Kept only over the version the edit was made against: a save made
+    // meanwhile (a person in the Artifact Canvas) is never buried under it.
+    if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $writer['id'], 'agent', false, $target['version'])) {
+        $newest = pg_file_versions_newest((int) $message['file_id']);
+
+        return ($newest && ((int) $newest['version_no'] !== $target['version']))
+            ? array('error' => 'The canvas changed since: its newest version is ' . (int) $newest['version_no'] . '. Read it again with read_canvas.')
+            : array('error' => 'The canvas could not be saved.');
     }
 
     pg_file_versions_prune((int) $message['file_id']);

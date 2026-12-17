@@ -980,8 +980,8 @@ function ws_api_canvas_edit_keep($viewer, $target, $doc)
 {
     $message = $target['message'];
 
-    if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $viewer['id'], 'agent')) {
-        api_fail(503, 'service_unavailable', lang('The file could not be saved.'));
+    if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $viewer['id'], 'agent', false, $target['version'])) {
+        ws_api_canvas_keep_failed((int) $message['file_id'], $target['version']);
     }
 
     pg_file_versions_prune((int) $message['file_id']);
@@ -997,6 +997,27 @@ function ws_api_canvas_edit_keep($viewer, $target, $doc)
     // it again, as after Pinegrap AI's edit (canvas_ai.php). The server's
     // drawing touches it too, but only when it draws.
     ws_message_touch((int) $message['id']);
+}
+
+/**
+ * The refusal of an agent's version that was not kept: 409 conflict when
+ * somebody saved the canvas while the change was being made (a person in
+ * the Artifact Canvas, another agent), else 503. Never returns.
+ *
+ * @param int $file_id
+ * @param int $version the version the change was made against
+ * @return void
+ */
+function ws_api_canvas_keep_failed($file_id, $version)
+{
+    $newest = pg_file_versions_newest((int) $file_id);
+    $now = $newest ? (int) $newest['version_no'] : 0;
+
+    if ($now !== (int) $version) {
+        api_fail(409, 'conflict', lang(array('string' => 'The canvas changed since: its newest version is {var:1}. Read it again.', 'vars' => $now)));
+    }
+
+    api_fail(503, 'service_unavailable', lang('The file could not be saved.'));
 }
 
 /**
@@ -1212,8 +1233,8 @@ function ws_api_canvas_new_version($viewer, $message, $channel, $params)
         'layers'     => count($doc->layers),
     ));
 
-    if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $viewer['id'], 'agent')) {
-        api_fail(503, 'service_unavailable', lang('The file could not be saved.'));
+    if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $viewer['id'], 'agent', false, $version)) {
+        ws_api_canvas_keep_failed((int) $message['file_id'], $version);
     }
 
     pg_file_versions_prune((int) $message['file_id']);
