@@ -6,7 +6,7 @@ module: widgets_comments
 
 ## What does the starter draw?
 - `pg_comments_default_tree()` (`_pg_comments_starter_tree('thread')`, comment from `_pg_comments_thread_comment()`) and the twin `_buildStarterTree('comments')`: the writer's picture (40 px, 32 px for a reply) beside "Comment Bubble", a `bg-body-tertiary rounded-4` box with the name line, quote (flat only), words, photo, file and "Like Count" at its right foot.
-- Under the box "Comment Actions": Like, Reply, Share, the time (`__comment_time`), Edited, the writer's Edit and Delete; then "View Replies" (a sentence link "View {var:1} more replies") and "Reply Box Place". A reply is set in by "Reply Indent" (`ms-4`).
+- Under the box "Comment Actions": Like, Reply, Share, the time (`__comment_time`), "edited" (key `edited`: `Edited` is a revision's "Düzenleme"), the writer's Edit and Delete; then "View Replies" (a sentence link "View {var:1} more replies") and "Reply Box Place". A reply is set in by "Reply Indent" (`ms-4`).
 - The heading, list, form, watch box and staff controls are the earlier layout's. Site output: Bootstrap 5.3.8 classes only, plus `.pg-comment-like.pg-comment-liked` (primary colour) in `pg_carousel_layout.css` (v8), loaded when the output holds `pg-comment-like` (`pg_sw_parts_css()`); a designed widget's controls lack the class and keep their look.
 
 ## What is the picture?
@@ -18,7 +18,7 @@ module: widgets_comments
 - `look` is the panel's alone: `pg_comments_widget_options()` leaves it out (the design templates' tests compare that array whole).
 
 ## How does a designed widget move to it?
-- Panel, Display, top: "Switch to the new layout" (`#sd-cmt-new-look`), shown while `look` is not thread and the widget does not show questions. `_sdCommentsSwitchLook()` asks (pgConfirm: the layout is replaced on every page showing it, Undo brings it back), then puts the starter tree in the cache (dirty, saved with the page) and writes the options at once.
+- Panel, Display, top: "Switch to the new layout" (`#sd-cmt-new-look`), shown while `look` is not thread and the widget does not show questions. `_sdCommentsSwitchLook()` asks (pgConfirm, primary "Use the new layout": the layout is replaced on every page showing it, Undo brings it back), then puts the starter tree in the cache (dirty, saved with the page) and writes the options at once.
 - One undo step: the history entry carries `cfgStep` {sid, before, after}; `undo()`/`redo()` write the options back through `_sdCommentsCfgStep()` (the panel's `_patchSysCfg`, kept in `_sdPatchSysCfgOut`). A key the widget lacked is removed again.
 - Until pressed a widget keeps its tree and options (owner 2026-12-16, `workflow/decisions-made-product-245.md`); design templates ship explicit trees and are not touched.
 

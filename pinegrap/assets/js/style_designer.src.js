@@ -73249,8 +73249,9 @@ const StyleDesigner = (function () {
             if (window.confirm(msg)) go();
             return;
         }
+        // Primary, not danger: Undo takes it back.
         window.pgConfirm({ title: _sdT('Switch to the new layout'), message: msg,
-                           confirmText: _sdT('Switch'), cancelText: _sdT('Cancel') })
+                           confirmText: _sdT('Use the new layout'), cancelText: _sdT('Cancel'), variant: 'primary' })
             .then(function (ok) { if (ok) go(); });
     }
 
@@ -81348,7 +81349,7 @@ const StyleDesigner = (function () {
                                                 _bindings: { action: 'comment_share' } }),
                                             createNode('semantic', { tag: 'span', cssClass: 'text-body-secondary', text: _sdT('{var:1} h', ['2']), customName: _sdT('Time'),
                                                 _bindings: { text: '__comment_time' } }),
-                                            createNode('semantic', { tag: 'span', cssClass: 'text-body-secondary', text: _sdT('Edited'),
+                                            createNode('semantic', { tag: 'span', cssClass: 'text-body-secondary', text: _sdT('edited'),
                                                 _bindings: { eo_visible_if: 'comment_is_edited' } }),
                                             createNode('content', { contentType: 'link', text: _sdT('Edit'), href: '#', cssClass: 'btn btn-link btn-sm p-0 fw-semibold link-secondary text-decoration-none',
                                                 _bindings: { action: 'comment_edit_own' } }),

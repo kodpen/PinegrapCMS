@@ -4003,7 +4003,7 @@ function _pg_comments_thread_comment()
                 $action(lang('Share'), 'comment_share'),
                 $sem('span', array('cssClass' => 'text-body-secondary', 'text' => str_replace('{var:1}', '2', lang('{var:1} h')), 'customName' => lang('Time'),
                     '_bindings' => array('text' => '__comment_time'))),
-                $sem('span', array('cssClass' => 'text-body-secondary', 'text' => lang('Edited'), '_bindings' => array('eo_visible_if' => 'comment_is_edited'))),
+                $sem('span', array('cssClass' => 'text-body-secondary', 'text' => lang('edited'), '_bindings' => array('eo_visible_if' => 'comment_is_edited'))),
                 $action(lang('Edit'), 'comment_edit_own'),
                 $action(lang('Delete'), 'comment_delete_own'),
             )),
