@@ -465,7 +465,8 @@ function addr_test_fill_run($controls, $boxes, $prefix = '')
 	$script = 'var document = { readyState: "complete", documentElement: { lang: "" }, querySelectorAll: function () { return []; } };' . "\n"
 		. 'function control(name, c) {' . "\n"
 		. '    var el = { name: name, tagName: "INPUT", value: "", events: [], dispatchEvent: function (e) { this.events.push(e.type); } };' . "\n"
-		. '    if (c !== null && typeof c === "object") { el.tagName = "SELECT"; el.value = c.value;' . "\n"
+		. '    if (c !== null && typeof c === "object" && "maxLength" in c) { el.value = c.value; el.maxLength = c.maxLength; }' . "\n"
+		. '    else if (c !== null && typeof c === "object") { el.tagName = "SELECT"; el.value = c.value;' . "\n"
 		. '        el.options = Object.keys(c.options).map(function (v) { return { value: v, text: c.options[v] }; }); } else { el.value = c; }' . "\n"
 		. '    return el;' . "\n"
 		. '}' . "\n"
@@ -492,6 +493,31 @@ function addr_test_fill_run($controls, $boxes, $prefix = '')
 	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
 
 	return json_decode(implode("\n", $out), true);
+}
+
+// A box's maxlength holds only what the visitor types; a value the script
+// sets past it was posted whole and cut to the column's 50 characters on
+// save, out of the visitor's sight. The fill cuts it as the box does, so
+// what is seen is what is kept.
+function test_address_autocomplete_fill_keeps_the_box_maxlength()
+{
+	$street = 'Profesör Doktor Ahmet Taner Kışlalı Caddesi Uzun Sokak 12';
+	$boxes = array('address_1' => $street, 'address_2' => '', 'city' => 'Çankaya', 'state' => '', 'state_code' => '', 'zip_code' => '06810', 'country' => 'TR');
+	$controls = array(
+		'address_1' => array('value' => '', 'maxLength' => 50),
+		'city'      => array('value' => '', 'maxLength' => -1),
+		'zip_code'  => '',
+	);
+
+	$result = addr_test_fill_run($controls, $boxes);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(mb_substr($street, 0, 50, 'UTF-8'), $result['values']['address_1']);
+	pg_assert_same('Çankaya', $result['values']['city'], 'no maxlength (-1): whole');
+	pg_assert_same('06810', $result['values']['zip_code']);
 }
 
 // The panel's verified address form picks its state from a list of state

@@ -725,6 +725,9 @@ function pg_addr_throttled()
  * state of an address picked before is not kept; a box the answer leaves
  * empty keeps what
  * was typed, and the second address line is filled only while it is empty.
+ * A value longer than its box's maxlength is cut as the box would cut it:
+ * set by a script it would be posted whole and cut by the column on save,
+ * unseen.
  * The list is an ARIA combobox: arrow keys, Enter, Escape.
  *
  * @return string
@@ -752,7 +755,7 @@ fetch(C.url,{method:"POST",body:b,credentials:"same-origin",headers:{"X-Requeste
 .then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.ok)done(j);}).catch(function(){});}
 function norm(s){return String(s||"").replace(/[İIı]/g,"i").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();}
 function fire(el,type){el.dispatchEvent(new Event(type,{bubbles:true}));}
-function put(el,v,onlyEmpty){if(!el||!el.tagName||v===""||(onlyEmpty&&el.value!==""))return;el.value=v;fire(el,"input");fire(el,"change");}
+function put(el,v,onlyEmpty){if(!el||!el.tagName||v===""||(onlyEmpty&&el.value!==""))return;v=String(v);if(el.maxLength>0&&v.length>el.maxLength)v=v.slice(0,el.maxLength).replace(/\s+$/,"");el.value=v;fire(el,"input");fire(el,"change");}
 function pick(sel,code,name){var i,k,o,c=norm(code),m=norm(name);
 for(k=0;k<2;k++)for(i=0;i<sel.options.length;i++){o=sel.options[i];if(o.value!==""&&(k?(c&&norm(o.value)===c):(m&&norm(o.text)===m))){sel.value=o.value;return true;}}return false;}
 function fill(f,p,b){var e=f.elements,c=e[p+"country"];
