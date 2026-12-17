@@ -491,7 +491,7 @@ function ws_flow_variable_set($flow_id, $name, $value, $by = 0, $run = 0)
  * @param mixed  $amount
  * @param int    $by  the person, 0 for a run
  * @param int    $run the run, 0 for a person
- * @return bool the value was changed
+ * @return bool the value was added to (0 added to a number counts)
  */
 function ws_flow_variable_add($flow_id, $name, $amount, $by = 0, $run = 0)
 {
@@ -505,7 +505,28 @@ function ws_flow_variable_add($flow_id, $name, $amount, $by = 0, $run = 0)
     $written = db_q("UPDATE ws_flow_variables SET num_value = num_value + ?, changed_at = ?, changed_by = ?, changed_run = ? WHERE flow_id = ? AND name = ? AND kind = 'number'",
         array($amount, time(), (int) $by, (int) $run, (int) $flow_id, (string) $name));
 
-    return $written && (mysqli_affected_rows(db::$con) > 0);
+    $changed = $written ? (int) mysqli_affected_rows(db::$con) : 0;
+
+    return ws_flow_variable_add_took((bool) $written, $changed, ($changed > 0) ? null : ws_flow_variable_row($flow_id, $name));
+}
+
+/**
+ * Whether an Add's UPDATE took: it changed the row, or it ran and the
+ * variable is a number it had nothing to change on (0 added in the same
+ * second as the same run's last write: MySQL counts no row changed). Pure.
+ *
+ * @param bool       $written the UPDATE ran
+ * @param int        $changed the rows it changed
+ * @param array|null $row     the variable's row, read when none changed
+ * @return bool
+ */
+function ws_flow_variable_add_took($written, $changed, $row)
+{
+    if (!$written) {
+        return false;
+    }
+
+    return ($changed > 0) || (is_array($row) && ((string) ($row['kind'] ?? '') === 'number'));
 }
 
 /**

@@ -189,6 +189,24 @@ function test_workspace_flow_variable_row_present()
 	);
 }
 
+// An Add whose UPDATE changed no row still took when the variable is a
+// number: adding 0 in the same second as the run's last write leaves the
+// row as it was, and MySQL counts no row changed.
+function test_workspace_flow_variable_add_took()
+{
+	pg_assert_true(ws_flow_variable_add_took(true, 1, null));
+	pg_assert_true(ws_flow_variable_add_took(true, 0, array('kind' => 'number')), 'adding 0 changes no row');
+	pg_assert_false(ws_flow_variable_add_took(true, 0, null), 'a variable not declared');
+	pg_assert_false(ws_flow_variable_add_took(true, 0, array('kind' => 'text')), 'a text');
+	pg_assert_false(ws_flow_variable_add_took(false, 0, array('kind' => 'number')), 'the UPDATE failed');
+
+	$engine = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flow_variables.php');
+	$add = substr($engine, strpos($engine, 'function ws_flow_variable_add('));
+	$add = substr($add, 0, strpos($add, "\n}\n"));
+
+	pg_assert_true(strpos($add, 'ws_flow_variable_add_took(') !== false, 'Add answers by ws_flow_variable_add_took()');
+}
+
 // The writes, read from the source: Add is one UPDATE of the stored number
 // (two runs at once both count), Set and Add touch only a variable of their
 // kind, the table comes from its own step and is listed for a reinstall,
