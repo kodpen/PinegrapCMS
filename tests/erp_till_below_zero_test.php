@@ -117,7 +117,11 @@ function test_erp_till_below_zero_cheque_postings_skip_the_check()
 	$doors = substr_count($source, '= erp_post_receipt(array(') + substr_count($source, '= erp_post_transfer(array(');
 
 	pg_assert_same(3, $doors, 'the cheque module posts through three calls');
-	pg_assert_same($doors, substr_count($source, "'allow_below_zero' => true,"), 'every one of them skips the balance check');
+	// The entry and endorse or bounce leave the cheque's own till; collect
+	// and pay skip it only for that till (erp_cheque_step_skips_below_zero()),
+	// so paying out of a cash drawer chosen as the bank is checked.
+	pg_assert_same(2, substr_count($source, "'allow_below_zero' => true,"), 'two of them always skip the balance check');
+	pg_assert_same(1, substr_count($source, "'allow_below_zero' => erp_cheque_step_skips_below_zero(\$from_till, \$cheque),"), 'the transfer skips it only for the cheque\'s own till');
 }
 
 // The API refuses the same and cannot ask for the skip.

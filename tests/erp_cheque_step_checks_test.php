@@ -114,7 +114,6 @@ function test_erp_cheque_step_asks_the_below_zero_skip()
 {
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php');
 	$step = substr($src, (int) strpos($src, 'function erp_cheque_step('));
-	$step = substr($step, 0, (int) strpos($step, "\nfunction ", 1));
 
 	pg_assert_contains("'allow_below_zero' => erp_cheque_step_skips_below_zero(\$from_till, \$cheque),", $step, 'the transfer skips the check only for the cheque\'s own till');
 	pg_assert_false(strpos($step, "'allow_below_zero' => true,") === false, 'endorse and bounce still leave the portfolio free');

@@ -692,6 +692,25 @@ function erp_cheque_endorse_account_refusal($account, $cheque)
 }
 
 /**
+ * Whether a step's movement may take the till it leaves below zero: only
+ * when that till is the cheque's own (its portfolio, or the given-cheques
+ * till, which lives below zero between the giving and the bank's payment).
+ * Paying a given cheque takes the money out of the till chosen as the bank,
+ * and a cash drawer chosen there refuses what it does not hold, as on any
+ * transfer (erp_till_outflow_row_refusal()).
+ *
+ * @param int   $from_till_id  the till the money leaves
+ * @param array $cheque        erp_cheques row: portfolio_till_id
+ * @return bool
+ */
+function erp_cheque_step_skips_below_zero($from_till_id, $cheque)
+{
+    $own = (int) ($cheque['portfolio_till_id'] ?? 0);
+
+    return ($own > 0) && ((int) $from_till_id === $own);
+}
+
+/**
  * The next step of a cheque or note.
  *
  * @param int    $id
@@ -765,14 +784,18 @@ function erp_cheque_step($id, $step, $options, $user_id)
     $reopened = array();
 
     if (($step === 'collect') || ($step === 'pay')) {
+        $from_till = ($step === 'collect') ? (int) $cheque['portfolio_till_id'] : $bank_till;
+
         $moved = erp_post_transfer(array(
-            'from_id' => ($step === 'collect') ? (int) $cheque['portfolio_till_id'] : $bank_till,
+            'from_id' => $from_till,
             'to_id' => ($step === 'collect') ? $bank_till : (int) $cheque['portfolio_till_id'],
             'amount' => (int) $cheque['amount'],
             'doc_date' => $date,
             'description' => mb_substr((($step === 'collect') ? lang(array('string' => '{var:1} collected', 'vars' => $name)) : lang(array('string' => '{var:1} paid by the bank', 'vars' => $name))), 0, 255),
             'created_by' => (int) $user_id,
-            'allow_below_zero' => true,
+            // Paying a given cheque takes the money out of the till chosen
+            // as the bank, which keeps the balance check of any outflow.
+            'allow_below_zero' => erp_cheque_step_skips_below_zero($from_till, $cheque),
             // A cheque keeps the dates written on it and its steps.
             'allow_future_date' => true,
             // The cheque already sits in its portfolio; taking that till off
