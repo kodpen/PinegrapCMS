@@ -1,6 +1,6 @@
 ---
 name: share-card-hunt
-description: The bug hunt of share cards (PR #PRNUM): what was fixed, what read clean, what was left
+description: The bug hunt of share cards (PR #16129): what was fixed, what read clean, what was left
 module: share_card
 ---
 
