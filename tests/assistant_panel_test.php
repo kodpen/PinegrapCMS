@@ -441,3 +441,15 @@ function test_assistant_panel_talk_line_reply_and_reactions()
 	pg_assert_contains("'parent_id'", pg_test_function_source('pg_assistant_talk_attach'));
 	pg_assert_contains("'reactions'", pg_test_function_source('pg_assistant_talk_open'), 'the quick reactions for the bar and the menu');
 }
+
+function test_assistant_panel_send_keeps_words_typed_meanwhile()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	// The field stays open while a line or a command is out: what was
+	// typed after it is kept when the answer empties the field.
+	pg_assert_same(false, strpos($talk, 'field.value = "";'), 'the field is never emptied whatever it holds');
+	pg_assert_contains('function clearSent(text) {', $talk, 'one helper empties it');
+	pg_assert_contains('if (field.value.trim() === text) {', $talk, 'only while it still holds the sent words');
+	pg_assert_same(2, substr_count($talk, 'clearSent(text);'), 'after a line and after a command');
+}
