@@ -4,13 +4,17 @@
  * Measures the Page Design Studio's Prototype view on the designs
  * tools/prototype_speed/fill.php makes on a sandbox (tools/setup_sandbox.sh):
  * for each it opens the design in the editor, opens the view and waits for
- * the pictures near the view, then pans for five seconds (the wheel) and
- * zooms for five seconds (Ctrl+wheel), the way the view's own handlers are
- * driven. Changes nothing: the design is never saved.
+ * the pictures near the view, zooms in with the bar's Zoom In until
+ * pictures are alive (above 15 %, below which every frame is a sketch),
+ * then pans for five seconds (the wheel) and zooms for five seconds
+ * (Ctrl+wheel), the way the view's own handlers are driven. Changes
+ * nothing: the design is never saved.
  *
  * Per design it prints, and writes to <out>/results.json:
  *   open     the view's first frame drawn and the pictures near it loaded
- *            (ms from the Prototype switch's click)
+ *            (ms from the Prototype switch's click), and the opening zoom
+ *   live     the zoom the view was moved at, the Zoom In clicks it took,
+ *            and the pictures near it loaded (ms from the first click)
  *   pan/zoom the frames painted while moving: count, median, 95th
  *            percentile and longest (ms), frames longer than 50 ms, and the
  *            long tasks
@@ -222,6 +226,31 @@ async function settle(page, quiet, max) {
     }
 }
 
+// The map's zoom in percent, as its bar shows it ("36%").
+async function zoomPct(page) {
+    return page.evaluate(() => {
+        const label = document.querySelector('.sd-bp-pmap .sd-vb-zoom');
+        return label ? parseInt(label.textContent.replace(/[^0-9]/g, ''), 10) || 0 : 0;
+    });
+}
+
+// Below 15 % no picture lives (PGProtoHotspots.picAlive()): the bar's
+// Zoom In is clicked until the zoom is above it and a picture is alive, so
+// the pan and the zoom move among live pictures.
+async function liven(page) {
+    const start = await page.evaluate(() => performance.now());
+    let clicks = 0;
+    while (clicks < 20) {
+        if ((await zoomPct(page)) > 15 && (await pictures(page)).alive > 0) break;
+        await page.click('.sd-bp-pmap button[aria-label="Zoom In"]');
+        clicks++;
+        await page.waitForTimeout(500);
+    }
+    await settle(page, 1500, 30000);
+    const last = await page.evaluate(() => window.__pvs.lastPic || 0);
+    return { zoomPct: await zoomPct(page), zoomInClicks: clicks, picturesNearLoadedMs: clicks && last > start ? Math.round(last - start) : 0 };
+}
+
 const TRACE_CATEGORIES = ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8.execute', 'blink.user_timing', 'loading'];
 
 async function traced(browser, page, fn) {
@@ -280,8 +309,11 @@ async function measure(browser, o, size, styleId) {
         firstBox = t.f - t.c;
         picsAt = t.l ? t.l - t.c : 0;
     });
-    result.open = { firstDrawnMs: Math.round(firstBox), picturesNearLoadedMs: Math.round(picsAt) };
+    result.open = { firstDrawnMs: Math.round(firstBox), picturesNearLoadedMs: Math.round(picsAt), zoomPct: await zoomPct(page) };
     result.afterOpen = Object.assign(await pictures(page), await memory(page, cdp, pid));
+
+    result.live = await liven(page);
+    result.afterLive = Object.assign(await pictures(page), await memory(page, cdp, pid));
 
     let pan = null;
     result.where.pan = await traced(browser, page, async () => { pan = await gesture(page, o.seconds, false); });
