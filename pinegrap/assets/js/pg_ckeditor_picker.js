@@ -219,7 +219,10 @@
             var done = false;
             var dialog = doc.createElement('dialog');
             dialog.setAttribute('aria-label', String(opts.title || ''));
-            dialog.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden';
+            // Stretched by its four edges rather than 100vw/100vh: those
+            // reach under a desktop scrollbar and, on a phone, below the
+            // browser's toolbar, where the picker's buttons were cut off.
+            dialog.style.cssText = 'position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden';
             var frame = doc.createElement('iframe');
             frame.title = String(opts.title || '');
             frame.style.cssText = 'display:block;width:100%;height:100%;border:0;background:transparent;color-scheme:' + panelScheme();
@@ -253,7 +256,9 @@
                     return;
                 }
                 if (data.ready) {
+                    // Inline, as a theme's button rule can outrank [hidden].
                     close.hidden = true;
+                    close.style.display = 'none';
                     frame.contentWindow.postMessage({ pgPickerFrame: key, opts: opts }, origin);
                     frame.focus();
                 } else if (data.done) {
@@ -266,6 +271,11 @@
                 event.preventDefault();
                 finish(null);
             });
+            // A close request the browser does not offer as a cancel event
+            // (a second Esc or a phone's Back without a click between) closes
+            // the dialog directly: the opening ends there too, else the
+            // picker would never open again on this page.
+            dialog.addEventListener('close', function () { finish(null); });
             root.addEventListener('message', onMessage);
             frame.src = frameUrl(conf().frame, opts.kind, key);
             dialog.appendChild(frame);
