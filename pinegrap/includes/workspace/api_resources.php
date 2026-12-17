@@ -1526,6 +1526,7 @@ function ws_api_message_schema()
             'source_channel_name' => 'string?',
             'can_open'            => 'boolean',
             'sender'              => 'WorkspaceMessageSender?',
+            'outside'             => 'boolean',
             'text'                => 'string',
             'file_name'           => 'string',
             'created_at'          => 'datetime?',
@@ -1908,6 +1909,9 @@ function ws_api_message_forward_item($row, $channel, $alive, $sender, $text)
             'user_id' => ($row['source_sender_kind'] === 'user') ? (int) $row['source_sender_id'] : null,
             'name'    => (string) ($sender['name'] ?? ''),
         ) : null,
+        // A guest's or a mail's words stay marked as from outside the team
+        // in the copy, as on the guest's own message.
+        'outside'             => ws_message_outside((string) $row['source_sender_kind'], 'in'),
         'text'                => (string) $text,
         'file_name'           => (string) $row['file_name'],
         'created_at'          => api_time($row['source_created_at']),
