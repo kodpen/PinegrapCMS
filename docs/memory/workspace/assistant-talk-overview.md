@@ -22,12 +22,13 @@ description: Start file of the assistant talk: one private talk between a person
 - The Studio's tab: `designer/assistant-page-conversation.md`; a page's design asked in a talk: `designer/assistant-talk-page-design.md`.
 - The Artifact Canvas's tab: `ui/image-editor-assistant.md`, its steps `ui/image-editor-assistant-steps.md`; the outline and `change_canvas`: `assistant-talk-canvas.md`.
 - Leave for a job: `assistant-job-leave.md`. What it makes: a picture `assistant-picture-card.md`, a video and a document `assistant-result-cards.md`, a design and Download `assistant-design-card.md`; drawn in the background: `assistant-background-pieces.md`.
+- On Design examples: `ui/look-design-examples-talk.md`.
 - The right: `core/assistant-right.md`; "Use by person": `assistant-use-by-person.md`. The drawing: `ui/assistant-talk-drawing.md`.
 
 ## What was left out?
 - An application or model assistant in a talk, a talk of three, a delete of the history.
 - For Claude: changing the open canvas (it says the changes in words), and a design, a video or a document made in a talk.
-- Link buttons in the Studio's tab; a question's options as buttons; an API route that opens a person's own talk to their session; a sweep of the request files under `data/assistant_talk/`; the talk's parts on the Design examples screen.
+- Link buttons in the Studio's tab; a question's options as buttons; an API route that opens a person's own talk to their session; a sweep of the request files under `data/assistant_talk/`.
 
 ## How is a part added?
 - Server: a file `includes/workspace/assistant_talk_<part>.php`, a tool offered only in a talk, what it makes named in the request's work file and given to the answer by `ws_talk_extras()`.

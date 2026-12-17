@@ -14,14 +14,15 @@ module: look_examples
 
 ## What do some parts' sections hold?
 - Buttons include the split button (`.pg-button-split`, `.pg-button-split-more`: the main action and a chevron flush on its right, outer corners rounded, a hairline between; #10858).
-- Drawer (#10851): drawn in place without the dialog, as `#privacy_request` and Application Access' `#api_new` build it; the Bootstrap classes are named without a dot (they are not rules of `backend.src.css`). Numbered steps are the pattern "Numbered steps drawer" (DX2 #10885).
+- Drawer (#10851): drawn in place without the dialog, as `#privacy_request` and `#api_new` build it; Bootstrap classes are named without a dot (they are not rules of `backend.src.css`). Numbered steps are the pattern "Numbered steps drawer" (DX2 #10885).
 - Menus (SF2, #10852): a row's "more" menu, `pg-icon-button-sm` opening a Bootstrap `.menu.pg-menu-end` in `.pg-menu-wrap`; a danger item `fg-emphasis-danger` last under `.menu-divider`. No new CSS (architect, 2026-11-20, channel message 11049).
 - Chosen item, Card of a kind, State badge (#14744): the looks that replace a coloured bar on a left edge, after "Rows and gathered rows" (`pg_look_examples_no_bar_sections()`, `no-side-stripe.md`).
 - Patterns (`pg_look_examples_patterns()`, under the parts): whole pieces of screens, their order and frame: `look-design-examples-patterns.md`. Which pattern a composition rule is drawn by: `screen-composition-rules.md`.
+- Assistant talk (#16022): `look-design-examples-talk.md`.
 
 ## What does the top card say is not done?
 - Drawn in the sheet, not a recipe yet: figure cards with a trend line, the 12-column field grid (DL5c), the bell row's avatar and verb.
-- Not drawn yet: dialogs, dashboard cards, report screens, Workspace (channel screen). The settings modal's pane and phone widths left the list with DX4 #11205 (the "Settings pane" pattern and the phone frame); the list table left it as the driver draws it (`list-table-layout.md`, #8921).
+- Not drawn yet: dialogs, dashboard cards, report screens, Workspace (channel screen). The settings pane and phone widths left the list with DX4 #11205; the list table as the driver draws it (`list-table-layout.md`, #8921).
 - A new recipe adds its section here in the same PR; a part that is done leaves the list.
 
 ## How are phone widths shown?

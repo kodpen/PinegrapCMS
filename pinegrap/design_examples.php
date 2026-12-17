@@ -8,7 +8,8 @@
  * what the look does not cover yet. A screen copies its markup from here
  * (includes/fn/look_examples.php). With ?phone=1 it draws only the phone
  * pane, the page the screen shows in its 390 px frame. The pattern "Theme
- * picker" mounts the theme picker's script on its hosts.
+ * picker" mounts the theme picker's script on its hosts, and the pattern
+ * "Assistant talk" the talk's own script on its samples.
  * For the Designer role and above.
  *
  * @author      Erdal Güral (Kodpen)
@@ -76,8 +77,27 @@ pg_page_shell(array(
     ' . pg_look_examples_phone_frame() . '
 </main>
 ' . pg_look_examples_theme_picker_data() . '
+' . pg_look_examples_talk_data() . '
 ' . pg_css_bundle_tags('assets/css/pg_theme_picker.min.css') . '
 ' . pg_js_bundle_tags('assets/js/pg_theme_picker.min.js') . '
+' . pg_js_bundle_tags_once('assets/js/pg_assistant.min.js') . '
+<script>
+    // The pattern "Assistant talk": each holder mounted by the talk\'s own
+    // script on its sample; every request is answered here, so a button
+    // reaches no talk, and the paused talk reads nothing.
+    document.addEventListener("DOMContentLoaded", function () {
+        var data = document.getElementById("pg_look_talk_data");
+        if (!window.pgAssistantTalk || !window.jQuery || !data) return;
+        data = JSON.parse(data.textContent);
+        var sample = function () {
+            return jQuery.Deferred().resolve({status: "error", message: data.said}).promise();
+        };
+        document.querySelectorAll("[data-pg-look-talk]").forEach(function (host) {
+            var talk = window.pgAssistantTalk.mount(host, data[host.getAttribute("data-pg-look-talk")], {id: host.getAttribute("data-pg-look-talk-id"), here: "panel", send: sample});
+            if (talk) talk.pause();
+        });
+    });
+</script>
 <script>
     // The pattern "Theme picker": each host mounted with the shared data
     // and its own width; a pick is worn by the picker alone here.

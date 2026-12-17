@@ -5549,6 +5549,21 @@ textarea.pg-fit-text {
   border-radius: var(--pg-radius-sheet);
   box-shadow: 0 0 0 1px var(--pg-border-color-translucent);
 }
+/* Design examples' assistant talk: a holder at the Assistant column's
+   width and on its surface, standing in the pane as tall as its talk. */
+.pg-look-talk {
+  display: flex;
+  flex-direction: column;
+  width: 22.5rem;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--pg-radius-sheet);
+  background: linear-gradient(180deg, var(--pg-surface-1), var(--pg-surface-2));
+  box-shadow: 0 0 0 1px var(--pg-border-color-translucent);
+}
+.pg-look-talk [hidden] {
+  display: none;
+}
 
 .alert p.notice,
 .alert p.warning,
