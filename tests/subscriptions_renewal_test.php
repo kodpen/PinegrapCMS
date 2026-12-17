@@ -1000,23 +1000,33 @@ function test_subscription_renewal_commission_calendar_skips_store_run_lines()
 function test_subscription_renewal_order_keeps_the_first_order_currency()
 {
 	// The renewal charges the subscription's amount, which is in the first
-	// order's currency: its order is kept in that currency at the same rate.
+	// order's currency: its order is kept in that currency and market, at
+	// the rate of the renewal's own day (pg_order_charged_for()), not the
+	// rate sealed at the first checkout.
+	$first = array('id' => '501', 'currency_code' => 'TRY', 'market_id' => '3', 'charged_currency' => 'EUR', 'charged_rate' => '36.50000000');
 	pg_assert_same(
-		array('market_id' => 3, 'charged_currency' => 'EUR', 'charged_rate' => '36.50000000'),
-		pg_subscription_renewal_currency_columns(array('id' => '501', 'currency_code' => 'TRY', 'market_id' => '3', 'charged_currency' => 'EUR', 'charged_rate' => '36.50000000')),
-		'a market order in euros'
+		array('market_id' => 3, 'charged_currency' => 'EUR', 'charged_rate' => '38.00000000'),
+		pg_subscription_renewal_currency_columns($first, array('currency' => 'EUR', 'rate' => '38.00000000')),
+		'a market order in euros renewed on a day of another rate'
+	);
+	// No rate known on the renewal's day: 0 is written, never the first
+	// order's rate.
+	pg_assert_same(
+		array('market_id' => 3, 'charged_currency' => 'EUR', 'charged_rate' => '0.00000000'),
+		pg_subscription_renewal_currency_columns($first, array('currency' => 'EUR', 'rate' => '0.00000000')),
+		'no rate on the renewal day'
 	);
 	pg_assert_same(
 		array('charged_currency' => '', 'charged_rate' => '0.00000000'),
-		pg_subscription_renewal_currency_columns(array('id' => '501', 'charged_currency' => '', 'charged_rate' => '0.00000000')),
+		pg_subscription_renewal_currency_columns(array('id' => '501', 'charged_currency' => '', 'charged_rate' => '0.00000000'), array('currency' => '', 'rate' => '0.00000000')),
 		'a base order without markets'
 	);
-	pg_assert_same(array(), pg_subscription_renewal_currency_columns(array('id' => '501', 'currency_code' => 'TRY')), 'a site without the columns');
+	pg_assert_same(array(), pg_subscription_renewal_currency_columns(array('id' => '501', 'currency_code' => 'TRY'), null), 'a site without the columns');
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
-	$first = substr($source, strpos($source, 'function pg_subscription_renewal_first_order('), 1200);
-	pg_assert_contains("pg_order_charged_ready() ? ', charged_currency, charged_rate' : ''", $first);
-	pg_assert_contains("pg_schema_has('orders', 'market_id') ? ', market_id' : ''", $first);
+	$first_read = substr($source, strpos($source, 'function pg_subscription_renewal_first_order('), 1200);
+	pg_assert_contains("pg_order_charged_ready() ? ', charged_currency, charged_rate' : ''", $first_read);
+	pg_assert_contains("pg_schema_has('orders', 'market_id') ? ', market_id' : ''", $first_read);
 	$write = substr($source, strpos($source, 'function pg_subscription_renewal_order_write('), 1200);
-	pg_assert_contains('+ pg_subscription_renewal_currency_columns($order);', $write);
+	pg_assert_contains("+ pg_subscription_renewal_currency_columns(\$order, pg_order_charged_for((string) (\$order['charged_currency'] ?? ''), \$now));", $write);
 }
