@@ -595,6 +595,8 @@
     "A column left empty keeps what the row has.": "Boş bırakılan sütun satırdaki değerini korur.",
     "A column left empty stays empty in the new row.": "Boş bırakılan sütun yeni satırda boş kalır.",
     "A column that is gone": "Artık olmayan bir sütun",
+    "A column that is not shown here cannot be compared.": "Burada gösterilmeyen bir sütunla karşılaştırma yapılamaz.",
+    "A column that is not shown here cannot be sorted by.": "Burada gösterilmeyen bir sütuna göre sıralanamaz.",
     "A column this layer showed was deleted from the table: pick another.": "Bu katmanın gösterdiği bir sütun tablodan silindi: başka birini seçin.",
     "A column's type cannot change once it is made.": "Bir sütunun türü oluşturulduktan sonra değiştirilemez.",
     "A coming copy of a repeating task: it is made on its start day.": "Tekrarlayan bir görevin gelecek kopyası: başlangıç gününde oluşturulur.",

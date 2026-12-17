@@ -625,6 +625,13 @@ function pg_consent_catalogue($content)
         $catalogue['necessary'][] = array(PG_WISHLIST_COOKIE, true, lang('Remembers the products you saved to your favourites before signing in.'));
     }
 
+    // A site page that reads or writes a Data table binds its token to the
+    // browser of a visitor not signed in (pg_data_rows_cookie()), set only
+    // when such a page starts.
+    if (function_exists('pg_data_site_ready') && pg_data_site_ready()) {
+        $catalogue['necessary'][] = array(PG_DATA_ROWS_COOKIE, true, lang('Ties the requests of a page that shows or saves table rows to your browser.'));
+    }
+
     // "Was this helpful?" remembers the records a visitor answered, set
     // only when they answer one (pg_kb_vote_remember()).
     if (function_exists('pg_kb_votes_ready') && pg_kb_votes_ready()) {
@@ -939,6 +946,7 @@ function pg_consent_ui_keys()
         'Tells a cache in front of the site to pass your requests through while your visit holds a cart, a sign-in or a message.',
         'Remembers the products you saved to your favourites before signing in.',
         'Remembers the articles you rated as helpful or not, so each answer counts once.',
+        'Ties the requests of a page that shows or saves table rows to your browser.',
         'Counts your visits, to tell new visitors from returning ones.',
         'Remembers the tracking code of the link you arrived with.',
         'Remembers the campaign (UTM) that brought you to the site.',
