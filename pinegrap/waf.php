@@ -3867,17 +3867,16 @@ function waf_last_category($category = null)
  * decision in newer syntax; X-Frame-Options stays alongside for browsers
  * that only know the old one.
  *
- * An operator's own policy replaces the built-in one entirely. Line breaks
- * are folded to spaces: a header is one line, and a newline in a setting
- * would otherwise end the header early. The report endpoint is appended
- * unless the policy names its own.
+ * An operator's own policy replaces the built-in one entirely. The report
+ * endpoint is appended unless the policy names its own
+ * (waf_csp_policy_finish()).
  */
 function waf_csp_policy()
 {
     $custom = trim((string) waf_setting('security_csp_policy', ''));
 
     if ($custom !== '') {
-        $policy = trim(preg_replace('/[\r\n]+/', ' ', $custom));
+        $policy = $custom;
     } else {
         $policy = "default-src 'self' blob:; "
                 . "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net https://code.jquery.com https://codemirror.net https://static.cloudflareinsights.com https://*.search.ai.cloudflare.com; "
@@ -3908,11 +3907,30 @@ function waf_csp_policy()
         }
     }
 
-    if (stripos($policy, 'report-uri') === false
-        && stripos($policy, 'report-to') === false
-        && defined('PATH') && defined('SOFTWARE_DIRECTORY')
-    ) {
-        $policy = rtrim($policy, '; ') . '; report-uri ' . PATH . SOFTWARE_DIRECTORY . '/csp_report.php';
+    return waf_csp_policy_finish(
+        $policy,
+        (defined('PATH') && defined('SOFTWARE_DIRECTORY')) ? PATH . SOFTWARE_DIRECTORY . '/csp_report.php' : ''
+    );
+}
+
+/**
+ * The policy as a header line: every control character folded to a space
+ * (a header is one line; a newline would end it early and PHP drops a header
+ * that carries a NUL byte), and the report endpoint appended unless the
+ * policy has a report-uri or report-to directive of its own. Only a
+ * directive name counts, at the start or after a semicolon: a source such as
+ * https://report-uri.com in connect-src is not one.
+ *
+ * @param string $policy
+ * @param string $report_uri the endpoint to add, '' for none
+ * @return string
+ */
+function waf_csp_policy_finish($policy, $report_uri)
+{
+    $policy = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string) $policy));
+
+    if ($report_uri !== '' && !preg_match('/(^|;)\s*report-(uri|to)(\s|;|$)/i', $policy)) {
+        $policy = rtrim($policy, '; ') . '; report-uri ' . $report_uri;
     }
 
     return $policy;
@@ -4151,33 +4169,76 @@ function waf_csp_report_file()
 }
 
 /**
- * Record one browser report. csp_report.php hands this the raw body.
+ * The violations in one report body, as (directive, blocked source, page
+ * path) records, at most twenty.
  *
- * Aggregated at write time by (directive, blocked source, page path) - the
- * three things an operator needs to decide whether a source belongs in the
- * policy - never stored per report or per visitor. A blocked URL is cut to
- * its origin: a policy allows hosts, not paths, and a query string would make
- * every report unique. Five hundred entries and fourteen days at most; past
- * that the least seen go first. A report is telemetry, and telemetry that
- * can fill a disk is a liability.
+ * Two shapes arrive. A report-uri endpoint gets application/csp-report: one
+ * object with the violation under "csp-report", hyphenated keys. A report-to
+ * endpoint gets the Reporting API's application/reports+json: a list of
+ * reports whose "csp-violation" ones carry the violation under "body" in
+ * camelCase. A blocked URL is cut to its origin: a policy allows hosts, not
+ * paths, and a query string would make every report unique.
  *
- * No database and no session: a busy site's browsers post here constantly,
- * and the endpoint has to cost about what a static file costs.
+ * @param string $raw the request body
+ * @return array list of array('d' => directive, 'b' => blocked, 'p' => path)
  */
-function waf_csp_report_store($raw)
+function waf_csp_report_parse($raw)
 {
     if (!is_string($raw) || $raw === '' || strlen($raw) > 16384) {
-        return false;
+        return array();
     }
 
     $data = json_decode($raw, true);
 
     if (!is_array($data)) {
-        return false;
+        return array();
     }
 
-    $report = (isset($data['csp-report']) && is_array($data['csp-report'])) ? $data['csp-report'] : $data;
+    $reports = array();
 
+    if (isset($data['csp-report']) && is_array($data['csp-report'])) {
+        $reports[] = $data['csp-report'];
+    } elseif (array_key_exists(0, $data)) {
+        foreach ($data as $item) {
+            if (is_array($item) && isset($item['type'], $item['body']) && $item['type'] === 'csp-violation' && is_array($item['body'])) {
+                $body = $item['body'];
+                $reports[] = array(
+                    'effective-directive' => isset($body['effectiveDirective']) ? $body['effectiveDirective'] : '',
+                    'blocked-uri'         => isset($body['blockedURL']) ? $body['blockedURL'] : '',
+                    'document-uri'        => isset($body['documentURL']) ? $body['documentURL'] : '',
+                );
+            }
+
+            if (count($reports) >= 20) {
+                break;
+            }
+        }
+    } else {
+        $reports[] = $data;
+    }
+
+    $records = array();
+
+    foreach ($reports as $report) {
+        $record = waf_csp_report_record($report);
+
+        if ($record !== null) {
+            $records[] = $record;
+        }
+    }
+
+    return $records;
+}
+
+/**
+ * One violation, in report-uri's hyphenated keys, as a stored record; null
+ * when it names no directive or no blocked source.
+ *
+ * @param array $report
+ * @return array|null
+ */
+function waf_csp_report_record($report)
+{
     $directive = '';
 
     foreach (array('effective-directive', 'violated-directive') as $name) {
@@ -4191,7 +4252,7 @@ function waf_csp_report_store($raw)
     $document = (isset($report['document-uri']) && is_string($report['document-uri'])) ? $report['document-uri'] : '';
 
     if ($directive === '' || $blocked === '') {
-        return false;
+        return null;
     }
 
     // Origin only for URLs; the keywords (inline, eval, data, blob, self) stay
@@ -4200,7 +4261,7 @@ function waf_csp_report_store($raw)
         $parts = @parse_url($blocked);
 
         if (empty($parts['host'])) {
-            return false;
+            return null;
         }
 
         $blocked = strtolower($parts['scheme'] . '://' . $parts['host']) . (isset($parts['port']) ? ':' . (int) $parts['port'] : '');
@@ -4208,7 +4269,7 @@ function waf_csp_report_store($raw)
         $blocked = strtolower(preg_replace('/[^a-z0-9:_-]/i', '', $blocked));
 
         if ($blocked === '') {
-            return false;
+            return null;
         }
     }
 
@@ -4223,8 +4284,54 @@ function waf_csp_report_store($raw)
     }
 
     $directive = substr(preg_replace('/[^a-z-]/', '', $directive), 0, 32);
-    $blocked   = substr($blocked, 0, 120);
-    $path      = substr($path, 0, 160);
+
+    if ($directive === '') {
+        return null;
+    }
+
+    return array('d' => $directive, 'b' => waf_csp_report_cut($blocked, 120), 'p' => waf_csp_report_cut($path, 160));
+}
+
+/**
+ * A field cut to a byte length without splitting a UTF-8 character: a
+ * broken sequence makes json_encode() fail, and the store would be written
+ * empty.
+ *
+ * @param string $text
+ * @param int    $bytes
+ * @return string
+ */
+function waf_csp_report_cut($text, $bytes)
+{
+    $text = substr((string) $text, 0, $bytes);
+
+    for ($i = 0; $i < 4 && $text !== '' && !preg_match('//u', $text); $i++) {
+        $text = substr($text, 0, -1);
+    }
+
+    return preg_match('//u', $text) ? $text : '';
+}
+
+/**
+ * Record one browser request's reports. csp_report.php hands this the raw
+ * body.
+ *
+ * Aggregated at write time by (directive, blocked source, page path) - the
+ * three things an operator needs to decide whether a source belongs in the
+ * policy - never stored per report or per visitor. Five hundred entries and
+ * fourteen days at most; past that the least seen go first. A report is
+ * telemetry, and telemetry that can fill a disk is a liability.
+ *
+ * No database and no session: a busy site's browsers post here constantly,
+ * and the endpoint has to cost about what a static file costs.
+ */
+function waf_csp_report_store($raw)
+{
+    $records = waf_csp_report_parse($raw);
+
+    if (!$records) {
+        return false;
+    }
 
     $file = waf_csp_report_file();
     $dir  = dirname($file);
@@ -4251,19 +4358,22 @@ function waf_csp_report_store($raw)
     }
 
     $now = time();
-    $key = sha1($directive . '|' . $blocked . '|' . $path);
 
-    if (isset($store['entries'][$key])) {
-        $store['entries'][$key]['n'] = (int) $store['entries'][$key]['n'] + 1;
-        $store['entries'][$key]['l'] = $now;
-    } else {
-        $store['entries'][$key] = array('d' => $directive, 'b' => $blocked, 'p' => $path, 'n' => 1, 'f' => $now, 'l' => $now);
+    foreach ($records as $record) {
+        $key = sha1($record['d'] . '|' . $record['b'] . '|' . $record['p']);
+
+        if (isset($store['entries'][$key]) && is_array($store['entries'][$key])) {
+            $store['entries'][$key]['n'] = (isset($store['entries'][$key]['n']) ? (int) $store['entries'][$key]['n'] : 0) + 1;
+            $store['entries'][$key]['l'] = $now;
+        } else {
+            $store['entries'][$key] = $record + array('n' => 1, 'f' => $now, 'l' => $now);
+        }
     }
 
     $cutoff = $now - (14 * 86400);
 
     foreach ($store['entries'] as $entry_key => $entry) {
-        if (!isset($entry['l']) || (int) $entry['l'] < $cutoff) {
+        if (!is_array($entry) || !isset($entry['l'], $entry['d'], $entry['b'], $entry['p']) || (int) $entry['l'] < $cutoff) {
             unset($store['entries'][$entry_key]);
         }
     }
@@ -4273,9 +4383,18 @@ function waf_csp_report_store($raw)
         $store['entries'] = array_slice($store['entries'], 0, 500, true);
     }
 
+    $json = json_encode($store);
+
+    // Never truncate the kept reports for a body that could not be encoded.
+    if (!is_string($json)) {
+        @flock($handle, LOCK_UN);
+        @fclose($handle);
+        return false;
+    }
+
     @ftruncate($handle, 0);
     @rewind($handle);
-    @fwrite($handle, json_encode($store));
+    @fwrite($handle, $json);
     @fflush($handle);
     @flock($handle, LOCK_UN);
     @fclose($handle);
@@ -4300,13 +4419,34 @@ function waf_csp_report_compare($a, $b)
  */
 function waf_csp_report_read()
 {
-    $store = json_decode((string) @file_get_contents(waf_csp_report_file()), true);
+    // A shared lock, so the screen never reads the file in the moment a
+    // report is rewriting it and lists nothing.
+    $raw = '';
+    $handle = @fopen(waf_csp_report_file(), 'r');
+
+    if ($handle) {
+        if (@flock($handle, LOCK_SH)) {
+            $raw = (string) @stream_get_contents($handle);
+            @flock($handle, LOCK_UN);
+        }
+
+        @fclose($handle);
+    }
+
+    $store = json_decode($raw, true);
 
     if (!is_array($store) || empty($store['entries']) || !is_array($store['entries'])) {
         return array();
     }
 
-    $entries = array_values($store['entries']);
+    $entries = array();
+
+    foreach ($store['entries'] as $entry) {
+        if (is_array($entry) && isset($entry['d'], $entry['b'], $entry['p'], $entry['n'], $entry['l'])) {
+            $entries[] = $entry;
+        }
+    }
+
     usort($entries, 'waf_csp_report_compare');
 
     return $entries;
