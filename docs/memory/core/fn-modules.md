@@ -162,6 +162,7 @@ description: Generated from the module field of the memory files: each includes/
 - `customer_rhythm_tell`: [[customer-rhythm-events]]
 - `customer_values`: [[customer-value-groups-csv-api]], [[customer-value-hunt]], [[customer-value-report]], [[customer-value-report-screen]], [[customer-value-summary]], [[dashboard-v2-customers-card]]
 - `dashboard`: [[dashboard-v2-looks]]
+- `data_tables`: [[data-tables-gate]]
 - `db_maintenance`: [[crashed-myisam-table-repair]], [[database-engine-hunt]]
 - `delivery_problems`: [[delivery-problems-desk]], [[delivery-problems-settings]]
 - `delivery_scorecard`: [[delivery-tower-scorecard]]
