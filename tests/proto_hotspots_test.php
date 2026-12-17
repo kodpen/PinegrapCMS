@@ -1383,7 +1383,7 @@ function test_proto_hotspots_view_pictures_alive_by_zoom()
 	pg_assert_contains('window.PGProtoHotspots.picAlive(', $bodies['_sdProtoPicMax'], 'the cap is read from the zoom');
 	pg_assert_contains('if (ids.length <= max || !_sdProto.ui) return;', $bodies['_sdProtoPicCap'], 'the cap drops past the zoom\'s count');
 	pg_assert_contains('order.slice(max)', $bodies['_sdProtoPicCap'], 'the farthest past it go back to their sketch');
-	pg_assert_contains("if (_sdProtoMoving()) return;\n        _sdProtoPicCap();", $bodies['_sdProtoPicSoon'], 'when the move ends the cap applies at once');
+	pg_assert_contains("_sdProtoPicCap();\n            });", $bodies['_sdProtoPicSoon'], 'when the move ends the cap applies at once, after the view is written');
 	pg_assert_contains('P.live, _sdProtoPicMax());', $bodies['_sdProtoPicSoon'], 'the refill asks for no more than the cap');
 	pg_assert_contains('if (_sdProtoMoving() || !_sdProtoPicMax()) return;', $bodies['_sdProtoPicPump'], 'far away no picture starts');
 }
@@ -1417,6 +1417,62 @@ function test_proto_hotspots_picture_widgets_batched_and_built_in_idle_time()
 	pg_assert_same(array('in', 'mid', 'far'), $out['order'], 'built nearest the view first');
 	pg_assert_same(array('mid'), $out['left'], 'a document built is not built again');
 	pg_assert_same(array(), $out['all'], 'all built');
+}
+
+// The body of a member function of the designer source (empty when it is
+// not there).
+function proto_hotspots_test_fn_body($source, $name)
+{
+	$start = strpos($source, '    function ' . $name . '(');
+	if ($start === false) {
+		return '';
+	}
+
+	return substr($source, $start, strpos($source, "\n    }\n", $start) - $start);
+}
+
+// A picture whose widget request failed is drawn without its widgets but
+// never kept in the cache: made again it asks again (a kept one was drawn
+// without its widgets until its markup changed).
+function test_proto_hotspots_view_failed_widgets_not_cached()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$make = proto_hotspots_test_fn_body($source, '_sdProtoPicMake');
+
+	pg_assert_contains('var show = function (doc, keep) {', $make, 'show() is told whether to keep the document');
+	pg_assert_contains('if (keep !== false) P.cache[item.id] = { key: key, doc: doc };', $make, 'only a kept document goes into the cache');
+	pg_assert_contains("show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw)) : '', html !== null);", $make, 'a failed widget answer is not kept');
+}
+
+// The core reads the view before it writes the layer's transform, so the
+// cap after a zoom to a frame or Fit measured the boxes where the old view
+// put them and dropped the pictures nearest the new view: it runs once the
+// call that moved the view has returned, once for all its reads.
+function test_proto_hotspots_view_cap_after_the_view_is_written()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$soon = proto_hotspots_test_fn_body($source, '_sdProtoPicSoon');
+
+	pg_assert_false(strpos($soon, "\n        _sdProtoPicCap();\n") !== false, 'no cap in the middle of the core\'s apply()');
+	pg_assert_contains('Promise.resolve().then(function () {', $soon, 'the cap waits for the transform');
+	pg_assert_contains('if (gen === P.gen && _sdProto.open && !_sdProtoMoving()) _sdProtoPicCap();', $soon, 'not after a redraw, a close or a new gesture');
+}
+
+// A picture of a page that is not the open tab draws its comments widget
+// with that page's own comment settings, not the open tab's (the open
+// tab's switch turned the thread off or on in every picture).
+function test_proto_hotspots_view_picture_comment_settings_of_its_page()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$input = proto_hotspots_test_fn_body($source, '_sdProtoPicInput');
+	$payload = proto_hotspots_test_fn_body($source, '_sdPreviewWidgetPayload');
+	$values = proto_hotspots_test_fn_body($source, '_sdCommentSettingsValues');
+
+	pg_assert_contains('var tab = item.kind === \'shared\' ? _pgPageByKey(_sdProtoFrameTab(item)) : _pgPageByKey(item.key);', $input, 'the tab the picture draws');
+	pg_assert_contains('_sdPreviewWidgetPayload(raw, item.pageId || (tab && tab.page_id) || 0, tab);', $input, 'its settings go with its widgets');
+	pg_assert_contains('payload.comment_settings = _sdCommentSettingsValues(tab);', $payload, 'the payload takes the tab\'s settings');
+	pg_assert_contains('var own = !!(tab && tab.key !== _activeKey);', $values, 'another tab than the open one');
+	pg_assert_contains("out[k] = !own ? _getCmtVal(k) : (_PG_BOOL_FIELDS[k] ? (tab[k] ? '1' : '0') : (tab[k] == null ? '' : String(tab[k])));", $values, 'read from the tab as its hidden fields would hold them, the open tab from its fields');
 }
 
 // While the view moves the pictures stand still: no picture starts loading,

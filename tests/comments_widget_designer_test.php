@@ -1264,7 +1264,7 @@ function test_comments_widget_designer_canvas_wiring()
 
 	$payload = comments_widget_designer_test_js_function($js, '_sdPreviewWidgetPayload');
 	pg_assert_contains('comment_settings', $payload, 'the Preview sends the unsaved settings');
-	pg_assert_contains('_sdCommentSettingsValues()', $payload, 'read from the hidden inputs');
+	pg_assert_contains('_sdCommentSettingsValues(tab)', $payload, 'read from the hidden inputs (another tab\'s from its own values)');
 
 	$ref = comments_widget_designer_test_js_function($js, 'buildSharedRefEl');
 	pg_assert_contains('_sdAppendCommentSamples(', $ref, 'the samples follow the card');

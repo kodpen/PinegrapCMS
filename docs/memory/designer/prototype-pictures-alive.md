@@ -10,7 +10,7 @@ description: How many page pictures the Prototype view keeps alive: a cap that f
 
 ## When is it applied?
 - `_sdProtoPicMax()` reads it at the view's zoom and the viewport's client size. `_sdProtoPicCap()` drops past it, farthest from the view's centre first, the page opened whole never (prototype-page-whole.md).
-- When a move ends (and on a zoom by key, Fit or Zoom to a frame) `_sdProtoPicSoon()` caps at once, then refills to the same cap 300 ms later; while a gesture runs nothing changes (prototype-moving-still.md). A picture that loads calls the cap too.
+- When a move ends (and on a zoom by key, Fit or Zoom to a frame) `_sdProtoPicSoon()` caps at once (in a microtask, once the core has written the layer's transform: its `apply()` reads the view first, and a cap there after Zoom to a frame dropped the pictures nearest the frame by the old view's centre; bug hunt #15915), then refills to the same cap 300 ms later; while a gesture runs nothing changes (prototype-moving-still.md). A picture that loads calls the cap too.
 - `_sdProtoPicPump()` starts none while the cap is 0, so a design opened at Fit below 15 % builds no frame until zoomed in.
 
 ## What did it change (same container as prototype-speed-measure.md)?

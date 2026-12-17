@@ -17237,10 +17237,12 @@ const StyleDesigner = (function () {
     }
 
     // The page's comment settings as the editor holds them, saved or not,
-    // for the Preview (pg_comment_editor_keys()).
-    function _sdCommentSettingsValues() {
+    // for the Preview (pg_comment_editor_keys()): the open tab's from its
+    // fields, another `tab`'s from the values it keeps.
+    function _sdCommentSettingsValues(tab) {
         var out = {};
-        _PG_CMT_FIELDS.forEach(function (k) { out[k] = _getCmtVal(k); });
+        var own = !!(tab && tab.key !== _activeKey);
+        _PG_CMT_FIELDS.forEach(function (k) { out[k] = !own ? _getCmtVal(k) : (_PG_BOOL_FIELDS[k] ? (tab[k] ? '1' : '0') : (tab[k] == null ? '' : String(tab[k]))); });
         return out;
     }
 
@@ -84553,8 +84555,9 @@ const StyleDesigner = (function () {
     });
 
     // The request body of designer/preview_widgets for the system widgets
-    // in a marked-up page, or null when the page has none.
-    function _sdPreviewWidgetPayload(raw, pageId) {
+    // in a marked-up page, or null when the page has none. `tab`: the tab
+    // whose comment settings go with it (the open tab when not given).
+    function _sdPreviewWidgetPayload(raw, pageId, tab) {
         var ids = [];
         raw.replace(/<!--pg-sw-preview:(\d+)-->/g, function (m, id) {
             if (ids.indexOf(id) === -1) ids.push(id);
@@ -84573,7 +84576,7 @@ const StyleDesigner = (function () {
         // settings the editor holds, saved or not; they are part of the
         // payload, so a changed setting asks the server again.
         if (ids.some(function (id) { var cfg = _cfCfgOf(parseInt(id, 10)); return !!cfg && _swKindOf(cfg) === 'comments'; })) {
-            payload.comment_settings = _sdCommentSettingsValues();
+            payload.comment_settings = _sdCommentSettingsValues(tab);
         }
         return payload;
     }
@@ -84706,7 +84709,7 @@ const StyleDesigner = (function () {
         // the page_clicks read of each selected page by id, the arrows
         // carrying a note; the map read and the tabs it was asked with.
         visitors: null, visitorsSeq: 0, vclicks: {}, vnoted: [], read: null, readTabs: [],
-        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, prep: {}, ahead: {}, ask: [] } };
+        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, capSoon: false, prep: {}, ahead: {}, ask: [] } };
 
     // Pictures (_sdProtoPicMake()): at most this many loading at once, the
     // widget requests among them, and at most this many alive at any zoom
@@ -90590,7 +90593,18 @@ const StyleDesigner = (function () {
         var P = _sdProto.pics;
         clearTimeout(P.refill);
         if (_sdProtoMoving()) return;
-        _sdProtoPicCap();
+        // The core reads the view before it writes the layer's transform:
+        // the cap measures the boxes once the call that moved the view has
+        // returned (a zoom to a frame dropped the pictures nearest it by
+        // the old view's centre), once for all of that call's reads.
+        var gen = P.gen;
+        if (!P.capSoon) {
+            P.capSoon = true;
+            Promise.resolve().then(function () {
+                P.capSoon = false;
+                if (gen === P.gen && _sdProto.open && !_sdProtoMoving()) _sdProtoPicCap();
+            });
+        }
         P.refill = setTimeout(function () {
             var ui = _sdProto.ui;
             if (!ui || !_sdProto.open) return;
@@ -90659,9 +90673,11 @@ const StyleDesigner = (function () {
         P.loading++;
         P.live[item.id] = pic;
 
-        var show = function (doc) {
+        // `keep` false: drawn without its widgets after a failed request,
+        // so not cached; made again, it asks again.
+        var show = function (doc, keep) {
             if (gen !== P.gen || !doc) { job.finish(); return; }
-            P.cache[item.id] = { key: key, doc: doc };
+            if (keep !== false) P.cache[item.id] = { key: key, doc: doc };
             var f = document.createElement('iframe');
             Object.keys(H.PIC_FRAME).forEach(function (name) { f.setAttribute(name, H.PIC_FRAME[name]); });
             f.className = 'sd-proto-pic-page';
@@ -90684,7 +90700,7 @@ const StyleDesigner = (function () {
         if (hit && hit.key === key) { show(hit.doc); return; }
         if (!payload) { show(H.picDoc(_sdPreviewDocHtml({}, raw))); return; }
         _sdProtoPicWidgets(item.id, input).then(function (html) {
-            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw)) : '');
+            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw)) : '', html !== null);
         });
     }
 
@@ -90704,9 +90720,10 @@ const StyleDesigner = (function () {
             P.prep[item.id] = { gen: P.gen, raw: raw };
         }
         if (raw === null) return null;
-        // A shared part's widgets are asked for with the page it is edited on.
-        var onPage = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : null;
-        var payload = _sdPreviewWidgetPayload(raw, item.pageId || (onPage && onPage.page_id) || 0);
+        // A shared part's widgets are asked for with the page it is edited
+        // on; a page's with its own comment settings.
+        var tab = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : _pgPageByKey(item.key);
+        var payload = _sdPreviewWidgetPayload(raw, item.pageId || (tab && tab.page_id) || 0, tab);
         var ask = payload ? JSON.stringify(payload) : '';
         return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') };
     }
