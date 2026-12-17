@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-set-variable-box
-description: Flow variables on the editor (FX5): the Variables group under the flow's name, the "Set a variable" box (set_variable), {{var.<name>}} filled in every box and condition, Try and a trial write nothing
+description: Flow variables on the editor (#15760): the Variables group under the flow's name, the "Set a variable" box (set_variable), {{var.<name>}} filled in every box and condition, a trial writes nothing
 ---
 
 ## Where is it?
@@ -8,7 +8,7 @@ description: Flow variables on the editor (FX5): the Variables group under the f
 
 ## How does a person declare and correct a variable?
 - The name's window (`sideFlow()`, `workspace-flows-name-window.md`) has a "Variables" group after Leaving the flow: one row a variable (name, Number or Text, "Now …" with when and by whom it last changed, or "Starts at … when the flow is published" for one the live version does not hold yet), × to remove, and "Add a variable" (name, kind, start value) for an editor, up to 20.
-- The declarations are `variables` of the draft graph (`graphOf()` keeps them; before FX5 the editor dropped a draft's variables on its next save). The values now come with the flow (`variables` of `ws_flow_detail()`, `ws_flow_variables_shown()`).
+- The declarations are `variables` of the draft graph (`graphOf()` keeps them; before #15760 the editor dropped a draft's variables on its next save). The values now come with the flow (`variables` of `ws_flow_detail()`, `ws_flow_variables_shown()`).
 - A pencil on a row the live version holds asks for a new value and sends the panel action `ws_flow_variable_set` (`ws_flow_variable_correct()`: edit access, a Site Log line).
 
 ## What does the "Set a variable" box do? (kind set_variable, logic group)

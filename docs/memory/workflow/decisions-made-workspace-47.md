@@ -23,7 +23,7 @@ description: Decisions made, workspace part 47 (2026-11-22 on): the Flows editor
 - Split: two to five arms, whole percents adding up to 100, the arm kept as the step's outcome.
 - Sending hours: on Post a message, Send an e-mail, Send an SMS and Send a WhatsApp message; off at first; in the site's time zone; outside them the box waits for the next hour that fits, or does not send, as chosen.
 - Leaving: rules on the flow, each one event naming a person or a record; only a run about a record leaves; "left" is a state of its own, and the owner is not told as for a failure.
-- Left out: a vertical layout, opens and clicks of an e-mail on the canvas, a split's winner picked by the system.
+- Left out: a vertical layout (built since as top to bottom, `decisions-made-product-237.md`), opens and clicks of an e-mail on the canvas, a split's winner picked by the system (still out, `decisions-made-product-242.md`).
 - The owner was told these in the same window when the plan was written.
 
 Related: docs/memory/workflow/decisions-made.md, docs/memory/workflow/decisions-made-workspace-46.md, docs/memory/workflow/decisions-made-workspace-20.md, docs/memory/workspace/workspace-flows-editor-decisions.md, docs/memory/workspace/workspace-flows-decisions.md

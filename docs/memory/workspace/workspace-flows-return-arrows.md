@@ -1,10 +1,10 @@
 ---
 name: workspace-flows-return-arrows
-description: Flow arrows that lead back (flows-more FX6): the back count on an arrow, what the graph check refuses (bad_return), the walk of the returned boxes at passes 1..n, values read at a pass
+description: Flow arrows that lead back (#15630): the back count on an arrow, what the graph check refuses (bad_return), the walk of the returned boxes at passes 1..n, values read at a pass
 ---
 
 ## Where is it?
-- `includes/workspace/flow_returns.php`; tests `tests/workspace_flow_returns_test.php`. The canvas, the List view and the run view: `workspace-flows-return-arrow-canvas.md` (FX7).
+- `includes/workspace/flow_returns.php`; tests `tests/workspace_flow_returns_test.php`. The canvas, the List view and the run view: `workspace-flows-return-arrow-canvas.md` (#15787).
 
 ## How is a return arrow kept?
 - An arrow of the graph JSON with `back` = the most times it leads back (1 to `WS_FLOW_BACK_MAX`, 50). `ws_flow_graph_normalize()` keeps it as a number (a value that is no number as 0, for the check to name); `ws_flow_edge_back()` reads it, 0 for an arrow that leads on.

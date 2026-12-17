@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-layout-down
-description: A flow laid out top to bottom (FX1, #15605): the graph's layout key, the control beside Tidy, Tidy in rows, arrows from foot to head, the "+" and the add list
+description: A flow laid out top to bottom (#15605): the graph's layout key, the control beside Tidy, Tidy in rows, arrows from foot to head, the "+" and the add list
 ---
 
 ## Where is the layout kept?

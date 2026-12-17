@@ -20,4 +20,4 @@ description: A flow's variables, the store: graph key variables, table ws_flow_v
 ## Who reads and corrects them?
 - `GET /workspace/flows/{id}/variables` (view access, `workspace.flow_variables.list`) lists the rows (`WorkspaceFlowVariable`: value always a string).
 - `POST /workspace/flows/{id}/variables/{name}` (edit access, dry run, `workspace.flow_variables.update`): `ws_flow_variable_correct()`, a Site Log line with the value before and after. 404 for a name the live version does not declare, 422 on value for the wrong kind.
-- Both are MCP tools since FX8 (#15806): a value is the flow's own state and a correction writes a log line. The draft update takes `variables` as a part (replaced whole); the create leaves them to it (its tool sits near 4,096 bytes); the patch declares one with `declare`: `workspace-flows-api-audit.md`.
+- Both are MCP tools since #15806: a value is the flow's own state and a correction writes a log line. The draft update takes `variables` as a part (replaced whole); the create leaves them to it (its tool sits near 4,096 bytes); the patch declares one with `declare`: `workspace-flows-api-audit.md`.

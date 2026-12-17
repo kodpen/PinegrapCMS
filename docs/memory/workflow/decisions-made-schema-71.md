@@ -10,7 +10,7 @@ description: Decisions list, schema part 71 (2026-12-15): a table for the values
 - In a table of their own. He chose "Tablo açılsın"; not chosen: one JSON column on the flow's row (two runs writing at once could lose a count), flow variables out of the plan.
 - One row a variable: the flow, the name, the kind (number or text), the value, when it last changed and who changed it; twenty a flow at most. Created by a 2026.11.0 migration step with the idempotent helpers. Table and column names and types are the PR's own call.
 - Add and Subtract are one UPDATE on the row, so two runs at once both count.
-- A further column or table for this is asked again. Built by step FX4 of `plans/flows-more.md`.
+- A further column or table for this is asked again. Built in #15617 as `ws_flow_variables` (step 11.0.328, `workspace/workspace-flows-variables.md`).
 
 ## Do a data table's saved views get a table? (owner, 2026-12-15, agent channel poll message 2460)
 - No. He chose "Tablo açılmasın"; not chosen: a table for them.

@@ -1,12 +1,12 @@
 ---
 name: workspace-flows-return-arrow-canvas
-description: Return arrows on the flow canvas (FX7): made by drawing to a box before, the count row, dashed round its boxes with a ↺ n pill, the List view line, a box's pass in a run
+description: Return arrows on the flow canvas (#15787): made by drawing to a box before, the count row, dashed round its boxes with a ↺ n pill, the List view line, a box's pass in a run
 ---
 
 ## How is a return arrow made?
 - Draw an arrow (or "Connect to…") to a box before the box it leaves, `wouldLeadBack()`: `connect()` adds it with `back: 0`, chooses it and puts the focus on its count. Nothing else marks it: an arrow to a box after stays a plain arrow.
 - `back: 0` is "no count yet": the store keeps it and the graph check names it (`bad_return`, `workspace-flows-return-arrows.md`), so the count is required without a default.
-- `graphOf()` keeps `back` as the store does (digits a number, anything else 0); before FX7 the editor dropped the key on load.
+- `graphOf()` keeps `back` as the store does (digits a number, anything else 0); before #15787 the editor dropped the key on load.
 
 ## Where is the count set?
 - On the arrow's form (`edgeForm()`): a sentence of what it runs again (`fl_back_text`), then the row "At most [n] times" (`backCountRow()`, `pg-input`, 1 to 50, required, `aria-invalid` while empty). Typing folds into one undo step and redraws the pill.
