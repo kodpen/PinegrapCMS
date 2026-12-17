@@ -1846,7 +1846,9 @@ function ws_bell_sync_read($user_id)
 
 /**
  * Is a queued device banner still worth sending? Asked by the push queue at
- * send time, after the wait.
+ * send time, after the wait. The line's kind must get through the bell's
+ * ladder (pg_notification_ws_kind_through_now()): with the Workspace off a
+ * flow's, mail's or Data's line wakes the device, a channel's stays silent.
  *
  * @param int $user_id
  * @param int $inbox_id
@@ -1861,6 +1863,12 @@ function ws_push_still_relevant($user_id, $inbox_id)
     $row = db_item("SELECT * FROM ws_inbox WHERE id = '" . (int) $inbox_id . "' AND user_id = '" . (int) $user_id . "'");
 
     if (!is_array($row) || ((int) $row['read_at'] > 0)) {
+        return false;
+    }
+
+    include_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    if (!pg_notification_ws_kind_through_now((string) $row['kind'])) {
         return false;
     }
 

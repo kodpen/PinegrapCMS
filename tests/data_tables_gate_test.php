@@ -115,7 +115,7 @@ function test_data_tables_gate_bell_kinds()
 	pg_assert_same(array_merge(pg_notification_flow_kinds(), pg_notification_mail_kinds(), pg_notification_data_kinds()), pg_notification_off_kinds(true, true, true), 'all three');
 	pg_assert_true(in_array('flow_shared', pg_notification_flow_kinds(), true), 'a flow shared with one');
 
-	$ladder = data_tables_gate_test_php('includes/notifications.php', 'pg_notification_off_line');
-	pg_assert_contains("function_exists('pg_data_enabled') && pg_data_enabled()", $ladder, 'the ladder asks Data\'s gate');
+	pg_assert_contains('pg_notification_off_kinds_now()', data_tables_gate_test_php('includes/notifications.php', 'pg_notification_off_line'), 'the ladder reads the kinds of now');
+	pg_assert_contains("function_exists('pg_data_enabled') && pg_data_enabled()", data_tables_gate_test_php('includes/notifications.php', 'pg_notification_off_kinds_now'), 'the ladder asks Data\'s gate');
 	pg_assert_contains("function_exists('pg_data_enabled') && pg_data_enabled()", data_tables_gate_test_php('includes/notifications.php', 'pg_notification_off_lines_on'), 'described and read with Data on');
 }
