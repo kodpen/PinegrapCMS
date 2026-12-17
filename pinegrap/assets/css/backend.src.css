@@ -6580,6 +6580,22 @@ body.toolbar {
 .pg-assistant-steps .is-refused {
   color: var(--pg-fg-3);
 }
+/* A piece drawn in the background: its spinner on the text's line, and
+   the quiet note under it ("It goes on while the tab stays open."). */
+.pg-assistant-steps li .spinner-border-sm {
+  flex: none;
+  align-self: center;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-width: 0.15em;
+}
+.pg-assistant-steps .bi-hourglass-split {
+  color: var(--pg-fg-3);
+}
+.pg-assistant-steps .pg-assistant-steps-note {
+  padding-left: 19px;
+  color: var(--pg-fg-3);
+}
 .pg-assistant-work {
   margin-top: 8px;
 }

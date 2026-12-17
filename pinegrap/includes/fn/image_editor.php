@@ -3202,6 +3202,19 @@ function pg_image_editor_action_picture_language_large($request, $user)
 }
 
 /**
+ * Action talk_piece: a video an open panel tab made for the person's talk
+ * with an assistant (ws_talk_piece_upload_answer()).
+ *
+ * @return array array(payload, HTTP status)
+ */
+function pg_image_editor_action_talk_piece($request, $user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    return ws_talk_piece_upload_answer($request, $user);
+}
+
+/**
  * The canvas a picture's save is laid on (saveLayout() of the model): w x h
  * whole pixels, the picture's top left x, y on it (below 0: trimmed), its
  * size there pw x ph when it was resized on the canvas (else out_w x out_h)

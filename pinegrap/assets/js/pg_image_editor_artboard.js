@@ -2253,6 +2253,27 @@
         });
     };
 
+    // A video of a canvas the panel's Assistant left to this tab
+    // (pg_assistant_pieces.js): the canvas opened as the editor opens it,
+    // made by the Save animation's renderer with the piece's settings and
+    // sent once with head (action talk_piece). sourceId: the canvas's file,
+    // whose folder holds its sounds. Answers as makeAnimationCopy().
+    X.makePiece = function (doc, set, head, sourceId, name, watch) {
+        var opened = M.canvasOpenDoc(doc);
+
+        if (!opened) {
+            return Promise.resolve({ status: 'error', message: t('langDrawError') });
+        }
+
+        delete opened.animation;
+
+        var painter = animPainter(opened, { source: sourceId }, name || '');
+
+        return painter.layersReady().then(function () {
+            return painter.makeAnimationCopy(set, head, watch);
+        });
+    };
+
     // ---- The queue's drawing: a waiting row drawn with no editor open ----
 
     // Shared by "Draw the waiting pictures" (picture_queue.js), the panel's

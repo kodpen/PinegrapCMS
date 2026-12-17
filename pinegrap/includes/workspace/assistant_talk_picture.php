@@ -194,6 +194,11 @@ function ws_talk_picture_draw($asker, $row, $args)
     // Kept as an agent's version: the Artifact Canvas opens it with its layers.
     pg_image_editor_canvas_keep($file_id, json_decode(json_encode($doc)), (int) $asker['id'], 'agent', true);
 
+    // Left to an open panel tab of the person (assistant_talk_pieces.php).
+    if ($pending) {
+        ws_talk_piece_picture((int) $asker['id'], $row, $file_id);
+    }
+
     $picture = array('file_id' => $file_id, 'name' => $file, 'width' => $bw, 'height' => $bh, 'texts' => (int) $made['texts'], 'pending' => $pending);
 
     ws_talk_work_file_change((int) $row['id'], function ($data) use ($picture) {

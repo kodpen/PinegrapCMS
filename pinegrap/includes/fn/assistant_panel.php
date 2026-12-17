@@ -485,8 +485,10 @@ function pg_assistant_talk_open($user, $request)
     $data['lines'] = $page['lines'];
     $data['earlier'] = $page['earlier'];
     $open = $talk ? ws_talk_open_requests($viewer, $talk) : array();
-    $data['running'] = (count($open) > 0);
-    $data['work'] = ws_talk_work_running($open);
+    // A piece waiting to be drawn keeps the talk read (assistant_talk_pieces.php).
+    $pieces = $talk ? ws_talk_pieces_sync((int) $viewer['id'], (int) $talk['id'], null) : array('waiting' => false, 'rows' => array());
+    $data['running'] = (count($open) > 0) || $pieces['waiting'];
+    $data['work'] = array_merge(ws_talk_work_running($open), $pieces['rows']);
     // The assistant waits while its person edits the line that asked it.
     $data['held'] = ws_talk_held_name($open);
     $data['assistants'] = pg_assistant_panel_lasts($viewer, $assistants);
@@ -758,8 +760,10 @@ function pg_assistant_talk_attach($user, $request)
  * while one runs; once none is, the Context figure after it too.
  *
  * @param array $user    validate_user()
- * @param array $request assistant, after_id, kind, id, view
- * @return array a respond() answer: lines, running, context (once ended)
+ * @param array $request assistant, after_id, kind, id, view; drawing (the
+ *                       piece this tab draws: piece, done, failed)
+ * @return array a respond() answer: lines, running, work, held, pieces
+ *               (those this tab may take), context (once ended)
  */
 function pg_assistant_talk_sync($user, $request)
 {
@@ -782,11 +786,16 @@ function pg_assistant_talk_sync($user, $request)
     }
 
     $open = ws_talk_open_requests($viewer, $talk);
+    // The pieces drawn in the background keep the talk read while they
+    // wait: their lines follow the work list's (assistant_talk_pieces.php).
+    ws_talk_pieces_poll_run((int) $viewer['id']);
+    $pieces = ws_talk_pieces_sync((int) $viewer['id'], (int) $talk['id'], $request['drawing'] ?? null);
     $data = array(
         'lines'   => $lines,
-        'running' => count($open) > 0,
-        'work'    => ws_talk_work_running($open),
+        'running' => (count($open) > 0) || $pieces['waiting'],
+        'work'    => array_merge(ws_talk_work_running($open), $pieces['rows']),
         'held'    => ws_talk_held_name($open),
+        'pieces'  => $pieces['offered'],
     );
 
     if (!$data['running']) {
@@ -795,6 +804,33 @@ function pg_assistant_talk_sync($user, $request)
     }
 
     return array('status' => 'success', 'data' => $data);
+}
+
+/**
+ * assistant_talk_piece: a piece of the person's own, waiting for a tab,
+ * taken by the asking tab with what it draws (ws_talk_piece_open()); with
+ * picture, the picture that tab drew, taken once
+ * (ws_talk_piece_picture_take()).
+ *
+ * @param array $user    validate_user()
+ * @param array $request piece; picture (a PNG's data address)
+ * @return array a respond() answer: piece, or taken
+ */
+function pg_assistant_talk_piece($user, $request)
+{
+    $id = is_string($request['piece'] ?? null) ? $request['piece'] : '';
+
+    if (is_string($request['picture'] ?? null)) {
+        $taken = ws_talk_piece_picture_take($user, $id, $request['picture']);
+
+        return $taken['ok'] ? array('status' => 'success', 'data' => array('taken' => true))
+            : array('status' => 'error', 'message' => (string) $taken['error']);
+    }
+
+    $piece = ws_talk_piece_open((int) $user['id'], $id);
+
+    return $piece ? array('status' => 'success', 'data' => array('piece' => $piece))
+        : array('status' => 'error', 'message' => lang('This piece is drawn elsewhere or no longer waits.'));
 }
 
 /**
