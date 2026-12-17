@@ -386,6 +386,7 @@
 - decisions-made-schema-72.md: Decisions list, schema part 72 (2026-12-15): one integer column on ws_channels for the line a talk with an assistant is compressed up to
 - decisions-made-schema-73.md: Decisions list, schema part 73 (2026-12-15): a column on config was allowed for the talk's largest context and not added; a new site setting is a config_text key and needs no schema question
 - decisions-made-schema-74.md: Decisions list, schema part 74 (2026-12-16): the comment_likes table and comments.like_count for a member's like of a comment, as the owner allowed them
+- decisions-made-schema-75.md: Decisions list, schema part 75 (2026-12-17): five site access columns on ws_wtables and the table ws_wtable_site_people for a Data table's site access, as the owner allowed them
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema

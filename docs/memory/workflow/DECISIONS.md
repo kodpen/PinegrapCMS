@@ -907,6 +907,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-72.md: Where is a talk's Compress mark kept? (owner, 2026-12-15, agent channel poll message 2510)
 - decisions-made-schema-73.md: Where is the site's largest context for a talk kept? (owner, 2026-12-15, agent channel poll message 2642)
 - decisions-made-schema-74.md: May a comment's likes get a table and a column? (owner, 2026-12-16, poll of agent channel message 2965)
+- decisions-made-schema-75.md: May a Data table's site access get five columns and a table? (owner, 2026-12-17, poll of agent channel message 3120)
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-9.md: Which columns were approved?
