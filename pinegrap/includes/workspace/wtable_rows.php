@@ -769,17 +769,34 @@ function ws_wtable_person_cells_refusal($columns, $cells, $old = array(), $team_
 }
 
 /**
+ * Whether a row write starts one kind of event: flows (a flow's row box),
+ * webhooks (the table's channel events), notifications (the channel's card
+ * and the agents a tag names). A team write starts all of them; a write
+ * from a site page only those its table's rules open
+ * (pg_data_site_rules_read()['events'], all off at first). Pure.
+ *
+ * @param array|null $events null for all
+ * @param string     $kind
+ * @return bool
+ */
+function ws_wtable_row_events_on($events, $kind)
+{
+    return ($events === null) || in_array($kind, (array) $events, true);
+}
+
+/**
  * Mark a table changed by a row write, so that it comes first among its
  * owner's tables.
  *
- * @param int $table_id
+ * @param int  $table_id
+ * @param bool $card     draw its channel card again
  */
-function ws_wtable_touch($table_id)
+function ws_wtable_touch($table_id, $card = true)
 {
     db("UPDATE ws_wtables SET updated_at = '" . time() . "' WHERE id = '" . (int) $table_id . "'");
 
     // Its card in the channel draws it again (wtable_card.php).
-    if (function_exists('ws_wtable_card_touch')) {
+    if ($card && function_exists('ws_wtable_card_touch')) {
         ws_wtable_card_touch($table_id);
     }
 }
@@ -798,6 +815,21 @@ function ws_wtable_row_create_check($viewer, $table, $input)
         return ws_wtable_refusal('not_found', '', 404);
     }
 
+    return ws_wtable_row_create_cells_check($viewer, $table, $input);
+}
+
+/**
+ * Are a new row's cells right, and does one more row fit? The checks of
+ * ws_wtable_row_create_check() past its team access test, which a caller
+ * with access of its own (a site page, includes/fn/data_site.php) asks.
+ *
+ * @param array $viewer id; member decides only which link targets it reaches
+ * @param array $table  ws_wtable()
+ * @param mixed $input  cells (column id => value)
+ * @return array ok, cells, error, field, status (errors on cells_invalid)
+ */
+function ws_wtable_row_create_cells_check($viewer, $table, $input)
+{
     $columns = ws_wtable_columns((int) $table['id']);
     $cells = ws_wtable_row_cells_input($columns, is_array($input) ? ($input['cells'] ?? array()) : null);
 
@@ -864,6 +896,24 @@ function ws_wtable_row_create_write($viewer, $table, $input)
         return $check + array('row_id' => 0, 'revision' => 0);
     }
 
+    return ws_wtable_row_create_store($viewer, $table, $check['cells'], $input);
+}
+
+/**
+ * Write a new row of checked cells (ws_wtable_row_create_cells_check()),
+ * counted first by the statement that holds the row ceiling. The caller
+ * holds the key lock. The events a team write starts are all on; a site
+ * write names the ones its table's rules open (ws_wtable_row_events_on()).
+ *
+ * @param array      $viewer  id: the row's author
+ * @param array      $table
+ * @param array      $checked column id => checked value
+ * @param mixed      $input   via_message_id
+ * @param array|null $events  null for all, else flows, webhooks, notifications
+ * @return array ok, error, field, status, row_id, revision
+ */
+function ws_wtable_row_create_store($viewer, $table, $checked, $input, $events = null)
+{
     $table_id = (int) $table['id'];
     $now = time();
 
@@ -875,7 +925,7 @@ function ws_wtable_row_create_write($viewer, $table, $input)
     }
 
     $columns = ws_wtable_columns($table_id);
-    $cells = ws_wtable_cells_merge($columns, array(), $check['cells']);
+    $cells = ws_wtable_cells_merge($columns, array(), $checked);
     $position = (int) db_value("SELECT COALESCE(MAX(position), 0) FROM ws_wtable_rows WHERE table_id = '" . $table_id . "'") + 1;
     $number = ws_wtable_number_take($table_id);
 
@@ -894,12 +944,15 @@ function ws_wtable_row_create_write($viewer, $table, $input)
 
     ws_ref_source_write('wtable_row', array($row_id => ws_wtable_row_ref_tokens($columns, $cells)));
     // Its card in the channel draws it again (wtable_card.php).
-    if (function_exists('ws_wtable_card_touch')) {
+    if (function_exists('ws_wtable_card_touch') && ws_wtable_row_events_on($events, 'notifications')) {
         ws_wtable_card_touch($table_id);
     }
 
-    ws_wtable_row_announce('created', $table, $row_id, (int) $viewer['id']);
-    ws_wtable_row_ask_tags($viewer, $table, $row_id, array(), $cells, ws_wtable_row_via_given($input));
+    ws_wtable_row_announce('created', $table, $row_id, (int) $viewer['id'], array(), $events);
+
+    if (ws_wtable_row_events_on($events, 'notifications')) {
+        ws_wtable_row_ask_tags($viewer, $table, $row_id, array(), $cells, ws_wtable_row_via_given($input));
+    }
 
     return array('ok' => true, 'error' => '', 'field' => '', 'status' => 201, 'row_id' => $row_id, 'revision' => 1);
 }
@@ -917,7 +970,26 @@ function ws_wtable_row_create_write($viewer, $table, $input)
  */
 function ws_wtable_row_update_check($viewer, $table, $row, $input)
 {
-    if (!ws_wtable_may(ws_wtable_access($viewer, $table), 'write') || !is_array($row)) {
+    if (!ws_wtable_may(ws_wtable_access($viewer, $table), 'write')) {
+        return ws_wtable_refusal('not_found', '', 404);
+    }
+
+    return ws_wtable_row_update_cells_check($viewer, $table, $row, $input);
+}
+
+/**
+ * Is a change made on the row's revision, and are its cells right? The
+ * checks of ws_wtable_row_update_check() past its team access test.
+ *
+ * @param array      $viewer
+ * @param array      $table
+ * @param array|null $row   ws_wtable_row()
+ * @param mixed      $input cells, revision
+ * @return array ok, cells, error, field, status
+ */
+function ws_wtable_row_update_cells_check($viewer, $table, $row, $input)
+{
+    if (!is_array($row)) {
         return ws_wtable_refusal('not_found', '', 404);
     }
 
@@ -998,10 +1070,28 @@ function ws_wtable_row_update_write($viewer, $table, $row, $input)
         return $check + array('revision' => (int) ($row['revision'] ?? 0));
     }
 
+    return ws_wtable_row_update_store($viewer, $table, $row, $check['cells'], $input);
+}
+
+/**
+ * Write checked cells (ws_wtable_row_update_cells_check()) over a row,
+ * only while it is still at the revision it was read on. The caller holds
+ * the key lock; events as ws_wtable_row_create_store().
+ *
+ * @param array      $viewer
+ * @param array      $table
+ * @param array      $row
+ * @param array      $checked column id => checked value
+ * @param mixed      $input   via_message_id
+ * @param array|null $events
+ * @return array ok, error, field, status, revision
+ */
+function ws_wtable_row_update_store($viewer, $table, $row, $checked, $input, $events = null)
+{
     $table_id = (int) $table['id'];
     $revision = (int) $row['revision'];
     $columns = ws_wtable_columns($table_id);
-    $cells = ws_wtable_cells_merge($columns, ws_wtable_cells_decode($row['cells']), $check['cells']);
+    $cells = ws_wtable_cells_merge($columns, ws_wtable_cells_decode($row['cells']), $checked);
 
     // The canvas the change came through, 0 for any other write: the row
     // names the last way it was written.
@@ -1022,9 +1112,13 @@ function ws_wtable_row_update_write($viewer, $table, $row, $input)
     }
 
     ws_ref_source_write('wtable_row', array((int) $row['id'] => ws_wtable_row_ref_tokens($columns, $cells)));
-    ws_wtable_row_ask_tags($viewer, $table, (int) $row['id'], ws_wtable_cells_decode($row['cells']), $cells, ws_wtable_row_via_given($input));
-    ws_wtable_touch($table_id);
-    ws_wtable_row_announce('updated', $table, (int) $row['id'], (int) $viewer['id'], array_keys($check['cells']));
+
+    if (ws_wtable_row_events_on($events, 'notifications')) {
+        ws_wtable_row_ask_tags($viewer, $table, (int) $row['id'], ws_wtable_cells_decode($row['cells']), $cells, ws_wtable_row_via_given($input));
+    }
+
+    ws_wtable_touch($table_id, ws_wtable_row_events_on($events, 'notifications'));
+    ws_wtable_row_announce('updated', $table, (int) $row['id'], (int) $viewer['id'], array_keys($checked), $events);
 
     return array('ok' => true, 'error' => '', 'field' => '', 'status' => 200, 'revision' => $revision + 1);
 }
@@ -1041,7 +1135,25 @@ function ws_wtable_row_update_write($viewer, $table, $row, $input)
  */
 function ws_wtable_row_delete_check($viewer, $table, $row, $input = array())
 {
-    if (!ws_wtable_may(ws_wtable_access($viewer, $table), 'write') || !is_array($row)) {
+    if (!ws_wtable_may(ws_wtable_access($viewer, $table), 'write')) {
+        return ws_wtable_refusal('not_found', '', 404);
+    }
+
+    return ws_wtable_row_delete_revision_check($row, $input);
+}
+
+/**
+ * Is a row there, and still at the revision a delete names (when it names
+ * one)? The check of ws_wtable_row_delete_check() past its team access
+ * test. Pure.
+ *
+ * @param array|null $row
+ * @param mixed      $input revision (optional)
+ * @return array ok, error, field, status
+ */
+function ws_wtable_row_delete_revision_check($row, $input = array())
+{
+    if (!is_array($row)) {
         return ws_wtable_refusal('not_found', '', 404);
     }
 
@@ -1077,6 +1189,23 @@ function ws_wtable_row_delete($viewer, $table, $row, $input = array())
         return $check;
     }
 
+    return ws_wtable_row_delete_store($viewer, $table, $row, $input);
+}
+
+/**
+ * The write of ws_wtable_row_delete() once its checks passed: the row into
+ * the bin, out of the table; events as ws_wtable_row_create_store().
+ *
+ * @param array      $viewer id: who deleted it
+ * @param array      $table
+ * @param array      $row
+ * @param mixed      $input  revision (optional)
+ * @param array|null $events
+ * @return array ok, error, field, status, links_cleared
+ */
+function ws_wtable_row_delete_store($viewer, $table, $row, $input = array(), $events = null)
+{
+    $check = array('ok' => true, 'error' => '', 'field' => '', 'status' => 200);
     $table_id = (int) $table['id'];
     $where = "id = '" . (int) $row['id'] . "' AND table_id = '" . $table_id . "'";
 
@@ -1102,11 +1231,11 @@ function ws_wtable_row_delete($viewer, $table, $row, $input = array())
     ws_ref_source_write('wtable_row', array((int) $row['id'] => array()));
     $check['links_cleared'] = ws_wtable_links_clear($table_id, (int) $row['id'], (int) $viewer['id']);
     // Its card in the channel draws it again (wtable_card.php).
-    if (function_exists('ws_wtable_card_touch')) {
+    if (function_exists('ws_wtable_card_touch') && ws_wtable_row_events_on($events, 'notifications')) {
         ws_wtable_card_touch($table_id);
     }
 
-    ws_wtable_row_announce('deleted', $table, $row, (int) $viewer['id']);
+    ws_wtable_row_announce('deleted', $table, $row, (int) $viewer['id'], array(), $events);
 
     return $check;
 }

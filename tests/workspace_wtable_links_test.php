@@ -175,10 +175,10 @@ function test_workspace_wtable_links_type_change_refused()
 // the screen, the API and the import use them.
 function test_workspace_wtable_links_wired()
 {
-	pg_assert_contains('ws_wtable_link_cells_refusal($viewer, $columns, $cells[\'cells\'])', ws_wtable_links_test_source('ws_wtable_row_create_check'));
-	pg_assert_contains('ws_wtable_link_cells_refusal($viewer, $columns, $cells[\'cells\'], ', ws_wtable_links_test_source('ws_wtable_row_update_check'));
+	pg_assert_contains('ws_wtable_link_cells_refusal($viewer, $columns, $cells[\'cells\'])', ws_wtable_links_test_source('ws_wtable_row_create_cells_check'));
+	pg_assert_contains('ws_wtable_link_cells_refusal($viewer, $columns, $cells[\'cells\'], ', ws_wtable_links_test_source('ws_wtable_row_update_cells_check'));
 	pg_assert_contains('ws_wtable_link_column_refusal($viewer, $check[\'sets\'])', ws_wtable_links_test_source('ws_wtable_column_create_check'));
-	pg_assert_contains('ws_wtable_links_clear($table_id, (int) $row[\'id\'], (int) $viewer[\'id\'])', ws_wtable_links_test_source('ws_wtable_row_delete'));
+	pg_assert_contains('ws_wtable_links_clear($table_id, (int) $row[\'id\'], (int) $viewer[\'id\'])', ws_wtable_links_test_source('ws_wtable_row_delete_store'));
 	pg_assert_contains("'links_cleared'", ws_wtable_links_test_source('ws_api_wtable_rows_delete'));
 	pg_assert_contains('ws_wtable_link_import_rows($viewer, $columns)', ws_wtable_links_test_source('ws_wtable_import_people'));
 	pg_assert_contains('ws_wtable_import_people($viewer, $columns)', ws_wtable_links_test_source('ws_wtable_import_rows'));

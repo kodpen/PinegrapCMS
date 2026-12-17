@@ -329,7 +329,7 @@ function test_ws_api_wtables_row_event_body()
 	}
 
 	// Each write of a row announces itself; a move does not.
-	foreach (array('ws_wtable_row_create_write' => 'created', 'ws_wtable_row_update_write' => 'updated', 'ws_wtable_row_delete' => 'deleted') as $writer => $what) {
+	foreach (array('ws_wtable_row_create_store' => 'created', 'ws_wtable_row_update_store' => 'updated', 'ws_wtable_row_delete_store' => 'deleted') as $writer => $what) {
 		pg_assert_contains("ws_wtable_row_announce('" . $what . "'", ws_api_wtables_test_source($writer), $writer . ' announces ' . $what);
 	}
 

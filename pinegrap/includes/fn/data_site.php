@@ -506,6 +506,14 @@ const PG_DATA_ROWS_PAGE = 100;
 // The largest request body data_rows.php reads, in bytes.
 const PG_DATA_ROWS_BODY_MAX = 65536;
 
+// The firewall's rate scope a token is spent in when the row it adds
+// measures the time since it was issued (waf_rate_long_scopes()).
+const PG_DATA_ROWS_SPENT_SCOPE = 'dts';
+
+// The bucket a spent token is counted in, in seconds: a token may measure
+// elapsed time only inside the bucket it was issued in.
+const PG_DATA_ROWS_SPENT_WINDOW = 86400;
+
 /**
  * The limits by address: kind => array(requests, window in seconds). start
  * hands out tokens, read is list and mine, write is add, update and delete.
@@ -529,7 +537,7 @@ function pg_data_rows_limits()
  */
 function pg_data_rows_kind($do)
 {
-    $kinds = array('start' => 'start', 'list' => 'read', 'mine' => 'read');
+    $kinds = array('start' => 'start', 'list' => 'read', 'mine' => 'read', 'add' => 'write', 'update' => 'write', 'delete' => 'write');
 
     return (is_string($do) && isset($kinds[$do])) ? $kinds[$do] : '';
 }
@@ -949,19 +957,25 @@ function pg_data_rows_people($table_id)
 /**
  * A refusal as data_rows.php sends it.
  *
- * @param string $code   closed, sign_in, token or invalid
+ * @param string $code   closed, sign_in, token, invalid, not_found,
+ *                       changed_meanwhile, limit or captcha
  * @param string $message
  * @param int    $column the column a value or a condition is refused on, 0 for none
  * @return array status, body
  */
 function pg_data_rows_refused($code, $message = '', $column = 0)
 {
-    $statuses = array('closed' => 403, 'sign_in' => 401, 'token' => 403, 'invalid' => 422);
+    $statuses = array('closed' => 403, 'sign_in' => 401, 'token' => 403, 'invalid' => 422,
+        'not_found' => 404, 'changed_meanwhile' => 409, 'limit' => 409, 'captcha' => 422);
     $messages = array(
         'closed' => lang('This table is not open to you.'),
         'sign_in' => lang('Sign in to see this table.'),
         'token' => lang('The page has been open too long. Reload it and try again.'),
         'invalid' => lang('Invalid request.'),
+        'not_found' => lang('This row is not there, or it is not yours to change.'),
+        'changed_meanwhile' => lang('This row was changed meanwhile. Load it again and try again.'),
+        'limit' => lang('This table takes no more rows from you.'),
+        'captcha' => lang('Please complete the spam check again.'),
     );
 
     $body = array('ok' => false, 'error' => $code, 'message' => ($message !== '') ? $message : $messages[$code]);
@@ -974,7 +988,7 @@ function pg_data_rows_refused($code, $message = '', $column = 0)
 }
 
 /**
- * Answers start, list and mine for the visitor of this request. The table
+ * Answers start, list, mine and the writes for the visitor of this request. The table
  * id comes from the body; whom it is for, the binding, the rows reached and
  * the columns shown are worked out here. The Workspace's functions are
  * loaded (includes/workspace/bootstrap.php).
@@ -982,6 +996,7 @@ function pg_data_rows_refused($code, $message = '', $column = 0)
  * start -> {ok, token, expires_at, may: {view, add, update, delete}, columns: [{id, name, type}]}
  * list  -> {ok, rows: [{column id: value}], next}, for whoever may view
  * mine  -> {ok, rows: [{id, revision, cells}], next}, the signed-in member's own rows
+ * add, update, delete -> pg_data_rows_write()
  *
  * @param string $do
  * @param array  $request the decoded body
@@ -1031,7 +1046,9 @@ function pg_data_rows_answer($do, $request, $now)
             'may' => $may, 'columns' => pg_data_rows_columns_out($open)));
     }
 
-    if (!pg_data_rows_token_issued(isset($request['token']) ? $request['token'] : null, $table_id, $user_id, pg_data_rows_binding($user_id, false), $key, $now)) {
+    $issued = pg_data_rows_token_issued(isset($request['token']) ? $request['token'] : null, $table_id, $user_id, pg_data_rows_binding($user_id, false), $key, $now);
+
+    if (!$issued) {
         return pg_data_rows_refused('token');
     }
 
@@ -1039,10 +1056,15 @@ function pg_data_rows_answer($do, $request, $now)
         return pg_data_rows_refused('sign_in');
     }
 
-    $refusal = pg_data_rows_refusal($table, ($do === 'mine') ? array_keys(pg_data_site_actions()) : array('view'), $user_id, $people);
+    $actions = array('list' => array('view'), 'mine' => array_keys(pg_data_site_actions()), 'add' => array('add'), 'update' => array('update'), 'delete' => array('delete'));
+    $refusal = pg_data_rows_refusal($table, isset($actions[$do]) ? $actions[$do] : array(), $user_id, $people);
 
     if ($refusal !== '') {
         return pg_data_rows_refused($refusal);
+    }
+
+    if (pg_data_rows_kind($do) === 'write') {
+        return pg_data_rows_write($do, $request, $table, $user_id, $people, $rules, $columns, $issued, $now);
     }
 
     $asked = pg_data_rows_query($request, $open);
@@ -1058,6 +1080,527 @@ function pg_data_rows_answer($do, $request, $now)
     }
 
     return array('status' => 200, 'body' => array('ok' => true) + pg_data_rows_page($rows, $open, $asked, ($do === 'mine')));
+}
+
+/**
+ * The columns a site page writes, in the table's order: those the rules'
+ * write names that the table still has, whose kind the site may write and
+ * whose value the server does not set itself (fixed). Pure.
+ *
+ * @param array $columns column id => column (ws_wtable_columns())
+ * @param array $rules   pg_data_site_rules_read()
+ * @return array column id => column
+ */
+function pg_data_rows_write_columns($columns, $rules)
+{
+    $named = isset($rules['write']) ? array_map('intval', (array) $rules['write']) : array();
+    $fixed = isset($rules['fixed']) ? array_map('intval', array_keys((array) $rules['fixed'])) : array();
+    $writable = array();
+
+    foreach ((array) $columns as $id => $column) {
+        if (in_array((int) $id, $named, true) && !in_array((int) $id, $fixed, true)
+            && in_array((string) ($column['type'] ?? ''), pg_data_site_open_kinds(true), true)) {
+            $writable[(string) (int) $id] = $column;
+        }
+    }
+
+    return $writable;
+}
+
+/**
+ * The cells a write gives, by column id, as sent: refused naming the first
+ * column the site may not write, whether the table has it or not. Pure but
+ * for lang().
+ *
+ * @param array $request  the decoded body
+ * @param array $writable pg_data_rows_write_columns()
+ * @return array cells, or error, message and column (0 for none)
+ */
+function pg_data_rows_cells_given($request, $writable)
+{
+    $cells = (is_array($request) && isset($request['cells'])) ? $request['cells'] : null;
+
+    if (!is_array($cells) || !$cells) {
+        return array('error' => 'invalid', 'message' => lang('Invalid request.'), 'column' => 0);
+    }
+
+    $given = array();
+
+    foreach ($cells as $id => $value) {
+        $whole = pg_data_site_whole((string) $id);
+
+        if (($whole <= 0) || !isset($writable[(string) $whole])) {
+            return array('error' => 'invalid', 'message' => lang('This column cannot be written here.'), 'column' => max(0, $whole));
+        }
+
+        $given[(string) $whole] = $value;
+    }
+
+    return array('cells' => $given);
+}
+
+/**
+ * The values the server sets on a new row (the rules' fixed): a constant
+ * as the rule holds it, now as today's date (with the time on a column
+ * that keeps one), elapsed as the seconds since the token was issued. Only
+ * columns the table still has, of a kind the site writes. Pure but for
+ * date().
+ *
+ * @param array $rules
+ * @param array $columns
+ * @param int   $issued the token's issue time
+ * @param int   $now
+ * @return array column id => value
+ */
+function pg_data_rows_fixed_cells($rules, $columns, $issued, $now)
+{
+    $cells = array();
+
+    foreach (isset($rules['fixed']) ? (array) $rules['fixed'] : array() as $id => $value) {
+        $column = isset($columns[(string) (int) $id]) ? $columns[(string) (int) $id] : null;
+
+        if (!is_array($column) || !in_array((string) ($column['type'] ?? ''), pg_data_site_open_kinds(true), true)) {
+            continue;
+        }
+
+        if ($value === 'now') {
+            $value = date(!empty($column['options']['time']) ? 'Y-m-d H:i' : 'Y-m-d', (int) $now);
+        } elseif ($value === 'elapsed') {
+            $value = max(0, (int) $now - (int) $issued);
+        }
+
+        $cells[(string) (int) $id] = $value;
+    }
+
+    return $cells;
+}
+
+/**
+ * Whether a new row sets the time since its token was issued: the token is
+ * then spent (pg_data_rows_token_spend()). Pure.
+ *
+ * @param array $rules
+ * @param array $columns
+ * @return bool
+ */
+function pg_data_rows_fixed_elapsed($rules, $columns)
+{
+    foreach (isset($rules['fixed']) ? (array) $rules['fixed'] : array() as $id => $value) {
+        if (($value === 'elapsed') && isset($columns[(string) (int) $id])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a token may measure elapsed time now: it was issued inside the
+ * spent bucket in progress, so it can be counted only once in its life. A
+ * token from before the bucket is refused and the page asks start again.
+ * Pure.
+ *
+ * @param int $issued
+ * @param int $now
+ * @return bool
+ */
+function pg_data_rows_elapsed_fits($issued, $now)
+{
+    $now = (int) $now;
+
+    return (int) $issued >= ($now - ($now % PG_DATA_ROWS_SPENT_WINDOW));
+}
+
+/**
+ * Spends a token on a row that measured its elapsed time: true only for the
+ * first such row. Fails closed when the count cannot be kept.
+ *
+ * @param string $token
+ * @return bool
+ */
+function pg_data_rows_token_spend($token)
+{
+    if (!function_exists('waf_rate_record') || !is_string($token) || ($token === '')) {
+        return false;
+    }
+
+    return (waf_rate_record('data_token:' . $token, PG_DATA_ROWS_SPENT_SCOPE, PG_DATA_ROWS_SPENT_WINDOW) === 1);
+}
+
+/**
+ * The first value the rules' checks refuse, with its column: min and max
+ * on a number or money, max_length in characters and pattern on a text,
+ * one_of on any value. Values are those ws_wtable_row_cells_check() kept;
+ * an emptied cell passes. Pure but for lang().
+ *
+ * @param array $rules
+ * @param array $columns
+ * @param array $cells column id => checked value
+ * @return array|null message, column
+ */
+function pg_data_rows_checks_refusal($rules, $columns, $cells)
+{
+    foreach ((array) $cells as $id => $value) {
+        $checks = isset($rules['checks'][(int) $id]) ? (array) $rules['checks'][(int) $id] : array();
+
+        if (!$checks || ($value === null) || ($value === '') || ($value === false)) {
+            continue;
+        }
+
+        $refuse = function ($message) use ($id) {
+            return array('message' => $message, 'column' => (int) $id);
+        };
+
+        if ((is_int($value) || is_float($value)) && isset($checks['min']) && ($value < $checks['min'])) {
+            return $refuse(lang(array('string' => 'The value is below {var:1}.', 'vars' => array($checks['min']))));
+        }
+
+        if ((is_int($value) || is_float($value)) && isset($checks['max']) && ($value > $checks['max'])) {
+            return $refuse(lang(array('string' => 'The value is above {var:1}.', 'vars' => array($checks['max']))));
+        }
+
+        if (is_string($value) && isset($checks['max_length']) && (pg_data_rows_length($value) > (int) $checks['max_length'])) {
+            return $refuse(lang(array('string' => 'The value is longer than {var:1} characters.', 'vars' => array((int) $checks['max_length']))));
+        }
+
+        if (is_string($value) && isset($checks['pattern']) && is_string($checks['pattern'])
+            && (@preg_match('~' . str_replace('~', '\\~', $checks['pattern']) . '~u', $value) !== 1)) {
+            return $refuse(lang('The value does not have the form this column asks for.'));
+        }
+
+        if (isset($checks['one_of']) && is_array($checks['one_of']) && !in_array((string) $value, array_map('strval', $checks['one_of']), true)) {
+            return $refuse(lang('The value is not one of the choices of this column.'));
+        }
+    }
+
+    return null;
+}
+
+/**
+ * A text's length in characters. Pure.
+ *
+ * @param string $text
+ * @return int
+ */
+function pg_data_rows_length($text)
+{
+    return function_exists('mb_strlen') ? mb_strlen($text, 'UTF-8') : (int) preg_match_all('/./us', $text);
+}
+
+/**
+ * Why one more row is refused by the rules' limits, '' when it fits: rows
+ * (no higher than the table's 5,000), and for a signed-in member
+ * rows_per_member and adds_per_day; 0 or missing is no limit. A visitor
+ * not signed in is limited by address and by the table. Pure but for
+ * lang().
+ *
+ * @param array $limits  pg_data_site_rules_read()['limits']
+ * @param int   $user_id
+ * @param array $counts  rows (the table's), member_rows, member_day (adds in the last day)
+ * @return string
+ */
+function pg_data_rows_limits_refusal($limits, $user_id, $counts)
+{
+    $limit = function ($key) use ($limits) {
+        return (is_array($limits) && isset($limits[$key]) && is_int($limits[$key]) && ($limits[$key] > 0)) ? $limits[$key] : 0;
+    };
+
+    $rows = $limit('rows') ? min($limit('rows'), PG_DATA_SITE_ROWS_MAX) : PG_DATA_SITE_ROWS_MAX;
+
+    if ((int) ($counts['rows'] ?? 0) >= $rows) {
+        return lang('This table is full.');
+    }
+
+    if (pg_data_site_whole($user_id) <= 0) {
+        return '';
+    }
+
+    if ($limit('rows_per_member') && ((int) ($counts['member_rows'] ?? 0) >= $limit('rows_per_member'))) {
+        return lang('You have added as many rows to this table as it takes from one member.');
+    }
+
+    if ($limit('adds_per_day') && ((int) ($counts['member_day'] ?? 0) >= $limit('adds_per_day'))) {
+        return lang('You have added as many rows today as this table takes. Please try again tomorrow.');
+    }
+
+    return '';
+}
+
+/**
+ * The row id an update or a delete names, 0 for none. Pure.
+ *
+ * @param array $request
+ * @return int
+ */
+function pg_data_rows_row_id($request)
+{
+    $id = (is_array($request) && isset($request['id'])) ? pg_data_site_whole($request['id']) : 0;
+
+    return max(0, $id);
+}
+
+/**
+ * Whether a stored row is one an update or a delete reaches: a row of this
+ * table inside the action's scope (pg_data_site_row_scope()). A row that
+ * is not there and one that is not reached are answered alike. Pure.
+ *
+ * @param array|null $row      ws_wtable_row()
+ * @param int        $table_id
+ * @param string     $scope
+ * @param int        $user_id
+ * @return bool
+ */
+function pg_data_rows_row_reached($row, $table_id, $scope, $user_id)
+{
+    return is_array($row) && (pg_data_site_whole($row['table_id'] ?? null) === pg_data_site_whole($table_id))
+        && pg_data_site_row_reached($scope, $row, $user_id);
+}
+
+/**
+ * A refusal of the Workspace's row check or write as data_rows.php sends
+ * it: a cell names its column; the revision a row has now goes with
+ * changed_meanwhile. Pure but for lang().
+ *
+ * @param array $result ws_wtable_refusal() and its errors or revision
+ * @return array status, body
+ */
+function pg_data_rows_store_refusal($result)
+{
+    $error = (string) ($result['error'] ?? '');
+
+    if ($error === 'cells_invalid') {
+        $errors = (array) ($result['errors'] ?? array());
+        $column = (int) key($errors);
+        $code = (string) reset($errors);
+        $messages = array(
+            'too_long' => lang('The value is too long.'),
+            'duplicate_key' => lang('This value is already used in another row.'),
+            'key_empty' => lang('This column needs a value.'),
+        );
+
+        return pg_data_rows_refused('invalid', isset($messages[$code]) ? $messages[$code] : lang('This value cannot be saved in this column.'), $column);
+    }
+
+    if ($error === 'changed_meanwhile') {
+        $refused = pg_data_rows_refused('changed_meanwhile');
+        $refused['body']['revision'] = (int) ($result['revision'] ?? 0);
+
+        return $refused;
+    }
+
+    if ($error === 'too_many_rows') {
+        return pg_data_rows_refused('limit', lang('This table is full.'));
+    }
+
+    if ($error === 'not_found') {
+        return pg_data_rows_refused('not_found');
+    }
+
+    if ((int) ($result['status'] ?? 0) >= 500) {
+        return array('status' => 500, 'body' => array('ok' => false, 'error' => 'failed', 'message' => lang('Something went wrong. Please try again.')));
+    }
+
+    return pg_data_rows_refused('invalid');
+}
+
+/**
+ * Whether a new row's spam check passes, when the table's rules ask for
+ * one: the form's provider judges the token sent as captcha
+ * (form-captcha-providers), or, without a provider, the built-in question
+ * issued in this session answers captcha.key and captcha.answer. Staff are
+ * not asked. Fails closed.
+ *
+ * @param mixed $given the body's captcha
+ * @return bool
+ */
+function pg_data_rows_captcha_passes($given)
+{
+    if (function_exists('pg_user_has_panel_access') && pg_user_has_panel_access()) {
+        return true;
+    }
+
+    $active = function_exists('pg_captcha_active') ? pg_captcha_active() : null;
+
+    if (is_array($active)) {
+        $definition = pg_captcha_provider_definition($active['provider']);
+        $token = ($definition !== null) ? pg_captcha_token($active['provider'], array($definition['field'] => $given)) : '';
+
+        if ($token === '') {
+            return false;
+        }
+
+        $result = pg_captcha_verify_request($active['provider'], $active['site_key'], $active['secret'], $token,
+            function_exists('waf_client_ip') ? (string) waf_client_ip() : '');
+
+        if (!in_array($result['outcome'], array('pass', 'retry'), true)) {
+            pg_captcha_log_failure($active['provider'], $result['outcome'], $result['detail']);
+        }
+
+        return $result['outcome'] === 'pass';
+    }
+
+    return is_array($given) && function_exists('pg_form_captcha_check')
+        && pg_form_captcha_check(isset($given['key']) ? $given['key'] : '', isset($given['answer']) ? $given['answer'] : '');
+}
+
+/**
+ * How many rows count toward a new row's limits: the table's, and the
+ * member's, all and in the last day (with those in the bin, so deleting a
+ * row frees no add of the day). Only the counts a limit asks for are read.
+ *
+ * @param array $table
+ * @param array $limits
+ * @param int   $user_id
+ * @param int   $now
+ * @return array rows, member_rows, member_day
+ */
+function pg_data_rows_counts($table, $limits, $user_id, $now)
+{
+    $table_id = (int) $table['id'];
+    $counts = array('rows' => (int) ($table['row_count'] ?? 0), 'member_rows' => 0, 'member_day' => 0);
+
+    if ($user_id <= 0) {
+        return $counts;
+    }
+
+    $mine = "table_id = '" . $table_id . "' AND created_by = '" . (int) $user_id . "'";
+
+    if (!empty($limits['rows_per_member'])) {
+        $counts['member_rows'] = (int) db_value("SELECT COUNT(*) FROM ws_wtable_rows WHERE " . $mine);
+    }
+
+    if (!empty($limits['adds_per_day'])) {
+        $since = " AND created_at > '" . ((int) $now - 86400) . "'";
+        $counts['member_day'] = (int) db_value("SELECT COUNT(*) FROM ws_wtable_rows WHERE " . $mine . $since);
+
+        if (function_exists('ws_wtable_bin_ready') && ws_wtable_bin_ready()) {
+            $counts['member_day'] += (int) db_value("SELECT COUNT(*) FROM ws_wtable_row_bin WHERE " . $mine . $since);
+        }
+    }
+
+    return $counts;
+}
+
+/**
+ * Adds, changes or deletes one row for the visitor of this request, who
+ * holds a token of the table and may take the action (pg_data_rows_answer()
+ * checked both). Only the columns the rules open for writing are taken;
+ * fixed values are set here; each value passes the store's own cell check
+ * (ws_wtable_row_create_cells_check(), ws_wtable_row_update_cells_check())
+ * and the rules' checks; then the limits and the table's 5,000 rows. An
+ * update or a delete reaches only a row inside the action's scope; an
+ * update names the row's revision. A write starts only the events the
+ * rules open.
+ *
+ * add    {cells, captcha?}      -> 201 {ok, id, revision}
+ * update {id, revision, cells}  -> 200 {ok, id, revision}
+ * delete {id, revision?}        -> 200 {ok, id}, the row in the bin
+ *
+ * @param string $do      add, update or delete
+ * @param array  $request the decoded body
+ * @param array  $table   ws_wtable()
+ * @param int    $user_id
+ * @param array  $people  action => user ids
+ * @param array  $rules   pg_data_site_rules_read()
+ * @param array  $columns ws_wtable_columns()
+ * @param int    $issued  the token's issue time
+ * @param int    $now
+ * @return array status, body
+ */
+function pg_data_rows_write($do, $request, $table, $user_id, $people, $rules, $columns, $issued, $now)
+{
+    $table_id = (int) $table['id'];
+    // The author of a site write: the member, 0 for a visitor not signed in;
+    // never a team member's rights (member false).
+    $viewer = array('id' => (int) $user_id, 'member' => false);
+    $events = (array) $rules['events'];
+    $writable = pg_data_rows_write_columns($columns, $rules);
+    $row = null;
+
+    if ($do !== 'add') {
+        $row = ws_wtable_row($table_id, pg_data_rows_row_id($request));
+
+        if (!pg_data_rows_row_reached($row, $table_id, pg_data_site_row_scope($table, $do, $user_id, $people[$do]), $user_id)) {
+            return pg_data_rows_refused('not_found');
+        }
+    }
+
+    if ($do === 'delete') {
+        $check = ws_wtable_row_delete_revision_check($row, $request);
+        $result = $check['ok'] ? ws_wtable_row_delete_store($viewer, $table, $row, $request, $events) : $check;
+
+        return $result['ok'] ? array('status' => 200, 'body' => array('ok' => true, 'id' => (int) $row['id'])) : pg_data_rows_store_refusal($result);
+    }
+
+    $given = pg_data_rows_cells_given($request, $writable);
+
+    if (isset($given['error'])) {
+        return pg_data_rows_refused('invalid', $given['message'], $given['column']);
+    }
+
+    $cells = $given['cells'];
+    $elapsed = false;
+
+    if ($do === 'add') {
+        if (!empty($rules['captcha']) && !pg_data_rows_captcha_passes(isset($request['captcha']) ? $request['captcha'] : null)) {
+            return pg_data_rows_refused('captcha');
+        }
+
+        $elapsed = pg_data_rows_fixed_elapsed($rules, $columns);
+
+        if ($elapsed && !pg_data_rows_elapsed_fits($issued, $now)) {
+            return pg_data_rows_refused('token');
+        }
+
+        $cells = $given['cells'] + pg_data_rows_fixed_cells($rules, $columns, $issued, $now);
+    }
+
+    // Checked and written under the table's key lock when it has a key, as
+    // the team's writes are.
+    $taken = (ws_wtable_key_column($columns) !== null) ? ws_wtable_key_lock($table_id) : false;
+
+    try {
+        if ($do === 'add') {
+            $check = ws_wtable_row_create_cells_check($viewer, $table, array('cells' => $cells));
+        } else {
+            $check = ws_wtable_row_update_cells_check($viewer, $table, $row, array('cells' => $cells, 'revision' => isset($request['revision']) ? $request['revision'] : null));
+        }
+
+        if (!$check['ok']) {
+            return pg_data_rows_store_refusal($check + array('revision' => (int) ($row['revision'] ?? 0)));
+        }
+
+        $refusal = pg_data_rows_checks_refusal($rules, $columns, $check['cells']);
+
+        if ($refusal !== null) {
+            return pg_data_rows_refused('invalid', $refusal['message'], $refusal['column']);
+        }
+
+        if ($do === 'update') {
+            $result = ws_wtable_row_update_store($viewer, $table, $row, $check['cells'], array(), $events);
+
+            return $result['ok'] ? array('status' => 200, 'body' => array('ok' => true, 'id' => (int) $row['id'], 'revision' => (int) $result['revision']))
+                : pg_data_rows_store_refusal($result);
+        }
+
+        $limit = pg_data_rows_limits_refusal($rules['limits'], $user_id, pg_data_rows_counts($table, $rules['limits'], $user_id, $now));
+
+        if ($limit !== '') {
+            return pg_data_rows_refused('limit', $limit);
+        }
+
+        // The token is spent last, so a refused value does not use it up.
+        if ($elapsed && !pg_data_rows_token_spend((string) $request['token'])) {
+            return pg_data_rows_refused('token');
+        }
+
+        $result = ws_wtable_row_create_store($viewer, $table, $check['cells'], array(), $events);
+
+        return $result['ok'] ? array('status' => 201, 'body' => array('ok' => true, 'id' => (int) $result['row_id'], 'revision' => (int) $result['revision']))
+            : pg_data_rows_store_refusal($result);
+    } finally {
+        ws_wtable_key_unlock($table_id, $taken);
+    }
 }
 
 /**

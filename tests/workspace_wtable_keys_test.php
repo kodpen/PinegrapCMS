@@ -128,8 +128,8 @@ function test_workspace_wtable_keys_clash()
 // API and the import.
 function test_workspace_wtable_keys_wiring()
 {
-	pg_assert_contains('ws_wtable_key_cells_refusal(', ws_wtable_keys_test_source('ws_wtable_row_create_check'));
-	pg_assert_contains('ws_wtable_key_cells_refusal(', ws_wtable_keys_test_source('ws_wtable_row_update_check'));
+	pg_assert_contains('ws_wtable_key_cells_refusal(', ws_wtable_keys_test_source('ws_wtable_row_create_cells_check'));
+	pg_assert_contains('ws_wtable_key_cells_refusal(', ws_wtable_keys_test_source('ws_wtable_row_update_cells_check'));
 	pg_assert_contains('ws_wtable_key_cells_refusal(', ws_wtable_keys_test_source('ws_wtable_row_restore_check'));
 	pg_assert_contains('ws_wtable_column_key_check(', ws_wtable_keys_test_source('ws_wtable_column_create_check'));
 	pg_assert_contains('ws_wtable_column_key_check(', ws_wtable_keys_test_source('ws_wtable_column_update_check'));
