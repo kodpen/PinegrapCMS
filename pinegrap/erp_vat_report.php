@@ -59,7 +59,8 @@ if (($_GET['export'] ?? '') === 'xlsx') {
             @unlink($path);
         }
         $liveform->mark_error('_error', lang('The workbook could not be written.'));
-        go(PATH . SOFTWARE_DIRECTORY . '/erp_vat_report.php');
+        // Back to the period that was asked for, not to this month.
+        go(PATH . SOFTWARE_DIRECTORY . '/erp_vat_report.php?' . http_build_query(array('range' => 'dates', 'from' => $period['from'], 'to' => $period['to'])));
     }
 
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
