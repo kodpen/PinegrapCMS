@@ -3544,7 +3544,11 @@ function erp_edoc_parasut_cancel_invoice($invoice, $reason = '')
         return $fail($detail['login_error']);
     }
 
-    if ((int) $detail['http_code'] === 404) {
+    // Only Paraşüt's own "Record was not found" naming this record says it
+    // was deleted. Any other 404 ("No route matches.", a proxy's page) says
+    // nothing about it, and reading it as deleted would forget an e-document
+    // GİB may hold and cancel the ERP invoice without a return.
+    if (erp_edoc_parasut_invoice_gone($detail, $external_id)) {
         $forget();
         return array('success' => true, 'error' => '', 'message' => lang('Paraşüt no longer has the record.'), 'outcome' => 'deleted');
     }

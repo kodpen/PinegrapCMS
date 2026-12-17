@@ -1488,6 +1488,25 @@ function test_erp_edoc_parasut_cancel_invoice_reads_the_mark()
 	pg_assert_same(array('success' => true, 'error' => '', 'message' => '', 'outcome' => 'deleted'), $plain, 'no mark: nothing there');
 }
 
+// Cancel forgets the record and answers "deleted" only on Paraşüt's own
+// "Record was not found" naming it: a 404 such as "No route matches." says
+// nothing about the record and is refused with Paraşüt's words.
+function test_erp_edoc_parasut_cancel_invoice_reads_only_the_record_404()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
+	$from = strpos($source, 'function erp_edoc_parasut_cancel_invoice(');
+	$section = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
+
+	pg_assert_contains('if (erp_edoc_parasut_invoice_gone($detail, $external_id)) {', $section, 'the record\'s own 404');
+	pg_assert_false(strpos($section, "\$detail['http_code'] === 404") !== false, 'no bare 404 test');
+
+	$route = array('http_code' => 404, 'error' => '', 'login_error' => '', 'body' => array('errors' => array(array('title' => 'No route matches.'))));
+	$record = array('http_code' => 404, 'error' => '', 'login_error' => '', 'body' => array('errors' => array(array('title' => 'Record was not found', 'detail' => 'SalesInvoice-5001'))));
+
+	pg_assert_false(erp_edoc_parasut_invoice_gone($route, '5001'), 'a route 404 is no deleted record');
+	pg_assert_true(erp_edoc_parasut_invoice_gone($record, '5001'), 'the record\'s 404');
+}
+
 // A stand-in for erp_edoc_parasut_request() that answers GET contacts out of
 // $cards, a page of the size asked for at a time, POST contacts with a new
 // card 7999 and PUT contacts/{id} with the card it was sent. Every call is
