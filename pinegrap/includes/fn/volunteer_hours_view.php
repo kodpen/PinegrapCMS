@@ -153,6 +153,25 @@ function pg_volunteer_posters_html(array $programme, array $places)
 }
 
 /**
+ * The poster's code: the QR image of the check-in address, or, when the
+ * address is too long for a QR code (a long place name outside ASCII), the
+ * address written out, so the poster is never an empty image. Pure.
+ *
+ * @param string $url the full check-in address
+ * @return string HTML
+ */
+function pg_volunteer_poster_qr_html($url)
+{
+    $qr = pg_qr_svg_data_uri((string) $url);
+
+    if ($qr === '') {
+        return '<p class="mb-0 text-break" style="font-size:1.25rem">' . h((string) $url) . '</p>';
+    }
+
+    return '<img src="' . h($qr) . '" alt="' . h(lang('QR code')) . '" style="width:min(80vw,22rem);height:auto">';
+}
+
+/**
  * A place's printable poster: the programme, the place, the QR code of its
  * check-in address and how to use it. A whole page.
  *
@@ -163,7 +182,6 @@ function pg_volunteer_posters_html(array $programme, array $places)
 function pg_volunteer_poster_page(array $programme, $place)
 {
     $software = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY;
-    $qr = pg_qr_svg_data_uri(pg_volunteer_poster_url((int) $programme['id'], $place));
 
     return '<!DOCTYPE html>
 <html lang="' . h(lang(array('info' => ''))) . '">
@@ -180,7 +198,7 @@ function pg_volunteer_poster_page(array $programme, $place)
     <p class="pg-poster-tools"><button type="button" onclick="window.print()">' . h(lang('Print or save as PDF')) . '</button></p>
     <h1 class="mb-2">' . h($place) . '</h1>
     <p class="mb-5" style="font-size:1.25rem">' . h($programme['name']) . '</p>
-    <img src="' . h($qr) . '" alt="' . h(lang('QR code')) . '" style="width:min(80vw,22rem);height:auto">
+    ' . pg_volunteer_poster_qr_html(pg_volunteer_poster_url((int) $programme['id'], $place)) . '
     <p class="fw-semibold mt-5 mb-2" style="font-size:1.5rem">' . h(lang('Volunteers: scan to check in and out')) . '</p>
     <p class="mb-0">' . h(lang('Open your phone\'s camera and point it at the code. Open the link from the coordinator\'s e-mail once first.')) . '</p>
 </main>
