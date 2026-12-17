@@ -185,6 +185,7 @@
 - canvas-bridge.md: A live page's data bridge (#8947): page to shell to panel to site and back, the message shape, the canvas named by the card and never the page, the bounds and the stop, the who call, the proofs
 - canvas-card.md: The joined card of a canvas with a drawing and a page (CO7c, #9274): file.joined, part chips, the Drawing / Page switch, one Versions drawer with Show and Put back, which file each panel action reads [decision: decisions-made-workspace-20.md]
 - canvas-consents.md: A live page's writes with consent (11.0.193, #9180): add and change through the bridge, the first-write question per page version, "Last written through <canvas>" on a row
+- canvas-data-below-zero.md: How the data layer's chart draws values below zero (a Data view on a site page, the canvas, the Data panel): the zero line, the scale, columns down, lines and areas, the donut's dash
 - canvas-data-follow.md: A channel's canvas card with data layers follows its tables (DV4, #11120): drawn again in the reader's browser from the rows they may read, nothing kept; the canvas_data action, the marks, the viewer
 - canvas-data-label-sort.md: How a canvas data layer sorted by its label orders number and word labels (both twins, the shared fixture's label_sort), and the row-order fault it fixed (#13710)
 - canvas-data-views.md: A Data table on a canvas as a chart or table (data layer, DV1-DV6): owner decisions, where it follows its rows or is a still, its rules, which file holds each part [decision: decisions-made-workspace-41.md]
