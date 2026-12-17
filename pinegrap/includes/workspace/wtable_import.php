@@ -415,8 +415,9 @@ function ws_wtable_import_options($type, $values)
  * a number, money in minor units (rounded, never cut), a date in the
  * column's form, a status's key by its label, a tick, a colleague by
  * name or user name ($people), a record link from kind:id, a list as
- * ws_wtable_import_list_items() splits it (numbers read as a number column reads them). A value it cannot
- * read is given as written, so that the store answers with its own code.
+ * ws_wtable_import_list_items() splits it (numbers read as a number column
+ * reads them). A value it cannot read is given as written, so that the
+ * store answers with its own code.
  *
  * @param array  $column type, options
  * @param string $text

@@ -411,6 +411,21 @@ function test_ws_wtable_list_screen_is_wired()
 	ws_wtable_list_test_lacks("lang('A workflow table of the Workspace.')", $screen);
 }
 
+// Details in a phone card's "⋯" closes that menu before it opens the
+// details sheet: the sheet copies the row's cells, and a copy taken while
+// the menu was open kept it on screen over the sheet with nothing to close it.
+function test_ws_wtable_list_details_closes_the_row_menu_first()
+{
+	$screen = ws_wtable_list_test_screen();
+	$start = strpos($screen, 'var item = e.target.closest("[data-ws-wt-details]");');
+	pg_assert_true($start !== false, 'the Details handler');
+	$handler = substr($screen, (int) $start, 700);
+	$hide = strpos($handler, 'pgUI.menu.hide(toggle)');
+	$open = strpos($handler, 'more.click()');
+	pg_assert_true(($hide !== false) && ($open !== false) && ($hide < $open), 'the menu is hidden before the sheet opens');
+	pg_assert_contains('.then(function () { more.click(); })', $handler, 'the sheet opens once the menu has closed');
+}
+
 // The other places that name it.
 function test_ws_wtable_list_place_is_named_data_elsewhere()
 {

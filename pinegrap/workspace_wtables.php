@@ -2374,7 +2374,9 @@ if (!$table) {
     $menu = array_merge($menu, ws_wtable_export_menu($table_url, $query_on ? '&' . http_build_query(ws_wtable_query_params($screen_query)) : ''));
 
     $menu[] = array('divider' => true);
-    $menu[] = array('label' => lang('Columns'), 'icon' => 'bi-layout-three-columns', 'drawer' => 'ws-wt-columns');
+    // Each row names its action: a bare noun ("Columns", whose Turkish is
+    // the singular "Sütun") read as a heading, not as something to choose.
+    $menu[] = array('label' => lang('Edit the columns'), 'icon' => 'bi-layout-three-columns', 'drawer' => 'ws-wt-columns');
     $menu[] = array('label' => lang('Shares'), 'icon' => 'bi-share', 'drawer' => 'ws-wt-shares', 'key' => 'share');
 
     if ($home_card !== '') {
@@ -2388,7 +2390,7 @@ if (!$table) {
     }
 
     if ($details_card !== '') {
-        $menu[] = array('label' => lang('Name and description'), 'icon' => 'bi-card-text', 'drawer' => 'ws-wt-details');
+        $menu[] = array('label' => lang('Edit the name and description'), 'icon' => 'bi-card-text', 'drawer' => 'ws-wt-details');
     }
 
     if ($bin_card !== '') {
@@ -2754,12 +2756,16 @@ $shell . '
     }, true);
 
     // Details in the "⋯" of a phone card opens the details sheet of its row,
-    // as the Details line of the list driver does.
+    // as the Details line of the list driver does. The menu closes first:
+    // the sheet copies the cells of the row, and a copy taken while the menu was
+    // open showed it over the sheet with nothing left to close it.
     document.addEventListener("click", function (e) {
         var item = e.target.closest("[data-ws-wt-details]");
         var row = item ? item.closest("tr") : null;
         var more = row ? row.querySelector("td[data-pg-card-more] > button") : null;
-        if (more) { more.click(); }
+        var toggle = item ? item.closest(".ws-wt-card-menu").querySelector(":scope > [data-bs-toggle]") : null;
+        if (!more) { return; }
+        (toggle && window.pgUI ? pgUI.menu.hide(toggle) : Promise.resolve()).then(function () { more.click(); });
     });
 
     // Deletes and restores post through one form outside the cards and the
