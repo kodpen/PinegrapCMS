@@ -93,3 +93,52 @@ function test_waf_names_script_in_reads_the_path_only_for_the_router()
 	pg_assert_false(waf_names_script_in('/pinegrap/router.php', '/x/../pinegrap/integration.php/x', $api), 'router, dot segment');
 	pg_assert_false(waf_names_script_in('/pinegrap/router.php', '/odeme?x=/integration.php', $api), 'endpoint in the query');
 }
+
+// The allow list and the hand-written block list are asked before an excluded
+// path: a blocked address is refused on every path, an allowed one is served
+// even inside a blocked range.
+function test_waf_list_gate_block_list_holds_on_excluded_paths()
+{
+	$yes = function () { return true; };
+	$no = function () { return false; };
+
+	pg_assert_same('block', waf_list_gate($no, $yes, $yes), 'a blocked address on an excluded path is refused');
+	pg_assert_same('allow', waf_list_gate($yes, $yes, $yes), 'an allowed address inside a blocked range is served');
+	pg_assert_same('allow', waf_list_gate($yes, $no, $no), 'an allowed address elsewhere is served');
+	pg_assert_same('exclude', waf_list_gate($no, $no, $yes), 'an excluded path from an unlisted address skips inspection');
+	pg_assert_same('inspect', waf_list_gate($no, $no, $no), 'everything else is inspected');
+}
+
+// The allow list is asked first and the block list is not asked for an
+// allowed address, as before.
+function test_waf_list_gate_asks_the_block_list_only_when_not_allowed()
+{
+	$asked = array();
+	$allowed = function () use (&$asked) { $asked[] = 'allow'; return true; };
+	$blocked = function () use (&$asked) { $asked[] = 'block'; return true; };
+	$excluded = function () use (&$asked) { $asked[] = 'exclude'; return true; };
+
+	waf_list_gate($allowed, $blocked, $excluded);
+	pg_assert_same(array('allow'), $asked, 'an allowed address answers alone');
+}
+
+// In waf_run() the gate stands before the bot policy, the country
+// restriction, every rate limit and the signature scan, so an excluded path
+// still skips them; the exclusion is asked nowhere else in it.
+function test_waf_run_asks_the_gate_before_the_inspections()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/waf.php');
+	$start = strpos($source, "\nfunction waf_run(");
+	$end = strpos($source, "\nfunction ", $start + 1);
+	$body = substr($source, $start, $end - $start);
+
+	$gate = strpos($body, 'waf_list_gate(');
+	pg_assert_true($gate !== false, 'waf_run() asks the gate');
+	pg_assert_same(1, substr_count($body, 'waf_is_excluded'), 'the exclusion is asked once, through the gate');
+	pg_assert_true($gate < strpos($body, 'waf_is_excluded'), 'the exclusion is passed to the gate');
+
+	foreach (array('waf_handle_bot(', 'waf_handle_country(', 'waf_handle_rate_global(', 'waf_handle_rate_sensitive(', 'waf_handle_inflight(', 'waf_handle_scan(') as $call) {
+		$at = strpos($body, $call);
+		pg_assert_true($at !== false && $gate < $at, $call . ' comes after the gate');
+	}
+}

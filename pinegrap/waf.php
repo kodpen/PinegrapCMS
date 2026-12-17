@@ -5903,6 +5903,35 @@ function waf_is_web_request(array $server, $sapi)
 }
 
 /**
+ * Which list answers this request before any inspection.
+ *
+ * The order is the rule: the allow list ('allow', served), the operator's
+ * block list ('block', refused), then the excluded paths ('exclude', served
+ * without the bot policy, the country restriction, the rate limits or the
+ * signature scan). A blocked address is refused on an excluded path too;
+ * a caller the block list would cover goes on the allow list. Each argument
+ * is a callable asked only when the ones before it said no.
+ *
+ * @return string 'allow', 'block', 'exclude' or 'inspect'
+ */
+function waf_list_gate($allowed, $blocked, $excluded)
+{
+    if (call_user_func($allowed)) {
+        return 'allow';
+    }
+
+    if (call_user_func($blocked)) {
+        return 'block';
+    }
+
+    if (call_user_func($excluded)) {
+        return 'exclude';
+    }
+
+    return 'inspect';
+}
+
+/**
  * Run the firewall.
  *
  * Called twice per request from two different bootstraps:
@@ -6002,18 +6031,12 @@ function waf_run($stage = 'init')
             waf_record_external(waf_detect_external());
         }
 
-        if (waf_is_excluded()) {
-            return;
-        }
-
-        // ── Allow list wins over everything ──────────────────────────────
-        // An operator who has allow-listed their office must not be able to
-        // lock themselves out by tuning a rule badly.
-        if (waf_ip_is_allowed($ip)) {
-            return;
-        }
-
-        // ── Block list ───────────────────────────────────────────────────
+        // ── Allow list, block list, then the excluded paths ──────────────
+        // The allow list wins over everything: an operator who has
+        // allow-listed their office must not be able to lock themselves out
+        // by tuning a rule badly. The block list comes next and holds on
+        // every path, an excluded one included, as the pre-database shield
+        // already does; an exclusion only skips the inspections below.
         //
         // The hand-written entries are enforced in Monitor mode too, and this
         // is the one rule here that is. Monitor mode means "do not let the
@@ -6036,13 +6059,29 @@ function waf_run($stage = 'init')
         //
         // check_banned_ip_addresses() has always worked this way, outside the
         // firewall entirely. This makes the main path agree with it.
-        if (empty($done['iplist'])) {
-            $done['iplist'] = true;
+        //
+        // Latched once per request: a later stage asks only the allow list
+        // and the exclusion again.
+        $check_block = empty($done['iplist']);
+        $done['iplist'] = true;
 
-            if (waf_ip_is_blocked($ip)) {
-                waf_log_event('block', 'ip-list', 'iplist', 10, 'REMOTE_ADDR', $ip);
-                waf_deny(403, waf_reference(), true);
-            }
+        $gate = waf_list_gate(
+            function () use ($ip) {
+                return waf_ip_is_allowed($ip);
+            },
+            function () use ($ip, $check_block) {
+                return $check_block && waf_ip_is_blocked($ip);
+            },
+            'waf_is_excluded'
+        );
+
+        if ($gate === 'block') {
+            waf_log_event('block', 'ip-list', 'iplist', 10, 'REMOTE_ADDR', $ip);
+            waf_deny(403, waf_reference(), true);
+        }
+
+        if ($gate !== 'inspect') {
+            return;
         }
 
         // ── Bot classification ───────────────────────────────────────────

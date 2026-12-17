@@ -152,7 +152,7 @@ $firewall_parts['waf'] = array('html' => '
                         <label for="waf_exclusions" class="form-label">' . lang('Excluded paths') . '</label>
                         ' . pg_fields_script() . '
                         <input type="text" value="' . h(waf_list_to_string($waf_exclusions)) . '" name="waf_exclusions" id="waf_exclusions" class="form-control tagin min-height-tagin" data-pg-chips data-placeholder="' . lang('Add Path') . '"/>
-                        <div class="form-text">' . lang('Script names or URL paths that skip inspection entirely, before any other rule. Matched against the path only — never the query string, which anyone could append to steal the exemption. Intended for payment gateway callbacks, where losing a request loses a paid order, and for your own licence or update endpoint if this site serves other Pinegrap installations.') . '</div>
+                        <div class="form-text">' . lang('Script names or URL paths that skip the bot policy, the country restriction, the rate limits and signature scanning. A blocked address is still refused on them: add a caller the block list would cover, such as a payment gateway, to the allow list. Matched against the path only — never the query string, which anyone could append to steal the exemption. Intended for payment gateway callbacks, where losing a request loses a paid order, and for your own licence or update endpoint if this site serves other Pinegrap installations.') . '</div>
                     </div>
                 </div>
             </div>

@@ -8,7 +8,7 @@ description: Firewall rate limits and IP lists hunt (#15932): script names compa
 - Now `waf_script_name_from()` and `waf_names_script_in()` lower-case the script name (and the IIS rewrite's path segments). A list passed to `waf_names_script_in()` must be lower case. On Linux a wrongly cased name is a 404 before PHP runs, so nothing changes there. Tests: `tests/waf_script_case_test.php` (#15932).
 
 ## What was left open?
-- #15933: `waf_is_excluded()` returns before the allow and block lists in `waf_run()`, so an excluded path serves a hand-blocked address whenever the ban shield cannot judge the visitor (an X-Forwarded-For-only trusted proxy, a stale mirror). Moving the check changes what is blocked, so it waits for a decision.
+- #15933: `waf_is_excluded()` returned before the allow and block lists in `waf_run()`, so an excluded path served a hand-blocked address whenever the ban shield could not judge the visitor (an X-Forwarded-For-only trusted proxy, a stale mirror). Fixed: the lists are asked first (`waf-path-exemption-and-robots.md`).
 
 ## What read clean?
 - `waf_ip_matches()` / `waf_ip_in_cidr()` and the shield's `waf_ip_matches_simple()`: /0, /32, /128, mixed-case and compressed IPv6, IPv4-mapped addresses and ranges, a prefix past the family's length (clamped; refused at save by `waf_valid_ip_pattern()`), a non-numeric prefix, `::/0` not covering IPv4, the all-wildcard covering IPv6.
