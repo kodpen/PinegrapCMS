@@ -613,6 +613,53 @@ function pg_share_card_request($query)
 }
 
 /**
+ * A card's entity tag: its signature, which changes with anything the card
+ * shows. Pure.
+ *
+ * @param string $signature
+ * @return string
+ */
+function pg_share_card_etag($signature)
+{
+    return '"' . $signature . '"';
+}
+
+/**
+ * Whether an If-None-Match header names the card's tag (weakly, as a GET
+ * compares), so the answer is 304 with no body. Pure.
+ *
+ * @param mixed  $header $_SERVER['HTTP_IF_NONE_MATCH']
+ * @param string $signature
+ * @return bool
+ */
+function pg_share_card_etag_matches($header, $signature)
+{
+    $header = is_string($header) ? trim($header) : '';
+
+    if (($header === '') || ((string) $signature === '')) {
+        return false;
+    }
+
+    if ($header === '*') {
+        return true;
+    }
+
+    foreach (explode(',', $header) as $tag) {
+        $tag = trim($tag);
+
+        if (strncmp($tag, 'W/', 2) === 0) {
+            $tag = substr($tag, 2);
+        }
+
+        if ($tag === pg_share_card_etag($signature)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The folder the cards and their orders are kept in: beside the file
  * folder, like the image derivatives, so two sites sharing one software
  * folder never read each other's ids.
@@ -1020,7 +1067,7 @@ function pg_share_card_draw($path, $title, $state, $logo)
  * yet.
  *
  * @param array $request pg_share_card_request()
- * @return array status (200, 404 or 503), path (with 200)
+ * @return array status (200, 404 or 503), path and signature (with 200)
  */
 function pg_share_card_answer($request)
 {
@@ -1072,7 +1119,7 @@ function pg_share_card_answer($request)
     // served from its cache, an item no longer linked).
     pg_share_card_keep(array($path, pg_share_card_order_path($directory, $request['kind'], $request['id'])), time());
 
-    return array('status' => 200, 'path' => $path);
+    return array('status' => 200, 'path' => $path, 'signature' => $request['signature']);
 }
 
 /**

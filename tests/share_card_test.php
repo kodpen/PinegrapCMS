@@ -566,3 +566,19 @@ function test_share_card_target_staff_preview()
 	pg_assert_same(null, pg_share_card_target(array('staff' => true, 'record' => 9) + share_card_test_facts()));
 	pg_assert_same(array('kind' => 'page', 'id' => 4), pg_share_card_target(array('staff' => false) + share_card_test_facts()));
 }
+
+function test_share_card_etag()
+{
+	$signature = str_repeat('ab', 16);
+	$etag = pg_share_card_etag($signature);
+
+	pg_assert_same('"' . $signature . '"', $etag);
+	pg_assert_true(pg_share_card_etag_matches($etag, $signature), 'the card\'s own tag');
+	pg_assert_true(pg_share_card_etag_matches('W/' . $etag, $signature), 'a weak comparison');
+	pg_assert_true(pg_share_card_etag_matches('"x", ' . $etag, $signature), 'one of a list');
+	pg_assert_true(pg_share_card_etag_matches('*', $signature));
+	pg_assert_false(pg_share_card_etag_matches('', $signature));
+	pg_assert_false(pg_share_card_etag_matches('"' . str_repeat('cd', 16) . '"', $signature), 'another card\'s tag');
+	pg_assert_false(pg_share_card_etag_matches($signature, $signature), 'a tag without its quotes');
+	pg_assert_false(pg_share_card_etag_matches(array($etag), $signature), 'a header that is no string');
+}

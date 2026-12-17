@@ -7,7 +7,8 @@
  * the item's title as a page printed it, against the site as it is now,
  * and only for an item every visitor may open; anything else is 404. A card
  * not drawn yet is drawn first; while another request draws it, or every
- * encode slot is taken, the answer is 503 with a short wait.
+ * encode slot is taken, the answer is 503 with a short wait. A card asked
+ * for again with its tag (If-None-Match) is answered 304.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -52,9 +53,17 @@ if ($share_card['status'] !== 200) {
 }
 
 // The address changes with anything the card shows, so the file never
-// changes under it.
-header('Content-Type: image/png');
+// changes under it: its signature is its tag, and a reader that asks again
+// with that tag (a link preview scraping the page once more) gets 304.
 header('Cache-Control: public, max-age=31536000, immutable');
+header('ETag: ' . pg_share_card_etag($share_card['signature']));
+
+if (pg_share_card_etag_matches($_SERVER['HTTP_IF_NONE_MATCH'] ?? '', $share_card['signature'])) {
+    header('HTTP/1.1 304 Not Modified');
+    exit();
+}
+
+header('Content-Type: image/png');
 header('Content-Length: ' . (int) @filesize($share_card['path']));
 readfile($share_card['path']);
 exit();
