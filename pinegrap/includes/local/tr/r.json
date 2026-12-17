@@ -2109,6 +2109,7 @@
     "Return an Invoice": "İade Faturası Kes",
     "Return and proforma documents cannot be sent yet: the İşbaşı code for them is not in the public documentation.": "İade ve proforma belgeleri henüz gönderilemiyor: İşbaşı'nın bunlar için kodu açık belgelerde yok.",
     "Return approved": "İade onaylandı",
+    "Return arrow": "Geri dönen ok",
     "Return asked for #{var:1}": "İade istendi #{var:1}",
     "Return at the airport at no charge": "Havalimanında ücretsiz iade",
     "Return carrier": "İade kargo firması",

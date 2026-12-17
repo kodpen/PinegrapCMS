@@ -3228,6 +3228,7 @@
     "Ship date adjustment ({var:1}) was created through the API by the application {var:2} (key {var:3}).": "Gönderim tarihi ayarı ({var:1}) API üzerinden {var:2} uygulaması (anahtar {var:3}) tarafından oluşturuldu.",
     "Ship date adjustment ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).": "Gönderim tarihi ayarı ({var:1}) API üzerinden {var:2} uygulaması (anahtar {var:3}) tarafından silindi.",
     "Ship on the Route": "Hattaki Gemi",
+    "Ship the order": "Siparişi gönder",
     "Ship to": "Alıcı",
     "Ship to Name": "Alıcı Adı",
     "Ship to {var:1}": "{var:1} hedefine gönderi",

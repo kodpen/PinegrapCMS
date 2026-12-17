@@ -715,6 +715,9 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_talk_pattern($p);
     $patterns[] = pg_look_examples_canvas_tools_pattern();
     $patterns[] = pg_look_examples_add_list_pattern();
+    $patterns[] = pg_look_examples_flow_return_pattern($p);
+    $patterns[] = pg_look_examples_flow_down_pattern($p);
+    $patterns[] = pg_look_examples_flow_variables_pattern($p);
     $patterns[] = pg_look_examples_flow_trial_pattern();
     $patterns[] = pg_look_examples_flow_counts_pattern();
     $patterns[] = pg_look_examples_menu_icon_pattern();
@@ -1914,6 +1917,253 @@ function pg_look_examples_tools_dock_pattern($p)
 }
 
 /**
+ * A flow box as the canvas draws it (workspace_flow.js, cardFace()), at its
+ * place on a still stage; $run is what paintRun() adds to its head in a run
+ * (the state's badge, a returned box's pass).
+ *
+ * @param string $classes the group's and state's classes
+ * @param int $x left
+ * @param int $y top
+ * @param string $icon the kind's icon
+ * @param string $kind the kind's name
+ * @param string $title the box's title
+ * @param string $meta what it does, or its result in a run
+ * @param bool $in whether it has an in port
+ * @param bool $out whether it has an out port
+ * @param bool $warn whether it carries the problem mark
+ * @param string $run markup for the head in a run, '' outside one
+ * @param string $run_words the run's words for the box's label
+ * @return string
+ */
+function pg_look_examples_flow_card($classes, $x, $y, $icon, $kind, $title, $meta, $in, $out, $warn, $run = '', $run_words = '')
+{
+    return '<div class="pgc-node wsf-card ' . $classes . '" role="group" aria-label="' . h($kind . ': ' . $title . '. ' . $meta . ($run_words !== '' ? ' ' . $run_words : '')) . '" title="' . h($kind . "\n" . $title . "\n" . $meta) . '" style="left:' . $x . 'px;top:' . $y . 'px">'
+        . ($in ? '<span class="pgc-port pgc-port-in" aria-hidden="true"></span>' : '')
+        . '<span class="pg-icon-tile wsf-node-tile" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>'
+        . '<div class="wsf-node-text"><div class="wsf-node-head"><span class="wsf-node-kind">' . h($kind) . '</span>'
+        . ($warn ? '<i class="bi bi-exclamation-triangle-fill wsf-node-warn" aria-hidden="true"></i>' : '') . $run . '</div>'
+        . '<div class="wsf-node-title">' . h($title) . '</div><div class="wsf-node-meta">' . h($meta) . '</div></div>'
+        . ($out ? '<span class="pgc-port pgc-port-out" aria-hidden="true"></span>' : '')
+        . '</div>';
+}
+
+/**
+ * An arrow of a still flow stage: its line, with its outcome on a pill at
+ * its middle when it names one (edgePill()). $d and the middle come from
+ * pg_look_examples_flow_way() or a curve; a return arrow is dashed.
+ *
+ * @param string $d the path
+ * @param float $mx the middle's x
+ * @param float $my the middle's y
+ * @param string $text the pill's words, '' for none
+ * @param bool $back whether it leads back
+ * @return string
+ */
+function pg_look_examples_flow_arrow($d, $mx, $my, $text, $back = false)
+{
+    $pill = '';
+
+    if ($text !== '') {
+        $width = (int) ceil(mb_strlen($text) * 6.2) + 14;
+        $pill = '<rect class="pgc-edge-pill" x="' . ($mx - $width / 2) . '" y="' . ($my - 9) . '" width="' . $width . '" height="18" rx="9"/>'
+            . '<text class="pgc-edge-label" x="' . $mx . '" y="' . ($my + 4) . '" text-anchor="middle">' . h($text) . '</text>';
+    }
+
+    return '<g class="pgc-edge' . ($back ? ' pgc-edge-dashed wsf-edge-back' : '') . '"><path class="pgc-edge-line" d="' . $d . '"' . ($back ? ' stroke-dasharray="6 4"' : '') . '/>' . $pill . '</g>';
+}
+
+/**
+ * The way of a return arrow round its boxes, as the canvas core draws it
+ * (pg_graph_canvas.js, around() rounded by path()): the corners rounded by
+ * 8, the middle halfway along the way.
+ *
+ * @param array $points list of array(x, y)
+ * @return array array('d', 'mx', 'my')
+ */
+function pg_look_examples_flow_way($points)
+{
+    $d = 'M' . $points[0][0] . ' ' . $points[0][1];
+    $total = 0;
+    $count = count($points);
+
+    for ($i = 1; $i < $count; $i++) {
+        $total += abs($points[$i][0] - $points[$i - 1][0]) + abs($points[$i][1] - $points[$i - 1][1]);
+    }
+
+    $sign = function ($n) {
+        return ($n > 0) ? 1 : (($n < 0) ? -1 : 0);
+    };
+
+    for ($j = 1; $j < $count - 1; $j++) {
+        list($ax, $ay) = $points[$j - 1];
+        list($px, $py) = $points[$j];
+        list($bx, $by) = $points[$j + 1];
+        $k = min(8, (abs($px - $ax) + abs($py - $ay)) / 2, (abs($bx - $px) + abs($by - $py)) / 2);
+        $d .= ' L' . ($px - $sign($px - $ax) * $k) . ' ' . ($py - $sign($py - $ay) * $k) . ' Q' . $px . ' ' . $py . ' ' . ($px + $sign($bx - $px) * $k) . ' ' . ($py + $sign($by - $py) * $k);
+    }
+
+    $d .= ' L' . $points[$count - 1][0] . ' ' . $points[$count - 1][1];
+    $half = $total / 2;
+    $mx = $points[0][0];
+    $my = $points[0][1];
+
+    for ($n = 1; $n < $count; $n++) {
+        $length = abs($points[$n][0] - $points[$n - 1][0]) + abs($points[$n][1] - $points[$n - 1][1]);
+
+        if ($half <= $length) {
+            $mx = $points[$n - 1][0] + $sign($points[$n][0] - $points[$n - 1][0]) * $half;
+            $my = $points[$n - 1][1] + $sign($points[$n][1] - $points[$n - 1][1]) * $half;
+            break;
+        }
+
+        $half -= $length;
+    }
+
+    return array('d' => $d, 'mx' => $mx, 'my' => $my);
+}
+
+/**
+ * The arrowhead marker of a still flow stage, its id the pane's own.
+ *
+ * @param string $id the marker's id
+ * @return string
+ */
+function pg_look_examples_flow_marker($id)
+{
+    return '<defs><marker id="' . $id . '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="pgc-arrowhead" d="M0 0L10 5L0 10z"/></marker></defs>';
+}
+
+/**
+ * An arrow that leads back on the Flows canvas (#15787): drawn to a box
+ * before, dashed round the boxes it runs again with "No · ↺ 3" on its pill,
+ * and its count row "At most [n] times" on the arrow's form.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_flow_return_pattern($p)
+{
+    $marker = $p . '-flow-return-arrow';
+    $count = $p . '-flow-back-count';
+    // Boxes 196 x 72 at the canvas's column step (288); the return arrow
+    // leaves the Condition's right edge, passes 24 under the boxes and
+    // their data row (7) and comes into the reminder's left edge.
+    $back = pg_look_examples_flow_way(array(array(524, 60), array(548, 60), array(548, 127), array(16, 127), array(16, 60), array(40, 60)));
+    $yes = lang('Yes');
+    $no = lang('No');
+
+    return array(
+        'id'      => 'pattern-flow-return',
+        'title'   => lang('Return arrow'),
+        'classes' => array('.pgc-stage', '.pg-look-flow', '.pgc-node', '.wsf-card', '.pgc-edge-dashed', '.wsf-edge-back', '.pgc-edge-line', '.pgc-edge-pill', '.pgc-edge-label', '.wsf-back-row', '.pg-field-label', '.pg-input', '.wsf-number', '.wsf-back-count'),
+        'html'    => '<div class="pgc-stage wsf-embed pg-look-flow" style="--pgc-marker:url(#' . $marker . ');height:150px"><div class="pgc-layer" style="width:840px;height:150px">'
+            . '<svg class="pgc-edges" width="840" height="150" aria-hidden="true">' . pg_look_examples_flow_marker($marker)
+            . pg_look_examples_flow_arrow('M236 60 C284 60 280 60 328 60', 282, 60, '')
+            . pg_look_examples_flow_arrow('M524 60 C572 60 568 60 616 60', 570, 60, $yes)
+            . pg_look_examples_flow_arrow($back['d'], $back['mx'], $back['my'], $no . ' · ' . "\u{21ba}" . ' 3', true)
+            . '</svg><div class="pgc-boxes">'
+            . pg_look_examples_flow_card('wsf-group-message', 40, 24, 'bi-envelope', lang('Send an e-mail'), lang('Payment reminder'), lang('To the record\'s contact'), true, true, false)
+            . pg_look_examples_flow_card('wsf-group-logic pgc-selected', 328, 24, 'bi-signpost-split', lang('Condition'), lang('Paid?'), lang('The order is paid'), true, true, false)
+            . pg_look_examples_flow_card('wsf-group-people', 616, 24, 'bi-check2-square', lang('Task'), lang('Ship the order'), lang('To the warehouse team'), true, true, false)
+            . '</div></div></div>'
+            . '<div class="pg-card-inner p-4 mt-3" style="max-width:22.5rem">'
+            . '<p class="small mb-3">' . h(lang(array('string' => 'This arrow leads back from {var:1} to {var:2}: the boxes from {var:2} to {var:1} run again, then the other arrows of {var:1} go on.', 'vars' => array(lang('Paid?'), lang('Payment reminder'))))) . '</p>'
+            . '<div class="wsf-back-row"><label class="pg-field-label mb-0" for="' . $count . '">' . h(lang('At most')) . '</label>'
+            . '<input class="pg-input pg-input-sm wsf-number wsf-back-count" type="number" min="1" max="50" step="1" required value="3" id="' . $count . '" aria-invalid="false">'
+            . '<span class="small">' . h(lang('times')) . '</span></div></div>'
+            . '<p class="pg-text-meta">' . h(lang('From the Flows canvas: an arrow drawn to a box before the one it leaves leads back. It is dashed in the arrows\' own colour round the boxes it runs again, under them left to right and beside them on the right top to bottom, never routed; its pill says "↺ n" after the outcome, "↺ ?" while it has no count. It takes no "+". Its form says what runs again and asks "At most [n] times", 1 to 50, required; its box\'s Next list says "then back to …, at most n times" with the same row.')) . '</p>',
+    );
+}
+
+/**
+ * A flow laid out top to bottom (#15605) in a run: the ports on the head
+ * and the foot (.wsf-down), the arrows from foot to head, a return arrow
+ * beside the boxes, and the pass of each returned box ("2 of 4").
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_flow_down_pattern($p)
+{
+    $marker = $p . '-flow-down-arrow';
+    // Rows 176 apart (WS_FLOW_LAYOUT_DOWN_STEP). The return arrow leaves
+    // the Condition's foot, goes 24 down, 24 right of the boxes, up 24
+    // over the reminder and into its head.
+    $back = pg_look_examples_flow_way(array(array(122, 288), array(122, 312), array(244, 312), array(244, 16), array(122, 16), array(122, 40)));
+    $badge = function ($status, $icon, $word, $pass = '') {
+        return '<span class="wsf-run-badge wsf-run-' . $status . '"><i class="bi ' . $icon . '" aria-hidden="true"></i>' . h($word) . '</span>'
+            . (($pass !== '') ? '<span class="pg-pill wsf-run-pass">' . h($pass) . '</span>' : '');
+    };
+    $pass = lang(array('string' => '{var:1} of {var:2}', 'vars' => array(2, 4)));
+
+    return array(
+        'id'      => 'pattern-flow-down',
+        'title'   => lang('Top to bottom'),
+        'classes' => array('.wsf-down', '.wsf-run-view', '.pgc-port-in', '.pgc-port-out', '.wsf-run-badge', '.wsf-run-done', '.wsf-run-running', '.wsf-run-none', '.wsf-run-pass', '.pg-pill'),
+        'html'    => '<div class="wsf-run-view"><div class="pgc-stage wsf-embed pg-look-flow wsf-down" style="--pgc-marker:url(#' . $marker . ');height:480px"><div class="pgc-layer" style="width:320px;height:480px">'
+            . '<svg class="pgc-edges" width="320" height="480" aria-hidden="true">' . pg_look_examples_flow_marker($marker)
+            . pg_look_examples_flow_arrow('M122 112 C122 160 122 168 122 216', 122, 164, '')
+            . pg_look_examples_flow_arrow('M122 288 C122 336 122 344 122 392', 122, 340, lang('Yes'))
+            . pg_look_examples_flow_arrow($back['d'], $back['mx'], $back['my'], lang('No') . ' · ' . "\u{21ba}" . ' 3', true)
+            . '</svg><div class="pgc-boxes">'
+            . pg_look_examples_flow_card('wsf-group-message wsf-run-done', 24, 40, 'bi-envelope', lang('Send an e-mail'), lang('Payment reminder'), lang('To the record\'s contact'), true, true, false,
+                $badge('done', 'bi-check-circle-fill', lang('Done'), $pass), lang('Done') . '. ' . $pass . '.')
+            . pg_look_examples_flow_card('wsf-group-logic wsf-run-running', 24, 216, 'bi-signpost-split', lang('Condition'), lang('Paid?'), lang('The order is paid'), true, true, false,
+                $badge('running', 'bi-arrow-repeat', lang('Running'), $pass), lang('Running') . '. ' . $pass . '.')
+            . pg_look_examples_flow_card('wsf-group-people wsf-run-none', 24, 392, 'bi-check2-square', lang('Task'), lang('Ship the order'), lang('To the warehouse team'), true, true, false,
+                $badge('none', 'bi-circle', lang('Not reached yet')), lang('Not reached yet') . '.')
+            . '</div></div></div></div>'
+            . '<p class="pg-text-meta">' . h(lang('From the Flows canvas: "Top to bottom" beside Tidy lays a flow out in rows. The in port moves to the middle of a box\'s head, the out port to the middle of its foot; an arrow leaves the foot and comes into the next box\'s head, its pill at its middle. Switching asks once whether the boxes are laid out again.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('In a run, a box a return arrow runs again shows its pass beside its state, on the canvas and in the List view: "2 of 4" is its second time of at most four, the first run and the arrow\'s three returns.')) . '</p>',
+    );
+}
+
+/**
+ * "Variables" in the flow name's window (#15760): a row a variable with its
+ * value now, the pencil that corrects it and ×; one the live version does
+ * not hold yet says what it starts at; "Add a variable" under them.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_flow_variables_pattern($p)
+{
+    $help = $p . '-flow-var-name-help';
+    $icon = function ($icon, $label) {
+        return '<button type="button" class="pg-icon-button pg-icon-button-sm" title="' . h($label) . '" aria-label="' . h($label) . '"><i class="bi ' . $icon . '" aria-hidden="true"></i></button>';
+    };
+    $row = function ($name, $kind_icon, $kind, $line, $stored) use ($icon) {
+        $words = $name . ' · ' . $kind;
+
+        return '<div class="wsf-link-row"><i class="bi ' . $kind_icon . '" aria-hidden="true"></i>'
+            . '<div class="flex-grow-1 min-w-0" title="' . h($words . $line) . '"><div class="text-truncate">' . h($words) . '</div>'
+            . '<div class="pg-text-meta fg-secondary text-truncate">' . h($line) . '</div></div>'
+            . ($stored ? $icon('bi-pencil', lang(array('string' => 'Correct the value of {var:1}', 'vars' => $name))) : '')
+            . $icon('bi-x-lg', lang(array('string' => 'Remove the variable {var:1}', 'vars' => $name)))
+            . '</div>';
+    };
+
+    return array(
+        'id'      => 'pattern-flow-variables',
+        'title'   => lang('Flow variables'),
+        'classes' => array('.wsf-pop', '.wsf-variables', '.wsf-side-sub', '.wsf-link-row', '.wsf-link-add', '.wsf-connect', '.pg-icon-button', '.pg-input', '.pg-field-help'),
+        'html'    => '<section class="wsf-pop wsf-pop-flow" role="dialog" aria-label="' . h(lang('About this flow')) . '" style="position: relative; top: auto"><div class="wsf-variables mb-5">'
+            . '<h3 class="wsf-side-sub">' . h(lang('Variables')) . '</h3>'
+            . '<p class="pg-text-meta fg-secondary mb-2">' . h(lang('Values kept on the flow between its runs. Every box can read one; a Set a variable box changes it.')) . '</p>'
+            . $row('reminders_sent', 'bi-123', lang('Number'), lang(array('string' => 'Now {var:1}', 'vars' => 12)) . ' · 17.12.2026 09:40 · Ayşe Demir', true)
+            . $row('last_code', 'bi-fonts', lang('Text'), lang(array('string' => 'Starts at {var:1} when the flow is published', 'vars' => '—')), false)
+            . '<div class="wsf-link-add flex-wrap">'
+            . '<input type="text" class="pg-input pg-input-sm wsf-connect" maxlength="32" placeholder="' . h(lang('Name')) . '" aria-label="' . h(lang('Name')) . '" aria-describedby="' . $help . '">'
+            . '<select class="pg-input pg-input-sm" aria-label="' . h(lang('Kind')) . '"><option value="number" selected>' . h(lang('Number')) . '</option><option value="text">' . h(lang('Text')) . '</option></select>'
+            . '<input type="text" class="pg-input pg-input-sm wsf-connect" maxlength="255" placeholder="' . h(lang('Start value')) . '" aria-label="' . h(lang('Start value')) . '">'
+            . '<button type="button" class="pg-button pg-button-ghost pg-button-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add a variable')) . '</button>'
+            . '<p class="pg-field-help w-100 mb-0" id="' . $help . '">' . h(lang('Small letters, digits and _, starting with a letter, at most 32 characters.')) . '</p>'
+            . '</div></div></section>'
+            . '<p class="pg-text-meta">' . h(lang('From the flow name\'s window, after Leaving the flow: one row a variable, its name and kind, then its value now with when and by whom it last changed. The pencil, on a variable the live version holds, asks for a new value and writes a Site Log line; × removes it from the draft. One the live version does not hold yet says what it starts at. "Add a variable" takes a name, a kind and a start value, up to 20.')) . '</p>',
+    );
+}
+
+/**
  * The Flows canvas's box as a card (workspace_flow.js, cardFace()), still: a
  * chosen Condition whose two arrows carry their outcome on a pill, an End,
  * an e-mail box with a problem and a value box, at the canvas's own sizes.
@@ -1923,16 +2173,7 @@ function pg_look_examples_tools_dock_pattern($p)
  */
 function pg_look_examples_flow_box_pattern($p)
 {
-    $box = function ($classes, $x, $y, $icon, $kind, $title, $meta, $in, $out, $warn) {
-        return '<div class="pgc-node wsf-card ' . $classes . '" role="group" aria-label="' . h($kind . ': ' . $title . '. ' . $meta) . '" title="' . h($kind . "\n" . $title . "\n" . $meta) . '" style="left:' . $x . 'px;top:' . $y . 'px">'
-            . ($in ? '<span class="pgc-port pgc-port-in" aria-hidden="true"></span>' : '')
-            . '<span class="pg-icon-tile wsf-node-tile" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>'
-            . '<div class="wsf-node-text"><div class="wsf-node-head"><span class="wsf-node-kind">' . h($kind) . '</span>'
-            . ($warn ? '<i class="bi bi-exclamation-triangle-fill wsf-node-warn" aria-hidden="true"></i>' : '') . '</div>'
-            . '<div class="wsf-node-title">' . h($title) . '</div><div class="wsf-node-meta">' . h($meta) . '</div></div>'
-            . ($out ? '<span class="pgc-port pgc-port-out" aria-hidden="true"></span>' : '')
-            . '</div>';
-    };
+    $box = 'pg_look_examples_flow_card';
     // An arrow from the Condition's out port (212, 100) to a box's left
     // edge, its outcome on a pill at its middle, as edgePill() measures it.
     $arrow = function ($y, $outcome) {
@@ -2211,10 +2452,21 @@ function pg_look_examples_canvas_tools_pattern()
             . (($checked === null) ? '' : '<i class="bi bi-check-lg menu-item-check" aria-hidden="true"></i>') . '</button></li>';
     };
 
+    // The layout beside Tidy (layoutChoice()): two icon segments, the
+    // flow's own pressed, their names as tooltips and for screen readers.
+    $layout = '<div class="pg-seg pg-seg-icons wsf-layout" role="group" aria-label="' . h(lang('Layout')) . '">';
+
+    foreach (array(array(lang('Left to right'), 'bi-arrow-right', 'right', true), array(lang('Top to bottom'), 'bi-arrow-down', 'down', false)) as $item) {
+        $layout .= '<button type="button" class="pg-seg-item" title="' . h($item[0]) . '" data-layout="' . $item[2] . '" aria-pressed="' . ($item[3] ? 'true' : 'false') . '">'
+            . '<i class="bi ' . $item[1] . '" aria-hidden="true"></i><span class="pg-seg-label">' . h($item[0]) . '</span></button>';
+    }
+
+    $layout .= '</div>';
+
     return array(
         'id'      => 'pattern-canvas-tools',
         'title'   => lang('Canvas tools'),
-        'classes' => array('.wsf-palette', '.wsf-palette-rail', '.wsf-palette-rail-open', '.wsf-palette-rail-group', '.wsf-palette-panel', '.wsf-palette-top', '.wsf-palette-search', '.wsf-palette-groups', '.wsf-palette-head', '.wsf-palette-item', '.wsf-palette-tip', '.wsf-strip', '.wsf-strip-row', '.wsf-strip-narrow', '.wsf-strip-more', '.wsf-strip-divider', '.wsf-zoom-label', '.wsf-map', '.wsf-map-boxes', '.wsf-map-box', '.wsf-map-view', '.pg-button-fill', '.pg-icon-button'),
+        'classes' => array('.wsf-palette', '.wsf-palette-rail', '.wsf-palette-rail-open', '.wsf-palette-rail-group', '.wsf-palette-panel', '.wsf-palette-top', '.wsf-palette-search', '.wsf-palette-groups', '.wsf-palette-head', '.wsf-palette-item', '.wsf-palette-tip', '.wsf-strip', '.wsf-strip-row', '.wsf-strip-narrow', '.wsf-strip-more', '.wsf-strip-divider', '.wsf-layout', '.pg-seg-icons', '.pg-seg-label', '.wsf-zoom-label', '.wsf-map', '.wsf-map-boxes', '.wsf-map-box', '.wsf-map-view', '.pg-button-fill', '.pg-icon-button'),
         'html'    => '<div class="pg-look-tools-pair"><div class="pgc-stage pg-look-tools">'
             . '<div class="wsf-palette"><div class="wsf-palette-rail" role="group" aria-label="' . h(lang('Add a box')) . '">'
             . $icon('bi-plus-lg', lang('Add a box'), 'pg-button pg-button-fill wsf-palette-rail-open')
@@ -2240,6 +2492,7 @@ function pg_look_examples_canvas_tools_pattern()
             . $icon('bi-arrow-counterclockwise', lang('Undo')) . $icon('bi-arrow-clockwise', lang('Redo change')) . $divider
             . $icon('bi-dash-lg', lang('Zoom out')) . '<span class="wsf-zoom-label">100%</span>' . $icon('bi-plus-lg', lang('Zoom in')) . $icon('bi-arrows-fullscreen', lang('Fit to the screen')) . $divider
             . '<button type="button" class="pg-button pg-button-ghost pg-button-sm wsf-tidy" title="' . h(lang('Place the boxes in columns by the order of their steps; with several boxes chosen, only those')) . '"><i class="bi bi-magic" aria-hidden="true"></i>' . h(lang('Tidy')) . '</button>'
+            . $layout
             . str_replace('<button type="button"', '<button type="button" aria-pressed="true"', $icon('bi-bezier2', lang('Data threads')))
             . $icon('bi-sticky', lang('Note'))
             . str_replace('<button type="button"', '<button type="button" aria-pressed="true"', $icon('bi-map', lang('Map of the flow')))
@@ -2258,13 +2511,14 @@ function pg_look_examples_canvas_tools_pattern()
             . '<ul class="menu pg-menu-end show pg-look-strip-menu" role="menu" aria-label="' . h(lang('More canvas tools')) . '">'
             . $more_row('bi-plus-lg', lang('Zoom in')) . $more_row('bi-dash-lg', lang('Zoom out'))
             . $more_row('bi-bezier2', lang('Data threads'), true) . $more_row('bi-sticky', lang('Add a note'))
+            . $more_row('bi-arrow-down', lang('Top to bottom'), false)
             . $more_row('bi-map', lang('Map of the flow'), true)
             . '</ul></div></div>'
             . $map
             . '</div></div>'
-            . '<p class="pg-text-meta">' . h(lang('From the Flows canvas: the add rail floats at the canvas\'s top left, a filled "+" and an icon for each group with its name as tooltip; "+" opens the list as a card beside the rail, a group\'s icon opens it at that group. Esc, a box added or a click on the canvas closes it. The bottom strip, centred over the canvas, holds Undo, Redo, the zoom, Fit and the data threads; a pressed tool shows the quiet fill.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('From the Flows canvas: the add rail floats at the canvas\'s top left, a filled "+" and an icon for each group with its name as tooltip; "+" opens the list as a card beside the rail, a group\'s icon opens it at that group. Esc, a box added or a click on the canvas closes it. The bottom strip, centred over the canvas, holds Undo, Redo, the zoom, Fit, Tidy with the layout beside it ("Left to right", "Top to bottom", the flow\'s own pressed) and the data threads; a pressed tool shows the quiet fill.')) . '</p>'
             . '<p class="pg-text-meta">' . h(lang('Tidy on the strip places the boxes again in columns by the order of their steps, frames round their boxes. The map at the bottom left shows the whole flow small with the part on screen framed; a drag on it moves the canvas. It shows by itself from 12 boxes, or when Map is pressed.')) . '</p>'
-            . '<p class="pg-text-meta">' . h(lang('On a canvas under 480 px the strip keeps Undo, Redo, the percent, Fit and Tidy as an icon; Zoom in, Zoom out, Data threads, Add a note and Map go under More, which opens upwards. The map then stands above the strip. At every width the strip stays 8 px inside the canvas and scrolls sideways if a long word still does not fit.')) . '</p>',
+            . '<p class="pg-text-meta">' . h(lang('On a canvas under 480 px the strip keeps Undo, Redo, the percent, Fit and Tidy as an icon; Zoom in, Zoom out, Data threads, Add a note, a checked "Top to bottom" and Map go under More, which opens upwards. The map then stands above the strip. At every width the strip stays 8 px inside the canvas and scrolls sideways if a long word still does not fit.')) . '</p>',
     );
 }
 

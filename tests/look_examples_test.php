@@ -377,6 +377,42 @@ function test_look_examples_flow_box()
 	pg_assert_contains('id="dark-flow-arrow"', $html, 'the arrowhead is the pane\'s own');
 }
 
+// The Flows editor's parts since the redraw: the layout beside Tidy and in
+// More, a return arrow with its count row, top to bottom in a run with each
+// returned box's pass, and the Variables group of the name's window.
+function test_look_examples_flow_editor_parts()
+{
+	$patterns = array_column(pg_look_examples_patterns('dark'), 'html', 'id');
+	$tools = $patterns['pattern-canvas-tools'];
+
+	pg_assert_same(1, substr_count($tools, 'class="pg-seg pg-seg-icons wsf-layout"'), 'the layout beside Tidy, in the wide strip only');
+	pg_assert_true(strpos($tools, 'wsf-tidy') < strpos($tools, 'wsf-layout'), 'after Tidy');
+	pg_assert_same(1, substr_count($tools, 'data-layout="right" aria-pressed="true"'), 'the flow\'s own pressed');
+	pg_assert_same(1, substr_count($tools, 'data-layout="down" aria-pressed="false"'), 'the other not');
+	pg_assert_same(2, substr_count($tools, '<span class="pg-seg-label">'), 'each with its name for screen readers');
+	pg_assert_contains('<i class="bi bi-arrow-down me-1" aria-hidden="true"></i>' . h(lang('Top to bottom')), $tools, 'the More row');
+
+	$back = $patterns['pattern-flow-return'];
+	pg_assert_same(1, substr_count($back, '<g class="pgc-edge pgc-edge-dashed wsf-edge-back"><path class="pgc-edge-line" d="M524 60 L540 60 Q548 60 548 68'), 'the return arrow dashed, out of the right edge and round');
+	pg_assert_same(1, substr_count($back, 'stroke-dasharray="6 4"'), 'only the return arrow is dashed');
+	pg_assert_contains(h(lang('No')) . ' · ' . "\u{21ba}" . ' 3</text>', $back, 'its pill: the outcome, then the count');
+	pg_assert_contains('class="pg-input pg-input-sm wsf-number wsf-back-count" type="number" min="1" max="50" step="1" required', $back, 'the count row');
+	pg_assert_contains('id="dark-flow-back-count"', $back, 'the count\'s id is the pane\'s own');
+
+	$down = $patterns['pattern-flow-down'];
+	pg_assert_same(1, substr_count($down, '<div class="wsf-run-view"><div class="pgc-stage wsf-embed pg-look-flow wsf-down"'), 'a run view laid out top to bottom');
+	pg_assert_same(2, substr_count($down, '<span class="pg-pill wsf-run-pass">' . h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array(2, 4)))) . '</span>'), 'both returned boxes show their pass');
+	pg_assert_same(3, substr_count($down, '<span class="wsf-run-badge wsf-run-'), 'each box its state');
+	pg_assert_contains('d="M122 288 L122 304 Q122 312 130 312', $down, 'the return leaves the foot');
+
+	$vars = $patterns['pattern-flow-variables'];
+	pg_assert_same(2, substr_count($vars, '<div class="wsf-link-row">'), 'a row a variable');
+	pg_assert_same(1, substr_count($vars, 'bi-pencil'), 'the pencil only on the one the live version holds');
+	pg_assert_same(2, substr_count($vars, 'bi-x-lg'), 'x on each');
+	pg_assert_contains(h(lang('Add a variable')) . '</button>', $vars, 'Add a variable');
+	pg_assert_contains('aria-describedby="dark-flow-var-name-help"', $vars, 'the name\'s help is the pane\'s own');
+}
+
 // The assistant's work card: drawn by the channel's own function, three
 // states, the decisions only on the waiting one.
 function test_look_examples_assist_card()
