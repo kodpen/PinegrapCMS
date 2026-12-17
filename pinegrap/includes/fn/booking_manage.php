@@ -29,12 +29,17 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * What the customer may do with a booking now (pure): cancel and move a
  * requested or confirmed booking until cancel_hours before its start; move
- * only while the policy allows it.
+ * only while the policy allows it. A request whose deposit awaits a refund
+ * (pg_booking_deposit_view() state 'refund') is never cancelled by the
+ * customer: the cancel would turn its badge into "Deposit paid" and the
+ * refund owed would leave the staff's agenda. A move keeps the request and
+ * its paid deposit, so the refund state stays in sight and the move stays.
  *
- * @param array $booking with status, start_at
+ * @param array $booking with status, start_at, order_id, paid_at
  * @param array $policy  cancel_hours, reschedule (pg_booking_policy())
  * @param int   $now
- * @return array cancel (bool), reschedule (bool), until (the last moment, unix)
+ * @return array cancel (bool), reschedule (bool), until (the last moment,
+ *               unix), refund (bool: the deposit awaits a refund)
  */
 function pg_booking_manage_rights($booking, $policy, $now)
 {
@@ -42,12 +47,26 @@ function pg_booking_manage_rights($booking, $policy, $now)
     $open = in_array((string) ($booking['status'] ?? ''), array('requested', 'confirmed'), true)
         && ((int) $now < (int) ($booking['start_at'] ?? 0))
         && ((int) $now <= $until);
+    $refund = (pg_booking_deposit_view($booking)['state'] === 'refund');
 
     return array(
-        'cancel'     => $open,
+        'cancel'     => $open && !$refund,
         'reschedule' => $open && !empty($policy['reschedule']),
         'until'      => $until,
+        'refund'     => $refund,
     );
+}
+
+/**
+ * The words a customer reads in the cancel button's place while the
+ * booking's deposit awaits a refund, also the answer to a cancel posted
+ * anyway: the closing sentence of the pay page's late-payment text.
+ *
+ * @return string
+ */
+function pg_booking_manage_refund_text()
+{
+    return lang('Our team will get in touch with you about your deposit.');
 }
 
 /**
@@ -320,9 +339,12 @@ function pg_booking_manage_other_starts($starts, $own)
  */
 function pg_booking_manage_cancel($row, $now)
 {
+    // A request whose deposit awaits a refund is never cancelled here, even
+    // when its deposit was paid after the page was read.
+    $refund = pg_booking_deposit_ready() ? " AND NOT (status = 'requested' AND order_id > 0 AND paid_at > 0)" : '';
     $result = db_q(
         "UPDATE bookings SET status = 'cancelled', slot_at = NULL, hold_until = 0, updated_at = ?
-        WHERE id = ? AND status = ?",
+        WHERE id = ? AND status = ?" . $refund,
         array((int) $now, (int) $row['id'], (string) $row['status']));
 
     if (!$result || (mysqli_affected_rows(db::$con) !== 1)) {
@@ -466,13 +488,15 @@ function pg_booking_customer_view_rows($rows, $now)
                 'details' => $times['date'] . ' ' . $times['time']
                     . (((string) $row['staff_name'] !== '') ? ' · ' . (string) $row['staff_name'] : '')
                     . (($deposit !== '') ? ' · ' . $deposit : ''),
-                'manage_url' => '', 'manage_label' => '', 'ics_url' => '',
+                'manage_url' => '', 'manage_label' => '', 'ics_url' => '', 'note' => '',
             );
             $url = ($part === 'upcoming') ? pg_booking_manage_url((int) $row['id'], (int) $row['end_at']) : '';
             if (($url !== '') && ((string) $row['manage_token'] !== '')) {
                 $rights = pg_booking_manage_rights($row, $policy, $now);
                 $view['manage_url'] = $url;
-                $view['manage_label'] = ($rights['cancel'] || $rights['reschedule']) ? lang('Change or cancel') : lang('View booking');
+                $view['manage_label'] = $rights['cancel'] ? lang('Change or cancel')
+                    : ($rights['reschedule'] ? lang('Change booking') : lang('View booking'));
+                $view['note'] = $rights['refund'] ? pg_booking_manage_refund_text() : '';
                 $view['ics_url'] = $url . '&ics=1';
             }
             $out[$part][] = $view;
@@ -509,7 +533,8 @@ function pg_booking_customer_view_html($view)
                 . '<span class="fw-semibold">' . h($row['service']) . '</span>'
                 . '<span class="badge text-bg-' . $row['tone'] . '">' . h($row['status_label']) . '</span>'
                 . '</div>'
-                . '<div class="small text-body-secondary">' . h($row['details']) . '</div>';
+                . '<div class="small text-body-secondary">' . h($row['details']) . '</div>'
+                . ((($row['note'] ?? '') !== '') ? '<div class="small mt-1">' . h($row['note']) . '</div>' : '');
 
             if ($row['manage_url'] !== '') {
                 $html .= '<div class="d-flex flex-wrap gap-2 mt-2">'

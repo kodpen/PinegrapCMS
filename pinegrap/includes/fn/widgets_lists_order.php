@@ -706,7 +706,7 @@ function pg_sw_list_account_booking_rows($account_id, $view)
                 '__booking_status'       => (string)$b['status'],
                 '__booking_status_label' => (string)$b['status_label'],
                 '__booking_tone'         => (string)$b['tone'],
-                '__booking_details'      => (string)$b['details'],
+                '__booking_details'      => (string)$b['details'] . (((string)($b['note'] ?? '') !== '') ? ' · ' . (string)$b['note'] : ''),
                 '__booking_manage_url'   => (string)$b['manage_url'],
                 '__booking_manage_label' => (string)$b['manage_label'],
                 '__booking_ics_url'      => (string)$b['ics_url'],
