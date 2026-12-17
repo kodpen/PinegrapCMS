@@ -58,6 +58,7 @@ function ws_share_link_api_routes()
                 array('name' => 'kind', 'in' => 'body', 'type' => 'enum', 'values' => ws_share_link_kinds(), 'required' => true, 'description' => 'The kind of item: file (a picture or any file the message carries), note (the channel\'s note whose card the message is), table or list (a table or a checklist written in the message).'),
                 array('name' => 'item_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The item\'s id: for a file, file.id of the message; for a note, note_card.id; for a table or a list, its number in the message (1 for the first of its kind).'),
                 array('name' => 'days', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 30, 'description' => 'How long the link lasts: 1, 7 or 30 days; 7 when left out.'),
+                array('name' => 'show_people', 'in' => 'body', 'type' => 'bool', 'description' => 'A list only: the page names who ticked each item and when; false when left out.'),
             ),
         ),
 
@@ -237,7 +238,7 @@ function ws_api_share_links_create($params)
         'expires_at' => api_time($checked['expires_at']),
     ));
 
-    $made = ws_share_link_make($message, $checked, $kind, $item_id, $maker);
+    $made = ws_share_link_make($message, $checked, $kind, $item_id, $maker, null, ($kind === 'list') ? ws_share_link_board_flag(!empty($params['show_people'])) : 0);
 
     if (!$made['ok']) {
         api_fail_server($made['error']);

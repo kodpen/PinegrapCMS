@@ -983,7 +983,8 @@ function ws_render_body($body, $refs, $checks = null, $can_check = false, $calc 
                 $checked = ($state !== null) ? $state['checked'] : ($match[1] !== ' ');
                 // An item that follows a sub-task takes no press and names it.
                 $locked = !empty($state['locked']);
-                $who = (($state !== null) && !$locked) ? '<span class="ws-check-who">' . h($state['name'] . ' · ' . $state['at']) . '</span>' : '';
+                // A shared checklist's page passes the tick alone, without who.
+                $who = (($state !== null) && !$locked && isset($state['name'])) ? '<span class="ws-check-who">' . h($state['name'] . ' · ' . $state['at']) . '</span>' : '';
 
                 $list .= '<li class="ws-check' . ($checked ? ' ws-checked' : '') . ($locked ? ' is-followed' : '') . '"' . ($locked ? ' title="' . h($state['title'] ?? '') . '"' : '') . '><label>'
                     . '<input type="checkbox" class="check" data-ws-check="' . $item . '"' . ($checked ? ' checked' : '') . (($can_check && !$locked) ? '' : ' disabled') . '>'

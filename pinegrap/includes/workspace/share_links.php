@@ -499,6 +499,8 @@ function ws_share_link_js_strings()
         'cb_share_text'        => lang('Anyone with the link reads this board’s columns and cards. Descriptions, notes and files are never shown.'),
         'cb_share_people'      => lang('Show people’s names'),
         'cb_share_people_help' => lang('Off: cards show no faces and no names.'),
+        // A checklist's dialog has the same switch with its own line.
+        'sl_list_people_help'  => lang('Off: the page does not say who ticked an item.'),
         'cb_share_shown_once'  => ws_js_template('Shown once. Anyone with this address can read this board until {var:1}.', 1),
         'sl_day_choices'  => WS_SHARE_LINK_DAYS,
         'sl_day_default'  => (string) WS_SHARE_LINK_DEFAULT_DAYS,
@@ -878,16 +880,21 @@ function ws_share_link_make_check($viewer, $message, $kind, $item_id, $days, $ma
  * @param int   $item_id
  * @param array $maker
  * @param int|null $now
+ * @param int   $show_people a checklist's page names who ticked (0 or 1);
+ *                           kept only for a checklist
  * @return array ok, error, link (the row), url
  */
-function ws_share_link_make($message, $checked, $kind, $item_id, $maker, $now = null)
+function ws_share_link_make($message, $checked, $kind, $item_id, $maker, $now = null, $show_people = 0)
 {
     $now = ($now === null) ? time() : (int) $now;
     $token = pg_short_link_new_token();
+    // The column comes with the board's link (11.0.318); before it a
+    // checklist's link names nobody.
+    $people = (($kind === 'list') && ((int) $show_people === 1) && pg_schema_has('ws_share_links', 'show_people'));
 
-    db("INSERT INTO ws_share_links (token_hash, channel_id, message_id, kind, item_id, created_by_kind, created_by_id, created_at, expires_at)
+    db("INSERT INTO ws_share_links (token_hash, channel_id, message_id, kind, item_id, " . ($people ? 'show_people, ' : '') . "created_by_kind, created_by_id, created_at, expires_at)
         VALUES ('" . hash('sha256', $token) . "', '" . (int) $checked['channel']['id'] . "', '" . (int) $message['id'] . "',
-            '" . e((string) $kind) . "', '" . (int) $item_id . "', '" . (($maker['kind'] === 'app') ? 'app' : 'user') . "',
+            '" . e((string) $kind) . "', '" . (int) $item_id . "', " . ($people ? "'1', " : '') . "'" . (($maker['kind'] === 'app') ? 'app' : 'user') . "',
             '" . (int) $maker['id'] . "', '" . $now . "', '" . (int) $checked['expires_at'] . "')");
 
     $id = (int) mysqli_insert_id(db::$con);

@@ -17,5 +17,5 @@ description: Bug hunt of agent channel item share links (2026-12-17): links left
 - A channel's note is shared in a channel once (`ws_note_share_channel()` refuses a second), so one note never has two cards there; a channel's note takes no person's lock.
 
 ## What was left?
-- A shared checklist's page shows who ticked an item and when (`.ws-check-who`), and a followed item's task title; the board link hides names unless asked (`decisions-made-workspace-62.md`). Whether a checklist link should too is the owner's call; not changed.
+- A shared checklist's page showed who ticked an item and when; issue #16002 made it follow the board's rule, names only with the link's switch (`share-links-table-list.md`). A followed item's task title still shows.
 - The one-open-link check of a file matches the file id in any message; forwarding gives a new file, so it was not chased.

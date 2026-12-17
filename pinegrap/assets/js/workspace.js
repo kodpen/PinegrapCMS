@@ -20116,7 +20116,8 @@
             });
         },
 
-        // The small dialog: the item's name and the end as three choices;
+        // The small dialog: the item's name and the end as three choices; a
+        // checklist adds the board's switch "Show people's names", off.
         // Create makes the link, then the same dialog shows its address once.
         shareDialog: function (message, done, picked) {
             var self = this;
@@ -20138,13 +20139,26 @@
             press();
 
             var item = picked || self.shareItem(message);
+            var body = formParts.group(t('sl_ends'), seg.node);
+            var people = null;
 
-            ask(item.name, t('sl_create'), false, formParts.group(t('sl_ends'), seg.node)).then(function (yes) {
+            if (item.kind === 'list') {
+                var details = el('div', 'ws-cb-share');
+
+                people = formParts.switchRow(t('cb_share_people'), false);
+                people.row.classList.add('ws-cb-share-switch');
+                people.row.appendChild(el('small', 'ws-cb-share-help', t('sl_list_people_help')));
+                details.appendChild(body);
+                details.appendChild(people.row);
+                body = details;
+            }
+
+            ask(item.name, t('sl_create'), false, body).then(function (yes) {
                 if (!yes) {
                     return;
                 }
 
-                api('ws_share_link_make', { message_id: message.id, kind: item.kind, item_id: item.id, days: days }).then(function (data) {
+                api('ws_share_link_make', { message_id: message.id, kind: item.kind, item_id: item.id, days: days, show_people: (people && people.input.checked) ? 1 : 0 }).then(function (data) {
                     self.shareChanged(data.message, done);
                     askClosed().then(function () { self.shareShow(data.url, data.until); });
                 }).catch(fail);
