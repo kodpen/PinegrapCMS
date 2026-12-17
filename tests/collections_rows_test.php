@@ -559,3 +559,27 @@ function test_collections_rows_site_refusal()
 	pg_assert_same('', pg_coll_rows_site_refusal(array(array('code' => '')), true, true, 'Steps'));
 	pg_assert_true(pg_coll_rows_posted_max_bytes() >= 65536, 'a hundred short rows fit');
 }
+
+function test_collections_rows_spec_office_use_only()
+{
+	$fields = array(
+		_collections_rows_field_row(71, 'step', 'text box', array('required' => 1)),
+		_collections_rows_field_row(76, 'approved', 'pick list', array('required' => 1, 'office_use_only' => 1, 'options' => array('yes', 'no'))),
+	);
+	$spec = pg_coll_rows_spec(_collections_rows_field(), _collections_rows_child($fields));
+
+	pg_assert_same($spec, pg_coll_rows_spec_shown($spec, true), 'staff keep every column');
+
+	$shown = pg_coll_rows_spec_shown($spec, false);
+	pg_assert_true($shown['ok'], 'the field still draws');
+	pg_assert_same(array(71), array_map(function ($f) { return (int)$f['id']; }, $shown['fields']), 'an office use only column goes');
+	pg_assert_same(array(76), array_map(function ($f) { return (int)$f['id']; }, $shown['others']), 'it is kept off the table');
+
+	$check = pg_coll_rows_check($shown, '', array(array('code' => '', 'values' => array('71' => 'Mix', '76' => 'yes'))), true);
+	pg_assert_true($check['ok'], 'a required office use only field is not asked of a visitor');
+	pg_assert_same(array(71 => 'Mix'), $check['rows'][0]['values'], 'a value posted for it is never written');
+
+	$only = pg_coll_rows_spec(_collections_rows_field(), _collections_rows_child(array($fields[1])));
+	pg_assert_same(array('ok' => false, 'reason' => 'no_fields'), pg_coll_rows_spec_shown($only, false), 'nothing left to fill: the field draws nothing');
+	pg_assert_same(array('ok' => false, 'reason' => 'gone'), pg_coll_rows_spec_shown(array('ok' => false, 'reason' => 'gone'), false), 'a refusal stays');
+}

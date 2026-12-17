@@ -376,7 +376,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 // of the child records whose list travels in one field
                 // (includes/fn/collection_rows.php).
                 if ($coll_kind['kind'] === 'rows') {
-                    $output_fields .= pg_coll_rows_field_markup($liveform, $field, $page_id, $form_id);
+                    $output_fields .= pg_coll_rows_field_markup($liveform, $field, $page_id, $form_id, $office_use_only_access);
 
                     // Its date and time cells are the panel's date control:
                     // the options and the field script are printed below.
