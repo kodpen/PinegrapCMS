@@ -372,7 +372,7 @@ description: Generated from the module field of the memory files: each includes/
 - `markdown`: [[markdown-component]]
 - `market_cart`: [[counter-sale-base-currency]], [[currencies-hunt]], [[market-cart]], [[market-cart-donations]], [[market-currency-whole-units]], [[markets-overview]], [[markets-price-lists-hunt]]
 - `market_prices`: [[market-currency-change]], [[market-prices]], [[markets-price-lists-hunt]]
-- `marketplace_line_cancel`: [[marketplace-line-cancel-hunt]], [[marketplace-order-line-cancel]]
+- `marketplace_line_cancel`: [[marketplace-line-cancel-hunt]], [[marketplace-line-cancel-row]], [[marketplace-order-line-cancel]]
 - `marketplace_pricing`: [[marketplace-channel-price]]
 - `marketplace_pricing_settings`: [[marketplace-pricing-tab]]
 - `marketplace_repricer`: [[marketplace-repricer-robot]]
