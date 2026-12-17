@@ -68,7 +68,7 @@ function test_erp_manual_invoice_source_refusal_is_asked_on_save_and_issue()
 	$save = erp_manual_invoice_source_body('includes/erp/invoice_manual.php', 'erp_invoice_draft_save');
 	$issue = erp_manual_invoice_source_body('includes/erp/invoice_manual.php', 'erp_invoice_issue');
 
-	pg_assert_contains('erp_invoice_source_direction_refusal(', $save);
-	pg_assert_contains('erp_invoice_source_direction_refusal(', $issue);
-	pg_assert_true(strpos($issue, 'erp_invoice_source_direction_refusal(') < strpos($issue, 'erp_next_number('), 'refused before a number is taken');
+	pg_assert_contains('erp_invoice_source_direction_check($existing', $save);
+	pg_assert_contains('erp_invoice_source_direction_check($invoice', $issue);
+	pg_assert_true(strpos($issue, 'erp_invoice_source_direction_check(') < strpos($issue, 'erp_next_number('), 'refused before a number is taken');
 }

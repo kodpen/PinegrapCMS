@@ -495,6 +495,63 @@ function erp_invoice_waybill_direction_refusal($waybills, $direction)
 }
 
 /**
+ * Why a draft made from a purchase order or a late fee cannot change side,
+ * or ''.
+ *
+ * A draft billed against a purchase order (purchase_order_id) is the
+ * supplier's bill for the goods ordered: as a sale it would charge the
+ * supplier, take the goods out of stock, and the order, which counts only
+ * purchase invoices, would never see them come in. A late fee draft
+ * (late_fee_through) charges the customer: as a purchase it would owe the
+ * customer the fee, and its days would still count as charged. Pure.
+ *
+ * @param array  $invoice       The stored erp_invoices row
+ * @param string $direction     sales | purchase, the side asked for
+ * @param string $order_number  The purchase order's number, for the message
+ * @return string
+ */
+function erp_invoice_source_direction_refusal($invoice, $direction, $order_number = '')
+{
+    $invoice = (array) $invoice;
+    $direction = ((string) $direction === 'purchase') ? 'purchase' : 'sales';
+
+    if (((int) ($invoice['purchase_order_id'] ?? 0) > 0) && ($direction !== 'purchase')) {
+        return lang(array(
+            'string' => 'This draft is billed against purchase order {var:1}. Keep it a purchase invoice, or delete the draft.',
+            'vars' => (string) $order_number,
+        ));
+    }
+
+    $through = (string) ($invoice['late_fee_through'] ?? '');
+
+    if (($direction === 'purchase') && (preg_match('/^\d{4}-\d{2}-\d{2}$/', $through) === 1) && ($through !== '0000-00-00')) {
+        return lang('This draft charges a late fee to the customer. Keep it a sales invoice, or delete the draft.');
+    }
+
+    return '';
+}
+
+/**
+ * The refusal of erp_invoice_source_direction_refusal() for a stored draft,
+ * with the purchase order's number looked up when it is needed.
+ *
+ * @param array  $invoice    The stored erp_invoices row
+ * @param string $direction  sales | purchase
+ * @return string
+ */
+function erp_invoice_source_direction_check($invoice, $direction)
+{
+    if (erp_invoice_source_direction_refusal($invoice, $direction) === '') {
+        return '';
+    }
+
+    $order_id = (int) ($invoice['purchase_order_id'] ?? 0);
+    $number = ($order_id > 0) ? (string) db_value("SELECT full_number FROM erp_purchase_orders WHERE id = '" . $order_id . "' LIMIT 1") : '';
+
+    return erp_invoice_source_direction_refusal($invoice, $direction, ($number !== '') ? $number : ('#' . $order_id));
+}
+
+/**
  * Save a typed invoice as a draft, or rewrite an existing draft.
  *
  * A draft takes no number and posts nothing: it is the header and the lines,
@@ -623,7 +680,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
 
     if ($invoice_id > 0) {
 
-        $existing = db_item("SELECT id, status FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1 FOR UPDATE");
+        $existing = db_item("SELECT * FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1 FOR UPDATE");
 
         if (!is_array($existing)) {
             erp_tx_rollback();
@@ -632,6 +689,13 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
         if ((string) $existing['status'] !== 'draft') {
             erp_tx_rollback();
             return $fail(lang('Only a draft can be edited. An issued invoice is corrected with a return.'));
+        }
+
+        // A draft made from a purchase order stays a purchase, a late fee
+        // draft a sale.
+        if (($refusal = erp_invoice_source_direction_check($existing, $header['direction'])) !== '') {
+            erp_tx_rollback();
+            return $fail($refusal, 'direction');
         }
 
         $ok = erp_query("UPDATE erp_invoices SET invoice_type = " . $type_sql . ", " . $header_sql . " WHERE id = '" . $invoice_id . "'");
@@ -822,6 +886,12 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
             erp_tx_rollback();
             return $fail($refusal);
         }
+    }
+
+    // A draft made from a purchase order or a late fee keeps its side.
+    if (($refusal = erp_invoice_source_direction_check($invoice, (string) $invoice['direction'])) !== '') {
+        erp_tx_rollback();
+        return $fail($refusal);
     }
 
     // A draft saved before the due date was checked against the date.
