@@ -1,6 +1,6 @@
 ---
 name: booking-deposits-hunt
-description: The bug hunt of booking deposits (2026-12-17): what it fixed (a late deposit's request confirmed without its slot), what read clean, what was left for a decision
+description: The bug hunt of booking deposits (2026-12-17): what it fixed (a late deposit's request confirmed without its slot), what read clean, what was left
 module: booking_deposits
 ---
 
@@ -19,5 +19,5 @@ module: booking_deposits
 - Retention removes only cancelled rows after 400 days; the erasure keeps a refund-owed request and unlapses given-back holds.
 
 ## What was left?
-- The manage page lets the customer cancel a request whose deposit awaits a refund (`pg_booking_manage_rights()`: requested, before the cancel window). The cancel turns its badge into "Deposit paid", so the owed refund leaves the agenda, the same symptom the erasure avoids. Refusing the cancel or keeping the refund state on a cancelled row is a product decision, for the architect.
+- The manage page let the customer cancel a request whose deposit awaits a refund; the badge then read "Deposit paid" and the owed refund left the agenda. Architect (2026-12-17): the customer cannot cancel it. Done in #16117 ([[booking-deposit-refund-no-cancel]]).
 - A deposit order refunded or cancelled on the order screen leaves the booking's "Deposit paid"; the refund is made by hand by decision.
