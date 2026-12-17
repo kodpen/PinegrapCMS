@@ -1072,6 +1072,42 @@ function ws_api_channel_members_remove($params)
     api_ok(ws_api_channel_members_present($viewer, $channel['id'], array(), $member ? array($user_id) : array()));
 }
 
+/**
+ * Hands a channel to one of its members, as Make the owner in Channel
+ * settings does (ws_channel_make_owner()).
+ *
+ * @param array $params id, user_id
+ */
+function ws_api_channels_owner($params)
+{
+    $viewer = ws_api_viewer();
+    $channel = ws_api_channel_or_404($viewer, $params['id']);
+    $user_id = (int) ($params['user_id'] ?? 0);
+    $checked = ws_channel_owner_check($viewer, $channel, $user_id);
+
+    if ($checked['code'] === 'forbidden') {
+        api_fail(403, 'forbidden', $checked['error']);
+    }
+
+    if ($checked['code'] === 'not_member') {
+        api_fail(409, 'not_member', $checked['error'], 'user_id');
+    }
+
+    if (!$checked['ok']) {
+        api_fail_validation($checked['error'], 'user_id');
+    }
+
+    api_dry_run_stop('owner', 'workspace_channel', array('id' => (int) $channel['id'], 'user_id' => $user_id));
+
+    $result = ws_channel_make_owner($viewer, $channel, $user_id);
+
+    if (!$result['ok']) {
+        api_fail_validation($result['error'], 'user_id');
+    }
+
+    api_ok(ws_api_channel_members_present($viewer, $channel['id'], array(), array()));
+}
+
 /* ---------------------------------------------------------------------------
    Messages
    --------------------------------------------------------------------------- */

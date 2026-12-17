@@ -4747,6 +4747,19 @@ function ws_handle_action($action, $request)
 
             return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
 
+        // "Make the owner" in Channel settings' People and agents: the
+        // channel handed to one of its members (ws_channel_make_owner()).
+        case 'ws_channel_owner':
+            $channel = ws_action_channel($viewer, $request);
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $result = ws_channel_make_owner($viewer, $channel, (int) ($request['user_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+
         case 'ws_channel_join':
             $channel = ws_action_channel($viewer, $request);
 

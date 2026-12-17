@@ -485,6 +485,7 @@ function ws_direct_action_classes()
         'ws_template_from_channel' => 'manage',
         'ws_channel_members_add' => 'manage',
         'ws_channel_member_remove' => 'manage',
+        'ws_channel_owner'     => 'manage',
         'ws_channel_join'      => 'manage',
         'ws_channel_leave'     => 'manage',
         'ws_channel_make_public' => 'manage',

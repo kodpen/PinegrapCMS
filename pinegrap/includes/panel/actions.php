@@ -379,7 +379,7 @@ function pg_panel_actions()
         'ws_library_attach', 'ws_channel_create', 'ws_templates',
         'ws_template_apply', 'ws_template_from_channel',
         'ws_channel_update', 'ws_customer_links', 'ws_channel_members_add',
-        'ws_mention_invite', 'ws_channel_member_remove', 'ws_channel_join',
+        'ws_mention_invite', 'ws_channel_member_remove', 'ws_channel_owner', 'ws_channel_join',
         'ws_channel_leave', 'ws_channel_make_public',
         'ws_channel_make_private', 'ws_channel_eras', 'ws_pin',
         'ws_pin_hide', 'ws_forward', 'ws_block_search', 'ws_block_pull',
