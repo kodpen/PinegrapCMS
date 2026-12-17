@@ -2601,6 +2601,12 @@ $shell . '
             var chosen = level.options[level.selectedIndex];
             row.querySelector("[data-ws-site-price-line]").textContent = chosen ? chosen.dataset.wsSitePrice : "";
             row.querySelector("[data-ws-site-people]").hidden = (level.value !== "1");
+            var state = level.closest("form").querySelector("[data-ws-site-state]");
+            if (state) {
+                var open = Array.prototype.some.call(level.form.querySelectorAll("[data-ws-site-level]"), function (each) { return each.value !== "0"; });
+                state.querySelector("[data-ws-site-state-closed]").hidden = open;
+                state.querySelector("[data-ws-site-state-open]").hidden = !open;
+            }
         }
         var mode = e.target.closest("[data-ws-site-fixed] select");
         if (mode) {

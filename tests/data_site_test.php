@@ -429,3 +429,37 @@ function test_data_site_access_tab_on_the_share_window()
 	pg_assert_contains("if (!ws_wtable_may(\$access, 'manage')) {", $module, 'only who manages the table saves');
 	pg_assert_contains("return ws_wtable_refusal('revision_missing', '', 409);", $module, 'against the revision the page read');
 }
+
+function test_data_site_only_people_the_viewer_may_find_are_named_anew()
+{
+	$posted = array('view' => array(4, 9, 12), 'update' => array(5, 7));
+	$stored = array('view' => array(4), 'add' => array(5), 'update' => array(), 'delete' => array());
+
+	pg_assert_same(
+		array('view' => array(4, 12), 'update' => array(5)),
+		pg_data_site_people_kept($posted, $stored, array(12)),
+		'a person named on the table stays, a new one only when the viewer may find them'
+	);
+	pg_assert_same(
+		array('view' => array(4), 'update' => array(5)),
+		pg_data_site_people_kept($posted, $stored, array()),
+		'a viewer who may not search the users names nobody new'
+	);
+	pg_assert_same(array('view' => array()), pg_data_site_people_kept(array('view' => array()), array(), array(3)), 'an empty list stays empty');
+	pg_assert_contains('pg_data_site_people_kept(', data_site_test_source('includes/fn/data_site.php'), 'the save keeps only those');
+}
+
+function test_data_site_the_tab_says_closed_only_while_nothing_is_open()
+{
+	$closed = array('site_view' => 0, 'site_add' => 0, 'site_update' => 3, 'site_delete' => '0');
+
+	pg_assert_false(pg_data_site_is_open($closed), 'everyone on update reads as nobody: still closed');
+	pg_assert_false(pg_data_site_is_open(array()), 'a table never opened');
+	pg_assert_true(pg_data_site_is_open(array('site_view' => 1) + $closed), 'named people on view');
+	pg_assert_true(pg_data_site_is_open(array('site_delete' => '2') + $closed), 'members on delete');
+
+	$module = data_site_test_source('includes/fn/data_site.php');
+	pg_assert_contains("lang('The table is open to the site as set below.')", $module, 'the line of an open table');
+	pg_assert_contains('data-ws-site-state', $module, 'the line follows the levels as they are chosen');
+	pg_assert_contains('[data-ws-site-state]', data_site_test_source('workspace_wtables.php'), 'the screen\'s script turns it');
+}
