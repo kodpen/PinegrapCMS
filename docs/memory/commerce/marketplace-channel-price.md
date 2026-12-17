@@ -10,11 +10,11 @@ module: marketplace_pricing
 
 ## Which rule does a product take?
 - `marketplace_price_rules`, one row per account and scope: 0 the account, 1 a category (`scope_id` = `product_groups.id`), 2 a brand (`scope_key` = `products.brand`, compared without case or outer spaces).
-- The deepest category the product sits in (walked up `product_groups.parent_id`; a tie at one depth: the lower id), else the brand, else the account's row (`mp_pricing_pick_rule()`).
+- A category first: per group the product is in, the nearest ruled one up `parent_id`; of those the deepest in the tree (tie: lower id). Else the brand, else the account's row (`mp_pricing_pick_rule()`).
 - The rules are read once per account a request (`mp_pricing_account_rules()`); the product's groups only when a category rule exists.
 
 ## How is the rule's price worked out?
-- Site price + `percent` (signed hundredths of a percent, `pg_percent_of()`) + `fixed` (signed minor units), never under 0, then the ending: `none`, `whole`, `90`, `99`, the nearest price with that ending, a tie upwards (`mp_pricing_round()`).
+- Site price + `percent` (signed hundredths of a percent, `pg_percent_of()`) + `fixed` (signed minor units), never under 0, then the ending: `none`, `whole`, `90`, `99`, the nearest price with that ending, a tie upwards (`mp_pricing_round()`); 0 takes none, a site price of 0 no rule (`marketplace-pricing-hunt.md`).
 - Under the floor: the first price with the rule's ending at or over the floor (`mp_pricing_round_up()`).
 
 ## What is the floor?
@@ -34,6 +34,6 @@ module: marketplace_pricing
 - `marketplace_price_rules` (unique `account_id, scope, scope_id, scope_key`; `robot`, `step` default 100, `min_margin` default 1000, `grow_cap` default 1000 read on the account row), `marketplace_price_state` (primary `account_id, product_id`, the listing; key `account_id, buybox_at`), `marketplace_price_log` (keys `account_id, product_id, at`; `account_id, at`; `at`). All NOT NULL with defaults; money minor units.
 
 ## What is tested?
-- `tests/marketplace_pricing_test.php`: rule order, rounding endings, a floor with and without a listing commission, no cost, the site price unchanged.
+- `tests/marketplace_pricing_test.php`: rule order, endings, floors, no cost, zero.
 
 Related: docs/memory/commerce/marketplace-price.md, docs/memory/commerce/product-price-history.md, docs/memory/commerce/marketplace-repricer.md
