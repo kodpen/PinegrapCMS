@@ -469,6 +469,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-246.md: How is a Data table shown on a site? (owner, 2026-12-17, agent channel messages 3095, 3096 and 3101)
 - decisions-made-product-246.md: May a site page write a Data table? (owner, 2026-12-17, agent channel messages 3105 and 3110)
 - decisions-made-product-246.md: Is a game's score table the aim? (owner, 2026-12-17, agent channel message 3117)
+- decisions-made-product-247.md: Does the connector form wait for Anthropic's answer on the URL pattern? (owner, 2026-12-17)
 - decisions-made-product-25.md: Bookings on the Workspace calendar and the Google/Outlook sync (#6302, architect, 2026-11-03)
 - decisions-made-product-25.md: Reward points of an order later cancelled or refunded (#6306, owner, 2026-11-03)
 - decisions-made-product-25.md: Hand rows of a contact group filled by rules (#6319, architect, 2026-11-03)
@@ -1196,6 +1197,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/channel-api-not-built.md: What of channels and their agents has no API route, on purpose or by its nature (comparison 2026-11-15): private channel opened by an admin, templates, guest links, settings cards
 - api/claude-connect-button.md: The "Connect to Claude" button on the panel's OAuth connection guide: Claude's install link with the site's name and MCP file address, who sees it, the https rule
 - api/claude-connector-form-open.md: Open before the owner submits Claude's connector form (2026-12-11): the partner note on URL pattern, the voice tool against the AI media acknowledgment, the icon, the test account
+- api/claude-connector-form.md: The directory's MCP connector submission: the URL pattern for per-customer addresses (pages read 2026-12-10, form seen 2026-12-11), what reviewers reject, what a site's server meets and lacks
 - api/claude-connector-listing.md: A connector listing in Claude's directory for a server whose address is each customer's own: Anthropic's pages (2026-11-17), the form (2026-12-08), the URL pattern, sign-in, what is asked of Anthropic
 - api/claude-console-agents.md: Claude Console's agents (Claude Managed Agents) as Anthropic's pages state them (read 2026-11-20): MCP and vault credentials, the sandbox, waking a session, long runs; what was not found
 - api/claude-plugin-census.md: Claude plugin bundle as Anthropic's pages state it (re-read 2026-12-08): folder and manifest, directory checks, publishing, which Claude app loads what, how a bundle asks for a site's address

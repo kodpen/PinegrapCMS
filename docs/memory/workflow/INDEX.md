@@ -233,6 +233,7 @@
 - decisions-made-product-244.md: Decisions made, product part 244 (2026-12-16): a site whose PHP has no OpenSSL updates on the post-quantum release signature alone, with a System Status warning
 - decisions-made-product-245.md: Decisions made, product part 245 (2026-12-16): the comments widget gets the thread look people know from social sites: replies under a comment, likes by members, an action row, own edit
 - decisions-made-product-246.md: Decisions made, product part 246 (2026-12-17): a Data table is shown on a site page by a system widget and written from a site page under four site permissions; the safe level is kept
+- decisions-made-product-247.md: Decisions made, product part 247 (2026-12-17): Claude's connector form goes with the URL pattern without waiting for Anthropic's answer by mail
 - decisions-made-product-25.md: Decisions list, product part 25 (2026-11-03 evening on): bookings on the Workspace calendar, reward points of a cancelled order, hand rows of a group filled by rules; the key reset warning
 - decisions-made-product-26.md: Decisions list, product part 26 (2026-11-04 on): the starter dumps stay deletable in the Backup Manager, with a confirmation that names the consequence
 - decisions-made-product-27.md: Decisions list, product part 27 (2026-11-04 midday on): image editor rail groups, Import, SVG layer, context menu; group-join triggers; no Delete for a store credit card on the gift card screen
