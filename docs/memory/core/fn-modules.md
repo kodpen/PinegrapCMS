@@ -571,7 +571,7 @@ description: Generated from the module field of the memory files: each includes/
 - `site_time_sql`: [[visitor-report-site-time]]
 - `sketch_ai`: [[ai-answer-cut]], [[bug-hunt-sketch]], [[sketch-ai]]
 - `slh_dsa`: [[release-signature-slh-dsa-verifier]]
-- `sms`: [[connections-refused-save-kept]], [[connections-sms-providers-page]]
+- `sms`: [[connections-refused-save-kept]], [[connections-sms-providers-page]], [[iys-hunt]]
 - `sms_campaigns`: [[sms-campaign-limit-and-labels]], [[sms-campaign-pace]], [[sms-campaign-screen-layout]], [[sms-campaigns]], [[sms-campaigns-hunt]], [[sms-campaigns-module-load]]
 - `sms_codes`: [[sms-codes]]
 - `sms_inbox`: [[sms-incoming]], [[sms-incoming-stop-words]]

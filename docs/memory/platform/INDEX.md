@@ -222,6 +222,7 @@
 - install-starter-turkish-old-name.md: turkish_default left the package (IB7, PR #14979): the command line takes PG_INSTALL_STARTER=turkish_default as an old name, the tests read its dump from tests/fixtures, what still names the folder [decision: decisions-made-product-206.md]
 - install-wizard-hunt.md: Bug hunt of the installer's steps (2026-12-15): administrator field limits, a server refusal shown in the run area, the replaced site's status caches
 - iys-client.md: İYS client (PR #1895): account in connect_apps iys, dry run, daily push of e-mail consent answers and pull of refusals, contacts.iys_email_status, campaign filter [decision: decisions-made-data.md]
+- iys-hunt.md: Bug hunt of İYS and message consent (2026-12-17): a stop word from a checkout phone, an SMS refusal pushed for both numbers; what read clean, what was left
 - iys-settings-card.md: The İYS account's fields (on İYS's page of Connections since CX11d, includes/iys/settings.php): save decision, brand check, cursor keys kept, iys_job switched on, what was not verified
 - iys-sms-channel.md: İYS MESAJ channel (PR #3806): contacts.iys_sms_status (11.0.136), the SMS consent rows pushed for a mobile number, İYS's SMS changes pulled and matched to the contacts' numbers [decision: decisions-made-customers.md, decisions-made-product-8.md]
 - job-abandoned-orders-lock.md: The general job's abandoned-order pass runs one at a time under its own cron_runs lock (job_order_abandoned), so two ticks never make two order_abandoned campaigns for one order

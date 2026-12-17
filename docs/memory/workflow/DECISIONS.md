@@ -2255,7 +2255,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workflow-tables-bin.md: The bin of workflow tables (11.0.178, #8412): a deleted row goes to ws_wtable_row_bin, a deleted table gets ws_wtables.deleted_at; restore, purge, privacy and contact readers
 - workspace/workflow-tables-data-bulk-delete.md: The bulk Delete of the Data list's selection bar (WL10 #11404): the button, its confirm dialog, the per-table right, the result notice and the tests
 - workspace/workflow-tables-data-list-phone.md: A table's card on the Data list under 576 px (RL8): tile, name and "⋯" on one line, the description in two lines, the muted rows · columns · place line, the card head
-- workspace/workflow-tables-later.md: What Data tables still leave out: saved views (owner: no table), table versions, a share's bell line naming the table, a filter on the Board; where the built parts went
+- workspace/workflow-tables-later.md: What Data tables still leave out: saved views (owner: no table), table versions, a share's bell line naming the table; where the built parts went
 - workspace/workflow-tables-lookup.md: Lookup columns of workflow tables (type lookup, wtable_lookup.php, PR #8574): a column of the linked row, worked out on read for whoever reads, never stored
 - workspace/workflow-tables-overview.md: Map of the Data tables (workflow tables) files: what a table is, the decisions that bind it, what every view and change keeps, which file holds each part, what is left out
 - workspace/workflow-tables-relational.md: Workflow tables that behave like SQL tables: the owner's aim, the note of each part (keys, links, lookups, rollups, lists, type changes and more), the rules every new part keeps
