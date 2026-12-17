@@ -567,7 +567,7 @@ function mp_etsy_create_listings($account, $items, $call = null, $rate = null, $
 
 	foreach ($items as $item) {
 
-		$prices[(string)$item['code']] = pg_etsy_price(isset($item['price_major']) ? $item['price_major'] : 0, $rate);
+		$prices[(string)$item['code']] = pg_etsy_price(isset($item['price_major']) ? $item['price_major'] : 0, $rate, $currency);
 
 		if ($prices[(string)$item['code']] === '') {
 
@@ -992,7 +992,7 @@ function mp_etsy_push_stock_price($account, $rows, $call = null, $rate = null, $
 
 				if ($with_price) {
 
-					$price = pg_etsy_price(isset($row['price_major']) ? $row['price_major'] : 0, $rates[$currency]);
+					$price = pg_etsy_price(isset($row['price_major']) ? $row['price_major'] : 0, $rates[$currency], $currency);
 
 					if ($price === '') {
 

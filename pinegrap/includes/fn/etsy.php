@@ -487,21 +487,37 @@ function pg_etsy_market_rate($base_per_unit)
 /**
  * The price a listing is sent at, in the shop's currency: the shop's price
  * (price_major) times the rate from the base currency, rounded half away
- * from zero to the cent. '' when there is no price or no rate. Pure.
+ * from zero to the cent, or to the whole unit for a currency without
+ * decimals (pg_currency_decimals()), rounded once from the exact product.
+ * '' when there is no price or no rate. Pure.
  *
  * @param float      $price_major
  * @param float|null $rate
- * @return string "12.34"
+ * @param string     $currency the shop's currency, '' for one with cents
+ * @return string "12.34", or "1234" without decimals
  */
-function pg_etsy_price($price_major, $rate)
+function pg_etsy_price($price_major, $rate, $currency = '')
 {
     if (!is_numeric($price_major) || !is_numeric($rate) || ((float) $rate <= 0)) {
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+
     // Through the minor unit first, so a price of 19.99 is 1999 before the
-    // rate and never 19.989999… cut short.
-    $cents = round(round((float) $price_major * 100) * (float) $rate);
+    // rate and never 19.989999… cut short; the 6-digit guard keeps float
+    // noise from deciding a half.
+    $hundredths = round((float) $price_major * 100) * (float) $rate;
+
+    // A currency without decimals is rounded once: rounding to the cent
+    // first would turn 12.495 yen into 12.50 and then 13.
+    if (($currency !== '') && (pg_currency_decimals($currency) === 0)) {
+        $whole = round(round($hundredths / 100, 6));
+
+        return ($whole > 0) ? number_format($whole, 0, '.', '') : '';
+    }
+
+    $cents = round(round($hundredths, 6));
 
     if ($cents <= 0) {
         return '';
