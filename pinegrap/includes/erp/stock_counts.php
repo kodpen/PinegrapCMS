@@ -316,15 +316,28 @@ function erp_stock_count_add($count_id, $product, $quantity = 1, $set = false)
         return $fail(lang('Enter a quantity from 1 up.'));
     }
 
-    // The reads add up on the line, and the sum keeps to the same limit as
-    // one read: a total the line's own box would refuse is never stored.
-    $before = $set ? 0 : (int) db_value("SELECT counted FROM erp_stock_count_items WHERE count_id = '" . (int) $count_id . "' AND product_id = '" . (int) $product['id'] . "'");
-
     if ($quantity > $max) {
         return $fail(erp_stock_count_max_error());
     }
 
+    // The count row is locked while the line is written: an apply or a
+    // cancel that got there first is seen, and a read is never added to a
+    // count that has already set the stock.
+    if (!erp_tx_begin()) {
+        return $fail(lang('Could not start a database transaction.'));
+    }
+
+    if (!erp_stock_count_lock_open($count_id)) {
+        erp_tx_rollback();
+        return $fail(lang('Only an open count can be changed.'));
+    }
+
+    // The reads add up on the line, and the sum keeps to the same limit as
+    // one read: a total the line's own box would refuse is never stored.
+    $before = $set ? 0 : (int) db_value("SELECT counted FROM erp_stock_count_items WHERE count_id = '" . (int) $count_id . "' AND product_id = '" . (int) $product['id'] . "'");
+
     if (($before + $quantity) > $max) {
+        erp_tx_rollback();
         return $fail(lang(array('string' => '{var:1} already has {var:2} counted; a count can be at most {var:3}.', 'vars' => array($name, erp_quantity_text($before), erp_quantity_text($max)))));
     }
 
@@ -333,14 +346,24 @@ function erp_stock_count_add($count_id, $product, $quantity = 1, $set = false)
     $keep = erp_stock_count_scan_stock_ready();
     $stock = $keep ? (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $product['id'] . "'") : 0;
 
-    db("INSERT INTO erp_stock_count_items (count_id, product_id, counted, " . ($keep ? "scan_stock, " : "") . "updated_at)
+    $ok = erp_query("INSERT INTO erp_stock_count_items (count_id, product_id, counted, " . ($keep ? "scan_stock, " : "") . "updated_at)
         VALUES ('" . (int) $count_id . "', '" . (int) $product['id'] . "', '" . $quantity . "', " . ($keep ? "'" . $stock . "', " : "") . "UNIX_TIMESTAMP())
         ON DUPLICATE KEY UPDATE counted = " . ($set ? "VALUES(counted)" : "LEAST(counted + VALUES(counted), " . $max . ")")
         . ($keep ? ", scan_stock = VALUES(scan_stock)" : "") . ", updated_at = VALUES(updated_at)");
 
-    db("UPDATE erp_stock_counts SET updated_at = UNIX_TIMESTAMP() WHERE id = '" . (int) $count_id . "'");
+    if (($ok === false) || (erp_query("UPDATE erp_stock_counts SET updated_at = UNIX_TIMESTAMP() WHERE id = '" . (int) $count_id . "'") === false)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
 
     $counted = (int) db_value("SELECT counted FROM erp_stock_count_items WHERE count_id = '" . (int) $count_id . "' AND product_id = '" . (int) $product['id'] . "'");
+
+    if (!erp_tx_commit()) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
 
     return array('success' => true, 'error' => '', 'product' => $name, 'counted' => $counted);
 }
@@ -401,11 +424,16 @@ function erp_stock_count_max_error()
  * that is refused leaves the whole count as it was, and the refusal names
  * the product whose box holds it.
  *
- * @param int   $count_id
- * @param array $values  product_id => text
+ * With $shown (the figure each box showed when the screen was drawn) only
+ * the boxes the operator changed are written, so a read scanned on the same
+ * count after the screen was opened is not set back by its stale figures.
+ *
+ * @param int        $count_id
+ * @param array      $values  product_id => text
+ * @param array|null $shown   product_id => the figure the box showed; null writes every value
  * @return array ['success' => bool, 'error' => string]
  */
-function erp_stock_count_save($count_id, $values)
+function erp_stock_count_save($count_id, $values, $shown = null)
 {
     $count = erp_stock_count($count_id);
 
@@ -415,14 +443,7 @@ function erp_stock_count_save($count_id, $values)
 
     $writes = array();
 
-    foreach ((array) $values as $product_id => $text) {
-        // A count is one figure; one posted as an array (counted[5][]=x) is
-        // not given, and the line keeps what it had.
-        if (!is_scalar($text)) {
-            continue;
-        }
-
-        $text = trim((string) $text);
+    foreach (erp_stock_count_changed_values($values, $shown) as $product_id => $text) {
         $refusal = erp_stock_count_value_refusal($text);
 
         if ($refusal !== '') {
@@ -434,23 +455,95 @@ function erp_stock_count_save($count_id, $values)
         $writes[(int) $product_id] = $text;
     }
 
+    if (!$writes) {
+        return array('success' => true, 'error' => '');
+    }
+
+    // Written with the count row locked, as a scan is: an apply or a cancel
+    // that got there first leaves the lines as they were applied.
+    if (!erp_tx_begin()) {
+        return array('success' => false, 'error' => lang('Could not start a database transaction.'));
+    }
+
+    if (!erp_stock_count_lock_open($count_id)) {
+        erp_tx_rollback();
+        return array('success' => false, 'error' => lang('Only an open count can be changed.'));
+    }
+
     foreach ($writes as $product_id => $text) {
         if ($text === '') {
-            db("DELETE FROM erp_stock_count_items WHERE count_id = '" . (int) $count_id . "' AND product_id = '" . (int) $product_id . "'");
-            continue;
+            $ok = erp_query("DELETE FROM erp_stock_count_items WHERE count_id = '" . (int) $count_id . "' AND product_id = '" . (int) $product_id . "'");
+        } else {
+            // A changed figure is a new count of the line: it keeps the stock
+            // now. An unchanged one keeps the stock of its last scan. Single-
+            // table SET runs left to right, so scan_stock compares against the
+            // count before it is changed.
+            $ok = erp_query("UPDATE erp_stock_count_items SET "
+                . (erp_stock_count_scan_stock_ready() ? "scan_stock = IF(counted = '" . (int) $text . "', scan_stock, (SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "')), " : "")
+                . "counted = '" . (int) $text . "', updated_at = UNIX_TIMESTAMP()
+                WHERE count_id = '" . (int) $count_id . "' AND product_id = '" . (int) $product_id . "'");
         }
 
-        // A changed figure is a new count of the line: it keeps the stock now.
-        // An unchanged one (every line is posted with the apply) keeps the
-        // stock of its last scan. Single-table SET runs left to right, so
-        // scan_stock compares against the count before it is changed.
-        db("UPDATE erp_stock_count_items SET "
-            . (erp_stock_count_scan_stock_ready() ? "scan_stock = IF(counted = '" . (int) $text . "', scan_stock, (SELECT inventory_quantity FROM products WHERE id = '" . (int) $product_id . "')), " : "")
-            . "counted = '" . (int) $text . "', updated_at = UNIX_TIMESTAMP()
-            WHERE count_id = '" . (int) $count_id . "' AND product_id = '" . (int) $product_id . "'");
+        if ($ok === false) {
+            $error = erp_db_error();
+            erp_tx_rollback();
+            return array('success' => false, 'error' => $error);
+        }
+    }
+
+    if (!erp_tx_commit()) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return array('success' => false, 'error' => $error);
     }
 
     return array('success' => true, 'error' => '');
+}
+
+/**
+ * The boxes of a count's lines to write: each one-value box, trimmed, whose
+ * figure differs from what the screen showed for it (all of them without
+ * $shown, or for a box with no figure shown). A box posted as an array
+ * (counted[5][]=x) is not given and its line keeps what it had. Pure.
+ *
+ * @param array      $values  product_id => text
+ * @param array|null $shown   product_id => the figure the box showed
+ * @return array  product_id => trimmed text
+ */
+function erp_stock_count_changed_values($values, $shown = null)
+{
+    $changed = array();
+
+    foreach ((array) $values as $product_id => $text) {
+        if (!is_scalar($text)) {
+            continue;
+        }
+
+        $text = trim((string) $text);
+
+        if (is_array($shown) && isset($shown[$product_id]) && is_scalar($shown[$product_id]) && (trim((string) $shown[$product_id]) === $text)) {
+            continue;
+        }
+
+        $changed[(int) $product_id] = $text;
+    }
+
+    return $changed;
+}
+
+/**
+ * Lock the count's row in the open transaction and say whether it is still
+ * open: a scan, a correction and the apply take this lock first, so of two
+ * at once the second sees what the first did.
+ *
+ * @param int $count_id
+ * @return bool
+ */
+function erp_stock_count_lock_open($count_id)
+{
+    $status = db_value("SELECT status FROM erp_stock_counts WHERE id = '" . (int) $count_id . "' LIMIT 1 FOR UPDATE");
+
+    return ((string) $status === 'open');
 }
 
 /**
