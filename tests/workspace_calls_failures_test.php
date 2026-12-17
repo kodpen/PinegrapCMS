@@ -113,6 +113,15 @@ console.log(JSON.stringify({
 	hintMic: C.hintKey({ unmade: true, micLostUntil: Infinity, calledUntil: 0, now: 10 }),
 	hintMicOver: C.hintKey({ micLostUntil: 5, calledUntil: 0, now: 10 }),
 	hintCalled: C.hintKey({ micLostUntil: 50, calledUntil: 20, now: 10 }),
+	silentNew: C.pairSilent(true, 1000, 0, 11000),
+	silent: C.pairSilent(true, 1000, 0, 11001),
+	flowing: C.pairSilent(true, 1000, 15000, 20000),
+	stopped: C.pairSilent(true, 1000, 15000, 25001),
+	backUp: C.pairSilent(true, 30000, 15000, 35000),
+	notConnected: C.pairSilent(false, 1000, 0, 90000),
+	neverUp: C.pairSilent(true, 0, 0, 90000),
+	hintSilent: C.hintKey({ silent: true, ringing: true, away: true, calledUntil: 0, now: 10 }),
+	hintUnmadeFirst: C.hintKey({ unmade: true, silent: true, calledUntil: 0, now: 10 }),
 	heldBack: C.soundHeldBack({ name: 'NotAllowedError' }),
 	aborted: C.soundHeldBack({ name: 'AbortError' }),
 	nothing: C.soundHeldBack(null),
@@ -144,6 +153,15 @@ JS
 	pg_assert_same('call_mic_lost', $result['hintMic'], 'an unplugged microphone is said first, till another one is taken');
 	pg_assert_same('', $result['hintMicOver'], 'and goes after a while');
 	pg_assert_same('call_called_you', $result['hintCalled'], 'a call missed while busy keeps the first place');
+	pg_assert_same(false, $result['silentNew'], 'connected 10 s with nothing yet: not said yet');
+	pg_assert_same(true, $result['silent'], 'connected past 10 s and no packet arrived: nothing comes through');
+	pg_assert_same(false, $result['flowing'], 'packets arriving: it holds');
+	pg_assert_same(true, $result['stopped'], 'packets stopped 10 s ago: said again');
+	pg_assert_same(false, $result['backUp'], 'connected again a moment ago: counted from then');
+	pg_assert_same(false, $result['notConnected'], 'a pair not connected is the unmade or lost rule\'s');
+	pg_assert_same(false, $result['neverUp'], 'never connected: not this rule');
+	pg_assert_same('call_no_media', $result['hintSilent'], 'the window\'s line says no sound or picture comes through');
+	pg_assert_same('call_unmade', $result['hintUnmadeFirst'], 'a pair never made is said first');
 	pg_assert_true($result['heldBack'] === true, 'a sound the browser holds back shows "Tap to hear"');
 	pg_assert_false($result['aborted'], 'a play cut short by a new picture does not');
 	pg_assert_false($result['nothing'], 'nor no error');

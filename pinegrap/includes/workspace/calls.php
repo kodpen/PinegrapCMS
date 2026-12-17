@@ -1820,6 +1820,8 @@ function ws_call_js_strings()
         'call_unmade'     => lang('The connection could not be made. One of the two networks blocks a direct connection.'),
         'call_unmade_title' => lang('The connection could not be made.'),
         'call_unmade_why' => lang('One of the two networks blocks a direct connection.'),
+        // A pair connected that carries no sound or picture.
+        'call_no_media'   => lang('No sound or picture is coming through. One of the two networks may be blocking it.'),
         'call_relay'      => lang('A relay (TURN) in Site Settings › Channels › Calls lets such calls through.'),
         'call_relay_link' => lang('Open the Calls settings'),
         'call_join'       => lang('Join the call'),
