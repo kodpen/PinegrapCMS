@@ -314,3 +314,101 @@ function test_editor_bridge_frame_page()
 	pg_assert_true(strpos($bridge, 'event.origin !== origin || event.source !== frame.contentWindow') !== false, 'the opener checks origin and window');
 	pg_assert_true(strpos($bridge, 'event.origin !== origin || event.source !== opener') !== false, 'the frame checks origin and window');
 }
+
+// Runs $body in Node against the bridge with a small fake page: window W,
+// the dialogs and frames made (D, F), fire(el, type, event). $body returns
+// a value or a promise of one; it is printed as JSON. null when Node cannot
+// run.
+function editor_bridge_js_test_run_page($body)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$script = <<<'JS'
+function El(tag) { this.tagName = tag; this.style = {}; this.on = {}; this.attrs = {}; this.children = []; this.open = false; this.hidden = false; this.contentWindow = { posted: [], postMessage: function (m) { this.posted.push(m); } }; }
+El.prototype.setAttribute = function (k, v) { this.attrs[k] = String(v); };
+El.prototype.getAttribute = function (k) { return this.attrs[k]; };
+El.prototype.addEventListener = function (t, f) { (this.on[t] = this.on[t] || []).push(f); };
+El.prototype.removeEventListener = function (t, f) { this.on[t] = (this.on[t] || []).filter(function (g) { return g !== f; }); };
+El.prototype.appendChild = function (c) { this.children.push(c); return c; };
+El.prototype.remove = function () { this.removed = true; };
+El.prototype.focus = function () {};
+El.prototype.showModal = function () { this.open = true; };
+El.prototype.close = function () { if (this.open) { this.open = false; fire(this, 'close', {}); } };
+function fire(el, type, event) { event = event || {}; event.preventDefault = function () { event.defaultPrevented = true; }; (el.on[type] || []).slice().forEach(function (f) { f(event); }); return event; }
+var D = [], F = [];
+var W = new El('window');
+W.location = { origin: 'https://site.test' };
+W.HTMLDialogElement = function () {};
+W.crypto = { getRandomValues: function (a) { for (var i = 0; i < a.length; i++) { a[i] = i; } return a; } };
+W.localStorage = { getItem: function () { return null; } };
+W.pgPicker = { open: function () { return Promise.resolve(null); } };
+W.document = {
+	body: new El('body'),
+	createElement: function (tag) { var el = new El(tag); if (tag === 'dialog') { D.push(el); } if (tag === 'iframe') { F.push(el); } return el; },
+	getElementById: function (id) { return id === 'pg_editor_bridge_config' ? { textContent: JSON.stringify({ frame: '/pg/picker_frame.php', path: '/', texts: {} }) } : null; },
+	addEventListener: function () {}
+};
+var window = W;
+JS;
+
+	$script .= "\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_ckeditor_picker.js') . "\n"
+		. 'Promise.resolve((function () {' . $body . '})()).then(function (r) { process.stdout.write(JSON.stringify(r)); });';
+
+	$file = tempnam(sys_get_temp_dir(), 'pgbridge') . '.js';
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, 'node ran: ' . implode("\n", $out));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// The framed picker's dialog: closed by the browser without a cancel event
+// (a second Esc, a phone's Back) the opening still ends with nothing picked
+// and the next one opens; the page's Close button is hidden inline once the
+// picker answers; the dialog is not sized by 100vw/100vh.
+function test_editor_bridge_frame_dialog()
+{
+	$out = editor_bridge_js_test_run_page('
+		var P = W.pgEditorPicker;
+		var wait = function (p) { return Promise.race([p, new Promise(function (r) { setTimeout(function () { r("pending"); }, 50); })]); };
+		var first = P.file();
+		D[0].open = false;
+		fire(D[0], "close");
+		return wait(first).then(function (picked) {
+			var second = P.file();
+			var key = F[1].src.split("#")[1];
+			fire(W, "message", { origin: "https://site.test", source: F[1].contentWindow, data: { pgPickerFrame: key, ready: true } });
+			var button = D[1].children[1];
+			var css = D[1].style.cssText;
+			fire(W, "message", { origin: "https://site.test", source: F[1].contentWindow, data: { pgPickerFrame: key, done: true, item: { text: "a b.pdf" } } });
+			return wait(second).then(function (url) {
+				return [picked, D.length, D[0].removed === true, button.style.display, css.indexOf("100v") === -1, url, D[1].removed === true];
+			});
+		});
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(null, $out[0], 'a browser close ends the opening with nothing');
+	pg_assert_same(2, $out[1], 'the next opening opens');
+	pg_assert_true($out[2], 'the closed dialog is removed');
+	pg_assert_same('none', $out[3], 'Close hidden inline once ready');
+	pg_assert_true($out[4], 'not sized by 100vw/100vh');
+	pg_assert_same('/a%20b.pdf', $out[5], 'the pick comes back as an address');
+	pg_assert_true($out[6], 'the dialog is removed after a pick');
+}
