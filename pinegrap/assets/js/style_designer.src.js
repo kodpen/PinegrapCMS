@@ -20039,19 +20039,24 @@ const StyleDesigner = (function () {
         if (curId && !cur) opts += '<option value="' + curId + '" selected disabled>' + esc(_sdT('Table #{var} (not one you manage)', String(curId))) + '</option>';
         var body = row(_sdT('Data table'),
             '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv="table">' + opts + '</select>' +
-            (open.length ? '' : hint(esc(_sdT('None of the tables you manage is open to the site.')) + ' ' + _sdT('A table is opened under {var}.', where))) +
+            ((open.length || (cur && cur.state !== 'open')) ? '' : hint(esc(_sdT('None of the tables you manage is open to the site.')) + ' ' + _sdT('A table is opened under {var}.', where))) +
             ((cur && cur.state !== 'open') ? hint(_sdT('This table is closed to the site: visitors see nothing of it. It is opened under {var}.', where)) : '') +
             (open.length ? hint(esc(_sdT('Only tables whose View is open to the site are offered, and only the columns they open.'))) : ''));
         if (!cur || cur.state !== 'open') return body;
         var cols = cur.columns, byId = {};
         cols.forEach(function (c) { byId[c.id] = c; });
         var isTable = cfg.show === 'table';
+        // A row whose control needs the panel's whole width (cards, check
+        // lists, segments, the filter) stands it under its label.
+        var wide = function (label, ctrl) {
+            return row(label, ctrl).replace('<div class="sd-prop-row', '<div class="sd-prop-row sd-row-stack');
+        };
         var choose = function (key, val, pairs) {
             return '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv="' + key + '">' +
                 pairs.map(function (p) { return '<option value="' + esc(p[0]) + '"' + (String(val) === String(p[0]) ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') +
                 '</select>';
         };
-        // Up to four values as the panel's button group: the hidden select
+        // Two values as the panel's button group: the hidden select
         // writes (_sdSegClick() sets it and fires its change).
         var seg = function (key, val, pairs) {
             return '<div class="sd-seg-grp" role="group">' +
@@ -20063,12 +20068,12 @@ const StyleDesigner = (function () {
                     return '<button type="button" class="sd-seg' + (on ? ' sd-seg-on' : '') + '" data-seg-val="' + p[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(p[1]) + '</button>';
                 }).join('') + '</div>';
         };
-        body += row(_sdT('Show as'), seg('show', isTable ? 'table' : 'chart', [['chart', _sdT('Chart')], ['table', _sdT('Table')]]));
+        body += wide(_sdT('Show as'), seg('show', isTable ? 'table' : 'chart', [['chart', _sdT('As a chart')], ['table', _sdT('As a table')]]));
         if (!isTable) {
-            var kinds = [['bar', _sdT('Bar')], ['stacked_bar', _sdT('Stacked bar')], ['line', _sdT('Line')], ['area', _sdT('Area')], ['donut', _sdT('Donut')]];
-            body += row(_sdT('Kind'), '<div class="sd-dv-kinds" role="group">' + kinds.map(function (k) {
+            var kinds = [['bar', _sdT('Bar chart')], ['stacked_bar', _sdT('Stacked bar')], ['line', _sdT('Line chart')], ['area', _sdT('Area chart')], ['donut', _sdT('Donut chart')]];
+            body += wide(_sdT('Kind'), '<div class="sd-dv-kinds" role="group">' + kinds.map(function (k) {
                 var on = (cfg.kind || 'bar') === k[0];
-                return '<button type="button" class="sd-dv-kind' + (on ? ' sd-dv-on' : '') + '" data-sw-id="' + sid + '" data-sw-dv-kind="' + k[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+                return '<button type="button" class="sd-dv-kind' + (on ? ' sd-dv-on' : '') + '" data-sw-id="' + sid + '" data-sw-dv-kind="' + k[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(k[1]) + '">' +
                     _sdDataViewKindIcon(k[0]) + '<span>' + esc(k[1]) + '</span></button>';
             }).join('') + '</div>');
             body += row(_sdT('Labels'), choose('label', cfg.label, cols.map(function (c) { return [c.id, c.name]; })));
@@ -20076,7 +20081,7 @@ const StyleDesigner = (function () {
             var vals = Array.isArray(cfg.values) ? cfg.values.map(String) : [];
             var cap = cfg.kind === 'donut' ? 1 : 5;
             if (cfg.group !== 'count') {
-                body += row(_sdT('Values'), nums.length
+                body += wide(_sdT('Values'), nums.length
                     ? '<div class="sd-dv-list">' + nums.map(function (c) {
                         var on = vals.indexOf(c.id) !== -1;
                         return '<label class="sd-dv-item"><input type="checkbox" data-sw-id="' + sid + '" data-sw-dv-value="' + esc(c.id) + '"' + (on ? ' checked' : '') +
@@ -20084,14 +20089,14 @@ const StyleDesigner = (function () {
                     }).join('') + '</div>' + hint(esc(cap === 1 ? _sdT('A donut shows one value column.') : _sdT('Up to five number columns.')))
                     : hint(esc(_sdT('This table opens no number column to the site: the chart counts rows.'))));
             }
-            body += row(_sdT('Group'), seg('group', cfg.group || 'none', [['none', _sdT('None')], ['sum', _sdT('Sum')], ['count', _sdT('Count')], ['average', _sdT('Average')]]));
-            body += row(_sdT('Sort'), seg('sort', cfg.sort || 'none', [['none', _sdT('As in the table')], ['label', _sdT('By label')], ['value', _sdT('By value')]]));
-            if ((cfg.sort || 'none') !== 'none') body += row(_sdT('Direction'), seg('dir', cfg.dir || 'asc', [['asc', _sdT('Ascending')], ['desc', _sdT('Descending')]]));
+            body += row(_sdT('Group'), choose('group', cfg.group || 'none', [['none', _sdT('None')], ['sum', _sdT('Sum')], ['count', _sdT('Count')], ['average', _sdT('Average')]]));
+            body += row(_sdT('Sort'), choose('sort', cfg.sort || 'none', [['none', _sdT('As in the table')], ['label', _sdT('By label')], ['value', _sdT('By value')]]));
+            if ((cfg.sort || 'none') !== 'none') body += wide(_sdT('Direction'), seg('dir', cfg.dir || 'asc', [['asc', _sdT('Ascending')], ['desc', _sdT('Descending')]]));
         } else {
             var picked = Array.isArray(cfg.columns) ? cfg.columns.map(String) : [];
             var ordered = picked.filter(function (id) { return byId[id]; }).map(function (id) { return byId[id]; })
                 .concat(cols.filter(function (c) { return picked.indexOf(c.id) === -1; }));
-            body += row(_sdT('Columns'), '<div class="sd-dv-list">' + ordered.map(function (c) {
+            body += wide(_sdT('Columns'), '<div class="sd-dv-list">' + ordered.map(function (c) {
                 var on = picked.indexOf(c.id) !== -1, at = picked.indexOf(c.id);
                 return '<div class="sd-dv-item">' +
                     '<label><input type="checkbox" data-sw-id="' + sid + '" data-sw-dv-col="' + esc(c.id) + '"' + (on ? ' checked' : '') + ((!on && picked.length >= 12) ? ' disabled' : '') + '> <span>' + esc(c.name) + '</span></label>' +
@@ -20134,7 +20139,7 @@ const StyleDesigner = (function () {
                 '<button type="button" class="sd-icon-btn" data-sw-id="' + sid + '" data-sw-dv-where-del="' + i + '" title="' + esc(_sdT('Remove this condition')) + '" aria-label="' + esc(_sdT('Remove this condition')) + '"><span class="bi bi-x-lg"></span></button>' +
             '</div>';
         }).join('');
-        body += row(_sdT('Filter'), whereHtml +
+        body += wide(_sdT('Filter'), whereHtml +
             (conds.length < 3 ? '<button type="button" class="sd-dv-add" data-sw-id="' + sid + '" data-sw-dv-where-add="1"><span class="bi bi-plus-lg"></span> ' + esc(_sdT('Add a condition')) + '</button>' : '') +
             hint(esc(conds.length ? _sdT('Rows that meet every condition are shown.') : _sdT('Every row is shown.'))));
         body += row(_sdT('Title'),
@@ -20142,7 +20147,7 @@ const StyleDesigner = (function () {
             hint(esc(isTable ? _sdT('The table\'s caption; empty takes the table\'s name.') : _sdT('Read out to screen readers and shown over the chart.'))));
         if (!isTable) {
             var pickedC = Array.isArray(cfg.colours) ? cfg.colours.map(function (v) { return String(v).toLowerCase(); }) : [];
-            body += row(_sdT('Colours'), '<div class="sd-dv-swatches" role="group">' +
+            body += wide(_sdT('Colours'), '<div class="sd-dv-swatches" role="group">' +
                 '<button type="button" class="sd-dv-auto' + (pickedC.length ? '' : ' sd-dv-on') + '" data-sw-id="' + sid + '" data-sw-dv-colour="" aria-pressed="' + (pickedC.length ? 'false' : 'true') + '">' + esc(_sdT('Automatic')) + '</button>' +
                 _sdDataViewColours().map(function (t) {
                     var at = pickedC.indexOf(t[1]);

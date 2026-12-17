@@ -1,0 +1,28 @@
+---
+name: data-view-widget-panel
+description: The Data widget's panel (DT6): the tables it offers (only those the person manages, closed ones shown closed), its controls, how each write is held to the table's open columns
+---
+
+## Which tables does the panel offer?
+- `designer/data_view_tables` (`includes/panel/designer.php`, designers only; a clean read for the page cache) answers `pg_data_view_widget_tables($user)` in `includes/fn/widgets_data_view.php`: the tables the person reaches with the right to manage (`ws_wtable_may(…, 'manage')`), 200 at most. `ready` false when `pg_data_user_may()` or `pg_data_site_ready()` says no.
+- `pg_data_view_widget_tables_shape()` (pure): a table is `open` when its View level is above Nobody and it opens at least one column the site reads (`pg_data_view_open_ids()`); else `closed`, with no column listed and its columns never read.
+- An open table lists only its open columns: id, name, type, `number` (`ws_wtable_total_type()`), `ops` (the filter comparisons its type takes, with their words), a status column's `choices`. A closed column's name never leaves the server.
+- "Data table" lists open tables; closed ones sit disabled under "Closed to the site". The panel never opens a table: its hints point to Data tables › Share › Site access. A stored table that is not the person's shows as "Table #n (not one you manage)".
+- The list is asked again when the panel is drawn 30 s after the last answer (`_sdDataViewTablesGet()`), so a table opened meanwhile appears.
+
+## What does the panel hold, top to bottom?
+- "Data table", "Show as" ("As a chart" / "As a table", the panel's button group with a hidden select). A chart: "Kind" as five cards ("Bar chart", "Stacked bar", "Line chart", "Area chart", "Donut chart"), "Labels" (one column), "Values" (number columns, five at most, a donut one; hidden when Group is Count), "Group" and "Sort" as lists, "Direction" as two segments.
+- Wide controls (cards, check lists, segments, the filter, colours) stand under their label (`sd-row-stack`) so they fit the 390 px panel. Not "Chart" / "Area": their Turkish is "Tablo" / "Bölge" elsewhere.
+- A table: "Columns", an ordered check list with up and down, twelve at most.
+- Then "Rows" (0-50 labels, 0-100 rows), "Filter" (three conditions: column, comparison, value; a checkbox as Ticked / Not ticked, a status by its choices, money in cents), "Title" (120 letters), and for a chart "Colours": Automatic or up to five swatches in the order ticked, from the worn palette (main, second, accent) and Bootstrap's Success, Info, Warning, Danger.
+- `_sdDataViewPanel()` draws it in the "Data Settings" card; `_sdDataViewWire()` (called from `_wireSystemWidgetProps()`) wires `data-sw-dv*` controls.
+
+## How is a write kept valid?
+- Every control writes through `_sdDataViewWrite()`: `_patchSysCfg()` with the change, then `_sdDataViewFit(cfg, table)` (pure), then the panel and canvas redrawn.
+- The fit keeps label, values, columns and filter on open columns only; a new chart takes the first column that is no number as labels and the first number column as value; no number column means Group Count; a table with no columns shows every open one; a condition with a comparison its column does not take is dropped; colours only `#rrggbb`; the limit in range. Without the table's columns (not read, not managed) it leaves the description as it is.
+- Choosing another table clears label, values, columns and filter (another table's column ids).
+
+## Where is it tested?
+- `tests/data_view_panel_test.php`: the shape (closed tables and columns), `_sdDataViewFit()` under Node, the wiring.
+
+Related: docs/memory/designer/data-view-widget.md, docs/memory/workspace/data-view.md, docs/memory/plans/data-on-site-widget.md
