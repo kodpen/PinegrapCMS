@@ -1887,6 +1887,7 @@ function ws_threads_js_strings()
         'th_in'             => ws_js_template('in #{var:1}', 1),
         'th_about'          => lang('The message it is about'),
         'th_go_message'     => lang('Show it in the channel'),
+        'th_about_toggle'   => lang('Show the whole message'),
         'th_close_panel'    => lang('Close the discussion panel'),
         'th_resize'         => lang('Drag to resize the discussion panel'),
         'th_conclude'       => lang('Conclude the discussion'),

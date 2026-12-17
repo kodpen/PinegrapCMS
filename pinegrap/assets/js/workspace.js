@@ -807,6 +807,39 @@
         }
     }
 
+    // "The message it is about" in a discussion panel folds. The person's last
+    // choice in this browser wins; without one it starts folded on a phone
+    // (under 576 px) and open wider. Pure: `kept` is what the browser holds.
+    var THREAD_SOURCE_KEY = 'ws-thread-source';
+
+    function threadSourceFolded(kept, narrow) {
+        if ((kept === 'folded') || (kept === 'open')) {
+            return kept === 'folded';
+        }
+
+        return !!narrow;
+    }
+
+    function threadSourceStartsFolded() {
+        var kept = null;
+
+        try {
+            kept = window.localStorage.getItem(THREAD_SOURCE_KEY);
+        } catch (error) {
+            // Private mode: the width decides.
+        }
+
+        return threadSourceFolded(kept, !!(window.matchMedia && window.matchMedia('(max-width: 575.98px)').matches));
+    }
+
+    function keepThreadSource(folded) {
+        try {
+            window.localStorage.setItem(THREAD_SOURCE_KEY, folded ? 'folded' : 'open');
+        } catch (error) {
+            // Private mode or a full store: the choice holds for this panel.
+        }
+    }
+
     function barMatches(query) {
         return !!(query && query.matches);
     }
@@ -30614,7 +30647,7 @@
             var source = el('div', 'ws-thread-source');
             var sourceHead = el('div', 'ws-thread-source-head');
 
-            sourceHead.appendChild(el('span', '', t('th_about')));
+            sourceHead.appendChild(el('span', 'ws-thread-source-label', t('th_about')));
 
             var go = button('pg-button pg-button-ghost pg-button-sm', t('th_go_message'), 'bi-arrow-left-short');
             go.addEventListener('click', function () {
@@ -30629,6 +30662,7 @@
 
             if (about && !about.deleted) {
                 var quote = el('div', 'ws-thread-source-body');
+                quote.id = nextId('ws-thread-source-');
                 quote.appendChild(el('b', '', about.sender ? about.sender.name : ''));
                 quote.appendChild(el('span', 'ws-thread-source-time', about.time));
 
@@ -30636,6 +30670,33 @@
                 setHtml(text, about.html);
                 quote.appendChild(text);
                 source.appendChild(quote);
+
+                // Folded, one line: the writer, the time and the start of the
+                // message, cut with an ellipsis.
+                var line = el('div', 'ws-thread-source-line');
+                line.appendChild(el('b', '', about.sender ? about.sender.name : ''));
+                line.appendChild(el('span', 'ws-thread-source-time', about.time));
+                line.appendChild(el('span', 'ws-thread-source-snippet', self.plain(about.html) || (about.file ? about.file.name : '')));
+                source.appendChild(line);
+
+                var fold = button('pg-icon-button pg-icon-button-sm ws-thread-source-fold', '', 'bi-chevron-down', t('th_about_toggle'));
+                fold.setAttribute('aria-controls', quote.id);
+                sourceHead.appendChild(fold);
+
+                var setFolded = function (folded) {
+                    source.classList.toggle('ws-thread-source-folded', folded);
+                    quote.hidden = folded;
+                    line.hidden = !folded;
+                    fold.setAttribute('aria-expanded', folded ? 'false' : 'true');
+                };
+
+                setFolded(threadSourceStartsFolded());
+                fold.addEventListener('click', function () {
+                    var folded = fold.getAttribute('aria-expanded') === 'true';
+
+                    setFolded(folded);
+                    keepThreadSource(folded);
+                });
             } else {
                 source.appendChild(el('div', 'small fg-secondary', channel.name));
             }

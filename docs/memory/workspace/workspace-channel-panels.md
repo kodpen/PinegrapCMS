@@ -22,6 +22,7 @@ description: The side panels as drawn (C6 of workspace-channel-screen.md): the c
 ## What changed in the discussion panel?
 - The head shows its name without the icon, cut with an ellipsis (its tooltip the whole name), the channel under it, the people, the menu and Close.
 - An assistant following it is a soft line under the head: its sign, "@Claude follows this discussion" and a Stop pill; Follow again alone once stopped (`view.followLine()`, `.ws-thread-follow`).
+- "The message it is about" under the head folds: `workspace-thread-source-fold.md`.
 
 ## Why?
 - Owner (2026-10-31, `workflow/decisions-made-workspace-5.md`): the drawn design, in which both panels sit beside the conversation.

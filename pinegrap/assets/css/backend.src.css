@@ -16080,7 +16080,6 @@ b.ws-agent-card-anchor:focus-visible {
 }
 .ws-thread-source-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: .5rem;
   font-size: .72rem;
@@ -16095,8 +16094,57 @@ b.ws-agent-card-anchor:focus-visible {
   text-transform: none;
   letter-spacing: 0;
 }
+.ws-thread-source-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-thread-source-head .ws-thread-source-fold {
+  flex-shrink: 0;
+}
+.ws-thread-source-fold .bi {
+  transition: transform .15s ease;
+}
+.ws-thread-source-fold[aria-expanded="true"] .bi {
+  transform: rotate(180deg);
+}
+/* Folded: one line under the head, the writer, the time and the start of
+   the message cut with an ellipsis. */
+.ws-thread-source-folded {
+  overflow: hidden;
+}
+.ws-thread-source-line {
+  display: flex;
+  align-items: baseline;
+  gap: .4rem;
+  min-width: 0;
+  white-space: nowrap;
+}
+.ws-thread-source-line > b,
+.ws-thread-source-line > .ws-thread-source-time {
+  flex-shrink: 0;
+}
+.ws-thread-source-snippet {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ws-thread-source-body b {
   margin-right: .4rem;
+}
+/* On a phone the fold button and "Show it in the channel" are finger
+   sized. */
+@media (max-width: 575.98px) {
+  .ws-thread-source-head .pg-button,
+  .ws-thread-source-head .ws-thread-source-fold {
+    min-height: var(--pg-tap);
+  }
+  .ws-thread-source-head .ws-thread-source-fold {
+    min-width: var(--pg-tap);
+  }
 }
 .ws-thread-source-time {
   font-size: .75rem;
