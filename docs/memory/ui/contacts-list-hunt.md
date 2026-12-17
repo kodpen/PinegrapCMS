@@ -1,6 +1,6 @@
 ---
 name: contacts-list-hunt
-description: Bug hunt of the Contacts list (2026-12-17, #PR): Organize Selected's Select All ids, Organize into a deleted group, merge of contacts without an address; what read clean
+description: Bug hunt of the Contacts list (2026-12-17, #16125): Organize Selected's Select All ids, Organize into a deleted group, merge of contacts without an address; what read clean
 module: contact_list
 ---
 
