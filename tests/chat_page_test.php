@@ -71,7 +71,7 @@ function test_chat_menu_row_gate_place_count()
 	pg_assert_contains('$unread = pg_chat_unread_total();', $chat_row, 'the row counts the conversations not yet read');
 	pg_assert_contains("'badge' => \$unread", $chat_row, 'the count is drawn on the row');
 	$chat_categories = pg_menu_categories();
-	pg_assert_same(array(0, 26, 23, 30, 24, 27, 28), $chat_categories['']['slots'], 'the row stands right under the Workspace');
+	pg_assert_same(array(0, 26, 31, 23, 30, 24, 27, 28), $chat_categories['']['slots'], 'the row stands right under the Workspace');
 	pg_assert_contains("case 'conversations.php':\n            \$active_menu = 30;", pg_test_function_source('output_menu'), 'the row is lit on the page');
 }
 

@@ -93,6 +93,29 @@ function pg_data_user_may($user)
 }
 
 /**
+ * The main menu's Data tables row (slot 31) for this person, or null: built
+ * only for whom pg_data_user_may() lets in, so it shows with the Workspace
+ * on or off. One screen (workspace_wtables.php), so no panel and no count.
+ *
+ * @param array $user validate_user()
+ * @return array|null the row's fields for output_menu(), null for no row
+ */
+function pg_data_menu_row($user)
+{
+    if (!pg_data_user_may($user)) {
+        return null;
+    }
+
+    return array(
+        'id'          => 31,
+        'href'        => 'workspace_wtables.php',
+        'menu_icon'   => 'data',
+        'color_class' => 'workspace-color',
+        'title'       => 'Data tables',
+    );
+}
+
+/**
  * The Data screen's own actions (workspace_wtables.php, its wt_action
  * posts) that answer on a site whose Workspace is off: tables, columns,
  * rows, the bin, shares and imports from a file. Refused off are the parts
