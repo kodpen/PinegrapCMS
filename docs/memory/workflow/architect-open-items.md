@@ -13,7 +13,7 @@ description: What the architect still owes the owner and holds as its own: the e
 - The lists' look: the accepted All Orders drawing's 14 px rows and quiet row actions against the list table driver's 16 px rows; a question for him before any plan.
 - Automations on other screens: nothing is planned until he opens it.
 - The user documentation's paragraph on cookieless measurement, once its switch has landed (`user-docs-pages.md`); he is told which pinegrap.com pages change before anything is published.
-- Data tables before live sites, worked out with the human tester: `human-tester.md`.
+- Data tables before live sites, worked out with the human tester, and her Data test held until its faults land: `human-tester-data-tables.md`.
 - Waiting at the hand-over of 2026-12-17 (agent channel message 3288): the assistant cache's measured gain, the Maintenance scan read on the next beta, the Haiku 5.5 context ceiling after 2026-12-20.
 
 ## What was he asked and has not answered?
