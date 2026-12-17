@@ -755,3 +755,25 @@ function test_widget_lists_row_address_refuses_script()
 	preg_match_all('#<img class="pic" src="([^"]*)"#', $html, $img);
 	pg_assert_same(array('data:image/png;base64,AAAA', '#', 'https://example.com/a'), $img[1], 'a picture keeps an inline image only');
 }
+
+// -- order ---------------------------------------------------------------------------
+
+function _widget_lists_order_values($values, $order)
+{
+	$rows = array();
+	foreach ($values as $v) $rows[] = array('__value_text' => $v, '__value_param' => rawurlencode($v));
+	return array_map(function ($r) { return $r['__value_text']; }, pg_sw_list_order($rows, $order, 0));
+}
+
+// A to Z puts a Turkish letter after its base letter (c, ç, d), not after z,
+// and İ/I with i; an accented letter of another language reads as its base
+// letter. Numbers stay in natural order.
+function test_widget_lists_order_turkish_letters()
+{
+	pg_assert_same(array('Armut', 'Ceviz', 'Çilek', 'Dut', 'Gül', 'Ğ harfi', 'Hurma', 'İncir', 'Kiraz', 'Ordu', 'Özlem', 'Su', 'Şeftali', 'Uzum', 'Üzüm', 'Zeytin'),
+		_widget_lists_order_values(array('Zeytin', 'Çilek', 'Üzüm', 'Şeftali', 'Armut', 'Özlem', 'İncir', 'Ğ harfi', 'Ceviz', 'Dut', 'Su', 'Ordu', 'Gül', 'Kiraz', 'Hurma', 'Uzum'), 'az'), 'a to z');
+	pg_assert_same(array('Zeytin', 'Çilek', 'Ceviz'), _widget_lists_order_values(array('Ceviz', 'Zeytin', 'Çilek'), 'za'), 'z to a');
+	pg_assert_same(array('éclair', 'fig'), _widget_lists_order_values(array('fig', 'éclair'), 'az'), 'an accented letter reads as its base');
+	pg_assert_same(array('Kat 2', 'Kat 10'), _widget_lists_order_values(array('Kat 10', 'Kat 2'), 'az'), 'natural order');
+	pg_assert_same(array('ISTANBUL', 'istanbul'), _widget_lists_order_values(array('ISTANBUL', 'istanbul'), 'az'), 'equal values keep their order');
+}
