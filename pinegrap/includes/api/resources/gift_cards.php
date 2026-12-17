@@ -328,10 +328,21 @@ function api_gift_cards_create($params) {
 // The UPDATE of a gift card's sent fields ($set: column => value). A balance
 // is written only while the row still holds $balance_was, the balance the
 // request read, so a spend that landed in between makes it change nothing.
-// Pure.
-function api_gift_card_update_sql($id, array $set, $balance_was, $user_id) {
+// $credit_ready (pg_credit_ready()) lets a new expiration date move a store
+// credit card's expires_at. Pure.
+function api_gift_card_update_sql($id, array $set, $balance_was, $user_id, $credit_ready = false) {
 
 	$columns = array();
+
+	// A store credit card given a later expiration date ends then, not on its
+	// old expires_at (pg_credit_extended_expires_at()).
+	$expires_at = ($credit_ready && isset($set['expiration_date'])) ? rtrim(pg_credit_expires_at_sql($set['expiration_date']), ', ') : '';
+
+	if ($expires_at !== '') {
+
+		$columns[] = $expires_at;
+
+	}
 
 	foreach ($set as $column => $value) {
 
@@ -410,7 +421,7 @@ function api_gift_cards_update($params) {
 
 	api_dry_run_stop('updated', 'gift_card', array('id' => $id, 'changes' => array_keys($set)));
 
-	$affected = api_exec(api_gift_card_update_sql($id, $set, (int)$row['balance'], (int)$app['owner']['id']));
+	$affected = api_exec(api_gift_card_update_sql($id, $set, (int)$row['balance'], (int)$app['owner']['id'], pg_credit_ready()));
 
 	// A changed balance is written only over the balance read above, as the
 	// gift cards screen does: an order spending from the card meanwhile
