@@ -59,7 +59,7 @@ function test_data_tables_api_routes()
 		pg_assert_true(in_array($route, $all, true), $route['id'] . ' is the Workspace\'s own row');
 	}
 
-	pg_assert_same(32, count($picked), 'the 32 table routes');
+	pg_assert_same(34, count($picked), 'the 34 table routes, site access included');
 	pg_assert_same(array('workspace:read', 'workspace:write'), array_values(array_intersect(array('workspace:read', 'workspace:write'), array_keys($scopes))), 'both scopes asked');
 	pg_assert_same(2, count($scopes), 'no other scope');
 

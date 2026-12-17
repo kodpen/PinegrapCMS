@@ -88,6 +88,8 @@ function test_ws_api_wtables_routes()
 		'workspace.table_shares.set'          => array('POST', '/workspace/tables/{id}/shares', 'workspace:write'),
 		'workspace.table_shares.delete'       => array('DELETE', '/workspace/tables/{id}/shares/{share_id}', 'workspace:write'),
 		'workspace.table_shares.delete_post'  => array('POST', '/workspace/tables/{id}/shares/{share_id}/delete', 'workspace:write'),
+		'workspace.tables.site_access'        => array('GET', '/workspace/tables/{id}/site-access', 'workspace:read'),
+		'workspace.tables.site_access_set'    => array('POST', '/workspace/tables/{id}/site-access', 'workspace:write'),
 	);
 
 	pg_assert_same(array_keys($expected), array_keys($routes), 'the routes, in order');
@@ -160,7 +162,7 @@ function test_ws_api_wtables_mcp_tools()
 		'workspace.tables.home', 'workspace.tables.delete', 'workspace.tables.delete_post', 'workspace.tables.deleted', 'workspace.tables.restore',
 		'workspace.table_columns.delete', 'workspace.table_columns.delete_post',
 		'workspace.table_shares.set', 'workspace.table_shares.delete', 'workspace.table_shares.delete_post',
-		'workspace.table_rows.purge', 'workspace.tables.export',
+		'workspace.table_rows.purge', 'workspace.tables.export', 'workspace.tables.site_access_set',
 	);
 
 	foreach ($routes as $id => $route) {
