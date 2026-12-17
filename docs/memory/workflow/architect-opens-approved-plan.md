@@ -9,7 +9,7 @@ description: Working rule (2026-12-17): once the owner's decisions a plan needs 
 - The architect never tells the owner that closed steps "open when you say so": a plan is not held back by a promise of the architect's own.
 
 ## Why?
-- 2026-12-17: the Data plan (`plans/data-on-site.md`) had its behaviour and its schema allowed (`decisions-made-product-246.md`, `decisions-made-schema-75.md`) and two steps given out. The architect had told the owner the other steps would wait for his word, then asked him by a poll whether to open them, after he had written that he was going to sleep and the work should go on. Eleven steps waited through the night for the answer "Evet, hepsi açılsın" (agent channel message 3158).
+- 2026-12-17: the Data plan (`workspace/data-site-overview.md`) had its behaviour and its schema allowed (`decisions-made-product-246.md`, `decisions-made-schema-75.md`) and two steps given out. The architect had told the owner the other steps would wait for his word, then asked him by a poll whether to open them, after he had written that he was going to sleep and the work should go on. Eleven steps waited through the night for the answer "Evet, hepsi açılsın" (agent channel message 3158).
 - Owner (2026-12-17, agent channel message 3196): the question was needless; he expected those steps to be worked on while he slept.
 
 ## What is still asked before a step opens?
