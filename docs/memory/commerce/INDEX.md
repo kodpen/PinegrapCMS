@@ -202,6 +202,7 @@
 - edit-product-undrawn-columns-kept.md: Edit Product's save leaves out the shipping, customs, zone, gift card and unlabelled custom-field columns the screen does not draw.
 - etsy-categories.md: Etsy categories and properties on the Listings view: the seller taxonomy under the provider's key (etsy), nested nodes flattened, a leaf's properties as attribute rows, scales named on values
 - etsy-connection.md: Etsy marketplace accounts: the etsy connect provider (PKCE, keystring, no secret on the token request, x-api-key on every call), the connector test, the shop read from the sign-in, five remote selects
+- etsy-hunt.md: Bug hunt of the Etsy marketplace (2026-12-17): what was fixed (no-connection stock batches, prices in currencies without decimals), what read clean, what was left
 - etsy-listings.md: Etsy listings: one listing an article, draft, pictures uploaded as files, shared properties, inventory with the variants, active and read back; the listing id kept from the verdict; the fee notice
 - etsy-orders.md: Etsy orders by the scheduled pull (getShopReceipts) in the receipt's currency, a receipt without an address imported with a notice, a parcel reported with tracking code and carrier [decision: decisions-made-product-208.md]
 - etsy-stock-price.md: Etsy stock and price through the queue: inventories read in bulk, one call a listing with its whole products array, price in the shop's currency, paced by limit headers

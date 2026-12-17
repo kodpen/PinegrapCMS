@@ -232,7 +232,7 @@ description: Generated from the module field of the memory files: each includes/
 - `encryption_key`: [[encryption-key-config-write]], [[settings-security-cards]]
 - `erp_accountant_access`: [[erp-accountant-access-row]]
 - `errors`: [[fn-module-errors-mail-backup-consent]]
-- `etsy`: [[etsy-categories]], [[etsy-connection]], [[etsy-listings]], [[etsy-orders]], [[etsy-stock-price]], [[marketplace-etsy]]
+- `etsy`: [[etsy-categories]], [[etsy-connection]], [[etsy-hunt]], [[etsy-listings]], [[etsy-orders]], [[etsy-stock-price]], [[marketplace-etsy]]
 - `event_check_in`: [[event-tickets-check-in]], [[event-tickets-hunt]], [[event-tickets-series]]
 - `event_tickets`: [[event-tickets]], [[event-tickets-api]], [[event-tickets-hunt]], [[event-tickets-key]], [[event-tickets-model]], [[event-tickets-returns]], [[event-tickets-series]]
 - `event_tickets_page`: [[event-tickets-hunt]], [[event-tickets-page]], [[event-tickets-series]]
