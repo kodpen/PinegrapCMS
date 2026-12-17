@@ -909,6 +909,15 @@ function pg_privacy_erase_tables()
         'store_credit' => array('table' => 'gift_cards', 'find' => $user, 'action' => 'anonymise', 'fields' => array(
             'user_id' => 0,
         )),
+        // A subscription the store charges from the person's stored card
+        // ends and the service forgets the card
+        // (_pg_privacy_erase_apply_subscriptions()); the row stays with the
+        // orders it made, without the card or the account.
+        'subscriptions' => array('find' => array('user_id' => 'user_ids', 'order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
+            'card_ref'   => '',
+            'card_last4' => '',
+            'user_id'    => 0,
+        )),
         'erp_accounts' => array('find' => array('id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
             'title'            => '{name}',
             'tax_number'       => '',
@@ -1276,6 +1285,7 @@ function pg_privacy_erase_labels()
         'ad_conversion_events'         => lang('Ad service events'),
         'gift_cards'                   => lang('Gift cards'),
         'store_credit'                 => lang('Store credit'),
+        'subscriptions'                => lang('Subscriptions'),
         'erp_accounts'                 => lang('Current accounts'),
         'erp_invoices'                 => lang('Invoices'),
         'erp_quotes'                   => lang('Quotes'),
@@ -2602,6 +2612,76 @@ function _pg_privacy_erase_apply_store_credit($where, array $fields, array $scop
     }
 
     _pg_privacy_erase_write('gift_cards', '(' . $where . ') AND (balance = 0)', $fields, $name);
+}
+
+/**
+ * The stored cards a person's subscriptions still charge, one row id per
+ * driver and card: an ended row and an empty reference are left out. Pure.
+ *
+ * @param array $rows  subscriptions rows: id, status, driver, card_ref
+ * @return int[]
+ */
+function pg_privacy_erase_subscription_cards(array $rows)
+{
+    $ids = array();
+    $seen = array();
+
+    foreach ($rows as $row) {
+        $key = (string) ($row['driver'] ?? '') . "\n" . (string) ($row['card_ref'] ?? '');
+
+        if ((($row['status'] ?? '') === 'ended') || ((string) ($row['card_ref'] ?? '') === '') || isset($seen[$key])) {
+            continue;
+        }
+
+        $seen[$key] = true;
+        $ids[] = (int) $row['id'];
+    }
+
+    return $ids;
+}
+
+/**
+ * The person's subscriptions end, so the renewal job charges no card once
+ * the person is gone: each row is ended under the renewal job's lock (a
+ * charge in flight finishes first), without the subscription mails, and
+ * the payment service is asked once per card to forget it. A service that
+ * does not answer leaves the end standing. Then the card and the account
+ * leave the rows.
+ */
+function _pg_privacy_erase_apply_subscriptions($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/payments.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions.php');
+
+    $rows = (array) db_items("SELECT * FROM subscriptions WHERE " . $where);
+    $forget = array_flip(pg_privacy_erase_subscription_cards($rows));
+
+    foreach ($rows as $row) {
+        $id = (int) $row['id'];
+        $lock = 'pg_subscription_renewal_' . $id;
+        $locked = (int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") === 1;
+
+        if (isset($forget[$id])) {
+            $answer = pg_payment_call((string) $row['driver'], 'subscription_cancel', array(pg_subscription_driver_row($row)));
+
+            if (empty($answer['success'])) {
+                log_activity(pg_log_lang(array('string' => 'The payment service did not forget the card of cancelled subscription {var:1}.', 'vars' => array($id))), 'UNKNOWN');
+            }
+        }
+
+        $now = time();
+
+        if ((string) $row['status'] !== 'ended') {
+            db("UPDATE subscriptions SET status = 'ended', next_charge_at = 0, updated_at = '" . $now . "', ended_at = IF(ended_at = 0, '" . $now . "', ended_at) WHERE id = '" . $id . "'");
+            pg_subscription_event_write($id, 'status_ended', 0, 0, '', lang('Personal data erased'));
+        }
+
+        if ($locked) {
+            db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+        }
+    }
+
+    _pg_privacy_erase_write('subscriptions', $where, $fields, $name);
 }
 
 /**
