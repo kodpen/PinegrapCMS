@@ -411,16 +411,17 @@ function ws_wtable_screen_menu_entries($items)
 /**
  * A drawer of the table's screen, opened from "⋯" or by the address's hash
  * (its id, or the id of something inside it): the icon tile and title in its
- * head, the close cross, the body as given.
+ * head, the close cross, the body as given and a foot when one is given.
  *
  * @param string $id    the drawer's id, the old card's anchor
  * @param string $icon  a bi-* icon
  * @param string $tone  a pg-tone-* name (blue, teal, violet, amber, gray, rose)
  * @param string $title
  * @param string $body  HTML
+ * @param string $foot  the drawer's .drawer-footer, '' for none
  * @return string HTML
  */
-function ws_wtable_screen_drawer($id, $icon, $tone, $title, $body)
+function ws_wtable_screen_drawer($id, $icon, $tone, $title, $body, $foot = '')
 {
     return '
     <dialog class="drawer drawer-end ws-wt-drawer" id="' . h($id) . '" aria-labelledby="' . h($id) . '-title">
@@ -429,7 +430,7 @@ function ws_wtable_screen_drawer($id, $icon, $tone, $title, $body)
             <h5 class="drawer-title flex-grow-1 mb-0" id="' . h($id) . '-title">' . h($title) . '</h5>
             <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
         </div>
-        <div class="drawer-body">' . $body . '</div>
+        <div class="drawer-body">' . $body . '</div>' . $foot . '
     </dialog>';
 }
 

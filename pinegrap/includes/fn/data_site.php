@@ -1084,3 +1084,630 @@ function pg_data_site_forget_table($table_id)
         db("DELETE FROM ws_wtable_site_people WHERE table_id = '" . (int) $table_id . "'");
     }
 }
+
+/* ---------------------------------------------------------------------------
+   The Share window's Site access tab (workspace_wtables.php) and its save
+   --------------------------------------------------------------------------- */
+
+/**
+ * The words of the four levels as the Site access tab offers them.
+ *
+ * @return array level => label
+ */
+function pg_data_site_level_labels()
+{
+    return array(
+        PG_DATA_SITE_NOBODY   => lang('Nobody'),
+        PG_DATA_SITE_NAMED    => lang('Named people'),
+        PG_DATA_SITE_MEMBERS  => lang('Every signed-in member'),
+        PG_DATA_SITE_EVERYONE => lang('Everyone'),
+    );
+}
+
+/**
+ * The words of the four actions as the Site access tab names its rows.
+ *
+ * @return array action => label
+ */
+function pg_data_site_action_labels()
+{
+    return array(
+        'view'   => lang('View'),
+        'add'    => lang('Add'),
+        'update' => lang('Update'),
+        'delete' => lang('Delete'),
+    );
+}
+
+/**
+ * The levels an action may be given: everyone only on view and add. Pure.
+ *
+ * @param string $action
+ * @return int[]
+ */
+function pg_data_site_action_levels($action)
+{
+    return in_array($action, array('view', 'add'), true)
+        ? array(PG_DATA_SITE_NOBODY, PG_DATA_SITE_NAMED, PG_DATA_SITE_MEMBERS, PG_DATA_SITE_EVERYONE)
+        : array(PG_DATA_SITE_NOBODY, PG_DATA_SITE_NAMED, PG_DATA_SITE_MEMBERS);
+}
+
+/**
+ * The one line under an action's row that says what its level costs.
+ *
+ * @param string $action view, add, update or delete
+ * @param int    $level
+ * @return string
+ */
+function pg_data_site_price($action, $level)
+{
+    $level = (int) $level;
+
+    if ($level === PG_DATA_SITE_EVERYONE) {
+        return ($action === 'view')
+            ? lang('Anyone can read these columns, also without the page that shows them.')
+            : lang('Visitors who are not signed in add rows. A value cannot be proven true; only checks, limits and the row ceiling guard the table.');
+    }
+
+    if (in_array($action, array('update', 'delete'), true)) {
+        if ($level === PG_DATA_SITE_MEMBERS) {
+            return lang('Each member changes only the rows they added.');
+        }
+
+        if ($level === PG_DATA_SITE_NAMED) {
+            return lang('These people change every row.');
+        }
+    }
+
+    if ($level === PG_DATA_SITE_MEMBERS) {
+        return ($action === 'view') ? lang('Every signed-in member can read these columns.') : lang('Every signed-in member adds rows.');
+    }
+
+    if ($level === PG_DATA_SITE_NAMED) {
+        return ($action === 'view') ? lang('Only these people read these columns.') : lang('Only these people add rows.');
+    }
+
+    return lang('Closed to the site.');
+}
+
+/**
+ * A table's columns as the rules' check takes them: column id => kind.
+ * Pure.
+ *
+ * @param array $columns ws_wtable_columns()
+ * @return array id => kind
+ */
+function pg_data_site_column_kinds($columns)
+{
+    $kinds = array();
+
+    foreach ((array) $columns as $id => $column) {
+        $kinds[(int) $id] = (string) ($column['type'] ?? '');
+    }
+
+    return $kinds;
+}
+
+/**
+ * The Site access tab's posted fields as the levels, the named people and
+ * the rules a save stores. A value that is not a number where one is asked
+ * is kept as it was typed, so the checks refuse it and say so; a check of a
+ * column the site does not write is dropped, as it would guard nothing. The
+ * captcha and the events are not on the tab: they keep what is stored.
+ * Pure.
+ *
+ * @param array $post   the posted fields
+ * @param array $stored pg_data_site_rules_read() of the table
+ * @return array levels, people, rules
+ */
+function pg_data_site_form_read($post, $stored)
+{
+    $post = is_array($post) ? $post : array();
+    $field = function ($key) use ($post) {
+        return (isset($post[$key]) && is_array($post[$key])) ? $post[$key] : array();
+    };
+    $ids = function ($values) {
+        $list = array();
+
+        foreach ((array) $values as $value) {
+            if (is_scalar($value) && (pg_data_site_whole($value) > 0)) {
+                $list[] = pg_data_site_whole($value);
+            }
+        }
+
+        return array_values(array_unique($list));
+    };
+    // A number as typed: an int, a decimal, or the text itself to be refused.
+    $number = function ($text) {
+        $text = trim((string) $text);
+
+        if (preg_match('/^-?\d{1,15}$/', $text)) {
+            return (int) $text;
+        }
+
+        return is_numeric($text) ? (float) $text : $text;
+    };
+
+    $levels = array();
+    $people = array();
+    $posted_levels = $field('site_level');
+    $posted_people = $field('site_people');
+
+    foreach (array_keys(pg_data_site_actions()) as $action) {
+        $levels[$action] = (isset($posted_levels[$action]) && is_scalar($posted_levels[$action])) ? pg_data_site_whole($posted_levels[$action]) : -1;
+
+        if ($levels[$action] === PG_DATA_SITE_NAMED) {
+            $people[$action] = isset($posted_people[$action]) && is_array($posted_people[$action]) ? $posted_people[$action] : array();
+
+            // More than an action holds is passed on whole, for the check
+            // to refuse; a smaller list is cleaned.
+            if (count($people[$action]) <= PG_DATA_SITE_PEOPLE_MAX) {
+                $people[$action] = $ids($people[$action]);
+            }
+        }
+    }
+
+    $rules = array(
+        'columns' => $ids($field('site_columns')),
+        'write'   => $ids($field('site_write')),
+        'fixed'   => array(),
+        'checks'  => array(),
+        'limits'  => array(),
+        'captcha' => !empty($stored['captcha']),
+        'events'  => array_values((array) ($stored['events'] ?? array())),
+    );
+
+    $fixed_values = $field('site_fixed_value');
+
+    foreach ($field('site_fixed') as $id => $mode) {
+        $id = pg_data_site_whole($id);
+
+        if (($id <= 0) || !is_string($mode)) {
+            continue;
+        }
+
+        if (in_array($mode, array('now', 'elapsed'), true)) {
+            $rules['fixed'][$id] = $mode;
+        } elseif ($mode === 'value') {
+            $value = $fixed_values[$id] ?? '';
+            $rules['fixed'][$id] = is_scalar($value) ? trim((string) $value) : '';
+        }
+    }
+
+    foreach ($field('site_check') as $id => $checks) {
+        $id = pg_data_site_whole($id);
+
+        if (($id <= 0) || !is_array($checks) || !in_array($id, $rules['write'], true)) {
+            continue;
+        }
+
+        $kept = array();
+
+        foreach (array('min', 'max') as $key) {
+            if (isset($checks[$key]) && is_scalar($checks[$key]) && (trim((string) $checks[$key]) !== '')) {
+                $kept[$key] = $number($checks[$key]);
+            }
+        }
+
+        if (isset($checks['max_length']) && is_scalar($checks['max_length']) && (trim((string) $checks['max_length']) !== '')) {
+            $length = trim((string) $checks['max_length']);
+            $kept['max_length'] = preg_match('/^\d{1,9}$/', $length) ? (int) $length : $length;
+        }
+
+        if (isset($checks['pattern']) && is_string($checks['pattern']) && (trim($checks['pattern']) !== '')) {
+            $kept['pattern'] = trim($checks['pattern']);
+        }
+
+        if (isset($checks['one_of']) && is_string($checks['one_of'])) {
+            $choices = array_values(array_filter(array_map('trim', preg_split('/\R/u', $checks['one_of'])), 'strlen'));
+
+            if ($choices) {
+                $kept['one_of'] = $choices;
+            }
+        }
+
+        if ($kept) {
+            $rules['checks'][$id] = $kept;
+        }
+    }
+
+    foreach ($field('site_limit') as $key => $value) {
+        if (is_scalar($value) && (trim((string) $value) !== '')) {
+            $value = trim((string) $value);
+            $rules['limits'][(string) $key] = preg_match('/^\d{1,9}$/', $value) ? (int) $value : $value;
+        }
+    }
+
+    return array('levels' => $levels, 'people' => $people, 'rules' => $rules);
+}
+
+/**
+ * The sentence a refused save shows for the first thing wrong. Pure.
+ *
+ * @param string[] $problems pg_data_site_levels_check(), _people_check()
+ *                           as 'people:<action>', _rules_check()
+ * @return string
+ */
+function pg_data_site_problem_text($problems)
+{
+    $first = (string) (reset($problems) ?: '');
+    $key = strtok($first, ':');
+
+    if (isset(pg_data_site_actions()[$first])) {
+        return lang('Choose who may do each thing again: Everyone is only for View and Add.');
+    }
+
+    switch ($key) {
+        case 'people':
+            return lang(array('string' => 'Name at most {var:1} people for each action.', 'vars' => PG_DATA_SITE_PEOPLE_MAX));
+        case 'columns':
+        case 'write':
+            return lang('Only text, number, money, date, status, checkbox and list columns open to the site; a formula is only read.');
+        case 'fixed':
+            return lang('A fixed value does not fit its column, or the site also writes that column.');
+        case 'checks':
+            return lang('A check does not fit: the lowest above the highest, a length that is not a whole number, or a pattern that does not work.');
+        case 'limits':
+            return lang(array('string' => 'Limits are whole numbers from 0, the rows at most {var:1}.', 'vars' => PG_DATA_SITE_ROWS_MAX));
+    }
+
+    return lang('The site access could not be saved.');
+}
+
+/**
+ * The rules as they are stored: null while nothing is open, so a table
+ * closed again reads as one never opened. Pure.
+ *
+ * @param array $rules
+ * @return string|null
+ */
+function pg_data_site_rules_text($rules)
+{
+    if ($rules == pg_data_site_rules_read(null)) {
+        return null;
+    }
+
+    return json_encode($rules, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+/**
+ * May the person store a table's site access, and is it right? Only who
+ * manages the table, against the table's revision as the page read it.
+ *
+ * @param array      $viewer
+ * @param array|null $table ws_wtable() row
+ * @param array      $input revision, levels, people, rules
+ *                          (pg_data_site_form_read())
+ * @return array ok, error, field, status, message
+ */
+function ws_wtable_site_save_check($viewer, $table, $input)
+{
+    if (!pg_data_site_ready()) {
+        return ws_wtable_refusal('not_ready', '', 503);
+    }
+
+    $access = ws_wtable_access($viewer, $table);
+
+    if ($access === '') {
+        return ws_wtable_refusal('not_found', '', 404);
+    }
+
+    if (!ws_wtable_may($access, 'manage')) {
+        return ws_wtable_refusal('forbidden', '', 403);
+    }
+
+    if (!isset($input['revision']) || ((string) $input['revision'] !== (string) $table['revision'])) {
+        return ws_wtable_refusal('revision_missing', '', 409);
+    }
+
+    $problems = array_merge(
+        pg_data_site_levels_check($input['levels'] ?? null),
+        array_map(function ($action) {
+            return 'people:' . $action;
+        }, pg_data_site_people_check($input['people'] ?? array())),
+        pg_data_site_rules_check($input['rules'] ?? null, pg_data_site_column_kinds(ws_wtable_columns((int) $table['id'])))
+    );
+
+    if ($problems) {
+        return ws_wtable_refusal('site_invalid', (string) $problems[0]) + array('message' => pg_data_site_problem_text($problems));
+    }
+
+    return array('ok' => true, 'error' => '', 'field' => '', 'status' => 200);
+}
+
+/**
+ * Store a table's site access: the four levels, the rules and the named
+ * people of each action at Named people. A named id with no account left is
+ * dropped. The table's revision is not moved: the rows and the columns stay
+ * as they are.
+ *
+ * @param array      $viewer
+ * @param array|null $table
+ * @param array      $input pg_data_site_form_read() with revision
+ * @return array ok, error, field, status, message
+ */
+function ws_wtable_site_save($viewer, $table, $input)
+{
+    $check = ws_wtable_site_save_check($viewer, $table, $input);
+
+    if (!$check['ok']) {
+        return $check;
+    }
+
+    $table_id = (int) $table['id'];
+    $sets = array();
+
+    foreach (array_keys(pg_data_site_actions()) as $action) {
+        $sets[] = 'site_' . $action . " = '" . (int) $input['levels'][$action] . "'";
+    }
+
+    $text = pg_data_site_rules_text($input['rules']);
+    $sets[] = 'site_rules = ' . (($text === null) ? 'NULL' : "'" . e($text) . "'");
+
+    db("UPDATE ws_wtables SET " . implode(', ', $sets) . " WHERE id = '" . $table_id . "'");
+    db("DELETE FROM ws_wtable_site_people WHERE table_id = '" . $table_id . "'");
+
+    $values = array();
+
+    foreach ((array) ($input['people'] ?? array()) as $action => $ids) {
+        if (((int) $input['levels'][$action] !== PG_DATA_SITE_NAMED) || empty($ids)) {
+            continue;
+        }
+
+        $known = (array) db_values("SELECT user_id FROM user WHERE user_id IN ('" . implode("', '", array_map('intval', $ids)) . "')");
+
+        foreach ($known as $user_id) {
+            $values[] = "('" . $table_id . "', '" . (int) pg_data_site_actions()[$action] . "', '" . (int) $user_id . "')";
+        }
+    }
+
+    if ($values) {
+        db("INSERT IGNORE INTO ws_wtable_site_people (table_id, action, user_id) VALUES " . implode(', ', $values));
+    }
+
+    log_activity(lang(array('string' => 'site access of workspace table ({var:1}) was changed', 'vars' => (string) $table['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
+
+    return $check;
+}
+
+/**
+ * The people named on a table, by action, each with the text a picker
+ * shows (pg_user_picker_text()); an id with no account left is dropped.
+ *
+ * @param int $table_id
+ * @return array action => array(user id => text)
+ */
+function pg_data_site_people_named($table_id)
+{
+    $named = array_fill_keys(array_keys(pg_data_site_actions()), array());
+    $names = array_flip(pg_data_site_actions());
+
+    if (!pg_data_site_ready() || ((int) $table_id <= 0)) {
+        return $named;
+    }
+
+    $rows = (array) db_items("SELECT p.action, p.user_id, u.user_username, c.first_name, c.last_name
+        FROM ws_wtable_site_people AS p
+        JOIN user AS u ON u.user_id = p.user_id
+        LEFT JOIN contacts AS c ON c.id = u.user_contact
+        WHERE p.table_id = '" . (int) $table_id . "'
+        ORDER BY u.user_username");
+
+    foreach ($rows as $row) {
+        if (isset($names[(int) $row['action']])) {
+            $named[$names[(int) $row['action']]][(int) $row['user_id']] = function_exists('pg_user_picker_text')
+                ? pg_user_picker_text($row['first_name'], $row['last_name'], $row['user_username'])
+                : (string) $row['user_username'];
+        }
+    }
+
+    return $named;
+}
+
+/**
+ * The Site access tab of a table's Share window, for whoever manages it:
+ * the closed line, the four actions with their level, price and named
+ * people, the columns the site sees and writes, then Fixed values, Checks
+ * and Limits folded. The form is posted by the Save of the window's foot
+ * (its form attribute names this form).
+ *
+ * @param array  $table      ws_wtable() row with site_* and revision
+ * @param array  $columns    ws_wtable_columns()
+ * @param array  $named      pg_data_site_people_named()
+ * @param string $action_url the screen's address the form posts to
+ * @param string $search_url user_search_action.php, '' when the person
+ *                           may not search the site's users
+ * @return string HTML
+ */
+function pg_data_site_access_pane($table, $columns, $named, $action_url, $search_url)
+{
+    $rules = pg_data_site_rules_read($table['site_rules'] ?? null);
+    $levels = pg_data_site_level_labels();
+    $open_read = pg_data_site_open_kinds(false);
+    $open_write = pg_data_site_open_kinds(true);
+    $types = function_exists('ws_wtable_column_types') ? ws_wtable_column_types() : array();
+    $kind_label = function ($column) use ($types) {
+        return (string) ($types[(string) $column['type']] ?? $column['type']);
+    };
+
+    $rows = '';
+
+    foreach (pg_data_site_action_labels() as $action => $label) {
+        $level = pg_data_site_level($table, $action);
+        $field_id = 'ws_wt_site_' . $action;
+        $options = '';
+
+        foreach (pg_data_site_action_levels($action) as $value) {
+            $options .= '<option value="' . $value . '"' . (($value === $level) ? ' selected' : '') . ' data-ws-site-price="' . h(pg_data_site_price($action, $value)) . '">' . h($levels[$value]) . '</option>';
+        }
+
+        $chosen = '';
+
+        foreach ((array) ($named[$action] ?? array()) as $user_id => $text) {
+            $chosen .= '<option value="' . (int) $user_id . '" selected>' . h($text) . '</option>';
+        }
+
+        $picker = '<select class="pg-input pg-input-sm" name="site_people[' . $action . '][]" id="' . $field_id . '_people" multiple data-pg-combobox'
+            . ' data-placeholder="' . h(lang('Choose people…')) . '" aria-label="' . h(lang(array('string' => 'People who may: {var:1}', 'vars' => $label))) . '"'
+            . (($search_url !== '') ? ' data-pg-source="' . h($search_url) . '" data-pg-min-length="2"' : '') . '>' . $chosen . '</select>'
+            . (($search_url === '') ? '<div class="pg-field-help">' . h(lang('Only someone who may see the site\'s users can name more people.')) . '</div>' : '');
+
+        $rows .= '
+                <div class="pg-card-inner-row flex-wrap" data-ws-site-action="' . $action . '">
+                    <label class="pg-list-row-title flex-grow-1 min-w-0" for="' . $field_id . '">' . h($label) . '</label>
+                    <select class="pg-input pg-input-sm w-auto" name="site_level[' . $action . ']" id="' . $field_id . '" data-ws-site-level>' . $options . '</select>
+                    <div class="pg-text-meta w-100" data-ws-site-price-line>' . h(pg_data_site_price($action, $level)) . '</div>
+                    <div class="w-100" data-ws-site-people' . (($level === PG_DATA_SITE_NAMED) ? '' : ' hidden') . '>' . $picker . '</div>
+                </div>';
+    }
+
+    $list = function ($name, $open, $chosen) use ($columns, $kind_label) {
+        $items = '';
+
+        foreach ($columns as $id => $column) {
+            if (!in_array((string) $column['type'], $open, true)) {
+                continue;
+            }
+
+            $field_id = 'ws_wt_site_' . $name . '_' . (int) $id;
+            $items .= '<div class="pg-card-inner-row">'
+                . '<input type="checkbox" class="pg-checkbox" name="site_' . $name . '[]" value="' . (int) $id . '" id="' . $field_id . '"' . (in_array((int) $id, $chosen, true) ? ' checked' : '') . '>'
+                . '<label class="pg-text-2 flex-grow-1 min-w-0 text-truncate" for="' . $field_id . '">' . h($column['name']) . '</label>'
+                . '<span class="pg-text-meta">' . h($kind_label($column)) . '</span></div>';
+        }
+
+        return ($items !== '') ? '<div class="pg-card-inner mb-5">' . $items . '</div>'
+            : '<p class="pg-text-meta mb-5">' . h(lang('No column of a kind that opens to the site.')) . '</p>';
+    };
+
+    // Fixed values: a column the site does not write may be set by the
+    // server, to a value, the moment of the add or the seconds since the
+    // page opened.
+    $fixed = '';
+    $checks = '';
+
+    foreach ($columns as $id => $column) {
+        $type = (string) $column['type'];
+
+        if (!in_array($type, $open_write, true)) {
+            continue;
+        }
+
+        $id = (int) $id;
+        $stored = array_key_exists($id, $rules['fixed']) ? $rules['fixed'][$id] : null;
+        $mode = ($stored === null) ? '' : (in_array($stored, array('now', 'elapsed'), true) ? $stored : 'value');
+        $modes = array('' => lang('Not fixed'), 'value' => lang('This value'));
+
+        if ($type === 'date') {
+            $modes['now'] = lang('The moment it is added');
+        } elseif ($type === 'number') {
+            $modes['elapsed'] = lang('Seconds since the page opened');
+        }
+
+        $mode_options = '';
+
+        foreach ($modes as $value => $label) {
+            $mode_options .= '<option value="' . h($value) . '"' . (($value === $mode) ? ' selected' : '') . '>' . h($label) . '</option>';
+        }
+
+        $fixed .= '<div class="mb-3" data-ws-site-fixed>
+                        <label class="pg-field-label" for="ws_wt_site_fixed_' . $id . '">' . h($column['name']) . '</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            <select class="pg-input pg-input-sm w-auto" name="site_fixed[' . $id . ']" id="ws_wt_site_fixed_' . $id . '">' . $mode_options . '</select>
+                            <input type="text" class="pg-input pg-input-sm flex-grow-1" name="site_fixed_value[' . $id . ']" value="' . h(($mode === 'value') ? (string) $stored : '') . '" maxlength="500" aria-label="' . h(lang(array('string' => 'Value of {var:1}', 'vars' => $column['name']))) . '"' . (($mode === 'value') ? '' : ' hidden') . '>
+                        </div>
+                    </div>';
+
+        if (!in_array($type, array('text', 'number'), true)) {
+            continue;
+        }
+
+        $check = (array) ($rules['checks'][$id] ?? array());
+        $input = function ($key, $label, $kind = 'text', $width = 'col-12 sm:col-6') use ($id, $check) {
+            $value = $check[$key] ?? '';
+            $value = is_array($value) ? implode("\n", $value) : (string) $value;
+            $field_id = 'ws_wt_site_check_' . $id . '_' . $key;
+            $name = 'site_check[' . $id . '][' . $key . ']';
+
+            return '<div class="' . $width . '"><label class="pg-field-label" for="' . $field_id . '">' . h($label) . '</label>'
+                . (($kind === 'lines')
+                    ? '<textarea class="pg-input pg-input-sm" name="' . $name . '" id="' . $field_id . '" rows="3">' . h($value) . '</textarea>'
+                    : '<input type="' . $kind . '" class="pg-input pg-input-sm" name="' . $name . '" id="' . $field_id . '" value="' . h($value) . '"' . (($kind === 'number') ? ' min="0" step="1"' : '') . '>')
+                . '</div>';
+        };
+
+        $checks .= '<div class="mb-5" data-ws-site-check="' . $id . '"><div class="pg-text-meta mb-2">' . h($column['name']) . '</div><div class="row g-3">'
+            . (($type === 'number')
+                ? $input('min', lang('Lowest'), 'text') . $input('max', lang('Highest'), 'text')
+                : $input('max_length', lang('Longest, in characters'), 'number') . $input('pattern', lang('Pattern'))
+                    . $input('one_of', lang('One of, a value a line'), 'lines', 'col-12'))
+            . '</div></div>';
+    }
+
+    $limit_labels = array(
+        'rows_per_member' => lang('Rows a member may add'),
+        'adds_per_day'    => lang('Rows added a day'),
+        'rows'            => lang('Rows the table may hold'),
+    );
+    $limits = '<div class="row g-3">';
+
+    foreach ($limit_labels as $key => $label) {
+        $limits .= '<div class="col-12 sm:col-4"><label class="pg-field-label" for="ws_wt_site_limit_' . $key . '">' . h($label) . '</label>'
+            . '<input type="number" class="pg-input pg-input-sm" name="site_limit[' . $key . ']" id="ws_wt_site_limit_' . $key . '" min="0" step="1"' . (($key === 'rows') ? ' max="' . PG_DATA_SITE_ROWS_MAX . '"' : '')
+            . ' value="' . h(isset($rules['limits'][$key]) ? (string) $rules['limits'][$key] : '') . '"></div>';
+    }
+
+    $limits .= '</div><div class="pg-field-help">' . h(lang(array('string' => 'Empty or 0 is no limit of its own; a table holds at most {var:1} rows.', 'vars' => PG_DATA_SITE_ROWS_MAX))) . '</div>';
+
+    $folds = '';
+
+    if (function_exists('pg_settings_fold_row')) {
+        $folds = '<div class="pg-card-inner mb-5">'
+            . pg_settings_fold_row(array(
+                'key'  => 'ws-wt-site-fixed',
+                'name' => lang('Fixed values'),
+                'icon' => 'bi-pin-angle',
+                'tone' => 'pg-tone-gray',
+                'line' => lang('Values the server sets on a row added from the site'),
+                'pill' => empty($rules['fixed']) ? null : array((string) count($rules['fixed']), 'pg-tone-blue'),
+                'html' => ($fixed !== '') ? $fixed : '<p class="pg-text-meta mb-0">' . h(lang('No column of a kind that opens to the site.')) . '</p>',
+            ), false)
+            . pg_settings_fold_row(array(
+                'key'  => 'ws-wt-site-checks',
+                'name' => lang('Checks on values'),
+                'icon' => 'bi-check2-square',
+                'tone' => 'pg-tone-gray',
+                'line' => lang('What a value written from the site must meet'),
+                'pill' => empty($rules['checks']) ? null : array((string) count($rules['checks']), 'pg-tone-blue'),
+                'html' => (($checks !== '') ? $checks : '<p class="pg-text-meta mb-0">' . h(lang('No text or number column.')) . '</p>')
+                    . '<div class="pg-field-help">' . h(lang('A check holds only on a column the site writes.')) . '</div>',
+            ), false)
+            . pg_settings_fold_row(array(
+                'key'  => 'ws-wt-site-limits',
+                'name' => lang('Limits'),
+                'icon' => 'bi-speedometer2',
+                'tone' => 'pg-tone-gray',
+                'line' => lang('How many rows the site may add'),
+                'pill' => empty(array_filter($rules['limits'])) ? null : array((string) count(array_filter($rules['limits'])), 'pg-tone-blue'),
+                'html' => $limits,
+            ), false)
+            . '</div>';
+    }
+
+    return '
+                    <form method="post" action="' . h($action_url) . '" id="ws_wt_site_form" class="disable_shortcut">
+                        ' . get_token_field() . '
+                        <input type="hidden" name="wt_action" value="site_save">
+                        <input type="hidden" name="wt_table" value="' . (int) $table['id'] . '">
+                        <input type="hidden" name="revision" value="' . (int) $table['revision'] . '">
+                        <p class="pg-text-2 mb-5"><i class="bi bi-lock me-1" aria-hidden="true"></i>' . h(lang('The table is closed to the site until a permission below is opened.')) . '</p>
+                        <div class="pg-card-inner mb-5">' . $rows . '
+                        </div>
+                        <div class="pg-text-meta mb-2">' . h(lang('Columns the site sees')) . '</div>
+                        ' . $list('columns', $open_read, $rules['columns']) . '
+                        <div class="pg-text-meta mb-2">' . h(lang('Columns the site writes')) . '</div>
+                        ' . $list('write', $open_write, $rules['write']) . '
+                        <p class="pg-text-meta mb-5">' . h(lang('A person, a row link, a record link, a lookup and a rollup column stay closed to the site.')) . '</p>
+                        ' . $folds . '
+                    </form>';
+}

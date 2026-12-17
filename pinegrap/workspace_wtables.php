@@ -35,6 +35,15 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen_grid.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_calendar.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_gallery.php');
+// The Share window's Site access tab folds its groups with Site Settings'
+// fold helper, whose file holds only functions behind this gate, and names
+// people through the users' picker.
+if (!defined('PG_SETTINGS_ENTRY')) {
+    define('PG_SETTINGS_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
 
 // Data opens with the Workspace off too, once its tables are there.
 $viewer = ws_screen_gate($user, false, false, false, true);
@@ -353,6 +362,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = ws_wtable_share_remove($viewer, $table, (int) ($_POST['wt_share'] ?? 0));
             $result['ok'] ? $liveform->add_notice(h(lang('The share was taken back.'))) : $refused($result);
             $back .= '#ws-wt-shares';
+            break;
+
+        case 'site_save':
+            // The Share window's Site access tab: who on the site may view,
+            // add, update and delete, and the rules of its columns.
+            $stored = pg_data_site_rules_read(($table && pg_data_site_ready()) ? ($table['site_rules'] ?? null) : null);
+            $result = ws_wtable_site_save($viewer, $table, array('revision' => $field('revision')) + pg_data_site_form_read($_POST, $stored));
+
+            if ($result['ok']) {
+                $liveform->add_notice(h(lang('The site access was saved.')));
+            } else {
+                $liveform->add_error(h(isset($result['message']) ? (string) $result['message'] : ws_wtable_screen_refusal_text($result)));
+            }
+
+            // A refusal is said in the tab too, where the window hides the
+            // head's state: the problem's key, read back into its sentence.
+            $back .= (($result['error'] ?? '') === 'site_invalid') ? '&site_problem=' . rawurlencode((string) $result['field']) : '';
+            $back .= '#ws-wt-site-access';
             break;
 
         case 'table_home':
@@ -1911,8 +1938,27 @@ if (!$table) {
                     </form>';
     }
 
-    $shares_card = ws_wtable_screen_drawer('ws-wt-shares', 'bi-share', 'violet', lang('Shared with'),
-        (($share_lines !== '') ? $share_lines : '<p class="small fg-secondary mb-0">' . h(($home !== null) ? lang('Nobody outside the channel reaches this table.') : lang('Nobody else reaches this table.')) . '</p>') . $share_form);
+    $team_body = (($share_lines !== '') ? $share_lines : '<p class="small fg-secondary mb-0">' . h(($home !== null) ? lang('Nobody outside the channel reaches this table.') : lang('Nobody else reaches this table.')) . '</p>') . $share_form;
+
+    if ($can_manage && pg_data_site_ready()) {
+        // Two tabs for whoever manages the table: Team, the shares as
+        // before, and Site access, saved by the foot's Save.
+        $tab = function ($key, $label, $selected) {
+            return '<button type="button" class="pg-seg-item' . ($selected ? ' active' : '') . '" role="tab" id="ws-wt-share-tab-' . $key . '" aria-controls="ws-wt-share-pane-' . $key . '"'
+                . ' aria-selected="' . ($selected ? 'true' : 'false') . '"' . ($selected ? '' : ' tabindex="-1"') . ' data-ws-share-tab="' . $key . '">' . h($label) . '</button>';
+        };
+        $site_search = pg_user_picker_may_search(USER_ROLE) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/user_search_action.php' : '';
+
+        $shares_card = ws_wtable_screen_drawer('ws-wt-shares', 'bi-share', 'violet', lang('Share'),
+            '<div class="pg-seg pg-list-seg flex-shrink-0 mb-5" role="tablist" aria-label="' . h(lang('Share')) . '">' . $tab('team', lang('Team'), true) . $tab('site', lang('Site access'), false) . '</div>'
+            . '<div role="tabpanel" id="ws-wt-share-pane-team" aria-labelledby="ws-wt-share-tab-team">' . $team_body . '</div>'
+            . '<div role="tabpanel" id="ws-wt-share-pane-site" aria-labelledby="ws-wt-share-tab-site" hidden><div id="ws-wt-site-access">'
+            . (is_string($_GET['site_problem'] ?? null) ? '<div class="alert theme-danger small py-3 mb-5" role="alert">' . h(pg_data_site_problem_text(array((string) $_GET['site_problem']))) . '</div>' : '')
+            . pg_data_site_access_pane($table, $columns, pg_data_site_people_named($id), $self_url, $site_search) . '</div></div>',
+            '<div class="drawer-footer justify-content-end" data-ws-share-foot hidden><button type="submit" form="ws_wt_site_form" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button></div>');
+    } else {
+        $shares_card = ws_wtable_screen_drawer('ws-wt-shares', 'bi-share', 'violet', lang('Shared with'), $team_body);
+    }
 
     // The table's deleted rows: restored at the end of the table, or deleted
     // for good, until the bin lets them go.
@@ -2522,16 +2568,67 @@ $shell . '
         });
     });
 
+    // The tabs of the Share window: Team and Site access; the Save of the foot
+    // belongs to Site access alone.
+    function shareTab(key) {
+        document.querySelectorAll("[data-ws-share-tab]").forEach(function (tab) {
+            var on = (tab.dataset.wsShareTab === key);
+            tab.classList.toggle("active", on);
+            tab.setAttribute("aria-selected", on ? "true" : "false");
+            tab.tabIndex = on ? 0 : -1;
+            document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
+        });
+        var foot = document.querySelector("[data-ws-share-foot]");
+        if (foot) { foot.hidden = (key !== "site"); }
+    }
+    document.addEventListener("click", function (e) {
+        var tab = e.target.closest("[data-ws-share-tab]");
+        if (tab) { shareTab(tab.dataset.wsShareTab); }
+    });
+    document.addEventListener("keydown", function (e) {
+        var tab = e.target.closest ? e.target.closest("[data-ws-share-tab]") : null;
+        if (!tab || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) { return; }
+        var other = tab.parentNode.querySelector("[data-ws-share-tab]:not([aria-selected=true])");
+        if (other) { e.preventDefault(); shareTab(other.dataset.wsShareTab); other.focus(); }
+    });
+
+    // A level chosen says its price under the row; Named people shows the
+    // picker. A fixed value is typed only when "This value" is chosen.
+    document.addEventListener("change", function (e) {
+        var level = e.target.closest("[data-ws-site-level]");
+        if (level) {
+            var row = level.closest("[data-ws-site-action]");
+            var chosen = level.options[level.selectedIndex];
+            row.querySelector("[data-ws-site-price-line]").textContent = chosen ? chosen.dataset.wsSitePrice : "";
+            row.querySelector("[data-ws-site-people]").hidden = (level.value !== "1");
+        }
+        var mode = e.target.closest("[data-ws-site-fixed] select");
+        if (mode) {
+            var value = mode.closest("[data-ws-site-fixed]").querySelector("input");
+            value.hidden = (mode.value !== "value");
+            if (!value.hidden) { value.focus(); }
+        }
+    });
+
     // An address whose hash names a drawer, or something inside one (a
     // column with a refused type change), opens it: a save posted from a
-    // drawer comes back to it.
+    // drawer comes back to it, on its tab.
     function openFromHash() {
         var id = window.location.hash.slice(1);
         var target = id ? document.getElementById(id) : null;
         var drawer = target ? target.closest("dialog.drawer") : null;
         if (!drawer || !window.pgUI) { return; }
+        var pane = target.closest("[role=tabpanel][id^=ws-wt-share-pane-]");
+        if (pane) { shareTab(pane.id.replace("ws-wt-share-pane-", "")); }
+        // A whole tab opens at its top, under the tabs, where the jump to
+        // the hash would have scrolled past them.
+        var whole = pane && (target === pane || target.parentNode === pane);
+        if (whole) { target = drawer; }
         window.pgUI.ready(function () {
             window.pgUI.drawer.show(drawer).then(function () {
+                if (whole) {
+                    window.setTimeout(function () { drawer.querySelector(".drawer-body").scrollTop = 0; }, 50);
+                }
                 if (target !== drawer) { target.scrollIntoView({ block: "nearest" }); }
             });
         });
