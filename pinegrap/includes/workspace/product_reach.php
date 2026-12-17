@@ -226,6 +226,21 @@ function ws_pr_address_value($value, $limit)
 }
 
 /**
+ * The query that finds a catalog name another product or a product group
+ * already holds, as prepare_catalog_item_address_name() looks for one.
+ * Pure but for the escaping.
+ *
+ * @param string $name       the cleaned catalog name
+ * @param int    $product_id the product it would be given to
+ * @return string
+ */
+function ws_pr_address_taken_sql($name, $product_id)
+{
+    return "SELECT 1 FROM products WHERE address_name = '" . e((string) $name) . "' AND id != '" . (int) $product_id . "'
+        UNION ALL SELECT 1 FROM product_groups WHERE address_name = '" . e((string) $name) . "' LIMIT 1";
+}
+
+/**
  * A value of one of these fields in the shape it keeps, or null.
  *
  * @param array $field
@@ -361,6 +376,14 @@ function ws_pr_check($viewer, $action, $record, $values)
                 return pg_variant_set_fit_sentence($fit);
             }
         }
+    }
+
+    // A name another product or a group holds would be written as
+    // "name[1]" (prepare_catalog_item_address_name()), which the card did
+    // not show and an Undo would read as a later change.
+    if (array_key_exists('address', $values) && ((string) $values['address'] !== (string) ($record['address_name'] ?? ''))
+        && db_value(ws_pr_address_taken_sql((string) $values['address'], (int) $record['id']))) {
+        return lang(array('string' => 'The catalog name {var:1} is already used by another product or product group.', 'vars' => (string) $values['address']));
     }
 
     if (array_key_exists('market_prices', $values)) {
