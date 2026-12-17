@@ -413,6 +413,30 @@ function ws_channel_join_line($user_id)
 }
 
 /**
+ * The line of people brought into a channel by somebody; a discussion says
+ * it in its own words, as its leaving line does. Pure.
+ *
+ * @param array $channel  the channel
+ * @param int   $actor_id who brought them in
+ * @param int[] $user_ids who came in
+ * @return string the line, '' for nobody
+ */
+function ws_channel_added_line($channel, $actor_id, $user_ids)
+{
+    $people = ws_channel_people_mentions($user_ids);
+
+    if ($people === '') {
+        return '';
+    }
+
+    $vars = array('<@user:' . (int) $actor_id . '>', $people);
+
+    return ((string) ($channel['kind'] ?? '') === 'thread')
+        ? lang(array('string' => '{var:1} brought {var:2} into the discussion', 'vars' => $vars))
+        : lang(array('string' => '{var:1} added {var:2}', 'vars' => $vars));
+}
+
+/**
  * The line a person going out of a channel writes in it: left on their own,
  * or removed by somebody who manages it. A concluded discussion is kept as
  * it was (threads.php), and an archived channel says only that it was
@@ -665,10 +689,7 @@ function ws_channel_add_members($viewer, $channel, $user_ids, $announce = true)
     }
 
     if ($announce && !empty($added)) {
-        ws_message_system($channel['id'], lang(array(
-            'string' => '{var:1} added {var:2}',
-            'vars'   => array('<@user:' . (int) $viewer['id'] . '>', ws_channel_people_mentions($added)),
-        )));
+        ws_message_system($channel['id'], ws_channel_added_line($channel, (int) $viewer['id'], $added));
 
         // The scheduled actions that greet newcomers (scheduled.php). Not for
         // the people a channel is made with.

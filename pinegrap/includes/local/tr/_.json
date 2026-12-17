@@ -1021,6 +1021,7 @@
     "{var:1} broken": "{var:1} kırık",
     "{var:1} broken links": "{var:1} kırık bağlantı",
     "{var:1} brought this channel back": "{var:1} bu kanalı arşivden geri getirdi",
+    "{var:1} brought {var:2} into the discussion": "{var:1} tartışmaya ekledi: {var:2}",
     "{var:1} by folder": "{var:1} klasörden",
     "{var:1} by hand": "{var:1} elle",
     "{var:1} by month": "Aylara göre {var:1}",
