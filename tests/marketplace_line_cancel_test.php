@@ -374,3 +374,18 @@ function test_mp_line_cancel_a_warned_line_that_drops_later_loses_its_warning()
 	pg_assert_false(isset($later['lines'][1]['warned_as']));
 	pg_assert_same(array('dropped'), array_column(mp_line_cancel_notes($later['lines'], 'TRY'), 'kind'));
 }
+
+// The Site Log line of a cancel the order could not follow names the order,
+// as the line of a drop does: before, it named the product alone, and the
+// operator could not tell which order to settle on the marketplace.
+function test_mp_line_cancel_the_warning_log_line_names_the_order()
+{
+	$invoiced = mp_line_cancel_warn_log_text('TikTok Shop', 2, 'Mug', '20.00 TRY', '10042', 'invoiced');
+	$shipped = mp_line_cancel_warn_log_text('TikTok Shop', 1, 'Mug', '10.00 TRY', '10043', 'shipped');
+
+	pg_assert_true(strpos($invoiced, '10042') !== false, $invoiced);
+	pg_assert_true(strpos($invoiced, 'invoiced') !== false, $invoiced);
+	pg_assert_true(strpos($shipped, '10043') !== false, $shipped);
+	pg_assert_true(strpos($shipped, 'shipped') !== false, $shipped);
+	pg_assert_true(strpos($shipped, '1 × Mug (10.00 TRY)') !== false, $shipped);
+}

@@ -361,6 +361,29 @@ function mp_line_cancel_warn_lines($held, $drops, $block)
 }
 
 /**
+ * The Site Log line of a cancel the order could not follow: the marketplace,
+ * the units, the line, their amount, the order's number and why ($block
+ * 'invoiced' or 'shipped'). Pure but for lang().
+ *
+ * @param string $provider     the marketplace's name
+ * @param int    $units
+ * @param string $name         the line's name
+ * @param string $amount       mp_line_cancel_money() of the units
+ * @param string $order_number
+ * @param string $block
+ * @return string
+ */
+function mp_line_cancel_warn_log_text($provider, $units, $name, $amount, $order_number, $block)
+{
+    return lang(array(
+        'string' => ((string) $block === 'invoiced')
+            ? '{var:1} cancelled {var:2} × {var:3} ({var:4}) of order {var:5} after it was invoiced. The order was not changed.'
+            : '{var:1} cancelled {var:2} × {var:3} ({var:4}) of order {var:5} after it was shipped. The order was not changed.',
+        'vars'   => array((string) $provider, (int) $units, (string) $name, (string) $amount, (string) $order_number)
+    ));
+}
+
+/**
  * The guarded write of a map row's lines_json: only while it still holds
  * the text the pass compared with, so of two passes reading it at once only
  * one writes. It writes lines_json and the time, nothing else: never

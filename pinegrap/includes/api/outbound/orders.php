@@ -743,7 +743,8 @@ function mp_order_apply_line_cancels($account, $package, $map) {
 
 	if ($block !== '') {
 
-		mp_order_line_cancel_warn($map, $held_json, $provider, $held, $result['drops'], (string)$order['currency_code'], $block);
+		mp_order_line_cancel_warn($map, $held_json, $provider, $held, $result['drops'], (string)$order['currency_code'], $block,
+			(string)$order['order_number']);
 
 		return 'warned';
 
@@ -948,7 +949,7 @@ function mp_order_line_returned_restore($rows) {
 // Never in last_error: a note there takes the package out of auto-accept
 // and the shipment report, and a shipped order's number would then never
 // reach the marketplace.
-function mp_order_line_cancel_warn($map, $held_json, $provider, $held, $drops, $currency, $block) {
+function mp_order_line_cancel_warn($map, $held_json, $provider, $held, $drops, $currency, $block, $order_number = '') {
 
 	$warned = mp_line_cancel_warn_lines($held, $drops, $block);
 
@@ -968,13 +969,9 @@ function mp_order_line_cancel_warn($map, $held_json, $provider, $held, $drops, $
 
 	foreach ($warned['added'] as $drop) {
 
-		log_activity(lang(array(
-			'string' => ($block === 'invoiced')
-				? '{var:1} cancelled {var:2} × {var:3} ({var:4}) after the order was invoiced. The order was not changed.'
-				: '{var:1} cancelled {var:2} × {var:3} ({var:4}) after the order was shipped. The order was not changed.',
-			'vars'   => array($provider, (int)$drop['quantity'], (string)$drop['line']['name'],
-				mp_line_cancel_money(mp_line_cancel_amount($drop['line'], (int)$drop['quantity']), $currency))
-		)), 'system');
+		log_activity(mp_line_cancel_warn_log_text($provider, (int)$drop['quantity'], (string)$drop['line']['name'],
+			mp_line_cancel_money(mp_line_cancel_amount($drop['line'], (int)$drop['quantity']), $currency),
+			$order_number, $block), 'system');
 
 	}
 
