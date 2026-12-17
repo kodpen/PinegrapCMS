@@ -6970,6 +6970,10 @@ function pg_sitemap_catalog_item_path($item, $path, $catalog_page_name, $detail_
 // engine refuses a larger file as a whole.
 define('PG_SITEMAP_URL_LIMIT', 50000);
 
+// The most bytes one sitemap file may hold uncompressed (sitemaps.org,
+// 50 MB); a search engine refuses a larger file as a whole.
+define('PG_SITEMAP_BYTE_LIMIT', 52428800);
+
 /**
  * The first $limit <url> entries of the sitemap's entries, as
  * get_sitemap_info() writes them (each opens with "    <url>" on its own
