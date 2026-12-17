@@ -378,11 +378,18 @@ function pg_guarded_frame_shell_script($mode, $mail = array())
         . 'f.contentWindow.postMessage({pg:"guarded-frame",width:w,height:h},"*");return;}'
         . 'if(mode==="script"&&f.contentWindow&&e.source===f.contentWindow){out(n(d.height));}});'
         . (($mode === 'mail') ? pg_guarded_frame_mail_script($mail) : '')
-        . 'if(mode!=="script"){var measure=function(){var doc=null;try{doc=f.contentDocument;}catch(x){}'
-        . 'if(doc&&doc.documentElement){var e=doc.documentElement,v=f.contentWindow,bar=0;'
+        . 'if(mode!=="script"){var lv=-1,lm=-1,follow=0,measure=function(){var doc=null;try{doc=f.contentDocument;}catch(x){}'
+        . 'if(doc&&doc.documentElement){var e=doc.documentElement,v=f.contentWindow,bar=0,seen=v?v.innerHeight:0;'
         // A mail wider than the frame scrolls sideways; its bar is counted.
         . 'if(mode==="mail"&&v){bar=Math.max(0,v.innerHeight-e.clientHeight);}'
-        . 'out(n(Math.ceil(e.getBoundingClientRect().height)+bar));}return doc;};'
+        . 'var m=n(Math.ceil(e.getBoundingClientRect().height)+bar);'
+        // A document sized by its own window (100vh) is taller than the frame
+        // at any height the panel gives it, and grows with each one. Once it
+        // has grown at least as much as its frame twice in a row, the frame
+        // keeps its height and the document scrolls in it.
+        . 'if(lm>=0&&seen>lv){follow=(m>seen&&m-lm>=seen-lv)?follow+1:0;}lv=seen;lm=m;'
+        . 'if(follow>=2&&m>seen){e.style.overflowY="auto";return doc;}'
+        . 'out(m);}return doc;};'
         . 'f.addEventListener("load",function(){var doc=null;try{doc=f.contentDocument;}catch(x){}'
         . (($mode === 'mail') ? 'if(doc){dress(doc);}' : '') . 'doc=measure();'
         . 'if(doc&&doc.documentElement&&window.ResizeObserver){new ResizeObserver(measure).observe(doc.documentElement);}});}'
