@@ -237,6 +237,7 @@
 - claude-request-close-once.md: Claude's answer and fail routes and Pinegrap AI's in-site fail close the request before they write under it; a second call answers 409 closed (#14998)
 - contact-group-joined-event.md: Flow event contact_group.joined: one ws_events_in row per contact added to a group, from pg_announce_contact_group_members(); payload, group filter kept as status, outputs [decision: decisions-made-product-27.md]
 - data-list-hunt.md: The bug hunt of the Workspace Data list (includes/workspace/wtable_list.php, 2026-12-05): the one fault it fixed and what read clean
+- data-site-access-api.md: A Data table's site access in the external API and MCP (DT3): GET and POST /workspace/tables/{id}/site-access, WorkspaceTableSiteAccess, who may, why the save is no MCP tool
 - data-site-access-tab.md: The Share window's Site access tab of a Data table (DT2): who sees it, what it holds, the user picker's right, the site_save action and its checks
 - data-site-access.md: A Data table's site access (11.0.331): the five ws_wtables columns, ws_wtable_site_people, pg_data_site_may() and the row scope, the rules' check, what goes with an account or a table [decision: here]
 - data-site-rows.md: data_rows.php's read side (DT7): the endpoint's order of checks, the table token and its binding, start, list and mine, which columns a site page reads, the limits by address
