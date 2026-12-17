@@ -431,3 +431,60 @@ function test_designer_sketch_keyboard_wiring()
 	pg_assert_contains("_sdT('Add a box to the selected sketch page')", $help, 'B in the shortcuts help');
 	pg_assert_contains("_sdT('Size the selected sketch box by 8 / 32 units')", $help, 'Alt and the arrows in the shortcuts help');
 }
+
+// Another tab of the design changed the sketch: this tab takes the newer
+// one as a step of its undo history, so its next change does not write the
+// older sketch over it. Another key, the same sketch or a drag running here
+// leave it as it is.
+function test_designer_sketch_sync_from_another_tab()
+{
+	$parts = designer_sketch_test_js('function _sdSketchKept(')
+		. designer_sketch_test_js('function _sdSketchPage(')
+		. designer_sketch_test_js('function _sdSketchBox(')
+		. designer_sketch_test_js('function _sdSketchSync(');
+
+	pg_assert_contains("window.addEventListener('storage', _sdSketchSync)", designer_sketch_test_js('function _sdSketchData('), 'the sketch listens to the other tabs');
+
+	$result = designer_sketch_test_node($parts . <<<'JS'
+var _pages = [];
+function _pgTreeOf() { return null; }
+var mounted = 0;
+function _sdSketchMount() { mounted++; }
+function _sdSketchData() { return _sdProto.sk.data; }
+var G = window.PGGraphCanvas;
+var old = _sdSketchClean({ n: 3, pages: [{ id: 1, name: 'Home', boxes: [{ id: 2, x: 0, y: 0, w: 480, h: 96 }] }] });
+_sdProto.sk = { key: 'pg_proto_sketch_7', data: old, hist: G.historyOf('sketch', JSON.stringify(old)), sel: { frame: 'k:1', box: 2 }, drag: false };
+var newer = { n: 5, pages: [{ id: 1, name: 'Home', boxes: [{ id: 3, x: 0, y: 0, w: 480, h: 96, kind: 'header' }] }, { id: 4, name: 'About', boxes: [] }] };
+var out = {};
+out.other = _sdSketchSync({ key: 'pg_proto_sketch_8', newValue: JSON.stringify(newer) });
+_sdProto.sk.drag = true;
+out.drag = _sdSketchSync({ key: 'pg_proto_sketch_7', newValue: JSON.stringify(newer) });
+_sdProto.sk.drag = false;
+out.taken = _sdSketchSync({ key: 'pg_proto_sketch_7', newValue: JSON.stringify(newer) });
+out.pages = _sdProto.sk.data.pages.map(function (p) { return p.name + ':' + p.boxes.map(function (b) { return b.id; }).join(','); });
+out.n = _sdProto.sk.data.n;
+out.sel = _sdProto.sk.sel;
+out.same = _sdSketchSync({ key: 'pg_proto_sketch_7', newValue: JSON.stringify(newer) });
+out.mounted = mounted;
+var back = G.historyStep(_sdProto.sk.hist, true);
+out.undo = JSON.parse(back).pages.length;
+out.removed = _sdSketchSync({ key: 'pg_proto_sketch_7', newValue: null }) && _sdProto.sk.data.pages.length;
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_false($result['other'], 'another design\'s sketch is not taken');
+	pg_assert_false($result['drag'], 'a drag running keeps its own sketch');
+	pg_assert_true($result['taken'], 'the newer sketch is taken');
+	pg_assert_same(array('Home:3', 'About:'), $result['pages'], 'its pages and boxes');
+	pg_assert_same(5, $result['n'], 'its next id');
+	pg_assert_same(null, $result['sel'], 'a box no longer there is not selected');
+	pg_assert_false($result['same'], 'the same sketch again changes nothing');
+	pg_assert_same(1, $result['mounted'], 'the frames are drawn again once');
+	pg_assert_same(1, $result['undo'], 'Ctrl+Z goes back to this tab\'s sketch');
+	pg_assert_same(0, $result['removed'], 'a sketch emptied in the other tab is empty here');
+}

@@ -87901,8 +87901,31 @@ const StyleDesigner = (function () {
             sk.data = _sdSketchKept(_sdSketchClean(raw));
             sk.hist = window.PGGraphCanvas.historyOf('sketch', JSON.stringify(sk.data));
             sk.sel = null;
+            if (!sk.listening && window.addEventListener) {
+                sk.listening = true;
+                window.addEventListener('storage', _sdSketchSync);
+            }
         }
         return sk.data;
+    }
+
+    // Another tab of this design changed the sketch: this tab takes it as
+    // one step of its undo history, so its next change does not write its
+    // older sketch over the newer one. A drag running here keeps its own
+    // sketch: its release writes it, and the other tab takes that in turn.
+    function _sdSketchSync(event) {
+        var sk = _sdProto.sk;
+        if (!event || sk.key === null || event.key !== sk.key || sk.drag) return false;
+        var raw = null;
+        try { raw = JSON.parse(event.newValue || 'null'); } catch (e) { raw = null; }
+        var next = _sdSketchKept(_sdSketchClean(raw));
+        var text = JSON.stringify(next);
+        if (text === JSON.stringify(sk.data)) return false;
+        sk.data = next;
+        window.PGGraphCanvas.historyRecord(sk.hist, text, false, Date.now());
+        if (sk.sel && !_sdSketchBox(sk.sel.frame, sk.sel.box)) sk.sel = null;
+        _sdSketchMount(false);
+        return true;
     }
 
     // A page built from a sketch keeps it in its tree's root
