@@ -80,6 +80,84 @@ function pg_credit_expiration_date($expires_at)
 }
 
 /**
+ * The start of a last day and the start of the day after it, in the site's
+ * time zone (pure). null for anything but a real Y-m-d date. The end is
+ * held at the top of gift_cards.expires_at (INT UNSIGNED).
+ *
+ * @param string $date  Y-m-d
+ * @return array|null  array(start, end) unix times
+ */
+function pg_credit_last_day_span($date)
+{
+    $date = is_scalar($date) ? trim((string) $date) : '';
+    $day = DateTime::createFromFormat('!Y-m-d', $date);
+
+    if (!$day || ($day->format('Y-m-d') !== $date)) {
+        return null;
+    }
+
+    $start = (int) $day->getTimestamp();
+    $day->modify('+1 day');
+
+    return array($start, min(4294967295, (int) $day->getTimestamp()));
+}
+
+/**
+ * A store credit card's expires_at once staff gave it a new expiration date
+ * on the gift card screen or through the API (pure). A later last day moves
+ * the end to the start of the day after it and a cleared date makes the card
+ * never expire; otherwise expires_at stays. An earlier date needs no move:
+ * the readers stop a card at whichever comes first. Without the move, a card
+ * given more time still stopped at its old end and the expiry job wrote its
+ * balance to 0.
+ *
+ * @param int    $expires_at  the card's expires_at, 0 = never
+ * @param string $date        the new expiration_date, '0000-00-00' = none
+ * @return int
+ */
+function pg_credit_extended_expires_at($expires_at, $date)
+{
+    $expires_at = (int) $expires_at;
+
+    if ($expires_at <= 0) {
+        return $expires_at;
+    }
+
+    if (((string) $date === '') || ((string) $date === '0000-00-00')) {
+        return 0;
+    }
+
+    $span = pg_credit_last_day_span($date);
+
+    return (($span !== null) && ($expires_at <= $span[0])) ? $span[1] : $expires_at;
+}
+
+/**
+ * pg_credit_extended_expires_at() as a SET item of an UPDATE on gift_cards
+ * that writes expiration_date: only a card bound to a customer is touched,
+ * so a plain gift card keeps expires_at 0. Comes with its trailing comma and
+ * space; '' when the date is not a Y-m-d date or none (nothing to move). The
+ * caller asks pg_credit_ready() first. Pure.
+ *
+ * @param string $date  the expiration_date written, '0000-00-00' = none
+ * @return string
+ */
+function pg_credit_expires_at_sql($date)
+{
+    if ((string) $date === '0000-00-00') {
+        return 'expires_at = IF(user_id > 0, 0, expires_at), ';
+    }
+
+    $span = pg_credit_last_day_span($date);
+
+    if ($span === null) {
+        return '';
+    }
+
+    return 'expires_at = IF((user_id > 0) AND (expires_at > 0) AND (expires_at <= ' . (int) $span[0] . '), ' . (int) $span[1] . ', expires_at), ';
+}
+
+/**
  * Whether a card row can still pay: a balance above zero and not expired.
  *
  * @param array $card  a gift_cards row (balance, expires_at)

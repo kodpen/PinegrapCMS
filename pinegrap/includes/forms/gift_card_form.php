@@ -343,6 +343,7 @@ function pg_gift_card_form_write($id, array $save, $user_id)
         "UPDATE gift_cards
         SET
             " . ($write_balance ? "balance = ?," : '') . "
+            " . ((function_exists('pg_credit_ready') && pg_credit_ready()) ? pg_credit_expires_at_sql((string) $save['expiration_date']) : '') . "
             expiration_date = ?,
             notes = ?,
             last_modified_user_id = ?,

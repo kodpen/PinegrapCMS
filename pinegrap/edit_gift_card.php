@@ -439,9 +439,15 @@ if (!$_POST) {
             go($_SERVER['PHP_SELF'] . '?id=' . $liveform->get_field_value('id'));
         }
 
-        // A changed balance of store credit reaches the audit trail, as
+        // A changed balance of store credit, and an end the new expiration
+        // date moved (pg_gift_card_form_write()), reach the audit trail, as
         // every other change of a customer's credit does.
-        if (($balance_before !== $balance) && ((int) $gift_card['credit_user_id'] > 0)) {
+        $expires_after = ((int) $gift_card['credit_user_id'] > 0)
+            ? pg_credit_extended_expires_at((int) $gift_card['credit_expires_at'], pg_gift_card_form_expiration($expiration_date))
+            : 0;
+
+        if ((int) $gift_card['credit_user_id'] > 0
+            && (($balance_before !== $balance) || ($expires_after !== (int) $gift_card['credit_expires_at']))) {
             $credit_before = array(
                 'user_id' => (int) $gift_card['credit_user_id'],
                 'kind' => $gift_card['credit_kind'],
@@ -450,7 +456,7 @@ if (!$_POST) {
                 'reason' => $gift_card['credit_reason'],
                 'issued_by' => (int) $gift_card['credit_issued_by'],
                 'expires_at' => (int) $gift_card['credit_expires_at']);
-            $credit_after = array('balance' => $balance) + $credit_before;
+            $credit_after = array('balance' => $balance, 'expires_at' => $expires_after) + $credit_before;
 
             pg_audit('update', 'store_credit', (int) $gift_card['id'], pg_credit_audit_fields($credit_before), pg_credit_audit_fields($credit_after), pg_credit_audit_label($gift_card['code']));
         }
