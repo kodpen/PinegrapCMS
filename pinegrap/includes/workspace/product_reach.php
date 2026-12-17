@@ -157,7 +157,15 @@ function ws_pr_prices_value($value, $limit)
             return null;
         }
 
-        if (($price === null) || ($price === '') || ($price === 0) || ($price === '0')) {
+        if (($price === null) || ($price === '')) {
+            $prices[(int) $market] = null;
+            continue;
+        }
+
+        // Any zero (0.0, '0.00') takes the price off too, as the write
+        // does (pg_market_prices_changes()): kept as 0, the card would show
+        // a price of 0.00 that the write removes.
+        if (is_numeric($price) && ((float) $price == 0)) {
             $prices[(int) $market] = null;
             continue;
         }
