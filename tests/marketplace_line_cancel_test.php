@@ -431,7 +431,7 @@ function test_mp_line_cancel_a_drop_with_no_row_is_marked_apart()
 	$live = array(_mp_line_cancel_line('A', 1, 1000, 100), _mp_line_cancel_line('B', 1));
 	$result = mp_line_cancel_compare($held, $live, array(_mp_line_cancel_line('A', 2, 1000, 100)));
 
-	$record = mp_line_cancel_unmatched($result['lines'], 0, 2, 0);
+	$record = mp_line_cancel_unmatched($result['lines'], $result['drops'][0], 0);
 
 	pg_assert_same(1, $record[0]['quantity'], 'the units are out of the record');
 	pg_assert_same(2, $record[0]['unmatched']);
@@ -458,7 +458,7 @@ function test_mp_line_cancel_a_drop_with_no_row_is_marked_apart()
 	pg_assert_same(array('2 × Product A (' . mp_line_cancel_money(1800, 'TRY') . ')'), $notes[0]['lines']);
 
 	// Part of a drop found its row (1 of 2 units): the other unit is marked apart.
-	$part = mp_line_cancel_unmatched($result['lines'], 0, 2, 1);
+	$part = mp_line_cancel_unmatched($result['lines'], $result['drops'][0], 1);
 	pg_assert_same(1, $part[0]['dropped']);
 	pg_assert_same(100, $part[0]['dropped_discount']);
 	pg_assert_same(1, $part[0]['unmatched']);
@@ -466,7 +466,7 @@ function test_mp_line_cancel_a_drop_with_no_row_is_marked_apart()
 	pg_assert_same(array('unmatched', 'dropped'), array_column(mp_line_cancel_notes($part, 'TRY'), 'kind'));
 
 	// Every unit found its row: the record is as the compare wrote it.
-	pg_assert_same($result['lines'], mp_line_cancel_unmatched($result['lines'], 0, 2, 2));
+	pg_assert_same($result['lines'], mp_line_cancel_unmatched($result['lines'], $result['drops'][0], 2));
 }
 
 // A pass with one matched and one unmatched drop lowers the order's total by

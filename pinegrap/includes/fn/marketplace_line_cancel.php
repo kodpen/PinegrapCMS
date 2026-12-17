@@ -9,7 +9,9 @@
  * The map row's lines_json is the record. It holds the lines the order holds
  * (their quantity lowered as units drop) and, on a line that lost units,
  * 'dropped': the units cancelled after the import; on a line cancelled
- * after the order shipped or was invoiced, 'warned' and 'warned_as'. A pass compares the
+ * after the order shipped or was invoiced, 'warned' and 'warned_as'; on a
+ * line whose cancelled units found no order row, 'unmatched'. The import
+ * keeps each line's order row id ('order_item_id'). A pass compares the
  * package with that record, never with the order rows, so a second pass over
  * the same package (the webhook and the scheduled pull) finds nothing left
  * to drop and the stock comes back once.
@@ -216,6 +218,185 @@ function mp_line_cancel_pick_item($items, $rank, $quantity)
     }
 
     return min($rank, count($items) - 1);
+}
+
+/**
+ * The package's lines as the import keeps them in the record: each line
+ * with the id of the order row written for it ('order_item_id'), by its
+ * place in the list, so a drop later takes that row whatever the product
+ * mapping says then. A line with no id given stays as it is. Pure.
+ *
+ * @param array $lines   the package's lines, in the order the rows were written
+ * @param array $row_ids the order_items ids, one a line, in the same order
+ * @return array
+ */
+function mp_line_cancel_with_rows($lines, $row_ids)
+{
+    $lines = array_values(array_filter((array) $lines, 'is_array'));
+    $row_ids = array_values((array) $row_ids);
+
+    foreach ($lines as $index => $line) {
+        if (isset($row_ids[$index]) && ((int) $row_ids[$index] > 0)) {
+            $lines[$index]['order_item_id'] = (int) $row_ids[$index];
+        }
+    }
+
+    return $lines;
+}
+
+/**
+ * Which of the order's active rows (in id order) a held line's drop takes
+ * its units off. A line whose record names its row ('order_item_id') takes
+ * that row while the order still holds it, and none once it was removed:
+ * never another row, which belongs to another line. A line recorded before
+ * the ids were kept takes today's match: the rows of $product_id at the
+ * line's price, picked by mp_line_cancel_pick_item(). -1 when there is
+ * none. Pure.
+ *
+ * @param array $line       the held line before the drop
+ * @param array $rows       the order's active rows: id, product_id, price, quantity
+ * @param int   $product_id the product today's mapping matches the line to, 0 for none
+ * @param int   $rank       mp_line_cancel_rank()
+ * @return int  the index in $rows, or -1
+ */
+function mp_line_cancel_choose_row($line, $rows, $product_id, $rank)
+{
+    $line = is_array($line) ? $line : array();
+    $rows = array_values((array) $rows);
+    $named = isset($line['order_item_id']) ? (int) $line['order_item_id'] : 0;
+
+    if ($named > 0) {
+        foreach ($rows as $i => $row) {
+            if ((int) $row['id'] === $named) {
+                return $i;
+            }
+        }
+
+        return -1;
+    }
+
+    if ((int) $product_id <= 0) {
+        return -1;
+    }
+
+    $same = array();
+    $price = isset($line['price']) ? (int) $line['price'] : 0;
+
+    foreach ($rows as $i => $row) {
+        if (((int) $row['product_id'] === (int) $product_id) && ((int) $row['price'] === $price)) {
+            $same[] = $i;
+        }
+    }
+
+    $pick = mp_line_cancel_pick_item(array_map(function ($i) use ($rows) {
+        return $rows[$i];
+    }, $same), $rank, isset($line['quantity']) ? (int) $line['quantity'] : 0);
+
+    return ($pick < 0) ? -1 : $same[$pick];
+}
+
+/**
+ * Record the units of a drop that found no order row: of the units
+ * mp_line_cancel_compare() dropped ($drop), those beyond $taken (what the
+ * drop took off a row) move from 'dropped' to 'unmatched', with the
+ * discount share they carried ('unmatched_discount'). They stay out of the
+ * line's quantity, so the next pass does not try again and no marketplace
+ * call names them. Pure.
+ *
+ * @param array $lines the held lines after the compare
+ * @param array $drop  one of the compare's drops: index, quantity, line
+ * @param int   $taken the units the drop took off a row
+ * @return array
+ */
+function mp_line_cancel_unmatched($lines, $drop, $taken)
+{
+    $lines = array_values(array_filter((array) $lines, 'is_array'));
+    $index = (int) $drop['index'];
+    $quantity = max(0, (int) $drop['quantity']);
+    $taken = min($quantity, max(0, (int) $taken));
+    $units = $quantity - $taken;
+
+    if (($units <= 0) || !isset($lines[$index])) {
+        return $lines;
+    }
+
+    $line = $lines[$index];
+
+    // The share the compare moved for the whole drop less the share of the
+    // units a row gave up, from the line as it was held before the drop.
+    $share = mp_line_cancel_discount_share($drop['line'], $quantity) - mp_line_cancel_discount_share($drop['line'], $taken);
+
+    $dropped = (int) (isset($line['dropped']) ? $line['dropped'] : 0) - $units;
+
+    if ($dropped > 0) {
+        $line['dropped'] = $dropped;
+        $line['dropped_discount'] = mp_line_cancel_dropped_discount($line) - $share;
+    } else {
+        unset($line['dropped'], $line['dropped_discount']);
+    }
+
+    $line['unmatched'] = (int) (isset($line['unmatched']) ? $line['unmatched'] : 0) + $units;
+    $line['unmatched_discount'] = (int) (isset($line['unmatched_discount']) ? $line['unmatched_discount'] : 0) + $share;
+
+    $lines[$index] = $line;
+
+    return $lines;
+}
+
+/**
+ * The held lines whose cancelled units found no order row ('unmatched'
+ * above 0). Pure.
+ *
+ * @param array $held
+ * @return array
+ */
+function mp_line_cancel_unmatched_lines($held)
+{
+    $unmatched = array();
+
+    foreach ((array) $held as $line) {
+        if (is_array($line) && ((int) (isset($line['unmatched']) ? $line['unmatched'] : 0) > 0)) {
+            $unmatched[] = $line;
+        }
+    }
+
+    return $unmatched;
+}
+
+/**
+ * What a held line's unmatched units came to on the order, in minor units:
+ * the price less the discount they carried, plus the tax. Pure.
+ *
+ * @param array $line
+ * @return int
+ */
+function mp_line_cancel_unmatched_amount($line)
+{
+    $units = max(0, (int) (isset($line['unmatched']) ? $line['unmatched'] : 0));
+
+    return ((int) (isset($line['price']) ? $line['price'] : 0)) * $units
+        - (int) (isset($line['unmatched_discount']) ? $line['unmatched_discount'] : 0)
+        + ((int) (isset($line['tax']) ? $line['tax'] : 0)) * $units;
+}
+
+/**
+ * The Site Log line of a cancelled line no order row matched: the
+ * marketplace, the units, the line, their amount and the order's number.
+ * Pure but for lang().
+ *
+ * @param string $provider
+ * @param int    $units
+ * @param string $name
+ * @param string $amount       mp_line_cancel_money() of the units
+ * @param string $order_number
+ * @return string
+ */
+function mp_line_cancel_unmatched_log_text($provider, $units, $name, $amount, $order_number)
+{
+    return lang(array(
+        'string' => '{var:1} cancelled {var:2} × {var:3} ({var:4}) of order {var:5} after it was imported, but no row of the order matched it. The order was not changed: check its rows and total by hand.',
+        'vars'   => array((string) $provider, (int) $units, (string) $name, (string) $amount, (string) $order_number)
+    ));
 }
 
 /**
@@ -477,7 +658,8 @@ function mp_line_cancel_dropped_json($json)
  * The sentences shown of a package's lines cancelled on the marketplace
  * after the import, the same on the order screen and on the Imported orders
  * card of Marketplaces: the warned lines (still on the order, a warning)
- * first, then the dropped lines (taken off it, information). Each note has
+ * first, then the lines no order row matched (a warning: the order was not
+ * changed), then the dropped lines (taken off it, information). Each note has
  * its kind, tone, title, explanation and one sentence a line. Nothing when
  * no line was cancelled. Pure but for lang() and the number format.
  *
@@ -517,6 +699,26 @@ function mp_line_cancel_notes($lines, $currency)
         );
     }
 
+    $unmatched = array();
+    foreach (mp_line_cancel_unmatched_lines($lines) as $line) {
+        $unmatched[] = lang(array(
+            'string' => '{var:1} × {var:2} ({var:3})',
+            'vars'   => array((int) $line['unmatched'], (string) (isset($line['name']) ? $line['name'] : ''),
+                mp_line_cancel_money(mp_line_cancel_unmatched_amount($line), $currency))
+        ));
+    }
+
+    if ($unmatched) {
+        $notes[] = array(
+            'kind'  => 'unmatched',
+            'tone'  => 'warning',
+            'icon'  => 'bi-exclamation-triangle',
+            'title' => lang('Cancelled on the marketplace, no row of this order matched it'),
+            'text'  => lang('These lines were cancelled on the marketplace after the import, but no row of this order matched them, so nothing was taken off it. Check the order\'s rows and total by hand.'),
+            'lines' => $unmatched,
+        );
+    }
+
     $dropped = array();
     foreach (mp_line_cancel_dropped($lines) as $line) {
         $units = (int) $line['dropped'];
@@ -543,12 +745,13 @@ function mp_line_cancel_notes($lines, $currency)
 
 /**
  * What the order screen shows of an imported marketplace order: the map
- * row's note (a refusal, a notice), the lines dropped after the import and
- * the lines cancelled after it shipped or was invoiced, which stay. Nothing
+ * row's note (a refusal, a notice), the lines dropped after the import, the
+ * lines no order row matched and the lines cancelled after it shipped or
+ * was invoiced, which stay. Nothing
  * for an order no marketplace package wrote.
  *
  * @param int $order_id
- * @return array list of array(note, dropped, warned, lines)
+ * @return array list of array(note, dropped, warned, unmatched, lines)
  */
 function mp_line_cancel_order_notes($order_id)
 {
@@ -567,9 +770,10 @@ function mp_line_cancel_order_notes($order_id)
         $lines = is_array($lines) ? $lines : array();
         $dropped = mp_line_cancel_dropped($lines);
         $warned = mp_line_cancel_warned($lines);
+        $unmatched = mp_line_cancel_unmatched_lines($lines);
 
-        if (($note !== '') || $dropped || $warned) {
-            $notes[] = array('note' => $note, 'dropped' => $dropped, 'warned' => $warned, 'lines' => $lines);
+        if (($note !== '') || $dropped || $warned || $unmatched) {
+            $notes[] = array('note' => $note, 'dropped' => $dropped, 'warned' => $warned, 'unmatched' => $unmatched, 'lines' => $lines);
         }
     }
 
