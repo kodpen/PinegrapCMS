@@ -1132,8 +1132,10 @@ function erp_api_invoices_recurrence($params)
 
     $first = erp_api_day($params['first_date']);
 
-    if ($first <= (string) $invoice['issue_date']) {
-        api_fail_validation(lang('The next invoice has to be dated after this one.'), 'first_date');
+    // The same refusal as the start itself, so a dry run does not promise a
+    // first date in the past or one a stopped repeat already billed.
+    if (($refusal = erp_invoice_recurring_first_refusal($invoice, $first)) !== '') {
+        api_fail_validation($refusal, 'first_date');
     }
 
     $end = isset($params['end_date']) ? erp_api_day($params['end_date']) : '';

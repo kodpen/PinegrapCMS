@@ -186,12 +186,26 @@ function erp_invoice_recurrences($active_only = true)
  * next visit to the invoices list write every missed date at once, back-dated
  * and, in the "issue" mode, numbered.
  *
- * @param string $issue_date  Y-m-d
- * @param string $today       Y-m-d
+ * Started again after a stop, it goes on from the date the stopped repeat
+ * was due next, on its day, moved on to today or later: the dates before it
+ * were written or passed while it was stopped, and one period after the
+ * invoice (or tomorrow) billed a period the stopped repeat had written.
+ *
+ * @param string $issue_date    Y-m-d
+ * @param string $today         Y-m-d
+ * @param string $resume_date   Y-m-d a stopped repeat was due next, or ''
+ * @param int    $every_months  The stopped repeat's period
+ * @param int    $day           The stopped repeat's day of the month
  * @return string  Y-m-d
  */
-function erp_invoice_recurring_first_default($issue_date, $today)
+function erp_invoice_recurring_first_default($issue_date, $today, $resume_date = '', $every_months = 1, $day = 0)
 {
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $resume_date) && ((string) $resume_date !== '0000-00-00')) {
+        $day = ((int) $day > 0) ? (int) $day : (int) substr((string) $resume_date, 8, 2);
+
+        return erp_expense_recurring_first_date((string) $issue_date, max(1, (int) $every_months), $day, (string) $resume_date, (string) $today);
+    }
+
     $step = erp_expense_recurring_step((string) $issue_date, 1, (int) substr((string) $issue_date, 8, 2));
     $tomorrow = date('Y-m-d', strtotime((string) $today . ' +1 day'));
 
@@ -210,6 +224,74 @@ function erp_invoice_recurring_first_default($issue_date, $today)
 function erp_invoice_recurring_first_in_past($first_date, $today)
 {
     return ((string) $first_date < (string) $today);
+}
+
+/**
+ * Whether a first date lies before the date a stopped repeat of the same
+ * invoice was due next: that repeat wrote the invoices up to it, and a
+ * first date before it billed one of those periods a second time. Pure.
+ *
+ * @param string $first_date   Y-m-d
+ * @param string $resume_date  Y-m-d, or '' when the invoice never repeated
+ * @return bool
+ */
+function erp_invoice_recurring_first_before_resume($first_date, $resume_date)
+{
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $resume_date) || ((string) $resume_date === '0000-00-00')) {
+        return false;
+    }
+
+    return ((string) $first_date < (string) $resume_date);
+}
+
+/**
+ * The stopped repeat of an invoice that was due latest, or null: a new
+ * repeat of the invoice goes on from its next date.
+ *
+ * @param int $invoice_id
+ * @return array|null
+ */
+function erp_invoice_recurrence_stopped_of($invoice_id)
+{
+    if (!erp_invoice_recurring_ready()) {
+        return null;
+    }
+
+    $row = db_item("SELECT * FROM erp_invoice_recurrences
+        WHERE source_invoice_id = '" . (int) $invoice_id . "' AND status = 'stopped' AND next_date > '0000-00-00'
+        ORDER BY next_date DESC, id DESC LIMIT 1");
+
+    return is_array($row) ? $row : null;
+}
+
+/**
+ * Why a new repeat of an invoice cannot start on a date, or ''. The form,
+ * the API and its dry run ask the same.
+ *
+ * @param array  $invoice     erp_invoices row: id, issue_date
+ * @param string $first_date  Y-m-d
+ * @return string
+ */
+function erp_invoice_recurring_first_refusal($invoice, $first_date)
+{
+    if ((string) $first_date <= (string) $invoice['issue_date']) {
+        return lang('The next invoice has to be dated after this one.');
+    }
+
+    if (erp_invoice_recurring_first_in_past($first_date, date('Y-m-d'))) {
+        return lang('The first date of a new recurrence cannot be in the past.');
+    }
+
+    $stopped = erp_invoice_recurrence_stopped_of((int) $invoice['id']);
+
+    if (is_array($stopped) && erp_invoice_recurring_first_before_resume($first_date, (string) $stopped['next_date'])) {
+        return lang(array(
+            'string' => 'The stopped repeat of this invoice wrote the invoices before {var:1}; the next one can be on that day or later.',
+            'vars' => prepare_form_data_for_output((string) $stopped['next_date'], 'date', false),
+        ));
+    }
+
+    return '';
 }
 
 /**
@@ -276,12 +358,8 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
         return $fail(lang('Please enter a valid date.'), 'recur_first');
     }
 
-    if ($first <= (string) $invoice['issue_date']) {
-        return $fail(lang('The next invoice has to be dated after this one.'), 'recur_first');
-    }
-
-    if (erp_invoice_recurring_first_in_past($first, date('Y-m-d'))) {
-        return $fail(lang('The first date of a new recurrence cannot be in the past.'), 'recur_first');
+    if (($refusal = erp_invoice_recurring_first_refusal($invoice, $first)) !== '') {
+        return $fail($refusal, 'recur_first');
     }
 
     $end = (string) ($options['end_date'] ?? '');

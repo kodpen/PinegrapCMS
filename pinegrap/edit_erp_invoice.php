@@ -1420,7 +1420,14 @@ if (function_exists('erp_invoice_recurring_ready') && erp_invoice_recurring_read
             return 'class="' . h($liveform->create_error_class($field, $class)) . '"'
                 . ($liveform->check_field_error($field) ? ' aria-invalid="true"' : '');
         };
-        $recur_every_value = $recur_kept('recur_every', '');
+        // Started again after a stop: the stopped repeat's period, and the
+        // date it was due next, so no period it wrote is billed twice.
+        $recur_stopped = erp_invoice_recurrence_stopped_of($invoice_id);
+        $recur_first_default = is_array($recur_stopped)
+            ? erp_invoice_recurring_first_default((string) $invoice['issue_date'], date('Y-m-d'), (string) $recur_stopped['next_date'], (int) $recur_stopped['every_months'], (int) $recur_stopped['day_of_month'])
+            : erp_invoice_recurring_first_default((string) $invoice['issue_date'], date('Y-m-d'));
+        $recur_first_min = min($recur_first_default, date('Y-m-d', strtotime('+1 day')));
+        $recur_every_value = $recur_kept('recur_every', is_array($recur_stopped) ? (string) (int) $recur_stopped['every_months'] : '');
         $recur_mode_value = $recur_kept('recur_mode', '');
         $period_options = '';
         foreach (erp_expense_recurring_periods() as $months => $label) {
@@ -1441,7 +1448,7 @@ if (function_exists('erp_invoice_recurring_ready') && erp_invoice_recurring_read
                         </div>
                         <div class="col-6 md:col-3">
                             <label class="form-label" for="recur_first">' . lang('Next invoice on') . '</label>
-                            <input type="date" data-pg-date ' . $recur_invalid('recur_first', 'form-control form-control-sm') . ' id="recur_first" name="recur_first" value="' . h($recur_kept('recur_first', erp_invoice_recurring_first_default((string) $invoice['issue_date'], date('Y-m-d')))) . '" min="' . h(date('Y-m-d', strtotime('+1 day'))) . '" required />
+                            <input type="date" data-pg-date ' . $recur_invalid('recur_first', 'form-control form-control-sm') . ' id="recur_first" name="recur_first" value="' . h($recur_kept('recur_first', $recur_first_default)) . '" min="' . h($recur_first_min) . '" required />
                         </div>
                         <div class="col-6 md:col-3">
                             <label class="form-label" for="recur_end">' . lang('Until (optional)') . '</label>
