@@ -92,8 +92,8 @@ function test_workspace_ai_rewrite_wiring()
 	pg_assert_contains('this.aiRewriteSwap();', $js, 'followed on every input');
 	pg_assert_contains('setMarkup(aiRewriteTokens(text, Object.keys(labels)), labels, true)', $js, 'one undo step');
 	pg_assert_contains("'tool_ai_rewrite'", $screen, 'the label');
-	pg_assert_contains("'ai_rewrite'   => ws_screen_ai_rewrite(\$mode)", $screen, 'the config');
-	pg_assert_contains("((\$mode === 'channels') && function_exists('pg_ai_write_engine'))", $screen, 'the channel screen only');
+	pg_assert_contains("'ai_rewrite'   => ws_screen_ai_rewrite(\$mode, \$viewer)", $screen, 'the config');
+	pg_assert_contains("if ((\$mode !== 'channels') || !function_exists('pg_ai_write_engine') || !ws_user_may_use_assistants(\$viewer))", $screen, 'the channel screen only, for whoever may use the assistants');
 	pg_assert_contains('state.adapter.use(', $panel, 'the panel hands the draft to the box');
 	pg_assert_contains("dispatchEvent(new CustomEvent('pg:ai-write-ready'))", $panel, 'the browser model found later');
 }

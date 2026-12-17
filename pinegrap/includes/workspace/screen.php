@@ -1008,14 +1008,21 @@ function ws_screen_board_from()
 
 /**
  * The model that rewrites a message in the composer of the channel screen,
- * '' where the screen has no composer or the site writes no drafts.
+ * '' where the screen has no composer, the site writes no drafts or the
+ * viewer's "May use assistants" is off (ws_user_may_use_assistants(), the
+ * switch ai_write's gate asks too).
  *
  * @param string $mode
+ * @param array  $viewer
  * @return string pinegrap | browser | ''
  */
-function ws_screen_ai_rewrite($mode)
+function ws_screen_ai_rewrite($mode, $viewer)
 {
-    return (($mode === 'channels') && function_exists('pg_ai_write_engine')) ? pg_ai_write_engine() : '';
+    if (($mode !== 'channels') || !function_exists('pg_ai_write_engine') || !ws_user_may_use_assistants($viewer)) {
+        return '';
+    }
+
+    return pg_ai_write_engine();
 }
 
 /**
@@ -1241,7 +1248,7 @@ function ws_screen_config($viewer, $mode, $extra = array())
         // Which model rewrites a message in the composer (pg_ai_write_engine():
         // pinegrap | browser), '' for no button. The screen's gate has
         // already let only the team in (pg_ai_write_user_may()'s rule).
-        'ai_rewrite'   => ws_screen_ai_rewrite($mode),
+        'ai_rewrite'   => ws_screen_ai_rewrite($mode, $viewer),
         'urls'         => array(
             'workspace' => $base . 'workspace.php',
             'tasks'     => $base . 'workspace_tasks.php',
@@ -1417,7 +1424,7 @@ function ws_screen_assets($viewer, $mode, $extra = array())
 
     // "Rewrite with AI" in the composer: the draft panel's script and words
     // (assets/js/pg_ai_write.js), before the composer is drawn.
-    if (ws_screen_ai_rewrite($mode) !== '') {
+    if (ws_screen_ai_rewrite($mode, $viewer) !== '') {
         pg_ai_write_buttons_drawn(true);
         $output .= pg_ai_write_assets();
     }

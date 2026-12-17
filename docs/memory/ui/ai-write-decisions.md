@@ -13,6 +13,7 @@ description: Why "Write with AI" is built the way it is (decided 2026-10-19/20):
 - Brand voice: the style note of Settings › Languages (`TRANSLATION_STYLE_NOTE`), not a second note.
 - UI: a small button beside the label opening a panel between label and field (not a popover: it works the same in a modal, on a phone and with a rich text editor); draft, "Use", "Try again", tone.
 - Labelling: an accepted draft marks the field (`products.ai_fields`, `page.ai_fields`, schema approved 2026-10-20); a hand edit removes the mark (2026-10-20); sites that must disclose print the note `__ai_generated` (docs/memory/ui/ai-write-note.md).
+- Architect (2026-12-17): the buttons and `ai_write` follow the person's "May use assistants" switch, for both models; nothing drawn in a button's place (`core/assistant-right.md`, #15957).
 - Translation stays with the Translations module; drafts are in the pages' language.
 - Alt text needs a model that reads images: the browser's (docs/memory/ui/ai-write-alt-text.md). A Pinegrap AI path waits until its connection can say its model reads images, and until the owner says Pinegrap AI is good enough (`workflow/decisions-made-product-111.md`): the Sketch tool's "Read the picture" uses the browser's model too.
 
