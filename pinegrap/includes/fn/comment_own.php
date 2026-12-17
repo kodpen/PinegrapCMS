@@ -136,6 +136,18 @@ function pg_comment_own_message($value)
 }
 
 /**
+ * A comment's words as the bell's line of it keeps them: cut to the
+ * notifications.title column (256 characters). Pure.
+ *
+ * @param mixed $message
+ * @return string
+ */
+function pg_comment_own_notification_title($message)
+{
+    return is_string($message) ? mb_substr($message, 0, 256) : '';
+}
+
+/**
  * The action a post names. Pure.
  *
  * @param mixed $value
@@ -249,6 +261,13 @@ function pg_comment_own_save($facts, $message)
 
     $done = (bool) db_q("UPDATE comments SET " . $set . " WHERE (id = ?) AND (created_user_id = ?)",
         array((string) $message, (string) (int) $facts['user_id'], (string) (int) $comment['id'], (string) (int) $facts['user_id']));
+
+    // The moderators' bell line of the comment shows its words: it would
+    // keep showing the ones the writer has just replaced.
+    if ($done) {
+        db_q("UPDATE notifications SET title = ? WHERE (comment_id = ?) AND (action = 'new_comment')",
+            array(pg_comment_own_notification_title($message), (string) (int) $comment['id']));
+    }
 
     if ($done && !empty($facts['held']) && ((string) $comment['published'] === '1')) {
         pg_comment_refresh_record_info((int) $comment['page_id'], (string) $comment['item_type'], (int) $comment['item_id']);
