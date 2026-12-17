@@ -9,7 +9,7 @@ module: seo
 - `pg_main_host_redirect_url()` (`includes/fn/seo.php`) decides; `get_page.php` asks right after `init.php`, before the maintenance gate, and sends the 301.
 
 ## Which requests are never redirected?
-- Anything but GET and HEAD; a request that already names the main host (case, a trailing dot and the same port aside); no Host (command line renders); an IP address (v4, `[v6]`) or `localhost` / `*.localhost`; a main host that is not a plain name.
+- Anything but GET and HEAD; a request that already names the main host (case and a trailing dot aside; a main host without a port matches the request on any port, so a proxy that forwards `Host: example.com:443` gets no 301 loop); no Host (command line renders); an IP address (v4, `[v6]`) or `localhost` / `*.localhost`; a main host that is not a plain name.
 - Everything that is not a page render, since only `get_page.php` asks: the panel, `api.php`, `health.php`, cron, webhooks, `get_file.php` downloads. The page file cache is no gap: it answers only a request on `config.hostname` (`page-file-cache.md`), so another host always reaches `get_page.php`.
 - The path passes `pg_safe_redirect_path()` (`redirect-after-hostname.md`): `//host` or a full address becomes the site root.
 - There are no language domains (languages use address prefixes, `language-address-prefix.md`), so nothing else is exempt.
