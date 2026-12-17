@@ -108,7 +108,8 @@ $repair_row = function ($ok, $text, $extra = '') {
 
 $repair_rows = $repair_row(true, lang(array(
     'string' => 'Channel: {var:1}. Installed version: {var:2}.',
-    'vars' => array((pg_update_channel() === 'beta') ? lang('Beta') : lang('Stable'), VERSION),
+    // A beta build is named with its version, as on the Software Updater.
+    'vars' => array((pg_update_channel() === 'beta') ? lang('Beta') : lang('Stable'), pg_update_version_label(VERSION, pg_update_build_read()['build'])),
 )));
 
 $repair_rows .= $repair_checks_enabled

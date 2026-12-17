@@ -27,3 +27,11 @@ function test_software_repair_upgrade_redirect_is_relative()
 	pg_assert_same(1, substr_count($source, "header('Location: ' . \$software_upgrade_url);"), 'the re-run card uses it');
 	pg_assert_contains("window.location.replace(\"' . escape_javascript(\$software_upgrade_url) . '\");", $source, 'the repair card goes there too');
 }
+
+function test_software_repair_names_the_installed_beta_build()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/software_repair.php');
+
+	// A beta site repairs its build: the card names it as the updater does.
+	pg_assert_contains("pg_update_version_label(VERSION, pg_update_build_read()['build'])", $source, 'the installed version carries its beta build');
+}
