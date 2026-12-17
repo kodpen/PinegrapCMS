@@ -286,6 +286,79 @@ function erp_cheque_till_rate($till_id, $date)
 }
 
 /**
+ * The rate a bounce is posted at, taken from the receipt that took the cheque
+ * in, or null when that receipt cannot give one (none, another currency, no
+ * rate): then the rate of the bounce day is used.
+ *
+ * A bounce sends back what that receipt took in, so the two cancel out on the
+ * account in the main currency too. At the rate of the bounce day the
+ * customer was left owing the difference, with no invoice and no exchange
+ * line behind it.
+ *
+ * @param array|null $receipt   erp_receipt() row: currency, exchange_rate, exchange_rate_date, exchange_rate_source
+ * @param string     $currency  The portfolio till's currency
+ * @return array|null ['currency', 'rate', 'rate_date', 'source', 'error']
+ */
+function erp_cheque_bounce_receipt_rate($receipt, $currency)
+{
+    if (!is_array($receipt) || (strtoupper(trim((string) ($receipt['currency'] ?? ''))) !== (string) $currency)) {
+        return null;
+    }
+
+    $rate = (float) ($receipt['exchange_rate'] ?? 0);
+
+    if ($rate <= 0) {
+        return null;
+    }
+
+    return array(
+        'currency' => (string) $currency,
+        'rate' => $rate,
+        'rate_date' => (string) ($receipt['exchange_rate_date'] ?? ''),
+        'source' => (string) ($receipt['exchange_rate_source'] ?? ''),
+        'error' => '',
+    );
+}
+
+/**
+ * The rate an endorse or bounce payment out of the portfolio is posted at:
+ * a bounce at the rate of the receipt that took the cheque in, a pass-on at
+ * the rate of its own day. What the step and the API both ask.
+ *
+ * @param array  $cheque  erp_cheques row: portfolio_till_id, open_cash_id
+ * @param string $step    endorse | bounce
+ * @param string $date    The step's date, Y-m-d
+ * @return array erp_cheque_till_rate()
+ */
+function erp_cheque_step_rate($cheque, $step, $date)
+{
+    $rate = erp_cheque_till_rate((int) ($cheque['portfolio_till_id'] ?? 0), $date);
+
+    if (((string) $step === 'bounce') && ((int) ($cheque['open_cash_id'] ?? 0) > 0)) {
+        $own = erp_cheque_bounce_receipt_rate(erp_receipt((int) $cheque['open_cash_id']), (string) $rate['currency']);
+
+        if ($own !== null) {
+            return $own;
+        }
+    }
+
+    return $rate;
+}
+
+/**
+ * Whether a step is dated. A deposit moves no money and keeps no date, and
+ * its form has no date box: asking its date refused a cheque taken on a
+ * later day with a date nobody could change.
+ *
+ * @param string $step
+ * @return bool
+ */
+function erp_cheque_step_is_dated($step)
+{
+    return ((string) $step !== 'deposit');
+}
+
+/**
  * Largest amount a cheque or note may carry, in minor units: just under a
  * trillion in the till's currency. Far below the BIGINT columns, so the till
  * and account balances that add many of them up cannot run past their limit.
@@ -739,7 +812,7 @@ function erp_cheque_step($id, $step, $options, $user_id)
     }
 
     $date = (string) ($options['date'] ?? date('Y-m-d'));
-    if (($refusal = erp_cheque_step_date_refusal($date, (string) $cheque['doc_date'])) !== '') {
+    if (erp_cheque_step_is_dated($step) && (($refusal = erp_cheque_step_date_refusal($date, (string) $cheque['doc_date'])) !== '')) {
         return $fail($refusal);
     }
 
@@ -824,7 +897,9 @@ function erp_cheque_step($id, $step, $options, $user_id)
             return $fail($refusal);
         }
 
-        $rate = erp_cheque_till_rate((int) $cheque['portfolio_till_id'], $date);
+        // A bounce at the rate its receipt took the cheque in at, so the two
+        // cancel out on the account; a pass-on at the rate of its day.
+        $rate = erp_cheque_step_rate($cheque, $step, $date);
         if ($rate['error'] !== '') {
             erp_tx_rollback();
             return $fail($rate['error']);
