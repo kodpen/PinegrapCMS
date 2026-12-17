@@ -107,6 +107,13 @@ if ($_POST) {
                     'vars' => array($provider_label, implode(', ', $result['not_taken'])),
                 ))));
             }
+
+            if (!empty($result['unchecked'])) {
+                $liveform->add_warning(h(lang(array(
+                    'string' => '{var:1} answered that it saved the card, but the card could not be read back to check it. Read the card again.',
+                    'vars' => $provider_label,
+                ))));
+            }
         } else {
             $liveform->mark_error('_error', h($result['error']));
         }
@@ -316,8 +323,11 @@ if ($mode === 'linked') {
         }
 
         $default = erp_edoc_account_default_direction($field, $erp_value, $card_value, $erp);
-        $erp_refusal = erp_edoc_account_erp_refusal($field, $card_value, array_merge($erp, array($field => $card_value)));
-        $provider_refusal = erp_edoc_account_provider_refusal($field, $erp_value, $erp);
+        // An empty side is never written over the other one.
+        $erp_refusal = erp_edoc_account_empty_source_refusal($field, $card_value);
+        $erp_refusal = ($erp_refusal !== '') ? $erp_refusal : erp_edoc_account_erp_refusal($field, $card_value, array_merge($erp, array($field => $card_value)));
+        $provider_refusal = erp_edoc_account_empty_source_refusal($field, $erp_value);
+        $provider_refusal = ($provider_refusal !== '') ? $provider_refusal : erp_edoc_account_provider_refusal($field, $erp_value, $erp);
         $name = 'choice[' . h($field) . ']';
         $options = array(
             'erp' => array(lang('Use the ERP value'), $provider_refusal),
