@@ -915,7 +915,7 @@ function erp_expense_payment_refusal($expense, $payment, &$field = null)
 
     // Inside the payment's transaction this read locks the till row, so two
     // expenses paid at once cannot both take the same money.
-    return erp_till_outflow_refusal((int) ($payment['cash_account_id'] ?? 0), (int) ($expense['total_amount'] ?? 0));
+    return erp_till_outflow_refusal((int) ($payment['cash_account_id'] ?? 0), (int) ($expense['total_amount'] ?? 0), $paid_date);
 }
 
 /**

@@ -9232,6 +9232,7 @@
     "The till and the account get an opposite movement of the same amount, dated today; nothing is deleted. Every invoice this money closed will ask for it again.": "Kasa ve cari hesaba bugün tarihli, aynı tutarda ters bir hareket yazılır; hiçbir şey silinmez. Bu paranın kapattığı her fatura yeniden açık duruma gelir.",
     "The till and the module settings are separate rights, because seeing what a customer owes is not the same as seeing what is in the bank.": "Kasa ve modül ayarları ayrı haklardır; bir müşterinin borcunu görmek, bankada ne olduğunu görmekle aynı şey değildir.",
     "The till could not be found.": "Kasa bulunamadı.",
+    "The till did not hold enough on {var:1}.": "Kasada {var:1} tarihinde yeterli bakiye yoktu.",
     "The till has been deleted.": "Kasa silindi.",
     "The till has been opened.": "Kasa açıldı.",
     "The till has been saved.": "Kasa kaydedildi.",
