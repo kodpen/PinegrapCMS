@@ -374,3 +374,64 @@ function test_guarded_frame_reporter_touch_style()
 	pg_assert_same('@media (pointer:coarse){body{cursor:pointer}}html{overscroll-behavior:contain}', $answer[0], 'a page taller than its frame keeps its scroll');
 	pg_assert_same('@media (pointer:coarse){body{cursor:pointer}}', $answer[1], 'a page that fits lets the channel scroll over it');
 }
+
+// A mail sized by its own window (min-height: 100vh) grew with every height
+// the shell reported, since the panel's frame is that window: the reading
+// pane grew without end, up to the 100000 px bound. Once the document has
+// grown in step with its frame twice, the frame keeps its height and the
+// document scrolls in it; a document that only grew while its frame did
+// (a picture loading) is still followed. Under Node, with stand-in windows.
+function test_guarded_frame_shell_stops_a_document_that_follows_its_frame()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$script = pg_guarded_frame_shell_script('mail', array('files' => array(), 'pictures' => false));
+	$node = "'use strict';\n"
+		. "function run(script, sized) {\n"
+		. " var posts = [], load = null, observed = null, frame = 192, calls = 0;\n"
+		. " var root = {style: {}, get clientHeight() { return frame; }, getBoundingClientRect: function () { return {height: sized(frame, calls)}; }};\n"
+		. " var doc = {documentElement: root, querySelectorAll: function () { return []; }};\n"
+		. " var inner = {get innerHeight() { return frame; }};\n"
+		. " var f = {contentDocument: doc, contentWindow: inner, addEventListener: function (t, fn) { if (t === 'load') { load = fn; } }};\n"
+		. " var parent = {postMessage: function (m) { posts.push(m.height); }};\n"
+		. " var Observer = function (fn) { this.observe = function () { observed = fn; }; };\n"
+		. " var window = {parent: parent, addEventListener: function () {}, ResizeObserver: Observer};\n"
+		. " var document = {getElementById: function () { return f; }};\n"
+		. " var location = {hostname: 'panel.test'};\n"
+		. " new Function('window', 'document', 'location', 'ResizeObserver', script)(window, document, location, Observer);\n"
+		. " load();\n"
+		. " var seen = 0;\n"
+		// The panel takes each reported height as the frame's; the frame's new
+		// size is observed again, as the browser does.
+		. " while (seen < posts.length && calls < 200) { frame = posts[seen++]; calls++; observed(); }\n"
+		. " return {posts: posts, frame: frame, overflow: root.style.overflowY || ''};\n"
+		. "}\n"
+		. "var s = " . json_encode($script) . ";\n"
+		. "console.log(JSON.stringify([\n"
+		. " run(s, function () { return 700; }),\n"
+		. " run(s, function (h) { return h + 73; }),\n"
+		. " run(s, function (h) { return 2 * h; }),\n"
+		. " run(s, function (h, calls) { return calls ? 2000 : 400; })\n"
+		. "]));\n";
+	$file = tempnam(sys_get_temp_dir(), 'pgguardedgrow');
+	file_put_contents($file, $node);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	$answer = json_decode(implode("\n", $out), true);
+
+	pg_assert_true(is_array($answer), 'Node printed JSON: ' . implode("\n", $out));
+	pg_assert_same(array(700), $answer[0]['posts'], 'a mail of its own height is reported once');
+	pg_assert_same('', $answer[0]['overflow'], 'and keeps its look');
+	pg_assert_true(count($answer[1]['posts']) <= 3, 'a 100vh mail stops growing: ' . json_encode($answer[1]['posts']));
+	pg_assert_same('auto', $answer[1]['overflow'], 'and scrolls in its frame');
+	pg_assert_true($answer[2]['frame'] < 2000, 'a 200vh mail stops too: ' . json_encode($answer[2]['posts']));
+	pg_assert_same(2000, $answer[3]['frame'], 'a picture loading while the frame grows is followed');
+	pg_assert_same('', $answer[3]['overflow']);
+}
