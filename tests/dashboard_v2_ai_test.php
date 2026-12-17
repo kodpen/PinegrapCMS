@@ -644,3 +644,17 @@ function test_dashboard_v2_ai_talk_data_file_line()
 	$both['file'] = array('name' => 'price-list.pdf', 'url' => 'get_file.php?f=1');
 	pg_assert_same('You · 15:24 · Read this', dashboard_v2_ai_talk_part($both)['last'], 'the words first');
 }
+
+function test_dashboard_v2_ai_talk_opens_the_asked_talk()
+{
+	$card = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_assistant.js');
+	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
+
+	// The column opens on the talk the field wrote into, even when its
+	// picker chose the other assistant after the card was drawn.
+	pg_assert_contains('panel.open(from, fresh, assistant);', $card, 'the card names its assistant');
+	pg_assert_contains('openTalk(input, true, part.assistant);', $card, 'after Send');
+	pg_assert_contains('openTalk(open, false, part.assistant);', $card, 'and Open the talk');
+	pg_assert_contains('open: function (from, fresh, key) {', $panel, 'the column takes it');
+	pg_assert_contains('if (key && (key !== chosen)) {', $panel, 'another talk than the drawn one is read afresh');
+}
