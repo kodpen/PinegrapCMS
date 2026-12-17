@@ -247,3 +247,31 @@ function test_marketplace_pricing_listing_moves()
 	pg_assert_false(mp_pricing_listing_moves($fresh, 0, MP_PRICING_STRATEGY_WIN), 'Fixed to Win, nothing set yet: the robot\'s pass');
 	pg_assert_true(mp_pricing_listing_moves(array('own_price' => 12990) + $fresh, 0, MP_PRICING_STRATEGY_FIXED), 'a typed price cleared');
 }
+
+// A box holding words, not a number, is refused under its field instead
+// of being stored as zero; a percent sign or a currency sign typed after
+// the number is fine.
+function test_marketplace_pricing_settings_parse_refuses_words()
+{
+	$parsed = mp_pricing_settings_parse(marketplace_pricing_settings_test_post(array(
+		'pr_percent' => 'ten', 'pr_fixed' => 'abc', 'pr_margin' => '1o',
+		'pr_rule_scope' => array('b:Acme', 'b:Other', 'b:Third'),
+		'pr_rule_percent' => array('x', '5%', ''),
+		'pr_rule_fixed' => array('', '', 'five'),
+	)), array());
+
+	foreach (array('pr_percent', 'pr_fixed', 'pr_margin', 'pr_rule_0', 'pr_rule_2') as $field) {
+		pg_assert_true(isset($parsed['errors'][$field]), $field);
+	}
+
+	pg_assert_false(isset($parsed['errors']['pr_rule_1']), 'a percent sign after the number');
+	pg_assert_same(500, $parsed['rules'][2]['percent'], '5% reads 5');
+
+	$signs = mp_pricing_settings_parse(marketplace_pricing_settings_test_post(array(
+		'pr_percent' => '-12,5 %', 'pr_fixed' => "10,00\u{00A0}₺",
+	)), array());
+
+	pg_assert_same(array(), $signs['errors'], 'signs after the number');
+	pg_assert_same(-1250, $signs['rules'][0]['percent']);
+	pg_assert_same(1000, $signs['rules'][0]['fixed']);
+}
