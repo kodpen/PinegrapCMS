@@ -10626,6 +10626,7 @@
     "This address is already added as @{var:1}.": "Bu adres zaten @{var:1} olarak eklenmiş.",
     "This address is not on the allow list for this application.": "Bu adres, bu uygulamanın izin listesinde değil.",
     "This address is shown only now. Copy it and send it; the first visit spends it.": "Bu adres yalnızca şimdi gösterilir. Kopyalayıp gönderin; ilk ziyaretle kullanılmış olur.",
+    "This address is too long for a QR code. Use a shorter name to get one.": "Bu adres QR kod için fazla uzun. QR kod için daha kısa bir ad kullanın.",
     "This address is used by the page “{var:1}”.": "Bu adresi “{var:1}” sayfası kullanıyor.",
     "This address starts with a language directory, so a short link cannot have this name.": "Bu adres bir dil diziniyle başlıyor, bu yüzden bu ad bir kısa bağlantıya verilemez.",
     "This adds a product group, or a product, inside the group you are standing in. In All Products and All Variant Sets it offers a product on its own, because there is no one group to add it to.": "İçinde bulunduğunuz grubun altına ürün grubu ya da ürün ekler. Tüm Ürünler ve Tüm Varyantlar'da yalnızca ürün önerir, çünkü orada ekleyeceği tek bir grup yoktur.",
