@@ -241,10 +241,10 @@ console.log(JSON.stringify({
 function test_workspace_message_ref_js_copy_and_paste_wiring()
 {
 	$js = workspace_agent_card_js_test_source();
-	$link = strpos($js, "label: t('copy_link'), action: function () {\n                copyText(absoluteUrl(CFG.urls.workspace + '?channel='");
+	$link = strpos($js, "label: t('copy_link'), rank: 50, action: function () {\n                copyText(absoluteUrl(CFG.urls.workspace + '?channel='");
 	$copy = strpos($js, "copyText('<#message:' + message.id + '>');");
 
-	pg_assert_true(($link !== false) && ($copy !== false) && ($copy > $link) && ($copy - $link < 800), 'Copy as reference right after Copy link');
+	pg_assert_true(($link !== false) && ($copy !== false) && ($copy > $link) && ($copy - $link < 800), 'Copy as reference made right after Copy link (its row in More: groupMessageMenu())');
 	pg_assert_contains("label: t('mr_copy')", $js);
 	pg_assert_contains("messageRefs: true,", $js, 'the channel\'s and the discussion\'s box');
 

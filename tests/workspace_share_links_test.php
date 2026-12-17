@@ -447,7 +447,7 @@ function test_share_link_text_shares_reach_the_screen_and_the_address()
 
 	pg_assert_contains("'text_shares' => function_exists('ws_share_links_text_map')", $messages);
 	pg_assert_contains("'text_shares' => (\$deleted || \$agent || (\$tag_card !== '')) ? array()", $messages, 'none where the text drawn is another');
-	pg_assert_contains("items = items.concat(self.shareTextItems(message));", $js, 'the message menu offers them');
+	pg_assert_contains("items = items.concat(inGroup(self.shareTextItems(message), 'more', 115));", $js, 'the message menu offers them');
 	pg_assert_contains("self.shareTextMarks(body, message);", $js, 'the drawn block gets the mark');
 	pg_assert_contains("ws_share_link_table_raw(\$answer)", $address);
 	pg_assert_contains("ws_share_link_list_raw(\$answer)", $address);
