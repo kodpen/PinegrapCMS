@@ -76,6 +76,7 @@ Covered files (paths from the repository root):
   pinegrap/includes/fn/doc_head.php
   pinegrap/assets/js/pg_wtable_head.js
   pinegrap/includes/fn/widgets_data_view.php
+  pinegrap/assets/js/pg_data.js
 
 --------------------------------------------------------------------------
 

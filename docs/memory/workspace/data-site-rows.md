@@ -26,6 +26,6 @@ description: data_rows.php's read side (DT7): the endpoint's order of checks, th
 - By address, `pg_data_rows_limits()`: `start` 30 in 300 s, read (list, mine) 120 in 300 s, write 20 in 600 s (add, update, delete). `waf_rate_exceeded(waf_ip_subject(…), 'data_rows_<kind>', …)` gated on `waf_ip_is_counted()`, logged as `rate-data-rows-<kind>` (`waf_log_event()`, `data/firewall.log`), one burst offence a minute (`waf_register_offence(…, true)`). No address is stored.
 
 ## Where is it tested?
-- `tests/data_rows_test.php`: the token (its signature, another table, account, session, browser or site, a changed part, two hours), the binding, `sign_in` against `closed`, the open columns, a closed column in a condition or a sort, paging, mine's own rows, the limits, the cross-site check before the body, the cookie in the notice. Not run against a database or a browser: DT9's screen check opens a page that uses it.
+- `tests/data_rows_test.php`: the token (its signature, another table, account, session, browser or site, a changed part, two hours), the binding, `sign_in` against `closed`, the open columns, a closed column in a condition or a sort, paging, mine's own rows, the limits, the cross-site check before the body, the cookie in the notice. Tried against a database and a browser by DT9's screen check (`data-site-script.md`).
 
 Related: docs/memory/workspace/data-site-writes.md, docs/memory/workspace/data-site-access.md, docs/memory/plans/data-on-site-endpoint.md, docs/memory/platform/cookie-consent-catalogue.md

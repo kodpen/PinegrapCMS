@@ -1,0 +1,187 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A site page's script for data_rows.php (assets/js/pg_data.js,
+ * window.PGData): the endpoint beside the script, when its token is asked
+ * again, how a refusal reaches the page, the bodies it sends, and that a
+ * refused token starts again once. Runs in Node with a stub fetch; skipped
+ * where Node cannot run.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Runs `$code` in Node with window.PGData loaded as D and its pure parts as
+// P; `done(value)` prints the value, which comes back decoded. Null when Node
+// cannot run.
+function data_rows_script_test_node($code)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$status = 1;
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	$script = "var window = {document: {currentScript: {src: 'https://example.test/pinegrap/assets/js/pg_data.js?v=1'}}};\n"
+		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_data.js') . "\n"
+		. "var D = window.PGData, P = D.parts;\n"
+		. "function done(v) { console.log(JSON.stringify(v)); }\n"
+		. $code . "\n";
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgdata');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// A stub fetch answering from `answers` (one {status, body, retry} a call, in
+// order) and keeping what was sent in `sent`.
+function data_rows_script_test_fetch()
+{
+	return "var sent = [], answers = [];\n"
+		. "window.fetch = function (url, init) {\n"
+		. "  sent.push({url: url, body: JSON.parse(init.body), credentials: init.credentials, method: init.method});\n"
+		. "  var a = answers.shift() || {status: 500, body: null};\n"
+		. "  return Promise.resolve({ok: a.status >= 200 && a.status < 300, status: a.status,\n"
+		. "    headers: {get: function () { return a.retry || null; }},\n"
+		. "    text: function () { return Promise.resolve(a.body === null ? '<html>' : JSON.stringify(a.body)); }});\n"
+		. "};\n"
+		. "var START = {status: 200, body: {ok: true, token: '7.0.1000.sig', expires_at: 8200, may: {view: true, add: true, update: true, delete: true}, columns: [{id: 3, name: 'Name', type: 'text'}]}};\n";
+}
+
+function test_data_rows_script_endpoint_beside_the_script()
+{
+	$out = data_rows_script_test_node('done([P.endpointFrom("https://a.test/cms/assets/js/pg_data.js?v=9"), P.endpointFrom("/assets/js/pg_data.js"),'
+		. ' P.endpointFrom("https://a.test/js/other.js"), P.endpointFrom(""), D.table(1).endpoint]);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('https://a.test/cms/data_rows.php', '/data_rows.php', '', '', 'https://example.test/pinegrap/data_rows.php'), $out, 'data_rows.php beside the assets folder, nothing for another address');
+}
+
+function test_data_rows_script_token_asked_again_before_it_runs_out()
+{
+	$out = data_rows_script_test_node('done([P.renewAt("7.0.1000.sig", 8200, 5000), P.renewAt("7.0.1000.sig", 1030, 5000), P.renewAt("bad", 8200, 5000), P.renewAt("7.0.9000.sig", 8200, 5000)]);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(5000 + 7200000 - 60000, 5000, 5000, 5000), $out, 'its life from the answer less a minute; at once for a short, broken or backward token');
+}
+
+function test_data_rows_script_refusal_as_the_endpoint_answered()
+{
+	$out = data_rows_script_test_node('done([P.refusal(422, {ok: false, error: "invalid", message: "Too long.", column: "4"}, null),'
+		. ' P.refusal(409, {ok: false, error: "changed_meanwhile", message: "Changed.", revision: 6}, null),'
+		. ' P.refusal(429, {ok: false, error: "rate", message: "Wait."}, "300"),'
+		. ' P.refusal(502, null, null), P.refusal(0, null, null)]);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('code' => 'invalid', 'message' => 'Too long.', 'status' => 422, 'column' => 4), $out[0], 'the code, the message and the column');
+	pg_assert_same(6, $out[1]['revision'], 'the row\'s revision on a change made meanwhile');
+	pg_assert_same(300, $out[2]['retryAfter'], 'Retry-After on a rate refusal');
+	pg_assert_same(array('code' => 'failed', 'message' => '', 'status' => 502), $out[3], 'an answer that is not JSON fails with no message of the script\'s own');
+	pg_assert_same('network', $out[4]['code'], 'no answer at all is a network failure');
+}
+
+function test_data_rows_script_bodies_carry_only_what_the_endpoint_reads()
+{
+	$out = data_rows_script_test_node('done([P.queryBody({where: [{column: "3", op: "is", value: "a", extra: 1}], join: "any", sort: "3", dir: "up", from: 100, token: "x"}),'
+		. ' P.queryBody(null), P.cellsBody({"3": "a", "x": "b", "0": "c", "12": 4, "__proto__": 1})]);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('where' => array(array('column' => 3, 'op' => 'is', 'value' => 'a')), 'join' => 'any', 'sort' => 3, 'from' => 100), $out[0], 'conditions, join, sort and offset; an unknown direction and other keys left out');
+	pg_assert_same(array(), $out[1], 'nothing asked, nothing sent');
+	pg_assert_same(array('3' => 'a', '12' => 4), $out[2], 'cells by column id only');
+}
+
+function test_data_rows_script_starts_once_then_writes_with_its_token()
+{
+	$out = data_rows_script_test_node(data_rows_script_test_fetch()
+		. "answers = [START, {status: 201, body: {ok: true, id: 41, revision: 1}}, {status: 200, body: {ok: true, id: 41, revision: 2}}, {status: 200, body: {ok: true, id: 41}}];\n"
+		. "var t = D.table(7);\n"
+		. "var got = [];\n"
+		. "t.add({3: 'Ada'}).then(function (r) { got.push(r); return t.update(r.id, r.revision, {3: 'Ada L.'}); })\n"
+		. ".then(function (r) { got.push(r); return t.remove(r.id, r.revision); })\n"
+		. ".then(function (r) { got.push(r); done({got: got, sent: sent, same: D.table(7) === t}); });");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('id' => 41, 'revision' => 1), array('id' => 41, 'revision' => 2), array('id' => 41)), $out['got'], 'each write answers its row');
+	pg_assert_same(array('start', 'add', 'update', 'delete'), array_column(array_column($out['sent'], 'body'), 'do'), 'start once, then the three writes');
+	pg_assert_same(array('do' => 'start', 'table' => 7), $out['sent'][0]['body'], 'start sends the table only');
+	pg_assert_same(array('table' => 7, 'token' => '7.0.1000.sig', 'do' => 'update', 'id' => 41, 'revision' => 1, 'cells' => array('3' => 'Ada L.')), $out['sent'][2]['body'], 'an update carries the token, the row and its revision');
+	pg_assert_same('https://example.test/pinegrap/data_rows.php', $out['sent'][1]['url'], 'to the endpoint beside the script');
+	pg_assert_same('same-origin', $out['sent'][1]['credentials'], 'the visitor\'s cookies go with it');
+	pg_assert_true($out['same'], 'one object a table, so the page\'s parts share its token');
+}
+
+function test_data_rows_script_refused_token_starts_again_once()
+{
+	$out = data_rows_script_test_node(data_rows_script_test_fetch()
+		. "var TOKEN = {status: 403, body: {ok: false, error: 'token', message: 'Reload.'}};\n"
+		. "answers = [START, TOKEN, START, {status: 200, body: {ok: true, rows: [{3: 'a'}], next: null}}, TOKEN, START, TOKEN];\n"
+		. "var t = D.table(8), got = [];\n"
+		. "t.list({sort: 3}).then(function (r) { got.push(r); return t.mine(); })\n"
+		. ".then(null, function (e) { got.push(e); done({got: got, sent: sent.map(function (s) { return s.body.do; })}); });");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('rows' => array(array('3' => 'a')), 'next' => null), $out['got'][0], 'the list is sent again with a new token');
+	pg_assert_same(array('code' => 'token', 'message' => 'Reload.', 'status' => 403), $out['got'][1], 'a second token refusal reaches the page');
+	pg_assert_same(array('start', 'list', 'start', 'list', 'mine', 'start', 'mine'), $out['sent'], 'one start again a request, never a loop');
+}
+
+function test_data_rows_script_other_refusals_are_not_sent_again()
+{
+	$out = data_rows_script_test_node(data_rows_script_test_fetch()
+		. "answers = [START, {status: 422, body: {ok: false, error: 'invalid', message: 'Too long.', column: 3}}, {status: 403, body: {ok: false, error: 'closed', message: 'Not open.'}}];\n"
+		. "var t = D.table(9), got = [];\n"
+		. "t.add({3: 'x'}).then(null, function (e) { got.push(e); return D.table(10).start(); })\n"
+		. ".then(null, function (e) { got.push(e); done({got: got, sent: sent.length}); });");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('invalid', $out['got'][0]['code'], 'a refused value reaches the page');
+	pg_assert_same(3, $out['got'][0]['column'], 'with its column');
+	pg_assert_same(array('code' => 'closed', 'message' => 'Not open.', 'status' => 403), $out['got'][1], 'a closed table refuses start');
+	pg_assert_same(3, $out['sent'], 'nothing sent twice');
+}

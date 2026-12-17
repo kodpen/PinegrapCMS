@@ -31,6 +31,6 @@ module: data_site
 - The checks and writes past their team access test (`workspace/workflow-table-row-stores.md`), under the table's key lock. The author is `array('id' => member or 0, 'member' => false)`: never a team member's rights.
 
 ## Where is it tested?
-- `tests/data_rows_write_test.php`: closed columns refused, fixed values, checks, limits, the day bucket, the scope, refusals, events, the split checks still refusing a non-member. No database or browser run: DT9's screen check adds, changes and removes a row.
+- `tests/data_rows_write_test.php`: closed columns refused, fixed values, checks, limits, the day bucket, the scope, refusals, events, the split checks still refusing a non-member. DT9's screen check added, changed and removed a row on a sandbox (`data-site-script.md`).
 
 Related: docs/memory/workspace/data-site-rows.md, docs/memory/workspace/data-site-access.md, docs/memory/plans/data-on-site-endpoint.md
