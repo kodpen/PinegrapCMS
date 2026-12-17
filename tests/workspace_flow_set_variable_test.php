@@ -171,6 +171,18 @@ function test_workspace_flow_variables_filled_once()
 	pg_assert_same('7, a@example.com', ws_flow_derived_fill('{{var.sent}}, {{trigger.email}}', $values));
 }
 
+// The value a Set a variable box keeps is the run's value as it was given:
+// no word joiner after a brace, which a text people read gets.
+function test_workspace_flow_set_variable_keeps_the_value_given()
+{
+	$values = array(WS_STEP_TRIGGER => array('message' => 'Order {A-12}'), WS_FLOW_VARIABLES_KEY => array('city' => 'Ankara'));
+	$graph = ws_flow_graph_normalize(flow_set_variable_test_graph(array('name' => 'city', 'op' => 'set', 'value' => '{{trigger.message}}')));
+	$tried = ws_flow_set_variable_try(ws_flow_graph_node($graph, 'count'), $graph, $values);
+
+	pg_assert_same('Order {A-12}', $tried['data']['value']);
+	pg_assert_same('Order {A-12} / Ankara', ws_flow_set_variable_filled(' {{trigger.message}} / {{var.city}} ', $values));
+}
+
 // A condition compares a variable as it compares a value of the run, and
 // names it under Variables.
 function test_workspace_flow_condition_on_a_variable()

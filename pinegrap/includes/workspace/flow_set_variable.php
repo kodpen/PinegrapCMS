@@ -180,6 +180,21 @@ function ws_flow_set_variable_outcome($config, $kind, $now, $filled)
 }
 
 /**
+ * A Set a variable box's value with the run's values and the variables in
+ * it, trimmed, each as it was given: a variable is data, so the word joiner
+ * a text people read gets after each brace (ws_step_fill_value()) is not
+ * kept; wherever the variable is placed later it is made safe there. Pure.
+ *
+ * @param string $value  the box's value
+ * @param array  $values the run's values, the variables under WS_FLOW_VARIABLES_KEY
+ * @return string
+ */
+function ws_flow_set_variable_filled($value, $values)
+{
+    return trim(str_replace("{\u{2060}", '{', ws_step_fill_nodes((string) $value, $values, 'text')));
+}
+
+/**
  * The sentence a Set a variable box that added or subtracted keeps. Pure
  * but for lang().
  *
@@ -404,7 +419,7 @@ function ws_flow_set_variable_try($node, $graph, $values)
 
     $kind = ws_flow_variable_kind_in($graph, $config['name']);
     $now = (string) ($values[WS_FLOW_VARIABLES_KEY][$config['name']] ?? (($kind === 'number') ? '0' : ''));
-    $filled = trim(ws_flow_variables_fill(ws_step_fill_nodes($config['value'], $values, 'text'), $values, 'text'));
+    $filled = ws_flow_set_variable_filled($config['value'], $values);
     $outcome = ws_flow_set_variable_outcome($config, $kind, $now, $filled);
 
     if (!$outcome['ok']) {
@@ -463,7 +478,7 @@ function ws_flow_set_variable_run($run, $step, $node, $owner)
     }
 
     $values = ws_step_run_values($run, $graph, $owner, ws_flow_run_context($run), $step);
-    $filled = trim(ws_flow_variables_fill(ws_step_fill_nodes($config['value'], $values, 'text'), $values, 'text'));
+    $filled = ws_flow_set_variable_filled($config['value'], $values);
     $outcome = ws_flow_set_variable_outcome($config, (string) $row['kind'], ws_flow_variable_present($row)['value'], $filled);
 
     if (!$outcome['ok']) {
