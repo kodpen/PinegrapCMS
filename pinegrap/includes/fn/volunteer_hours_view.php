@@ -154,8 +154,9 @@ function pg_volunteer_posters_html(array $programme, array $places)
 
 /**
  * The poster's code: the QR image of the check-in address, or, when the
- * address is too long for a QR code (a long place name outside ASCII), the
- * address written out, so the poster is never an empty image. Pure.
+ * address is too long for a QR code (a place name of three- or four-byte
+ * letters), the address written out, so the poster is never an empty image.
+ * Pure.
  *
  * @param string $url the full check-in address
  * @return string HTML

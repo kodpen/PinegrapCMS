@@ -6,7 +6,7 @@ module: qr
 
 ## What was fixed?
 - Queue QR poster (`queue_poster.php`): `pg_waiting_place_url()` built the printed address on `HOSTNAME`, the request's Host header; a poster printed from the panel opened on another host carried that host. Now `HOSTNAME_SETTING`.
-- Volunteer place poster (`edit_volunteer_programme.php?view=poster`): an address past `pg_qr_max_length()` gave `<img src="">`. `pg_volunteer_poster_qr_html()` now writes the address out instead.
+- Volunteer place poster (`edit_volunteer_programme.php?view=poster`): an address past `pg_qr_max_length()` (a place name of three- or four-byte letters, such as Chinese or emoji; two-byte Turkish letters stay under it) gave `<img src="">`. `pg_volunteer_poster_qr_html()` now writes the address out instead.
 - Edit Short Link: a non-pattern name whose percent-encoded address passes 1,000 bytes made the "QR Code" card vanish. The card now stays with "This address is too long for a QR code. Use a shorter name to get one." and the address.
 - Tests: `tests/qr_codes_hunt_test.php`.
 

@@ -39,9 +39,9 @@ function test_qr_codes_hunt_volunteer_poster_writes_a_long_address_out()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_hours_view.php');
 
-	// A place of 100 letters outside ASCII percent-encodes to 600 bytes and
-	// more: past what pg_qr_svg() takes.
-	$url = 'https://example.com/volunteer_check_in.php?pr=5&pl=' . rawurlencode(str_repeat('ğ', 100)) . '&c=' . str_repeat('a', 400);
+	// A place of 100 four-byte letters percent-encodes to 1,200 bytes: past
+	// what pg_qr_svg() takes.
+	$url = 'https://example.com/volunteer_check_in.php?pr=5&pl=' . rawurlencode(str_repeat("\xF0\x9F\x8D\xB3", 100)) . '&c=d557b3802aaea2e7b2c5';
 	pg_assert_true(strlen($url) > pg_qr_max_length(), 'the address is over the limit');
 
 	$html = pg_volunteer_poster_qr_html($url);
