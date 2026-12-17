@@ -1,0 +1,319 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a Data table shown on a site page (includes/fn/data_view.php):
+ * the description's check with its columns and filter, the site reader that
+ * hands out only the columns the table opens and the description names, each
+ * level of view, every case of the shared data-layer fixture written as SVG,
+ * the HTML table, and the line staff see where a visitor sees nothing.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/data_view.php');
+
+function data_view_test_fixture()
+{
+	return json_decode((string) file_get_contents(dirname(__FILE__) . '/fixtures/canvas_data/layers.json'), true);
+}
+
+// A table open to everyone for viewing; 11 to 13 open to the site, 14 and 15 closed.
+function data_view_test_table($changes = array())
+{
+	return array_merge(array(
+		'id' => '7',
+		'name' => 'Regions',
+		'deleted_at' => '0',
+		'site_view' => '3',
+		'site_add' => '0',
+		'site_update' => '0',
+		'site_delete' => '0',
+		'site_rules' => json_encode(array('columns' => array(11, 12, 13, 16))),
+	), $changes);
+}
+
+function data_view_test_columns()
+{
+	return array(
+		'11' => array('name' => 'Region', 'type' => 'text', 'options' => array()),
+		'12' => array('name' => 'Revenue', 'type' => 'number', 'options' => array()),
+		'13' => array('name' => 'Cost', 'type' => 'number', 'options' => array()),
+		'14' => array('name' => 'Secret note', 'type' => 'text', 'options' => array()),
+		'15' => array('name' => 'Owner', 'type' => 'person', 'options' => array()),
+		'16' => array('name' => 'Opened', 'type' => 'date', 'options' => array()),
+	);
+}
+
+function data_view_test_rows()
+{
+	return array(
+		array('id' => 1, 'created_by' => 3, 'cells' => array('11' => 'North', '12' => 1200, '13' => 800, '14' => 'hidden-north', '15' => 3, '16' => '2026-12-01')),
+		array('id' => 2, 'created_by' => 4, 'cells' => array('11' => 'South <b>&</b>', '12' => 900.5, '13' => 300, '14' => 'hidden-south', '15' => 4, '16' => '2026-12-17 09:30')),
+		array('id' => 3, 'created_by' => 3, 'cells' => array('11' => 'East', '12' => 15250, '13' => 9000, '14' => 'hidden-east', '15' => 3, '16' => '')),
+	);
+}
+
+// A reader over the rows above, the people named for viewing given.
+function data_view_test_reader($people = array())
+{
+	return array(
+		'people' => function ($table_id, $action) use ($people) {
+			return ($action === 'view') ? $people : array();
+		},
+		'columns' => function ($table_id) {
+			return data_view_test_columns();
+		},
+		'rows' => function ($table_id, $columns) {
+			return data_view_test_rows();
+		},
+	);
+}
+
+function test_data_view_check_takes_the_layer_description_and_its_two_fields()
+{
+	$ok = pg_data_view_check(array('table' => 7, 'show' => 'table', 'columns' => array(11, '12', 13), 'where' => array(array('column' => 12, 'op' => 'gt', 'value' => 100))));
+
+	pg_assert_true($ok['ok'], 'a table with its columns and a filter passes');
+	pg_assert_same(array('11', '12', '13'), $ok['data']['columns'], 'column ids as text, in order');
+	pg_assert_same('11', $ok['data']['label'], 'a table without a label takes its first column');
+	pg_assert_same(1, count($ok['data']['where']));
+	pg_assert_same(array('column' => 12, 'op' => 'gt', 'value' => '100'), $ok['data']['where'][0]);
+
+	$chart = pg_data_view_check(array('table' => 7, 'label' => 11, 'values' => array(12)));
+	pg_assert_true($chart['ok'], 'a chart as a layer describes it');
+	pg_assert_same(array(), $chart['data']['columns']);
+	pg_assert_same(array(), $chart['data']['where']);
+
+	$bad = array(
+		'data_table'        => array(null, 'x', array(1, 2), array('table' => 0, 'label' => 1, 'values' => array(2))),
+		'data_columns'      => array(array('table' => 7, 'values' => array(12))),
+		'data_view_columns' => array(
+			array('table' => 7, 'show' => 'table', 'columns' => 'all'),
+			array('table' => 7, 'show' => 'table', 'columns' => range(1, 13)),
+			array('table' => 7, 'show' => 'table', 'columns' => array(11, '<b>')),
+			array('table' => 7, 'show' => 'table', 'columns' => array('x' => 11)),
+		),
+		'data_view_where'   => array(
+			array('table' => 7, 'label' => 11, 'values' => array(12), 'where' => 'x'),
+			array('table' => 7, 'label' => 11, 'values' => array(12), 'where' => array(array('column' => 0, 'op' => 'eq', 'value' => 1))),
+			array('table' => 7, 'label' => 11, 'values' => array(12), 'where' => array(array('column' => 12, 'op' => 'drop', 'value' => 1))),
+			array('table' => 7, 'label' => 11, 'values' => array(12), 'where' => array_fill(0, 4, array('column' => 12, 'op' => 'gt', 'value' => 1))),
+		),
+		'data_limit'        => array(
+			array('table' => 7, 'label' => 11, 'values' => array(12), 'limit' => 51),
+			array('table' => 7, 'show' => 'table', 'columns' => array(11), 'limit' => 101),
+			array('table' => 7, 'show' => 'table', 'columns' => array(11), 'limit' => -1),
+			array('table' => 7, 'show' => 'table', 'columns' => array(11), 'limit' => '5'),
+		),
+	);
+
+	foreach ($bad as $code => $cases) {
+		foreach ($cases as $i => $cfg) {
+			$got = pg_data_view_check($cfg);
+			pg_assert_same(array('ok' => false, 'error' => $code), $got, $code . ' #' . $i);
+		}
+	}
+
+	pg_assert_true(pg_data_view_check(array('table' => 7, 'show' => 'table', 'columns' => array(11), 'limit' => 100))['ok'], 'a table shows up to 100 rows');
+}
+
+function test_data_view_each_level_of_view()
+{
+	$cfg = array('table' => 7, 'show' => 'table', 'columns' => array(11, 12));
+	$levels = array(
+		// level => [signed out, a member not named, a named member]
+		'0' => array('closed', 'closed', 'closed'),
+		'1' => array('refused', 'refused', ''),
+		'2' => array('refused', '', ''),
+		'3' => array('', '', ''),
+	);
+
+	foreach ($levels as $level => $want) {
+		$table = data_view_test_table(array('site_view' => (string) $level));
+
+		pg_assert_same($want[0], pg_data_view_rows($table, $cfg, 0, data_view_test_reader(array(9)))['state'], 'level ' . $level . ': signed out');
+		pg_assert_same($want[1], pg_data_view_rows($table, $cfg, 8, data_view_test_reader(array(9)))['state'], 'level ' . $level . ': a member not named');
+		pg_assert_same($want[2], pg_data_view_rows($table, $cfg, 9, data_view_test_reader(array('9')))['state'], 'level ' . $level . ': a named member');
+	}
+
+	$refused = pg_data_view_rows(data_view_test_table(array('site_view' => '1')), $cfg, 8, data_view_test_reader(array(9)));
+	pg_assert_same(array(), $refused['rows'], 'a refused read hands out no row');
+	pg_assert_same(array(), $refused['columns'], 'nor a column name');
+
+	pg_assert_same('gone', pg_data_view_rows(null, $cfg, 9, data_view_test_reader())['state'], 'no table');
+	pg_assert_same('gone', pg_data_view_rows(data_view_test_table(array('deleted_at' => '1765900000')), $cfg, 9, data_view_test_reader())['state'], 'a binned table');
+	pg_assert_same('description', pg_data_view_rows(data_view_test_table(), array('table' => 7), 9, data_view_test_reader())['state'], 'a broken description');
+	pg_assert_same('gone', pg_data_view_rows(data_view_test_table(array('id' => '8')), $cfg, 9, data_view_test_reader())['state'], 'the description names another table');
+	pg_assert_same('closed', pg_data_view_rows(data_view_test_table(array('site_rules' => null)), $cfg, 9, data_view_test_reader())['state'], 'no column open');
+	pg_assert_same('closed', pg_data_view_rows(data_view_test_table(), array('table' => 7, 'show' => 'table', 'columns' => array(14, 15)), 9, data_view_test_reader())['state'], 'only closed columns named');
+}
+
+function test_data_view_a_closed_column_is_never_in_the_output()
+{
+	$cfg = array('table' => 7, 'show' => 'table', 'columns' => array(11, 14, 15, 12), 'title' => 'Regions');
+	$read = pg_data_view_rows(data_view_test_table(), $cfg, 0, data_view_test_reader());
+
+	pg_assert_same('', $read['state']);
+	pg_assert_same(array('11', '12'), array_map('strval', array_keys($read['columns'])), 'only the open columns the description names');
+
+	foreach ($read['rows'] as $row) {
+		pg_assert_same(array('11', '12'), array_map('strval', array_keys($row['cells'])), 'a row holds only those cells');
+	}
+
+	$html = pg_data_view_html($cfg, 0, false, data_view_test_reader(), data_view_test_table());
+	pg_assert_true(strpos($html, 'hidden-') === false, 'a closed text column is not printed');
+	pg_assert_true(strpos($html, 'Secret note') === false, 'nor its name');
+	pg_assert_true(strpos($html, 'Owner') === false, 'a person column is never open');
+	pg_assert_true(strpos($html, 'Cost') === false, 'an open column the description does not name is not printed');
+
+	// A chart naming a closed column draws it as empty, not with its cells.
+	$chart = pg_data_view_html(array('table' => 7, 'label' => 14, 'values' => array(12)), 0, false, data_view_test_reader(), data_view_test_table());
+	pg_assert_true(strpos($chart, 'hidden-') === false, 'a chart does not print a closed label');
+
+	// A filter on a closed column holds for no row: nothing is learnt of its cells.
+	$filtered = pg_data_view_rows(data_view_test_table(), array('table' => 7, 'show' => 'table', 'columns' => array(11), 'where' => array(array('column' => 14, 'op' => 'contains', 'value' => 'north'))), 0, data_view_test_reader());
+	pg_assert_same(array(), $filtered['rows'], 'a filter on a closed column keeps no row');
+
+	$open = pg_data_view_rows(data_view_test_table(), array('table' => 7, 'show' => 'table', 'columns' => array(11), 'where' => array(array('column' => 12, 'op' => 'gt', 'value' => '1000'))), 0, data_view_test_reader());
+	pg_assert_same(array('North', 'East'), array_map(function ($r) {
+		return $r['cells']['11'];
+	}, $open['rows']), 'a filter on an open column keeps its rows');
+}
+
+function test_data_view_svg_writes_every_case_of_the_fixture()
+{
+	$f = data_view_test_fixture();
+
+	foreach ($f['cases'] as $case) {
+		$read = !empty($case['refused']) ? array('state' => 'refused') : array('columns' => $f['columns'], 'rows' => !empty($case['empty']) ? array() : $f['rows']);
+		$marks = pg_image_draw_data_layer_marks($case['data'], $case['w'], $case['h'], $read, $f['words'])['marks'];
+		$svg = pg_data_view_svg($marks, $case['w'], $case['h'], 'A <chart> & more', 'pg-data-view-t');
+
+		pg_assert_same(1, preg_match('~^<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $case['w'] . ' ' . $case['h'] . '" role="img" aria-labelledby="pg-data-view-t"~', $svg), $case['name'] . ': svg head');
+		pg_assert_contains('<title id="pg-data-view-t">A &lt;chart&gt; &amp; more</title>', $svg, $case['name'] . ': title escaped');
+		pg_assert_true(substr($svg, -6) === '</svg>', $case['name'] . ': closed');
+		pg_assert_true(strpos($svg, 'font-family') === false, $case['name'] . ': the page\'s own font');
+
+		$counts = array('poly' => 0, 'line' => 0, 'text' => 0);
+
+		foreach ($marks as $mark) {
+			$counts[$mark['t']]++;
+		}
+
+		pg_assert_same($counts['poly'], substr_count($svg, '<polygon '), $case['name'] . ': one polygon a filled mark');
+		pg_assert_same($counts['line'], substr_count($svg, '<polyline '), $case['name'] . ': one polyline a line');
+		pg_assert_same($counts['text'], substr_count($svg, '<text '), $case['name'] . ': one text a word mark');
+
+		foreach ($marks as $mark) {
+			if ($mark['t'] === 'text') {
+				pg_assert_contains('>' . htmlspecialchars($mark['v'], ENT_QUOTES, 'UTF-8') . '</text>', $svg, $case['name'] . ': ' . $mark['v']);
+			}
+		}
+
+		$doc = new DOMDocument();
+		pg_assert_true(@$doc->loadXML($svg) !== false, $case['name'] . ': well-formed XML');
+	}
+}
+
+function test_data_view_svg_escapes_what_a_mark_carries()
+{
+	$marks = array(
+		array('t' => 'poly', 'pts' => array(array(0, 0), array(10, '5"/><script>'), array(5, 5)), 'fill' => '"><script>alert(1)</script>'),
+		array('t' => 'line', 'pts' => array(array(0, 0), array(10, 10)), 'stroke' => 'url(javascript:x)', 'width' => '2" onload="x'),
+		array('t' => 'text', 'x' => 1, 'y' => 2, 'v' => '</text><script>alert(1)</script>', 'size' => 12, 'weight' => '700" onclick="x', 'fill' => '#12151a', 'anchor' => 'end" onclick="x'),
+	);
+	$svg = pg_data_view_svg($marks, 100, 50, '', 'pg-data-view-x');
+
+	pg_assert_true(strpos($svg, '<script') === false, 'no element is let in');
+	pg_assert_true(strpos($svg, 'onload') === false && strpos($svg, 'onclick') === false, 'no attribute is let in');
+	pg_assert_true(strpos($svg, 'javascript') === false, 'a colour is a colour or none');
+	pg_assert_contains('&lt;/text&gt;&lt;script&gt;', $svg, 'words are escaped');
+	pg_assert_contains('text-anchor="start"', $svg, 'an unknown anchor is start');
+	pg_assert_contains('font-weight="400"', $svg, 'an unknown weight is plain');
+
+	$doc = new DOMDocument();
+	pg_assert_true(@$doc->loadXML($svg) !== false, 'still well-formed');
+}
+
+function test_data_view_html_table()
+{
+	$cfg = array('table' => 7, 'show' => 'table', 'columns' => array(11, 12, 16), 'title' => 'By <region>', 'format' => 'tr', 'sort' => 'value', 'dir' => 'desc', 'label' => 11, 'values' => array(12));
+	$html = pg_data_view_html($cfg, 0, false, data_view_test_reader(), data_view_test_table());
+
+	pg_assert_contains('<table class="table table-sm', $html);
+	pg_assert_contains('<caption', $html);
+	pg_assert_contains('By &lt;region&gt;</caption>', $html, 'the caption escaped');
+	pg_assert_contains('<th scope="col">Region</th>', $html);
+	pg_assert_contains('South &lt;b&gt;&amp;&lt;/b&gt;', $html, 'a cell escaped');
+	pg_assert_contains('15.250', $html, 'a number by the tr format');
+	pg_assert_contains('900,5', $html);
+	pg_assert_contains('17.12.2026 09:30', $html, 'a date by the tr format');
+	pg_assert_true(strpos($html, 'East') < strpos($html, 'North'), 'sorted by value, largest first');
+
+	$en = pg_data_view_html(array('format' => 'en', 'sort' => 'none') + $cfg, 0, false, data_view_test_reader(), data_view_test_table());
+	pg_assert_contains('15,250', $en, 'a number by the en format');
+	pg_assert_contains('Dec 1, 2026', $en, 'a date by the en format');
+
+	$doc = new DOMDocument();
+	pg_assert_true(@$doc->loadXML($html) !== false, 'well-formed');
+
+	$untitled = pg_data_view_html(array('title' => '') + $cfg, 0, false, data_view_test_reader(), data_view_test_table());
+	pg_assert_contains('Regions</caption>', $untitled, 'no title: the table\'s name');
+}
+
+function test_data_view_html_table_holds_100_rows_at_most()
+{
+	$rows = array();
+
+	for ($i = 1; $i <= 130; $i++) {
+		$rows[] = array('id' => $i, 'created_by' => 0, 'cells' => array('11' => 'R' . $i, '12' => $i));
+	}
+
+	$reader = data_view_test_reader();
+	$reader['rows'] = function () use ($rows) {
+		return $rows;
+	};
+	$read = pg_data_view_rows(data_view_test_table(), array('table' => 7, 'show' => 'table', 'columns' => array(11, 12)), 0, $reader);
+	pg_assert_same(100, count($read['rows']));
+	pg_assert_same(30, $read['cut']);
+
+	$five = pg_data_view_rows(data_view_test_table(), array('table' => 7, 'show' => 'table', 'columns' => array(11), 'limit' => 5), 0, $reader);
+	pg_assert_same(5, count($five['rows']), 'the limit');
+}
+
+function test_data_view_html_chart()
+{
+	$cfg = array('table' => 7, 'label' => 11, 'values' => array(12), 'title' => 'Revenue');
+	$html = pg_data_view_html($cfg, 0, false, data_view_test_reader(), data_view_test_table());
+
+	pg_assert_contains('<figure class="pg-data-view', $html);
+	pg_assert_contains('<svg ', $html);
+	pg_assert_contains('South &lt;b&gt;&amp;&lt;/b&gt;', $html, 'a label escaped');
+	pg_assert_true(strpos($html, '<b>') === false, 'never as markup');
+}
+
+function test_data_view_a_visitor_sees_nothing_staff_see_why()
+{
+	$cfg = array('table' => 7, 'show' => 'table', 'columns' => array(11));
+	$closed = data_view_test_table(array('site_view' => '0'));
+
+	pg_assert_same('', pg_data_view_html($cfg, 0, false, data_view_test_reader(), $closed), 'a closed table prints nothing for a visitor');
+	pg_assert_same('', pg_data_view_html($cfg, 8, false, data_view_test_reader(), data_view_test_table(array('site_view' => '1'))), 'nor a refused one');
+	pg_assert_same('', pg_data_view_html(array('table' => 7), 0, false, data_view_test_reader(), data_view_test_table()), 'nor a broken description');
+
+	foreach (array('off', 'gone', 'description', 'closed', 'refused') as $state) {
+		$line = pg_data_view_staff_line($state);
+		pg_assert_true(($line !== '') && (strpos($line, 'text-body-secondary') !== false), $state . ': one muted line');
+	}
+
+	pg_assert_contains('text-body-secondary', pg_data_view_html($cfg, 0, true, data_view_test_reader(), $closed), 'staff see the line');
+	pg_assert_same('', pg_data_view_staff_line(''), 'nothing to say when it is shown');
+}
