@@ -14,6 +14,7 @@ description: A Workspace call's notification (CRE1): the `call` inbox line for t
 - A declined call reads as missed: nothing tells a decline from a missed ring without storing it.
 - Inbox, bell and device banner all go through `ws_inbox_describe()`; the row opens the conversation. The bell keeps the whole sentence (no short form in `ws_bell_title()`).
 - `GET /workspace/inbox` gives `call_state`: ringing, missed or answered, null for other kinds.
+- A missed line offers "Call back" in the inbox and the bell (`calls-call-back.md`).
 
 ## When is it read?
 - On Accept (`ws_call_join()`) or Decline (`ws_call_decline()`), on any device: `ws_call_notice_read()`, the bell follows and a queued banner is dropped.

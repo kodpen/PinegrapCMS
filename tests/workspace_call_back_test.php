@@ -98,6 +98,7 @@ function test_workspace_call_back_wiring()
 	pg_assert_true(isset($strings['call_back'], $strings['call_again']), 'the screen has the buttons\' words');
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php'), "'call_back' => \$display['call_back']") !== false, 'the bell\'s row carries the address');
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js'), "call_back: lang('Call back')") !== false, 'the bell draws Call back');
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), "'Call back' => lang('Call back')") !== false, 'and has its word in the reader\'s language (pgLang())');
 }
 
 function test_workspace_call_back_browser_parts()

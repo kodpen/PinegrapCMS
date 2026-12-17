@@ -117,6 +117,8 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         // The card of a call ringing the person (assets/js/pg_call_ring.js).
         'Decline' => lang('Decline'),
         'Accept' => lang('Accept'),
+        // A missed call's row in the bell (pg_bell_row()).
+        'Call back' => lang('Call back'),
         'Unpin' => lang('Unpin'),
         'Mark as unread' => lang('Mark as unread'),
         'Mark as read' => lang('Mark as read'),
