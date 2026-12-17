@@ -14,7 +14,8 @@ description: A cash till (drawer, received-cheque portfolio) never goes below ze
 - Expense payment: `erp_expense_payment_refusal()` with the expense's `total_amount` (`erp_expense_save_check()` passes it), so a new expense paid on the spot, Pay, the API, a bank statement line and a repeat paid from a till all meet it; inside `erp_expense_post_payment()` it is asked again under the lock. A repeat refused this way keeps its date and shows the refusal as its last error, and the next run tries again.
 
 ## Who skips it?
-- Only the cheque module (`includes/erp/cheques.php`): its three postings pass `'allow_below_zero' => true`. The given-cheques till is below zero by design between the giving and the bank's payment (`erp-cheques.md`). The API files never pass the flag (pinned by the test).
+- Only the cheque module (`includes/erp/cheques.php`), and only for money leaving the cheque's own till (`portfolio_till_id`): the entry and the endorse or bounce payment pass `'allow_below_zero' => true`; the collect and pay transfer passes `erp_cheque_step_skips_below_zero($from_till, $cheque)`. The given-cheques till is below zero by design between the giving and the bank's payment (`erp-cheques.md`). The API files never pass the flag (pinned by the test).
+- The pay step's money leaves the till chosen as the bank, so it keeps the check: a cash drawer chosen there refuses what it does not hold. Before (the tills hunt, `erp-tills-hunt.md`), the flag covered both sides and Mark as paid took the drawer below zero.
 - Corrections stay free: a cancel's reversal (`erp_receipt_cancel()`, an expense's cancel) and a till's opening figure.
 
 ## And a movement dated ahead?
