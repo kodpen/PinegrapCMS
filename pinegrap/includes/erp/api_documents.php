@@ -599,6 +599,10 @@ function erp_api_invoices_issue($params)
         api_fail_validation($refusal, 'account_id');
     }
 
+    if (($refusal = erp_invoice_source_direction_check($invoice, (string) $invoice['direction'])) !== '') {
+        api_fail_validation($refusal, 'direction');
+    }
+
     $edoc_missing = erp_edoc_invoice_party_missing(erp_invoice_issue_party_row($invoice));
 
     if (!empty($edoc_missing['fields'])) {

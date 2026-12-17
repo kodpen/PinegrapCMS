@@ -71,4 +71,6 @@ function test_erp_manual_invoice_source_refusal_is_asked_on_save_and_issue()
 	pg_assert_contains('erp_invoice_source_direction_check($existing', $save);
 	pg_assert_contains('erp_invoice_source_direction_check($invoice', $issue);
 	pg_assert_true(strpos($issue, 'erp_invoice_source_direction_check(') < strpos($issue, 'erp_next_number('), 'refused before a number is taken');
+	pg_assert_contains('erp_invoice_source_direction_check($invoice',
+		erp_manual_invoice_source_body('includes/erp/api_documents.php', 'erp_api_invoices_issue'), 'the API rehearsal asks it too');
 }
