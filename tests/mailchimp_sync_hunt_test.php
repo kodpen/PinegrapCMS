@@ -46,3 +46,16 @@ function test_mailchimp_sync_hunt_only_placed_orders_count()
 	pg_assert_same(0, preg_match("/status != 'incomplete'/", $body), 'no cancelled order is picked or counted');
 	pg_assert_same(2, substr_count($body, 'pg_mailchimp_order_status_sql()'), 'the orders picked and the customer totals both read placed orders');
 }
+
+function test_mailchimp_sync_hunt_row_refusal_is_told_apart()
+{
+	pg_assert_true(pg_mailchimp_row_refused(array('status' => 'error', 'mailchimp_response' => array('status' => 400, 'title' => 'Invalid Resource'))), 'a 400 refuses the row');
+	pg_assert_true(!pg_mailchimp_row_refused(array('status' => 'error', 'mailchimp_response' => array('status' => 401))), 'a refused key stops the run');
+	pg_assert_true(!pg_mailchimp_row_refused(array('status' => 'error', 'mailchimp_response' => array('status' => 500))), 'a server error stops the run');
+	pg_assert_true(!pg_mailchimp_row_refused(array('status' => 'error', 'message' => 'cURL')), 'a timeout stops the run');
+	pg_assert_true(!pg_mailchimp_row_refused(array('status' => 'success', 'mailchimp_response' => array())), 'a success is no refusal');
+
+	$body = mailchimp_sync_hunt_test_source('mailchimp.php', 'function mailchimp_sync_products()', 'function mailchimp_sync_orders(');
+
+	pg_assert_same(3, substr_count($body, 'pg_mailchimp_row_refused($response)'), 'a group, a product and a variant refused are passed over');
+}

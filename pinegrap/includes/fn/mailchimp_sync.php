@@ -117,3 +117,19 @@ function pg_mailchimp_order_status_sql()
 {
     return "orders.status IN ('complete', 'exported')";
 }
+
+/**
+ * Whether MailChimp refused one product, group or variant (400): the row is
+ * passed over and the run goes on. A refused key, a server error or a
+ * timeout is no answer about the row and stops the run. Pure.
+ *
+ * @param mixed $response of mailchimp_request()
+ * @return bool
+ */
+function pg_mailchimp_row_refused($response)
+{
+    return is_array($response)
+        && isset($response['status'], $response['mailchimp_response']['status'])
+        && ($response['status'] === 'error')
+        && ((int) $response['mailchimp_response']['status'] === 400);
+}

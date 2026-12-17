@@ -362,6 +362,15 @@ function mailchimp_sync_products() {
                 'data' => $mailchimp_product));
         }
 
+        // A group MailChimp refuses (logged and mailed by the request) is marked and passed
+        // over: left unmarked it stopped every later run there, orders and all. An edit of the
+        // group sends it again.
+        if (pg_mailchimp_row_refused($response)) {
+            db("UPDATE product_groups SET mailchimp_sync_timestamp = '" . e($timestamp) . "'
+                WHERE id = '" . e($product_group['id']) . "'");
+            continue;
+        }
+
         if ($response['status'] == 'error') {
             return $response;
         }
@@ -424,6 +433,8 @@ function mailchimp_sync_products() {
         // this is a standalone product.
         $product_group = get_product_group_for_product(array('product' => $product));
 
+        $product_refused = false;
+
         // If the primary product group for this product is a browse group then create/update a
         // standalone product in MailChimp.  We don't want to create a standalone product, if the
         // product is in a select product group, because there will already be a variant for this
@@ -477,7 +488,10 @@ function mailchimp_sync_products() {
                     'data' => $mailchimp_product));
             }
 
-            if ($response['status'] == 'error') {
+            // A product MailChimp refuses is passed over as a group is: an edit sends it again.
+            if (pg_mailchimp_row_refused($response)) {
+                $product_refused = true;
+            } elseif ($response['status'] == 'error') {
                 return $response;
             }
         }
@@ -499,7 +513,9 @@ function mailchimp_sync_products() {
                         $mailchimp_product['id'] . '/variants/' . $existing_variant['id'],
                     'data' => $variant));
 
-                if ($response['status'] == 'error') {
+                if (pg_mailchimp_row_refused($response)) {
+                    $product_refused = true;
+                } elseif ($response['status'] == 'error') {
                     return $response;
                 }
             }
@@ -508,7 +524,9 @@ function mailchimp_sync_products() {
         db("UPDATE products SET mailchimp_sync_timestamp = '" . e($timestamp) . "'
             WHERE id = '" . e($product['id']) . "'");
 
-        log_activity(lang(array('string'=>'Product ({var:1}) was synced with MailChimp.','vars'=>$product['name'])) );
+        if (!$product_refused) {
+            log_activity(lang(array('string'=>'Product ({var:1}) was synced with MailChimp.','vars'=>$product['name'])) );
+        }
     }
 
     $message = lang(array('string'=>'Product Groups ({var:1}) and Products ({var:2}) were synced with MailChimp.','vars'=>array( pg_format_number(count($product_groups), 0), pg_format_number(count($products), 0)) ));
