@@ -12,7 +12,7 @@ description: A picture an assistant draws in a talk (AC3): the talk's private fo
 ## Who draws it?
 - Pinegrap AI: the talk's `draw_picture` (`ws_talk_picture_tool()`, no page or node), routed in `ws_ai_tool_run()` before the Studio's page tools; work row "Drew a picture".
 - Claude: `POST /workspace/claude/requests/{id}/picture` (also open to the asker's own session). In a talk it calls `ws_talk_picture_draw()`; in the Studio it draws for the page's element. 422 carries the refusal; 409 when neither a talk's nor the Studio's.
-- A picture the server cannot draw is a blank marked pending; drawing it in a browser is AC6's.
+- A picture the server cannot draw is a blank marked pending and waits for an open panel tab of the person (`assistant-background-pieces.md`); the card shows "Drawing the picture…" until then.
 
 ## What is its card?
 - `ws_talk_extras()` gives each answer `pictures` (`ws_talk_picture_cards()`); `pictures()` in `pg_assistant_cards.js` draws them above the cards, in the panel and the Workspace's talk alike.

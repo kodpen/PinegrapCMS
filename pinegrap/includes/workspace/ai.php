@@ -1279,6 +1279,12 @@ function ws_ai_job()
     }
 
     ws_ai_kick(300);
+
+    // The talks' videos left to the server, and pieces past their day
+    // (assistant_talk_pieces.php).
+    if (function_exists('ws_talk_pieces_job')) {
+        ws_talk_pieces_job(120);
+    }
 }
 
 /* ---------------------------------------------------------------------------
@@ -4735,6 +4741,9 @@ function ws_ai_tools($row)
 
         if ($picture) {
             $tools[] = $picture;
+            // A video of a canvas, drawn in the background
+            // (assistant_talk_pieces.php).
+            $tools[] = ws_talk_video_tool($tool);
         }
 
         // Asked from an open Artifact Canvas: its operations go to that
@@ -4932,6 +4941,12 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     // (assistant_talk_canvas.php).
     if (($name === 'change_canvas') && function_exists('ws_talk_canvas_tool_run')) {
         return ws_talk_canvas_tool_run($row, $state, (array) $args);
+    }
+
+    // make_video in a talk starts a video drawn in the background
+    // (assistant_talk_pieces.php).
+    if (($name === 'make_video') && ((int) ($row['channel_id'] ?? 0) > 0) && ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id']))) {
+        return ws_talk_video_make($asker, $row, (array) $args);
     }
 
     // draw_picture asked in a talk, not for a Studio page, draws into the

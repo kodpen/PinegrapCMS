@@ -1559,7 +1559,16 @@
                 send({action: "ws_ai_kick"});
             }
 
-            send(screenRequest({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest()})).done(function (answer) {
+            // A piece this tab draws in the background says how far it is
+            // (pg_assistant_pieces.js).
+            var pieces = window.pgAssistantPieces || null;
+            var syncing = {action: "assistant_talk_sync", assistant: assistant.key, after_id: newest()};
+            var drawing = pieces ? pieces.drawing() : null;
+            if (drawing) {
+                syncing.drawing = drawing;
+            }
+
+            send(screenRequest(syncing)).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (!got) {
@@ -1573,6 +1582,9 @@
                 lines = merge(lines, got.lines || []);
                 running = !!got.running;
                 work = got.work || [];
+                if (pieces && got.pieces) {
+                    pieces.take(got.pieces);
+                }
                 held = got.held || "";
                 if (context && got.context) {
                     context.set(got.context);

@@ -6,7 +6,9 @@
  * pg_assistant_talk.js in the same bundle):
  *
  * - steps(): the work list of the request: one row a step, a check on a
- *   done one and an x on a refused one. While the request runs the rows
+ *   done one and an x on a refused one; a piece drawn in the background a
+ *   spinner while it is drawn ("The server is drawing · 124 / 300 frames")
+ *   or an hourglass while it waits for a tab, and a quiet note under it. While the request runs the rows
  *   stand open above the "Working…" line; under an answer they fold into
  *   one row "3 steps" that opens them.
  * - card(): a change the answer proposes (the answer's line.cards, built by
@@ -100,9 +102,20 @@
 
         rows.forEach(function (row) {
             var item = el("li", row.ok ? "" : "is-refused");
-            item.appendChild(icon(row.ok ? "bi-check2" : "bi-x-lg"));
+            // A piece drawn in the background: a spinner while it is drawn,
+            // an hourglass while it waits for a tab.
+            if (row.run) {
+                var spin = el("span", "spinner-border spinner-border-sm");
+                spin.setAttribute("aria-hidden", "true");
+                item.appendChild(spin);
+            } else {
+                item.appendChild(icon(row.wait ? "bi-hourglass-split" : (row.ok ? "bi-check2" : "bi-x-lg")));
+            }
             item.appendChild(el("span", "", row.text));
             list.appendChild(item);
+            if (row.note) {
+                list.appendChild(el("li", "pg-text-meta pg-assistant-steps-note", row.note));
+            }
         });
 
         return list;

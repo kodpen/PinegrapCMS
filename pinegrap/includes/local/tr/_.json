@@ -813,6 +813,7 @@
     "{var:1} / {var:2} bytes, {var:3} of {var:4} columns inline; {var:5}": "{var:1} / {var:2} bayt, {var:4} sütunun {var:3} tanesi satır içinde; {var:5}",
     "{var:1} / {var:2} characters, {var:3} SMS": "{var:1} / {var:2} karakter, {var:3} SMS",
     "{var:1} / {var:2} chosen": "{var:1} / {var:2} seçili",
+    "{var:1} / {var:2} frames": "{var:1} / {var:2} kare",
     "{var:1} / {var:2} on": "{var:1} / {var:2} açık",
     "{var:1} / {var:2} read": "{var:1} / {var:2} okudu",
     "{var:1} / {var:2} records": "{var:1} / {var:2} kayıt",
