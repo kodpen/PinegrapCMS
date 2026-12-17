@@ -134,7 +134,7 @@ function test_workspace_direct_head_parts()
 
 	pg_assert_true($head !== '', 'drawDirect() is found');
 
-	foreach (array('channelsToggle()', 'avatar(person, ', 'personCardHook(who, channel, person, true)', 'directSeen(person)', "t('channel_search')", 'PGWsCalls.headButtons(', 'self.directMenu()', 'self.composer()', 'self.drawMessages()') as $part) {
+	foreach (array('channelsToggle()', 'avatar(person, ', 'personCardHook(who, channel, person, true)', 'fillDirectSeen(seen, person)', "t('channel_search')", 'PGWsCalls.headButtons(', 'self.directMenu()', 'self.composer()', 'self.drawMessages()') as $part) {
 		pg_assert_contains($part, $head);
 	}
 

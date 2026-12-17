@@ -135,3 +135,44 @@ console.log(JSON.stringify([
 		'In a call · Online', 'Online', 'In a call',
 	), json_decode($printed, true));
 }
+
+// An open direct message's head follows the list's row of the sync: the
+// row's in_call, presence and status over the person drawn when it opened.
+function test_person_in_call_direct_head_follows_sync()
+{
+	$part = person_in_call_test_function('directHeadPerson');
+	pg_assert_true($part !== '', 'directHeadPerson() is in workspace.js');
+
+	$source = person_in_call_test_source('assets/js/workspace.js');
+	pg_assert_contains('self.refreshDirectHead();', $source, 'the sync tick refreshes the head');
+
+	$out = array();
+	$status = 1;
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0 || $part === '') {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgdirecthead');
+	file_put_contents($file, $part . '
+var drawn = { id: 4, name: "Ada", in_call: true, presence: "online", last_seen: "5 min", status: null };
+var rows = { rows: [
+	{ id: 7, person: { id: 9, in_call: true } },
+	{ id: 12, person: { id: 4, name: "Ada", in_call: false, presence: "away", status: { text: "Lunch" } } }
+] };
+var left = directHeadPerson(drawn, rows, 12);
+console.log(JSON.stringify([
+	left.in_call, left.presence, left.status, left.last_seen, drawn.in_call,
+	directHeadPerson(drawn, rows, 99) === drawn,
+	directHeadPerson(drawn, null, 12) === drawn,
+	directHeadPerson(drawn, { rows: [{ id: 12, person: { id: 5, in_call: false } }] }, 12) === drawn
+]));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	unlink($file);
+
+	$printed = implode("\n", $out);
+	pg_assert_same(0, $status, $printed);
+	pg_assert_same(array(false, 'away', array('text' => 'Lunch'), '5 min', true, true, true, true), json_decode($printed, true));
+}
