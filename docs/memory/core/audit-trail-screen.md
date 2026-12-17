@@ -5,7 +5,7 @@ module: audit_view
 ---
 
 ## What is it?
-- `view_audit_log.php` (manager and up, like the Site Log; Settings hub, Monitoring group): `audit_log` lines newest first by default, paged, sorted and searched on the server (`ui/audit-log-paging.md`, PR #2719). Nothing on it writes a line except the CSV export.
+- `view_audit_log.php` (manager and up, like the Site Log; Settings hub, Monitoring group): `audit_log` lines newest first by default, paged, sorted and searched on the server (`ui/audit-log-paging.md`, PR #2719). Only its exports write a line.
 - Helpers in `includes/fn/audit_view.php` (pure, `tests/audit_view_test.php`): `pg_audit_view_filters()`, `pg_audit_view_condition()` (bound values) / `pg_audit_view_where()`, `pg_audit_view_changes()`, `pg_audit_view_value()`, `pg_audit_view_csv_line()`, `pg_audit_view_record_url()`, `pg_audit_view_labels()` / `pg_audit_view_label()`.
 
 ## When does a line get an "Open" link?
@@ -22,15 +22,15 @@ module: audit_view
 
 ## What does the CSV hold?
 - The filtered lines, newest first by id, read 1000 at a time, at most 50,000 (`pg_audit_view_limits()`); columns id, time, source, user, IP, action, type, record id, name, request id, the changed field names, and both sides as stored. UTF-8 with BOM; a value starting with `=`, `+`, `-`, `@` gets a leading apostrophe.
-- Each export writes its own line first: action `export`, type `audit`, the filters and the format in the after side.
+- Each export writes its own line: action `export`, type `audit`, the format and filters in the after side. So does the list's "Export this view to Excel" (`core/audit-log-screens-hunt.md`).
 
 ## What does the API give?
 - `GET /audit-log` (`includes/api/resources/audit_log.php`, scope `system:read`: roles 0-1 may grant it, assistant keys are made without it): the same filters through `pg_audit_view_filters()` / `pg_audit_view_where()`, `from`/`to` as moments, cursor by id, newest first. An `action`, `entity_type` or `request_id` the screen would drop is 422, never an unfiltered answer. `before`/`after` are the sides decoded as stored, null when empty.
 
 ## Does it replace the Site Log?
-- No. The free-text `log_activity()` and `view_log.php` stay and keep feeding the Activity card; `audit_log` is the structured record beside them.
+- No. `log_activity()` and `view_log.php` stay (Activity card); `audit_log` is the structured record beside them.
 
 ## How long are lines kept?
-- 2 years by default, set on the Security screen; the general job removes older ones: `core/privacy-log-retention.md`.
+- 2 years by default (Security screen): `core/privacy-log-retention.md`.
 
 Related: docs/memory/core/audit-trail-stored-values.md, docs/memory/core/audit-trail-writers.md

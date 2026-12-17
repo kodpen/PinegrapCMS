@@ -337,7 +337,7 @@ function pg_audit_list_source($user, $params)
     $condition = pg_audit_view_condition($filters);
     $query = pg_audit_view_query($filters);
 
-    return pg_list_table_source(array(
+    $source = pg_list_table_source(array(
         'list' => 'view_audit_log',
         'columns' => pg_audit_list_columns(),
         'from' => 'audit_log',
@@ -360,6 +360,35 @@ function pg_audit_list_source($user, $params)
         },
         'params_out' => array('filters' => (object) $query),
     ));
+
+    // A view exported to Excel (list_table_export) is a line in the trail,
+    // as the screen's CSV export is.
+    $source['exported'] = function ($count, $search) use ($query) {
+        pg_audit('export', 'audit', 0, array(), pg_audit_list_export_after($query, $search, $count), lang('Audit trail'));
+    };
+
+    return $source;
+}
+
+/**
+ * The after side of the trail's line for "Export this view to Excel": the
+ * format, the rows written, the screen's filters and the search box's text.
+ *
+ * @param array  $query  pg_audit_view_query() of the filters
+ * @param string $search the search box's text
+ * @param int    $count  the rows written
+ * @return array
+ */
+function pg_audit_list_export_after(array $query, $search, $count)
+{
+    $after = array('format' => 'xlsx', 'rows' => (int) $count) + $query;
+    $search = trim((string) $search);
+
+    if ($search !== '') {
+        $after['search'] = mb_substr($search, 0, 250, 'UTF-8');
+    }
+
+    return $after;
 }
 
 /**
