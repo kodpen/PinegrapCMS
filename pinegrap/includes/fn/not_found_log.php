@@ -826,7 +826,7 @@ function pg_not_found_log_sweep($seconds = 5)
 
     // A one-time link's token recorded before the log left such addresses out.
     if (pg_short_link_modes_ready()) {
-        if (db_q(pg_not_found_log_token_rows_sql(), array()) === false) {
+        if (db_q(pg_not_found_log_token_rows_sql()) === false) {
             pg_not_found_log_failure('removing short link tokens');
         } else {
             $removed += max(0, (int) mysqli_affected_rows(db::$con));
