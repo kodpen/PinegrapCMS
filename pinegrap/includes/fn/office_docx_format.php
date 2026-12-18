@@ -893,7 +893,9 @@ function pg_office_docx_align_request($align)
 
 /**
  * A paragraph's alignment as the editor's bar shows it, from its own
- * properties: one the bar does not offer (distribute, thai) is start.
+ * properties: the justified kinds the bar does not offer (distributed,
+ * Thai distributed, Arabic kashida) are justify, as a word processor
+ * stretches their lines to both edges.
  *
  * @param DOMElement $paragraph
  * @return string start, center, end or justify
@@ -907,7 +909,9 @@ function pg_office_docx_paragraph_align($paragraph)
         return 'start';
     }
 
-    $map = array('left' => 'start', 'start' => 'start', 'center' => 'center', 'right' => 'end', 'end' => 'end', 'both' => 'justify');
+    $map = array('left' => 'start', 'start' => 'start', 'center' => 'center', 'right' => 'end', 'end' => 'end', 'both' => 'justify',
+        'distribute' => 'justify', 'thaidistribute' => 'justify', 'lowkashida' => 'justify', 'mediumkashida' => 'justify',
+        'highkashida' => 'justify');
     $value = strtolower((string) pg_office_attr($jc, 'val'));
 
     return isset($map[$value]) ? $map[$value] : 'start';

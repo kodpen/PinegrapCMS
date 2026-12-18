@@ -47,3 +47,18 @@ function test_office_docx_format_hunt_colour_end()
 	pg_assert_same(array(), pg_office_docx_run_look($paragraph->firstChild), 'a colour in the file followed by a line end is not read');
 	pg_assert_same('', pg_office_docx_look_style(array('c' => "FF0000\n")), 'nor drawn');
 }
+
+function test_office_docx_format_hunt_justified_kinds()
+{
+	foreach (array('distribute', 'thaiDistribute', 'lowKashida', 'mediumKashida', 'highKashida') as $kind) {
+		$paragraph = office_docx_format_hunt_test_paragraph('<w:r><w:t>ab</w:t></w:r>', '<w:pPr><w:jc w:val="' . $kind . '"/></w:pPr>');
+
+		pg_assert_same('justify', pg_office_docx_paragraph_align($paragraph), $kind . ' is read as justified');
+		pg_assert_same('justify', pg_office_docx_paragraph_props($paragraph)['align'], $kind . ' is drawn justified');
+		pg_assert_true(pg_office_docx_paragraph_align_set($paragraph, 'start'), $kind . ' can be set to the start');
+		pg_assert_same('start', pg_office_docx_paragraph_align($paragraph), $kind . ' is at the start afterwards');
+
+		$paragraph = office_docx_format_hunt_test_paragraph('<w:r><w:t>ab</w:t></w:r>', '<w:pPr><w:jc w:val="' . $kind . '"/></w:pPr>');
+		pg_assert_true(!pg_office_docx_paragraph_align_set($paragraph, 'justify'), $kind . ' is kept when justified is asked for');
+	}
+}
