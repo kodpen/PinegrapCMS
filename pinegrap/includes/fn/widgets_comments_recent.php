@@ -598,6 +598,7 @@ function pg_comments_recent_rows_sql($ids, $audience)
             comments.created_user_id,
             comments.created_timestamp,
             user.user_username AS username,
+            user.user_id,
             user.user_badge,
             user.user_badge_label
         FROM comments
@@ -1523,6 +1524,19 @@ function _render_system_widget_comments_recent($tree, $widget_id, $cfg, $mode = 
 
     $badge_label = defined('BADGE_LABEL') ? (string) BADGE_LABEL : '';
     $rows = array();
+    // The writers' photos, as the thread shows them, read once for a design
+    // that shows the picture (user_id is null once the account is deleted).
+    $photos = array();
+
+    if ($rows_by_id && (strpos((string) json_encode($tree), '__comment_avatar_url') !== false)) {
+        $writer_ids = array();
+
+        foreach ($rows_by_id as $row) {
+            $writer_ids[] = _pg_comments_row_int($row, 'user_id');
+        }
+
+        $photos = pg_comments_widget_photos($writer_ids);
+    }
 
     foreach ($read['entries'] as $entry) {
         $id = $entry['id'];
@@ -1569,12 +1583,18 @@ function _render_system_widget_comments_recent($tree, $widget_id, $cfg, $mode = 
             : $source['url'];
         $key = $source['page_id'] . ':' . ($record ? $entry['record_id'] : 0);
         $created = (int) _pg_comments_row_text($row, 'created_timestamp');
+        $values = pg_comments_recent_link_values($id, $thread_url, isset($titles[$key]) ? $titles[$key] : $source['title'], $label)
+            + pg_comments_widget_row_values($row, $flags, $env);
+        $writer = _pg_comments_row_int($row, 'user_id');
+
+        if (isset($photos[$writer])) {
+            $values['__comment_avatar_url'] = $photos[$writer];
+        }
 
         $rows[] = array(
             'id' => $id,
             'flags' => $flags,
-            'values' => pg_comments_recent_link_values($id, $thread_url, isset($titles[$key]) ? $titles[$key] : $source['title'], $label)
-                + pg_comments_widget_row_values($row, $flags, $env),
+            'values' => $values,
             'datetime' => ($settings['show_date'] && ($created > 0)) ? date('Y-m-d H:i:s', $created) : '',
             'depth' => 0,
         );

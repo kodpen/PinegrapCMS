@@ -1322,6 +1322,8 @@ function test_comments_recent_wiring()
 	pg_assert_contains("UPDATE_SEARCH_INDEX", $recent, 'it prints nothing for the search index');
 	pg_assert_contains("'recent' => true", $recent, 'it draws as a list');
 	pg_assert_contains("'can_comment' => false", $recent, 'with no form');
+	pg_assert_contains('pg_comments_widget_photos(', $recent, 'a member\'s photo, as the thread shows it');
+	pg_assert_contains("\$values['__comment_avatar_url'] = \$photos[\$writer];", $recent, 'in place of the letter picture');
 	pg_assert_false(strpos($module, "\$cfg['filters']"), 'a form list\'s filters are never read in this mode');
 	pg_assert_contains("\$cfg['recent_filters']", comments_recent_test_php_body('pg_comments_recent_options'), 'the list\'s own key');
 	pg_assert_contains("pg_comments_recent_sources(\$options['page_ids'], \$options['show'], \$viewer, 'db_items', \$options['filters'])", $recent, 'the renderer hands the filters to the sources');
