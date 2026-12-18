@@ -1416,6 +1416,7 @@
 - widget-loop-position.md: Row position tokens of widget lists (#1597; __loop_index, __loop_count, first/last/odd/even): row marks only when used, filled by the finish pass per printed page, what counts as a row.
 - widget-parts-anywhere-editor.md: W17b (#3111): the designer copies or moves a read-only element of a detail widget out as a part (partOf), refuses what the server would not draw, previews it
 - widget-parts-anywhere.md: W17 parts anywhere (#3074, #3085, #3111): a read-only part of the page's record placed outside its detail widget, drawn by that widget's renderer in the same request
+- widget-parts-hunt.md: Bug hunt of where a system widget's blocks come from (2026-12-17, #16164): default parts, parts anywhere, their editor twins; three faults fixed, what read clean, what was left
 - widget-parts-palette.md: W20a parts palette: a Components group following the selection with a widget's parts and values, row items kept in their loop, the detail widget's placed outside it as parts
 - widget-placement-settings.md: W21 per-placement content of a system widget (#2326 #2345): what a placement may narrow, props.placement, the pg-placement marker, narrowing rules, the panel section, records filter.
 - widget-repeat-placement-ids.md: A system widget drawn twice on one page (header and offcanvas): the per-placement id suffix of its static part and of its main loop's rows, which renderers use it, the fault it fixed.

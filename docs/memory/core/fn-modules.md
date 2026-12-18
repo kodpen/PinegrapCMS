@@ -726,7 +726,7 @@ description: Generated from the module field of the memory files: each includes/
 - `widgets_menu`: [[menu-widget]]
 - `widgets_order_form`: [[order-form-hunt]], [[order-form-widget]], [[widget-currency-symbol-once]]
 - `widgets_order_preview`: [[checkout-open-blocks]], [[checkout-open-recipients]], [[order-preview-later-recipient-shipping]], [[order-preview-step-links-and-installments]], [[order-preview-widget]]
-- `widgets_parts`: [[widget-default-parts]]
+- `widgets_parts`: [[widget-default-parts]], [[widget-parts-hunt]]
 - `widgets_parts_anywhere`: [[widget-parts-anywhere]]
 - `widgets_parts_forms`: [[widget-default-parts-cart-form]], [[widget-default-parts-order-forms]], [[widget-default-parts-order-forms-labels]]
 - `widgets_photo_gallery`: [[folder-access-readers-hunt]], [[photo-gallery-widget]]
