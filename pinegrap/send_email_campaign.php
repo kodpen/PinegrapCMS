@@ -202,7 +202,7 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
         // job (pg_email_campaign_recipient_opted_out()).
         if (
             ($purpose == 'commercial')
-            && pg_email_campaign_recipient_opted_out($id, $type, $email_recipient['contact_id'], $email_recipient['email_address'])
+            && pg_email_campaign_recipient_opted_out($id, $type, $email_recipient['contact_id'], $email_recipient['email_address'], $action, $action_item_id)
         ) {
 
             db("DELETE FROM email_recipients WHERE id = '" . (int) $email_recipient['id'] . "'");

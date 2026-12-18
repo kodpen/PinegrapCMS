@@ -93,7 +93,7 @@ function email_campaign_job_prepare($email_recipient)
     // the meantime (pg_email_campaign_recipient_opted_out()).
     if (
         ($email_recipient['purpose'] == 'commercial')
-        && pg_email_campaign_recipient_opted_out($email_recipient['email_campaign_id'], $email_recipient['type'], $email_recipient['contact_id'], $email_recipient['email_address'])
+        && pg_email_campaign_recipient_opted_out($email_recipient['email_campaign_id'], $email_recipient['type'], $email_recipient['contact_id'], $email_recipient['email_address'], $email_recipient['action'], $email_recipient['action_item_id'])
     ) {
         return null;
     }
