@@ -444,12 +444,15 @@ function pg_price_history_record($product_ids, $source)
     $currency = pg_price_history_currency();
     $written = 0;
 
+    // A failed statement costs its own chunk only: the chunks after it are
+    // still recorded, so one failure in a large import does not leave out
+    // the changes of every product after it.
     foreach (array_chunk($ids, PG_PRICE_HISTORY_CHUNK) as $chunk) {
         $result = @mysqli_query(db::$con, "SELECT id, price FROM products WHERE id IN (" . implode(',', $chunk) . ")");
 
         if (!$result) {
             pg_price_history_log_failure('reading the prices');
-            return $written;
+            continue;
         }
 
         $current = array();
@@ -468,7 +471,7 @@ function pg_price_history_record($product_ids, $source)
 
         if (!$result) {
             pg_price_history_log_failure('reading the history');
-            return $written;
+            continue;
         }
 
         $newest = array();
@@ -486,7 +489,7 @@ function pg_price_history_record($product_ids, $source)
 
         if (!@mysqli_query(db::$con, $sql)) {
             pg_price_history_log_failure('writing the history');
-            return $written;
+            continue;
         }
 
         $written += count($changes);

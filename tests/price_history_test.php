@@ -741,3 +741,20 @@ function test_price_history_window_sql_reads_currency()
 	pg_assert_contains('SELECT product_id, id, price, currency, changed_at, source', $sql);
 	pg_assert_contains('history.price, history.currency, history.changed_at', $sql);
 }
+
+// A failed statement costs the recorder its own chunk only: the products of
+// the chunks after it are still recorded, so one failure in a large import
+// does not leave the price changes of every product after it out.
+function test_price_history_record_goes_on_after_a_failed_chunk()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/price_history.php');
+	$start = strpos($source, 'function pg_price_history_record(');
+	$end = strpos($source, 'function &pg_price_history_queue_state(');
+
+	pg_assert_true(($start !== false) && ($end !== false), 'the recorder is found');
+
+	$body = substr($source, $start, $end - $start);
+
+	pg_assert_same(1, substr_count($body, 'return $written;'), 'a failure goes on with the next chunk; only the end returns');
+	pg_assert_same(3, substr_count($body, 'pg_price_history_log_failure('), 'each failure is still logged');
+}
