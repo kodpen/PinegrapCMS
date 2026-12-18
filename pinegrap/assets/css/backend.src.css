@@ -49390,4 +49390,157 @@ main#content.pg-install {
   }
 }
 
+/* Site access tab of a Data table (includes/fn/data_site_tab.php): the
+   access grid, a permission a row, the stops' names once in its head. */
+.pg-access-head,
+.pg-access-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  column-gap: 12px;
+  align-items: center;
+  padding-inline: 16px;
+}
+.pg-access-head {
+  padding-block: 10px 0;
+}
+.pg-access-stops {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  text-align: center;
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  line-height: var(--pg-leading);
+  color: var(--pg-fg-3);
+}
+.pg-access-row {
+  row-gap: 6px;
+  padding-block: 10px;
+}
+.pg-access-row + .pg-access-row {
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.pg-access-what {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.pg-access-name {
+  font-weight: var(--pg-weight-strong);
+}
+.pg-access-line,
+.pg-access-more {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-left: 38px;
+}
+.pg-access-line {
+  font-size: var(--pg-text-meta);
+  line-height: var(--pg-leading);
+  color: var(--pg-fg-2);
+}
+.pg-access-line.is-missing {
+  color: var(--pg-warning-ink);
+}
+.pg-access-more {
+  padding-bottom: 2px;
+}
+
+/* The reach scale: a radio group drawn as a rail; the checked stop wears
+   the knob, the rail is filled up to it. Fewer than four stops take as
+   many quarters of the width, from the left. */
+.pg-reach {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--pg-reach-stops), 1fr);
+  justify-self: start;
+  width: calc(100% * var(--pg-reach-stops) / 4);
+  height: 30px;
+  border-radius: 15px;
+  background: var(--pg-surface-inset);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+}
+.pg-reach::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(100% * (var(--pg-reach-at) + 1) / var(--pg-reach-stops) - 6px);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--pg-accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-accent) 34%, transparent);
+}
+.pg-reach.is-closed::before {
+  content: none;
+}
+.pg-reach-stop {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  cursor: pointer;
+}
+.pg-reach-stop > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.pg-reach-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pg-fg-3);
+}
+.pg-reach-stop.is-passed .pg-reach-dot {
+  background: var(--pg-accent);
+}
+.pg-reach-stop:hover .pg-reach-dot {
+  width: 10px;
+  height: 10px;
+  background: var(--pg-fg-2);
+}
+.pg-reach-knob {
+  position: relative;
+  display: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--pg-accent-1), var(--pg-accent-2));
+  color: var(--pg-on-accent-fill);
+  font-size: 12px;
+  line-height: 1;
+}
+.pg-reach-stop > input:checked ~ .pg-reach-dot {
+  display: none;
+}
+.pg-reach-stop > input:checked ~ .pg-reach-knob {
+  display: grid;
+}
+.pg-reach.is-closed .pg-reach-knob {
+  background: var(--pg-surface-2);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color);
+  color: var(--pg-fg-2);
+}
+.pg-reach-stop > input:focus-visible ~ .pg-reach-knob {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+
+/* On a phone the scale is 184 px, a stop 46; the sentence and what opens
+   under a row take the full width. */
+@media (max-width: 575.98px) {
+  .pg-access-head,
+  .pg-access-row {
+    grid-template-columns: minmax(0, 1fr) 184px;
+    padding-inline: 12px;
+  }
+  .pg-access-line,
+  .pg-access-more {
+    padding-left: 0;
+  }
+}
+
 }

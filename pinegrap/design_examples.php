@@ -9,7 +9,8 @@
  * (includes/fn/look_examples.php). With ?phone=1 it draws only the phone
  * pane, the page the screen shows in its 390 px frame. The pattern "Theme
  * picker" mounts the theme picker's script on its hosts, and the pattern
- * "Assistant talk" the talk's own script on its samples.
+ * "Assistant talk" the talk's own script on its samples, and the pattern
+ * "Reach scale" the Site access tab's script, which moves its knobs.
  * For the Designer role and above.
  *
  * @author      Erdal Güral (Kodpen)
@@ -81,6 +82,7 @@ pg_page_shell(array(
 ' . pg_css_bundle_tags('assets/css/pg_theme_picker.min.css') . '
 ' . pg_js_bundle_tags('assets/js/pg_theme_picker.min.js') . '
 ' . pg_js_bundle_tags_once('assets/js/pg_assistant.min.js') . '
+' . pg_data_site_tab_script() . '
 <script>
     // The pattern "Assistant talk": each holder mounted by the talk\'s own
     // script on its sample; every request is answered here, so a button

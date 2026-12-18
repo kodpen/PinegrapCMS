@@ -1991,7 +1991,7 @@ if (!$table) {
             . '<div role="tabpanel" id="ws-wt-share-pane-site" aria-labelledby="ws-wt-share-tab-site" hidden><div id="ws-wt-site-access">'
             . (is_string($_GET['site_problem'] ?? null) ? '<div class="alert theme-danger small py-3 mb-5" role="alert">' . h(pg_data_site_problem_text(array((string) $_GET['site_problem']))) . '</div>'
                 : (is_string($_GET['site_refused'] ?? null) ? '<div class="alert theme-danger small py-3 mb-5" role="alert">' . h(ws_wtable_screen_error_text((string) $_GET['site_refused'])) . '</div>' : ''))
-            . pg_data_site_access_pane($table, $columns, pg_data_site_people_named($id), $self_url, $site_search) . '</div></div>',
+            . pg_data_site_access_pane($table, $columns, pg_data_site_people_named($id), $self_url, $site_search) . pg_data_site_tab_script() . '</div></div>',
             $shares_said . '<div class="drawer-footer justify-content-end" data-ws-share-foot hidden><button type="submit" form="ws_wt_site_form" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button></div>');
     } else {
         $shares_card = ws_wtable_screen_drawer('ws-wt-shares', 'bi-share', 'violet', lang('Shared with'), $team_body, $shares_said);
@@ -2626,32 +2626,6 @@ $shell . '
         if (!tab || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) { return; }
         var other = tab.parentNode.querySelector("[data-ws-share-tab]:not([aria-selected=true])");
         if (other) { e.preventDefault(); shareTab(other.dataset.wsShareTab); other.focus(); }
-    });
-
-    // A level chosen says its price under the row; Named people shows the
-    // picker, Everyone on Add the captcha switch. A fixed value is typed only when "This value" is chosen.
-    document.addEventListener("change", function (e) {
-        var level = e.target.closest("[data-ws-site-level]");
-        if (level) {
-            var row = level.closest("[data-ws-site-action]");
-            var chosen = level.options[level.selectedIndex];
-            row.querySelector("[data-ws-site-price-line]").textContent = chosen ? chosen.dataset.wsSitePrice : "";
-            row.querySelector("[data-ws-site-people]").hidden = (level.value !== "1");
-            var captcha = row.querySelector("[data-ws-site-captcha]");
-            if (captcha) { captcha.hidden = (level.value !== "3"); }
-            var state = level.closest("form").querySelector("[data-ws-site-state]");
-            if (state) {
-                var open = Array.prototype.some.call(level.form.querySelectorAll("[data-ws-site-level]"), function (each) { return each.value !== "0"; });
-                state.querySelector("[data-ws-site-state-closed]").hidden = open;
-                state.querySelector("[data-ws-site-state-open]").hidden = !open;
-            }
-        }
-        var mode = e.target.closest("[data-ws-site-fixed] select");
-        if (mode) {
-            var value = mode.closest("[data-ws-site-fixed]").querySelector("input");
-            value.hidden = (mode.value !== "value");
-            if (!value.hidden) { value.focus(); }
-        }
     });
 
     // An address whose hash names a drawer, or something inside one (a

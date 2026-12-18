@@ -425,7 +425,7 @@ function test_data_site_captcha_switch_on_the_add_row()
 	pg_assert_contains(h(lang('No captcha provider is set up: set one up in Site Settings to ask for it.')), $none, 'says where one is set up');
 
 	pg_assert_contains('data-ws-site-captcha hidden', pg_data_site_captcha_field(false, 2, 'hcaptcha'), 'hidden while Add is not open to Everyone');
-	pg_assert_contains('captcha.hidden = (level.value !== "3")', data_site_test_source('workspace_wtables.php'), 'the screen\'s script turns it with the level');
+	pg_assert_contains("captcha.hidden = (level.value !== '3')", data_site_test_source('assets/js/pg_data_site_tab.js'), 'the tab\'s script turns it with the level');
 }
 
 function test_data_site_rules_closed_again_are_stored_as_null()
@@ -455,7 +455,8 @@ function test_data_site_levels_offered_and_their_prices()
 function test_data_site_access_tab_on_the_share_window()
 {
 	$screen = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php'));
-	$module = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/data_site.php'));
+	$module = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/data_site.php')
+		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/data_site_tab.php'));
 
 	pg_assert_true(in_array('site_save', ws_wtable_actions_without_workspace(), true), 'the save answers with the Workspace off');
 	pg_assert_contains("case 'site_save':", $screen, 'the screen saves the tab');
@@ -500,8 +501,8 @@ function test_data_site_the_tab_says_closed_only_while_nothing_is_open()
 	pg_assert_true(pg_data_site_is_open(array('site_view' => 1) + $closed), 'named people on view');
 	pg_assert_true(pg_data_site_is_open(array('site_delete' => '2') + $closed), 'members on delete');
 
-	$module = data_site_test_source('includes/fn/data_site.php');
+	$module = data_site_test_source('includes/fn/data_site_tab.php');
 	pg_assert_contains("lang('The table is open to the site as set below.')", $module, 'the line of an open table');
 	pg_assert_contains('data-ws-site-state', $module, 'the line follows the levels as they are chosen');
-	pg_assert_contains('[data-ws-site-state]', data_site_test_source('workspace_wtables.php'), 'the screen\'s script turns it');
+	pg_assert_contains("[data-ws-site-state]", data_site_test_source('assets/js/pg_data_site_tab.js'), 'the tab\'s script turns it');
 }
