@@ -848,6 +848,8 @@ function ws_editor_js_strings()
         'block_remove'              => lang('Remove from the message'),
         'block_remove_note'         => lang('Remove from the note'),
         'block_table'               => ws_js_template('Table · {var:1} columns, {var:2} rows', 2),
+        'checklist_count'           => ws_js_template('{var:1} items', 1),
+        'checklist_count_one'       => ws_js_template('{var:1} item', 1),
         'checklist_hint'            => lang('Enter starts the next item; Backspace on an empty item removes it.'),
         'code_language'             => lang('Code language'),
         'code_language_placeholder' => lang('e.g. php, sql, js'),

@@ -6629,12 +6629,57 @@
 
     // ── Design windows ─────────────────────────────────────────────────
 
-    function modal(title, size) {
+    // The main button of a block window's head: the caller's word for a new
+    // block (My Notes passes "Add to the note"), "Add to the message" when
+    // it passes none, "Update" for a block opened again. Gated: dim until
+    // something changed; it never asks.
+    function windowMain(isNew, insertLabel) {
+        return { label: isNew ? (insertLabel || t('insert_to_message')) : t('update_block'), icon: 'bi-check2', gate: true };
+    }
+
+    // The checklist head's meta: its item count.
+    function checklistMeta(count) {
+        return t(count === 1 ? 'checklist_count_one' : 'checklist_count', count);
+    }
+
+    // A block window. With `head` ({kind, name, meta, main}) and the
+    // document head's script loaded, the head (pgDocHead.build()) is the
+    // dialog's first child and the body its second: no title bar, no foot,
+    // no Cancel; it closes by its Close. Without them it keeps the title
+    // bar and the foot with Cancel and the main button.
+    function modal(title, size, head) {
+        var headed = !!(head && window.pgDocHead);
         var node = el('dialog', 'dialog ws-designer sm-down:dialog-fullscreen ' + (size || 'dialog-lg'));
-        node.innerHTML = '<div class="dialog-header"><h5 class="dialog-title"></h5><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
-            + '<div class="dialog-body"></div><div class="dialog-footer"></div>';
-        node.querySelector('.dialog-title').textContent = title;
-        node.querySelector('.btn-close').setAttribute('aria-label', t('close'));
+        // What the main button runs (win.onMain()).
+        var onMain = null;
+
+        if (!headed) {
+            node.innerHTML = '<div class="dialog-header"><h5 class="dialog-title"></h5><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
+                + '<div class="dialog-body"></div><div class="dialog-footer"></div>';
+            node.querySelector('.dialog-title').textContent = title;
+            node.querySelector('.btn-close').setAttribute('aria-label', t('close'));
+        } else {
+            head = window.pgDocHead.build({
+                kind: head.kind,
+                name: head.name,
+                meta: head.meta,
+                main: {
+                    label: head.main.label,
+                    icon: head.main.icon,
+                    gate: head.main.gate,
+                    onClick: function () { if (onMain) { onMain(); } }
+                },
+                close: {
+                    label: t('close'),
+                    onClick: function () { pgUI.dialog.hide(node); }
+                }
+            });
+            node.tabIndex = -1;
+            node.setAttribute('aria-label', title);
+            node.appendChild(head.root);
+            node.appendChild(el('div', 'dialog-body'));
+        }
+
         document.body.appendChild(node);
 
         var instance = window.pgUI ? pgUI.dialog.get(node) : null;
@@ -6644,10 +6689,36 @@
         var read = null;
         var start = '';
         var leaving = false;
+        var watchers = [];
         var api;
 
         function state() {
             return (api.titleField ? api.titleField.value : '') + '\u0000' + read();
+        }
+
+        // After anything done in the body: the state shows "Unsaved
+        // changes" and the main button lights up while the window differs
+        // from what it was when it opened; the window's own watchers redraw
+        // what they show in the head.
+        function refresh() {
+            if (!read) {
+                return;
+            }
+
+            var changed = state() !== start;
+
+            if (headed) {
+                head.setState(changed ? 'unsaved' : null);
+                head.setMain({ dirty: changed });
+            }
+
+            watchers.forEach(function (watcher) { watcher(); });
+        }
+
+        if (headed) {
+            ['input', 'change', 'click', 'keyup'].forEach(function (type) {
+                node.querySelector('.dialog-body').addEventListener(type, refresh);
+            });
         }
 
         // A change asks before the window drops it, whichever way it is
@@ -6672,6 +6743,11 @@
         pgUI.dialog.on(node, 'hidden', function () {
             hideBar();
             hideTip();
+
+            if (headed) {
+                head.destroy();
+            }
+
             node.remove();
         });
 
@@ -6679,6 +6755,7 @@
             node: node,
             body: node.querySelector('.dialog-body'),
             footer: node.querySelector('.dialog-footer'),
+            head: headed ? head : null,
             titleField: null,
             show: function () { if (instance) { instance.show(); } },
             hide: function () { if (instance) { instance.hide(); } },
@@ -6687,6 +6764,20 @@
             guard: function (reader) {
                 read = reader;
                 start = state();
+                refresh();
+            },
+            // Runs after each change in the body (the head's meta).
+            watch: function (watcher) {
+                watchers.push(watcher);
+            },
+            // The main button: the head's, or without a head the foot's,
+            // beside Cancel, with the head's word.
+            onMain: function (callback) {
+                onMain = callback;
+
+                if (!headed) {
+                    footerButtons(api, callback, head && head.main ? head.main.label : null);
+                }
             },
             // Closes the window, then hands its result over: a Bootstrap 6
             // dialog stays modal until its closing animation ends, and the
@@ -6769,12 +6860,14 @@
         }
     }, true);
 
-    function footerButtons(win, isNew, onSave, insertLabel) {
+    // The foot of a window without the document head: Cancel and the main
+    // button, named by windowMain().
+    function footerButtons(win, onSave, label) {
         var cancel = button('pg-button pg-button-ghost pg-button-sm', t('cancel'));
         cancel.setAttribute('data-bs-dismiss', 'dialog');
         win.footer.appendChild(cancel);
 
-        var save = button('pg-button pg-button-fill pg-button-sm', isNew ? (insertLabel || t('insert_to_message')) : t('update_block'), 'bi-check2');
+        var save = button('pg-button pg-button-fill pg-button-sm', label, 'bi-check2');
         save.addEventListener('click', onSave);
         win.footer.appendChild(save);
     }
@@ -7458,11 +7551,11 @@
             return linesOut.join('\n');
         }
 
-        footerButtons(win, !!options.fresh || !(typeof markup === 'string' && markup), function () {
+        footerButtons(win, function () {
             var result = tableOut();
 
             win.finish(function () { done(result); });
-        }, options.insertLabel);
+        }, windowMain(!!options.fresh || !(typeof markup === 'string' && markup), options.insertLabel).label);
         win.guard(tableOut);
 
         pgUI.dialog.on(win.node, 'shown', function () { focusCell(-1, 0); });
@@ -7492,7 +7585,13 @@
             items = [{ checked: false, text: '' }, { checked: false, text: '' }];
         }
 
-        var win = modal(t('designer_checklist'), 'dialog-lg');
+        // Head: the checklist's tile, its name as text, the item count.
+        var win = modal(t('designer_checklist'), 'dialog-lg', {
+            kind: { icon: 'bi-ui-checks', tone: 'blue', label: t('designer_checklist') },
+            name: t('designer_checklist'),
+            meta: checklistMeta(items.length),
+            main: windowMain(!markup, (options || {}).insertLabel)
+        });
 
         titling.attach(win);
         var list = el('div', 'ws-check-edit');
@@ -7615,7 +7714,7 @@
             focusRow(row);
         });
 
-        footerButtons(win, !markup, function () {
+        win.onMain(function () {
             var lines = [];
 
             rows().forEach(function (row) {
@@ -7627,7 +7726,7 @@
             });
 
             win.finish(function () { done(lines.join('\n')); });
-        }, (options || {}).insertLabel);
+        });
         // An empty item added, an item moved or ticked counts as a change
         // too, though the text written skips an empty one.
         win.guard(function () {
@@ -7635,6 +7734,10 @@
                 return (row.querySelector('input').checked ? 'x' : ' ') + serialize(row.querySelector('.ws-cell-edit'), true);
             }).join('\n');
         });
+
+        if (win.head) {
+            win.watch(function () { win.head.setMeta(checklistMeta(rows().length)); });
+        }
 
         pgUI.dialog.on(win.node, 'shown', function () { focusRow(rows()[0]); });
         win.show();
@@ -7658,7 +7761,12 @@
             code = lines.slice(1, fenceClose(lines[lines.length - 1]) ? -1 : undefined).join('\n');
         }
 
-        var win = modal(t('designer_code'), 'dialog-lg');
+        // Head: the code block's tile and its name as text.
+        var win = modal(t('designer_code'), 'dialog-lg', {
+            kind: { icon: 'bi-code-slash', tone: 'gray', label: t('designer_code') },
+            name: t('designer_code'),
+            main: windowMain(!markup, (options || {}).insertLabel)
+        });
 
         titling.attach(win);
         var row = el('div', 'd-flex align-items-center gap-3 mb-3');
@@ -7705,7 +7813,7 @@
             }
         });
 
-        footerButtons(win, !markup, function () {
+        win.onMain(function () {
             var body = area.value.replace(/\r\n?/g, '\n').replace(/\s+$/, '');
             var name = input.value.trim().replace(/[^A-Za-z0-9_+#.-]/g, '').slice(0, 20);
 
@@ -7713,7 +7821,7 @@
             win.finish(function () {
                 done((body.trim() === '') ? '' : '```' + name + '\n' + body.replace(/^(\s*)```/gm, '$1​```') + '\n```');
             });
-        }, (options || {}).insertLabel);
+        });
         win.guard(function () { return input.value + '\n' + area.value; });
 
         pgUI.dialog.on(win.node, 'shown', function () { area.focus(); });
@@ -8143,12 +8251,12 @@
         decimals.addEventListener('change', later);
         unit.addEventListener('input', later);
 
-        footerButtons(win, !markup, function () {
+        footerButtons(win, function () {
             var body = area.value.replace(/\r\n?/g, '\n').replace(/\s+$/, '');
             var result = (body.trim() === '') ? '' : fence() + '\n' + body.replace(/^(\s*)```/gm, '$1​```') + '\n```';
 
             win.finish(function () { done(result); });
-        }, options.insertLabel);
+        }, windowMain(!markup, options.insertLabel).label);
         win.guard(function () { return fence() + '\n' + area.value; });
 
         pgUI.dialog.on(win.node, 'shown', function () { area.focus(); });
