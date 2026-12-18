@@ -398,6 +398,8 @@ if ($_POST) {
 
 			$liveform->add_error(lang('Application Name is a required field!'));
 
+			api_app_drawer_refused($app_id, $_POST, 'name');
+
 			header('Location: ' . $screen_url);
 
 			exit();
@@ -423,6 +425,8 @@ if ($_POST) {
 				$liveform->add_error(lang(array('string' => 'The list of allowed IP addresses can be at most {var:1} characters long. Use a range (CIDR) to cover several addresses.', 'vars' => 500)));
 			}
 
+			api_app_drawer_refused($app_id, $_POST, $too_long);
+
 			header('Location: ' . $screen_url);
 
 			exit();
@@ -445,6 +449,8 @@ if ($_POST) {
 				$liveform->add_error(lang('The rate limit is a whole number of requests a minute, from 1 to 6000.'));
 			}
 
+			api_app_drawer_refused($app_id, $_POST, ($bad_ip !== '') ? 'ip' : 'rate');
+
 			header('Location: ' . $screen_url);
 
 			exit();
@@ -457,6 +463,8 @@ if ($_POST) {
 		if (is_string($mail_send)) {
 
 			$liveform->add_error($mail_send);
+
+			api_app_drawer_refused($app_id, $_POST, 'mail');
 
 			header('Location: ' . $screen_url);
 
@@ -1537,6 +1545,12 @@ $agent_typed = isset($_SESSION['software']['api_agent_typed']) ? $_SESSION['soft
 
 unset($_SESSION['software']['api_agent_typed']);
 
+// What a refused drawer Save typed (api_app_drawer_typed()), read once: the
+// drawer opens again on the tab of the fault with it.
+$drawer_typed = isset($_SESSION['software']['api_drawer_typed']) && is_array($_SESSION['software']['api_drawer_typed']) ? $_SESSION['software']['api_drawer_typed'] : null;
+
+unset($_SESSION['software']['api_drawer_typed']);
+
 // The Events tab's "New subscription": every event of the catalogue with its
 // module and its line, for the list the form searches.
 $hook_catalogue = array();
@@ -2332,6 +2346,9 @@ echo '
 		'flash'  => isset($hooks_back['flash']) ? $hooks_back['flash'] : null,
 		'secret' => isset($hooks_back['secret'])
 	) : null, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';
+	// A refused Save: the application, the tab of the fault and what was
+	// typed, shown again over the saved values (api_app_drawer_typed()).
+	var DRAWER_TYPED = ' . json_encode($drawer_typed, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';
 	// New application: the starting points, each with the rows it ticks.
 	var START_CARDS = ' . json_encode(array_map(function ($card) { $card['choices'] = (object)$card['choices']; return $card; }, $start_cards), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';
 	var HOOK_TEXT = {};
@@ -2494,17 +2511,21 @@ echo '
 	var current = null;
 
 	function openApp(id, back) {
-		var app = APPS[id];
-		if (!app) { return; }
-		current = app;
-		// The AI agent tab fills itself from the application (app_agent_view.php).
+		var saved = APPS[id];
+		if (!saved) { return; }
+		current = saved;
+		// After a refused Save the fields show what was typed; the head keeps
+		// the saved name.
+		var app = (back && back.typed) ? Object.assign({}, saved, back.typed) : saved;
+		// The AI agent tab and the e-mail section fill themselves from the
+		// application (app_agent_view.php, app_mail_send_view.php).
 		document.dispatchEvent(new CustomEvent("pg:api-app-open", {detail: app}));
 		// The new subscription\'s secret belongs to the request that made it.
 		if (!back || !back.secret) { dropHookSecret(); }
 		resetHookForm();
 
 		document.getElementById("d_app_id").value = app.id;
-		document.getElementById("d_title").textContent = app.name;
+		document.getElementById("d_title").textContent = saved.name;
 		// The head: the kind\'s icon, the kind, how it signs in and who it
 		// acts as, the state in the list\'s words.
 		var face = KIND_FACE[app.kind] || KIND_FACE.server;
@@ -2588,8 +2609,11 @@ echo '
 		document.getElementById("d_danger_label").classList.toggle("d-none", locked);
 		paintPermCount();
 		drawerElement.classList.toggle("api-locked", locked);
-		var firstTab = document.querySelector("#api_drawer .pg-seg-item[data-bs-target=\'" + (back ? "#d_hooks" : "#d_general") + "\']");
+		var firstTab = document.querySelector("#api_drawer .pg-seg-item[data-bs-target=\'" + (back ? (back.tab || "#d_hooks") : "#d_general") + "\']");
 		if (firstTab) { pgUI.tab.show(firstTab); }
+		// A refused field inside a shut fold (Advanced) is shown open.
+		var faultFold = (back && back.fold) ? document.getElementById(back.fold) : null;
+		if (faultFold) { window.pgSettingsFoldOpen(faultFold); }
 		document.getElementById("d_foot_connections").hidden = false;
 		document.getElementById("d_foot_docs").hidden = true;
 		document.getElementById("d_close").hidden = true;
@@ -3111,6 +3135,10 @@ echo '
 	}
 
 	// Back from the Events tab\'s form or a sample: the drawer opens there again.
+	if (DRAWER_TYPED && APPS[DRAWER_TYPED.app_id]) {
+		window.addEventListener("load", function () { openApp(DRAWER_TYPED.app_id, {tab: DRAWER_TYPED.tab, fold: DRAWER_TYPED.fold, typed: DRAWER_TYPED.values}); });
+	}
+
 	if (HOOKS_BACK && APPS[HOOKS_BACK.app_id]) {
 		window.addEventListener("load", function () { openApp(HOOKS_BACK.app_id, HOOKS_BACK); });
 	}
