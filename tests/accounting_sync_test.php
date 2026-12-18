@@ -200,6 +200,23 @@ function test_accounting_sync_null_driver()
 	pg_assert_same('', pg_accounting_sync_driver('../xero'), 'no path in a service name');
 }
 
+// A row put back in the queue while a pass sent it (an ERP cancellation in
+// the middle of the call) stays put back: the pass keeps only what the
+// service made, so the driver voids it on the next pass.
+function test_accounting_sync_put_back_during_call()
+{
+	$sent = pg_accounting_sync_after_attempt(array('attempts' => 0), array('ok' => true, 'remote_id' => 'INV-1', 'sync_token' => '0'), 5000);
+	pg_assert_same(array('remote_id' => 'INV-1', 'sync_token' => '0'), pg_accounting_sync_put_back_values($sent), 'the record made is kept');
+	pg_assert_same(array(), pg_accounting_sync_put_back_values(pg_accounting_sync_after_attempt(array(), array('ok' => true), 5000)),
+		'nothing made, nothing kept');
+	pg_assert_same(array(), pg_accounting_sync_put_back_values(pg_accounting_sync_after_attempt(array(), array('status' => 400, 'error' => 'Bad'), 5000)),
+		'a failure is not written over the put back row');
+
+	$source = accounting_sync_test_source('includes/fn/accounting_sync.php');
+	pg_assert_contains('AND next_try_at = ?', pg_accounting_sync_claimed_update_sql(array('status' => 'sent')), 'the answer is written only while the claim holds');
+	pg_assert_contains('pg_accounting_sync_put_back_values($attempt[\'values\'])', $source, 'the pass keeps the record made');
+}
+
 function test_accounting_sync_pace_and_statements()
 {
 	pg_assert_same(10, pg_accounting_sync_pace('xero'), 'Xero');

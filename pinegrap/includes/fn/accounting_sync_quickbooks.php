@@ -1060,6 +1060,13 @@ function pg_accounting_sync_quickbooks_refund(array $context, array $row)
         return pg_accounting_sync_xero_refused(lang('The refund is gone.'));
     }
 
+    $waits = pg_accounting_sync_refund_waits_for_sale(pg_accounting_sync_pair($context['target'], 'sale', 'orders', (int) $refund['order_id']),
+        'pg_accounting_sync_quickbooks_id_valid', 'QuickBooks');
+
+    if ($waits !== null) {
+        return $waits;
+    }
+
     $order = pg_accounting_sync_xero_order($refund['order_id']);
 
     if ($order === null) {

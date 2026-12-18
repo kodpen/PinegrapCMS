@@ -12,7 +12,7 @@ module: accounting_sync_quickbooks
 - Sale, ERP off: a SalesReceipt of the order's lines, dated `paid_at`, CurrencyRef the base currency, paid into the bank (`Offline Payment`) or clearing account; PrivateNote "Order <number>", numbered by QuickBooks. Totals that disagree are refused. The order's payment row ends sent with no call.
 - Sale, ERP on: an Invoice of `erp_invoice_items`, DocNumber `full_number` when it fits 21 characters (else in PrivateNote), its currency and due date. Withholding or a second tax is refused.
 - Payment, ERP on: the receipt's settlement as a Payment linked to the Invoice; the invoice is read for its CustomerRef and CurrencyRef. A receipt paying a return fails with the reason: QuickBooks takes a credit memo's payout only in its own screens.
-- Refund, ERP off: a RefundReceipt out of the payment's account; store credit and gift card refunds a CreditMemo (credit stays on the customer). Lines are the refund shared by the sale's rates, tax taken out. Refund, ERP on: the return invoice as a CreditMemo.
+- Refund, ERP off: once the sale is sent (else waits), a RefundReceipt out of the payment's account; store credit and gift card refunds a CreditMemo (credit stays on the customer). Lines are the refund shared by the sale's rates, tax taken out. Refund, ERP on: the return invoice as a CreditMemo.
 - A currency the company lacks is QuickBooks' 400: the row fails with its words.
 
 ## How are lines and tax given?
@@ -32,4 +32,4 @@ module: accounting_sync_quickbooks
 - Calls are 120 ms apart (10 a second allowed), at most 400 a minute a run (500 allowed); past that a call answers 429 and the pass stops. A 429 waits Retry-After, a minute at least. `pg_accounting_sync_quickbooks_pause()`.
 
 ## What was not tried live?
-- No call to a real Intuit sandbox (no test keys): shapes from Intuit's pages (`quickbooks-service-facts.md`). Not verified: the PrimaryEmailAddr query, US TotalTax kept without TxnTaxCodeRef, CreditMemo delete. Tests: `tests/accounting_sync_quickbooks_test.php`.
+- No call to an Intuit sandbox: shapes from Intuit's pages (`quickbooks-service-facts.md`). Not verified: the PrimaryEmailAddr query, US TotalTax kept without TxnTaxCodeRef, CreditMemo delete. Tests: `tests/accounting_sync_quickbooks_test.php`.

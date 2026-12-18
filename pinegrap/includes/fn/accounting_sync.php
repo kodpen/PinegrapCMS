@@ -383,6 +383,45 @@ function pg_accounting_sync_attempt(array $row, $driver, array $target, $now)
 }
 
 /**
+ * The columns a row keeps when it was put back in the queue while a pass
+ * sent it (an ERP cancellation during the call): only the record the service
+ * made, so the next pass voids it rather than leaving it in the books. Pure.
+ *
+ * @param array $values pg_accounting_sync_after_attempt()
+ * @return array column => value
+ */
+function pg_accounting_sync_put_back_values(array $values)
+{
+    if (($values['status'] ?? '') !== 'sent') {
+        return array();
+    }
+
+    return array_intersect_key($values, array('remote_id' => true, 'sync_token' => true));
+}
+
+/**
+ * The statement that writes a driver's answer while the pass's claim holds:
+ * a row put back in the queue during the call has another next_try_at.
+ * Values: the columns' values in order, the id, the claim's next_try_at.
+ * Pure.
+ *
+ * @param array $values column => value
+ * @return string '' for no column
+ */
+function pg_accounting_sync_claimed_update_sql(array $values)
+{
+    $set = array();
+
+    foreach (array_keys($values) as $column) {
+        if (preg_match('/^[a-z_]+$/', (string) $column) === 1) {
+            $set[] = $column . ' = ?';
+        }
+    }
+
+    return $set ? "UPDATE accounting_sync SET " . implode(', ', $set) . " WHERE id = ? AND status = 'waiting' AND next_try_at = ?" : '';
+}
+
+/**
  * The statement that writes a row due at once, or leaves the one there.
  * Values: service, company, kind, local_table, local_id, next_try_at,
  * created_at, updated_at. Pure.
@@ -943,15 +982,30 @@ function pg_accounting_sync_dispatch($budget)
         }
 
         // The claim: a row another pass took is left to it.
+        $claim = $now + PG_ACCOUNTING_SYNC_CLAIM;
         $claimed = db_q("UPDATE accounting_sync SET next_try_at = ? WHERE id = ? AND status = 'waiting' AND next_try_at = ?",
-            array($now + PG_ACCOUNTING_SYNC_CLAIM, (int) $row['id'], (int) $row['next_try_at']));
+            array($claim, (int) $row['id'], (int) $row['next_try_at']));
 
         if (!$claimed || (mysqli_affected_rows(db::$con) < 1)) {
             continue;
         }
 
         $attempt = pg_accounting_sync_attempt($row, $driver, $target, time());
-        pg_accounting_sync_update((int) $row['id'], $attempt['values']);
+
+        // The answer is written while the claim holds. A row an ERP
+        // cancellation put back during the call stays due, keeping the record
+        // the service made, which its driver then voids.
+        $written = db_q(pg_accounting_sync_claimed_update_sql($attempt['values']),
+            array_merge(array_values($attempt['values']), array((int) $row['id'], $claim)));
+
+        if ($written && (mysqli_affected_rows(db::$con) < 1)
+            && ((int) db_value("SELECT next_try_at FROM accounting_sync WHERE id = '" . (int) $row['id'] . "'") !== $claim)) {
+            $kept = pg_accounting_sync_put_back_values($attempt['values']);
+
+            if ($kept) {
+                pg_accounting_sync_update((int) $row['id'], $kept);
+            }
+        }
 
         if (!empty($attempt['outcome']['ok'])) {
             $sent++;

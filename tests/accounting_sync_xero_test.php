@@ -101,6 +101,33 @@ function test_accounting_sync_xero_lines()
 	pg_assert_false(isset($line['ItemCode']) || isset($line['DiscountAmount']), 'shipping: no item, no discount');
 }
 
+function test_accounting_sync_xero_credit_note_lines()
+{
+	$types = array(20000 => 'OUTPUT2');
+
+	// Xero takes a line's DiscountAmount on a sales invoice only: a credit
+	// note's line carries its amount after the discount.
+	$line = pg_accounting_sync_xero_line(array('description' => 'Mug', 'quantity' => 2, 'unit_price' => 1000, 'discount_amount' => 300,
+		'tax_rate' => 20, 'tax_total' => 340, 'line_total' => 2000), $types, 'acc-id', 'MUG', false);
+	pg_assert_false(isset($line['DiscountAmount']), 'no discount on a credit note');
+	pg_assert_same(array(2, 8.5), array($line['Quantity'], $line['UnitAmount']), 'the quantity at the price after the discount');
+
+	$line = pg_accounting_sync_xero_line(array('description' => 'Mug', 'quantity' => 3, 'unit_price' => 1000, 'discount_amount' => 100,
+		'tax_rate' => 20, 'tax_total' => 580, 'line_total' => 3000), $types, 'acc-id', 'MUG', false);
+	pg_assert_same(array(1, 29.0, '3 × Mug'), array($line['Quantity'], $line['UnitAmount'], $line['Description']),
+		'a discount the quantity does not divide: one at the line\'s amount');
+
+	// A line whose total is not its quantity times its price (a part of a
+	// line returned, rounded on its own) goes at its own total.
+	$line = pg_accounting_sync_xero_line(array('description' => 'Rope', 'quantity' => '2.5000', 'unit_price' => 333,
+		'tax_rate' => 20, 'tax_total' => 166, 'line_total' => 832), $types, 'acc-id', '');
+	pg_assert_same(array(1, 8.32, '2.5 × Rope'), array($line['Quantity'], $line['UnitAmount'], $line['Description']), 'the line\'s own total');
+
+	$line = pg_accounting_sync_xero_line(array('description' => 'Mug', 'quantity' => 2, 'unit_price' => 1000, 'discount_amount' => 300,
+		'tax_rate' => 20, 'tax_total' => 340, 'line_total' => 2000), $types, 'acc-id', 'MUG');
+	pg_assert_same(3.0, $line['DiscountAmount'], 'a sales invoice keeps its discount');
+}
+
 function test_accounting_sync_xero_refund_shares()
 {
 	$lines = array(
@@ -183,4 +210,20 @@ function test_accounting_sync_xero_answers()
 function test_accounting_sync_xero_driver_found()
 {
 	pg_assert_same('pg_accounting_sync_send_xero', pg_accounting_sync_driver('xero'), 'Xero has a driver');
+}
+
+// An order's refund waits for its sale, as its payment does: a refund the
+// books got without the sale took money out of a sale they never had.
+function test_accounting_sync_xero_refund_waits_for_sale()
+{
+	$id = 'a3a3b7d4-5d0f-4a8c-8d62-1c0a3f0b2e11';
+
+	pg_assert_same(PG_ACCOUNTING_SYNC_XERO_NOT_READY, pg_accounting_sync_refund_waits_for_sale(null, 'xero_uuid_valid', 'Xero')['wait'] ?? 0, 'no sale row');
+	pg_assert_same(PG_ACCOUNTING_SYNC_XERO_NOT_READY, pg_accounting_sync_refund_waits_for_sale(array('remote_id' => '', 'status' => 'failed'), 'xero_uuid_valid', 'Xero')['wait'] ?? 0,
+		'a sale that failed');
+	pg_assert_same(null, pg_accounting_sync_refund_waits_for_sale(array('remote_id' => $id, 'status' => 'sent'), 'xero_uuid_valid', 'Xero'), 'the sale sent');
+
+	foreach (array('accounting_sync_xero.php', 'accounting_sync_quickbooks.php') as $file) {
+		pg_assert_contains('pg_accounting_sync_refund_waits_for_sale(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file), $file . ' asks before a refund');
+	}
 }

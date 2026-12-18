@@ -9,14 +9,15 @@ module: accounting_sync_xero
 - It reads the organisation, connection and accounts from `xero_state()`; a state for another organisation answers 401 (the pass stops). No income account chosen: the row waits.
 
 ## What does each row become?
-- Sale, ERP off (`orders`): an AUTHORISED ACCREC invoice from the order's lines as its ERP invoice would carry them (`erp_order_charged_items()` + `erp_order_lines()`, Paraşüt's way), dated `paid_at`, base currency, Reference the order number, numbered by Xero. Lines that do not come to the order's total are refused.
+- Sale, ERP off (`orders`): an AUTHORISED ACCREC invoice from the order's lines as its ERP invoice would carry them (`erp_order_charged_items()` + `erp_order_lines()`), dated `paid_at`, base currency, Reference the order number, numbered by Xero. Lines not coming to the order's total are refused.
 - Sale, ERP on (`erp_invoices`): the invoice's `erp_invoice_items`, InvoiceNumber `full_number`, its currency and due date (no CurrencyRate: Xero takes its day rate). Withholding or a second tax is refused.
 - Lines: Exclusive, AccountID the income account, TaxType from the tax pairing, TaxAmount the site's own line tax.
+- DiscountAmount on ACCREC only: a credit note's discounted line, and one whose total is not quantity × price, go at their net amount (2026-12-18).
 - Payment, ERP off: the whole invoice total paid on `paid_at` once the sale is sent (else waits). ERP on: the receipt's settlement (`erp_settlements` through `erp_account_transactions` doc_id) pays the invoice, or the return's credit note when the receipt pays a return.
 - Payment account: bank for `Offline Payment`, ERP `cash` and `transfer`; clearing for the rest (cards, payment services).
-- Refund, ERP off (`order_refunds`): an Inclusive credit note, one line per tax rate of the sale, the refund shared by what each rate came to, then paid out from the payment account. Store credit and gift card refunds (type with `credit` or `gift_card`) are not paid out: the credit stays on the contact.
+- Refund, ERP off (`order_refunds`): once the sale is sent (else waits), an Inclusive credit note, one line per tax rate of the sale, the refund shared by what each rate came to, then paid out from the payment account. Store credit and gift card refunds (type with `credit` or `gift_card`) are not paid out: the credit stays on the contact.
 - Refund, ERP on: the return invoice as a credit note; its payout is the receipt that pays the return. A credit note is not allocated to the invoice it returns.
-- A cancelled ERP invoice or return is VOIDED, a cancelled receipt's payment DELETED (`POST /Payments/{id}`); one never sent ends with no call. Xero refuses to void an invoice that still has payments: cancel the receipts first.
+- A cancelled ERP invoice or return is VOIDED, a cancelled receipt's payment DELETED (`POST /Payments/{id}`); one never sent ends with no call.
 
 ## How are contacts and items found?
 - Contact: pairing `customer` (`contacts` contact_id for an order, `erp_accounts` for the ERP), else `GET /Contacts?where=EmailAddress=="…"`, else made with ContactNumber `pg-contact-<id>` / `pg-account-<id>`. A guest (contact_id 0) is not paired.
@@ -32,4 +33,4 @@ module: accounting_sync_xero
 ## What waits, what fails?
 - Waits 15 minutes, no attempt: a rate not matched on the Connections page, accounts not chosen, a payment whose sale is not sent.
 - Fails at once: the order or document gone, totals that disagree, withholding or second tax, any 4xx from Xero (a currency the books lack among them).
-- Not tried live (no test keys): the shapes are Xero's accounting OpenAPI.
+- Not tried live (no test keys).

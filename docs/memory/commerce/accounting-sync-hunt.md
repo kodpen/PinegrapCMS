@@ -16,3 +16,15 @@ description: Bug hunt of the accounting sync (2026-11-29): the queue, the Events
 
 ## What was not tried?
 - No call to Xero or QuickBooks (no test keys) and no database run: unit tests of the pure parts only.
+
+## What did the second hunt (2026-12-18) fix?
+- A Xero credit note's discounted line went with DiscountAmount, which Xero takes on ACCREC only; such lines now go at their net amount (`pg_accounting_sync_xero_line()`).
+- A row an ERP cancellation put back while a pass sent it was written over as sent, so its void never went; the answer is now written only while the claim holds (`accounting-sync-queue.md`).
+- An order's refund was sent when its sale was not in the books; it now waits for the sale, as the payment does.
+
+## What did it leave as issues?
+- #16199: a rate the Connections page does not list (an ERP invoice typed at 10%) waits for good.
+- #16200 (decision): the gift card part of an order is paid into the clearing account.
+
+## What read clean the second time?
+- The pairings, the keys, the 429 and 401 answers, QuickBooks' void, delete and call spacing, the refund scan, the Events card, Try again, the daily alert.
