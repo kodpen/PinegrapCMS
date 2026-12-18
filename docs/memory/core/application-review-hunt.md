@@ -25,4 +25,8 @@ module: application_report
 - At 390 px the scoring screen's 1-to-10 choice wraps, with "10" alone on a second line. It still works.
 - The status pill after the programme's name in the page heading shows as plain text where the heading's tags are stripped (mobile title). This is the shared header's behaviour, not this area's.
 
+## What did the code hunt of 2026-12-18 find?
+- PR #16214, the area's code (set-up, entries, jurors, correction link, scoring, ranking, decisions, report). A new criterion took a removed criterion's id (`application-review-criterion-ids.md`); a decimal comma answer failed a range rule (`application-review-rules.md`).
+- Read clean: review ownership on every read, the juror link states, the shortlist and tie rule, the waitlist call's lock, the decision e-mail claim, the result shown only once mailed and only to the submitter, the reminders' claim.
+
 Related: docs/memory/core/application-review-overview.md, docs/memory/core/application-review-report.md, docs/memory/core/application-review-jurors.md, docs/memory/core/my-reviews-hunt.md

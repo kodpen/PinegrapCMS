@@ -125,6 +125,41 @@ function test_application_programs_input_reads_the_screen_post()
 	), $program['texts']);
 }
 
+// A started or sent review keeps its scores by criterion id: a criterion
+// added after another was removed, or a template copied over a round, must
+// never take a removed criterion's id, or its old scores show and count
+// under the new criterion.
+function test_application_programs_new_criterion_never_takes_a_removed_id()
+{
+	$stored = array(array('criteria' => array(
+		array('id' => 'c1', 'name' => 'Idea', 'weight' => 50),
+		array('id' => 'c2', 'name' => 'Budget', 'weight' => 30),
+		array('id' => 'c3', 'name' => 'Fit', 'weight' => 20),
+	)));
+
+	// Budget removed and Impact added in its place.
+	$post = array('name' => 'A', 'rounds' => array(array('cid' => array('c1', 'c3', ''), 'cname' => array('Idea', 'Fit', 'Impact'), 'cweight' => array('50', '20', '30'), 'reviewers' => '2', 'ends' => '')));
+	$rounds = pg_application_program_input($post, array(), $stored)['program']['rounds'];
+	pg_assert_same(array('c1', 'c3', 'c4'), array_column($rounds[0]['criteria'], 'id'));
+
+	// A template copied over the round: every row new.
+	$post['rounds'][0]['cid'] = array('', '', '');
+	$rounds = pg_application_program_input($post, array(), $stored)['program']['rounds'];
+	pg_assert_same(array('c4', 'c5', 'c6'), array_column($rounds[0]['criteria'], 'id'));
+
+	// The highest id given is kept, so a removed last criterion is not given
+	// again after the save that removed it.
+	$post['rounds'][0]['cid'] = array('c1', 'c2', '');
+	$post['rounds'][0]['cname'] = array('Idea', 'Budget', 'Impact');
+	$saved = pg_application_program_input($post, array(), $stored)['program']['rounds'];
+	pg_assert_same(array('c1', 'c2', 'c4'), array_column($saved[0]['criteria'], 'id'));
+	$saved[0]['criteria'] = array_slice($saved[0]['criteria'], 0, 2);
+	$post['rounds'][0]['cid'] = array('c1', 'c2', '');
+	$post['rounds'][0]['cname'] = array('Idea', 'Budget', 'Reach');
+	$rounds = pg_application_program_input($post, array(), $saved)['program']['rounds'];
+	pg_assert_same(array('c1', 'c2', 'c5'), array_column($rounds[0]['criteria'], 'id'));
+}
+
 function test_application_programs_input_refuses_what_cannot_be_saved()
 {
 	$input = pg_application_program_input(array(
@@ -193,7 +228,7 @@ function test_application_programs_reasons_are_told_in_plain_words()
 function test_application_stale_open_or_close_never_reaches_the_setup_save()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_application_program.php');
-	$save = strpos($source, '$ap_input = pg_application_program_input($_POST, $ap_field_types);');
+	$save = strpos($source, '$ap_input = pg_application_program_input($_POST, $ap_field_types, $ap_program[\'rounds\']);');
 
 	foreach (array('submit_open', 'submit_close') as $button) {
 		$start = strpos($source, "if (isset(\$_POST['" . $button . "'])) {");

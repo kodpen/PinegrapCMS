@@ -39,7 +39,8 @@ if (!defined('PG_APPLICATION_LENIENCY_MIN_SCORES')) {
  * Rules (each an array with 'type' and 'field'):
  * - 'file': the field holds an uploaded file (a non-empty answer).
  * - 'range': the field is a number within 'min' and 'max' (either may be
- *   null or left out), both ends included.
+ *   null or left out), both ends included; a decimal comma is read as a
+ *   point.
  * - 'choice': the field's answer, or one of its answers for a multi-choice
  *   field, is in 'values'.
  * A rule of an unknown type is skipped. Eligibility never refuses an entry:
@@ -73,6 +74,11 @@ function pg_application_eligibility(array $rules, array $answers)
                 break;
 
             case 'range':
+                // A decimal comma (3,5), as the rule itself is typed.
+                if ($values && preg_match('/^-?[0-9]+,[0-9]+$/', $values[0])) {
+                    $values[0] = str_replace(',', '.', $values[0]);
+                }
+
                 if (!$values) {
                     $code = 'missing';
                 } elseif (!is_numeric($values[0])) {

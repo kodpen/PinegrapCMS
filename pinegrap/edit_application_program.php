@@ -324,7 +324,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go($ap_back);
     }
 
-    $ap_input = pg_application_program_input($_POST, $ap_field_types);
+    $ap_input = pg_application_program_input($_POST, $ap_field_types, $ap_program['rounds']);
 
     if (!$ap_input['errors']) {
         pg_application_program_save($ap_program, $ap_input['program'], $ap_fields);
