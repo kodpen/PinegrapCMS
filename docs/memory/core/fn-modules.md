@@ -749,7 +749,7 @@ description: Generated from the module field of the memory files: each includes/
 - `ws_task_files`: [[workspace-task-files-card]], [[workspace-task-files-cover]], [[workspace-task-files-cover-duplicate-api]]
 - `xero`: [[xero-connection]], [[xero-tax-rates]]
 - `xero_page`: [[xero-connection]], [[xero-page-hunt]], [[xero-tax-rates]]
-- `xlsx_write`: [[workflow-tables-export]], [[xlsx-sheet-names]]
+- `xlsx_write`: [[workflow-tables-export]], [[xlsx-export-hunt]], [[xlsx-sheet-names]], [[xlsx-writer-cell-text]]
 - `zone_list_edit`: [[list-table-quick-edit-zones]]
 
 ## How does a module get on this list?
