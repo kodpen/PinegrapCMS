@@ -20,8 +20,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/currency_form.php');
 
 function test_currency_form_exchange_rate()
 {
-	pg_assert_same('1.50000', pg_currency_form_exchange_rate('1.5', ''), 'a rate is saved with five decimals');
-	pg_assert_same('0.00006', pg_currency_form_exchange_rate('0.00006', '0'), 'a small rate is not written in exponent form');
+	pg_assert_same('1.50000000', pg_currency_form_exchange_rate('1.5', ''), 'a rate is saved with eight decimals');
+	pg_assert_same('0.00006000', pg_currency_form_exchange_rate('0.00006', '0'), 'a small rate is not written in exponent form');
+	pg_assert_same('0.00003630', pg_currency_form_exchange_rate('0.0000363', '0'), 'EUR on a VND store keeps its figures, not 0.00004');
 	pg_assert_same(1, pg_currency_form_exchange_rate('3.2', '1'), 'the base currency is saved with rate 1');
 	pg_assert_same('', pg_currency_form_exchange_rate('', ''), 'an empty rate stays empty');
 }
@@ -35,17 +36,17 @@ function test_currency_form_rate_with_the_other_decimal_mark()
 	$s = pg_number_separators();
 	$other = ($s['decimal'] === '.') ? ',' : '.';
 
-	pg_assert_same('0.02500', pg_currency_form_exchange_rate('0' . $other . '025', ''), 'a leading 0 never starts a thousands group');
-	pg_assert_same('0.02500', pg_currency_form_exchange_rate($other . '025', ''), 'nothing before the mark');
-	pg_assert_same('1234.56700', pg_currency_form_exchange_rate('1234' . $other . '567', ''), 'four digits before the mark are no group');
-	pg_assert_same('0.02500', pg_currency_form_exchange_rate('0' . $s['decimal'] . '025', ''), 'the panel decimal mark as before');
-	pg_assert_same('0.02853', pg_currency_form_exchange_rate('0' . $other . '02853', ''), 'five decimals as before');
-	pg_assert_same('1500.00000', pg_currency_form_exchange_rate('1' . $other . '500', ''), 'a real thousands group as before');
+	pg_assert_same('0.02500000', pg_currency_form_exchange_rate('0' . $other . '025', ''), 'a leading 0 never starts a thousands group');
+	pg_assert_same('0.02500000', pg_currency_form_exchange_rate($other . '025', ''), 'nothing before the mark');
+	pg_assert_same('1234.56700000', pg_currency_form_exchange_rate('1234' . $other . '567', ''), 'four digits before the mark are no group');
+	pg_assert_same('0.02500000', pg_currency_form_exchange_rate('0' . $s['decimal'] . '025', ''), 'the panel decimal mark as before');
+	pg_assert_same('0.02853000', pg_currency_form_exchange_rate('0' . $other . '02853', ''), 'five decimals as before');
+	pg_assert_same('1500.00000000', pg_currency_form_exchange_rate('1' . $other . '500', ''), 'a real thousands group as before');
 	pg_assert_same('', pg_currency_form_exchange_rate_error('0' . $other . '025', ''), 'accepted, not refused');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/currency_list_edit.php');
 	$quick = pg_currency_quick_change(array('id' => 4, 'name' => 'Euro', 'base' => '0', 'code' => 'EUR', 'symbol' => '&euro;', 'exchange_rate' => '0.92000'), 'exchange_rate', '0' . $other . '025');
-	pg_assert_same('0.02500', $quick['values']['exchange_rate'] ?? '', 'the quick edit stores the rate typed');
+	pg_assert_same('0.02500000', $quick['values']['exchange_rate'] ?? '', 'the quick edit stores the rate typed');
 }
 
 function test_currency_form_exchange_rate_error()
@@ -57,7 +58,8 @@ function test_currency_form_exchange_rate_error()
 	pg_assert_same('', pg_currency_form_exchange_rate_error('', '1'), 'the base currency needs no rate (it is saved as 1)');
 	pg_assert_same($message, pg_currency_form_exchange_rate_error('', ''), 'an empty rate is refused: it is saved as 0');
 	pg_assert_same($message, pg_currency_form_exchange_rate_error('0', '0'), 'a zero rate is refused: checkout divides by it');
-	pg_assert_same($message, pg_currency_form_exchange_rate_error('0.000001', ''), 'a rate that rounds to 0 at five decimals is refused');
+	pg_assert_same('', pg_currency_form_exchange_rate_error('0.000001', ''), 'a rate under 0.00001 is kept at eight decimals');
+	pg_assert_same($message, pg_currency_form_exchange_rate_error('0.000000004', ''), 'a rate that rounds to 0 at eight decimals is refused');
 	pg_assert_same($message, pg_currency_form_exchange_rate_error('-2', ''), 'a negative rate is refused');
 	pg_assert_same($message, pg_currency_form_exchange_rate_error('abc', ''), 'a non-numeric rate is refused');
 	pg_assert_same($message, pg_currency_form_exchange_rate_error(array('1'), ''), 'a non-scalar rate is refused');
@@ -90,9 +92,18 @@ function test_currency_form_screens_use_shared_form()
 
 function test_currency_form_rate_above_column_is_refused()
 {
-	pg_assert_same('', pg_currency_form_exchange_rate_error('99999.99999', ''), 'the column top is accepted');
-	pg_assert_same(lang(array('string' => 'Enter an exchange rate no greater than {var:1}.', 'vars' => array(h(pg_format_number(99999.99999, 5))))), pg_currency_form_exchange_rate_error('123456.5', ''), 'a rate the column cannot hold is refused, not cut');
-	pg_assert_same('', pg_currency_form_exchange_rate_error('123456.5', '1'), 'the base currency is saved with 1 whatever is posted');
+	pg_assert_same('', pg_currency_form_exchange_rate_error('123456.5', ''), 'a rate above the old five-digit top is kept');
+	pg_assert_same('', pg_currency_form_exchange_rate_error('9999999999', ''), 'the largest rate is accepted');
+	pg_assert_same(lang(array('string' => 'Enter an exchange rate no greater than {var:1}.', 'vars' => array(h(pg_format_number(9999999999, 0))))), pg_currency_form_exchange_rate_error('10000000000', ''), 'a rate the column cannot hold is refused, not cut');
+	pg_assert_same('', pg_currency_form_exchange_rate_error('10000000000', '1'), 'the base currency is saved with 1 whatever is posted');
+
+	// The add/edit box takes what the column keeps: eight decimals always
+	// shown, room for the largest rate written with grouping.
+	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/currency_form.php');
+	pg_assert_contains("'maxlength'=>'22'", $form, 'room for 9.999.999.999,99999999');
+	pg_assert_contains('pg_money_mask_attributes(null, PG_STORE_CURRENCY_RATE_DECIMALS)', $form, 'the mask shows eight decimals');
+	pg_assert_same(8, PG_STORE_CURRENCY_RATE_DECIMALS, 'the scale of currencies.exchange_rate');
+	pg_assert_same(false, strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_currency.php'), "exchange_rate'], 5)"), 'the edit box is filled with eight decimals');
 }
 
 function test_currency_form_code()

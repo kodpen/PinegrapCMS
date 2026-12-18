@@ -62,7 +62,7 @@ if (!$_POST) {
         $liveform->assign_field_value('base', $row['base']);
         $liveform->assign_field_value('code', $row['code']);
         $liveform->assign_field_value('symbol', $row['symbol']);
-        $liveform->assign_field_value('exchange_rate', pg_format_input_amount($row['exchange_rate'], 5));
+        $liveform->assign_field_value('exchange_rate', pg_format_input_amount($row['exchange_rate'], PG_STORE_CURRENCY_RATE_DECIMALS));
     }
 
     print

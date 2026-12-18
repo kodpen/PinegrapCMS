@@ -2392,7 +2392,7 @@ function api_schema() {
 				array('name' => 'name',          'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The name the currency picker shows.'),
 				array('name' => 'code',          'in' => 'body', 'type' => 'string', 'max_length' => 3, 'required' => true, 'description' => 'The three-letter ISO 4217 code (USD, EUR), taken in capitals; the rate refresh matches currencies by it. Anything else is 422; a code another currency has is 409 code_taken.'),
 				array('name' => 'symbol',        'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The symbol prices are shown with, as plain text (€, ₺). At most 10 characters once stored; < > & and quotes count as their escaped form.'),
-				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999.99999, 'description' => 'How much of the currency one unit of the base currency buys, kept to five decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
+				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 9999999999, 'description' => 'How much of the currency one unit of the base currency buys, kept to eight decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
 				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).')
 			)
 		),
@@ -2420,13 +2420,13 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'StoreCurrency',
 			'summary' => 'Change a currency',
-			'description' => 'Only the fields sent change. A new code another currency has is 409 code_taken; a new code for a currency a market is priced in is 409 market_currency (give the market another currency, or delete it, first); keeping the stored code is never refused. Making it the base rebases every rate in the same save: each divided by its old rate, five decimals. Announces currency.updated, also for each rebased rate. PATCH is accepted as well; on an IIS server send POST.',
+			'description' => 'Only the fields sent change. A new code another currency has is 409 code_taken; a new code for a currency a market is priced in is 409 market_currency (give the market another currency, or delete it, first); keeping the stored code is never refused. Making it the base rebases every rate in the same save: each divided by its old rate, eight decimals. Announces currency.updated, also for each rebased rate. PATCH is accepted as well; on an IIS server send POST.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',          'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The name the currency picker shows.'),
 				array('name' => 'code',          'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The three-letter ISO 4217 code (USD, EUR), taken in capitals; the rate refresh matches currencies by it. Anything else is 422; a code another currency has is 409 code_taken.'),
 				array('name' => 'symbol',        'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The symbol prices are shown with, as plain text (€, ₺). At most 10 characters once stored; < > & and quotes count as their escaped form.'),
-				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 99999.99999, 'description' => 'How much of the currency one unit of the base currency buys, kept to five decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
+				array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 9999999999, 'description' => 'How much of the currency one unit of the base currency buys, kept to eight decimals. Above zero for a currency that is not the base; ignored for the base, which is 1.'),
 				array('name' => 'base',          'in' => 'body', 'type' => 'bool', 'description' => 'true makes it the base currency prices are kept in and orders are charged in, and takes the switch off the previous base. The base cannot be switched off: make another currency the base instead (422).')
 			)
 		),

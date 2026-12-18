@@ -20,9 +20,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// The largest rate currencies.exchange_rate (decimal(10,5)) holds.
+// The largest rate a currency is saved with (PG_STORE_CURRENCY_RATE_MAX,
+// includes/fn/store_currencies.php).
 if (!defined('PG_CURRENCY_FORM_MAX_RATE')) {
-    define('PG_CURRENCY_FORM_MAX_RATE', 99999.99999);
+    define('PG_CURRENCY_FORM_MAX_RATE', PG_STORE_CURRENCY_RATE_MAX);
 }
 
 /**
@@ -55,7 +56,7 @@ function pg_currency_form_cards($liveform, $locked_base = false)
         'vars' => array(h($base_code !== '' ? $base_code : lang('Base')), h($example_code), h(pg_format_number(0.02, 2))),
     ));
 
-    $rate_attributes = array('type'=>'text', 'name'=>'exchange_rate', 'id'=>'exchange_rate', 'class'=>'form-control text-end', 'maxlength'=>'12','inputmode'=>'decimal', 'aria-describedby'=>'exchange_rate_help') + pg_money_mask_attributes(null, 5);
+    $rate_attributes = array('type'=>'text', 'name'=>'exchange_rate', 'id'=>'exchange_rate', 'class'=>'form-control text-end', 'maxlength'=>'22','inputmode'=>'decimal', 'aria-describedby'=>'exchange_rate_help') + pg_money_mask_attributes(null, PG_STORE_CURRENCY_RATE_DECIMALS);
 
     // A non-base currency needs a rate; the script below follows the switch.
     if (!$is_base) {
@@ -340,7 +341,7 @@ function pg_currency_form_code_in_use($code, $id)
 
 /**
  * The exchange rate a posted currency is saved with: the masked amount
- * (1.234,56 or 1,234.56) with five decimals, the column's scale and what
+ * (1.234,56 or 1,234.56) with eight decimals, the column's scale and what
  * update_exchange_rates.php writes (a plain float cast would write a small
  * rate as "6.0E-5"); 1 for the base currency.
  *
@@ -357,7 +358,7 @@ function pg_currency_form_exchange_rate($posted, $base)
     $exchange_rate = pg_normalize_amount($posted);
 
     if (is_numeric($exchange_rate)) {
-        $exchange_rate = number_format((float) $exchange_rate, 5, '.', '');
+        $exchange_rate = pg_store_currency_rate_text($exchange_rate);
     }
 
     return $exchange_rate;
@@ -367,7 +368,7 @@ function pg_currency_form_exchange_rate($posted, $base)
  * The message for a posted exchange rate a non-base currency cannot be
  * saved with, or ''. A rate above the column's largest value is refused. An
  * empty, non-numeric, negative or zero rate (or one
- * that rounds to zero at the column's five decimals) is stored as 0, and the
+ * that rounds to zero at the column's eight decimals) is stored as 0, and the
  * storefront divides a donation by the visitor currency's rate, which stops
  * the page on PHP 8. The base currency is always saved with 1.
  *
@@ -387,12 +388,12 @@ function pg_currency_form_exchange_rate_error($posted, $base)
         return lang('Enter an exchange rate greater than zero.');
     }
 
-    // The column is decimal(10,5): a larger rate would be cut to its top
+    // A rate past the column's whole digits would be cut to its top
     // silently, so it is refused instead.
     if ((float) $exchange_rate > PG_CURRENCY_FORM_MAX_RATE) {
         return lang(array(
             'string' => 'Enter an exchange rate no greater than {var:1}.',
-            'vars' => array(h(pg_format_number(PG_CURRENCY_FORM_MAX_RATE, 5))),
+            'vars' => array(h(pg_format_number(PG_CURRENCY_FORM_MAX_RATE, 0))),
         ));
     }
 

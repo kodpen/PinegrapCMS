@@ -47,7 +47,7 @@ function test_currency_screens_use_the_label()
 
 	pg_assert_contains('h(pg_currency_label((string) ($currency[\'name\'] ?? \'\')))', $list, 'the list names by label');
 	pg_assert_contains('$rate = (float) ($currency[\'exchange_rate\'] ?? 0);', $list, 'the list reads the rate as a number');
-	pg_assert_contains('pg_format_number($rate, 5)', $list, 'the list formats the rate');
+	pg_assert_contains('pg_format_number($rate, pg_store_currency_rate_shown_decimals($rate))', $list, 'the list formats the rate');
 	pg_assert_contains('h(pg_currency_label($currency[\'name\']))', $card, 'the card names by label');
 }
 

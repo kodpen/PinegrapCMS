@@ -71,7 +71,7 @@ function test_currency_quick_values()
 	pg_assert_same('Euro', pg_currency_quick_value($row, 'name'));
 	pg_assert_same('&euro;', pg_currency_quick_value($row, 'symbol'));
 	pg_assert_same('0', pg_currency_quick_value($row, 'base'));
-	pg_assert_same(pg_format_input_amount('0.92000', 5), pg_currency_quick_value($row, 'exchange_rate'));
+	pg_assert_same(pg_format_input_amount('0.92000', 8), pg_currency_quick_value($row, 'exchange_rate'));
 }
 
 // The base currency's rate is always 1: its cell is text and a posted rate
@@ -115,9 +115,10 @@ function test_currency_quick_change_checks()
 	pg_assert_same(0, pg_currency_quick_change($row, 'base', '0')['values']['base'], 'a non-base stays non-base');
 
 	pg_assert_false(pg_currency_quick_change($row, 'exchange_rate', '0')['ok'], 'zero rate');
-	pg_assert_false(pg_currency_quick_change($row, 'exchange_rate', '0.000001')['ok'], 'a rate that rounds to zero');
-	pg_assert_false(pg_currency_quick_change($row, 'exchange_rate', '100000')['ok'], 'above the column');
-	pg_assert_same('0.02000', pg_currency_quick_change($row, 'exchange_rate', '0.02')['values']['exchange_rate'], 'five places');
+	pg_assert_false(pg_currency_quick_change($row, 'exchange_rate', '0.000000001')['ok'], 'a rate that rounds to zero');
+	pg_assert_false(pg_currency_quick_change($row, 'exchange_rate', '10000000000')['ok'], 'above the column');
+	pg_assert_same('0.02000000', pg_currency_quick_change($row, 'exchange_rate', '0.02')['values']['exchange_rate'], 'eight places');
+	pg_assert_same('0.00003630', pg_currency_quick_change($row, 'exchange_rate', '0.0000363')['values']['exchange_rate'], 'a small rate keeps its figures');
 
 	pg_assert_false(pg_currency_quick_change($row, 'created', '1')['ok'], 'a computed column');
 }
@@ -146,10 +147,26 @@ function test_currency_list_inverse_rate_decimals()
 	pg_assert_same(4, pg_currency_list_inverse_decimals(1 / 0.15475), 'an ordinary rate keeps four decimals');
 	pg_assert_same(4, pg_currency_list_inverse_decimals(1 / 16.8), 'yen');
 	pg_assert_same(8, pg_currency_list_inverse_decimals(1 / 25000), 'dong');
-	pg_assert_same(8, pg_currency_list_inverse_decimals(1 / 99999.99999), 'the column top');
+	pg_assert_same(8, pg_currency_list_inverse_decimals(1 / 99999.99999), 'a large rate');
 	pg_assert_same(4, pg_currency_list_inverse_decimals(0), 'no rate');
 
 	$cells = pg_currency_list_cells(array('id' => 9, 'name' => 'Dong', 'base' => 0, 'code' => 'VND', 'symbol' => '', 'exchange_rate' => '25000.00000'), array(), 'USD');
 
 	pg_assert_contains('1 VND = ' . pg_format_number(0.00004, 8) . ' USD', $cells['exchange_rate']['html']);
+}
+
+// The list writes a rate with five decimals, or up to the column's eight
+// when the figures need them: EUR on a VND store read 0,00004 before.
+function test_currency_list_rate_decimals()
+{
+	pg_assert_same(5, pg_store_currency_rate_shown_decimals('0.92000000'), 'an ordinary rate keeps its five');
+	pg_assert_same(5, pg_store_currency_rate_shown_decimals('34.12346000'));
+	pg_assert_same(7, pg_store_currency_rate_shown_decimals('0.00003630'), 'trailing zeros past the fifth are dropped');
+	pg_assert_same(8, pg_store_currency_rate_shown_decimals('0.00003631'));
+	pg_assert_same(8, pg_store_currency_rate_shown_decimals(0.000000012), 'never past the column');
+	pg_assert_same(5, pg_store_currency_rate_shown_decimals(0), 'no rate');
+
+	$cells = pg_currency_list_cells(array('id' => 4, 'name' => 'Euro', 'base' => 0, 'code' => 'EUR', 'symbol' => '', 'exchange_rate' => '0.00003631'), array(), 'VND');
+
+	pg_assert_contains(pg_format_number(0.00003631, 8), $cells['exchange_rate']['html'], 'the list shows the stored figures');
 }

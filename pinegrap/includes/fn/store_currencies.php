@@ -24,6 +24,52 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The scale of currencies.exchange_rate (DECIMAL(18,8)), the scale of
+// currency_rates.rate and orders.charged_rate too: a strong currency on a
+// store whose base is a weak one (EUR on a VND store, 0.0000363) keeps its
+// figures instead of being rounded to 0.00004.
+if (!defined('PG_STORE_CURRENCY_RATE_DECIMALS')) {
+    define('PG_STORE_CURRENCY_RATE_DECIMALS', 8);
+}
+
+// The largest rate a currency is saved with. The column holds ten whole
+// digits; its very top (9999999999.99999999) is not a float, it reads as
+// 1e10 and would overflow the column, so the limit is the largest whole one.
+if (!defined('PG_STORE_CURRENCY_RATE_MAX')) {
+    define('PG_STORE_CURRENCY_RATE_MAX', 9999999999);
+}
+
+/**
+ * A rate as currencies.exchange_rate keeps it: eight decimals, a dot, no
+ * grouping and never the exponent form a float cast gives (6.0E-5). Not
+ * checked: see pg_store_currency_rate_storable(). Pure.
+ *
+ * @param mixed $rate
+ * @return string
+ */
+function pg_store_currency_rate_text($rate)
+{
+    return number_format(round((float) $rate, PG_STORE_CURRENCY_RATE_DECIMALS), PG_STORE_CURRENCY_RATE_DECIMALS, '.', '');
+}
+
+/**
+ * The decimals a stored rate is written with on screen (the currency list,
+ * the dashboard card): five as ever, or up to the column's eight when the
+ * figures past the fifth are not zeros, so 0.92 reads 0,92000 and EUR on a
+ * VND store 0,0000363. Pure.
+ *
+ * @param mixed $rate
+ * @return int
+ */
+function pg_store_currency_rate_shown_decimals($rate)
+{
+    $text = rtrim(pg_store_currency_rate_text($rate), '0');
+    $dot = strpos($text, '.');
+    $decimals = ($dot === false) ? 0 : strlen($text) - $dot - 1;
+
+    return max(5, min(PG_STORE_CURRENCY_RATE_DECIMALS, $decimals));
+}
+
 /**
  * Creates (id 0) or updates a currency. A currency made the base takes the
  * switch off every other one: prices are kept in one base currency.
@@ -35,7 +81,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param int   $currency_id 0 to create
  * @param array $values      name, code, symbol (as stored: HTML the pages
- *                           print), exchange_rate (five decimals, 1 for the
+ *                           print), exchange_rate (eight decimals, 1 for the
  *                           base), base (0/1), checked by the caller
  * @param int   $user_id
  * @param array $kept        update only: columns not written
@@ -120,8 +166,8 @@ function pg_store_currency_save($currency_id, $values, $user_id, $kept = array()
 
 /**
  * Every rate rebased on a new base: each rate divided by the new base's old
- * rate, five decimals rounded (pg_store_currency_rate_storable()), the new
- * base 1.00000; '' for a rate the column cannot keep. Empty when the new
+ * rate, eight decimals rounded (pg_store_currency_rate_storable()), the new
+ * base 1; '' for a rate the column cannot keep. Empty when the new
  * base had no rate above zero to divide by. Pure.
  *
  * @param array $rates       id => stored rate, units per old base unit
@@ -140,7 +186,7 @@ function pg_store_currency_rebased_rates(array $rates, $new_base_id)
     $rebased = array();
 
     foreach ($rates as $id => $rate) {
-        $rebased[(int) $id] = ((int) $id === $new_base_id) ? '1.00000' : pg_store_currency_rate_storable((float) $rate / $divisor);
+        $rebased[(int) $id] = ((int) $id === $new_base_id) ? pg_store_currency_rate_text(1) : pg_store_currency_rate_storable((float) $rate / $divisor);
     }
 
     return $rebased;
@@ -178,7 +224,7 @@ function pg_store_currency_rebase($new_base_id, array $old_rates, $user_id)
             continue;
         }
 
-        if ($rate === number_format((float) $old_rates[$id], 5, '.', '')) {
+        if ($rate === pg_store_currency_rate_text($old_rates[$id])) {
             continue;
         }
 
@@ -201,8 +247,8 @@ function pg_store_currency_rebase($new_base_id, array $old_rates, $user_id)
 }
 
 /**
- * The codes the last rebase could not write (a rate above 99999.99999 or
- * under 0.00001 on the new base); they keep their rate until the next
+ * The codes the last rebase could not write (a rate above
+ * PG_STORE_CURRENCY_RATE_MAX or under 0.00000001 on the new base); they keep their rate until the next
  * refresh. Called with a list it stores it.
  *
  * @param array|null $codes
@@ -389,9 +435,10 @@ function pg_store_currency_rates_wanted($store_codes, $erp_codes, $base_code)
 }
 
 /**
- * A fetched rate as currencies.exchange_rate (decimal(10,5)) keeps it: five
+ * A fetched rate as currencies.exchange_rate (DECIMAL(18,8)) keeps it: eight
  * decimals, or '' when the column cannot keep it (not above zero once
- * rounded, or above 99999.99999), the rates the currency screens refuse.
+ * rounded, or above PG_STORE_CURRENCY_RATE_MAX), the rates the currency
+ * screens refuse.
  * Pure.
  *
  * @param mixed $rate units of the currency per base unit
@@ -403,9 +450,9 @@ function pg_store_currency_rate_storable($rate)
         return '';
     }
 
-    $stored = number_format(round((float) $rate, 5), 5, '.', '');
+    $stored = pg_store_currency_rate_text($rate);
 
-    if (((float) $stored <= 0) || ((float) $stored > 99999.99999)) {
+    if (((float) $stored <= 0) || ((float) $stored > PG_STORE_CURRENCY_RATE_MAX)) {
         return '';
     }
 
@@ -441,7 +488,7 @@ function pg_store_currency_rates_refresh($user_id)
 
     if (isset($store_currencies[$base_code])) {
         db_q("UPDATE currencies SET
-                exchange_rate = '1.00000',
+                exchange_rate = '1.00000000',
                 last_modified_user_id = ?,
                 last_modified_timestamp = UNIX_TIMESTAMP()
             WHERE id = ?", array((int) $user_id, (int) $store_currencies[$base_code]['id']));
@@ -485,7 +532,7 @@ function pg_store_currency_rates_refresh($user_id)
                     last_modified_timestamp = UNIX_TIMESTAMP()
                 WHERE id = ?", array($store_rate, (int) $user_id, (int) $currency['id']));
 
-            if ($store_rate !== number_format((float) $currency['exchange_rate'], 5, '.', '')) {
+            if ($store_rate !== pg_store_currency_rate_text($currency['exchange_rate'])) {
                 pg_announce('currency.updated', pg_store_currency_event($code, (int) $currency['id'], $store_rate, 0));
                 $changed[$code] = array((float) $currency['exchange_rate'], (float) $store_rate);
             }
