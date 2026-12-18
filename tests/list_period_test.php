@@ -258,7 +258,7 @@ function test_list_period_screens_order_their_range()
 		pg_assert_contains('pg_list_period_state(', file_get_contents($root . $file), $file . ' works out its range');
 	}
 
-	pg_assert_contains("\$filters['from'] > \$filters['to']", file_get_contents($root . 'erp_audit.php'), 'erp_audit.php reads a reversed range the right way round');
+	pg_assert_contains("\$filters['from'] > \$filters['to']", file_get_contents($root . 'includes/erp/audit.php'), 'the ERP audit trail (erp_audit_filters()) reads a reversed range the right way round');
 }
 
 function test_site_log_presets_count_calendar_days()
