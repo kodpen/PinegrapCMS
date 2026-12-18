@@ -289,7 +289,7 @@ description: Generated from the module field of the memory files: each includes/
 - `image_editor_design`: [[image-editor-design-file]], [[image-editor-design-pictures-folder]]
 - `image_focus`: [[designer-image-focus-hunt-fixes]], [[image-focus-control]], [[image-focus-mode]], [[image-focus-overview]], [[image-focus-value]]
 - `image_vary_check`: [[cloudflare-image-vary-rule]]
-- `imap_client`: [[mail-imap-client]]
+- `imap_client`: [[mail-imap-client]], [[mail-imap-hunt]]
 - `importers`: [[content-import-hunt]], [[import-collection-csv]], [[import-framework]], [[import-media]], [[import-records]], [[import-redirects]], [[import-screen]], [[import-shopify]], [[import-sources]], [[import-squarespace]], [[import-webflow]], [[import-wix]], [[import-woocommerce]], [[import-woocommerce-type-and-sale]]
 - `innodb`: [[database-engine-hunt]], [[innodb-conversion-marker]], [[panel-script-number-format]]
 - `install_baseline`: [[install-baseline-build]]
