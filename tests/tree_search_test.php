@@ -260,3 +260,24 @@ function test_tree_search_plain_text_keeps_plain_words()
 	pg_assert_same("Use <table> for AT&amp;T data\nWrite <b> here\nInline bold & more", pg_tree_search_plain_text($tree),
 		'plain texts as typed, inline markup removed and its entities decoded');
 }
+
+// A sentence with values marks where each child is drawn with {var:N}: a
+// place, never words, so Find & Replace reads around it.
+function test_tree_search_sentence_places_are_kept()
+{
+	$tree = array('type' => 'semantic', 'props' => array('tag' => 'p', '_sentence' => true, 'text' => 'Pay {var:1} by var 1'), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'strong', 'text' => '10 TL'), 'children' => array()),
+	));
+
+	pg_assert_same(array('Pay ', ' by var 1'), pg_tree_search_texts($tree)[0]['runs'], 'the words around the place');
+
+	list($new, $count) = pg_tree_search_replace($tree, function ($text) {
+		$n = 0;
+		$out = str_replace(array('var', '1'), array('VAR', 'one'), $text, $n);
+		return array($out, $n);
+	});
+
+	pg_assert_same('Pay {var:1} by VAR one', $new['props']['text'], 'the place of the child is not replaced');
+	pg_assert_same(3, $count, 'two in the sentence, one in the child');
+	pg_assert_same("Pay by var 1\n10 TL", pg_tree_search_plain_text($tree), 'site search reads no place marker');
+}

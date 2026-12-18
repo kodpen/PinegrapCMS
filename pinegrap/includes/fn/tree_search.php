@@ -37,7 +37,9 @@ function pg_tree_search_node_fields($type, $props)
 
 /**
  * The searchable fields of one node with their formats: 'inline' for a
- * text written as inline HTML, 'text' for a plain one.
+ * text written as inline HTML, 'sentence' for a sentence with values (a
+ * plain text whose {var:N} marks where the N-th child is drawn,
+ * pg_sentence_layout()), 'text' for a plain one.
  *
  * @param string $type
  * @param array  $props
@@ -57,6 +59,9 @@ function pg_tree_search_node_formats($type, $props)
         }
         if (!isset($fields[$spec[0]])) {
             $fields[$spec[0]] = isset($spec[1]) ? (string) $spec[1] : 'text';
+        }
+        if (($type === 'semantic') && ($spec[0] === 'text') && !empty($props['_sentence'])) {
+            $fields[$spec[0]] = 'sentence';
         }
     }
 
@@ -78,6 +83,16 @@ function pg_tree_search_runs($value, $format)
 {
     $value = (string) $value;
 
+    if ($format === 'sentence') {
+        $runs = array();
+        foreach (pg_tree_search_sentence_split($value) as $i => $part) {
+            if (($i % 2 === 0) && ($part !== '')) {
+                $runs[] = $part;
+            }
+        }
+        return $runs;
+    }
+
     if ($format !== 'inline') {
         return array($value);
     }
@@ -96,6 +111,20 @@ function pg_tree_search_runs($value, $format)
     });
 
     return $runs;
+}
+
+/**
+ * A sentence with values cut into its words and its places: the words at
+ * even indexes, a {var:N} at each odd one.
+ *
+ * @param string $text
+ * @return string[]
+ */
+function pg_tree_search_sentence_split($text)
+{
+    $parts = preg_split('/(\{var:[1-9][0-9]?\})/', (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    return is_array($parts) ? $parts : array((string) $text);
 }
 
 /**
@@ -143,6 +172,22 @@ function pg_tree_search_inline_attrs($html, $visit)
 function pg_tree_search_replace_runs($value, $format, $replace)
 {
     $value = (string) $value;
+
+    if ($format === 'sentence') {
+        $total = 0;
+        $parts = pg_tree_search_sentence_split($value);
+        foreach ($parts as $i => $part) {
+            if (($i % 2 === 1) || ($part === '')) {
+                continue;
+            }
+            list($new, $count) = call_user_func($replace, $part);
+            if ((int) $count > 0) {
+                $parts[$i] = (string) $new;
+                $total += (int) $count;
+            }
+        }
+        return array(implode('', $parts), $total);
+    }
 
     if ($format !== 'inline') {
         list($new, $count) = call_user_func($replace, $value);
@@ -285,9 +330,10 @@ function pg_tree_search_plain_text($tree, array $components = array())
         foreach (pg_tree_search_texts($current) as $text) {
             // A plain text is drawn escaped: what looks like a tag or an
             // entity in it is shown as typed.
+            // A sentence's {var:N} is a place, not words.
             $line = ($text['format'] === 'inline')
                 ? html_entity_decode(strip_tags(str_replace('<', ' <', $text['value'])), ENT_QUOTES | ENT_HTML5, 'UTF-8')
-                : $text['value'];
+                : implode(' ', pg_tree_search_runs($text['value'], $text['format']));
             $line = trim((string) preg_replace('/\s+/u', ' ', $line));
             if ($line !== '' && $line !== null) {
                 $lines[] = $line;
