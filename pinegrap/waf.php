@@ -6963,7 +6963,7 @@ function waf_handle_country($blocking)
     $country = pg_geo_country();
     $list = waf_country_codes(waf_setting('waf_country_list', ''));
 
-    if (!waf_country_refused($country['code'], $mode, $list, (int) waf_setting('waf_country_unknown', 0) === 1)) {
+    if (!waf_country_refused($country['code'], $mode, $list, waf_country_unknown_refused((int) waf_setting('waf_country_unknown', 0) === 1, waf_client_ip()))) {
         return;
     }
 
@@ -7020,7 +7020,8 @@ function waf_country_keeps_to_panel()
             $mode,
             waf_config(),
             $country['code'],
-            waf_ip_is_allowed(waf_client_ip()));
+            waf_ip_is_allowed(waf_client_ip()),
+            waf_client_ip());
     } catch (Exception $e) {
         $answer = false;
     } catch (Error $e) {
@@ -7037,9 +7038,10 @@ function waf_country_keeps_to_panel()
  * @param array  $config   the firewall's settings (waf_config())
  * @param string $code     the visitor's country, '' when unknown
  * @param bool   $allowed  whether the address is on the allow list
+ * @param string|null $ip the visitor's address (waf_country_unknown_refused())
  * @return bool
  */
-function waf_country_keeps_to_panel_decision($waf_mode, $config, $code, $allowed)
+function waf_country_keeps_to_panel_decision($waf_mode, $config, $code, $allowed, $ip = null)
 {
     // Monitor mode refuses nobody, and an allowed address is never refused.
     if (($waf_mode !== 'block') || $allowed) {
@@ -7058,7 +7060,32 @@ function waf_country_keeps_to_panel_decision($waf_mode, $config, $code, $allowed
         (string) $code,
         isset($config['waf_country_mode']) ? (string) $config['waf_country_mode'] : 'off',
         waf_country_codes(isset($config['waf_country_list']) ? $config['waf_country_list'] : ''),
-        isset($config['waf_country_unknown']) && ((int) $config['waf_country_unknown'] === 1));
+        waf_country_unknown_refused(isset($config['waf_country_unknown']) && ((int) $config['waf_country_unknown'] === 1), $ip));
+}
+
+/**
+ * Whether "Also refuse a request whose country is not known" refuses this
+ * address. Only an internet address no source can place is refused: a
+ * loopback, private or reserved address is on no internet and has no country
+ * to know (pg_geo_db_lookup() never asks about one). Refusing it shut out the
+ * server's own requests and a LAN, and behind a proxy missing from Trusted
+ * Proxies, where every visitor resolves to the proxy's private address, the
+ * whole site - the failure waf_ip_is_infrastructure() spares the rate limits.
+ *
+ * @param bool        $refuse_unknown the switch
+ * @param string|null $ip the resolved visitor address; null or '' when not
+ *                        known, which is judged as a public one
+ * @return bool
+ */
+function waf_country_unknown_refused($refuse_unknown, $ip)
+{
+    if (!$refuse_unknown) {
+        return false;
+    }
+
+    $ip = trim((string) $ip);
+
+    return !(waf_is_ip($ip) && waf_ip_is_private_or_reserved($ip));
 }
 
 function waf_handle_rate_global($ip, $blocking)
