@@ -9587,7 +9587,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     if (is_array($_ov_returns) && ($_ov_returns['has_returns'] || $_ov_returns['can_request'])) {
         $_ov_return_cfg = array(
             'action'   => (defined('PATH') ? PATH : '/') . (defined('SOFTWARE_DIRECTORY') ? SOFTWARE_DIRECTORY : 'software') . '/order_return.php',
-            'send_to'  => isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '',
+            'send_to'  => pg_sw_order_view_send_to(isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : ''),
             'token'    => function_exists('get_token_field') ? get_token_field() : '',
             'order_id' => (int)$order['id'],
         );
@@ -9693,13 +9693,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $_ov_form_ctx = array(
         'token'    => function_exists('get_token_field') ? get_token_field() : '',
         'order_id' => (int)$order['id'],
-        'send_to'  => isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : (defined('PATH') ? PATH : '/'),
+        'send_to'  => pg_sw_order_view_send_to(isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : (defined('PATH') ? PATH : '/')),
     );
     $_ov_sw_path = (defined('PATH') ? PATH : '/') . (defined('SOFTWARE_DIRECTORY') ? SOFTWARE_DIRECTORY : 'software');
     pg_sw_order_cancel_wire($tree_decoded, $_ov_form_ctx + array('action' => $_ov_sw_path . '/cancel_order.php'));
     pg_sw_order_return_form_wire($tree_decoded, array_merge($_ov_form_ctx, array(
         'action'  => $_ov_sw_path . '/order_return.php',
-        'send_to' => isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '',
+        'send_to' => pg_sw_order_view_send_to(isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : ''),
     )));
 
     // ── Now split + render with the visibility-filtered tree ──────────

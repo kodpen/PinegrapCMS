@@ -87,6 +87,16 @@ function pg_sw_form_send_to_field($send_to)
     return '<input type="hidden" name="send_to" value="' . str_replace('^', '&#94;', h((string)$send_to)) . '">';
 }
 
+// The page the order view's forms come back to: the address it was read
+// at, without cancel_order.php's notice flag (cancelled=), so a form sent
+// after a cancel answer does not show that answer again.
+function pg_sw_order_view_send_to($uri)
+{
+    $uri = (string)$uri;
+    if (!preg_match('/[?&]cancelled=/', $uri)) return $uri;
+    return _pg_acct_url_without($uri, array('cancelled'));
+}
+
 // Gives each label among $node's children that names no control the id of
 // a control beside it bound to one of $values (_bindings.value): the first
 // one after the label, else the last one before it; and a help line
