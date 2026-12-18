@@ -1817,6 +1817,7 @@
     "{var:1} left without ordering": "{var:1} sipariş verilmeden bırakıldı",
     "{var:1} like": "{var:1} beğeni",
     "{var:1} likes": "{var:1} beğeni",
+    "{var:1} line": "{var:1} satır",
     "{var:1} line(s) are of products no purchase invoice has given a cost yet, so their cost counts as nothing and their profit is overstated.": "{var:1} satır, henüz hiçbir alış faturasıyla maliyeti oluşmamış ürünlere ait; maliyetleri sıfır sayıldığı için kârları olduğundan yüksek görünür.",
     "{var:1} line(s) could not be used:": "{var:1} satır kullanılamadı:",
     "{var:1} line(s) recorded as suggested; {var:2} could not be.": "{var:1} satır önerildiği gibi kaydedildi; {var:2} satır kaydedilemedi.",
