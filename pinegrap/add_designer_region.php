@@ -86,6 +86,6 @@ if (!isset($_POST['name'])) {
     $liveform_view_styles = new liveform('view_regions');
     $liveform_view_styles->add_notice($notice);
     
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_regions.php?filter=all_designer_regions');
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_regions.php?filter=all_designer_regions');
 }
 ?>
