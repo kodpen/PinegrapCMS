@@ -38,6 +38,51 @@ function test_install_from_baseline()
 	pg_assert_true(!pg_install_from_baseline('en', 'later', false), 'no baseline file: the starter folder, as before');
 }
 
+function test_install_writes_new_site_state()
+{
+	pg_assert_true(pg_install_writes_new_site_state('en'), 'a starter site gets the administrator\'s addresses and the installation\'s times');
+	pg_assert_true(pg_install_writes_new_site_state('tr'), 'the baseline in Turkish too');
+	pg_assert_true(!pg_install_writes_new_site_state(''), 'a restored backup keeps its own addresses and times');
+	pg_assert_true(!pg_install_writes_new_site_state(null));
+}
+
+function test_install_restore_keeps_site_addresses()
+{
+	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	$start = strpos($installer, '$settings_email_address = $liveform->get_field_value(\'admin_email_address\');');
+	$guard = strpos($installer, 'if (pg_install_writes_new_site_state($install_new_site_language) == true) {', (int) $start);
+	$rewrite = strpos($installer, 'UPDATE custom_form_pages SET administrator_email_to_email_address = ?', (int) $start);
+
+	pg_assert_true(($start !== false) && ($rewrite !== false), 'the e-mail rewrite is found');
+	pg_assert_true(($guard !== false) && ($guard < $rewrite), 'a restored backup\'s form, product and campaign addresses are not replaced by the administrator\'s');
+}
+
+function test_install_restore_keeps_row_times()
+{
+	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	$start = strpos($installer, 'last_modified_timestamp = UNIX_TIMESTAMP()");');
+	$rewrite = strpos($installer, 'submitted_timestamp = UNIX_TIMESTAMP(),', (int) $start);
+	$guard = strpos($installer, 'if (pg_install_writes_new_site_state($install_new_site_language) == true) {', (int) $start);
+
+	pg_assert_true(($start !== false) && ($rewrite !== false), 'the time rewrite is found');
+	pg_assert_true(($guard !== false) && ($guard < $rewrite), 'a restored backup keeps when its forms were submitted and its rows made');
+}
+
+function test_install_encryption_key()
+{
+	pg_assert_same('OLDKEY0123456789', pg_install_encryption_key('', 'OLDKEY0123456789', 'NEWKEY'), 'a backup restored over its site keeps the key its sealed values need');
+	pg_assert_same('NEWKEY', pg_install_encryption_key('', '', 'NEWKEY'), 'a server with no key yet gets a new one');
+	pg_assert_same('NEWKEY', pg_install_encryption_key('', '   ', 'NEWKEY'));
+	pg_assert_same('NEWKEY', pg_install_encryption_key('', null, 'NEWKEY'));
+	pg_assert_same('NEWKEY', pg_install_encryption_key('en', 'OLDKEY0123456789', 'NEWKEY'), 'a new site starts with a new key');
+
+	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	pg_assert_contains("}, pg_install_encryption_key(\$install_new_site_language, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '', generate_encryption_key()));", $installer, 'the installer writes the key the helper chooses');
+}
+
 function test_install_fill_confirm_fields()
 {
 	pg_assert_same(array('admin_email_address' => 'a@example.test', 'admin_password' => 'secret-12', 'admin_confirm_email_address' => 'a@example.test', 'admin_confirm_password' => 'secret-12'), pg_install_fill_confirm_fields(array('admin_email_address' => 'a@example.test', 'admin_password' => 'secret-12')), 'the screen asks once: the confirm values are the asked ones');

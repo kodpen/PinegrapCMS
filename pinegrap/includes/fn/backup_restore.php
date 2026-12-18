@@ -303,6 +303,38 @@ function pg_restore_work_delete($id = '')
 
 
 /**
+ * Where the backup sits in an archive, from its entry names: '' when sql.sql
+ * is at the top, which wins over any folder's (an automatic backup may carry
+ * a site file named sql.sql under files/); else the first single folder that
+ * holds one (its name and a slash); null when there is neither.
+ *
+ * No file access.
+ *
+ * @param array $names the archive's entry names, in archive order
+ * @return string|null
+ */
+function pg_restore_archive_root(array $names)
+{
+    $root = null;
+
+    foreach ($names as $name) {
+
+        $name = str_replace('\\', '/', (string) $name);
+
+        if ($name === 'sql.sql') {
+            return '';
+        }
+
+        if (($root === null) && (preg_match('/^([^\/]+)\/sql\.sql$/', $name, $match) === 1)) {
+            $root = $match[1] . '/';
+        }
+    }
+
+    return $root;
+}
+
+
+/**
  * What a backup archive holds for a restore.
  *
  * sql.sql sits at the top of the archive (the automatic backup, an archive
@@ -334,7 +366,6 @@ function pg_restore_archive_read($path)
     }
 
     $stats = array();
-    $root = null;
 
     for ($index = 0; $index < $zip->numFiles; $index++) {
 
@@ -346,15 +377,11 @@ function pg_restore_archive_read($path)
 
         $stat['name'] = str_replace('\\', '/', $stat['name']);
         $stats[$index] = $stat;
-
-        if ($stat['name'] === 'sql.sql') {
-            $root = '';
-        } elseif (($root === null) && (preg_match('/^([^\/]+)\/sql\.sql$/', $stat['name'], $match) === 1)) {
-            $root = $match[1] . '/';
-        }
     }
 
     $zip->close();
+
+    $root = pg_restore_archive_root(array_column($stats, 'name'));
 
     if ($root === null) {
         $answer['error'] = lang('The archive has no sql.sql, so it is not the backup of a site.');

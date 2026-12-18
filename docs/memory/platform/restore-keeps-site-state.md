@@ -1,0 +1,19 @@
+---
+name: restore-keeps-site-state
+description: A restore keeps the backup's e-mail addresses and row times and the site's encryption key; a new site's run state is written only for a starter folder or the baseline
+module: install_first_day
+---
+
+## What does a restore keep that a new site gets written?
+- The site's sender and recipient addresses (config, `custom_form_pages`, `page` comments, `products.email_bcc`, `email_campaign_profiles`): a new site's become the settings address, a backup's stay.
+- Every row's created, modified and submitted time (`forms.submitted_timestamp` among them): a new site's become the installation's, a backup's stay.
+- Both blocks of `install/index.php` ask `pg_install_writes_new_site_state($install_new_site_language)` (`includes/fn/install_first_day.php`): true for a starter folder or the baseline, false for a backup (language '').
+- Still written for a backup too: `config.software_language`, `url_scheme`/`hostname`/`path`, `config.last_modified_user_id`, the administrator (`install-run-screen.md`).
+
+## Which encryption key does a restore write into data/config.php?
+- `pg_install_encryption_key()`: a restore keeps the `ENCRYPTION_KEY` the existing `data/config.php` defines; a new site, or a server with no key, gets `generate_encryption_key()`.
+- A backup does not carry config.php, so a backup restored on another server still gets that server's key or a new one: its sealed values (`core/sealed-values-census.md`) are then unreadable and are entered again.
+
+## Why?
+- Bug hunt of backup and restore (2026-12-18). Before it a restored backup had every notification address replaced by the administrator's, every submitted form dated the restore's day, and a new key that left the backup destination's secrets, mail and payment keys unreadable on the site it was taken from.
+- Tests: `test_install_writes_new_site_state`, `test_install_restore_keeps_site_addresses`, `test_install_restore_keeps_row_times`, `test_install_encryption_key` in `tests/install_first_day_test.php`.

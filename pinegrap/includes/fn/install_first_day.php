@@ -48,6 +48,32 @@ function pg_install_from_baseline($starter_language, $design, $baseline_exists)
     return !in_array((string) $design, array('', 'standard'), true);
 }
 
+// Whether the installer writes a new site's run state over the loaded rows:
+// the site's sender and recipient e-mail addresses set to the administrator's,
+// and the created, modified and submitted times of every row set to the
+// installation's. A starter folder or the baseline ships placeholders there
+// ($new_site_language is its language); a restored backup ('') holds the
+// site's own addresses and dates, the submitted forms' among them. Pure.
+function pg_install_writes_new_site_state($new_site_language)
+{
+    return is_string($new_site_language) && ($new_site_language !== '');
+}
+
+// The encryption key the installation writes into data/config.php. A
+// restored backup ($new_site_language '') holds values sealed with the key
+// of the site it was taken from (the backup destination's secrets, mail and
+// payment keys): restored over that site, the key data/config.php has
+// ($existing) is kept, as a new one would leave each of them unreadable. A
+// new site, or a server with no key yet, takes $generated. Pure.
+function pg_install_encryption_key($new_site_language, $existing, $generated)
+{
+    if (!pg_install_writes_new_site_state($new_site_language) && is_string($existing) && (trim($existing) !== '')) {
+        return $existing;
+    }
+
+    return (string) $generated;
+}
+
 // The scheme the site's addresses start with (config.url_scheme), written
 // beside the host name: what the loaded site stores when it is one of the
 // two, else "http://", as the classic sample site ships. The baseline leaves
