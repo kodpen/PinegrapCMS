@@ -1131,6 +1131,16 @@
   white-space: nowrap;
 }
 
+/* A layer type's own controls in the Select panel of parts, while they are
+   not built of parts themselves: their padded column, a part of its own. */
+.pgie-ownpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--pgie-line);
+}
+
 /* Adjust: the preview's filter, the vignette over the picture */
 
 .pgie-fx {
@@ -1204,29 +1214,65 @@
   gap: 8px;
 }
 
+/* Adjust's Details: a folded part, its name and the chevron across it. */
+.pgie .pgie-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pgie-muted);
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pgie-fold:hover {
+  color: var(--pgie-tx);
+}
+
+.pgie-fold .pgie-ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--pgie-muted);
+}
+
+.pgie-fold[aria-expanded=true] .pgie-ic {
+  transform: rotate(180deg);
+}
+
+/* A filter's tile: the picture with the filter over its name, on the
+   tiles' ground; the chosen one takes the accent line. */
 .pgie-ftile {
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
   padding: 4px 4px 6px;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 10px;
-  background: transparent;
+  background: var(--pgie-field);
   color: var(--pgie-muted);
   font-size: 12px;
   cursor: pointer;
 }
 
 .pgie-ftile:hover {
-  background: var(--pgie-hover);
+  background: var(--pgie-field-h);
+  color: var(--pgie-tx);
 }
 
 .pgie-ftile.on {
-  border-color: var(--pgie-sel);
   background: var(--pgie-pw);
-  color: var(--pgie-tx);
+  color: var(--pgie-ink);
   font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px var(--pgie-pline);
 }
 
 .pgie-fthumb {
@@ -1701,6 +1747,17 @@
 .pgie-iconrow .pgie-ic {
   width: 18px;
   height: 18px;
+}
+
+/* A button of the row that does nothing for the selection (Ungroup with no
+   group picked, Distribute with fewer than three layers). */
+.pgie-iconrow button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.pgie-iconrow button:disabled:hover {
+  background: transparent;
 }
 
 .pgie-two {

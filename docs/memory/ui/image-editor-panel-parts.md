@@ -27,5 +27,6 @@ module: image_editor
 
 ## What did Crop become?
 - Ratio tiles (the chosen ratio's name in the part head), Rotate and flip as an icon row, Straighten as the ruler, Crop shape as three tiles, Output size as two number fields, the foot bar. Its title-row Reset (`Editor.headers.crop`) is gone: Reset is in the foot bar.
+- Adjust and Select (CP2): `image-editor-panel-adjust-select.md`.
 
 Related: docs/memory/ui/image-editor-panel-drawing.md, docs/memory/plans/canvas-panel-redraw-screens.md, docs/memory/ui/image-editor-crop.md, docs/memory/ui/image-editor-rail.md
