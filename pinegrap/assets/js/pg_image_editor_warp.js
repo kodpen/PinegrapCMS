@@ -19,7 +19,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, icon = X.icon, button = X.button, section = X.section;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, button = X.button;
 
     X.icons.warp = 'M4 8c5-4 11-4 16 0M4 16c5-4 11-4 16 0M4 8v8M20 8v8';
     X.icons.warp_none = 'M5 7h14v10H5z';
@@ -51,10 +51,6 @@
 
     function pct(v) {
         return Math.round((Number(v) || 0) * 100);
-    }
-
-    function shownPct(n) {
-        return ((n > 0) ? '+' : '') + n + ' %';
     }
 
     // The one selected layer the warp works on, or null.
@@ -131,71 +127,80 @@
 
     Editor.prototype.warpPanel = function (body) {
         var self = this, picked = this.selected(), l = this.warpTarget(), wp = l ? l.warp : null, on = l ? M.warpOn(l) : false;
-        var style = on ? wp.style : 'none';
+        var style = on ? wp.style : 'none', tiles = [], chosen = '', shape = [];
+
+        body.classList.add('pgie-parts');
 
         if (!l) {
             if ((picked.length === 1) && (picked[0].type === 'text') && !picked[0].locked) {
-                body.appendChild(el('p', { class: 'pgie-note', text: t('warpTextNote') }));
+                var text = [el('p', { class: 'pgie-note', text: t('warpTextNote') })];
 
                 // Text to outlines lives in its own part; the button shows
                 // where that part is bundled.
                 if (typeof this.convertToOutlines === 'function') {
                     var conv = button('pgie-btn pgie-wide', t('warpToOutlines'), 'vector', function () { self.convertToOutlines(conv); }, true);
 
-                    body.appendChild(conv);
+                    text.push(conv);
                 }
 
+                body.appendChild(X.part(null, text));
                 return;
             }
 
-            body.appendChild(el('p', { class: 'pgie-note', text: t('warpNote') }));
+            body.appendChild(X.part(null, [el('p', { class: 'pgie-note', text: t('warpNote') })]));
             return;
         }
-
-        var grid = el('div', { class: 'pgie-kinds', role: 'group', 'aria-label': t('warpStyles') });
 
         ['none'].concat(M.WARP_STYLES, ['mesh']).forEach(function (s) {
             var now = (s === style), name = t('warp_' + s);
 
-            grid.appendChild(el('button', { type: 'button', class: 'pgie-kind' + (now ? ' on' : ''), 'aria-pressed': now ? 'true' : 'false', title: name, onclick: function () {
+            if (now) {
+                chosen = name;
+            }
+
+            tiles.push(self.iconTile('warp_' + s, name, now, function () {
                 if (!now) {
                     self.pickWarp(l, s);
                 }
-            } }, [icon('warp_' + s), el('span', { text: name })]));
+            }));
         });
-        body.appendChild(grid);
+        body.appendChild(X.part(t('warpStyles'), [X.ratioTiles(t('warpStyles'), tiles)], chosen));
 
         if (on && (style !== 'mesh')) {
             [['bend', 'warpBend'], ['h', 'warpHorizontal'], ['v', 'warpVertical']].forEach(function (f) {
-                body.appendChild(self.drawSlider(t(f[1]), -100, 100, pct(wp[f[0]]), shownPct, function (n, live) {
+                shape.push(self.slide(t(f[1]), -100, 100, pct(wp[f[0]]), function (n, live) {
                     self.setWarp(l.id, function (w) {
                         w[f[0]] = n / 100;
 
                         return w;
                     }, 'warp-' + f[0], live);
-                }));
+                }, { unit: '%', signed: true }));
             });
         }
 
         if (on && (style === 'mesh')) {
             [['cols', 'warpCols'], ['rows', 'warpRows']].forEach(function (f) {
-                body.appendChild(self.drawSlider(t(f[1]), M.MESH_MIN, M.MESH_MAX, wp[f[0]], String, function (n, live) {
+                shape.push(self.slide(t(f[1]), M.MESH_MIN, M.MESH_MAX, wp[f[0]], function (n, live) {
                     self.setWarp(l.id, function (w) {
                         return M.meshResize(w, (f[0] === 'cols') ? n : w.cols, (f[0] === 'rows') ? n : w.rows);
                     }, 'warp-' + f[0], live);
                 }));
             });
-            body.appendChild(el('p', { class: 'pgie-note', text: t('warpMeshNote') }));
-            body.appendChild(button('pgie-btn pgie-wide', t('warpReset'), 'warp_mesh', function () {
+            shape.push(el('p', { class: 'pgie-note', text: t('warpMeshNote') }));
+            shape.push(button('pgie-btn pgie-wide', t('warpReset'), 'warp_mesh', function () {
                 self.setWarp(l.id, function (w) { return M.meshGrid(w.cols, w.rows); });
             }, true));
         }
 
+        if (shape.length) {
+            body.appendChild(X.part(null, shape));
+        }
+
         if (on) {
-            body.appendChild(section(t('warpExpand'), el('div', {}, [
+            body.appendChild(X.part(t('warpExpand'), [
                 el('p', { class: 'pgie-note', text: t('warpExpandNote') }),
                 button('pgie-btn pgie-wide', t('warpExpand'), 'vector', function () { self.expandWarp(l); }, true)
-            ])));
+            ]));
         }
     };
 

@@ -18,7 +18,7 @@
     'use strict';
 
     var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, icon = X.icon, section = X.section;
-    var button = X.button, decimal = X.decimal, pct = X.pct, swatches = X.swatches;
+    var swatches = X.swatches;
 
     X.icons.triangle = 'M12 4.5l8.5 15h-17z';
     X.icons.polygon = 'M12 3.5l7.4 4.25v8.5L12 20.5l-7.4-4.25v-8.5z';
@@ -658,60 +658,113 @@
 
     // ---- the panel ----
 
+    // The Draw panel, of the panel's parts: the kinds as tiles (the chosen
+    // one named in the head), then the style of the selection or of what
+    // is drawn next, and the selection's actions as an icon row.
     Editor.prototype.drawPanel = function (body) {
         var self = this, kind = this.drawKind(), picked = this.selected().filter(isDrawn);
 
+        body.classList.add('pgie-parts');
+
         if (this.tool === 'draw') {
-            var grid = el('div', { class: 'pgie-kinds', role: 'group', 'aria-label': t('drawKinds') });
+            var tiles = [], chosen = '';
 
             KINDS.concat(['eraser']).forEach(function (k) {
                 var on = (self.drawPick === k), name = (k === 'eraser') ? t('eraser') : t('layer_' + k);
-                var b = el('button', { type: 'button', class: 'pgie-kind' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', title: name, onclick: function () {
+
+                if (on) {
+                    chosen = name;
+                }
+
+                tiles.push(self.iconTile(k, name, on, function () {
                     self.drawPick = k;
                     self.render();
-                } }, [icon(k), el('span', { text: name })]);
-
-                grid.appendChild(b);
+                }));
             });
 
-            body.appendChild(grid);
+            body.appendChild(X.part(t('drawKinds'), [X.ratioTiles(t('drawKinds'), tiles)], chosen));
         }
 
         if (kind === 'eraser') {
-            body.appendChild(section(t('eraserSize'), this.drawSegment([['thin', t('strokeThin')], ['medium', t('strokeMedium')], ['thick', t('strokeThick')]],
+            body.appendChild(X.part(t('eraserSize'), [this.wordRow(t('eraserSize'), [['thin', t('strokeThin')], ['medium', t('strokeMedium')], ['thick', t('strokeThick')]],
                 this.drawDefaults.eraser, function (v) {
                     self.drawDefaults.eraser = v;
                     self.render();
-                })));
-            body.appendChild(el('p', { class: 'pgie-note', text: t('eraserNote') }));
+                }), el('p', { class: 'pgie-note', text: t('eraserNote') })]));
             return;
         }
 
         this.drawStyle(body, picked.length ? picked : null, picked.length ? picked[0].type : kind);
 
         if (picked.length) {
-            var free = picked.filter(function (l) { return !l.locked; });
-            var arrange = function (how) {
-                self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, how); });
-            };
-            var act = function (name, label, fn, off) {
-                var b = button('pgie-ibtn', label, name, fn);
-
-                b.disabled = !!off;
-
-                return b;
-            };
-
-            body.appendChild(el('div', { class: 'pgie-btnrow' }, [
-                act('duplicate', t('duplicate'), function () { self.addLayers(self.selected(), 10); }),
-                act('forward', t('bringForward'), function () { arrange('up'); }),
-                act('backward', t('sendBackward'), function () { arrange('down'); }),
-                act('trash', t('delete'), function () { self.removeLayers(); }, !free.length)
-            ]));
+            body.appendChild(this.pickedActs(picked));
         }
     };
 
-    // A row of choices; the chosen one pressed.
+    // The selection's Duplicate, Forward, Backward and Delete as an icon
+    // row in a part (Draw, Redact).
+    Editor.prototype.pickedActs = function (picked) {
+        var self = this, free = picked.filter(function (l) { return !l.locked; });
+        var arrange = function (how) {
+            self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, how); });
+        };
+        var acts = X.iconRow(t('arrange'), [
+            { icon: 'duplicate', label: t('duplicate'), onClick: function () { self.addLayers(self.selected(), 10); } },
+            { icon: 'forward', label: t('bringForward'), onClick: function () { arrange('up'); } },
+            { icon: 'backward', label: t('sendBackward'), onClick: function () { arrange('down'); } },
+            { icon: 'trash', label: t('delete'), onClick: function () { self.removeLayers(); } }
+        ]);
+
+        acts.lastChild.disabled = !free.length;
+
+        return X.part(null, [acts]);
+    };
+
+    // A tile that draws its option as an icon (a kind, a frame, a set).
+    Editor.prototype.iconTile = function (name, label, on, onClick) {
+        var b = X.ratioTile({ w: 0, h: 0 }, label, on, onClick, { title: label });
+
+        b.firstChild.textContent = '';
+        b.firstChild.appendChild(icon(name));
+
+        return b;
+    };
+
+    // A control that is not built of parts yet (the colour control) in a
+    // part of its own; a part is kept as it is.
+    Editor.prototype.asPart = function (node) {
+        return node.classList.contains('pgie-part') ? node : X.part(null, [node]);
+    };
+
+    // A choice among short words (choices [[value, word]]): an icon row with
+    // the words, equal widths; from five choices on, the editor's select.
+    Editor.prototype.wordRow = function (label, choices, value, pick) {
+        if (choices.length > 4) {
+            var select = el('select', { class: 'pgie-select', 'aria-label': label }, choices.map(function (c) {
+                return el('option', { value: c[0], text: c[1] });
+            }));
+
+            select.value = value;
+            select.addEventListener('change', function () { pick(select.value); });
+
+            return select;
+        }
+
+        var row = X.iconRow(label, choices.map(function (c) {
+            return { label: c[1], on: (c[0] === value), onClick: function () { pick(c[0]); } };
+        }));
+
+        row.classList.add('pgie-words');
+        Array.prototype.forEach.call(row.children, function (b, i) {
+            b.textContent = choices[i][1];
+            b.removeAttribute('aria-label');
+        });
+
+        return row;
+    };
+
+    // A row of choices; the chosen one pressed. Kept for the panels not
+    // built of parts yet (the chart's).
     Editor.prototype.drawSegment = function (choices, value, pick) {
         var row = el('div', { class: 'pgie-seg' });
 
@@ -724,7 +777,8 @@
         return row;
     };
 
-    // A slider; its label shows the value as shown(v).
+    // A slider; its label shows the value as shown(v). Kept for the panels
+    // not built of parts yet (the chart's).
     Editor.prototype.drawSlider = function (label, min, max, value, shown, set) {
         var self = this, out = el('span', { class: 'pgie-val', text: shown(value) });
         var slider = el('input', { type: 'range', class: 'pgie-range', min: String(min), max: String(max), step: '1', value: String(value), 'aria-label': label });
@@ -740,6 +794,24 @@
         });
 
         return section(label, slider, out);
+    };
+
+    // The slider row of a part: set(v, true) while it moves, one undo step
+    // a drag; letting go or a typed value ends the step and redraws. o adds
+    // to slideRow()'s options (unit, step, signed, zero).
+    Editor.prototype.slide = function (label, min, max, value, set, o) {
+        var self = this, opts = { label: label, min: min, max: max, step: 1, value: value,
+            input: function (v) { set(v, true); },
+            change: function () {
+                self.history.key = null;
+                self.render();
+            } };
+
+        Object.keys(o || {}).forEach(function (k) {
+            opts[k] = o[k];
+        });
+
+        return X.slideRow(opts);
     };
 
     // The style controls for the selected drawn layers, or for what the tool
@@ -794,7 +866,7 @@
         // drag is one undo step, its closing change adds none.
         var moved = false;
 
-        body.appendChild(swatches(t('drawColor'), shown.color || s.color, function (c, live) {
+        body.appendChild(this.asPart(swatches(t('drawColor'), shown.color || s.color, function (c, live) {
             if (live) {
                 moved = true;
                 set('color', c, true);
@@ -810,50 +882,56 @@
             }
 
             set('color', c, false);
-        }));
+        })));
 
-        body.appendChild(section(t('strokeWidth'), this.drawSegment([['thin', t('strokeThin')], ['medium', t('strokeMedium')], ['thick', t('strokeThick')]],
-            M.strokePreset(shown.stroke, size.w, size.h), function (v) { set('stroke', M.strokeFor(v, size.w, size.h), false); })));
+        body.appendChild(X.part(t('strokeWidth'), [this.wordRow(t('strokeWidth'), [['thin', t('strokeThin')], ['medium', t('strokeMedium')], ['thick', t('strokeThick')]],
+            M.strokePreset(shown.stroke, size.w, size.h), function (v) { set('stroke', M.strokeFor(v, size.w, size.h), false); })]));
 
         if (has('fill')) {
-            body.appendChild(section(t('drawFill'), this.drawSegment([['none', t('fillNone')], ['solid', t('fillSolid')], ['soft', t('fillSoft')]],
-                shown.fill || 'none', function (v) { set('fill', v, false); })));
+            body.appendChild(X.part(t('drawFill'), [this.wordRow(t('drawFill'), [['none', t('fillNone')], ['solid', t('fillSolid')], ['soft', t('fillSoft')]],
+                shown.fill || 'none', function (v) { set('fill', v, false); })]));
         }
+
+        var shape = [];
 
         if (has('radius')) {
             var most = layers ? Math.round(M.maxRadius(shown)) : 200;
 
-            body.appendChild(this.drawSlider(t('cornerRadius'), 0, Math.max(1, most), Math.min(most, Math.round(shown.radius || 0)),
-                function (v) { return decimal(v) + ' px'; }, function (v, live) { set('radius', v, live); }));
+            shape.push(this.slide(t('cornerRadius'), 0, Math.max(1, most), Math.min(most, Math.round(shown.radius || 0)),
+                function (v, live) { set('radius', v, live); }, { unit: 'px' }));
         }
 
         if (has('sides')) {
-            body.appendChild(this.drawSlider(t('sides'), 3, 12, shown.sides || 6, String, function (v, live) { set('sides', v, live); }));
+            shape.push(this.slide(t('sides'), 3, 12, shown.sides || 6, function (v, live) { set('sides', v, live); }, { zero: 6 }));
         }
 
         if (has('points')) {
-            body.appendChild(this.drawSlider(t('starPoints'), 4, 12, shown.points || 5, String, function (v, live) { set('points', v, live); }));
-            body.appendChild(this.drawSlider(t('innerRatio'), 20, 80, Math.round((shown.inner || 0.48) * 100), pct,
-                function (v, live) { set('inner', v / 100, live); }));
+            shape.push(this.slide(t('starPoints'), 4, 12, shown.points || 5, function (v, live) { set('points', v, live); }, { zero: 5 }));
+            shape.push(this.slide(t('innerRatio'), 20, 80, Math.round((shown.inner || 0.48) * 100),
+                function (v, live) { set('inner', v / 100, live); }, { unit: '%', zero: 48 }));
+        }
+
+        if (shape.length) {
+            body.appendChild(X.part(null, shape));
         }
 
         if (has('heads')) {
-            body.appendChild(section(t('arrowHeads'), this.drawSegment([['end', t('headsEnd')], ['both', t('headsBoth')]],
-                shown.heads || 'end', function (v) { set('heads', v, false); })));
-            body.appendChild(section(t('headStyle'), this.drawSegment([['fill', t('headFill')], ['open', t('headOpen')], ['dot', t('headDot')]],
-                shown.head || 'fill', function (v) { set('head', v, false); })));
+            body.appendChild(X.part(t('arrowHeads'), [this.wordRow(t('arrowHeads'), [['end', t('headsEnd')], ['both', t('headsBoth')]],
+                shown.heads || 'end', function (v) { set('heads', v, false); })]));
+            body.appendChild(X.part(t('headStyle'), [this.wordRow(t('headStyle'), [['fill', t('headFill')], ['open', t('headOpen')], ['dot', t('headDot')]],
+                shown.head || 'fill', function (v) { set('head', v, false); })]));
         }
 
         if (has('smooth')) {
-            body.appendChild(this.drawSlider(t('smoothing'), 0, 10, (shown.smooth === undefined) ? 4 : shown.smooth, String,
-                function (v, live) { set('smooth', v, live); }));
+            body.appendChild(X.part(null, [this.slide(t('smoothing'), 0, 10, (shown.smooth === undefined) ? 4 : shown.smooth,
+                function (v, live) { set('smooth', v, live); }, { zero: 4 })]));
         }
 
-        body.appendChild(section(t('lineStyle'), this.drawSegment([['solid', t('dashSolid')], ['dashed', t('dashDashed')], ['dotted', t('dashDotted')]],
-            shown.dash || 'solid', function (v) { set('dash', v, false); })));
+        var look = [this.slide(t('drawOpacity'), 10, 100, Math.round(100 * ((shown.opacity === undefined) ? 1 : shown.opacity)),
+            function (v, live) { set('opacity', v / 100, live); }, { unit: '%', zero: 100 })];
 
-        body.appendChild(this.drawSlider(t('drawOpacity'), 10, 100, Math.round(100 * ((shown.opacity === undefined) ? 1 : shown.opacity)),
-            pct, function (v, live) { set('opacity', v / 100, live); }));
+        body.appendChild(X.part(t('lineStyle'), [this.wordRow(t('lineStyle'), [['solid', t('dashSolid')], ['dashed', t('dashDashed')], ['dotted', t('dashDotted')]],
+            shown.dash || 'solid', function (v) { set('dash', v, false); })].concat(look)));
     };
 
     // The tool's pick and the style it draws with next.

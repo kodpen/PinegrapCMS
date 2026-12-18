@@ -180,7 +180,7 @@
         });
 
         if (!st.icons) {
-            body.appendChild(toggle);
+            body.appendChild(X.part(null, [toggle]));
             return;
         }
 
@@ -244,7 +244,7 @@
         }
 
         fill();
-        body.appendChild(el('div', { class: 'pgie-stkfilebox' }, setSwitch ? [toggle, setSwitch, search, grid, note] : [toggle, search, grid, note]));
+        body.appendChild(X.part(null, setSwitch ? [toggle, setSwitch, search, grid, note] : [toggle, search, grid, note]));
     };
 
     // "Emoji": a recent row and the set by category.
@@ -256,11 +256,11 @@
         });
 
         if (!st.emoji) {
-            body.appendChild(toggle);
+            body.appendChild(X.part(null, [toggle]));
             return;
         }
 
-        var box = el('div', { class: 'pgie-stkfilebox' }, [toggle]);
+        var box = X.part(null, [toggle]);
         var recent = this.recentEmoji();
         var add = function (e) { return function () { self.addGlyph('emoji', e); }; };
 
@@ -269,15 +269,9 @@
                 recent.map(function (e) { return glyphButton(e, e, 'emoji', add(e)); })));
         }
 
-        var cats = el('div', { class: 'pgie-seg pgie-gf-cats', role: 'group', 'aria-label': t('glyphEmojiCategory') });
-
-        M.EMOJI.order.forEach(function (key) {
-            var on = (key === st.category);
-
-            cats.appendChild(el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', text: t('emojiCat_' + key), onclick: function () {
-                st.category = key;
-                self.renderPanel();
-            } }));
+        var cats = this.wordRow(t('glyphEmojiCategory'), M.EMOJI.order.map(function (key) { return [key, t('emojiCat_' + key)]; }), st.category, function (key) {
+            st.category = key;
+            self.renderPanel();
         });
 
         box.appendChild(cats);
@@ -323,7 +317,7 @@
             return;
         }
 
-        body.appendChild(el('div', { class: 'pgie-btnrow' }, [X.button('pgie-btn pgie-swap', t('glyphChange'), 'sticker', function () {
+        body.appendChild(X.part(null, [X.button('pgie-btn pgie-swap', t('glyphChange'), 'sticker', function () {
             self.swapId = l.id;
 
             if (l.type === 'glyph') {
@@ -346,7 +340,7 @@
     function swapNote(body) {
         var self = this;
 
-        body.insertBefore(el('div', { class: 'pgie-swapnote', role: 'status' }, [
+        body.insertBefore(el('div', { class: 'pgie-part pgie-swapnote', role: 'status' }, [
             el('p', { class: 'pgie-note', text: t('glyphChangeHint') }),
             el('button', { type: 'button', class: 'pgie-btn', text: t('cancel'), onclick: function () {
                 self.swapId = null;
@@ -374,7 +368,7 @@
             return;
         }
 
-        body.appendChild(swatches(t('glyphColor'), tinted[0].color, function (c, live) {
+        body.appendChild(this.asPart(swatches(t('glyphColor'), tinted[0].color, function (c, live) {
             if (!live && tinted.every(function (o) { return self.layer(o.id) && (self.layer(o.id).color === c); })) {
                 self.history.key = null;
                 self.render();
@@ -384,7 +378,7 @@
             self.change(function (doc) {
                 tinted.forEach(function (o) { find(doc, o.id).color = c; });
             }, live ? 'glyph-color' : null, !!live);
-        }));
+        })));
     };
 
     // The Sticker tool's panel, then the icons' colour and the two sections.

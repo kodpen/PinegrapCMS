@@ -2310,46 +2310,55 @@
 
 /* -- Draw (pg_image_editor_draw.js) -- */
 
-.pgie-kinds {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 16px;
-}
-
-.pgie .pgie-kind {
+/* A choice among short words (Editor.wordRow()): an icon row with its
+   words, equal widths. */
+.pgie-iconrow.pgie-words button {
   display: flex;
-  flex-direction: column;
+  justify-content: center;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
-  padding: 8px 0 6px;
-  border: 1px solid var(--pgie-line);
-  border-radius: 12px;
-  background: var(--pgie-surface);
-  color: var(--pgie-muted);
-  font-size: 11px;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-  cursor: pointer;
+  padding: 0 4px;
+  overflow: hidden;
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.pgie .pgie-kind span {
-  max-width: 100%;
+.pgie-iconrow.pgie-words button > span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* A part in a padded column (Select's panel shows a drawn layer's style,
+   in its body or in the layer type's own holder): the column pads it, the
+   hairline stays between parts. */
+.pgie-pb:not(.pgie-parts) > .pgie-part,
+.pgie-ownpanel > .pgie-part {
+  padding: 12px 0 0;
+}
+
+.pgie-ownpanel > .pgie-part:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* The colour control in a part (Editor.asPart()): the part spaces it. */
+.pgie-part > .pgie-sec > .pgie-swatches:last-child {
+  margin-bottom: 0;
+}
+
+/* A tile that draws its option as an icon (Editor.iconTile()). */
+.pgie-ratio-shape > .pgie-ic {
+  width: 22px;
+  height: 22px;
+}
+
+.pgie .pgie-ratio > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
   white-space: nowrap;
-}
-
-.pgie .pgie-kind:hover {
-  background: var(--pgie-hover);
-  color: var(--pgie-tx);
-}
-
-.pgie .pgie-kind.on {
-  border-color: var(--pgie-pline);
-  background: var(--pgie-pw);
-  color: var(--pgie-ink);
+  text-overflow: ellipsis;
 }
 
 /* A line's ends and a box's corner-radius dot. */
@@ -2455,12 +2464,6 @@
 
 /* -- Element sets (pg_image_editor_elements.js) -- */
 
-.pgie-elbox {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .pgie-els {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2472,15 +2475,15 @@
   place-items: center;
   aspect-ratio: 1;
   padding: 6px;
-  border: 1px solid var(--pgie-line);
-  border-radius: 12px;
-  background: var(--pgie-hover);
+  border: 0;
+  border-radius: 10px;
+  background: var(--pgie-field);
   color: inherit;
   cursor: pointer;
 }
 
 .pgie .pgie-elb:hover {
-  border-color: var(--pgie-pline);
+  background: var(--pgie-field-h);
 }
 
 .pgie-elb svg {
@@ -2587,14 +2590,14 @@
   place-items: center;
   height: 64px;
   padding: 4px;
-  border: 1px solid var(--pgie-line);
-  border-radius: 12px;
-  background: var(--pgie-hover);
+  border: 0;
+  border-radius: 10px;
+  background: var(--pgie-field);
   cursor: pointer;
 }
 
 .pgie .pgie-stb:hover {
-  border-color: var(--pgie-pline);
+  background: var(--pgie-field-h);
 }
 
 .pgie-stb svg {
@@ -2608,25 +2611,9 @@
   width: 100%;
 }
 
-.pgie-stkacts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.pgie-stkacts .pgie-tile .pgie-ic {
-  width: 16px;
-  height: 16px;
-}
-
 .pgie .pgie-stkopen {
   justify-content: flex-start;
   width: 100%;
-}
-
-.pgie-stkfilebox {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .pgie-stkfiles {
@@ -2670,21 +2657,10 @@
   pointer-events: none;
 }
 
-.pgie-frames {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.pgie-frames .pgie-tile svg {
-  width: 56px;
-  height: 40px;
-}
-
-.pgie .pgie-frames .pgie-tile.on {
-  border-color: var(--pgie-sel);
-  background: var(--pgie-pw);
-  color: var(--pgie-ink);
+/* A frame's tile draws the frame on a small picture. */
+.pgie-ratio-shape > svg {
+  width: 40px;
+  height: 28px;
 }
 
 .pgie-frpic {
@@ -2768,16 +2744,6 @@
 
 .pgie-sremove {
   stroke: #d64545;
-}
-
-.pgie-akinds {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.pgie .pgie-akinds .pgie-tile.on {
-  border-color: var(--pgie-sel);
-  background: var(--pgie-pw);
-  color: var(--pgie-ink);
 }
 
 .pgie-arow {
@@ -6218,9 +6184,9 @@ button.pgie-sndfile:hover {
   place-items: center;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--pgie-line);
+  border: 0;
   border-radius: 10px;
-  background: var(--pgie-hover);
+  background: var(--pgie-field);
   color: inherit;
   font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif;
   font-size: 24px;
@@ -6229,7 +6195,7 @@ button.pgie-sndfile:hover {
 }
 
 .pgie .pgie-glyph:hover {
-  border-color: var(--pgie-pline);
+  background: var(--pgie-field-h);
 }
 
 /* An icon is drawn from the font the editor loads as pgie-bi. */
@@ -6244,11 +6210,6 @@ button.pgie-sndfile:hover {
 
 /* -- Tabler Icons (pg_image_editor_tabler.js) -- */
 
-/* The set switch sits in the Icons box, which spaces its rows. */
-.pgie-seg.pgie-iconsets {
-  margin-bottom: 0;
-}
-
 .pgie .pgie-glyph-tb svg {
   width: 24px;
   height: 24px;
@@ -6256,12 +6217,8 @@ button.pgie-sndfile:hover {
 
 /* -- Shape builder (pg_image_editor_builder.js) -- */
 
-/* Five operations: three tiles a row. */
-.pgie-tiles.pgie-pftiles {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.pgie .pgie-tile:disabled {
+.pgie .pgie-tile:disabled,
+.pgie .pgie-ratio:disabled {
   opacity: 0.45;
   cursor: default;
 }

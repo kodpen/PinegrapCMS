@@ -1,11 +1,11 @@
 ---
 name: image-editor-elements
-description: The Artifact Canvas's element sets in the Sticker tool (AC6): the Elements section and its seven chips, the forty shapes file, the svg path layer a press puts, its colour and width, the elements part
+description: The Artifact Canvas's element sets in the Sticker tool (AC6): the Elements section and its set choice, the forty shapes file, the svg path layer a press puts, its colour and width, the elements part
 module: image_editor
 ---
 
 ## What does a person see?
-- At the top of the Sticker tool's panel the section "Elements": chips Lines, Badges, Ribbons, Blobs, Arrows, Speech, Ornaments (Lines first, the choice kept while the editor is open), then the chosen set's shapes, four a row. The stickers, Picture from Files, Icons and Emoji follow.
+- At the top of the Sticker tool's panel the part "Elements": a select of the sets Lines, Badges, Ribbons, Blobs, Arrows, Speech, Ornaments, Frames (Lines first, the choice kept while the editor is open), then the chosen set's shapes as tiles, four a row. The stickers, Picture from Files, Icons and Emoji follow.
 - A press puts the shape in the middle of the stage (`stickerCentre()`), its own proportions fitted into 35 % of the visible board (`svgFit()`), dark `#212529`, named by its label, selected; one undo step.
 - With element layers selected, the Sticker panel and Select's panel show Color and, when every one is stroked, Width (1 to 12 in the shape's own box units). Select's panel shows these instead of an svg layer's Fill and Outline.
 
@@ -22,6 +22,6 @@ module: image_editor
 
 ## Where is the code?
 - `assets/js/pg_image_editor_elements.js` (part `elements`, bundled after `glyph`): `elementsSection()`, `elementTiles()`, `addElement(e)`, `paintElements(ids, color, width, live)`, `elementPanel()`. It wraps `Editor.panels.sticker` and `Editor.prototype.svgPanel`; no core edit.
-- Model section `ELEMENTS`; rules under "Element sets" in `pg_image_editor.src.css`; the chips reuse the emoji categories' scrolling row (`pgie-seg pgie-gf-cats`).
+- Model section `ELEMENTS`; rules under "Element sets" in `pg_image_editor.src.css`; the set choice is `Editor.wordRow()` (eight sets: the editor's select), the list `Editor.prototype.elementSets()`.
 - Tests: `tests/image_editor_elements_test.php` (the check, markup and paint, the placed layer, the shipped file inside its boxes and labelled, the part, a press on an editor).
-- The last chip, "Frames", is the photo frames' (AC10, `image-editor-frames.md`); `X.elementList()` hands them the badges.
+- The last set, "Frames", is the photo frames' (AC10, `image-editor-frames.md`), added by their part wrapping `elementSets()`; `X.elementList()` hands them the badges.

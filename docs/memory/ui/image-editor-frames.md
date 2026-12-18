@@ -1,11 +1,11 @@
 ---
 name: image-editor-frames
-description: The Artifact Canvas's photo frames (AC10): the Frames chip in Elements, the frame layer type and its fields, a picture dropped or picked into it, the photo moved and zoomed inside, how it saves
+description: The Artifact Canvas's photo frames (AC10): the Frames set in Elements, the frame layer type and its fields, a picture dropped or picked into it, the photo moved and zoomed inside, how it saves
 module: image_editor
 ---
 
 ## What does a person see?
-- In the Sticker tool's Elements, a last chip "Frames": circle, rounded square, arch, blob (own shapes), then the element set's filled badges but its circle. A press puts an empty frame (a grey dashed shape saying "Your picture") in the stage's middle, 45 % of the visible board, selected; one undo step.
+- In the Sticker tool's Elements, a last set "Frames": circle, rounded square, arch, blob (own shapes), then the element set's filled badges but its circle. A press puts an empty frame (a grey dashed shape saying "Your picture") in the stage's middle, 45 % of the visible board, selected; one undo step.
 - A picture dropped on a frame fills it instead of becoming a layer. Its panel (Select's, and the Sticker tool's after Elements) has "Choose a picture", which opens the Image tool with Picture from Files and the note "Pick a picture to fill the frame."; a picture from Files or from this computer then fills it. A double press on an empty frame does the same.
 - Filled: "Move the photo" (or a double press) starts the moving: the rest of the photo shows faint round the frame (stage only, `frameStage`; an SVG save keeps it out since the 2026-12-08 hunt), a drag inside it moves the photo (one undo step a drag), Escape, "Done", a press outside the frame or another tool ends it. Zoom 100-400 %, "Replace picture", "Remove picture".
 - Picking for a frame ends a picking for a "Your picture" box, and back (that hunt).
