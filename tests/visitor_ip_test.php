@@ -134,7 +134,7 @@ function test_visitor_ip_records_and_payments_read_the_resolved_visitor()
 {
 	$files = array(
 		'submit_order.php',
-		'retrieve_order.php',
+		'includes/fn/cart_link_owner.php',
 		'order_history_retrieve_order.php',
 		'order_history_reorder.php',
 		'custom_form.php',
