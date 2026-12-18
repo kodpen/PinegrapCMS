@@ -16,10 +16,11 @@ module: stock_moves
 ## What does a transfer do?
 - The Transfer dialog posts to the screen (token checked): `pg_stock_transfer()` checks with `pg_stock_transfer_check()` (whole quantity ≥ 1, both locations known, different, the target on), then two `pg_stock_change()` calls with reason `transfer`, `transaction => false`, inside one `START TRANSACTION`; either refused rolls both back.
 - After a refused second half the total is written again from the rows (a `products` table still MyISAM keeps the first half's sum through the rollback). A bundle is refused (`bundle`, the inventory API's text): its rows are never kept up and the sum would replace its cached stock. Both moves share the ref `T<time>-<product>-<from>-<to>` (`pg_stock_transfer_ref()`).
-- The total does not change, so nothing is announced (`pg_product_stock_changed()`) and no marketplace is queued. A refused transfer comes back with the dialog open, the fields kept and the field marked.
+- A product in the Recycle Bin is refused (`recycled`), as Edit Product refuses one (`stock-moves-hunt.md`).
+- The total does not change, so nothing is announced (`pg_product_stock_changed()`) and no marketplace is queued. A refused transfer comes back with the dialog open, the fields kept and the field `pg_stock_transfer_error_field()` names marked with `pg_stock_transfer_error_text()`'s sentence.
 
 ## What does the product screen show?
-- `product_builder.php`'s side column prints `pg_stock_product_moves_card()` in edit mode: the quantity per location, the last 10 moves and a link to the history filtered by the SKU; nothing on a site without locations or for an untracked product.
+- `product_builder.php`'s side column prints `pg_stock_product_moves_card()` in edit mode: the quantity per location, the last 10 moves and a link to the history filtered by `#<id>` (the Transfer dialog takes the filter's text); nothing on a site without locations, for an untracked product or for a bundle (its seeded rows are never kept up).
 
 ## What guards it?
-- `tests/stock_locations_moves_test.php`: the filters and their condition, the product reference, the transfer check and ref, the save plan (changes only, refusals, forged ids), one label per reason, the list definition and the card's wiring.
+- `tests/stock_locations_moves_test.php`: the filters and their condition, the product reference, the transfer check and ref, the save plan (changes only, refusals, forged ids), one label per reason, the list definition and the card's wiring. `tests/stock_moves_hunt_test.php`: the hunt's faults.

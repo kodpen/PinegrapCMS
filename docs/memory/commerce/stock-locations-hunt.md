@@ -16,6 +16,6 @@ description: Bug hunt of stock per location (2026-12-11): location names unique 
 ## What was left?
 - An API `set` on an untracked product at a non-default location switches tracking on, and the writer seeds the stale total at the default first, so the new total is that plus the figure set. The product screen does the same when tracking is switched on; changing it is a behaviour question.
 - The API and the scans accept a turned-off location; only the transfer refuses one as its target.
-- The product screen's "Stock history" link filters by SKU; a catalogue holding a duplicate SKU from before the uniqueness check opens the first product's history.
+- (Fixed by the stock moves hunt, `stock-moves-hunt.md`: the product screen's "Stock history" link now filters by `#<id>`.)
 
 Related: docs/memory/commerce/stock-locations-moves.md, docs/memory/commerce/stock-locations-screens.md

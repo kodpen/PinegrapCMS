@@ -928,6 +928,9 @@ function api_inventory_transfer_refusal($error) {
 		case 'no_locations':
 			return array(409, 'no_locations', null);
 
+		case 'recycled':
+			return array(409, 'already_recycled', null);
+
 	}
 
 	return array(409, 'refused', null);
@@ -957,6 +960,14 @@ function api_inventory_transfer($params) {
 	if (pg_bundle_ids_among(array($product_id))) {
 
 		api_fail(409, 'bundle', lang('This product is a bundle: its stock follows the products in it. Change their stock instead.'));
+
+	}
+
+	// A product in the Recycle Bin keeps its stock, as pg_stock_transfer()
+	// refuses it; asked here too, so a dry run answers the same.
+	if (pg_catalog_product_binned($product_id)) {
+
+		api_inventory_transfer_fail('recycled');
 
 	}
 

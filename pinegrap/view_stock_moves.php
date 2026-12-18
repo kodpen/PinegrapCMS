@@ -59,10 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $liveform = new liveform('view_stock_moves');
             $liveform->add_notice(lang(array('string' => '{var:1} units of {var:2} were moved.', 'vars' => array((int) $_POST['transfer_quantity'], h($stock_product['name'])))));
         } else {
-            $stock_fields = array('quantity' => 'transfer_quantity', 'same' => 'transfer_to', 'to' => 'transfer_to', 'to_disabled' => 'transfer_to',
-                'from' => 'transfer_from', 'not_enough' => 'transfer_from', 'untracked' => 'transfer_product',
-                'bundle' => 'transfer_product');
-            $liveform->mark_error(isset($stock_fields[$stock_done['error']]) ? $stock_fields[$stock_done['error']] : 'transfer_quantity', pg_stock_transfer_error_text($stock_done['error']));
+            $liveform->mark_error(pg_stock_transfer_error_field($stock_done['error']), pg_stock_transfer_error_text($stock_done['error']));
         }
     }
 
@@ -139,7 +136,9 @@ $stock_has_filter = ($stock_filters_query !== '');
 $stock_transfer_open = $liveform->check_form_errors();
 $stock_transfer_product = ($stock_transfer_open || ((string) $liveform->get_field_value('transfer_product') !== ''))
     ? (string) $liveform->get_field_value('transfer_product')
-    : ($stock_product_filter ? (string) $stock_product_filter['name'] : '');
+    // The filter's own reference: a history opened by #id transfers that
+    // product, not the first one carrying its SKU.
+    : ($stock_product_filter ? $stock_product_text : '');
 
 $stock_field_error = function ($field) use ($liveform) {
     return $liveform->check_field_error($field) ? ' is-invalid' : '';
@@ -193,7 +192,7 @@ echo
                     <input type="text" class="form-control form-control-sm' . ($stock_invalid['to'] ? ' is-invalid' : '') . '" id="stock_filter_to" name="to" value="' . h($stock_to_text) . '" data-pg-date />
                     ' . ($stock_invalid['to'] ? '<div class="invalid-feedback">' . lang('Enter a valid date.') . '</div>' : '') . '
                 </div>
-                <div class="col-12 lg:col-1 d-flex gap-2">
+                <div class="col-12 lg:col-auto d-flex gap-2">
                     <button type="submit" class="btn btn-sm btn-solid theme-secondary">' . lang('Filter') . '</button>
                     ' . ($stock_has_filter ? '<a class="btn btn-sm btn-text theme-secondary" href="view_stock_moves.php">' . lang('Clear filters') . '</a>' : '') . '
                 </div>

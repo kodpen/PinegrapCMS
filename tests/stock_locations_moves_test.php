@@ -204,8 +204,7 @@ function test_stock_moves_transfer_refuses_a_bundle()
 	pg_assert_true($bundle !== false, 'the transfer asks whether the product is a bundle');
 	pg_assert_true($bundle < strpos($transfer, 'START TRANSACTION'), 'before any write');
 
-	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
-	pg_assert_true(strpos($screen, "'bundle' => 'transfer_product'") !== false, 'the screen marks the product field');
+	pg_assert_same('transfer_product', pg_stock_transfer_error_field('bundle'), 'the screen marks the product field');
 }
 
 function test_stock_moves_refused_transfer_writes_the_total_again()
