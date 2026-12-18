@@ -6,7 +6,8 @@ module: ecommerce
 
 ## How does the bulk copy name the new product?
 - `duplicate_products()` (`duplicate_products.php`) asks `pg_duplicate_products_base_name($name, $newletter)` (`includes/fn/ecommerce.php`): the original's code minus its last character, plus the typed letter or word ("SHIRT-A" + "B" → "SHIRT-B"). A result that would be empty keeps the original.
-- That code then goes through `get_unique_name()` (type `product`), so a taken one becomes "SHIRT-B[1]".
+- That code then goes through `get_unique_name()` (type `product`), so a taken one becomes "SHIRT-B[1]"; one that is another product's barcode (`pg_product_name_holder()`) takes the next `[n]` too (`duplicate-products-hunt.md`).
+- The copy's address name is made from the copy's own short description (`pg_duplicate_products_address_source()`), not the original's.
 - The "Number of Letters to Remove" field applies to the short description only: `pg_duplicate_products_description()` drops that many letters (characters, not bytes) and appends the typed text. A byte `substr()` cut Turkish descriptions short and could leave half a letter (invalid UTF-8) (#5355).
 
 ## What was wrong before?

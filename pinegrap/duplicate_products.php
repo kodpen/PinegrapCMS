@@ -898,6 +898,18 @@ if (!$_POST) {
             'name' => pg_duplicate_products_base_name($row['name'], $newletter),
             'type' => 'product'
         ));
+        // get_unique_name() looks at product codes only; a code that is
+        // another product's barcode (a store using the EAN as the SKU) takes
+        // the next [n] too, as the product screen refuses that overlap.
+        $tries = 0;
+
+        while (pg_product_name_holder($product_name) && ($tries < 100)) {
+            $product_name = get_unique_name(array(
+                'name' => pg_bracket_suffix_name($product_name, pg_unique_name_limit('product')),
+                'type' => 'product'
+            ));
+            $tries++;
+        }
         // An emptied field or a value that is not a count of at least one falls
         // back to the field's default; negating a non-numeric string below
         // would end the request with a TypeError on PHP 8.
@@ -909,22 +921,9 @@ if (!$_POST) {
 
         // Letters, not bytes: a Turkish description keeps whole letters.
         $short_description = pg_duplicate_products_description($row['short_description'], $lettertodelete, $newletter);
-        $row['address_name'] = '';
-        // if the address name is NOT blank then use that value for the address name
-        if ($row['address_name'] != '') {
-            $address_name = $row['address_name'];
-            // else if the short description is NOT blank then use that value
-        } elseif ($row['short_description'] != '') {
-            $address_name = $row['short_description'];
-            // else if the name is NOT blank then use that value
-        } elseif ($row['name'] != '') {
-            $address_name = $row['name'];
-            // else use id
-        } else {
-            $address_name = $row['id'];
-        }
-        // prepare the address name for the database
-        $address_name = prepare_catalog_item_address_name($address_name);
+        // The copy's address follows the copy's own description (else its
+        // code): made from the original's, it read as the original's plus "[1]".
+        $address_name = prepare_catalog_item_address_name(pg_duplicate_products_address_source($short_description, $product_name, $id));
 
         // products.compare_at_price (2026.11.0) is copied where the table has
         // it, which the SELECT * above shows: the copy starts with the
@@ -1560,6 +1559,44 @@ if (!$_POST) {
                     '" . $products_group['product_group'] . "')");
         }
     
+        // A copy of a variant set member stays in the set only with a full
+        // combination no other member holds (a chosen option can give it
+        // one); otherwise it leaves the set, as Edit Product > Duplicate's
+        // copy does, and keeps its attribute options and browsable groups.
+        $copy_options = array();
+
+        foreach (db_items("SELECT attribute_id, option_id FROM products_attributes_xref WHERE product_id = '" . (int) $new_product_id . "'") as $copy_attribute) {
+            $copy_options[(int) $copy_attribute['attribute_id']] = (int) $copy_attribute['option_id'];
+        }
+
+        $variant_sets = db_values(
+            "SELECT product_groups.id
+            FROM products_groups_xref
+            INNER JOIN product_groups ON product_groups.id = products_groups_xref.product_group
+            WHERE products_groups_xref.product = '" . (int) $new_product_id . "'
+                AND product_groups.display_type = 'select'");
+
+        foreach ($variant_sets as $variant_set_id) {
+            $variant_set_id = (int) $variant_set_id;
+            $set_attributes = db_values("SELECT DISTINCT attribute_id FROM product_groups_attributes_xref WHERE product_group_id = '" . $variant_set_id . "'");
+            $members = array();
+
+            $member_rows = db_items(
+                "SELECT products_attributes_xref.product_id, products_attributes_xref.attribute_id, products_attributes_xref.option_id
+                FROM products_groups_xref
+                INNER JOIN products_attributes_xref ON products_attributes_xref.product_id = products_groups_xref.product
+                WHERE products_groups_xref.product_group = '" . $variant_set_id . "'
+                    AND products_groups_xref.product != '" . (int) $new_product_id . "'");
+
+            foreach ($member_rows as $member_row) {
+                $members[(int) $member_row['product_id']][(int) $member_row['attribute_id']] = (int) $member_row['option_id'];
+            }
+
+            if (pg_duplicate_products_leaves_set($copy_options, $set_attributes, $members)) {
+                db("DELETE FROM products_groups_xref WHERE product = '" . (int) $new_product_id . "' AND product_group = '" . $variant_set_id . "'");
+            }
+        }
+
         // The gallery pictures beside the cover, in the order they were
         // written: the table has no order column and is read back in that order.
         $images = db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $id . "' AND file_name != ''");
