@@ -59,9 +59,15 @@ function erp_ubl_unpack($content)
     if (strncmp($content, 'PK', 2) !== 0) {
         $head = ltrim(substr($content, 0, 64), "\xEF\xBB\xBF \t\r\n");
 
-        return (strncmp($head, '<', 1) === 0)
-            ? array('success' => true, 'xml' => $content, 'error' => '')
-            : $fail(lang('The document is neither XML nor a zip archive.'));
+        if (strncmp($head, '<', 1) !== 0) {
+            return $fail(lang('The document is neither XML nor a zip archive.'));
+        }
+
+        // The same limit as an archive's entry: the parser's tree is many
+        // times the size of the text.
+        return (strlen($content) > ERP_UBL_MAX_BYTES)
+            ? $fail(lang('The document is too large to read.'))
+            : array('success' => true, 'xml' => $content, 'error' => '');
     }
 
     // The end-of-central-directory record: 22 bytes plus a comment of up to

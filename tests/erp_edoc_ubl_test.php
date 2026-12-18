@@ -125,6 +125,17 @@ function test_erp_ubl_unpack_refuses_an_entry_too_large_to_read()
 	pg_assert_same(lang('The document is too large to read.'), $unpacked['error']);
 }
 
+// XML handed over without an archive is held to the same limit as an
+// archive's entry before the parser builds a tree of it.
+function test_erp_ubl_unpack_refuses_plain_xml_too_large_to_read()
+{
+	$xml = '<Invoice>' . str_repeat(' ', ERP_UBL_MAX_BYTES) . '</Invoice>';
+	$unpacked = erp_ubl_unpack($xml);
+
+	pg_assert_false($unpacked['success']);
+	pg_assert_same(lang('The document is too large to read.'), $unpacked['error']);
+}
+
 function test_erp_ubl_unpack_takes_plain_xml()
 {
 	$xml = "\xEF\xBB\xBF" . erp_ubl_test_plain_invoice();

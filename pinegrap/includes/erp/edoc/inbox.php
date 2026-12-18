@@ -1147,16 +1147,29 @@ function erp_edoc_inbox_link($id, $invoice_id, $user_id = 0)
  */
 function erp_edoc_inbox_set_aside($id, $aside, $user_id = 0)
 {
-    $row = erp_edoc_inbox_row($id);
+    $fail = function ($message) {
+        return array('success' => false, 'error' => $message);
+    };
+
+    if (!erp_tx_begin()) {
+        return $fail(lang('Could not start a database transaction.'));
+    }
+
+    // The state is read under the row's lock: a document being taken in at
+    // the same moment would otherwise lose its draft to 'ignored'.
+    $locked = db_item("SELECT id FROM erp_edoc_inbox WHERE id = '" . (int) $id . "' LIMIT 1 FOR UPDATE");
+    $row = is_array($locked) ? erp_edoc_inbox_row($id) : null;
 
     if ($row === null) {
-        return array('success' => false, 'error' => lang('The document could not be found.'));
+        erp_tx_rollback();
+        return $fail(lang('The document could not be found.'));
     }
 
     $state = erp_edoc_inbox_state($row);
 
     if (!in_array($state, array('new', 'ignored'), true)) {
-        return array('success' => false, 'error' => lang('A document taken into the ERP is dealt with through its purchase invoice.'));
+        erp_tx_rollback();
+        return $fail(lang('A document taken into the ERP is dealt with through its purchase invoice.'));
     }
 
     $ok = erp_query("UPDATE erp_edoc_inbox SET
@@ -1167,7 +1180,11 @@ function erp_edoc_inbox_set_aside($id, $aside, $user_id = 0)
             updated_at = '" . time() . "'
         WHERE id = '" . (int) $id . "'");
 
-    return ($ok === false)
-        ? array('success' => false, 'error' => erp_db_error())
-        : array('success' => true, 'error' => '');
+    if (($ok === false) || !erp_tx_commit()) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
+    return array('success' => true, 'error' => '');
 }

@@ -10,7 +10,8 @@ description: Incoming e-invoices (4.67): reading the provider's list into erp_ed
 - The ETTN is kept exactly as the provider writes it: İşbaşı finds a document by ETTN case-sensitively, while the table's collation compares without case.
 
 ## How is the document itself read? (`includes/erp/edoc/ubl.php`)
-- Provider-independent: `erp_ubl_unpack()` opens the zip in memory (no ZipArchive, no temporary file; stored and deflated entries only), `erp_ubl_read()` returns header, parties, taxes, lines and totals in kurus. Elements are found by namespace, never by prefix; parsing uses no network and no entity substitution. Read once and kept on the row (`erp_edoc_inbox_document()`).
+- Provider-independent: `erp_ubl_unpack()` opens the zip in memory (no ZipArchive, no temporary file; stored and deflated entries only), `erp_ubl_read()` returns header, parties, taxes, lines and totals in kurus. Elements are found by namespace, never by prefix; no network, a DOCTYPE refused, at most 32 MB of XML (incoming hunt).
+- Read once and kept on the row (`erp_edoc_inbox_document()`).
 
 ## How does a document become a purchase invoice?
 - The proposal (`erp_edoc_inbox_proposal()`) is built with the typed-invoice rules (`erp_manual_lines_build()`, which recomputes it at issue) and compared with the document line by line; any difference is shown before anything is written.
