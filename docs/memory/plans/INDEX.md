@@ -34,6 +34,14 @@
 - block-windows.md: Plan (owner 2026-12-18): the table, calculation, checklist, code block and document windows take the document head, the table window the Excel editor's bar and grid with Undo; steps BW1-BW6
 - canvas-drop-layers-screens.md: Plan canvas-drop-layers in words: the Artifact Canvas's drop sign, when it shows, where a dropped layer lands, how an address is taken (CD2) and the words of each refusal
 - canvas-drop-layers.md: Plan (owner 2026-12-18): the Artifact Canvas takes a dropped or pasted picture, video or sound as a layer anywhere in its window, a site item by its address within the person's rights; steps CD1-CD3
+- canvas-modern-looks-premix.md: Plan canvas-modern-looks, ML4: how a blend mode, a texture or glass over a photo is saved without changing the server, by an overlay the browser premixes against the base picture
+- canvas-modern-looks-screens-2.md: Plan canvas-modern-looks, the controls of text, layout and content in words (ML8-ML20): Curve, text fill, Effects, Highlight, motion units, Layouts, Devices, style keys, eyedropper, Looks, Glass
+- canvas-modern-looks-screens.md: Plan canvas-modern-looks, the surface's controls in words (ML1-ML7): the Fill part and its gradient bar, ready gradients, blobs, the Blend row, Texture, Shadow, Duotone; the words and their Turkish
+- canvas-modern-looks-steps-2.md: Steps ML8-ML12 of plans/canvas-modern-looks.md, text: curved text, gradient and picture fill, hollow, echo and splice, highlight behind words, text that appears by word or letter
+- canvas-modern-looks-steps-3.md: Steps ML13-ML17 of plans/canvas-modern-looks.md, layout and speed: layout grids, device frames, copy and paste style with the eyedropper, apply a look, glass
+- canvas-modern-looks-steps-4.md: Steps ML18-ML21 of plans/canvas-modern-looks.md, content: fourteen new ready designs, the assistant and agents using the new looks, close-out
+- canvas-modern-looks-steps.md: Steps ML1-ML7 of plans/canvas-modern-looks.md, the surface: gradient on shapes and grounds, blend modes and their save over a photo, texture, shadow on shapes and pictures, duotone
+- canvas-modern-looks.md: Plan (owner 2026-12-18): modern looks on the Artifact Canvas in four packages (surface, text, layout and speed, content), surface first; steps ML1-ML21 in four step files
 - canvas-panel-redraw-screens.md: Plan canvas-panel-redraw, the parts in words: tab line, mode bar, part head, tile, icon row, slider row, number field, ruler, foot bar; how a panel that was not drawn is turned
 - canvas-panel-redraw.md: Plan (owner 2026-12-18): the Artifact Canvas's side panel redrawn with its own parts (tab line, mode bar, tiles, own slider, number field, ruler, foot bar); steps CP1-CP6
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB4: the census, the checks, the bundle, the "Connect to Claude" button, the first submission (refused); the rest moved to the plan claude-site-skills

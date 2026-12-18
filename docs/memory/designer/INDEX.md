@@ -1076,6 +1076,7 @@
 - listen-script.md: The "Listen" block's script pg_listen.js and its two doors: what it reads, in which language, when the button shows, the markup it expects
 - loop-band-canvas.md: The loop band and the element chips on the canvas: band height and tooltips, the chip row (Only when, Off, Shown when) in the flow, see-through wrappers, the Turkish band terms (#2523) [decision: decisions-made-product-48.md]
 - markdown-component.md: The Markdown palette component (DO26): the reader pg_markdown_html() and its twin PGMarkdown, what it draws, the safe addresses, the part 'markdown', where the text is edited and translated
+- markdown-tree-search-hunt.md: Bug hunt of the designer Markdown reader and its twin, and of the search over designer trees (2026-12-18, PR #16221): seven faults fixed, what read clean, what was left
 - member-email-asked-once.md: Registration and membership activation ask for the email once: email_verify optional, a typed copy must match; starter layouts, templates, classic screens and the starter site changed
 - member-widgets-handlers-and-forms.md: Membership widgets (login/forgot/registration/membership): legacy handlers, pg_member_register/activate, control naming, form wrap, validation script.
 - member-widgets-open-slots.md: Sign-in and sign-up widgets' slots opened (CB7, #9895): password rules and the three links as elements, the sign-in buttons drawn true (settings only)
@@ -1358,6 +1359,7 @@
 - theme-picker-settings-row.md: Settings › Theme's "Theme" row that opens the theme drawer, the Themes tab's head row, and "Make your own look" / "Your own colours" opened inside the drawer (TP6)
 - theme-picker.md: Theme picker overview: ready themes (look + colour palette) in the installer, the New design window and the designer's "Theme" drawer; decisions, files [decision: decisions-made-product-177.md]
 - token-dictionary.md: System widget token namespaces (bare vs __ prefix), shared cart vocabulary, where token names may appear, old names kept as aliases, raw-HTML key escaping, row id uniquify, check_bindings.php.
+- tree-search-text-pieces.md: How Find & Replace and site search read one designer text in pieces: inline words and worded attributes, entities as shown, a sentence around its places (PR #16221)
 - tree-search.md: Site search (simple mode) and Find & Replace read designer page trees and shared component trees: which texts, how a replace writes a tree, what is left out
 - unread-segment-404.md: A path segment after the page name that no widget reads (/about/xyz) answers 404 into the 404 log; which widgets mark it read and where the check runs (#4826)
 - url-to-absolute-hunt.md: Bug hunt of url_to_absolute.php (third-party RFC 3986 resolver) and its callers: what was read, the six faults fixed, what was changed in the library, what was left

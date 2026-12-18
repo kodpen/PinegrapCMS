@@ -241,6 +241,7 @@
 - decisions-made-product-249.md: Decisions made, product part 249 (2026-12-18): a page experiment's view and page goal count when the page is shown, not on a browser's prefetch request (#16197)
 - decisions-made-product-25.md: Decisions list, product part 25 (2026-11-03 evening on): bookings on the Workspace calendar, reward points of a cancelled order, hand rows of a group filled by rules; the key reset warning
 - decisions-made-product-250.md: Decisions made, product part 250 (2026-12-18): the accounting sync books a gift card product's sale and the part gift cards paid on a fourth account, Gift cards (#16200)
+- decisions-made-product-251.md: Decisions made, product part 251 (2026-12-18): the Artifact Canvas gets all four packages of modern looks, the surface first (gradient, blend, texture, shadow, duotone)
 - decisions-made-product-26.md: Decisions list, product part 26 (2026-11-04 on): the starter dumps stay deletable in the Backup Manager, with a confirmation that names the consequence
 - decisions-made-product-27.md: Decisions list, product part 27 (2026-11-04 midday on): image editor rail groups, Import, SVG layer, context menu; group-join triggers; no Delete for a store credit card on the gift card screen
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer

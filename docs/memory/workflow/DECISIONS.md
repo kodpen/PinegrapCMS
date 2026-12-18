@@ -486,6 +486,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-250.md: How does the accounting sync book the part of an order that gift cards paid? (architect, 2026-12-18, agent channel messages 3425 and 3427)
 - decisions-made-product-250.md: Why, and what was not chosen?
 - decisions-made-product-250.md: What is left as it is?
+- decisions-made-product-251.md: Which modern looks does the Artifact Canvas get, and in which order? (owner, 2026-12-18, agent channel poll message 3420)
+- decisions-made-product-251.md: What did the architect settle with it?
+- decisions-made-product-251.md: What was not proposed, and why?
 - decisions-made-product-26.md: Starter dumps in the Backup Manager: deletable, with a warning (#6445, owner, 2026-11-04)
 - decisions-made-product-26.md: ERP account card: a tax number VIES does not confirm only warns (#6489, owner, 2026-11-04)
 - decisions-made-product-26.md: Edit Product > Duplicate on a variant set member: the copy leaves the set (#6524, owner, 2026-11-04)
