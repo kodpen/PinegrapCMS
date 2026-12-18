@@ -284,7 +284,7 @@ function get_custom_form_screen_content($properties) {
                     $output_save_button = '';
 
                     if ($save) {
-                        $output_save_button = '<button type="submit" name="save_for_later_button" value="Save for Later" class="software_input_submit_secondary">' . lang('Save for Later') . '</button>&nbsp;&nbsp;';
+                        $output_save_button = '<button type="submit" name="save_button" value="Save for Later" class="software_input_submit_secondary">' . lang('Save for Later') . '</button>&nbsp;&nbsp;';
                     }
                     
                     // if a submit button label was entered for the page, then use that

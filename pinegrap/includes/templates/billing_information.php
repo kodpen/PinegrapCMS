@@ -81,6 +81,14 @@ if (!defined('PG_INIT_LOADED')) {
 		<label for="billing_email_address"><?=h(lang('Email'))?>*</label>
 		<input type="email" name="billing_email_address" id="billing_email_address" class="form-control">
 	</div>
+	<div class="form-group">
+		<label for="tax_number"><?=h(lang('VKN / TCKN'))?></label>
+		<input type="text" name="tax_number" id="tax_number" class="form-control">
+	</div>
+	<div class="form-group">
+		<label for="tax_office"><?=h(lang('Tax Office'))?></label>
+		<input type="text" name="tax_office" id="tax_office" class="form-control">
+	</div>
 	<?php if ($opt_in): ?>
 	<div class="checkbox">
 		<label>
