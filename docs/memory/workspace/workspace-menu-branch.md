@@ -19,6 +19,6 @@ description: Workspace list: followed discussions as a branch under their channe
 
 ## What else?
 - Dragging a channel moves its box: `makeSortable()` in `workspace.js` moves the part's child (`sideUnit`), not the link.
-- Rules in `backend.src.css` after the touch rule of the rows. The drawing: `workspace-list-branches-drawing.md`.
+- Rules in `backend.src.css` after the touch rule of the rows (#16210). The drawing: `workspace-list-branches-drawing.md`.
 
 Related: docs/memory/workspace/workspace-menu-list.md, docs/memory/workspace/workspace-menu-rows.md, docs/memory/workspace/workspace-menu-unread.md
