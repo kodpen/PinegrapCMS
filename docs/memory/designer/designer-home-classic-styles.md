@@ -18,7 +18,7 @@ module: designer
 - Tests: `tests/designer_home_test.php` (the string, and that all four functions call the helper).
 
 ## What did #12019 fix?
-- A classic style whose only tree page was in the bin stayed on the home as an empty design. Its Delete was refused with "Only designs made in the Page Design Studio can be deleted here." (`designer/design_delete` takes visual designs only), and the chooser still offered it.
+- A classic style whose only tree page was in the bin stayed on the home as an empty design. Its Delete was refused with "Only designs made in the Page Design Studio can be deleted here." (`pg_designer_delete_design()` takes visual designs only, for the list's `designer/design_delete` and the editor's Delete alike), and the chooser still offered it.
 - The page count beside it already left binned pages out; the `EXISTS` that listed the style did not.
 
 ## Does the External API follow the same filter?
