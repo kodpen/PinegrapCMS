@@ -25,6 +25,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - Set up scheduled work only on the flow canvas (its "At a time" start, a gallery template): no window or form of its own makes a scheduled flow, and a kind no new box is made of goes into `ws_flow_kinds_not_offered()`, which the palette and Pinegrap AI's catalogue honour (`workspace-scheduling-one-place.md`).
 - Build a new Workspace drawer, card, line or form from look A's recipes and the kit's form parts (`pg-button`, `pg-seg`, `formParts`), never with `btn btn-…`, `nav-tabs` or `formRow()` in an added line (`ui/look-new-parts.md`, `workspace-drawer-form-parts.md`).
 - Write a system line with `ws_message_system()` in every function under `includes/workspace/` that changes who is in a channel, its agents, or its name, topic, owner, kind, group or archive state, or put the function on `ws_channel_event_lines_test_silent()` with its reason, or tests/workspace_channel_event_lines_test.php fails (`channel-event-lines-rule.md`).
+- Read an incoming HTML part with no charset parameter as: leading BOM, then valid UTF-8 (when it holds an 8-bit byte), then its `<meta>` charset (UTF-16/32 named there count as UTF-8), then the fallback; a named charset parameter is obeyed alone (`mail-parse-html-charset.md`).
 <!-- key-rules:end -->
 
 ## Clusters

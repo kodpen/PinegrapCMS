@@ -13,7 +13,7 @@ module: mail_parse
 - `format=flowed` plain text (Thunderbird, Apple Mail) showed every paragraph broken at about 72 characters. It is joined by RFC 3676 (`pg_mail_unflow()`, `delsp=yes`, quote depth, space stuffing, `-- ` kept).
 - A forwarded mail attached as `message/rfc822` without a name (Outlook, Apple Mail) was refused by the ingest as nameless, or dropped when inline. It is named `<subject>.eml` (`pg_mail_forwarded_filename()`: dots out, so `Fwd: index.html` cannot name a refused type; `message.eml` without a subject).
 - Outlook's Korean label `ks_c_5601-1987` and Chinese `gb2312` mail with GBK characters fell back on windows-1254. These labels (and `euc-kr`, `x-gbk`, `unicode-1-1-utf-8`, `x-mac-roman`) are read as browsers read them.
-- HTML without a charset parameter that names it in `<meta>` was read as windows-1254. The meta charset is used now, unless it says UTF-8 (the fallback tries UTF-8 first anyway).
+- HTML without a charset parameter that names it in `<meta>` was read as windows-1254. Now valid UTF-8 with an 8-bit byte is read as UTF-8 first, then the meta charset is used, unless it says UTF-8, UTF-16 or UTF-32 (a UTF-16 meta over ASCII made the body unreadable, #16387); rule in `mail-parse.md`.
 - A UTF-8 byte order mark at the start of a plain or HTML body stayed in the text (an invisible first character, or `ï»¿` under a single-byte label). `pg_mail_parse_leaf()` drops it and reads the part as UTF-8 whatever the label or `<meta>` says, as browsers do; a UTF-16 part's mark left by the conversion is dropped too. Only a leading mark goes (#16353).
 
 ## What read clean?
