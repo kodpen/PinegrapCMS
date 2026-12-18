@@ -211,3 +211,18 @@ function test_pick_waves_tick_keeps_a_closed_wave_closed()
 
 	pg_assert_true(strpos($body, "AND status <> '\" . PG_WAVE_CLOSED") !== false, 'the tick\'s UPDATE leaves a closed wave alone');
 }
+
+function test_pick_waves_units_count_a_bundle_as_its_products()
+{
+	// A bundle line counts the units the pick list lists: each component's
+	// quantity times the line's units; a line with no component rows counts
+	// its own units.
+	$sql = pg_pick_units_sql('order_items', true);
+
+	pg_assert_true(strpos($sql, 'order_items.quantity') !== false, 'the line units are read');
+	pg_assert_true(strpos($sql, 'FROM order_item_components AS bundle_part') !== false, 'the components are read');
+	pg_assert_true(strpos($sql, 'bundle_part.order_item_id = order_items.id') !== false, 'the components of this line');
+	pg_assert_true(strpos($sql, ', 1)') !== false, 'a line without components counts as itself');
+	pg_assert_same('order_items.quantity', pg_pick_units_sql('order_items', false), 'without the components table a line counts as itself');
+	pg_assert_same('line.quantity', pg_pick_units_sql('line', false), 'the alias is the caller\'s');
+}

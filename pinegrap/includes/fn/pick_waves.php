@@ -155,7 +155,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             shipping_methods.handle_days,
             shipping_methods.carrier,
             " . $marketplace . " AS marketplace,
-            (SELECT COALESCE(SUM(order_items.quantity), 0) FROM order_items
+            (SELECT COALESCE(SUM(" . pg_pick_units_sql('order_items', pg_schema_has('order_item_components')) . "), 0) FROM order_items
                 WHERE order_items.ship_to_id = ship_tos.id" . pg_order_item_active_sql() . ") AS units,
             (SELECT COALESCE(SUM(order_items.shipped_quantity), 0) FROM order_items
                 WHERE order_items.ship_to_id = ship_tos.id" . pg_order_item_active_sql() . ") AS shipped_units,
@@ -367,7 +367,7 @@ function pg_pick_wave_list($status = null, $before_id = 0, $limit = 500)
             pick_waves.created_by, pick_waves.created_at,
             COALESCE(user.user_username, '') AS created_by_name,
             (SELECT COUNT(*) FROM pick_wave_orders AS wave_row WHERE wave_row.wave_id = pick_waves.id AND wave_row.removed_at = 0) AS addresses,
-            (SELECT COALESCE(SUM(order_items.quantity), 0) FROM pick_wave_orders AS wave_row
+            (SELECT COALESCE(SUM(" . pg_pick_units_sql('order_items', pg_schema_has('order_item_components')) . "), 0) FROM pick_wave_orders AS wave_row
                 INNER JOIN order_items ON order_items.ship_to_id = wave_row.ship_to_id" . pg_order_item_active_sql() . "
                 WHERE wave_row.wave_id = pick_waves.id AND wave_row.removed_at = 0) AS units,
             (SELECT COUNT(*) FROM pick_wave_orders AS wave_row
@@ -489,7 +489,7 @@ function pg_pick_wave_addresses($wave_id)
         "SELECT
             wave_row.ship_to_id, wave_row.order_id, wave_row.ship_by, wave_row.removed_at,
             COALESCE(orders.order_number, '') AS order_number,
-            (SELECT COALESCE(SUM(order_items.quantity), 0) FROM order_items
+            (SELECT COALESCE(SUM(" . pg_pick_units_sql('order_items', pg_schema_has('order_item_components')) . "), 0) FROM order_items
                 WHERE order_items.ship_to_id = wave_row.ship_to_id" . pg_order_item_active_sql() . ") AS units,
             COALESCE(order_packs.status, -1) AS pack_status,
             order_packs.missing AS pack_missing

@@ -12,6 +12,9 @@ module: pick_pack
 ## What when the same product is in a bundle and sold alone?
 - It is one line: `pg_pick_list_totals()` sums per product and location, `pg_pack_lines_build()` per product. Every scanned unit counts toward that sum.
 
+## How are an address's units counted?
+- The same way: `pg_pick_units_sql()` counts a bundle line as its components' quantities times its units, in the waiting addresses (single-item rule, the Make a wave drawer's units, Pack's address list), the waves list, a wave's Addresses view and GET /pick-waves (#16480).
+
 ## What about an old order?
 - A bundle line with no component rows (sold before bundles kept them) stays as today: the bundle line is shown as itself.
 - Order records are not changed. No table, column, setting or migration.

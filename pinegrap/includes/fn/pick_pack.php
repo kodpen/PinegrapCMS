@@ -366,6 +366,30 @@ function pg_pick_pack_expand_bundles(array $items, array $components)
 }
 
 /**
+ * The SQL expression of one order line's units as the pick list counts
+ * them (pg_pick_pack_expand_bundles()): a bundle line with component rows
+ * is the sum of its components' quantities times its own units; a line
+ * with none counts its own units. Sum it over the lines of an address so
+ * the single-item rule, the drawer's units and the Units columns agree
+ * with the pick list. Builds the text only; runs no query.
+ *
+ * @param string $item  the order_items table's alias in the caller's query
+ * @param bool   $ready whether order_item_components exists
+ * @return string SQL
+ */
+function pg_pick_units_sql($item, $ready)
+{
+    $item = preg_replace('/[^a-z0-9_]/i', '', (string) $item);
+
+    if (!$ready) {
+        return $item . '.quantity';
+    }
+
+    return $item . '.quantity * COALESCE((SELECT SUM(bundle_part.quantity) FROM order_item_components AS bundle_part'
+        . ' WHERE bundle_part.order_item_id = ' . $item . '.id), 1)';
+}
+
+/**
  * The pick list: one line per product and stock location with its total
  * units and how many addresses want it, in shelf order.
  *
