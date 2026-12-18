@@ -109,6 +109,13 @@
 
         lastTicketId = (data.ticket && data.ticket.state === 'used') ? data.ticket.id : 0;
 
+        // No answer, or a write that failed, asks for the ticket again: the
+        // camera reads it again after one second, not four, and not every
+        // frame while the connection is down.
+        if (!data.text || (data.answer === 'failed')) {
+            lastCodeAt = Date.now() - 3000;
+        }
+
         if (undoButton) {
             undoButton.classList.toggle('d-none', lastTicketId === 0);
         }
@@ -118,6 +125,15 @@
         }
 
         showCounts(data);
+        refreshSearch();
+    }
+
+    // An open name search is read again, so its rows follow a check-in or
+    // an undo made beside it.
+    function refreshSearch() {
+        if (search && (search.value.trim().length >= 2)) {
+            runSearch();
+        }
     }
 
     // Resolves true once the ticket was sent and answered, false when another
@@ -129,9 +145,21 @@
 
         busy = true;
 
+        // An answer that comes after the pick changed belongs to the old
+        // pick: it and its counts are not drawn under the new one.
+        var asked = pick.value;
+
         return post(request, values).then(function (data) {
+            if (pick.value !== asked) {
+                return;
+            }
+
             showAnswer(data);
         }, function () {
+            if (pick.value !== asked) {
+                return;
+            }
+
             showAnswer({ message: texts.failed });
         }).then(function () {
             busy = false;
@@ -258,7 +286,6 @@
                     button.disabled = true;
                     check('check_in', { ticket_id: String(ticket.id) }).then(function () {
                         button.disabled = false;
-                        runSearch();
                     });
                 });
                 head.appendChild(button);
@@ -280,7 +307,13 @@
             return;
         }
 
+        var asked = pick.value;
+
         post('search', { q: q }).then(function (data) {
+            if (pick.value !== asked) {
+                return;
+            }
+
             if (data && data.ok) {
                 drawResults(data.results || []);
             }
@@ -292,6 +325,9 @@
     function choose() {
         var chosen = pick.value !== '';
 
+        // A ticket read under the last pick is read again under this one.
+        lastCode = '';
+        lastTicketId = 0;
         work.classList.toggle('d-none', !chosen);
         answer.classList.add('d-none');
         results.textContent = '';
@@ -310,7 +346,15 @@
             // The address keeps its old pick.
         }
 
-        post('counts', {}).then(showCounts, function () {});
+        var asked = pick.value;
+
+        post('counts', {}).then(function (data) {
+            if (pick.value !== asked) {
+                return;
+            }
+
+            showCounts(data);
+        }, function () {});
     }
 
     pick.addEventListener('change', choose);
@@ -366,6 +410,7 @@
                 lastTicketId = 0;
                 lastCode = '';
                 showCounts(data);
+                refreshSearch();
             }, function () {
                 showHint(texts.failed);
             }).then(function () {

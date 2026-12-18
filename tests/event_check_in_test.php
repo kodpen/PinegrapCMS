@@ -396,3 +396,76 @@ function test_check_in_undo_resets_the_pill()
 	pg_assert_contains("pill.className = 'pg-pill pg-tone-gray';", $script, 'the pill turns gray');
 	pg_assert_contains('pill.textContent = texts.undone;', $script, 'and says it was undone');
 }
+
+// A series ticket scanned at another event was named by its date 0: the
+// first date, long past by the series' later dates, or one removed from the
+// calendar. It is named by the first and last date of its series.
+function test_check_in_series_ticket_named_by_its_series()
+{
+	$series = array('dates' => array(1, 2, 3, 5));
+
+	pg_assert_same(array(1, 5), pg_check_in_ticket_for_dates(array('recurrence_number' => 0), $series), 'a series ticket: its first and last date');
+	pg_assert_same(array(2), pg_check_in_ticket_for_dates(array('recurrence_number' => 0), array('dates' => array(2))), 'a series of one date left');
+	pg_assert_same(array(4), pg_check_in_ticket_for_dates(array('recurrence_number' => 4), null), 'any other ticket: its own date');
+	pg_assert_same(array(0), pg_check_in_ticket_for_dates(array(), null), 'a single event');
+}
+
+// A ticket scanned under the wrong pick ("Ticket for another event or
+// date") was not read again for four seconds once the right date was
+// picked: the camera's repeat guard kept the code across the change.
+function test_check_in_pick_change_reads_the_same_code_again()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
+	$choose = substr($script, strpos($script, 'function choose() {'), 400);
+
+	pg_assert_contains("lastCode = '';", $choose, 'a new pick forgets the last code read');
+}
+
+// A scan answered after the pick changed showed its answer and the old
+// pick's "N of M checked in" under the new pick; a name search's results
+// likewise. Each answer is drawn only while its pick is still chosen.
+function test_check_in_answer_of_an_old_pick_is_dropped()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
+
+	foreach (array('function check(', 'function runSearch(', 'function choose(') as $start) {
+		$body = substr($script, strpos($script, $start), 1200);
+
+		pg_assert_contains('var asked = pick.value;', $body, $start . ' notes its pick');
+		pg_assert_contains('pick.value !== asked', $body, $start . ' drops an answer of another pick');
+	}
+}
+
+// A name search left open kept "Check in" on a ticket just scanned, and
+// "Checked in" on one just undone: the list is read again after either.
+function test_check_in_search_list_follows_a_scan_and_an_undo()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
+	$show = substr($script, strpos($script, 'function showAnswer('), 1600);
+	$undo = substr($script, strpos($script, "post('undo'"), 1400);
+
+	pg_assert_contains('refreshSearch();', $show, 'after an answer');
+	pg_assert_contains('refreshSearch();', $undo, 'after an undo');
+}
+
+// Undoing a series ticket's entry on one date cancelled the satisfaction
+// survey its entry on another date had queued: the guest had come. Only an
+// undo that leaves the ticket entered nowhere cancels it.
+function test_check_in_undo_keeps_the_survey_of_another_date()
+{
+	pg_assert_true(pg_check_in_undo_cancels_survey(null, 0), 'any other ticket: its one check-in undone');
+	pg_assert_true(pg_check_in_undo_cancels_survey(3, 0), 'a series ticket entered on no other date');
+	pg_assert_false(pg_check_in_undo_cancels_survey(3, 1), 'a series ticket still entered on another date');
+}
+
+// "No answer came … scan it again" and "The ticket could not be checked
+// in. Scan it again." were followed by four seconds in which the camera
+// ignored that ticket: its repeat guard kept the code.
+function test_check_in_scan_again_after_no_answer()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
+	$show = substr($script, strpos($script, 'function showAnswer('), 1800);
+
+	pg_assert_contains("if (!data.text || (data.answer === 'failed')) {", $show, 'an answer that asks for another scan');
+	pg_assert_contains('lastCodeAt = Date.now() - 3000;', $show, 'reads it again after one second');
+}

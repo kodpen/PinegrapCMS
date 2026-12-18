@@ -240,6 +240,20 @@ function pg_check_in_undo($ticket_id, $query = null, $date = null)
 }
 
 /**
+ * Whether an undo cancels the satisfaction survey a check-in queued for the
+ * ticket: one survey waits per ticket, so a series ticket still entered on
+ * another date keeps it; the guest came then. Pure.
+ *
+ * @param int|null $date    the series date undone, null for any other ticket
+ * @param int      $entries the series ticket's entries left after the undo
+ * @return bool
+ */
+function pg_check_in_undo_cancels_survey($date, $entries)
+{
+    return ($date === null) || ((int) $entries <= 0);
+}
+
+/**
  * The date a check-in or an undo writes for a ticket: the pick's date for a
  * series ticket, null for any other (its own row is written). Pure.
  *
@@ -916,8 +930,29 @@ function pg_check_in_event_date(array $event)
 }
 
 /**
+ * The dates a wrong-event answer names a ticket by: a series ticket's first
+ * and last date of its series (its own date 0 may be past or removed), any
+ * other ticket's own date. Pure.
+ *
+ * @param array      $ticket recurrence_number
+ * @param array|null $series pg_event_ticket_series() of a series ticket's
+ *                           event, null for any other ticket
+ * @return int[]
+ */
+function pg_check_in_ticket_for_dates(array $ticket, $series)
+{
+    $dates = (is_array($series) && !empty($series['dates'])) ? array_values(array_map('intval', $series['dates'])) : array();
+
+    if (!$dates) {
+        return array((int) ($ticket['recurrence_number'] ?? 0));
+    }
+
+    return array_values(array_unique(array($dates[0], $dates[count($dates) - 1])));
+}
+
+/**
  * What a ticket is for, as a wrong-event answer names it: the event's name
- * and date, or the product's name.
+ * and date (a series ticket's first and last date), or the product's name.
  *
  * @param array $ticket
  * @return string
@@ -927,9 +962,24 @@ function pg_check_in_ticket_for(array $ticket)
     $event_id = (int) ($ticket['calendar_event_id'] ?? 0);
 
     if ($event_id > 0) {
-        $event = function_exists('get_calendar_event') ? get_calendar_event($event_id, (int) ($ticket['recurrence_number'] ?? 0)) : false;
+        if (!function_exists('get_calendar_event')) {
+            return '';
+        }
 
-        return is_array($event) ? trim((string) $event['name'] . ', ' . pg_check_in_event_date($event), ', ') : '';
+        $series = pg_event_ticket_row_is_series($ticket) ? pg_event_ticket_series($event_id) : null;
+        $name = '';
+        $when = array();
+
+        foreach (pg_check_in_ticket_for_dates($ticket, $series) as $number) {
+            $event = get_calendar_event($event_id, $number);
+
+            if (is_array($event)) {
+                $name = (string) $event['name'];
+                $when[] = pg_check_in_event_date($event);
+            }
+        }
+
+        return trim($name . ', ' . implode(' – ', array_filter($when)), ', ');
     }
 
     return pg_check_in_product_label(db_item("SELECT short_description, name FROM products WHERE id = '" . (int) ($ticket['product_id'] ?? 0) . "'"));

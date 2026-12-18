@@ -137,11 +137,14 @@ if ($request !== '') {
         }
 
         // A series ticket loses its entry on the pick's date only.
-        $undone = pg_check_in_undo($ticket_id, null, pg_check_in_series_date($ticket, $pick));
+        $undo_date = pg_check_in_series_date($ticket, $pick);
+        $undone = pg_check_in_undo($ticket_id, null, $undo_date);
 
         // The guest was not there: a satisfaction survey still waiting for
-        // the ticket is not sent.
-        if ($undone && function_exists('pg_feedback_cancel_record')) {
+        // the ticket is not sent, unless a series ticket was entered on
+        // another date.
+        if ($undone && function_exists('pg_feedback_cancel_record')
+            && pg_check_in_undo_cancels_survey($undo_date, ($undo_date === null) ? 0 : count(pg_event_ticket_checkins(array($ticket_id))))) {
             pg_feedback_cancel_record('ticket', $ticket_id);
         }
 
