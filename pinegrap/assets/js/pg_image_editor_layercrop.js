@@ -32,6 +32,49 @@
     // Each stage drawing of the cut photo takes a clip path id of its own.
     var clips = 0;
 
+    // The crop's own undo steps: each state is { box, ratio }; past and
+    // future hold the states before and after the current one. The
+    // document's history is not touched until Apply.
+    var steps = {
+        same: function (a, b) {
+            return JSON.stringify(a) === JSON.stringify(b);
+        },
+        // A change from was to now: was becomes a step back, the steps
+        // forward are dropped. No change takes no step.
+        push: function (s, was, now) {
+            if (steps.same(was, now)) {
+                return false;
+            }
+
+            s.past.push(M.clone(was));
+            s.future = [];
+
+            return true;
+        },
+        // The state one step back (or forward) from now; null at the end,
+        // where nothing moves.
+        undo: function (s, now) {
+            if (!s.past.length) {
+                return null;
+            }
+
+            s.future.push(M.clone(now));
+
+            return s.past.pop();
+        },
+        redo: function (s, now) {
+            if (!s.future.length) {
+                return null;
+            }
+
+            s.past.push(M.clone(now));
+
+            return s.future.pop();
+        }
+    };
+
+    X.layerCropSteps = steps;
+
     function svg(name, attrs) {
         var n = document.createElementNS(SVGNS, name);
 
@@ -71,9 +114,39 @@
 
         if (l && !this.layerCrop) {
             photo = M.cropPhoto(l);
-            this.layerCrop = { id: l.id, was: JSON.stringify(l), photo: photo, box: M.clone(photo.box) };
+            this.layerCrop = { id: l.id, was: JSON.stringify(l), photo: photo, box: M.clone(photo.box), past: [], future: [] };
             this.cropRatio = 0;
             this.layersDirty = true;
+            this.layerCropFocus();
+        }
+    };
+
+    // The button that opened the mode (the Crop item, a layer row) would
+    // take Enter for itself; the stage takes the focus, so Enter applies
+    // and Ctrl+Z reaches the crop's own steps.
+    Editor.prototype.layerCropFocus = function () {
+        var st = this.stage, a = (typeof document !== 'undefined') ? document.activeElement : null;
+
+        if (st && st.focus && a && (a !== st) && !(st.contains && st.contains(a))) {
+            st.focus({ preventScroll: true });
+        }
+    };
+
+    // The state the crop's steps keep.
+    Editor.prototype.layerCropState = function () {
+        return { box: M.clone(this.layerCrop.box), ratio: this.cropRatio || 0 };
+    };
+
+    // Ctrl+Z and Ctrl+Y inside the mode: the crop's own steps, never the
+    // document's; at the first state nothing moves.
+    Editor.prototype.layerCropStep = function (back) {
+        var c = this.layerCrop, to = back ? steps.undo(c, this.layerCropState()) : steps.redo(c, this.layerCropState());
+
+        if (to) {
+            c.box = M.clone(to.box);
+            this.cropRatio = to.ratio;
+            this.layersDirty = true;
+            this.render();
         }
     };
 
@@ -135,8 +208,9 @@
         }
     };
 
+    // A ratio tile and Reset are one step each.
     Editor.prototype.layerCropRatio = function (r) {
-        var c = this.layerCrop, ratio = (r === -1) ? c.photo.w / c.photo.h : r;
+        var c = this.layerCrop, ratio = (r === -1) ? c.photo.w / c.photo.h : r, was = this.layerCropState();
 
         this.cropRatio = r;
 
@@ -144,14 +218,16 @@
             this.layerCropBox(M.fitRatio(c.box, ratio, c.photo.w, c.photo.h));
         }
 
+        steps.push(c, was, this.layerCropState());
         this.render();
     };
 
     Editor.prototype.resetLayerCrop = function () {
-        var p = this.layerCrop.photo;
+        var c = this.layerCrop, p = c.photo, was = this.layerCropState();
 
         this.cropRatio = 0;
         this.layerCropBox({ x: 0, y: 0, w: p.w, h: p.h });
+        steps.push(c, was, this.layerCropState());
         this.render();
     };
 
@@ -241,7 +317,7 @@
         e.preventDefault();
         e.stopPropagation();
         p = this.toDoc(e.clientX, e.clientY);
-        this.layerCropDrag = { id: e.pointerId, handle: e.target.getAttribute('data-h') || '', box: M.clone(c.box), at: M.cropPoint(c.photo, p[0], p[1]) };
+        this.layerCropDrag = { id: e.pointerId, handle: e.target.getAttribute('data-h') || '', box: M.clone(c.box), at: M.cropPoint(c.photo, p[0], p[1]), was: this.layerCropState() };
 
         try {
             this.cropEl.setPointerCapture(e.pointerId);
@@ -265,9 +341,16 @@
             : M.moveCrop(d.box, q[0] - d.at[0], q[1] - d.at[1], c.photo.w, c.photo.h));
     };
 
+    // A handle or box drag is one step.
     Editor.prototype.endLayerCropDrag = function (e) {
-        if (this.layerCropDrag && (e.pointerId === this.layerCropDrag.id)) {
+        var d = this.layerCropDrag;
+
+        if (d && (e.pointerId === d.id)) {
             this.layerCropDrag = null;
+
+            if (this.layerCrop) {
+                steps.push(this.layerCrop, d.was, this.layerCropState());
+            }
         }
     };
 
@@ -321,6 +404,20 @@
                 return own.apply(this, arguments);
             };
         }
+    });
+
+    // Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y step through the crop's own changes
+    // and never reach the document's history while the box is unapplied.
+    Editor.keys.unshift(function (e, mod, k) {
+        var key = String(k || '').toLowerCase();
+
+        if (!this.layerCropping() || !mod || ((key !== 'z') && (key !== 'y'))) {
+            return false;
+        }
+
+        this.layerCropStep((key === 'z') && !e.shiftKey);
+
+        return true;
     });
 
     // Enter applies (a focused button, link or field that uses Enter gets

@@ -10,7 +10,8 @@ module: image_editor
 - Apply (or Enter, or another tool, Save, Send) is one undo step and leaves Select with the layer selected; Cancel or Escape leaves the layer as it was. Nothing in the document changes before Apply.
 - A press on another layer applies this crop and takes that one.
 - With nothing to crop, one line: "Select a picture on the canvas to crop it."; a video, an SVG drawing (`svg` layer) and an Unsplash photo (kept by its address) each have their own line saying they are not cropped (`M.cropRefusal()`).
-- Rotate, Straighten, Crop shape and Output size stay an opened photo's.
+- Rotate, Straighten, Crop shape, Output size: an opened photo only.
+- Keys: `image-editor-canvas-crop-keys.md`.
 
 ## What does Apply keep?
 - The cut is kept as fields, never in the pixels: `M.cropLayer()` makes the picture layer a frame `{ type: 'frame', shape: 'rect', d: 'M0 0 H100 V100 H0 Z', vw: 100, vh: 100 }` holding the same picture (`image-editor-frames.md`: `src`, `pw`, `ph`, `zoom`, `fx`, `fy`), its box the crop box, so the stage, a save, an animation and every export draw it with the frame's drawers.
@@ -24,11 +25,11 @@ module: image_editor
 ## Where is the code?
 - `assets/js/pg_image_editor_layercrop.js` (part `layercrop`, bundled after `openverse`): `this.layerCrop` `{ id, was, photo, box }` from `M.cropPhoto()`, kept in step with the selection, the tool and an undo by `layerCropSync()`; `applyLayerCrop()`, `cancelLayerCrop()`, `resetLayerCrop()`, `layerCropRatio()`; the panel `layerCropPanel()` in `Editor.panels.crop` when the document has no `source`.
 - The box is the opened photo's `.pgie-cropbox`, placed by `M.cropPlace()`, turned, undimmed (`.pgie-layercrop`); its drags go to the `…LayerCropDrag` handlers in the photo's units (`M.cropPoint()`).
-- The stage draws the cut layer through a wrapped `layerNode()` only inside the stage's drawing (`frameStage`); a save meanwhile holds the layer as it is.
+- The stage draws the cut layer through a wrapped `layerNode()` only in its own drawing (`frameStage`); a save holds the layer as it is.
 - `cropping()` stays an opened photo's (its geometry drawing reads `doc.source`); the canvas mode wraps `pickTool`, `save`, `sendTo`, Enter and Escape instead.
 - Model, in the photo frames section: `cropRefusal()`, `cropPhoto()`, `cropPoint()`, `cropPlace()`, `cropHeld()`, `cropLayer()`. Labels `pg_image_editor_strings_layercrop()`.
 
 ## Where is it tested?
-- `tests/image_editor_canvas_crop_test.php`: the refusals, the numbers, a turned picture, the zoom limit, the bundle place; on an editor the stage's faint photo, Escape, Apply in one step, the frame's stage drawing and save painting at the numbers the crop showed, a plain picture drawn as before.
+- `tests/image_editor_canvas_crop_test.php`: the refusals, the numbers, a turned picture, the zoom limit, the bundle place; on an editor the stage's faint photo, Escape, Apply in one step, stage and save drawing at the crop's numbers, a plain picture as before.
 
 Related: docs/memory/ui/image-editor-frames.md, docs/memory/ui/image-editor-crop.md, docs/memory/ui/image-editor-rail.md, docs/memory/ui/image-editor-photos-mode.md
