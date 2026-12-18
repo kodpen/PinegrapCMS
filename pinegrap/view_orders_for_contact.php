@@ -99,7 +99,7 @@ $list_rows = array();
 
 // A market's order keeps its total in the currency it was charged in: the
 // row reads that currency and prints the total in it, as the orders list does.
-$query = "SELECT id, order_number, total, order_date, status, payment_method, parasut_exported, parasut_invoice_id" . (pg_order_charged_ready() ? ", charged_currency, charged_rate" : "") . ($paid_at_column_exists ? ", paid_at, " . pg_order_gift_card_short_select_sql('orders', pg_order_gift_card_short_ready()) : "") . "
+$query = "SELECT " . pg_order_contact_list_columns_sql(pg_order_charged_ready(), $paid_at_column_exists, pg_order_gift_card_short_ready()) . "
     FROM orders
     WHERE contact_id = ? AND status != 'incomplete'
     ORDER BY order_date DESC";

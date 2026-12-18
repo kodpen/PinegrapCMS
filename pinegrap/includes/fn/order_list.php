@@ -30,6 +30,25 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The columns a contact's orders list reads (view_orders_for_contact.php):
+ * what its status and amount cells need. The Awaiting Payment pill reads
+ * transaction_id too: a card payment the service left pending ("pi_" id,
+ * paid_at 0) waits for its money as a bank transfer does
+ * (pg_order_awaiting_payment()). Pure.
+ *
+ * @param bool $charged_ready    pg_order_charged_ready()
+ * @param bool $paid_at_exists   pg_schema_has('orders', 'paid_at')
+ * @param bool $gift_short_ready pg_order_gift_card_short_ready()
+ * @return string the select list
+ */
+function pg_order_contact_list_columns_sql($charged_ready, $paid_at_exists, $gift_short_ready)
+{
+    return "id, order_number, total, order_date, status, payment_method, transaction_id, parasut_exported, parasut_invoice_id"
+        . ($charged_ready ? ", charged_currency, charged_rate" : "")
+        . ($paid_at_exists ? ", paid_at, " . pg_order_gift_card_short_select_sql('orders', (bool) $gift_short_ready) : "");
+}
+
+/**
  * The positive order ids among those given, each once, as integers.
  *
  * @param mixed $order_ids
