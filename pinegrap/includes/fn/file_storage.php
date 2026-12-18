@@ -535,10 +535,10 @@ function pg_file_move_undo(array $config, $key)
 
 /**
  * Brings one stored file home: its bytes fetched beside the name and renamed
- * into the file directory, then the row set back to local. The object is
- * left to pg_file_storage_orphan_sweep(), which deletes it a day later, so
- * an address the store signed a moment ago still answers. A local file
- * already under the name (a replace door wrote it) is kept as the bytes.
+ * into the file directory, then the row set back to local while it still
+ * has that name. The object is left to pg_file_storage_orphan_sweep(). A
+ * local file already under the name (a replace door wrote it) is kept as
+ * the bytes.
  *
  * @param array $config pg_os_settings()
  * @param array $row id, name, storage_key
@@ -549,8 +549,9 @@ function pg_file_back_one(array $config, array $row)
     $id = (int) $row['id'];
     $name = (string) $row['name'];
     $path = FILE_DIRECTORY_PATH . '/' . $name;
+    $fetched = !is_file($path);
 
-    if (!is_file($path)) {
+    if ($fetched) {
         $partial = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.part';
         $got = pg_os_get($config, (string) $row['storage_key'], $partial);
 
@@ -560,7 +561,15 @@ function pg_file_back_one(array $config, array $row)
             return $got;
         }
 
-        if (!@rename($partial, $path)) {
+        clearstatcache(true, $path);
+
+        // A file written under the name while this one was fetched (a
+        // replace door, or a new upload after a rename freed the name) is
+        // never written over.
+        if (is_file($path)) {
+            @unlink($partial);
+            $fetched = false;
+        } elseif (!@rename($partial, $path)) {
             @unlink($partial);
 
             return pg_os_fail('write', lang(array('string' => 'The file {var:1} could not be written to the disk.', 'vars' => array($name))));
@@ -570,7 +579,21 @@ function pg_file_back_one(array $config, array $row)
     clearstatcache(true, $path);
     $size = (int) @filesize($path);
 
-    if (!db_q("UPDATE files SET storage = 'local', storage_key = '', size = ? WHERE id = ? AND storage = 's3'", array($size, $id))) {
+    // The row is marked only under the name the bytes were written to. A
+    // rename while they were fetched (the rename door skips a file missing
+    // from the disk) would otherwise leave a local row under the new name
+    // with no file there, and the orphan sweep would then delete the object.
+    $marked = db_q("UPDATE files SET storage = 'local', storage_key = '', size = ? WHERE id = ? AND name = ? AND storage = 's3'", array($size, $id, $name));
+    $home = $marked ? db_value("SELECT COUNT(*) FROM files WHERE id = '" . $id . "' AND name = '" . e($name) . "' AND storage = 'local'") : false;
+
+    if (($home === false) || ($home === null) || ((int) $home !== 1)) {
+        // Bytes this run wrote under a name no row holds any more: the row
+        // stays stored (renamed: fetched again under its new name next
+        // pass; deleted: its object is the sweep's).
+        if ($fetched && $marked && ($home !== false) && ($home !== null)) {
+            @unlink($path);
+        }
+
         return pg_os_fail('changed', lang(array('string' => 'The file {var:1} changed while it was fetched.', 'vars' => array($name))));
     }
 
@@ -1105,10 +1128,24 @@ function pg_file_storage_reconcile_run($limit = 500)
         return 0;
     }
 
+    // Never beside a move (pg_file_move_run()): between marking a row
+    // stored and deleting its local bytes, the move's file is still on the
+    // disk, and a reset here would leave a local row whose file the move
+    // deletes a moment later. A held lock leaves the walk to a later tick.
+    if (function_exists('pg_cron_claim')) {
+        if (!pg_cron_claim('object_storage_move', 3600)) {
+            return 0;
+        }
+
+        register_shutdown_function('pg_cron_release', 'object_storage_move');
+    }
+
     $cursor = (int) pg_config_text('object_storage_reconcile');
     $rows = db_items("SELECT id, name FROM files WHERE storage = 's3' AND id > " . $cursor . " ORDER BY id LIMIT " . max(1, (int) $limit));
 
     if (!is_array($rows)) {
+        pg_file_move_release();
+
         return 0;
     }
 
@@ -1125,6 +1162,7 @@ function pg_file_storage_reconcile_run($limit = 500)
     // A short page is the end of the walk; the next tick starts again.
     $last = $rows ? (int) $rows[count($rows) - 1]['id'] : 0;
     pg_config_text_save('object_storage_reconcile', (count($rows) < (int) $limit) ? '' : (string) $last);
+    pg_file_move_release();
 
     return $reset;
 }

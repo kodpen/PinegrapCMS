@@ -187,3 +187,14 @@ function test_aws_sign_path_without_normalizing()
 	pg_assert_same('/', pg_aws_canonical_path(''));
 	pg_assert_same('/a/', pg_aws_canonical_path('/a/b/..'));
 }
+
+// The tilde is unreserved in RFC 3986 and stays as it is in the canonical
+// path and query; PHP before 7.3 encoded it, and the service then refused a
+// request for a key or a download name with one.
+function test_aws_sign_keeps_the_tilde_unencoded()
+{
+	pg_assert_same('/bucket/files/5/a~b.pdf', pg_aws_canonical_path('/bucket/files/5/a~b.pdf', false));
+	pg_assert_same('response-content-disposition=attachment%3B%20filename%3D%22a~b.pdf%22', pg_aws_canonical_query('response-content-disposition=attachment%3B%20filename%3D%22a~b.pdf%22'));
+	pg_assert_same('a~b', pg_aws_encode('a~b'));
+	pg_assert_same('a%20b%2Fc', pg_aws_encode('a b/c'));
+}

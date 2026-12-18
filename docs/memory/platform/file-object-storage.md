@@ -20,7 +20,7 @@ module: file_storage
 - The settings are read with get_file's own query and unsealed with `decode_ssl_keys()`, moved to `includes/authentication.php` for that; signing uses `aws_sign.php` and the pure address builders of `object_storage.php`. No functions.php.
 
 ## What happens on replace and delete?
-- Replace: `pg_file_storage_reconcile_run(500)` walks stored rows (cursor config_text `object_storage_reconcile`); one with a local file again goes back to 'local', its copy is dropped, the move job sends it again.
+- Replace: `pg_file_storage_reconcile_run(500)` walks stored rows (cursor config_text `object_storage_reconcile`) under the move lock; one with a local file again goes back to 'local', its copy is dropped, the move job sends it again.
 - Delete: no door changed. `pg_file_storage_orphan_sweep()` once a day (config_text `object_storage_orphan_sweep`) lists a window of 5000 keys of `files/`, starting after the key in config_text `object_storage_orphan_sweep_after` (`pg_file_storage_sweep_cursor()`: past the window, on the last handled orphan when over 200, cleared at the end), and deletes up to 200 objects whose key no row holds and that are over a day old (`pg_file_storage_orphans()`).
 - Rows that cannot be read (`pg_file_storage_referenced_keys()` null, an empty list not confirmed by a count) delete nothing. Runs while a store is set up, switch or not.
 

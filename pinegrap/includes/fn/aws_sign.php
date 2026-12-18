@@ -31,6 +31,19 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * RFC 3986 encoding as the specification asks: every byte but A-Z a-z 0-9
+ * - . _ ~ as %XX. PHP before 7.3 also encoded the tilde, which made the
+ * signature of a name with one differ from the service's.
+ *
+ * @param string $value
+ * @return string
+ */
+function pg_aws_encode($value)
+{
+    return str_replace('%7E', '~', rawurlencode((string) $value));
+}
+
+/**
  * A decoded path as the canonical request names it.
  *
  * @param string $path
@@ -72,7 +85,7 @@ function pg_aws_canonical_path($path, $normalize = true)
         $segments = $kept;
     }
 
-    $encoded = implode('/', array_map('rawurlencode', $segments));
+    $encoded = implode('/', array_map('pg_aws_encode', $segments));
 
     return (substr($encoded, 0, 1) === '/') ? $encoded : '/' . $encoded;
 }
@@ -94,7 +107,7 @@ function pg_aws_canonical_query($query)
         }
 
         $parts = explode('=', $piece, 2);
-        $pairs[] = array(rawurlencode(rawurldecode($parts[0])), rawurlencode(rawurldecode(isset($parts[1]) ? $parts[1] : '')));
+        $pairs[] = array(pg_aws_encode(rawurldecode($parts[0])), pg_aws_encode(rawurldecode(isset($parts[1]) ? $parts[1] : '')));
     }
 
     usort($pairs, function ($a, $b) {
@@ -331,7 +344,7 @@ function pg_aws_presign($key, $region, $service, $method, $url, $expires, $heade
     $own = '';
 
     foreach ($query as $name => $value) {
-        $own .= '&' . $name . '=' . rawurlencode($value);
+        $own .= '&' . $name . '=' . pg_aws_encode($value);
     }
 
     $full_query = ltrim($url_parts['query'] . $own, '&');

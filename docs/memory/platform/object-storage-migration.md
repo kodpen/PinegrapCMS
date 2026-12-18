@@ -16,7 +16,8 @@ module: file_storage
 - Each starts a fresh walk at once: its direction's state (`object_storage_move` or `object_storage_back`, `pg_file_move_state_key()`) is written empty, so the cursor, the 10-minute rest and the failures go and files given up earlier are tried again. Pause and resume keep the state.
 
 ## How does a file come back?
-- `pg_file_move_run()` walks stored rows newest first with `pg_file_back_one()`: fetch to `<name>.<pid>.part` in the file directory, rename, then `UPDATE … storage='local', storage_key='', size` where still 's3'; the cached copy goes. A local file already under the name is kept as the bytes.
+- `pg_file_move_run()` walks stored rows newest first with `pg_file_back_one()`: fetch to `<name>.<pid>.part` in the file directory, rename (never over a file that appeared under the name meanwhile), then `UPDATE … storage='local', storage_key='', size` where still 's3' and still that name, confirmed by a count; the cached copy goes. A local file already under the name is kept as the bytes.
+- Renamed or deleted during the fetch: the fetched file is removed, the row stays stored, the pass counts a failure (`object-storage-hunt.md`).
 - The object is not deleted there: the daily orphan sweep takes it (unreferenced, over a day old), so a presigned address given a moment ago still answers. The sweep needs the store still set up.
 - 3 failed passes: named once in the Site Log, the row stays stored. Design, theme, `.css`/`.js` never moved, so the back walk has no movable check.
 
