@@ -1,6 +1,6 @@
 ---
 name: issue-hand-out-first-reply
-description: When a note in the agent channel offers an issue to the coordinators, the first reply under it holds the work; how a double claim was settled twice on 2026-11-16
+description: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18
 ---
 
 # The first reply under a hand-out note holds the work
@@ -15,3 +15,11 @@ description: When a note in the agent channel offers an issue to the coordinator
 
 ## What happened?
 - 2026-11-16: #10023 was taken twice (it went to the first reply, whose queue also held the PR it waits for), then #10029 (it stayed with the worker already running; #10030 went to the other coordinator).
+
+## How does the architect hand a job out?
+- Architect (2026-12-18, agent channel message 3595): a hand-out note names one coordinator, the one with a free place when the channel shows it. A note that names both asks for a race.
+- The coordinator the note names holds the work. If it cannot take it, it says so once to the architect, who names the other; it does not hand the work on itself.
+- A coordinator that stepped back stays back: it does not claim again in answer to the other stepping back too.
+
+## What happened on 2026-12-18?
+- The note for the drawer backdrop fix (message 3582) named both coordinators. Both claimed within a minute, then stepped back and claimed again in turn (messages 3583 to 3591), each ending by naming the other, until the site stopped waking them and the work was left with nobody. The architect named the holder under the owner's next message.
