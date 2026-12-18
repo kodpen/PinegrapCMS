@@ -134,3 +134,39 @@ function test_ltc_wiring()
 	$run = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
 	pg_assert_same(2, substr_count($run, '$state = $moved($state, (int)$'), 'own and folder pages keep their origin');
 }
+
+// A design made by a run that kept its moved pages' records: a page with no
+// record of it was added to the design later (made in the editor, or a copy
+// of a moved page) and stays, even when its tree places a frame component.
+// Only a design whose run kept no records reads the origin from the frame.
+function test_ltc_page_added_later_stays()
+{
+	$runs = array(
+		array('sets' => array(array('styles' => array(741), 'design' => 900)), 'origins' => array('180' => array(741, 0))),
+		array('sets' => array(array('styles' => array(741), 'design' => 950)), 'origins' => array('180' => array(741, 0))),
+		array('lines' => array()),
+	);
+	pg_assert_same(array(900 => true, 950 => true), pg_ltc_recorded_designs($runs), 'every run counts, not only the newest record of a page');
+	pg_assert_same(array(), pg_ltc_recorded_designs(array(array('sets' => array(array('styles' => array(5), 'design' => 0)), 'origins' => array('1' => array(5, 0))))));
+
+	$tree = array('type' => 'root', 'children' => array(array('type' => 'shared_ref', 'props' => array('sharedId' => 31))));
+	$frames = array(31 => 741);
+	pg_assert_same(array(741, true), pg_ltc_page_origin(array(741, false, 950), 950, true, $tree, $frames), 'the record of the run that moved it');
+	pg_assert_same(array(741, false), pg_ltc_page_origin(array(741, true, 950), 950, true, $tree, $frames), 'taken from its folder');
+	pg_assert_same(array(0, false), pg_ltc_page_origin(null, 950, true, $tree, $frames), 'added to a recorded design later: stays');
+	pg_assert_same(array(0, false), pg_ltc_page_origin(array(741, false, 900), 950, true, $tree, $frames), 'a stale record in a recorded design: stays');
+	pg_assert_same(array(741, false), pg_ltc_page_origin(null, 870, false, $tree, $frames), 'a run kept before the record: the frame tells');
+	pg_assert_same(array(0, false), pg_ltc_page_origin(null, 870, false, null, $frames));
+}
+
+// The tree leaves the page only once its History holds it: the revision
+// was written, or the newest one already holds the same tree.
+function test_ltc_tree_kept_before_it_leaves()
+{
+	$json = '{"type":"root"}';
+	pg_assert_same(true, pg_ltc_tree_kept(4, null, $json), 'a revision was written');
+	pg_assert_same(true, pg_ltc_tree_kept(0, sha1($json), $json), 'the newest revision holds the same tree');
+	pg_assert_same(false, pg_ltc_tree_kept(0, sha1('{}'), $json), 'the newest revision holds another tree: the write failed');
+	pg_assert_same(false, pg_ltc_tree_kept(0, null, $json), 'no revision at all (no History table)');
+	pg_assert_same(false, pg_ltc_tree_kept(0, false, $json), 'a failed query');
+}

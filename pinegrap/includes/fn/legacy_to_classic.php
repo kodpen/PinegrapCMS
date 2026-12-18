@@ -125,11 +125,80 @@ function pg_ltc_record_applies($record, $design_id)
 }
 
 /**
- * The moved pages of every kept run (pg_ltd_report_keep()).
+ * The designs whose run kept its moved pages' records: design id => true.
+ * Every kept run counts, so a design stays known after its pages were sent
+ * back and moved into another design.
  *
- * @return array  pg_ltc_origins_merge()
+ * Pure: no query.
+ *
+ * @param array $runs  kept run states
+ * @return array
  */
-function pg_ltc_run_origins()
+function pg_ltc_recorded_designs($runs)
+{
+    $out = array();
+    foreach ((array)$runs as $run) {
+        if (empty($run['origins'])) continue;
+        foreach ((array)($run['sets'] ?? array()) as $set) {
+            $design = (int)($set['design'] ?? 0);
+            if ($design > 0) $out[$design] = true;
+        }
+    }
+    return $out;
+}
+
+/**
+ * The classic style a page of a design came from and whether it had that
+ * style as its own: array(style id, own). The record of the run that moved
+ * it into this design first. A design whose run kept records has every
+ * moved page recorded, so a page without one was added later (made in the
+ * editor, or a copy of a moved page): no origin, it stays. Only a design
+ * whose run kept no records reads the frame its tree places.
+ *
+ * Pure: no query.
+ *
+ * @param array|null $record           pg_ltc_origins_merge() entry of the page
+ * @param int        $design_id        the design the page is in
+ * @param bool       $design_recorded  pg_ltc_recorded_designs() names it
+ * @param mixed      $tree             the page's decoded tree
+ * @param array      $frame_styles     shared component id => style id
+ * @return array
+ */
+function pg_ltc_page_origin($record, $design_id, $design_recorded, $tree, $frame_styles)
+{
+    if (is_array($record) && pg_ltc_record_applies($record, $design_id)) {
+        return array((int)$record[0], empty($record[1]));
+    }
+    if ($design_recorded) return array(0, false);
+    return array(is_array($tree) ? pg_ltc_origin_style($tree, $frame_styles) : 0, false);
+}
+
+/**
+ * Whether a page's tree is held by its History, so it may leave the page:
+ * pg_page_revision_record() wrote a revision, else (it wrote nothing) the
+ * newest revision holds the same tree. Nothing written and no such
+ * revision (a failed write, no History table) keeps the page as it is.
+ *
+ * Pure: no query.
+ *
+ * @param int         $revision_no  pg_page_revision_record()
+ * @param string|null $latest_hash  tree_hash of the newest revision, null/false for none
+ * @param string      $tree_json
+ * @return bool
+ */
+function pg_ltc_tree_kept($revision_no, $latest_hash, $tree_json)
+{
+    if ((int)$revision_no > 0) return true;
+    return is_string($latest_hash) && $latest_hash === sha1((string)$tree_json);
+}
+
+/**
+ * Every kept run (pg_ltd_report_keep()) that recorded moved pages, oldest
+ * first.
+ *
+ * @return array  run states
+ */
+function pg_ltc_runs()
 {
     $files = glob(pg_ltd_reports_dir() . '/*.json');
     if (!$files) return array();
@@ -139,7 +208,17 @@ function pg_ltc_run_origins()
         $run = json_decode((string)@file_get_contents($file), true);
         if (is_array($run) && !empty($run['origins'])) $runs[] = $run;
     }
-    return pg_ltc_origins_merge($runs);
+    return $runs;
+}
+
+/**
+ * The moved pages of every kept run.
+ *
+ * @return array  pg_ltc_origins_merge()
+ */
+function pg_ltc_run_origins()
+{
+    return pg_ltc_origins_merge(pg_ltc_runs());
 }
 
 /**
@@ -207,7 +286,9 @@ function pg_ltc_designs($only = 0)
         $style = pg_ltc_category_style($r['category']);
         if ($style > 0) $frame_styles[(int)$r['id']] = $style;
     }
-    $recorded = pg_ltc_run_origins();
+    $runs = pg_ltc_runs();
+    $recorded = pg_ltc_origins_merge($runs);
+    $recorded_designs = pg_ltc_recorded_designs($runs);
     $origin_ids = array_unique(array_merge(array_values($frame_styles), array_column($recorded, 0)));
     if (!$origin_ids) return array();
 
@@ -231,14 +312,9 @@ function pg_ltc_designs($only = 0)
         $from_others = false;
         foreach ((is_array($rows) ? $rows : array()) as $r) {
             $pid = (int)$r['page_id'];
-            $own = false;
-            if (isset($recorded[$pid]) && pg_ltc_record_applies($recorded[$pid], $id)) {
-                list($origin, $from_folder) = $recorded[$pid];
-                $own = !$from_folder;
-            } else {
-                $tree = json_decode((string)$r['page_tree_json'], true);
-                $origin = is_array($tree) ? pg_ltc_origin_style($tree, $frame_styles) : 0;
-            }
+            $design_recorded = isset($recorded_designs[$id]);
+            $tree = $design_recorded ? null : json_decode((string)$r['page_tree_json'], true);
+            list($origin, $own) = pg_ltc_page_origin($recorded[$pid] ?? null, $id, $design_recorded, $tree, $frame_styles);
             if ($origin === $id) $origin = 0;
             if ($origin > 0) $from_others = true;
             $pages[] = array(
@@ -303,7 +379,13 @@ function pg_ltc_back($design_id, $page_ids, $user)
         $pid = (int)$p['page_id'];
         $row = db_item("SELECT page_tree_json, page_tree_code FROM page WHERE page_id = '$pid' AND page_style = '$design_id' LIMIT 1");
         if (!is_array($row)) continue;
-        pg_page_revision_record($pid, $design_id, (string)$row['page_tree_json'], (string)$row['page_tree_code'], $uid);
+        $revision_no = pg_page_revision_record($pid, $design_id, (string)$row['page_tree_json'], (string)$row['page_tree_code'], $uid);
+        $latest_hash = ($revision_no > 0 || !pg_page_revisions_ready()) ? null
+            : db_value("SELECT tree_hash FROM page_revisions WHERE page_id = '$pid' ORDER BY revision_no DESC LIMIT 1");
+        if (!pg_ltc_tree_kept($revision_no, $latest_hash, (string)$row['page_tree_json'])) {
+            $out['skipped'][] = $p['page_name'] . ': ' . lang('Its design could not be kept in its History, so it stays in the design.');
+            continue;
+        }
         db("UPDATE page
             SET page_style = '" . (int)$p['target'] . "', page_tree_json = NULL, page_tree_code = NULL,
                 page_timestamp = UNIX_TIMESTAMP(), page_user = '$uid'
