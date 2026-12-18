@@ -697,20 +697,27 @@
         this.drawStyle(body, picked.length ? picked : null, picked.length ? picked[0].type : kind);
 
         if (picked.length) {
-            var free = picked.filter(function (l) { return !l.locked; });
-            var arrange = function (how) {
-                self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, how); });
-            };
-            var acts = X.iconRow(t('arrange'), [
-                { icon: 'duplicate', label: t('duplicate'), onClick: function () { self.addLayers(self.selected(), 10); } },
-                { icon: 'forward', label: t('bringForward'), onClick: function () { arrange('up'); } },
-                { icon: 'backward', label: t('sendBackward'), onClick: function () { arrange('down'); } },
-                { icon: 'trash', label: t('delete'), onClick: function () { self.removeLayers(); } }
-            ]);
-
-            acts.lastChild.disabled = !free.length;
-            body.appendChild(X.part(null, [acts]));
+            body.appendChild(this.pickedActs(picked));
         }
+    };
+
+    // The selection's Duplicate, Forward, Backward and Delete as an icon
+    // row in a part (Draw, Redact).
+    Editor.prototype.pickedActs = function (picked) {
+        var self = this, free = picked.filter(function (l) { return !l.locked; });
+        var arrange = function (how) {
+            self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, how); });
+        };
+        var acts = X.iconRow(t('arrange'), [
+            { icon: 'duplicate', label: t('duplicate'), onClick: function () { self.addLayers(self.selected(), 10); } },
+            { icon: 'forward', label: t('bringForward'), onClick: function () { arrange('up'); } },
+            { icon: 'backward', label: t('sendBackward'), onClick: function () { arrange('down'); } },
+            { icon: 'trash', label: t('delete'), onClick: function () { self.removeLayers(); } }
+        ]);
+
+        acts.lastChild.disabled = !free.length;
+
+        return X.part(null, [acts]);
     };
 
     // A tile that draws its option as an icon (a kind, a frame, a set).

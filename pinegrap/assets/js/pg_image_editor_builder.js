@@ -19,7 +19,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, button = X.button, section = X.section, tile = X.tile;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, button = X.button;
 
     X.icons.builder = 'M9 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 8a6 6 0 1 1 0 12 6 6 0 0 1 0-12z';
     X.icons.unite = 'M4 4h10v6h6v10H10v-6H4z';
@@ -226,39 +226,38 @@
         }
     };
 
+    // The Shape builder panel, of the panel's parts: the operations as
+    // tiles, Select shapes, what a drag does as an icon row with words.
     Editor.prototype.builderPanel = function (body) {
-        var self = this, count = this.pathfinderItems().length, tiles = el('div', { class: 'pgie-tiles pgie-pftiles' });
+        var self = this, count = this.pathfinderItems().length, tiles = [], ops = [];
 
         OPS.forEach(function (op) {
-            var b = tile(op[0], t(op[1]), function () { self.pathfinder(op[0]); });
+            var b = self.iconTile(op[0], t(op[1]), false, function () { self.pathfinder(op[0]); });
 
+            // An action, not a choice: nothing stays pressed.
+            b.removeAttribute('aria-pressed');
             b.disabled = count < 2;
-            tiles.appendChild(b);
+            tiles.push(b);
         });
 
-        body.appendChild(section(t('pathfinder'), tiles));
+        ops.push(X.ratioTiles(t('pathfinder'), tiles, true));
 
         // Fewer than two selected: select every shape from here.
         if ((count < 2) && (this.doc.layers.filter(function (l) { return !!areaOf(l); }).length > 1)) {
-            body.appendChild(el('div', { class: 'pgie-btnrow' }, [
-                button('pgie-btn', t('selectShapes'), 'select', function () { self.selectShapes(); }, true)
-            ]));
+            ops.push(button('pgie-btn', t('selectShapes'), 'select', function () { self.selectShapes(); }, true));
         }
 
+        body.classList.add('pgie-parts');
+        body.appendChild(X.part(t('pathfinder'), ops));
+
         // A drag merges or removes; Alt removes too, the switch is for touch.
-        var seg = el('div', { class: 'pgie-seg' });
-
-        [[false, 'builderMerge'], [true, 'builderRemove']].forEach(function (m) {
-            var on = !!self.builderRemove === m[0];
-
-            seg.appendChild(el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', text: t(m[1]), onclick: function () {
-                self.builderRemove = m[0];
+        body.appendChild(X.part(t('builderDrag'), [
+            this.wordRow(t('builderDrag'), [['merge', t('builderMerge')], ['remove', t('builderRemove')]], this.builderRemove ? 'remove' : 'merge', function (v) {
+                self.builderRemove = (v === 'remove');
                 self.render();
-            } }));
-        });
-
-        body.appendChild(section(t('builderDrag'), seg));
-        body.appendChild(el('p', { class: 'pgie-note', text: t((count < 2) ? 'pathfinderNote' : 'builderNote') }));
+            }),
+            el('p', { class: 'pgie-note', text: t((count < 2) ? 'pathfinderNote' : 'builderNote') })
+        ]));
     };
 
     Editor.inits.push(function () {

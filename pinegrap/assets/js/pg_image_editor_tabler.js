@@ -23,7 +23,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, el = X.el, section = X.section;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, el = X.el;
     var t = function (key) { return X.t(key); };
 
     var COLOR = '#212529';
@@ -73,22 +73,16 @@
     // The set switch over the icon search; none while Change replaces a
     // Bootstrap icon.
     Editor.prototype.iconSetSwitch = function () {
-        var self = this, st = this.glyphs, seg = el('div', { class: 'pgie-seg pgie-iconsets', role: 'group', 'aria-label': t('tablerSet') });
+        var self = this, st = this.glyphs;
 
         if (this.swapTarget()) {
             return null;
         }
 
-        [['bi', 'tablerSetBi'], ['tabler', 'tablerSetTabler']].forEach(function (set) {
-            var on = (st.set === set[0]);
-
-            seg.appendChild(el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', text: t(set[1]), onclick: function () {
-                st.set = set[0];
-                self.renderPanel();
-            } }));
+        return this.wordRow(t('tablerSet'), [['bi', t('tablerSetBi')], ['tabler', t('tablerSetTabler')]], st.set, function (set) {
+            st.set = set;
+            self.renderPanel();
         });
-
-        return seg;
     };
 
     // Tabler's tiles for the query, the file read first when needed.
@@ -151,24 +145,17 @@
     // and the Sticker tool's.
     Editor.prototype.tablerPanel = function (body, picked) {
         var self = this, ids = picked.map(function (l) { return l.id; }), first = M.tablerPaint(picked[0].markup);
-        var value = el('span', { class: 'pgie-val', text: String(first.width) });
-        var slider = el('input', { type: 'range', class: 'pgie-range', min: String(M.TABLER_WIDTH[0]), max: String(M.TABLER_WIDTH[1]), step: String(M.TABLER_STEP),
-            value: String(first.width), 'aria-label': t('tablerWidth') });
 
-        body.appendChild(X.swatches(t('glyphColor'), first.color, function (c, live) {
+        body.appendChild(this.asPart(X.swatches(t('glyphColor'), first.color, function (c, live) {
             self.paintTabler(ids, c, undefined, live);
 
             if (!live) {
                 self.history.key = null;
             }
-        }));
-
-        slider.addEventListener('input', function () {
-            value.textContent = slider.value;
-            self.paintTabler(ids, null, Number(slider.value), true);
-        });
-        slider.addEventListener('change', function () { self.history.key = null; });
-        body.appendChild(section(t('tablerWidth'), slider, value));
+        })));
+        body.appendChild(X.part(null, [X.slideRow({ label: t('tablerWidth'), min: M.TABLER_WIDTH[0], max: M.TABLER_WIDTH[1], step: M.TABLER_STEP, value: first.width,
+            input: function (v) { self.paintTabler(ids, null, v, true); },
+            change: function () { self.history.key = null; } })]));
     };
 
     // The Sticker tool's panel: the colour and width of selected Tabler

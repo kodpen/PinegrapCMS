@@ -34,7 +34,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, button = X.button, section = X.section, tile = X.tile;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, button = X.button;
 
     X.icons.area = 'M4 4h3M10 4h4M17 4h3v3M20 10v4M20 17v3h-3M14 20h-4M7 20H4v-3M4 14v-4M4 7V4';
     X.icons.areaRect = 'M4 6h16v12H4z';
@@ -809,7 +809,7 @@
             kinds.push(['picture', t('erasePicture')]);
         }
 
-        body.appendChild(section(t('eraseWith'), this.drawSegment(kinds,
+        var parts = [this.wordRow(t('eraseWith'), kinds,
             kind, function (v) {
                 if (v === 'colour') {
                     self.eraseSet(l.id, { fill: '#ffffff' });
@@ -822,31 +822,32 @@
                 } else {
                     self.eraseSet(l.id, {});
                 }
-            })));
+            })];
 
         if (kind === 'colour') {
             var colour = el('input', { type: 'color', class: 'pgie-color', value: l.fill, 'aria-label': t('eraseColour') });
 
             colour.addEventListener('input', function () { self.eraseSet(l.id, { fill: colour.value }, 'erase-fill'); });
             colour.addEventListener('change', function () { self.history.key = null; });
-            body.appendChild(section(t('eraseColour'), colour));
+            parts.push(el('div', { class: 'pgie-part-head' }, [el('span', { text: t('eraseColour') })]), colour);
         } else if (kind === 'blur') {
-            body.appendChild(this.drawSlider(t('eraseBlurAmount'), 1, 100, Math.round(l.blur), function (v) { return v + ' px'; }, function (v, live) {
+            parts.push(this.slide(t('eraseBlurAmount'), 1, 100, Math.round(l.blur), function (v, live) {
                 self.eraseSet(l.id, { blur: v }, 'erase-blur');
 
                 if (!live) {
                     self.history.key = null;
                 }
-            }));
+            }, { unit: 'px' }));
         } else if (kind === 'picture') {
-            body.appendChild(el('p', { class: 'pgie-note', text: l.backdrop.name || '' }));
+            parts.push(el('p', { class: 'pgie-note', text: l.backdrop.name || '' }));
             if (this.importApi()) {
-                body.appendChild(el('div', { class: 'pgie-arow' }, [button('pgie-btn', t('erasePick'), null, pick, true)]));
+                parts.push(el('div', { class: 'pgie-arow' }, [button('pgie-btn', t('erasePick'), null, pick, true)]));
             }
         } else if (this.areaJpeg()) {
-            body.appendChild(el('p', { class: 'pgie-note', text: t('eraseJpegNote') }));
+            parts.push(el('p', { class: 'pgie-note', text: t('eraseJpegNote') }));
         }
 
+        body.appendChild(X.part(t('eraseWith'), parts));
     };
 
     // An erased or adjusted area is the picture's own (M.pictureArea()): a
@@ -1314,12 +1315,18 @@
     });
 
 
+    // The Area panel, of the panel's parts: the subject's buttons, the
+    // shape as tiles (the chosen one named in the head), the mode and the
+    // wand's settings, the soft edge with Invert and Clear, and what to do
+    // with the area.
     Editor.prototype.areaPanel = function (body) {
         var self = this, d = this.areaDefaults, sel = this.doc.selection, has = this.areaSelected();
-        var kinds = el('div', { class: 'pgie-tiles pgie-akinds', role: 'group', 'aria-label': t('areaShape') });
+        var kinds = [], chosen = '', top = [];
+
+        body.classList.add('pgie-parts');
 
         if (!has) {
-            body.appendChild(el('p', { class: 'pgie-note', text: t('areaIntro') }));
+            top.push(el('p', { class: 'pgie-note', text: t('areaIntro') }));
         }
 
         var subject = button('pgie-btn', t(this.subjectBusy ? 'subjectBusy' : 'subjectSelect'), null, function () { self.areaSubject(); }, true);
@@ -1329,8 +1336,9 @@
         var removeBg = button('pgie-btn', t('removeBg'), null, function () { self.areaRemoveBackground(); }, true);
 
         removeBg.disabled = !!this.subjectBusy;
-        body.appendChild(el('div', { class: 'pgie-arow' }, [subject, removeBg]));
-        body.appendChild(el('p', { class: 'pgie-note' + (this.subjectNote ? ' pgie-warn' : ''), text: t(this.subjectNote || 'subjectNote') }));
+        top.push(el('div', { class: 'pgie-arow' }, [subject, removeBg]));
+        top.push(el('p', { class: 'pgie-note' + (this.subjectNote ? ' pgie-warn' : ''), text: t(this.subjectNote || 'subjectNote') }));
+        body.appendChild(X.part(null, top));
 
         var subjectOp = this.subjectOp();
 
@@ -1339,51 +1347,59 @@
         }
 
         KINDS.forEach(function (kind) {
-            var b = tile(kind[1], t(kind[1]), function () {
+            var on = (d.kind === kind[0]);
+
+            if (on) {
+                chosen = t(kind[1]);
+            }
+
+            kinds.push(self.iconTile(kind[1], t(kind[1]), on, function () {
                 d.kind = kind[0];
                 self.areaPoly = null;
                 self.render();
-            });
-
-            b.classList.toggle('on', d.kind === kind[0]);
-            b.setAttribute('aria-pressed', (d.kind === kind[0]) ? 'true' : 'false');
-            kinds.appendChild(b);
+            }));
         });
 
-        body.appendChild(section(t('areaShape'), kinds));
-        body.appendChild(section(t('areaMode'), this.drawSegment([['new', t('areaNew')], ['add', t('areaAdd')], ['sub', t('areaSub')]],
-            d.mode, function (v) { d.mode = v; self.render(); })));
+        body.appendChild(X.part(t('areaShape'), [X.ratioTiles(t('areaShape'), kinds, true)], chosen));
+
+        var mode = [this.wordRow(t('areaMode'), [['new', t('areaNew')], ['add', t('areaAdd')], ['sub', t('areaSub')]],
+            d.mode, function (v) { d.mode = v; self.render(); })];
 
         if (d.kind === 'wand') {
-            body.appendChild(this.drawSlider(t('areaTolerance'), 0, 100, d.tolerance, String, function (v) { d.tolerance = v; }));
-            body.appendChild(check(t('areaContiguous'), d.contiguous, function (on) { d.contiguous = on; }));
+            mode.push(this.slide(t('areaTolerance'), 0, 100, d.tolerance, function (v) { d.tolerance = v; }, { zero: 20 }));
+            mode.push(check(t('areaContiguous'), d.contiguous, function (on) { d.contiguous = on; }));
 
             if (!this.areaPixels()) {
-                body.appendChild(el('p', { class: 'pgie-note pgie-warn', text: t('areaWandNote') }));
+                mode.push(el('p', { class: 'pgie-note pgie-warn', text: t('areaWandNote') }));
             }
         } else if (d.kind === 'polygon') {
-            body.appendChild(el('p', { class: 'pgie-note', text: t('areaPolygonNote') }));
+            mode.push(el('p', { class: 'pgie-note', text: t('areaPolygonNote') }));
         }
 
+        body.appendChild(X.part(t('areaMode'), mode));
+
+        var edge = [];
+
         if (sel) {
-            body.appendChild(this.drawSlider(t('areaFeather'), 0, 200, Math.round(sel.feather || 0), function (v) { return v + ' px'; }, function (v, live) {
+            edge.push(this.slide(t('areaFeather'), 0, 200, Math.round(sel.feather || 0), function (v, live) {
                 self.change(function (doc) {
                     if (doc.selection) {
                         doc.selection.feather = v;
                     }
                 }, 'area-feather', live);
-            }));
+            }, { unit: 'px' }));
         }
 
         if (this.areaFull) {
-            body.appendChild(el('p', { class: 'pgie-note pgie-warn', text: t('areaLimit') }));
+            edge.push(el('p', { class: 'pgie-note pgie-warn', text: t('areaLimit') }));
         }
 
         var invert = button('pgie-btn', t('areaInvert'), null, function () { self.areaInvert(); }, true);
         var clear = button('pgie-btn', t('areaClear'), null, function () { self.areaClear(); }, true);
 
         clear.disabled = !sel;
-        body.appendChild(el('div', { class: 'pgie-arow' }, [invert, clear]));
+        edge.push(el('div', { class: 'pgie-arow' }, [invert, clear]));
+        body.appendChild(X.part(null, edge));
 
         var acts = el('div', { class: 'pgie-aacts', role: 'group', 'aria-label': t('areaWith') });
         var act = function (label, fn, off) {
@@ -1399,26 +1415,28 @@
         act(t('areaCut'), function () { self.areaCut(); });
         act(t('areaAdjust'), function () { self.areaAdjust(); });
         act(t('areaRedact'), function () { self.areaRedact(); }, !this.newRedaction);
-        body.appendChild(section(t('areaWith'), acts));
+
+        var withArea = [acts];
 
         if (this.areaCopyFailed) {
-            body.appendChild(el('p', { class: 'pgie-note pgie-warn', text: t('areaCopyNote') }));
+            withArea.push(el('p', { class: 'pgie-note pgie-warn', text: t('areaCopyNote') }));
         }
+
+        body.appendChild(X.part(t('areaWith'), withArea));
     };
 
     // The subject's brushes and soft edge, while the selection holds one.
     Editor.prototype.subjectPanel = function (body, op) {
         var self = this, d = this.areaDefaults, brush = (d.kind === 'keep') || (d.kind === 'remove');
-
-        body.appendChild(section(t('subjectRefine'), this.drawSegment([['keep', t('subjectKeep')], ['remove', t('subjectRemove')]],
-            brush ? d.kind : null, function (v) { d.kind = v; self.areaPoly = null; self.render(); })));
+        var parts = [this.wordRow(t('subjectRefine'), [['keep', t('subjectKeep')], ['remove', t('subjectRemove')]],
+            brush ? d.kind : null, function (v) { d.kind = v; self.areaPoly = null; self.render(); })];
 
         if (brush) {
-            body.appendChild(this.drawSlider(t('subjectBrush'), 4, 120, d.brush, function (v) { return v + ' px'; }, function (v) { d.brush = v; }));
-            body.appendChild(el('p', { class: 'pgie-note', text: t(this.subjectBusy ? 'subjectRefining' : 'subjectBrushNote') }));
+            parts.push(this.slide(t('subjectBrush'), 4, 120, d.brush, function (v) { d.brush = v; }, { unit: 'px', zero: 24 }));
+            parts.push(el('p', { class: 'pgie-note', text: t(this.subjectBusy ? 'subjectRefining' : 'subjectBrushNote') }));
         }
 
-        body.appendChild(this.drawSlider(t('subjectEdge'), 0, M.SUBJECT_EDGE_MAX, Math.round(Number(op.edge) || 0), function (v) { return v + ' px'; }, function (v, live) {
+        parts.push(this.slide(t('subjectEdge'), 0, M.SUBJECT_EDGE_MAX, Math.round(Number(op.edge) || 0), function (v, live) {
             self.change(function (doc) {
                 var i = M.subjectIndex(doc.selection);
 
@@ -1426,7 +1444,8 @@
                     doc.selection.ops[i].edge = v;
                 }
             }, 'subject-edge', live);
-        }));
+        }, { unit: 'px' }));
+        body.appendChild(X.part(t('subjectRefine'), parts));
     };
 
     Editor.panels.area = Editor.prototype.areaPanel;

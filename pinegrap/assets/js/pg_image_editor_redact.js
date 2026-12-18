@@ -23,7 +23,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, button = X.button;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el;
 
     // The solid box's colour, as the server's pg_image_edit_redact_solid().
     var SOLID = '#111317';
@@ -359,57 +359,48 @@
             }, 'redact-' + field, live);
         };
 
-        body.appendChild(X.section(t('redactMethod'), this.drawSegment(M.REDACT_MODES.map(function (m) { return [m, t(MODE_LABELS[m])]; }),
-            shown.mode, function (v) { set('mode', v, false); })));
+        body.appendChild(X.part(t('redactMethod'), [this.wordRow(t('redactMethod'), M.REDACT_MODES.map(function (m) { return [m, t(MODE_LABELS[m])]; }),
+            shown.mode, function (v) { set('mode', v, false); })]));
+
+        var brush = layers ? (layers[0].shape === 'brush') : (d.shape === 'brush'), area = [];
 
         if (!layers) {
-            body.appendChild(X.section(t('redactArea'), this.drawSegment([['box', t('redactBox')], ['brush', t('redactBrush')]],
-                d.shape, function (v) { set('shape', v, false); })));
+            area.push(this.wordRow(t('redactArea'), [['box', t('redactBox')], ['brush', t('redactBrush')]],
+                d.shape, function (v) { set('shape', v, false); }));
         }
-
-        var brush = layers ? (layers[0].shape === 'brush') : (d.shape === 'brush');
 
         if (brush) {
             var size = layers ? Math.round(layers[0].size || 1) : this.redactBrushSize(), top = Math.max(200, size * 2);
 
-            body.appendChild(this.drawSlider(t('redactBrushSize'), 2, top, size, function (v) { return v + ' px'; }, function (v, live) { set('size', v, live); }));
+            area.push(this.slide(t('redactBrushSize'), 2, top, size, function (v, live) { set('size', v, live); }, { unit: 'px' }));
         }
 
         if (shown.mode !== 'solid') {
-            body.appendChild(this.drawSlider(t('redactStrength'), 1, 100, Math.round(shown.strength || 60), String, function (v, live) { set('strength', v, live); }));
+            area.push(this.slide(t('redactStrength'), 1, 100, Math.round(shown.strength || 60), function (v, live) { set('strength', v, live); }, { zero: 60 }));
         }
 
-        body.appendChild(el('p', { class: 'pgie-note pgie-warn', text: t('redactNote') }));
+        if (area.length) {
+            body.appendChild(X.part(layers ? null : t('redactArea'), area));
+        }
+
+        body.appendChild(X.part(null, [el('p', { class: 'pgie-note pgie-warn', text: t('redactNote') })]));
     };
 
+    // The Redact panel, of the panel's parts: the method and its strength,
+    // the area's shape and brush, the warning, the selection's actions.
     Editor.prototype.redactPanel = function (body) {
-        var self = this, picked = this.selected().filter(isRedact);
+        var picked = this.selected().filter(isRedact);
+
+        body.classList.add('pgie-parts');
 
         if (!picked.length) {
-            body.appendChild(el('p', { class: 'pgie-note', text: t('redactIntro') }));
+            body.appendChild(X.part(null, [el('p', { class: 'pgie-note', text: t('redactIntro') })]));
         }
 
         this.redactStyle(body, picked.length ? picked : null);
 
         if (picked.length) {
-            var free = picked.filter(function (l) { return !l.locked; });
-            var arrange = function (how) {
-                self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, how); });
-            };
-            var act = function (name, label, fn, off) {
-                var b = button('pgie-ibtn', label, name, fn);
-
-                b.disabled = !!off;
-
-                return b;
-            };
-
-            body.appendChild(el('div', { class: 'pgie-btnrow' }, [
-                act('duplicate', t('duplicate'), function () { self.addLayers(self.selected(), 10); }),
-                act('forward', t('bringForward'), function () { arrange('up'); }),
-                act('backward', t('sendBackward'), function () { arrange('down'); }),
-                act('trash', t('delete'), function () { self.removeLayers(); }, !free.length)
-            ]));
+            body.appendChild(this.pickedActs(picked));
         }
     };
 

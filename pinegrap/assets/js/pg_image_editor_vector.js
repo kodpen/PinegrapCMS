@@ -18,7 +18,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, icon = X.icon, button = X.button;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, button = X.button;
 
     X.icons.smooth = 'M4 16c4-10 12-10 16 0';
     X.icons.sharp = 'M4 18l8-12 8 12';
@@ -446,65 +446,73 @@
         this.render();
     };
 
+    // The Vector panel, of the panel's parts: a path being drawn has its
+    // foot bar; a picked path its points' buttons as an icon row, its style
+    // and its actions; else Convert and the style of the next path.
     Editor.prototype.vectorPanel = function (body) {
         var self = this, picked = this.selected(), path = ((picked.length === 1) && (picked[0].type === 'path')) ? picked[0] : null;
         var shapes = picked.filter(function (l) { return !l.locked && (SHAPES.indexOf(l.type) >= 0); });
 
+        body.classList.add('pgie-parts');
+
         if (this.vdraft) {
-            body.appendChild(el('p', { class: 'pgie-note', text: t('vectorNote') }));
-            body.appendChild(el('div', { class: 'pgie-actions' }, [
-                button('pgie-btn', t('cancel'), null, function () { self.cancelPath(); }, true),
-                button('pgie-btn pgie-primary', t('finishPath'), null, function () { self.finishPath(false); }, true)
-            ]));
+            var bar = X.footBar({ cancel: function () { self.cancelPath(); }, apply: function () { self.finishPath(false); } });
+
+            bar.lastChild.textContent = t('finishPath');
+            body.appendChild(X.part(null, [el('p', { class: 'pgie-note', text: t('vectorNote') })]));
+            body.appendChild(bar);
             return;
         }
 
         if (path) {
-            var editing = (this.nodeEdit === path.id), seg = el('div', { class: 'pgie-seg' });
+            var editing = (this.nodeEdit === path.id);
             var toggle = button('pgie-btn pgie-wide' + (editing ? ' on' : ''), editing ? t('stopEditing') : t('editPoints'), 'vector', function () {
                 self.editPoints(editing ? null : path.id);
             }, true);
+            var knots = X.iconRow(t('editPoints'), [
+                { icon: 'smooth', label: t('knotSmooth'), onClick: function () { self.shapeKnots(path, true); } },
+                { icon: 'sharp', label: t('knotSharp'), onClick: function () { self.shapeKnots(path, false); } },
+                { label: t('pathClosed'), on: !!path.closed, onClick: function () {
+                    if (path.closed || (path.knots.length > 2)) {
+                        self.change(function (doc) {
+                            var o = find(doc, path.id), list = M.pathKnots(o);
 
-            toggle.setAttribute('aria-pressed', editing ? 'true' : 'false');
-            body.appendChild(toggle);
+                            o.closed = !o.closed;
 
-            [['smooth', t('knotSmooth'), function () { self.shapeKnots(path, true); }], ['sharp', t('knotSharp'), function () { self.shapeKnots(path, false); }]].forEach(function (b) {
-                seg.appendChild(el('button', { type: 'button', onclick: b[2] }, [icon(b[0]), el('span', { text: b[1] })]));
+                            var fit = M.refitPath(o, list);
+
+                            Object.keys(fit).forEach(function (key) { o[key] = fit[key]; });
+                        });
+                    }
+                } }
+            ]);
+
+            // The buttons show their words beside the icons.
+            knots.classList.add('pgie-words');
+            Array.prototype.forEach.call(knots.children, function (b) {
+                b.appendChild(el('span', { text: b.title }));
+                b.removeAttribute('aria-label');
             });
-            seg.appendChild(el('button', { type: 'button', class: path.closed ? 'on' : '', 'aria-pressed': path.closed ? 'true' : 'false', text: t('pathClosed'), onclick: function () {
-                if (path.closed || (path.knots.length > 2)) {
-                    self.change(function (doc) {
-                        var o = find(doc, path.id), knots = M.pathKnots(o);
-
-                        o.closed = !o.closed;
-
-                        var fit = M.refitPath(o, knots);
-
-                        Object.keys(fit).forEach(function (key) { o[key] = fit[key]; });
-                    });
-                }
-            } }));
-            body.appendChild(seg);
-
-            if (editing) {
-                body.appendChild(el('p', { class: 'pgie-note', text: t('nodesNote') }));
-            }
+            toggle.setAttribute('aria-pressed', editing ? 'true' : 'false');
+            body.appendChild(X.part(null, [toggle, knots].concat(editing ? [el('p', { class: 'pgie-note', text: t('nodesNote') })] : [])));
 
             this.drawStyle(body, [path], 'path');
-            body.appendChild(el('div', { class: 'pgie-btnrow' }, [
-                button('pgie-ibtn', t('duplicate'), 'duplicate', function () { self.addLayers(self.selected(), 10); }),
-                button('pgie-ibtn', t('bringForward'), 'forward', function () { self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, 'up'); }); }),
-                button('pgie-ibtn', t('sendBackward'), 'backward', function () { self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, 'down'); }); }),
-                button('pgie-ibtn', t('delete'), 'trash', function () { self.editPoints(null); self.removeLayers(); })
-            ]));
+            body.appendChild(X.part(null, [X.iconRow(t('arrange'), [
+                { icon: 'duplicate', label: t('duplicate'), onClick: function () { self.addLayers(self.selected(), 10); } },
+                { icon: 'forward', label: t('bringForward'), onClick: function () { self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, 'up'); }); } },
+                { icon: 'backward', label: t('sendBackward'), onClick: function () { self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, 'down'); }); } },
+                { icon: 'trash', label: t('delete'), onClick: function () { self.editPoints(null); self.removeLayers(); } }
+            ])]));
             return;
         }
 
+        var intro = [el('p', { class: 'pgie-note', text: t('vectorNote') })];
+
         if (shapes.length) {
-            body.appendChild(button('pgie-btn pgie-wide', t('convertToPath'), 'vector', function () { self.convertToPaths(); }, true));
+            intro.unshift(button('pgie-btn pgie-wide', t('convertToPath'), 'vector', function () { self.convertToPaths(); }, true));
         }
 
-        body.appendChild(el('p', { class: 'pgie-note', text: t('vectorNote') }));
+        body.appendChild(X.part(null, intro));
         this.drawStyle(body, null, 'path');
     };
 
@@ -660,7 +668,8 @@
     };
 
     Editor.prototype.scissorsPanel = function (body) {
-        body.appendChild(el('p', { class: 'pgie-note', text: t('scissorsNote') }));
+        body.classList.add('pgie-parts');
+        body.appendChild(X.part(null, [el('p', { class: 'pgie-note', text: t('scissorsNote') })]));
     };
 
     Editor.inits.push(function () {

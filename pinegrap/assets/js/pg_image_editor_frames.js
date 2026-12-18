@@ -25,7 +25,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, el = X.el, section = X.section;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, el = X.el;
     var t = function (key) { return X.t(key); };
 
     // Each stage drawing of a filled frame takes a clip path id of its own.
@@ -429,7 +429,7 @@
                 rows.push(choose('frameChoose'));
             }
 
-            body.appendChild(section(t('framePicture'), el('div', { class: 'pgie-elbox' }, rows)));
+            body.appendChild(X.part(t('framePicture'), rows));
 
             return;
         }
@@ -451,17 +451,10 @@
         }
 
         rows.push(el('button', { type: 'button', class: 'pgie-btn', onclick: function () { self.frameRemove(l.id); } }, [el('span', { text: t('frameRemove') })]));
-        body.appendChild(section(t('framePicture'), el('div', { class: 'pgie-elbox' }, rows)));
-
-        var zoom = (l.zoom || 1), value = el('span', { class: 'pgie-val', text: Math.round(zoom * 100) + '%' });
-        var slider = el('input', { type: 'range', class: 'pgie-range', min: String(M.FRAME_ZOOM[0]), max: String(M.FRAME_ZOOM[1]), step: '0.05', value: String(zoom), 'aria-label': t('frameZoom') });
-
-        slider.addEventListener('input', function () {
-            value.textContent = Math.round(Number(slider.value) * 100) + '%';
-            self.frameZoomTo(l.id, Number(slider.value), true);
-        });
-        slider.addEventListener('change', function () { self.history.key = null; });
-        body.appendChild(section(t('frameZoom'), slider, value));
+        body.appendChild(X.part(t('framePicture'), rows.concat([X.slideRow({ label: t('frameZoom'), min: Math.round(M.FRAME_ZOOM[0] * 100), max: Math.round(M.FRAME_ZOOM[1] * 100),
+            step: 5, value: Math.round((l.zoom || 1) * 100), unit: '%', zero: 100,
+            input: function (v) { self.frameZoomTo(l.id, v / 100, true); },
+            change: function () { self.history.key = null; } })])));
     };
 
     // The frame shapes as tiles, drawn in the panel's ink.
@@ -493,21 +486,11 @@
         });
     };
 
-    var elementsSection = Editor.prototype.elementsSection;
+    // "Frames" after the element sets.
+    var elementSets = Editor.prototype.elementSets;
 
-    Editor.prototype.elementsSection = function (body) {
-        var self = this, on = (this.elementSet === 'frames'), chips;
-
-        elementsSection.call(this, body);
-        chips = body.querySelectorAll('.pgie-elbox .pgie-gf-cats');
-        chips = chips[chips.length - 1];
-
-        if (chips) {
-            chips.appendChild(el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', text: t('elementSet_frames'), onclick: function () {
-                self.elementSet = 'frames';
-                self.renderPanel();
-            } }));
-        }
+    Editor.prototype.elementSets = function () {
+        return elementSets.call(this).concat(['frames']);
     };
 
     // The Sticker tool shows a selected frame's controls after Elements.
@@ -520,8 +503,8 @@
 
         if ((picked.length === 1) && isFrame(picked[0])) {
             this.framePanel(own, picked[0]);
-            at = body.querySelector('.pgie-elbox');
-            at = at ? at.closest('.pgie-sec') : null;
+            at = body.querySelector('.pgie-els');
+            at = at ? at.closest('.pgie-part') : null;
 
             while (own.lastChild) {
                 body.insertBefore(own.lastChild, at ? at.nextSibling : body.firstChild);

@@ -16,7 +16,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, section = X.section, button = X.button, config = X.config, swatches = X.swatches;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, config = X.config, swatches = X.swatches;
 
     // System fonts only: the stage and the saved overlay draw the same
     // letters without waiting for a web font.
@@ -215,10 +215,10 @@
             }, live ? 'sticker-' + field : null, !!live);
         };
 
-        body.appendChild(swatches(t('stickerColor'), first.color, function (c, live) { set('color', c, live); }));
+        body.appendChild(this.asPart(swatches(t('stickerColor'), first.color, function (c, live) { set('color', c, live); })));
 
         if (picked.some(function (l) { return l.kind !== 'star' && l.kind !== 'heart'; })) {
-            body.appendChild(swatches(t('stickerInk'), first.ink, function (c, live) { set('ink', c, live); }));
+            body.appendChild(this.asPart(swatches(t('stickerInk'), first.ink, function (c, live) { set('ink', c, live); })));
         }
 
         if ((picked.length === 1) && shape.lb) {
@@ -237,7 +237,7 @@
                     self.stage.focus({ preventScroll: true });
                 }
             });
-            body.appendChild(section(t('stickerLabel'), input));
+            body.appendChild(X.part(t('stickerLabel'), [input]));
         }
     };
 
@@ -252,7 +252,8 @@
             grid.appendChild(b);
         });
 
-        body.appendChild(grid);
+        body.classList.add('pgie-parts');
+        body.appendChild(X.part(null, [grid]));
 
         if (stickers) {
             this.stickerPanel(body, picked);
@@ -261,12 +262,17 @@
         if (picked.length) {
             var free = picked.filter(function (l) { return !l.locked; });
 
-            body.appendChild(section(t('stickerDetails'), el('div', { class: 'pgie-btnrow pgie-stkacts' }, [
-                button('pgie-tile', t('duplicate'), 'duplicate', function () { self.addLayers(self.selected(), 10); }, true),
-                button('pgie-tile', t('bringForward'), 'forward', function () { self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, 'up'); }); }, true),
-                button('pgie-tile', t('sendBackward'), 'backward', function () { self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, 'down'); }); }, true),
-                free.length ? button('pgie-tile', t('delete'), 'trash', function () { self.removeLayers(); }, true) : null
-            ])));
+            var acts = [
+                { icon: 'duplicate', label: t('duplicate'), onClick: function () { self.addLayers(self.selected(), 10); } },
+                { icon: 'forward', label: t('bringForward'), onClick: function () { self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, 'up'); }); } },
+                { icon: 'backward', label: t('sendBackward'), onClick: function () { self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, 'down'); }); } }
+            ];
+
+            if (free.length) {
+                acts.push({ icon: 'trash', label: t('delete'), onClick: function () { self.removeLayers(); } });
+            }
+
+            body.appendChild(X.part(t('stickerDetails'), [X.iconRow(t('stickerDetails'), acts)]));
         }
 
         if (config().api && this.saveMode !== 'callback') {
@@ -284,7 +290,7 @@
         } }, [X.icon(st.open ? 'minus' : 'plus'), el('span', { text: t('stickerFiles') })]);
 
         if (!st.open) {
-            body.appendChild(toggle);
+            body.appendChild(X.part(null, [toggle]));
             return;
         }
 
@@ -311,7 +317,7 @@
             ]));
         });
 
-        body.appendChild(el('div', { class: 'pgie-stkfilebox' }, [toggle, find, grid]));
+        body.appendChild(X.part(null, [toggle, find, grid]));
     };
 
     Editor.prototype.loadStickerFiles = function (search) {
@@ -488,13 +494,21 @@
         }, key || null, !!key);
     };
 
+    // The Frame panel, of the panel's parts: the frames as tiles (the chosen
+    // one named in the head, Reset beside it), then the frame's colour and
+    // width, and an artboard's background.
     Editor.prototype.framePanel = function (body) {
-        var self = this, fr = this.doc.frame, kind = fr ? fr.kind : 'none', tiles = el('div', { class: 'pgie-frames' });
+        var self = this, fr = this.doc.frame, kind = fr ? fr.kind : 'none', tiles = [], chosen = '';
 
         M.FRAMES.forEach(function (name) {
             var on = (kind === name), label = t('frame' + name.charAt(0).toUpperCase() + name.slice(1));
             var pic = svg('svg', { viewBox: '0 0 56 40', 'aria-hidden': 'true', focusable: 'false' });
             var shape = M.frameShape({ kind: name, width: 4 }, { x: 4, y: 4, w: 48, h: 32 });
+            var tile = X.ratioTile({ w: 0, h: 0 }, label, on, function () {
+                // On a picture the polaroid lies outside it, as a print's.
+                self.setFrame({ kind: name, color: (name === 'polaroid') ? '#ffffff' : (fr ? fr.color : '#ffffff'),
+                    outside: (name === 'polaroid') ? !!self.doc.source : (fr ? !!fr.outside : false) });
+            }, { title: label });
 
             pic.appendChild(svg('rect', { x: 4, y: 4, width: 48, height: 32, rx: 2, class: 'pgie-frpic' }));
 
@@ -504,52 +518,45 @@
                 pic.appendChild(svg('rect', { x: 4.5, y: 4.5, width: 47, height: 31, rx: 2, class: 'pgie-frnone' }));
             }
 
-            tiles.appendChild(el('button', {
-                type: 'button',
-                class: 'pgie-tile' + (on ? ' on' : ''),
-                'aria-pressed': on ? 'true' : 'false',
-                onclick: function () {
-                    // On a picture the polaroid lies outside it, as a print's.
-                    self.setFrame({ kind: name, color: (name === 'polaroid') ? '#ffffff' : (fr ? fr.color : '#ffffff'),
-                        outside: (name === 'polaroid') ? !!self.doc.source : (fr ? !!fr.outside : false) });
-                }
-            }, [pic, el('span', { text: label })]));
+            if (on) {
+                chosen = label;
+            }
+
+            tile.firstChild.textContent = '';
+            tile.firstChild.appendChild(pic);
+            tiles.push(tile);
         });
 
-        body.appendChild(tiles);
+        var reset = fr ? el('button', { type: 'button', class: 'pgie-link', text: t('reset'), onclick: function () { self.setFrame({ kind: 'none' }); } }) : null;
+
+        body.classList.add('pgie-parts');
+        body.appendChild(X.part(t('tool_frame'), [X.ratioTiles(t('tool_frame'), tiles, true)], reset || chosen));
 
         if (fr) {
-            var value = el('span', { class: 'pgie-val', text: String(fr.width) });
-            var slider = el('input', { type: 'range', class: 'pgie-range', min: '1', max: '10', step: '1', value: String(fr.width), 'aria-label': t('frameWidth') });
-
-            slider.addEventListener('input', function () {
-                value.textContent = slider.value;
-                self.setFrame({ width: Number(slider.value) }, 'frame-width');
-            });
-            slider.addEventListener('change', function () { self.history.key = null; });
-
-            body.appendChild(swatches(t('frameColor'), fr.color, function (c, live) {
+            body.appendChild(this.asPart(swatches(t('frameColor'), fr.color, function (c, live) {
                 if (live || (c !== fr.color)) {
                     self.setFrame({ color: c }, live ? 'frame-color' : null);
                 } else {
                     self.history.key = null;
                     self.render();
                 }
-            }));
-            body.appendChild(section(t('frameWidth'), slider, value));
+            })));
+            body.appendChild(X.part(null, [X.slideRow({ label: t('frameWidth'), min: 1, max: 10, step: 1, value: fr.width, zero: 4,
+                input: function (v) { self.setFrame({ width: v }, 'frame-width'); },
+                change: function () { self.history.key = null; } })]));
         }
 
         if (this.doc.artboard) {
             var fill = this.doc.artboard.background;
 
-            body.appendChild(swatches(t('frameBackground'), fill, function (c, live) {
+            body.appendChild(this.asPart(swatches(t('frameBackground'), fill, function (c, live) {
                 if (live || (c !== fill)) {
                     self.change(function (doc) { doc.artboard.background = c; }, live ? 'artboard-background' : null, !!live);
                 } else {
                     self.history.key = null;
                     self.render();
                 }
-            }, { transparent: true }));
+            }, { transparent: true })));
         }
     };
 
@@ -574,12 +581,6 @@
 
     Editor.panels.frame = Editor.prototype.framePanel;
     Editor.hints.frame = 'hintFrame';
-    Editor.headers.frame = function () {
-        var self = this;
-
-        return this.doc.frame ? el('button', { type: 'button', class: 'pgie-link', text: t('reset'), onclick: function () { self.setFrame({ kind: 'none' }); } }) : null;
-    };
-
     Editor.views.push(Editor.prototype.renderFrame);
     Editor.saveHooks.push(frameSave);
 }(window.PgImageEditor.parts));

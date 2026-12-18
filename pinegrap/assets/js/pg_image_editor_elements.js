@@ -24,7 +24,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, el = X.el, section = X.section;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, el = X.el;
     var t = function (key) { return X.t(key); };
 
     var COLOR = '#212529';
@@ -90,24 +90,18 @@
         var self = this, ids = picked.map(function (l) { return l.id; }), first = M.elementPaint(picked[0].markup);
         var stroked = picked.every(function (l) { return M.elementPaint(l.markup).width !== null; });
 
-        body.appendChild(X.swatches(t('elementColor'), first.color, function (c, live) {
+        body.appendChild(this.asPart(X.swatches(t('elementColor'), first.color, function (c, live) {
             self.paintElements(ids, c, undefined, live);
 
             if (!live) {
                 self.history.key = null;
             }
-        }));
+        })));
 
         if (stroked) {
-            var value = el('span', { class: 'pgie-val', text: String(first.width) });
-            var slider = el('input', { type: 'range', class: 'pgie-range', min: String(M.ELEMENT_WIDTH[0]), max: String(M.ELEMENT_WIDTH[1]), step: '1', value: String(first.width), 'aria-label': t('elementWidth') });
-
-            slider.addEventListener('input', function () {
-                value.textContent = slider.value;
-                self.paintElements(ids, null, Number(slider.value), true);
-            });
-            slider.addEventListener('change', function () { self.history.key = null; });
-            body.appendChild(section(t('elementWidth'), slider, value));
+            body.appendChild(X.part(null, [X.slideRow({ label: t('elementWidth'), min: M.ELEMENT_WIDTH[0], max: M.ELEMENT_WIDTH[1], step: 1, value: first.width,
+                input: function (v) { self.paintElements(ids, null, v, true); },
+                change: function () { self.history.key = null; } })]));
         }
     };
 
@@ -142,21 +136,22 @@
         });
     };
 
-    // "Elements": a chip per set and the chosen set's shapes.
+    // The element sets in the panel's order (frames.js adds its own).
+    Editor.prototype.elementSets = function () {
+        return M.ELEMENT_SETS.slice();
+    };
+
+    // "Elements": the set's choice and the chosen set's shapes.
     Editor.prototype.elementsSection = function (body) {
-        var self = this, chips = el('div', { class: 'pgie-seg pgie-gf-cats', role: 'group', 'aria-label': t('elements') });
+        var self = this;
         var tiles = el('div', { class: 'pgie-els', role: 'group', 'aria-label': t('elementSet_' + this.elementSet) });
-
-        M.ELEMENT_SETS.forEach(function (key) {
-            var on = (key === self.elementSet);
-
-            chips.appendChild(el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', text: t('elementSet_' + key), onclick: function () {
-                self.elementSet = key;
-                self.renderPanel();
-            } }));
+        var sets = this.wordRow(t('elements'), this.elementSets().map(function (key) { return [key, t('elementSet_' + key)]; }), this.elementSet, function (key) {
+            self.elementSet = key;
+            self.renderPanel();
         });
 
-        body.appendChild(section(t('elements'), el('div', { class: 'pgie-elbox' }, [chips, tiles])));
+        body.classList.add('pgie-parts');
+        body.appendChild(X.part(t('elements'), [sets, tiles]));
 
         if (elements) {
             this.elementTiles(tiles);

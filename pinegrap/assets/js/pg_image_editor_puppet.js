@@ -19,7 +19,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, find = X.find, t = X.t, el = X.el, button = X.button, section = X.section;
+    var Editor = X.Editor, M = X.M, find = X.find, t = X.t, el = X.el, button = X.button;
 
     X.icons.puppet = 'M5 17c3-6 5-10 7-10s4 4 7 10M12 7v0M5 17v0M19 17v0M12 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM5 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM19 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z';
 
@@ -111,50 +111,58 @@
 
     // ---- the panel ----
 
+    // The Puppet panel, of the panel's parts: how to pin and the count,
+    // Remove and Clear, and Expand.
     Editor.prototype.puppetPanel = function (body) {
         var self = this, picked = this.selected(), l = this.puppetTarget(), n = (l && l.puppet && Array.isArray(l.puppet.pins)) ? l.puppet.pins.length : 0;
+        var pins = [];
+
+        body.classList.add('pgie-parts');
 
         if (!l) {
             if ((picked.length === 1) && (picked[0].type === 'text') && !picked[0].locked) {
-                body.appendChild(el('p', { class: 'pgie-note', text: t('puppetTextNote') }));
+                var text = [el('p', { class: 'pgie-note', text: t('puppetTextNote') })];
 
                 // Text to outlines lives in its own part; the button shows
                 // where that part is bundled.
                 if (typeof this.convertToOutlines === 'function') {
                     var conv = button('pgie-btn pgie-wide', t('warpToOutlines'), 'vector', function () { self.convertToOutlines(conv); }, true);
 
-                    body.appendChild(conv);
+                    text.push(conv);
                 }
 
+                body.appendChild(X.part(null, text));
                 return;
             }
 
-            body.appendChild(el('p', { class: 'pgie-note', text: t('puppetNote') }));
+            body.appendChild(X.part(null, [el('p', { class: 'pgie-note', text: t('puppetNote') })]));
             return;
         }
 
-        body.appendChild(el('p', { class: 'pgie-note', text: t('puppetHowTo') }));
-        body.appendChild(el('p', { class: 'pgie-note', 'aria-live': 'polite', text: t('puppetCount').replace('{n}', String(n)) }));
+        pins.push(el('p', { class: 'pgie-note', text: t('puppetHowTo') }));
+        pins.push(el('p', { class: 'pgie-note', 'aria-live': 'polite', text: t('puppetCount').replace('{n}', String(n)) }));
 
         if ((this.puppetPin >= 0) && (this.puppetPin < n)) {
-            body.appendChild(button('pgie-btn pgie-wide', t('puppetRemove'), 'puppet', function () { self.removePin(l, self.puppetPin); }, true));
+            pins.push(button('pgie-btn pgie-wide', t('puppetRemove'), 'puppet', function () { self.removePin(l, self.puppetPin); }, true));
         }
 
         if (n) {
-            body.appendChild(button('pgie-btn pgie-wide', t('puppetClear'), 'puppet', function () {
+            pins.push(button('pgie-btn pgie-wide', t('puppetClear'), 'puppet', function () {
                 self.puppetPin = -1;
                 self.setPins(l.id, function () { return []; });
             }, true));
         }
 
+        body.appendChild(X.part(null, pins));
+
         if (M.puppetOn(l)) {
-            body.appendChild(section(t('warpExpand'), el('div', {}, [
+            body.appendChild(X.part(t('warpExpand'), [
                 el('p', { class: 'pgie-note', text: t('puppetExpandNote') }),
                 button('pgie-btn pgie-wide', t('warpExpand'), 'vector', function () {
                     self.puppetPin = -1;
                     self.expandWarp(l);
                 }, true)
-            ])));
+            ]));
         }
     };
 
