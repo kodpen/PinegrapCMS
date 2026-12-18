@@ -278,8 +278,10 @@ function pg_customer_rhythm_from_pairs($pairs, $from)
         return null;
     }
 
+    // Four places: a product bought by the thousand lasts a few thousandths
+    // of a day a unit, which two places would round to 0.01 or to nothing.
     return array(
-        'days_per_unit' => round(pg_customer_rhythm_median($pairs['v']), 2),
+        'days_per_unit' => round(pg_customer_rhythm_median($pairs['v']), 4),
         'pairs' => count($pairs['v']),
         'customers' => count($pairs['c']),
         'from' => $from,
@@ -718,7 +720,7 @@ function pg_customer_rhythm_due_products($lines, $rhythms, $now, $available = nu
     $due = array();
 
     foreach (pg_customer_rhythm_purchases($own) as $product => $customers) {
-        if (!isset($rhythms[$product]) || (is_array($available) && isset($available[$product]) && !$available[$product])) {
+        if (!isset($rhythms[$product]) || ((float) $rhythms[$product]['days_per_unit'] <= 0) || (is_array($available) && isset($available[$product]) && !$available[$product])) {
             continue;
         }
 

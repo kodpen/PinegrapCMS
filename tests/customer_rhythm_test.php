@@ -199,6 +199,27 @@ function test_customer_rhythm_due_after_marketplace_rebuy()
 	pg_assert_same(_cr_test_now() - 40 * _cr_test_day(), $due[0]['last']);
 }
 
+function test_customer_rhythm_many_units_per_purchase()
+{
+	// A product bought by the thousand units every 7 days lasts 0.007 days
+	// a unit: kept, not rounded to 0.01 (10 days) or to 0 (due at once).
+	$lines = array();
+	for ($c = 1; $c <= 5; $c++) {
+		foreach (array(21, 14, 7) as $ago) {
+			$lines[] = _cr_test_line('b' . $c, 40, 1000, $ago);
+		}
+	}
+	$rhythms = pg_customer_rhythm_products($lines, array(), array(), _cr_test_now());
+	pg_assert_same(0.007, $rhythms[40]['days_per_unit']);
+
+	$due = pg_customer_rhythm_due_products(array(_cr_test_line('self', 40, 1000, 5)), $rhythms, _cr_test_now());
+	pg_assert_same(1, count($due));
+	pg_assert_same(_cr_test_now() + 2 * _cr_test_day(), $due[0]['due']);
+
+	// A rhythm that is no time at all names no product.
+	pg_assert_same(array(), pg_customer_rhythm_due_products(array(_cr_test_line('self', 40, 1, 5)), array(40 => array('days_per_unit' => 0.0)), _cr_test_now()));
+}
+
 function test_customer_rhythm_due_products_rules()
 {
 	$rhythms = array(40 => array('days_per_unit' => 10.0), 41 => array('days_per_unit' => 5.0));
