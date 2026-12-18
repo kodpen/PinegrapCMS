@@ -275,6 +275,30 @@ function pg_lead_became_booking($user_id, $booking_id)
 }
 
 /**
+ * The visitor's return to an order another request completed (the payment
+ * service's message): the browser here is tied to the order's contact, and
+ * the contact becomes a customer when the message found no visit tied to it
+ * yet ('already' when it wrote the row).
+ *
+ * @param int $order_id
+ * @return string pg_lead_became()'s verdict, 'no_contact' without one
+ */
+function pg_lead_order_return($order_id)
+{
+    $contact_id = (int) db_value("SELECT contact_id FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if ($contact_id <= 0) {
+        return 'no_contact';
+    }
+
+    if (function_exists('pg_lead_tie')) {
+        pg_lead_tie('order', $contact_id, (int) $order_id);
+    }
+
+    return pg_lead_became('order', $contact_id, (int) $order_id);
+}
+
+/**
  * A sales invoice paid in full: the contact of its account becomes a
  * customer (pg_lead_became()).
  *

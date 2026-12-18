@@ -650,6 +650,14 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
         return array('status' => 'nothing');
     }
 
+    // The order's contact becomes a customer (first and last touch of the
+    // visitor journey), from the visits tied to it before: PayTR completes
+    // every order here, and a card service's message may beat the visitor's
+    // return, which then finds the order complete.
+    if (((int) $order['contact_id'] > 0) && function_exists('pg_lead_became')) {
+        pg_lead_became('order', (int) $order['contact_id'], $order_id);
+    }
+
     // A store that invoices paid orders on their own gets this one's invoice,
     // after the answer is sent.
     pg_erp_auto_invoice($order_id, 'order_paid', true);

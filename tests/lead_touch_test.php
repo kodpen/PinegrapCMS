@@ -284,6 +284,10 @@ function test_lead_touch_an_order_the_payment_service_completed_makes_a_customer
 	$branch = substr($source, strpos($source, 'if ($order_number === null) {'));
 	$branch = substr($branch, 0, strpos($branch, 'exit();'));
 
-	pg_assert_contains("pg_lead_tie('order'", $branch, 'the visitor\'s return after the callback completed the order still ties the browser');
-	pg_assert_contains("pg_lead_became('order'", $branch, 'and marks the customer when the callback found no tied visit');
+	pg_assert_contains('pg_lead_order_return($completed_order_id)', $branch, 'the visitor\'s return after the callback completed the order still ties the browser and marks the customer');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/lead_touch.php');
+	$body = substr($source, strpos($source, 'function pg_lead_order_return('));
+	$body = substr($body, 0, strpos($body, "\n}\n"));
+	pg_assert_true(strpos($body, "pg_lead_tie('order'") !== false && strpos($body, "pg_lead_tie('order'") < strpos($body, "pg_lead_became('order'"), 'the browser is tied first, so its visits are the touches');
 }

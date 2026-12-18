@@ -12,9 +12,7 @@ module: lead_touch
 - The journey card shows no row for kinds 3 and 4 (`pg_lead_journey_row_kind()` gives null): the form or order is its row.
 
 ## Where is it called?
-- `custom_form.php` and `submit_order.php` right after `pg_lead_tie()`, so the visits tied back are the touches.
-- A booking: `pg_booking_confirm()` with source `site` or `link`, through `pg_lead_became_booking()` (the account's `user_contact`; a guest booking has no contact). Panel and API bookings make no lead.
-- A paid invoice: `erp_invoice_refresh_paid()` (`includes/erp/settlement.php`), where `erp.invoice.paid` is announced, through `pg_lead_became_invoice()` (sales invoices only, the account's `erp_accounts.contact_id`).
+- At the four save paths, form, order, booking and paid invoice: `lead-touch-save-paths.md`.
 
 ## What does the Lead sources report show?
 - `lead_sources.php`, Visitors menu after "Create Visitor Report" while `pg_lead_ready()`; gate `validate_visitors_access()`. Help row `visitors#lead-sources`.
