@@ -396,3 +396,16 @@ function test_check_in_undo_resets_the_pill()
 	pg_assert_contains("pill.className = 'pg-pill pg-tone-gray';", $script, 'the pill turns gray');
 	pg_assert_contains('pill.textContent = texts.undone;', $script, 'and says it was undone');
 }
+
+// A series ticket scanned at another event was named by its date 0: the
+// first date, long past by the series' later dates, or one removed from the
+// calendar. It is named by the first and last date of its series.
+function test_check_in_series_ticket_named_by_its_series()
+{
+	$series = array('dates' => array(1, 2, 3, 5));
+
+	pg_assert_same(array(1, 5), pg_check_in_ticket_for_dates(array('recurrence_number' => 0), $series), 'a series ticket: its first and last date');
+	pg_assert_same(array(2), pg_check_in_ticket_for_dates(array('recurrence_number' => 0), array('dates' => array(2))), 'a series of one date left');
+	pg_assert_same(array(4), pg_check_in_ticket_for_dates(array('recurrence_number' => 4), null), 'any other ticket: its own date');
+	pg_assert_same(array(0), pg_check_in_ticket_for_dates(array(), null), 'a single event');
+}
