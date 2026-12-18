@@ -59,7 +59,7 @@ if ($_POST) {
     // Deliberately output_error + "go back" rather than a liveform redirect:
     // this form is long, and a redirect would throw away everything typed. The
     // browser's back button keeps it. Same choice the previous screen made.
-    if (trim($_POST['name']) === '') {
+    if (trim((string) ($_POST['name'] ?? '')) === '') {
         output_error(
             lang(array('string' => '{var:1} is required', 'vars' => array(lang('Product ID / SKU')))) .
             '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
