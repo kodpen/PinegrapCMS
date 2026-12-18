@@ -288,6 +288,11 @@
         function drawAbout() {
             aboutBox.textContent = "";
             aboutBox.hidden = !aboutOn;
+            // A list's line goes after the words in brackets: the field
+            // leaves it room under the message ceiling.
+            if (field) {
+                field.maxLength = Math.max(1, (data.max || 4000) - ((aboutOn && about.view && viewLine) ? viewLine.length + 3 : 0));
+            }
 
             if (!aboutOn) {
                 return;
@@ -296,7 +301,10 @@
             var tag = el("span", "pg-assistant-about-tag");
             tag.appendChild(icon(about.icon || "bi-tag"));
             tag.appendChild(document.createTextNode(words.about));
+            // Wrapped whole (backend_assistant_context.src.css): what leaves
+            // the screen is read before it goes.
             var name = el("span", "pg-assistant-about-name", about.view ? viewLine : about.label);
+            name.title = name.textContent;
             var off = el("button", "pg-icon-button pg-icon-button-sm no-popover");
             off.type = "button";
             off.setAttribute("aria-label", words.remove);

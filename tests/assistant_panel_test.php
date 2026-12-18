@@ -499,3 +499,16 @@ function test_assistant_panel_phone_keeps_the_focus()
 	pg_assert_contains('node.setAttribute("data-pg-assistant-inert", "");', $panel, 'marked as the column\'s own');
 	pg_assert_contains('shield();', $panel, 'kept up on open, shut and a width change');
 }
+
+function test_assistant_panel_about_line_shown_whole()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend_assistant_context.src.css');
+
+	// What leaves the screen is read before it goes: the list's line wraps
+	// in the about line instead of ending in an ellipsis, and the field
+	// leaves room for it under the message ceiling.
+	pg_assert_contains('name.title = name.textContent;', $talk, 'the whole line on hover');
+	pg_assert_true((bool) preg_match('/\.pg-assistant-about-name\s*\{[^}]*white-space:\s*normal;/', $css), 'the line wraps');
+	pg_assert_contains('field.maxLength = Math.max(1, (data.max || 4000) - ((aboutOn && about.view && viewLine) ? viewLine.length + 3 : 0));', $talk, 'room for the list\'s line');
+}
