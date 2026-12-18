@@ -34,6 +34,8 @@
 - block-windows.md: Plan (owner 2026-12-18): the table, calculation, checklist, code block and document windows take the document head, the table window the Excel editor's bar and grid with Undo; steps BW1-BW6
 - canvas-drop-layers-screens.md: Plan canvas-drop-layers in words: the Artifact Canvas's drop sign, when it shows, where a dropped layer lands, how an address is taken (CD2) and the words of each refusal
 - canvas-drop-layers.md: Plan (owner 2026-12-18): the Artifact Canvas takes a dropped or pasted picture, video or sound as a layer anywhere in its window, a site item by its address within the person's rights; steps CD1-CD3
+- canvas-panel-redraw-screens.md: Plan canvas-panel-redraw, the parts in words: tab line, mode bar, part head, tile, icon row, slider row, number field, ruler, foot bar; how a panel that was not drawn is turned
+- canvas-panel-redraw.md: Plan (owner 2026-12-18): the Artifact Canvas's side panel redrawn with its own parts (tab line, mode bar, tiles, own slider, number field, ruler, foot bar); steps CP1-CP6
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB4: the census, the checks, the bundle, the "Connect to Claude" button, the first submission (refused); the rest moved to the plan claude-site-skills
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory, in its own repository: first submitted as skills only with the site's server as a connector, a fuller version later
 - claude-site-skills-steps-2.md: Plan claude-site-skills, steps KS5 to KS9: the connector form with a URL pattern, the bundle leaves the directory, the plugin's repository and the pinegrap.com pages after it, the close-out

@@ -64,6 +64,7 @@
 - decisions-made-panel-20.md: Decisions list, panel part 20 (2026-11-28 on): the main menu's open row told by a filled tile (drawing B); where the Workspace row's count leads; counts on Orders, Forms and Products
 - decisions-made-panel-21.md: Decisions list, panel part 21 (2026-12-12): every drawer floats off the screen's edge as Bootstrap 6 builds one; the gap, the corner and what stays out are the architect's settlement
 - decisions-made-panel-22.md: Decisions list, panel part 22 (2026-12-18): the Artifact Canvas takes a dropped or pasted picture, video or sound as a layer, within the person's rights; no outside address fetched (architect)
+- decisions-made-panel-23.md: Decisions list, panel part 23 (2026-12-18): the Artifact Canvas's side panel is redrawn as the drawing shows; the drop sign of the same drawing
 - decisions-made-panel-3.md: Decisions list, panel part 3: Bootstrap 6 choices of 2026-10-25 (multiselect kept, liked screens, Stepper, Avatar, password meter, old browser notice); the Site Settings dialog's drawer (2026-11-11)
 - decisions-made-panel-4.md: Decisions list, panel part 4: the bell (owner 2026-11-11): a right drawer, rows as the dashboard's Next up rows, module chips, unread only, asked of me, search, in-place actions, read when opened
 - decisions-made-panel-5.md: Decisions list, panel part 5 (2026-11-11 on): the dashboard's notes card as a My Notes shortcut, last online times, the world map without city names (#8672); the report screens' renewal (#8673)
@@ -239,6 +240,7 @@
 - decisions-made-product-248.md: Decisions made, product part 248 (2026-12-17): Claude's connector form refused the any-domain URL pattern; the form is left, Anthropic is asked, sites connect as custom connectors
 - decisions-made-product-249.md: Decisions made, product part 249 (2026-12-18): a page experiment's view and page goal count when the page is shown, not on a browser's prefetch request (#16197)
 - decisions-made-product-25.md: Decisions list, product part 25 (2026-11-03 evening on): bookings on the Workspace calendar, reward points of a cancelled order, hand rows of a group filled by rules; the key reset warning
+- decisions-made-product-250.md: Decisions made, product part 250 (2026-12-18): the accounting sync books a gift card product's sale and the part gift cards paid on a fourth account, Gift cards (#16200)
 - decisions-made-product-26.md: Decisions list, product part 26 (2026-11-04 on): the starter dumps stay deletable in the Backup Manager, with a confirmation that names the consequence
 - decisions-made-product-27.md: Decisions list, product part 27 (2026-11-04 midday on): image editor rail groups, Import, SVG layer, context menu; group-join triggers; no Delete for a store credit card on the gift card screen
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer

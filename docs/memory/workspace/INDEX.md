@@ -967,6 +967,7 @@
 - workspace-memory-form-drawer.md: The Memory tab's New entry / Edit form as a form drawer beside the list (MF1): head, fields, foot, refusals, the ask before closing, the saved row lit, /memory, mount()'s start [decision: here]
 - workspace-memory-tab.md: The Memory tab (GM3a, MS3): the general and the channel's part as rows under folding project headings, the search box, a row's columns, Move, the form drawer, ws_memory_list's answer [decision: decisions-made-workspace-39.md]
 - workspace-mention-picker.md: The @ and # lists of Workspace writing boxes (drawPicker()): which boxes use them, where a list opens (pickerPlace() at the caret, fitPicker() over the composer)
+- workspace-menu-branch.md: Workspace list: followed discussions as a branch under their channel, its fold "Hide discussions" / "Show discussions", "{n} more discussions", Unread, keys, touch; no "My discussions"
 - workspace-menu-list.md: The Workspace list in the main menu (#2545, #6281, redrawn #11079-#11141): workspace_side.js draws ws_side_payload(): order, All / Unread, tools dock, who sees what, data, hooks; no Notifications row [decision: decisions-made-workspace-48.md, decisions-made-workspace-5.md, decisions-made-workspace-6.md]
 - workspace-menu-row-touch.md: On a touch screen (hover: none) a channel or Direct messages row of the Workspace list always shows its "⋯", 28 px, beside its marks; the pin is hidden (#16042)
 - workspace-menu-rows.md: The Workspace list's rows (#11079, board L3): 30 px rows, the notices count in the accent, unread quiet, the sums on folds, muted dot, draft pencil, pin and "⋯" on pointing, "⋯" always on touch [decision: decisions-made-workspace-48.md]
@@ -1162,6 +1163,7 @@
 - workspace-voice-transcripts.md: Voice message transcripts (V3a #2674): ws_voice, the settings card with the site's own OpenAI-compatible key, ws_channels.voice_access, the 5-minute cap
 - workspace-voice-unheard.md: Why nobody heard a voice message (VA1): the recorder's hint while transcripts are off or the channel keeps its recordings, ws_voice_unheard_reason() in the assistants' briefings, Claude's instruction
 - workspace-webhook-channel-groups.md: A webhook subscription narrowed to one group of Workspace channels (api_webhooks.channel_group_id, schema 10.76): what it hears, the checks, what removing the group does
+- workspace-windows-unsaved-close.md: The Workspace windows that make something (block windows, "Add a table", "Write a note") ask before a close drops a change (#16192): how each knows it changed, what never asks, the shared sentence
 - workspace-writing-box-look.md: Which look recipe each button of the writing box's tips and windows, highlights, saved replies, voice player and translation line takes
 - workspace-writing-rules.md: How every AI is told to write a Workspace message (bold, code, lists, tables, no headings): one English text in code for the agent instructions, the guide, the assistants, the message routes [decision: decisions-made-product-92.md]
 - ws-api-day-hunt.md: Bug hunt of the Workspace API's plan items, search and owner's day (includes/workspace/api_day.php, #13599): three faults fixed, what read clean

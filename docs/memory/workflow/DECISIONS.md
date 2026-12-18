@@ -64,6 +64,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-panel-21.md: What stays as it is?
 - decisions-made-panel-22.md: Does the Artifact Canvas take a dropped or pasted item as a layer? (owner, 2026-12-18, agent channel message 3414)
 - decisions-made-panel-22.md: What did the architect settle? (2026-12-18, the owner's to change)
+- decisions-made-panel-23.md: Is the Artifact Canvas's side panel redrawn? (owner, 2026-12-18, agent channel message 3417)
+- decisions-made-panel-23.md: What did the architect settle? (2026-12-18, the owner's to change)
 - decisions-made-panel-3.md: Why is jquery-multiselect-checkbox no Bootstrap 6 component? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which screens must never look worse? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which Bootstrap 6 components did the owner name? (2026-10-25)
@@ -481,6 +483,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-25.md: Reward points of an order later cancelled or refunded (#6306, owner, 2026-11-03)
 - decisions-made-product-25.md: Hand rows of a contact group filled by rules (#6319, architect, 2026-11-03)
 - decisions-made-product-25.md: Reset Encryption Key: warn and confirm now, re-seal everything later (#6392, owner, 2026-11-03)
+- decisions-made-product-250.md: How does the accounting sync book the part of an order that gift cards paid? (architect, 2026-12-18, agent channel messages 3425 and 3427)
+- decisions-made-product-250.md: Why, and what was not chosen?
+- decisions-made-product-250.md: What is left as it is?
 - decisions-made-product-26.md: Starter dumps in the Backup Manager: deletable, with a warning (#6445, owner, 2026-11-04)
 - decisions-made-product-26.md: ERP account card: a tax number VIES does not confirm only warns (#6489, owner, 2026-11-04)
 - decisions-made-product-26.md: Edit Product > Duplicate on a variant set member: the copy leaves the set (#6524, owner, 2026-11-04)
@@ -1878,6 +1883,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/image-editor-menu.md: The Artifact Canvas's context menu: where it opens (right click, long press, Shift+F10, menu key), which items M.menuList() gives, the keys and focus, the long-press traps it fixes
 - ui/image-editor-new-presentation.md: The "Presentation (16:9)" size and the "New presentation" doors (CP2): the open option presentation, the dialog's title, size and name, the strip open
 - ui/image-editor-overview.md: The Artifact Canvas (code name image editor) as a whole: what it is, the decisions that bind it, browser or server, the document in rotated space, which file holds each part
+- ui/image-editor-panel-drawing.md: The drawing of the Artifact Canvas's side panel and drop sign (ui/image-editor-panel-drawing/): its eight boards, which step builds which line, what was not drawn
 - ui/image-editor-picture-to-layer.md: Convert to a layer in the Artifact Canvas (#9198): the photo as a picture layer at the bottom of a canvas, so layers can go under it; what goes into its pixels, where offered, saving
 - ui/image-editor-presentation-save.md: An Artifact Canvas presentation saved as a .pptx, a slide per scene (CP3b, #12794): what counts as one, kinds, reopening, the Save arrow's rows, the .png canvas notice
 - ui/image-editor-rail.md: The Artifact Canvas rail's group items Photo (Fotoğraf) and Vector (Vektör): which tools they hold, the mode switch, the mode reopened, letters and hints, M.railItems()
