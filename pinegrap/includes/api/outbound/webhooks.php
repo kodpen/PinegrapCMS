@@ -1048,8 +1048,9 @@ function api_webhook_status_after_delivery_sql($id, $status) {
 }
 
 // The next due row for the dispatcher, leaving out the subscriptions in
-// $skipped (their delivery failed earlier in this run). Pure.
-function api_webhook_due_row_sql($skipped) {
+// $skipped (their delivery failed earlier in this run), and the chat
+// notifications (webhook_id 0) once one of them failed in this run. Pure.
+function api_webhook_due_row_sql($skipped, $skip_chat = false) {
 
 	$ids = array();
 
@@ -1068,7 +1069,9 @@ function api_webhook_due_row_sql($skipped) {
 		WHERE next_attempt_at > 0 AND next_attempt_at <= UNIX_TIMESTAMP()
 		  AND attempts < '" . api_webhook_max_attempts() . "'"
 		. (empty($ids) ? "" : "
-		  AND webhook_id NOT IN (" . implode(', ', $ids) . ")") . "
+		  AND webhook_id NOT IN (" . implode(', ', $ids) . ")")
+		. ($skip_chat ? "
+		  AND webhook_id <> '0'" : "") . "
 		ORDER BY next_attempt_at ASC, id ASC
 		LIMIT 1";
 
@@ -1088,7 +1091,7 @@ function api_webhook_deliver($row, &$reached = null) {
 	// envelope or a signature (includes/fn/notify_channels.php).
 	if ((int)$row['webhook_id'] === 0) {
 
-		return function_exists('pg_notify_deliver') ? pg_notify_deliver($row) : true;
+		return function_exists('pg_notify_deliver') ? pg_notify_deliver($row, $reached) : true;
 
 	}
 
@@ -1208,9 +1211,13 @@ function api_webhook_dispatch($seconds = 20) {
 	// stay due and go on a later run.
 	$skipped = array();
 
+	// The chat targets (webhook_id 0) share no subscription id, so after a
+	// failed chat row the run leaves them all to its next pass.
+	$skip_chat = false;
+
 	while (microtime(true) < $deadline) {
 
-		$row = db_item(api_webhook_due_row_sql($skipped));
+		$row = db_item(api_webhook_due_row_sql($skipped, $skip_chat));
 
 		if (!$row) {
 
@@ -1246,6 +1253,10 @@ function api_webhook_dispatch($seconds = 20) {
 		if (!$reached && ((int)$row['webhook_id'] > 0)) {
 
 			$skipped[] = (int)$row['webhook_id'];
+
+		} elseif (!$reached) {
+
+			$skip_chat = true;
 
 		}
 

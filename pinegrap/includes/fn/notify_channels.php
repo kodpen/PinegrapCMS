@@ -630,11 +630,15 @@ function pg_notify_post($target, $body)
  * same retry ladder as a webhook; given up, the failure is noted on the
  * target, never on a subscription.
  *
- * @param array $row id, event, payload, attempts
+ * @param array     $row     id, event, payload, attempts
+ * @param bool|null $reached set to whether the target took the row: false
+ *                           after a failed attempt, given up or not, so the
+ *                           dispatcher leaves the chat rows for its next run
  * @return bool true when done with the row (sent, dropped or given up)
  */
-function pg_notify_deliver($row)
+function pg_notify_deliver($row, &$reached = null)
 {
+    $reached = true;
     $payload = json_decode((string) $row['payload'], true);
     $id = is_array($payload) ? (string) ($payload['target'] ?? '') : '';
     $targets = pg_notify_targets(true);
@@ -655,6 +659,7 @@ function pg_notify_deliver($row)
         return true;
     }
 
+    $reached = false;
     $attempts = (int) $row['attempts'] + 1;
     $retry_in = api_http_should_retry($outcome) ? api_webhook_backoff($attempts) : 0;
     $exhausted = (($retry_in === 0) || ($attempts >= api_webhook_max_attempts()));
