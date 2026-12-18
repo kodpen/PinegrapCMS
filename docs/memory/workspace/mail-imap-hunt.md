@@ -12,6 +12,7 @@ module: imap_client
 - A fresh position (first read, or UIDVALIDITY changed) whose date search found nothing, on a server that sent no UIDNEXT, stored `last_uid` 0: the next runs read the whole folder from its first mail. Now nothing is stored and the next run searches by date again, as the Sent folder already did (`ws_mail_fetch_position_known()`).
 - Mail taken in a run whose session then broke (a timeout on a later download) was passed by the position but never marked `\Seen` or moved: it stayed unread, or in the folder of a box that moves read mail, for good. Now it counts as not reached (`ws_mail_fetch_unmarked()`) and the next run takes it by its Message-ID without a download and marks or moves it.
 - A download started with seconds of the 15 s budget left ran into the deadline, so the run failed on `timeout` instead of finishing. Now no download starts with less than `WS_MAIL_FETCH_KEEP` (3) s left; the rest waits for the next run.
+- A box whose host, user, connected account or folder was changed kept `uidvalidity` and `last_uid`: when the new folder's UIDVALIDITY matched, mail under the old `last_uid` was never read. Now the save drops the position and the next read searches from the day before `ok_at` (#16172, `mail-fetch-position.md`).
 - One command's whole response was not limited, only each literal: an answer could fill PHP's memory. Now `PG_IMAP_MAX_RESPONSE` caps it (`mail-imap-client.md`).
 
 ## What read clean?
@@ -21,6 +22,3 @@ module: imap_client
 - Folder names: modified UTF-7 with `&-`, quotes and backslashes escaped, a LIST name used as the server spells it.
 - TLS: implicit TLS only, certificate and name checked, no plaintext fallback, the address checked once and pinned.
 - `\Seen` is set only after the ingest took the mail (`BODY.PEEK` everywhere); held mail stays untouched; the Sent folder is opened with EXAMINE and keeps its position on failure.
-
-## What was left, and why?
-- A box whose host, user or folder is changed keeps `uidvalidity` and `last_uid` (only the Sent position resets on save). When the new folder's UIDVALIDITY happens to match, mail under the old `last_uid` is never read. Resetting it makes the next read search from the box's `created_at`, so where a changed box starts reading is a product question: left for a decision.

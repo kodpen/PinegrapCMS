@@ -98,3 +98,30 @@ function test_workspace_mail_imap_hunt_held_sender_is_not_downloaded_again()
 		ws_mail_fetch_head("Message-ID: <a.1@example.com>\r\nFrom: \"Flood\" <Flood@Example.com>\r\n"), 'the sender as the ingest counts it');
 	pg_assert_same(array('message_id' => '', 'from' => ''), ws_mail_fetch_head("\r\n"), 'none');
 }
+
+// A box whose server, account or folder changed reads by date from the day
+// before its last good read, whatever number the new folder has.
+function test_workspace_mail_imap_hunt_dropped_position_plan()
+{
+	$added = gmmktime(10, 0, 0, 10, 28, 2026);
+	$box = array('uidvalidity' => 0, 'last_uid' => 0, 'created_at' => $added, 'ok_at' => gmmktime(9, 0, 0, 11, 5, 2026));
+
+	pg_assert_same(array('reset' => true, 'criteria' => 'UNDELETED SINCE 4-Nov-2026'), ws_mail_fetch_plan($box, array('uidvalidity' => 1700)),
+		'a dropped position after a good read: from the day before it');
+	pg_assert_same(array('reset' => true, 'criteria' => 'UNDELETED SINCE 27-Oct-2026'), ws_mail_fetch_plan(array_merge($box, array('ok_at' => 0)), array('uidvalidity' => 1700)),
+		'never read well: from the day before the box was added');
+}
+
+function test_workspace_mail_imap_hunt_position_resets_on_save()
+{
+	$before = array('host' => 'imap.example.com', 'user' => 'support@example.com', 'connection_id' => 0, 'folder' => 'INBOX');
+
+	pg_assert_true(!ws_mail_box_position_resets($before, $before), 'nothing that is read changed: the position stays');
+	pg_assert_true(!ws_mail_box_position_resets($before, array_merge($before, array('host' => 'IMAP.Example.com'))), 'the same server in capitals');
+	pg_assert_true(!ws_mail_box_position_resets($before, array_merge($before, array('connection_id' => '0'))), 'the same account as a string');
+	pg_assert_true(ws_mail_box_position_resets($before, array_merge($before, array('host' => 'mail.example.net'))), 'another server');
+	pg_assert_true(ws_mail_box_position_resets($before, array_merge($before, array('user' => 'sales@example.com'))), 'another sign-in user');
+	pg_assert_true(ws_mail_box_position_resets($before, array_merge($before, array('connection_id' => 7))), 'a connected account now');
+	pg_assert_true(ws_mail_box_position_resets($before, array_merge($before, array('folder' => 'Support'))), 'another folder');
+	pg_assert_true(ws_mail_box_position_resets(array(), $before), 'a stored box with no settings');
+}

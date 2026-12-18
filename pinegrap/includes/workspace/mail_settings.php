@@ -1136,6 +1136,13 @@ function ws_mail_box_save_write($viewer, $box, $checked, $username)
         $set .= ", sent_uidvalidity = 0, sent_last_uid = 0";
     }
 
+    // The read position belongs to one folder of one account on one server:
+    // a box that now reads another starts again as a renumbered folder does.
+    if ($box && ws_mail_box_position_resets(array_merge(ws_mail_box_settings($box), array('folder' => (string) $box['folder'])),
+        array_merge($settings, array('folder' => $values['folder'])))) {
+        $set .= ", uidvalidity = 0, last_uid = 0";
+    }
+
     if ($box) {
         db("UPDATE ws_mail_boxes SET " . $set . " WHERE id = '" . (int) $box['id'] . "'");
         log_activity(lang(array('string' => 'the mailbox {var:1} was changed', 'vars' => $values['name'])), $username);
@@ -1164,6 +1171,28 @@ function ws_mail_box_tied_channel($box)
     }
 
     return max(0, (int) ($box['channel_id'] ?? 0));
+}
+
+/**
+ * Whether a box's save forgets its read position: it now reads another
+ * server, sign-in user, connected account or folder. Pure.
+ *
+ * @param array $before the stored box: host, user, connection_id, folder
+ * @param array $after  the same values being saved
+ * @return bool
+ */
+function ws_mail_box_position_resets($before, $after)
+{
+    if (strcasecmp((string) ($before['host'] ?? ''), (string) ($after['host'] ?? '')) !== 0) {
+        return true;
+    }
+
+    if ((int) ($before['connection_id'] ?? 0) !== (int) ($after['connection_id'] ?? 0)) {
+        return true;
+    }
+
+    return ((string) ($before['user'] ?? '') !== (string) ($after['user'] ?? ''))
+        || ((string) ($before['folder'] ?? '') !== (string) ($after['folder'] ?? ''));
 }
 
 /**
