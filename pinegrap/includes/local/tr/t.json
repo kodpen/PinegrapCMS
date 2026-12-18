@@ -5885,6 +5885,7 @@
     "The links of an option must be a list.": "Bir seçeneğin bağlantıları liste olmalıdır.",
     "The list beside the settings takes you straight to a section.": "Ayarların yanındaki liste seni doğrudan ilgili bölüme götürür.",
     "The list cannot be read: {var:1}": "Liste okunamıyor: {var:1}",
+    "The list changed since it was shown, so nothing was deleted. Check the list below and delete again.": "Liste gösterildikten sonra değişti, bu yüzden hiçbir şey silinmedi. Aşağıdaki listeyi kontrol edip yeniden silin.",
     "The list changes with the seasons; bottles from the cellar not on it are open to ask about.": "Liste mevsimle değişir; mahzende olup listede olmayan şişeleri de sorabilirsiniz.",
     "The list could not be fetched.": "Liste alınamadı.",
     "The list could not be loaded.": "Liste yüklenemedi.",

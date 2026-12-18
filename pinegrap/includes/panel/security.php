@@ -262,7 +262,9 @@ function pg_panel_clean_up_run($request, $action)
         return array('status' => 'success', 'busy' => true, 'ok' => false, 'message' => lang('A scan is running. Try again in a moment.'), 'warning' => '');
     }
 
-    $said = pg_clean_up_run_answer(pg_clean_up_delete());
+    // The key of the list the person saw: a list that changed since then
+    // deletes nothing and is drawn again.
+    $said = pg_clean_up_run_answer(pg_clean_up_delete(isset($request['key']) ? (string) $request['key'] : ''));
 
     // With no retired place left the Problems line is settled at once.
     if (!pg_maintenance_scan_clean_up_present()) {
