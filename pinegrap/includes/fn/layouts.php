@@ -752,6 +752,15 @@ function pg_layout_widget_seed($page_type, array $row, array $field_names = arra
             $cfg['form_page_id'] = $int('custom_form_page_id');
             break;
 
+        case 'folder view':
+            // The page's Include Pages and Include Files; with no row the
+            // widget's own defaults (pages on, files off).
+            if (isset($row['pages']) || isset($row['files'])) {
+                $cfg['include_pages'] = ($int('pages') === 1);
+                $cfg['include_files'] = ($int('files') === 1);
+            }
+            break;
+
     }
 
     return $cfg;
@@ -1200,6 +1209,7 @@ function _pg_widget_type_facts(array $page_ids, array $kinds, $style_layout_type
         'shipping address and arrival' => array('shipping_address_and_arrival_pages', ''),
         'shipping method'              => array('shipping_method_pages', ''),
         'update address book'          => array('update_address_book_pages', ''),
+        'folder view'                  => array('folder_view_pages', ''),
     );
     $out = array();
 
