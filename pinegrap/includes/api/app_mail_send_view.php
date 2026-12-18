@@ -181,7 +181,7 @@ function api_app_mail_send_section_html($id_prefix) {
 					<div class="pg-card-inner mt-3">
 						<div class="pg-card-inner-row">
 							<span class="pg-icon-tile pg-tone-rose" aria-hidden="true"><i class="bi bi-envelope-arrow-up"></i></span>
-							<div class="flex-grow-1 min-w-0">
+							<div class="flex-grow-1 min-w-0" id="' . $p . '_text">
 								<div class="pg-list-row-head pg-list-row-head-wrap">
 									<label class="pg-list-row-title" for="' . $p . '_on">' . lang('Send e-mail without approval') . '</label>
 									<span class="pg-pill pg-tone-rose">' . lang('Sends in your name') . '</span>
@@ -190,7 +190,7 @@ function api_app_mail_send_section_html($id_prefix) {
 								<div class="pg-text-meta" id="' . $p . '_reason" data-mail-reason hidden>' . lang('Choose Write for "Send e-mail" in the permissions above first.') . '</div>
 								<button type="button" class="pg-button pg-button-quiet pg-button-sm mt-2" data-mail-change hidden>' . lang('Change') . '</button>
 							</div>
-							<input type="checkbox" class="pg-switch" role="switch" id="' . $p . '_on" data-mail-switch aria-describedby="' . $p . '_line ' . $p . '_reason">
+							<input type="checkbox" class="pg-switch" role="switch" id="' . $p . '_on" data-mail-switch data-pg-feedback-in="' . $p . '_text" aria-describedby="' . $p . '_line ' . $p . '_reason">
 						</div>
 					</div>
 					<input type="hidden" name="mail_send" value="" data-mail-field="on">

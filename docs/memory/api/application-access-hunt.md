@@ -28,5 +28,6 @@ description: Bug hunt of Application Access (api_settings.php and its includes/a
 - Allowed origins: role 0 and 1 only, refused whole, unchanged writes nothing.
 - The drawer's Return in other tabs: a hidden first button posts Save, never New secret or Delete.
 - Dates: created, device "since" and "Registered on" in the site's order; "Expires on" is a native date field posting ISO.
+- Advanced's Expires on / Requests per minute row is `row g-5 align-items-start`: a stretched `.form-field` column shares the taller column's height between its rows, so the Expires label and date box stood 7 px lower and 38 px tall beside the 31 px Rate box, 53 px after a refused rate (#16509).
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/api/application-access-overview.md

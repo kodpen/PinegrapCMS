@@ -11663,15 +11663,28 @@ function pgConfirmFocusAction(variant) {
         return !!(node && /^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName));
     }
 
+    // The element a field names for its message (data-pg-feedback-in="<id>"):
+    // a switch at the end of a list row, whose label and meta lines stand in
+    // a text column before it; null for any other field.
+    function pgFeedbackHost(el) {
+        var id = el.getAttribute ? el.getAttribute('data-pg-feedback-in') : null;
+
+        return id ? document.getElementById(id) : null;
+    }
+
     // Right after the field, or after the row wrapper holding it (a switch
     // inside a .form-field: at the end of the .form-field). A chips field's
     // hidden store stands before its box (pg_fields.js): after the box, so
     // the message sits under it and `.tagin.is-invalid + .pg-chips` holds.
+    // A field naming its message's element: at the end of that element.
     function pgPutFeedback(el, feedback) {
         var wrapper = el.closest ? el.closest(PG_FEEDBACK_WRAPPERS) : null;
         var field = (wrapper && wrapper.classList.contains('switch') && wrapper.closest) ? wrapper.closest('.form-field') : null;
+        var host = pgFeedbackHost(el);
 
-        if (el.pgChipsBox && el.pgChipsBox.parentNode) {
+        if (host) {
+            host.appendChild(feedback);
+        } else if (el.pgChipsBox && el.pgChipsBox.parentNode) {
             el.pgChipsBox.insertAdjacentElement('afterend', feedback);
         } else if (field) {
             field.appendChild(feedback);
@@ -11684,11 +11697,18 @@ function pgConfirmFocusAction(variant) {
 
     // The message that belongs to a field: a later sibling before the next
     // control (Bootstrap's .is-invalid ~ .invalid-feedback), else the one
-    // pgPutFeedback() places after its row wrapper.
+    // pgPutFeedback() places after its row wrapper; for a field naming its
+    // message's element, the last child of that element.
     function pgFieldFeedback(el) {
         var wrapper = el.closest ? el.closest(PG_FEEDBACK_WRAPPERS) : null;
         var field = (wrapper && wrapper.classList.contains('switch') && wrapper.closest) ? wrapper.closest('.form-field') : null;
+        var host = pgFeedbackHost(el);
         var node;
+
+        if (host) {
+            node = host.lastElementChild;
+            return pgIsFeedback(node) ? node : null;
+        }
 
         for (node = el.nextElementSibling; node; node = node.nextElementSibling) {
             if (pgIsFeedback(node)) return node;
@@ -11878,6 +11898,7 @@ function pgConfirmFocusAction(variant) {
 
         var wrapper = el.closest ? el.closest(PG_FEEDBACK_WRAPPERS) : null;
         var field = (wrapper && wrapper.classList.contains('switch') && wrapper.closest) ? wrapper.closest('.form-field') : null;
+        var host = pgFeedbackHost(el);
         var own = pgIsFeedback(el.nextElementSibling) ? el.nextElementSibling : null;
         var ownMovable = !!(own && own.classList.contains('pg-inline-feedback'));
         var placed = null;
@@ -11886,8 +11907,8 @@ function pgConfirmFocusAction(variant) {
             pgPutFeedback(el, feedback);
         }
 
-        if (wrapper) {
-            placed = field ? field.lastElementChild : wrapper.nextElementSibling;
+        if (wrapper || host) {
+            placed = host ? host.lastElementChild : (field ? field.lastElementChild : wrapper.nextElementSibling);
             if (!pgIsFeedback(placed) || placed === own) placed = null;
         }
 
@@ -11899,7 +11920,7 @@ function pgConfirmFocusAction(variant) {
 
         if (own) {
             // A static message of the page's own stays where the page put it.
-            if (wrapper && ownMovable) put(own);
+            if ((wrapper || host) && ownMovable) put(own);
             el.dataset.pgFeedbackInjected = '1';
             return;
         }

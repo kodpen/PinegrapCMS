@@ -2542,22 +2542,9 @@ echo '
 			refusal = function () { note.remove(); };
 			return;
 		}
-		// Send e-mail without approval is a switch at the end of a row with
-		// no .form-field: its sentence goes under the row\'s text, where
-		// pgPutFeedback() has no place for it.
-		var rowText = (field.type === "checkbox" && field.closest(".pg-card-inner-row")) ? field.closest(".pg-card-inner-row").querySelector(".flex-grow-1") : null;
-		var own = null;
-		if (rowText) {
-			own = document.createElement("div");
-			own.className = "invalid-feedback d-block";
-			own.id = field.id + "-feedback";
-			own.textContent = back.message;
-			rowText.appendChild(own);
-			window.pgFieldInvalid(field, true);
-			field.setAttribute("aria-describedby", ((field.getAttribute("aria-describedby") || "") + " " + own.id).trim());
-		} else {
-			window.pgFieldInvalid(field, true, back.message);
-		}
+		// Send e-mail without approval names its row\'s text column
+		// (data-pg-feedback-in), so the sentence goes under its label.
+		window.pgFieldInvalid(field, true, back.message);
 		var box = field.pgChipsBox || null;
 		var rejected = back.rejected || [];
 		if (box) {
@@ -2571,10 +2558,6 @@ echo '
 		var clear = function () {
 			field.removeEventListener(type, onChange);
 			window.pgFieldInvalid(field, false);
-			if (own) {
-				field.setAttribute("aria-describedby", (field.getAttribute("aria-describedby") || "").split(/\s+/).filter(function (id) { return id && id !== own.id; }).join(" "));
-				own.remove();
-			}
 			var now = field.pgChipsBox;
 			if (now) { now.querySelectorAll(".chip.theme-danger").forEach(function (chip) { chip.classList.remove("theme-danger"); }); }
 		};
