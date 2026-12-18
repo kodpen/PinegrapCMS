@@ -276,7 +276,7 @@ function test_menu_item_form_edit_screen_acts_on_checked_id()
 	pg_assert_same(0, substr_count($source, "\$_REQUEST['id']"), 'no $_REQUEST id');
 	pg_assert_same(1, substr_count($source, "\$_POST['id']"), 'the post id is read once, in the gate');
 	pg_assert_same(1, substr_count($source, "\$_GET['id']"), 'the query id is read once, in the gate');
-	pg_assert_contains('delete_menu_items($id);', $source, 'delete removes the checked item');
+	pg_assert_contains('pg_menu_item_subtree_ids($id, $parent_of);', $source, 'delete removes the checked item');
 }
 
 // A fresh Create Menu Item reads the parent once the kept form is cleared:
@@ -320,4 +320,26 @@ function test_menu_item_form_edit_screen_uses_position_options()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
 
 	pg_assert_contains('pg_menu_item_form_position_options(', $source, 'the Position select is built by the shared helper');
+}
+
+function test_menu_item_form_subtree_ids_stay_in_menu()
+{
+	// 1 > 2 > 3 in this menu, 4 at the top; 9 is another menu's item whose
+	// stored parent is 2, so it is not in $parent_of.
+	$parent_of = array(1 => 0, 2 => 1, 3 => 2, 4 => 0);
+
+	pg_assert_same(array(1, 2, 3), pg_menu_item_subtree_ids(1, $parent_of), 'the item and every item under it');
+	pg_assert_same(array(2, 3), pg_menu_item_subtree_ids(2, $parent_of), 'a sub-item takes its own items only');
+	pg_assert_same(array(4), pg_menu_item_subtree_ids(4, $parent_of), 'an item without sub-items');
+	pg_assert_same(array(), pg_menu_item_subtree_ids(9, $parent_of), 'an item not in the menu takes nothing');
+	pg_assert_same(array(5, 6), pg_menu_item_subtree_ids(5, array(5 => 6, 6 => 5)), 'a parent loop ends');
+}
+
+function test_menu_item_form_edit_screen_deletes_inside_menu()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_menu_item.php');
+
+	pg_assert_contains('pg_menu_item_subtree_ids(', $source, 'Delete removes the subtree inside the menu');
+	pg_assert_true(strpos($source, "WHERE parent_id = ?\"") === false, 'no item is read by parent alone, across menus');
+	pg_assert_contains("'vars'=>array(\$menu_item_name,\$menu_name)", $source, 'the delete log names the stored item, not the posted name');
 }

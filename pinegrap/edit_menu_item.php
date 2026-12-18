@@ -142,8 +142,9 @@ if (!$_POST) {
     
     $items_url = 'view_menu_items.php?id=' . (int) $menu_id . '&from=' . urlencode((string) ($_GET['from'] ?? '')) . '&send_to=' . urlencode((string) ($_GET['send_to'] ?? ''));
 
-    // Delete removes the items under this one too, so the Summary counts them.
-    $child_count = (int) db_value("SELECT COUNT(*) FROM menu_items WHERE parent_id = '" . (int) $id . "'");
+    // Delete removes the items under this one too, so the Summary counts
+    // those of this menu: another menu's item never goes with it.
+    $child_count = (int) db_value("SELECT COUNT(*) FROM menu_items WHERE parent_id = '" . (int) $id . "' AND menu_id = '" . (int) $menu_id . "'");
 
     print pg_page_shell([
         'title'=> lang('Edit Menu Item'),
@@ -218,38 +219,24 @@ if (!$_POST) {
     
     // if menu_item was selected for deletion
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
-        // function for deleting menu items recursively
-        function delete_menu_items($menu_item_id)
-        {
-            // delete menu_item
-            $query = "DELETE FROM menu_items WHERE id = ?";
-            $result = db_q($query, array((string) $menu_item_id)) or output_error('Query failed.');
-            
-            $menu_items = array();
-            
-            // get sub menu items
-            $query = "SELECT id FROM menu_items WHERE parent_id = ?";
-            $result = db_q($query, array((string) $menu_item_id)) or output_error('Query failed.');
-            
-            $menu_items = array();
-            
-            // loop through sub menu items in order to build array
-            while ($row = mysqli_fetch_assoc($result)) {
-                $menu_items[] = $row;
-            }
-            
-            // loop through sub menu items in order to delete sub menu items
-            foreach ($menu_items as $menu_item) {
-                delete_menu_items($menu_item['id']);
-            }
+        // The item and every item under it in this menu, read in one query:
+        // an item of another menu that names one of them as its parent (old
+        // data) is not this menu's and stays.
+        $parent_of = array();
+        $result = db_q("SELECT id, parent_id FROM menu_items WHERE menu_id = ?", array((string) (int) $menu_id)) or output_error('Query failed.');
+        while ($item_row = mysqli_fetch_assoc($result)) {
+            $parent_of[(int) $item_row['id']] = (int) $item_row['parent_id'];
         }
-        
-        // delete menu item and all sub menu items
-        delete_menu_items($id);
+
+        $delete_ids = pg_menu_item_subtree_ids($id, $parent_of);
+
+        if ($delete_ids) {
+            db_q("DELETE FROM menu_items WHERE id IN (" . implode(',', array_map('intval', $delete_ids)) . ") AND menu_id = ?", array((string) (int) $menu_id)) or output_error('Query failed.');
+        }
 
         pg_menu_item_form_touch_menu($menu_id, $user['id']);
 
-        log_activity(lang(array('string'=>'menu item ({var:1}) on menu ({var:2}) was deleted','vars'=>array($_POST['name'],$menu_name))), $_SESSION['sessionusername']);
+        log_activity(lang(array('string'=>'menu item ({var:1}) on menu ({var:2}) was deleted','vars'=>array($menu_item_name,$menu_name))), $_SESSION['sessionusername']);
         
         include_once('liveform.class.php');
         $liveform->remove_form();

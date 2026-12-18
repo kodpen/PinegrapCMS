@@ -556,3 +556,49 @@ function pg_menu_item_parent_lookup()
         return $row ? $row : null;
     };
 }
+
+/**
+ * A menu item and every item under it inside its menu, parents first: what
+ * the edit screen's Delete removes. Only the menu's own items count, so an
+ * item of another menu that names one of these as its parent (old data) is
+ * left alone, and a parent loop ends. Pure.
+ *
+ * @param int|string $item_id
+ * @param array $parent_of  item id => parent id, every item of the menu
+ * @return array  item ids, the item first; empty when it is not in the menu
+ */
+function pg_menu_item_subtree_ids($item_id, array $parent_of)
+{
+    $item_id = (int) $item_id;
+
+    if (!array_key_exists($item_id, $parent_of)) {
+        return array();
+    }
+
+    $children = array();
+
+    foreach ($parent_of as $id => $parent) {
+        $children[(int) $parent][] = (int) $id;
+    }
+
+    $ids = array();
+    $seen = array();
+    $queue = array($item_id);
+
+    while ($queue) {
+        $id = array_shift($queue);
+
+        if (isset($seen[$id])) {
+            continue;
+        }
+
+        $seen[$id] = true;
+        $ids[] = $id;
+
+        foreach (isset($children[$id]) ? $children[$id] : array() as $child) {
+            $queue[] = $child;
+        }
+    }
+
+    return $ids;
+}
