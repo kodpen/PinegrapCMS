@@ -1145,18 +1145,33 @@
     // own, which is as wide as its widest text.
     var WRAP_WIDTH = '12rem';
 
-    // A column's width in characters of the file's first font and a row's
-    // height in points, drawn in pixels as a spreadsheet draws them at
-    // 100 %: a character of the default font (Calibri 11) is 7 px wide and
-    // a column adds 5 px of padding; a point is 4/3 px. A drawn size is
-    // read back inside the limits the save takes (office_size.php).
+    // A column's width and a row's height drawn in pixels as a spreadsheet
+    // draws them at 100 %: a digit of the default font (Calibri 11) is 7 px
+    // wide; a point is 4/3 px. A <col> width in the file holds the
+    // characters and the 5 px of cell padding (ECMA-376 Part 1, 18.3.1.13:
+    // Excel's default column, 8.43 characters and 64 px, is written as
+    // 9.140625), so it is drawn by the standard's formula, and the Column
+    // width field shows and takes the characters without the padding, as a
+    // spreadsheet's own dialog does. A drawn size is read back inside the
+    // limits the save takes (office_size.php).
     var CHAR_PX = 7;
     var CHAR_PAD = 5;
     var MAX_WIDTH = 255;
     var MAX_HEIGHT = 409;
 
-    function widthPx(chars) {
-        return Math.round(chars * CHAR_PX + CHAR_PAD);
+    function widthPx(width) {
+        return Math.floor((256 * width + Math.floor(128 / CHAR_PX)) / 256 * CHAR_PX);
+    }
+
+    // The characters a file's width stands for, to two decimals.
+    function charsOf(width) {
+        return Math.max(0, Math.round((widthPx(width) - CHAR_PAD) / CHAR_PX * 100) / 100);
+    }
+
+    // The file's width for a number of characters, rounded to two decimals
+    // as the save keeps it, no wider than the save takes.
+    function widthFromChars(chars) {
+        return sizeIn(Math.floor((chars * CHAR_PX + CHAR_PAD) / CHAR_PX * 256) / 256, 0.01, MAX_WIDTH);
     }
 
     function heightPx(points) {
@@ -1167,8 +1182,9 @@
         return Math.min(high, Math.max(low, Math.round(value * 100) / 100));
     }
 
+    // A drawn width in pixels as the file's width.
     function widthOf(px) {
-        return sizeIn((px - CHAR_PAD) / CHAR_PX, 0.5, MAX_WIDTH);
+        return sizeIn(px / CHAR_PX, 0.5, MAX_WIDTH);
     }
 
     function heightOf(px) {
@@ -4711,8 +4727,9 @@
             notify();
         }
 
-        // The size a column or a row is drawn at, in the file's units: its
-        // own, else as wide or high as the grid draws it.
+        // The size a column or a row is drawn at, as the size field shows
+        // it (a width in characters without the cell padding, a height in
+        // points): its own, else as wide or high as the grid draws it.
         function sizeNow(axis, at) {
             var sheet = workbook.sheets[shown.index];
 
@@ -4720,7 +4737,7 @@
                 var widths = sheetSizes(sheet).widths;
                 var head = shown.table ? shown.table.tHead.rows[0].cells[at + 1] : null;
 
-                return own(widths, at) ? widths[at] : (head ? widthOf(head.getBoundingClientRect().width) : null);
+                return own(widths, at) ? charsOf(widths[at]) : (head ? charsOf(widthOf(head.getBoundingClientRect().width)) : null);
             }
 
             var row = rowOf(sheet, at);
@@ -4803,7 +4820,7 @@
                 }
 
                 closeMenu(false);
-                setSize(op, at, value);
+                setSize(op, at, (axis === 'column') ? widthFromChars(value) : value);
 
                 if (!shown.cell && axis === 'column' && headButton(at)) {
                     headButton(at).focus({ preventScroll: true });
@@ -11943,6 +11960,8 @@
             heightPx: heightPx,
             widthOf: widthOf,
             heightOf: heightOf,
+            charsOf: charsOf,
+            widthFromChars: widthFromChars,
             typed: sizeTyped,
             freezable: freezable
         },

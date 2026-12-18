@@ -162,7 +162,7 @@ function test_office_sheet_sizes_units()
 	$result = office_sheet_sizes_test_node(<<<'JS'
 var U = window.pgOfficeView.sheetSizes;
 console.log(JSON.stringify({
-	px: [U.widthPx(8.43), U.widthPx(1), U.heightPx(15), U.heightPx(409)],
+	px: [U.widthPx(9.14), U.widthPx(1), U.heightPx(15), U.heightPx(409)],
 	back: [U.widthOf(64), U.widthOf(12), U.widthOf(1), U.widthOf(100000), U.heightOf(20), U.heightOf(1), U.heightOf(100000)],
 	round: [U.widthOf(U.widthPx(20)), U.heightOf(U.heightPx(30))]
 }));
@@ -173,8 +173,8 @@ JS
 		return;
 	}
 
-	pg_assert_same(array(64, 12, 20, 545), $result['px'], 'characters and points drawn as a spreadsheet draws them at 100 %');
-	pg_assert_same(array(8.43, 1, 0.5, 255, 15, 1, 409), $result['back'], 'a drawn size read back in the file\'s units, inside the limits office_size.php takes');
+	pg_assert_same(array(64, 7, 20, 545), $result['px'], 'a file\'s width and points drawn as a spreadsheet draws them at 100 %');
+	pg_assert_same(array(9.14, 1.71, 0.5, 255, 15, 1, 409), $result['back'], 'a drawn size read back in the file\'s units, inside the limits office_size.php takes');
 	pg_assert_same(array(20, 30), $result['round'], 'a whole size drawn and read back is the same');
 }
 

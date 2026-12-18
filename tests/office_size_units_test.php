@@ -74,5 +74,5 @@ JS
 	pg_assert_same(array(8.43, 8, 20, 8.43), $result['chars'], 'the field shows the characters a spreadsheet\'s Column Width dialog shows');
 	pg_assert_same(array(9.14, 8.71, 20.71, 255), $result['file'], 'typed characters are saved as the file\'s width, padding included, inside the save\'s limit');
 	pg_assert_same(array(9.14, 20.71), $result['drag'], 'a dragged width is saved in the file\'s units');
-	pg_assert_same(array(20, 12.5, 145), $result['round'], 'characters typed and drawn come back the same');
+	pg_assert_same(array(20, 12.43, 145), $result['round'], 'whole characters typed and drawn come back the same; a part of one snaps to whole pixels, as in a spreadsheet');
 }
