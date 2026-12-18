@@ -9,7 +9,9 @@ module: cart_link_owner
 - `pg_cart_link_take_over()` (`includes/fn/cart_link_owner.php`) writes `orders.user_id` / `contact_id`; `pg_cart_link_owner()` is the pure rule. It runs in `retrieve_order()` (`retrieve_order.php`, cart / quote / express order pages) and in `_eo_restore_cart_from_reference_code()` (designer cart and express order widgets), only when the order was not already in the session.
 
 ## What else does opening a link reset?
-- The billing details on the row (`pg_cart_link_reset_columns()`, written by `pg_cart_link_reset_billing()`): name, company, address, phone, fax, e-mail, verified flag, billing step, opt-in back to 1, referral source. Both entry points call it.
+- The billing details on the row (`pg_cart_link_reset_columns()`, written by `pg_cart_link_reset_billing()`): name, company, address, phone, fax, e-mail, verified flag, billing step, opt-in back to 1, referral source, `tax_exempt` back to 0, and, once the VAT columns exist (`pg_vat_order_ready()`), `vat_id`, `vat_checked_at`, `vat_request_id`. Both entry points call it.
+- The custom billing form's answers: `form_data` rows of the order with `ship_to_id = 0` and `order_item_id = 0`, deleted only while the order is incomplete.
+- Before PR (#16194) the tax-exempt flag, the VAT id and the custom billing answers stayed: `update_order_item_taxes()` priced the opener's cart on the builder's exemption or reverse charge, and the billing page prefilled the builder's VAT id, ticked box and custom answers (a national ID or tax number).
 - Before PR (bug hunt `cart-link-owner`, 2026-12-09) only `retrieve_order()` cleared them: the designer cart and express order widgets prefilled the builder's billing name, address, phone and e-mail for the opener.
 
 ## What does the opening visit write?
