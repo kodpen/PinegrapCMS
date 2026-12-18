@@ -78,6 +78,93 @@ function test_cart_link_reset_columns_cover_the_prefilled_billing_fields()
 	pg_assert_same('0', $columns['billing_address_verified'] ?? null, 'the verified address is not kept');
 }
 
+// The builder's tax position goes with their billing details: a kept
+// tax-exempt flag or VIES-confirmed VAT id priced the opener's cart without
+// tax and drew the billing form with the builder's VAT id and ticked box.
+function test_cart_link_reset_columns_clear_the_tax_exemption_and_vat_id()
+{
+	$with_vat = function_exists('pg_cart_link_reset_columns') ? pg_cart_link_reset_columns(true) : array();
+
+	pg_assert_same('0', $with_vat['tax_exempt'] ?? null, 'the tax exemption is cleared');
+	pg_assert_same('', $with_vat['vat_id'] ?? null, 'the VAT id is cleared');
+	pg_assert_same('0', $with_vat['vat_checked_at'] ?? null, 'the VAT check time is cleared');
+	pg_assert_same('', $with_vat['vat_request_id'] ?? null, 'the VIES consultation number is cleared');
+
+	$without_vat = function_exists('pg_cart_link_reset_columns') ? pg_cart_link_reset_columns(false) : array();
+
+	pg_assert_same('0', $without_vat['tax_exempt'] ?? null, 'the tax exemption is cleared before the VAT columns exist');
+	pg_assert_true(!array_key_exists('vat_id', $without_vat) && !array_key_exists('vat_checked_at', $without_vat)
+		&& !array_key_exists('vat_request_id', $without_vat), 'no VAT column is written before the migration step adds them');
+}
+
+// Runs pg_cart_link_reset_billing() in a PHP process of its own, with db_q()
+// replaced by a recorder, and answers the calls made (SQL, parameters).
+function cart_link_reset_billing_calls($order_id)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgclrb');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = '<?php' . "\n"
+		. 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');' . "\n"
+		. '$order_id = ' . var_export($order_id, true) . ';' . "\n"
+		. <<<'PHP'
+$GLOBALS['calls'] = array();
+function db_q($sql, array $params = array()) { $GLOBALS['calls'][] = array(preg_replace('/\s+/', ' ', trim($sql)), $params); return true; }
+function pg_vat_order_ready() { return true; }
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_link_owner.php');
+pg_cart_link_reset_billing($order_id);
+echo json_encode($GLOBALS['calls']);
+PHP;
+
+	file_put_contents($file, $script);
+	$out = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
+	@unlink($file);
+
+	$decoded = json_decode(implode("\n", $out), true);
+	pg_assert_true(is_array($decoded), 'the recorded run answered: ' . implode("\n", $out));
+
+	return is_array($decoded) ? $decoded : null;
+}
+
+// The custom billing form's answers (form_data rows of the order with no
+// recipient and no line) were prefilled for the opener: a store asking for a
+// national ID or a tax number showed the builder's to whoever opened the link.
+function test_cart_link_reset_billing_removes_the_custom_billing_answers()
+{
+	$calls = cart_link_reset_billing_calls(42);
+
+	if ($calls === null) {
+		return;
+	}
+
+	$deletes = array();
+
+	foreach ($calls as $call) {
+		if (stripos($call[0], 'DELETE FROM form_data') === 0) {
+			$deletes[] = $call;
+		}
+	}
+
+	pg_assert_same(1, count($deletes), 'the custom billing answers are deleted');
+
+	if ($deletes) {
+		$sql = $deletes[0][0];
+		pg_assert_true(strpos($sql, 'ship_to_id = 0') !== false && strpos($sql, 'order_item_id = 0') !== false, 'only the billing answers, not a recipient\'s or a line\'s');
+		pg_assert_true(strpos($sql, "status = 'incomplete'") !== false, 'only while the order is incomplete');
+		pg_assert_same(array(42, 42), $deletes[0][1], 'bound to the order');
+	}
+
+	pg_assert_same(array(), cart_link_reset_billing_calls(0), 'no order, nothing written');
+}
+
 function test_cart_link_reset_billing_wired_into_both_entry_points()
 {
 	$retrieve = file_get_contents(PG_FUNCTIONS_DIR . '/retrieve_order.php');

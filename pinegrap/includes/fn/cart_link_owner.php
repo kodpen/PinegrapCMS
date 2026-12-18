@@ -75,10 +75,13 @@ function pg_cart_link_take_over($order_id)
 // The order columns an opened link resets, column => value: the billing
 // details whoever filled the cart before (the person who built it) left on
 // the row, which every checkout screen would otherwise prefill for the
-// opener and send with their order.
-function pg_cart_link_reset_columns()
+// opener and send with their order. Their tax-exempt flag and VIES-confirmed
+// VAT id go too: update_order_item_taxes() reads both from the row, so the
+// opener's cart would be priced on the builder's exemption. $vat_ready says
+// whether orders carries the VAT columns (null: pg_vat_order_ready()).
+function pg_cart_link_reset_columns($vat_ready = null)
 {
-    return array(
+    $columns = array(
         'billing_salutation'       => '',
         'billing_first_name'       => '',
         'billing_last_name'        => '',
@@ -96,11 +99,26 @@ function pg_cart_link_reset_columns()
         'billing_complete'         => '0',
         'opt_in'                   => '1',
         'referral_source_code'     => '',
+        'tax_exempt'               => '0',
     );
+
+    if ($vat_ready === null) {
+        $vat_ready = function_exists('pg_vat_order_ready') && pg_vat_order_ready();
+    }
+
+    if ($vat_ready) {
+        $columns['vat_id'] = '';
+        $columns['vat_checked_at'] = '0';
+        $columns['vat_request_id'] = '';
+    }
+
+    return $columns;
 }
 
 // Clears the billing details of an incomplete order opened through its link
-// (pg_cart_link_reset_columns()).
+// (pg_cart_link_reset_columns()) and the answers to the custom billing form
+// (form_data rows with no recipient and no line), which the billing page
+// would otherwise prefill for the opener.
 function pg_cart_link_reset_billing($order_id)
 {
     $order_id = (int) $order_id;
@@ -120,6 +138,15 @@ function pg_cart_link_reset_billing($order_id)
     $params[] = $order_id;
 
     db_q("UPDATE orders SET " . implode(', ', $sets) . " WHERE id = ? AND status = 'incomplete'", $params);
+
+    db_q(
+        "DELETE FROM form_data
+        WHERE
+            order_id = ?
+            AND ship_to_id = 0
+            AND order_item_id = 0
+            AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'incomplete')",
+        array($order_id, $order_id));
 }
 
 // The order columns the visit that opened the link writes, pure: its campaign
