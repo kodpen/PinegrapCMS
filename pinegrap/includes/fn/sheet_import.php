@@ -54,6 +54,8 @@ function pg_sheet_names($path, $kind, &$error)
     $error = '';
     $path = (string) $path;
     $names = array();
+    // The reader pg_sheet_rows() takes for the same file.
+    $kind = pg_sheet_file_kind($path, (string) $kind);
 
     if ((($kind === 'xlsx') || ($kind === 'xlsm')) && class_exists('ZipArchive') && class_exists('DOMDocument')) {
         $zip = new ZipArchive();

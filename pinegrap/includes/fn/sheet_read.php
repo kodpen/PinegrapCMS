@@ -84,6 +84,63 @@ function pg_sheet_kind($file_name)
 }
 
 /**
+ * The reader a workbook's bytes ask for, when its name asks for another: an
+ * OLE compound file is an .xls, a zip with OpenDocument's spreadsheet
+ * mimetype an .ods, any other zip holding a workbook a .xlsx (a zip is never
+ * an .xls). Banks and older programs save a .xlsx under .xls, and an
+ * operator renames files; Excel and LibreOffice open them by their content.
+ * What the content does not name (text, a damaged file) keeps $kind, whose
+ * reader refuses it; an unknown $kind stays unknown.
+ *
+ * @param string $path the file on disk
+ * @param string $kind pg_sheet_kind() of its name
+ * @return string xlsx, ods, xls, or $kind
+ */
+function pg_sheet_file_kind($path, $kind)
+{
+    $kind = (string) $kind;
+
+    if (!in_array($kind, array('xlsx', 'xlsm', 'ods', 'xls'), true)) {
+        return $kind;
+    }
+
+    $handle = @fopen((string) $path, 'rb');
+    $head = $handle ? (string) fread($handle, 8) : '';
+
+    if ($handle) {
+        fclose($handle);
+    }
+
+    if ($head === "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") {
+        return 'xls';
+    }
+
+    if ((substr($head, 0, 4) !== "PK\x03\x04") || !class_exists('ZipArchive')) {
+        return $kind;
+    }
+
+    $zip = new ZipArchive();
+
+    if ($zip->open((string) $path) !== true) {
+        return $kind;
+    }
+
+    $mimetype = $zip->getFromName('mimetype', 200);
+    $workbook = ($zip->locateName('xl/workbook.xml') !== false) || ($zip->locateName('_rels/.rels') !== false);
+    $zip->close();
+
+    if (is_string($mimetype) && (strpos($mimetype, 'opendocument.spreadsheet') !== false)) {
+        return 'ods';
+    }
+
+    if ($workbook || ($kind === 'xls')) {
+        return ($kind === 'xlsm') ? 'xlsm' : 'xlsx';
+    }
+
+    return $kind;
+}
+
+/**
  * The rows of one sheet, one at a time: the key is the row number (1 for
  * the first), the value the row's cells from column A, a gap as null. Rows
  * with no cell are not given.
@@ -105,7 +162,7 @@ function pg_sheet_rows($path, $kind, &$error, $sheet = 0)
     $error = '';
     $sheet = max(0, (int) $sheet);
 
-    switch ((string) $kind) {
+    switch (pg_sheet_file_kind((string) $path, (string) $kind)) {
         case 'xlsx':
         case 'xlsm':
             yield from pg_sheet_xlsx_rows((string) $path, $sheet, $error);

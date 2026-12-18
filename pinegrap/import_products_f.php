@@ -118,7 +118,9 @@ function pg_products_import_to_csv($source_path, $file_name, &$error, $sheet = 0
 {
     $error = '';
 
-    $kind = pg_sheet_kind($file_name);
+    // By the file's content when its name says another format (a .xlsx
+    // saved as .xls), as the sheet reader reads it.
+    $kind = pg_sheet_file_kind($source_path, pg_sheet_kind($file_name));
 
     if ($kind == '') {
         $error = lang('The file was empty.');
