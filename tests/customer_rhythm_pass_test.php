@@ -200,6 +200,20 @@ function test_customer_rhythm_pass_curve_alone_moves_no_one()
 	pg_assert_same(123, $made['row']['stage_at']);
 }
 
+// The latest order refunded or cancelled since the last pass: the customer
+// is judged from the order before it, a real move, not one of the curve.
+// Stored Regular from an order 2 days ago; the order before it is 25 days
+// old at a 10-day interval, so Late.
+function test_customer_rhythm_pass_removed_last_order_moves_the_stage()
+{
+	$made = _crp_test_row(_crp_test_two_orders(10, 25), _crp_test_stored(1, 10, 2, 1));
+
+	pg_assert_true($made['moved']);
+	pg_assert_same(pg_customer_rhythm_stage_code('late'), $made['row']['stage']);
+	pg_assert_same(pg_customer_rhythm_stage_code('regular'), $made['row']['stage_before']);
+	pg_assert_same(_crp_test_now() - 25 * 86400, $made['row']['last_order_at']);
+}
+
 // A rebuild announces nothing: a first fill and a second pass the same day
 // make no move, whatever the stages.
 function test_customer_rhythm_pass_rebuild_makes_no_move()
