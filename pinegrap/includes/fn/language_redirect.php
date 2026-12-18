@@ -377,6 +377,34 @@ function pg_lang_prefix_pairs($value)
 }
 
 /**
+ * The address of a page shown at a short link's address (/promo) in a
+ * language's directory (/en/promo): the router cuts the prefix before it
+ * looks the link up, so the link answers there too, with the page drawn in
+ * that language. The page's own name is no help here: the address names the
+ * link, not the page.
+ *
+ * @param string $path    decoded path, starting with /
+ * @param string $prefix  the language prefix
+ * @param string $base    the site's path (PATH)
+ * @param string $address the short link address the router answered
+ *                        (PG_SHORT_LINK_ADDRESS, the request without the
+ *                        site's path and any prefix), '' for none
+ * @return string the prefixed path, '' when $path is not the link's address
+ */
+function pg_lang_short_link_path($path, $prefix, $base, $address)
+{
+    $path = (string) $path;
+    $base = (string) $base;
+    $address = (string) $address;
+
+    if (($address === '') || (strpos($path, $base) !== 0) || (substr($path, strlen($base)) !== $address)) {
+        return '';
+    }
+
+    return $base . $prefix . '/' . $address;
+}
+
+/**
  * Whether a request moves from a page in one language to a page in another
  * that the visitor's pg_language cookie does not name yet: the page hook
  * remembers that choice, so a stored copy must not answer for it

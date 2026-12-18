@@ -599,6 +599,15 @@ if ($short_link) {
             }
 
 
+            // The address this link answers at, for the page's language
+            // links and the automatic language redirect (/en/<name> answers
+            // too, pg_lang_short_link_path()). Not for a link opened once,
+            // which a second request finds spent, nor for a token address,
+            // which is kept out of every later address.
+            if (((string) ($short_link['link_mode'] ?? 'permanent') !== 'once') && ((string) $short_link['name'] !== '')) {
+                define('PG_SHORT_LINK_ADDRESS', $item_name);
+            }
+
             $_GET['page'] = $page_path;
             require(dirname(__FILE__) . '/get_page.php');
             exit();
