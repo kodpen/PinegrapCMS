@@ -652,7 +652,7 @@ description: Generated from the module field of the memory files: each includes/
 - `vendor_feedback`: [[send-feedback]]
 - `verified_shipping_address_list_edit`: [[list-table-quick-edit-verified-addresses]]
 - `video_frame`: [[video-frame]], [[video-frame-facts]], [[video-frame-hunt]], [[video-frame-lists]], [[video-frame-upload-warning]], [[workspace-file-video-frame]]
-- `visitor_figures`: [[visit-without-page]], [[visitor-figures-module]]
+- `visitor_figures`: [[visit-without-page]], [[visitor-country-db-ip-credit]], [[visitor-figures-module]]
 - `visitor_insights`: [[visitors-ai-section]], [[visitors-speed-section]]
 - `visitor_pages`: [[visit-without-page]], [[visitors-pages]]
 - `visitor_partitions`: [[visitor-partitions-hunt]], [[visitor-pmax-overflow-move]]
