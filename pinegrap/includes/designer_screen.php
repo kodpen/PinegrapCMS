@@ -3839,10 +3839,13 @@ function pg_designer_screen_post($ctx)
     // ── Style name ────────────────────────────────────────────────────────
     // Defaults to the first page's name so the styles list never shows a
     // blank row; the operator can rename it in Settings → General.
-    $style_name  = trim((string)$liveform->get_field_value('name'));
+    // Both cut to the column's 100 characters before they are checked: the
+    // database cuts a longer value without an error, and the name stored
+    // would then be one nobody checked (pg_design_name_variant()).
+    $style_name  = pg_design_name_variant((string)$liveform->get_field_value('name'), 1);
     $name_is_own = ($style_name !== '');
     if ($style_name === '') {
-        $style_name = trim((string)(isset($pages[0]['page_name']) ? $pages[0]['page_name'] : ''));
+        $style_name = pg_design_name_variant((string)(isset($pages[0]['page_name']) ? $pages[0]['page_name'] : ''), 1);
     }
     $errors = array();
     $style_name_taken = function ($name) use ($style_id) {
@@ -3863,7 +3866,7 @@ function pg_designer_screen_post($ctx)
             // next free variant instead, the way shared components do.
             $base = $style_name;
             for ($n = 2; $style_name_taken($style_name) && $n < 1000; $n++) {
-                $style_name = $base . ' [' . $n . ']';
+                $style_name = pg_design_name_variant($base, $n);
             }
         }
     }
