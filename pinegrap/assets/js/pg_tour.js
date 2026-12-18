@@ -225,7 +225,7 @@ window.PgTour = (function () {
     // opened then ran unseen behind it, took the Escape meant for it and was
     // written down as watched.  One that is closing (.hiding) is not counted.
     function dialogOpen() {
-        return !!document.querySelector('dialog[open]:not(.hiding), .modal.show, .offcanvas.show');
+        return !!document.querySelector('dialog[open]:not(.hiding)');
     }
 
     // The cut-out around a target rectangle: the padding added, then kept

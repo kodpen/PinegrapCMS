@@ -302,7 +302,6 @@ function test_tour_engine_auto_start_waits_out_an_open_dialog()
 	$open = tour_engine_test_function('dialogOpen');
 
 	pg_assert_contains('dialog[open]:not(.hiding)', $open, 'a Bootstrap 6 dialog or drawer that is open and not closing counts');
-	pg_assert_contains('.modal.show', $open, 'a Bootstrap 5 modal counts');
 
 	$first = tour_engine_test_function('beginFirstUnseen');
 	$ask = strpos($first, 'dialogOpen()');
