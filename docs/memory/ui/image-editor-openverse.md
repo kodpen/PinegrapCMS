@@ -21,7 +21,8 @@ module: image_editor
 ## What does the panel's content policy need?
 - `waf_csp_policy()`'s connect-src lists `https://api.openverse.org` (`waf/waf-csp-builtin-and-reporter.md`); tiles load under img-src `https:`.
 
-## What could not be checked?
-- No browser run: the box, the CORS answer of the full-size proxy and the save were not seen; Openverse refused this sandbox's shared IP (daily limit).
+## What was seen in a browser?
+- On the dev site (2026-12-18): Import › Free photos (Openverse) opened its box, a search for "desk lamp" gave 20 tiles with their creators' names and More photos, and a picked photo became a picture layer with its credit line in the panel ("Photo by … via Openverse · CC0 · Original page").
+- Not tried: the save of a canvas holding such a photo, and a 429 from Openverse.
 
 Tests: `tests/image_editor_openverse_test.php`.
