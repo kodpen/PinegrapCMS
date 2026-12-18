@@ -54,11 +54,17 @@ function pg_key_code_form_taken($table, $code, $except_id = null)
  * whole (pg_date_input_iso()). Create may leave the code empty for the
  * generator; edit requires it first.
  *
- * @param liveform $liveform
- * @param mixed    $id     null on create, the edited key code's id on edit
- * @param callable $taken  lookup as pg_key_code_form_taken() (tests stub it)
+ * On edit, the code the row already has is not looked up: the affiliate
+ * flows give one code a row per offer, so the other row read as "already in
+ * use" and no save of either row went through (the API's update skips it
+ * the same way). A changed code, even in case alone, is checked.
+ *
+ * @param liveform    $liveform
+ * @param mixed       $id           null on create, the edited key code's id on edit
+ * @param callable    $taken        lookup as pg_key_code_form_taken() (tests stub it)
+ * @param string|null $stored_code  the edited row's code now (edit only)
  */
-function pg_key_code_form_validate($liveform, $id = null, $taken = null)
+function pg_key_code_form_validate($liveform, $id = null, $taken = null, $stored_code = null)
 {
     if ($taken === null) {
         $taken = 'pg_key_code_form_taken';
@@ -76,7 +82,9 @@ function pg_key_code_form_validate($liveform, $id = null, $taken = null)
 
     $code = (string) $liveform->get_field_value('code');
 
-    if (!$liveform->check_field_error('code') && ($code !== '')) {
+    $unchanged = ($id !== null) && ($stored_code !== null) && ($code === (string) $stored_code);
+
+    if (!$liveform->check_field_error('code') && ($code !== '') && !$unchanged) {
         if ($taken('key_codes', $code, $id)) {
             $liveform->mark_error('code', lang('Sorry, the key code that you entered is already in use, so please enter a different key code.'));
         } elseif ($taken('offers', $code, null)) {
