@@ -175,3 +175,26 @@ function test_image_editor_drop_frame_and_words()
 	pg_assert_contains('.pgie-dropsign {', $css, 'the sign is styled');
 	pg_assert_contains('pointer-events: none', substr($css, strpos($css, '.pgie-dropsign {'), 200), 'the window under the sign takes the drop');
 }
+
+// The sign's frame clears the rail, a notice stands above the stage's dock,
+// and the phone's Layers button keeps its whole label.
+function test_image_editor_drop_sign_room()
+{
+	$board = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
+
+	pg_assert_contains('this.dropFrameRoom(d.sign);', $board, 'the frame is measured when the sign shows');
+	pg_assert_contains("sign.style.setProperty('--pgie-drop-left'", $board, 'the rail at the left');
+	pg_assert_contains("sign.style.setProperty('--pgie-drop-bottom'", $board, 'a phone\'s bar at the bottom');
+
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
+	$frame = substr($css, strpos($css, '.pgie-dropsign::before {'), 200);
+
+	pg_assert_contains('calc(var(--pgie-drop-left, 0px) + 6px)', $frame, 'the frame starts past the rail');
+	pg_assert_contains('calc(var(--pgie-drop-bottom, 0px) + 6px)', $frame, 'and ends above a bottom bar');
+	pg_assert_contains('min-width: max-content;', substr($css, strpos($css, '/* The Layers button keeps its whole label'), 400), 'the Layers label is whole');
+
+	$editor = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor.js');
+	$show = substr($editor, strpos($editor, 'Editor.prototype.showMessage = function'), 900);
+
+	pg_assert_contains("this.toastEl.style.bottom = (this.stageBar.offsetHeight + 16) + 'px';", $show, 'the notice stands above the dock');
+}

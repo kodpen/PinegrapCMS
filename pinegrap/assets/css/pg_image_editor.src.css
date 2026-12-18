@@ -706,7 +706,7 @@
 .pgie-dropsign::before {
   content: "";
   position: absolute;
-  inset: 6px;
+  inset: 6px 6px calc(var(--pgie-drop-bottom, 0px) + 6px) calc(var(--pgie-drop-left, 0px) + 6px);
   border: 2px dashed var(--pgie-sel);
   border-radius: 12px;
 }
@@ -4997,6 +4997,17 @@ a.pgie-langthumb:focus-visible {
     left: -2px;
     width: 1px;
     height: auto;
+  }
+
+  /* The Layers button keeps its whole label at the bar's right end, and a
+     tool scrolled under it fades out instead of being cut by its line. */
+  .pgie-rail .pgie-layersbtn {
+    flex: none;
+    min-width: max-content;
+    margin-left: 6px;
+    padding-right: 6px;
+    padding-left: 6px;
+    box-shadow: -14px 0 10px -4px var(--pgie-surface);
   }
 
   .pgie-tool {
