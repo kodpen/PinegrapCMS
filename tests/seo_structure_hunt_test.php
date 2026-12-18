@@ -71,6 +71,27 @@ function test_seo_structure_breaks_between_lines_are_not_stacked()
 	pg_assert_same(2, $findings['br_as_paragraph']['occurrences'] ?? 0, 'whitespace and comments between breaks still stack');
 }
 
+// A blank line typed in a rich-text editor is often written <br>&nbsp;<br>:
+// a non-breaking space or other Unicode space between two breaks is no text.
+function test_seo_structure_breaks_around_unicode_space_stack()
+{
+	$cases = array(
+		'<p>a<br>&nbsp;<br>b</p>' => 'non-breaking space entity',
+		"<p>a<br> \u{00A0} <br>b</p>" => 'non-breaking space with spaces',
+		'<p>a<br><br>b</p>' => 'two breaks',
+		"<p>a<br>\u{2003}\u{3000}\u{FEFF}<br>b</p>" => 'other Unicode spaces',
+		'<p>a<br>&nbsp;<!-- gap -->&nbsp;<br>b</p>' => 'non-breaking spaces around a comment',
+	);
+
+	foreach ($cases as $html => $label) {
+		$findings = pg_seo_analyze_html($html, 'fragment');
+		pg_assert_same(1, $findings['br_as_paragraph']['occurrences'] ?? 0, $label);
+	}
+
+	$findings = pg_seo_analyze_html('<p>Street&nbsp;1<br>&nbsp;Ankara<br>Turkey</p>', 'fragment');
+	pg_assert_true(!isset($findings['br_as_paragraph']), 'text next to a non-breaking space is a line');
+}
+
 // Generic link texts are matched with the Turkish dotted and dotless i made
 // one letter: mb_strtolower() turns I into i, so "TIKLA" never met "tıkla",
 // while a Turkish-only fold (I to ı) would break "CLICK HERE".

@@ -486,7 +486,11 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
 
     // The next sibling that is not whitespace or a comment: text between two
     // breaks makes them line breaks (an address, a signature), not a gap.
-    $stacked_breaks = $xpath->query('//br[following-sibling::node()[not(self::comment()) and not(self::text()[normalize-space(.) = ""])][1][self::br]]');
+    // XPath normalize-space() strips only ASCII whitespace, so the Unicode
+    // spaces (a non-breaking space from &nbsp; above all) are removed with
+    // translate() first: <br>&nbsp;<br> is a blank line too.
+    $unicode_spaces = "\u{00A0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}\u{200B}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}";
+    $stacked_breaks = $xpath->query('//br[following-sibling::node()[not(self::comment()) and not(self::text()[normalize-space(translate(., "' . $unicode_spaces . '", "")) = ""])][1][self::br]]');
 
     if ($stacked_breaks->length > 0) {
         $add('br_as_paragraph', $stacked_breaks->length);
