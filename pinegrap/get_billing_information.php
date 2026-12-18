@@ -793,8 +793,14 @@ function get_billing_information($properties) {
 
             $referral_source_options[''] = '';
 
+            // The template prints the label as given, so the name is escaped
+            // here; the code stays raw, so the stored code is selected again
+            // on a return visit, and the select escapes it once on output.
             foreach ($referral_sources as $referral_source_row) {
-                $referral_source_options[h($referral_source_row['name'])] = h($referral_source_row['code']);
+                $referral_source_options[h($referral_source_row['name'])] = array(
+                    'value' => (string) $referral_source_row['code'],
+                    'escape' => true,
+                );
             }
 
             $form->set('referral_source', 'options', $referral_source_options);

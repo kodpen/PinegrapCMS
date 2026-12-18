@@ -1818,6 +1818,11 @@ class liveform {
                         
                     // else option is a standard option, so prepare standard option
                     } else {
+                        // A value is printed as given, unless the option asks
+                        // to be escaped ('escape' => true): its raw value is then
+                        // compared with the stored value and escaped once here.
+                        $escape_value = false;
+
                         // If option value is an array, then attributes were passed in an array, so deal with them.
                         if (is_array($option_value)) {
                             // If there is a label in the array, then use that for the option name.
@@ -1827,7 +1832,8 @@ class liveform {
                                 $option_name = $option_value['label'];
                             }
 
-                            $default_selected = $option_value['default_selected'];
+                            $default_selected = isset($option_value['default_selected']) ? $option_value['default_selected'] : 0;
+                            $escape_value = !empty($option_value['escape']);
                             $option_value = $option_value['value'];
                             
                         // else option value is not an array, so default selected values were not passed
@@ -1852,7 +1858,7 @@ class liveform {
                             $selected = '';
                         }
                         
-                        $options_html .= '<option value="' . $option_value . '"' . $selected . '>' . $option_name . '</option>';
+                        $options_html .= '<option value="' . ($escape_value ? h((string) $option_value) : $option_value) . '"' . $selected . '>' . $option_name . '</option>';
                     }
                 }
             }
