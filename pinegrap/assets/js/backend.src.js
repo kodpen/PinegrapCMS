@@ -11961,7 +11961,9 @@ function pgConfirmFocusAction(variant) {
             'input[required], select[required], textarea[required]'
         );
         requiredFields.forEach(function (field) {
-            if (field.type === 'hidden' || field.type === 'submit') return;
+            // A radio's label names one option, not the question: a marker
+            // there put a "*" in every option of a segmented scale.
+            if (field.type === 'hidden' || field.type === 'submit' || field.type === 'radio') return;
             var label = null;
             if (field.id) label = document.querySelector('label[for="' + field.id.replace(/"/g, '\\"') + '"]');
             if (!label) {

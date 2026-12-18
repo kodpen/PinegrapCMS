@@ -53,12 +53,12 @@ $fs_known = array('users' => array_keys($fs_choices['users']), 'channels' => arr
     'kind' => (($fs_survey !== null) && pg_feedback_survey_used($fs_id)) ? (int) $fs_survey['kind'] : 0);
 
 // "Send me a test": the survey's e-mail to the signed-in person, ten an hour.
-$fs_test = function (array $survey, liveform $form) use ($user) {
+$fs_test = function (array $survey, $survey_id, liveform $form) use ($user) {
     if (function_exists('waf_rate_exceeded') && waf_rate_exceeded('feedback_test|' . (int) $user['id'], 'feedback_test', PG_FEEDBACK_TEST_HOURLY, 3600)) {
         $form->add_warning(h(lang(array('string' => 'The test was not sent: a user may send {var:1} tests an hour.', 'vars' => array(PG_FEEDBACK_TEST_HOURLY)))));
     } elseif (trim((string) $user['email_address']) === '') {
         $form->add_warning(h(lang('Your user has no e-mail address, so the test has nowhere to go.')));
-    } elseif (pg_feedback_survey_test_send($survey, $user['email_address'])) {
+    } elseif (pg_feedback_survey_test_send($survey, $user['email_address'], $survey_id, (int) $user['id'])) {
         $form->add_notice(h(lang(array('string' => 'A test was sent to {var:1}.', 'vars' => array($user['email_address'])))));
         log_activity('a test of survey "' . $survey['name'] . '" was sent');
     } else {
@@ -80,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // A row's test sends the stored survey and goes back to the list.
     if (($fs_survey !== null) && isset($_POST['send_test']) && !isset($_POST['name'])) {
-        $fs_test($fs_survey, $list_form);
+        $fs_test($fs_survey, $fs_id, $list_form);
         go($fs_list);
     }
 
@@ -100,7 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $liveform->add_notice(h(lang('The survey was saved.')));
 
             if (isset($_POST['send_test'])) {
-                $fs_test($fs_input['survey'], $liveform);
+                $fs_test($fs_input['survey'], $saved, $liveform);
             }
 
             go($fs_self . '?id=' . $saved);

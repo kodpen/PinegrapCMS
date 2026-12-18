@@ -20,7 +20,7 @@ module: feedback_surveys
 
 ## What does Send me a test do?
 - From the edit screen it saves, then sends; from the list it sends the stored survey. The e-mail in the site's first language to the signed-in user's address, subject "[Test] <question>", from the site's address under the store's name as a real send (`pg_feedback_survey_test_mail()`), through `email()`.
-- A test writes no answer row, so no token: its buttons lead nowhere, while a real send links each score (`platform/feedback-answer.md`). Ten an hour per user: `waf_rate` bucket `feedback_test|<user id>` (`PG_FEEDBACK_TEST_HOURLY`).
+- A test writes no answer row. Its scores and "Don't ask me again" open the answer page in test mode, signed for the survey and the user who asked, valid 7 days, saving nothing (`platform/feedback-answer-test.md`). Ten an hour per user: `waf_rate` bucket `feedback_test|<user id>` (`PG_FEEDBACK_TEST_HOURLY`).
 - SMS and WhatsApp surveys are tested by e-mail too.
 
 Test: `tests/feedback_surveys_test.php`.
