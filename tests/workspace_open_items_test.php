@@ -127,3 +127,27 @@ function test_workspace_open_items_nothing_for_a_guest_or_nobody()
 	pg_assert_same(array(), ws_channel_open_items(array('id' => 4, 'guest_id' => 2), array('id' => 1)));
 	pg_assert_same(array(), ws_channel_open_items(array('id' => 4), null));
 }
+
+// An agent question is listed only for the people it asks (the people it
+// mentions, or the channel's owners when it mentions nobody); a person's
+// poll asks everyone and stays listed for every reader.
+function test_workspace_open_items_question_listed_only_for_the_people_asked()
+{
+	$question = array('agent_question' => 1, 'closed_at' => 0, 'withdrawn_at' => 0);
+	$poll = array('agent_question' => 0, 'closed_at' => 0, 'withdrawn_at' => 0);
+
+	// Asks A (3); B (5) is a member too.
+	pg_assert_true(ws_open_items_poll_listed($question, true, array(3), 3), 'the question is in A\'s list');
+	pg_assert_false(ws_open_items_poll_listed($question, true, array(3), 5), 'and not in member B\'s');
+
+	// Mentions nobody: ws_question_asked_ids() gives the owners (7).
+	pg_assert_true(ws_open_items_poll_listed($question, true, array(7), 7), 'the owner sees a question that mentions nobody');
+	pg_assert_false(ws_open_items_poll_listed($question, true, array(7), 3), 'a member does not');
+
+	// One person's poll: in both lists, whoever it mentions.
+	pg_assert_true(ws_open_items_poll_listed($poll, true, array(3), 3), 'a poll in A\'s list');
+	pg_assert_true(ws_open_items_poll_listed($poll, true, array(3), 5), 'a poll in B\'s list');
+
+	// Agent questions turned off: the row is read as a poll.
+	pg_assert_true(ws_open_items_poll_listed($question, false, array(3), 5), 'with agent questions off the row is a poll');
+}

@@ -12,6 +12,7 @@
  * It reads what the channel's cards read (interact.php, agent_question.php,
  * approvals.php, status.php) and gives no more than those cards show the
  * reader: the current conversation only, nothing deleted or hidden for them.
+ * An agent question is listed only for the people it asks.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -117,6 +118,28 @@ function ws_open_items_poll_mine($question, $asks_me, $voted, $can_post)
 }
 
 /**
+ * Is a poll or an agent question on the reader's line at all? A poll asks
+ * everyone and is listed for every reader; an agent question is listed only
+ * for the people it asks (ws_agent_question_waits_for(): the people it
+ * mentions, or the channel's owners when it mentions nobody). The question's
+ * message stays readable to everyone in the conversation. Pure.
+ *
+ * @param array $poll           the ws_polls row
+ * @param bool  $question_ready agent questions are in use
+ * @param int[] $asked          ws_question_asked_ids() of the question
+ * @param int   $viewer_id
+ * @return bool
+ */
+function ws_open_items_poll_listed($poll, $question_ready, $asked, $viewer_id)
+{
+    if (!$question_ready || !ws_agent_question_is($poll)) {
+        return true;
+    }
+
+    return ws_agent_question_waits_for($poll, $asked, $viewer_id);
+}
+
+/**
  * A short text for the line: one line, at most 120 characters. Pure.
  *
  * @param string $text
@@ -202,9 +225,16 @@ function ws_channel_open_items($viewer, $channel, $caller = null)
 
         foreach ($rows as $row) {
             $question = $question_ready && ws_agent_question_is($row);
+            $asked = $question ? ws_question_asked_ids($channel, ws_tokens($row['body'])) : array();
+
+            // An agent question is on the line only of the people it asks.
+            if (!ws_open_items_poll_listed($row, $question_ready, $asked, $me)) {
+                continue;
+            }
+
             $mine = ws_open_items_poll_mine(
                 $question,
-                $question && ws_agent_question_waits_for($row, ws_question_asked_ids($channel, ws_tokens($row['body'])), $me),
+                $question,
                 isset($voted[(int) $row['id']]),
                 $can_post
             );
