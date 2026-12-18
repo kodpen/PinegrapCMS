@@ -219,3 +219,24 @@ function test_feedback_surveys_input_refuses_uneven_choices()
 	$extra['choices']['en'] = '';
 	pg_assert_same(array(), pg_feedback_survey_input(array('name' => 'X', 'extra' => array($extra)), $known, 'booking')['errors'], 'a language without choices shows the first language\'s');
 }
+
+function test_feedback_surveys_input_ties_the_field_to_its_form()
+{
+	$known = feedback_surveys_test_known() + array('fields' => array(8 => 5, 9 => 6));
+
+	$any = pg_feedback_survey_input(array('name' => 'X', 'filter' => array('form' => '0', 'field' => '8', 'value' => 'Yes')), $known, 'form');
+	pg_assert_same(array(), $any['errors'], 'a field with "Any form" is taken');
+	pg_assert_same(5, $any['survey']['filter']['form'], 'the field\'s own form is the filter');
+
+	$other = pg_feedback_survey_input(array('name' => 'X', 'filter' => array('form' => '6', 'field' => '8', 'value' => 'Yes')), $known, 'form');
+	pg_assert_same(1, count($other['errors']), 'a field of another form is refused');
+
+	$unknown = pg_feedback_survey_input(array('name' => 'X', 'filter' => array('form' => '5', 'field' => '77', 'value' => 'Yes')), $known, 'form');
+	pg_assert_same(array(), $unknown['errors'], 'a field the screen did not offer reads as none');
+	pg_assert_same(0, $unknown['survey']['filter']['field'], 'no field');
+	pg_assert_same('', $unknown['survey']['filter']['value'], 'no value without a field');
+
+	$own = pg_feedback_survey_input(array('name' => 'X', 'filter' => array('form' => '6', 'field' => '9', 'value' => 'Yes')), $known, 'form');
+	pg_assert_same(array(), $own['errors'], 'a field of the chosen form');
+	pg_assert_same(array('form' => 6, 'field' => 9, 'value' => 'Yes'), $own['survey']['filter'], 'kept as chosen');
+}
