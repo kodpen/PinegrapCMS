@@ -413,7 +413,7 @@ function test_office_docx_table_save_rows_columns()
 
 	pg_assert_same(array('Üst|y0', 'A1|y1', 'A2|', 'C1|', 'D1|'), $tables[0], 'rows in the order asked, the new column, the deleted column gone');
 	pg_assert_contains('<w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="6000"/></w:tblGrid>', $xml, 'the new column halves its source; the deleted one\'s width goes to the column before');
-	pg_assert_same(1, substr_count($xml, '<w:tblHeader/>'), 'a row put in beside the header row is no header');
+	pg_assert_same(2, substr_count($xml, '<w:tblHeader/>'), 'a row put in above the header row is one of the header rows');
 	pg_assert_contains('<w:numPr>', $xml, 'a new cell\'s paragraph takes its kind');
 	pg_assert_same($tables[1], array('Birleşik', 'C2|D2'), 'the other table untouched');
 
@@ -645,6 +645,122 @@ function test_office_docx_table_column_ranges()
 	$before = sha1_file($path);
 	$saved = pg_office_docx_save($path, array(array('cell' => 3, 'table' => 'column_delete')), $read['version'], sys_get_temp_dir());
 	pg_assert_same('table_delete', $saved['code'], 'the only editable column of a protected table may not go');
+	pg_assert_same($before, sha1_file($path), 'the file as it was');
+	office_docx_table_test_done($path);
+}
+
+// A row put in inside a table's header rows, or above them, is one of
+// them: Word repeats only the rows marked from the top down, so an
+// unmarked row there stops the rows under it repeating on each page.
+function test_office_docx_table_header_rows()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$cell = function ($text) {
+		return office_docx_table_test_cell($text) . office_docx_table_test_cell($text . '2');
+	};
+	$table = '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid>'
+		. '<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>' . $cell('H') . '</w:tr>'
+		. '<w:tr><w:trPr><w:tblHeader/></w:trPr>' . $cell('G') . '</w:tr>'
+		. '<w:tr>' . $cell('D') . '</w:tr></w:tbl>';
+
+	// Paragraphs: 0, H 1-2, G 3-4, D 5-6, 7.
+	list($path) = office_docx_table_test_file(array('<w:p/>', $table, '<w:p/>'));
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(
+		array('cell' => 1, 'table' => 'row_before', 'cells' => array('top')),
+		array('cell' => 1, 'table' => 'row_after', 'cells' => array('inside')),
+		array('cell' => 3, 'table' => 'row_after', 'cells' => array('body')),
+		array('cell' => 5, 'table' => 'row_after', 'cells' => array('end')),
+	), $read['version'], sys_get_temp_dir());
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+
+	$document = new DOMDocument();
+	$document->loadXML(office_docx_table_test_part($path, 'word/document.xml'));
+	$marked = array();
+
+	foreach (pg_office_docx_table_children($document->getElementsByTagNameNS(office_docx_table_test_w(), 'tbl')->item(0), 'tr') as $row) {
+		$marked[] = pg_office_docx_table_cells($row)[0]->textContent . ':' . (pg_office_docx_table_row_header($row) ? 'header' : 'row');
+	}
+
+	pg_assert_same(array('top:header', 'H:header', 'inside:header', 'G:header', 'body:row', 'D:row', 'end:row'), $marked,
+		'a row above or among the header rows repeats with them; one after the last of them does not');
+	pg_assert_contains('<w:trPr><w:cantSplit/><w:tblHeader/></w:trPr><w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>top</w:t>',
+		$document->saveXML(), 'the row\'s other settings kept with the mark');
+	office_docx_table_test_done($path);
+
+	$w = office_docx_table_test_w();
+	$probe = new DOMDocument();
+	$probe->loadXML('<w:tbl xmlns:w="' . $w . '"><w:tr><w:trPr><w:tblHeader w:val="false"/></w:trPr></w:tr><w:tr><w:trPr><w:tblHeader w:val="1"/></w:trPr></w:tr><w:tr/></w:tbl>');
+	$rows = pg_office_docx_table_children($probe->documentElement, 'tr');
+	pg_assert_same(array(false, true, false), array_map('pg_office_docx_table_row_header', $rows), 'a mark turned off is no header row');
+}
+
+// A grid column or a cell whose width is not written keeps it unwritten
+// when a column is put in beside it or deleted next to it: a width of 0
+// would draw the column with nothing in sight in a fixed-layout table.
+function test_office_docx_table_width_unwritten()
+{
+	$w = office_docx_table_test_w();
+	$document = new DOMDocument();
+	$document->loadXML('<w:tblGrid xmlns:w="' . $w . '"><w:gridCol/><w:gridCol w:w="3000"/></w:tblGrid>');
+	$columns = pg_office_docx_table_children($document->documentElement, 'gridCol');
+
+	pg_assert_same(0, pg_office_docx_table_width($columns[0]), 'no width to halve');
+	pg_assert_same(0, pg_office_docx_table_width($columns[0], 1500), 'no width to set');
+	pg_assert_same(false, $columns[0]->hasAttributeNS($w, 'w'), 'none written');
+	pg_assert_same(3000, pg_office_docx_table_width($columns[1]), 'a written width halved');
+	pg_assert_same('1500', $columns[1]->getAttributeNS($w, 'w'), 'to half');
+
+	if (!pg_office_ready()) {
+		return;
+	}
+
+	$cell = function ($text) {
+		return '<w:tc><w:tcPr><w:tcW w:type="dxa"/></w:tcPr><w:p><w:r><w:t>' . $text . '</w:t></w:r></w:p></w:tc>';
+	};
+	$table = '<w:tbl><w:tblPr><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol/><w:gridCol/></w:tblGrid>'
+		. '<w:tr>' . $cell('a') . $cell('b') . '</w:tr></w:tbl>';
+
+	foreach (array('column_after', 'column_delete') as $action) {
+		list($path) = office_docx_table_test_file(array('<w:p/>', $table, '<w:p/>'));
+		$read = pg_office_read($path, 'tablo.docx', true);
+		$saved = pg_office_docx_save($path, array(array('cell' => 1, 'table' => $action)), $read['version'], sys_get_temp_dir());
+		pg_assert_true($saved['ok'], $action . ': ' . $saved['error']);
+		pg_assert_same(false, strpos(office_docx_table_test_part($path, 'word/document.xml'), 'w:w="0"'), $action . ': no column made 0 wide');
+		office_docx_table_test_done($path);
+	}
+}
+
+// A delete refused for a bookmark that would lose one end names the
+// paragraph of the row that holds that end, not the first row deleted.
+function test_office_docx_table_delete_refusal_names_its_row()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$table = '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid>'
+		. '<w:tr>' . office_docx_table_test_cell('A1') . office_docx_table_test_cell('B1') . '</w:tr>'
+		. '<w:tr>' . office_docx_table_test_cell('A2') . office_docx_table_test_cell('B2') . '</w:tr>'
+		. '<w:tr><w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr><w:p><w:bookmarkStart w:id="7" w:name="mark"/><w:r><w:t>A3</w:t></w:r></w:p></w:tc>'
+		. office_docx_table_test_cell('B3') . '</w:tr></w:tbl>';
+
+	// Paragraphs: 0, A1 1, B1 2, A2 3, B2 4, A3 5, B3 6, 7 (the bookmark's end).
+	list($path) = office_docx_table_test_file(array('<w:p/>', $table, '<w:p><w:bookmarkEnd w:id="7"/></w:p>'));
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$before = sha1_file($path);
+	$saved = pg_office_docx_save($path, array(
+		array('cell' => 1, 'table' => 'row_delete'),
+		array('cell' => 5, 'table' => 'row_delete'),
+	), $read['version'], sys_get_temp_dir());
+
+	pg_assert_same('table_delete', $saved['code'], 'refused');
+	pg_assert_contains('paragraph 6 ', $saved['error'], 'the bookmark\'s row named, not the first row deleted');
 	pg_assert_same($before, sha1_file($path), 'the file as it was');
 	office_docx_table_test_done($path);
 }

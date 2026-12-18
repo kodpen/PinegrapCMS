@@ -21,8 +21,9 @@ module: office_docx_table
 - After a `bidi` paragraph: `bidiVisual`, cell paragraphs `bidi` (#14047).
 
 ## How do a new row and column look?
-- A row copies the row it is put beside: its row properties less the header mark and `cnfStyle`, each cell's properties and its first paragraph's kind (`pg_office_docx_paragraph_new()`).
-- A column copies the cell of each row it is put beside and halves that column's width with it; a deleted column's width goes to the column before (the next for the first), so the table keeps its width.
+- A row copies the row it is put beside: its row properties less `cnfStyle`, each cell's properties and its first paragraph's kind (`pg_office_docx_paragraph_new()`).
+- "Repeat as header row" (`tblHeader`) is kept only when the row after the new one has it (put in above or among the header rows): Word repeats only marked rows from the top, so an unmarked one stopped those under it repeating (#16343).
+- A column copies the cell of each row it is put beside and halves that column's width with it; a deleted column's width goes to the column before (the next for the first), so the table keeps its width. A width not written (`gridCol`/`tcW` without `w`) stays so; it was set to 0 (#16343).
 - A column bookmark or permission (`colFirst`/`colLast`) moves with its columns (#14047).
 
 ## What is refused, and why?
