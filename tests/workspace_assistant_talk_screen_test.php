@@ -148,11 +148,12 @@ function test_workspace_assistant_talk_screen_talk_view()
 	pg_assert_false(strpos($show, 'showMembers') !== false, 'no members or Channel info');
 
 	$side = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
-	$directs = strpos($side, "'ws-side-section ws-side-directs'");
-	$group = strpos($side, "'ws-side-section ws-side-assistants'");
-	$visitors = strpos($side, "'ws-side-section ws-side-visitors'");
+	$chats = strpos($side, "'ws-side-section ws-side-directs ws-side-chats'");
+	$people = strpos($side, "'ws-side-run ws-side-people'");
+	$group = strpos($side, "'ws-side-run ws-side-assistants'");
 	$door = strpos($side, "'ws-channel-link ws-side-direct-door no-popover'");
-	pg_assert_true(($directs !== false) && ($group > $directs) && ($group > $visitors) && ($group > $door), 'the group stands below "Direct messages", their visitors and their door');
+	$visitors = strpos($side, "'ws-side-section ws-side-visitors'");
+	pg_assert_true(($chats !== false) && ($people > $chats) && ($group > $people) && ($door > $people) && ($visitors > $group), 'the assistants stand in "Chats" under the people and their door, over "Site visitors"');
 
 	// A line sent from the Workspace names its place; the panel's stays.
 	pg_assert_contains('pg_assistant_panel_place(', pg_test_function_source('pg_assistant_talk_send'));

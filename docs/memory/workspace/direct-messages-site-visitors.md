@@ -13,8 +13,9 @@ description: The chat's talks in the Workspace frame: the list's "Site visitors"
 - The lines take a Workspace channel's classes in both mounts: `.ws-msg` with face, name and time, `.ws-msg-body.pg-chat-text`; one author's lines within five minutes grouped; ticks beside the time on `--pg-fg-2` / `--pg-primary-fg-emphasis`; a closing note `.ws-msg-system`. No bubbles.
 
 ## What does "Site visitors" hold?
-- A section of the list under "Direct messages" (`workspace_side.js`, key `visitors`, closable), Workspace on or off, while `ws_side_chat()` is not null (`pg_chat_enabled()`): it carries `url`, `unread`, `script`, `config`.
-- Its rows are drawn by the chat's script (loaded once from `chat.script`): the person's chat conversations (a visitor's, a member's, an account's outside the team), newest first, each `a.ws-channel-link` to `workspace.php?chat=N`; staff's "AI Chat" last (`?chat=ai`). The talks-only search filters them.
+- A section of the list under "Chats" (`workspace_side.js`, key `visitors`, closable), Workspace on or off, while `ws_side_chat()` is not null (`pg_chat_enabled()`): it carries `url`, `unread`, `script`, `config`.
+- Shown only while the person has a conversation: the mount's `frame.rows(n)` says how many it lists (`state.chatTalks`); before it has, an unread count above 0 shows it. With none the section stays in the list `hidden`, so its mount keeps counting.
+- Its rows are drawn by the chat's script (loaded once from `chat.script`): the person's chat conversations (a visitor's, a member's, an account's outside the team), newest first, each `a.ws-channel-link` to `workspace.php?chat=N`. The list mounts it with `frame.ai = false`: staff's "AI Chat" (`?chat=ai`) is the last row of the assistants in "Chats" (`workspace-menu-chats.md`). The talks-only search filters them.
 - An open, unread conversation of the person's own counts 1, as `pg_chat_unread_total()` counts it; the section's head shows that total. The rows stay in the list while it is shut, so the 15 s count goes on; a changed count moves slot 23's sum (`rowSum()`).
 
 ## Where is the talk answered?

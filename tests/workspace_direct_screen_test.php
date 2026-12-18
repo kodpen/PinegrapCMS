@@ -211,12 +211,13 @@ function test_workspace_direct_side_section()
 {
 	$side = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 
-	pg_assert_contains("sectionToggle(directsHead, 'directs', t('dm_title')", $side);
+	pg_assert_contains("sectionToggle(chatsHead, 'directs', t('side_chats')", $side);
 	pg_assert_contains("workspaceUrl('view=home&new=direct')", $side);
-	pg_assert_contains("directRows.slice(0, data.directs.shown || 20)", $side);
+	pg_assert_contains("directRows.slice(0, (data.directs && data.directs.shown) || 20)", $side);
 	pg_assert_contains("t('dm_visitors')", $side);
 	pg_assert_contains('paintRowBadge(rowSum(data));', $side);
-	pg_assert_false(strpos(substr($side, (int) strpos($side, 'if (data.directs) {')), 'makeSortable') !== false, 'no drag');
+	pg_assert_true(strpos($side, "if (sections.indexOf('directs') !== -1) {") !== false);
+	pg_assert_false(strpos(substr($side, (int) strpos($side, "if (sections.indexOf('directs') !== -1) {")), 'makeSortable') !== false, 'no drag');
 }
 
 // A direct message takes no scheduled message (ws_scheduled_message_save is

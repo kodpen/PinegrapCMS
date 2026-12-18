@@ -54,8 +54,8 @@ function test_workspace_direct_door_by_switches_and_right()
 
 	$side = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
 
-	pg_assert_contains("if (!data.directs && data.directDoor && !talksOnly) {", $side);
-	pg_assert_contains("sectionToggle(doorHead, 'directs', t('dm_title')", $side, 'the section keeps its head');
+	pg_assert_contains("if (!data.directs && data.directDoor && !talksOnly && !chatsShut && !unreadOnly) {", $side);
+	pg_assert_contains("sectionToggle(chatsHead, 'directs', t('side_chats')", $side, 'the row stands under the "Chats" head');
 	pg_assert_contains("t('dm_door')", $side);
 	pg_assert_true(in_array('dm_door', ws_side_js_keys(), true), 'the list is sent the row\'s words');
 }

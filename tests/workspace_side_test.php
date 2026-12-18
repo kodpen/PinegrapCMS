@@ -305,16 +305,17 @@ function test_workspace_side_head_tools_are_round()
 	pg_assert_false((bool) preg_match('/\.ws-side-head-tools \.ws-side-tool \{[^}]*width: 1\.625rem;/', $css), 'no narrowed, taller-than-wide button');
 }
 
-// New group closes the Channels section instead of standing between the
-// groups and the other channels.
+// New group is the second row of the Channels heading's "+" menu, no row
+// of the list.
 function test_workspace_side_new_group_keeps_its_place()
 {
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$add = strpos($script, "'section-add:channels'");
+	$menu = strpos($script, "{ icon: 'bi-folder-plus', label: t('grp_new'), action: function () { hooks.newGroup(); } }");
 
-	$others = strpos($script, "part(channelsBox, shown, false, 'ws-side-others');");
-	$new = strpos($script, "'ws-group-new");
-
-	pg_assert_true(($others !== false) && ($new !== false) && ($new > $others), 'New group is drawn after the other channels');
+	pg_assert_true(($menu !== false) && ($add !== false) && ($menu < $add), 'New group is in the menu of the Channels heading\'s "+"');
+	pg_assert_contains("if (manage && (typeof hooks.addMenu === 'function')", $script, 'the menu only for whoever manages the groups');
+	pg_assert_false(strpos($script, "'ws-group-new") !== false, 'no row of its own in the list');
 }
 
 // A row of the list (board L3 of plans/workspace-interface): the channel's

@@ -16463,34 +16463,9 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-group-more:focus-visible {
   opacity: .85;
 }
-/* New group closes the Channels section of the list: a quiet row in the
-   channels' column, for whoever manages the groups. */
-.ws-group-new {
-  display: flex;
-  align-items: center;
-  gap: .4rem;
-  width: 100%;
-  margin-top: .35rem;
-  padding: var(--ws-row-y, .3rem) var(--ws-space-2, .5rem);
-  border: 0;
-  border-radius: var(--ws-radius-sm);
-  background: transparent;
-  color: var(--pg-fg-2);
-  font-size: .82rem;
-  text-align: start;
-}
-.ws-group-new:is(:hover, :focus-visible) {
-  background: var(--pg-bg-2);
-  color: var(--pg-fg-body);
-}
-.ws-group-new > .bi {
-  flex: 0 0 auto;
-  width: 1rem;
-  text-align: center;
-}
+/* An empty group's one quiet line (.ws-group-empty-line); while a channel
+   is dragged it is the drop place, the dashed frame of .ws-drop-into. */
 .ws-group-empty {
-  padding-top: .15rem;
-  padding-bottom: .25rem;
   border-radius: var(--ws-radius-xs);
 }
 .ws-drop-into {
@@ -17229,14 +17204,13 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-direct-picker-group {
   padding: .5rem .5rem .125rem;
 }
-/* The list's "Direct messages are off. Turn on Chat": the whole sentence,
-   on two lines in a narrow list rather than cut. */
-.ws-side-direct-door {
-  align-items: flex-start;
-}
+/* The list's "Direct messages are off. Turn on Chat" in the people's place
+   of "Chats": one line as the rows around it, cut with an ellipsis and
+   whole in its tooltip. */
 .ws-side-direct-door .ws-channel-name {
-  white-space: normal;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* The list's "Direct messages": a face in the row's icon place. At this
    size Bootstrap's .75rem presence dot and its 2px ring covered most of the
@@ -31576,6 +31550,31 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-menu-side .ws-side-pinned:not(:last-child) {
   padding-bottom: 4px;
   border-bottom: 1px solid var(--pg-border-color-translucent);
+}
+/* Chats: the people, then the assistants; the same hairline between the
+   two. */
+.ws-menu-side .ws-side-run:not(:last-child):not(:empty) {
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--pg-border-color-translucent);
+}
+/* AI Chat's face among the assistants' pictures: the robot on the
+   avatar's ground. */
+.ws-menu-side .ws-side-ai-chat .ws-assistant-face {
+  display: inline-grid;
+  place-items: center;
+  background: var(--pg-bg-2);
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-count);
+}
+/* An empty group: one quiet line for everybody. */
+.ws-menu-side .ws-group-empty-line {
+  padding: 5px 10px;
+  overflow: hidden;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-count);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* Section names as written, small and in the third ink; the chevron at the
    end shows on pointing, on focus and while the section is closed. */

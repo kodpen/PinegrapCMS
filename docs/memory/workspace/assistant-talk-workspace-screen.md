@@ -1,13 +1,13 @@
 ---
 name: assistant-talk-workspace-screen
-description: A talk with an assistant in the Workspace: the group "Assistants", ?assistant=<tag>, the head and body, the unread dot, the search heading, the top bar button
+description: A talk with an assistant in the Workspace: its row in the list's "Chats", ?assistant=<tag>, the head and body, the unread dot, the search heading, the top bar button
 module: assistant_panel
 ---
 
 ## Where is the talk in the Workspace?
 - Owner (2026-12-14, `workflow/decisions-made-product-233.md`): the talk with an assistant is a row of the Workspace's list, the same talk the panel's Assistant shows (`assistant-talk-server.md`, `ui/assistant-panel.md`).
-- `workspace_side.js` draws the group "Assistants" below "Direct messages" and their "Site visitors" (or the door to Chat while they are off), closable as the others (key `assistants`). One row for each assistant the person may ask (Pinegrap AI, then Claude), talked with or not: the picture (20px, round), the name, the last line's time ("15:06" today, else "Yesterday" or a day), a dot while an answer waits unread. No count, drag, pin or row menu; Unread keeps only rows with a dot.
-- Data: `ws_side_payload()['assistants']` = `ws_talk_side_for()` (`includes/workspace/assistant_talk_side.php`), one query for the person's talks (`kind = 'assistant' AND created_by = me`, the person's own membership row). Null, so no group, for a person out of the team, with "May use assistants" off, before step 11.0.323, or with no assistant switched on. Not in the list of talks with the Workspace off (no talk opens there).
+- `workspace_side.js` draws the assistants in "Chats" under the people (or the door to Chat while direct messages are off), after a hairline (`workspace-menu-chats.md`). One row for each assistant the person may ask (Pinegrap AI, then Claude), talked with or not: the picture (20px, round), the name, the last line's time ("15:06" today, else "Yesterday" or a day), a dot while an answer waits unread. No count, drag, pin or row menu; Unread keeps only rows with a dot.
+- Data: `ws_side_payload()['assistants']` = `ws_talk_side_for()` (`includes/workspace/assistant_talk_side.php`), one query for the person's talks (`kind = 'assistant' AND created_by = me`, the person's own membership row). Null, so no assistant rows, for a person out of the team, with "May use assistants" off, before step 11.0.323, or with no assistant switched on. Not in the list of talks with the Workspace off (no talk opens there).
 - The channel screen's sync does not send the group: the dot is fresh on every page load and goes in place when the talk opens.
 
 ## How is a talk opened?

@@ -4,7 +4,7 @@ description: Direct messages on first use: the list's "Direct messages are off. 
 ---
 
 ## What does the list show while "Chat" is off?
-- Workspace on, "Chat" off: for a person who may open Site Settings › Communication, "Direct messages" keeps its head with one row, "Direct messages are off. Turn on Chat", to `welcome.php#settings/contact/pgset-chat` (the Chat card). Anybody else sees no section.
+- Workspace on, "Chat" off: for a person who may open Site Settings › Communication, "Chats" shows, in the people's place, one row "Direct messages are off. Turn on Chat" (one line, cut, whole in its tooltip), to `welcome.php#settings/contact/pgset-chat` (the Chat card). Anybody else sees no section.
 - Data: `ws_side_payload()['direct_door']` = `ws_direct_door(true, ws_direct_on(), ws_direct_switch_url($user))` while `ws_direct_ready()`; drawn by `workspace_side.js` (not in the talks-only list, which is empty while Chat is off).
 - The Chat switch's text: "Team members write each other direct messages, and visitors chat on the site when the bubble is on. Off, no chat and no direct message shows anywhere." Site Settings' search finds the card by "direct message" and "direkt mesaj" (its keywords).
 
