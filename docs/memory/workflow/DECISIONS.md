@@ -489,6 +489,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-251.md: Which modern looks does the Artifact Canvas get, and in which order? (owner, 2026-12-18, agent channel poll message 3420)
 - decisions-made-product-251.md: What did the architect settle with it?
 - decisions-made-product-251.md: What was not proposed, and why?
+- decisions-made-product-252.md: When does "Publish only after approval" stop holding a draft without an approval? (owner, 2026-12-18, agent channel poll 306, channel message 3556)
+- decisions-made-product-252.md: What follows from it?
 - decisions-made-product-26.md: Starter dumps in the Backup Manager: deletable, with a warning (#6445, owner, 2026-11-04)
 - decisions-made-product-26.md: ERP account card: a tax number VIES does not confirm only warns (#6489, owner, 2026-11-04)
 - decisions-made-product-26.md: Edit Product > Duplicate on a variant set member: the copy leaves the set (#6524, owner, 2026-11-04)
@@ -1389,6 +1391,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/audit-trail-contacts.md: Contacts in audit_log (#2170, #2246, #2620, #2643, #2768): which panel, API, import, İYS, Workspace, storefront, job, merge paths write a line, the label, erasure
 - core/campaign-profile-flow-gaps.md: What no flow box covers of an e-mail campaign profile (MA9a, #9077), and what is decided: the e-mail box, the Wait box and the events gain it first (MA9b, MA9c); the profiles that keep running, listed
 - core/campaign-profile-flow-switch.md: How e-mail campaign profiles become flows with no mail lost or sent twice (MA9a, #9077): one flow per chain, the switch moment, campaigns already waiting, followers drained, the owner
+- core/campaign-profile-overview.md: Start file of e-mail campaign profiles turned into flows (MA9, #9077): the decisions that bind it and which file holds each part
 - core/campaign-profile-screens-left.md: Profile screens after the switch to flows (MA9f): only profiles left, converted ones lead to their flow, screens leave with none, the report and who reads what of it, reasons as specs
 - core/campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): update step marks due, general job converts, the file in data/, the window on events, the report notice and bell, a second run
 - core/contact-import-group-joins.md: Contact, user and platform (Shopify, Squarespace, Wix) imports announce the group joins they write, once a group after the file or run slice (architect 2026-12-13)

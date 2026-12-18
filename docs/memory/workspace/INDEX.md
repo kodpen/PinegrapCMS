@@ -169,6 +169,7 @@
 - calls-group.md: A group's Workspace call (CL3, #10757): no ring in a group but a notification and a silent card, the head's Join button (n/4, full), the mesh grid of four, the speaking mark, five minutes alone
 - calls-guest.md: A guest in a Workspace call (CL5): the guest page's bar with Join (no start), the call window on the guest page, call_sync, a guest room's call on the staff's side (no ring, no decline)
 - calls-hand.md: Raise hand / Lower hand in a Workspace call, the tile's Hand raised and Weak connection marks (getStats), "You are muted" while speaking muted (CN6, #11385)
+- calls-hunt.md: Bug hunt of Workspace calls after the call comforts (#16303): what was fixed (notice Unmute remembered, the call dialog's Tab, the Calls card test's error text), what read clean, what was left
 - calls-leave-page.md: Leaving the Workspace during a call (CN3, #11386): links that leave the page open in a new tab, a reload or a close asks first [decision: here]
 - calls-lines.md: A Workspace call's channel lines (CL7, #11125): started, ended with length and who took part, missed or declined in a conversation of two; system lines, never to an agent
 - calls-marks.md: The muted and camera-off marks on every Workspace call tile and the camera turned on in a voice call (#15982): mute/unmute and camoff/camon signal kinds, the call part's lists, the camera line
