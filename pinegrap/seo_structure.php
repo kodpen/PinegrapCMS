@@ -452,7 +452,9 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
         $add('p_empty', $empty_paragraphs);
     }
 
-    $stacked_breaks = $xpath->query('//br[following-sibling::*[1][self::br]]');
+    // The next sibling that is not whitespace or a comment: text between two
+    // breaks makes them line breaks (an address, a signature), not a gap.
+    $stacked_breaks = $xpath->query('//br[following-sibling::node()[not(self::comment()) and not(self::text()[normalize-space(.) = ""])][1][self::br]]');
 
     if ($stacked_breaks->length > 0) {
         $add('br_as_paragraph', $stacked_breaks->length);

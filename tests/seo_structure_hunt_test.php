@@ -59,3 +59,14 @@ function test_seo_structure_visible_text_separates_blocks()
 	$xpath = pg_seo_html_xpath('<h2><span>Spring</span> <span>sale</span></h2>');
 	pg_assert_same('Spring sale', pg_seo_visible_text($xpath, $xpath->query('//h2')->item(0)), 'inline text is read as written');
 }
+
+// Two breaks in a row are a paragraph faked with <br><br>; breaks with text
+// between them are lines (an address, a signature) and no finding.
+function test_seo_structure_breaks_between_lines_are_not_stacked()
+{
+	$findings = pg_seo_analyze_html('<p>Enjoy!<br />Camelback Web Architects<br />Phoenix</p>', 'fragment');
+	pg_assert_true(!isset($findings['br_as_paragraph']), 'lines of text');
+
+	$findings = pg_seo_analyze_html('<p>One<br> <!-- gap --> <br>Two<br><br>Three</p>', 'fragment');
+	pg_assert_same(2, $findings['br_as_paragraph']['occurrences'] ?? 0, 'whitespace and comments between breaks still stack');
+}
