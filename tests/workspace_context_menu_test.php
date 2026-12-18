@@ -250,3 +250,15 @@ function test_workspace_submenu_pointer_touch_and_keys()
 	pg_assert_contains("closeSub(false);\n            ctxNode.remove();", workspace_context_menu_function($source, 'function closeCtx() {'), 'the submenu closes with its menu');
 	pg_assert_contains("!(ctxSub && ctxSub.contains(event.target))", $source, 'a click in the submenu is not outside');
 }
+
+// A message that carries a task answers a right click with the message's
+// menu on its row (no hover bar), its card with the task's menu; the menu
+// of a task's message offers no "Make a task of it".
+function test_workspace_task_message_row_has_a_menu()
+{
+	$source = workspace_context_menu_source();
+
+	pg_assert_contains("if (!message.deleted) {\n                onContext(node, function (event) { return self.messageMenu(message, event); });\n            }\n\n            if (!message.deleted && message.kind !== 'task') {\n                node.appendChild(self.messageTools(message));", $source, 'the row of every message, a task\'s too, has the message menu');
+	pg_assert_contains("if (self.channel.can_post && message.kind !== 'task') {\n                items.push({ icon: 'bi-check2-square', label: t('task_from_message')", $source, 'a task\'s message is not made a task again');
+	pg_assert_contains('event.stopPropagation();', workspace_context_menu_function($source, 'function onContext(node, build) {'), 'the card\'s task menu keeps the row\'s menu from opening too');
+}

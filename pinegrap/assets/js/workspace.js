@@ -18449,9 +18449,15 @@
 
             node.appendChild(main);
 
+            // Every message answers a right click, a long press and the menu
+            // key with its menu. A task's card keeps the task's own menu
+            // (bindCard()), which stops the event before it reaches the row.
+            if (!message.deleted) {
+                onContext(node, function (event) { return self.messageMenu(message, event); });
+            }
+
             if (!message.deleted && message.kind !== 'task') {
                 node.appendChild(self.messageTools(message));
-                onContext(node, function (event) { return self.messageMenu(message, event); });
 
                 // Choosing messages: a tap chooses or lets go.
                 if (self.selecting && self.selectable(message)) {
@@ -18893,7 +18899,10 @@
                     self.drawReplyBar();
                     self.input.focus();
                 } });
+            }
 
+            // A task's message is a task already.
+            if (self.channel.can_post && message.kind !== 'task') {
                 items.push({ icon: 'bi-check2-square', label: t('task_from_message'), tool: 3, group: 'make', rank: 10, action: function () {
                     taskDrawer.open(0, Object.assign(self.taskDefaults(), {
                         title: self.plain(message.html).slice(0, 200),
