@@ -296,3 +296,14 @@ function test_api_app_access_retry_and_sample_ask_whether_delivered()
 	}
 }
 
+// The Webhooks tile on System Status is cached for ten minutes; every branch
+// that changes or removes a subscription clears it.
+function test_api_app_access_hook_writes_forget_system_status()
+{
+	foreach (array('webhook_status', 'webhook_retry', 'webhook_delete', 'webhook_create', 'delete') as $action) {
+
+		$body = api_app_access_test_branch($action);
+
+		pg_assert_true(strpos($body, 'pg_system_status_forget()') !== false, $action . ' clears the System Status cache');
+	}
+}

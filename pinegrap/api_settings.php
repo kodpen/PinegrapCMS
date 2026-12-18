@@ -659,6 +659,9 @@ if ($_POST) {
 
 			db("DELETE FROM api_webhook_queue WHERE webhook_id = '" . (int)$hook['id'] . "'");
 
+			// The Webhooks tile on System Status reads these rows.
+			pg_system_status_forget();
+
 			$liveform->add_notice(lang(array('string' => 'The subscription to {var:1} was removed.', 'vars' => h(pg_ops_alert_mask_url($hook['url'])))));
 
 			log_activity(lang(array(
@@ -901,7 +904,12 @@ if ($_POST) {
 			// subscription left behind is one this screen cannot show, because
 			// the list is drawn per application, and until the dispatcher
 			// learned to check it kept being delivered to.
-			api_webhooks_delete_for_app($app_id);
+			if (api_webhooks_delete_for_app($app_id) > 0) {
+
+				// The Webhooks tile on System Status reads these rows.
+				pg_system_status_forget();
+
+			}
 
 			// Its Workspace / commands go with it, so the names are free again.
 			if (pg_schema_has('ws_app_commands')) {
