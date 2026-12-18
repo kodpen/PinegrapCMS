@@ -21361,9 +21361,11 @@ a.ws-chip-message:hover,
   /* Send stands alone, the row's height: never narrower than a circle, it
      takes the room the row has up to the place the Send and clock pill
      held, so the row stays one line where it is tight (the narrow
-     discussion panel, "Aa" on at 375 px). */
+     discussion panel, "Aa" on at 375 px). On a line of its own it keeps
+     the row's end. */
   flex: 1 0 var(--pg-icon-button-size-sm);
   justify-content: center;
+  margin-left: auto;
   max-width: calc(var(--pg-icon-button-size-sm) * 1.75);
   min-height: var(--pg-icon-button-size-sm);
   height: var(--pg-icon-button-size-sm);
