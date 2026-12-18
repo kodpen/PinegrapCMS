@@ -7257,6 +7257,16 @@ body.pg-code-field-open {
     min-width: 6rem;
   }
 }
+/* The ERP audit trail on a phone: an entry's date, user and action one
+   under the other, the heading row kept for a screen reader only. Scrolling
+   sideways, the date and the user's address filled the screen and what was
+   done stood past its right edge. */
+@media (max-width: 575.98px) {
+  .erp-list-table.erp-audit-table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .erp-list-table.erp-audit-table > tbody > tr { display: block; padding: 8px; border-bottom: 1px solid var(--pg-border-color-translucent); }
+  .erp-list-table.erp-audit-table > tbody > tr:last-child { border-bottom: 0; }
+  .erp-list-table.erp-audit-table > tbody > tr > td { display: block; height: auto; min-width: 0; padding: 2px 0; border-bottom: 0; }
+}
 
 .object-fit,
 .img-thumbnail {
