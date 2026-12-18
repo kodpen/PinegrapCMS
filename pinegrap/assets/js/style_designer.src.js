@@ -95515,6 +95515,8 @@ const StyleDesigner = (function () {
                 return _pgApiPost('collection_pages', body);
             },
             addresses: function () { return _pages.map(function (p) { return String(p.page_name || '').toLowerCase(); }); },
+            // Whether a page is still in this design (a deleted one is not).
+            has: function (pageId) { return !!_pgPageByKey('p' + pageId); },
             groups: function () { return _pgPagesHost().groups().filter(function (g) { return g.id; }); },
             config: function (kind) { return _swTypeDefaults({}, kind); },
             formTree: function (fields, name) { return _ensureMessagesNode(_cfBuildFromFields(fields, 0, name)); },
