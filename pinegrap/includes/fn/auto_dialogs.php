@@ -296,6 +296,26 @@ function pg_auto_dialog_templates($rows, $draw)
 }
 
 /**
+ * The auto dialog a preview link names (?preview_auto_dialog=<id>): a
+ * positive whole number within the column, else 0 (none). A list sent as
+ * ?preview_auto_dialog[]= is none too: escaped as it came, it threw a
+ * TypeError under PHP 8 and the page failed. Pure.
+ *
+ * @param mixed $raw
+ * @return int
+ */
+function pg_auto_dialog_preview_id($raw)
+{
+    $raw = is_string($raw) || is_int($raw) ? trim((string) $raw) : '';
+
+    if ((preg_match('/^[0-9]{1,10}$/', $raw) !== 1) || ((int) $raw > 4294967295)) {
+        return 0;
+    }
+
+    return (int) $raw;
+}
+
+/**
  * Whether a page drawn in this mode prints its enabled auto dialogs: not in
  * the page editor's Edit mode, where a pop-up would cover the regions being
  * edited and be remembered as seen in the editor's browser. A preview of
