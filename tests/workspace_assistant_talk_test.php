@@ -210,8 +210,8 @@ function test_workspace_assistant_talk_a_second_person_on_every_road()
 	pg_assert_same(lang('Claude'), ws_palette_where(array('kind' => 'assistant', 'assistant' => 'claude'), ''), 'no # before it');
 	pg_assert_same(lang('Assistant'), ws_message_ref_place(array('kind' => 'assistant')));
 
-	// Mark all as read leaves it to its own place.
-	pg_assert_same(array(), ws_read_all_marks(array(array('channel_id' => 4, 'kind' => 'assistant', 'last_read_id' => 1, 'newest_id' => 9))));
+	// Mark all as read reads it with everything else Unread lists.
+	pg_assert_same(array(4 => 9), ws_read_all_marks(array(array('channel_id' => 4, 'kind' => 'assistant', 'last_read_id' => 1, 'newest_id' => 9))));
 }
 
 function test_workspace_assistant_talk_inbox_lines_over_the_api()

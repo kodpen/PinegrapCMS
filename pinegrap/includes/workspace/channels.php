@@ -1574,9 +1574,10 @@ function ws_channel_mark_unread($channel_id, $user_id, $mark)
  * Which channels "Mark all as read" reads, and up to which message: a
  * membership row whose channel's newest message is past the reader's mark,
  * and a channel the reader holds an unread notification line in, joined or
- * not (last_read_id null). A mailbox room and a direct message are left out.
- * A channel met twice is
- * read once, up to its newest message (0 when it has none).
+ * not (last_read_id null). Direct messages and talks with an assistant are
+ * read like any channel, as the Unread filter lists them; a mailbox room is
+ * left out. A channel met twice is read once, up to its newest message (0
+ * when it has none).
  *
  * @param array[] $rows channel_id, last_read_id, newest_id, optional notices (unread lines) and kind
  * @return int[] channel id => message id to mark read up to
@@ -1590,7 +1591,7 @@ function ws_read_all_marks($rows)
         $newest = (int) ($row['newest_id'] ?? 0);
         $past_mark = ($row['last_read_id'] ?? null) !== null && ($newest > (int) $row['last_read_id']);
 
-        if (($channel_id <= 0) || in_array((string) ($row['kind'] ?? ''), array('mailbox', 'direct', 'assistant'), true)) {
+        if (($channel_id <= 0) || ((string) ($row['kind'] ?? '') === 'mailbox')) {
             continue;
         }
 
@@ -1606,12 +1607,13 @@ function ws_read_all_marks($rows)
  * Marks read every channel and discussion the reader is a member of, muted
  * ones too, each up to its last message, as if each were opened: the read
  * mark and the inbox and bell rows of those messages. A channel the reader
- * holds an unread notification line in is read too, joined or not. Archived
- * channels, mailbox rooms and direct messages are left alone; nothing else is written (no
- * read receipt, no answer).
+ * holds an unread notification line in is read too, joined or not. Direct
+ * messages and talks with an assistant are read too; archived channels and
+ * mailbox rooms are left alone; nothing else is written (no read receipt,
+ * no answer).
  *
  * @param array $viewer ws_viewer()
- * @return int how many channels and discussions were marked
+ * @return int how many conversations were marked
  */
 function ws_read_all($viewer)
 {
@@ -1622,7 +1624,7 @@ function ws_read_all($viewer)
     $me = (int) $viewer['id'];
     $rows = (array) db_items("SELECT m.channel_id, m.last_read_id, MAX(msg.id) AS newest_id
         FROM ws_channel_members m
-        INNER JOIN ws_channels c ON c.id = m.channel_id AND c.archived_at = 0 AND c.kind NOT IN ('mailbox', 'direct', 'assistant')
+        INNER JOIN ws_channels c ON c.id = m.channel_id AND c.archived_at = 0 AND c.kind <> 'mailbox'
         INNER JOIN ws_messages msg ON msg.channel_id = m.channel_id AND msg.id > m.last_read_id
         WHERE m.user_id = '" . $me . "'
         GROUP BY m.channel_id, m.last_read_id");
@@ -1630,7 +1632,7 @@ function ws_read_all($viewer)
     $notice_rows = (array) db_items("SELECT i.channel_id, c.kind, COUNT(*) AS notices, MAX(m.last_read_id) AS last_read_id,
             (SELECT MAX(msg.id) FROM ws_messages msg WHERE msg.channel_id = i.channel_id) AS newest_id
         FROM ws_inbox i
-        INNER JOIN ws_channels c ON c.id = i.channel_id AND c.archived_at = 0 AND c.kind NOT IN ('mailbox', 'direct', 'assistant')
+        INNER JOIN ws_channels c ON c.id = i.channel_id AND c.archived_at = 0 AND c.kind <> 'mailbox'
         LEFT JOIN ws_channel_members m ON m.channel_id = i.channel_id AND m.user_id = " . $me . "
         WHERE i.user_id = " . $me . " AND i.read_at = 0 AND i.channel_id > 0
         GROUP BY i.channel_id, c.kind");
