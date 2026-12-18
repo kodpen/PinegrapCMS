@@ -158,3 +158,12 @@ function test_visitors_places_city_hint_not_drawn_with_a_city_or_no_located_visi
 	pg_assert_same('', pg_visitors_places_city_hint(120, $cities), 'a city exists');
 	pg_assert_same('', pg_visitors_places_city_hint(0, array()), 'no visit is located');
 }
+
+// DB-IP is credited after the visits note while a visit is located and the
+// location database exists.
+function test_visitors_places_credit_needs_a_located_visit_and_the_database()
+{
+	pg_assert_same('', pg_visitors_places_credit(0, true), 'no located visit');
+	pg_assert_same('', pg_visitors_places_credit(12, false), 'no database');
+	pg_assert_true(strpos(pg_visitors_places_credit(12, true), 'https://db-ip.com') !== false, 'credited');
+}

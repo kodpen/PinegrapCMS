@@ -16,6 +16,7 @@ description: New dashboard Visitor map card (cards/visitmap.php, #6464): data so
 - Map when the home country has a region map (`pg_sales_map_region_maps()`, today TR), at least one city matches a province (`pg_sales_map_match_region()`, aliases included) and no foreign country is far ahead: one bubble per province, area by visits, tip "<province>: N visits"; "Cities" bars list the matched places (`map` = `region`).
 - A foreign country far ahead of home (`dashboard-v2-visitmap-home.md`): the world map with the "Countries" bars instead of the region map.
 - Without a matched city but with a known country: the world map (`map` = `world`, `dashboard-v2-visitmap-world.md`), the "Countries" bars under it (decision 2: country level without Cloudflare). With no known country: no map, "No visit in this period has a known location." (`map` = '').
+- `credit`: DB-IP's credit under the bars while a visit has a known country and the location database exists (`visitors/visitor-country-db-ip-credit.md`).
 - A summary rest row never becomes a bubble or a bar; it counts in the total only.
 - Countries are named by `pg_geo_country_name()` (intl in the panel language, else English): the language shards hold about 10 of the 244 names, so `lang()` showed "Germany" beside "Türkiye" on dev (#6714).
 

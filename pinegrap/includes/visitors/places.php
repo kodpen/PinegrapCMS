@@ -11,8 +11,9 @@
  * A visit's country comes from its connection (the edge's country header,
  * a server variable or the IP country list) and its city from Cloudflare's
  * CF-IPCity header only; a completed order replaces both with the billing
- * address. The lists say how many visits they know a country for, and an
- * empty Cities list says why it is empty.
+ * address. The lists say how many visits they know a country for, credit
+ * DB-IP while its list may have placed one, and an empty Cities list says
+ * why it is empty.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -92,7 +93,7 @@ function pg_visitors_section_places(array $period, array $user)
         <p class="pg-visitors-places-note">' . h(lang(array(
             'string' => 'A country is known for {var:1} of {var:2} visits: it comes from the visitor\'s connection, and an order\'s billing address replaces it.',
             'vars'   => array(pg_format_number($known, 0), pg_format_number($total, 0)),
-        ))) . '</p>
+        ))) . pg_visitors_places_credit($known, pg_visitor_country_database_exists()) . '</p>
         <div class="pg-visitors-places-splits">
             <div>
                 <h3 class="pg-visitors-places-heading">' . h(lang('Devices')) . '</h3>
@@ -164,6 +165,25 @@ function pg_visitors_places_city_hint($known, array $city_rows)
         'string' => 'Cities are only recorded when the site runs behind Cloudflare with "{var:1}" turned on.',
         'vars'   => 'Add visitor location headers',
     ))) . '</p>';
+}
+
+/**
+ * DB-IP's credit after the visits note, while a listed country may come from
+ * the location database built from its list. Pure apart from lang().
+ *
+ * @param int  $known        visits with a known country
+ * @param bool $has_database pg_visitor_country_database_exists()
+ * @return string HTML, '' when no visit is located or there is no database
+ */
+function pg_visitors_places_credit($known, $has_database)
+{
+    if ((int) $known <= 0) {
+        return '';
+    }
+
+    $credit = pg_visitor_country_credit_html(pg_visitor_country_credit($has_database));
+
+    return ($credit !== '') ? ' ' . $credit : '';
 }
 
 /**
