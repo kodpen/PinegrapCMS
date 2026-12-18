@@ -17,7 +17,7 @@ module: office_docx_format
 
 ## What does the reader send the editor?
 - `edit.marks` stretches stay `[characters, bits]`; a stretch whose runs have a colour, highlight or size of their own carries a third item `{c: 'RRGGBB', h: name, s: points}`, each key only when present (`pg_office_docx_run_look()`); a run in a link also `l`, its address (`office-docx-links.md`). `auto`, `none` and highlight names Word does not have are not counted. Neighbours join only when bits and look are equal.
-- `edit.aligns`: paragraph position => `center`, `end` or `justify`, only for paragraphs not at the start (`pg_office_docx_paragraph_align()`, from the paragraph's own `jc`; `distribute` and `thai` read as start).
+- `edit.aligns`: paragraph position => `center`, `end` or `justify`, only for paragraphs not at the start (`pg_office_docx_paragraph_align()`, from the paragraph's own `jc`; Word's other justified kinds, `distribute`, `thaiDistribute` and the three kashida ones, read as justify, and the preview draws them so).
 - The preview's HTML draws them (`pg_office_docx_look_style()`), and the document bar sets them: `office-docx-bar-look.md`.
 
 ## What was checked?
