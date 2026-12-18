@@ -5,6 +5,9 @@ description: Bug hunt of ERP account prices (erp_account_prices.php and the line
 
 ## What was fixed?
 - Line editor (`assets/js/erp_invoice_editor.js`, `fillFromProduct()`): a discount an account's terms put in a line's discount box stayed there when another product was picked on the same line. Picking eBook (account discount 12.5) and then Software (account's own price 450.00) gave 450.00 less 12.5%. Now the line remembers the discount the terms wrote (`data-erp-terms-discount`) and clears it on the next pick while the box still holds it; a discount typed by hand stays.
+- The same on a reopened draft invoice or a saved quote (#16544, PR #16551): only a pick set the mark, so a saved line's terms discount was kept as typed by hand (450.00 and 12.5 % off). `erp_invoice_form_cards()` now marks a drawn sale line (`data-erp-terms-discount` on its row) when `erp_invoice_form_terms_discount()` finds its discount equal to the account terms' discount for its product (no own price).
+- Why the drawing marks it, not a flag stored on the line: no schema change, and old drafts and quotes are covered. A hand-typed discount that happens to equal the terms is treated as the terms'.
+- The line hint "The account's own price (list price …)" gave the list price in the input box format (599.00) in a Turkish panel (#16545); it now uses `formatMoney()` like the rest of the hint ("599,00 USD").
 - Account prices list: the Discount % column showed `12.5` next to `$14,95` in Turkish. The cell now uses the panel language's decimal mark (`erp_account_rate_shown()`); the input boxes keep `erp_account_rate_input()`, which the readers take back.
 - The screen's Add, Search and Discount card Save buttons were old `btn` parts; they are now `pg-button` / `pg-icon-button`, like the Shared prices card's Save.
 
