@@ -462,3 +462,12 @@ function test_a11y_form_label_needs_label_text()
 	pg_assert_same(3, isset($findings['a11y_form_label']) ? $findings['a11y_form_label']['occurrences'] : 0);
 	pg_assert_same('email', isset($findings['a11y_form_label']) ? $findings['a11y_form_label']['detail'] : '');
 }
+
+// The size and weight that make text large may be written on an ancestor
+// above the element that carries the colours.
+function test_a11y_contrast_reads_size_above_the_colours()
+{
+	// #949494 on white is 3.03:1: enough for large text only.
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="font-size:24px"><p style="color:#949494;background:#fff">Büyük</p></div>')));
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="font-size:19px;font-weight:bold"><p style="color:#949494;background:#fff">Kalın</p></div>')));
+}

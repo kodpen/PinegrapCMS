@@ -471,10 +471,14 @@ function pg_a11y_rule_img_alt($xpath)
 // is gone as soon as the visitor types.
 function pg_a11y_rule_form_label($xpath)
 {
+    // A label names its field only when it holds something to read: an empty
+    // label, pointed at the field or wrapped round it, names nothing.
     $labelled = array();
 
     foreach ($xpath->query('//label[@for]') as $label) {
-        $labelled[$label->getAttribute('for')] = true;
+        if (pg_a11y_label_text($label) !== '') {
+            $labelled[$label->getAttribute('for')] = true;
+        }
     }
 
     $examples = array();
@@ -493,7 +497,9 @@ function pg_a11y_rule_form_label($xpath)
             continue;
         }
 
-        if (($xpath->query('ancestor::label', $control)->length > 0) || (pg_a11y_name($xpath, $control) !== '')) {
+        $wrapping = $xpath->query('ancestor::label[1]', $control)->item(0);
+
+        if (($wrapping && (pg_a11y_label_text($wrapping) !== '')) || (pg_a11y_name($xpath, $control) !== '')) {
             continue;
         }
 
@@ -501,6 +507,24 @@ function pg_a11y_rule_form_label($xpath)
     }
 
     return $examples;
+}
+
+// What a label gives the field it names: its text as read, with an image's
+// alt, leaving out the fields inside it, whose value or options are no label.
+function pg_a11y_label_text($label)
+{
+    $text = '';
+
+    foreach ($label->childNodes as $child) {
+        if ($child->nodeType === XML_TEXT_NODE) {
+            $text .= $child->nodeValue;
+        } elseif (($child->nodeType === XML_ELEMENT_NODE) && !in_array($child->nodeName, array('script', 'style', 'template', 'noscript', 'input', 'select', 'textarea'), true)
+            && !pg_a11y_hidden($child)) {
+            $text .= ' ' . (($child->nodeName === 'img') ? $child->getAttribute('alt') : pg_a11y_label_text($child)) . ' ';
+        }
+    }
+
+    return trim(preg_replace('/\s+/u', ' ', $text));
 }
 
 // 1.3.1: a label or description that points at an id nobody has ties
