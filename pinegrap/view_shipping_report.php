@@ -93,6 +93,10 @@ while ($date <= $end_date) {
     $date = date('Y-m-d', strtotime('+1 day', strtotime($date)));
 }
 
+// The day headings and chart names write the month first on a month-day
+// site, as the period text does.
+$month_day = (DATE_FORMAT == 'month_day');
+
 // The status choices (links: the screen keeps the status in the session)
 // and the SQL filter, so that we only get order items for that status.
 $output_status_items = '';
@@ -227,15 +231,6 @@ if (count($products) > 0) {
         $output_view_orders_shipping_status = '&amp;shipping_status=unshipped';
     }
 
-    // If the date format is month and then day, then use that format.
-    if (DATE_FORMAT == 'month_day') {
-        $month_and_day_format = 'M j';
-
-    // Otherwise the date format is day and then month, so use that format.
-    } else {
-        $month_and_day_format = 'j M';
-    }
-
     // view_orders.php and edit_product.php ask for commerce, not for commerce
     // reports: a user who may only read the report gets the headings and
     // product names without links rather than links to "Access denied".
@@ -257,10 +252,12 @@ if (count($products) > 0) {
 
     // Loop through the dates in order to get the date headings.
     foreach ($dates as $date) {
-        $output_date_heading_cells .= '<th class="text-end pg-report-day">' . $output_orders_heading('view_orders.php?reset=true&amp;status=complete_or_exported&amp;advanced_filters=true' . $output_view_orders_shipping_status . '&amp;date_type=ship_date&amp;start_month=' . date('m', strtotime($date)) . '&amp;start_day=' . date('d', strtotime($date)) . '&amp;start_year=' . date('Y', strtotime($date)) . '&amp;stop_month=' . date('m', strtotime($date)) . '&amp;stop_day=' . date('d', strtotime($date)) . '&amp;stop_year=' . date('Y', strtotime($date)) . '', lang(date('D', strtotime($date))) . '<br />' . date('j', strtotime($date)) . ' ' . lang(date('M', strtotime($date)))) . '</th>';
+        $day_name = pg_shipping_report_day_name($date, $month_day);
+        $output_date_heading_cells .= '<th class="text-end pg-report-day">' . $output_orders_heading('view_orders.php?reset=true&amp;status=complete_or_exported&amp;advanced_filters=true' . $output_view_orders_shipping_status . '&amp;date_type=ship_date&amp;start_month=' . date('m', strtotime($date)) . '&amp;start_day=' . date('d', strtotime($date)) . '&amp;start_year=' . date('Y', strtotime($date)) . '&amp;stop_month=' . date('m', strtotime($date)) . '&amp;stop_day=' . date('d', strtotime($date)) . '&amp;stop_year=' . date('Y', strtotime($date)) . '', h($day_name[0]) . '<br />' . h($day_name[1])) . '</th>';
     }
 
-    rsort($products);
+    // Most units first; equal totals keep the query's name order.
+    $products = pg_shipping_report_sort_products($products);
 
     $output_product_rows = '';
 
@@ -399,7 +396,7 @@ $report_view_totals = isset($totals) ? $totals : array();
 $report_view_names = array();
 
 foreach ($dates as $date) {
-    $report_view_names[] = lang(date('D', strtotime($date))) . ' ' . date('j', strtotime($date)) . ' ' . lang(date('M', strtotime($date)));
+    $report_view_names[] = implode(' ', pg_shipping_report_day_name($date, $month_day));
 }
 
 $report_view = array(

@@ -18,6 +18,10 @@ description: Shipping report (view_shipping_report.php): which orders it counts,
 ## Which days do the heading links open?
 - A day heading opens that ship date in the orders list (`date_type=ship_date`, the status's `shipping_status`). "Before", "After" and "Total" run from the earliest to the latest ship date the report counted, at least the day before and after the period (`pg_shipping_report_link_bounds()`, #13909); before, they stopped at 2000 and 2030.
 
+## In which order are the rows and how are the days named?
+- Most units first; equal totals in product name order, A to Z (`pg_shipping_report_sort_products()`; before #16422 `rsort()` put them Z to A).
+- A day heading and chart point read weekday, then "13 Nov", or "Nov 13" on a month-day site (`pg_shipping_report_day_name()`, #16422).
+
 ## How wide is the table?
 - The day columns are `.pg-report-day` (6 px sides, RS8c): fourteen days fit at 1440 px; a longer period scrolls inside the table's frame. The period beside the calendar is the shared shape (`ui/report-period-text.md`).
 
