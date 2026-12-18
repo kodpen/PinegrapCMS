@@ -27,7 +27,7 @@ function _record_revision_history_fields()
 		array('id' => '5', 'label' => 'Note', 'type' => 'information'),
 		array('id' => '7', 'label' => 'Image', 'type' => 'file upload'),
 		array('id' => '8', 'label' => 'Signed', 'type' => 'signature'),
-		array('id' => '9', 'label' => 'Body', 'type' => 'text area'),
+		array('id' => '9', 'label' => 'Body', 'type' => 'text area', 'wysiwyg' => '1'),
 	);
 }
 
@@ -59,6 +59,7 @@ function test_record_revision_history_compare()
 	pg_assert_same(array('New title'), $rows[0]['current']);
 	pg_assert_same(array(), $rows[4]['revision'], 'no value in the revision');
 	pg_assert_same('Body', $rows[4]['label']);
+	pg_assert_same(array(false, false, false, false, true), array_map(function ($row) { return $row['rich']; }, $rows), 'only a rich-text area is rich');
 }
 
 // What a restore does with each field: values come back, a file comes back
@@ -98,7 +99,16 @@ function test_record_revision_history_form_value()
 function test_record_revision_history_value_text()
 {
 	pg_assert_same('', pg_record_revision_value_text(array(), array()));
-	pg_assert_same('Hello world', pg_record_revision_value_text(array("<p>Hello</p>\n<p>world</p>"), array()));
+	pg_assert_same('Hello world', pg_record_revision_value_text(array("<p>Hello</p>\n<p>world</p>"), array(), true));
+	pg_assert_same('Tom &amp; Jerry', pg_record_revision_value_text(array('<p>Tom &amp;amp; Jerry</p>'), array(), true), 'rich text: tags dropped, entities read');
+
+	// A plain value is text, not HTML: an address in angle brackets or a
+	// comparison stays whole, so two values that differ there do not both
+	// read as "Ali".
+	pg_assert_same('Ali <ali@example.com>', pg_record_revision_value_text(array('Ali <ali@example.com>'), array()));
+	pg_assert_same('3<5 and 6>2', pg_record_revision_value_text(array('3<5 and 6>2'), array()));
+	pg_assert_same('Tom &amp; Jerry', pg_record_revision_value_text(array('Tom &amp; Jerry'), array()), 'entities stay as typed');
+	pg_assert_same('a b', pg_record_revision_value_text(array("a\n  b"), array()), 'white space folded');
 	pg_assert_same('a, b', pg_record_revision_value_text(array('a', 'b'), array()));
 	pg_assert_same('photo.jpg', pg_record_revision_value_text(array(array('file_id' => 55)), array(55 => 'photo.jpg')));
 	pg_assert_same('#56', pg_record_revision_value_text(array(array('file_id' => 56)), array(55 => 'photo.jpg')), 'file gone');
