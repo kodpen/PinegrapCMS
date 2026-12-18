@@ -15,6 +15,7 @@ description: Bug hunt of Mass Edit (mass_edit.php, 2026-12-18): renames retried 
 - Find & Replace: NULL columns, the length and name checks, a refused apply keeping its fields, the screen it returns to.
 - The post of only changed fields: the keyword chips write their input only on a change, so an untouched field is left out.
 
-## What was left?
-- Find & Replace renames are not retried: a chain of renames by one pattern can still be refused in table order (needs a regex shift, rare).
-- A description with line breaks is posted with CRLF, two characters each against the 255 limit, while the browser's `maxlength` counts one.
+## What was left on purpose?
+- Architect (2026-12-18, agent channel message 3533): both stay, no work.
+- Find & Replace renames are not retried: a chain of renames by one pattern can still be refused in table order. The refused page is named in the notice and nothing is lost: the person renames it by hand. A retry would need the pattern's renames put in order (a regex shift), for a rare case.
+- A description with line breaks is posted with CRLF, two characters each against the 255 limit, while the browser's `maxlength` counts one. A value over the limit is not cut: it is not saved and its page is named. Every multi-line field with a server limit counts this way, so it is solved where posted text is read, not in one field.
