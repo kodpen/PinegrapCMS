@@ -2310,46 +2310,28 @@
 
 /* -- Draw (pg_image_editor_draw.js) -- */
 
-.pgie-kinds {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 16px;
-}
-
-.pgie .pgie-kind {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+/* A choice among short words (Editor.wordRow()): an icon row with its
+   words, equal widths. */
+.pgie-iconrow.pgie-words button {
   min-width: 0;
-  padding: 8px 0 6px;
-  border: 1px solid var(--pgie-line);
-  border-radius: 12px;
-  background: var(--pgie-surface);
-  color: var(--pgie-muted);
-  font-size: 11px;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-  cursor: pointer;
+  padding: 0 4px;
+  overflow: hidden;
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.pgie .pgie-kind span {
+/* A tile that draws its option as an icon (Editor.iconTile()). */
+.pgie-ratio-shape > .pgie-ic {
+  width: 22px;
+  height: 22px;
+}
+
+.pgie .pgie-ratio > span:last-child {
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.pgie .pgie-kind:hover {
-  background: var(--pgie-hover);
-  color: var(--pgie-tx);
-}
-
-.pgie .pgie-kind.on {
-  border-color: var(--pgie-pline);
-  background: var(--pgie-pw);
-  color: var(--pgie-ink);
+  text-overflow: ellipsis;
 }
 
 /* A line's ends and a box's corner-radius dot. */
