@@ -14,8 +14,10 @@ module: support_forms
 
 ## How does a submission become a request?
 - `pg_support_form_request()` is called by `pg_cf_form_mails_send()` beside the WhatsApp message: not while a fee is owed, once the record is paid.
-- It builds a plain-text mail from the record (`pg_support_form_mail_raw()`): From the address field's answer, To the box, the subject, one line per answered field and the reference code; Message-ID `pg-form-<forms.id>@<host>`, so a second run is a duplicate. No Auto-Submitted header, so the loop gate takes it.
+- It builds a mail from the record (`pg_support_form_mail_raw()`): From the address field's answer (left empty by a signed-in visitor: their account's address, `pg_support_form_address()`, as the form's own copy to the sender), To the box, the subject, one line per answered field and the reference code; Message-ID `pg-form-<forms.id>@<host>`, so a second run is a duplicate. No Auto-Submitted header, so the loop gate takes it.
 - `ws_mail_ingest($raw, $box, ['tie' => …])` makes the conversation as for any mail: route, rules, card, notices, `workspace.mail.received`, the automatic answer with `[#T<id>]` in its subject. The customer's reply to that answer threads back by the tag (`ws_mail_find_conversation()`).
+- The text lists no office use only field and no information block (`pg_support_form_body_labels()`), as the sender's own copy of the form's mail: the request is shown to the customer on My Account.
+- A file upload field's line names the file, which goes as an attachment kept under the card; past `PG_SUPPORT_FORM_FILES_MAX` (15 MB together) it is named only (`support-forms-hunt.md`).
 - The subject field's answer loses every `[#T<n>]` tag (`pg_support_form_subject_untagged()`): the intake joins a tagged mail to the conversation with the same box and address, and a form's address is typed, so a kept tag let anyone put text into another person's request (bug hunt, 2026-12-04).
 - `source` form and `source_id` the record: the Incoming e-mail list's Form label and the pane's link back (`mail-priority-source.md`).
 - `tie` (`pg_support_form_tie()`): the record's user and contact, each only when its address equals the request's. Without `tie` the intake ties a mail only when the box's server vouched for it.
