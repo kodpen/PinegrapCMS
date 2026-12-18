@@ -1,6 +1,6 @@
 ---
 name: create-page-hunt
-description: The bug hunt of the Create Page screen (add_page.php, 2026-12-18, #16295): three faults fixed, what read clean, what was left
+description: The bug hunt of the Create Page screen (add_page.php, 2026-12-18, #16295): three faults fixed, what read clean, the binned short link name fixed after
 ---
 
 ## What was fixed?
@@ -13,5 +13,5 @@ description: The bug hunt of the Create Page screen (add_page.php, 2026-12-18, #
 - Create pages right (`create_pages`) for role 3, the CSRF token, the type list a basic user is offered and redrawn (`pg_page_type_user_may_set()`), the name rules (`pg_page_form_clean_name()`, shared with Edit Page).
 - Name in use (`check_name_availability()`; binned pages are renamed `pgbin_…` and free their name), the style checks, the noindex / nofollow / canonical / noarchive / max-snippet columns and their redraw, the site map flag of types never in the site map, the regions of a page without a style.
 
-## What was left?
-- A name held by a short link in the Recycle Bin is answered with the plain "already in use" on Create Page and Edit Page, where the short link form names the bin (`pg_short_link_form_name_binned()`). Edit Page was held by another PR during the hunt, so both screens were left alike.
+## What was fixed after the hunt?
+- A name held by a short link in the Recycle Bin got the plain "already in use" on Create Page and Edit Page. Both now give the short link form's message, which names the bin: `pg_page_form_name_taken_error()` in `includes/forms/page_form.php` asks `pg_short_link_form_name_binned()` (#16337). Test: `tests/page_form_name_taken_test.php`.
