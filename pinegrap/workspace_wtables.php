@@ -1992,7 +1992,7 @@ if (!$table) {
             . (is_string($_GET['site_problem'] ?? null) ? '<div class="alert theme-danger small py-3 mb-5" role="alert">' . h(pg_data_site_problem_text(array((string) $_GET['site_problem']))) . '</div>'
                 : (is_string($_GET['site_refused'] ?? null) ? '<div class="alert theme-danger small py-3 mb-5" role="alert">' . h(ws_wtable_screen_error_text((string) $_GET['site_refused'])) . '</div>' : ''))
             . pg_data_site_access_pane($table, $columns, pg_data_site_people_named($id), $self_url, $site_search) . pg_data_site_tab_script() . '</div></div>',
-            $shares_said . '<div class="drawer-footer justify-content-end" data-ws-share-foot hidden><button type="submit" form="ws_wt_site_form" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button></div>');
+            $shares_said . pg_data_site_foot_html());
     } else {
         $shares_card = ws_wtable_screen_drawer('ws-wt-shares', 'bi-share', 'violet', lang('Shared with'), $team_body, $shares_said);
     }
@@ -2648,6 +2648,10 @@ $shell . '
                     window.setTimeout(function () { drawer.querySelector(".drawer-body").scrollTop = 0; }, 50);
                 }
                 if (target !== drawer) { target.scrollIntoView({ block: "nearest" }); }
+                // The focus starts on the chosen tab, above what the tab
+                // holds, not on its first field.
+                var tab = whole ? drawer.querySelector("[data-ws-share-tab][aria-selected=true]") : null;
+                if (tab) { tab.focus({ preventScroll: true }); }
             });
         });
     }

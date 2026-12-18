@@ -463,9 +463,10 @@ function test_data_site_access_tab_on_the_share_window()
 	pg_assert_contains('ws_wtable_site_save($viewer, $table,', $screen, 'through the save that checks who manages the table');
 	pg_assert_contains('if ($can_manage && pg_data_site_ready()) {', $screen, 'the tab only for whoever manages the table');
 	pg_assert_contains("lang('Site access')", $screen, 'the tab');
-	pg_assert_contains('form="ws_wt_site_form"', $screen, 'Save in the foot posts the tab');
+	pg_assert_contains('pg_data_site_foot_html()', $screen, 'the window\'s foot is the tab\'s');
+	pg_assert_contains('form="ws_wt_site_form"', $module, 'Save in the foot posts the tab');
 
-	foreach (array('site_level[', 'site_people[', 'name="site_\' . $name . \'[]"', "\$list('columns'", "\$list('write'", 'site_fixed[', 'site_fixed_value[', 'site_check[', 'site_limit[', 'name="revision"', 'get_token_field()') as $name) {
+	foreach (array('site_level[', 'site_people[', 'name="site_columns[]"', 'name="site_write[]"', 'site_fixed[', 'site_fixed_value[', 'site_check[', 'site_limit[', 'name="revision"', 'get_token_field()') as $name) {
 		pg_assert_contains($name, $module, 'the tab posts ' . $name);
 	}
 
