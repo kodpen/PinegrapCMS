@@ -19,7 +19,7 @@ module: office_docx_paragraphs
 - The pPr of the file's paragraph it follows is copied (`pg_office_docx_paragraph_add()`): style, numbering, alignment, mark formatting, so a list item continues its list. Not copied: `sectPr` (it moves, `office-docx-section-end.md`), `pageBreakBefore`, `pPrChange`, tracked marks in the mark's rPr. A kind the anchor gets in the same save goes to the new one too.
 
 ## What is not deleted, and why?
-- `pg_office_docx_delete_refusal()`: a section break (`sectPr` in its pPr: the section's page layout), a drawing other than a plain picture (`office-docx-pictures.md`), a legacy picture or an object, anything that keeps the text from changing (`office-paragraph-edits.md`),
+- `pg_office_docx_delete_refusal()`: a section break (`sectPr` in its pPr: the section's page layout), a drawing other than a plain picture (`office-docx-picture-delete.md`), a legacy picture or an object, anything that keeps the text from changing (`office-paragraph-edits.md`),
 - Also refused: the last paragraph of a table cell (the cell's end mark; no p, tbl or sdt after it) or of the body, the only paragraph between two tables (two `w:tbl` side by side read as one table; #12281), and one end of a bookmark or permission range whose other end is in another paragraph.
 - Their codes in a save: `delete_picture`, `delete_section`, `delete_cell`, `delete_last`, `delete_tables`, `delete_bookmark`, `locked`.
 - Nothing is added after a paragraph in a content control or custom XML, a text box, a merged-hidden cell, or whose mark is a tracked change (`add_locked`).

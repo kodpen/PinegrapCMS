@@ -11,6 +11,7 @@ module: office_docx_table
 - In a table cell: the cell's `tcW` in twips less 216 (Word's cell margins), from 433 twips up; 4000 when the width is not in twips (pct, auto) or smaller. Before #13693 a cell under 1000 twips also gave 4000.
 
 ## Who uses it?
+- The section is found by `pg_office_docx_paragraph_section()`, which the picture's text height (`office-docx-pictures.md`) shares.
 - A new table's columns share it (`office-docx-tables.md`); a picture wider than it is made that wide (`office-docx-pictures.md`).
 - Tested in `tests/office_docx_table_test.php` (width tests).
 
