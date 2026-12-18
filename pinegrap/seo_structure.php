@@ -733,10 +733,29 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
                     continue;
                 }
 
-                foreach (array('price', 'availability') as $offer_field) {
-                    if (!isset($offer[$offer_field]) || ($offer[$offer_field] === '')) {
-                        $missing_offer_fields[$offer_field] = TRUE;
+                // The price has three legal homes: price on an Offer, lowPrice
+                // on an AggregateOffer, and price inside a priceSpecification.
+                $price_sources = array(
+                    $offer['price'] ?? NULL,
+                    $offer['lowPrice'] ?? NULL,
+                    (isset($offer['priceSpecification']) && is_array($offer['priceSpecification']))
+                        ? ($offer['priceSpecification']['price'] ?? NULL) : NULL,
+                );
+                $has_price = FALSE;
+
+                foreach ($price_sources as $price_source) {
+                    if (($price_source !== NULL) && ($price_source !== '')) {
+                        $has_price = TRUE;
+                        break;
                     }
+                }
+
+                if (!$has_price) {
+                    $missing_offer_fields['price'] = TRUE;
+                }
+
+                if (!isset($offer['availability']) || ($offer['availability'] === '')) {
+                    $missing_offer_fields['availability'] = TRUE;
                 }
             }
 
