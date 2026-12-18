@@ -306,7 +306,7 @@ function pg_restore_work_delete($id = '')
  * Where the backup sits in an archive, from its entry names: '' when sql.sql
  * is at the top, which wins over any folder's (an automatic backup may carry
  * a site file named sql.sql under files/); else the first single folder that
- * holds one ("<folder>/"); null when there is neither.
+ * holds one (its name and a slash); null when there is neither.
  *
  * No file access.
  *
