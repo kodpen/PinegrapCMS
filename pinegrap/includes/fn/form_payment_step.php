@@ -321,6 +321,12 @@ function pg_form_payment_contact($contact, $email, $user_id)
         return isset($contact[$key]) && is_scalar($contact[$key]) ? (string) $contact[$key] : '';
     };
 
+    // The business address, or the home address when the form filled that
+    // one instead: a payment service such as iyzico refuses a payment
+    // without the buyer's address. Taken whole, never parts of both.
+    $block = ((trim($get('business_address_1')) === '') && (trim($get('business_city')) === '')
+        && ((trim($get('home_address_1')) !== '') || (trim($get('home_city')) !== ''))) ? 'home' : 'business';
+
     return array(
         'contact_id'    => (int) ($contact['id'] ?? 0),
         'user_id'       => (int) $user_id,
@@ -329,12 +335,12 @@ function pg_form_payment_contact($contact, $email, $user_id)
         'company'       => $get('company'),
         'email_address' => ($get('email_address') !== '') ? $get('email_address') : (string) $email,
         'phone_number'  => ($get('business_phone') !== '') ? $get('business_phone') : (($get('mobile_phone') !== '') ? $get('mobile_phone') : $get('home_phone')),
-        'address_1'     => $get('business_address_1'),
-        'address_2'     => $get('business_address_2'),
-        'city'          => $get('business_city'),
-        'state'         => $get('business_state'),
-        'zip_code'      => $get('business_zip_code'),
-        'country'       => $get('business_country'),
+        'address_1'     => $get($block . '_address_1'),
+        'address_2'     => $get($block . '_address_2'),
+        'city'          => $get($block . '_city'),
+        'state'         => $get($block . '_state'),
+        'zip_code'      => $get($block . '_zip_code'),
+        'country'       => $get($block . '_country'),
     );
 }
 

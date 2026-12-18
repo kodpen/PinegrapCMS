@@ -2874,8 +2874,15 @@ const StyleDesigner = (function () {
 
     // Minor units as the amount box shows them, and back.
     function _cfMinorToBox(v) { return v > 0 ? (v / 100).toFixed(2) : ''; }
+    // Read as the server reads the visitor's figure (pg_parse_amount()):
+    // "1.500,00" and "1,500.00" are 1500, not 1.5.
     function _cfBoxToMinor(v) {
-        var n = parseFloat(String(v || '').replace(/\s/g, '').replace(',', '.'));
+        var s = String(v || '').replace(/[\s\u00a0]/g, '');
+        if (s.charAt(0) === '-') return 0;
+        s = s.replace(/[^0-9.,]/g, '');
+        if (s === '') return 0;
+        var decimal = (typeof software_money_format !== 'undefined' && software_money_format && software_money_format.decimal) || '.';
+        var n = _sdCondFigureNumber(s, decimal);
         return (isFinite(n) && n > 0) ? Math.round(n * 100) : 0;
     }
 

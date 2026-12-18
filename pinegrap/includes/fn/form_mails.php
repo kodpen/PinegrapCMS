@@ -211,6 +211,10 @@ function pg_cf_form_mails_send_for_record(array $record)
         $key_code = (string) db_value("SELECT code FROM key_codes WHERE code = '" . e((string) $record['reference_code']) . "' LIMIT 1");
     }
 
+    // ^^confirm_subscription_url^^: the submission's request kept the link
+    // (pg_fs_pending_url()); this mail goes in the payment's.
+    pg_cf_form_mails_confirm_link($form_id, $page_id, (int) ($record['contact_id'] ?? 0));
+
     pg_cf_form_mails_send($page_id, $form_id, $settings, array(
         'submitter_email_address'       => pg_cf_record_submitter_address($contact_field_value, $user_email_address, $email_field_values),
         'watcher_email_address'         => '',
@@ -219,6 +223,55 @@ function pg_cf_form_mails_send_for_record(array $record)
         'key_code'                      => $key_code,
         'fee_owed'                      => false,
     ));
+}
+
+/**
+ * The contact group whose confirmation link the mail of a record paid later
+ * carries: the form's group while the form asks for double opt-in and the
+ * contact is not subscribed to it yet (pg_fs_hold_group()), else 0. Pure.
+ *
+ * @param array $form_row  custom_form_pages: contact_group_id, double_opt_in
+ * @param bool  $is_member pg_fs_is_member() for the contact and the group
+ * @return int
+ */
+function pg_cf_paid_mail_confirm_group($form_row, $is_member)
+{
+    $group_id = (int) ($form_row['contact_group_id'] ?? 0);
+
+    return pg_fs_hold_group($form_row['double_opt_in'] ?? 0, $group_id, (bool) $is_member) ? $group_id : 0;
+}
+
+/**
+ * Makes again, for the mail of a record paid later, the confirmation link of
+ * the group a double opt-in form held back (pg_fs_pending_url()), which only
+ * the submission's own request had. The link is signed for the contact's own
+ * address; pg_cf_confirm_subscription_url() puts it only into a mail to that
+ * address. No mail is sent here.
+ *
+ * @param int $form_id
+ * @param int $page_id
+ * @param int $contact_id
+ * @return void
+ */
+function pg_cf_form_mails_confirm_link($form_id, $page_id, $contact_id)
+{
+    if (((int) $contact_id <= 0) || !pg_fs_ready() || (pg_fs_pending_url($form_id) !== '')) {
+        return;
+    }
+
+    $row = db_item("SELECT contact_group_id, double_opt_in FROM custom_form_pages WHERE page_id = '" . e((int) $page_id) . "' LIMIT 1");
+    $group_id = (is_array($row) && ((int) $row['contact_group_id'] > 0))
+        ? pg_cf_paid_mail_confirm_group($row, pg_fs_is_member((int) $contact_id, (int) $row['contact_group_id'])) : 0;
+
+    if (($group_id <= 0) || (pg_fs_group($group_id) === null)) {
+        return;
+    }
+
+    $email = pg_fs_contact_email((int) $contact_id);
+
+    if (pg_privacy_normalize_email($email) !== '') {
+        pg_fs_pending_url($form_id, pg_fs_confirm_url((int) $contact_id, $group_id, $email));
+    }
 }
 
 /**
