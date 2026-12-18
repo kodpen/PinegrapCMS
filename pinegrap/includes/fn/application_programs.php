@@ -197,11 +197,16 @@ function pg_application_time_from_input($value)
  * to 100 are kept (the screen shows them amber) and only keep it from
  * opening (pg_application_program_missing()).
  *
+ * A new criterion's id is numbered above every id the programme has given
+ * (the stored rounds' ids and their 'cid_top'), never a removed one's:
+ * started and sent reviews keep their scores by criterion id.
+ *
  * @param array $post
- * @param array $fields the form's fields, name => type
+ * @param array $fields        the form's fields, name => type
+ * @param array $stored_rounds the programme's stored rounds
  * @return array array('program' => settings, 'errors' => list of text)
  */
-function pg_application_program_input(array $post, array $fields)
+function pg_application_program_input(array $post, array $fields, array $stored_rounds = array())
 {
     $errors = array();
     $text = function ($value, $max) {
@@ -256,7 +261,24 @@ function pg_application_program_input(array $post, array $fields)
     $program['rounds'] = array();
     $weight_error = false;
     $bound_error = false;
-    $next_id = 1;
+    $top = 0;
+    $number = function ($id) {
+        return (is_string($id) && preg_match('/^c([0-9]{1,6})$/', $id, $match)) ? (int) $match[1] : 0;
+    };
+
+    foreach ($stored_rounds as $stored) {
+        $top = max($top, (int) (is_array($stored) ? ($stored['cid_top'] ?? 0) : 0));
+
+        foreach ((is_array($stored) && is_array($stored['criteria'] ?? null)) ? $stored['criteria'] : array() as $criterion) {
+            $top = max($top, $number(is_array($criterion) ? ($criterion['id'] ?? '') : ''));
+        }
+    }
+
+    foreach ($list($post['rounds'] ?? null) as $round) {
+        foreach (is_array($round) ? $list($round['cid'] ?? null) : array() as $id) {
+            $top = max($top, $number($id));
+        }
+    }
 
     foreach ($list($post['rounds'] ?? null) as $round) {
         if (!is_array($round)) {
@@ -285,9 +307,7 @@ function pg_application_program_input(array $post, array $fields)
             $id = (is_string($ids[$i] ?? null) && preg_match('/^c[0-9]{1,6}$/', $ids[$i])) ? $ids[$i] : '';
 
             if (($id === '') || isset($used[$id])) {
-                do {
-                    $id = 'c' . $next_id++;
-                } while (isset($used[$id]) || in_array($id, $ids, true));
+                $id = 'c' . ++$top;
             }
 
             $used[$id] = true;
@@ -312,6 +332,10 @@ function pg_application_program_input(array $post, array $fields)
             'spread' => $ranking['spread'],
             'rank_by' => $ranking['rank_by'],
         );
+    }
+
+    foreach ($program['rounds'] as $i => $round) {
+        $program['rounds'][$i]['cid_top'] = $top;
     }
 
     if ($weight_error) {
