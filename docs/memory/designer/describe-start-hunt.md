@@ -10,6 +10,7 @@ module: site_plan
 - A repeated address of 60 characters became 62 with its `-2`: `pg_site_plan_unique()` and its twin `unique()` cut the base.
 - The plan screen's row showed `/new-page` on two added rows (or two equal addresses) while "Make my site" made `new-page-2`: the line now shows the made address (`paintAddresses()`).
 - A theme colour the model wrote without its `#` was skipped; now read as the brief's field reads it.
+- At 390 px a 60-letter address with no hyphen ran past the row's edge: `.sd-sp-line > span` breaks it (`assets/css/designer_home.css`).
 
 ## What read clean?
 - The brief's checks and their browser twin (lengths, duplicates, trim, colour, kind and tone fallback, first marked field); Turkish page names and the dotted capital I in addresses; quotes and marks in names (plain text, escaped on the screen).
