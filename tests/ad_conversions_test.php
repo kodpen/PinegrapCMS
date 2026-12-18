@@ -96,6 +96,35 @@ function test_ad_conversions_withdraw_plan()
 	pg_assert_contains('pg_ad_conversion_withdraw_plan(', substr($module, $start, $end - $start), 'consent taken back reads the plan');
 }
 
+// A Lead or a sign-up has no order: the session keeps its event ids, so a
+// refusal of marketing on the banner finds the row and gives it up as it
+// gives up a cart's due row. The list keeps the latest few, once each.
+function test_ad_conversions_session_events()
+{
+	$held = pg_ad_conversion_session_events_add(null, array('meta_capi' => 'lead-F1', 'ga4_mp' => 'lead-F1', 'tiktok_events' => ''));
+	pg_assert_same(array(array('service' => 'meta_capi', 'event_id' => 'lead-F1'), array('service' => 'ga4_mp', 'event_id' => 'lead-F1')), $held, 'each service\'s row, none without an id');
+
+	$again = pg_ad_conversion_session_events_add($held, array('meta_capi' => 'lead-F1'));
+	pg_assert_same(2, count($again), 'a row already held is held once');
+
+	$many = array();
+	for ($i = 1; $i <= PG_AD_CONVERSION_SESSION_EVENTS_MAX + 5; $i++) {
+		$many = pg_ad_conversion_session_events_add($many, array('ga4_mp' => 'reg-' . $i));
+	}
+	pg_assert_same(PG_AD_CONVERSION_SESSION_EVENTS_MAX, count($many), 'at most the limit');
+	pg_assert_same('reg-' . (PG_AD_CONVERSION_SESSION_EVENTS_MAX + 5), $many[PG_AD_CONVERSION_SESSION_EVENTS_MAX - 1]['event_id'], 'the latest kept');
+	pg_assert_same(array(), pg_ad_conversion_session_events_add('junk', array()), 'a damaged session value');
+	pg_assert_same(array(array('service' => 'ga4_mp', 'event_id' => 'reg-1')), pg_ad_conversion_session_events_add(array(array('service' => 'ga4_mp', 'event_id' => 'reg-1'), 'x', array('service' => 1)), array()), 'a damaged entry dropped');
+
+	$module = ad_conversions_test_source('includes/fn/ad_conversions.php');
+	$write = substr($module, strpos($module, 'function pg_ad_conversion_visitor_write('), 2000);
+	pg_assert_contains('pg_ad_conversion_session_events_add(', $write, 'an event without an order is held in the session');
+	$start = strpos($module, 'function pg_ad_conversion_consent_changed(');
+	$changed = substr($module, $start, strpos($module, 'function pg_ad_conversion_sender(') - $start);
+	pg_assert_contains('PG_AD_CONVERSION_SESSION_EVENTS', $changed, 'a refusal reads the held events');
+	pg_assert_contains('order_id = 0 AND service = ? AND event_id = ?', $changed, 'found by their own key, never another visitor\'s');
+}
+
 // A marketplace order is never sent; a counter sale never from the site's
 // checkout (its own path below).
 function test_ad_conversions_marketplace_order()

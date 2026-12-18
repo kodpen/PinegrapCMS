@@ -66,6 +66,11 @@ define('PG_AD_CONVERSION_PASS_ROWS', 50);
 // The most add to cart events one cart sends, per service.
 define('PG_AD_CONVERSION_CART_ADDS', 20);
 
+// The session key that holds the visitor's events without an order (a Lead,
+// a sign-up), so a refusal of marketing can find them, and how many it holds.
+define('PG_AD_CONVERSION_SESSION_EVENTS', 'ad_conversion_events');
+define('PG_AD_CONVERSION_SESSION_EVENTS_MAX', 20);
+
 /**
  * The services an event can go to, in the order they are worked.
  *
@@ -1050,10 +1055,40 @@ function pg_ad_conversion_counter_sale_completed($order_id, $total, $order_numbe
 }
 
 /**
+ * The visitor's events without an order held in the session, with these
+ * added: service and event id each, an entry already held once, the latest
+ * PG_AD_CONVERSION_SESSION_EVENTS_MAX kept. Pure.
+ *
+ * @param mixed    $held      the session's list, anything else read as none
+ * @param string[] $event_ids service => event id
+ * @return array[] service, event_id
+ */
+function pg_ad_conversion_session_events_add($held, array $event_ids)
+{
+    $list = array();
+
+    foreach (is_array($held) ? $held : array() as $one) {
+        if (is_array($one) && is_string($one['service'] ?? null) && is_string($one['event_id'] ?? null) && ($one['event_id'] !== '')) {
+            $list[$one['service'] . "\n" . $one['event_id']] = array('service' => $one['service'], 'event_id' => $one['event_id']);
+        }
+    }
+
+    foreach ($event_ids as $service => $event_id) {
+        if ((string) $event_id !== '') {
+            $list[(string) $service . "\n" . (string) $event_id] = array('service' => (string) $service, 'event_id' => (string) $event_id);
+        }
+    }
+
+    return array_slice(array_values($list), -PG_AD_CONVERSION_SESSION_EVENTS_MAX);
+}
+
+/**
  * A cookie notice answer that refused marketing takes the ids off the rows
  * of this visitor's order not sent yet, the cart's and the one just
  * completed, and gives up a due row that may not go without the person
- * (pg_ad_conversion_withdraw_plan()).
+ * (pg_ad_conversion_withdraw_plan()). The visitor's Lead and sign-up rows,
+ * which have no order, are found by the event ids the session holds and
+ * given up the same way.
  *
  * @param array[]|null $changes pg_consent_answer_changes()
  * @return void
@@ -1064,17 +1099,27 @@ function pg_ad_conversion_consent_changed($changes)
         return;
     }
 
-    $order_ids = array_unique(array_filter(array(
+    $finds = array();
+
+    foreach (array_unique(array_filter(array(
         (int) ($_SESSION['ecommerce']['order_id'] ?? 0),
         (int) ($_SESSION['ecommerce']['completed_order_id'] ?? 0),
-    )));
+    ))) as $order_id) {
+        $finds[] = array('order_id = ?', array($order_id));
+    }
+
+    foreach (pg_ad_conversion_session_events_add($_SESSION[PG_AD_CONVERSION_SESSION_EVENTS] ?? null, array()) as $held) {
+        $finds[] = array('order_id = 0 AND service = ? AND event_id = ?', array($held['service'], $held['event_id']));
+    }
+
+    unset($_SESSION[PG_AD_CONVERSION_SESSION_EVENTS]);
 
     $settings = pg_ad_conversion_settings_all();
 
-    foreach ($order_ids as $order_id) {
+    foreach ($finds as $find) {
         $rows = array();
         $statuses = array();
-        $result = db_q("SELECT id, service, event, status, person FROM ad_conversion_events WHERE order_id = ? AND status IN (0, 1) AND person = 1", array($order_id));
+        $result = db_q("SELECT id, service, event, status, person FROM ad_conversion_events WHERE " . $find[0] . " AND status IN (0, 1) AND person = 1", $find[1]);
 
         while ($result && ($row = mysqli_fetch_assoc($result))) {
             $rows[] = $row;
@@ -1458,6 +1503,11 @@ function pg_ad_conversion_visitor_write($event, array $event_ids, $order_id, arr
         $ids = json_encode(pg_ad_conversion_visitor_ids(pg_ad_conversion_ids_for($service, $_COOKIE, $ip, $user_agent), $email));
 
         db_q(pg_ad_conversion_insert_sql(), array($service, $event, (int) $order_id, $event_id, $ids, $detail, 1, 1, $now, $now));
+    }
+
+    // Without an order a refusal could not find the row: the session holds it.
+    if (((int) $order_id <= 0) && isset($_SESSION) && is_array($_SESSION)) {
+        $_SESSION[PG_AD_CONVERSION_SESSION_EVENTS] = pg_ad_conversion_session_events_add($_SESSION[PG_AD_CONVERSION_SESSION_EVENTS] ?? null, $event_ids);
     }
 }
 
