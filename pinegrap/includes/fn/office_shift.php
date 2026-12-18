@@ -785,8 +785,8 @@ function pg_office_xlsx_shift_around($xml, $op, $prefix)
         'sheetView' => function ($element, $tag) use ($lists) {
             return $lists($element, $tag, array('topLeftCell'), false, 'A1');
         },
-        'pane' => function ($element, $tag) use ($lists) {
-            return $lists($element, $tag, array('topLeftCell'), false, 'A1');
+        'pane' => function ($element, $tag) use ($op) {
+            return pg_office_shift_pane($element, $tag, $op);
         },
         'selection' => function ($element, $tag) use ($lists) {
             return $lists($element, $tag, array('activeCell', 'sqref'), false, 'A1');
@@ -893,6 +893,40 @@ function pg_office_xlsx_shift_around($xml, $op, $prefix)
     }
 
     return array('ok' => true, 'xml' => $xml, 'error' => '', 'cell' => '');
+}
+
+/**
+ * A pane with its first scrolling cell moved. A deleted one gives way to the
+ * line that takes its place, and a frozen pane's stays below and right of
+ * the frozen rows and columns: inside them Excel draws the frozen rows twice.
+ *
+ * @param string $element
+ * @param string $tag
+ * @param array  $op
+ * @return string|null null when nothing changes
+ */
+function pg_office_shift_pane($element, $tag, $op)
+{
+    $top = pg_office_shift_attr($tag, 'topLeftCell');
+    $cell = ($top === null) ? null : pg_office_xlsx_cell(strtoupper($top));
+
+    if ($cell === null) {
+        return null;
+    }
+
+    $moved = pg_office_shift_ref(pg_office_xlsx_column_name($cell[1]) . $cell[0], $op);
+    $moved = is_string($moved) ? pg_office_xlsx_cell($moved) : null;
+    $row = ($moved === null) ? $cell[0] : $moved[0];
+    $column = ($moved === null) ? $cell[1] : $moved[1];
+
+    if (in_array(pg_office_shift_attr($tag, 'state'), array('frozen', 'frozenSplit'), true)) {
+        $row = max($row, (int) pg_office_shift_attr($tag, 'ySplit') + 1);
+        $column = max($column, (int) pg_office_shift_attr($tag, 'xSplit'));
+    }
+
+    $new = pg_office_xlsx_column_name(min($column, PG_OFFICE_SHIFT_COLUMNS - 1)) . min($row, PG_OFFICE_SHIFT_ROWS);
+
+    return ($new === $top) ? null : substr_replace($element, pg_office_shift_attr_set($tag, 'topLeftCell', $new), 0, strlen($tag));
 }
 
 /* ---------------------------------------------------------------------------
