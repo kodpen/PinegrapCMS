@@ -29,7 +29,7 @@ description: product_price_history (2026.11.0, 11.0.2, PR #545): one row per cha
 
 ## What are the known limits?
 - Offer prices arrive within the hour (offer rows file).
-- A base currency change does not rewrite `products.price`; rows in the new currency appear as products are saved.
+- A base currency change does not rewrite `products.price`; the reference skips old-currency rows (price-history-hunt.md).
 
 ## How was it verified?
 - `tests/price_history_test.php`; MariaDB 10.11: step twice, MyISAM fallback, fresh install, each writer (dry runs wrote nothing).
