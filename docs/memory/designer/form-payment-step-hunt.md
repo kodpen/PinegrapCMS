@@ -1,0 +1,21 @@
+---
+name: form-payment-step-hunt
+description: Bug hunt of a designed form's payment step (includes/fn/form_payment_step.php, 2026-12-18): the designer's fee bounds, the fee order's billing address; what read clean, what was left
+module: form_payment_step
+---
+
+## Which area was it?
+- `includes/fn/form_payment_step.php` and what it reaches: `custom_form.php`'s fee part, the fee order's completion (`pg_order_complete_from_payment()`), the paid mark and held mails (`form_mails.php`), Record an offline payment on `edit_submitted_form.php`, the designer's Payment rows. `form_payments.php` had its own hunt (`form-payments-hunt.md`); `form_subscription.php` (double opt-in) was read by the newsletter hunt (`core/newsletter-hunt.md`).
+
+## What was fixed?
+- The designer's Minimum and Maximum boxes read "1.500,00", "1,500" or "2.000" as 1.5 or 2 (only the first comma became a point, then `parseFloat`), so a bound of 1500 was stored as 150 minor units. `_cfBoxToMinor()` now reads the figure as `pg_parse_amount()` (through `_sdCondFigureNumber()` with the site's decimal point); a negative figure is no bound (`test_form_fee_designer_bounds_read_grouping`).
+- A form whose address fields fill the contact's Home address wrote its fee order with no billing address, city or country: `pg_form_payment_contact()` read only the business block. iyzico was sent no buyer address, and the order and receipt showed none. Now the home block is taken, whole, when the business address and city are empty (`test_form_payment_contact_address`).
+
+## What was read and found clean?
+- Choices, the step's place (before the submit and CAPTCHA, a Payment break in a stepped form), the settle query, the answer outcomes, a resent form (same drawn time) charging nothing, the retry charging the same order, discard forgetting the sent mark.
+- Completion: the one-line order adds up (`pg_order_lines_charged()`), offline completes with `paid_at` 0, pending only for methods that may pend, the paid mark once only and after gift cards; Record an offline payment goes through `pg_order_record_payment()`.
+- Held mails: recipients read back from the record, the offer key code is the reference code as at submit.
+
+## What was left, and why?
+- A fee form with double opt-in: the mail held until payment is sent in another request, where `pg_fs_pending_url()` (a per-request static) is empty, so `^^confirm_subscription_url^^` is blank in it. The confirmation mail itself still goes at submit.
+- PayTR returns the visitor to the form page (no checkout page row for a form), which shows the confirmation message, not a next page the form names.
