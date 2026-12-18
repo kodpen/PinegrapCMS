@@ -517,7 +517,7 @@
 
     Editor.panels.image = function (body) {
         if (isFrame(this.frameTarget ? this.layer(this.frameTarget) : null)) {
-            body.appendChild(el('p', { class: 'pgie-note', role: 'status', text: t('frameFor') }));
+            body.appendChild(X.part(null, [el('p', { class: 'pgie-note', role: 'status', text: t('frameFor') })]));
         }
 
         imagePanel.call(this, body);

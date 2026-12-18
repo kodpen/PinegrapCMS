@@ -403,7 +403,7 @@
 
     Editor.panels.image = function (body) {
         if (this.slotTargetLayer()) {
-            body.appendChild(el('p', { class: 'pgie-note pgie-stfor', role: 'status', text: t('startPictureHint') }));
+            body.appendChild(X.part(null, [el('p', { class: 'pgie-note pgie-stfor', role: 'status', text: t('startPictureHint') })]));
         }
 
         imagePanel.call(this, body);
