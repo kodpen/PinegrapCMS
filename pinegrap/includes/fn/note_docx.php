@@ -36,6 +36,11 @@ define('PG_NOTE_DOCX_PICTURE_MAX', 5242880);
 // The width of the text on the page, in twips: A4 less two 2.5 cm margins.
 define('PG_NOTE_DOCX_TEXT_WIDTH', 9072);
 
+// The tallest picture, in twips: the page's 14004 twips of text height less
+// the picture line's own spacing (1.08 lines, 160 twips after), so an
+// inline picture is never cut at the page's foot.
+define('PG_NOTE_DOCX_PICTURE_HEIGHT', 12800);
+
 /**
  * The file name a note's Word file gets: the rules of the Markdown export's
  * name (ws_note_export_name()), with .docx.
@@ -49,6 +54,19 @@ define('PG_NOTE_DOCX_TEXT_WIDTH', 9072);
 function pg_note_docx_name($title, $id, &$taken = array())
 {
     return ws_note_export_name($title, $id, $taken) . '.docx';
+}
+
+/**
+ * Whether a file of the note's may go into its Word file: a picture of
+ * PG_NOTE_DOCX_PICTURE_MAX or under. Any other is never fetched for it.
+ *
+ * @param string $name files.name
+ * @param int    $size files.size, in bytes
+ * @return bool
+ */
+function pg_note_docx_wanted_file($name, $size)
+{
+    return function_exists('ws_file_kind') && (ws_file_kind((string) $name) === 'image') && ((int) $size <= PG_NOTE_DOCX_PICTURE_MAX);
 }
 
 /**
@@ -106,7 +124,8 @@ function pg_note_docx_file($viewer, $note, $refs, $path)
     $files = array();
 
     if (function_exists('ws_note_export_attachments')) {
-        foreach (ws_note_export_attachments($note) as $attachment) {
+        // Only those that may go in are fetched from the object store.
+        foreach (ws_note_export_attachments($note, 'pg_note_docx_wanted_file') as $attachment) {
             // The stored name, as the note's link to it reads once decoded.
             $files[rawurldecode(basename((string) parse_url($attachment['url'], PHP_URL_PATH)))] = $attachment['path'];
         }
@@ -386,8 +405,9 @@ function pg_note_docx_worked($line)
 /**
  * A list's items with their levels, when every line of a paragraph from its
  * first item to its end is a bulleted or numbered item, its first item the
- * least indented: the shape of a list with sub-items, which the note screen
- * leaves as text but which cannot have meant anything else.
+ * least indented, and each numbered run counting 1, 2, 3 as written: the
+ * shape of a list with sub-items, which the note screen leaves as text but
+ * which cannot have meant anything else.
  *
  * @param string[] $lines a paragraph's lines, none empty
  * @return array|null lead (the lines before the list), items (kind, level, text)
@@ -430,8 +450,31 @@ function pg_note_docx_levels($lines)
     ksort($indents);
     $levels = array_flip(array_keys($indents));
 
+    // level => the number the open numbered run there expects next
+    $next = array();
+
     foreach ($items as $at => $item) {
-        $items[$at]['level'] = min(8, $levels[$item['indent']]);
+        $level = min(8, $levels[$item['indent']]);
+        $items[$at]['level'] = $level;
+
+        // Runs end where pg_note_docx_list() ends them. Word counts each run
+        // from 1, so a run written with other numbers ("3." after a
+        // paragraph, a skipped one) stays text, as the note shows it.
+        foreach (array_keys($next) as $open) {
+            if (($open > $level) || (($open === $level) && ($item['kind'] !== 'number'))) {
+                unset($next[$open]);
+            }
+        }
+
+        if ($item['kind'] === 'number') {
+            $expected = $next[$level] ?? 1;
+
+            if ((int) $item['number'] !== $expected) {
+                return null;
+            }
+
+            $next[$level] = $expected + 1;
+        }
     }
 
     return array('lead' => array_slice($lines, 0, $first), 'items' => $items);
@@ -653,6 +696,13 @@ function pg_note_docx_picture(&$doc, $line)
     $doc['pictures'][$part] = $path;
     $rel = pg_note_docx_rel($doc, 'image', $part);
     list($cx, $cy) = pg_office_docx_picture_extent((int) $size[0], (int) $size[1], PG_NOTE_DOCX_TEXT_WIDTH);
+    // A tall one (a long page's screenshot) is scaled to the text's height.
+    $tallest = PG_NOTE_DOCX_PICTURE_HEIGHT * 635;
+
+    if ($cy > $tallest) {
+        $cx = max(1, (int) round($cx * $tallest / $cy));
+        $cy = $tallest;
+    }
     $title = 'Picture ' . $id;
     $alt = ' descr="' . pg_note_docx_xml($name) . '"';
     $extent = 'cx="' . (int) $cx . '" cy="' . (int) $cy . '"';
