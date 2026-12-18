@@ -1131,7 +1131,7 @@
     "Flows": "Abläufe",
     "Flows are not set up on this site yet.": "Abläufe sind auf dieser Website noch nicht eingerichtet.",
     "Flows made": "Erstellte Abläufe",
-    "Flows made: {var:1}. The report is on the E-mail Campaign Profiles screen.": "Erstellte Abläufe: {var:1}. Der Bericht steht in der Ansicht E-Mail-Kampagnenprofile.",
+    "Flows made: {var:1}. The report is on the Automatic sends tab.": "Erstellte Abläufe: {var:1}. Der Bericht steht im Reiter Automatische Versendungen.",
     "Flows made: {var:1}; profiles left: {var:2}": "Erstellte Abläufe: {var:1}; verbleibende Profile: {var:2}",
     "Flows of my channels": "Abläufe meiner Kanäle",
     "Flows of this channel": "Abläufe dieses Kanals",

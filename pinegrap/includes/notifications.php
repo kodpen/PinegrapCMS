@@ -1184,10 +1184,12 @@ function pg_notification_display($notification, $reader_role = null)
 
 	} elseif ($action == 'profile_flows') {
 
-		// title holds how many flows were made.
+		// title holds how many flows were made. The report is on the
+		// Automatic sends tab always; the E-mail Campaign Profiles screen
+		// leaves once no profile is left there.
 		$display['title']       = h(lang('E-mail campaign profiles were turned into flows'));
-		$display['description'] = h(lang(array('string' => 'Flows made: {var:1}. The report is on the E-mail Campaign Profiles screen.', 'vars' => (int) ($notification['title'] ?? 0))));
-		$display['url']         = 'view_email_campaign_profiles.php#profile-flows';
+		$display['description'] = h(lang(array('string' => 'Flows made: {var:1}. The report is on the Automatic sends tab.', 'vars' => (int) ($notification['title'] ?? 0))));
+		$display['url']         = 'messages_automatic.php#profile-flows';
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;
