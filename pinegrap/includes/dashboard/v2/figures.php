@@ -440,7 +440,9 @@ function pg_dashboard_v2_figure_raw($key, $user)
             return array('average' => (int) ($row['average'] ?? 0), 'critical' => (int) ($row['critical'] ?? 0));
 
         case 'a11y':
-            $row = db_item("SELECT COALESCE(SUM(occurrences), 0) AS issues, COUNT(DISTINCT entity_id) AS pages FROM seo_issue WHERE entity_type = 'page' AND LEFT(code, 5) = 'a11y_'");
+            // The pages the report covers now, as the report counts.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/a11y.php');
+            $row = db_item(pg_a11y_figure_sql(pg_a11y_covered_page_ids()));
             return array('issues' => (int) ($row['issues'] ?? 0), 'pages' => (int) ($row['pages'] ?? 0));
 
         case 'tasks':

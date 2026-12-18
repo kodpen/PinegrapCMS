@@ -440,3 +440,77 @@ function test_a11y_page_scope_sql()
 	pg_assert_same('(seo_issue.entity_id IN (3,7))', pg_a11y_page_scope_sql('seo_issue.entity_id', array(7, 3, '3', 0, -2)));
 	pg_assert_same('(1 = 0)', pg_a11y_page_scope_sql('entity_id', array()), 'no page covered: nothing to show');
 }
+
+// Muted audio makes no sound, as muted video does not: nothing to drown out.
+function test_a11y_media_autoplay_leaves_muted_audio()
+{
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><audio autoplay muted src="c.mp3"></audio>')));
+}
+
+// An inline svg's <title> names the icon, not the page.
+function test_a11y_page_title_ignores_svg_titles()
+{
+	$html = '<!DOCTYPE html><html lang="tr"><head></head><body><main><h1>A</h1>'
+		. '<svg role="img"><title>Sepet</title></svg></main></body></html>';
+
+	pg_assert_true(in_array('a11y_page_title', a11y_test_codes($html), true), 'an svg title is no page title');
+}
+
+// A label with no text names nothing, whether it points at the field or
+// wraps it; the field's own options are no label text.
+function test_a11y_form_label_needs_label_text()
+{
+	$findings = pg_a11y_check_html(a11y_test_page('<h1>A</h1><label for="e"></label><input id="e" name="email">'
+		. '<label><input name="tel"></label><label><select name="il"><option>İstanbul</option></select></label>'
+		. '<label for="ara"><img src="b.png" alt="Ara"></label><input id="ara" name="ara">'));
+
+	pg_assert_same(3, isset($findings['a11y_form_label']) ? $findings['a11y_form_label']['occurrences'] : 0);
+	pg_assert_same('email', isset($findings['a11y_form_label']) ? $findings['a11y_form_label']['detail'] : '');
+}
+
+// The size and weight that make text large may be written on an ancestor
+// above the element that carries the colours.
+function test_a11y_contrast_reads_size_above_the_colours()
+{
+	// #949494 on white is 3.03:1: enough for large text only.
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="font-size:24px"><p style="color:#949494;background:#fff">Büyük</p></div>')));
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="font-size:19px;font-weight:bold"><p style="color:#949494;background:#fff">Kalın</p></div>')));
+}
+
+// A background image between the text and the colour it would be measured
+// against leaves no single colour under the text.
+function test_a11y_contrast_skips_text_over_a_background_image()
+{
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="background:#fff"><div style="background-image:url(a.jpg)"><p style="color:#eee">Resim üstünde</p></div></div>')));
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><p style="color:#eee;background-color:#fff;background-image:url(a.jpg)">Resim üstünde</p>')));
+	// background-image: none hides nothing.
+	pg_assert_same(array('a11y_contrast'), a11y_test_codes(a11y_test_page('<h1>A</h1><p style="color:#eee;background-color:#fff;background-image:none">Soluk</p>')));
+}
+
+// A link or button takes its colour from the style sheets, not from an
+// ancestor's inline colour: only a colour written on it or inside it counts.
+function test_a11y_contrast_links_do_not_inherit_inline_colour()
+{
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="color:#eee;background:#fff"><a href="/x">İletişim sayfası</a><button>Düğme</button></div>')));
+	pg_assert_same(array('a11y_contrast'), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="background:#fff"><a href="/x" style="color:#eee">İletişim sayfası</a></div>')));
+	pg_assert_same(array('a11y_contrast'), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="background:#fff"><a href="/x"><span style="color:#eee">İletişim sayfası</span></a></div>')));
+}
+
+// The dashboard's Accessibility issues tile counts the pages the report
+// covers, as the report does.
+function test_a11y_figure_sql_keeps_to_covered_pages()
+{
+	$sql = pg_a11y_figure_sql(array(4, 9));
+
+	pg_assert_true(strpos($sql, '(entity_id IN (4,9))') !== false, $sql);
+	pg_assert_true(strpos($sql, "LEFT(code, 5) = 'a11y_'") !== false, $sql);
+	pg_assert_true(strpos(pg_a11y_figure_sql(array()), '(1 = 0)') !== false, 'no page covered: nothing counted');
+}
+
+// A heading element given another role (presentation, tab) is no heading to
+// a screen reader, and its level skips nothing.
+function test_a11y_heading_order_leaves_headings_with_another_role()
+{
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h2>A</h2><h4 role="presentation">B</h4><h5 role="tab">C</h5><h3>D</h3>')));
+	pg_assert_same(array('a11y_heading_order'), a11y_test_codes(a11y_test_page('<h2>A</h2><h4 role="presentation">B</h4><h4>C</h4>')));
+}
