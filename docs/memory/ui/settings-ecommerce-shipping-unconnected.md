@@ -16,6 +16,6 @@ module: commerce_settings_fold
 
 ## What stays out?
 - The hunt's other two notes: "Cards" listed with no gateway, and the Referral programme on before its upgrade step.
-- Not in the code on 2026-12-18; given out as one fix after #16354, red test first in `tests/settings_commerce_rows_hunt_test.php`. Its PR writes the rule into `settings-ecommerce-row-lines.md` and removes this line.
+- In the code since #16398; the row's line is in `settings-ecommerce-row-lines.md`, test `tests/settings_commerce_rows_hunt_test.php`.
 
 Related: docs/memory/ui/settings-ecommerce-row-lines.md, docs/memory/ui/settings-fold-rows.md, docs/memory/ui/connections-shipping-services-page.md, docs/memory/ui/settings-ecommerce-shipping-stock.md

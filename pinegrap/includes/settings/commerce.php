@@ -147,20 +147,38 @@ $commerce_parts['store'] = array('html' => '
 
 // The carriers connected, by name, for the row's line: the carriers' APIs
 // (pg_carrier_api_connected()) and the label services that may open
-// shipments (pg_label_ready()).
+// shipments (pg_label_ready()). A part switched on whose keys are not on
+// Connections is left out of checkout with only a log line (UPS and FedEx
+// rated methods, USPS address verification, a label service's shipments),
+// so the row asks for the first one in the card's order.
 $commerce_carriers = array();
+$commerce_shipping_parts = array();
 
 foreach (array('usps', 'ups', 'fedex') as $commerce_carrier) {
+    $commerce_carrier_label = pg_carrier_api_definition($commerce_carrier)['label'];
+
     if (pg_carrier_api_connected($commerce_carrier)) {
-        $commerce_carriers[] = pg_carrier_api_definition($commerce_carrier)['label'];
+        $commerce_carriers[] = $commerce_carrier_label;
+    }
+
+    if (pg_carrier_api_switched_on($commerce_carrier)) {
+        $commerce_shipping_parts[] = array($commerce_carrier_label, pg_carrier_api_ready($commerce_carrier));
     }
 }
 
 foreach (pg_label_drivers() as $commerce_label_key => $commerce_label_driver) {
-    if (pg_label_ready($commerce_label_key)) {
+    $commerce_label_ready = pg_label_ready($commerce_label_key);
+
+    if ($commerce_label_ready) {
         $commerce_carriers[] = $commerce_label_driver['label'];
     }
+
+    if (!$commerce_label_ready && pg_label_settings($commerce_label_key)['enabled']) {
+        $commerce_shipping_parts[] = array($commerce_label_driver['label'], $commerce_label_ready);
+    }
 }
+
+$commerce_shipping_unconnected = pg_commerce_fold_unconnected($commerce_shipping_parts);
 
 // The choices of a few, each a pg-seg posting the values the radios did.
 $commerce_seg_options = function ($id, $choices) {
@@ -228,7 +246,7 @@ $commerce_parts['shipping'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_commerce_fold_shipping($commerce_on, $ecommerce_shipping == 1, $ecommerce_recipient_mode !== 'single recipient', $commerce_carriers);
+    </div>') + pg_commerce_fold_shipping($commerce_on, $ecommerce_shipping == 1, $ecommerce_recipient_mode !== 'single recipient', $commerce_carriers, $commerce_shipping_unconnected);
 
 // ── Stock locations ──
 // Where units are kept (includes/fn/stock_moves.php). A location is never
