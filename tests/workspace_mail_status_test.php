@@ -156,6 +156,18 @@ function test_workspace_mail_auto_reply_is_drawn_as_such()
 	pg_assert_same('Support', ws_mail_sender($item)['name'], 'drawn under the box\'s name');
 }
 
+function test_workspace_mail_auto_reply_daily_count_is_automatic_answers_only()
+{
+	// A person's answer read from the box's Sent folder has no writer either
+	// (send_state external): it must not stop the next day's automatic answer.
+	$status = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_status.php');
+	$start = strpos($status, 'function ws_mail_auto_reply($box, $item_id)');
+	$body = substr($status, $start, strpos($status, 'function ws_mail_auto_reply_send(') - $start);
+
+	pg_assert_contains("WHERE box_id = '\" . (int) \$box['id'] . \"' AND \" . ws_mail_auto_reply_sql() . \"", $body, 'counted as ws_mail_item_is_auto_reply() tells one');
+	pg_assert_false(strpos($body, "AND user_id = 0") !== false, 'no count of its own');
+}
+
 function test_workspace_mail_status_wiring()
 {
 	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
