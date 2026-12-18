@@ -47,7 +47,7 @@ function api_app_drawer_typed_test_post()
 // drawer is filled from, so the other tabs keep what was typed.
 function test_api_app_drawer_typed_keeps_the_values()
 {
-	$typed = api_app_drawer_typed(12, api_app_drawer_typed_test_post(), 'name', array('orders', 'pages', 'files', 'products'));
+	$typed = api_app_drawer_typed(12, api_app_drawer_typed_test_post(), 'name', array('orders', 'pages', 'files', 'products'), array(3, 5, 8));
 
 	pg_assert_same(12, $typed['app_id'], 'the application');
 	pg_assert_same('#d_general', $typed['tab'], 'a blank name opens Overview');
@@ -67,7 +67,7 @@ function test_api_app_drawer_typed_keeps_the_values()
 // No secret or token is ever handed back through the session.
 function test_api_app_drawer_typed_hands_back_no_secret()
 {
-	$typed = api_app_drawer_typed(12, api_app_drawer_typed_test_post(), 'ip', array('orders'));
+	$typed = api_app_drawer_typed(12, api_app_drawer_typed_test_post(), 'ip', array('orders'), array(3, 5));
 	$flat = json_encode($typed);
 
 	pg_assert_true(strpos($flat, 'sk_live_secret') === false, 'no application secret');
@@ -93,7 +93,7 @@ function test_api_app_drawer_typed_picks_the_faults_tab()
 		pg_assert_same('', api_app_drawer_fault_fold($fault), $fault . ' sits in no fold');
 	}
 
-	$typed = api_app_drawer_typed(12, array('ip_allowlist' => 'x'), 'ip', array());
+	$typed = api_app_drawer_typed(12, array('ip_allowlist' => 'x'), 'ip', array(), array());
 
 	pg_assert_same('pg-fold-d-advanced', $typed['fold'], 'handed with the values');
 }
@@ -101,22 +101,68 @@ function test_api_app_drawer_typed_picks_the_faults_tab()
 // A switched-on status, a section not posted and odd input types.
 function test_api_app_drawer_typed_edges()
 {
-	$typed = api_app_drawer_typed(3, array('name' => array('x'), 'status' => 'active', 'scope' => 'x'), 'rate', array('orders'));
+	$typed = api_app_drawer_typed(3, array('name' => array('x'), 'status' => 'active', 'scope' => 'x'), 'rate', array('orders'), array());
 
 	pg_assert_same('', $typed['values']['name'], 'an array is no name');
 	pg_assert_same('active', $typed['values']['status'], 'switched on');
 	pg_assert_same(array('orders' => ''), $typed['values']['scopes'], 'no scope posted');
 	pg_assert_true(!array_key_exists('mail_boxes', $typed['values']), 'mail section not posted: the saved one stays');
 
-	$off = api_app_drawer_typed(3, array('mail_send' => ''), 'mail', array());
+	$off = api_app_drawer_typed(3, array('mail_send' => ''), 'mail', array(), array(3));
 
 	pg_assert_same(array(), $off['values']['mail_boxes'], 'switched off');
 	pg_assert_same(0, $off['values']['mail_daily'], 'no limit');
 	pg_assert_same('#d_perms', $off['tab'], 'the mail fault');
 
-	$long = api_app_drawer_typed(3, array('ip_allowlist' => str_repeat('1', 9000)), 'ip_allowlist', array());
+	$long = api_app_drawer_typed(3, array('ip_allowlist' => str_repeat('1', 9000)), 'ip_allowlist', array(), array());
 
 	pg_assert_same(5000, strlen($long['values']['ip']), 'cut so the session stays small');
+}
+
+// A mailbox removed between the drawer's Allow and its Save is dropped from
+// what is handed back: with none left the section reads Off and asks for a
+// mailbox again. It stayed switched on with a blank mailbox name, and the
+// hidden field posted the removed id, so Save was refused again (#16425).
+function test_api_app_drawer_typed_drops_a_removed_mailbox()
+{
+	$post = array('mail_send' => '1', 'mail_send_boxes' => '7', 'mail_send_daily' => '25');
+	$gone = api_app_drawer_typed(4, $post, 'mail', array(), array(3));
+
+	pg_assert_same(array(), $gone['values']['mail_boxes'], 'the removed mailbox is not handed back');
+	pg_assert_same(0, $gone['values']['mail_daily'], 'no mailbox, no limit: the switch reads Off');
+
+	$post['mail_send_boxes'] = '7, 3';
+	$kept = api_app_drawer_typed(4, $post, 'mail', array(), array('3', '5'));
+
+	pg_assert_same(array('3'), $kept['values']['mail_boxes'], 'the mailbox that is still there stays');
+	pg_assert_same('25', $kept['values']['mail_daily'], 'with its limit');
+}
+
+// The field a refused Save names gets the focus once the drawer is open;
+// the IP list sits below the fold on a phone (#16364).
+function test_api_app_drawer_typed_names_the_field_to_focus()
+{
+	$fields = array('name' => 'd_name', 'description' => 'd_description', 'ip' => 'd_ip', 'ip_allowlist' => 'd_ip', 'rate' => 'd_rate', 'mail' => 'd_mail_on');
+
+	foreach ($fields as $fault => $id) {
+		pg_assert_same($id, api_app_drawer_fault_field($fault), $fault);
+	}
+
+	pg_assert_same('', api_app_drawer_fault_field('other'), 'anything else: no field');
+	pg_assert_same('d_rate', api_app_drawer_typed(4, array(), 'rate', array(), array())['focus'], 'handed with the values');
+}
+
+// The picker's counts are read again when the drawer opens: a reopen after
+// a refused Save sets the radios on page load, with no click or key to
+// recount them, and the counts read "0 / 38" (#16424).
+function test_api_app_drawer_recounts_the_picker_on_open()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php');
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/api_app_access.js');
+
+	pg_assert_contains('root.pgAppAccess.refreshAll = ', $script, 'the picker script recounts on request');
+	pg_assert_contains('window.pgAppAccess.refreshAll()', $screen, 'opening an application recounts');
+	pg_assert_contains('back.focus', $screen, 'the faulty field gets the focus');
 }
 
 // The screen's update branch hands the typed values on every refusal, and

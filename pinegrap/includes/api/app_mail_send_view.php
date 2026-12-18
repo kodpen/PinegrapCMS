@@ -328,7 +328,10 @@ function api_app_mail_send_script($person) {
 			: TEXT.off;
 	}
 
+	// A mailbox that is no longer there is dropped; with none left the
+	// section reads Off.
 	function set(section, boxes, limit) {
+		boxes = boxIds(boxes).join(",");
 		field(section, "on").value = boxes ? "1" : "";
 		field(section, "boxes").value = boxes || "";
 		field(section, "daily").value = boxes ? String(limit) : "";

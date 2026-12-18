@@ -25,8 +25,7 @@ description: Second bug hunt of Application Access (api_settings.php), 2026-12-1
 - Masked addresses (scheme and host) everywhere a subscription is shown or logged.
 
 ## What does a refused drawer Save show?
-- The error, and the same drawer open again on the tab of the fault (Overview for name, description, IP list, rate, with Advanced unfolded for the last two; Permissions for Send e-mail without approval) with every typed value of every tab, the head keeping the saved name. Before, the drawer closed and the typed values were lost.
-- `api_app_drawer_typed()` (`includes/api/app_drawer_view.php`, pure) keeps only the drawer's own fields, cut to 5000 characters; no secret or token is ever handed back. Session `api_drawer_typed`, read once, as the AI agent tab's `api_agent_typed`; the script opens `openApp(id, {tab, typed})` over the saved row (`tests/api_app_drawer_typed_test.php`).
+- `api-drawer-refused-save.md` (#16364, #16424, #16425).
 
 ## What was left?
 - System Status's Webhooks tile reads only the application's status, not its expiry (outside this screen).

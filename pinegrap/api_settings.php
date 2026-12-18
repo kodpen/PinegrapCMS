@@ -2608,6 +2608,9 @@ echo '
 		document.getElementById("d_danger_zone").classList.toggle("d-none", locked);
 		document.getElementById("d_danger_label").classList.toggle("d-none", locked);
 		paintPermCount();
+		// The picker\'s own counts (api_app_access.js) follow a click or a
+		// key; a reopen on page load has neither.
+		if (window.pgAppAccess && window.pgAppAccess.refreshAll) { window.pgAppAccess.refreshAll(); }
 		drawerElement.classList.toggle("api-locked", locked);
 		var firstTab = document.querySelector("#api_drawer .pg-seg-item[data-bs-target=\'" + (back ? (back.tab || "#d_hooks") : "#d_general") + "\']");
 		if (firstTab) { pgUI.tab.show(firstTab); }
@@ -2636,7 +2639,20 @@ echo '
 		var phone = window.matchMedia("(max-width: 575.98px)").matches;
 		drawerElement.classList.toggle("drawer-end", !phone);
 		drawerElement.classList.toggle("drawer-bottom", phone);
-		pgUI.drawer.show(drawerElement);
+		// After a refused Save the focus goes to the field at fault, which
+		// may sit below the fold on a phone.
+		pgUI.drawer.show(drawerElement).then(function () {
+			var fault = (back && back.focus) ? document.getElementById(back.focus) : null;
+			if (!fault || fault.disabled) { return; }
+			// A chips field types in the box drawn after its hidden store.
+			var chips = fault.hasAttribute("data-pg-chips") ? fault.parentElement.querySelector(".pg-chips input") : null;
+			if (chips) { fault = chips; }
+			// Send e-mail without approval sits in a shut <details>.
+			var shut = fault.closest("details");
+			if (shut && !shut.open) { shut.open = true; }
+			if (window.pgFields && window.pgFields.focus) { window.pgFields.focus(fault); } else { fault.focus(); }
+			fault.scrollIntoView({block: "center"});
+		});
 	}
 
 	// The Connect tab: each guide that does not suit the application is
@@ -3136,7 +3152,7 @@ echo '
 
 	// Back from the Events tab\'s form or a sample: the drawer opens there again.
 	if (DRAWER_TYPED && APPS[DRAWER_TYPED.app_id]) {
-		window.addEventListener("load", function () { openApp(DRAWER_TYPED.app_id, {tab: DRAWER_TYPED.tab, fold: DRAWER_TYPED.fold, typed: DRAWER_TYPED.values}); });
+		window.addEventListener("load", function () { openApp(DRAWER_TYPED.app_id, {tab: DRAWER_TYPED.tab, fold: DRAWER_TYPED.fold, focus: DRAWER_TYPED.focus, typed: DRAWER_TYPED.values}); });
 	}
 
 	if (HOOKS_BACK && APPS[HOOKS_BACK.app_id]) {
