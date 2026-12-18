@@ -49528,6 +49528,53 @@ main#content.pg-install {
   outline-offset: 2px;
 }
 
+/* The tab's summary card: the state in one sentence, its pill, then a
+   line a thing missing, each a link to its place. */
+.pg-site-sum-text {
+  font-weight: var(--pg-weight-strong);
+  line-height: var(--pg-leading);
+}
+.pg-site-sum-issues {
+  padding-block: 10px;
+}
+.pg-site-sum-issues ul {
+  display: grid;
+  gap: 4px;
+}
+.pg-site-sum-issues li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--pg-text-2);
+  color: var(--pg-warning-ink);
+}
+.pg-site-sum-issues a {
+  color: var(--pg-warning-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The ready set-ups: the look's choice cards, three a row and compact. */
+.ws-wt-drawer .pg-start.pg-start-choice.pg-preset {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pg-preset .form-field-card {
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.pg-preset .pg-start-head {
+  gap: 6px;
+  font-size: var(--pg-text-2);
+}
+.pg-preset .pg-start-head > .bi {
+  color: var(--pg-fg-2);
+}
+.pg-preset .form-text {
+  font-size: var(--pg-text-meta);
+}
+
 /* On a phone the scale is 184 px, a stop 46; the sentence and what opens
    under a row take the full width. */
 @media (max-width: 575.98px) {
@@ -49539,6 +49586,18 @@ main#content.pg-install {
   .pg-access-line,
   .pg-access-more {
     padding-left: 0;
+  }
+  /* The set-ups in one row that slides, a card 148 px. */
+  .ws-wt-drawer .pg-start.pg-start-choice.pg-preset {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 148px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 4px;
+  }
+  .pg-preset .form-field-card {
+    scroll-snap-align: start;
   }
 }
 
