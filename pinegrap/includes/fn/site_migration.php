@@ -178,8 +178,12 @@ function pg_migration_design_asset_list($json)
  * file of this site with the same name. A taken name becomes "<base>-<n>"
  * with its extension; the page prints an inline asset from the list, so the
  * name is only the file's. Two assets of the list never share a name
- * either. $is_taken(name) says whether this site uses a name. The list is
- * returned as it came when no name changes.
+ * either. A managed JSON file (`_file`, type json) keeps its content in
+ * the list and is written by the install the same way, so it is renamed
+ * too; a managed CSS or JS file names its address and is written by the
+ * Migration (pg_migration_write_design_files()). $is_taken(name) says
+ * whether this site uses a name. The list is returned as it came when no
+ * name changes.
  *
  * @param mixed    $json
  * @param callable $is_taken
@@ -193,8 +197,9 @@ function pg_migration_design_asset_free_names($json, $is_taken)
     $used = array();
     $changed = false;
     foreach ($list as $i => $asset) {
-        if (!is_array($asset) || !empty($asset['_file']) || !isset($asset['type'], $asset['name'], $asset['content'])
+        if (!is_array($asset) || !isset($asset['type'], $asset['name'], $asset['content'])
             || !in_array($asset['type'], array('css', 'js', 'json'), true)
+            || (!empty($asset['_file']) && $asset['type'] !== 'json')
             || !pg_migration_design_file_name_valid($asset['name'])) {
             continue;
         }
@@ -217,6 +222,33 @@ function pg_migration_design_asset_free_names($json, $is_taken)
         }
     }
     return $changed ? json_encode($list, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : $json;
+}
+
+/**
+ * The managed JSON files of a design's CSS and JS asset lists (`_file`,
+ * type json, a file name, content): the install writes them into the files
+ * directory from the list (pg_designer_sync_asset_files()), not the
+ * Migration. Each name once, in list order.
+ *
+ * @param mixed $css_json
+ * @param mixed $js_json
+ * @return array
+ */
+function pg_migration_design_managed_json_names($css_json, $js_json)
+{
+    $names = array();
+    foreach (array($css_json, $js_json) as $json) {
+        $list = is_string($json) ? json_decode($json, true) : null;
+        if (!is_array($list)) continue;
+        foreach ($list as $asset) {
+            if (!is_array($asset) || empty($asset['_file']) || !isset($asset['type'], $asset['name'], $asset['content'])
+                || $asset['type'] !== 'json' || !pg_migration_design_file_name_valid($asset['name'])) {
+                continue;
+            }
+            $names[strtolower($asset['name'])] = (string)$asset['name'];
+        }
+    }
+    return array_values($names);
 }
 
 /**
@@ -419,14 +451,17 @@ function pg_migration_write_design_files($files, $user_id)
     $root = 0;
     foreach ((array)$files as $f) {
         $name = $f['name'];
+        // A file on disk without a row (left by an upload that failed half
+        // way) is this site's too: it is never overwritten.
         $taken = (prepare_file_name($name) !== $name)
             || (function_exists('pg_file_withheld') && pg_file_withheld($name))
-            || (get_unique_name(array('name' => $name, 'type' => 'file')) !== $name);
+            || (get_unique_name(array('name' => $name, 'type' => 'file')) !== $name)
+            || file_exists(FILE_DIRECTORY_PATH . '/' . $name);
         if ($taken) {
             $out['kept'][] = $name;
             continue;
         }
-        if ($root <= 0) $root = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
+        if ($root <= 0) $root = pg_migration_design_files_folder();
         if (!pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . $name, $f['content'])) {
             $out['kept'][] = $name;
             continue;
@@ -447,6 +482,31 @@ function pg_migration_write_design_files($files, $user_id)
     return $out;
 }
 
+// The folder carried design files go into: the top folder.
+function pg_migration_design_files_folder()
+{
+    return (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
+}
+
+/**
+ * Record the managed JSON files the install of a carried design wrote
+ * (pg_designer_sync_asset_files() adds a plain row outside any folder) as
+ * the design files they are, in the top folder, as
+ * pg_migration_write_design_files() writes the others. Returns the names
+ * whose row it found.
+ */
+function pg_migration_mark_design_files($names)
+{
+    $out = array();
+    $root = 0;
+    foreach ((array)$names as $name) {
+        if ($root <= 0) $root = pg_migration_design_files_folder();
+        $done = db_q("UPDATE files SET folder = ?, design = '1' WHERE name = ? LIMIT 1", array((string)$root, (string)$name));
+        if ($done !== false && (int)db_value("SELECT COUNT(*) FROM files WHERE name = '" . e($name) . "'") > 0) $out[] = (string)$name;
+    }
+    return $out;
+}
+
 /**
  * Install one carried design on this site. $entry is a checked entry
  * (pg_migration_design_entry()). The template is stored for the length of
@@ -463,8 +523,18 @@ function pg_migration_import_design($entry, $user)
     // The install writes the inline assets into the files directory under
     // their names: one this site already uses, or one of the design's own
     // managed files written below, gets a free name instead.
+    // A managed JSON file is written by the install from the list, so the
+    // Migration leaves it out of the files it writes itself.
     $tpl = $entry['template'];
+    $json_names = array();
     if (isset($tpl['assets']) && is_array($tpl['assets'])) {
+        $by_install = array();
+        foreach (pg_migration_design_managed_json_names(isset($tpl['assets']['css']) ? $tpl['assets']['css'] : '', isset($tpl['assets']['js']) ? $tpl['assets']['js'] : '') as $n) {
+            $by_install[strtolower($n)] = true;
+        }
+        $entry['files'] = array_values(array_filter((array)$entry['files'], function ($f) use ($by_install) {
+            return !isset($by_install[strtolower((string)$f['name'])]);
+        }));
         $managed = array();
         foreach ((array)$entry['files'] as $f) $managed[strtolower((string)$f['name'])] = true;
         $is_taken = function ($name) use ($managed) {
@@ -476,6 +546,7 @@ function pg_migration_import_design($entry, $user)
             if (isset($tpl['assets'][$k])) $tpl['assets'][$k] = pg_migration_design_asset_free_names($tpl['assets'][$k], $is_taken);
         }
         $entry['template'] = $tpl;
+        $json_names = pg_migration_design_managed_json_names(isset($tpl['assets']['css']) ? $tpl['assets']['css'] : '', isset($tpl['assets']['js']) ? $tpl['assets']['js'] : '');
     }
     $saved = pg_design_template_custom_save(array('template' => $entry['template'], 'source_style_id' => 0), $user);
     if (empty($saved['ok'])) return $saved;
@@ -491,6 +562,7 @@ function pg_migration_import_design($entry, $user)
     }
     // Written once the install has worked: a failed design leaves nothing.
     $files = pg_migration_write_design_files($entry['files'], (int)$user['id']);
+    $files['written'] = array_merge(pg_migration_mark_design_files($json_names), $files['written']);
     return array(
         'ok'         => true,
         'style_name' => (string)$installed['style_name'],

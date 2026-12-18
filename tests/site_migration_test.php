@@ -291,3 +291,44 @@ function test_site_migration_uses_the_template_export_both_ways()
 	$content = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/content.php');
 	pg_assert_same(2, substr_count($content, "pg_migration_skipped_folders_sql("), 'get_folders and get_pages leave the bin, drafts and Workspace out');
 }
+
+// A managed JSON file of a design is kept in the asset list with its content
+// (the page prints it inline), so the install writes it into the files
+// directory itself (pg_designer_sync_asset_files()). On a target with a file
+// of that name the install overwrote it; on a fresh target the Migration then
+// found the name taken and named the file as "not copied", its row outside
+// the top folder and not a design file. Its name is made free first, like an
+// inline asset's, and the install's file is the one the Migration keeps.
+function test_site_migration_design_managed_json_free_names()
+{
+	$js = json_encode(array(
+		array('id' => 'a', 'type' => 'json', '_file' => true, 'name' => 'data.json', 'content' => '{"a":1}'),
+		array('id' => 'b', 'type' => 'external-js', '_file' => true, 'name' => 'app.js', 'content' => '/app.js'),
+		array('id' => 'c', 'type' => 'json', '_file' => true, 'name' => 'free.json', 'content' => '{}'),
+	));
+	$taken = array('data.json' => true, 'app.js' => true);
+	$is_taken = function ($name) use ($taken) {
+		return isset($taken[strtolower($name)]);
+	};
+	$out = json_decode(pg_migration_design_asset_free_names($js, $is_taken), true);
+	pg_assert_same('data-2.json', $out[0]['name'], 'a managed JSON file the install writes never takes a used name');
+	pg_assert_same('app.js', $out[1]['name'], 'a managed CSS or JS file is written by the Migration and keeps its name');
+	pg_assert_same('free.json', $out[2]['name']);
+
+	pg_assert_same(array('data-2.json', 'free.json'), pg_migration_design_managed_json_names('', json_encode($out)), 'the managed JSON files the install writes');
+	pg_assert_same(array(), pg_migration_design_managed_json_names('x', ''), 'no list');
+}
+
+// The install writes the managed JSON files: the Migration does not write
+// them again, and records the install's file as a design file instead.
+function test_site_migration_managed_json_left_to_the_install()
+{
+	$mig = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_migration.php');
+	$start = strpos($mig, 'function pg_migration_import_design(');
+	$body = substr($mig, $start);
+	pg_assert_contains('pg_migration_design_managed_json_names(', $body, 'the managed JSON files are left out of the files the Migration writes');
+	pg_assert_contains('pg_migration_mark_design_files(', $body, 'and recorded as design files once the install wrote them');
+	$from = strpos($mig, 'function pg_migration_write_design_files(');
+	$write = substr($mig, $from, strpos($mig, 'function pg_migration_mark_design_files(') - $from);
+	pg_assert_contains('file_exists(FILE_DIRECTORY_PATH', $write, 'a file on disk without a row is not overwritten');
+}
