@@ -137,6 +137,20 @@ function test_design_file_form_refusal_keeps_the_signing_key_name()
 	pg_assert_same('', pg_design_file_form_refusal('dkim.key', 'dkim.key', 21, $free), 'its own name, so the folder and description still save');
 }
 
+// The stored name is not asked for again: a name the router took later
+// (robots.txt), or one another file holds in another case on an older
+// site, would refuse every Folder or Description change, which the File
+// Manager's file window saves.
+function test_design_file_form_refusal_keeps_the_stored_name_unchecked()
+{
+	$taken = function ($name, $id) {
+		return false;
+	};
+
+	pg_assert_same('', pg_design_file_form_refusal('robots.txt', 'robots.txt', 21, $taken), 'its own name is not refused as taken');
+	pg_assert_contains('already exists', pg_design_file_form_refusal('Robots.txt', 'robots.txt', 21, $taken), 'a new name is still checked');
+}
+
 function test_design_file_quick_saved_answer()
 {
 	$built = pg_test_design_file_quick_cells();

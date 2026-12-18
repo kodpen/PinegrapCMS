@@ -222,7 +222,7 @@ function pg_design_file_form_name($name_posted, $stored_name)
  * (.php, .htaccess, ...) is refused as an upload of it is, before
  * prepare_file_name() quietly turns its dot into an underscore; the mail
  * signing key (pg_file_withheld()) keeps its name; the name must not be
- * ".htaccess" and no other item may hold it. Read by the design files
+ * ".htaccess" and no other item may hold a new one. Read by the design files
  * list's quick edit. Plain text.
  *
  * @param string        $name_posted The trimmed name as typed
@@ -261,7 +261,10 @@ function pg_design_file_form_refusal($name_posted, $stored_name, $id, $available
         };
     }
 
-    if (!$available($name, (int) $id)) {
+    // The stored name is the file's own: a name the router reserved later
+    // (robots.txt) or one another file of an older site holds in another
+    // case would otherwise refuse every Folder or Description change.
+    if (($name !== (string) $stored_name) && !$available($name, (int) $id)) {
         return lang(array('string' => '{var:1} already exists. Please choose a different file name.', 'vars' => array($name)));
     }
 
@@ -275,8 +278,9 @@ function pg_design_file_form_refusal($name_posted, $stored_name, $id, $available
  * writes nothing, so the record never names a file that is not there);
  * the record takes the name, its type (the extension), the folder, the
  * description and the design switch, and a CSS file that is not a system
- * theme its Theme switch; audit and log lines; a file left in the object
- * store is fetched back to the disk.
+ * theme its Theme switch; audit and log lines; the site-wide pictures that
+ * named it follow a rename, a language's pictures follow a move; a file
+ * left in the object store is fetched back to the disk.
  *
  * @param int    $id
  * @param string $stored_name The file's stored name
@@ -348,6 +352,17 @@ function pg_design_file_form_save($id, $stored_name, $name, array $post, $user_i
     }
 
     pg_audit_record('update', 'files', $id, $audit_before);
+
+    // The site-wide pictures (Site Icon, logo, share image) store the name
+    // and keep naming the renamed file; a language's pictures follow the
+    // file into its new folder.
+    if (function_exists('pg_file_rename_follow_settings')) {
+        pg_file_rename_follow_settings($stored_name, $name);
+    }
+
+    if (function_exists('pg_picture_tr_follow')) {
+        pg_picture_tr_follow(array($id));
+    }
 
     // A design file may not stay in the object store: one an earlier fetch
     // left there is read only by path, so it is fetched home now, under the

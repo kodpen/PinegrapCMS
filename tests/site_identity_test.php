@@ -96,7 +96,7 @@ function test_file_rename_setting_changes()
 	pg_assert_same(array(), pg_file_rename_setting_changes($values, 'logo.png', ''));
 	pg_assert_same(array('og_default_image', 'organization_logo', 'app_icon'), pg_file_rename_setting_columns());
 
-	foreach (array('includes/explorer/handle_items.php', 'includes/explorer/handle_file_window.php') as $door) {
+	foreach (array('includes/explorer/handle_items.php', 'includes/explorer/handle_file_window.php', 'includes/forms/design_file_form.php') as $door) {
 		pg_assert_contains('pg_file_rename_follow_settings(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $door), $door . ' keeps the settings');
 	}
 }
