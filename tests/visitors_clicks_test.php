@@ -87,6 +87,27 @@ function test_visitors_clicks_section_prints_labels_as_text()
 	pg_assert_same(lang('Button'), pg_visitors_clicks_name(array('label' => '', 'url' => '', 'role' => 'button')));
 }
 
+// An element known by its address alone shows that address once, as its
+// name; a name or page name with no space still breaks on a phone, so the
+// table never runs past 390 px.
+function test_visitors_clicks_rows_name_an_address_once_and_break()
+{
+	$element = array('area' => 'main', 'role' => 'link', 'url' => '//www.instagram.com/someaccountname', 'label' => '', 'clicks' => 30, 'share' => 0.15);
+	$rows = pg_visitors_clicks_element_rows(array('views' => 200, 'elements' => array($element), 'other' => 0, 'reach' => array()));
+	$cell = $rows[0][0]['html'];
+
+	pg_assert_same(1, substr_count($cell, '//www.instagram.com/someaccountname'), 'the address once');
+	pg_assert_contains('<span class="text-break">//www.instagram.com/someaccountname</span>', $cell, 'the name breaks');
+	pg_assert_contains(h(pg_visitors_clicks_area('main') . ' · ' . lang('Link')), $cell, 'part and kind under it');
+
+	$labelled = array('area' => 'nav', 'role' => 'link', 'url' => '/contact', 'label' => 'Contact', 'clicks' => 5, 'share' => 0.1);
+	$rows = pg_visitors_clicks_element_rows(array('views' => 50, 'elements' => array($labelled), 'other' => 0, 'reach' => array()));
+	pg_assert_contains(h(pg_visitors_clicks_area('nav') . ' · ' . lang('Link') . ' · /contact'), $rows[0][0]['html'], 'a labelled element keeps its address in the note');
+
+	$pages = pg_visitors_clicks_page_rows(array(array('page_id' => 4, 'page_name' => 'averyveryverylongpagenamewithoutanyspace', 'views' => 20, 'half_tenth' => 6, 'top' => null)), visitors_clicks_test_period(), '');
+	pg_assert_contains('class="text-break"', $pages[0][0]['html'], 'a page name breaks');
+}
+
 function test_visitors_clicks_route_gives_labels_as_text()
 {
 	$element = visitors_clicks_test_element();

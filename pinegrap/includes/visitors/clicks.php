@@ -214,7 +214,7 @@ function pg_visitors_clicks_page_rows(array $pages, array $period, $device)
             : lang('No clicks counted');
 
         $rows[] = array(
-            array('html' => '<a href="' . h(pg_visitors_clicks_url($period, (int) $page['page_id'], $device)) . '">' . h($name) . '</a>'
+            array('html' => '<a href="' . h(pg_visitors_clicks_url($period, (int) $page['page_id'], $device)) . '" class="text-break">' . h($name) . '</a>'
                 . '<span class="pg-visitors-cell-note text-break">' . h($note) . '</span>', 'sort' => $name),
             array('html' => h(pg_format_number((int) $page['views'], 0)), 'sort' => (int) $page['views']),
             ($page['half_tenth'] === null) ? '–' : pg_visitors_clicks_tenth($page['half_tenth']),
@@ -237,15 +237,19 @@ function pg_visitors_clicks_element_rows(array $figures)
     $rows = array();
 
     foreach ($figures['elements'] as $element) {
-        $label = ((string) $element['label'] !== '') ? (string) $element['label'] : pg_visitors_clicks_name($element);
+        $label = pg_visitors_clicks_name($element);
         $note = array(pg_visitors_clicks_area((string) $element['area']), ($element['role'] === 'button') ? lang('Button') : lang('Link'));
 
-        if ((string) $element['url'] !== '') {
+        // An element known by its address alone is named by it: the note
+        // does not repeat it.
+        if (((string) $element['url'] !== '') && ($label !== (string) $element['url'])) {
             $note[] = (string) $element['url'];
         }
 
+        // The name can be an address or a word with no space: it breaks, so
+        // the table keeps to a phone's width.
         $rows[] = array(
-            array('html' => h($label) . '<span class="pg-visitors-cell-note text-break">' . h(implode(' · ', $note)) . '</span>', 'sort' => $label),
+            array('html' => '<span class="text-break">' . h($label) . '</span><span class="pg-visitors-cell-note text-break">' . h(implode(' · ', $note)) . '</span>', 'sort' => $label),
             array('html' => h(pg_format_number((int) $element['clicks'], 0)), 'sort' => (int) $element['clicks']),
             pg_visitors_clicks_share($element['share']),
         );
