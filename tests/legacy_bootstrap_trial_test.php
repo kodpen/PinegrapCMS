@@ -406,3 +406,60 @@ function test_lbst_assets_twins()
 	pg_assert_same('', pg_lbs_trial_twin_script(_test_lbst_row('js', 'flexslider.js')), 'an inline row is no theme script file');
 	pg_assert_same('', pg_lbs_trial_twin_script(_test_lbst_row('external-js', '{path}lightbox-extras.js')));
 }
+
+// A place pointed at a part's copy is labelled with the copy's name, so the
+// editor's layers and the part's frame never name the Legacy part.
+function test_lbst_refs_names()
+{
+	$tree = array('type' => 'root', 'children' => array(
+		array('type' => 'shared_ref', 'props' => array('sharedId' => 12, 'sharedName' => 'Header')),
+		array('type' => 'shared_ref', 'props' => array('sharedId' => 99, 'sharedName' => 'Footer')),
+	));
+	$out = pg_lbs_trial_refs($tree, array(12 => 40), array(40 => 'Header (Bootstrap 5)'));
+	pg_assert_same(40, $out['children'][0]['props']['sharedId']);
+	pg_assert_same('Header (Bootstrap 5)', $out['children'][0]['props']['sharedName']);
+	pg_assert_same('Footer', $out['children'][1]['props']['sharedName'], 'a part with no copy keeps its name');
+	pg_assert_same('Header', pg_lbs_trial_refs($tree, array(12 => 40))['children'][0]['props']['sharedName'], 'no names, no change');
+
+	$converted = pg_lbs_trial_convert_tree($tree, array(12 => 40), array(40 => 'Header (Bootstrap 5)'));
+	pg_assert_same('Header (Bootstrap 5)', $converted['tree']['children'][0]['props']['sharedName']);
+
+	// The record keeps the copies' names; a page moved to the trial gets them.
+	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
+	pg_assert_true(strpos($src, "'names' => \$names") !== false, 'the record keeps the names');
+	$move = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_move.php');
+	pg_assert_true(strpos($move, "pg_lbs_trial_convert_tree(\$tree, \$record['map'], \$record['names'])") !== false);
+}
+
+// Two requests making or deleting trials at once (a double click, two
+// designers) each read trials.json and wrote it back: one record was lost and
+// its trial was left as a design the card no longer knew, or the same design
+// got two trials. Both run under one lock named for the database.
+function test_lbst_lock()
+{
+	$a = pg_lbs_trial_lock_name('shop:db1');
+	pg_assert_same($a, pg_lbs_trial_lock_name('shop:db1'));
+	pg_assert_true($a !== pg_lbs_trial_lock_name('shop:db2'), 'one lock per database');
+	pg_assert_true(strlen($a) <= 64 && strpos($a, 'pg_lbs_trial_') === 0);
+
+	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
+	foreach (array('pg_lbs_trial_make', 'pg_lbs_trial_delete') as $fn) {
+		pg_assert_true((bool)preg_match('/function ' . $fn . '\(\$legacy_id, \$user\)\s*\{[^}]*pg_lbs_trial_lock\(\)/', $src), $fn . ' takes the lock');
+	}
+}
+
+// A trial deleted outside the card (Visual Designs, emptied from the Recycle
+// Bin) left its parts' copies and files for ever: the next trial overwrote
+// its record. They are taken back once its row is gone for good.
+function test_lbst_leftover()
+{
+	$record = array('trial' => 30, 'map' => array(12 => 40), 'files' => array(7));
+	pg_assert_true(pg_lbs_trial_is_leftover($record, false, false), 'row gone, not in the bin');
+	pg_assert_false(pg_lbs_trial_is_leftover($record, true, false), 'the row is there');
+	pg_assert_false(pg_lbs_trial_is_leftover($record, false, true), 'the Recycle Bin can bring it back');
+	pg_assert_false(pg_lbs_trial_is_leftover(null, false, false));
+	pg_assert_false(pg_lbs_trial_is_leftover(array('trial' => 0), false, false));
+
+	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
+	pg_assert_true(strpos($src, 'pg_lbs_trial_take_back((int)$earlier[\'trial\'], $earlier[\'map\'] ?? array(), $earlier[\'files\'] ?? array(), false)') !== false, 'the row id is never deleted again');
+}
