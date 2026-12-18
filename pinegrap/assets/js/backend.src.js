@@ -12805,6 +12805,67 @@ document.addEventListener('touchstart', pgTouchHidesTitlePopovers, { capture: tr
 
 
 /**
+ * A hover popover or tooltip whose control is redrawn or removed while it
+ * shows has no control left for the pointer to leave: its box lost its
+ * anchor, was placed at the top-left corner of the page and stayed there,
+ * over the screen heading, until the next touch. A list row's SEO bar is
+ * one: a click on it loads the analysis, whose fresh bar replaces the
+ * hovered one. When a removed subtree holds the control of a shown one,
+ * the control's instance is disposed, which removes the box with it; a box
+ * left without an instance is removed by hand.
+ */
+function pgDropOrphanedTitlePopovers(records) {
+
+    // Most changes happen while nothing shows: nothing to look at then.
+    if (!document.querySelector('.popover.show[id], .tooltip.show[id]')) {
+        return;
+    }
+
+    for (var r = 0; r < records.length; r++) {
+        var removed = records[r].removedNodes;
+
+        for (var n = 0; n < removed.length; n++) {
+            var node = removed[n];
+
+            // A node moved elsewhere is still in the page with its control.
+            if ((node.nodeType !== 1) || node.isConnected) {
+                continue;
+            }
+
+            var controls = Array.prototype.slice.call(node.querySelectorAll('[aria-describedby]'));
+
+            if (node.hasAttribute('aria-describedby')) {
+                controls.push(node);
+            }
+
+            for (var c = 0; c < controls.length; c++) {
+                var ids = (controls[c].getAttribute('aria-describedby') || '').split(/\s+/);
+
+                for (var i = 0; i < ids.length; i++) {
+                    var tip = ids[i] ? document.getElementById(ids[i]) : null;
+                    var kind = !tip ? '' : (tip.classList.contains('popover') ? 'popover' : (tip.classList.contains('tooltip') ? 'tooltip' : ''));
+
+                    if (!kind) {
+                        continue;
+                    }
+
+                    pgUI[kind].dispose(controls[c]);
+
+                    if (tip.isConnected) {
+                        tip.remove();
+                    }
+                }
+            }
+        }
+    }
+}
+
+if (window.MutationObserver && window.pgUI) {
+    new MutationObserver(pgDropOrphanedTitlePopovers).observe(document.documentElement, { childList: true, subtree: true });
+}
+
+
+/**
  * Set .show on a switcher's plain .collapse section together with its display.
  *
  * Bootstrap 6 hides `.collapse:not(.show)` with display:none and block-size:0

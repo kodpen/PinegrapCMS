@@ -15,6 +15,7 @@ module: seo
 - `product_schema_incomplete` said "price" for an `AggregateOffer` with `lowPrice` and for an Offer giving its price in `priceSpecification`. Both count as a price now.
 - An uppercase Turkish link text ("DEVAMINI OKU", "TIKLA") was no generic link text: `mb_strtolower()` makes I into i, not ı. Fixed after the hunt: `docs/memory/visitors/seo-generic-link-text.md`.
 - Tests: `tests/seo_structure_hunt_test.php`.
+- After a click on a list row's SEO bar the fresh bar replaced the hovered one and its popover stayed at the top-left corner over the screen heading. Fixed by a general guard (`ui/popover-orphaned-control.md`).
 
 ## What read clean?
 - Severity weights and caps, the registry lookups, document-only and cross-layer code lists, layer attribution, `pg_seo_store_issues()` scopes, `pg_seo_forget_findings_sql()`.
@@ -22,6 +23,6 @@ module: seo
 - The batch: mark before render, full refresh, budget checks, graph gate, remaining count; the common-region name closure.
 
 ## What was left?
-- After a click on a list row's SEO bar the bar is redrawn and its hover popover stays at the top-left corner until the next click (`pgTouchHidesTitlePopovers()` in backend.src.js removes it then).
+- Nothing: both items once left here are fixed (above).
 
 Related: docs/memory/visitors/seo-issues-speed-hunt.md, docs/memory/visitors/seo-structure-non-html-output.md, docs/memory/platform/audit-rule-registry.md
