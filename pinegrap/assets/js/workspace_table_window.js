@@ -390,7 +390,9 @@
         // closed: an open dialog keeps the page inert. Only the first close
         // runs its result: a double click on a size, Insert or "Create the
         // file" would put two tables in the message or post two files.
+        var leaving = false;
         var closeThen = firstOnly(function (next) {
+            leaving = true;
             pgUI[win.kind].hide(win.node).then(next);
         });
 
@@ -398,7 +400,30 @@
         // its refusal then goes to the page's message.
         var shown = true;
 
-        pgUI[win.kind].on(win.node, 'hide', function () { shown = false; });
+        // The choice and the fields as they stand: any of them changed is
+        // a change the window asks about before it drops it.
+        var state = function () {
+            return JSON.stringify([choice, name.value, starter.value, samples.checked]);
+        };
+        var start = '';
+
+        // A change asks in the look's confirm dialog, whichever way the
+        // window is closed but its own main button or a size; a yes closes
+        // it, anything else keeps it as it is.
+        pgUI[win.kind].on(win.node, 'hide', function (event) {
+            if (!leaving && state() !== start) {
+                event.preventDefault();
+                kit.ask(kit.t('window_close_unsaved'), kit.t('window_close_discard'), true).then(function (yes) {
+                    if (yes) {
+                        leaving = true;
+                        pgUI[win.kind].hide(win.node);
+                    }
+                });
+                return;
+            }
+
+            shown = false;
+        });
 
         function insertSmall(rows, columns) {
             closeThen(function () { hooks.insertTable(rows, columns); });
@@ -476,6 +501,7 @@
         });
 
         pick(choice);
+        start = state();
         pgUI[win.kind].show(win.node);
     }
 

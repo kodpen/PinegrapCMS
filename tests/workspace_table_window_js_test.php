@@ -227,5 +227,5 @@ console.log(JSON.stringify({
 
 	$open = workspace_table_window_js_test_function('open');
 	pg_assert_true(strpos($open, 'var place = refusalPlace(shown, error);') !== false, 'the action\'s failure goes where refusalPlace() says');
-	pg_assert_true(strpos($open, "pgUI[win.kind].on(win.node, 'hide', function () { shown = false; });") !== false, 'the window knows once it is closing');
+	pg_assert_true((bool) preg_match("/pgUI\\[win\\.kind\\]\\.on\\(win\\.node, 'hide', function \\(event\\) \\{.*?return;\\s*\\}\\s*shown = false;\\s*\\}\\);/s", $open), 'the window knows once it is closing, past the unsaved question');
 }

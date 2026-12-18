@@ -398,6 +398,7 @@
                 wrap.appendChild(label);
                 wrap.appendChild(field);
                 win.body.insertBefore(wrap, win.body.firstChild);
+                win.titleField = field;
             },
             done: function (result) {
                 var title = field ? field.value.replace(/\s+/g, ' ').trim() : parts.title;
@@ -6637,6 +6638,36 @@
         document.body.appendChild(node);
 
         var instance = window.pgUI ? pgUI.dialog.get(node) : null;
+        // The window's state when it opened, and how to read it now
+        // (win.guard()); leaving once it closes by its main button or after
+        // a yes.
+        var read = null;
+        var start = '';
+        var leaving = false;
+        var api;
+
+        function state() {
+            return (api.titleField ? api.titleField.value : '') + '\u0000' + read();
+        }
+
+        // A change asks before the window drops it, whichever way it is
+        // closed (its close button, Cancel, Escape, a press outside); a yes
+        // closes it, anything else keeps it as it is.
+        pgUI.dialog.on(node, 'hide', function (event) {
+            var kit = window.PGWsKit;
+
+            if (leaving || !read || !kit || !kit.ask || state() === start) {
+                return;
+            }
+
+            event.preventDefault();
+            kit.ask(t('window_close_unsaved'), t('window_close_discard'), true).then(function (yes) {
+                if (yes) {
+                    leaving = true;
+                    pgUI.dialog.hide(node);
+                }
+            });
+        });
 
         pgUI.dialog.on(node, 'hidden', function () {
             hideBar();
@@ -6644,17 +6675,26 @@
             node.remove();
         });
 
-        return {
+        api = {
             node: node,
             body: node.querySelector('.dialog-body'),
             footer: node.querySelector('.dialog-footer'),
+            titleField: null,
             show: function () { if (instance) { instance.show(); } },
             hide: function () { if (instance) { instance.hide(); } },
+            // What the window would hand over, read now and on each close:
+            // a close asks only while it differs from what it was here.
+            guard: function (reader) {
+                read = reader;
+                start = state();
+            },
             // Closes the window, then hands its result over: a Bootstrap 6
             // dialog stays modal until its closing animation ends, and the
             // page under it is inert till then, so a box there could take
             // neither the focus nor the text.
             finish: function (callback) {
+                leaving = true;
+
                 if (!instance) {
                     callback();
                     return;
@@ -6663,6 +6703,8 @@
                 pgUI.dialog.hide(node).then(function () { callback(); });
             }
         };
+
+        return api;
     }
 
     // A small menu at the pointer (the table's cell menu).
@@ -7399,7 +7441,8 @@
 
         draw();
 
-        footerButtons(win, !!options.fresh || !(typeof markup === 'string' && markup), function () {
+        // The table as it is written into the text.
+        function tableOut() {
             read();
 
             var escape = function (value) { return String(value).replace(/\|/g, '\\|'); };
@@ -7412,8 +7455,15 @@
                 linesOut.push('| ' + row.map(function (value) { return escape(value) || ' '; }).join(' | ') + ' |');
             });
 
-            win.finish(function () { done(linesOut.join('\n')); });
+            return linesOut.join('\n');
+        }
+
+        footerButtons(win, !!options.fresh || !(typeof markup === 'string' && markup), function () {
+            var result = tableOut();
+
+            win.finish(function () { done(result); });
         }, options.insertLabel);
+        win.guard(tableOut);
 
         pgUI.dialog.on(win.node, 'shown', function () { focusCell(-1, 0); });
         win.show();
@@ -7578,6 +7628,13 @@
 
             win.finish(function () { done(lines.join('\n')); });
         }, (options || {}).insertLabel);
+        // An empty item added, an item moved or ticked counts as a change
+        // too, though the text written skips an empty one.
+        win.guard(function () {
+            return rows().map(function (row) {
+                return (row.querySelector('input').checked ? 'x' : ' ') + serialize(row.querySelector('.ws-cell-edit'), true);
+            }).join('\n');
+        });
 
         pgUI.dialog.on(win.node, 'shown', function () { focusRow(rows()[0]); });
         win.show();
@@ -7657,6 +7714,7 @@
                 done((body.trim() === '') ? '' : '```' + name + '\n' + body.replace(/^(\s*)```/gm, '$1​```') + '\n```');
             });
         }, (options || {}).insertLabel);
+        win.guard(function () { return input.value + '\n' + area.value; });
 
         pgUI.dialog.on(win.node, 'shown', function () { area.focus(); });
         win.show();
@@ -8091,6 +8149,7 @@
 
             win.finish(function () { done(result); });
         }, options.insertLabel);
+        win.guard(function () { return fence() + '\n' + area.value; });
 
         pgUI.dialog.on(win.node, 'shown', function () { area.focus(); });
         win.show();

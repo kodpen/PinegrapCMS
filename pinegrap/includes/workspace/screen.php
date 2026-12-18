@@ -987,6 +987,10 @@ function ws_editor_js_strings()
         'msg_too_long'              => ws_js_template('A message can be at most {var:1} characters long.', 1),
         // The composer's "Rewrite with AI" (the ai_write panel action).
         'tool_ai_rewrite'           => lang('Rewrite with AI'),
+        // A window in which something is made (a block window, "Add a
+        // table", "Write a note") asks before a close drops its changes.
+        'window_close_unsaved'      => lang('Close without saving? What you changed in this window is lost.'),
+        'window_close_discard'      => lang('Discard the changes'),
     );
 }
 
