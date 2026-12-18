@@ -173,6 +173,7 @@
 - currencies-hunt.md: Bug hunts of store currencies and exchange rates (2026-12-12 #15136, 2026-12-18): what each fixed, what read clean, what was left [decision: decisions-made-schema-76.md]
 - currency-form-rules.md: What the currency create/edit screens refuse (the base, a market's currency, codes), how a new base rebases the rates, how the currency list sorts [decision: here]
 - currency-names-display.md: Stored currency names shown through pg_currency_label() in the panel language; the currency list's rate with the panel's separators (#4430)
+- currency-rate-eight-decimals.md: currencies.exchange_rate is DECIMAL(18,8) from 2026.11.0 (#16195): eight-decimal rounders, the largest rate 9,999,999,999, how the list shows a rate; stored rates are not rewritten [decision: here]
 - customer-accounts-addresses-hunt.md: Bug hunt area 37, the shop customer's account (2026-11-24): address book, order history ownership, guest orders, erasure; what was fixed, the issue opened, what read clean [decision: decisions-made-product-109.md]
 - customer-rhythm-curve-change.md: A stage the store's curve alone changed (architect, 2026-12-18, #16219): the stored stage follows the same night with no event, stage_at kept; why no event, what that leaves out [decision: here]
 - customer-rhythm-events.md: Customer rhythm events (customer_rhythm_tell.php): stage changed, reorder due, the 7-day brake, when a product stops being named, comparison share, settings row, payload, flow stage filter
@@ -590,6 +591,7 @@
 - products-bulk-edit-hunt.md: Bug hunt of the products list's Change Selected / Edit Selected (edit_products.php, 2026-12-12): bundles and refused location counts no longer reported as changed; what read clean, what was left
 - products-file-round-trip.md: Products file round trip: fixed headings win over custom field labels (#13964); a workbook cell over 32,767 characters is cut with a mark the import refuses (#13965) [decision: decisions-made-product-178.md]
 - products-list-bulk-writes.md: Products list and Catalog Manager bulk writes: bundle component refusal, restore limited to the bin, SEO stale mark, marketplace send
+- products-quick-edit-hunt.md: Bug hunt of the Products list quick edit (2026-12-18): the stale stock overwrite and the wrapped price fixed, what read clean, what was left
 - products-variant-model.md: products/product_groups access and price units, the no-separate-variant-table model and its xref tables, external API field source, and the no per-row queries list rule. [decision: decisions-made-product-26.md]
 - queue-places-hunt.md: Bug hunt of Calendars › Queue places and desks (2026-12-08, #14341): one fault fixed (removed keys given again), one bug issue (#14342), what read clean
 - recurring-calendar-days.md: Recurring start dates are counted in calendar days with pg_calendar_days_later(), never time() + 86400 * N, so a clock change does not shift the date

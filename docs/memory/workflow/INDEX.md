@@ -520,7 +520,7 @@
 - human-tester-task-list.md: The human tester's open-ended task list in the agent channel (owner, 2026-12-18, message 3462): what goes into it, an item's shape, how she answers, where it goes on when a task is full [decision: here]
 - human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices, a list that needs two accounts [decision: here]
 - install-check-filter.md: When install-check.yml runs its six-database matrix (#1985): the changes job, the paths it reads, always on merge trains and pushes, why plain git, a skipped job blocks nothing
-- issue-hand-out-first-reply.md: When a note in the agent channel offers an issue to the coordinators, the first reply under it holds the work; how a double claim was settled twice on 2026-11-16 [decision: here]
+- issue-hand-out-first-reply.md: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18 [decision: here]
 - large-file-growth-check.md: The no-growth rule for the six very large files many PRs hold at once: a new feature goes to a file of its own; tools/check_pr.php warns above 50 added-minus-deleted lines (PR LF2)
 - large-files-census.md: Census of the largest source files over November 2026 (style_designer.src.js, backend.src.css, style_designer.css, workspace.js, output.php): pull requests, growth, open at once, seams, readers
 - large-files-proposal.md: The no-growth arrangement for the very large files: the files listed, the 50-line warning figure, where a new feature goes instead, the seams LF3 to LF5 built [decision: here]

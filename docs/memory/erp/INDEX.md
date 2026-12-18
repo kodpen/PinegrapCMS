@@ -61,6 +61,7 @@
 - erp-edoc-account-sync.md: Account sync (4.69): the provider's customer and supplier cards beside the ERP accounts in erp_edoc_accounts, the one automatic link, field-by-field alignment, no balance in either direction.
 - erp-edoc-cancel-paths.md: Which cancel or return path an invoice takes (draft, unsent, taxpayer buyer, consumer within or after 8 days), the order cancellation hook, the e-document acceptance list, unverified tax advice
 - erp-edoc-driver-layer.md: ERP e-document driver layer (4.61): registry gate, adding a provider, contract and capabilities, credentials, one active provider, no provider, endpoints never guessed. [decision: decisions-made-product-208.md]
+- erp-edoc-incoming-hunt.md: Bug hunt of ERP incoming e-invoices (2026-12-18): the zip reader, the DOCTYPE refusal, the XML size limit, set aside under the row lock; what read clean and what is left
 - erp-edoc-incoming-invoices.md: Incoming e-invoices (4.67): reading the provider's list into erp_edoc_inbox, the UBL reader, taking a document in as a purchase draft, what is refused, decisions a read never overwrites.
 - erp-edoc-overview.md: Start file of the ERP e-document notes (e-invoice through a provider, GİB): the driver layer, sending and cancelling, incoming invoices, account sync, settings, which note holds what
 - erp-edoc-registry-and-service.md: Shared e-document helpers in edoc/registry.php (settings, session, http, mask, log) and edoc/service.php, owner of the invoice's e-document columns, statuses and list views.
