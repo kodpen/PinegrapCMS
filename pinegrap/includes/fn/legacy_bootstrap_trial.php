@@ -309,27 +309,32 @@ function pg_lbs_trial_assets($css_rows, $js_rows, $copies, $output_path, $twins 
 }
 
 /**
- * A tree with each shared part it places pointing at the part's copy.
- * A part with no copy keeps its place.
+ * A tree with each shared part it places pointing at the part's copy,
+ * labelled with the copy's name when $names has it: the editor's layers and
+ * the part's frame show sharedName, and the Legacy part's name would send a
+ * designer to edit the Legacy part. A part with no copy keeps its place.
  *
  * Pure: no query.
  *
  * @param array $tree
- * @param array $map  shared part id => its copy's id
+ * @param array $map    shared part id => its copy's id
+ * @param array $names  copy id => its name
  * @return array
  */
-function pg_lbs_trial_refs($tree, $map)
+function pg_lbs_trial_refs($tree, $map, $names = array())
 {
     if (!is_array($tree)) return $tree;
     if (($tree['type'] ?? '') === 'shared_ref' && isset($tree['props']['sharedId'])) {
         $sid = (int)$tree['props']['sharedId'];
         if (isset($map[$sid])) {
-            $tree['props']['sharedId'] = is_string($tree['props']['sharedId']) ? (string)$map[$sid] : (int)$map[$sid];
+            $copy = (int)$map[$sid];
+            $tree['props']['sharedId'] = is_string($tree['props']['sharedId']) ? (string)$copy : $copy;
+            if (isset($names[$copy]) && (string)$names[$copy] !== '') $tree['props']['sharedName'] = (string)$names[$copy];
         }
     }
     if (!empty($tree['children']) && is_array($tree['children'])) {
         foreach ($tree['children'] as $i => $child) {
-            $tree['children'][$i] = pg_lbs_trial_refs($child, $map);
+            $tree['children'][$i] = pg_lbs_trial_refs($child, $map, $names);
         }
     }
     return $tree;
@@ -343,13 +348,14 @@ function pg_lbs_trial_refs($tree, $map)
  * Pure apart from the labels' language.
  *
  * @param array      $tree
- * @param array|null $map  shared part id => its copy's id; null leaves the places
+ * @param array|null $map    shared part id => its copy's id; null leaves the places
+ * @param array      $names  copy id => its name (pg_lbs_trial_refs())
  * @return array  'tree', 'twins' (pg_lbs_twins()'s counts)
  */
-function pg_lbs_trial_convert_tree($tree, $map = null)
+function pg_lbs_trial_convert_tree($tree, $map = null, $names = array())
 {
     $twins = pg_lbs_twins(pg_lbs_tree($tree)['tree'], pg_lbs_twin_labels());
-    $out = ($map === null) ? $twins['tree'] : pg_lbs_trial_refs($twins['tree'], $map);
+    $out = ($map === null) ? $twins['tree'] : pg_lbs_trial_refs($twins['tree'], $map, $names);
     return array('tree' => $out, 'twins' => array('twins' => $twins['twins'], 'kept' => $twins['kept']));
 }
 
@@ -396,8 +402,8 @@ function pg_lbs_trials_path()
 
 /**
  * Every trial made: Legacy design id => 'trial' (its style id), 'name',
- * 'map' (shared part id => its copy's id), 'files' (ids of the files made),
- * 'made' (time), 'user'.
+ * 'map' (shared part id => its copy's id), 'names' (copy id => its name),
+ * 'files' (ids of the files made), 'made' (time), 'user'.
  *
  * @return array
  */
@@ -436,8 +442,26 @@ function pg_lbs_trial_of($legacy_id, $trials = null)
     $record['trial'] = (int)$record['trial'];
     $record['name'] = (string)$row['style_name'];
     $record['map'] = is_array($record['map'] ?? null) ? $record['map'] : array();
+    $record['names'] = is_array($record['names'] ?? null) ? $record['names'] : pg_lbs_trial_copy_names($record['map']);
     $record['files'] = array_map('intval', is_array($record['files'] ?? null) ? $record['files'] : array());
     return $record;
+}
+
+/**
+ * The names of a trial's copies of the shared parts, read from their rows,
+ * for a record made before the record kept them.
+ *
+ * @param array $map  shared part id => its copy's id
+ * @return array  copy id => name
+ */
+function pg_lbs_trial_copy_names($map)
+{
+    $names = array();
+    foreach (array_chunk(array_filter(array_map('intval', array_values((array)$map))), 100) as $chunk) {
+        $rows = db_items("SELECT id, name FROM shared_components WHERE id IN (" . implode(',', $chunk) . ")");
+        foreach ((is_array($rows) ? $rows : array()) as $r) $names[(int)$r['id']] = (string)$r['name'];
+    }
+    return $names;
 }
 
 /**
@@ -636,6 +660,7 @@ function pg_lbs_trial_make($legacy_id, $user)
     $output_path = (string)OUTPUT_PATH;
     $made_files = array();
     $map = array();
+    $names = array();
     $trial_id = 0;
     $fail = function ($text) use (&$out, &$trial_id, &$map, &$made_files) {
         pg_lbs_trial_take_back($trial_id, $map, $made_files);
@@ -739,18 +764,19 @@ function pg_lbs_trial_make($legacy_id, $user)
             $copy_id = (int)mysqli_insert_id(db::$con);
             if ($copy_id <= 0) return $fail(lang(array('string' => 'The shared part {var:1} could not be copied: no trial design was made.', 'vars' => array($r['name']))));
             $map[(int)$r['id']] = $copy_id;
+            $names[$copy_id] = $name;
             if ($converted && pg_ltd_shared_ids($converted['tree'])) $trees[$copy_id] = $converted['tree'];
         }
     }
     foreach ($trees as $copy_id => $tree) {
-        db("UPDATE shared_components SET tree_json = '" . e(pg_designer_tree_encode(pg_lbs_trial_refs($tree, $map))) . "' WHERE id = '" . (int)$copy_id . "' LIMIT 1");
+        db("UPDATE shared_components SET tree_json = '" . e(pg_designer_tree_encode(pg_lbs_trial_refs($tree, $map, $names))) . "' WHERE id = '" . (int)$copy_id . "' LIMIT 1");
     }
 
     // A design moved alone keeps a tree of its own, the fallback of a page
     // that has none.
     $style_tree = json_decode((string)$style['style_tree_json'], true);
     if (is_array($style_tree)) {
-        $converted = pg_lbs_trial_convert_tree($style_tree, $map);
+        $converted = pg_lbs_trial_convert_tree($style_tree, $map, $names);
         $twins = pg_lbs_twins_add($twins, $converted['twins']);
         $data['style_tree_json'] = pg_designer_tree_encode($converted['tree']);
     }
@@ -772,7 +798,7 @@ function pg_lbs_trial_make($legacy_id, $user)
     }
 
     $trials = pg_lbs_trials_read();
-    $trials[(string)$legacy_id] = array('trial' => $trial_id, 'map' => $map, 'files' => $made_files, 'made' => $now, 'user' => $user_id);
+    $trials[(string)$legacy_id] = array('trial' => $trial_id, 'map' => $map, 'names' => $names, 'files' => $made_files, 'made' => $now, 'user' => $user_id);
     if (!pg_lbs_trials_write($trials)) return $fail(lang('The trial design could not be recorded: no trial design was made.'));
 
     log_activity(lang(array('string' => 'the trial design ({var:1}) of the design ({var:2}) was made', 'vars' => array($data['name'], $design['name']))), (string)($_SESSION['sessionusername'] ?? ''));
@@ -854,7 +880,7 @@ function pg_lbs_trial_page_code($page_id, $record)
                     WHERE page.page_id = '" . (int)$page_id . "' LIMIT 1");
     $tree = $row ? json_decode((string)$row['tree_json'], true) : null;
     if (!is_array($tree)) return '';
-    $converted = pg_lbs_trial_convert_tree($tree, $record['map']);
+    $converted = pg_lbs_trial_convert_tree($tree, $record['map'], $record['names'] ?? array());
     $abc = (string)db_value("SELECT additional_body_classes FROM style WHERE style_id = '" . (int)$record['trial'] . "' LIMIT 1");
     return generate_style_code_from_tree($converted['tree'], (string)$row['page_name'], $abc);
 }

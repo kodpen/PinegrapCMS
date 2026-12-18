@@ -406,3 +406,27 @@ function test_lbst_assets_twins()
 	pg_assert_same('', pg_lbs_trial_twin_script(_test_lbst_row('js', 'flexslider.js')), 'an inline row is no theme script file');
 	pg_assert_same('', pg_lbs_trial_twin_script(_test_lbst_row('external-js', '{path}lightbox-extras.js')));
 }
+
+// A place pointed at a part's copy is labelled with the copy's name, so the
+// editor's layers and the part's frame never name the Legacy part.
+function test_lbst_refs_names()
+{
+	$tree = array('type' => 'root', 'children' => array(
+		array('type' => 'shared_ref', 'props' => array('sharedId' => 12, 'sharedName' => 'Header')),
+		array('type' => 'shared_ref', 'props' => array('sharedId' => 99, 'sharedName' => 'Footer')),
+	));
+	$out = pg_lbs_trial_refs($tree, array(12 => 40), array(40 => 'Header (Bootstrap 5)'));
+	pg_assert_same(40, $out['children'][0]['props']['sharedId']);
+	pg_assert_same('Header (Bootstrap 5)', $out['children'][0]['props']['sharedName']);
+	pg_assert_same('Footer', $out['children'][1]['props']['sharedName'], 'a part with no copy keeps its name');
+	pg_assert_same('Header', pg_lbs_trial_refs($tree, array(12 => 40))['children'][0]['props']['sharedName'], 'no names, no change');
+
+	$converted = pg_lbs_trial_convert_tree($tree, array(12 => 40), array(40 => 'Header (Bootstrap 5)'));
+	pg_assert_same('Header (Bootstrap 5)', $converted['tree']['children'][0]['props']['sharedName']);
+
+	// The record keeps the copies' names; a page moved to the trial gets them.
+	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
+	pg_assert_true(strpos($src, "'names' => \$names") !== false, 'the record keeps the names');
+	$move = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_move.php');
+	pg_assert_true(strpos($move, "pg_lbs_trial_convert_tree(\$tree, \$record['map'], \$record['names'])") !== false);
+}
