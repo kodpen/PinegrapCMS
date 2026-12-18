@@ -5,6 +5,7 @@ description: W17b (#3111): the designer copies or moves a read-only element of a
 
 ## How does the designer place one? (W17b, #3111)
 - An element below the root of a detail widget (`_sdPartOffered()`): the canvas menu's "Copy outside the widget" / "Move outside the widget", or the same two buttons on top of its settings. `_sdPlacePart()` puts `_sdPartNode()` (a copy with fresh ids and `props.partOf` = the widget's shared id, no `partOf` below) right after the widget's placement on the page (`_sdPlacementOnPage()`; a widget inside a component sends it to the page's end). Moving takes it out of the widget's tree and marks that tree dirty.
+- Not an element inside a list of the widget: no row fills it there (the list may go, #16164).
 - What the server would refuse is refused with its reason as a toast and nothing changes: `_sdPartRefusal()` twins `pg_sw_away_read_only()` (reason codes control, action, messages, code, shared, region, loop), `SD_PART_KINDS` twins `pg_sw_away_kinds()`, `_sdPartOf()` twins `pg_sw_away_of()`.
 - The palette also places one: the detail widget's parts and values, outside every widget, land as its parts ([[widget-parts-palette]], W20a).
 

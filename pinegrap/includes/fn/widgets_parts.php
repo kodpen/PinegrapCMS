@@ -186,9 +186,14 @@ function pg_sw_default_loop_tails(&$tree, $kind, $cfg)
 {
     $all = pg_sw_default_loop_tail_parts();
     if (!isset($all[$kind])) return false;
-    $placed = $tree;
+    // Each tree is read without its conditions once, not once a block; the
+    // whole tree only when a block is placed anywhere in it.
+    $placed = '';
+    foreach ($all[$kind] as $pair) {
+        if (!empty($pair[2])) { $placed = pg_sw_cond_tree_json($tree); break; }
+    }
     $loop = &pg_sw_main_loop_ref($tree);
-    $row = array('type' => 'root', 'children' => ($loop !== null && isset($loop['children']) && is_array($loop['children'])) ? $loop['children'] : array());
+    $row = pg_sw_cond_tree_json(array('type' => 'root', 'children' => ($loop !== null && isset($loop['children']) && is_array($loop['children'])) ? $loop['children'] : array()));
     $added = false;
     foreach ($all[$kind] as $pair) {
         $whole = !empty($pair[2]);
@@ -220,24 +225,28 @@ function pg_sw_default_parts_apply($tree_json, $kind, $cfg = array(), $email = f
         $colon = strpos($token, ':');
         if (strpos($tree_json, ($colon === false) ? $token : '"' . substr($token, $colon + 1) . '"') !== false) { $found = true; break; }
     }
+    // The tree read without its conditions once for every check below: a
+    // check of its own decoded and encoded the whole tree again, on every
+    // render of the widget.
     $tails = pg_sw_default_tail_parts();
+    $loop_tails = pg_sw_default_loop_tail_parts();
+    $leads = pg_sw_default_lead_parts();
+    $plain = (isset($tails[$kind]) || isset($loop_tails[$kind]) || isset($leads[$kind])) ? pg_sw_cond_tree_json($tree_json) : '';
     $due = array();
     foreach (isset($tails[$kind]) ? $tails[$kind] : array() as $pair) {
-        if (!pg_sw_placed($tree_json, $pair[0])) $due[] = $pair[1];
+        if (!pg_sw_placed($plain, $pair[0])) $due[] = $pair[1];
     }
     // A row block is due unless the whole tree places it (then the row
     // itself is read below).
     $loop_due = false;
-    $loop_tails = pg_sw_default_loop_tail_parts();
     foreach (isset($loop_tails[$kind]) ? $loop_tails[$kind] : array() as $pair) {
-        if (!pg_sw_placed($tree_json, $pair[0])) { $loop_due = true; break; }
+        if (!pg_sw_placed($plain, $pair[0])) { $loop_due = true; break; }
     }
     // A lead block is read again once the parts are given: a section
     // binding or a content type places it only as its part.
-    $leads = pg_sw_default_lead_parts();
     $lead_due = false;
     foreach (isset($leads[$kind]) ? $leads[$kind] : array() as $pair) {
-        if (!pg_sw_placed($tree_json, $pair[0])) { $lead_due = true; break; }
+        if (!pg_sw_placed($plain, $pair[0])) { $lead_due = true; break; }
     }
     $mail = $email && (strpos($tree_json, 'pg-ov-timeline') !== false || strpos($tree_json, 'pg-comment-stars') !== false);
     if (!$found && !$due && !$loop_due && !$lead_due && !$mail) return $tree_json;

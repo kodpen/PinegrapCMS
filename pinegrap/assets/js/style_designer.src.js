@@ -39809,7 +39809,7 @@ const StyleDesigner = (function () {
             ((!multi && _sdAccess() === 'full' && _sdPartOffered(node))
                 ? _sdGuardItem({ icon: 'bi-arrows-move', label: _sdT('Move outside the widget'), handler: function() { _sdPlacePart(node, true); } }, [node])
                 : null),
-            { icon: 'bi-list-tree', label: _sdT('Show in Overview'), handler: function() { scrollTreeToNode(node); }},
+            { icon: 'bi-list-nested', label: _sdT('Show in Overview'), handler: function() { scrollTreeToNode(node); }},
             { sep: true },
             // Design decisions, but still changes to the page — same guard
             // as delete and duplicate, so the page lock reaches them too.
@@ -55320,8 +55320,10 @@ const StyleDesigner = (function () {
             (n.children || []).forEach(strip);
         })(copy);
         var json = JSON.stringify(copy);
+        // A list's name holds a dot: the token is matched as written
+        // (preg_quote() on the server).
         return tokens.some(function (t) {
-            return t !== '' && new RegExp('(^|[^A-Za-z0-9_])' + t + '(?![A-Za-z0-9_])').test(json);
+            return t !== '' && new RegExp('(^|[^A-Za-z0-9_])' + String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9_])').test(json);
         });
     }
 
@@ -60518,12 +60520,17 @@ const StyleDesigner = (function () {
     }
 
     // Whether `node`, inside a widget, is offered as a part to place
-    // outside: a node below the widget's root in a detail view.
+    // outside: a node below the widget's root in a detail view, not inside
+    // one of its lists. Outside the widget a part stands after the main
+    // loop (pg_sw_away_inject()), where no list row fills a row's values:
+    // a crumb or a related product's card would show empty there. The
+    // list itself may go out whole.
     function _sdPartOffered(node) {
         var sid = _isInsideSystemWidget(node);
         if (!sid || SD_PART_KINDS.indexOf(_sdPartKindOf(sid)) === -1) return 0;
         var cached = _sharedCache[sid];
-        return (cached && cached.tree && cached.tree !== node) ? sid : 0;
+        if (!cached || !cached.tree || cached.tree === node) return 0;
+        return _sdListsAbove(node).length ? 0 : sid;
     }
 
     // `node` of a detail widget placed on the page right after the widget,
