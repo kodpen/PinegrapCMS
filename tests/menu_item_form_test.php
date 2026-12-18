@@ -276,7 +276,7 @@ function test_menu_item_form_edit_screen_acts_on_checked_id()
 	pg_assert_same(0, substr_count($source, "\$_REQUEST['id']"), 'no $_REQUEST id');
 	pg_assert_same(1, substr_count($source, "\$_POST['id']"), 'the post id is read once, in the gate');
 	pg_assert_same(1, substr_count($source, "\$_GET['id']"), 'the query id is read once, in the gate');
-	pg_assert_contains('delete_menu_items($id);', $source, 'delete removes the checked item');
+	pg_assert_contains('pg_menu_item_subtree_ids($id, $parent_of);', $source, 'delete removes the checked item');
 }
 
 // A fresh Create Menu Item reads the parent once the kept form is cleared:
