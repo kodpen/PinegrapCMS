@@ -337,6 +337,7 @@
     "Paid at the counter: give the money back by hand. Receipt {var:1} stays in the ERP.": "Kasada ödendi: parayı elden geri verin. {var:1} numaralı tahsilat ERP'de kalır.",
     "Paid at the counter: give the money back by hand. Receipts {var:1} stay in the ERP.": "Kasada ödendi: parayı elden geri verin. {var:1} numaralı tahsilatlar ERP'de kalır.",
     "Paid by card, PayPal or iyzico, a recorded transfer, or put on the account.": "Kart, PayPal ya da iyzico ile, kaydedilmiş bir havaleyle ödenmiş ya da cariye yazılmış sipariş.",
+    "Paid by gift card": "Hediye kartıyla ödenen",
     "Paid by the bank": "Banka tarafından ödendi",
     "Paid for by listeners first": "Önce dinleyicilerin desteğiyle",
     "Paid from": "Ödendiği hesap",

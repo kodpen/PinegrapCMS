@@ -1,6 +1,6 @@
 ---
 name: xero-connection
-description: Xero connected (#12069): the site's own app, provider and purpose, the organisation read from /connections, the three accounts, the sealed service entry, when Xero is called, Disconnect
+description: Xero connected (#12069): the site's own app, provider and purpose, the organisation read from /connections, the four accounts, the sealed service entry, when Xero is called, Disconnect
 module: xero, xero_page
 ---
 
@@ -14,7 +14,7 @@ module: xero, xero_page
 - The page is manager-only like every Connections page; Connection details and its two forms need Site Settings › Accounting (`connections_accounting_may_manage()`, can-key `xero`).
 
 ## Where is the state kept?
-- One sealed service entry `pg_connect_service_get/put('xero')`, shape `xero_state_parse()`: `connection_id`, `tenant_id`, `tenant_name`, `tenants` (id => name, up to 50), `accounts` (`income`, `clearing`, `bank`, each id, code, name), `connected_at`. No table or column.
+- One sealed service entry `pg_connect_service_get/put('xero')`, shape `xero_state_parse()`: `connection_id`, `tenant_id`, `tenant_name`, `tenants` (id => name, up to 50), `accounts` (`income`, `clearing`, `bank`, `gift_card`, each id, code, name), `connected_at`. No table or column.
 - Ids are lower-case UUIDs. Accounts are dropped while no organisation is chosen; choosing another organisation empties them.
 
 ## Which organisation is used?
@@ -23,7 +23,7 @@ module: xero, xero_page
 - Every accounting call sends `xero-tenant-id`.
 
 ## Which accounts fit each role?
-- Only ACTIVE accounts of `GET /api.xro/2.0/Accounts?order=Name`. Income: class or type REVENUE, or type SALES or OTHERINCOME. Clearing (online payments until the payout): type BANK or `EnablePaymentsToAccount`. Bank (transfer, cash, on delivery): type BANK.
+- Only ACTIVE accounts of `GET /api.xro/2.0/Accounts?order=Name`. Income: class or type REVENUE, or type SALES or OTHERINCOME. Clearing (online payments until the payout): type BANK or `EnablePaymentsToAccount`. Bank (transfer, cash, on delivery): type BANK. Gift cards: class LIABILITY with `EnablePaymentsToAccount` (`accounting-sync-gift-cards.md`).
 - Save rereads the chart and refuses an id that is not offered for its role; a kept account no longer offered is shown with a note.
 
 ## When is Xero called?

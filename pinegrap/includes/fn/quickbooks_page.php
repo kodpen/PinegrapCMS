@@ -4,7 +4,7 @@
  *
  * QuickBooks' page of Connections (connections.php?service=quickbooks):
  * what its Status card adds (the company), its "Connection details" (the
- * application, its environment, the company, the three accounts the site's
+ * application, its environment, the company, the four accounts the site's
  * sales will be booked to and the tax codes matched to the site's rates)
  * and what those forms save. The state is includes/fn/quickbooks.php's; the
  * page is gated by Site Settings › Accounting
@@ -48,6 +48,10 @@ function pg_quickbooks_page_roles()
         'bank'     => array(
             'label' => lang('Bank account'),
             'help'  => lang('Payments by bank transfer, cash or on delivery are recorded in this account.'),
+        ),
+        'gift_card' => array(
+            'label' => lang('Gift cards account'),
+            'help'  => lang('Gift cards sold, and the part of an order paid by gift card, go to this liability account. Until one is chosen only orders with a gift card wait; store credit stays on the customer.'),
         ),
     );
 }
