@@ -126,6 +126,18 @@ function pg_lead_touch_booking_statuses()
 }
 
 /**
+ * The booking sources that are the person's own act on the site: a booking
+ * made through the booking widget or a booking link. Panel and API bookings
+ * make no lead. Pure.
+ *
+ * @return string[]
+ */
+function pg_lead_touch_booking_sources()
+{
+    return array('site', 'link');
+}
+
+/**
  * Whether the contact had an act of the same kind before this one: a lead
  * act a complete form or a booking made (pg_lead_touch_booking_statuses()),
  * a customer act a complete order or a paid sales invoice.
@@ -260,6 +272,30 @@ function pg_lead_became_booking($user_id, $booking_id)
     }
 
     return pg_lead_became('booking', (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . (int) $user_id . "'"), (int) $booking_id);
+}
+
+/**
+ * The visitor's return to an order another request completed (the payment
+ * service's message): the browser here is tied to the order's contact, and
+ * the contact becomes a customer when the message found no visit tied to it
+ * yet ('already' when it wrote the row).
+ *
+ * @param int $order_id
+ * @return string pg_lead_became()'s verdict, 'no_contact' without one
+ */
+function pg_lead_order_return($order_id)
+{
+    $contact_id = (int) db_value("SELECT contact_id FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if ($contact_id <= 0) {
+        return 'no_contact';
+    }
+
+    if (function_exists('pg_lead_tie')) {
+        pg_lead_tie('order', $contact_id, (int) $order_id);
+    }
+
+    return pg_lead_became('order', $contact_id, (int) $order_id);
 }
 
 /**

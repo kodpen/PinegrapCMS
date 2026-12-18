@@ -3729,6 +3729,8 @@ function submit_order($type) {
             pg_subscription_checkout_record($completed_order_id, $payment_driver, $payment_answer, $products);
         }
 
+        pg_lead_order_return($completed_order_id); // the visitor's own browser: tie it, mark the customer
+
         log_activity(pg_log_lang(array('string' => 'A second checkout of an order that was already completed changed nothing.')) . ' (' . $completed_order_id . ')');
 
         $_SESSION['ecommerce']['completed_order_id'] = $completed_order_id;
