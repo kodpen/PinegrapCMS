@@ -232,7 +232,7 @@ function erp_reconciliation_labels()
         'tax_office' => lang('Tax Office'),
         'to' => lang('Addressed to'),
         'dear' => lang('Dear Sirs,'),
-        'intro' => lang('Please compare the balance below with your own records and let us know whether you agree.'),
+        'intro' => lang('Please compare this balance with your own records and let us know whether you agree.'),
         'movements' => lang('Movements'),
         'date' => lang('Date'),
         'description' => lang('Description'),
@@ -551,7 +551,7 @@ function erp_reconciliation_mail_html($data)
         <p style="' . $paragraph . '">' . h(lang(array('string' => 'Dear {var:1},', 'vars' => $data['account']['title']))) . '</p>
         <p style="' . $paragraph . '">' . h(lang(array('string' => 'Attached is our account reconciliation letter, reference {var:1}.', 'vars' => $data['letter']['reference']))) . '</p>
         <p style="' . $paragraph . ' font-weight: bold;">' . h($data['letter']['sentence']) . '</p>
-        <p style="' . $paragraph . '">' . h(lang('Please compare the balance below with your own records and let us know whether you agree.')) . '</p>'
+        <p style="' . $paragraph . '">' . h(lang('Please compare this balance with your own records and let us know whether you agree.')) . '</p>'
         . $output_reply . '
         <p style="' . $paragraph . ' margin-top: 12px;">' . h(lang('If you have a question about this letter, simply reply to this e-mail.')) . '</p>
         <p style="' . $paragraph . '">' . h($data['seller']['title']) . (($sender !== '') ? '<br>' . h($sender) : '') . '</p>
