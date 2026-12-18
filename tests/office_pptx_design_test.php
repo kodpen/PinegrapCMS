@@ -793,3 +793,31 @@ function test_office_pptx_design_hidden_shapes()
 	pg_assert_same(array('Shown', 'Box'), array_column($read['slides'][0]['elements'], 'name'), 'a hidden shape and a hidden group give nothing');
 	pg_assert_same(array(), $read['left'], 'a hidden chart is not counted as left out');
 }
+
+// The file's elements over all its slides are held to a total: a slide part
+// listed again and again (a few bytes each) cannot fill the memory with
+// copies of its elements.
+function test_office_pptx_design_total_elements()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$box = office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 1, 1) . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="000000"/></a:solidFill>');
+	$path = office_pptx_design_test_file(array('ppt/slides/slide1.xml' => office_pptx_design_test_slide(str_repeat($box, 3))));
+	$zip = new ZipArchive();
+	$zip->open($path);
+	$zip->addFromString('ppt/presentation.xml', '<?xml version="1.0" encoding="UTF-8"?><p:presentation' . office_pptx_design_test_ns() . '><p:sldIdLst>'
+		. str_repeat('<p:sldId id="256" r:id="rId10"/>', 5) . '</p:sldIdLst></p:presentation>');
+	$zip->close();
+	$read = pg_pptx_design_read($path, array('total' => 7));
+	@unlink($path);
+
+	pg_assert_same(7, array_sum(array_map(function ($slide) {
+		return count($slide['elements']);
+	}, $read['slides'])), 'seven elements over the file');
+	pg_assert_same(3, count($read['slides']), 'the slides after the total left out');
+	pg_assert_true($read['truncated'], 'the rest cut, said');
+	pg_assert_same(PG_PPTX_DESIGN_MAX_TOTAL, 20000, 'the total a file gives');
+}
