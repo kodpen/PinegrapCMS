@@ -137,7 +137,10 @@ function test_form_unread_forget()
 	pg_assert_true(substr_count($bell, 'pg_form_unread_forget();') >= 2, 'the bell\'s reads and deletes drop it');
 
 	$writes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
-	pg_assert_contains('pg_form_unread_forget();', $writes, 'a deleted submission drops it');
+	pg_assert_contains("pg_notification_delete_for_record('form_id'", $writes, 'a deleted submission drops it');
+
+	$records = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+	pg_assert_contains('pg_form_unread_forget();', $records, 'through the helper that deletes its bell rows');
 
 	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
 	pg_assert_contains('pg_form_unread_forget();', $module, 'opening a submission drops it');
