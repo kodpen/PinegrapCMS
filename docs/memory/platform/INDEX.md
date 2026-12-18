@@ -50,6 +50,7 @@
 - certificate-chain-key-check.md: Certificate chain key check: a certificate authority on P-256 told once a certificate by the Certificate alert, and the System Status tile "Certificate Chain"
 - chat-attachment-access.md: Panel team chat attachments open only for the conversation's sides or a role-0 administrator, served private, no-store, whatever their folder allows (#5973)
 - clean-up-tool-file-list.md: The Cleanup tool's list (pg_clean_up_file_list()) and data/temp sweep: never list a live file name, how to verify before adding, and $temp_keep for non-regenerable temp files. [decision: decisions-made-product-205.md, decisions-made.md]
+- clean-up-tool-folder-files.md: Clean Up shows what a folder it deletes whole holds: the row's file count, the paths opened (first 50, then "and N more"), the list key over them, Fix the selected's confirm count
 - clean-up-tool-folder-rows.md: Clean Up shows what a retired folder holds before deleting it (architect, 2026-12-18, hunt #16241): the row's file count, the names on opening, the list key, the fix's confirmation [decision: here]
 - clean-up-tool-hunt.md: Bug hunt of the Clean Up tool's deletions (2026-12-18, #16241): a running job's files, fresh orphans, the list that changed after it was shown; what read clean, what was left
 - clean-up-tool-recent-kept.md: What Clean Up never deletes whatever its name: a data/temp entry or data/files file touched in the last day, a folder in data/files, a file a row names in another case (#16241)
