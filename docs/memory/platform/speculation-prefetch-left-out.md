@@ -14,4 +14,9 @@ module: speculation
 ## How is a visual designer page left out?
 - A visual designer page is type `standard`; a system widget does the work. Before #4012 such sign-in, sign-out, password, cart and checkout pages were listed (`/cikis` too). Now the same query flags (`acting`) a page whose tree (`pg_page_tree_sql_expr()`) holds a `sharedId` of a system widget that `pg_speculation_widget_kept()` refuses: the widget of each page type left out (`pg_sw_page_type_widgets()`), every `account_*` kind and `wishlist`. One more query per request reads those widget rows (`pg_speculation_acting_widget_ids()`). `login_region` and `cart_link` keep a page: they sit in every page's header. Only widgets placed in the page's own tree count, not ones inside another shared component (as `pg_sw_widget_pages()`). Covers navbar links and Menu widget rows alike.
 
+## What did the bug hunt of 2026-12-18 read clean?
+- No fault found. Link paths: encoded dot segments, `//host`, `user@host`, `https:host`, ports, `;` and `%3F` reach no page name, so `pg_speculation_pick()` drops them; only an exact public page name is listed. JSON escapes `<`, `>`, `&` and quotes. No CSP nonce exists; the built-in policy has `'unsafe-inline'`.
+- Pages: Drafts and Recycle Bin resolve to private; scheduled publishing bumps the page cache; staff, members and background renders without a session get no block.
+- Not verified: a page framed by a pop-up (`pg_popup=1`) carries the block. Whether Chromium acts on speculation rules inside an iframe is unknown.
+
 Tests: `tests/speculation_rules_test.php`. Overview: `speculation-prefetch.md`.
