@@ -1147,6 +1147,7 @@
     "{var:1} closed this channel to Pinegrap AI.": "{var:1}, bu kanalı Pinegrap AI'a kapattı.",
     "{var:1} colleague{suffix:1} signed in": "{var:1} çalışma arkadaşı oturumda",
     "{var:1} collected": "{var:1} tahsil edildi",
+    "{var:1} column × {var:2} rows": "{var:1} sütun × {var:2} satır",
     "{var:1} column: {var:2}": "{var:1} sütun: {var:2}",
     "{var:1} columns": "{var:1} sütun",
     "{var:1} columns × {var:2} rows": "{var:1} sütun × {var:2} satır",

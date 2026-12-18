@@ -21958,36 +21958,12 @@ a.ws-chip-message:hover,
 .ws-tool-danger:hover:not(:disabled) {
   color: var(--pg-danger) !important;
 }
-.ws-table-edit-wrap {
-  max-width: 100%;
-  overflow: auto;
-}
-.table.ws-table-edit {
-  width: auto;
-  min-width: 100%;
-  margin: 0;
-  border: 1px solid var(--pg-border-color);
-  font-size: .88rem;
-}
-.table.ws-table-edit > :not(caption) > * > * {
-  min-width: 8rem;
-  max-width: 24rem;
-  padding: 0;
-  vertical-align: top;
-}
 .ws-cell-edit {
   min-height: 2.1rem;
   padding: .4rem .6rem;
   outline: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.ws-table-edit .ws-cell-edit:focus {
-  background: var(--pg-bg-body);
-  box-shadow: inset 0 0 0 2px rgba(var(--ws-accent-rgb), .55);
-}
-.ws-table-edit thead .ws-cell-edit {
-  font-weight: 600;
 }
 .ws-check-edit {
   display: flex;
@@ -32111,6 +32087,89 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     flex-wrap: wrap;
   }
 }
+/* The table window under the document head: the body is a column without
+   padding (the Excel editor's bar, the formula line on the bar's ground,
+   the grid growing, the status line); the grid is at least 19rem high so
+   the window does not jump as rows come. The header row is held under the
+   letters (its offset is the letters' height, set by the script), the
+   number column at the left. Under 640 px the window is full screen. */
+.ws-table-window > .dialog-body {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.ws-table-window .ws-block-title-field {
+  margin: 1rem var(--bs-dialog-padding, 1rem) 0;
+}
+.ws-table-window .office-view {
+  flex: 1 1 auto;
+}
+.ws-table-window .ws-sheet-bar {
+  margin: 0;
+  padding: .4rem .5rem;
+  border-bottom: 1px solid var(--pg-border-color-translucent);
+  background: var(--pg-bg-1);
+}
+.ws-table-window .ws-sheet-formula {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-table-window .office-pane {
+  min-height: 19rem;
+}
+.ws-table-window .office-sheet .ws-cell-edit {
+  min-height: 0;
+  padding: 0;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ws-table-window .office-sheet .ws-cell-edit.office-editor {
+  min-height: 100%;
+  padding: .15rem .45rem;
+  overflow: visible;
+}
+.ws-table-window .office-sheet thead tr + tr th {
+  top: var(--ws-sheet-head-top, 0);
+  text-align: start;
+  cursor: cell;
+}
+.ws-table-window .office-sheet thead th:first-child {
+  left: 0;
+  z-index: 3;
+  width: 1%;
+  text-align: right;
+}
+/* A header row cell takes the grid's inset ring, as a td does. */
+.ws-table-window .office-sheet th[data-column]:focus-visible {
+  outline: 2px solid var(--pg-primary-ink);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.ws-table-window .office-sheet th.office-selected {
+  box-shadow: inset 0 0 0 2px var(--pg-primary-ink);
+}
+.ws-table-window .office-sheet th.office-editing {
+  padding: 0;
+  overflow: visible;
+}
+/* The letter's or number's menu holds the focus for its keys; its rows
+   show the ring. */
+.ws-table-window .office-head-menu:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+@media (max-width: 639.98px) {
+  .ws-table-window {
+    --bs-dialog-width: 100vw;
+    --bs-dialog-margin: 0;
+    --bs-dialog-border-radius: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+  }
+}
 /* A note's earlier versions */
 .ws-nb-versions-grid {
   display: grid;
@@ -32222,18 +32281,6 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-nb-import-warn {
   font-size: .75rem;
   color: var(--pg-warning-fg-emphasis);
-}
-.ws-table-edit td[data-ws-result]::after,
-.ws-table-edit th[data-ws-result]::after {
-  content: attr(data-ws-result);
-  display: block;
-  font-size: .72rem;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  color: var(--ws-accent);
-}
-.ws-table-edit .ws-cell-error::after {
-  color: var(--pg-danger);
 }
 /* Workspace notes: the lists, the note, its writing box.
    My Notes is two cards (startNotes() in workspace.js): the list card,
@@ -33135,7 +33182,7 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     background: var(--pg-danger-bg-subtle);
     color: var(--pg-danger-fg-emphasis);
 }
-/* The table window as a sheet: formula bar, column letters, row numbers */
+/* The table window's formula line: the cell's name, its formula, its result */
 .ws-sheet-bar {
     display: flex;
     align-items: center;
@@ -33166,31 +33213,6 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .ws-sheet-result.ws-sheet-error-text {
     color: var(--pg-danger-fg-emphasis);
-}
-.ws-table-sheet .ws-sheet-letters th,
-.ws-table-sheet th.ws-sheet-num {
-    padding: .15rem .45rem;
-    background: var(--pg-bg-1);
-    font-size: .75rem;
-    font-weight: 600;
-    color: var(--pg-fg-2);
-    text-align: center;
-    vertical-align: middle;
-    user-select: none;
-}
-.ws-table-sheet .ws-sheet-corner,
-.ws-table-sheet th.ws-sheet-num {
-    width: 2.5rem;
-}
-.ws-table-sheet .ws-sheet-col.active,
-.ws-table-sheet th.ws-sheet-num.active {
-    background: var(--pg-primary-bg-subtle);
-    color: var(--pg-primary-fg-emphasis);
-}
-.ws-cell-edit.ws-cell-computed {
-    color: var(--pg-success-fg-emphasis);
-    font-variant-numeric: tabular-nums;
-    text-align: right;
 }
 .ws-cell-edit.ws-cell-error {
     color: var(--pg-danger-fg-emphasis);

@@ -141,9 +141,9 @@ The workspace designer's windows: the size comes from the caller.
 
 @@ assets/js/workspace_editor.js
 <<<
-, 'modal-xl')
+, 'modal-xl', {
 ===
-, 'dialog-xl')
+, 'dialog-xl', {
 >>>
 
 @@ assets/js/workspace_editor.js

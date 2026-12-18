@@ -397,7 +397,6 @@
     "A catalogue page is scored from the products it lists, so run it after the SEO score job.": "Eine Katalogseite wird nach den Produkten bewertet, die sie listet; führen Sie sie daher nach dem SEO-Bewertungsjob aus.",
     "A catamaran": "Ein Katamaran",
     "A cell picks one of its rows, shown by its key or first text.": "Eine Zelle wählt eine ihrer Zeilen, angezeigt durch ihren Schlüssel oder ersten Text.",
-    "A cell that starts with = is worked out: =B2*C2, =SUM(D2:D5) (TOPLA), + - * / and %, IF and comparisons; the names of the calculations in the same text work too (=B2*Rate). The header is row 1.": "Eine Zelle, die mit = beginnt, wird berechnet: =B2*C2, =SUM(D2:D5) (TOPLA), + - * / und %, IF und Vergleiche; auch die Namen der Berechnungen im selben Text funktionieren (=B2*Rate). Die Kopfzeile ist Zeile 1.",
     "A cell that starts with = is worked out: =B2*C2, =SUM(D2:D5) (TOPLA), + - * / and %. The header is row 1.": "Eine Zelle, die mit = beginnt, wird berechnet: =B2*C2, =SUM(D2:D5) (TOPLA), + - * / und %. Die Kopfzeile ist Zeile 1.",
     "A cell the formula uses holds text, not a number.": "Eine von der Formel verwendete Zelle enthält Text, keine Zahl.",
     "A centered box whose width is capped for each screen size. The usual outer wrapper of a page section.": "Ein zentrierter Kasten, dessen Breite für jede Bildschirmgröße begrenzt ist. Die übliche äußere Hülle eines Seitenabschnitts.",
