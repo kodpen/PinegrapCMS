@@ -16212,21 +16212,6 @@ button.ws-thread-bar:focus-visible {
   font-size: .7rem;
   font-weight: 600;
 }
-/* The sidebar's discussions: the title, and under it the channel. */
-.ws-thread-link .ws-channel-name {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-.ws-thread-link-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ws-thread-link-channel {
-  font-size: .68rem;
-  color: var(--pg-fg-2);
-}
 @media (max-width: 1279.98px) {
   .ws-app.ws-thread-open {
     grid-template-columns: minmax(0, 1fr) var(--ws-thread-w, minmax(18rem, 22rem));
@@ -31476,6 +31461,99 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     width: 28px;
     height: 28px;
     margin-right: -4px;
+  }
+}
+/* A channel's branch (workspace_side.js channelEntry()): the discussions
+   the person follows in it, under its row. The box carries the channel's
+   colour; the row leaves 28 px at its end for the branch's fold. */
+.ws-menu-side .ws-side-ch {
+  position: relative;
+}
+.ws-menu-side .ws-side-ch > .ws-channel-link {
+  padding-right: 28px;
+}
+/* The fold: the row's sibling, not inside the link, 20 px, centred on the
+   row's height. Like a group's chevron it shows on pointing at the row, on
+   focus and while the branch is shut. */
+.ws-menu-side .ws-branch-toggle {
+  position: absolute;
+  top: calc((30px - .3rem + var(--ws-row-y, .3rem) - 20px) / 2);
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pg-radius-surface);
+  background: transparent;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-count);
+  opacity: 0;
+  transition: opacity .12s ease;
+}
+.ws-menu-side .ws-side-ch > .ws-channel-link:hover + .ws-branch-toggle,
+.ws-menu-side .ws-branch-toggle:is(:hover, :focus-visible, [aria-expanded="false"]) {
+  opacity: 1;
+}
+.ws-menu-side .ws-branch-toggle:hover {
+  background: var(--pg-hover);
+  color: var(--pg-fg-emphasis);
+}
+.ws-menu-side .ws-branch-toggle:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 1px;
+}
+/* The branch: the discussions on a thin line of the channel's colour under
+   the middle of its tile, as a group's channels stand on the group's line.
+   No scroll of its own. */
+.ws-menu-side .ws-side-branch {
+  margin: 1px 0 4px 16px;
+  border-left: 1.5px solid color-mix(in srgb, var(--ws-ch, var(--pg-border-color)) 45%, transparent);
+}
+/* A discussion's row: one line, its title only, 26 px (less in the compact
+   density), corners on the right only. */
+.ws-menu-side .ws-side-branch > .ws-branch-link {
+  min-height: calc(26px - .3rem + var(--ws-row-y, .3rem));
+  padding: 0 8px 0 10px;
+  border-radius: 0 var(--pg-radius-surface) var(--pg-radius-surface) 0;
+  font-size: var(--pg-text-2);
+}
+/* The discussions behind the first ones, and "Show less". */
+.ws-menu-side .ws-branch-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: 0 var(--pg-radius-surface) var(--pg-radius-surface) 0;
+  background: transparent;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+  text-align: left;
+}
+.ws-menu-side .ws-branch-more:is(:hover, :focus-visible) {
+  background: var(--pg-hover);
+  color: var(--pg-fg-body);
+}
+/* A touch screen: the fold always shown, 28 px wide right of the row's
+   "⋯"; a discussion's row as tall as a channel's, for a finger. */
+@media (hover: none) {
+  .ws-menu-side .ws-side-ch > .ws-channel-link {
+    padding-right: 32px;
+  }
+  .ws-menu-side .ws-branch-toggle {
+    top: calc((30px - .3rem + var(--ws-row-y, .3rem) - 28px) / 2);
+    right: 2px;
+    width: 28px;
+    height: 28px;
+    opacity: 1;
+  }
+  .ws-menu-side .ws-side-branch > .ws-branch-link {
+    min-height: calc(30px - .3rem + var(--ws-row-y, .3rem));
   }
 }
 /* Join on a channel not joined, on the channel screen. */

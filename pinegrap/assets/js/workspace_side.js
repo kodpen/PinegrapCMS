@@ -4,8 +4,9 @@
  * Workspace - the list in the main menu's Workspace panel, on every panel
  * page: the search of the workspace with a new channel and the settings
  * beside it, Today, one section of channels (pinned, the groups, the rest),
- * the person's discussions; at the foot the tools dock with the workspace's
- * other screens (My Tasks first), the rarer ones behind More.
+ * each with the discussions the person follows in it as a branch under its
+ * row, then the talks; at the foot the tools dock with the workspace's other
+ * screens (My Tasks first), the rarer ones behind More.
  *
  * What is in it comes from the server only (ws_side_payload(),
  * includes/workspace/nav.php), which leaves out whatever the person may not
@@ -122,6 +123,87 @@
         return out;
     }
 
+    // A channel's branch: its followed discussions (threads, the latest
+    // activity first, as ws_threads_for() sends them) as the list draws them
+    // under its row. { shown, hidden, more, fold }: with All, five or fewer
+    // all; over five the first BRANCH_FIRST and the rest behind a "more" row
+    // (all of them once asked for, the row then reading "Show less"); the
+    // open one (openThread) is never behind it and never moves. With Unread
+    // (unreadOnly) only the new ones and the open one, with no fold and no
+    // "more", so nothing new hides behind either.
+    function sideBranch(threads, openThread, unreadOnly, all) {
+        var rows = threads || [];
+        var BRANCH_LIMIT = 5;
+        var BRANCH_FIRST = 4;
+
+        if (unreadOnly) {
+            return {
+                shown: rows.filter(function (thread) { return (thread.id === openThread) || sideUnread(thread, true); }),
+                hidden: [],
+                more: false,
+                fold: false
+            };
+        }
+
+        if (rows.length <= BRANCH_LIMIT || all) {
+            return { shown: rows.slice(), hidden: [], more: rows.length > BRANCH_LIMIT, fold: true };
+        }
+
+        var shown = [];
+        var hidden = [];
+
+        rows.forEach(function (thread, index) {
+            ((index < BRANCH_FIRST) || (thread.id === openThread) ? shown : hidden).push(thread);
+        });
+
+        return { shown: shown, hidden: hidden, more: true, fold: true };
+    }
+
+    // What a channel's row carries while its branch is shut: its own count
+    // and its discussions' together (sideSum()).
+    function sideBranchSum(channel, threads) {
+        var own = sideSum([channel], false);
+        var branch = sideSum(threads, true);
+
+        return { notices: own.notices + branch.notices, unread: own.unread + branch.unread };
+    }
+
+    // Whether Unread lists a channel: it holds something new itself, it is
+    // the open one, or a discussion of its branch is new or open. A read
+    // channel kept for its discussions shows no count of its own.
+    function sideBranchKeeps(channel, threads, openChannel, openThread) {
+        if (!channel) {
+            return false;
+        }
+
+        if ((channel.id === openChannel) || sideUnread(channel, false)) {
+            return true;
+        }
+
+        return (threads || []).some(function (thread) {
+            return (thread.id === openThread) || sideUnread(thread, true);
+        });
+    }
+
+    // The stops of Alt+Up / Alt+Down a channel's row and its branch add, as
+    // drawn: the channel (joined, or holding a notification), then its
+    // discussions in the branch's order; a shut branch is passed.
+    function sideBranchOrder(channel, threads, shut) {
+        var out = [];
+
+        if (channel.joined || ((parseInt(channel.notices, 10) || 0) > 0)) {
+            out.push({ key: 'c:' + channel.id, unread: sideUnread(channel, false), channel: channel.id, thread: 0 });
+        }
+
+        if (!shut) {
+            (threads || []).forEach(function (thread) {
+                out.push({ key: 't:' + thread.id, unread: sideUnread(thread, true), channel: channel.id, thread: thread.id });
+            });
+        }
+
+        return out;
+    }
+
     // The row Alt+Up / Alt+Down go to. rows are the list's rows in their
     // order, each { key, unread }; step is 1 (down) or -1 (up); unreadOnly
     // (with Shift) passes over the rows with nothing new. From the open row
@@ -161,7 +243,6 @@
     var panel = root.closest('.pg-menu-panel');
     var API_URL = root.getAttribute('data-ws-side-api') || '';
     var TARGET = root.getAttribute('data-ws-side-target') || '';
-    var THREADS_SHOWN = 5;
 
     // Each part of the workspace has its own colour in the list (the
     // [data-ws-nav] rules of backend.src.css); the channels take theirs.
@@ -173,7 +254,9 @@
         chatBox: null,
         chatMount: null,
         loading: false,
-        threadsAll: false,
+        // The branches whose discussions are all shown ("Show less"), by
+        // channel, on this page.
+        branchAll: {},
         directsAll: false,
         // More's card: open or shut on this page; null until the first draw,
         // which opens it on one of its own screens.
@@ -191,6 +274,8 @@
     };
 
     var FILTER_KEY = 'ws-side-filter';
+    // The channels whose discussion branch the person shut, on this browser.
+    var BRANCH_KEY = 'ws-branches-closed';
 
     var S = {};
 
@@ -535,14 +620,23 @@
     }
 
     // What a group and the groups inside it hold, for its closed heading
-    // (sideSum()): the channels drawn under it, joined or not; a pinned
-    // channel is drawn above the groups.
-    function groupSum(channels, children, id) {
+    // (sideSum()): the channels drawn under it, joined or not, and their
+    // branches' discussions (branches, by channel); a pinned channel is
+    // drawn above the groups.
+    function groupSum(channels, children, id, branches) {
         var tree = groupTreeIds(children, id);
+        var out = { notices: 0, unread: 0 };
 
-        return sideSum(channels.filter(function (channel) {
-            return (tree.indexOf(channel.group_id) !== -1) && !channel.pinned;
-        }), false);
+        channels.forEach(function (channel) {
+            if ((tree.indexOf(channel.group_id) !== -1) && !channel.pinned) {
+                var sum = sideBranchSum(channel, (branches || {})[channel.id] || []);
+
+                out.notices += sum.notices;
+                out.unread += sum.unread;
+            }
+        });
+
+        return out;
     }
 
     // ── Drawing ─────────────────────────────────────────────────────────
@@ -1137,16 +1231,40 @@
             return !channel.pinned && channel.group_id && groupKnown[channel.group_id];
         }
 
+        // The discussions the person follows (ws_threads_for(), the latest
+        // activity first), by their channel: each channel draws them as a
+        // branch under its row. A discussion whose channel is not in the
+        // list (a private one the person reads but is not in) brings its
+        // channel in, not joined.
+        var branches = {};
+        var channelKnown = {};
+
+        data.channels.forEach(function (channel) { channelKnown[channel.id] = true; });
+        data.threads.forEach(function (thread) {
+            if (!channelKnown[thread.channel_id]) {
+                channelKnown[thread.channel_id] = true;
+                data.channels = data.channels.concat([{ id: thread.channel_id, name: thread.channel, kind: 'private', joined: false, unread: 0, notices: 0 }]);
+            }
+
+            (branches[thread.channel_id] = branches[thread.channel_id] || []).push(thread);
+        });
+
+        var closedBranches = readKept(BRANCH_KEY);
+
         // Whether a channel is drawn: every one with All; with Unread those
-        // holding something new and the open one.
+        // holding something new, the open one, and those whose branch holds
+        // a new or the open discussion.
         function listed(channel) {
-            return !unreadOnly || (now.channel === channel.id) || sideUnread(channel, false);
+            return !unreadOnly || sideBranchKeeps(channel, branches[channel.id], now.channel, now.thread);
         }
 
         var joined = data.channels.filter(function (channel) { return channel.joined; });
         var pinned = joined.filter(function (channel) { return channel.pinned && listed(channel); });
         var mine = joined.filter(function (channel) { return !channel.pinned && !inGroup(channel) && listed(channel); });
-        var others = data.channels.filter(function (channel) { return !channel.joined && !inGroup(channel); });
+        // A channel not joined where the person follows a discussion stands
+        // in place with its branch, not behind "N channels you could join".
+        var followed = data.channels.filter(function (channel) { return !channel.joined && !inGroup(channel) && branches[channel.id] && listed(channel); });
+        var others = data.channels.filter(function (channel) { return !channel.joined && !inGroup(channel) && !branches[channel.id]; });
         var byGroup = {};
 
         data.channels.forEach(function (channel) {
@@ -1188,13 +1306,15 @@
         // something unread, a dot in the count's place; a notification still
         // shows its pill. A kept draft: a pencil. Pointing at a row where the
         // screen can pin shows the pin and "⋯" in the count's place, a
-        // pinned channel's pin included.
-        function channelLink(channel, box, sortable) {
+        // pinned channel's pin included. A shut branch (shutThreads) adds its
+        // discussions' counts to the row's own (sideBranchSum()).
+        function channelLink(channel, box, sortable, shutThreads) {
             var muted = channel.notify === 'none';
             var notices = parseInt(channel.notices, 10) || 0;
+            var shutSum = shutThreads ? sideBranchSum(channel, shutThreads) : null;
             var node = link('ws-channel-link'
                 + ((now.channel === channel.id) ? ' active' : '')
-                + ((notices || (channel.unread && !muted)) ? ' ws-unread' : '')
+                + ((notices || (channel.unread && !muted) || (shutSum && (shutSum.notices || shutSum.unread))) ? ' ws-unread' : '')
                 + (muted ? ' ws-side-muted' : '')
                 + (channel.joined ? '' : ' ws-notjoined'), workspaceUrl('channel=' + channel.id));
 
@@ -1203,12 +1323,6 @@
 
             if (now.channel === channel.id) {
                 node.setAttribute('aria-current', 'page');
-            }
-
-            // A joined channel is a stop of the keys, in drawn order; one not
-            // joined while it holds a notification.
-            if (channel.joined || notices) {
-                order.push({ key: 'c:' + channel.id, unread: sideUnread(channel, false), channel: channel.id, thread: 0, href: node.href });
             }
 
             // The channel's own colour on its tile.
@@ -1231,7 +1345,9 @@
                 marks.appendChild(icon('bi-bell-slash', 'ws-side-muted-bell'));
             }
 
-            if (notices) {
+            if (shutSum && (shutSum.notices || shutSum.unread)) {
+                marks.appendChild(foldBadge(shutSum));
+            } else if (notices) {
                 marks.appendChild(countBadge(notices, true));
             } else if (channel.unread && !muted) {
                 marks.appendChild(countBadge(channel.unread, false));
@@ -1286,6 +1402,133 @@
             return node;
         }
 
+        // A discussion's row in a branch: one line, its title only (whole in
+        // its tooltip), the marks of a channel's row at its end.
+        function branchLink(thread) {
+            var notices = parseInt(thread.notices, 10) || 0;
+            var open = now.thread === thread.id;
+            var item = link('ws-channel-link ws-branch-link no-popover' + (open ? ' active' : '') + ((thread.unread || notices) ? ' ws-unread' : ''),
+                workspaceUrl('channel=' + thread.channel_id + '&thread=' + thread.id));
+
+            item.title = thread.title;
+            item.setAttribute('data-pg-menu-label', thread.title);
+            item.setAttribute('data-ws-side-key', 'thread:' + thread.id);
+
+            if (open) {
+                item.setAttribute('aria-current', 'page');
+            }
+
+            item.appendChild(el('span', 'ws-channel-name', thread.title));
+
+            var marks = el('span', 'ws-side-marks');
+
+            if (hasDraft(thread.channel_id, thread.id)) {
+                marks.appendChild(icon('bi-pencil', 'ws-side-draft'));
+                marks.appendChild(el('span', 'visually-hidden', t('side_draft')));
+            }
+
+            if (notices) {
+                marks.appendChild(countBadge(notices, true));
+            } else if (thread.unread) {
+                marks.appendChild(countBadge(thread.unread, false));
+            }
+
+            if (marks.firstChild) {
+                item.appendChild(marks);
+            }
+
+            if (typeof hooks.openThread === 'function') {
+                inPlace(item, function () { hooks.openThread(thread); });
+            }
+
+            return item;
+        }
+
+        // A channel as the list draws it: its row, and when the person
+        // follows discussions in it, the row in a box (div.ws-side-ch, the
+        // channel's colour on it) with the branch's fold beside the row (not
+        // inside the link) and the branch under it (sideBranch()). Both add
+        // the keys' stops, in drawn order (sideBranchOrder()).
+        function channelEntry(channel, box, sortable) {
+            var threads = branches[channel.id] || [];
+            var branch = sideBranch(threads, now.thread, unreadOnly, !!state.branchAll[channel.id]);
+            var shut = branch.fold && !!closedBranches[channel.id];
+            var walked = unreadOnly ? branch.shown : threads;
+
+            sideBranchOrder(channel, walked, shut).forEach(function (stop) {
+                stop.href = workspaceUrl('channel=' + stop.channel + (stop.thread ? '&thread=' + stop.thread : ''));
+                order.push(stop);
+            });
+
+            if (!branch.shown.length && !branch.hidden.length) {
+                return channelLink(channel, box, sortable);
+            }
+
+            var entry = el('div', 'ws-side-ch');
+            var branchBox = el('div', 'ws-side-branch');
+
+            if (channel.hex) {
+                entry.style.setProperty('--ws-ch', channel.hex);
+            }
+
+            branchBox.id = 'ws-side-branch-' + channel.id;
+            entry.appendChild(channelLink(channel, box, sortable, shut ? threads : null));
+
+            if (branch.fold) {
+                var toggle = el('button', 'ws-branch-toggle no-popover');
+                var name = shut ? t('side_branch_show') : t('side_branch_hide');
+
+                toggle.type = 'button';
+                toggle.title = name;
+                toggle.setAttribute('aria-label', name);
+                toggle.setAttribute('aria-expanded', shut ? 'false' : 'true');
+                toggle.setAttribute('data-ws-side-key', 'branch:' + channel.id);
+
+                if (!shut) {
+                    toggle.setAttribute('aria-controls', branchBox.id);
+                }
+
+                toggle.appendChild(icon(shut ? 'bi-chevron-right' : 'bi-chevron-down'));
+                toggle.addEventListener('click', function () {
+                    writeKept(BRANCH_KEY, channel.id, !shut);
+                    draw();
+                });
+                entry.appendChild(toggle);
+            }
+
+            if (!shut) {
+                branch.shown.forEach(function (thread) {
+                    branchBox.appendChild(branchLink(thread));
+                });
+
+                if (branch.more) {
+                    var all = !!state.branchAll[channel.id];
+                    var more = button('ws-branch-more no-popover', '');
+
+                    more.setAttribute('data-ws-side-key', 'branch-more:' + channel.id);
+                    more.setAttribute('aria-expanded', all ? 'true' : 'false');
+                    more.appendChild(el('span', 'ws-branch-more-name', all ? t('side_branch_less') : t('side_branch_more', branch.hidden.length)));
+
+                    // The notifications of the discussions behind the row.
+                    var hidden = countBadge(sideSum(branch.hidden, true).notices, true);
+
+                    if (hidden) {
+                        more.appendChild(hidden);
+                    }
+
+                    more.addEventListener('click', function () {
+                        state.branchAll[channel.id] = !all;
+                        draw();
+                    });
+                    branchBox.appendChild(more);
+                }
+
+                entry.appendChild(branchBox);
+            }
+
+            return entry;
+        }
+
         // One part of the Channels section, without a heading of its own.
         function part(box, list, sortable, className) {
             if (!list.length) {
@@ -1295,7 +1538,7 @@
             var inner = el('div', 'ws-side-part ' + className + (sortable ? ' ws-sortable' : ''));
 
             list.forEach(function (channel) {
-                inner.appendChild(channelLink(channel, inner, sortable));
+                inner.appendChild(channelEntry(channel, inner, sortable));
             });
 
             box.appendChild(inner);
@@ -1341,7 +1584,7 @@
             toggle.appendChild(el('span', 'ws-group-name', item.name));
 
             // Closed, a group still says what is new inside.
-            var inside = shut ? foldBadge(groupSum(data.channels, children, item.id)) : null;
+            var inside = shut ? foldBadge(groupSum(data.channels, children, item.id, branches)) : null;
 
             if (inside) {
                 toggle.appendChild(inside);
@@ -1374,7 +1617,7 @@
 
             if (!shut) {
                 channels.forEach(function (channel) {
-                    inner.appendChild(channelLink(channel, inner, channel.joined));
+                    inner.appendChild(channelEntry(channel, inner, channel.joined));
                 });
 
                 kids.forEach(function (child) {
@@ -1404,8 +1647,12 @@
         var channelsHead = el('div', 'ws-side-title');
         var channelsShut = !!closedParts.channels;
 
-        // Closed, the heading carries every channel under it, joined or not.
-        sectionToggle(channelsHead, 'channels', t('channels'), '', channelsShut, foldBadge(sideSum(data.channels, false)));
+        // Closed, the heading carries every channel under it, joined or not,
+        // and every discussion of their branches.
+        var channelsSum = sideSum(data.channels, false);
+        var threadsSum = sideSum(data.threads, true);
+
+        sectionToggle(channelsHead, 'channels', t('channels'), '', channelsShut, foldBadge({ notices: channelsSum.notices + threadsSum.notices, unread: channelsSum.unread + threadsSum.unread }));
         channelsHead.querySelector('.ws-side-toggle').title += ' \u00b7 ' + t('side_keys');
 
         // Mark all as read, at the heading's right while Unread is chosen
@@ -1432,7 +1679,7 @@
             // Closed, the section still shows the one that is on the screen.
             data.channels.forEach(function (channel) {
                 if (now.channel === channel.id) {
-                    channelsBox.appendChild(channelLink(channel, channelsBox, false));
+                    channelsBox.appendChild(channelEntry(channel, channelsBox, false));
                 }
             });
         } else {
@@ -1449,6 +1696,7 @@
             }
 
             part(channelsBox, mine, true, 'ws-side-mine');
+            part(channelsBox, followed, false, 'ws-side-followed');
 
             // The channels not joined that stand in no group, behind one row
             // that opens them in place; open or shut is the person's
@@ -1527,105 +1775,6 @@
 
         if (!talksOnly) {
             scroll.appendChild(channelsBox);
-        }
-
-        // ── My discussions: the open discussions the person is in
-        // (threads.php); none, no section. The open one and those of the
-        // open channel come first, then those holding something new, then
-        // the latest; a few are shown until the rest are asked for ──
-
-        var rank = function (item) {
-            return (item.thread.id === now.thread) ? 0 : ((item.thread.channel_id === now.channel) ? 1 : (sideUnread(item.thread, true) ? 2 : 3));
-        };
-        var threadsListed = data.threads.filter(function (thread) {
-            return !unreadOnly || (now.thread === thread.id) || sideUnread(thread, true);
-        });
-        var threads = threadsListed.map(function (thread, index) {
-            return { thread: thread, index: index };
-        }).sort(function (a, b) {
-            return (rank(a) - rank(b)) || (a.index - b.index);
-        }).map(function (item) { return item.thread; });
-
-        if (threads.length) {
-            var talks = el('div', 'ws-side-section ws-side-threads');
-            var talksHead = el('div', 'ws-side-title');
-            // Closed, it lists none, not even the open one: that one has its
-            // own panel beside the channel and opens again with the address
-            // (&thread=), so keeping it left the section looking open.
-            var talksShut = !!closedParts.threads;
-
-            // The keys walk the discussions in their own order (the latest
-            // first), not the ranks above, which change as one is opened.
-            if (!talksShut) {
-                threadsListed.forEach(function (thread) {
-                    order.push({ key: 't:' + thread.id, unread: sideUnread(thread, true), channel: thread.channel_id, thread: thread.id, href: workspaceUrl('channel=' + thread.channel_id + '&thread=' + thread.id) });
-                });
-            }
-            var talksShown = talksShut ? [] : (state.threadsAll ? threads : threads.slice(0, THREADS_SHOWN));
-
-            sectionToggle(talksHead, 'threads', t('th_mine'), '', talksShut, foldBadge(sideSum(threads, true)));
-            talks.appendChild(talksHead);
-
-            talksShown.forEach(function (thread) {
-                var notices = parseInt(thread.notices, 10) || 0;
-                var item = link('ws-channel-link ws-thread-link' + ((now.thread === thread.id) ? ' active' : '') + ((thread.unread || notices) ? ' ws-unread' : ''),
-                    workspaceUrl('channel=' + thread.channel_id + '&thread=' + thread.id));
-
-                item.title = thread.title + ' · #' + thread.channel;
-                item.classList.add('no-popover');
-
-                if (now.thread === thread.id) {
-                    item.setAttribute('aria-current', 'page');
-                }
-                item.setAttribute('data-pg-menu-label', thread.title);
-                item.appendChild(icon('bi-chat-square-dots', 'ws-ch-icon'));
-
-                var names = el('span', 'ws-channel-name');
-
-                names.appendChild(el('span', 'ws-thread-link-title', thread.title));
-                names.appendChild(el('small', 'ws-thread-link-channel', '#' + thread.channel));
-                item.appendChild(names);
-
-                if (hasDraft(thread.channel_id, thread.id)) {
-                    item.appendChild(icon('bi-pencil', 'ws-side-draft'));
-                    item.appendChild(el('span', 'visually-hidden', t('side_draft')));
-                }
-
-                if (notices) {
-                    item.appendChild(countBadge(notices, true));
-                } else if (thread.unread) {
-                    item.appendChild(countBadge(thread.unread, false));
-                }
-
-                if (typeof hooks.openThread === 'function') {
-                    inPlace(item, function () { hooks.openThread(thread); });
-                }
-
-                talks.appendChild(item);
-            });
-
-            if (!talksShut && (threads.length > THREADS_SHOWN)) {
-                var more = button('pg-button pg-button-ghost pg-button-sm ws-side-more', state.threadsAll ? t('th_show_fewer') : t('th_show_all', threads.length));
-
-                more.setAttribute('data-ws-side-key', 'threads-more');
-
-                // The notifications of the discussions behind the button.
-                var hidden = countBadge(sideSum(threads.filter(function (thread) {
-                    return talksShown.indexOf(thread) === -1;
-                }), true).notices, true);
-
-                if (hidden) {
-                    more.appendChild(hidden);
-                }
-
-                more.addEventListener('click', function () {
-                    state.threadsAll = !state.threadsAll;
-                    draw();
-                });
-                talks.appendChild(more);
-            }
-
-            scroll.appendChild(talks);
         }
 
         // ── Direct messages (includes/workspace/direct.php): the person's

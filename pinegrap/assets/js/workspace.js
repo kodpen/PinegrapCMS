@@ -24070,12 +24070,22 @@
 
                 event.preventDefault();
 
-                var moving = box.querySelector('[data-ws-channel="' + drag.id + '"]');
+                // A row with a discussion branch stands in its own box
+                // (.ws-side-ch): the part's child is moved, the branch with it.
+                var sideUnit = function (node) {
+                    while (node && (node.parentNode !== box)) {
+                        node = node.parentNode;
+                    }
+
+                    return node;
+                };
+                var moving = sideUnit(box.querySelector('[data-ws-channel="' + drag.id + '"]'));
+                var target = sideUnit(link);
                 var rect = link.getBoundingClientRect();
                 var after = (event.clientY - rect.top) > (rect.height / 2);
 
-                if (moving) {
-                    box.insertBefore(moving, after ? link.nextSibling : link);
+                if (moving && target) {
+                    box.insertBefore(moving, after ? target.nextSibling : target);
                 }
             });
 

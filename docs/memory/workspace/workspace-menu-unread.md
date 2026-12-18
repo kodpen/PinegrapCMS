@@ -10,7 +10,7 @@ description: The Workspace list's All / Unread filter (#11141, board L2): which 
 ## Which rows does Unread keep?
 - `sideUnread(item, isThread)`: any row with `notices` above zero (joined or not, muted or not, a discussion too); else a joined, not muted channel or a discussion with `unread` above zero. The open channel and the open discussion stay listed even when read.
 - Today stays. Pinned, groups and the other joined channels keep only such rows. A group is drawn only when something under it is listed (`groupListed()`), and its fold is set aside (the toggle is disabled). The join row, New group and the empty-group line go; a channel not joined shows while it is open or holds a notice, in place.
-- Section folds (Channels, My discussions) are kept as the person set them.
+- Section folds (Channels) are kept as the person set them; a branch has no fold with Unread (`workspace-menu-branch.md`).
 - Nothing unread: one line "Everything is read" (`.ws-side-all-read`, `role="status"`) under the Channels heading.
 
 ## What does Mark all as read do?
@@ -21,7 +21,7 @@ description: The Workspace list's All / Unread filter (#11141, board L2): which 
 
 ## How do the keys move?
 - One `keydown` listener in workspace_side.js: Alt+Up / Alt+Down the row before / after the open one; with Shift the next holding something new (`sideStep()`, `tests/workspace_side_unread_test.php`). Nothing past the first or last row; with nothing open they start from the top.
-- The rows walked are those the last draw listed (`state.order`): joined channels in drawn order (closed groups skipped; a channel not joined only while it holds a notice), then My discussions in their own order (latest first), not the ranked order they are drawn in, which changes as one is opened. With Unread, only what is listed.
+- The rows walked are those the last draw listed (`state.order`): each channel in drawn order (closed groups skipped; one not joined only with a notice), then its branch (a shut one passed). With Unread, only what is listed.
 - On the channel screen in place (`hooks.openChannel`, `hooks.openThread`), elsewhere by the row's address. Before the list's data has come the key asks for it (`ws_side`) and steps after.
 - Not taken while `pgUI.anyOpen('dialog'|'drawer')` or the Flows editor (`.wsf-app` shown), from a select or a date/time/number field, or while a writing box holds a selection; Ctrl or Cmd with it leave it to the page.
 

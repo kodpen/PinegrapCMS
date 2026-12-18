@@ -212,10 +212,11 @@ function ws_side_js_keys()
 {
     return array(
         'pal_open', 'pal_shortcut', 'new_channel', 'pin', 'unpin', 'channels',
-        'th_mine', 'th_show_all', 'th_show_fewer', 'no_channels', 'dm_title', 'dm_new', 'dm_visitors', 'dm_door', 'side_in_call', 'as_title',
+        'th_show_all', 'th_show_fewer', 'no_channels', 'dm_title', 'dm_new', 'dm_visitors', 'dm_door', 'side_in_call', 'as_title',
         'side_expand', 'side_collapse', 'grp_expand', 'grp_collapse', 'grp_access', 'grp_empty', 'grp_new',
         'more', 'loading', 'error_generic', 'join',
         'side_find', 'side_join', 'side_draft', 'side_unread', 'side_due', 'side_notices', 'side_row_new',
+        'side_branch_hide', 'side_branch_show', 'side_branch_more', 'side_branch_less',
         'side_filter', 'side_all', 'side_unread_tab', 'side_keys', 'side_read_all', 'side_read_ask', 'side_read_yes', 'side_all_read',
         'talk_find', 'talk_none', 'talk_card_title', 'talk_card_text', 'talk_card_on', 'talk_card_close',
     );
@@ -230,7 +231,6 @@ function ws_side_js_strings()
 {
     $all = array_merge(
         array(
-            'th_mine'     => lang('My discussions'),
             'dm_title'    => lang('Direct messages'),
             'dm_new'      => lang('New direct message'),
             'dm_visitors' => lang('Site visitors'),
@@ -250,6 +250,12 @@ function ws_side_js_strings()
             // The Workspace row's count in the main menu, its hover sentence
             // (output.php writes the same one on the row it draws).
             'side_row_new'       => ws_js_template('{var:1} new item(s) for you', 1),
+            // A channel's branch of followed discussions: its fold and the
+            // row over the discussions behind the first ones.
+            'side_branch_hide' => lang('Hide discussions'),
+            'side_branch_show' => lang('Show discussions'),
+            'side_branch_more' => ws_js_template('{var:1} more discussions', 1),
+            'side_branch_less' => lang('Show less'),
             // The All / Unread filter, Mark all as read and the keys.
             'side_filter'     => lang('Show'),
             'side_all'        => lang('All'),
