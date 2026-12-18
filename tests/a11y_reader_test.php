@@ -261,6 +261,7 @@ function test_a11y_reader_faults_match_the_audit()
 		'<a href="/a"></a><a href="/b" title="Title"></a><a href="/c" aria-labelledby="n"></a><span id="n">N</span><a href="/d"><svg><title>Icon</title></svg></a>',
 		'<button></button><button><img src="x" alt="Send"></button><div role="button"></div><input type="button" value=" ">',
 		'<input><input aria-label="A"><label>L <select></select></label><textarea title="T"></textarea><input type="submit"><label for="q"></label><input id="q">',
+		'<label><select name="il"><option>Ankara</option></select></label><label><input></label><label for="r"><img src="b" alt="Ara"></label><input id="r"><label><svg><title>Ara</title></svg><input></label>',
 		'<iframe></iframe><iframe title="x"></iframe><iframe aria-labelledby="none"></iframe><div aria-hidden="true"><iframe></iframe></div>',
 		'<button><span aria-hidden="true">×</span></button><a href="/x"><span hidden>Go</span></a><a href="/y"><span style="display:none">Y</span></a><a href="/z"><i aria-hidden="true"></i>Shop</a><button><img src="i" alt="Send" aria-hidden="true"></button>',
 		'<p>No faults at all.</p><h1>One</h1><h2>Two</h2><img src="z" alt="Z"><a href="/">Home</a>',

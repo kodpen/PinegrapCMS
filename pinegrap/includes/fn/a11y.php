@@ -509,8 +509,10 @@ function pg_a11y_rule_form_label($xpath)
     return $examples;
 }
 
-// What a label gives the field it names: its text as read, with an image's
-// alt, leaving out the fields inside it, whose value or options are no label.
+// What a label gives the field it names: its text as read, with a child's
+// aria-label, an image's alt and an svg's title, leaving out the fields inside
+// it, whose value or options are no label. The designer's reader takes the
+// same (contentText() in assets/js/pg_a11y_reader.js).
 function pg_a11y_label_text($label)
 {
     $text = '';
