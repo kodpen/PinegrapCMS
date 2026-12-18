@@ -1,6 +1,6 @@
 ---
 name: block-windows-screens
-description: Plan block-windows, BW1, BW2, BW5 and BW7 in words: the frame, the Checklist and Code block windows, the Calculation window, the channel's "Write a note" window, the note windows' writing box
+description: Plan block-windows, steps BW1, BW2 and BW5 in words: the windows' frame under the document head, the Checklist and Code block windows on it, the Calculation window, the channel's "Write a note" window
 ---
 
 ## The frame (BW1)
@@ -22,12 +22,5 @@ description: Plan block-windows, BW1, BW2, BW5 and BW7 in words: the frame, the 
 - Insert › "Document" in a channel. The window is built by `headWindow()`, as a channel note's Edit window already is: tile `bi-journal-text`, `pg-tone-amber`; the name in place of the "Title" field (empty: "Untitled note"); the state; Undo and Redo of the writing box in the head, so the two leave the box's tool row.
 - The split main button moves from the foot into the head as `main: {node}`: "Save as a note" and its arrow with the other ways ("Send as Word"). Words and behaviour as today (`workspace/channel-note-send-as-word.md`); the foot goes.
 - The closing question is the Edit window's own rule and words.
-
-## The note windows' writing box (BW7)
-- The box of "Write a note" and of a channel note's Edit window (`ws-nb-editor ws-cn-editor`), the faults seen and left in `workspace/write-note-window.md`. CSS only.
-- The tool row under the field no longer covers the field's bottom edge and focus ring: `.ws-nb-tools` is drawn for a row above the text (`margin-top: -.25rem`, a solid ground).
-- Wrapped, no line of the row starts with a group divider.
-- A writing field's placeholder (`.ws-rich-field`) wraps to the field's width; one line with an ellipsis stays the rule of the channel's writing box and of a cell.
-- Opened in both windows and in My Notes' editor, which shares the rules: both themes, 1440 and 390 px.
 
 Related: docs/memory/plans/block-windows.md, docs/memory/plans/block-windows-table.md, docs/memory/workspace/block-windows-drawing.md
