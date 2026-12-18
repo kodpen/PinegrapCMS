@@ -63,6 +63,17 @@ function test_notify_channels_workflows_address_with_port_443()
 	pg_assert_true(strpos($masked, 'powerautomate') === false, 'its path is cut');
 }
 
+function test_notify_channels_test_message_names_connections()
+{
+	$message = pg_notify_test_message('https://example.com/pinegrap/welcome.php', 'Site');
+
+	pg_assert_same('info', $message['level'], 'an information');
+	pg_assert_same('https://example.com/pinegrap/welcome.php', $message['url'], 'the panel address');
+	pg_assert_same('Site', $message['site'], 'the site');
+	pg_assert_true(strpos($message['text'], 'Site Settings') === false, 'the targets are no longer chosen in Site Settings');
+	pg_assert_true(strpos($message['text'], 'Connections') !== false, 'it names Connections, where they are chosen');
+}
+
 function test_notify_channels_message_shape()
 {
 	$m = pg_notify_message("  Disk\n space  ", "line 1\r\nline 2", 'javascript:alert(1)', 'fatal', ' example.com ');

@@ -11930,6 +11930,7 @@
     "This takes {var:1} characters at most.": "Bu alan en fazla {var:1} karakter alır.",
     "This target no longer exists.": "Bu hedef artık yok.",
     "This target receives the notifications chosen for it in Site Settings.": "Bu hedef, Site Ayarları’nda kendisi için seçilen bildirimleri alır.",
+    "This target receives the notifications chosen for it on its service's page of Connections.": "Bu hedef, kendisi için Bağlantılar’daki servis sayfasında seçilen bildirimleri alır.",
     "This task does not repeat.": "Bu görev tekrarlanmıyor.",
     "This task has no picture yet: Add one from this device.": "Bu görevde henüz resim yok: Bu cihazdan bir tane ekleyin.",
     "This task is waiting for {var:1}, which is not done yet. Start it anyway?": "Bu görev henüz bitmemiş görevleri bekliyor: {var:1}. Yine de başlatılsın mı?",

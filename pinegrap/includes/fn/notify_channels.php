@@ -683,6 +683,25 @@ function pg_notify_deliver($row)
 }
 
 /**
+ * The test message a target is sent: it names where its notifications are
+ * chosen, the service's page of Connections. Pure but for the labels.
+ *
+ * @param string $url  the panel's absolute address
+ * @param string $site
+ * @return array pg_notify_message()
+ */
+function pg_notify_test_message($url, $site)
+{
+    return pg_notify_message(
+        lang('Test message from Pinegrap'),
+        lang('This target receives the notifications chosen for it on its service\'s page of Connections.'),
+        $url,
+        'info',
+        $site
+    );
+}
+
+/**
  * Sends a test message to a target at once, outside the queue. A success
  * clears the failure noted on it.
  *
@@ -697,13 +716,7 @@ function pg_notify_test($id)
         return array('ok' => false, 'status' => 0, 'error' => lang('This target no longer exists.'));
     }
 
-    $message = pg_notify_message(
-        lang('Test message from Pinegrap'),
-        lang('This target receives the notifications chosen for it in Site Settings.'),
-        URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/welcome.php',
-        'info',
-        pg_notify_site()
-    );
+    $message = pg_notify_test_message(URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/welcome.php', pg_notify_site());
 
     $request = pg_notify_request((string) $targets[$id]['kind'], $targets[$id], $message);
 
