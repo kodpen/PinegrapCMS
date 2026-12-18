@@ -447,3 +447,19 @@ function test_lbst_lock()
 		pg_assert_true((bool)preg_match('/function ' . $fn . '\(\$legacy_id, \$user\)\s*\{[^}]*pg_lbs_trial_lock\(\)/', $src), $fn . ' takes the lock');
 	}
 }
+
+// A trial deleted outside the card (Visual Designs, emptied from the Recycle
+// Bin) left its parts' copies and files for ever: the next trial overwrote
+// its record. They are taken back once its row is gone for good.
+function test_lbst_leftover()
+{
+	$record = array('trial' => 30, 'map' => array(12 => 40), 'files' => array(7));
+	pg_assert_true(pg_lbs_trial_is_leftover($record, false, false), 'row gone, not in the bin');
+	pg_assert_false(pg_lbs_trial_is_leftover($record, true, false), 'the row is there');
+	pg_assert_false(pg_lbs_trial_is_leftover($record, false, true), 'the Recycle Bin can bring it back');
+	pg_assert_false(pg_lbs_trial_is_leftover(null, false, false));
+	pg_assert_false(pg_lbs_trial_is_leftover(array('trial' => 0), false, false));
+
+	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
+	pg_assert_true(strpos($src, 'pg_lbs_trial_take_back((int)$earlier[\'trial\'], $earlier[\'map\'] ?? array(), $earlier[\'files\'] ?? array(), false)') !== false, 'the row id is never deleted again');
+}

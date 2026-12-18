@@ -511,6 +511,25 @@ function pg_lbs_trial_users($style_id)
 // ── Making and deleting a trial ─────────────────────────────────────────
 
 /**
+ * Whether a trial's record names copies and files nothing will take back:
+ * its row is gone for good (deleted from Visual Designs, or emptied from the
+ * Recycle Bin), so the card offers a new trial, whose record replaces it.
+ * A row in the Recycle Bin can come back with its parts, so it is no
+ * leftover.
+ *
+ * Pure: no query.
+ *
+ * @param array|null $record      the trials.json entry
+ * @param bool       $row_exists  a style row has its id
+ * @param bool       $binned      the Recycle Bin holds a style of its id
+ * @return bool
+ */
+function pg_lbs_trial_is_leftover($record, $row_exists, $binned)
+{
+    return is_array($record) && (int)($record['trial'] ?? 0) > 0 && !$row_exists && !$binned;
+}
+
+/**
  * The shared parts a Legacy design's pages (the recycle bin's left out) and
  * its own tree place, parts inside parts too, in the order they were found.
  *
@@ -591,13 +610,15 @@ function pg_lbs_trial_copy_file($source, $text, $description, $user_id)
  * @param int   $trial_id
  * @param array $map       shared part id => its copy's id
  * @param array $file_ids
+ * @param bool  $row       false when the style row is already gone: its id
+ *                         may belong to another design by now
  * @return array  'parts', 'files' (how many were deleted)
  */
-function pg_lbs_trial_take_back($trial_id, $map, $file_ids)
+function pg_lbs_trial_take_back($trial_id, $map, $file_ids, $row = true)
 {
     $trial_id = (int)$trial_id;
     $out = array('parts' => 0, 'files' => 0);
-    if ($trial_id > 0) {
+    if ($trial_id > 0 && $row) {
         db("DELETE FROM style WHERE style_id = '$trial_id'");
         db("DELETE FROM system_style_cells WHERE style_id = '$trial_id'");
         db("DELETE FROM preview_styles WHERE style_id = '$trial_id'");
@@ -705,6 +726,17 @@ function _pg_lbs_trial_make($legacy_id, $user)
     if (!$style) {
         $out['error'] = lang('The design could not be found.');
         return $out;
+    }
+    // An earlier trial deleted outside the card left its parts' copies and
+    // its files; its record is about to be replaced, so they go now.
+    $earlier = pg_lbs_trials_read()[(string)$legacy_id] ?? null;
+    if (is_array($earlier) && (int)($earlier['trial'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_pages_styles.php');
+        $old = (int)$earlier['trial'];
+        $row_exists = (int)db_value("SELECT COUNT(*) FROM style WHERE style_id = '$old'") > 0;
+        if (pg_lbs_trial_is_leftover($earlier, $row_exists, pg_recycle_style_record($old) !== null)) {
+            pg_lbs_trial_take_back((int)$earlier['trial'], $earlier['map'] ?? array(), $earlier['files'] ?? array(), false);
+        }
     }
     $output_path = (string)OUTPUT_PATH;
     $made_files = array();
