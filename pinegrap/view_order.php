@@ -1223,8 +1223,9 @@ if (!$_POST) {
 
                 // "Mark as shipped" under the tracking numbers: what "Mark
                 // Shipped Selected" writes, for this address, with the numbers
-                // typed here. Drawn only where the bulk action would not skip
-                // it, with the line saying whether the customer is e-mailed.
+                // typed here. Drawn while the address has a line to ship and
+                // no number its customer was told of (pg_order_ship_mark_offered()),
+                // with the line saying whether the customer is e-mailed.
                 $ship_mark = pg_order_ship_mark_read($id, $ship_to_id);
 
                 if (is_array($ship_mark) && $ship_mark['offered']) {
@@ -3364,11 +3365,24 @@ if (!$_POST) {
             go($back);
         }
 
+        // The carrier chosen in the select of each number already on the
+        // card goes with it, as Save sends it.
+        $ship_mark_carriers = array();
+
+        foreach (pg_shipment_rows($ship_to_id) as $shipment_row) {
+
+            $select = 'ship_to_id_' . $ship_to_id . '_carrier_' . (int) $shipment_row['id'];
+
+            if (array_key_exists($select, $_POST)) {
+                $ship_mark_carriers[mb_strtolower(trim((string) $shipment_row['number']))] = (string) $liveform->get($select);
+            }
+        }
+
         $ship_mark_request = pg_order_ship_mark_request(
             $ship_mark['recipient'],
             $ship_mark['items'],
             date('Y-m-d'),
-            pg_order_ship_mark_numbers($liveform->get('ship_to_id_' . $ship_to_id . '_tracking_numbers')));
+            pg_order_ship_mark_entries(pg_order_ship_mark_numbers($liveform->get('ship_to_id_' . $ship_to_id . '_tracking_numbers')), $ship_mark_carriers));
 
         $response = update_order(array('order' => array('id' => $order_id, 'recipients' => array($ship_mark_request))));
 

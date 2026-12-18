@@ -162,14 +162,15 @@ function pg_order_ship_mark_mail_warning()
 }
 
 /**
- * Whether one address of an order is offered "Mark as shipped": only where
- * "Mark Shipped Selected" would not skip the order (not cancelled, not
- * incomplete, no tracking number on it yet) and this address still has a
- * line to ship. Pure.
+ * Whether one address of an order is offered "Mark as shipped": not on a
+ * cancelled or incomplete order, not on an address whose customer was told
+ * of a tracking number already (a second mark would mail again), and only
+ * while the address still has a line to ship. Another address marked or
+ * given a number first leaves this one offered. Pure.
  *
  * @param  string $status     orders.status
  * @param  int    $addresses  the order's ship_tos rows
- * @param  bool   $has_parcel _order_has_shipped()
+ * @param  bool   $has_parcel pg_order_ship_mark_has_told() of the address
  * @param  array  $items      the address's order_items rows: quantity,
  *                            shipped_quantity
  * @return bool
@@ -193,12 +194,82 @@ function pg_order_ship_mark_numbers($value)
     foreach (explode(',', (string) $value) as $number) {
         $number = trim($number);
 
-        if ($number !== '') {
-            $numbers[] = $number;
+        // Once each: the table's unique key reads case as the same parcel,
+        // and a number listed twice was named twice in the shipped event
+        // and the text message.
+        if (($number !== '') && !isset($numbers[mb_strtolower($number)])) {
+            $numbers[mb_strtolower($number)] = $number;
         }
     }
 
-    return $numbers;
+    return array_values($numbers);
+}
+
+/**
+ * The numbers as update_order() takes them: a number already on the card
+ * goes with the carrier chosen in its select (array number, carrier), as
+ * Save sends it; a new one alone, so it takes the automatic carrier. Pure.
+ *
+ * @param  string[] $numbers pg_order_ship_mark_numbers()
+ * @param  array    $chosen  lower-cased number => the select's value
+ * @return array
+ */
+function pg_order_ship_mark_entries($numbers, $chosen)
+{
+    $entries = array();
+
+    foreach ((array) $numbers as $number) {
+        $key = mb_strtolower((string) $number);
+
+        $entries[] = array_key_exists($key, (array) $chosen)
+            ? array('number' => (string) $number, 'carrier' => (string) $chosen[$key])
+            : (string) $number;
+    }
+
+    return $entries;
+}
+
+/**
+ * Whether any of the parcels told the customer: a number that a carrier
+ * label did not put there. A label is bought without a word to the
+ * customer, so its address is still marked (and mailed) when it leaves. A
+ * row with no source (before the column) counts as told. Pure.
+ *
+ * @param  array $rows shipping_tracking_numbers rows: number, source
+ * @return bool
+ */
+function pg_order_ship_mark_told($rows)
+{
+    foreach ((array) $rows as $row) {
+        if (trim((string) ($row['number'] ?? '')) === '') {
+            continue;
+        }
+
+        if ((string) ($row['source'] ?? '') !== 'carrier') {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * pg_order_ship_mark_told() over an order's parcels, or over one address's.
+ *
+ * @param  int $order_id
+ * @param  int $ship_to_id 0 for every address of the order
+ * @return bool
+ */
+function pg_order_ship_mark_has_told($order_id, $ship_to_id = 0)
+{
+    $source = pg_shipment_rows_ready() ? 'source' : "'' AS source";
+
+    $rows = db_items(
+        "SELECT number, " . $source . " FROM shipping_tracking_numbers
+        WHERE order_id = '" . (int) $order_id . "'"
+        . (((int) $ship_to_id > 0) ? " AND ship_to_id = '" . (int) $ship_to_id . "'" : ''));
+
+    return pg_order_ship_mark_told(is_array($rows) ? $rows : array());
 }
 
 /**
@@ -253,6 +324,6 @@ function pg_order_ship_mark_read($order_id, $ship_to_id)
     return array(
         'recipient' => $recipient,
         'items'     => $items,
-        'offered'   => pg_order_ship_mark_offered((string) $status, $addresses, _order_has_shipped($order_id), $items),
+        'offered'   => pg_order_ship_mark_offered((string) $status, $addresses, pg_order_ship_mark_has_told($order_id, $ship_to_id), $items),
     );
 }
