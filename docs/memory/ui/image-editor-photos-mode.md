@@ -11,8 +11,8 @@ module: image_editor
 - An emptied field (spaces alone are empty) presses again the topic pressed before the typing, Nature when there was none, and shows its tiles from the kept answer with no new call; no message line. Architect (2026-12-18, agent channel message 3748). The tiles' place is never empty: tiles or one of the states.
 - Answers are kept in `sessionStorage` by word and page (`M.openverseKeep()`, key `pgie-openverse:<word>:<page>`; `M.openverseKept()` reads them back through `openverseRecord()`), so opening the mode again, or in another canvas of the session, asks nothing. A blocked store keeps them for that editor only.
 - States in the tiles' place: "Searching…", "No photos found.", "Openverse is busy. Try again later." on a 429, "Openverse could not be reached."; no dialog. A phone's sheet shows the same parts.
-- A refused first page (busy or no answer) is asked again when the mode is shown again, e.g. from Frame back to Photos: the kept answer if there is one, else one call. Before #<pr> the stale busy line stayed and nothing was asked.
-- A refused next page keeps the photos shown, puts the state under them and keeps More photos, which asks that page again. Before #<pr> More photos was hidden and the page could not be retried.
+- A refused first page (busy or no answer) is asked again when the mode is shown again, e.g. from Frame back to Photos: the kept answer if there is one, else one call. Before #16527 the stale busy line stayed and nothing was asked.
+- A refused next page keeps the photos shown, puts the state under them and keeps More photos, which asks that page again. Before #16527 More photos was hidden and the page could not be retried.
 - A tile press places the photo (`placeOpenverse()`), selects the layer and stays in Photos; the tile is busy (`aria-busy`) while the full size loads.
 
 ## Where is the code and the test?
