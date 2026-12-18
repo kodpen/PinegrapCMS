@@ -142,6 +142,7 @@ function pg_image_editor_strings_core()
         'tool_area'      => lang('Select area'),
         'tool_artboard'  => lang('Canvas'),
         'tool_photo'     => lang('Photo'),
+        'tool_photos'    => lang('Photos'),
         'tool_vectors'   => lang('Vector'),
         'mode_vector'    => lang('Pen'),
         'railMode'       => lang('Mode'),
@@ -9122,9 +9123,10 @@ function pg_image_editor_unsplash_config($key)
 // -- Free photos from Openverse (pg_image_editor_openverse.js) --
 
 /**
- * Import's Free photos (Openverse): the item, the search box, the credit
- * and licence line of a picture layer's panel, and the refusals. Openverse
- * needs no key, so the item is offered wherever Import is.
+ * Free photos (Openverse): the Photos mode of the Photo rail item, Import's
+ * row that opens it, the credit and licence line of a picture layer's
+ * panel, and the refusals. Openverse needs no key, so the mode is on every
+ * canvas.
  *
  * @return array key => translated text
  */
@@ -9144,6 +9146,16 @@ function pg_image_editor_strings_openverse()
         'openversePage'       => lang('Original page'),
         'openverseUnknown'    => lang('an unknown author'),
         'openversePlaceError' => lang('The photo could not be placed.'),
+        // The Photos mode of the Photo rail item: its parts and topics
+        // (a topic is asked of Openverse in English).
+        'openversePart'       => lang('Free photos'),
+        'openverseYours'      => lang('Your pictures'),
+        'openverseTopics'     => lang('Topic'),
+        'openverseTopicNature' => lang('Nature'),
+        'openverseTopicOffice' => lang('Office'),
+        'openverseTopicFood'   => lang('Food'),
+        'openverseTopicCity'   => lang('City'),
+        'openverseSearching'   => lang('Searching…'),
     );
 }
 

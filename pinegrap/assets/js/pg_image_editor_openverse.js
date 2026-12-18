@@ -1,12 +1,16 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Image editor: Free photos (Openverse) in Import. Openverse needs no key,
- * so the item is offered wherever Import is, on a site without an Unsplash
- * key too. It opens a box over the editor (as From the site does without
- * the picker): a search field, the photos as tiles with their creator's
- * name under each, and More photos for the next page. Only CC0 and public
- * domain photos are asked for and kept (M.openverseList()).
+ * Image editor: the Photos mode of the Photo rail item, first on every
+ * canvas: free photos from Openverse, which needs no key, then the ways a
+ * picture of one's own comes in. The part Free photos holds a search
+ * field, four topics, the photos as tiles in two columns with their
+ * creator's name under each, and More photos. When the mode first opens
+ * with an empty field the first topic is pressed and its first eight
+ * photos show as examples. Answers are kept in sessionStorage by word and
+ * page (M.openverseKeep()), so opening the mode again asks nothing. Only
+ * CC0 and public domain photos are asked for and kept (M.openverseList()).
+ * Import's Free photos row opens this mode with the focus in its search.
  *
  * A picked photo's pixels are fetched from Openverse's own thumbnail proxy
  * at full size (it answers CORS; the plain thumbnail when the full size
@@ -29,7 +33,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, el = X.el, button = X.button;
+    var Editor = X.Editor, M = X.M, el = X.el, icon = X.icon;
     var t = function (key) { return X.t(key); };
 
     // A search's answer read through the model; a refusal names why (busy
@@ -66,97 +70,247 @@
         return get(info.full).catch(function () { return get(info.thumb); });
     }
 
-    Editor.prototype.openOpenverse = function () {
-        var self = this, st = this.openverse, timer = null;
-        var find = el('input', { type: 'search', class: 'pgie-input pgie-stkfind', value: st.search, placeholder: t('openverseFind'), 'aria-label': t('openverseFind') });
-        var close = button('pgie-ibtn', t('close'), 'close', function () { self.closeConfirm(); });
+    X.icons.photos = X.icons.photos || X.icons.image;
 
-        st.grid = el('div', { class: 'pgie-stkfiles pgie-importfiles pgie-ovtiles', 'aria-live': 'polite' });
-        st.moreBtn = el('button', { type: 'button', class: 'pgie-btn pgie-ovmore', text: t('openverseMore'), hidden: 'hidden', onclick: function () {
-            self.loadOpenverse(st.search, st.page + 1);
-        } });
-        find.addEventListener('input', function () {
-            clearTimeout(timer);
-            timer = setTimeout(function () { self.loadOpenverse(find.value, 1); }, 500);
-        });
-
-        this.confirmBox = el('div', { class: 'pgie-confirm', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pgie-ov-title' }, [
-            el('div', { class: 'pgie-confirm-box pgie-importbox' }, [
-                el('div', { class: 'pgie-importhead' }, [el('h2', { id: 'pgie-ov-title', text: t('openverseImport') }), close]),
-                find,
-                el('p', { class: 'pgie-note', text: t('openverseNote') }),
-                st.grid,
-                st.moreBtn
-            ])
-        ]);
-        this.confirmReturn = this.importBtn;
-        this.root.appendChild(this.confirmBox);
-        this.loadOpenverse(st.search, 1);
-        find.focus();
-    };
-
-    // Page `page` of the search; the first page replaces the tiles, a next
-    // one adds to them. An answer to an older search is dropped.
-    Editor.prototype.loadOpenverse = function (search, page) {
-        var self = this, st = this.openverse, url = M.openverseListUrl(search, page), serial = ++st.serial;
-
-        st.search = String(search || '');
-        st.page = page;
-
-        if (page === 1) {
-            st.grid.textContent = '';
+    // The session's store of answers; a blocked sessionStorage keeps them
+    // for this editor only.
+    function store(st) {
+        try {
+            if (window.sessionStorage) {
+                return window.sessionStorage;
+            }
+        } catch (e) {
+            // Blocked site data: the memory below.
         }
 
-        st.moreBtn.hidden = true;
+        return {
+            getItem: function (k) { return st.memory.hasOwnProperty(k) ? st.memory[k] : null; },
+            setItem: function (k, v) { st.memory[k] = String(v); }
+        };
+    }
+
+    // The word asked: the pressed topic, else the typed search.
+    function word(st) {
+        return st.topic || st.search.trim();
+    }
+
+    // Page `page` of the word asked; the first page replaces the tiles, a
+    // next one adds to them. A kept answer is used without asking; an answer
+    // to an older search is dropped.
+    Editor.prototype.loadOpenverse = function (page) {
+        var self = this, st = this.openverse, q = word(st), serial = ++st.serial, kept, url = M.openverseListUrl(q, page);
+
+        if (page === 1) {
+            st.photos = [];
+            st.limit = 0;
+            st.more = false;
+        }
+
+        st.status = url ? 'searching' : '';
 
         if (!url) {
+            this.drawOpenverse();
+
             return;
         }
 
-        st.moreBtn.disabled = true;
+        kept = M.openverseKept(store(st), q, page);
+
+        if (kept) {
+            this.showOpenverse(kept, page);
+
+            return;
+        }
+
+        this.drawOpenverse();
         ask(url).then(function (list) {
+            M.openverseKeep(store(st), q, page, list);
+
             if (serial === st.serial) {
                 self.showOpenverse(list, page);
             }
         }, function (e) {
             if (serial === st.serial) {
-                self.showOpenverse(null, page, (e && (e.message === 'busy')) ? 'openverseBusy' : 'openverseError');
+                st.status = (e && (e.message === 'busy')) ? 'openverseBusy' : 'openverseError';
+                self.drawOpenverse();
             }
         });
     };
 
-    Editor.prototype.showOpenverse = function (list, page, error) {
+    // An answer joins the tiles: a topic's first page shows its first
+    // examples, More photos the rest; a search shows its whole page.
+    Editor.prototype.showOpenverse = function (list, page) {
+        var st = this.openverse;
+
+        st.photos = st.photos.concat(list.photos);
+        st.more = list.more;
+        st.page = page;
+        st.status = st.photos.length ? '' : 'openverseNone';
+        st.limit = ((page === 1) && st.topic) ? Math.min(M.OPENVERSE_EXAMPLES, st.photos.length) : st.photos.length;
+        this.drawOpenverse();
+    };
+
+    // More photos: the rest of the answer shown, else its next page.
+    Editor.prototype.moreOpenverse = function () {
+        var st = this.openverse;
+
+        if (st.limit < st.photos.length) {
+            st.limit = st.photos.length;
+            this.drawOpenverse();
+        } else if (st.more && !st.status) {
+            this.loadOpenverse(st.page + 1);
+        }
+    };
+
+    // The tiles and More photos from the state, wherever the panel shows
+    // them: the state's words in the tiles' place while searching, with
+    // nothing found or no answer.
+    Editor.prototype.drawOpenverse = function () {
         var self = this, st = this.openverse, grid = st.grid;
 
-        if (!grid || !this.confirmBox || !this.confirmBox.contains(grid)) {
+        if (!grid) {
             return;
         }
 
-        st.moreBtn.disabled = false;
+        grid.textContent = '';
+        grid.setAttribute('aria-busy', (st.status === 'searching') ? 'true' : 'false');
 
-        if (!list || ((page === 1) && !list.photos.length)) {
-            grid.appendChild(el('p', { class: 'pgie-note', text: t(list ? 'openverseNone' : error) }));
+        st.photos.slice(0, st.limit).forEach(function (p) {
+            var name = p.creator || t('openverseUnknown'), busy = (st.busy === p.id);
 
-            return;
-        }
-
-        list.photos.forEach(function (p) {
-            var name = p.creator || t('openverseUnknown');
-
-            grid.appendChild(el('button', { type: 'button', class: 'pgie-stkfile pgie-ovtile', title: p.title || name, 'aria-label': (p.title ? p.title + ', ' : '') + name, onclick: function () {
-                self.closeConfirm();
-                self.placeOpenverse(p);
-            } }, [
+            grid.appendChild(el('button', { type: 'button', class: 'pgie-stkfile pgie-ovtile' + (busy ? ' pgie-busy' : ''), title: p.title || name,
+                'aria-label': (p.title ? p.title + ', ' : '') + name, 'aria-busy': busy ? 'true' : 'false', onclick: function () {
+                    self.pickOpenverse(p);
+                } }, [
                 el('img', { src: p.thumb, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }),
                 el('span', { class: 'pgie-ovname', text: name })
             ]));
         });
 
-        st.moreBtn.hidden = !list.more;
+        if (st.status) {
+            grid.appendChild(el('p', { class: 'pgie-note', text: t((st.status === 'searching') ? 'openverseSearching' : st.status) }));
+        }
+
+        st.moreBtn.hidden = !((st.limit < st.photos.length) || (st.more && !st.status));
+    };
+
+    // A tile pressed: the photo placed and selected, the mode kept; the
+    // tile is busy while its full size loads.
+    Editor.prototype.pickOpenverse = function (p) {
+        var self = this, st = this.openverse;
+
+        if (st.busy) {
+            return;
+        }
+
+        st.busy = p.id;
+        this.drawOpenverse();
+        this.placeOpenverse(p).then(function () {
+            st.busy = '';
+            self.drawOpenverse();
+        });
+    };
+
+    // The Photos mode: the part Free photos, then Your pictures.
+    Editor.panels.photos = function (body) {
+        var self = this, st = this.openverse, timer = null, topics;
+        var find = el('input', { type: 'search', class: 'pgie-input pgie-stkfind pgie-ovfind', value: st.search, placeholder: t('openverseFind'), 'aria-label': t('openverseFind') });
+        var rows = [];
+
+        // Pressing a topic again keeps it; a typed search lifts it.
+        var mark = function () {
+            Array.prototype.forEach.call(topics.children, function (b, i) {
+                var on = (M.OPENVERSE_TOPICS[i] === st.topic);
+
+                b.classList.toggle('on', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+        };
+
+        topics = this.wordRow(t('openverseTopics'), M.OPENVERSE_TOPICS.map(function (w) { return [w, t('openverseTopic' + w)]; }), st.topic, function (w) {
+            clearTimeout(timer);
+            st.topic = w;
+            st.search = '';
+            find.value = '';
+            mark();
+            self.loadOpenverse(1);
+        });
+        find.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+                st.search = find.value;
+                st.topic = '';
+                mark();
+                self.loadOpenverse(1);
+            }, 500);
+        });
+        // The editor's letters stay out of the field.
+        find.addEventListener('keydown', function (e) { e.stopPropagation(); });
+
+        st.grid = el('div', { class: 'pgie-stkfiles pgie-ovgrid', 'aria-live': 'polite' });
+        st.moreBtn = el('button', { type: 'button', class: 'pgie-rowbtn pgie-ovmore', hidden: 'hidden', onclick: function () { self.moreOpenverse(); } }, [
+            el('span', { text: t('openverseMore') }), icon('plus')
+        ]);
+        st.find = find;
+
+        body.classList.add('pgie-parts');
+        body.appendChild(X.part(t('openversePart'), [find, topics, st.grid, st.moreBtn, el('p', { class: 'pgie-note', text: t('openverseNote') })]));
+
+        rows.push(rowButton(t('importComputer'), 'image', function () { self.pickImports(); }));
+
+        if (this.importApi()) {
+            rows.push(rowButton(t('importSite'), 'photos', function () { self.openImportFiles(); }));
+        }
+
+        if (this.unsplashOffered && this.unsplashOffered()) {
+            rows.push(rowButton(t('unsplashImport'), 'photo', function () { self.openUnsplash(); }));
+        }
+
+        body.appendChild(X.part(t('openverseYours'), rows));
+
+        // The first opening with an empty field shows the first topic's
+        // examples; later ones draw what was found.
+        if (!st.started) {
+            st.started = true;
+
+            if (!st.search.trim()) {
+                st.topic = M.OPENVERSE_TOPICS[0];
+                mark();
+                this.loadOpenverse(1);
+
+                return;
+            }
+        }
+
+        this.drawOpenverse();
+    };
+
+    // A row button of the panel: its label, an icon at its end.
+    function rowButton(label, name, onClick) {
+        return el('button', { type: 'button', class: 'pgie-rowbtn', onclick: onClick }, [el('span', { text: label }), icon(name)]);
+    }
+
+    // Import's Free photos: the Photos mode, the focus in its search.
+    Editor.prototype.openOpenverse = function () {
+        var st = this.openverse;
+
+        if (this.tool !== 'photos') {
+            this.pickTool('photos');
+        } else if (!this.sheetOpen || this.layersOpen) {
+            // Photos shown already: its sheet opens, the layers list closes.
+            this.sheetOpen = true;
+            this.layersOpen = false;
+            this.render();
+        }
+
+        if (st.find && this.root.contains(st.find)) {
+            st.find.focus();
+        }
     };
 
     // The picked photo as a selected picture layer in the middle of the
-    // view, one undo step.
+    // view, one undo step; the tool stays. A promise settled once it is
+    // placed or refused.
     Editor.prototype.placeOpenverse = function (info) {
         var self = this;
         var fail = function () {
@@ -165,7 +319,7 @@
             }
         };
 
-        pixels(info).then(function (blob) {
+        return pixels(info).then(function (blob) {
             return self.readPicture(blob);
         }).then(function (pic) {
             return self.picture(pic.src).then(function () { return pic; });
@@ -178,19 +332,20 @@
                 return;
             }
 
-            self.toSelect();
             self.addLayers([l], 0);
         }).catch(fail);
     };
 
+    // Offered where the rail has the Photos mode.
     Editor.importItems.push(function () {
         var self = this;
 
-        return [t('openverseImport'), function () { self.openOpenverse(); }];
+        return (this.tools.list.indexOf('photos') >= 0) ? [t('openverseImport'), function () { self.openOpenverse(); }] : null;
     });
 
     Editor.inits.push(function () {
-        this.openverse = { search: '', page: 1, serial: 0, grid: null, moreBtn: null };
+        this.openverse = { search: '', topic: '', page: 1, serial: 0, photos: [], limit: 0, more: false, status: '', busy: '', started: false, memory: {},
+            grid: null, moreBtn: null, find: null };
     });
 
     // A link of the credit, opened beside the editor; plain text without

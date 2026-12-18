@@ -150,15 +150,15 @@
     // ---- tools ----
 
     var PROFILES = {
-        photo: ['select', 'crop', 'artboard', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'motion'],
-        canvas: ['select', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
+        photo: ['select', 'photos', 'crop', 'artboard', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'motion'],
+        canvas: ['select', 'photos', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
         annotate: ['arrow', 'rect', 'text', 'pen', 'redact'],
         optimise: ['export']
     };
 
     // Tools a caller may name: the rail's and the marking tools of the mini
     // bar (one draw kind each).
-    var TOOLS = ['select', 'crop', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'artboard', 'image', 'export', 'motion',
+    var TOOLS = ['select', 'photos', 'crop', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'artboard', 'image', 'export', 'motion',
         'arrow', 'line', 'rect', 'ellipse', 'pen'];
 
     // The tools of one call: the caller's list (known names, first mention
@@ -195,9 +195,11 @@
     }
 
     // Rail items that hold several tools, each a mode of the item's switch
-    // at the top of its panel, in the switch's order.
+    // at the top of its panel, in the switch's order. Photos (free photos
+    // and the ways a picture comes in) is the Photo item's first mode on
+    // every canvas.
     var RAIL_GROUPS = {
-        photo: ['crop', 'adjust', 'redact', 'area', 'frame'],
+        photo: ['photos', 'crop', 'adjust', 'redact', 'area', 'frame'],
         vectors: ['vector', 'scissors', 'builder', 'warp', 'puppet']
     };
 
@@ -251,12 +253,20 @@
         return null;
     }
 
-    // The tool a press on item opens: its mode used last (last: item id to
-    // tool), else its first.
-    function railOpen(item, last) {
-        var m = last && last[item.id];
+    // The mode a group opens the first time where it holds it: an opened
+    // photo (whose Photo item has Crop) opens Crop, a canvas Photos.
+    var RAIL_FIRST = { photo: 'crop' };
 
-        return (m && (item.modes.indexOf(m) >= 0)) ? m : item.modes[0];
+    // The tool a press on item opens: its mode used last (last: item id to
+    // tool), else its first (RAIL_FIRST where the item has that mode).
+    function railOpen(item, last) {
+        var m = last && last[item.id], first = RAIL_FIRST[item.id];
+
+        if (m && (item.modes.indexOf(m) >= 0)) {
+            return m;
+        }
+
+        return (first && (item.modes.indexOf(first) >= 0)) ? first : item.modes[0];
     }
 
     // ---- document ----
@@ -15813,7 +15823,61 @@
         return (l && l.credit && (l.credit.source === 'openverse')) ? openverseCreditOf(l.credit) : null;
     }
 
-    var OPENVERSE = { openverseListUrl: openverseListUrl, openverseRecord: openverseRecord, openverseList: openverseList, openverseLayer: openverseLayer, openverseCredit: openverseCredit };
+    // The Photos mode's topics, asked in English whatever the panel's
+    // language; the first is pressed when the mode first opens empty and
+    // shows the first OPENVERSE_EXAMPLES photos of its answer.
+    var OPENVERSE_TOPICS = ['Nature', 'Office', 'Food', 'City'];
+    var OPENVERSE_EXAMPLES = 8;
+
+    // The examples' address: the first topic's first page, built as a
+    // search's.
+    function openverseExamplesUrl() {
+        return openverseListUrl(OPENVERSE_TOPICS[0], 1);
+    }
+
+    // The session store's key of an answer, by word and page.
+    function openverseKeepKey(q, page) {
+        return 'pgie-openverse:' + String(q || '').trim().toLowerCase() + ':' + Math.max(1, parseInt(page, 10) || 1);
+    }
+
+    // An answer (openverseList()) as the session keeps it: its records and
+    // whether a next page is there.
+    function openverseKeep(store, q, page, list) {
+        try {
+            store.setItem(openverseKeepKey(q, page), JSON.stringify({ photos: list.photos, more: !!list.more }));
+        } catch (e) {
+            // A full or blocked store keeps nothing; the next opening asks again.
+        }
+    }
+
+    // The answer kept for word and page, or null: read back through
+    // openverseRecord(), so a record changed in the store is rebuilt from
+    // its id or dropped like one from Openverse.
+    function openverseKept(store, q, page) {
+        var kept = null;
+
+        try {
+            kept = JSON.parse(store.getItem(openverseKeepKey(q, page)) || 'null');
+        } catch (e) {
+            return null;
+        }
+
+        if (!kept || !Array.isArray(kept.photos)) {
+            return null;
+        }
+
+        return {
+            photos: kept.photos.map(function (p) {
+                return p ? openverseRecord({ id: p.id, title: p.title, creator: p.creator, creator_url: p.creatorUrl, license: p.license,
+                    license_url: p.licenseUrl, foreign_landing_url: p.page, width: p.width, height: p.height }) : null;
+            }).filter(function (p) { return p !== null; }),
+            more: kept.more === true
+        };
+    }
+
+    var OPENVERSE = { openverseListUrl: openverseListUrl, openverseRecord: openverseRecord, openverseList: openverseList, openverseLayer: openverseLayer, openverseCredit: openverseCredit,
+        OPENVERSE_TOPICS: OPENVERSE_TOPICS, OPENVERSE_EXAMPLES: OPENVERSE_EXAMPLES, openverseExamplesUrl: openverseExamplesUrl, openverseKeepKey: openverseKeepKey,
+        openverseKeep: openverseKeep, openverseKept: openverseKept };
 
     // ---- the Assistant tab (pg_image_editor_assistant.js) ----
 
