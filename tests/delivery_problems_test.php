@@ -244,3 +244,13 @@ function test_delivery_problems_drawers_fit_a_phone()
 	$module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php');
 	pg_assert_same(2, substr_count($module, 'array(\'form\' => $form, \'fit\' => true)'), 'so do Assign to… and Close…');
 }
+
+function test_delivery_problems_assignees_skip_disabled_accounts()
+{
+	// A disabled account cannot sign in, yet it was offered in Assignee and
+	// Assign to…: a problem given to it was worked by nobody.
+	$module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php');
+	$start = strpos($module, 'function pg_delivery_problem_assignees()');
+	$body = substr($module, $start, strpos($module, "\n}\n", $start) - $start);
+	pg_assert_contains("(user_manage_ecommerce = 'yes'))\" . pg_user_enabled_sql() . \"", $body, 'only enabled accounts with the orders right are offered');
+}

@@ -597,7 +597,8 @@ function pg_delivery_problem_carrier_name($carrier)
 
 /**
  * The people a problem can be given to: those with the orders right
- * (Manager and up, or a user who manages the store).
+ * (Manager and up, or a user who manages the store) whose account is
+ * enabled; a disabled account cannot sign in to work a problem.
  *
  * @return array user id => user name
  */
@@ -605,7 +606,7 @@ function pg_delivery_problem_assignees()
 {
     $people = array();
 
-    foreach (db_items("SELECT user_id, user_username FROM user WHERE (user_role < 3) OR (user_manage_ecommerce = 'yes') ORDER BY user_username") as $row) {
+    foreach (db_items("SELECT user_id, user_username FROM user WHERE ((user_role < 3) OR (user_manage_ecommerce = 'yes'))" . pg_user_enabled_sql() . " ORDER BY user_username") as $row) {
         $people[(int) $row['user_id']] = (string) $row['user_username'];
     }
 
