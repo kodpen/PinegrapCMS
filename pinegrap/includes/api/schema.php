@@ -411,7 +411,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'StockTransfer',
 			'summary' => 'Move stock between locations',
-			'description' => 'Moves units of one product from one location to another: both locations change or neither does, and the product\'s quantity stays the same. Refusals: 422 location (from or to not a location), 422 validation_failed (the same one), 409 location_disabled (to is off), 409 not_enough (from holds fewer than quantity), 409 not_tracked, 409 bundle, 409 no_locations, 409 refused (to cannot hold that many). Send an Idempotency-Key so a retried transfer is not made twice.',
+			'description' => 'Moves units of one product from one location to another: both locations change or neither does, and the product\'s quantity stays the same. Refusals: 422 location (from or to not a location), 422 validation_failed (the same one), 409 location_disabled (to is off), 409 not_enough (from holds fewer than quantity), 409 not_tracked, 409 bundle, 409 already_recycled (the product is in the Recycle Bin), 409 no_locations, 409 refused (to cannot hold that many). Send an Idempotency-Key so a retried transfer is not made twice.',
 			'details' => 'Works as the Transfer dialog of the stock history does. Since the product\'s quantity stays the same, no inventory.changed is announced and no marketplace is told. Both moves carry the same ref in the stock history. not_enough takes nothing from another location. not_tracked is a product that does not track stock, bundle a bundle, no_locations a site without locations.',
 			'params'  => array(
 				array('name' => 'product_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),

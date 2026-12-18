@@ -281,7 +281,8 @@ function pg_stock_transfer_ref($product_id, $from_id, $to_id, $now)
  * @param array  $options user_id for both moves (the API's application
  *                        owner; default USER_ID)
  * @return array ok, error (pg_stock_transfer_check()'s, pg_stock_change()'s,
- *               'no_locations', 'bundle'), ref, from (the writer's answer), to
+ *               'no_locations', 'bundle', 'recycled'), ref, from (the
+ *               writer's answer), to
  */
 function pg_stock_transfer($product_id, $from_id, $to_id, $quantity, $note = '', array $options = array())
 {
@@ -304,6 +305,12 @@ function pg_stock_transfer($product_id, $from_id, $to_id, $quantity, $note = '',
     // of the cached figure the shop sells from.
     if (function_exists('pg_bundle_ids_among') && pg_bundle_ids_among(array((int) $product_id))) {
         return $refuse('bundle');
+    }
+
+    // A product in the Recycle Bin keeps its stock as it was binned, as Edit
+    // Product, the barcode screens and the Workspace leave it.
+    if (function_exists('pg_catalog_product_binned') && pg_catalog_product_binned((int) $product_id)) {
+        return $refuse('recycled');
     }
 
     $ref = pg_stock_transfer_ref($product_id, $check['from'], $check['to'], time());
@@ -357,17 +364,38 @@ function pg_stock_transfer_error_text($error)
             return lang('The location the units go to is turned off.');
         case 'not_enough':
             return lang('The location the units come from does not hold that many.');
+        case 'too_many':
+            return lang('The location the units go to cannot hold that many.');
         case 'untracked':
             return lang('This product does not track its inventory.');
         case 'bundle':
             return lang('This product is a bundle: its stock follows the products in it. Change their stock instead.');
         case 'product':
             return lang('No product has this SKU.');
+        case 'recycled':
+            return lang('The product is in the Recycle Bin. Restore it in the Catalog Manager or choose another product.');
         case 'no_locations':
             return lang('Add a stock location first.');
     }
 
     return lang('The transfer could not be saved.');
+}
+
+/**
+ * The Transfer dialog's field a refusal is about.
+ *
+ * @param string $error pg_stock_transfer()'s error, or 'product'
+ * @return string the field's name; the quantity for anything else
+ */
+function pg_stock_transfer_error_field($error)
+{
+    $fields = array(
+        'same' => 'transfer_to', 'to' => 'transfer_to', 'to_disabled' => 'transfer_to', 'location' => 'transfer_to', 'too_many' => 'transfer_to',
+        'from' => 'transfer_from', 'not_enough' => 'transfer_from',
+        'untracked' => 'transfer_product', 'bundle' => 'transfer_product', 'product' => 'transfer_product', 'recycled' => 'transfer_product',
+    );
+
+    return isset($fields[$error]) ? $fields[$error] : 'transfer_quantity';
 }
 
 /**
@@ -639,9 +667,15 @@ function pg_stock_product_moves_card($product_id)
         return '';
     }
 
-    $product = db_item("SELECT name, inventory FROM products WHERE id = '" . $product_id . "'");
+    $product = db_item("SELECT inventory FROM products WHERE id = '" . $product_id . "'");
 
     if (!$product || ((int) $product['inventory'] !== 1)) {
+        return '';
+    }
+
+    // A bundle's stock follows its components: its rows were seeded with the
+    // first location and are never kept up, so they would show stale figures.
+    if (function_exists('pg_bundle_ids_among') && pg_bundle_ids_among(array($product_id))) {
         return '';
     }
 
@@ -682,7 +716,7 @@ function pg_stock_product_moves_card($product_id)
                             ' . (($rows !== '')
                                 ? '<table class="table table-sm mb-3"><caption class="visually-hidden">' . lang('Last stock moves') . '</caption><thead><tr><th scope="col">' . lang('Date') . '</th><th scope="col">' . lang('Location') . '</th><th scope="col" class="text-end">' . lang('Change') . '</th></tr></thead><tbody>' . $rows . '</tbody></table>'
                                 : '<p class="form-text">' . lang('No stock moves yet.') . '</p>') . '
-                            <a class="btn btn-sm btn-text theme-secondary" href="view_stock_moves.php?product=' . h(urlencode((string) $product['name'])) . '"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>' . lang('Stock history') . '</a>
+                            <a class="btn btn-sm btn-text theme-secondary" href="view_stock_moves.php?product=' . h(urlencode('#' . $product_id)) . '"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>' . lang('Stock history') . '</a>
                         </div>
                     </div>';
 }

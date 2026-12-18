@@ -15,7 +15,8 @@ description: Stock per location in the external API and MCP: GET /inventory/loca
 - Reads are under `products:read` (stock was always read through products, so no `inventory:read` was added and no owner ceiling changed); the transfer under `inventory:write`.
 
 ## What does a transfer refuse, and what does a rehearsal check?
-- `api_inventory_transfer_refusal()` (pure) maps the writer's error words: `quantity` 422 `validation_failed`; `from`/`to` 422 `location`; `same` 422 `validation_failed` on `to`; `to_disabled` 409 `location_disabled`; `not_enough` 409; `untracked` 409 `not_tracked`; `no_locations` 409; anything else 409 `refused`. A bundle is 409 `bundle`; an unknown product 404. Messages are `pg_stock_transfer_error_text()`'s, so panel and API say the same.
+- `api_inventory_transfer_refusal()` (pure) maps the writer's error words: `quantity` 422 `validation_failed`; `from`/`to` 422 `location`; `same` 422 `validation_failed` on `to`; `to_disabled` 409 `location_disabled`; `not_enough` 409; `untracked` 409 `not_tracked`; `no_locations` 409; anything else 409 `refused`. A bundle is 409 `bundle`; an unknown product 404.
+- A product in the Recycle Bin is 409 `already_recycled` (`recycled`), checked before the dry run stop (stock moves hunt, 2026-12-18). Messages are `pg_stock_transfer_error_text()`'s, so panel and API say the same.
 - The dry-run stop comes after the product, the location check and the units at `from` (read without a lock; the writer checks again under `FOR UPDATE`).
 
 ## What do the events carry?

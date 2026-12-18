@@ -5952,6 +5952,7 @@
     "The location of this request is not known.": "Bu isteğin konumu bilinmiyor.",
     "The location page has the way from the airport and the station, the road for those who drive and where to park. We can arrange a transfer: ask on your booking request.": "Konum sayfasında havalimanından ve istasyondan yol tarifi, araçla gelenler için güzergâh ve park yeri bulunur. Transfer ayarlayabiliriz: rezervasyon talebinizde sorun.",
     "The location the units come from does not hold that many.": "Adetlerin çıkacağı konumda bu kadar adet yok.",
+    "The location the units go to cannot hold that many.": "Adetlerin gideceği konum bu kadar adet alamaz.",
     "The location the units go to is turned off.": "Adetlerin gideceği konum kapalı.",
     "The location, {var:1}, is already in use during this time{var:2}. Please choose a different time or location.": "{var:1} konumu bu süre içinde{var:2} zaten kullanılıyor. Lütfen farklı bir zaman veya yer seçin.",
     "The lock closes a period that is over; choose a date before today.": "Kilit, bitmiş bir dönemi kapatır; bugünden önceki bir tarih seçin.",
