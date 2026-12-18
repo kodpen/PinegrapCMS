@@ -375,3 +375,27 @@ function ws_flow_loops_values_test_source($name)
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
+
+// A number past what a float holds is no number: the rules give an empty
+// value, never INF, and a constant typed so is refused.
+function test_workspace_flow_values_numbers_past_a_float()
+{
+	pg_assert_same(null, ws_flow_typed_number('1e309'));
+	pg_assert_same(null, ws_flow_typed_number('-1e400'));
+	pg_assert_same(1e300, ws_flow_typed_number('1e300'));
+
+	$config = function ($rule, $a, $b = '') {
+		return ws_flow_derived_normalize(array('rule' => $rule, 'a' => $a, 'b' => $b));
+	};
+
+	pg_assert_same('', ws_flow_derived_value($config('add', '1e309', '1'), '1e309', '1'));
+	pg_assert_same('', ws_flow_derived_value($config('add', '1e308', '1e308'), '1e308', '1e308'), 'a sum past a float');
+	pg_assert_same('', ws_flow_derived_value($config('subtract', '-1e308', '1e308'), '-1e308', '1e308'));
+	pg_assert_same('', ws_flow_derived_value($config('round', '1e309'), '1e309', ''));
+	pg_assert_same('', ws_flow_derived_number(INF));
+	pg_assert_same('', ws_flow_derived_number(NAN));
+	pg_assert_same('3', ws_flow_derived_value($config('add', '1', '2'), '1', '2'));
+
+	$problems = ws_flow_constants_problems(ws_flow_constants_normalize(array('rows' => array(array('key' => 'big', 'type' => 'number', 'value' => '1e309')))), 'Values');
+	pg_assert_same(array('The value big of the box Values is not a number.'), $problems);
+}
