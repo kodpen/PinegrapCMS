@@ -39,7 +39,8 @@ function pg_notify_channel_kinds()
  * Slack: https://hooks.slack.com/services/…; Teams: an incoming webhook or a
  * Workflows address (webhook.office.com, logic.azure.com,
  * api.powerplatform.com); Telegram: a bot token "<digits>:<key>" and a chat
- * id (a number, negative for a group, or an @channel name).
+ * id (a number, negative for a group, or an @channel name). No port but
+ * 443, no user part.
  *
  * @param string $kind
  * @param array  $target url, or token and chat_id
@@ -64,8 +65,10 @@ function pg_notify_target_valid($kind, $target)
 
     $parts = parse_url($url);
 
+    // Port 443 may be written out: Teams' Workflows and Logic Apps hand out
+    // their trigger address as "https://…logic.azure.com:443/workflows/…".
     if (!is_array($parts) || !isset($parts['scheme'], $parts['host']) || (strtolower($parts['scheme']) !== 'https')
-        || isset($parts['user']) || isset($parts['port'])) {
+        || isset($parts['user']) || (isset($parts['port']) && ((int) $parts['port'] !== 443))) {
         return false;
     }
 
@@ -422,7 +425,7 @@ function pg_notify_mask($text, $target)
     // A URL the target no longer holds (changed since the row was queued),
     // or a token in an address the provider echoed.
     $text = preg_replace('#https://hooks\.slack\.com/services/\S+#i', 'https://hooks.slack.com', $text);
-    $text = preg_replace('#(https://[a-z0-9.-]+\.(?:webhook\.office\.com|logic\.azure\.com|api\.powerplatform\.com))/\S*#i', '$1', $text);
+    $text = preg_replace('#(https://[a-z0-9.-]+\.(?:webhook\.office\.com|logic\.azure\.com|api\.powerplatform\.com))(?::\d+)?/\S*#i', '$1', $text);
     $text = preg_replace('#bot\d{3,20}:[A-Za-z0-9_-]{30,64}#', 'bot***', $text);
 
     return $text;
