@@ -1,6 +1,6 @@
 ---
 name: custom-form-page-copy
-description: What Duplicate Page copies of a form: every column of the fields, choices and pick list targets, a field once, a designed form's settings and its field-id settings moved to the copy (#11453)
+description: What Duplicate Page copies of a form: every column of the fields, choices and pick list targets, a field once, a designed form's settings and its field-id settings moved to the copy (#11453, #16276)
 module: custom_form
 ---
 
@@ -9,6 +9,7 @@ module: custom_form
 - Choices and triggers go through `pg_cf_copy_field_choices()`, shared with the product copies and the variant set template (#13392).
 - Before #11453 a column list of its own dropped the quiz answers, RSS roles, patterns, option addresses and targets.
 - A field whose name the copy already has is not copied again: a designed widget on the page wrote it in the first sync. A W22b page (custom form type, widget beside the classic layout) got every field twice.
+- Fields pair by form type + lower-cased name (`pg_cf_copy_field_key()`), not by name alone: an Express Order page's shipping and billing forms may each hold a field of the same name. Keyed by name alone, the copy dropped the billing field and its pick list targets pointed at the shipping one (#16276). Widget rows are form type `custom`, like a classic custom form's, so they still pair by name.
 
 ## What does a designed form keep?
 - A page of another type whose copied tree has an owning form widget gets the original's `custom_form_pages` row first (`pg_cf_copy_form_settings()`), named `<name>[n]` like a classic copy, so the first sync keeps it. It used to start with the defaults: no notification e-mail, the default confirmation, no fee.

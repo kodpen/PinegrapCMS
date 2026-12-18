@@ -52,6 +52,19 @@ function test_cf_copied_field_settings_move_by_name()
 		pg_cf_copied_field_settings(array('share_image_field_id' => '0'), $old_names, $new_ids), 'no share image field stays none');
 }
 
+// A field is the same field only within one form: an Express Order page's
+// shipping and billing forms may each hold a field of the same name.
+function test_cf_copy_field_key_pairs_by_form_and_name()
+{
+	$shipping = pg_cf_copy_field_key(array('form_type' => 'shipping', 'name' => 'Notes'));
+	$billing = pg_cf_copy_field_key(array('form_type' => 'billing', 'name' => 'Notes'));
+	pg_assert_true($shipping !== $billing, 'a billing field named like a shipping field is its own field');
+	pg_assert_same($shipping, pg_cf_copy_field_key(array('form_type' => 'shipping', 'name' => 'NOTES')), 'the name is compared without case');
+	pg_assert_same(pg_cf_copy_field_key(array('form_type' => 'custom', 'name' => 'City')),
+		pg_cf_copy_field_key(array('form_type' => 'custom', 'name' => 'cITY')), 'a designed form widget row pairs with the classic row of its name');
+	pg_assert_true(pg_cf_copy_field_key(array('form_type' => 'custom', 'name' => 'Notes')) !== $shipping, 'a custom form field is not a shipping field');
+}
+
 // The duplicate copies the fields through the one copier, which skips a
 // name the copy already has, and gives a designed form its settings before
 // the first sync.
@@ -70,5 +83,6 @@ function test_cf_duplicate_page_uses_the_copier()
 	$start = strpos($cf, 'function pg_cf_copy_page_fields(');
 	$body = substr($cf, $start, strpos($cf, "\n}\n", $start) - $start);
 	pg_assert_true(strpos($body, 'if (isset($have[$key]))') !== false, 'a name the copy already has is not copied again');
+	pg_assert_true(substr_count($body, 'pg_cf_copy_field_key($row)') === 2, 'the copy\'s and the original\'s rows are keyed by form and name');
 	pg_assert_true(strpos($body, 'pg_cf_copy_field_choices(') !== false, 'choices, pick list targets and triggers are copied');
 }
