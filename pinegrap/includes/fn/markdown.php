@@ -293,6 +293,61 @@ function pg_markdown_block_start($lines, $i)
 }
 
 /**
+ * The marks' tags nested: where two marks cross ("~~a *b~~ c*"), the inner
+ * ones are closed before the outer one and opened again after it, as a
+ * browser reads them; an element left empty goes. Only the marks' own
+ * tags are in the text at this point: the author's are escaped and the
+ * pieces put aside are not back yet.
+ *
+ * @param string $s
+ * @return string
+ */
+function pg_markdown_nest($s)
+{
+    if (strpos($s, '</') === false) {
+        return $s;
+    }
+
+    $open = array();
+    $s = preg_replace_callback('~<(/?)(strong|em|del)>~', function ($m) use (&$open) {
+        if ($m[1] === '') {
+            $open[] = $m[2];
+
+            return $m[0];
+        }
+
+        $found = array_keys($open, $m[2], true);
+
+        if (!$found) {
+            return $m[0];
+        }
+
+        $at = end($found);
+        $above = array_slice($open, $at + 1);
+        $open = array_merge(array_slice($open, 0, $at), $above);
+        $out = '';
+
+        foreach (array_reverse($above) as $tag) {
+            $out .= '</' . $tag . '>';
+        }
+
+        $out .= $m[0];
+
+        foreach ($above as $tag) {
+            $out .= '<' . $tag . '>';
+        }
+
+        return $out;
+    }, $s);
+
+    do {
+        $s = preg_replace('~<(strong|em|del)></\1>~', '', $s, -1, $count);
+    } while ($count > 0);
+
+    return $s;
+}
+
+/**
  * Inline Markdown to HTML: the pieces that must not be read again (code,
  * escapes, pictures, links, addresses) are put aside as \x01n\x02, the rest
  * is escaped and marked up, then the pieces come back. \x03 is a hard
@@ -321,15 +376,18 @@ function pg_markdown_inline($text)
             return $html[(int) $m[1]];
         }, $s);
     };
-    // A mark may span the lines of its paragraph.
+    // A mark may span the lines of its paragraph; it ends at its first
+    // closing mark, so "**a** and **b**" is two marks (the lazy "??").
     $marks = function ($s) {
-        $s = preg_replace('/\*\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])?)\*\*/u', '<strong>$1</strong>', $s);
+        $s = preg_replace('/\*\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])??)\*\*/u', '<strong>$1</strong>', $s);
         // An underscore between letters or digits of any language stays.
-        $s = preg_replace('/(^|[^\p{L}\p{N}_])__([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)__(?![\p{L}\p{N}_])/u', '$1<strong>$2</strong>', $s);
-        $s = preg_replace('/~~([^ \t\n~](?:[\s\S]*?[^ \t\n~])?)~~/u', '<del>$1</del>', $s);
-        $s = preg_replace('/\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])?)\*/u', '<em>$1</em>', $s);
+        $s = preg_replace('/(^|[^\p{L}\p{N}_])__([^ \t\n_](?:[\s\S]*?[^ \t\n_])??)__(?![\p{L}\p{N}_])/u', '$1<strong>$2</strong>', $s);
+        $s = preg_replace('/~~([^ \t\n~](?:[\s\S]*?[^ \t\n~])??)~~/u', '<del>$1</del>', $s);
+        $s = preg_replace('/\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])??)\*/u', '<em>$1</em>', $s);
 
-        return preg_replace('/(^|[^\p{L}\p{N}_])_([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)_(?![\p{L}\p{N}_])/u', '$1<em>$2</em>', $s);
+        $s = preg_replace('/(^|[^\p{L}\p{N}_])_([^ \t\n_](?:[\s\S]*?[^ \t\n_])??)_(?![\p{L}\p{N}_])/u', '$1<em>$2</em>', $s);
+
+        return pg_markdown_nest($s);
     };
     // \x01 and \x02 are allowed in an address: an escape put aside there
     // ("foo\_bar", "\(") is part of it.

@@ -108,7 +108,9 @@ function test_tree_search_list_of_nodes()
 function test_tree_search_like_safe()
 {
 	pg_assert_true(pg_tree_search_like_safe('Kodpen news', false), 'a plain term pre-selects with LIKE');
-	pg_assert_true(pg_tree_search_like_safe('çay & ğ/ı', false), 'letters, slashes and entities are stored as typed');
+	pg_assert_true(pg_tree_search_like_safe('çay ğ/ı', false), 'letters and slashes are stored as typed');
+	pg_assert_true(!pg_tree_search_like_safe('R&D', false), 'an ampersand is an entity in an inline text');
+	pg_assert_true(!pg_tree_search_like_safe('a < b', false), 'an angle bracket is an entity in an inline text');
 	pg_assert_true(!pg_tree_search_like_safe('say "hi"', false), 'a double quote is escaped in JSON');
 	pg_assert_true(!pg_tree_search_like_safe('a\\b', false), 'a backslash is escaped in JSON');
 	pg_assert_true(!pg_tree_search_like_safe("two\nlines", false), 'a line break is escaped in JSON');
@@ -176,4 +178,106 @@ function test_tree_search_widget_reads_trees_and_components()
 	pg_assert_true(strpos($body, 'pg_page_tree_sql_expr()') !== false, 'the Search Results widget reads the tree a page is drawn from');
 	pg_assert_true(strpos($body, 'pg_tree_search_matching_components(') !== false, 'pages whose words sit in a placed component are candidates');
 	pg_assert_true(strpos($body, 'pg_tree_search_plain_text($tree, $components)') !== false, 'the widget counts in the page tree and its components');
+}
+
+// A text written as inline HTML is replaced in its words and in its worded
+// attributes, never in its tags, classes or addresses.
+function tree_search_test_inline_tree()
+{
+	return array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'content', 'props' => array('contentType' => 'paragraph',
+			'text' => 'Strong <strong class="strong-x" title="Strong words">deals</strong> at <a href="/strong">Strong</a>'), 'children' => array()),
+	));
+}
+
+function test_tree_search_inline_markup_is_not_replaced()
+{
+	$tree = tree_search_test_inline_tree();
+	list($new, $count) = pg_tree_search_replace($tree, function ($text) {
+		$n = 0;
+		$out = str_ireplace('strong', 'Bold', $text, $n);
+		return array($out, $n);
+	});
+
+	pg_assert_same('Bold <strong class="strong-x" title="Bold words">deals</strong> at <a href="/strong">Bold</a>',
+		$new['children'][0]['props']['text'], 'words and the title replaced; tag names, the class and the address kept');
+	pg_assert_same(3, $count, 'the replacements counted are those of the words');
+
+	$texts = pg_tree_search_texts($tree);
+	pg_assert_same(array('Strong ', 'deals', ' at ', 'Strong', 'Strong words'), $texts[0]['runs'],
+		'Find reads the words between the tags and the worded attributes');
+
+	$plain = array('type' => 'component', 'props' => array('componentType' => 'markdown', 'markdown' => 'Use <strong> **here**'), 'children' => array());
+	pg_assert_same(array('Use <strong> **here**'), pg_tree_search_texts($plain)[0]['runs'], 'a plain text is read whole');
+
+	$far = file_get_contents(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
+	pg_assert_true(strpos($far, "foreach (\$text['runs'] as \$run)") !== false, 'Find & Replace lists and counts the pieces a replace changes');
+}
+
+// The words of an inline text are read as the page shows them: an entity
+// is its character, and a replaced piece is written back escaped.
+function test_tree_search_inline_entities_are_read_as_shown()
+{
+	$tree = array('type' => 'content', 'props' => array('contentType' => 'paragraph',
+		'text' => 'R&amp;D&nbsp;team <b>R&amp;D</b> &lt;b&gt; and Tom'), 'children' => array());
+
+	pg_assert_same(array("R&D\u{00A0}team ", 'R&D', ' <b> and Tom'), pg_tree_search_texts($tree)[0]['runs'],
+		'entities are read as the characters the page shows');
+
+	list($new, $count) = pg_tree_search_replace($tree, function ($text) {
+		$n = 0;
+		$out = str_replace(array('R&D', 'Tom'), array('Research & <i>Development</i>', 'Tom & Jerry'), $text, $n);
+		return array($out, $n);
+	});
+
+	pg_assert_same(3, $count, 'the words with an entity are replaced');
+	pg_assert_same('Research &amp; &lt;i&gt;Development&lt;/i&gt;&nbsp;team <b>Research &amp; &lt;i&gt;Development&lt;/i&gt;</b> &lt;b&gt; and Tom &amp; Jerry',
+		$new['props']['text'], 'a replaced piece is escaped again, a no-break space kept as &nbsp;');
+}
+
+// The widget's LIKE pre-selection also looks for the term as an inline text
+// stores it: "R&D" as "R&amp;D".
+function test_tree_search_like_terms()
+{
+	pg_assert_same(array('Kodpen news'), pg_tree_search_like_terms('Kodpen news'), 'a plain term once');
+	pg_assert_same(array('R&D', 'R&amp;D'), pg_tree_search_like_terms('R&D'), 'with & as an entity');
+	pg_assert_same(array('a < b', 'a &lt; b'), pg_tree_search_like_terms('a < b'), 'with < as an entity');
+
+	$widgets = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
+	pg_assert_true(strpos($widgets, 'pg_tree_search_like_terms($query)') !== false, 'the Search Results widget pre-selects with both forms');
+}
+
+// A plain text is shown as typed (escaped): site search reads it as typed,
+// without taking out what looks like a tag or an entity.
+function test_tree_search_plain_text_keeps_plain_words()
+{
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'p', 'text' => 'Use <table> for AT&amp;T data'), 'children' => array()),
+		array('type' => 'component', 'props' => array('componentType' => 'markdown', 'markdown' => "Write <b>  here"), 'children' => array()),
+		array('type' => 'content', 'props' => array('contentType' => 'paragraph', 'text' => 'Inline <b>bold</b> &amp; more'), 'children' => array()),
+	));
+
+	pg_assert_same("Use <table> for AT&amp;T data\nWrite <b> here\nInline bold & more", pg_tree_search_plain_text($tree),
+		'plain texts as typed, inline markup removed and its entities decoded');
+}
+
+// A sentence with values marks where each child is drawn with {var:N}: a
+// place, never words, so Find & Replace reads around it.
+function test_tree_search_sentence_places_are_kept()
+{
+	$tree = array('type' => 'semantic', 'props' => array('tag' => 'p', '_sentence' => true, 'text' => 'Pay {var:1} by var 1'), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'strong', 'text' => '10 TL'), 'children' => array()),
+	));
+
+	pg_assert_same(array('Pay ', ' by var 1'), pg_tree_search_texts($tree)[0]['runs'], 'the words around the place');
+
+	list($new, $count) = pg_tree_search_replace($tree, function ($text) {
+		$n = 0;
+		$out = str_replace(array('var', '1'), array('VAR', 'one'), $text, $n);
+		return array($out, $n);
+	});
+
+	pg_assert_same('Pay {var:1} by VAR one', $new['props']['text'], 'the place of the child is not replaced');
+	pg_assert_same(3, $count, 'two in the sentence, one in the child');
+	pg_assert_same("Pay by var 1\n10 TL", pg_tree_search_plain_text($tree), 'site search reads no place marker');
 }

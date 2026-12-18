@@ -7818,6 +7818,11 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
     $tree_expr  = pg_page_tree_sql_expr();
     $components = pg_tree_search_components();
     $shared_sql = pg_tree_search_shared_ref_sql($tree_expr, pg_tree_search_matching_components($components, $query));
+    // An inline text stores & < > as entities: both forms pre-select.
+    $tree_likes = array();
+    foreach (pg_tree_search_like_terms($query) as $term) {
+        $tree_likes[] = "$tree_expr LIKE '" . e(pg_list_like_pattern($term)) . "'";
+    }
     $candidates = db_items(
         "SELECT page.page_id, page.page_name, page.page_folder, page.page_title,
                 page.page_meta_description, page.page_search_keywords,
@@ -7825,7 +7830,7 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
          $base_sql
            AND (page.page_title LIKE $like OR page.page_meta_description LIKE $like
                 OR page.page_search_keywords LIKE $like
-                OR $tree_expr LIKE $like"
+                OR " . implode(' OR ', $tree_likes)
              . (($shared_sql !== '') ? " OR " . $shared_sql : "") . ")");
     foreach ((array)$candidates as $r) {
         $pid = (int)$r['page_id'];

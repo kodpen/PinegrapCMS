@@ -32,6 +32,21 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_tree_search_node_fields($type, $props)
 {
+    return array_keys(pg_tree_search_node_formats($type, $props));
+}
+
+/**
+ * The searchable fields of one node with their formats: 'inline' for a
+ * text written as inline HTML, 'sentence' for a sentence with values (a
+ * plain text whose {var:N} marks where the N-th child is drawn,
+ * pg_sentence_layout()), 'text' for a plain one.
+ *
+ * @param string $type
+ * @param array  $props
+ * @return array field name => format
+ */
+function pg_tree_search_node_formats($type, $props)
+{
     if (!function_exists('pg_tr_node_fields')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/translate/extract.php');
     }
@@ -42,10 +57,170 @@ function pg_tree_search_node_fields($type, $props)
         if (strpos($spec[0], '_cond:') === 0) {
             continue;
         }
-        $fields[$spec[0]] = $spec[0];
+        if (!isset($fields[$spec[0]])) {
+            $fields[$spec[0]] = isset($spec[1]) ? (string) $spec[1] : 'text';
+        }
+        if (($type === 'semantic') && ($spec[0] === 'text') && !empty($props['_sentence'])) {
+            $fields[$spec[0]] = 'sentence';
+        }
     }
 
-    return array_values($fields);
+    return $fields;
+}
+
+/**
+ * The pieces of a text that Find & Replace reads: a plain text whole; an
+ * inline HTML text as the words between its tags, then the values of the
+ * worded attributes its tags carry (pg_tr_worded_attrs(): a title, an alt),
+ * never a tag name, a class or an address. Entities are read as the
+ * characters the page shows ("R&amp;D" is "R&D").
+ *
+ * @param string $value
+ * @param string $format 'inline' or 'text'
+ * @return string[]
+ */
+function pg_tree_search_runs($value, $format)
+{
+    $value = (string) $value;
+
+    if ($format === 'sentence') {
+        $runs = array();
+        foreach (pg_tree_search_sentence_split($value) as $i => $part) {
+            if (($i % 2 === 0) && ($part !== '')) {
+                $runs[] = $part;
+            }
+        }
+        return $runs;
+    }
+
+    if ($format !== 'inline') {
+        return array($value);
+    }
+
+    $runs = array();
+
+    foreach (pg_tree_search_inline_split($value) as $i => $part) {
+        if (($i % 2 === 0) && ($part !== '')) {
+            $runs[] = html_entity_decode($part, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+    }
+
+    pg_tree_search_inline_attrs($value, function ($text) use (&$runs) {
+        $runs[] = $text;
+        return null;
+    });
+
+    return $runs;
+}
+
+/**
+ * A sentence with values cut into its words and its places: the words at
+ * even indexes, a {var:N} at each odd one.
+ *
+ * @param string $text
+ * @return string[]
+ */
+function pg_tree_search_sentence_split($text)
+{
+    $parts = preg_split('/(\{var:[1-9][0-9]?\})/', (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    return is_array($parts) ? $parts : array((string) $text);
+}
+
+/**
+ * Inline HTML cut into its words and its tags: the words at even indexes,
+ * a tag or a comment at each odd one.
+ *
+ * @param string $html
+ * @return string[]
+ */
+function pg_tree_search_inline_split($html)
+{
+    $parts = preg_split('~(<!--[\s\S]*?-->|</?[A-Za-z][A-Za-z0-9-]*(?:"[^"]*"|\'[^\']*\'|[^"\'>])*>)~', (string) $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    return is_array($parts) ? $parts : array((string) $html);
+}
+
+/**
+ * Runs $visit over the worded attribute values of inline HTML (entities
+ * resolved); a string it answers is written in the value's place.
+ *
+ * @param string   $html
+ * @param callable $visit function (string $value): string|null
+ * @return string the HTML, changed values written with double quotes
+ */
+function pg_tree_search_inline_attrs($html, $visit)
+{
+    if (!function_exists('pg_tr_html_attrs_map')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
+    }
+
+    return pg_tr_html_attrs_map($html, function ($value) use ($visit) {
+        return call_user_func($visit, $value);
+    });
+}
+
+/**
+ * Replaces in a text as pg_tree_search_runs() reads it; $replace answers
+ * array(new text, replacements) for one piece.
+ *
+ * @param string   $value
+ * @param string   $format
+ * @param callable $replace
+ * @return array array(new text, total replacements)
+ */
+function pg_tree_search_replace_runs($value, $format, $replace)
+{
+    $value = (string) $value;
+
+    if ($format === 'sentence') {
+        $total = 0;
+        $parts = pg_tree_search_sentence_split($value);
+        foreach ($parts as $i => $part) {
+            if (($i % 2 === 1) || ($part === '')) {
+                continue;
+            }
+            list($new, $count) = call_user_func($replace, $part);
+            if ((int) $count > 0) {
+                $parts[$i] = (string) $new;
+                $total += (int) $count;
+            }
+        }
+        return array(implode('', $parts), $total);
+    }
+
+    if ($format !== 'inline') {
+        list($new, $count) = call_user_func($replace, $value);
+        return ((int) $count > 0) ? array((string) $new, (int) $count) : array($value, 0);
+    }
+
+    $total = 0;
+    // The attributes first, then the words: each piece is replaced once.
+    $value = pg_tree_search_inline_attrs($value, function ($text) use ($replace, &$total) {
+        list($new, $count) = call_user_func($replace, $text);
+        if ((int) $count <= 0) {
+            return null;
+        }
+        $total += (int) $count;
+        return (string) $new;
+    });
+
+    $parts = pg_tree_search_inline_split($value);
+
+    foreach ($parts as $i => $part) {
+        if (($i % 2 === 1) || ($part === '')) {
+            continue;
+        }
+        list($new, $count) = call_user_func($replace, html_entity_decode($part, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        if ((int) $count > 0) {
+            // A changed piece is written back as words: what the
+            // replacement holds is escaped, a no-break space stays &nbsp;.
+            $parts[$i] = str_replace("\xC2\xA0", '&nbsp;', htmlspecialchars((string) $new, ENT_NOQUOTES, 'UTF-8'));
+            $total += (int) $count;
+        }
+    }
+
+    return array(implode('', $parts), $total);
 }
 
 /**
@@ -53,13 +228,15 @@ function pg_tree_search_node_fields($type, $props)
  * keeps no children in a stored tree; its component is a tree of its own.
  *
  * @param mixed $tree  a decoded tree: one node, or a list of nodes
- * @return array of array('field' => string, 'value' => string)
+ * @return array of array('field' => string, 'value' => string, 'format' =>
+ *               'inline' or 'text', 'runs' => the pieces Find reads,
+ *               pg_tree_search_runs())
  */
 function pg_tree_search_texts($tree)
 {
     $out = array();
-    pg_tree_search_walk($tree, function ($field, $value) use (&$out) {
-        $out[] = array('field' => $field, 'value' => $value);
+    pg_tree_search_walk($tree, function ($field, $value, $format) use (&$out) {
+        $out[] = array('field' => $field, 'value' => $value, 'format' => $format, 'runs' => pg_tree_search_runs($value, $format));
         return null;
     });
 
@@ -109,7 +286,8 @@ function pg_tree_search_shared_ids($tree)
 /**
  * Replaces in every searchable text of a tree. $replace takes a text and
  * answers array(new text, number of replacements); a field whose count is 0
- * is left as it was.
+ * is left as it was. An inline HTML text is replaced piece by piece
+ * (pg_tree_search_replace_runs()), so its markup stays.
  *
  * @param mixed    $tree
  * @param callable $replace
@@ -118,8 +296,8 @@ function pg_tree_search_shared_ids($tree)
 function pg_tree_search_replace($tree, $replace)
 {
     $total = 0;
-    pg_tree_search_walk($tree, function ($field, $value) use ($replace, &$total) {
-        list($new, $count) = call_user_func($replace, $value);
+    pg_tree_search_walk($tree, function ($field, $value, $format) use ($replace, &$total) {
+        list($new, $count) = pg_tree_search_replace_runs($value, $format, $replace);
         if ((int) $count <= 0) {
             return null;
         }
@@ -132,7 +310,8 @@ function pg_tree_search_replace($tree, $replace)
 
 /**
  * The words of a tree a visitor reads, one text per line: inline markup
- * removed and entities decoded, for counting a site search term. The
+ * removed and its entities decoded, a plain text as typed, for counting a
+ * site search term. The
  * components the tree places are read from $components (id => decoded
  * tree), through nested ones, each at most once.
  *
@@ -149,8 +328,13 @@ function pg_tree_search_plain_text($tree, array $components = array())
     while ($queue) {
         $current = array_shift($queue);
         foreach (pg_tree_search_texts($current) as $text) {
-            $line = trim(html_entity_decode(strip_tags(str_replace('<', ' <', $text['value'])), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-            $line = preg_replace('/\s+/u', ' ', $line);
+            // A plain text is drawn escaped: what looks like a tag or an
+            // entity in it is shown as typed.
+            // A sentence's {var:N} is a place, not words.
+            $line = ($text['format'] === 'inline')
+                ? html_entity_decode(strip_tags(str_replace('<', ' <', $text['value'])), ENT_QUOTES | ENT_HTML5, 'UTF-8')
+                : implode(' ', pg_tree_search_runs($text['value'], $text['format']));
+            $line = trim((string) preg_replace('/\s+/u', ' ', $line));
             if ($line !== '' && $line !== null) {
                 $lines[] = $line;
             }
@@ -222,7 +406,7 @@ function pg_tree_search_shared_ref_sql($expr, array $ids)
 
 /**
  * Walks the searchable texts of a tree in document order, by reference.
- * $visit($field, $value) answers null to keep a text or a string to write
+ * $visit($field, $value, $format) answers null to keep a text or a string to write
  * in its place.
  *
  * @param mixed    $node
@@ -244,12 +428,12 @@ function pg_tree_search_walk(&$node, $visit)
     }
 
     if (!empty($node['props']) && is_array($node['props'])) {
-        foreach (pg_tree_search_node_fields($node['type'], $node['props']) as $field) {
+        foreach (pg_tree_search_node_formats($node['type'], $node['props']) as $field => $format) {
             $value = pg_tr_field_get($node['props'], $field);
             if ($value === '') {
                 continue;
             }
-            $new = call_user_func($visit, $field, $value);
+            $new = call_user_func($visit, $field, $value, $format);
             if ($new !== null && $new !== $value) {
                 pg_tr_field_set($node['props'], $field, $new);
             }
@@ -266,7 +450,8 @@ function pg_tree_search_walk(&$node, $visit)
 /**
  * Whether a plain search term may pre-select tree rows with a LIKE over the
  * stored JSON: the JSON writes a text as typed but for a double quote, a
- * backslash and control characters, which it escapes. A regular expression
+ * backslash and control characters, which it escapes, and an inline text
+ * holds an ampersand, an angle bracket and a no-break space as entities. A regular expression
  * or such a term reads every tree and lets the PHP count decide.
  *
  * @param string $find
@@ -275,7 +460,23 @@ function pg_tree_search_walk(&$node, $visit)
  */
 function pg_tree_search_like_safe($find, $is_regex)
 {
-    return !$is_regex && !preg_match('/["\\\\\x00-\x1F]/', (string) $find);
+    return !$is_regex && !preg_match('/["\\\\\x00-\x1F&<>]|\xC2\xA0/', (string) $find);
+}
+
+/**
+ * The forms of a site search term a LIKE over stored trees looks for: the
+ * term as typed, and as an inline text stores it when it holds & < or >
+ * ("R&D" is stored "R&amp;D").
+ *
+ * @param string $query
+ * @return string[]
+ */
+function pg_tree_search_like_terms($query)
+{
+    $query = (string) $query;
+    $stored = htmlspecialchars($query, ENT_NOQUOTES, 'UTF-8');
+
+    return ($stored !== $query) ? array($query, $stored) : array($query);
 }
 
 /**

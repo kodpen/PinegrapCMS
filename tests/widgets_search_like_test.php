@@ -21,7 +21,7 @@ function test_widgets_search_like_no_escape_like_pattern()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 
 	pg_assert_same(0, substr_count($source, 'escape_like('), 'widgets.php: no hand-built escape_like() pattern');
-	pg_assert_same(2, substr_count($source, 'e(pg_list_like_pattern('), 'widgets.php: form data search and simple site search');
+	pg_assert_same(3, substr_count($source, 'e(pg_list_like_pattern('), 'widgets.php: form data search, simple site search and its tree terms');
 }
 
 function test_widgets_search_like_backslash_is_plain()
