@@ -369,6 +369,7 @@
 - office-sheet-tools.md: The workbook view's tools (pg_office_view.js, OE4): sort by a column, filter by value, find in the workbook, Download as CSV of the open sheet; nothing written to the file
 - office-sheet-undo.md: Undo and Redo of a workbook's list of changes (pg_office_view.js, PR #11993): the bar's pair, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, what one press takes back, Escape keeping the list
 - office-sheets.md: Add, rename, delete and move a sheet of an .xlsx (office_sheets.php, OE2a): the save entry, what each change writes, what is refused and why, one entry of a save's list
+- office-size-hunt.md: Bug hunt of Excel column widths, row heights and Freeze top row (office_size.php, the grid's sizes, PR #16376): the width units fixed, what read clean, what was left
 - office-window-room.md: Room the sheet and document editors keep in the file window: heights, the status line, row numbers, phone, sheet tabs, table cells, focus on open in both windows (screen hunts 2026-11-29, 2026-12-08)
 - office-xls-preview.md: .xls as a workbook in Quick Look, the file window and a channel's Preview (PR #10542), read through the sheet reader, view only; Save a copy as .xlsx beside the file or as a new message
 - office-xlsx-cell-values.md: How the Excel preview reads workbooks not written by Excel: prefixed elements, cells without r, times and durations (#1118), the styles part the relationships name (#10765)
