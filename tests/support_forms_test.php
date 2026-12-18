@@ -191,3 +191,66 @@ function test_support_forms_wiring()
 	$ingest = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
 	pg_assert_contains("\$options['tie']", $ingest);
 }
+
+function test_support_forms_address()
+{
+	// The chosen field's answer; left empty by a signed-in visitor, their
+	// account's address, as the form's own copy to the sender reads it
+	// (pg_cf_record_submitter_address()).
+	pg_assert_same('ayse@example.com', pg_support_form_address(' Ayse@Example.com ', 'other@example.com'));
+	pg_assert_same('ayse@example.com', pg_support_form_address('', 'Ayse@Example.com'), 'empty field, signed in: the account address');
+	pg_assert_same('', pg_support_form_address('', ''), 'a guest who left it empty: no address');
+	pg_assert_same('not an address', pg_support_form_address('not an address', 'ayse@example.com'), 'a typed answer is never replaced');
+}
+
+function test_support_forms_body_labels()
+{
+	$fields = array(
+		array('id' => 21, 'label' => 'Your name:', 'name' => 'name', 'type' => 'text box', 'office_use_only' => 0),
+		array('id' => 26, 'label' => 'Screenshot', 'name' => 'shot', 'type' => 'file upload', 'office_use_only' => 0),
+		array('id' => 27, 'label' => 'Internal note', 'name' => 'note', 'type' => 'text box', 'office_use_only' => 1),
+		array('id' => 28, 'label' => '<p>Read this</p>', 'name' => 'info', 'type' => 'information', 'office_use_only' => 0),
+	);
+
+	// The sender's request leaves out what the sender's own copy of the
+	// form's mail leaves out: office use only fields and information blocks.
+	pg_assert_same(array(21 => 'Your name', 26 => 'Screenshot'), pg_support_form_body_labels($fields));
+}
+
+function test_support_forms_mail_raw_files()
+{
+	$raw = pg_support_form_mail_raw(array(
+		'from_email'  => 'ayse@example.com',
+		'from_name'   => 'Ayşe',
+		'to'          => 'help@example.com',
+		'subject'     => 'Ekran',
+		'text'        => "Screenshot: ekran görüntüsü.png",
+		'message_id'  => 'pg-form-42@example.org',
+		'date'        => 1764240000,
+		'attachments' => array(
+			array('name' => 'ekran görüntüsü.png', 'type' => 'image/png', 'content' => "\x89PNG\r\n\x1a\nbytes"),
+			array('name' => 'log.txt', 'type' => '', 'content' => "one\ntwo"),
+		),
+	));
+
+	$parsed = pg_mail_parse($raw, array('with_content' => true));
+	pg_assert_same('Screenshot: ekran görüntüsü.png', trim(str_replace("\r\n", "\n", (string) $parsed['text'])), 'the text stays the text');
+	pg_assert_same(2, count($parsed['attachments']));
+	pg_assert_same('ekran görüntüsü.png', $parsed['attachments'][0]['filename']);
+	pg_assert_same("\x89PNG\r\n\x1a\nbytes", $parsed['attachments'][0]['content']);
+	pg_assert_same('log.txt', $parsed['attachments'][1]['filename']);
+	pg_assert_same("one\ntwo", $parsed['attachments'][1]['content']);
+	pg_assert_same('pg-form-42@example.org', $parsed['message_id']);
+}
+
+function test_support_forms_files_taken()
+{
+	// Files go along while the mail stays well under what the intake reads.
+	$files = array(
+		array('name' => 'a.png', 'size' => 4),
+		array('name' => 'big.zip', 'size' => PG_SUPPORT_FORM_FILES_MAX),
+		array('name' => 'b.pdf', 'size' => 10),
+	);
+	pg_assert_same(array(0, 2), array_keys(pg_support_form_files_taken($files, PG_SUPPORT_FORM_FILES_MAX)));
+	pg_assert_same(array(), pg_support_form_files_taken(array(array('name' => 'x', 'size' => 5)), 4), 'over the limit: named in the text only');
+}

@@ -25,6 +25,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The bytes of the uploaded files a request carries, together: base64 makes
+// them a third larger, and the intake reads no mail over 25 MB
+// (pg_mail_parse()). A file past it is named in the request's text only.
+define('PG_SUPPORT_FORM_FILES_MAX', 15 * 1024 * 1024);
+
 /**
  * The connect_apps key the forms' choices are kept under.
  *
@@ -508,12 +513,82 @@ function pg_support_form_body($rows, $labels, $reference_code, $reference_label)
 }
 
 /**
+ * The fields whose answers the request's text lists (pure): every field
+ * but an information block and an office use only field, which the
+ * sender's own copy of the form's mail leaves out too
+ * (pg_cf_email_body_fallback()); the request is the customer's and shown to
+ * them on My Account. A file upload field lists its file's name.
+ *
+ * @param array $fields form_fields rows: id, label, name, type, office_use_only
+ * @return array field id => label
+ */
+function pg_support_form_body_labels($fields)
+{
+    $labels = array();
+
+    foreach ((array) $fields as $field) {
+        if (((string) $field['type'] === 'information') || !empty($field['office_use_only'])) {
+            continue;
+        }
+
+        $labels[(int) $field['id']] = pg_support_form_field_label($field);
+    }
+
+    return $labels;
+}
+
+/**
+ * The request's address (pure): the chosen field's answer, else, left
+ * empty by a signed-in visitor, their account's address, which the form's
+ * own copy to the sender goes to as well (pg_cf_record_submitter_address()).
+ *
+ * @param string $answer     the address field's answer
+ * @param string $user_email the record's user's address, '' for a guest
+ * @return string lower case; not checked to be an address
+ */
+function pg_support_form_address($answer, $user_email)
+{
+    $answer = trim((string) $answer);
+
+    return mb_strtolower(($answer !== '') ? $answer : trim((string) $user_email));
+}
+
+/**
+ * The uploaded files a request carries (pure): in the form's order while
+ * their bytes together stay within $max.
+ *
+ * @param array $files rows with size (bytes)
+ * @param int   $max
+ * @return array the rows taken, keys kept
+ */
+function pg_support_form_files_taken($files, $max)
+{
+    $taken = array();
+    $total = 0;
+
+    foreach ((array) $files as $key => $file) {
+        $size = max(0, (int) ($file['size'] ?? 0));
+
+        if ($total + $size > (int) $max) {
+            continue;
+        }
+
+        $total += $size;
+        $taken[$key] = $file;
+    }
+
+    return $taken;
+}
+
+/**
  * The mail a request is taken in as (pure): plain text in UTF-8, the
  * customer as its sender, a Message-ID of its own so a second run for the
  * same record is refused as a duplicate. No header marks it automatic.
  *
  * @param array $mail from_email, from_name, to, subject, text, message_id
- *                    (without brackets), date (unix time)
+ *                    (without brackets), date (unix time), attachments
+ *                    (optional rows: name, type, content), sent as a
+ *                    multipart mail the intake keeps as the card's files
  * @return string
  */
 function pg_support_form_mail_raw($mail)
@@ -539,11 +614,38 @@ function pg_support_form_mail_raw($mail)
         'Date: ' . date('r', (int) ($mail['date'] ?? time())),
         'Message-ID: <' . $line($mail['message_id'] ?? '') . '>',
         'MIME-Version: 1.0',
-        'Content-Type: text/plain; charset=UTF-8',
-        'Content-Transfer-Encoding: base64',
     );
+    $text = chunk_split(base64_encode(str_replace("\r\n", "\n", (string) ($mail['text'] ?? ''))), 76, "\r\n");
+    $files = isset($mail['attachments']) ? array_values((array) $mail['attachments']) : array();
 
-    return implode("\r\n", $headers) . "\r\n\r\n" . chunk_split(base64_encode(str_replace("\r\n", "\n", (string) ($mail['text'] ?? ''))), 76, "\r\n");
+    if (!$files) {
+        $headers[] = 'Content-Type: text/plain; charset=UTF-8';
+        $headers[] = 'Content-Transfer-Encoding: base64';
+
+        return implode("\r\n", $headers) . "\r\n\r\n" . $text;
+    }
+
+    $boundary = 'pg-form-' . md5((string) ($mail['message_id'] ?? '') . count($files));
+    $headers[] = 'Content-Type: multipart/mixed; boundary="' . $boundary . '"';
+    $body = '--' . $boundary . "\r\n"
+        . "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . $text;
+
+    foreach ($files as $file) {
+        // The name as RFC 2231 gives it, so a Turkish letter or a quote in it
+        // survives; no line break can reach the header.
+        $name = $line(str_replace(array('/', '\\'), '_', (string) ($file['name'] ?? '')));
+        $name = ($name !== '') ? $name : 'file';
+        $type = $line($file['type'] ?? '');
+        $type = preg_match('#^[a-z0-9.+-]+/[a-z0-9.+-]+$#i', $type) ? strtolower($type) : 'application/octet-stream';
+
+        $body .= '--' . $boundary . "\r\n"
+            . 'Content-Type: ' . $type . "\r\n"
+            . "Content-Disposition: attachment; filename*=UTF-8''" . rawurlencode($name) . "\r\n"
+            . "Content-Transfer-Encoding: base64\r\n\r\n"
+            . chunk_split(base64_encode((string) ($file['content'] ?? '')), 76, "\r\n");
+    }
+
+    return implode("\r\n", $headers) . "\r\n\r\n" . $body . '--' . $boundary . "--\r\n";
 }
 
 /**
@@ -608,19 +710,64 @@ function pg_support_form_request($page_id, $form_id)
 
         return '';
     };
-    $address = mb_strtolower($answer($stored['email_field']));
+    $user = ((int) $record['user_id'] > 0) ? db_item("SELECT user_email FROM user WHERE user_id = '" . (int) $record['user_id'] . "'") : null;
+    $address = pg_support_form_address($answer($stored['email_field']), (string) ($user['user_email'] ?? ''));
 
     if (!validate_email_address($address)) {
         return 0;
     }
 
     $fields = pg_support_form_fields($page_id);
-    $labels = array();
+    $labels = pg_support_form_body_labels(db_items(
+        "SELECT id, label, name, type, office_use_only
+        FROM form_fields
+        WHERE (page_id = '" . $page_id . "') AND (form_type = 'custom')
+        ORDER BY sort_order, id"));
     $name = '';
 
-    foreach ($fields as $field) {
-        $labels[(int) $field['id']] = pg_support_form_field_label($field);
+    // An uploaded file goes along as the mail's attachment, which the
+    // intake keeps under the card as a file of the channel; the text names
+    // it, also when it is too large to go.
+    $files = (array) db_items(
+        "SELECT form_data.form_field_id, files.id, files.name, files.type
+        FROM form_data
+        INNER JOIN files ON files.id = form_data.file_id
+        INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+        WHERE (form_data.form_id = '" . $form_id . "') AND (form_data.file_id > 0) AND (form_fields.type = 'file upload')
+        ORDER BY form_data.id");
 
+    $file_names = array();
+
+    foreach ($files as $key => $file) {
+        $file_names[(int) $file['form_field_id']] = (string) $file['name'];
+        $path = function_exists('pg_file_present_path') ? pg_file_present_path($file) : FILE_DIRECTORY_PATH . '/' . $file['name'];
+        $files[$key]['path'] = $path;
+        $files[$key]['size'] = (($path !== '') && is_file($path)) ? (int) filesize($path) : -1;
+
+        if ($files[$key]['size'] < 0) {
+            unset($files[$key]);
+        }
+    }
+
+    // A file upload field's row holds no text: its line names the file, in
+    // the form's order.
+    foreach ($rows as $key => $row) {
+        if ((trim((string) $row['data']) === '') && isset($file_names[(int) $row['form_field_id']])) {
+            $rows[$key]['data'] = $file_names[(int) $row['form_field_id']];
+        }
+    }
+
+    $attachments = array();
+
+    foreach (pg_support_form_files_taken($files, PG_SUPPORT_FORM_FILES_MAX) as $file) {
+        $content = @file_get_contents($file['path']);
+
+        if ($content !== false) {
+            $attachments[] = array('name' => (string) $file['name'], 'type' => function_exists('mime_content_type') ? (string) @mime_content_type($file['path']) : '', 'content' => $content);
+        }
+    }
+
+    foreach ($fields as $field) {
         if (($name === '') && ((string) $field['contact_field'] === 'first_name')) {
             $name = $answer($field['id']);
         }
@@ -632,7 +779,6 @@ function pg_support_form_request($page_id, $form_id)
         }
     }
 
-    $user = ((int) $record['user_id'] > 0) ? db_item("SELECT user_email FROM user WHERE user_id = '" . (int) $record['user_id'] . "'") : null;
     $contact = ((int) $record['contact_id'] > 0) ? db_item("SELECT email_address FROM contacts WHERE id = '" . (int) $record['contact_id'] . "'") : null;
     $form_name = (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . $page_id . "'");
     $reference_code = (string) $record['reference_code'];
@@ -645,6 +791,7 @@ function pg_support_form_request($page_id, $form_id)
         'text'       => pg_support_form_body($rows, $labels, $reference_code, lang('Reference Code')),
         'message_id' => 'pg-form-' . $form_id . '@' . pg_mail_hostname(),
         'date'       => time(),
+        'attachments' => $attachments,
     ));
 
     try {
