@@ -244,6 +244,18 @@ function test_prototype_approval_hold_every_writer_reads_the_hold()
 	pg_assert_contains('pg_proto_approval_override_reason(', $save, 'the save takes role 0\'s reason');
 }
 
+// The hold reads which pages a link shows (pg_proto_link_page_access(), in
+// prototype_links.php, which functions.php does not load): the read loads
+// it itself, or every save of a held draft and the scheduled job end in a
+// fatal error.
+function test_prototype_approval_holds_loads_the_link_module()
+{
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');",
+		prototype_approval_hold_test_body('includes/fn/prototype_verdicts.php', 'pg_proto_approval_holds'), 'the read loads the link module');
+	pg_assert_true(strpos(prototype_approval_hold_test_source('functions.php'), "/includes/fn/prototype_links.php'") === false,
+		'functions.php still leaves the link module to its callers');
+}
+
 // A new place that moves a draft onto the site or empties page_drafts is
 // a writer this list has not met: it must be added, with its hold.
 function test_prototype_approval_hold_no_writer_is_missing()

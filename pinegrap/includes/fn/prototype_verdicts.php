@@ -1018,6 +1018,10 @@ function pg_proto_approval_holds($page_ids, $now = null)
         return $out;
     }
 
+    // pg_proto_link_page_access() lives with the links; functions.php does
+    // not load them, and a save or the scheduled job may not have yet.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+
     $links = array();
 
     foreach ((array) db_items("SELECT * FROM prototype_links

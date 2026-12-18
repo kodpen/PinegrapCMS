@@ -100182,6 +100182,9 @@ const StyleDesigner = (function () {
                 state: state,
                 label: ver ? _sdT('Replaces {var:1}', ver.live_name || '') : ((hold && hold.label) || ''),
                 note: (hold && hold.hold_text) || '',
+                // An administrator may publish a draft waiting for approval
+                // anyway (pg_proto_approval_editor_state()).
+                override: !!(hold && hold.override),
                 replaces: ver ? String(ver.live_name || '') : '',
                 replacesKey: ver ? 'p' + ver.live_page_id : '',
                 changed: changed,
