@@ -249,6 +249,26 @@ if (pg_multi_page_design_ready()) {
         'edit_url'     => '{page_name}',
         'url_raw'      => true,
     ];
+
+    // A visual design's own tree, drawn on each of its pages that has no
+    // tree of its own. A replace writes it as the designer saves the design
+    // and draws those pages again (pg_tree_search_save_design()); Page
+    // Styles leaves visual designs out, as their style_code is drawn from
+    // this tree.
+    $all_table_defs['style_tree'] = [
+        'label'        => lang('Visual Designs'),
+        'table'        => 'style',
+        'id_column'    => 'style_id',
+        'name_column'  => 'style_name',
+        'extra_select' => [],
+        'extra_join'   => '',
+        'base_where'   => pg_tree_search_design_where(pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false)),
+        'columns'      => ['style_tree_json'],
+        'column_labels' => ['style_tree_json' => lang('Content')],
+        'tree'         => 'style',
+        'edit_url'     => 'edit_system_style.php?id={style_id}',
+        'url_raw'      => false,
+    ];
 }
 
 // System widgets are left out: their words come from their settings.
@@ -969,6 +989,11 @@ if (!$_POST) {
                     require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
                     $saved = pg_collab_may_edit_page('', $tree_id)
                         && pg_tree_search_save_page($tree_id, $item['_tree'], (int) $user['id']);
+                } elseif ($def['tree'] === 'style') {
+                    // Refused when a page drawn from the design is open in
+                    // the designer.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
+                    $saved = pg_tree_search_save_design($tree_id, $item['_tree'], (int) $user['id']);
                 } else {
                     $saved = pg_tree_search_save_component($tree_id, $item['_tree']);
                 }

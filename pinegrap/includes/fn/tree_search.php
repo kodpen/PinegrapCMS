@@ -573,6 +573,153 @@ function pg_tree_search_save_component($component_id, $tree)
 }
 
 /**
+ * The condition of the Find & Replace scope over visual designs' own trees
+ * (`style.style_tree_json`): a design with a tree that at least one page,
+ * outside the Recycle Bin, draws because it has no tree of its own
+ * (pg_page_tree_sql_expr()). A design whose pages all hold their own trees
+ * shows its tree nowhere and is not listed.
+ *
+ * @param string $bin_sql pg_pages_bin_sql() for the page table, '' for none
+ * @return string SQL for a query over `style`
+ */
+function pg_tree_search_design_where($bin_sql = '')
+{
+    return "(style.style_layout = 'visual_designer')"
+        . " AND (style.style_tree_json IS NOT NULL) AND (style.style_tree_json <> '')"
+        . " AND EXISTS (SELECT 1 FROM page WHERE page.page_style = style.style_id"
+        . " AND (page.page_tree_json IS NULL OR page.page_tree_json = '')" . (string) $bin_sql . ")";
+}
+
+/**
+ * The pages a design's own tree is drawn on: the rows without a tree of
+ * their own. A page with its own tree is searched and written under
+ * Designer Pages.
+ *
+ * @param array $rows page rows with page_tree_json
+ * @return array the rows, in order
+ */
+function pg_tree_search_design_pages(array $rows)
+{
+    $pages = array();
+
+    foreach ($rows as $row) {
+        if (trim(isset($row['page_tree_json']) ? (string) $row['page_tree_json'] : '') === '') {
+            $pages[] = $row;
+        }
+    }
+
+    return $pages;
+}
+
+/**
+ * Writes a visual design's own tree a replace changed, as the designer's
+ * save writes the design (save_system_style(): the tree and its style_code
+ * drawn again, the stored settings kept, one audit line), and draws again
+ * each page shown from that tree, with a revision, as a save of the page
+ * would. A replace in style_code alone was lost on the next save, which
+ * draws it from the tree.
+ *
+ * Nothing is written when one of those pages is open in the designer
+ * (pg_collab_may_edit_page()): its editor's next save would write the old
+ * words as the page's own tree.
+ *
+ * @param int   $style_id
+ * @param array $tree
+ * @param int   $user_id
+ * @return bool
+ */
+function pg_tree_search_save_design($style_id, $tree, $user_id)
+{
+    $style_id = (int) $style_id;
+    $row = db_item("SELECT style_id, style_name, style_tree_json, theme_id, additional_body_classes, collection,
+                        style_head, style_empty_cell_width_percentage
+                    FROM style
+                    WHERE style_id = '$style_id' AND style_layout = 'visual_designer'
+                        AND style_tree_json IS NOT NULL AND style_tree_json <> '' LIMIT 1");
+    $tree_json = function_exists('pg_designer_tree_encode') ? pg_designer_tree_encode($tree) : '';
+
+    if (!is_array($row) || $tree_json === '' || !function_exists('save_system_style')) {
+        return false;
+    }
+
+    $pages = pg_tree_search_design_pages((array) db_items("SELECT page_id, page_name, page_tree_json FROM page
+                                                           WHERE page_style = '$style_id' ORDER BY page_id"));
+
+    foreach ($pages as $page) {
+        if (function_exists('pg_collab_may_edit_page') && !pg_collab_may_edit_page('', (int) $page['page_id'])) {
+            return false;
+        }
+    }
+
+    // The pages' state before the replace, while they still read the old
+    // tree (a page without a revision is seeded from its design's tree).
+    if (function_exists('pg_page_revision_seed')) {
+        foreach ($pages as $page) {
+            pg_page_revision_seed((int) $page['page_id']);
+        }
+    }
+
+    $before = function_exists('pg_audit_fetch') ? pg_audit_fetch('style', $style_id) : array();
+
+    // The design's own settings go back as stored; the keys left out
+    // (assets, look, meta tags, social position) keep their stored values.
+    $saved = (int) save_system_style(array(
+        'style_id'                          => $style_id,
+        'user_id'                           => (int) $user_id,
+        'name'                              => (string) $row['style_name'],
+        'style_tree_json'                   => $tree_json,
+        'theme_id'                          => $row['theme_id'],
+        'additional_body_classes'           => (string) $row['additional_body_classes'],
+        'collection'                        => (string) $row['collection'],
+        'style_head'                        => (string) $row['style_head'],
+        'style_empty_cell_width_percentage' => (string) $row['style_empty_cell_width_percentage'],
+    ));
+
+    if ($saved !== $style_id) {
+        return false;
+    }
+
+    if (function_exists('pg_audit_record')) {
+        pg_audit_record('update', 'style', $style_id, $before);
+    }
+
+    // The messages node shows the session's pending form messages and uses
+    // them up; they belong to the screen this request answers.
+    $has_liveforms = isset($_SESSION['software']['liveforms']);
+    $liveforms = $has_liveforms ? $_SESSION['software']['liveforms'] : null;
+    if ($has_liveforms) {
+        unset($_SESSION['software']['liveforms']);
+    }
+
+    foreach ($pages as $page) {
+        $page_id = (int) $page['page_id'];
+        $code = generate_style_code_from_tree($tree, (string) $page['page_name'], (string) $row['additional_body_classes']);
+
+        if ($code === '') {
+            continue;
+        }
+
+        // The page keeps no tree of its own: it is still drawn from the design.
+        db_q("UPDATE page SET page_tree_code = ?, page_timestamp = UNIX_TIMESTAMP(), page_user = ?, seo_analysis_current = '0'
+              WHERE page_id = ?", array($code, (int) $user_id, $page_id));
+
+        if (function_exists('pg_page_revision_record')) {
+            pg_page_revision_record($page_id, $style_id, $tree_json, $code, (int) $user_id, 'publish');
+        }
+
+        if (function_exists('pg_tr_owner_saved')) {
+            pg_tr_owner_saved('page', $page_id);
+        }
+    }
+
+    if ($has_liveforms) {
+        $_SESSION['software']['liveforms'] = $liveforms;
+    }
+
+    return true;
+}
+
+/**
  * The decoded trees of the shared components, id => tree, read once per
  * request for site search (system widgets left out: their words come from
  * their settings and records).
