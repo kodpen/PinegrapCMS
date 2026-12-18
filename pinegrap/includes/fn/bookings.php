@@ -769,7 +769,7 @@ function pg_booking_confirm($booking, $status, $now, $source = 'site')
 
     // A signed-in person's own booking on the site makes its contact a lead
     // (first and last touch of the visitor journey).
-    if (in_array($source, array('site', 'link'), true) && function_exists('pg_lead_became_booking')) {
+    if (function_exists('pg_lead_became_booking') && in_array($source, pg_lead_touch_booking_sources(), true)) {
         pg_lead_became_booking($customer['user_id'], $id);
     }
 

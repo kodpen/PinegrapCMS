@@ -401,7 +401,7 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
     }
 
     $id = (int) $before['id'];
-    $after = db_item("SELECT status, end_at FROM bookings WHERE id = '$id' LIMIT 1");
+    $after = db_item("SELECT status, end_at, user_id, source FROM bookings WHERE id = '$id' LIMIT 1");
     $status = $after ? (string) $after['status'] : '';
     $event = pg_booking_deposit_event((string) $before['status'], $status);
 
@@ -421,6 +421,14 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
 
         if (function_exists('pg_booking_created')) {
             pg_booking_created($id, $status);
+        }
+
+        // The hold became a booking here, not in pg_booking_confirm(): a
+        // signed-in person's own booking on the site makes its contact a lead
+        // (first and last touch of the visitor journey). Without it the
+        // booking still counted as an earlier act, so no later form made one.
+        if ($after && function_exists('pg_lead_became_booking') && in_array((string) $after['source'], pg_lead_touch_booking_sources(), true)) {
+            pg_lead_became_booking((int) $after['user_id'], $id);
         }
     } elseif (($event === 'confirmed') && function_exists('pg_booking_changed')) {
         pg_booking_changed($id, 'confirmed');

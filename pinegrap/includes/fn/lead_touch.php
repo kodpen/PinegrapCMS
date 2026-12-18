@@ -126,6 +126,18 @@ function pg_lead_touch_booking_statuses()
 }
 
 /**
+ * The booking sources that are the person's own act on the site: a booking
+ * made through the booking widget or a booking link. Panel and API bookings
+ * make no lead. Pure.
+ *
+ * @return string[]
+ */
+function pg_lead_touch_booking_sources()
+{
+    return array('site', 'link');
+}
+
+/**
  * Whether the contact had an act of the same kind before this one: a lead
  * act a complete form or a booking made (pg_lead_touch_booking_statuses()),
  * a customer act a complete order or a paid sales invoice.

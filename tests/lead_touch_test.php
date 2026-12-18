@@ -258,3 +258,32 @@ function test_lead_touch_report_judges_the_customer_rows_at_read()
 	pg_assert_contains('pg_lead_customer_read(', $body, 'each customer row is judged by its order');
 	pg_assert_contains('pg_product_insights_counted_sql(', $body, 'a row before the period is read when a counting order of the period may take it over');
 }
+
+function test_lead_touch_a_deposit_booking_paid_makes_a_lead()
+{
+	pg_assert_same(array('site', 'link'), pg_lead_touch_booking_sources(), 'a booking made on the site or through a booking link is the person\'s own act');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposits.php');
+	$body = substr($source, strpos($source, 'function pg_booking_deposit_mark_paid('));
+	$body = substr($body, 0, strpos($body, "\n}\n"));
+
+	pg_assert_contains('pg_lead_became_booking(', $body, 'a deposit hold paid becomes a booking without pg_booking_confirm(): it makes the lead too, or the next form finds it as an earlier act and makes none');
+	pg_assert_contains('pg_lead_touch_booking_sources()', $body, 'only a booking the person made on the site');
+	pg_assert_contains('pg_lead_touch_booking_sources()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php'), 'pg_booking_confirm() asks the same sources');
+}
+
+function test_lead_touch_an_order_the_payment_service_completed_makes_a_customer()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$body = substr($source, strpos($source, 'function pg_order_complete_from_payment('));
+	$body = substr($body, 0, strpos($body, "\n}\n"));
+
+	pg_assert_contains("pg_lead_became('order'", $body, 'PayTR and a callback that beat the return complete the order here: its contact becomes a customer');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$branch = substr($source, strpos($source, 'if ($order_number === null) {'));
+	$branch = substr($branch, 0, strpos($branch, 'exit();'));
+
+	pg_assert_contains("pg_lead_tie('order'", $branch, 'the visitor\'s return after the callback completed the order still ties the browser');
+	pg_assert_contains("pg_lead_became('order'", $branch, 'and marks the customer when the callback found no tied visit');
+}
