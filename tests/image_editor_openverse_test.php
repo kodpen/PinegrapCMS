@@ -240,3 +240,107 @@ function test_image_editor_openverse_part()
 
 	pg_assert_true((bool) preg_match('/connect-src [^;"]*https:\/\/api\.openverse\.org/', $waf), 'connect-src names Openverse');
 }
+
+// Runs the Photos mode's changes through M.openverseStep() on a state, a
+// kept store and a counted fetch that answers `answers` in turn (an object
+// is a list, a number a refused status); prints the state's fields and the
+// calls made. Mirrors loadOpenverse(): a first page replaces the tiles, a
+// kept answer is read back without a call.
+function image_editor_openverse_steps($answers, $changes)
+{
+	return image_editor_openverse_node(
+		'var data = {}, store = { getItem: function (k) { return data.hasOwnProperty(k) ? data[k] : null; }, setItem: function (k, v) { data[k] = String(v); } };'
+		. 'var answers = ' . json_encode($answers) . ', calls = 0;'
+		. 'var photo = function (n) { var h = ("00000000" + n.toString(16)).slice(-8); return { id: h + "-0000-4000-8000-000000000000", license: "cc0", creator: "C" + n }; };'
+		. 'var st = { search: "", topic: "", before: "", page: 1, photos: [], limit: 0, more: false, status: "", started: false };'
+		. 'var load = function (page) { var q = st.topic || st.search.trim(), kept = M.openverseKept(store, q, page), a, list;'
+		. ' if (page === 1) { st.photos = []; st.limit = 0; st.more = false; }'
+		. ' if (!kept) { calls++; a = answers.shift();'
+		. '  if (typeof a === "number") { st.status = (a === 429) ? "openverseBusy" : "openverseError"; return; }'
+		. '  list = M.openverseList({ page: page, page_count: a.pages, results: Array.apply(null, Array(a.count)).map(function (x, i) { return photo(page * 100 + i); }) });'
+		. '  M.openverseKeep(store, q, page, list); kept = list; }'
+		. ' st.photos = st.photos.concat(kept.photos); st.more = kept.more; st.page = page; st.status = st.photos.length ? "" : "openverseNone";'
+		. ' st.limit = (page === 1 && st.topic) ? Math.min(M.OPENVERSE_EXAMPLES, st.photos.length) : st.photos.length; };'
+		. 'var out = ' . json_encode($changes) . '.map(function (c) { var next = M.openverseStep(st, c), page = next.load; delete next.load;'
+		. ' Object.keys(next).forEach(function (k) { st[k] = next[k]; }); if (page) { load(page); }'
+		. ' return { topic: st.topic, shown: st.photos.slice(0, st.limit).length, status: st.status, more: M.openverseMoreOffered(st), calls: calls }; });'
+		. 'console.log(JSON.stringify(out));'
+	);
+}
+
+// A topic pressed, a word typed, the field emptied: the same topic is
+// pressed again and its tiles show from the kept answer, with no new call;
+// spaces alone count as empty, and with no topic pressed before the typing
+// the first one comes back.
+function test_image_editor_openverse_cleared_search()
+{
+	$a = array('pages' => 3, 'count' => 20);
+	$r = image_editor_openverse_steps(array($a, $a, $a, $a), array(
+		array('kind' => 'open'),
+		array('kind' => 'topic', 'word' => 'Food'),
+		array('kind' => 'search', 'text' => 'red cup'),
+		array('kind' => 'search', 'text' => '   '),
+	));
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), (string) ($r['error'] ?? ''));
+	pg_assert_same(array('topic' => 'Nature', 'shown' => 8, 'status' => '', 'more' => true, 'calls' => 1), $r[0], 'the first opening shows the examples');
+	pg_assert_same(array('topic' => 'Food', 'shown' => 8, 'status' => '', 'more' => true, 'calls' => 2), $r[1]);
+	pg_assert_same(array('topic' => '', 'shown' => 20, 'status' => '', 'more' => true, 'calls' => 3), $r[2], 'a typed word lifts the topic');
+	pg_assert_same(array('topic' => 'Food', 'shown' => 8, 'status' => '', 'more' => true, 'calls' => 3), $r[3], 'the emptied field presses Food again, from the kept answer');
+
+	$r = image_editor_openverse_steps(array($a, $a), array(
+		array('kind' => 'search', 'text' => 'desk'),
+		array('kind' => 'search', 'text' => ''),
+	));
+
+	pg_assert_same('Nature', $r[1]['topic'], 'no topic pressed before: the first');
+	pg_assert_same(2, $r[1]['calls'], 'its answer was not kept yet: one call');
+	pg_assert_same(8, $r[1]['shown']);
+}
+
+// A busy answer on the first page: showing the mode again asks again (one
+// call, or none when the answer is kept by then), never the stale state.
+function test_image_editor_openverse_open_after_busy()
+{
+	$a = array('pages' => 3, 'count' => 20);
+	$r = image_editor_openverse_steps(array(429, $a), array(
+		array('kind' => 'open'),
+		array('kind' => 'open'),
+		array('kind' => 'open'),
+	));
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), (string) ($r['error'] ?? ''));
+	pg_assert_same(array('topic' => 'Nature', 'shown' => 0, 'status' => 'openverseBusy', 'more' => false, 'calls' => 1), $r[0]);
+	pg_assert_same(array('topic' => 'Nature', 'shown' => 8, 'status' => '', 'more' => true, 'calls' => 2), $r[1], 'shown again: asked again');
+	pg_assert_same(2, $r[2]['calls'], 'an answered mode asks nothing when shown again');
+}
+
+// A busy next page keeps the photos shown, shows the busy state and offers
+// More photos again, which asks the same page again.
+function test_image_editor_openverse_more_after_busy()
+{
+	$a = array('pages' => 3, 'count' => 20);
+	$r = image_editor_openverse_steps(array($a, 429, $a), array(
+		array('kind' => 'open'),
+		array('kind' => 'more'),
+		array('kind' => 'more'),
+		array('kind' => 'more'),
+	));
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), (string) ($r['error'] ?? ''));
+	pg_assert_same(array('topic' => 'Nature', 'shown' => 20, 'status' => '', 'more' => true, 'calls' => 1), $r[1], 'the rest of the answer first');
+	pg_assert_same(array('topic' => 'Nature', 'shown' => 20, 'status' => 'openverseBusy', 'more' => true, 'calls' => 2), $r[2], 'the photos stay, More photos too');
+	pg_assert_same(array('topic' => 'Nature', 'shown' => 40, 'status' => '', 'more' => true, 'calls' => 3), $r[3], 'pressed again: page two');
+}
