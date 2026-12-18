@@ -11912,6 +11912,33 @@
         return { action: copied ? 'layers' : '', files: [] };
     }
 
+    // ---- a drop on the window ----
+
+    // Whether a drag carries something the canvas takes: a file (the type
+    // list's "Files"); text dragged from a page is left to the browser.
+    function dropTakes(types) {
+        return !!types && (Array.prototype.indexOf.call(types, 'Files') >= 0);
+    }
+
+    // Where the n-th picture of a drop goes (its top left corner), w x h in
+    // the document's units: centred on the point it is dropped at (null off
+    // the stage: the middle), each next one step further right and down,
+    // then moved back inside what is seen of the document (seen, the stage
+    // in the document's units, cut to box); one larger than that is centred
+    // on it.
+    function dropPlace(o) {
+        var box = o.box, seen = o.seen || box, step = (o.step || 0) * (o.n || 0);
+        var x0 = Math.max(box.x, seen.x), y0 = Math.max(box.y, seen.y);
+        var x1 = Math.min(box.x + box.w, seen.x + seen.w), y1 = Math.min(box.y + box.h, seen.y + seen.h);
+        var v = ((x1 > x0) && (y1 > y0)) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : box;
+        var at = o.at || [v.x + v.w / 2, v.y + v.h / 2];
+        var put = function (c, size, from, len) {
+            return (size >= len) ? from + (len - size) / 2 : Math.min(Math.max(c - size / 2, from), from + len - size);
+        };
+
+        return { x: put(at[0] + step, o.w, v.x, v.w), y: put(at[1] + step, o.h, v.y, v.h) };
+    }
+
     // ---- timeline editing (V3) ----
 
     // A clip's row on the tracks: clips split from one another share it
@@ -12445,7 +12472,7 @@
 
     var CLIP = {
         CLIP_SPEEDS: CLIP_SPEEDS, CLIP_TYPES: CLIP_TYPES, CLIP_MIN: CLIP_MIN, clipLayer: clipLayer, clipSpan: clipSpan, clipAt: clipAt,
-        clipFit: clipFit, clipCanvas: clipCanvas, clipNew: clipNew, clipReplace: clipReplace, clipEnd: clipEnd, clipSound: clipSound, clipDetach: clipDetach, clipDetached: clipDetached, clipDetachWhy: clipDetachWhy, clipDetachList: clipDetachList, clipType: clipType, importKind: importKind, pasteChoice: pasteChoice,
+        clipFit: clipFit, clipCanvas: clipCanvas, clipNew: clipNew, clipReplace: clipReplace, clipEnd: clipEnd, clipSound: clipSound, clipDetach: clipDetach, clipDetached: clipDetached, clipDetachWhy: clipDetachWhy, clipDetachList: clipDetachList, clipType: clipType, importKind: importKind, pasteChoice: pasteChoice, dropTakes: dropTakes, dropPlace: dropPlace,
         clipRowKey: clipRowKey, clipRow: clipRow, clipRipple: clipRipple, clipTrim: clipTrim, clipMove: clipMove, clipSplit: clipSplit, clipSplitPick: clipSplitPick, clipLength: clipLength,
         clipApply: clipApply, clipPart: clipPart, clipJoins: clipJoins, clipMotionNeed: clipMotionNeed, CLIP_STRIP_MAX: CLIP_STRIP_MAX, clipStripTimes: clipStripTimes,
         clipFramesAt: clipFramesAt, CLIP_FX: CLIP_FX, clipFx: clipFx, clipFxOn: clipFxOn, clipFxColor: clipFxColor, clipFxBlur: clipFxBlur,

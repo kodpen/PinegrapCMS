@@ -283,22 +283,25 @@
         reader.readAsDataURL(file);
     };
 
-    // A drop notes the frame under it before the stage's own drop adds the
-    // picture, and forgets it after.
-    var bindDrop = Editor.prototype.bindDrop;
+    // The photo frame under a drag at a point of the page, outlined by the
+    // drop sign; a drop there fills it.
+    Editor.prototype.dropFrameUnder = function (e) {
+        var p = this.dropPoint(e), hit = p ? M.hitLayer(this.doc, p[0], p[1], 0, function (l) { return l.type === 'frame'; }) : null;
 
-    Editor.prototype.bindDrop = function () {
-        var self = this;
+        return isFrame(hit) ? hit : null;
+    };
 
-        this.stage.addEventListener('drop', function (e) {
-            var p = self.toDoc(e.clientX, e.clientY);
+    // A drop on the stage notes the frame under it before its files are
+    // added, and forgets it after.
+    var dropFiles = Editor.prototype.dropFiles;
 
-            self.frameDropAt(p[0], p[1]);
-        }, true);
-        bindDrop.call(this);
-        this.stage.addEventListener('drop', function () {
-            self.frameDrop = null;
-        });
+    Editor.prototype.dropFiles = function (files, at) {
+        if (at) {
+            this.frameDropAt(at[0], at[1]);
+        }
+
+        dropFiles.call(this, files, at);
+        this.frameDrop = null;
     };
 
     // ---- the photo moved and zoomed inside ----

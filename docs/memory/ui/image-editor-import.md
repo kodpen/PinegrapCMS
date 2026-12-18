@@ -8,7 +8,7 @@ module: image_editor
 - A button before Save in the top bar (`topItems` of `pg_image_editor_artboard.js`) wherever the tools include Select (not on the mini bar or Optimise). Its menu: From this computer (a file picker, pictures and `.svg`) and, with the editor's API and not a callback save (`importApi()`), From the site and A design file (.pptx) (`image-editor-design-file.md`).
 - Photo searches in the menu: From Unsplash with the site's Unsplash key on a panel screen (`image-editor-unsplash.md`); Free photos (Openverse) everywhere, keyless (`image-editor-openverse.md`).
 - From the site: on a panel screen the one picker, kind `canvas_picture` (`picker-site-lists.md`); on a site page in Edit mode the Files list of the Sticker part in a box over the editor (`openImportFiles()`, `this.confirmBox`, so Escape closes it and gives the focus back to the button), searchable, SVG files included (`sticker_files` with `svg: true`).
-- A drop on the stage and a paste (Ctrl+V) go through the same `importFile()`, several files in their order (`image-editor-paste.md`).
+- A file dropped anywhere on the window (`image-editor-drop.md`) and a paste (Ctrl+V) go through the same `importFile()`, several files in their order (`image-editor-paste.md`).
 - The Image item left the canvas rail (owner, 2026-11-04); a caller's tool list may still name `image` and gets its panel.
 
 ## What does an import make?

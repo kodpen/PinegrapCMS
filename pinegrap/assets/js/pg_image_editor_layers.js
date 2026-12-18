@@ -794,19 +794,21 @@
     };
 
     // A picture file as a layer in the middle of the canvas, at most 60 % of
-    // it (readPicture(); a save keeps it as a file, fileName naming it). A
-    // promise, rejected for a file the browser cannot open as a picture.
+    // it (readPicture(); a save keeps it as a file, fileName naming it); a
+    // dropped one under the pointer (dropSpot, dropPlace()). A promise,
+    // rejected for a file the browser cannot open as a picture.
     Editor.prototype.addPicture = function (file) {
-        var self = this;
+        var self = this, spot = this.dropSpot;
 
         return this.readPicture(file).then(function (pic) {
             var src = pic.src, w = pic.w, h = pic.h;
 
             return self.picture(src).then(function () {
                 var vr = self.viewRect(), fit = Math.min(1, 0.6 * vr.w / w, 0.6 * vr.h / h), lw = w * fit, lh = h * fit;
+                var p = spot ? self.dropPlace(spot, lw, lh) : { x: vr.x + (vr.w - lw) / 2, y: vr.y + (vr.h - lh) / 2 };
 
                 self.toSelect();
-                self.addLayers([{ type: 'image', src: src, fileName: file.name || '', x: vr.x + (vr.w - lw) / 2, y: vr.y + (vr.h - lh) / 2, w: lw, h: lh, rot: 0, opacity: 1 }], 0);
+                self.addLayers([{ type: 'image', src: src, fileName: file.name || '', x: p.x, y: p.y, w: lw, h: lh, rot: 0, opacity: 1 }], 0);
             });
         });
     };
