@@ -693,14 +693,16 @@ function pg_feedback_survey_choices()
 /**
  * "Send me a test"'s message, as email() takes it: the survey's e-mail in
  * the site's first language, subject marked [Test], from the site's address
- * under the store's name as a real send goes. Pure but for lang() and the
- * site's languages.
+ * under the store's name as a real send goes. Its buttons and "Don't ask me
+ * again" carry the test links (pg_feedback_test_links()) that open the
+ * answer page in test mode. Pure but for lang() and the site's languages.
  *
  * @param array  $survey
  * @param string $address
+ * @param array  $links   pg_feedback_test_links(); none draws the buttons alone
  * @return array email() properties
  */
-function pg_feedback_survey_test_mail(array $survey, $address)
+function pg_feedback_survey_test_mail(array $survey, $address, array $links = array())
 {
     $first = array_keys(pg_feedback_survey_languages())[0];
     $defaults = pg_feedback_default_texts($survey['kind']);
@@ -714,20 +716,27 @@ function pg_feedback_survey_test_mail(array $survey, $address)
         'from_email_address' => defined('EMAIL_ADDRESS') ? (string) EMAIL_ADDRESS : '',
         'subject' => lang(array('string' => '[Test] {var:1}', 'vars' => array($question))),
         'format' => 'html',
-        'body' => pg_feedback_mail_html($survey['kind'], $question, ($comment !== '') ? $comment : $defaults['comment']),
+        'body' => pg_feedback_mail_html($survey['kind'], $question, ($comment !== '') ? $comment : $defaults['comment'], $links),
     );
 }
 
 /**
  * "Send me a test": the survey's e-mail to the signed-in person. Counts
- * nowhere and writes no answer row; the buttons lead nowhere until the
- * sends give them links.
+ * nowhere and writes no answer row; its links, signed for the survey and
+ * the person for 7 days, open the answer page in test mode, which saves
+ * nothing.
  *
  * @param array  $survey
  * @param string $address
+ * @param int    $survey_id the stored survey
+ * @param int    $user_id   the person who asked
  * @return bool
  */
-function pg_feedback_survey_test_send(array $survey, $address)
+function pg_feedback_survey_test_send(array $survey, $address, $survey_id, $user_id)
 {
-    return (bool) email(pg_feedback_survey_test_mail($survey, $address));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_answer.php');
+
+    $links = pg_feedback_test_links(pg_feedback_page_url(), $survey_id, $user_id, time(), (int) $survey['kind'], pg_feedback_key());
+
+    return (bool) email(pg_feedback_survey_test_mail($survey, $address, $links));
 }

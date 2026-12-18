@@ -85,6 +85,73 @@ function pg_feedback_links($page, $id, $due_at, $kind, $key)
 }
 
 /**
+ * A "Send me a test" e-mail's links, shaped as pg_feedback_links(): the
+ * answer page in test mode (?p=), each score chosen, and "Don't ask me
+ * again" in test mode. Signed for the survey and the person who asked, they
+ * open no answer row. Empty without a key. Pure.
+ *
+ * @param string $page      feedback.php's address
+ * @param int    $survey_id
+ * @param int    $user_id
+ * @param int    $now
+ * @param int    $kind
+ * @param string $key
+ * @return array page, scores (score => address), stop; array() without a key
+ */
+function pg_feedback_test_links($page, $survey_id, $user_id, $now, $kind, $key)
+{
+    $token = pg_feedback_test_token_make($survey_id, $user_id, $now, $key);
+
+    if ($token === '') {
+        return array();
+    }
+
+    $links = array('page' => $page . '?p=' . $token, 'scores' => array());
+    $links['stop'] = $links['page'] . '&stop=1';
+    $range = pg_feedback_range($kind);
+
+    for ($score = $range[0]; $score <= $range[1]; $score++) {
+        $links['scores'][$score] = $links['page'] . '&s=' . $score;
+    }
+
+    return $links;
+}
+
+/**
+ * The answer row the page draws in test mode: no stored row (id 0, which
+ * no write can match), an unanswered survey, nobody behind it. Pure.
+ *
+ * @return array
+ */
+function pg_feedback_test_row()
+{
+    return array('id' => 0, 'survey_id' => 0, 'status' => PG_FEEDBACK_SENT, 'score' => 0, 'answered_at' => 0, 'comment' => null,
+        'answers' => null, 'stopped' => 0, 'record_type' => '', 'record_id' => 0, 'due_at' => 0, 'person_hash' => '');
+}
+
+/**
+ * The survey a test link names, while the survey is not archived and the
+ * person who asked is still an enabled user; null otherwise.
+ *
+ * @param mixed $token
+ * @param int   $now
+ * @return array|null pg_feedback_survey_decode()
+ */
+function pg_feedback_test_find($token, $now)
+{
+    $named = pg_feedback_test_token_check($token, $now, pg_feedback_key());
+
+    if (($named === null) || !pg_feedback_surveys_ready()
+        || ((int) db_value("SELECT user_id FROM user WHERE user_id = '" . (int) $named['user_id'] . "'" . pg_user_enabled_sql()) <= 0)) {
+        return null;
+    }
+
+    $survey = pg_feedback_answer_survey($named['survey_id']);
+
+    return (($survey !== null) && (int) ($survey['archived_at'] ?? 0) === 0) ? $survey : null;
+}
+
+/**
  * The survey's question and comment label in a language: its own text, the
  * first language's, else the kind's default. Pure but for lang().
  *

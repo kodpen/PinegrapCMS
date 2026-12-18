@@ -210,3 +210,87 @@ function test_feedback_answer_other_score_link_opens_the_form()
 	pg_assert_same(false, pg_feedback_answer_form_open('closed', true, true, 9, 3));
 	pg_assert_contains('pg_feedback_answer_form_open($fb_state, ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/feedback.php'));
 }
+
+// "Send me a test" opens the answer page in test mode: a link signed for the
+// survey and the person who asked, good for 7 days, naming no answer row.
+function test_feedback_test_link_is_signed_for_the_survey_and_the_person()
+{
+	$key = str_repeat('k', 32);
+	$at = 1800000000;
+	$token = pg_feedback_test_token_make(12, 5, $at, $key);
+
+	pg_assert_same(array('survey_id' => 12, 'user_id' => 5), pg_feedback_test_token_check($token, $at + 60, $key), 'a fresh link names the survey and the person');
+	pg_assert_same(array('survey_id' => 12, 'user_id' => 5), pg_feedback_test_token_check($token, $at + 7 * 86400, $key), 'good on the seventh day');
+	pg_assert_same(null, pg_feedback_test_token_check($token, $at + 7 * 86400 + 1, $key), 'expired after 7 days');
+	pg_assert_same(null, pg_feedback_test_token_check(pg_feedback_test_token_make(12, 5, $at + 3600, $key), $at, $key), 'never issued ahead of the clock');
+	pg_assert_same(null, pg_feedback_test_token_check($token, $at + 60, str_repeat('j', 32)), 'another site\'s key');
+	pg_assert_same(null, pg_feedback_test_token_check($token, $at + 60, ''), 'no key');
+	pg_assert_same('', pg_feedback_test_token_make(0, 5, $at, $key), 'no survey, no link');
+	pg_assert_same('', pg_feedback_test_token_make(12, 0, $at, $key), 'no person, no link');
+
+	$parts = explode('.', $token);
+	$parts[0] = base_convert('13', 10, 36);
+	pg_assert_same(null, pg_feedback_test_token_check(implode('.', $parts), $at + 60, $key), 'another survey in a tampered link');
+	$parts = explode('.', $token);
+	$parts[3] = str_repeat('0', 64);
+	pg_assert_same(null, pg_feedback_test_token_check(implode('.', $parts), $at + 60, $key), 'a forged signature');
+	pg_assert_same(null, pg_feedback_test_token_check($token . 'x', $at + 60, $key), 'a broken link');
+	pg_assert_same(null, pg_feedback_test_token_check(array($token), $at + 60, $key), 'not a string');
+
+	// A test link and a real one never stand for each other.
+	pg_assert_same(0, pg_feedback_token_check($token, 'answer', $at + 60, $key), 'a test link answers no row');
+	pg_assert_same(null, pg_feedback_test_token_check(pg_feedback_token_make('answer', 12, $at, $key), $at + 60, $key), 'a real link is no test link');
+}
+
+function test_feedback_test_mail_links_open_the_answer_page_in_test_mode()
+{
+	$key = str_repeat('k', 32);
+	$links = pg_feedback_test_links('https://example.com/feedback.php', 12, 5, 1800000000, PG_FEEDBACK_CSAT, $key);
+	$token = pg_feedback_test_token_make(12, 5, 1800000000, $key);
+
+	pg_assert_same('https://example.com/feedback.php?p=' . $token, $links['page'], 'the page in test mode');
+	pg_assert_same(5, count($links['scores']), 'a link per score');
+	pg_assert_same($links['page'] . '&s=3', $links['scores'][3], 'the score in the link');
+	pg_assert_same($links['page'] . '&stop=1', $links['stop'], 'Don\'t ask me again opens the test too');
+	pg_assert_same(array(), pg_feedback_test_links('p', 12, 5, 1800000000, PG_FEEDBACK_CSAT, ''), 'no key, no links');
+
+	$survey = feedback_answer_test_survey(array('kind' => PG_FEEDBACK_CSAT));
+	$mail = pg_feedback_survey_test_mail($survey, 'staff@example.com', $links);
+	pg_assert_same(6, substr_count($mail['body'], '<a '), 'five scores and the stop lead to the test page');
+	pg_assert_contains(h($links['scores'][1]), $mail['body'], 'the score link escaped');
+	pg_assert_same(0, substr_count(pg_feedback_survey_test_mail($survey, 'staff@example.com')['body'], '<a '), 'without links the buttons still draw');
+}
+
+// The test page draws the real one but writes nothing: no answer row, no
+// feedback.received or low-score follow-up, no "Don't ask me again".
+function test_feedback_test_page_writes_nothing()
+{
+	$row = pg_feedback_test_row();
+	pg_assert_same(0, $row['id'], 'the test row is no stored row');
+	pg_assert_same('open', pg_feedback_answer_state($row, 1800000000), 'drawn as an unanswered survey');
+	pg_assert_same('', pg_feedback_review_url_of(array('review_invite' => 1, 'touchpoint' => 'delivery'), $row), 'no order behind a test');
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/feedback.php');
+
+	$lines = explode("\n", $page);
+	$score_branch = false;
+
+	// Every write but the score endpoint's (which takes only a real answer
+	// link) sits behind !$fb_test on its own line or the line before.
+	foreach ($lines as $at => $line) {
+		if (strpos($line, "if (\$fb_action === 'score')") === 0) {
+			$score_branch = true;
+		} elseif ($score_branch && ($line === '}')) {
+			$score_branch = false;
+		}
+
+		if (!$score_branch && preg_match('/pg_feedback_(answer_write|answered|stop)\(/', $line)) {
+			pg_assert_true((strpos($line, '!$fb_test') !== false) || (strpos($lines[$at - 1] ?? '', '!$fb_test') !== false), 'not reached in test mode: ' . trim($line));
+		}
+	}
+
+	pg_assert_contains("pg_feedback_answer_find(\$_POST['t'] ?? '', \$fb_now)", $page, 'the score write takes only a real answer link');
+	pg_assert_contains('data-pg-feedback-autosave', $page);
+	pg_assert_contains("(\$fb_state === 'open') && !\$fb_test", $page, 'the test page posts no score on opening');
+	pg_assert_contains("lang('This is a test of the answer page. Nothing you send here is saved.')", $page, 'the strip on top');
+}

@@ -38,6 +38,9 @@ define('PG_FEEDBACK_TOKEN_DAYS', 30);
 /** Seconds a token's issue time may lie ahead of this server's clock. */
 define('PG_FEEDBACK_TOKEN_SKEW', 300);
 
+/** Days a "Send me a test" link opens the answer page in test mode. */
+define('PG_FEEDBACK_TEST_DAYS', 7);
+
 /**
  * The lowest and highest score of a survey kind, array() for an unknown
  * kind. Pure.
@@ -536,4 +539,60 @@ function pg_feedback_token_hash($token)
 function pg_feedback_key()
 {
     return defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+}
+
+/**
+ * The signed token of a "Send me a test" link: the survey, the person who
+ * asked and the issue time in base 36, then an HMAC of them under its own
+ * prefix, so it never stands for an answer or a stop token (three parts) nor
+ * they for it (four parts). '' without a survey, a person or a key. Pure.
+ *
+ * @param int    $survey_id
+ * @param int    $user_id
+ * @param int    $issued_at
+ * @param string $key       pg_feedback_key()
+ * @return string
+ */
+function pg_feedback_test_token_make($survey_id, $user_id, $issued_at, $key)
+{
+    $survey_id = (int) $survey_id;
+    $user_id = (int) $user_id;
+    $issued_at = (int) $issued_at;
+
+    if (($survey_id <= 0) || ($user_id <= 0) || ($issued_at <= 0) || ((string) $key === '')) {
+        return '';
+    }
+
+    return base_convert((string) $survey_id, 10, 36) . '.' . base_convert((string) $user_id, 10, 36) . '.' . base_convert((string) $issued_at, 10, 36) . '.'
+        . hash_hmac('sha256', 'feedback-test:' . $survey_id . ':' . $user_id . ':' . $issued_at, (string) $key);
+}
+
+/**
+ * The survey and the person a test link names, while it is younger than
+ * PG_FEEDBACK_TEST_DAYS and not issued ahead of the clock; null for an
+ * expired, broken or tampered link. Pure.
+ *
+ * @param mixed  $token
+ * @param int    $now
+ * @param string $key
+ * @return array|null survey_id, user_id
+ */
+function pg_feedback_test_token_check($token, $now, $key)
+{
+    if (!is_string($token) || ((string) $key === '')
+        || (preg_match('/^([0-9a-z]{1,10})\.([0-9a-z]{1,10})\.([0-9a-z]{1,10})\.([0-9a-f]{64})$/', $token, $parts) !== 1)) {
+        return null;
+    }
+
+    $survey_id = (int) base_convert($parts[1], 36, 10);
+    $user_id = (int) base_convert($parts[2], 36, 10);
+    $issued_at = (int) base_convert($parts[3], 36, 10);
+    $now = (int) $now;
+
+    if (!hash_equals(pg_feedback_test_token_make($survey_id, $user_id, $issued_at, $key), $token)
+        || ($issued_at > $now + PG_FEEDBACK_TOKEN_SKEW) || ($now - $issued_at > PG_FEEDBACK_TEST_DAYS * 86400)) {
+        return null;
+    }
+
+    return array('survey_id' => $survey_id, 'user_id' => $user_id);
 }
