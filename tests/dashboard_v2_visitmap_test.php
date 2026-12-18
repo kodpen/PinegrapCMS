@@ -159,3 +159,19 @@ function test_dashboard_v2_visitmap_abroad_against_own_country()
 	pg_assert_same('region', $data['map'], 'home ahead: the home country\'s map');
 	pg_assert_same('Today · 1,000 visits · abroad 30%', $data['sub']);
 }
+
+// DB-IP's credit goes with the data while a visit has a known country.
+function test_dashboard_v2_visitmap_credit_with_a_known_country()
+{
+	$credit = pg_visitor_country_credit(true);
+	$cities = dashboard_v2_visitmap_list(10, array('' => 10));
+
+	$data = pg_dashboard_v2_visitmap_data(dashboard_v2_visitmap_list(10, array('DE' => 6, '' => 4)), $cities, 'Today', '/m/', 'u', 'TR', 6, $credit);
+	pg_assert_same($credit, $data['credit'], 'located visits');
+
+	$data = pg_dashboard_v2_visitmap_data(dashboard_v2_visitmap_list(10, array('' => 10)), $cities, 'Today', '/m/', 'u', 'TR', 6, $credit);
+	pg_assert_same(null, $data['credit'], 'no known country');
+
+	$data = pg_dashboard_v2_visitmap_data(dashboard_v2_visitmap_list(10, array('DE' => 10)), $cities, 'Today', '/m/', 'u', 'TR');
+	pg_assert_same(null, $data['credit'], 'no database');
+}

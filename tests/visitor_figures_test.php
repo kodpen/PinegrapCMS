@@ -230,3 +230,29 @@ function test_visitor_series_by_grain()
 
 	pg_assert_same(array_keys($days), array_keys(pg_visitor_series($stats, '2026-10-30', '2026-11-02', 'year')), 'unknown grain is day');
 }
+
+// DB-IP's credit: none without the location database, otherwise the
+// settings' wording cut around the link.
+function test_visitor_country_credit_only_with_the_database()
+{
+	pg_assert_same(array(), pg_visitor_country_credit(false), 'no database, no credit');
+	pg_assert_same('', pg_visitor_country_credit_html(array()));
+
+	$credit = pg_visitor_country_credit(true);
+
+	pg_assert_same('DB-IP', $credit['name']);
+	pg_assert_same('https://db-ip.com', $credit['url']);
+	pg_assert_same(lang(array('string' => 'IP geolocation by {var:1}.', 'vars' => 'DB-IP')), $credit['before'] . $credit['name'] . $credit['after'], 'the settings text');
+	pg_assert_same(false, strpos($credit['before'] . $credit['after'], '[[pg-db-ip]]'), 'no marker left');
+
+	$html = pg_visitor_country_credit_html($credit);
+
+	pg_assert_true(strpos($html, '<a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a>') !== false, 'a link');
+}
+
+function test_visitor_country_credit_html_escapes_the_text()
+{
+	$html = pg_visitor_country_credit_html(array('before' => '<b>', 'name' => 'DB-IP', 'url' => 'https://db-ip.com', 'after' => '&'));
+
+	pg_assert_same('&lt;b&gt;<a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a>&amp;', $html);
+}

@@ -182,6 +182,20 @@
             body.appendChild(el("p", "pg-dash-card-note", data.none));
         }
         body.appendChild(pgDash.rows(data.rows_title, data.rows));
+
+        // DB-IP's credit, which its licence asks for where its countries
+        // are shown: text nodes around one link, no HTML from the answer.
+        if (data.credit && data.credit.url) {
+            var credit = el("p", "pg-dash-card-note pg-dash-map-credit");
+            var source = el("a", null, data.credit.name);
+            source.href = data.credit.url;
+            source.target = "_blank";
+            source.rel = "noopener";
+            credit.appendChild(document.createTextNode(data.credit.before));
+            credit.appendChild(source);
+            credit.appendChild(document.createTextNode(data.credit.after));
+            body.appendChild(credit);
+        }
         more(body, data.url, config);
     };
 

@@ -8,7 +8,8 @@
  * ships, its visits carry cities (Cloudflare's CF-IPCity, includes/geo.php)
  * and no foreign country is far ahead of it; otherwise the world map with
  * the visitors' countries shaded by their share, the countries as bars
- * under it. The headline says how many visits came from abroad.
+ * under it. The headline says how many visits came from abroad; DB-IP is
+ * credited under the bars while its list may have placed a country.
  *
  * Read through pg_visitor_breakdown() (includes/fn/visitor_figures.php): the
  * country and city dimensions of the daily summary for whole past days, the
@@ -136,9 +137,11 @@ function pg_dashboard_v2_visitmap_countries($rows)
  * @param string $url       See all: the ready report by country for the period
  * @param string $own       the site's country (pg_erp_store_country()), or ''
  * @param int    $limit     bars drawn
+ * @param array  $credit    pg_visitor_country_credit(): DB-IP's credit, shown
+ *                          while a visit has a known country
  * @return array
  */
-function pg_dashboard_v2_visitmap_data($countries, $cities, $period, $maps_url, $url, $own = '', $limit = 6)
+function pg_dashboard_v2_visitmap_data($countries, $cities, $period, $maps_url, $url, $own = '', $limit = 6, $credit = array())
 {
     $visits = (int) ($countries['totals']['visits'] ?? 0);
 
@@ -239,6 +242,7 @@ function pg_dashboard_v2_visitmap_data($countries, $cities, $period, $maps_url, 
         'rows_title' => $bubbles ? lang('Cities') : lang('Countries'),
         'rows'       => $rows,
         'none'       => $known ? '' : lang('No visit in this period has a known location.'),
+        'credit'     => ($known && $credit) ? $credit : null,
         'url'        => $url,
     );
 }
@@ -273,5 +277,7 @@ function pg_dashboard_v2_card_visitmap($user, $period, $compare)
         pg_dashboard_v2_periods()[$period],
         OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/maps/',
         pg_ready_report_url('visitors_by_country', $days[$period]),
-        (string) pg_erp_store_country()));
+        (string) pg_erp_store_country(),
+        6,
+        pg_visitor_country_credit(pg_visitor_country_database_exists())));
 }

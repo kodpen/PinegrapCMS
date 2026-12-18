@@ -736,3 +736,65 @@ function pg_visitor_content($first, $last, $limit = 10)
 {
     return pg_visitor_top_content($first, $last, $limit);
 }
+
+/**
+ * The credit DB-IP's licence (CC BY 4.0) asks for where countries placed by
+ * its IP to Country list are shown: "IP geolocation by DB-IP.", the
+ * settings screens' wording, cut around the link so a script can draw it
+ * without HTML. None while the site has no location database: every
+ * country then came from an edge or web server header. Pure apart from
+ * lang().
+ *
+ * @param bool $has_database the site's location database exists
+ *                           (pg_geo_db_meta() is not null)
+ * @return array before, name, url, after; empty when no credit is due
+ */
+function pg_visitor_country_credit($has_database)
+{
+    if (!$has_database) {
+        return array();
+    }
+
+    $marker = '[[pg-db-ip]]';
+    $text = (string) lang(array('string' => 'IP geolocation by {var:1}.', 'vars' => $marker));
+    $at = strpos($text, $marker);
+
+    // A translation that lost the placeholder still names the list.
+    if ($at === false) {
+        return array('before' => rtrim($text, '. ') . ' ', 'name' => 'DB-IP', 'url' => 'https://db-ip.com', 'after' => '.');
+    }
+
+    return array(
+        'before' => substr($text, 0, $at),
+        'name'   => 'DB-IP',
+        'url'    => 'https://db-ip.com',
+        'after'  => substr($text, $at + strlen($marker)),
+    );
+}
+
+/**
+ * pg_visitor_country_credit() as HTML, the name a link to db-ip.com that
+ * opens in a new tab. Pure.
+ *
+ * @param array $credit pg_visitor_country_credit()
+ * @return string HTML, '' for an empty credit
+ */
+function pg_visitor_country_credit_html(array $credit)
+{
+    if (empty($credit['name'])) {
+        return '';
+    }
+
+    return h($credit['before']) . '<a href="' . h($credit['url']) . '" target="_blank" rel="noopener">' . h($credit['name']) . '</a>' . h($credit['after']);
+}
+
+/**
+ * Whether the site holds the location database built from DB-IP's list, so
+ * a stored country may have come from it.
+ *
+ * @return bool
+ */
+function pg_visitor_country_database_exists()
+{
+    return function_exists('pg_geo_db_meta') && (pg_geo_db_meta() !== null);
+}
