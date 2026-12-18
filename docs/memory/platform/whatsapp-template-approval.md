@@ -10,12 +10,12 @@ module: whatsapp_design
 
 ## Which buttons?
 - Up to three (drawing): Link (`https://…`, a `{{1}}` only at its end with a sample, at most two), Phone call (`+` and 7–20 digits, one), Quick reply, Copy code (WA10: one, a sample code, needs the template's offer; `whatsapp-offer-codes.md`). Text at most 25. `pg_whatsapp_design_check_buttons()`.
-- Saved quick replies come last (Meta wants them grouped). A link's sample is kept in its `example` (the full address); `pg_whatsapp_design_url_sample()` reads it back.
+- Saved quick replies come last (Meta wants them grouped), and the phone preview draws them so (`pg_whatsapp_design_button_order()`, twin `drawButtons()`). A link's sample is kept in its `example` (the full address); `pg_whatsapp_design_url_sample()` reads it back.
 
 ## What does Send for approval do?
 - Saves first, then `pg_whatsapp_design_submit()`: refused on a demo site, without WhatsApp, or when not editable. A media header's file (`pg_file_reader_path()`, object store too) goes up through the Resumable Upload API (`/<app id>/uploads`, then the bytes with `Authorization: OAuth`); its handle goes into `example.header_handle`.
 - A new template: `POST /<account id>/message_templates` (POSITIONAL); a rejected one: `POST /<template id>` with category and components only. Driver: `includes/whatsapp/cloud_templates.php`.
-- The row takes Meta's id, status (PENDING, or APPROVED at once), category and the sent components; reason cleared. The six-hourly refresh (`whatsapp-templates.md`) brings the review's result.
+- The row takes Meta's id, status (PENDING, or APPROVED or REJECTED at once), category and the sent components; reason cleared. A rejection at once is shown as an error, and a row that could not be written says to Refresh (`whatsapp-template-hunt.md`). The six-hourly refresh (`whatsapp-templates.md`) brings the review's result.
 
 ## What can be edited?
 - A draft, or a REJECTED template (`pg_whatsapp_design_editable()`): its name and language stay (fields disabled, kept by `pg_whatsapp_design_posted()`). In review, approved and others are read-only. A rejected template saved but not sent again is overwritten by the next refresh.
