@@ -1,7 +1,7 @@
 ---
 name: data-view-widget-hunt
-description: The bug hunt of the Data widget on a site page (2026-12-18): a chart whose label or value column was deleted, and what read clean
-module: data_view
+description: The bug hunt of the Data widget on a site page (2026-12-18): a chart whose label or value column was deleted, date labels by the page's language, the empty donut, and what read clean
+module: data_view, image_draw_data
 ---
 
 ## What did the hunt fix?
@@ -16,8 +16,10 @@ module: data_view
 - Escaping of cells, column names, caption and title (`h()` in the table, the SVG's text marks escaped).
 - Dates and figures in the table by the page language; money by its column's decimals; negative figures.
 
-## What was left?
-- A chart whose label column is a date writes its labels as stored (`2026-12-01`), on a Turkish page too: the series is built in the shared data layer (`pg_image_draw_data_series()`), whose label sort compares that text, so formatting it there needs the data layer's own change.
-- A donut whose values are all zero or negative is drawn by the data layer as it is (`0 %` slices); outside this widget's code.
+## What was fixed after the hunt?
+- A chart whose label column is a date wrote its labels as stored (`2026-12-01`), on a Turkish page too. Now `pg_image_draw_data_series()` writes a label column of type `date` by the description's format (the page's language): tr `01.12.2026`, en `Dec 1, 2026`, with its time. It sorts on the stored text first, so the order stays by date. Writer: `pg_image_draw_data_date()` (JS twin `M.dataDate()`); the table's `pg_data_view_date()` calls it.
+- Only the Data view hands the column's type (`columns[id].type`); the canvas's columns carry a name only, so its labels stay as stored, unchanged.
+- A donut whose values were all zero or all below zero drew `0 %` slices round an empty ring. Now it is the empty chart (the title, then "No rows to show." muted), in both twins (`pg_image_draw_data_marks()` / `M.dataMarks()`). A donut with one slice below zero is unchanged: that slice left out with `–`, no NaN.
+- Tests: `test_image_draw_data_series_writes_a_date_label_by_the_format`, `test_image_draw_data_donut_with_nothing_above_zero`, `test_image_editor_data_date_label`, `test_data_view_chart_writes_a_date_label_by_the_page_language`; fixture cases `donut_all_zero`, `donut_all_below_zero` in `tests/fixtures/canvas_data/layers.json`.
 
 Related: docs/memory/designer/data-view-widget.md, docs/memory/workspace/data-view.md

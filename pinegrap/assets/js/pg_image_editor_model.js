@@ -14053,6 +14053,28 @@
     // count counts them, average is over the cells that are numbers. A chart
     // keeps 24 labels, a donut 5 and Other, a table 50; cut is how many were
     // left out. words: count, other.
+    // A date cell as the description's format writes it: en Dec 1, 2026,
+    // tr 01.12.2026, with its time when it has one; anything else as
+    // dataText() writes it (PHP twin pg_image_draw_data_date()).
+    function dataDate(v, format) {
+        var m = (typeof v === 'string') ? /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?$/.exec(v) : null, y, mo, day, when;
+
+        if (m) {
+            y = parseInt(m[1], 10);
+            mo = parseInt(m[2], 10);
+            day = parseInt(m[3], 10);
+            when = new Date(Date.UTC(2000, mo - 1, day));
+            when.setUTCFullYear(y);
+        }
+
+        if (!m || (y < 1) || (when.getUTCFullYear() !== y) || (when.getUTCMonth() !== mo - 1) || (when.getUTCDate() !== day)) {
+            return dataText(v);
+        }
+
+        return ((format === 'tr') ? m[3] + '.' + m[2] + '.' + m[1]
+            : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][mo - 1] + ' ' + day + ', ' + m[1]) + (m[4] ? ' ' + m[4] : '');
+    }
+
     function dataSeries(d, columns, rows, words) {
         var keys = [], byKey = {}, names, entries, cut = 0, other, i;
 
@@ -14100,6 +14122,11 @@
 
                 return (c ? ((d.dir === 'desc') ? -c : c) : 0) || (a[1] - b[1]);
             }).map(function (p) { return p[0]; });
+        }
+
+        // Sorted on the stored 2026-12-01, shown by the page's language.
+        if (columns[d.label] && (columns[d.label].type === 'date')) {
+            entries.forEach(function (e) { e.label = dataDate(e.label, d.format); });
         }
 
         if ((d.kind === 'donut') && (entries.length > DATA_MAX.slices)) {
@@ -14263,7 +14290,8 @@
 
         rect(0, 0, W, H, p.background);
         colours = d.colours.length ? d.colours : ((series.length === 1) && (d.kind !== 'donut') ? [p.series[0]] : p.series);
-        empty = !read || (read.state === 'refused') || !n;
+        // A donut with no value above zero has no whole to share: the empty chart.
+        empty = !read || (read.state === 'refused') || !n || ((d.kind === 'donut') && !(series[0] ? series[0].values : []).some(function (v) { return v > 0; }));
 
         if (!empty && d.legend && (series.length > 1) && (d.kind !== 'donut') && (d.kind !== 'table')) {
             series.forEach(function (one, j) {
@@ -14638,7 +14666,7 @@
         DATA_SIZES: DATA_SIZES, DATA_SAMPLE_ROWS: DATA_SAMPLE_ROWS, dataColumns: dataColumns, dataStart: dataStart, dataFits: dataFits, dataShowKinds: dataShowKinds, dataWithKind: dataWithKind,
         DATA_KINDS: DATA_KINDS, DATA_GROUPS: DATA_GROUPS, DATA_SORTS: DATA_SORTS, DATA_MAX: DATA_MAX, DATA_GUIDE: DATA_GUIDE,
         dataCheck: dataCheck, dataNumber: dataNumber, dataText: dataText, dataFormat: dataFormat, dataStep: dataStep, dataScale: dataScale,
-        dataSeries: dataSeries, dataMarks: dataMarks
+        dataDate: dataDate, dataSeries: dataSeries, dataMarks: dataMarks
     };
 
     // ---- SEND (pg_image_editor.js: the main button's menu) ----

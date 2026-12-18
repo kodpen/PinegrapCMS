@@ -486,14 +486,7 @@ function pg_data_view_svg($marks, $w, $h, $title, $id, $paint = array())
  */
 function pg_data_view_date($value, $format)
 {
-    if (!is_string($value) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?$/', $value, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
-        return pg_image_draw_data_text($value);
-    }
-
-    $months = array('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec');
-    $day = ($format === 'tr') ? $m[3] . '.' . $m[2] . '.' . $m[1] : $months[(int) $m[2] - 1] . ' ' . (int) $m[3] . ', ' . $m[1];
-
-    return $day . (isset($m[4]) ? ' ' . $m[4] : '');
+    return pg_image_draw_data_date($value, $format);
 }
 
 /**

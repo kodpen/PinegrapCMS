@@ -562,13 +562,35 @@ function pg_image_draw_data_compare($a, $b)
 }
 
 /**
+ * A date cell as the description's format writes it: en Dec 1, 2026, tr
+ * 01.12.2026, with its time when it has one; anything else as the layer
+ * writes it (M.dataDate()). Pure.
+ *
+ * @param mixed  $value
+ * @param string $format en | tr
+ * @return string
+ */
+function pg_image_draw_data_date($value, $format)
+{
+    if (!is_string($value) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?$/', $value, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+        return pg_image_draw_data_text($value);
+    }
+
+    $months = array('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec');
+    $day = ($format === 'tr') ? $m[3] . '.' . $m[2] . '.' . $m[1] : $months[(int) $m[2] - 1] . ' ' . (int) $m[3] . ', ' . $m[1];
+
+    return $day . (isset($m[4]) ? ' ' . $m[4] : '');
+}
+
+/**
  * The rows of a table as the description shows them (M.dataSeries()):
  * labels, series [{name, values, texts}], cut. Rows: [{cells: {column id:
  * value}}] in the table's order, 5000 at most taken; columns: {id: {name}}.
  * Grouping gathers the rows of one label in the order they first come;
  * count counts them, average is over the cells that are numbers. A chart
  * keeps 24 labels, a donut 5 and Other, a table 50; cut is how many were
- * left out.
+ * left out. A label column of type date ({id: {name, type}}) has its
+ * labels written by the format once sorted on the stored text.
  *
  * @param array $d       pg_image_draw_data_check()'s data
  * @param array $columns
@@ -643,6 +665,13 @@ function pg_image_draw_data_series($d, $columns, $rows, $words)
             return $a[1] - $b[1];
         });
         $entries = array_column($pairs, 0);
+    }
+
+    // Sorted on the stored 2026-12-01, shown by the page's language.
+    if ((is_array($columns[$d['label']] ?? null)) && (($columns[$d['label']]['type'] ?? '') === 'date')) {
+        foreach ($entries as $i => $e) {
+            $entries[$i]['label'] = pg_image_draw_data_date($e['label'], $d['format']);
+        }
     }
 
     $cut = 0;
@@ -804,7 +833,11 @@ function pg_image_draw_data_marks($d, $w, $h, $read, $words)
 
     $rect(0, 0, $W, $H, $p['background']);
     $colours = $d['colours'] ? $d['colours'] : (((count($series) === 1) && ($d['kind'] !== 'donut')) ? array($p['series'][0]) : $p['series']);
-    $empty = !is_array($read) || $refused || !$n;
+    // A donut with no value above zero has no whole to share: the empty chart.
+    $none = ($d['kind'] === 'donut') && $n && !count(array_filter((array) ($series[0]['values'] ?? array()), function ($v) {
+        return $v > 0;
+    }));
+    $empty = !is_array($read) || $refused || !$n || $none;
     $legend = array();
 
     if (!$empty && $d['legend'] && (count($series) > 1) && ($d['kind'] !== 'donut') && ($d['kind'] !== 'table')) {
