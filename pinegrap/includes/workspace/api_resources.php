@@ -2636,7 +2636,9 @@ function ws_api_files_create($params)
     // just before, when it may (ws_file_group_head()); else it is posted
     // alone and heads a group of its own. follow: the files of the same send
     // still to come, which the assistants its words ask wait for.
+    // A file answering another message than the head is posted alone.
     $sender = ws_file_group_sender_for($channel, $viewer, $app_id);
+    $sender['parent_id'] = $parent_id;
     $asked_group = (int) ($params['group'] ?? 0);
     $group_head = ($asked_group > 0) ? ws_file_group_head($sender, $asked_group, $stored['name']) : 0;
     $follow = ws_file_group_follow_count($params['follow'] ?? 0);
