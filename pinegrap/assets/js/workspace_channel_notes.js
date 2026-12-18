@@ -516,6 +516,7 @@
                 title: title,
                 body: body
             }).then(function () {
+                leaving = true;
                 pgUI.dialog.hide(win.node).then(function () {
                     if (hooks.sync) {
                         hooks.sync();
@@ -530,6 +531,25 @@
 
                 if (!refuse(error && error.field, (error && error.message) || '')) {
                     kit.fail(error);
+                }
+            });
+        });
+
+        // A title or a text written asks in the look's confirm dialog
+        // before the window drops it, whichever way it is closed but by its
+        // own main button; a yes closes it, anything else keeps it.
+        var leaving = false;
+
+        pgUI.dialog.on(win.node, 'hide', function (event) {
+            if (leaving || !(box.title.value !== '' || box.field.value() !== '')) {
+                return;
+            }
+
+            event.preventDefault();
+            kit.ask(kit.t('window_close_unsaved'), kit.t('window_close_discard'), true).then(function (yes) {
+                if (yes) {
+                    leaving = true;
+                    pgUI.dialog.hide(win.node);
                 }
             });
         });
