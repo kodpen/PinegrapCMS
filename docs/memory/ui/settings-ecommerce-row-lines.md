@@ -13,10 +13,10 @@ module: commerce_settings_fold
 - Payment methods needing keys: a method switched on whose keys are not all on Connections (the card gateway, PayPal Express Checkout, Pay with iyzico on iyzico's keys, a redirect driver such as PayTR): "Connect {name} in Connections" for the first in the checkout's order, amber "Not connected", attention (`pg_commerce_fold_unconnected()`).
 - Disconnect on a page keeps the switch on; before the 2026-12-06 hunt (#13889) only the card gateway was read and a disconnected PayTR showed as working.
 - Shipping: "Off" with its switch off; else "One recipient an order" / "Several recipients an order", then the carriers connected (`pg_carrier_api_connected()`, `pg_label_ready()`).
-- Address autocomplete: the provider's name (`pg_addr_provider()`), or "Off". Stock locations: "3 locations, 1 off", "1 location", or "Not in use"; no pill.
+- Address autocomplete: the provider's name (`pg_addr_provider()`), or "Off". Switched on with the provider's key not on Connections: "Connect {name} in Connections", amber "Not connected", attention (before the 2026-12-18 hunt it said "Off"). Stock locations: "3 locations, 1 off", "1 location", or "Not in use"; no pill.
 - Gift cards: "Accepted, valid 365 days", "Accepted, never expire", "Off". Rewards: "On: 100 points to the goal", "Off".
 - Reference price: the rule's own words; no pill. Affiliate programme: "On, 10% commission" or "On", "Off". Referral programme: "On, 25 TRY for each friend" or "On", "Off".
-- Product feeds: "Built today 03:10 · 412 products" (the day and month too before today, on the site's clock), "Not built yet", "No feed is switched on", or with the store off "The store is off: no feed is built".
+- Product feeds: "Built today 03:10 · 412 products" (the day and month too before today, on the site's clock), "Not built yet", "No feed is switched on", "{feed}: the last build failed" (amber "Failed", attention, the first feed on whose `error` is set; before the 2026-12-18 hunt it showed the old file's build time), or with the store off "The store is off: no feed is built".
 
 ## How are the programmes' figures written?
 - Affiliate: the decimal(5,2) column's rate without trailing zeros and with the panel's decimal mark ("%12,5", not "%12.50"), `pg_commerce_fold_affiliate($store_on, $on, $rate, $decimal)`.
