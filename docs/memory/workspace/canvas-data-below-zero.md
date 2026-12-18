@@ -19,7 +19,7 @@ module: image_draw_data
 - Bar: a column grows down from the zero line, rounded at its bottom. Grouped: each bar on its own side. Stacked: parts above zero stack up, parts below stack down, the last part below rounded.
 - The figure stands over the highest column; when no column rises above zero, under the lowest (`-310`).
 - Line and area pass below the zero line; an area fills to the zero line, not to the plot's foot.
-- Donut: a slice has no share of a whole below zero. It is left out of the ring and of the centre total (the sum of the slices above zero); its legend line keeps its figure with the sign and shows `–` for the share. Chosen as least surprising: no wrong slice, the value still seen.
+- Donut: a slice has no share of a whole below zero. It is left out of the ring and of the centre total (the sum of the slices above zero); its legend line keeps its figure with the sign and shows `–` for the share. Chosen as least surprising: no wrong slice, the value still seen. A donut with no value above zero at all (all zero or all below) is the empty chart: the title and "No rows to show." (cases `donut_all_zero`, `donut_all_below_zero`).
 - A plain table always wrote the sign.
 
 ## Where is it tested?

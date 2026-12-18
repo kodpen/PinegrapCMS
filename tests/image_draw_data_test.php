@@ -228,6 +228,52 @@ function test_image_draw_data_series()
 	pg_assert_same(array('900.5', '0.3', '1200', '1, 2'), array(pg_image_draw_data_text(900.5), pg_image_draw_data_text(0.3), pg_image_draw_data_text(1200.0), pg_image_draw_data_text(array(1, '', 2))));
 }
 
+// A date label column writes its labels by the format once sorted on the stored text; the canvas's columns (a name only) keep them as stored.
+function test_image_draw_data_series_writes_a_date_label_by_the_format()
+{
+	$rows = array(
+		array('cells' => array('16' => '2026-12-17 09:30', '12' => 5)),
+		array('cells' => array('16' => '2026-02-01', '12' => 3)),
+		array('cells' => array('16' => 'soon', '12' => 1)),
+	);
+	$typed = array('16' => array('name' => 'Opened', 'type' => 'date'), '12' => array('name' => 'Revenue', 'type' => 'number'));
+	$d = function ($format) {
+		return pg_image_draw_data_check(array('table' => 7, 'label' => '16', 'values' => array('12'), 'sort' => 'label', 'format' => $format))['data'];
+	};
+
+	pg_assert_same(array('01.02.2026', '17.12.2026 09:30', 'soon'), pg_image_draw_data_series($d('tr'), $typed, $rows, array())['labels'], 'tr: sorted on the stored date, written 01.02.2026');
+	pg_assert_same(array('Feb 1, 2026', 'Dec 17, 2026 09:30', 'soon'), pg_image_draw_data_series($d('en'), $typed, $rows, array())['labels'], 'en: Feb 1, 2026');
+	pg_assert_same(array('2026-02-01', '2026-12-17 09:30', 'soon'), pg_image_draw_data_series($d('tr'), array('16' => array('name' => 'Opened'), '12' => array('name' => 'Revenue')), $rows, array())['labels'], 'a column without a type keeps the stored text');
+	pg_assert_same(array('Opened', '2026-13-01'), array(pg_image_draw_data_date('Opened', 'tr'), pg_image_draw_data_date('2026-13-01', 'tr')), 'no date is written as it is');
+}
+
+// A donut with no value above zero is the empty chart; one slice below zero leaves a whole ring and no NaN; ordinary values keep their slices.
+function test_image_draw_data_donut_with_nothing_above_zero()
+{
+	$f = image_draw_data_test_fixture();
+	$data = array('table' => 7, 'kind' => 'donut', 'label' => '11', 'values' => array('12'), 'title' => 'Share');
+	$rows = function ($values) {
+		return array_map(function ($v, $i) {
+			return array('cells' => array('11' => 'R' . $i, '12' => $v));
+		}, $values, array_keys($values));
+	};
+	$draw = function ($values) use ($f, $data, $rows) {
+		return pg_image_draw_data_layer_marks($data, 800, 450, array('columns' => $f['columns'], 'rows' => $rows($values)), $f['words'])['marks'];
+	};
+	$empty = $draw(array());
+
+	pg_assert_true(image_draw_data_test_same($empty, $draw(array(0, 0, 0))), 'all zero: the empty chart');
+	pg_assert_true(image_draw_data_test_same($empty, $draw(array(-5, 0, -2))), 'all below zero: the empty chart');
+	pg_assert_contains('No rows to show.', json_encode($draw(array(0, 0))));
+
+	$one = json_encode($draw(array(40, -10, 60)));
+	pg_assert_true(($one !== false) && (stripos($one, 'nan') === false) && (stripos($one, 'inf') === false), 'one slice below zero: no NaN');
+	pg_assert_contains('"\u2013"', $one, 'its share a dash');
+	pg_assert_contains('"40 %"', $one, 'the others share the whole');
+	pg_assert_contains('"60 %"', $one);
+	pg_assert_true(strpos(json_encode($draw(array(40, 60))), 'No rows to show.') === false, 'ordinary values: slices, no empty line');
+}
+
 // Sorted by label as the browser's model: numbers first, then words, one order whatever the rows' order (the fixture's label_sort).
 function test_image_draw_data_label_sort()
 {

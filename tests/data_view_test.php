@@ -300,6 +300,19 @@ function test_data_view_html_chart()
 	pg_assert_true(strpos($html, '<b>') === false, 'never as markup');
 }
 
+
+// A chart whose label is a date writes it by the page's language: Turkish on a Turkish page, the English page unchanged.
+function test_data_view_chart_writes_a_date_label_by_the_page_language()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_data_view.php');
+	$cfg = array('table' => 7, 'label' => 16, 'values' => array(12));
+	$tr = pg_data_view_html(pg_data_view_widget_format($cfg, 'tr'), 0, false, data_view_test_reader(), data_view_test_table());
+	$en = pg_data_view_html(pg_data_view_widget_format($cfg, 'en'), 0, false, data_view_test_reader(), data_view_test_table());
+
+	pg_assert_contains('>01.12.2026</text>', $tr, 'tr: a date label');
+	pg_assert_true(strpos($tr, '2026-12-01') === false, 'tr: never as stored');
+	pg_assert_contains('>Dec 1, 2026</text>', $en, 'en: as the table writes it');
+}
 // A value below zero is drawn below the zero line with its sign, not as a column of no height.
 function test_data_view_html_chart_below_zero()
 {

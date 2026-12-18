@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_chart.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw_data.php');
 
 // Runs $script with the model as M and the fixture as F and answers its
 // JSON; null without Node.
@@ -136,6 +137,28 @@ function test_image_editor_data_series()
 	pg_assert_same(6, $r['bars'], 'a chart keeps 24 labels');
 	pg_assert_same(array(5000), $r['bound'], 'no more than 5000 rows are read');
 	pg_assert_same(array(12.5, null, null, null, -3), $r['numbers']);
+}
+
+// A date label column is written by the format once sorted on the stored text, as the server's twin; a column without a type keeps it.
+function test_image_editor_data_date_label()
+{
+	$r = image_editor_data_node(
+		'var rows = [{ cells: { "16": "2026-12-17 09:30", "12": 5 } }, { cells: { "16": "2026-02-01", "12": 3 } }, { cells: { "16": "soon", "12": 1 } }];'
+		. 'var typed = { "16": { name: "Opened", type: "date" }, "12": { name: "Revenue" } };'
+		. 'function s(format, columns) { return M.dataSeries(M.dataCheck({ table: 7, label: "16", values: ["12"], sort: "label", format: format }).data, columns, rows, {}).labels; }'
+		. 'console.log(JSON.stringify({ tr: s("tr", typed), en: s("en", typed), bare: s("tr", { "16": { name: "Opened" } }),'
+		. ' odd: [M.dataDate("2026-13-01", "tr"), M.dataDate("2026-02-30", "en"), M.dataDate(" x ", "tr")] }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('01.02.2026', '17.12.2026 09:30', 'soon'), $r['tr']);
+	pg_assert_same(array('Feb 1, 2026', 'Dec 17, 2026 09:30', 'soon'), $r['en']);
+	pg_assert_same(array('2026-02-01', '2026-12-17 09:30', 'soon'), $r['bare']);
+	pg_assert_same(array(pg_image_draw_data_date('2026-13-01', 'tr'), pg_image_draw_data_date('2026-02-30', 'en'), pg_image_draw_data_date(' x ', 'tr')), $r['odd'], 'no date as the server writes it');
 }
 
 // Sorted by label, one order whatever the rows' order: numbers first, then words (the fixture's label_sort, as the server's twin).

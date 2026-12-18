@@ -20541,6 +20541,140 @@
      "anchor": "end"
     }
    ]
+  },
+  {
+   "name": "donut_all_zero",
+   "w": 600,
+   "h": 600,
+   "rows": [
+    {
+     "cells": {
+      "11": "North",
+      "12": 0
+     }
+    },
+    {
+     "cells": {
+      "11": "South",
+      "12": "0"
+     }
+    },
+    {
+     "cells": {
+      "11": "East",
+      "12": 0
+     }
+    }
+   ],
+   "data": {
+    "table": 7,
+    "kind": "donut",
+    "label": "11",
+    "values": [
+     "12"
+    ]
+   },
+   "marks": [
+    {
+     "t": "poly",
+     "pts": [
+      [
+       0,
+       0
+      ],
+      [
+       600,
+       0
+      ],
+      [
+       600,
+       600
+      ],
+      [
+       0,
+       600
+      ]
+     ],
+     "fill": "#ffffff"
+    },
+    {
+     "t": "text",
+     "x": 300,
+     "y": 300,
+     "v": "No rows to show.",
+     "size": 17.78,
+     "weight": 600,
+     "fill": "#8a919b",
+     "anchor": "middle"
+    }
+   ]
+  },
+  {
+   "name": "donut_all_below_zero",
+   "w": 600,
+   "h": 600,
+   "rows": [
+    {
+     "cells": {
+      "11": "North",
+      "12": -120
+     }
+    },
+    {
+     "cells": {
+      "11": "South",
+      "12": 0
+     }
+    },
+    {
+     "cells": {
+      "11": "East",
+      "12": "-45.5"
+     }
+    }
+   ],
+   "data": {
+    "table": 7,
+    "kind": "donut",
+    "label": "11",
+    "values": [
+     "12"
+    ]
+   },
+   "marks": [
+    {
+     "t": "poly",
+     "pts": [
+      [
+       0,
+       0
+      ],
+      [
+       600,
+       0
+      ],
+      [
+       600,
+       600
+      ],
+      [
+       0,
+       600
+      ]
+     ],
+     "fill": "#ffffff"
+    },
+    {
+     "t": "text",
+     "x": 300,
+     "y": 300,
+     "v": "No rows to show.",
+     "size": 17.78,
+     "weight": 600,
+     "fill": "#8a919b",
+     "anchor": "middle"
+    }
+   ]
   }
  ],
  "label_sort": {
