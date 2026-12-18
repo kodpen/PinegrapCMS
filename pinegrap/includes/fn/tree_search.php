@@ -687,7 +687,9 @@ function pg_tree_search_save_design($style_id, $tree, $user_id)
     // them up; they belong to the screen this request answers.
     $has_liveforms = isset($_SESSION['software']['liveforms']);
     $liveforms = $has_liveforms ? $_SESSION['software']['liveforms'] : null;
-    unset($_SESSION['software']['liveforms']);
+    if ($has_liveforms) {
+        unset($_SESSION['software']['liveforms']);
+    }
 
     foreach ($pages as $page) {
         $page_id = (int) $page['page_id'];
