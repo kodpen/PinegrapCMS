@@ -284,18 +284,23 @@
     // ws-side-closed. parts: { talks (the Workspace off: no channels and no
     // assistants), directs (direct messages on), door (off, the way to the
     // Chat switch), assistants (how many), ai (AI Chat offered), visitors
-    // (the chat's conversations with a visitor) }. "Chats" (directs) holds
-    // the people or the door, the assistants and AI Chat; "Site visitors"
-    // is drawn only while a conversation exists.
+    // (the chat's conversations with a visitor), unread (the Unread filter:
+    // assistants then counts those whose answer waits), aiOpen (AI Chat is
+    // the open talk) }. "Chats" (directs) holds the people or the door, the
+    // assistants and AI Chat; with Unread neither the door nor a closed AI
+    // Chat is drawn, so they alone draw no heading over nothing. "Site
+    // visitors" is drawn only while a conversation exists.
     function sideSections(parts) {
         var p = parts || {};
         var out = [];
+        var door = p.door && !p.unread;
+        var ai = p.ai && (!p.unread || p.aiOpen);
 
         if (!p.talks) {
             out.push('channels');
         }
 
-        if (p.directs || (p.door && !p.talks) || ((p.assistants > 0) && !p.talks) || p.ai) {
+        if (p.directs || (door && !p.talks) || ((p.assistants > 0) && !p.talks) || ai) {
             out.push('directs');
         }
 
@@ -1926,13 +1931,17 @@
         // Before the chat's script has said how many conversations it
         // holds, an unread one tells that there is at least one.
         var visitorTalks = (state.chatTalks === null) ? ((data.chat && (data.chat.unread > 0)) ? 1 : 0) : state.chatTalks;
+        var openAssistant = (now.view === 'assistant') ? (now.assistant || '') : '';
+        var aiOpen = chatCurrent() === 'ai';
         var sections = sideSections({
             talks: talksOnly,
             directs: !!data.directs,
             door: !!data.directDoor,
-            assistants: assistantRows.length,
+            assistants: unreadOnly ? assistantRows.filter(function (row) { return row.unread || (openAssistant === row.key); }).length : assistantRows.length,
             ai: !!chatAi,
-            visitors: data.chat ? visitorTalks : 0
+            visitors: data.chat ? visitorTalks : 0,
+            unread: unreadOnly,
+            aiOpen: aiOpen
         });
 
         function nameFits(name) {
@@ -2069,9 +2078,6 @@
                 doorRow.appendChild(el('span', 'ws-channel-name', t('dm_door')));
                 people.appendChild(doorRow);
             }
-
-            var openAssistant = (now.view === 'assistant') ? (now.assistant || '') : '';
-            var aiOpen = chatCurrent() === 'ai';
 
             assistantRows.filter(function (row) {
                 return (!chatsShut || (openAssistant === row.key)) && (!unreadOnly || row.unread || (openAssistant === row.key));
