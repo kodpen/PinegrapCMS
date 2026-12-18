@@ -515,12 +515,15 @@ if ($action != 'import') {
             continue;
         }
 
+        import_design_too_large(false);
+
         $content = fetch_url_content($url);
 
-        // If the download failed (no answer, a refused address or a status
-        // outside 200-399), then skip to the next item.
+        // If the download failed (no answer, a refused address, a status
+        // outside 200-399 or more bytes than an upload may have), then skip
+        // to the next item.
         if ($content === false) {
-            $skipped_items[] = array('url' => $url, 'reason' => 'download');
+            $skipped_items[] = array('url' => $url, 'reason' => (import_design_too_large() ? 'size' : 'download'));
             continue;
         }
 
@@ -836,7 +839,7 @@ if ($action != 'import') {
 
 // The summary the final Import ends with. $imported_count is how many items
 // were created; $skipped lists the left-out items as array('url' => …,
-// 'reason' => 'name'|'download'|'write'). Answers 'failed' (nothing was imported),
+// 'reason' => 'name'|'download'|'write'|'size'). Answers 'failed' (nothing was imported),
 // 'message' (plain text for the notice or the error), 'warning' (HTML naming
 // up to $limit escaped addresses, then "and N more"; '' when nothing was
 // skipped) and 'text' (the command-line summary listing every address).
@@ -855,6 +858,7 @@ function import_design_import_summary($imported_count, $skipped, $limit = 5)
         'name' => lang('file name not allowed'),
         'download' => lang('download failed'),
         'write' => lang('could not be written to disk'),
+        'size' => lang('larger than the upload limit'),
     );
 
     $warning = '';
@@ -1672,8 +1676,14 @@ function import_design_fetch_once($url, $head_only)
         }
 
         $meta = stream_get_meta_data($stream);
-        $content = stream_get_contents($stream);
+        $limit = import_design_max_bytes();
+        $content = stream_get_contents($stream, ($limit > 0) ? $limit + 1 : -1);
         fclose($stream);
+
+        if (($limit > 0) && is_string($content) && (strlen($content) > $limit)) {
+            import_design_too_large(true);
+            return false;
+        }
 
         $response_headers = (isset($meta['wrapper_data']) && is_array($meta['wrapper_data'])) ? $meta['wrapper_data'] : array();
 
@@ -1705,8 +1715,74 @@ function import_design_fetch_once($url, $head_only)
         );
     }
 
-    // api_http_request() checks the address and pins cURL to it.
-    return import_design_http_answer(api_http_request($head_only ? 'HEAD' : 'GET', $url, import_design_fetch_options()));
+    // api_http_request() checks the address and pins cURL to it. The body is
+    // taken piece by piece and the transfer ends once it passes the limit,
+    // so a remote file larger than an upload may be is never held whole.
+    $options = import_design_fetch_options();
+    $limit = import_design_max_bytes();
+    $body = '';
+    $too_large = false;
+
+    if ($limit > 0) {
+        $options['write'] = function ($chunk) use (&$body, &$too_large, $limit) {
+            if (!import_design_take_chunk($body, $chunk, $limit)) {
+                $too_large = true;
+                return false;
+            }
+
+            return true;
+        };
+    }
+
+    $result = api_http_request($head_only ? 'HEAD' : 'GET', $url, $options);
+
+    if ($too_large) {
+        import_design_too_large(true);
+        return false;
+    }
+
+    if ($limit > 0) {
+        $result['body'] = $body;
+    }
+
+    return import_design_http_answer($result);
+}
+
+// The most bytes one fetched item may have: the single-file upload limit, as
+// an imported file lands in Files like an upload does. 0 is no limit.
+function import_design_max_bytes()
+{
+    $limits = function_exists('pg_upload_limits') ? pg_upload_limits() : array();
+
+    return isset($limits['file_max']) ? (int) $limits['file_max'] : 0;
+}
+
+// Adds a piece of a body to $buffer unless that takes it past $limit bytes
+// (0 is no limit). Answers false, with $buffer as it was, when it would.
+function import_design_take_chunk(&$buffer, $chunk, $limit)
+{
+    $chunk = (string) $chunk;
+
+    if (($limit > 0) && ((strlen($buffer) + strlen($chunk)) > $limit)) {
+        return false;
+    }
+
+    $buffer .= $chunk;
+
+    return true;
+}
+
+// Whether the last fetch ended because the item was larger than the limit;
+// set by the fetch, cleared before each item of the import.
+function import_design_too_large($set = null)
+{
+    static $too_large = false;
+
+    if ($set !== null) {
+        $too_large = (bool) $set;
+    }
+
+    return $too_large;
 }
 
 // The request with its redirects walked, at most five hops.

@@ -1,0 +1,107 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for faults found in Import My Site (import_design.php): a fetched
+ * answer held to the single-file upload limit while it arrives, a page read
+ * in the charset its server names, its XML declaration taken out.
+ *
+ * import_design.php runs a request when it is loaded, so its functions are
+ * read out of the file by name and only they are declared here.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/update_imported_items.php');
+
+// Declares the named functions of import_design.php, nothing else of it.
+function _test_idh_load($names)
+{
+	$tokens = token_get_all(file_get_contents(PG_FUNCTIONS_DIR . '/import_design.php'));
+	$count = count($tokens);
+
+	for ($i = 0; $i < $count; $i++) {
+		if (!is_array($tokens[$i]) || ($tokens[$i][0] !== T_FUNCTION)) {
+			continue;
+		}
+
+		$j = $i + 1;
+		while (($j < $count) && is_array($tokens[$j]) && ($tokens[$j][0] === T_WHITESPACE)) {
+			$j++;
+		}
+
+		if (!is_array($tokens[$j]) || ($tokens[$j][0] !== T_STRING) || !in_array($tokens[$j][1], $names, true) || function_exists($tokens[$j][1])) {
+			continue;
+		}
+
+		$source = '';
+		$depth = 0;
+		$opened = false;
+
+		for ($k = $i; $k < $count; $k++) {
+			$text = is_array($tokens[$k]) ? $tokens[$k][1] : $tokens[$k];
+			$source .= $text;
+
+			if (($text === '{') || (is_array($tokens[$k]) && in_array($tokens[$k][0], array(T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES), true))) {
+				$depth++;
+				$opened = true;
+			} elseif ($text === '}') {
+				$depth--;
+
+				if ($opened && ($depth === 0)) {
+					break;
+				}
+			}
+		}
+
+		eval($source);
+	}
+}
+
+_test_idh_load(array(
+	'import_design_take_chunk',
+	'import_design_too_large',
+	'remove_dynamic_code_blocks',
+	'import_design_header_charset',
+	'import_design_page_markup',
+));
+
+function test_import_design_take_chunk_keeps_pieces_within_limit()
+{
+	$buffer = '';
+
+	pg_assert_true(import_design_take_chunk($buffer, 'abcd', 10), 'first piece');
+	pg_assert_true(import_design_take_chunk($buffer, 'efghij', 10), 'up to the limit');
+	pg_assert_same('abcdefghij', $buffer, 'body');
+}
+
+function test_import_design_take_chunk_refuses_past_limit()
+{
+	$buffer = 'abcdefgh';
+
+	pg_assert_false(import_design_take_chunk($buffer, 'xyz', 10), 'one byte too many');
+	pg_assert_same('abcdefgh', $buffer, 'nothing more kept');
+}
+
+function test_import_design_take_chunk_no_limit()
+{
+	$buffer = str_repeat('a', 100);
+
+	pg_assert_true(import_design_take_chunk($buffer, 'b', 0), 'limit 0 keeps all');
+	pg_assert_same(101, strlen($buffer), 'body');
+}
+
+function test_import_design_too_large_flag()
+{
+	import_design_too_large(true);
+	pg_assert_true(import_design_too_large(), 'set');
+	import_design_too_large(false);
+	pg_assert_false(import_design_too_large(), 'cleared');
+}
