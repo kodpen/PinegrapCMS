@@ -217,7 +217,8 @@ function ws_wtable_import_date($text)
 }
 
 /**
- * A tick as written in a file: yes, no, true, false, evet, hayır, x, ✓,
+ * A tick as written in a file: yes, no, true, false, evet, hayır, doğru,
+ * yanlış, x, ✓,
  * and 1 or 0 when $digits is set. Null when it is none of them.
  *
  * @param string $text
@@ -226,7 +227,10 @@ function ws_wtable_import_date($text)
  */
 function ws_wtable_import_checkbox($text, $digits = true)
 {
-    $words = array('yes' => true, 'no' => false, 'true' => true, 'false' => false, 'evet' => true, 'hayır' => false, 'hayir' => false, 'x' => true, '✓' => true, '✔' => true);
+    // DOĞRU and YANLIŞ are what Turkish Excel writes for TRUE and FALSE;
+    // mb_strtolower() makes YANLIŞ "yanliş" (I lowers to a dotted i).
+    $words = array('yes' => true, 'no' => false, 'true' => true, 'false' => false, 'evet' => true, 'hayır' => false, 'hayir' => false,
+        'doğru' => true, 'yanlış' => false, 'yanliş' => false, 'x' => true, '✓' => true, '✔' => true);
     $key = mb_strtolower(trim((string) $text));
 
     if (isset($words[$key])) {
@@ -264,7 +268,8 @@ function ws_wtable_import_code_like($text)
  * The type a column's values suggest, with the options it is made with.
  * Every non-empty value must read as the type: a tick word, a date, an
  * amount with a currency, a number not written as a code
- * (ws_wtable_import_code_like()); few labels repeated make a status;
+ * (ws_wtable_import_code_like()) and inside the number column's range
+ * (under 10^15); few labels repeated make a status;
  * anything else is text. People and record links are never guessed.
  *
  * @param string[] $values
@@ -312,7 +317,10 @@ function ws_wtable_import_guess($values)
             }
         } elseif (($type === 'date') && !$all('ws_wtable_import_date')) {
             continue;
-        } elseif (($type === 'number') && (!$all('ws_wtable_import_number') || array_filter($filled, 'ws_wtable_import_code_like'))) {
+        } elseif (($type === 'number') && (!$all('ws_wtable_import_number') || array_filter($filled, 'ws_wtable_import_code_like')
+            || array_filter($filled, function ($value) { return abs((float) ws_wtable_import_number($value)) >= 1e15; }))) {
+            // A figure the number column refuses (out_of_range), an order
+            // or card number of 16 digits, keeps the column text.
             continue;
         } elseif ($type === 'status') {
             $labels = array_unique(array_map('ws_fold', $filled));
@@ -450,7 +458,12 @@ function ws_wtable_import_cell($column, $text, $people = array())
                 return $text;
             }
 
-            return (int) round((float) $money['amount'] * pow(10, (int) ($options['decimals'] ?? 2)));
+            $minor = round((float) $money['amount'] * pow(10, (int) ($options['decimals'] ?? 2)));
+
+            // Past the store's range the range's edge is handed over as a
+            // float, which the cell check refuses (out_of_range): cast to an
+            // integer the amount would wrap to another one.
+            return (abs($minor) >= 1e15) ? (($minor < 0) ? -1e15 : 1e15) : (int) $minor;
 
         case 'date':
             $date = ws_wtable_import_date($text);
@@ -631,6 +644,30 @@ function ws_wtable_import_utf8($value)
 }
 
 /**
+ * A file's bytes as UTF-8 text when they start with a UTF-16 byte order
+ * mark (FF FE little-endian, FE FF big-endian), the mark left out; null
+ * for any other bytes. Pure.
+ *
+ * @param string $bytes
+ * @return string|null
+ */
+function ws_wtable_import_utf16($bytes)
+{
+    $bytes = (string) $bytes;
+    $mark = substr($bytes, 0, 2);
+
+    if (($mark !== "\xFF\xFE") && ($mark !== "\xFE\xFF")) {
+        return null;
+    }
+
+    // NULs are dropped: no value holds one, and a UTF-32 file (FF FE 00 00)
+    // read as UTF-16 leaves one after every character.
+    $text = (string) @mb_convert_encoding(substr($bytes, 2), 'UTF-8', ($mark === "\xFF\xFE") ? 'UTF-16LE' : 'UTF-16BE');
+
+    return str_replace("\0", '', $text);
+}
+
+/**
  * A CSV or spreadsheet file as a table of trimmed values, blank lines
  * dropped: a spreadsheet through the product import's reader, a CSV with
  * the separator its first line uses most, values not in UTF-8 read as the
@@ -640,7 +677,8 @@ function ws_wtable_import_utf8($value)
  * The one reader of a table file: the bulk product drafts read through it
  * too (ws_bulk_file_table()), capped at a product card's rows.
  *
- * A .tsv is read as a CSV: its first line's tabs name the separator.
+ * A .tsv is read as a CSV: its first line's tabs name the separator. A
+ * CSV in UTF-16 is read from a UTF-8 copy (ws_wtable_import_utf16()).
  *
  * @param string $path
  * @param string $file_name the name the person's machine gave it
@@ -672,9 +710,30 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
         }
     }
 
+    // A CSV saved as UTF-16 (Excel's "Unicode Text", many exporters) is
+    // read from a UTF-8 copy: fgetcsv() and the encoding check would take
+    // its bytes for Windows-1254 and fill every value with NULs.
+    $copy = $spreadsheet;
+
+    if (!$spreadsheet && (($head = @file_get_contents($csv, false, null, 0, 2)) !== false)
+        && (ws_wtable_import_utf16($head) !== null)) {
+        $text = ws_wtable_import_utf16((string) @file_get_contents($csv));
+        $csv = (string) @tempnam(sys_get_temp_dir(), 'pg_wtcsv_');
+
+        if (($text === null) || ($csv === '') || (@file_put_contents($csv, $text) !== strlen($text))) {
+            ($csv !== '') && @unlink($csv);
+
+            return $fail(lang('The file could not be read.'));
+        }
+
+        $copy = true;
+    }
+
     $handle = @fopen($csv, 'rb');
 
     if (!$handle) {
+        $copy && @unlink($csv);
+
         return $fail(lang('The file could not be read.'));
     }
 
@@ -719,7 +778,7 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
 
     fclose($handle);
 
-    if ($spreadsheet) {
+    if ($copy) {
         @unlink($csv);
     }
 
