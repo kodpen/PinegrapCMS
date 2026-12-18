@@ -6,7 +6,7 @@ description: The Calculation window on the block windows' frame (BW2): its head 
 ## What does the Calculation window's head show?
 - Tile `bi-calculator`, `pg-tone-violet`; the block's title as the name, renamed in place (`rename`, at most 160 characters), "Untitled calculation" while it has none; the count of written lines as meta ("{var:1} lines" / "{var:1} line", blank lines not counted); the state; Undo and Redo; the main button from `windowMain()`; Close.
 - The "Title" field above the body is gone from this window: `titled()` keeps the title with `set()` / `value()` and puts it back above the block as before (`::: Title`).
-- A name renamed to the word "Untitled calculation" itself is stored as no title. The head never takes an empty name (`pgDocHead.cleanName()`), so a title once given cannot be emptied from the head.
+- A title can be emptied in the head (`placeholder`, since BW4 #16355): the block is stored without its `::: ` line and the name shows "Untitled calculation". A name renamed to that word itself is stored as no title too.
 
 ## How do Undo and Redo work there?
 - They walk the writing area's own history, the one Ctrl+Z walks: `document.execCommand('undo' | 'redo')` on the focused area.
