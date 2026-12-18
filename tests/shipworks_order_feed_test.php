@@ -85,3 +85,13 @@ function test_shipworks_order_feed_values_are_xml_text()
 	pg_assert_true((strpos($broken, 'Caf') === 0) && (mb_strlen($broken, 'UTF-8') === 4) && mb_check_encoding($broken, 'UTF-8'), 'broken UTF-8 is replaced, not dropped');
 	pg_assert_same('', pg_product_feed_xml_text(null));
 }
+
+// ShipWorks downloads by modified time: the orders come oldest change
+// first, so the stamp it carries on from is the newest one it was sent.
+function test_shipworks_order_feed_sorted_by_modified_time()
+{
+	$source = shipworks_order_feed_test_action('getorders');
+
+	pg_assert_true(strpos($source, 'ORDER BY orders.last_modified_timestamp ASC, orders.id ASC') !== false, 'oldest change first');
+	pg_assert_true(strpos($source, 'ORDER BY orders.order_number ASC') === false, 'not by order number');
+}

@@ -182,7 +182,9 @@ switch ($_REQUEST['action'] ?? '') {
     case 'getorders':
         $start_timestamp = strtotime(($_REQUEST['start'] ?? '') . 'Z');
 
-        // Get all orders after last modified start timestamp in order to output them.
+        // Get all orders after last modified start timestamp in order to output them,
+        // oldest change first: ShipWorks downloads by modified time and carries
+        // on from the stamps it was sent.
         $orders = db_items(
             "SELECT
                 orders.id,
@@ -208,7 +210,7 @@ switch ($_REQUEST['action'] ?? '') {
             WHERE
                 " . pg_order_to_ship_sql() . "
                 AND (orders.last_modified_timestamp > '$start_timestamp')
-            ORDER BY orders.order_number ASC");
+            ORDER BY orders.last_modified_timestamp ASC, orders.id ASC");
 
         $output_orders = '';
 
