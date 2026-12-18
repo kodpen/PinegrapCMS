@@ -910,6 +910,7 @@
     "A design file is opened into Files: save this image in the File Manager first.": "Tasarım dosyası Dosyalar'a açılır: önce bu görseli Dosya Yöneticisi'nde kaydedin.",
     "A design file or another detail? Add it on the request's page; the proposal comes there too.": "Bir tasarım dosyası ya da başka bir ayrıntı mı var? Talebin sayfasına ekleyin; teklif de oraya gelir.",
     "A design is a set of pages that share stylesheets, scripts, fonts and a theme.": "Tasarım; stil dosyalarını, betikleri, yazı tiplerini ve temayı paylaşan bir sayfa kümesidir.",
+    "A design is drawn this way only for a request of a talk with an assistant; in a channel, use POST /workspace/channels/{id}/canvases.": "Tasarım bu yolla yalnızca bir asistanla yapılan sohbetin isteği için çizilir; bir kanalda POST /workspace/channels/{id}/canvases kullanın.",
     "A design keeps at most 24 of its own variables.": "Bir tasarım en fazla 24 kendi değişkenini tutar.",
     "A design keeps up to 20 flows.": "Bir tasarımda en fazla 20 akış olabilir.",
     "A design template can be used with a starter site only. A backup or a zip file is restored exactly as it was.": "Tasarım şablonu yalnız bir başlangıç sitesiyle kullanılabilir. Yedek ya da zip dosyası olduğu gibi geri yüklenir.",

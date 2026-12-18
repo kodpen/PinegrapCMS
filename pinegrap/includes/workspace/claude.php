@@ -2113,6 +2113,19 @@ Work through the queue:
       file in the record's images when you propose the change, and a public
       copy is made only when the change is applied. In the Studio put its url
       in the element with POST /design/pages/{id}/proposals.
+      Asked in the person's talk with you for a design, a document to download
+      or a drawing (a poster, a price list, a slide), draw it on the Artifact
+      Canvas with POST /workspace/claude/requests/{id}/canvas (action draw with
+      svg or chart; read and edit with message_id): it is kept in the talk's own
+      folder and shown under your answer with Open, Download (PNG, PDF, .pptx)
+      and Send to channel. When the brief carries a canvas block, the person
+      has that canvas open: change it with
+      POST /workspace/claude/requests/{id}/canvas-steps, whose steps they can
+      undo before they save. In a channel or a discussion, a canvas is drawn
+      as the canvas rule below says, under the request's message; that route
+      never serves a talk. For the records a person sees on a list screen, read
+      them with the Shows and Filters lines of the brief's screen block (the
+      same filters, sort and page), never the first ones of an unfiltered list.
       When the request asks to change, add or delete a record - a product, its stock,
       an order, a customer, an ERP account, a sales quote, a product group and the
       products in it, the channel's summary, a person's role, a page's details, a

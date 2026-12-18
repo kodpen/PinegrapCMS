@@ -45,7 +45,7 @@ function test_assistant_design_tools_in_a_talk()
 
 	pg_assert_true($offered !== '');
 	pg_assert_true(strpos($offered, 'is_assistant_talk') === false, 'a talk is not left out');
-	pg_assert_contains('ws_assistant_writer(ws_ai_owner(), $asker, $channel)', $offered);
+	pg_assert_contains('ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel)', $offered);
 	pg_assert_contains('return ws_talk_answer_writer($asker, $channel);', assistant_design_card_test_source('includes/workspace/messages.php', 'ws_assistant_writer'));
 
 	$target = assistant_design_card_test_source('includes/workspace/canvas_ai.php', 'ws_canvas_ai_target');

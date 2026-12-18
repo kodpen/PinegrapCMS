@@ -50,13 +50,19 @@ function ws_canvas_ai_markup_max()
 
 /**
  * Who an assistant's canvas version names as its maker (the document's by):
- * the model assistant running the request, else Pinegrap AI. Pure.
+ * the maker the caller names (Claude's routes), else the model assistant
+ * running the request, else Pinegrap AI. Pure.
  *
  * @param array|null $model ws_model_running()
+ * @param array|null $given id, kind, handle, as the caller names it
  * @return array id, kind, handle
  */
-function ws_canvas_ai_by($model)
+function ws_canvas_ai_by($model, $given = null)
 {
+    if (is_array($given) && isset($given['kind'], $given['handle'])) {
+        return array('id' => (int) ($given['id'] ?? 0), 'kind' => (string) $given['kind'], 'handle' => (string) $given['handle']);
+    }
+
     if (is_array($model) && ((int) ($model['id'] ?? 0) > 0)) {
         return array('id' => (int) $model['id'], 'kind' => 'model', 'handle' => (string) ($model['handle'] ?? ''));
     }
@@ -134,9 +140,10 @@ function ws_canvas_ai_present($read, $message_id)
  *
  * @param array      $row
  * @param array|null $asker
+ * @param array|null $app the application that writes; Pinegrap AI's when null
  * @return bool
  */
-function ws_canvas_ai_offered($row, $asker)
+function ws_canvas_ai_offered($row, $asker, $app = null)
 {
     if (!$asker || ((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['page_id'] ?? 0) > 0) || ((int) ($row['mcp_server_id'] ?? 0) > 0)) {
         return false;
@@ -147,8 +154,20 @@ function ws_canvas_ai_offered($row, $asker)
     }
 
     $channel = ws_ai_request_channel($row, $asker);
+    $app = is_array($app) ? $app : ws_ai_app();
 
-    return $channel && ws_ai_app() && ws_assistant_writer(ws_ai_owner(), $asker, $channel);
+    return $channel && $app && ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel);
+}
+
+/**
+ * The owner of the application a canvas is written through, as a reader.
+ *
+ * @param array $app ws_ai_app() or ws_claude_app()
+ * @return array|null
+ */
+function ws_canvas_ai_owner($app)
+{
+    return ((int) ($app['owner_user_id'] ?? 0) > 0) ? ws_ai_viewer((int) $app['owner_user_id']) : null;
 }
 
 /**
@@ -252,25 +271,30 @@ function ws_canvas_ai_read($message, $doc)
 }
 
 /**
- * Runs a canvas tool.
+ * Runs a canvas tool: for Pinegrap AI and the model assistants in
+ * ws_ai_step(), and for Claude through POST /workspace/claude/requests/{id}/canvas,
+ * which names its own application and maker.
  *
- * @param array  $row
- * @param array  $state
- * @param string $name
- * @param array  $args
- * @param array  $asker
+ * @param array      $row
+ * @param array      $state
+ * @param string     $name
+ * @param array      $args
+ * @param array      $asker
+ * @param array|null $app the application that writes; Pinegrap AI's when null
+ * @param array|null $by  the document's maker (ws_canvas_ai_by())
  * @return array what the model is told
  */
-function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker)
+function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null, $by = null)
 {
-    if (!ws_canvas_ai_offered($row, $asker)) {
+    $app = is_array($app) ? $app : ws_ai_app();
+
+    if (!ws_canvas_ai_offered($row, $asker, $app)) {
         return array('error' => 'A canvas cannot be drawn or changed for this request.');
     }
 
     $channel = ws_ai_request_channel($row, $asker);
-    $app = ws_ai_app();
-    $writer = ws_assistant_writer(ws_ai_owner(), $asker, $channel);
-    $by = ws_canvas_ai_by(ws_model_running());
+    $writer = ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel);
+    $by = ws_canvas_ai_by(ws_model_running(), $by);
 
     if ($name === 'draw_canvas') {
         $chart = ws_canvas_ai_chart($args['chart'] ?? null);
