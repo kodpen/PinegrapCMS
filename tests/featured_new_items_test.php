@@ -327,3 +327,23 @@ function test_featured_new_view_params()
 	pg_assert_same('?show=featured&query=brass+lamp&page=2', pg_featured_new_view_query(array('show' => 'featured', 'query' => 'brass lamp', 'page' => 1), 2));
 	pg_assert_same('?query=a%26b', pg_featured_new_view_query(array('show' => 'all', 'query' => 'a&b', 'page' => 4), 1));
 }
+
+// An empty New on Date box is stored as the zero date: new_date is DATE NOT
+// NULL DEFAULT '0000-00-00', and strict mode refuses '' with "Incorrect date
+// value", so the whole save ended in "Query failed.".
+function test_featured_new_date_value()
+{
+	pg_assert_same('0000-00-00', pg_featured_new_date_value(''));
+	pg_assert_same('0000-00-00', pg_featured_new_date_value('   '));
+	pg_assert_same('0000-00-00', pg_featured_new_date_value(null));
+	pg_assert_same('2026-12-18', pg_featured_new_date_value('2026-12-18'));
+	pg_assert_same('2026-03-05', pg_featured_new_date_value('2026-3-5'));
+}
+
+// The save writes the zero date, never the raw converted box.
+function test_featured_new_items_save_writes_zero_date()
+{
+	$source = featured_new_items_source();
+	pg_assert_contains("pg_featured_new_date_value(\$liveform->get_field_value(\$new_date_field_name))", $source);
+	pg_assert_false(strpos($source, "(string) prepare_form_data_for_input(\$liveform->get_field_value(\$new_date_field_name), 'date')") !== false, 'the raw box is not written');
+}
