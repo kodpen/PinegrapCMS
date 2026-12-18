@@ -1,0 +1,24 @@
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=windows-1254">
+<style>
+td { mso-number-format:"\@"; font-family: Arial; }
+.tutar { mso-number-format:"\#\,\#\#0\.00"; }
+</style>
+<script>document.write("<tr><td>script</td></tr>");</script>
+</head>
+<body>
+<table border="1">
+<tr><td colspan="5"><b>Örnek Bankası A.Ş.</b> Hesap Hareketleri</td></tr>
+<tr><td>Hesap No:</td><td colspan="2">TR12 0001 2345 6789</td><td>IBAN</td><td>&nbsp;</td></tr>
+<tr><td colspan="5"></td></tr>
+<tr><th>Tarih</th><th>Açıklama</th><th></th><th>Tutar</th><th>Bakiye</th></tr>
+<tr><td>01.09.2026</td><td>Kira ödemesi Eylül</td><td></td><td class="tutar">-15.000,00</td><td class="tutar">85.000,50</td></tr>
+<tr><td>03.09.2026 14:30</td><td>EFT Gelen: ŞAHİN GÜNEŞ
+  LTD<br>fatura 1042</td><td></td><td class="tutar">1.234,56</td><td class="tutar">86.235,06</td></tr>
+<tr><td>15.09.2026</td><td>POS satış</td><td></td><td class="tutar">0,30</td><td class="tutar">86.235,36</td></tr>
+<tr><td>30.09.2026</td><td>Faiz</td><td></td><td class="tutar">12,00</td><td class="tutar">86.247,36</td></tr>
+<tr><td colspan="3">Toplam</td><td class="tutar">-13.753,14</td><td></td></tr>
+</table>
+</body>
+</html>

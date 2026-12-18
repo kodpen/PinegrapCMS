@@ -267,6 +267,45 @@ function test_erp_bank_read_file_statement_fixtures()
 	}
 }
 
+// A Turkish bank's "export to Excel" is an HTML table named .xls, here in
+// Windows-1254 with the title block in spanned cells and the amounts as the
+// bank writes them: it is taken in, and each line reads the same date,
+// description and amount as the same statement saved as .xlsx.
+function test_erp_bank_read_file_html_statement()
+{
+	$fixtures = dirname(__FILE__) . '/fixtures/erp_bank/';
+	$html = erp_bank_read_file($fixtures . 'statement_html.xls', 'Hesap Hareketleri.xls');
+	$xlsx = erp_bank_read_file($fixtures . 'statement.xlsx', 'Hesap Hareketleri.xlsx');
+
+	pg_assert_same('', $html['error'], 'read');
+	pg_assert_same(array('Tarih', 'Açıklama', '', 'Tutar', 'Bakiye'), $html['rows'][0], 'the title block is cut at the heading');
+	pg_assert_same(count($xlsx['rows']), count($html['rows']), 'as many rows as the .xlsx');
+
+	foreach ($xlsx['rows'] as $index => $cells) {
+		$cells = array_pad($cells, 5, '');
+		$line = $html['rows'][$index];
+
+		pg_assert_same(erp_bank_date($cells[0]), erp_bank_date($line[0]), 'row ' . $index . ' date');
+		pg_assert_same($cells[1], $line[1], 'row ' . $index . ' description');
+		pg_assert_same(erp_bank_amount($cells[3]), erp_bank_amount($line[3]), 'row ' . $index . ' amount');
+		pg_assert_same(erp_bank_amount($cells[4]), erp_bank_amount($line[4]), 'row ' . $index . ' balance');
+	}
+
+	pg_assert_same(-1500000, erp_bank_amount($html['rows'][1][3]), 'an amount in the bank\'s own form');
+	pg_assert_same('2026-09-03', erp_bank_date($html['rows'][2][0]), 'a date with a time');
+
+	// The same page in UTF-8, its meta tag saying so, reads the same rows.
+	$utf8 = str_replace('charset=windows-1254', 'charset=utf-8', pg_mail_charset_to_utf8((string) file_get_contents($fixtures . 'statement_html.xls'), 'windows-1254'));
+	$path = tempnam(sys_get_temp_dir(), 'pg_bank_html_');
+	file_put_contents($path, $utf8);
+
+	try {
+		pg_assert_same($html, erp_bank_read_file($path, 'Hesap Hareketleri.xls'), 'UTF-8 reads the same rows');
+	} finally {
+		unlink($path);
+	}
+}
+
 // A workbook the reader cannot read keeps the refusal texts it had.
 function test_erp_bank_read_file_refusal_texts()
 {
