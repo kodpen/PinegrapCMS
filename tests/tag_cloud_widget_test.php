@@ -117,14 +117,43 @@ function test_tag_cloud_hidden_page_condition()
 		pg_tcw_hidden_page_sql(array(12, '40', 12, "40'; DROP")));
 }
 
-// Every read of page keywords for visitors puts the condition in.
+// Every read of page keywords for visitors goes through
+// pg_tcw_page_keyword_counts(), which puts the condition in.
 function test_tag_cloud_page_reads_leave_out_hidden_pages()
 {
 	$root = PG_FUNCTIONS_DIR . '/';
 	$widget = (string)file_get_contents($root . 'includes/fn/widgets_tag_cloud.php');
-	pg_assert_same(2, substr_count($widget, 'pg_tcw_hidden_page_sql(pg_page_off_site_folder_ids())'));
+	pg_assert_same(1, substr_count($widget, 'pg_tcw_hidden_page_sql(pg_page_off_site_folder_ids())'), 'one read of page keywords');
+	pg_assert_contains('return pg_tcw_merge_keywords(pg_tcw_page_keyword_counts(), array());', $widget, 'a classic search results page of pages');
+	pg_assert_contains("\$counts = (\$scope !== 'products') ? pg_tcw_page_keyword_counts() : array();", $widget, 'a Search Results widget page');
 	$classic = (string)file_get_contents($root . 'get_page_content.php');
-	pg_assert_true(strpos($classic, "WHERE (item_type = 'page')\" . pg_tcw_hidden_page_sql(pg_page_off_site_folder_ids())") !== false);
+	pg_assert_contains('$tag_cloud_keywords = pg_tcw_merge_keywords(pg_tcw_page_keyword_counts(), array());', $classic, 'the classic <tcloud> region reads the same');
+}
+
+// A page in a private or membership folder kept its keywords in every
+// visitor's cloud, while site search hides the page from that visitor: the
+// keyword told what the page is about and its link found nothing. Only the
+// folders the visitor may view count, as site search decides.
+function test_tag_cloud_page_keywords_follow_view_access()
+{
+	$rows = array(
+		array('keyword' => 'coffee', 'page_folder' => '10', 'count' => '2'),
+		array('keyword' => 'salary', 'page_folder' => '20', 'count' => '3'),
+		array('keyword' => 'Coffee', 'page_folder' => '30', 'count' => '1'),
+		array('keyword' => 'coffee', 'page_folder' => '20', 'count' => '4'),
+		array('keyword' => '', 'page_folder' => '10', 'count' => '1'),
+		array('page_folder' => '10'),
+	);
+	$open = array(10 => true, 20 => false, 30 => true);
+	$asked = array();
+	$counts = pg_tcw_visible_page_counts($rows, function ($folder) use ($open, &$asked) {
+		$asked[] = $folder;
+		return !empty($open[$folder]);
+	});
+	pg_assert_same(array('coffee' => 2, 'Coffee' => 1), $counts, 'the private folder left out');
+	pg_assert_same(array(10, 20, 30), $asked, 'each folder asked once');
+	pg_assert_same(array(array('keyword' => 'coffee', 'count' => 3)), pg_tcw_merge_keywords($counts, array()), 'case folded into one');
+	pg_assert_same(array(), pg_tcw_visible_page_counts(null, function () { return true; }), 'nothing read');
 }
 
 // A keyword holding "^^" (written on a page or a product) is shown twice in
