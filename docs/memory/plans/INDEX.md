@@ -29,6 +29,9 @@
 - automation-platforms-steps-3.md: Plan automation-platforms, AX1 to AX4, the apps that wait for the release of 2026.11.0: the n8n node, the Zapier, Make and Pabbly Connect apps, what each needs of the owner, how each is built
 - automation-platforms-steps.md: Plan automation-platforms, steps AU1 to AU7: the contract and its test, newest-first lists, the subscription limit of 50, event fields and samples in three parts, the OAuth scheme
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
+- block-windows-screens.md: Plan block-windows, steps BW1, BW2 and BW5 in words: the windows' frame under the document head, the Checklist and Code block windows on it, the Calculation window, the channel's "Write a note" window
+- block-windows-table.md: Plan block-windows, BW3 and BW4 in words: the table window in the Excel editor's parts (head, bar, formula line, grid, letter and number menus, status line); Undo, moving, pasting into the grid
+- block-windows.md: Plan (owner 2026-12-18): the table, calculation, checklist, code block and document windows take the document head, the table window the Excel editor's bar and grid with Undo; steps BW1-BW6
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB4: the census, the checks, the bundle, the "Connect to Claude" button, the first submission (refused); the rest moved to the plan claude-site-skills
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory, in its own repository: first submitted as skills only with the site's server as a connector, a fuller version later
 - claude-site-skills-steps-2.md: Plan claude-site-skills, steps KS5 to KS9: the connector form with a URL pattern, the bundle leaves the directory, the plugin's repository and the pinegrap.com pages after it, the close-out
@@ -41,6 +44,9 @@
 - cryptography-strengthening-own-side.md: Plan cryptography-strengthening (owner 2026-12-16): what of post-quantum is the software's own to do and what is the server's or a standard's; step CS5, the key exchange line of System Status
 - cryptography-strengthening-sealed.md: Plan cryptography-strengthening, steps CS6-CS8, written from census CS3: every value sealed at rest moves to the authenticated form (AES-256-GCM) the gateway secrets already have
 - cryptography-strengthening.md: Plan (owner 2026-12-16): the December 2026 curve advisories but the release signature: a certificate chain warning, passkey algorithms, the sealed values' census; steps CS1-CS4
+- data-site-access-redraw-grid.md: Plan data-site-access-redraw, step DSA1 in words: the access grid of four rows and the reach scale, a radio group on one rail, with its states, keys and phone measures
+- data-site-access-redraw-parts.md: Plan data-site-access-redraw, steps DSA2 and DSA3 in words: the summary card, the six ready set-ups, what is missing, the one column list, the Advanced sub-lines, "To use on the site", the foot
+- data-site-access-redraw.md: Plan (owner 2026-12-18): a Data table's Site access tab drawn anew: a summary sentence, ready set-ups, an access grid of reach scales (a new part), one column list, an unsaved foot; steps DSA1-DSA4
 - design-template-bikeshop-design.md: Design of plans/design-template-bikeshop.md: the shipped features the Bike Shop template reuses, what it does not build, its look and Turkish words
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands
@@ -94,3 +100,6 @@
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from
 - user-docs-2026-11.md: Plan (owner 2026-11-23): pinegrap.com docs from #500 to 2026.11.0; features, help anchors, how-to pass and three new pages done; left the smaller changes and UD15
 - visitor-ai-assistant.md: Plan (approved 2026-10-19, watch list): visitor-facing AI assistant in the site bubble answering from the site's own content with hand-over to Live Chat; AI disclosure; Premium licence
+- workspace-list-branches-chats.md: Plan workspace-list-branches, step WL2 in words: one "Chats" section for direct messages and assistants, "Site visitors" only with a conversation, the one-line empty group, "Channels +"
+- workspace-list-branches-screens.md: Plan workspace-list-branches, step WL1 in words: a channel's followed discussions as a one-line branch under its row, the fold and its sum, Unread, the keys, the touch screen
+- workspace-list-branches.md: Plan (owner 2026-12-18): the Workspace list untangled: followed discussions as a branch under their channel, one "Chats" section, a one-line empty group, "Channels +"; steps WL1-WL3

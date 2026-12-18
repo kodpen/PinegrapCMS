@@ -473,7 +473,10 @@
 - decisions-made-workspace-76.md: Decisions made, workspace part 76 (2026-12-17): Data tables move out of the Workspace the way automation flows did: on behind the right, no switch of their own, the ws_ names kept
 - decisions-made-workspace-77.md: Decisions made, workspace part 77 (2026-12-17): an application agent's first answer is refused while the files its request carries are unread (409 files_unread); the second passes
 - decisions-made-workspace-78.md: Decisions made, workspace part 78 (2026-12-18): a call whose background effect cannot run sends no picture and tells the person; the camera's own picture never goes while an effect is chosen
+- decisions-made-workspace-79.md: Decisions made, workspace part 79 (2026-12-18): the block windows take the document head, the table window the Excel editor's parts with Undo, moving and pasting; a changed window asks first
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
+- decisions-made-workspace-80.md: Decisions made, workspace part 80 (2026-12-18): in the Workspace list followed discussions stand under their channel, direct messages and assistants are one "Chats" section; no new column
+- decisions-made-workspace-81.md: Decisions made, workspace part 81 (2026-12-18): a Data table's Site access tab gets ready set-ups, a summary sentence, an access grid of reach scales and one column list; nothing stored changes
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
 - decisions-made.md: The decisions list: places reviewed and kept as they are on purpose; how to treat it and who adds to it, then the code and files that look dead or wrong but stay.

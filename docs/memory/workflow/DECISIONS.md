@@ -1140,11 +1140,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-76.md: Do Data tables stay inside the Workspace? (owner, 2026-12-17, agent channel message 3118)
 - decisions-made-workspace-77.md: What does the site do when an agent answers without reading the request's file? (owner, 2026-12-17, poll of agent channel message 3084)
 - decisions-made-workspace-78.md: What does a call send when its background effect does not run or stops? (owner, 2026-12-18, poll of agent channel message 3345)
+- decisions-made-workspace-79.md: How are the windows that add a table, a calculation or a document drawn, and how do they close? (owner, 2026-12-18, poll of agent channel message 3407)
 - decisions-made-workspace-8.md: How are notes grouped? (owner, 2026-11-07, in chat)
 - decisions-made-workspace-8.md: How are notes locked? (owner, 2026-11-07, in chat)
 - decisions-made-workspace-8.md: Why previews in a note? (owner, 2026-11-07, in chat)
 - decisions-made-workspace-8.md: What is an agent in an agent channel? (owner, 2026-11-08, #8039)
 - decisions-made-workspace-8.md: Does the owner answer an agent's question in the channel? (owner, 2026-11-08, in the architect's window)
+- decisions-made-workspace-80.md: Where do followed discussions, direct messages and assistants stand in the Workspace list? (owner, 2026-12-18, poll of agent channel message 3411)
+- decisions-made-workspace-81.md: How is a Data table's Site access tab put together? (owner, 2026-12-18, poll of channel message 3409, discussion "veri tablosu geliştirme")
 - decisions-made-workspace-9.md: How does a channel become an agent channel? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: Where do an agent channel's decisions show? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: May agents' messages be marked? (owner, 2026-11-08, #8188)
@@ -2163,6 +2166,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/automation-flows-bell.md: The bell with the Workspace off (#9288): the inbox lines flows, mail and Data write show and wake devices (#16047); no other Workspace line
 - workspace/automation-flows-decisions.md: Automation flows outside the Workspace (owner #8961, M1a): on at every site behind the right only, the one gate, the boxes that need the Workspace, what stays inside it, where each part is
 - workspace/automation-flows-gate.md: The one gate of automation flows, pg_flows_enabled() (#9109): flows run with the Workspace off; what the general job, the site events and the scheduled run do then, and what waits for the Workspace
+- workspace/block-windows-drawing.md: The drawing of the block windows (workspace/block-windows-drawing/): which board shows which window, how a step uses it, what was not drawn, where it is once the plan has closed
 - workspace/calls-background.md: Blur/Remove background in a call (CN7, #11412): the Background effects switch, pinned MediaPipe files fetched into data/call_background, the browser's own blur first
 - workspace/calls-call-back.md: Call back and Call again on a missed or declined Workspace call (#15955), the line tied to its call by ws_refs, Voice call and Video call on a person's card, People and the Direct messages list
 - workspace/calls-caller-side.md: The caller's side of a Workspace call of two (#15931): ringback, "Calling {name}…", the away line, a sentence for each ending, busy in another call, the ring held in quiet hours
