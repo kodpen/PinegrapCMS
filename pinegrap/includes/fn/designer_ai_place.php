@@ -77,6 +77,7 @@ function pg_design_ai_replace_many($tree, $index, $op)
 
     $hits = array();
     $lines = array();
+    $written = array();
 
     foreach (array_values($pairs) as $i => $pair) {
         if (!is_array($pair) || !isset($pair['find']) || !is_scalar($pair['find']) || !array_key_exists('replace', $pair) || !is_scalar($pair['replace'])) {
@@ -96,6 +97,16 @@ function pg_design_ai_replace_many($tree, $index, $op)
             $one['node'] = (string) $op['node'];
         }
 
+        // A pair that would change the words an earlier pair writes (a
+        // swap, "cat" -> "dog" then "dog" -> "cat") undoes it, and its count
+        // on the card holds them: refused, as the earlier pair is all or
+        // nothing.
+        $clash = pg_design_ai_replace_clash($one, $written);
+
+        if ($clash >= 0) {
+            return $fail('pairs[' . $i . '] find: "' . pg_design_ai_cut($one['find']) . '" would also change what pairs[' . $clash . '] writes ("' . pg_design_ai_cut($written[$clash]) . '"); give each word one pair, or order the pairs so none changes an earlier one\'s words.');
+        }
+
         $step = _pg_dai_replace_text($tree, $index, $one);
 
         if (!$step['ok']) {
@@ -105,11 +116,50 @@ function pg_design_ai_replace_many($tree, $index, $op)
         $tree = $step['tree'];
         $index = pg_design_ai_index($tree);
         $hits[] = $step['hits'];
+        $written[$i] = $one['replace'];
         $lines[] = '"' . pg_design_ai_cut($one['find']) . '" -> "' . pg_design_ai_cut($one['replace']) . '": ' . $step['hits']['count'];
     }
 
     return array('ok' => true, 'error' => '', 'code' => '', 'tree' => $tree, 'dropped' => array(), 'hits' => $hits,
         'line' => 'replace_text_many: ' . implode('; ', $lines));
+}
+
+/**
+ * The first earlier pair whose written words a pair would change, or -1.
+ * An earlier regular expression's replacement is read as written, its
+ * groups ($1, $&) left out of the reading.
+ *
+ * @param array $one     the pair as a replace_text (find, replace, match_case, whole_word, regex)
+ * @param array $written index => the replacement each earlier pair writes
+ * @return int
+ */
+function pg_design_ai_replace_clash($one, $written)
+{
+    $pattern = $one['regex'] ? pg_design_ai_regex_pattern($one['find'], $one['match_case'], $one['whole_word'])
+        : pg_design_ai_find_pattern($one['find'], $one['match_case'], $one['whole_word']);
+
+    if (($pattern === null) || (@preg_match($pattern, '') === false)) {
+        return -1;
+    }
+
+    foreach ($written as $i => $words) {
+        $words = (string) $words;
+
+        if (($words === '') || (strpos($words, '$') !== false && $one['regex'])) {
+            continue;
+        }
+
+        $n = 0;
+        $after = pg_design_ai_replace_in_words($words, $pattern, $one['regex'] ? function ($m) use ($one) {
+            return pg_design_ai_regex_expand($one['replace'], $m);
+        } : $one['replace'], false, $n);
+
+        if (($n > 0) && ($after !== $words)) {
+            return (int) $i;
+        }
+    }
+
+    return -1;
 }
 
 /**
@@ -125,7 +175,13 @@ function pg_design_ai_replace_many($tree, $index, $op)
  */
 function pg_design_ai_regex_pattern($find, $match_case, $whole_word)
 {
-    $body = str_replace('~', '\\~', (string) $find);
+    // The delimiter ~ escaped where it is not already: "a\~b" stays as
+    // typed (an escaped pair is skipped whole).
+    $body = preg_replace('#\\\\.(*SKIP)(*F)|~#su', '\\\\~', (string) $find);
+
+    if (!is_string($body)) {
+        return null;
+    }
 
     if ($whole_word) {
         $body = '(?<![\p{L}\p{N}_])(?:' . $body . ')(?![\p{L}\p{N}_])';
