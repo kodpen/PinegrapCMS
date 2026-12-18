@@ -178,6 +178,7 @@ function test_image_editor_drop_address_editor()
 	pg_assert_contains("t('clipNeedsFiles')", $take, 'a video needs Files there');
 	pg_assert_contains("t('soundNeedsFiles')", $take, 'a sound too');
 	pg_assert_contains('self.dropFiles([f], at)', $take, 'the picture goes through Import');
+	pg_assert_contains('/\\.(jpe?g|png|gif|webp)$/i.test(name)', $take, 'a picture is told by its name there, M.importKind() reading its type');
 
 	$start = strpos($artboard, 'Editor.prototype.dropSiteFile = function');
 	$site = substr($artboard, $start, 1200);

@@ -688,7 +688,11 @@
             return true;
         }
 
-        var kind = M.importKind({ name: decodeURIComponent(addr.path.split('/').pop() || ''), type: '' });
+        // M.importKind() tells a picture by its type, which an address has
+        // not: its name's extension does.
+        var name = decodeURIComponent(addr.path.split('/').pop() || ''), kind = M.importKind({ name: name, type: '' });
+
+        kind = (!kind && /\.(jpe?g|png|gif|webp)$/i.test(name)) ? 'picture' : kind;
 
         if (kind === 'video') {
             this.showMessage(t('clipNeedsFiles'), true);
@@ -702,7 +706,7 @@
 
                 return res.blob();
             }).then(function (blob) {
-                var name = decodeURIComponent(addr.path.split('/').pop() || ''), f;
+                var f;
 
                 if (self.finished) {
                     return;
