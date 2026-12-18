@@ -1,19 +1,19 @@
 ---
 name: channel-note-send-as-word
-description: A channel's document as Word: Insert's "Document", the note window's split foot (ws_note_channel_word), the note card's "Send as Word" (ws_note_card_word) and "Download as Word"
+description: A channel's document as Word: Insert's "Document", the note window's split button (ws_note_channel_word), the note card's "Send as Word" (ws_note_card_word) and "Download as Word"
 ---
 
 ## Where is a document written in a channel?
 - The writing box's Insert menu: "Document" right after "Table", the note icon, for who may post, not in a thread, an earlier era or a direct message (`noteHere`). It opens the note window, `PGWsChannelNotes.write()` in `workspace_channel_notes.js` (board B1, `channel-document-drawing.md`).
 - The paperclip's "Write a note" went (OT4 of plan workspace-one-table): the paperclip holds files only.
 
-## What does the window's foot hold?
-- "Cancel", then the look's split button (`.pg-button-split`): the main part does the chosen thing, the chevron (`pg-button-split-more`, aria-label "Other ways to send") opens the screen's menu above it (`hooks.menu(…, above)`) with "Save as a note" and "Send as Word", the chosen one ticked (`sendChoices()`).
-- Picking a line changes the main part's words; nothing is sent until it is pressed. The window opens on "Save as a note" every time (`var choice = 'note'`).
-- "Save as a note" calls `ws_note_channel_write` as before; "Send as Word" calls `ws_note_channel_word`. Without `hooks.word` the foot is the plain fill button.
+## Where is the window's main button?
+- In the window's head (`write-note-window.md`): the look's split button (`sendButton()`); the chevron (`pg-button-split-more`, "Other ways to send") opens the screen's menu with "Save as a note" and "Send as Word", the chosen one ticked (`sendChoices()`). Without the head's script it stands in the foot after "Cancel".
+- Picking a line changes the main part's words; nothing is sent until it is pressed. The window opens on "Save as a note" every time (`var picked = 'note'`).
+- "Save as a note" calls `ws_note_channel_write` as before; "Send as Word" calls `ws_note_channel_word`. Without `hooks.word` the main button is the plain fill button.
 
 ## What is refused, and where?
-- An empty title, then an empty text, for both choices, under its field before anything is sent (`emptyField()`; "Write a title." under the Title row with `aria-invalid`, "Write the text." under the writing box). A server refusal with a `field` (title or body) shows there too; any other is a toast. The note action itself still takes an empty title over the API.
+- An empty title, then an empty text, for both choices, before anything is sent (`emptyField()`; "Write a title." as `write-note-window.md` says, "Write the text." under the writing box). A server refusal with a `field` (title or body) shows there too; any other is a toast. The note action itself still takes an empty title over the API.
 
 ## What does Send as Word do on the server?
 - `ws_note_channel_word()` (notes.php), action `ws_note_channel_word` (channel_id, title, body), needs the right to post (`ws_action_channel(…, 'post')`); an item in a direct message (`direct.php`).

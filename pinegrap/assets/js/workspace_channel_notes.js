@@ -478,6 +478,10 @@
         var named = '';
         var dirty = false;
         var leaving = false;
+        var errors = {
+            title: kit.form.error(''),
+            body: kit.form.error('')
+        };
 
         // The head's window: unsaved from the first change on.
         var touched = function () {
@@ -495,6 +499,7 @@
                 nameMax: 200,
                 rename: function (name) {
                     named = name;
+                    errors.title.classList.add('d-none');
                     touched();
                 },
                 undo: {
@@ -550,11 +555,6 @@
         // A refusal under its field: the title's under its row (over the
         // writing box where the head holds the name), the text's under the
         // writing box.
-        var errors = {
-            title: kit.form.error(''),
-            body: kit.form.error('')
-        };
-
         if (headed) {
             win.body.insertBefore(errors.title, win.body.firstChild);
         } else {
