@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="tr" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New: the Write a note window</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/lib/bootstrap-6/css/bootstrap.min.css">
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../../../../pinegrap/assets/css/backend.min.css">
+<link rel="stylesheet" href="board.css">
+<script src="theme.js"></script>
+</head>
+<body class="workspace workspace_notes advanced-visuals">
+<dialog class="dialog dialog-lg md-down:dialog-fullscreen ws-cn-window ws-cn-head-window" tabindex="-1" aria-label="Not yaz">
+<div class="pg-doc-head" role="group" aria-label="Lansman toplantısı notları">
+<div class="pg-doc-head-ident">
+<button class="pg-icon-button pg-doc-head-back pg-doc-head-phone-only" type="button" title="Geri" aria-label="Geri"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+<span class="pg-icon-tile pg-doc-head-tile pg-tone-amber" role="img" aria-label="Not"><i class="bi bi-journal-text" aria-hidden="true"></i></span>
+<button class="pg-doc-head-name is-renamable" type="button" title="Lansman toplantısı notları">Lansman toplantısı notları</button>
+
+<span class="pg-doc-head-state is-unsaved" role="status" title="Kaydedilmemiş değişiklikler"><i class="pg-doc-head-dot"></i><span class="pg-doc-head-state-text">Kaydedilmemiş değişiklikler</span></span>
+</div>
+<div class="pg-doc-head-history"><span class="pg-doc-head-sep" aria-hidden="true"></span><button class="pg-icon-button pg-doc-head-undo" type="button" title="Geri al" aria-label="Geri al"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button><button class="pg-icon-button pg-doc-head-redo" type="button" title="İleri al" aria-label="İleri al" disabled><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button></div>
+<span class="pg-doc-head-space"></span>
+<div class="pg-doc-head-acts">
+<span class="pg-button-split"><button class="pg-button pg-button-fill pg-button-sm pg-doc-head-main" type="button"><i class="bi bi-journal-check" aria-hidden="true"></i><span class="pg-btn-label">Not olarak kaydet</span></button><button class="pg-button pg-button-fill pg-button-sm pg-button-split-more" type="button" aria-label="Diğer gönderme yolları" aria-haspopup="menu" title="Diğer gönderme yolları"><i class="bi bi-chevron-down" aria-hidden="true"></i><span class="pg-btn-label"></span></button></span>
+
+<button class="pg-icon-button pg-doc-head-close" type="button" title="Kapat" aria-label="Kapat"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+</div>
+</div>
+<div class="dialog-body">
+<div class="ws-nb-editor ws-cn-editor"><div class="ws-rich form-control ws-rich-surface ws-rich-field" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Not" autofocus><h2>Kararlar</h2><ul><li>Afiş baskısı 200 adet, cuma günü matbaaya gider.</li><li>Stant kirası onaylandı.</li></ul><p>İkram için iki teklif daha bekleniyor.</p></div>
+<div class="ws-nb-tools ws-rich-tools" role="toolbar" aria-label="Not araçları">
+<div class="ws-nb-tool-group" role="group"><button class="pg-icon-button pg-icon-button-sm" type="button" title="Kalın (Ctrl+B)" aria-label="Kalın (Ctrl+B)"><i class="bi bi-type-bold" aria-hidden="true"></i></button><button class="pg-icon-button pg-icon-button-sm" type="button" title="İtalik (Ctrl+I)" aria-label="İtalik (Ctrl+I)"><i class="bi bi-type-italic" aria-hidden="true"></i></button><button class="pg-icon-button pg-icon-button-sm" type="button" title="Üstü Çizili (Ctrl+Shift+X)" aria-label="Üstü Çizili (Ctrl+Shift+X)"><i class="bi bi-type-strikethrough" aria-hidden="true"></i></button></div>
+<div class="ws-nb-tool-group" role="group"><button class="pg-icon-button pg-icon-button-sm" type="button" title="Madde işaretli liste" aria-label="Madde işaretli liste"><i class="bi bi-list-ul" aria-hidden="true"></i></button><button class="pg-icon-button pg-icon-button-sm" type="button" title="Numaralı liste" aria-label="Numaralı liste"><i class="bi bi-list-ol" aria-hidden="true"></i></button><button class="pg-icon-button pg-icon-button-sm" type="button" title="Alıntı" aria-label="Alıntı"><i class="bi bi-quote" aria-hidden="true"></i></button><button class="pg-icon-button pg-icon-button-sm" type="button" title="Kontrol listesi" aria-label="Kontrol listesi"><i class="bi bi-ui-checks" aria-hidden="true"></i></button></div>
+<div class="ws-nb-tool-group" role="group"><button class="pg-icon-button pg-icon-button-sm" type="button" title="Başlık 1 (satır başında #)" aria-label="Başlık 1 (satır başında #)"><i class="bi bi-type-h1" aria-hidden="true"></i></button><button class="pg-icon-button pg-icon-button-sm" type="button" title="Başlık 2 (satır başında ##)" aria-label="Başlık 2 (satır başında ##)"><i class="bi bi-type-h2" aria-hidden="true"></i></button><button class="pg-icon-button pg-icon-button-sm" type="button" title="Başlık 3 (satır başında ###)" aria-label="Başlık 3 (satır başında ###)"><i class="bi bi-type-h3" aria-hidden="true"></i></button><button class="pg-icon-button pg-icon-button-sm" type="button" title="Ayırıcı çizgi" aria-label="Ayırıcı çizgi"><i class="bi bi-hr" aria-hidden="true"></i></button></div>
+<div class="ws-nb-tool-group" role="group"><button class="pg-icon-button pg-icon-button-sm" type="button" title="Tablo" aria-label="Tablo"><i class="bi bi-table" aria-hidden="true"></i></button><button class="pg-icon-button pg-icon-button-sm" type="button" title="Kod bloğu" aria-label="Kod bloğu"><i class="bi bi-code-slash" aria-hidden="true"></i></button></div>
+</div></div>
+</div>
+</dialog>
+<script src="show.js"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="tr" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New: closing with unsaved changes</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/lib/bootstrap-6/css/bootstrap.min.css">
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../../../../pinegrap/assets/css/backend.min.css">
+<link rel="stylesheet" href="board.css">
+<script src="theme.js"></script>
+</head>
+<body class="workspace workspace_notes advanced-visuals">
+<dialog class="dialog ws-designer ws-block-window sm-down:dialog-fullscreen dialog-xl" aria-label="Tablo">
+<div class="pg-doc-head" role="group" aria-label="Lansman bütçesi">
+<div class="pg-doc-head-ident">
+<button class="pg-icon-button pg-doc-head-back pg-doc-head-phone-only" type="button" title="Geri" aria-label="Geri"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+<span class="pg-icon-tile pg-doc-head-tile pg-tone-teal" role="img" aria-label="Tablo"><i class="bi bi-table" aria-hidden="true"></i></span>
+<button class="pg-doc-head-name is-renamable" type="button" title="Başlık: başlığı olan blok bulunup başka bir konuşmaya ya da nota çekilebilir.">Lansman bütçesi</button>
+<span class="pg-doc-head-meta" title="4 sütun × 5 satır">4 sütun × 5 satır</span>
+<span class="pg-doc-head-state is-unsaved" role="status" title="Kaydedilmemiş değişiklikler"><i class="pg-doc-head-dot"></i><span class="pg-doc-head-state-text">Kaydedilmemiş değişiklikler</span></span>
+</div>
+<div class="pg-doc-head-history"><span class="pg-doc-head-sep" aria-hidden="true"></span><button class="pg-icon-button pg-doc-head-undo" type="button" title="Geri al" aria-label="Geri al"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button><button class="pg-icon-button pg-doc-head-redo" type="button" title="İleri al" aria-label="İleri al" disabled><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button></div>
+<span class="pg-doc-head-space"></span>
+<div class="pg-doc-head-acts">
+<button class="pg-button pg-button-fill pg-button-sm pg-doc-head-main" type="button"><i class="bi bi-check2" aria-hidden="true"></i><span class="pg-btn-label">Nota ekle</span></button>
+
+<button class="pg-icon-button pg-doc-head-close" type="button" title="Kapat" aria-label="Kapat"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+</div>
+</div>
+<div class="dialog-body">
+<div class="office-view" tabindex="-1"><div class="office-book">
+<div class="office-format" role="toolbar" aria-label="Tablo araçları">
+<button class="pg-button pg-button-quiet pg-button-sm" type="button"><span class="bi bi-plus-lg" aria-hidden="true"></span><span class="pg-btn-label">Satır ekle</span></button>
+<button class="pg-button pg-button-quiet pg-button-sm" type="button"><span class="bi bi-plus-lg" aria-hidden="true"></span><span class="pg-btn-label">Sütun ekle</span></button>
+<span class="pg-seg" role="group" aria-label="Hizalama"><button class="pg-seg-item" type="button" aria-pressed="false" aria-label="Sola hizala" title="Sola hizala"><span class="bi bi-text-left" aria-hidden="true"></span></button><button class="pg-seg-item" type="button" aria-pressed="false" aria-label="Ortala" title="Ortala"><span class="bi bi-text-center" aria-hidden="true"></span></button><button class="pg-seg-item is-active" type="button" aria-pressed="true" aria-label="Sağa hizala" title="Sağa hizala"><span class="bi bi-text-right" aria-hidden="true"></span></button></span>
+<button class="pg-button pg-button-quiet pg-button-sm office-functions" type="button" aria-haspopup="menu"><span class="office-fx-mark" aria-hidden="true">ƒx</span><span class="pg-btn-label">Fonksiyonlar</span></button>
+<button class="pg-icon-button pg-icon-button-sm" type="button" aria-label="Toplam satırı ekle" title="Toplam satırı ekle"><span class="bi bi-calculator" aria-hidden="true"></span></button>
+<button class="pg-icon-button pg-icon-button-sm" type="button" aria-label="Formülü alttaki hücrelere kopyala" title="Formülü alttaki hücrelere kopyala"><span class="bi bi-arrow-down-square" aria-hidden="true"></span></button>
+</div>
+<div class="ws-sheet-bar ws-block-formula"><span class="ws-sheet-ref">D2</span><input class="pg-input pg-input-sm ws-sheet-formula" type="text" spellcheck="false" value="=B2*C2" placeholder="Hücrenin formülü ya da değeri" aria-label="Hücrenin formülü ya da değeri"><span class="ws-sheet-result">2.500</span></div>
+<div class="office-pane"><table class="office-sheet" role="grid">
+<thead>
+<tr><th class="office-corner"></th><th><button class="office-head" type="button" tabindex="-1" data-axis="column" data-at="0" aria-haspopup="menu" aria-label="Sütun A: ekle, sil, taşı veya hizala">A</button></th><th><button class="office-head" type="button" tabindex="-1" data-axis="column" data-at="1" aria-haspopup="menu" aria-label="Sütun B: ekle, sil, taşı veya hizala">B</button></th><th><button class="office-head" type="button" tabindex="-1" data-axis="column" data-at="2" aria-haspopup="menu" aria-label="Sütun C: ekle, sil, taşı veya hizala">C</button></th><th><button class="office-head" type="button" tabindex="-1" data-axis="column" data-at="3" aria-haspopup="menu" aria-label="Sütun D: ekle, sil, taşı veya hizala">D</button></th></tr>
+<tr data-row="1"><th><button class="office-head" type="button" tabindex="-1" data-axis="row" data-at="1" aria-haspopup="menu" aria-label="Satır 1: başlık satırı">1</button></th><th tabindex="-1" class="text-start">Kalem</th><th tabindex="-1" class="office-num">Adet</th><th tabindex="-1" class="office-num">Birim fiyat</th><th tabindex="-1" class="office-num">Tutar</th></tr>
+</thead>
+<tbody>
+<tr data-row="2"><th><button class="office-head" type="button" tabindex="-1" data-axis="row" data-at="2" aria-haspopup="menu" aria-label="Satır 2: ekle, sil veya taşı">2</button></th><td tabindex="-1">Afiş baskısı</td><td tabindex="-1" class="office-num">200</td><td tabindex="-1" class="office-num">12,5</td><td tabindex="0" class="office-num office-selected" autofocus>2.500</td></tr>
+<tr data-row="3"><th><button class="office-head" type="button" tabindex="-1" data-axis="row" data-at="3" aria-haspopup="menu" aria-label="Satır 3: ekle, sil veya taşı">3</button></th><td tabindex="-1">Stant kirası</td><td tabindex="-1" class="office-num">1</td><td tabindex="-1" class="office-num">18.000</td><td tabindex="-1" class="office-num">18.000</td></tr>
+<tr data-row="4"><th><button class="office-head" type="button" tabindex="-1" data-axis="row" data-at="4" aria-haspopup="menu" aria-label="Satır 4: ekle, sil veya taşı">4</button></th><td tabindex="-1">İkram</td><td tabindex="-1" class="office-num">120</td><td tabindex="-1" class="office-num">85</td><td tabindex="-1" class="office-num">10.200</td></tr>
+<tr data-row="5"><th><button class="office-head" type="button" tabindex="-1" data-axis="row" data-at="5" aria-haspopup="menu" aria-label="Satır 5: ekle, sil veya taşı">5</button></th><td tabindex="-1">Toplam</td><td tabindex="-1" class="office-num"></td><td tabindex="-1" class="office-num"></td><td tabindex="-1" class="office-num">30.700</td></tr>
+</tbody>
+</table></div>
+
+<div class="office-note office-status">Hücreyi seçip yazın; Enter tutar, Esc geri alır, Tab sonraki hücreye geçer. · Eklemek, silmek, taşımak ya da hizalamak için bir satırın numarasına veya bir sütunun harfine tıklayın. · = ile başlayan hücre hesaplanır: =B2*C2, =TOPLA(D2:D5), EĞER; aynı metindeki hesapların adları da kullanılır (=B2*Kur). · Başlık 1. satırdır. En çok 12 sütun, 200 satır.</div>
+</div></div>
+</div>
+</dialog>
+<dialog class="dialog ws-ask-modal pg-dialog-centered" id="ws-ask" tabindex="-1" aria-labelledby="ws-ask-text">
+<div class="dialog-body"><p class="mb-3" id="ws-ask-text">Kaydetmeden kapatılsın mı? Yaptığınız değişiklikler kaybolur.</p><div></div></div>
+<div class="dialog-footer"><button type="button" class="pg-button pg-button-ghost pg-button-sm">İptal Et</button><button type="button" class="pg-button pg-button-sm pg-button-danger">Değişikliklerden vazgeç</button></div>
+</dialog>
+<script src="show.js"></script>
+</body>
+</html>
