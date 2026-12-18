@@ -149,7 +149,7 @@ function pg_office_shift_index($index, $op)
  * @param int   $first
  * @param int   $last
  * @param array $op
- * @return array|null [first, last]; null when every row or column of it is deleted
+ * @return array|null [first, last]; null when every row or column of it is deleted or pushed past the grid's end
  */
 function pg_office_shift_span($first, $last, $op)
 {
@@ -159,7 +159,10 @@ function pg_office_shift_span($first, $last, $op)
         $first = ($first >= $op['at']) ? $first + 1 : $first;
         $last = ($last >= $op['at']) ? $last + 1 : $last;
 
-        return array(min($first, $end), min($last, $end));
+        // Wholly past the end it is gone, as a single cell is; kept on the
+        // last line it would overlap what moved there (two width entries
+        // for one column make Excel repair the file).
+        return ($first > $end) ? null : array($first, min($last, $end));
     }
 
     $first = ($first > $op['at']) ? $first - 1 : $first;
