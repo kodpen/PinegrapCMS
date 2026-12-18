@@ -2381,6 +2381,62 @@ function pg_shipping_report_link_bounds(array $order_items, $start_date, $end_da
 }
 
 /**
+ * The shipping report's product rows in the order the table lists them:
+ * most units first, equal totals in the order they came (the query reads
+ * them by product name). rsort() on the rows compared them field by field,
+ * so equal totals fell to the name and came Z to A. Pure; the sort holds
+ * ties on PHP 7, whose usort() is not stable.
+ *
+ * @param array $products rows with 'total'
+ * @return array the rows, re-keyed from 0
+ */
+function pg_shipping_report_sort_products(array $products)
+{
+    $rows = array();
+    $index = 0;
+
+    foreach ($products as $product) {
+        $rows[] = array('index' => $index++, 'product' => $product);
+    }
+
+    usort($rows, function ($a, $b) {
+        $difference = (float) ($b['product']['total'] ?? 0) - (float) ($a['product']['total'] ?? 0);
+
+        if ($difference != 0) {
+            return ($difference > 0) ? 1 : -1;
+        }
+
+        return $a['index'] - $b['index'];
+    });
+
+    $sorted = array();
+
+    foreach ($rows as $row) {
+        $sorted[] = $row['product'];
+    }
+
+    return $sorted;
+}
+
+/**
+ * A day of the shipping report as its column heading and chart name show
+ * it: the weekday, then the day and month in the site's order ("13 Nov", or
+ * "Nov 13" on a month-day site), as the period text beside the table.
+ *
+ * @param string $date      YYYY-MM-DD
+ * @param bool   $month_day the site writes the month before the day
+ * @return string[] array(weekday, day and month), plain text
+ */
+function pg_shipping_report_day_name($date, $month_day)
+{
+    $time = strtotime($date . ' 12:00:00');
+    $day = date('j', $time);
+    $month = lang(date('M', $time));
+
+    return array(lang(date('D', $time)), $month_day ? $month . ' ' . $day : $day . ' ' . $month);
+}
+
+/**
  * Whether a recipient's address typed on a shipping step may be copied into
  * the signed-in customer's address book: the fields the address book screen
  * requires (update_address_book.php) are all filled, the state and the zip
