@@ -10,7 +10,7 @@ description: Mark all as read in the Workspace list: button, confirm "Mark N con
 - No other write; pure part `ws_read_all_marks()` (`tests/workspace_read_all_test.php`); API: `workspace-api-own-marks.md`. The API route (own session only) opens the direct-message and talk reads (`ws_api_direct_reads_open()`, `ws_talk_api_reach(true)`) before it, or `ws_can_read_channel()` would pass over them.
 
 ## Why does it read direct messages and assistant talks?
-- Until PR_NUM `ws_read_all()` skipped them while the window counted them: "Mark 3 channels as read?" marked fewer or none.
+- Until #16284 `ws_read_all()` skipped them while the window counted them: "Mark 3 channels as read?" marked fewer or none.
 - Architect (2026-12-18): it reads everything Unread lists; since N holds rows that are not channels, the sentence names conversations.
 
 Related: docs/memory/workspace/workspace-menu-unread.md, docs/memory/workspace/workspace-api-own-marks.md, docs/memory/workspace/workspace-menu-chats.md
