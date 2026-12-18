@@ -1520,7 +1520,7 @@ if (!$_POST) {
 
         if (check_name_availability(array('name' => $name, 'ignore_item_id' => $_POST['id'], 'ignore_item_type' => 'page', 'ignore_redirects_to_page' => $_POST['id'])) == false) {
             $liveform->add_fields_to_session();
-            $liveform->mark_error('name', lang('The page name that you entered is already in use. Please enter a different page name.'));
+            $liveform->mark_error('name', pg_page_form_name_taken_error($name));
             header('Location: ' . $form_url);
             exit();
         }
