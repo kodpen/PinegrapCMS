@@ -743,14 +743,9 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
     // be created: only by the run that finished it, so a job run that
     // finished it at the same time does not see the follow-ups queued twice.
     if (($type == 'automatic') && $became_complete) {
-        // Get contact id from the campaign that was just sent so it can be used for new auto campaigns if necessary.
-        $contact_id = db_value("SELECT contact_id FROM email_recipients WHERE email_campaign_id = '" . escape($_GET['id']) . "'");
-
-        // Check if there are auto e-mail campaigns that should be created based on this auto e-mail campaign being sent.
-        create_auto_email_campaigns(array(
-            'action' => 'email_campaign_sent',
-            'action_item_id' => $email_campaign_profile_id,
-            'contact_id' => $contact_id));
+        // The profiles that follow this one, for its recipient's contact or
+        // address.
+        pg_email_campaign_create_follow_ups($id, $email_campaign_profile_id);
     }
 
     if ($send_json) {

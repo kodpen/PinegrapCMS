@@ -230,6 +230,66 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
 }
 
 /**
+ * What a finished automatic campaign hands to create_auto_email_campaigns()
+ * for the profiles that follow it: its recipient's contact and address. The
+ * address goes too, so a campaign stored for an address without a contact
+ * (a guest's order) is followed up as well; given only the contact id 0,
+ * the follow-ups were never made. null when there is nobody to follow up:
+ * no profile, or the recipient was dropped (it opted out) or has no
+ * address. Pure.
+ *
+ * @param int|string $profile_id the campaign's email_campaign_profile_id
+ * @param array|null $recipient  contact_id and email_address of its recipient
+ * @return array|null
+ */
+function pg_email_campaign_follow_up_action($profile_id, $recipient)
+{
+    $profile_id = (int) $profile_id;
+
+    if (($profile_id < 1) || !is_array($recipient)) {
+        return null;
+    }
+
+    $contact_id = (int) ($recipient['contact_id'] ?? 0);
+    $email_address = trim((string) ($recipient['email_address'] ?? ''));
+
+    if (($contact_id < 1) && ($email_address === '')) {
+        return null;
+    }
+
+    return array(
+        'action' => 'email_campaign_sent',
+        'action_item_id' => $profile_id,
+        'contact_id' => $contact_id,
+        'email_address' => $email_address,
+    );
+}
+
+/**
+ * The follow-ups of a finished automatic campaign
+ * (pg_email_campaign_follow_up_action()), made from its first recipient.
+ *
+ * @param int        $campaign_id
+ * @param int|string $profile_id
+ * @return void
+ */
+function pg_email_campaign_create_follow_ups($campaign_id, $profile_id)
+{
+    $recipient = db_item(
+        "SELECT contact_id, email_address
+        FROM email_recipients
+        WHERE email_campaign_id = '" . (int) $campaign_id . "'
+        ORDER BY id
+        LIMIT 1");
+
+    $follow_up = pg_email_campaign_follow_up_action($profile_id, $recipient ? $recipient : null);
+
+    if ($follow_up !== null) {
+        create_auto_email_campaigns($follow_up);
+    }
+}
+
+/**
  * The email() properties of one campaign message. The purpose travels with
  * them: email() adds List-Unsubscribe and List-Unsubscribe-Post (RFC 8058)
  * only to a campaign whose purpose is commercial. The caller adds

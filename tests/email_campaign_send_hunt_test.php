@@ -28,3 +28,22 @@ function test_email_campaign_send_hunt_auto_footer_has_unsubscribe()
 	pg_assert_true(strpos($html, 'href="https://example.com/pinegrap/email_preferences.php?id=<email_address_id></email_address_id>"') !== false, 'the preferences link with the placeholder');
 	pg_assert_same(2, substr_count($html, 'email_preferences.php'), 'update preferences and unsubscribe');
 }
+
+// The profiles that follow a finished automatic campaign get its recipient's
+// address beside the contact: a campaign stored for a guest's address
+// (contact 0) gave create_auto_email_campaigns() neither and no follow-up
+// was ever made.
+function test_email_campaign_send_hunt_follow_up_takes_the_address()
+{
+	pg_assert_same(
+		array('action' => 'email_campaign_sent', 'action_item_id' => 7, 'contact_id' => 0, 'email_address' => 'guest@example.com'),
+		pg_email_campaign_follow_up_action(7, array('contact_id' => '0', 'email_address' => 'guest@example.com')),
+		'a guest address is passed on');
+	pg_assert_same(
+		array('action' => 'email_campaign_sent', 'action_item_id' => 7, 'contact_id' => 12, 'email_address' => 'ann@example.com'),
+		pg_email_campaign_follow_up_action('7', array('contact_id' => '12', 'email_address' => 'ann@example.com')),
+		'a contact and its address');
+	pg_assert_same(null, pg_email_campaign_follow_up_action(7, null), 'no recipient left (dropped for an opt-out)');
+	pg_assert_same(null, pg_email_campaign_follow_up_action(7, array('contact_id' => '0', 'email_address' => '')), 'nobody to follow up');
+	pg_assert_same(null, pg_email_campaign_follow_up_action(0, array('contact_id' => '12', 'email_address' => 'ann@example.com')), 'no profile');
+}
