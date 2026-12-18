@@ -801,6 +801,21 @@ function ws_note_group_shares_forget($group, $by = 0)
 }
 
 /**
+ * A channel deleted for good (a discussion thread purged): the group shares
+ * made in it go, so its owner's Share dialog no longer lists a channel that
+ * is not there and no sync writes the note rows of it again. The channel's
+ * ws_note_shares rows and messages are deleted by the caller.
+ *
+ * @param int $channel_id
+ */
+function ws_note_group_shares_channel_gone($channel_id)
+{
+    if (((int) $channel_id > 0) && ws_note_groups_ready()) {
+        db("DELETE FROM ws_note_group_shares WHERE channel_id = '" . (int) $channel_id . "'");
+    }
+}
+
+/**
  * The shares of a group a person is shown: the owner every one, to stop any
  * of them; anybody else the people and only the channels they read, so a
  * private channel's name reaches no one outside it.

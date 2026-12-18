@@ -65,3 +65,17 @@ function test_workspace_note_group_counts_use_the_owner_count()
 	pg_assert_true(strpos(workspace_note_group_shares_hunt_source('includes/workspace/api_note_groups.php', 'ws_api_note_groups_reached'), 'ws_note_group_owner_count_sql(') !== false,
 		'and so does GET /workspace/note-groups/{id} for the owner');
 }
+
+function test_workspace_note_group_shares_leave_with_a_purged_thread()
+{
+	pg_assert_true(function_exists('ws_note_group_shares_channel_gone'), 'a channel gone forgets the group shares in it');
+
+	$purge = workspace_note_group_shares_hunt_source('includes/workspace/threads.php', 'ws_threads_purge');
+
+	pg_assert_true(strpos($purge, 'ws_note_group_shares_channel_gone(') !== false, 'a purged thread takes its group shares along');
+
+	$gone = workspace_note_group_shares_hunt_source('includes/workspace/note_group_shares.php', 'ws_note_group_shares_channel_gone');
+
+	pg_assert_true(strpos($gone, 'DELETE FROM ws_note_group_shares WHERE channel_id') !== false, 'the share rows of that channel go');
+	pg_assert_true(strpos($gone, 'ws_note_groups_ready()') !== false, 'only once the schema is there');
+}
