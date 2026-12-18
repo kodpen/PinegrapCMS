@@ -429,7 +429,9 @@ function pg_shipment_label_parcel($items)
  *                       country, phone_number) and total (minor units)
  * @param array $items   list of product_name, quantity, weight, length, width, height,
  *                       and for a customs declaration price (minor units),
- *                       hs_code, origin_country, sku (products.name)
+ *                       hs_code, origin_country, sku (products.name),
+ *                       description (products.short_description, null
+ *                       for a product deleted since)
  * @param string $state_code the province's plate number, TR-34 or 34
  * @param bool  $return
  * @return array
@@ -457,9 +459,12 @@ function pg_shipment_label_shipment($order, $ship_to, $items, $state_code = '', 
         }
 
         // Every line, for a customs declaration (pg_label_customs_lines()):
-        // the unit weight in kilograms.
+        // the unit weight in kilograms. The goods are named by the product's
+        // name (the screen's Product Name); order_items.product_name holds
+        // the Product ID / SKU, which tells customs nothing. A product
+        // deleted since keeps the line's own copy.
         $goods[] = array(
-            'name'           => $text($item, 'product_name'),
+            'name'           => ($text($item, 'description') !== '') ? $text($item, 'description') : $text($item, 'product_name'),
             'quantity'       => $quantity,
             'price'          => (int) round((float) $text($item, 'price')),
             'weight'         => round(((float) $text($item, 'weight')) * 0.45359237, 3),
@@ -966,6 +971,7 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
             order_items.quantity,
             order_items.price,
             products.name AS sku,
+            products.short_description AS description,
             products.weight,
             products.length,
             products.width,
@@ -1253,6 +1259,7 @@ function pg_shipment_label_return_open($return, $user_id)
             order_return_items.quantity,
             order_items.price,
             products.name AS sku,
+            products.short_description AS description,
             products.weight,
             products.length,
             products.width,
