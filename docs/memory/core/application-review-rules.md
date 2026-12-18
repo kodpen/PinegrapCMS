@@ -9,6 +9,7 @@ module: application_review
 
 ## How is eligibility checked?
 - `pg_application_eligibility($rules, $answers)`: rule types `file` (a non-empty answer), `range` (`min`/`max`, both ends included), `choice` (`values`; a multi-choice answer passes when one value is listed). An unknown type is skipped.
+- A range answer with one decimal comma (`3,5`) is read as `3.5`, as the rule itself is typed; before PR #16214 it failed as `not_number` and the entry was marked not eligible.
 - Reasons come back as codes, not text: `missing`, `not_number`, `below`, `above`, `not_listed`, with the rule index and field. The screen translates them.
 
 ## How is a review scored?
