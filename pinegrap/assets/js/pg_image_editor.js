@@ -1757,7 +1757,7 @@
     // A rail item: the tool it shows again (its sheet toggles), else the
     // mode it opened last, its first the first time.
     Editor.prototype.pickItem = function (item) {
-        this.pickTool((item.modes.indexOf(this.tool) >= 0) ? this.tool : M.railOpen(item, this.railLast));
+        this.pickTool((item.modes.indexOf(this.tool) >= 0) ? this.tool : M.railOpen(item, this.railLast, !!this.doc.source));
     };
 
     // The mode bar at the top of a rail group's panel: one row that never

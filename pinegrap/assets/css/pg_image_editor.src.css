@@ -2397,6 +2397,12 @@
   display: block;
 }
 
+/* A picture layer cropped on a canvas: its faint photo shows what is cut,
+   so the box dims nothing. */
+.pgie-layercrop .pgie-cropbox {
+  box-shadow: none;
+}
+
 .pgie-third {
   position: absolute;
   background: rgba(255, 255, 255, 0.5);

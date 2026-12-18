@@ -180,7 +180,7 @@ function test_image_editor_model_tools_of_a_call()
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
 	pg_assert_same(array('arrow'), $r['arrow']['list'], 'unknown and repeated names are dropped');
 	pg_assert_true($r['arrow']['mini'] === true, 'a caller list draws the mini bar');
-	pg_assert_same(array('photos', 'artboard'), array_slice($r['canvas']['list'], 1, 2), 'the canvas profile has Photos, then the artboard tool');
+	pg_assert_same(array('photos', 'crop', 'artboard'), array_slice($r['canvas']['list'], 1, 3), 'the canvas profile has Photos and Crop, then the artboard tool');
 	pg_assert_true($r['canvas']['mini'] === false, 'a profile alone draws the rail');
 	pg_assert_true($r['annotate']['mini'] === true, 'the annotate profile draws the mini bar');
 	pg_assert_same('photo', $r['unknown']['profile'], 'an unknown profile is the photo profile');

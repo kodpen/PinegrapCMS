@@ -133,9 +133,9 @@ function test_image_editor_frame_fit_move_zoom()
 	pg_assert_same(array(1, 0), array($r['far'], $r['farY']), 'never past its edge, nor across a side it covers exactly');
 	pg_assert_same(array('fx' => 0.5, 'fy' => 0), $r['down'], 'a turned frame moves along its own axes');
 	pg_assert_same(array('x' => -200, 'y' => -50, 'w' => 800, 'h' => 400), $r['zoom'], 'zoomed about the middle');
-	pg_assert_same(array('zoom' => 4), $r['big'], 'zoom at most four');
+	pg_assert_same(array('zoom' => 8), $r['big'], 'zoom at most eight');
 	pg_assert_same(array('zoom' => 1), $r['small'], 'never under covering the frame');
-	pg_assert_same(array(1, 4), $r['range'], 'the zoom range');
+	pg_assert_same(array(1, 8), $r['range'], 'the zoom range');
 	pg_assert_same(array('fx' => 0, 'fy' => 0.2), $r['still'], 'a fraction of the room it has');
 
 	$clear = $r['clear'];

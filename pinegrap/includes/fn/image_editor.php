@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'layercrop', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'menu');
 }
 
 /**
@@ -1780,6 +1780,25 @@ function pg_image_editor_strings_crop()
         'shapeRounded'   => lang('Rounded corners'),
         'shapeCircle'    => lang('Circle'),
         'outputSize'     => lang('Output size'),
+    );
+}
+
+// -- Crop on a canvas (pg_image_editor_layercrop.js) --
+
+/**
+ * Crop on a canvas, for the one selected picture layer: the panel's line
+ * when no picture is selected or the selection is not cropped there. The
+ * ratio tiles and the foot bar keep the crop tool's and the core's labels.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_layercrop()
+{
+    return array(
+        'layerCropNone'     => lang('Select a picture on the canvas to crop it.'),
+        'layerCropVideo'    => lang('Videos are not cropped on the canvas. Select a picture to crop it.'),
+        'layerCropSvg'      => lang('SVG drawings are not cropped on the canvas. Select a picture to crop it.'),
+        'layerCropUnsplash' => lang('Unsplash photos are kept by their address and are not cropped. Select another picture to crop it.'),
     );
 }
 
