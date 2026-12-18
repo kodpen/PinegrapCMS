@@ -47,6 +47,23 @@ function test_application_review_eligibility_passes_and_fails_with_reasons()
 	pg_assert_true(pg_application_eligibility(array(), array())['eligible']);
 }
 
+// The range rule is typed with a comma as the decimal point (18,5-30), as
+// people write it in Turkish; an applicant's answer written the same way
+// is that number, not "not a number".
+function test_application_review_eligibility_reads_a_decimal_comma_answer()
+{
+	$gpa = array(array('type' => 'range', 'field' => 'gpa', 'min' => 3.0, 'max' => 4.0));
+
+	pg_assert_true(pg_application_eligibility($gpa, array('gpa' => '3,5'))['eligible']);
+	pg_assert_same('below', pg_application_eligibility($gpa, array('gpa' => '2,75'))['reasons'][0]['code']);
+	pg_assert_same('above', pg_application_eligibility($gpa, array('gpa' => '4,25'))['reasons'][0]['code']);
+	pg_assert_true(pg_application_eligibility($gpa, array('gpa' => '3.5'))['eligible']);
+
+	// Anything else with a comma is still not a number.
+	pg_assert_same('not_number', pg_application_eligibility($gpa, array('gpa' => '3,5,1'))['reasons'][0]['code']);
+	pg_assert_same('not_number', pg_application_eligibility($gpa, array('gpa' => '3.5,1'))['reasons'][0]['code']);
+}
+
 function test_application_review_criteria_weights_must_add_to_100()
 {
 	pg_assert_true(pg_application_criteria_valid(array(array('id' => 'a', 'weight' => 60), array('id' => 'b', 'weight' => 40))));
