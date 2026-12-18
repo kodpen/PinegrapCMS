@@ -715,19 +715,24 @@
   background: var(--pgie-surface);
   color: var(--pgie-tx);
   box-shadow: 0 0 0 1px var(--pgie-pline), var(--pgie-shadow);
+  max-width: calc(100% - 28px);
   transform: translateX(-50%);
   white-space: nowrap;
 }
 
 .pgie-dropcard .pgie-ic {
+  flex: none;
   width: 20px;
   height: 20px;
   color: var(--pgie-sel);
 }
 
 .pgie-dropcard b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 650;
 }
 
 .pgie-dropcard span {
@@ -735,6 +740,13 @@
   border-left: 1px solid var(--pgie-line);
   font-size: 13px;
   color: var(--pgie-muted);
+}
+
+/* A phone-wide window keeps the sentence whole and leaves out the kinds. */
+@media (max-width: 599.98px) {
+  .pgie-dropcard span {
+    display: none;
+  }
 }
 
 /* The photo frame a drop would fill. */
