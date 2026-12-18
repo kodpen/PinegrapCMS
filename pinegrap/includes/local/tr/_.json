@@ -1818,6 +1818,8 @@
     "{var:1} link{suffix:1} with an empty address": "{var:1} bağlantının adresi boş",
     "{var:1} link{suffix:1} with generic wording": "{var:1} bağlantıda genel ifade kullanılmış",
     "{var:1} link{suffix:1} with no text": "{var:1} bağlantıda metin yok",
+    "{var:1} list item": "{var:1} madde",
+    "{var:1} list items": "{var:1} madde",
     "{var:1} lists": "{var:1} liste",
     "{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people": "{var:1} liste, {var:2} kart, {var:3} etiket, {var:4} kişi",
     "{var:1} locations": "{var:1} konum",
