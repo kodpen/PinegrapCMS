@@ -425,6 +425,39 @@ function pg_lbs_trials_write($trials)
 }
 
 /**
+ * The name of the lock a trial is made or deleted under. GET_LOCK names
+ * belong to the whole database server, so the database is part of the
+ * name; hashed, so it stays within the 64 characters a name may have.
+ *
+ * Pure: no query.
+ *
+ * @param string $database
+ * @return string
+ */
+function pg_lbs_trial_lock_name($database)
+{
+    return 'pg_lbs_trial_' . md5((string)$database);
+}
+
+/**
+ * Takes the lock Make and Delete run under: each reads trials.json and
+ * writes it back, so two at once (a double click, two designers) would
+ * lose one record, or give one design two trials. Waits a few seconds.
+ *
+ * @return bool  whether it was taken
+ */
+function pg_lbs_trial_lock()
+{
+    $name = pg_lbs_trial_lock_name((string)db_value("SELECT DATABASE()"));
+    return (int)db_value("SELECT GET_LOCK('" . e($name) . "', 10)") === 1;
+}
+
+function pg_lbs_trial_unlock()
+{
+    db_value("SELECT RELEASE_LOCK('" . e(pg_lbs_trial_lock_name((string)db_value("SELECT DATABASE()"))) . "')");
+}
+
+/**
  * The trial design of a Legacy design, null when it has none or its row is
  * gone (deleted, or in the recycle bin, from Visual Designs).
  *
@@ -623,6 +656,22 @@ function pg_lbs_trial_take_back($trial_id, $map, $file_ids)
  */
 function pg_lbs_trial_make($legacy_id, $user)
 {
+    if (!pg_lbs_trial_lock()) {
+        return array('ok' => false, 'error' => lang('Another trial design is being made or deleted: try again in a moment.'),
+                     'trial' => 0, 'name' => '', 'parts' => 0, 'files' => array(), 'notes' => array(), 'twins' => array());
+    }
+    try {
+        return _pg_lbs_trial_make($legacy_id, $user);
+    } finally {
+        pg_lbs_trial_unlock();
+    }
+}
+
+/**
+ * pg_lbs_trial_make() under its lock.
+ */
+function _pg_lbs_trial_make($legacy_id, $user)
+{
     $legacy_id = (int)$legacy_id;
     $user_id = (int)($user['id'] ?? 0);
     $out = array('ok' => false, 'error' => '', 'trial' => 0, 'name' => '', 'parts' => 0, 'files' => array(), 'notes' => array(), 'twins' => array());
@@ -819,6 +868,21 @@ function pg_lbs_trial_make($legacy_id, $user)
  * @return array  'ok', 'error', 'name', 'parts', 'files'
  */
 function pg_lbs_trial_delete($legacy_id, $user)
+{
+    if (!pg_lbs_trial_lock()) {
+        return array('ok' => false, 'error' => lang('Another trial design is being made or deleted: try again in a moment.'), 'name' => '', 'parts' => 0, 'files' => 0);
+    }
+    try {
+        return _pg_lbs_trial_delete($legacy_id, $user);
+    } finally {
+        pg_lbs_trial_unlock();
+    }
+}
+
+/**
+ * pg_lbs_trial_delete() under its lock.
+ */
+function _pg_lbs_trial_delete($legacy_id, $user)
 {
     $out = array('ok' => false, 'error' => '', 'name' => '', 'parts' => 0, 'files' => 0);
     $trials = pg_lbs_trials_read();

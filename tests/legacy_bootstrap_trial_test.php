@@ -430,3 +430,20 @@ function test_lbst_refs_names()
 	$move = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_move.php');
 	pg_assert_true(strpos($move, "pg_lbs_trial_convert_tree(\$tree, \$record['map'], \$record['names'])") !== false);
 }
+
+// Two requests making or deleting trials at once (a double click, two
+// designers) each read trials.json and wrote it back: one record was lost and
+// its trial was left as a design the card no longer knew, or the same design
+// got two trials. Both run under one lock named for the database.
+function test_lbst_lock()
+{
+	$a = pg_lbs_trial_lock_name('shop:db1');
+	pg_assert_same($a, pg_lbs_trial_lock_name('shop:db1'));
+	pg_assert_true($a !== pg_lbs_trial_lock_name('shop:db2'), 'one lock per database');
+	pg_assert_true(strlen($a) <= 64 && strpos($a, 'pg_lbs_trial_') === 0);
+
+	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_trial.php');
+	foreach (array('pg_lbs_trial_make', 'pg_lbs_trial_delete') as $fn) {
+		pg_assert_true((bool)preg_match('/function ' . $fn . '\(\$legacy_id, \$user\)\s*\{[^}]*pg_lbs_trial_lock\(\)/', $src), $fn . ' takes the lock');
+	}
+}
