@@ -5,8 +5,8 @@
  * Three rows of one card, each written in its own size ("Add a heading",
  * "Add a subheading", "Add body text"), put a text layer sized to the board
  * in its middle. Under them the part "Font pairs": tiles in two columns,
- * each a heading and a line in the pair's two Google faces; a press puts
- * both as one group.
+ * the first four and "Show all" for the rest, each a heading and a line in
+ * the pair's two Google faces; a press puts both as one group.
  *
  * The pairs are a file (assets/canvas/font-pairs.json, config fontPairs)
  * read when the Text panel first opens and checked by the model's
@@ -28,6 +28,8 @@
     var Editor = X.Editor, M = X.M, t = X.t, el = X.el;
 
     var PRESETS = [['heading', 'textAddHeading'], ['subheading', 'textAddSubheading'], ['body', 'textAddBody']];
+    // The pairs shown before "Show all".
+    var PAIRS_SHOWN = 4;
 
     // The checked pairs: null until read, then a list (empty when the file
     // could not be read); one read a page.
@@ -109,18 +111,25 @@
         }));
     }
 
-    // The pairs as two columns of tiles.
-    Editor.prototype.fontPairTiles = function (holder) {
-        var self = this;
+    // The pairs as two columns of tiles: the first four, and all of them
+    // once "Show all" in the part's head is pressed (this.pairsAll).
+    Editor.prototype.fontPairTiles = function (holder, more) {
+        var self = this, shown;
 
         holder.textContent = '';
 
         if (!pairs.length) {
             holder.appendChild(el('p', { class: 'pgie-note', text: t('fontPairsError') }));
+            more.hidden = true;
             return;
         }
 
-        pairs.forEach(function (pair) {
+        shown = this.pairsAll ? pairs : pairs.slice(0, PAIRS_SHOWN);
+        more.hidden = (pairs.length <= PAIRS_SHOWN);
+        more.textContent = this.pairsAll ? t('showLess') : t('showAll').replace('{var:1}', String(pairs.length));
+        more.setAttribute('aria-expanded', this.pairsAll ? 'true' : 'false');
+
+        shown.forEach(function (pair) {
             var head = el('b', { text: t(pair.head.text) }), line = el('span', { text: t(pair.line.text) });
 
             head.style.fontFamily = M.textFamily('g:' + pair.head.family);
@@ -142,6 +151,10 @@
     Editor.prototype.textStylesPanel = function (body) {
         var self = this, board = this.viewRect(), list = el('div', { class: 'pgie-addlist' });
         var tiles = X.arrowKeys(el('div', { class: 'pgie-pairs', role: 'group', 'aria-label': t('fontPairs') }));
+        var more = el('button', { type: 'button', class: 'pgie-link', hidden: true, onclick: function () {
+            self.pairsAll = !self.pairsAll;
+            self.fontPairTiles(tiles, more);
+        } });
         var first = body.querySelector('.pgie-textadd');
 
         PRESETS.forEach(function (p, n) {
@@ -154,14 +167,14 @@
         });
 
         first.insertBefore(list, first.firstChild);
-        first.parentNode.insertBefore(X.part(t('fontPairs'), [tiles]), first.nextSibling);
+        first.parentNode.insertBefore(X.part(t('fontPairs'), [tiles], more), first.nextSibling);
 
         if (pairs) {
-            this.fontPairTiles(tiles);
+            this.fontPairTiles(tiles, more);
         } else {
             readPairs().then(function () {
                 if (tiles.isConnected) {
-                    self.fontPairTiles(tiles);
+                    self.fontPairTiles(tiles, more);
                 }
             });
         }
