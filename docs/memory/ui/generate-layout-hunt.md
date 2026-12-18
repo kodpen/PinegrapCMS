@@ -8,7 +8,7 @@ module: layouts
 - `generate_layout.php`, `generate_layout_content.php` and the custom layout templates they copy out (`includes/templates/<page type>.php`), held against what each page type's system layout draws and its handler saves. The page layouts hunt of the same day ([[page-layouts-hunt]]) read the editor, links and duplicate side.
 
 ## What was fixed?
-- Billing Information and My Account Profile: the custom layout had no "VKN / TCKN" and "Tax Office" boxes. The system layouts draw both, the pages pass `tax_number` / `tax_office` as true, and `billing_information.php` / `my_account_profile.php` save them when posted. A buyer or member on a custom layout could not give an invoice tax number. Both templates now draw them under those flags, after the email (billing) and the fax (profile).
+- Billing Information and My Account Profile: the custom layout had no "VKN / TCKN" and "Tax Office" boxes. The system layouts draw both, the pages pass `tax_number` / `tax_office` as true, and `billing_information.php` / `my_account_profile.php` save them when posted. A buyer or member on a custom layout could not give an invoice tax number. Both templates now draw them, after the email (billing) and the fax (profile), with no condition: both pages always ask, and the layout converter (`pg_layout_convert()`) drops an `if` it does not know.
 - Custom form: the system layout's Save for Later button was named `save_for_later_button`, but `custom_form.php` takes a post as saved only when `save_button` is in it, so that button sent the form as complete. It now posts `save_button`, as the custom layout always did.
 - Custom form layout: the Save for Later label was English text in the template; it is `lang('Save for Later')` now.
 

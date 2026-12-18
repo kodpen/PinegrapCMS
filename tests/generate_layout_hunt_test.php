@@ -29,13 +29,11 @@ function test_billing_custom_layout_draws_tax_number_and_office()
 {
 	$template = generate_layout_hunt_source('includes/templates/billing_information.php');
 
-	pg_assert_contains('<?php if ($tax_number): ?>', $template, 'the tax number box follows the page\'s tax_number flag');
 	pg_assert_contains('name="tax_number" id="tax_number"', $template, 'the billing layout draws the tax number box');
-	pg_assert_contains('<?php if ($tax_office): ?>', $template, 'the tax office box follows the page\'s tax_office flag');
 	pg_assert_contains('name="tax_office" id="tax_office"', $template, 'the billing layout draws the tax office box');
 
 	$page = generate_layout_hunt_source('get_billing_information.php');
-	pg_assert_contains("'tax_number' => true,", $page, 'the billing page passes the flag');
+	pg_assert_contains("'tax_number' => true,", $page, 'the billing page always asks for it');
 }
 
 // My Account Profile saves both values (my_account_profile.php) and passes
@@ -44,13 +42,11 @@ function test_profile_custom_layout_draws_tax_number_and_office()
 {
 	$template = generate_layout_hunt_source('includes/templates/my_account_profile.php');
 
-	pg_assert_contains('<?php if ($tax_number): ?>', $template, 'the tax number box follows the page\'s flag');
 	pg_assert_contains('name="tax_number" id="tax_number"', $template, 'the profile layout draws the tax number box');
-	pg_assert_contains('<?php if ($tax_office): ?>', $template, 'the tax office box follows the page\'s flag');
 	pg_assert_contains('name="tax_office" id="tax_office"', $template, 'the profile layout draws the tax office box');
 
 	$page = generate_layout_hunt_source('get_my_account_profile.php');
-	pg_assert_contains("'tax_office' => true,", $page, 'the profile page passes the flag');
+	pg_assert_contains("'tax_office' => true,", $page, 'the profile page always asks for it');
 }
 
 // custom_form.php treats a post as Save for Later only when save_button is
