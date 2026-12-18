@@ -440,6 +440,40 @@ function pg_application_program_missing(array $program)
 }
 
 /**
+ * What keeps "Open for entries" from opening a programme now: what
+ * pg_application_program_missing() lists, else 'ended' for a closing time
+ * already passed (the form would take no entry at all).
+ *
+ * @param array $program closes_at, rounds
+ * @param int   $now
+ * @return array list of codes
+ */
+function pg_application_program_open_missing(array $program, $now)
+{
+    $missing = pg_application_program_missing($program);
+
+    if (!$missing && ((int) $program['closes_at'] <= (int) $now)) {
+        $missing[] = 'ended';
+    }
+
+    return $missing;
+}
+
+/**
+ * What keeps a Set-up save on an open programme: an open programme may not
+ * lose its closing time (it would take entries with no end) or its criteria
+ * weighed to 100. A draft or a closed programme saves as it is.
+ *
+ * @param array $input  pg_application_program_input()'s 'program'
+ * @param int   $status the stored programme's status
+ * @return array list of codes of pg_application_program_missing()
+ */
+function pg_application_program_save_missing(array $input, $status)
+{
+    return ((int) $status === 1) ? pg_application_program_missing($input) : array();
+}
+
+/**
  * An entry's answers from its form_data rows: field name => answer, a list
  * when the field kept several rows (a check box group); an upload answers
  * with its file id, so a rule on it sees it as given.
