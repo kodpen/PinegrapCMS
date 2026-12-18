@@ -72,3 +72,14 @@ function test_erp_account_price_count_skips_deleted_products()
 {
 	pg_assert_contains('INNER JOIN products', pg_test_function_source('erp_account_price_count'), 'joined to the products');
 }
+
+// A discount read on the list uses the panel language's decimal mark, as the
+// money beside it does: 12,5 next to 14,95 in Turkish, not 12.5.
+function test_erp_account_rate_shown()
+{
+	pg_assert_same('12,5', erp_account_rate_shown(12.5, ','));
+	pg_assert_same('12.5', erp_account_rate_shown('12.500', '.'));
+	pg_assert_same('10', erp_account_rate_shown(10, ','));
+	pg_assert_same('0,125', erp_account_rate_shown(0.125, ','));
+	pg_assert_same('', erp_account_rate_shown(0, ','));
+}

@@ -588,6 +588,25 @@ function erp_account_rate_input($rate)
 }
 
 /**
+ * A discount rate as the list shows it to read: the panel language's decimal
+ * mark (erp_number_separators()), as the money beside it has, no trailing
+ * zeros, and nothing for none. The input box keeps erp_account_rate_input(),
+ * which the readers take back. Pure.
+ *
+ * @param float|string $rate
+ * @param string       $decimal the decimal mark
+ * @return string
+ */
+function erp_account_rate_shown($rate, $decimal)
+{
+    if ((float) $rate <= 0) {
+        return '';
+    }
+
+    return str_replace('.', (string) $decimal, rtrim(rtrim(number_format((float) $rate, 3, '.', ''), '0'), '.'));
+}
+
+/**
  * The account price list's columns that change in place
  * (pg_list_edit_table()): the product's price and its discount, either one
  * left empty for none. Both are read as amounts here and by the screen's own
@@ -638,7 +657,7 @@ function erp_account_price_cells($row)
             'sort'  => $price,
         ),
         'discount' => array(
-            'html'  => ($rate > 0) ? h(erp_account_rate_input($rate)) : $none,
+            'html'  => ($rate > 0) ? h(erp_account_rate_shown($rate, erp_number_separators()['decimal'])) : $none,
             'class' => 'text-end text-nowrap',
             'sort'  => number_format($rate, 3, '.', ''),
         ),

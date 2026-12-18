@@ -49,7 +49,7 @@ function test_panel_accessible_names_icon_buttons()
 	$expect = array(
 		'cloudflare.php' => array("aria-label=\"' . h(lang('Edit')) . '\"", "aria-label=\"' . h(lang('Delete')) . '\""),
 		'view_parasut_inbox.php' => array("aria-label=\"' . h(lang('Invoice Detail')) . '\""),
-		'erp_account_prices.php' => array("<button type=\"submit\" class=\"btn btn-outline theme-secondary\" aria-label=\"' . h(lang('Search')) . '\">"),
+		'erp_account_prices.php' => array("<button type=\"submit\" class=\"pg-icon-button\" aria-label=\"' . h(lang('Search')) . '\">"),
 		'view_performance_log.php' => array("<button type=\"submit\" class=\"btn btn-sm btn-solid theme-primary\" aria-label=\"' . h(lang('Search')) . '\">"),
 		'includes/settings/screen.php' => array('disabled="disabled" aria-label="\' . h($pg_settings_step[2]) . \'"'),
 	);

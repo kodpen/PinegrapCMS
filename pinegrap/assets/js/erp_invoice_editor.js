@@ -891,13 +891,23 @@
         // the store's campaign; a purchase has neither.
         var terms = (!isPurchase() && product.account_terms) ? product.account_terms : null;
         var termsText = '';
+        // A discount the previous product's terms put on this line belongs to
+        // that product: picking another one would otherwise carry it over and
+        // stack it on the new product's own price. A discount changed by hand
+        // since stays.
+        var discount = field(row, 'discount_rate');
+        if (discount && row.dataset.erpTermsDiscount && discount.value.trim() === row.dataset.erpTermsDiscount) {
+            discount.value = '';
+        }
+        row.dataset.erpTermsDiscount = '';
         if (terms && terms.price > 0 && unitPrice) {
             unitPrice.value = inBase ? formatPrice(terms.price) : '';
             termsText = inBase
                 ? fill(texts.accountPrice, formatPrice(product.price))
                 : fill(texts.accountPriceBase, formatMoney(terms.price, baseCurrency));
-        } else if (terms && terms.discount_rate > 0 && field(row, 'discount_rate')) {
-            field(row, 'discount_rate').value = trimNumber(Number(terms.discount_rate).toFixed(3));
+        } else if (terms && terms.discount_rate > 0 && discount) {
+            discount.value = trimNumber(Number(terms.discount_rate).toFixed(3));
+            row.dataset.erpTermsDiscount = discount.value;
             termsText = fill(texts.accountDiscount, percentText(terms.discount_rate));
         }
         // In another currency the box was left empty: the hint gives the list
