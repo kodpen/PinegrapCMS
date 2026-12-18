@@ -10,6 +10,7 @@ module: shipping, store_lookups
 - Every checkout list and check reads the helper; none inlines the window: the classic pages (`get_shipping_address_and_arrival.php`, `get_express_order.php`), the Express Order purchase (`express_order.php`), the designed Express Order and Shipping Address widgets, and the shipping cut-off lookup. All Shipping Arrival Dates' "Inactive" follows the same rule (`pg_arrival_date_offered_at()`).
 
 ## Which shipping cut-off counts?
-- `pg_arrival_date_cutoff($day, $method_id)` (`includes/fn/store_lookups.php`): the latest cut-off of the method on an offered arrival date of that day. `get_shipping_methods()`, the forced-method check in `shipping.php` and both lists in `get_shipping_method.php` use it. Before PR #13926 a disabled or ended arrival date on the same day could take the method away.
+- `pg_arrival_date_cutoff($day, $method_id)` (`includes/fn/store_lookups.php`): the latest cut-off of the method on an offered arrival date of that day. `get_shipping_methods()`, the forced-method check in `shipping.php`, both lists in `get_shipping_method.php` and the arrival date check of `shipping_address_and_arrival.php` use it. Before PR #13926 a disabled or ended arrival date on the same day could take the method away.
+- The shipping address step's check read the cut-off by the day alone until the step's bug hunt (`shipping-address-step-hunt.md`).
 
 Related: docs/memory/commerce/checkout-requested-arrival-date.md

@@ -238,6 +238,16 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
         }
     }
 
+    // A day before a pre-order of this recipient's lines ships: the shipping
+    // method step refuses it (get_shipping_methods()), so it is refused here,
+    // where the day is chosen.
+    if ($liveform->check_form_errors() == false) {
+        $pg_preorder_message = pg_sa_preorder_arrival_message($arrival_date, pg_preorder_order_earliest_arrival($_SESSION['ecommerce']['order_id'] ?? 0, (int) $_POST['ship_to_id']));
+        if ($pg_preorder_message !== '') {
+            $liveform->mark_error(($arrival_date_custom == 1) ? 'custom_arrival_date_' . $liveform->get_field_value('arrival_date') : 'arrival_date', $pg_preorder_message);
+        }
+    }
+
     // if there are no errors so far AND requested arrival date is not At Once, determine if there are any shipping methods that will deliver in time for requested arrival date
     if (($liveform->check_form_errors() == false) && ($arrival_date != '0000-00-00')) {
 
@@ -404,22 +414,15 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
         // loop through all shipping methods in order to determine if shipping method will get products to recipient by requested arrival date
         foreach ($shipping_methods as $shipping_method_id) {
 
-            // determine if there is a shipping cut-off for the arrival date and shipping method
-            $query =
-                "SELECT
-                    shipping_cutoffs.date_and_time
-                FROM shipping_cutoffs
-                LEFT JOIN arrival_dates ON shipping_cutoffs.arrival_date_id = arrival_dates.id
-                WHERE
-                    (arrival_dates.arrival_date = ?)
-                    AND (shipping_cutoffs.shipping_method_id = ?)";
-            $result = db_q($query, array((string) $arrival_date, (string) $shipping_method_id)) or output_error('Query failed.');
-            
+            // The shipping cut-off of an offered arrival date on that day and
+            // this method (pg_arrival_date_cutoff()), as the shipping method
+            // step reads it: a disabled or ended arrival date's cut-off on the
+            // same day does not count.
+            $shipping_cutoff_date_and_time = pg_arrival_date_cutoff($arrival_date, $shipping_method_id);
+
             // if there is a shipping cut-off, then determine if this shipping method is valid by looking at the cut-off date & time
-            if (mysqli_num_rows($result) > 0) {
-                $row = mysqli_fetch_assoc($result);
-                $shipping_cutoff_date_and_time = $row['date_and_time'];
-                
+            if ($shipping_cutoff_date_and_time !== '') {
+
                 // if the shipping cut-off date & time is greater than the current date & time, then remember that there are valid shipping methods and break out of loop
                 if ($shipping_cutoff_date_and_time > date('Y-m-d H:i:s')) {
                     $valid_shipping_methods_exist = true;
