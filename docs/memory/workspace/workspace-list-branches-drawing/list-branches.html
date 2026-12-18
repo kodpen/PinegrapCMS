@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Workspace list: a channel's discussions as a branch under its row, people and assistants in one section</title>
+<link rel="stylesheet" href="../../ui/look-sheet/sheet.css">
+<link rel="stylesheet" href="../../ui/look-sheet/boards.css">
+<style>
+/* The sheet's own frame: captions, pins and lists on the look sheet's tokens.
+   Each board is the main menu's Workspace panel, drawn by the product's
+   stylesheets in a page of its own (today.html, new-*.html, option-section.html,
+   part-branch.html). */
+.boards { grid-auto-flow: row; grid-template-columns: repeat(3, 660px); gap: 44px 34px; align-items: start; }
+.boards + .boards { margin-top: 50px; }
+.boards.last { grid-template-columns: 1164px 850px; }
+.board .cap { margin-bottom: 12px; }
+.cap small { display: block; margin-top: 2px; }
+.pair { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 22px; align-items: start; }
+.phone .pair { grid-template-columns: 334px minmax(0, 1fr); }
+.part .pair { grid-template-columns: 794px minmax(0, 1fr); gap: 26px; }
+.shot { position: relative; padding-left: 34px; }
+.frame { position: relative; width: 256px; overflow: hidden; border-radius: 16px; box-shadow: var(--shadow); }
+.frame iframe { position: absolute; left: 0; top: -49px; width: 1200px; height: calc(100% + 49px); border: 0; }
+.phone .frame { width: 300px; }
+.part .frame { width: 760px; }
+.part .frame iframe { top: 0; width: 760px; height: 100%; }
+.pin { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; font: 600 13px/1 Inter, sans-serif; font-style: normal; color: var(--on-accent); background: linear-gradient(180deg, var(--a1), var(--a2)); }
+.pin.was { color: var(--fg); background: var(--thumb); box-shadow: inset 0 0 0 1px var(--field-line); }
+.chg { margin: 0; padding: 0; list-style: none; display: grid; gap: 11px; font-size: 13px; color: var(--fg2); }
+.chg li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; }
+.chg li > i { position: static; }
+.chg b { color: var(--fg); font-weight: 600; }
+.chg em { font-style: normal; color: var(--teal); font-weight: 600; }
+.chg code, .rules code { font: 500 12px/1.4 ui-monospace, Consolas, monospace; color: var(--fg); background: var(--quiet); padding: 1px 5px; border-radius: 5px; }
+.rules { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--fg2); }
+.rules caption { text-align: left; margin: 0 4px 10px; font: 650 16px/1.3 Inter, sans-serif; color: var(--fg); caption-side: top; }
+.rules th { text-align: left; padding: 8px 12px; font-weight: 600; color: var(--fg3); border-bottom: 1px solid var(--line); }
+.rules td { padding: 9px 12px; vertical-align: top; border-bottom: 1px solid var(--line); }
+.rules td:first-child { color: var(--fg); font-weight: 600; white-space: nowrap; }
+.rules + .rules { margin-top: 30px; }
+.sum { display: flex; gap: 34px; margin: 0 4px 30px; font-size: 13px; color: var(--fg2); }
+.sum b { display: block; font: 650 22px/1.2 Inter, sans-serif; color: var(--fg); letter-spacing: -.02em; }
+</style>
+</head>
+<body>
+<div class="stage">
+<h1 class="sheet-title">Çalışma Alanı listesi: tartışma dalları ve tek sohbet bölümü</h1>
+<p class="sheet-sub">Liste yeni bir sütun ya da sekme almaz; içindeki yığın çözülür. Bir kanalın tartışmaları o kanalın satırının altında dal olur, kişiler ve asistanlar "Sohbetler"de toplanır, boş duran satırlar çekilir. Arama, Tümü / Okunmadı, sabitleme, gruplar, sürükleme, satır menüleri ve araçlar yerinde kalır; hiçbir özellik kalkmaz, veritabanı değişmez. Panolar ürünün kendi stil dosyalarıyla çizildi; numaralar yanlarındaki satırları gösterir, <em style="font-style:normal;color:var(--teal);font-weight:600">yeni</em> sözü bugün olmayan bir işlevi işaretler.</p>
+<div class="sum"><span><b>5 → 2</b>listedeki başlık (aynı içerik)</span><span><b>1267 → 1090 piksel</b>listenin boyu, araçlarla birlikte</span><span><b>30 pikselde 2 satır → 26 pikselde 1 satır</b>tartışma satırı</span></div>
+
+<div class="boards">
+
+<div class="board">
+<p class="cap"><b>1 · Bugün, fark için</b><small>Gönderdiğiniz ekrandaki liste, bugünkü kurallarla.</small></p>
+<div class="pair">
+<div class="shot">
+<i class="pin was" data-at="[data-mark=empty]" style="top:279px">A</i>
+<i class="pin was" data-at="[data-mark=newgroup]" style="top:643px">B</i>
+<i class="pin was" data-at="[data-mark=threads]" style="top:685px">C</i>
+<i class="pin was" data-at="[data-mark=directs]" style="top:845px">D</i>
+<i class="pin was" data-at="[data-mark=visitors]" style="top:915px">E</i>
+<div class="frame" style="height:1275px"><iframe data-src="today.html" title="Bugün"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin was">A</i><span><b>Boş grup.</b> İki satırlık açıklama her zaman durur: "Bu grupta henüz kanal yok. Buraya bir kanal sürükleyin."</span></li>
+<li><i class="pin was">B</i><span><b>"Yeni grup"</b> listenin içinde bir satırdır, kanalların sonunda.</span></li>
+<li><i class="pin was">C</i><span><b>Tartışmalarım.</b> Satır 30 piksel, içinde iki satır yazı var (başlık 16, kanal adı 13 piksel): yazılar birbirine değer, satırlar arasında boşluk kalmaz. Dört satırın dördü de aynı kanal adını yineler; hangi adın hangi başlığa ait olduğu okunmaz. Tartışma, kanalından uzakta, ayrı bir bölümde durur.</span></li>
+<li><i class="pin was">D</i><span><b>Üç başlık, dört satır.</b> "Direkt mesajlar", "Site ziyaretçileri", "Asistanlar": her biri 28 piksellik başlık ve 12 piksel boşlukla gelir; ikisinin altında tek satır var.</span></li>
+<li><i class="pin was">E</i><span><b>Yapay zekâ iki yerde.</b> "Yapay Zekâ Sohbeti" ziyaretçilerin altında, "Pinegrap AI" ve "Claude" asistanların altında.</span></li>
+</ol>
+</div>
+</div>
+
+<div class="board">
+<p class="cap"><b>2 · Yeni: aynı liste</b><small>Aynı kanallar, aynı tartışmalar, aynı kişiler. Liste 177 piksel kısa.</small></p>
+<div class="pair">
+<div class="shot">
+<i class="pin" data-at="[data-mark=add]" style="top:178px">1</i>
+<i class="pin" data-at="[data-mark=parent]" style="top:207px">2</i>
+<i class="pin" data-at="[data-mark=branch]" style="top:238px">3</i>
+<i class="pin" data-at="[data-mark=empty]" style="top:387px">4</i>
+<i class="pin" data-at="[data-mark=chats]" style="top:738px">5</i>
+<i class="pin" data-at="[data-mark=people]" style="top:767px">6</i>
+<i class="pin" data-at="[data-mark=assistants]" style="top:806px">7</i>
+<div class="frame" style="height:1275px"><iframe data-src="new-list.html" title="Yeni liste"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">1</i><span><b>Kanallar "+".</b> <em>Yeni.</em> Başlığın sonunda, "Sohbetler"deki düğmenin aynısı (<code>ws-side-section-add</code>). Menüsü pano 6'da. "Yeni grup" satırı listeden çıkar (Bugün B); alttaki "Yeni kanal" düğmesi ve en üstteki "+" kalır.</span></li>
+<li><i class="pin">2</i><span><b>Dalı taşıyan kanal.</b> Satırın kendisi değişmez. Sonuna dalı kapatıp açan bir ok gelir; dal açıkken yalnızca satırın üzerine gelince ve odakta görünür (pano 3 ve 6).</span></li>
+<li><i class="pin">3</i><span><b>Tartışma dalı.</b> Bugün C. <em>Yeni:</em> izlediğiniz tartışmalar kanalının satırının altına iner. Kanalın renginde ince bir çizgi üstünde, her tartışma tek satır: 26 piksel, yalnızca başlık (13 piksel). Kanal adı yinelenmez; yeri söyler. Uzun başlık üç noktayla kesilir, tamamı ipucundadır. "Tartışmalarım" bölümü ve başlığı kalkar.</span></li>
+<li><i class="pin">4</i><span><b>Boş grup.</b> Bugün A. Tek satır: "Henüz kanal yok" (11 piksel, üçüncü mürekkep). Bir kanal sürüklenirken grup bugünkü kesikli çerçeveyle bırakma yeri olur; açıklama o anda gerekmez.</span></li>
+<li><i class="pin">5</i><span><b>Sohbetler.</b> Bugün D. "Direkt mesajlar" ile "Asistanlar" tek bölüm, tek başlık olur. "+" bugünkü gibi yeni direkt mesaj açar; bölümün katlanması bugünkü kayıtla kalır.</span></li>
+<li><i class="pin">6</i><span><b>Önce kişiler,</b> bugünkü satırlarıyla: yüz, çevrimiçi noktası, okunmamış sayısı, aramada "⋯". Altında asistan varsa bir kıl çizgi gelir (sabitlenen kanalları kapatan çizgi).</span></li>
+<li><i class="pin">7</i><span><b>Sonra asistanlar,</b> bugünkü satırlarıyla: son satırın saati, yanıt bekliyorsa nokta. <em>Yeni:</em> "Yapay Zekâ Sohbeti" de burada, asistanların sonunda durur (Bugün E). "Site ziyaretçileri" yalnızca bir ziyaretçi konuşması varken çizilir (pano 3).</span></li>
+</ol>
+</div>
+</div>
+
+<div class="board">
+<p class="cap"><b>3 · Yeni: durumlar</b><small>Dalın ve bölümlerin her hâli tek listede.</small></p>
+<div class="pair">
+<div class="shot">
+<i class="pin" data-at="[data-mark=notice]" style="top:236px">8</i>
+<i class="pin" data-at="[data-mark=open]" style="top:263px">9</i>
+<i class="pin" data-at="[data-mark=more]" style="top:339px">10</i>
+<i class="pin" data-at="[data-mark=shut]" style="top:412px">11</i>
+<i class="pin" data-at="[data-mark=hover]" style="top:508px">12</i>
+<i class="pin" data-at="[data-mark=focus]" style="top:595px">13</i>
+<i class="pin" data-at="[data-mark=notjoined]" style="top:656px">14</i>
+<i class="pin" data-at="[data-mark=chats]" style="top:724px">15</i>
+<i class="pin" data-at="[data-mark=visitors]" style="top:764px">16</i>
+<div class="frame" style="height:1130px"><iframe data-src="new-states.html" title="Durumlar"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">8</i><span><b>İşaretler.</b> Kanal satırlarındakinin aynısı: bildirim vurgu rengi hapta, okunmamış sessiz hapta, taslakta kalem; yeni bir şey taşıyan başlık kalın.</span></li>
+<li><i class="pin">9</i><span><b>Açık tartışma.</b> Bugünkü seçili satır dolgusu. Kanalın satırı da seçili kalır: ikisi birlikte "bu kanaldayım, bu tartışmadayım" der.</span></li>
+<li><i class="pin">10</i><span><b>Gerisi.</b> Bir kanalda beşten çok tartışma varsa ilk dördü ve "3 tartışma daha" satırı çizilir (24 piksel); arkadakilerin bildirimi satırda durur. Basınca hepsi açılır, satır "Daha az göster" olur. Sıra son harekete göredir; açılan tartışma yer değiştirmez (bugün açılan en üste sıçrıyor).</span></li>
+<li><i class="pin">11</i><span><b>Kapalı dal.</b> Ok sağa bakar ve hep görünür. Kanal satırı kendi sayısıyla tartışmalarının toplamını taşır: bildirim varsa vurgu, yoksa sessiz hap. Seçim kişinindir, tarayıcıda saklanır.</span></li>
+<li><i class="pin">12</i><span><b>Üzerine gelinen kanal.</b> Sayının yerinde bugünkü iğne ve "⋯", sonda ok.</span></li>
+<li><i class="pin">13</i><span><b>Klavye.</b> Sekme kanal satırından sonra oka gelir; Enter ya da Boşluk dalı kapatıp açar. Alt+Yukarı ve Alt+Aşağı satırları çizildiği sırayla gezer: kanal, ardından tartışmaları; kapalı dal atlanır. Üst karakterle birlikte bir sonraki yeniye gider (bugünkü tuşlar).</span></li>
+<li><i class="pin">14</i><span><b>Katılmadığınız kanal.</b> İzlediğiniz bir tartışma oradaysa kanal soluk satırıyla listede durur ("Katılabileceğiniz N kanal"ın arkasında kalmaz), dalı altındadır.</span></li>
+<li><i class="pin">15</i><span><b>Kapalı "Sohbetler".</b> Okunmamış direkt mesajların sayısı başlıkta durur; yalnızca bir asistan yanıtı bekliyorsa nokta.</span></li>
+<li><i class="pin">16</i><span><b>Site ziyaretçileri.</b> Bir ziyaretçi konuşması varken bugünkü bölüm, bugünkü satırlarıyla çizilir; yokken başlığı da yoktur.</span></li>
+</ol>
+</div>
+</div>
+
+<div class="board">
+<p class="cap"><b>4 · Yeni: "Okunmadı"</b><small>Yalnızca yeni bir şey taşıyan satırlar.</small></p>
+<div class="pair">
+<div class="shot">
+<i class="pin" data-at="[data-mark=parent]" style="top:207px">17</i>
+<i class="pin" data-at="[data-mark=branch]" style="top:238px">18</i>
+<i class="pin" data-at="[data-mark=assistants]" style="top:414px">19</i>
+<div class="frame" style="height:620px"><iframe data-src="new-unread.html" title="Okunmadı"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">17</i><span><b>Kanal yer gösterir.</b> Kanalın kendisi okunmuş olsa da, yeni bir şey taşıyan tartışması varsa satırı listede kalır; sayı taşımaz.</span></li>
+<li><i class="pin">18</i><span><b>Dal süzülür.</b> Yalnızca yeni bir şey taşıyan tartışmalar ve açık olan durur. Bu görünümde dal katlanmaz (gruplardaki kural): yeni bir şey hiçbir katın arkasında kalmaz.</span></li>
+<li><i class="pin">19</i><span><b>Sohbetler.</b> Okunmamışı olan kişi ve yanıtı bekleyen asistan. "Okunmadı" sayısı kanalları, tartışmaları, kişileri ve asistanları birlikte sayar (bugün asistanlar sayılmıyor).</span></li>
+</ol>
+</div>
+</div>
+
+<div class="board phone">
+<p class="cap"><b>5 · Dokunmatik ekranda</b><small>Telefonun çekmecesinde, 300 piksel.</small></p>
+<div class="pair">
+<div class="shot">
+<i class="pin" data-at="[data-mark=toggle]" style="top:207px">20</i>
+<i class="pin" data-at="[data-mark=branch]" style="top:238px">21</i>
+<div class="frame" style="height:900px"><iframe data-src="new-phone.html" title="Dokunmatik"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">20</i><span><b>Ok hep görünür,</b> satırın "⋯"si gibi 28 piksel genişlikte, onun sağında. İğne bugünkü gibi gizlidir, "⋯" menüsündedir.</span></li>
+<li><i class="pin">21</i><span><b>Tartışma satırı 30 piksel,</b> kanal satırıyla aynı boyda; parmakla basılır.</span></li>
+</ol>
+</div>
+</div>
+
+<div class="board">
+<p class="cap"><b>7 · Öbür yol: tartışmalar kendi bölümünde</b><small>Soruya ikinci seçenek olarak konuldu.</small></p>
+<div class="pair">
+<div class="shot">
+<i class="pin" data-at="[data-mark=threads]" style="top:630px">27</i>
+<i class="pin" data-at="[data-mark=cap]" style="top:657px">28</i>
+<div class="frame" style="height:1275px"><iframe data-src="option-section.html" title="Öbür yol"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">27</i><span><b>"Tartışmalarım" kalır.</b> Gerisi pano 2'nin aynısıdır (Sohbetler, boş grup, "+").</span></li>
+<li><i class="pin">28</i><span><b>Kanala göre öbek.</b> Üstte kanalın karosu ve adı bir kez (26 piksel, üçüncü mürekkep), altında aynı tek satırlık dal. Sıkışma biter, kanal adı yinelenmez. Karşılığı: bir başlık ve her kanal için bir ad satırı kalır, liste 62 piksel uzar (1090 → 1152), tartışma kanalından uzakta durur.</span></li>
+</ol>
+</div>
+</div>
+
+</div>
+
+<div class="boards last">
+
+<div class="board part">
+<p class="cap"><b>6 · Yeni parça: tartışma dalı</b><small>Üç kat büyütülmüş.</small></p>
+<div class="pair">
+<div class="shot">
+<i class="pin" data-at="[data-mark=p1]" style="top:25px">22</i>
+<i class="pin" data-at="[data-mark=p2]" style="top:580px">23</i>
+<i class="pin" data-at="[data-mark=p3]" style="top:828px">24</i>
+<i class="pin" data-at="[data-mark=p4]" style="top:984px">25</i>
+<i class="pin" data-at="[data-mark=p5]" style="top:1232px">26</i>
+<div class="frame" style="height:1615px"><iframe data-src="part-branch.html" title="Tartışma dalı"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">22</i><span><b>Dal.</b> <code>div.ws-side-ch</code> kanalın rengini taşır; içinde satır, ok ve <code>div.ws-side-branch</code>. Dal soldan 16 piksel içeride: çizgi kanal karosunun ortasının altına düşer. Çizgi 1,5 piksel, kanalın rengi yüzde 45 (renksiz kanalda <code>--pg-border-color</code>): grupların çizgisinin ölçüsü. Tartışma satırı 26 piksel, iç boşluk solda 10, sağda 8; yazı <code>--pg-text-2</code>, <code>--pg-fg-2</code>; yeni bir şey taşırken <code>--pg-fg-emphasis</code>, <code>--pg-weight-title</code>. Köşe yalnızca sağda (<code>--pg-radius-surface</code>). "Gerisi" satırı 24 piksel, <code>--pg-text-meta</code>, <code>--pg-fg-3</code>.</span></li>
+<li><i class="pin">23</i><span><b>Ok.</b> <code>button.ws-branch-toggle</code>, satırın kardeşi (bağlantının içinde değil): 20 × 20, sağdan 4, üstten 5 piksel; simge <code>--pg-text-count</code>, <code>--pg-fg-3</code>; üzerinde <code>--pg-hover</code> zemin. Satır sağında 28 piksel yer bırakır; sayı ve satır araçları okun solunda durur.</span></li>
+<li><i class="pin">24</i><span><b>Kapalı.</b> <code>bi-chevron-right</code>, <code>aria-expanded="false"</code>. Görünürlük kuralı grup okununkiyle aynı: üzerine gelince, odakta ve kapalıyken.</span></li>
+<li><i class="pin">25</i><span><b>Odak.</b> 2 piksel vurgu halkası, 1 piksel açıkta. Düğme adını söyler: "Tartışmaları gizle" / "Tartışmaları göster"; <code>aria-controls</code> dalı gösterir.</span></li>
+<li><i class="pin">26</i><span><b>"+" menüsü.</b> Çalışma Alanı'nın bağlam menüsü (<code>ws-ctx</code>), düğmenin altında açılır. İki satır: "Yeni kanal", "Yeni grup" (grup yalnızca grupları yönetenlere; yönetmeyen kişide menü açılmaz, "+" doğrudan yeni kanal açar). Esc ve dışarı tıklama kapatır; ok tuşları satırlar arasında gezer.</span></li>
+<li><i class="pin was">↕</i><span><b>Tekerlek.</b> Dalın kendi kaydırması yoktur; liste bugünkü tek kaydırıcıda kayar, araçlar altta sabit kalır.</span></li>
+</ol>
+</div>
+</div>
+
+<div class="board">
+<table class="rules">
+<caption>Bölümler: bugün ve yeni</caption>
+<tr><th>Bugün</th><th>Yeni</th></tr>
+<tr><td>Baş, arama, Tümü / Okunmadı</td><td>Aynı</td></tr>
+<tr><td>Bugün</td><td>Aynı</td></tr>
+<tr><td>Kanallar</td><td>Aynı sıra (sabitlenenler, gruplar, öbürleri, katılabilecekleriniz). Tartışmalar dal olarak içinde; başlıkta "+"</td></tr>
+<tr><td>Tartışmalarım</td><td>Kalkar; satırları dallara iner</td></tr>
+<tr><td>Direkt mesajlar</td><td>"Sohbetler": kişiler</td></tr>
+<tr><td>Asistanlar</td><td>"Sohbetler": asistanlar, sonda "Yapay Zekâ Sohbeti"</td></tr>
+<tr><td>Site ziyaretçileri</td><td>Yalnızca ziyaretçi konuşması varken</td></tr>
+<tr><td>"Yeni kanal" düğmesi</td><td>Aynı</td></tr>
+<tr><td>Araçlar</td><td>Aynı: dört yan yana, adlarıyla, katlanmaz (22 Kasım kararı)</td></tr>
+</table>
+<table class="rules">
+<caption>Parça ve kural tablosu</caption>
+<tr><th>Parça</th><th>Kural</th></tr>
+<tr><td>Hangi tartışmalar</td><td>Bugün "Tartışmalarım"da duranların aynısı (<code>ws_threads_for()</code>): açık, kişinin içinde olduğu tartışmalar. Liste için yeni sorgu yok; her tartışma kanalının numarasını zaten taşıyor.</td></tr>
+<tr><td>Dalın yeri</td><td>Kanal nerede çiziliyorsa orada: sabitlenenlerde, grubunda ya da öbürlerinde. Kapalı bir grubun içindeyse grupla birlikte gizlenir; grubun toplamı tartışmaları da sayar.</td></tr>
+<tr><td>Dalın sırası</td><td>Son hareket önce. Dörtten sonrası "N tartışma daha" satırının arkasında (toplam beşi geçince); açık tartışma arkada kalmaz.</td></tr>
+<tr><td>Katlama</td><td>Dal açık gelir. Kapatılan dal kişinin tarayıcısında saklanır (<code>ws-branches-closed</code>). Bölüm kayıtlarından <code>threads</code> ve <code>assistants</code> artık okunmaz; <code>directs</code> "Sohbetler"in kaydı olur.</td></tr>
+<tr><td>Sayılar</td><td>Anlamı değişmez: vurgu bildirim, sessiz hap okunmamış. Görünmeyen yer altındakini taşır: kapalı dal kanalında, kapalı grup grubunda, kapalı bölüm başlığında.</td></tr>
+<tr><td>Tıklama</td><td>Tartışma satırı bugünkü adrese gider (<code>?channel=K&amp;thread=T</code>); kanal ekranında yerinde açılır. Yeni sekmede açma çalışır.</td></tr>
+<tr><td>Sohbetler</td><td>Kişiler (bugünkü sıra, "Tümünü göster"), kıl çizgi, asistanlar. "Yapay Zekâ Sohbeti" satırı bugünkü adresine gider (<code>?chat=ai</code>); yalnızca yeri değişir.</td></tr>
+<tr><td>Yeni sözler</td><td>"Sohbetler", "Henüz kanal yok", "{N} tartışma daha", "Tartışmaları gizle", "Tartışmaları göster". "Tartışmalarım" ve "Asistanlar" başlık sözleri listeden çıkar.</td></tr>
+<tr><td>Değişmeyenler</td><td>Listenin yeri (ana menünün Çalışma Alanı paneli; başka sütun ya da ray yok), kim neyi görür, arama, Tümü / Okunmadı ve "Tümünü okundu say", Bugün, sabitleme, gruplar ve sürükleme, satır menüleri, "Katılabileceğiniz N kanal", araçlar ve "Daha fazla" kartı, satır ölçüsü (30 piksel), yoğunluk ayarı. Şema değişikliği yok.</td></tr>
+<tr><td>Eklenen kurallar</td><td><code>board.css</code> içinde "The Workspace list's new rules" başlığı altındadır; adım onları <code>backend.src.css</code>'e, listenin kurallarının yanına taşır. Her değer görünümün bir belirtecidir; yeni renk, köşe ya da yazı ölçüsü tanımlanmadı.</td></tr>
+</table>
+</div>
+
+</div>
+</div>
+<script>
+// The sheet's theme, from its address (?theme=light, else dark), handed on to
+// each board; then every pin is put in the gutter beside the part of the
+// board it names (data-at), where the sheet may read its boards. The places
+// written in the markup are the ones measured at the last rendering.
+(function () {
+    var theme = /theme=light/.test(location.search) ? 'light' : 'dark';
+
+    function place(frame) {
+        var shot = frame.closest('.shot');
+        var doc;
+        var last = -100;
+
+        try { doc = frame.contentDocument; } catch (error) { return; }
+
+        if (!doc || !shot) {
+            return;
+        }
+
+        Array.prototype.forEach.call(shot.querySelectorAll('.pin[data-at]'), function (pin) {
+            var node = doc.querySelector(pin.getAttribute('data-at'));
+
+            if (!node) {
+                pin.setAttribute('data-lost', '1');
+                return;
+            }
+
+            var box = node.getBoundingClientRect();
+            var top = Math.round(frame.offsetTop + box.top + Math.min(box.height, 30) / 2 - 12);
+
+            top = Math.max(top, last + 27, 2);
+            last = top;
+            pin.style.top = top + 'px';
+        });
+    }
+
+    document.documentElement.setAttribute('data-theme', theme);
+    Array.prototype.forEach.call(document.querySelectorAll('iframe[data-src]'), function (frame) {
+        frame.addEventListener('load', function () { window.setTimeout(function () { place(frame); }, 600); });
+        frame.src = frame.getAttribute('data-src') + '?theme=' + theme;
+    });
+})();
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@ description: Decisions list, workspace part 5 (from 2026-10-30 evening): Workspa
 ---
 
 ## How is the Workspace list laid out?
-- As `workspace/workspace-menu-list.md` describes it: one search field, Today, one Channels section (pinned, groups, the rest), My discussions, the Tools with More. Inbox went on 2026-11-03 (`-6.md`); the Tools a dock, More a card on 2026-11-22 (`-48.md`). The place and the access rules of #2545 stay (`decisions-made-workspace.md`).
+- As `workspace/workspace-menu-list.md` describes it: one search field, Today, one Channels section (pinned, groups, the rest; discussions under their channel, `-80.md`), the Tools with More. Inbox went on 2026-11-03 (`-6.md`); the Tools a dock, More a card on 2026-11-22 (`-48.md`). The place and the access rules of #2545 stay (`decisions-made-workspace.md`).
 - Owner decision (2026-10-30, "Menü çok karışık"; on the drawn proposal "Menü yapısı ve kanal görünümü uygun"): the list was hard to find one's way in.
 
 ## Does the channel screen change too?
