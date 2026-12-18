@@ -18791,7 +18791,9 @@ window.pgSubmitConfirmed = function (form, submitter) {
 
         button.disabled = true;
 
-        api({ action: 'clean_up_run' }).then(function (answer) {
+        // The key of the list shown: the server deletes nothing when the list
+        // changed since and answers the new one.
+        api({ action: 'clean_up_run', key: button.getAttribute('data-pg-clean-up-key') || '' }).then(function (answer) {
             if (!answer || (answer.status !== 'success')) {
                 throw new Error('clean_up_run');
             }
