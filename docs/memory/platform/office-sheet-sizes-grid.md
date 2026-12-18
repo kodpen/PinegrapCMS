@@ -6,7 +6,7 @@ module: office
 
 ## How does the grid draw the sizes the reader sends?
 - `sheetTable()` reads `sheet.sizes` (`office-sheet-sizes.md`): a column with a width holds its head and every cell to it (`sizeCell()`, `data-width` so `paint()` keeps it, a wrapped cell included); a row with `h` gets that height (`sizeRow()`), its cells without padding above and below. A table row is never lower than one line of its text.
-- Units (`window.pgOfficeView.sheetSizes`): a width in characters is `chars × 7 + 5` px, a height in points `× 4/3` px, as a spreadsheet at 100 % with Calibri 11. Read back to two decimals inside the save's limits (0.5 to 255 characters, 1 to 409 points).
+- Units (`window.pgOfficeView.sheetSizes`): a file's `<col>` width holds characters plus 5 px padding (Excel's 8.43 is 9.140625), drawn as `floor((256w + 18) / 256 × 7)` px; Column width… shows and takes Excel's characters (`charsOf()`, `widthFromChars()`, `office-size-hunt.md`); a drag saves px / 7. A height in points `× 4/3` px.
 - The default width and height of the sheet are not drawn: a column with no width of its own still takes its widest text.
 
 ## How are the frozen rows drawn?
