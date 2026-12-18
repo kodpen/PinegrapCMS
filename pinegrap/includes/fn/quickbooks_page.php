@@ -278,7 +278,7 @@ function pg_quickbooks_page_tax_codes($state, $connection)
 
     $fields = '';
 
-    foreach (pg_accounting_sync_site_tax_rates() as $local_id) {
+    foreach (pg_accounting_sync_site_tax_rates($target) as $local_id) {
 
         $pair = pg_accounting_sync_pair($target, 'tax', 'tax_rate', $local_id);
         $kept = is_array($pair) ? (string) $pair['remote_id'] : '';
@@ -308,7 +308,7 @@ function pg_quickbooks_page_tax_codes($state, $connection)
 				<input type="hidden" name="connections_return" value="quickbooks">
 				<input type="hidden" name="quickbooks_realm" value="' . h($state['realm_id']) . '">
 				' . $fields . '
-				<div class="pg-field-help">' . h(lang('The rates of the tax zones, the products\' own rates, 0% for an untaxed sale and, with Rates by the buyer\'s country on, each EU state\'s standard and reduced rates.')) . '</div>
+				<div class="pg-field-help">' . h(lang('The rates of the tax zones, the products\' own rates, 0% for an untaxed sale, the rates of the sales and refunds waiting to be sent and, with Rates by the buyer\'s country on, each EU state\'s standard and reduced rates.')) . '</div>
 				<div class="d-flex flex-wrap align-items-center gap-3">
 					<button type="submit" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>
 				</div>
@@ -354,7 +354,7 @@ function pg_quickbooks_page_save_tax_codes($state, $connection, $input)
 
     $chosen = array();
 
-    foreach (pg_accounting_sync_site_tax_rates() as $local_id) {
+    foreach (pg_accounting_sync_site_tax_rates($target) as $local_id) {
 
         $code = (isset($input['quickbooks_tax_code_' . $local_id]) && is_string($input['quickbooks_tax_code_' . $local_id])) ? trim($input['quickbooks_tax_code_' . $local_id]) : '';
 
