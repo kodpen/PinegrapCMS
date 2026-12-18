@@ -229,3 +229,54 @@ function test_form_paid_event_payload()
 	), $payload, 'identifiers only, no values');
 	pg_assert_same(5, pg_form_paid_event_payload(array('id' => 1, 'page_id' => 2, 'contact_id' => 5))['contact_id'], 'the contact when there is one');
 }
+
+// Whether Node can be run here; the designer's tests pass quietly without it.
+function _form_fee_box_node_ok()
+{
+	if (!function_exists('exec')) return false;
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	return $code === 0;
+}
+
+// The designer's answers for the fee's Minimum and Maximum boxes
+// (_cfBoxToMinor() in style_designer.src.js) to $cases (rows of typed text
+// and the site's decimal point), in order.
+function _form_fee_box_js(array $cases)
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$src = '';
+	foreach (array('_sdCondFigureNumber', '_cfBoxToMinor') as $fn) {
+		$a = strpos($js, "\n    function " . $fn . '(');
+		pg_assert_true($a !== false, 'found: ' . $fn);
+		$b = strpos($js, "\n    }\n", $a);
+		$src .= substr($js, $a, $b + 7 - $a);
+	}
+	$script = $src . 'var cases = ' . json_encode($cases) . ";\n"
+		. "console.log(JSON.stringify(cases.map(function (c) { software_money_format = { decimal: c[1] }; return _cfBoxToMinor(c[0]); })));\n";
+	$file = @tempnam(sys_get_temp_dir(), 'pgfee');
+	if ($file === false) return null;
+	file_put_contents($file, 'var software_money_format = null;' . "\n" . $script);
+	$out = array();
+	$code = 1;
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+	$printed = implode("\n", $out);
+	pg_assert_same(0, $code, $printed);
+	return json_decode($printed, true);
+}
+
+// The fee's bounds typed in the designer are read as the server reads the
+// visitor's figure (pg_parse_amount()): grouping is not a decimal point.
+function test_form_fee_designer_bounds_read_grouping()
+{
+	if (!_form_fee_box_node_ok()) return;
+	$cases = array(
+		array('1.500,00', ','), array('1,500.00', '.'), array('1.500', ','), array('1,500', '.'),
+		array('2.000.000', ','), array('19,99', ','), array('19.99', '.'), array('19.99', ','),
+		array('1500', ','), array('', '.'), array('abc', '.'), array('-5', '.'), array('0', '.'),
+	);
+	pg_assert_same(array(150000, 150000, 150000, 150000, 200000000, 1999, 1999, 1999, 150000, 0, 0, 0, 0),
+		_form_fee_box_js($cases), 'minor units of each typed bound');
+}
