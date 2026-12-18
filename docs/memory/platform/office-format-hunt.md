@@ -1,6 +1,6 @@
 ---
 name: office-format-hunt
-description: Bug hunt of the server's Excel cell format writer (office_format.php, 2026-12-18): the reserved fills fixed; styles, sheet splice, LibreOffice and Google Sheets files read clean; merges left
+description: Bug hunt of the server's Excel cell format writer (office_format.php, 2026-12-18): the reserved fills fixed; styles, sheet splice, LibreOffice and Google Sheets files read clean; merges fixed after it
 module: office_format
 ---
 
@@ -19,6 +19,6 @@ module: office_format
 - A quote-prefixed text cell turned into a number keeps `quotePrefix="1"`: LibreOffice reads and sums it as a number. Not opened in Excel.
 
 ## What was left, and why?
-- Merged cells: the grid draws a merge's cells one by one, so an outline asked of only a merge's top-left cell lines that cell; Excel draws a merge's right and bottom edge from the edge cells, so it shows only left and top. Extending a range to its merges is a behaviour choice, not made in a hunt.
+- Merged cells: an outline asked of a merge's top-left cell showed only left and top in Excel. Left as a behaviour choice; the architect's rule then grew a range to its merges (`office-sheet-format-merges.md`), fixed in the PR after this hunt, read back by LibreOffice with all four edges.
 - A whole row or column formats the drawn cells only, not the row's or `<col>`'s own style; that is the entry's described behaviour (`office-sheet-format.md`).
 - Strict OOXML workbooks were not tried (no tool here writes them).

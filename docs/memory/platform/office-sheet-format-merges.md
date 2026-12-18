@@ -14,9 +14,14 @@ module: office_format
 - The cell limit of a range (`PG_OFFICE_EDIT_MAX_CHANGES`) counts the widened range.
 - A merge that cannot be covered whole inside the limits refuses the save with the message it has today; a half-outlined merge is never written.
 
+## How is it done?
+- `pg_office_format_merge_range()` reads the sheet's `mergeCell` refs (the cells skipped) and grows the range pass by pass until no merge it touches lies outside it; `pg_office_xlsx_format_parts()` writes the format to that range, and the save's `changed` count is its cells.
+- More merges than are read (`PG_OFFICE_EDIT_MAX_RANGES`) refuse with `large`, a sheet whose XML breaks off with `sheet`. The grid's 200 columns limit only the asked range, not the grown one.
+- Checked by `test_office_format_merged_cells`; a LibreOffice-made workbook saved with an outline on `B2` of a `B2:D3` merge read back by LibreOffice framed on all four sides.
+
 ## What stays out?
 - The grid reading merges and drawing one as one cell: a larger piece of work, not this fix.
 - Until a save, the waiting range is previewed on the selected cells only; the grid shows the widened range once the save is read back.
-- Not in the code on 2026-12-18; given out as one fix after #16356, red test first (a sheet with the merge `B2:D3`, an outline asked of `B2`). Its PR writes the rule into `office-sheet-format.md` and removes this line.
+- In the code since the fix after #16356 (`pg_office_format_merge_range()`); the rule as written: `office-sheet-format.md`.
 
 Related: docs/memory/platform/office-sheet-format.md, docs/memory/platform/office-sheet-format-borders.md, docs/memory/platform/office-files.md, docs/memory/platform/office-sheet-format-controls.md

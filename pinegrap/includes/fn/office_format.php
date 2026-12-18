@@ -16,7 +16,8 @@
  * after the existing ones. An existing entry that is already what is needed
  * is used instead of a copy. The cells of the range point to their new
  * style; a cell or a row the range covers and the sheet does not hold is
- * made with no value. Values and formula results stay as they are.
+ * made with no value. Values and formula results stay as they are. A
+ * range grows to every merged cell it touches, as Excel's selection does.
  *
  * Refused with its reason, the file staying as it was: a signed file, a
  * password to change it, a protected sheet that does not allow formatting,
@@ -1000,6 +1001,106 @@ function pg_office_format_protected($xml)
     return in_array($attribute('sheet'), array('1', 'true'), true) && !in_array($attribute('formatCells'), array('0', 'false'), true);
 }
 
+/**
+ * A format range grown to cover every merged area it touches, wholly, and
+ * grown again while the grown range touches another one. In Excel a part
+ * of a merged cell cannot be selected: a selection grows to the merge and
+ * a format is written to all its cells. Excel also draws a merge's right
+ * and bottom edges from its edge cells, so an outline written to a
+ * merge's first cell alone shows only the left and top.
+ *
+ * The cell limit of a save counts the grown range; a merge that cannot be
+ * covered inside it refuses the whole format (many), as a half-framed
+ * merge is never written. A sheet whose merges cannot all be read refuses
+ * it too (large when it holds more than are read, sheet when its XML
+ * breaks off).
+ *
+ * @param string $xml   the sheet part
+ * @param array  $range pg_office_xlsx_range(): top, left, bottom, right
+ * @return array range (the grown range), error ('' or many, large, sheet)
+ */
+function pg_office_format_merge_range($xml, $range)
+{
+    $range = array_values($range);
+    $merges = array();
+    $reader = new XMLReader();
+    $previous = libxml_use_internal_errors(true);
+    $opened = ($xml !== '') && @$reader->XML($xml, null, LIBXML_NONET);
+    $crowded = false;
+
+    if ($opened) {
+        $more = $reader->read();
+
+        while ($more) {
+            if ($reader->nodeType !== XMLReader::ELEMENT) {
+                $more = $reader->read();
+                continue;
+            }
+
+            // The cells hold no merges: skipped whole.
+            if ($reader->localName === 'sheetData') {
+                $more = $reader->next();
+                continue;
+            }
+
+            if ($reader->localName === 'mergeCell') {
+                $merge = pg_office_xlsx_range((string) $reader->getAttribute('ref'));
+
+                if ($merge !== null) {
+                    if (count($merges) >= PG_OFFICE_EDIT_MAX_RANGES) {
+                        $crowded = true;
+                        break;
+                    }
+
+                    $merges[] = $merge;
+                }
+            }
+
+            $more = $reader->read();
+        }
+
+        $reader->close();
+    }
+
+    $broken = !$opened || (count(libxml_get_errors()) > 0);
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+
+    if ($crowded) {
+        return array('range' => $range, 'error' => 'large');
+    }
+
+    if ($broken) {
+        return array('range' => $range, 'error' => 'sheet');
+    }
+
+    // Each pass takes in the merges the range touches; a merge taken in or
+    // lying inside the range is not looked at again.
+    do {
+        $grown = false;
+
+        foreach ($merges as $key => $merge) {
+            if (($merge[0] > $range[2]) || ($merge[2] < $range[0]) || ($merge[1] > $range[3]) || ($merge[3] < $range[1])) {
+                continue;
+            }
+
+            unset($merges[$key]);
+            $wider = array(min($range[0], $merge[0]), min($range[1], $merge[1]), max($range[2], $merge[2]), max($range[3], $merge[3]));
+
+            if ($wider !== $range) {
+                $range = $wider;
+                $grown = true;
+
+                if ((($range[2] - $range[0] + 1) * ($range[3] - $range[1] + 1)) > PG_OFFICE_EDIT_MAX_CHANGES) {
+                    return array('range' => $range, 'error' => 'many');
+                }
+            }
+        }
+    } while ($grown);
+
+    return array('range' => $range, 'error' => '');
+}
+
 /* ---------------------------------------------------------------------------
    The save
    --------------------------------------------------------------------------- */
@@ -1063,6 +1164,16 @@ function pg_office_xlsx_format_parts($zip, $format, $fail, $spool)
     if (pg_office_format_protected($xml)) {
         return $fail('format_protected', '', $sheet['name']);
     }
+
+    // The range covers every merge it touches; all of the format, the
+    // outline's edges included, is written to the grown range.
+    $merged = pg_office_format_merge_range($xml, $format['range']);
+
+    if ($merged['error'] !== '') {
+        return $fail($merged['error'], '', $sheet['name']);
+    }
+
+    $format['range'] = $merged['range'];
 
     $styles_xml = (string) pg_zip_entry_contents($zip, $styles_part, PG_OFFICE_MAX_DOM, $unread);
     $document = new DOMDocument();
