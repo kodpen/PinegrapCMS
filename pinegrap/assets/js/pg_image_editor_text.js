@@ -481,7 +481,7 @@
             return;
         }
 
-        var l = (ed.id && this.layer(ed.id)) || ed.layer, lay = layout(l), fx = M.textEffects(l), box = M.textFit(l, lay);
+        var l = (ed.id && this.layer(ed.id)) || ed.layer, lay = layout(M.textShown(l, t('textPlaceholder'))), fx = M.textEffects(l), box = M.textFit(l, lay);
         var v = this.view, vr = this.viewRect(), k = v.k, s = ed.area.style;
 
         s.left = (v.x + (box.x - vr.x) * k) + 'px';
@@ -542,11 +542,12 @@
         return true;
     };
 
-    // A new text in the middle of the view, from the panel's button.
+    // A new text in the middle of the view, from the panel's button: the
+    // box, the hint's width till a letter is typed, centred.
     Editor.prototype.addTextMiddle = function () {
         var vr = this.viewRect(), l = this.newText(vr.x + vr.w / 2, vr.y + vr.h / 2);
 
-        l.x = vr.x + (vr.w - l.w) / 2;
+        l.x = M.textMiddleX(l, layout(M.textShown(l, t('textPlaceholder'))), vr.x + vr.w / 2);
         this.startTextEdit(l);
     };
 

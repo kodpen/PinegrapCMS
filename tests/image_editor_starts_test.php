@@ -249,9 +249,10 @@ function test_image_editor_starts_open()
 	$r = image_editor_starts_node($head
 		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
 		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
-		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["select", "image"] };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["select", "sticker"], mini: false };' . "\n"
 		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
 		. 'e.doc = M.newDocument({ blank: { width: 1080, height: 1080 } });' . "\n"
+		. 'e.render = none; e.sheetOpen = false; e.layersOpen = true; e.slotPick("s1"); var pick = [e.tool, e.slotTarget, e.sheetOpen, e.layersOpen, e.stickerFiles.open];' . "\n"
 		. 'e.textLayout = function (l) { return { w: l.text.length * l.size * 0.5, h: l.size * 1.2 }; };' . "\n"
 		. 'var entry = M.startIndex(I).filter(function (x) { return x.id === "sale-square"; })[0], design = M.startDesign(D(entry.id), entry, known);' . "\n"
 		. 'var made = e.startDocument(design), texts = made.layers.filter(function (l) { return l.type === "text"; }), slot = made.layers.filter(function (l) { return l.slot; })[0];' . "\n"
@@ -260,7 +261,7 @@ function test_image_editor_starts_open()
 		. 'e.slotPut(slot.id, "data:image/png;base64,AAAA", "photo.png"); var put = e.doc.layers.filter(function (l) { return l.id === slot.id; })[0];' . "\n"
 		. 'console.log(JSON.stringify({ board: made.artboard, count: made.layers.length, unique: ids.filter(function (id, i) { return ids.indexOf(id) === i; }).length,'
 		. ' first: [texts[0].text, texts[0].x, texts[0].y, texts[0].size], slot: [slot.type, slot.name, slot.x, slot.w], order: e.doc.layers.indexOf(put),'
-		. ' put: [put.type, put.src, put.fileName, put.x, put.y, put.w, put.h], steps: e.steps, sel: e.sel }));'
+		. ' put: [put.type, put.src, put.fileName, put.x, put.y, put.w, put.h], steps: e.steps, sel: e.sel, pick: pick }));'
 	);
 
 	if ($r === null) {
@@ -278,6 +279,7 @@ function test_image_editor_starts_open()
 	pg_assert_same(0, $r['order'], 'the picture keeps the box\'s place in the stack');
 	pg_assert_same(array('image', 'data:image/png;base64,AAAA', 'photo.png', 540, 0, 540, 1080), $r['put'], 'a picture layer in the box');
 	pg_assert_same(1, $r['steps'], 'one undo step');
+	pg_assert_same(array('image', 's1', true, false, true), $r['pick'], 'Choose a picture opens the Image panel with Picture from Files, the rail without Image, the sheet open');
 }
 
 // Every shipped design opened on an editor as the New image dialog's Create

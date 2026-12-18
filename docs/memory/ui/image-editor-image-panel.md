@@ -9,10 +9,11 @@ module: image_editor
 - The rail has no Image item: the owner took it off on 2026-11-04 and Import in the top bar adds a picture (`workflow/decisions-made-product-27.md`, `image-editor-import.md`).
 - It opens wherever the editor draws a side panel, whatever the call's tool list holds. On the mini bar, which has no panel, a pick stays as it is.
 
-## Why did no screen reach it?
-- `framePick()` and `slotPick()` set `this.tool = 'image'` only when the call's list names `image`, else `'sticker'`. No profile of `PROFILES` (`pg_image_editor_model.js`) lists it since the item left the rail, and a caller's own list draws the mini bar.
-- So a pick always fell to the Sticker panel with Picture from Files open: the picture filled the frame, but the note ("Pick a picture to fill the frame.", `frameFor`) and "Choose an image from this computer" were never drawn.
-- Found by the panel's follow-up (#16335), which rebuilt the panel of parts and looked at it by setting the tool from the console.
-- Not in the code on 2026-12-18; given out as one fix after #16335, with the clipped box of a text added in the middle. Its PR removes this line.
+## How does a pick reach it?
+- `framePick()` and `slotPick()` set the tool to `M.pictureTool(this.tools)`: `image` unless the call draws the mini bar without naming it (then `sticker`). They open the phone's sheet and close the layers list, so a double press on a frame shows the panel too (#16383).
+- The rail draws no item pressed while it is open; any tool but Image and Sticker ends the pick.
+
+## Why did no screen reach it before #16383?
+- The pick set `image` only when the call's list named it; no profile lists it since the item left the rail, and a caller's own list draws the mini bar. So it fell to the Sticker panel: the picture filled the frame, but the note ("Pick a picture to fill the frame.", `frameFor`) and "Choose an image from this computer" were never drawn. Found by #16335, which looked at the panel by setting the tool from the console.
 
 Related: docs/memory/ui/image-editor-frames.md, docs/memory/ui/image-editor-starts.md, docs/memory/ui/image-editor-import.md, docs/memory/ui/image-editor-artboard.md, docs/memory/ui/image-editor-rail.md

@@ -7,11 +7,12 @@ module: image_editor
 ## Where are the parts?
 - Makers in the core (`assets/js/pg_image_editor.js`) on `PgImageEditor.parts`: `part`, `tabLine`, `ratioTile`, `ratioTiles`, `iconRow`, `choice`, `numField`, `slideRow`, `ruler`, `footBar`, `arrowKeys`, colour control `swatches` (`image-editor-colour-control.md`); the mode bar is `modeSwitch()`.
 - On `Editor.prototype`: `iconTile()`, `wordRow()`, `slide()` (`image-editor-panel-use.md`). Variants CP5 added: `image-editor-panel-turned.md`. Pure maths: the model's `PANEL`, tested in `tests/image_editor_panel_test.php`.
-- Rules under "The panel's parts" in the stylesheet's Panel controls, from the drawing's `board.css` (`image-editor-panel-drawing.md`, board 7); tokens `--pgie-field`, `--pgie-field-h`, `--pgie-knob` in both themes' blocks. Built by plan `canvas-panel-redraw` (CP1 #16233 to CP6 #16291).
+- Rules under "The panel's parts" in the stylesheet's Panel controls, from the drawing's `board.css` (`image-editor-panel-drawing.md`, board 7); tokens `--pgie-field`, `--pgie-field-h`, `--pgie-knob` in both themes' blocks. Built by CP1 #16233 to CP6 #16291.
 
 ## What is the panel's frame?
 - A rail group's panel (Photo, Vector) starts with the mode bar: no title row. The sheet's close (small screens) stands at the bar's end (`.pgie-modehead`); a tool's Reset is a part head's action or in the foot bar.
 - A tool of its own (Select, Text, Canvas, Animate…) keeps its title row, `.pgie-ph.pgie-headrow` (h2, action, close).
+- In a parts panel the title row and mode head never shrink (#16383: a tall body squeezed them).
 - With the Assistant offered, the tab line Layers | Assistant is above both (`pg_image_editor_assistant.js`).
 
 ## How does a panel use them?

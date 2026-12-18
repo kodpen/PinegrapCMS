@@ -113,6 +113,44 @@ function test_image_editor_text_fit_keeps_the_aligned_side()
 	pg_assert_same(array(50, 60, 30), array($result[1]['y'], $result[1]['w'], $result[1]['h']), 'the top stays, the box takes the layout');
 }
 
+// Before a letter is typed the box measures the hint, so it holds the
+// whole of it; a typed text is measured as it is.
+function test_image_editor_text_shown_is_the_hint_until_typed()
+{
+	$result = image_editor_text_node('
+		var empty = { text: "", size: 20 }, typed = { text: "Hi", size: 20 };
+		console.log(JSON.stringify([M.textShown(empty, "Type here"), empty.text, M.textShown(typed, "Type here") === typed, M.textShown({ size: 20 }, "Type here").text]));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('Type here', $result[0]['text'], 'an empty text shows the hint');
+	pg_assert_same('', $result[1], 'the layer itself stays empty');
+	pg_assert_true($result[2], 'a typed text is measured as typed');
+	pg_assert_same('Type here', $result[3], 'a text with no field is empty too');
+}
+
+// A text added in the middle: its fitted box (the hint's width) is centred
+// on the view's middle whatever its alignment.
+function test_image_editor_text_middle_centres_the_whole_box()
+{
+	$result = image_editor_text_node('
+		var layout = { w: 90, h: 30 };
+		console.log(JSON.stringify(["left", "center", "right"].map(function (a) {
+			var l = { y: 50, w: 10, h: 30, align: a };
+
+			l.x = M.textMiddleX(l, layout, 500);
+			return M.textFit(l, layout).x;
+		})));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(455, 455, 455), $result, 'the box spans 455 to 545 for every alignment');
+}
+
 function test_image_editor_text_resize_scales_the_letters()
 {
 	$result = image_editor_text_node('

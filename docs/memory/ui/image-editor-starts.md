@@ -12,7 +12,7 @@ module: image_editor
 
 ## What is the "Your picture" box?
 - An svg layer `{ type: 'svg', kind: 'g', slot: true, name: 'Your picture' }` whose markup is a light dashed rectangle (its corner radius from the design) with the words in its middle (`M.startSlotLayer()`). No new layer type; left unfilled it saves as drawn.
-- Select's panel for one box: "Choose a picture" (where Files can be reached) opens the Image tool (else Sticker) with Picture from Files open. A picture from Files, or one from this computer, then fills the box instead of adding a layer.
+- Select's panel for one box: "Choose a picture" (where Files can be reached) opens the Image panel with its note and Picture from Files open (`image-editor-image-panel.md`, #16383). A picture from Files, or one from this computer, then fills the box instead of adding a layer.
 - Filling: the picture cut to cover the box, centred (`M.startCover()`, the longer side at most 2000 px), kept as a new data picture, a JPEG only when it came as one, else a PNG (`M.startPictureType()`; before the 2026-11-29 hunt a GIF or WebP became a JPEG and its see-through parts turned black).
 - A save makes the filled picture a files row, as a pasted picture. It is a picture layer with the box's id, place, size, turn, opacity, groups, their look and motion (`gfx`), its own motion and hidden state (`slotPut()`, the last three since that hunt), one undo step. Leaving Image and Sticker ends the picking.
 
