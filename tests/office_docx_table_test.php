@@ -413,7 +413,7 @@ function test_office_docx_table_save_rows_columns()
 
 	pg_assert_same(array('Üst|y0', 'A1|y1', 'A2|', 'C1|', 'D1|'), $tables[0], 'rows in the order asked, the new column, the deleted column gone');
 	pg_assert_contains('<w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="6000"/></w:tblGrid>', $xml, 'the new column halves its source; the deleted one\'s width goes to the column before');
-	pg_assert_same(1, substr_count($xml, '<w:tblHeader/>'), 'a row put in beside the header row is no header');
+	pg_assert_same(2, substr_count($xml, '<w:tblHeader/>'), 'a row put in above the header row is one of the header rows');
 	pg_assert_contains('<w:numPr>', $xml, 'a new cell\'s paragraph takes its kind');
 	pg_assert_same($tables[1], array('Birleşik', 'C2|D2'), 'the other table untouched');
 
@@ -647,4 +647,54 @@ function test_office_docx_table_column_ranges()
 	pg_assert_same('table_delete', $saved['code'], 'the only editable column of a protected table may not go');
 	pg_assert_same($before, sha1_file($path), 'the file as it was');
 	office_docx_table_test_done($path);
+}
+
+// A row put in inside a table's header rows, or above them, is one of
+// them: Word repeats only the rows marked from the top down, so an
+// unmarked row there stops the rows under it repeating on each page.
+function test_office_docx_table_header_rows()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$cell = function ($text) {
+		return office_docx_table_test_cell($text) . office_docx_table_test_cell($text . '2');
+	};
+	$table = '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid>'
+		. '<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>' . $cell('H') . '</w:tr>'
+		. '<w:tr><w:trPr><w:tblHeader/></w:trPr>' . $cell('G') . '</w:tr>'
+		. '<w:tr>' . $cell('D') . '</w:tr></w:tbl>';
+
+	// Paragraphs: 0, H 1-2, G 3-4, D 5-6, 7.
+	list($path) = office_docx_table_test_file(array('<w:p/>', $table, '<w:p/>'));
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(
+		array('cell' => 1, 'table' => 'row_before', 'cells' => array('top')),
+		array('cell' => 1, 'table' => 'row_after', 'cells' => array('inside')),
+		array('cell' => 3, 'table' => 'row_after', 'cells' => array('body')),
+		array('cell' => 5, 'table' => 'row_after', 'cells' => array('end')),
+	), $read['version'], sys_get_temp_dir());
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+
+	$document = new DOMDocument();
+	$document->loadXML(office_docx_table_test_part($path, 'word/document.xml'));
+	$marked = array();
+
+	foreach (pg_office_docx_table_children($document->getElementsByTagNameNS(office_docx_table_test_w(), 'tbl')->item(0), 'tr') as $row) {
+		$marked[] = pg_office_docx_table_cells($row)[0]->textContent . ':' . (pg_office_docx_table_row_header($row) ? 'header' : 'row');
+	}
+
+	pg_assert_same(array('top:header', 'H:header', 'inside:header', 'G:header', 'body:row', 'D:row', 'end:row'), $marked,
+		'a row above or among the header rows repeats with them; one after the last of them does not');
+	pg_assert_contains('<w:trPr><w:cantSplit/><w:tblHeader/></w:trPr><w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>top</w:t>',
+		$document->saveXML(), 'the row\'s other settings kept with the mark');
+	office_docx_table_test_done($path);
+
+	$w = office_docx_table_test_w();
+	$probe = new DOMDocument();
+	$probe->loadXML('<w:tbl xmlns:w="' . $w . '"><w:tr><w:trPr><w:tblHeader w:val="false"/></w:trPr></w:tr><w:tr><w:trPr><w:tblHeader w:val="1"/></w:trPr></w:tr><w:tr/></w:tbl>');
+	$rows = pg_office_docx_table_children($probe->documentElement, 'tr');
+	pg_assert_same(array(false, true, false), array_map('pg_office_docx_table_row_header', $rows), 'a mark turned off is no header row');
 }

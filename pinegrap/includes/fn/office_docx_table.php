@@ -755,6 +755,56 @@ function pg_office_docx_table_row_copy($row)
 }
 
 /**
+ * Whether a row is marked as a header row (tblHeader, not turned off).
+ *
+ * @param DOMElement $row
+ * @return bool
+ */
+function pg_office_docx_table_row_header($row)
+{
+    $properties = pg_office_docx_child($row, 'trPr');
+    $mark = ($properties !== null) ? pg_office_docx_child($properties, 'tblHeader') : null;
+
+    return ($mark !== null) && !in_array(strtolower(pg_office_attr($mark, 'val')), array('0', 'false', 'off'), true);
+}
+
+/**
+ * Marks a new row as a header row when the row right after it is one: a
+ * row put in above or among a table's header rows. Word repeats only the
+ * marked rows from the top down, so an unmarked row there would stop the
+ * rows under it repeating on each page.
+ *
+ * @param DOMElement $row
+ */
+function pg_office_docx_table_row_header_follow($row)
+{
+    $next = $row->nextSibling;
+
+    while (($next !== null) && !(($next instanceof DOMElement) && ($next->localName === 'tr'))) {
+        $next = $next->nextSibling;
+    }
+
+    if (($next === null) || !pg_office_docx_table_row_header($next) || pg_office_docx_table_row_header($row)) {
+        return;
+    }
+
+    $properties = pg_office_docx_child($row, 'trPr');
+
+    if ($properties === null) {
+        // CT_Row order: tblPrEx, trPr, then the cells.
+        $before = $row->firstChild;
+
+        while (($before !== null) && ($before instanceof DOMElement ? ($before->localName === 'tblPrEx') : true)) {
+            $before = $before->nextSibling;
+        }
+
+        $properties = $row->insertBefore(pg_office_docx_table_element($row, 'trPr'), $before);
+    }
+
+    $properties->appendChild(pg_office_docx_table_element($row, 'tblHeader'));
+}
+
+/**
  * A width setting halved, or set, when it is written in twips.
  *
  * @param DOMElement|null $setting tcW or gridCol
@@ -1089,6 +1139,8 @@ function pg_office_docx_tables_change($paragraphs, $changes, &$kinds, &$links)
             if ($action === 'row_after') {
                 $tails[$row] = $new;
             }
+
+            pg_office_docx_table_row_header_follow($new);
 
             $new_cells = pg_office_docx_table_cells($new);
         } else {
