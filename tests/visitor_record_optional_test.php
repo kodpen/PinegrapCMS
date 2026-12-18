@@ -32,7 +32,7 @@ function test_visitor_record_optional_updates_are_guarded()
 		'shopping_cart.php',
 		'billing_information.php',
 		'express_order.php',
-		'retrieve_order.php',
+		'includes/fn/cart_link_owner.php',
 		'order_history_retrieve_order.php',
 		'order_history_reorder.php',
 		'custom_form.php',
@@ -83,11 +83,18 @@ function test_visitor_record_optional_currency_post_always_redirects()
 // the URL or the cookie, so the order screens read them as optional.
 function test_visitor_record_optional_utm_tags_are_optional()
 {
-	foreach (array('retrieve_order.php', 'order_history_retrieve_order.php') as $file) {
+	foreach (array('order_history_retrieve_order.php') as $file) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains("if (!empty(\$_SESSION['software']['utm_source'])) {", $source, $file);
 		pg_assert_false(strpos($source, "if (\$_SESSION['software']['utm_source']) {") !== false, $file . ': bare utm_source read');
+	}
+
+	// The saved-cart link's visit (pg_cart_link_record_visit()) reads each tag with a default.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cart_link_owner.php');
+
+	foreach (array('utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content') as $tag) {
+		pg_assert_contains("\$_SESSION['software']['" . $tag . "'] ?? ''", $source, 'cart_link_owner.php: ' . $tag);
 	}
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/order_history_reorder.php');

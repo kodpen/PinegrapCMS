@@ -156,3 +156,16 @@ function test_cart_recovery_never_left_drops_its_touches()
 	$out = pg_cart_recovery_outcome(0, $done, array(5 => $done - 900));
 	pg_assert_same(false, pg_cart_recovery_drop_touches($out, 0), 'no start time: nothing deleted');
 }
+
+// A saved-cart link (?r=) comes in a message, never in a pop-up: the pop-up
+// is taken in the session that already holds the cart, so its taker never
+// restores it by link. Before, the restore marked the order's last touch
+// whatever its channel, and a pop-up taken after the reminder e-mail took
+// the e-mail's "came back".
+function test_cart_recovery_link_channels_leave_out_the_page()
+{
+	$channels = function_exists('pg_cart_recovery_link_channels') ? pg_cart_recovery_link_channels() : array();
+
+	pg_assert_same(array('email', 'whatsapp', 'sms'), $channels, 'the message channels carry the link');
+	pg_assert_true(!in_array('page', $channels, true), 'a pop-up never restores a cart by link');
+}

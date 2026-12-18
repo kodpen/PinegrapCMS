@@ -337,8 +337,22 @@ function pg_cart_recovery_popup_taken($auto_dialog_id, $event)
 }
 
 /**
- * ?r=<reference code> restored the cart: the order's last touch sent before
- * now is marked clicked and restored (each time kept from its first visit).
+ * The channels whose messages carry the saved-cart link (?r=), pure. A
+ * pop-up (channel page) is taken in the session that already holds the
+ * cart, so a restore by link is never its doing.
+ *
+ * @return string[]
+ */
+function pg_cart_recovery_link_channels()
+{
+    return array('email', 'whatsapp', 'sms');
+}
+
+/**
+ * ?r=<reference code> restored the cart: the order's last message touch
+ * (pg_cart_recovery_link_channels()) sent before now is marked clicked and
+ * restored (each time kept from its first visit). A pop-up taken after the
+ * mail does not take the mail's return.
  *
  * @param int      $order_id
  * @param int|null $now unix time; now when null
@@ -355,7 +369,10 @@ function pg_cart_recovery_restored($order_id, $now = null)
 
     $touch_id = (int) pg_cart_recovery_first(
         "SELECT id FROM cart_recovery_touch
-        WHERE (order_id = ?) AND (channel <> '') AND (sent_at > 0) AND (sent_at <= ?)
+        WHERE
+            (order_id = ?)
+            AND (channel IN ('" . implode("', '", pg_cart_recovery_link_channels()) . "'))
+            AND (sent_at > 0) AND (sent_at <= ?)
         ORDER BY sent_at DESC, id DESC
         LIMIT 1", array((string) $order_id, (string) $now));
 

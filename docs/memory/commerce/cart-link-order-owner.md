@@ -12,6 +12,10 @@ module: cart_link_owner
 - The billing details on the row (`pg_cart_link_reset_columns()`, written by `pg_cart_link_reset_billing()`): name, company, address, phone, fax, e-mail, verified flag, billing step, opt-in back to 1, referral source. Both entry points call it.
 - Before PR (bug hunt `cart-link-owner`, 2026-12-09) only `retrieve_order()` cleared them: the designer cart and express order widgets prefilled the builder's billing name, address, phone and e-mail for the opener.
 
+## What does the opening visit write?
+- `pg_cart_link_record_visit()` (`includes/fn/cart_link_owner.php`), from both entry points: the order's `ip_address`, its `tracking_code` when the visit has one and the five `utm_*` fields when it carries a source (pure `pg_cart_link_visit_columns()`), and the visit's `order_id` / `order_retrieved = 1` when it has neither created nor retrieved an order (Visitor report "Order Retrieved").
+- Before (cart recovery e-mails hunt) only `retrieve_order()` wrote them: a cart restored on a designer cart or express order page from the reminder e-mail kept the builder's address and was missing from the report.
+
 ## What stays unchanged?
 - The same account opening the link on another device: nothing is written.
 - A ghosting staff member: the order is not moved, as `initialize_order()` does not rebind it either.
