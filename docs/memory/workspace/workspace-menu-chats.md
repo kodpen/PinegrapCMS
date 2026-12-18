@@ -4,7 +4,7 @@ description: The Workspace list's "Chats" (people, assistants, AI Chat), its fol
 ---
 
 ## What does "Chats" hold?
-- One section and one heading, "Chats" (`side_chats`), in `assets/js/workspace_side.js` after Channels: first the people (`div.ws-side-run.ws-side-people`, today's direct message rows and "Show all"), then the assistants (`div.ws-side-run.ws-side-assistants`: Pinegrap AI, Claude, staff's AI Chat last). A hairline closes the first run when the second follows (`backend_ws_list.src.css`).
+- One section and one heading, "Chats" (`side_chats`), in `assets/js/workspace_side.js` after Channels: first the people (`div.ws-side-run.ws-side-people`, today's direct message rows and "Show all"), then the assistants (`div.ws-side-run.ws-side-assistants`: Pinegrap AI, Claude, staff's AI Chat last). A hairline closes the first run when the second follows (`backend.src.css`, beside the pinned channels' hairline).
 - Its "+" opens a new direct message; it is drawn only while direct messages are on. Direct messages off: the row "Direct messages are off. Turn on Chat" stands in the people's place, for a person who may turn it on (`direct-messages-first-use.md`).
 - AI Chat keeps its address `?chat=ai`; the list draws it (the chat's frame mount gets `ai: false`). The talks-only list (the Workspace off) has the section too: the people, then AI Chat.
 - Which sections are drawn: `sideSections()`; "Chats" with any of people, door, assistants or AI Chat.
