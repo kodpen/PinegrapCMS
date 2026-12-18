@@ -37,6 +37,17 @@ function test_layout_field_id_map()
 	pg_assert_same(array(11 => 21, 12 => 22), pg_layout_field_id_map($old, $new), 'first copy of a name wins; a field the copy lacks is left out');
 	pg_assert_same(array(), pg_layout_field_id_map(array(), $new));
 	pg_assert_same(array(), pg_layout_field_id_map(array(array('id' => 5, 'name' => 'A')), array(array('id' => 5, 'name' => 'a'))), 'the same id is no move');
+
+	// An express order page's shipping and billing forms may share a name.
+	$old = array(
+		array('id' => 31, 'name' => 'Notes', 'form_type' => 'shipping'),
+		array('id' => 32, 'name' => 'Notes', 'form_type' => 'billing'),
+	);
+	$new = array(
+		array('id' => 41, 'name' => 'Notes', 'form_type' => 'shipping'),
+		array('id' => 42, 'name' => 'notes', 'form_type' => 'billing'),
+	);
+	pg_assert_same(array(31 => 41, 32 => 42), pg_layout_field_id_map($old, $new), 'paired within the same form');
 }
 
 // A custom form layout as the generator writes it: the label array, the
