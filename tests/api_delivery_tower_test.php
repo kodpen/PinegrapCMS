@@ -188,6 +188,8 @@ function test_api_shipment_problem_close_reason()
 	pg_assert_same('status_changed', api_shipment_problem_close_reason(_api_delivery_test_problem($closed + array('close_reason' => 1, 'kind' => 3, 'status' => 'in_transit'))));
 	pg_assert_same('order_cancelled', api_shipment_problem_close_reason(_api_delivery_test_problem($closed + array('close_reason' => 1, 'order_status' => 'cancelled'))));
 	pg_assert_same('parcel_removed', api_shipment_problem_close_reason(_api_delivery_test_problem($closed + array('close_reason' => 1, 'parcel_id' => null))));
+	$later = $closed['closed_at'] + 86400;
+	pg_assert_same('status_changed', api_shipment_problem_close_reason(_api_delivery_test_problem($closed + array('close_reason' => 1, 'kind' => 3, 'status' => 'delivered', 'status_at' => $later, 'delivered_at' => $later))), 'a delivery after the close did not settle it');
 }
 
 function test_api_delivery_routes()
