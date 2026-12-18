@@ -149,7 +149,7 @@ function pg_office_shift_index($index, $op)
  * @param int   $first
  * @param int   $last
  * @param array $op
- * @return array|null [first, last]; null when every row or column of it is deleted
+ * @return array|null [first, last]; null when every row or column of it is deleted or pushed past the grid's end
  */
 function pg_office_shift_span($first, $last, $op)
 {
@@ -159,7 +159,10 @@ function pg_office_shift_span($first, $last, $op)
         $first = ($first >= $op['at']) ? $first + 1 : $first;
         $last = ($last >= $op['at']) ? $last + 1 : $last;
 
-        return array(min($first, $end), min($last, $end));
+        // Wholly past the end it is gone, as a single cell is; kept on the
+        // last line it would overlap what moved there (two width entries
+        // for one column make Excel repair the file).
+        return ($first > $end) ? null : array($first, min($last, $end));
     }
 
     $first = ($first > $op['at']) ? $first - 1 : $first;
@@ -782,8 +785,8 @@ function pg_office_xlsx_shift_around($xml, $op, $prefix)
         'sheetView' => function ($element, $tag) use ($lists) {
             return $lists($element, $tag, array('topLeftCell'), false, 'A1');
         },
-        'pane' => function ($element, $tag) use ($lists) {
-            return $lists($element, $tag, array('topLeftCell'), false, 'A1');
+        'pane' => function ($element, $tag) use ($op) {
+            return pg_office_shift_pane($element, $tag, $op);
         },
         'selection' => function ($element, $tag) use ($lists) {
             return $lists($element, $tag, array('activeCell', 'sqref'), false, 'A1');
@@ -833,17 +836,28 @@ function pg_office_xlsx_shift_around($xml, $op, $prefix)
         });
     }
 
-    // Page breaks after a row (or column) move with it; one on the deleted
-    // line goes.
+    // A page break's id is the zero-based row (or column) it lies above, so
+    // it moves with the first row of the next page, its id + 1 counted from
+    // 1; a break above the deleted line goes.
     $breaks = ($op['axis'] === 'row') ? 'rowBreaks' : 'colBreaks';
 
     if ($xml !== null) {
         $xml = pg_office_shift_elements($xml, $prefix, $breaks, function ($element) use ($op, $prefix) {
             return pg_office_shift_elements($element, $prefix, 'brk', function ($brk, $tag) use ($op) {
                 $id = (int) pg_office_shift_attr($tag, 'id');
-                $moved = ($id >= 1) ? pg_office_shift_index($id, $op) : $id;
 
-                return ($moved === 0) ? '' : substr_replace($brk, pg_office_shift_attr_set($tag, 'id', (string) $moved), 0, strlen($tag));
+                if ($id < 1) {
+                    return null;
+                }
+
+                $moved = pg_office_shift_index($id + 1, $op);
+                $end = ($op['axis'] === 'row') ? PG_OFFICE_SHIFT_ROWS : PG_OFFICE_SHIFT_COLUMNS;
+
+                if (($moved === 0) || ($moved > $end)) {
+                    return '';
+                }
+
+                return substr_replace($brk, pg_office_shift_attr_set($tag, 'id', (string) ($moved - 1)), 0, strlen($tag));
             });
         });
     }
@@ -879,6 +893,40 @@ function pg_office_xlsx_shift_around($xml, $op, $prefix)
     }
 
     return array('ok' => true, 'xml' => $xml, 'error' => '', 'cell' => '');
+}
+
+/**
+ * A pane with its first scrolling cell moved. A deleted one gives way to the
+ * line that takes its place, and a frozen pane's stays below and right of
+ * the frozen rows and columns: inside them Excel draws the frozen rows twice.
+ *
+ * @param string $element
+ * @param string $tag
+ * @param array  $op
+ * @return string|null null when nothing changes
+ */
+function pg_office_shift_pane($element, $tag, $op)
+{
+    $top = pg_office_shift_attr($tag, 'topLeftCell');
+    $cell = ($top === null) ? null : pg_office_xlsx_cell(strtoupper($top));
+
+    if ($cell === null) {
+        return null;
+    }
+
+    $moved = pg_office_shift_ref(pg_office_xlsx_column_name($cell[1]) . $cell[0], $op);
+    $moved = is_string($moved) ? pg_office_xlsx_cell($moved) : null;
+    $row = ($moved === null) ? $cell[0] : $moved[0];
+    $column = ($moved === null) ? $cell[1] : $moved[1];
+
+    if (in_array(pg_office_shift_attr($tag, 'state'), array('frozen', 'frozenSplit'), true)) {
+        $row = max($row, (int) pg_office_shift_attr($tag, 'ySplit') + 1);
+        $column = max($column, (int) pg_office_shift_attr($tag, 'xSplit'));
+    }
+
+    $new = pg_office_xlsx_column_name(min($column, PG_OFFICE_SHIFT_COLUMNS - 1)) . min($row, PG_OFFICE_SHIFT_ROWS);
+
+    return ($new === $top) ? null : substr_replace($element, pg_office_shift_attr_set($tag, 'topLeftCell', $new), 0, strlen($tag));
 }
 
 /* ---------------------------------------------------------------------------
@@ -1057,6 +1105,7 @@ function pg_office_xlsx_shift_parts($zip, $op, $fail, $spool)
     }
 
     $parts = array($sheet['part'] => $file);
+    $removed = array();
 
     $chain = pg_office_xlsx_shift_chain($zip, $op, $sheet_id);
 
@@ -1064,7 +1113,16 @@ function pg_office_xlsx_shift_parts($zip, $op, $fail, $spool)
         return $fail('read');
     }
 
-    if ($chain !== null) {
+    if ($chain === '') {
+        $removal = pg_office_xlsx_chain_removal($zip, $spool);
+
+        if ($removal === false) {
+            return $fail('save');
+        }
+
+        $parts = array_merge($parts, $removal['parts']);
+        $removed = $removal['removed'];
+    } elseif ($chain !== null) {
         $file = $spool($chain);
 
         if ($file === null) {
@@ -1074,7 +1132,13 @@ function pg_office_xlsx_shift_parts($zip, $op, $fail, $spool)
         $parts['xl/calcChain.xml'] = $file;
     }
 
-    return pg_office_xlsx_recalc_parts($zip, $sheets, $parts, $workbook, $fail, $spool, 1);
+    $result = pg_office_xlsx_recalc_parts($zip, $sheets, $parts, $workbook, $fail, $spool, 1);
+
+    if ($result['ok']) {
+        $result['removed'] = $removed;
+    }
+
+    return $result;
 }
 
 /**
@@ -1085,7 +1149,7 @@ function pg_office_xlsx_shift_parts($zip, $op, $fail, $spool)
  * @param ZipArchive $zip
  * @param array      $op
  * @param string     $sheet_id
- * @return string|null|false the new part; null when there is none or nothing changed; false when it cannot be read
+ * @return string|null|false the new part; '' when no entry is left; null when there is none or nothing changed; false when it cannot be read
  */
 function pg_office_xlsx_shift_chain($zip, $op, $sheet_id)
 {
@@ -1133,5 +1197,9 @@ function pg_office_xlsx_shift_chain($zip, $op, $sheet_id)
         return false;
     }
 
-    return ($out === $xml) ? null : $out;
+    if ($out === $xml) {
+        return null;
+    }
+
+    return preg_match('/<' . preg_quote(isset($root[1]) ? $root[1] : '', '/') . 'c(?=[\s\/>])/', $out) ? $out : '';
 }

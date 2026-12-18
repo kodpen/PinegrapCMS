@@ -10,8 +10,9 @@ module: office_shift
 
 ## What moves?
 - `includes/fn/office_shift.php`: row and cell addresses past the line, a deleted row or cell taken out, the sheet's own formula references (also `Sheet!A1` and `'Sheet'!A1` of itself).
-- Also moved: shared and array formula ranges, `dimension`, views' `topLeftCell`, `activeCell` and `sqref`, `cols` widths (columns), `mergeCell`, `hyperlink` refs, `ignoredError` sqrefs, row or column page breaks, and this sheet's `calcChain.xml` entries (a dropped entry's sheet id is written on the next one). Text in quotes, structured, other-sheet and other-workbook references stay.
-- A range moves as Excel moves it: an insert inside widens it, a delete inside narrows it; a reference to a deleted cell or wholly deleted range becomes `#REF!`. A row's `spans` hint is taken out on a column change.
+- Also moved: shared and array formula ranges, `dimension`, views' `topLeftCell`, `activeCell` and `sqref`, `cols` widths (columns), `mergeCell`, `hyperlink` refs, `ignoredError` sqrefs, row or column page breaks, and this sheet's `calcChain.xml` entries (a dropped entry's sheet id is written on the next one; a chain left empty goes with its relationship and content type).
+- A frozen pane's first scrolling cell stays below and right of the frozen part; a deleted one gives way to the next line. A page break (`brk id`, the zero-based line it lies above) moves with the next page's first line and goes with it. Fixes of PR #16306: `office-sheet-rows-columns-hunt.md`. Text in quotes, structured, other-sheet and other-workbook references stay.
+- A range moves as Excel moves it: an insert inside widens it, a delete inside narrows it; a reference to a deleted cell, a wholly deleted range or one pushed past the grid's end becomes `#REF!`. A row's `spans` hint is taken out on a column change.
 - Formulas are not worked out: every worksheet loses its stored formula results and the workbook gets `fullCalcOnLoad`, as after a cell edit (`office-cell-edit-package.md`). Rows with nothing to move are carried byte for byte; every other part of the package is untouched.
 
 ## What is refused, with its reason?
