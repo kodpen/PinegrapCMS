@@ -58,8 +58,10 @@ function pg_list_table_record_row(array $source, $id)
 /**
  * The drawing part of a quick edit's answer (pg_list_edit_reply()) from a
  * row read again: the edited cell's 'html' and 'class', and 'cells' for the
- * other cells of the row that change with it. Nothing for a cell the row
- * does not have.
+ * other cells of the row that change with it. An other cell that is a field
+ * gets its stored 'value' (and a searching field's 'text'), so its field
+ * opens on what the save left: a page type change turns the site map off.
+ * Nothing for a cell the row does not have.
  *
  * @param array|null $row   pg_list_table_record_row()
  * @param string     $key   the edited cell's column
@@ -85,10 +87,33 @@ function pg_list_table_edit_answer($row, $key, array $also = array())
                 'html' => (string) $row['cells'][$other]['html'],
                 'class' => (string) $row['cells'][$other]['class'],
             );
+            $attrs = $row['cells'][$other]['attrs'] ?? array();
+
+            if (isset($attrs['data-pg-edit-value'])) {
+                $answer['cells'][$other]['value'] = (string) $attrs['data-pg-edit-value'];
+            }
+
+            if (isset($attrs['data-pg-edit-text'])) {
+                $answer['cells'][$other]['text'] = (string) $attrs['data-pg-edit-text'];
+            }
         }
     }
 
     return $answer;
+}
+
+/**
+ * The Pages list's cells a quick edit's answer draws again beside the
+ * edited one: what any edit can change. A rename changes the actions'
+ * links, a folder move the style a page inherits ("Default: <the folder's
+ * style>"), a type change the site map and the form's cells, and every
+ * write the SEO score and the last change.
+ *
+ * @return array column keys
+ */
+function pg_page_quick_redrawn_columns()
+{
+    return array('name', 'seo', 'style', 'sitemap', 'form_name', 'form_enabled', 'actions', 'last_modified');
 }
 
 /**
@@ -510,9 +535,23 @@ function pg_page_quick_rename($user, $page, $name)
 }
 
 /**
+ * Whether a form name is held by another form, as the page screen decides
+ * it (pg_page_type_custom_form_errors()): the pages a form widget gives
+ * one name share it, any other page holding it refuses it. Pure.
+ *
+ * @param int[] $holders    the other pages whose form has the name
+ * @param int[] $share_with pg_cf_page_form_share_pages() of the page
+ * @return bool
+ */
+function pg_page_quick_form_name_taken($holders, $share_with)
+{
+    return count(pg_cf_form_name_held_by($holders, $share_with)) > 0;
+}
+
+/**
  * Write a custom form page's form name or switch, as the page screen's
  * form settings do: on a custom form page only, the name unique among
- * the forms.
+ * the forms but for the pages its form widget shares it with.
  *
  * @param array  $user
  * @param array  $page  pg_page_bulk_fetch()
@@ -529,10 +568,14 @@ function pg_page_quick_form_write($user, $page, $field, $value)
     }
 
     if ($field === 'form_name') {
-        $taken = db_q("SELECT COUNT(*) AS taken FROM custom_form_pages WHERE (form_name = ?) AND (page_id != ?)", array((string) $value, $page_id));
-        $taken = $taken ? mysqli_fetch_assoc($taken) : null;
+        $holders = db_q("SELECT page_id FROM custom_form_pages WHERE (form_name = ?) AND (page_id != ?)", array((string) $value, $page_id));
+        $holder_ids = array();
 
-        if (!$taken || ((int) $taken['taken'] > 0)) {
+        while ($holders && ($holder = mysqli_fetch_assoc($holders))) {
+            $holder_ids[] = (int) $holder['page_id'];
+        }
+
+        if (!$holders || pg_page_quick_form_name_taken($holder_ids, pg_cf_page_form_share_pages($page_id))) {
             return array('ok' => false, 'message' => lang('The form name that you entered is already in use. Please enter a different form name.'));
         }
 
@@ -655,7 +698,8 @@ function pg_page_quick_update($user, $page_id, $field, $value, $filter = '')
         $shown = function ($stored) use ($columns, $field) {
             $options = $columns[$field]['options'] ?? null;
 
-            return (is_array($options) && isset($options[$stored])) ? trim($options[$stored]) : $stored;
+            // Without the folder picker's indentation (non-breaking spaces).
+            return (is_array($options) && isset($options[$stored])) ? preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', (string) $options[$stored]) : $stored;
         };
 
         log_activity(
@@ -672,16 +716,12 @@ function pg_page_quick_update($user, $page_id, $field, $value, $filter = '')
     $source = pg_page_list_source($user, array('filter' => (string) $filter));
     $row = $source ? pg_list_table_record_row($source, $page['page_id']) : null;
     $answer = array('ok' => true, 'value' => $now)
-        + pg_list_table_edit_answer($row, $field, array('name', 'seo', 'sitemap', 'form_name', 'form_enabled', 'actions', 'last_modified'));
+        + pg_list_table_edit_answer($row, $field, pg_page_quick_redrawn_columns());
 
     // Out of the view now (another folder, say): the cell still says what
     // was stored.
     if (!isset($answer['html'])) {
-        $answer['html'] = in_array($field, array('searchable', 'comments', 'sitemap', 'form_enabled'), true)
-            ? (($now === '1') ? pg_page_list_check_html() : '')
-            : (isset($columns[$field]['options'])
-            ? h(trim((string) ($columns[$field]['options'][$now] ?? '')))
-            : h($now));
+        $answer['html'] = pg_page_quick_out_of_view_html($field, $now, $columns);
     }
 
     if ($notice !== '') {
@@ -689,6 +729,30 @@ function pg_page_quick_update($user, $page_id, $field, $value, $filter = '')
     }
 
     return $answer;
+}
+
+/**
+ * What an edited cell shows when its page left the list's view: a switch
+ * its mark, a choice its label without the picker's indentation (folders
+ * are indented with non-breaking spaces, which trim() keeps), anything
+ * else the value. Pure.
+ *
+ * @param string $field   a key of pg_page_quick_edit_columns()
+ * @param string $now     the stored value (pg_page_quick_edit_value())
+ * @param array  $columns pg_page_quick_edit_columns()
+ * @return string HTML
+ */
+function pg_page_quick_out_of_view_html($field, $now, $columns)
+{
+    if (in_array($field, array('searchable', 'comments', 'sitemap', 'form_enabled'), true)) {
+        return ((string) $now === '1') ? pg_page_list_check_html() : '';
+    }
+
+    if (isset($columns[$field]['options'])) {
+        return h(preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', (string) ($columns[$field]['options'][$now] ?? '')));
+    }
+
+    return h((string) $now);
 }
 
 /**
