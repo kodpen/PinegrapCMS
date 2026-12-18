@@ -50,6 +50,23 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     define('PG_FUNCTIONS_DIR', dirname(__FILE__));
 }
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/request_scheme.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
+
+// The page's language code, read once.
+function tsm_language()
+{
+    static $language = null;
+
+    if ($language === null) {
+        $language = pg_software_language_without_database(
+            defined('ENFORCEMENT_SOFTWARE_LANGUAGE') ? ENFORCEMENT_SOFTWARE_LANGUAGE : '',
+            defined('DEFAULT_SOFTWARE_LANGUAGE') ? DEFAULT_SOFTWARE_LANGUAGE : '',
+            isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) ? (string) $_SERVER['HTTP_ACCEPT_LANGUAGE'] : ''
+        );
+    }
+
+    return $language;
+}
 
 // Minimal HTML escaper - h() lives in functions.php, which is not loaded here.
 function tsm_h($value)
@@ -59,7 +76,8 @@ function tsm_h($value)
 
 // Minimal translator, reading the same language files as lang().
 // SOFTWARE_LANGUAGE is stored in the database, which is not read here, so this
-// falls back to the config file overrides and then to English.
+// takes the config file's language, else the browser's
+// (pg_software_language_without_database()).
 function tsm_lang($string)
 {
     static $translations = null;
@@ -67,12 +85,7 @@ function tsm_lang($string)
     if ($translations === null) {
         $translations = array();
 
-        $language = 'en';
-        if (defined('ENFORCEMENT_SOFTWARE_LANGUAGE') && ENFORCEMENT_SOFTWARE_LANGUAGE) {
-            $language = ENFORCEMENT_SOFTWARE_LANGUAGE;
-        } elseif (defined('DEFAULT_SOFTWARE_LANGUAGE') && DEFAULT_SOFTWARE_LANGUAGE) {
-            $language = DEFAULT_SOFTWARE_LANGUAGE;
-        }
+        $language = tsm_language();
 
         // The order pg_lang_map() (includes/fn/lang.php, not loaded here)
         // reads a language in: its shards in includes/local/<code>/, merged in
@@ -99,38 +112,6 @@ function tsm_lang($string)
     return isset($translations[$string]) ? $translations[$string] : $string;
 }
 
-// The name of the header that claims HTTPS, or an empty string, for the
-// report. KEEP IN SYNC with pg_forwarded_https() (includes/fn/request_scheme.php),
-// which decides; this only names the header.
-function tsm_detect_proxy_ssl_header()
-{
-    if (!empty($_SERVER['HTTP_X_FORWARDED_PROTO'])) {
-        $forwarded_proto = explode(',', $_SERVER['HTTP_X_FORWARDED_PROTO']);
-        if (strtolower(trim($forwarded_proto[0])) === 'https') {
-            return 'X-Forwarded-Proto';
-        }
-    }
-    if (!empty($_SERVER['HTTP_CF_VISITOR']) && stripos($_SERVER['HTTP_CF_VISITOR'], '"scheme":"https"') !== false) {
-        return 'CF-Visitor';
-    }
-    if (!empty($_SERVER['HTTP_FORWARDED']) && pg_forwarded_first_hop_https(strtolower(trim((string) $_SERVER['HTTP_FORWARDED'])))) {
-        return 'Forwarded';
-    }
-    if (!empty($_SERVER['HTTP_X_FORWARDED_SSL']) && strtolower($_SERVER['HTTP_X_FORWARDED_SSL']) === 'on') {
-        return 'X-Forwarded-SSL';
-    }
-    if (!empty($_SERVER['HTTP_FRONT_END_HTTPS']) && strtolower($_SERVER['HTTP_FRONT_END_HTTPS']) === 'on') {
-        return 'Front-End-Https';
-    }
-    if (!empty($_SERVER['HTTP_X_ARR_SSL'])) {
-        return 'X-ARR-SSL';
-    }
-    if (!empty($_SERVER['HTTP_X_FORWARDED_PORT']) && $_SERVER['HTTP_X_FORWARDED_PORT'] == '443') {
-        return 'X-Forwarded-Port';
-    }
-    return '';
-}
-
 
 // --- Gather the facts ---------------------------------------------------------
 
@@ -140,8 +121,8 @@ $direct_tls = (
     || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == '443')
 );
 
-$proxy_header      = tsm_detect_proxy_ssl_header();
-$proxy_tls         = pg_forwarded_https($_SERVER);
+$proxy_header      = pg_forwarded_https_header($_SERVER);
+$proxy_tls         = ($proxy_header !== '');
 $trust_headers     = (defined('TRUST_PROXY_SSL_HEADERS') && TRUST_PROXY_SSL_HEADERS === true);
 $behind_cloudflare = (!empty($_SERVER['HTTP_CF_RAY']) || !empty($_SERVER['HTTP_CF_VISITOR']));
 
@@ -220,7 +201,7 @@ $rows = array(
     'REMOTE_ADDR'       => ($peer !== '') ? $peer : null,
     'X-Forwarded-Proto' => isset($_SERVER['HTTP_X_FORWARDED_PROTO']) ? $_SERVER['HTTP_X_FORWARDED_PROTO'] : null,
     'X-Forwarded-Port'  => isset($_SERVER['HTTP_X_FORWARDED_PORT']) ? $_SERVER['HTTP_X_FORWARDED_PORT'] : null,
-    'X-Forwarded-SSL'   => isset($_SERVER['HTTP_X_FORWARDED_SSL']) ? $_SERVER['HTTP_X_FORWARDED_SSL'] : null,
+    'X-Forwarded-Ssl'   => isset($_SERVER['HTTP_X_FORWARDED_SSL']) ? $_SERVER['HTTP_X_FORWARDED_SSL'] : null,
     'Front-End-Https'   => isset($_SERVER['HTTP_FRONT_END_HTTPS']) ? $_SERVER['HTTP_FRONT_END_HTTPS'] : null,
     'X-ARR-SSL'         => isset($_SERVER['HTTP_X_ARR_SSL']) ? $_SERVER['HTTP_X_ARR_SSL'] : null,
     'Forwarded'         => isset($_SERVER['HTTP_FORWARDED']) ? $_SERVER['HTTP_FORWARDED'] : null,
@@ -237,9 +218,7 @@ $alert_colors = array(
 );
 list($alert_text_color, $alert_background_color, $alert_border_color) = $alert_colors[$level];
 
-$html_language = (defined('ENFORCEMENT_SOFTWARE_LANGUAGE') && ENFORCEMENT_SOFTWARE_LANGUAGE)
-    ? ENFORCEMENT_SOFTWARE_LANGUAGE
-    : ((defined('DEFAULT_SOFTWARE_LANGUAGE') && DEFAULT_SOFTWARE_LANGUAGE) ? DEFAULT_SOFTWARE_LANGUAGE : 'en');
+$html_language = tsm_language();
 
 ?>
 <!DOCTYPE html>
@@ -296,6 +275,10 @@ $html_language = (defined('ENFORCEMENT_SOFTWARE_LANGUAGE') && ENFORCEMENT_SOFTWA
                 <?php } ?>
             </li>
         </ol>
+    <?php } ?>
+
+    <?php if ($secure_if_listed || (!$direct_tls && !$proxy_tls)) { ?>
+        <?php // A site whose HTTPS stopped working after Secure Mode was turned on (an expired or removed certificate) is reached over plain HTTP: the way out is the same. ?>
         <div class="note">
             <?php echo tsm_h(tsm_lang('If Secure Mode is already enabled and the site is unreachable, you do not need to edit the database. Add the line below to your config file to release the redirect loop, then load this page again.')); ?>
             <br><code>define('REQUIRE_SECURE_MODE', false);</code>
