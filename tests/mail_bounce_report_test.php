@@ -129,6 +129,30 @@ function test_mail_bounce_screens_call_the_helpers()
 	pg_assert_contains(',mail_status', $list);
 }
 
+// "Allow again" saves what was typed on the card with the lift: before, the
+// lift returned at once and the card's edits were lost without a word.
+function test_mail_bounce_allow_again_keeps_the_card_edits()
+{
+	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact.php');
+	$lift = strpos($card, 'pg_mail_bounce_allow_contact(');
+	$update = strpos($card, 'UPDATE contacts');
+	$problem = strpos($card, 'pg_contact_form_problem(');
+
+	pg_assert_true(($problem !== false) && ($lift > $problem) && ($lift < $update), 'lifted after the form is checked, before the save');
+	pg_assert_false(strpos($card, "if ((\$_POST['submit_allow_again'] ?? '') == '1') {\n        pg_mail_bounce_allow_contact") !== false, 'no early return');
+}
+
+// The activity line of a lifted block names the signed-in staff member, not
+// UNKNOWN; a visitor's own answer or a job keeps UNKNOWN.
+function test_mail_bounce_clear_logs_the_signed_in_user()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_bounces.php');
+	$clear = substr($source, (int) strpos($source, 'function pg_mail_bounce_clear('));
+	$clear = substr($clear, 0, (int) strpos($clear, "\n}\n"));
+
+	pg_assert_contains("defined('USER_USERNAME') ? USER_USERNAME : 'UNKNOWN'", $clear);
+}
+
 // The bounce rows are the person's: exported after the messages, deleted
 // with them.
 function test_mail_bounce_privacy_export_and_erasure()

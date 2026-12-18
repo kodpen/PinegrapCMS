@@ -423,7 +423,7 @@ function pg_mail_bounce_clear($address)
     log_activity(pg_log_lang(array(
         'string' => 'E-mail to {var:1} is allowed again.',
         'vars'   => array((string) $row['address']),
-    )), 'UNKNOWN');
+    )), defined('USER_USERNAME') ? USER_USERNAME : 'UNKNOWN');
 
     return true;
 }

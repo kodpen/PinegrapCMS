@@ -328,15 +328,10 @@ if (!$_POST) {
 } else {
     validate_token_field();
 
-    // "Allow again" on the suppressed badge: lift the block on the stored
-    // address and come back to the card; the rest of the form is not saved.
-    if (($_POST['submit_allow_again'] ?? '') == '1') {
-        pg_mail_bounce_allow_contact($id);
-
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=' . $id
-            . ((isset($_REQUEST['send_to']) && is_string($_REQUEST['send_to']) && ($_REQUEST['send_to'] !== '')) ? '&send_to=' . urlencode($_REQUEST['send_to']) : ''));
-        exit();
-    }
+    // "Allow again" on the suppressed badge posts the whole card: the block
+    // on the stored address is lifted, what was typed is saved as Save does,
+    // and the card opens again.
+    $allow_again = (($_POST['submit_allow_again'] ?? '') == '1');
 
     // if contact was selected for delete
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
@@ -383,6 +378,10 @@ if (!$_POST) {
         if ($problem) {
             $send_to_query = pg_contact_form_send_to_query();
             pg_contact_form_refuse('edit_contact', $problem, 'edit_contact.php?id=' . $id . (($send_to_query !== '') ? '&' . $send_to_query : ''));
+        }
+
+        if ($allow_again) {
+            pg_mail_bounce_allow_contact($id);
         }
 
         $columns = pg_contact_form_columns($_POST, $user['id']);
@@ -435,6 +434,12 @@ if (!$_POST) {
         // form always posts the hidden field, empty when the screen was
         // opened without one) or the send to is that list: announce it there.
         $send_to = (isset($_REQUEST['send_to']) && is_string($_REQUEST['send_to'])) ? $_REQUEST['send_to'] : '';
+
+        if ($allow_again) {
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=' . $id
+                . (($send_to !== '') ? '&send_to=' . urlencode($send_to) : ''));
+            exit();
+        }
 
         if (($send_to === '') || (mb_strpos($send_to, 'view_contacts.php') !== false)) {
             $liveform_view_contacts = new liveform('view_contacts');
