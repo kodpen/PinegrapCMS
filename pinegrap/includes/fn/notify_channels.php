@@ -134,7 +134,8 @@ function pg_notify_alert_message($code, $codes, $detail, $url, $site)
 
 /**
  * Slack's incoming webhook body: a text fallback and Block Kit blocks. Slack's
- * mrkdwn reads &, < and > as markup, so they are escaped. Pure.
+ * mrkdwn reads &, < and > as markup, so they are escaped, in the fallback
+ * as well. Pure.
  *
  * @param array $message pg_notify_message()
  * @return array
@@ -162,7 +163,9 @@ function pg_notify_slack_body($message)
         )));
     }
 
-    return array('text' => $message['title'] . (($message['site'] !== '') ? ' (' . $message['site'] . ')' : ''), 'blocks' => $blocks);
+    // The fallback text is the banner and the screen reader's line; Slack
+    // reads it as mrkdwn too, so a <!channel> in a name would call everyone.
+    return array('text' => $esc($message['title'] . (($message['site'] !== '') ? ' (' . $message['site'] . ')' : '')), 'blocks' => $blocks);
 }
 
 /**

@@ -96,7 +96,8 @@ function test_notify_channels_slack_body()
 {
 	$body = pg_notify_slack_body(pg_notify_message('A <b> & c', 'x > y', 'https://example.com/a?b=1&c=2', 'error', 'Site'));
 
-	pg_assert_same('A <b> & c (Site)', $body['text'], 'the fallback text is plain');
+	pg_assert_same('A &lt;b&gt; &amp; c (Site)', $body['text'], 'the fallback text is escaped: Slack reads it as mrkdwn too');
+	pg_assert_same('&lt;!channel&gt; (S &amp; Co)', pg_notify_slack_body(pg_notify_message('<!channel>', '', '', 'info', 'S & Co'))['text'], 'a name cannot call @channel in the banner');
 	pg_assert_same(':red_circle: *A &lt;b&gt; &amp; c*' . "\n" . 'x &gt; y', $body['blocks'][0]['text']['text'], 'mrkdwn escaped');
 	pg_assert_same('context', $body['blocks'][1]['type'], 'the site as context');
 	pg_assert_same('https://example.com/a?b=1&c=2', $body['blocks'][2]['elements'][0]['url'], 'the button address as given');
