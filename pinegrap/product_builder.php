@@ -1389,12 +1389,19 @@ function pg_pb_decode_variants($json)
 
     $variants = array();
 
+    // A row field as trimmed text; '' for a list or an object, which a
+    // matrix row never posts and which trim() refuses with a TypeError on
+    // PHP 8. A number (a SKU or a GTIN of digits) reads as its digits.
+    $text = function ($row, $key) {
+        return (isset($row[$key]) && is_scalar($row[$key])) ? trim((string) $row[$key]) : '';
+    };
+
     foreach ($rows as $row) {
         if (!is_array($row)) {
             continue;
         }
 
-        $name = isset($row['name']) ? trim($row['name']) : '';
+        $name = $text($row, 'name');
 
         if ($name === '') {
             continue;
@@ -1404,7 +1411,7 @@ function pg_pb_decode_variants($json)
 
         if (!empty($row['images']) && is_array($row['images'])) {
             foreach ($row['images'] as $image) {
-                $image = trim((string) $image);
+                $image = is_scalar($image) ? trim((string) $image) : '';
                 if ($image !== '') {
                     $images[] = $image;
                 }
@@ -1446,7 +1453,7 @@ function pg_pb_decode_variants($json)
             );
 
             foreach ($recurring_columns as $recurring_column) {
-                if (array_key_exists($recurring_column, $row['recurring'])) {
+                if (array_key_exists($recurring_column, $row['recurring']) && is_scalar($row['recurring'][$recurring_column])) {
                     $recurring[$recurring_column] = $row['recurring'][$recurring_column];
                 }
             }
@@ -1454,18 +1461,18 @@ function pg_pb_decode_variants($json)
 
         $variants[] = array(
             'name'               => $name,
-            'short_description'  => isset($row['short_description']) ? trim($row['short_description']) : '',
-            'price'              => isset($row['price']) ? $row['price'] : '0',
+            'short_description'  => $text($row, 'short_description'),
+            'price'              => (isset($row['price']) && is_scalar($row['price'])) ? (string) $row['price'] : '0',
             'inventory'          => empty($row['inventory']) ? '' : '1',
-            'inventory_quantity' => isset($row['inventory_quantity']) ? trim($row['inventory_quantity']) : '',
+            'inventory_quantity' => $text($row, 'inventory_quantity'),
             'images'             => $images,
             'attributes'         => $attributes,
             'recurring'          => $recurring,
 
             // Identifiers name one article, so they never come from the shared
             // fields — see the note on the hidden GTIN field in add_product.php.
-            'gtin'               => isset($row['gtin']) ? trim($row['gtin']) : '',
-            'barcode'            => isset($row['barcode']) ? trim($row['barcode']) : '',
+            'gtin'               => $text($row, 'gtin'),
+            'barcode'            => $text($row, 'barcode'),
 
             // The operator typed this row's price over what the price rules
             // gave it. Such a row keeps the posted price; every other row is
