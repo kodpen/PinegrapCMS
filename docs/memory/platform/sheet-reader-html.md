@@ -16,7 +16,9 @@ module: sheet_read
 - Dates and amounts stay text: the bank import reads them as it reads a CSV's (`erp/erp-bank-statements.md`), and cuts the title block as for every format.
 
 ## Which charset?
-- The byte order mark (UTF-8, UTF-16LE/BE), then a meta tag's `charset=` in the first 8 KB, else `pg_mail_charset_to_utf8($text, '')`: valid UTF-8 is kept, anything else is Windows-1254.
+- `pg_sheet_html_charset()` follows the incoming mail's order: the byte order mark (UTF-8, UTF-16LE/BE); then UTF-8 when the file holds an 8-bit byte and is wholly valid UTF-8; then a meta tag's `charset=` in the first 8 KB; else `pg_mail_charset_to_utf8($text, '')`: valid UTF-8 kept, anything else Windows-1254.
+- A meta naming UTF-16/UTF-32 in a file without a mark is read as UTF-8 (the meta was readable as ASCII). Only a 7-bit file follows its meta whatever it says (UTF-7, ISO-2022-JP).
+- Why: Windows-1254 Turkish is in practice never valid UTF-8, while a file converted to UTF-8 often keeps its template's old `windows-1254` meta, which read "Açıklama" as mojibake. The decision: `sheet-reader-html-table.md`. The mail parser (`mail_parse.php`) writes the same rule; no shared function yet (#16445).
 - The UTF-8 text is handed to libxml with every non-ASCII character as a character reference and the meta tags' charset renamed, so libxml's own encoding guess cannot change a letter.
 
 ## Is it safe, and what are its limits?
@@ -25,4 +27,4 @@ module: sheet_read
 - The file previews are unchanged: the .xls preview reads BOUNDSHEET records first and the .ods preview opens the zip first, which an HTML file fails.
 
 ## Where are the tests?
-- `tests/sheet_read_html_test.php` (kind, rows, colspan, nested table, charsets, nothing fetched, ceilings, names); `tests/erp_bank_import_test.php` reads `tests/fixtures/erp_bank/statement_html.xls` (Windows-1254, as a bank writes it) and its UTF-8 copy to the same dates, descriptions and amounts as `statement.xlsx`.
+- `tests/sheet_read_html_test.php` (kind, rows, colspan, nested table, charsets and valid UTF-8 before the meta, nothing fetched, ceilings, names); `tests/erp_bank_import_test.php` reads `tests/fixtures/erp_bank/statement_html.xls` (Windows-1254, as a bank writes it) and its UTF-8 copy to the same dates, descriptions and amounts as `statement.xlsx`.
