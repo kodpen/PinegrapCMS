@@ -731,6 +731,9 @@ function _pg_lbs_trial_make($legacy_id, $user)
     // its files; its record is about to be replaced, so they go now.
     $earlier = pg_lbs_trials_read()[(string)$legacy_id] ?? null;
     if (is_array($earlier) && (int)($earlier['trial'] ?? 0) > 0) {
+        // pg_recycle_style_record() reaches pg_recycle_ready(): the Make
+        // endpoint loads neither file.
+        require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_bin.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_pages_styles.php');
         $old = (int)$earlier['trial'];
         $row_exists = (int)db_value("SELECT COUNT(*) FROM style WHERE style_id = '$old'") > 0;
