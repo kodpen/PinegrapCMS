@@ -59,7 +59,7 @@ function test_quick_stock_cell_is_written_only_over_the_count_it_opened_with()
 	$body = pg_quick_hunt_function_body('pg_pb_quick_update');
 
 	pg_assert_true(strpos($body, 'pg_pb_stock_save_action(') !== false, 'the stock cell decides as Edit Product does');
-	pg_assert_true(strpos($body, "'code' => 'changed'") !== false, 'a count moved meanwhile is refused');
+	pg_assert_true(strpos($body, 'pg_pb_quick_stock_changed_answer(') !== false, 'a count moved meanwhile is refused');
 	pg_assert_true(strpos($body, "array('inventory_quantity' => ") !== false, 'the write is guarded by the stored count');
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_products.php');
