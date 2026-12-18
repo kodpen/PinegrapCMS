@@ -567,25 +567,42 @@ function pg_whatsapp_design_components($design)
     }
 
     if ($design['buttons']) {
-        // Meta wants quick replies next to each other: the others first, in
-        // their order, then the quick replies in theirs.
-        $others = array();
-        $replies = array();
+        $buttons = array();
 
-        foreach ($design['buttons'] as $button) {
+        foreach (pg_whatsapp_design_button_order($design['buttons']) as $button) {
             unset($button['sample']);
-
-            if (isset($button['type']) && ($button['type'] === 'QUICK_REPLY')) {
-                $replies[] = $button;
-            } else {
-                $others[] = $button;
-            }
+            $buttons[] = $button;
         }
 
-        $components[] = array('type' => 'BUTTONS', 'buttons' => array_merge($others, $replies));
+        $components[] = array('type' => 'BUTTONS', 'buttons' => $buttons);
     }
 
     return $components;
+}
+
+/**
+ * The buttons in the order a template carries them: Meta wants quick replies
+ * next to each other, so the others come first, in their order, then the
+ * quick replies in theirs. The preview draws them so too (drawButtons() in
+ * whatsapp_template.js is its twin).
+ *
+ * @param array $buttons
+ * @return array
+ */
+function pg_whatsapp_design_button_order($buttons)
+{
+    $others = array();
+    $replies = array();
+
+    foreach (array_values((array) $buttons) as $button) {
+        if (is_array($button) && isset($button['type']) && (strtoupper((string) $button['type']) === 'QUICK_REPLY')) {
+            $replies[] = $button;
+        } else {
+            $others[] = $button;
+        }
+    }
+
+    return array_merge($others, $replies);
 }
 
 /**
@@ -828,8 +845,10 @@ function pg_whatsapp_design_format_html($text, $samples)
     $html = preg_replace('/(^|[^\w_])_([^_\n]+?)_(?![\w_])/u', '$1<i>$2</i>', $html);
     $html = preg_replace('/(^|[^\w~])~([^~\n]+?)~(?![\w~])/u', '$1<s>$2</s>', $html);
 
+    // A control character pasted into the text could look like a
+    // placeholder of a mark that does not exist: it is dropped.
     $html = preg_replace_callback("/\x01([0-9]+)\x02/", function ($match) use ($marks) {
-        return $marks[(int) $match[1]];
+        return isset($marks[(int) $match[1]]) ? $marks[(int) $match[1]] : '';
     }, $html);
 
     return str_replace("\n", '<br>', $html);
@@ -1253,7 +1272,7 @@ function pg_whatsapp_design_submit($design, $user_id)
         return $refused($sent['error']);
     }
 
-    db_q("UPDATE whatsapp_templates
+    $noted = db_q("UPDATE whatsapp_templates
         SET meta_id = ?, status = ?, category = ?, reason = '', components = ?, updated_user_id = ?, updated_at = UNIX_TIMESTAMP()
         WHERE id = ?", array(
         $sent['id'],
@@ -1264,9 +1283,36 @@ function pg_whatsapp_design_submit($design, $user_id)
         (int) $design['id'],
     ));
 
-    return array('ok' => true, 'message' => ($sent['status'] === 'APPROVED')
-        ? lang('WhatsApp approved the template at once. It can be used now.')
-        : lang('The template was sent to WhatsApp for approval. The review takes up to 24 hours; its state is read again every six hours.'));
+    // WhatsApp holds the template now; the six-hourly refresh finds the
+    // draft by its name and language and notes it, should this write fail.
+    if ($noted === false) {
+        return array('ok' => false, 'message' => lang('WhatsApp took the template, but this site could not note it. Refresh the WhatsApp templates on Communication › Templates to read its state.'));
+    }
+
+    return pg_whatsapp_design_submit_outcome($sent['status']);
+}
+
+/**
+ * What the person is told once WhatsApp took a template, by the state its
+ * answer gave: approved at once, rejected at once (an automatic review that
+ * found a fault), or in review.
+ *
+ * @param string $status Meta's status
+ * @return array ok (false for a rejection), message
+ */
+function pg_whatsapp_design_submit_outcome($status)
+{
+    $status = strtoupper((string) $status);
+
+    if ($status === 'APPROVED') {
+        return array('ok' => true, 'message' => lang('WhatsApp approved the template at once. It can be used now.'));
+    }
+
+    if ($status === 'REJECTED') {
+        return array('ok' => false, 'message' => lang('WhatsApp rejected the template at once. Change it and send it for approval again.'));
+    }
+
+    return array('ok' => true, 'message' => lang('The template was sent to WhatsApp for approval. The review takes up to 24 hours; its state is read again every six hours.'));
 }
 
 /**

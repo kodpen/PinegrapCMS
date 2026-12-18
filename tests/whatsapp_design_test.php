@@ -403,3 +403,34 @@ function test_whatsapp_design_posted_keeps_an_unoffered_header()
 	$design = pg_whatsapp_design_posted(array('body' => 'Come and see us.', 'header_format' => 'NONE'), $rejected);
 	pg_assert_same(array(), $design['header'], 'None is no header');
 }
+
+function test_whatsapp_design_buttons_in_the_order_sent()
+{
+	$reply = array('type' => 'QUICK_REPLY', 'text' => 'Yes');
+	$link = array('type' => 'URL', 'text' => 'Track', 'url' => 'https://a.com');
+	$phone = array('type' => 'PHONE_NUMBER', 'text' => 'Call', 'phone_number' => '+902125550102');
+
+	pg_assert_same(array($link, $phone, $reply), pg_whatsapp_design_button_order(array($reply, $link, $phone)), 'quick replies after the others, each in its order');
+	pg_assert_same(array(), pg_whatsapp_design_button_order(array()), 'no buttons');
+
+	$design = whatsapp_design_test_posted(array('button_type' => array('QUICK_REPLY', 'URL'), 'button_text' => array('Yes', 'Track'), 'button_value' => array('', 'https://a.com')));
+	$components = pg_whatsapp_design_components($design);
+	$buttons = end($components);
+	pg_assert_same(array('URL', 'QUICK_REPLY'), array_column($buttons['buttons'], 'type'), 'the template carries the order the preview draws');
+}
+
+function test_whatsapp_design_submit_outcome()
+{
+	pg_assert_true(pg_whatsapp_design_submit_outcome('PENDING')['ok'], 'in review');
+	pg_assert_true(pg_whatsapp_design_submit_outcome('APPROVED')['ok'], 'approved at once');
+
+	$rejected = pg_whatsapp_design_submit_outcome('rejected');
+	pg_assert_false($rejected['ok'], 'a template rejected at once is not reported as sent for review');
+	pg_assert_true(strpos($rejected['message'], 'rejected') !== false, 'the message says it was rejected');
+}
+
+function test_whatsapp_design_format_html_ignores_a_stray_placeholder()
+{
+	pg_assert_same('a  b <mark>X</mark>', pg_whatsapp_design_format_html("a \x017\x02 b {{1}}", array('1' => 'X')), 'a pasted control sequence names no mark');
+	pg_assert_same('ş*a* <b>kalın</b>', pg_whatsapp_design_format_html('ş*a* *kalın*', array()), 'a Turkish letter counts as a word character');
+}

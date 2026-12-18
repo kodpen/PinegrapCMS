@@ -78,11 +78,13 @@
 
         var html = escapeHtml(text);
         html = html.replace(/```([^`]+?)```/g, '<code>$1</code>');
-        html = html.replace(/(^|[^\w*])\*([^*\n]+?)\*(?![\w*])/g, '$1<b>$2</b>');
-        html = html.replace(/(^|[^\w_])_([^_\n]+?)_(?![\w_])/g, '$1<i>$2</i>');
-        html = html.replace(/(^|[^\w~])~([^~\n]+?)~(?![\w~])/g, '$1<s>$2</s>');
+        // A letter of any language counts as a word character, as PHP's \w
+        // reads it with the u modifier: "ş*a*" is not bold there either.
+        html = html.replace(/(^|[^\p{L}\p{N}_*])\*([^*\n]+?)\*(?![\p{L}\p{N}_*])/gu, '$1<b>$2</b>');
+        html = html.replace(/(^|[^\p{L}\p{N}_])_([^_\n]+?)_(?![\p{L}\p{N}_])/gu, '$1<i>$2</i>');
+        html = html.replace(/(^|[^\p{L}\p{N}_~])~([^~\n]+?)~(?![\p{L}\p{N}_~])/gu, '$1<s>$2</s>');
         html = html.replace(/\u0001([0-9]+)\u0002/g, function (all, index) {
-            return marks[parseInt(index, 10)];
+            return marks[parseInt(index, 10)] || '';
         });
 
         return html.replace(/\n/g, '<br>');
@@ -345,19 +347,29 @@
         value.placeholder = value.getAttribute(kind === 'PHONE_NUMBER' ? 'data-pg-wa-placeholder-phone' : 'data-pg-wa-placeholder-url') || '';
     }
 
+    // Twin of pg_whatsapp_design_button_order(): the template carries the
+    // quick replies after the other buttons, and the phone shows them so.
     function drawButtons() {
-        var html = '';
+        var others = '';
+        var replies = '';
 
         Array.prototype.forEach.call(buttonRows.querySelectorAll('[data-pg-wa-button]'), function (row) {
             var kind = row.querySelector('[name="button_type[]"]').value;
             var text = kind === 'COPY_CODE' ? (data.copyText || '') : row.querySelector('[name="button_text[]"]').value.trim();
+            var html = '';
 
             if (text !== '') {
-                html += '<div class="pg-wa-msg-button"><i class="bi ' + escapeHtml((data.icons || {})[kind] || 'bi-reply') + '" aria-hidden="true"></i>' + escapeHtml(text) + '</div>';
+                html = '<div class="pg-wa-msg-button"><i class="bi ' + escapeHtml((data.icons || {})[kind] || 'bi-reply') + '" aria-hidden="true"></i>' + escapeHtml(text) + '</div>';
+            }
+
+            if (kind === 'QUICK_REPLY') {
+                replies += html;
+            } else {
+                others += html;
             }
         });
 
-        previewButtons.innerHTML = html;
+        previewButtons.innerHTML = others + replies;
 
         if (buttonAdd) {
             buttonAdd.disabled = buttonRows.querySelectorAll('[data-pg-wa-button]').length >= (data.buttons || 3);

@@ -308,7 +308,7 @@ $output_header =
 $output_buttons_preview = '';
 $button_icons = array('URL' => 'bi-box-arrow-up-right', 'PHONE_NUMBER' => 'bi-telephone', 'COPY_CODE' => 'bi-copy', 'QUICK_REPLY' => 'bi-reply', 'OTP' => 'bi-copy');
 
-foreach ($design['buttons'] as $button) {
+foreach (pg_whatsapp_design_button_order($design['buttons']) as $button) {
     $type = isset($button['type']) ? strtoupper((string) $button['type']) : '';
     $text = ($type === 'COPY_CODE') ? lang('Copy offer code') : (isset($button['text']) ? (string) $button['text'] : '');
     $output_buttons_preview .= '<div class="pg-wa-msg-button"><i class="bi ' . (isset($button_icons[$type]) ? $button_icons[$type] : 'bi-reply') . '" aria-hidden="true"></i>' . h($text) . '</div>';
