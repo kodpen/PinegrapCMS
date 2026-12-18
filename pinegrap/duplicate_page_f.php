@@ -70,6 +70,36 @@ function pg_duplicate_page_replaced_name($name, $page_type) {
     return ($name === '') ? 'no-name' : $name;
 }
 
+/**
+ * Whether a page in this folder sits in the Recycle Bin (the bin or a folder
+ * below it); $bin_ids is pg_recycle_bin_folder_ids(). A copy of a binned page
+ * lands in the bin's folder with no bin record of its own, so it is refused,
+ * as the File Manager's paste refuses it. Pure.
+ */
+function pg_duplicate_page_binned($folder_id, $bin_ids) {
+
+    return in_array((int) $folder_id, array_map('intval', (array) $bin_ids), true);
+}
+
+/**
+ * The form records the copied comments are about (item_type submitted_form),
+ * each once: their comment count and newest comment on the copy are rebuilt
+ * after the copy (pg_comment_refresh_record_info()), or a form list view
+ * linked to the copy showed them with no comments. Pure.
+ */
+function pg_duplicate_page_comment_records($comments) {
+
+    $records = array();
+
+    foreach ((array) $comments as $comment) {
+        if (is_array($comment) && (($comment['item_type'] ?? '') === 'submitted_form') && ((int) ($comment['item_id'] ?? 0) > 0)) {
+            $records[(int) $comment['item_id']] = true;
+        }
+    }
+
+    return array_keys($records);
+}
+
 function duplicate_page($request) {
 
     $user = validate_user();
@@ -86,6 +116,12 @@ function duplicate_page($request) {
 
     if (!$row) {
         return error_response(lang('Sorry, the page could not be found.'));
+    }
+
+    if (pg_duplicate_page_binned($row['page_folder'], pg_recycle_bin_folder_ids())) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_names.php');
+
+        return error_response(pg_recycle_binned_message($row['page_name'], $row['page_id']));
     }
 
     $page_id = $row['page_id'];
@@ -788,6 +824,18 @@ function duplicate_page($request) {
 
         $comment_copies[(int) $comment['id']] = (int) mysqli_insert_id(db::$con);
     }
+
+    // The counters a form list view shows for each record, on the copy.
+    foreach (pg_duplicate_page_comment_records($comments) as $record_id) {
+        pg_comment_refresh_record_info($new_page['id'], 'submitted_form', $record_id);
+    }
+
+    // An item whose new comments were closed (or opened) on its own stays so
+    // on the copy; without these rows it followed the page's switch again.
+    db_q("INSERT INTO allow_new_comments_for_items (page_id, item_id, item_type, allow_new_comments)
+        SELECT ?, item_id, item_type, allow_new_comments
+        FROM allow_new_comments_for_items
+        WHERE page_id = ?", array((string) $new_page['id'], (string) $page_id)) or output_error('Query failed.');
 
     // Duplicate preview style records.
 
