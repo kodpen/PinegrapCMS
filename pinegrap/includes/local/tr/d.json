@@ -980,6 +980,8 @@
     "Development keys reach only sandbox companies: choose Sandbox as the environment to try them.": "Geliştirme anahtarları yalnızca sandbox şirketlerine ulaşır: denemek için ortam olarak Sandbox'ı seçin.",
     "Development mode": "Geliştirme modu",
     "Development mode is on: no alert is sent for these findings.": "Geliştirme modu açık: bu bulgular için uyarı gönderilmez.",
+    "Development mode was switched off.": "Geliştirme modu kapatıldı.",
+    "Development mode was switched on.": "Geliştirme modu açıldı.",
     "Develops new plays with writers and directs in the Studio.": "Yazarlarla yeni oyunlar geliştirir ve Stüdyo'da yönetir.",
     "Deviation": "Sapma",
     "Device": "Cihaz",

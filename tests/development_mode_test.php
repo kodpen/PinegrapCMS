@@ -177,3 +177,17 @@ function test_development_mode_scan_quiet_line()
 	pg_assert_contains("'quiet'   => (!empty(\$pills) && pg_development_mode()) ? pg_security_development_line() : '',", $card, 'the dashboard card carries the line');
 	pg_assert_contains('data.quiet', development_mode_test_source('assets/js/pg_dash_cards_security.js'), 'and draws it');
 }
+
+// A change of the switch has its own Site Log line, as Maintenance mode has:
+// the line the screen writes names only the category, so turning off the
+// integrity check and the security alerts was not told apart from any save.
+function test_development_mode_change_has_its_site_log_line()
+{
+	pg_assert_same('Development mode was switched on.', pg_development_mode_log_line(true), 'on');
+	pg_assert_same('Development mode was switched off.', pg_development_mode_log_line(false), 'off');
+
+	$save = development_mode_test_source('includes/settings/maintenance.save.php');
+	$start = strpos($save, "if (post_value('development_mode_card')");
+	$block = substr($save, $start, strpos($save, "\n    }\n", $start) - $start);
+	pg_assert_contains('log_activity(pg_development_mode_log_line(', $block, 'the save writes the line on a change');
+}
