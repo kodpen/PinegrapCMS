@@ -1615,6 +1615,13 @@ if ($if_modified_since == $last_modified) {
         header('Content-type: ' . $mimetype[$extension]);
         header('Content-Disposition: ' . pg_http_content_disposition($file['download_name'], true));
 
+        // A compressed .svgz is drawn only when the browser knows it is gzip.
+        $content_encoding = pg_http_content_encoding($extension, (string) @file_get_contents($file['path'], false, null, 0, 2));
+
+        if ($content_encoding !== '') {
+            header('Content-Encoding: ' . $content_encoding);
+        }
+
         // HTML, XHTML, SVG and XML are documents the browser will execute
         // when they are opened by their own address: an inline <script> in
         // an uploaded .svg or .html would then run on this site's origin with
