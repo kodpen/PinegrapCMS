@@ -8,7 +8,7 @@ module: bookings
 - Step `upgrade_2026_11_0_bookings()` (11.0.157), shape decided in #5032: `booking_services` (length, `buffer_before`/`buffer_after` minutes, `price` minor units, `capacity` 1), `booking_staff` (one row per panel user, `service_ids`/`hours`/`exceptions` JSON text), `bookings` (times unix UTC, `status` ENUM held/requested/confirmed/cancelled/no_show/done, `hold_until`, `manage_token` = sha256 of the link token).
 - `slot_at` = copy of `start_at`, NULL on a cancelled row; UNIQUE `idx_staff_slot (staff_id, slot_at)` (NULLs never collide: a cancelled booking frees its slot, keeps its real time; #6135).
 - A cancel writes `status = 'cancelled', slot_at = NULL`, a reschedule moves `start_at`, `end_at`, `slot_at`, each in one UPDATE (1062 there is "just taken"). `idx_start (start_at)` serves the agenda.
-- Readers call `pg_booking_ready()` first (files land before the upgrade).
+- Readers call `pg_booking_ready()` first.
 - Retention, export and erasure: [[booking-retention]].
 - Deposits (11.0.169): `booking_services.deposit`/`deposit_product_id`, `bookings.order_id`/`paid_at`; a paid deposit confirms the booking ([[booking-deposits]]).
 
@@ -18,9 +18,9 @@ module: bookings
 ## How does `pg_booking_slots()` pick slots?
 - Pure; all input comes in (`$busy`, `$now`, `$policy`: zone, lead_minutes, horizon_days, step_minutes, holidays). Returns unix starts.
 - The day's exception wins over the weekly hours; a holiday closes the day unless an exception sets hours for it.
-- Ranges are walked in real time: a DST spring day offers an hour less, an autumn day an hour more (two 02:00 slots).
+- Ranges are walked in real time: a DST spring day offers an hour less, an autumn day an hour more; its repeated hour's times carry the zone's name (`pg_booking_time_labels()`: 1:00 AM EDT, 1:00 AM EST).
 - The service length must fit in the hours; buffers only keep the slot apart from busy ranges (half-open), never shortening the hours.
-- Busy from bookings: `pg_booking_busy_from_rows()` skips cancelled rows and holds past `hold_until`. The caller adds Workspace calendar busy times. A Workspace event marked yearly counts in every later year too (`pg_booking_ws_yearly()`, `widgets_booking.php`) in both readers: the widget's `pg_booking_busy_between()` (#10799) and Bookings › New booking's `pg_booking_agenda_ws_busy()` (#10804).
+- Busy from bookings: `pg_booking_busy_from_rows()` skips cancelled rows and holds past `hold_until`; the caller adds Workspace busy times. A yearly event counts in every later year (`pg_booking_ws_yearly()`) in the widget's `pg_booking_busy_between()` (#10799) and New booking's `pg_booking_agenda_ws_busy()` (#10804).
 - `"24:00"` is the next date's midnight, read from that date: where spring skips midnight (Chile, Egypt) the day starts at 01:00; adding a day ran an hour late and offered a slot past the hours (#10799).
 
 ## How do the buffers of two bookings meet?

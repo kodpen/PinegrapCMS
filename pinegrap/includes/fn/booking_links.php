@@ -530,6 +530,23 @@ function pg_booking_link_held($hold_id, $hold_slot, $member, $services)
 }
 
 /**
+ * Whether the form sent is the one drawn for the time this session holds.
+ * The hold is the session's, not the window's: a time picked in a second
+ * window replaces it, and the first window's form would otherwise book
+ * that time with a time on it the visitor never saw. Pure.
+ *
+ * @param array|null $hold pg_booking_link_held()
+ * @param array      $post the form, with start (the held time it showed)
+ * @return bool
+ */
+function pg_booking_link_form_matches($hold, $post)
+{
+    $start = (is_array($post) && isset($post['start']) && is_string($post['start']) && preg_match('/^\d{1,10}$/D', $post['start'])) ? (int) $post['start'] : 0;
+
+    return is_array($hold) && ($start > 0) && ($start === (int) $hold['start']);
+}
+
+/**
  * Whether a Confirm that finds no hold is the form sent again for the
  * booking this session just made with the member (a second click, or the
  * form sent again from the browser's history): the page then shows that

@@ -195,9 +195,9 @@ if ($bm_engine !== null) {
             . '<input type="hidden" name="action" value="move">'
             . '<p class="mb-5">' . h(lang('Choose the new time:')) . ' ' . h(str_replace('{zone}', $bm_times['zone'], lang('Times are in {zone}.'))) . '</p><div class="d-flex flex-wrap gap-3">';
 
-        foreach ($bm_starts as $bm_start) {
+        foreach (pg_booking_time_labels($bm_starts, $bm_policy['zone']) as $bm_start => $bm_start_label) {
             $bm_content .= '<button type="submit" name="start" value="' . (int) $bm_start . '" class="btn btn-sm btn-outline theme-primary">'
-                . h(pg_booking_time_label($bm_start, $bm_policy['zone'])) . '</button>';
+                . h($bm_start_label) . '</button>';
         }
 
         $bm_content .= '</div></form>';

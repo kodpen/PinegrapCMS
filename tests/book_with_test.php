@@ -240,3 +240,43 @@ function test_book_with_times_name_the_zone()
 	$source = _book_with_test_source();
 	pg_assert_same(3, substr_count($source, 'pg_booking_link_zone_note('), 'under the times, with the held time and on the done card');
 }
+
+// A form sent from a window whose time was replaced by a time held in
+// another window books nothing: the page shows the form of the time the
+// session holds now, so the visitor never books a time they did not see.
+function test_book_with_form_names_its_time()
+{
+	$hold = array('id' => 55, 'service' => array('id' => 2), 'start' => 1800000000);
+
+	pg_assert_true(pg_booking_link_form_matches($hold, array('start' => '1800000000')), 'the time the form showed');
+	pg_assert_same(false, pg_booking_link_form_matches($hold, array('start' => '1800003600')), 'a time held in another window since');
+	pg_assert_same(false, pg_booking_link_form_matches($hold, array()), 'a form without its time');
+	pg_assert_same(false, pg_booking_link_form_matches($hold, array('start' => array('1800000000'))));
+	pg_assert_same(false, pg_booking_link_form_matches(null, array('start' => '1800000000')), 'no hold');
+
+	$source = _book_with_test_source();
+	pg_assert_contains('<input type="hidden" name="start" value="\' . (int) $bw_hold[\'start\'] . \'">', $source, 'the form carries its time');
+	pg_assert_contains('pg_booking_link_form_matches($bw_hold, $_POST)', $source, 'checked before the confirmation');
+}
+
+// On the night the clock goes back an hour comes twice: its two times
+// carry the zone's name for the hour, so two buttons never read the same.
+function test_book_with_repeated_hour_is_told_apart()
+{
+	$zone = 'America/New_York';
+	$at = function ($utc) {
+		return (new DateTime($utc, new DateTimeZone('UTC')))->getTimestamp();
+	};
+	// 00:30 EDT, 01:30 EDT, 01:30 EST, 02:30 EST on 2027-11-07.
+	$starts = array($at('2027-11-07 04:30:00'), $at('2027-11-07 05:30:00'), $at('2027-11-07 06:30:00'), $at('2027-11-07 07:30:00'));
+	$labels = pg_booking_time_labels($starts, $zone);
+
+	pg_assert_same(4, count(array_unique($labels)), 'four different labels');
+	pg_assert_same(pg_booking_time_label($starts[0], $zone), $labels[$starts[0]], 'an hour that comes once keeps its label');
+	pg_assert_contains('EDT', $labels[$starts[1]]);
+	pg_assert_contains('EST', $labels[$starts[2]]);
+	pg_assert_same(array(), pg_booking_time_labels(array(), $zone));
+
+	pg_assert_contains('pg_booking_time_labels(', _book_with_test_source(), 'the link\'s times');
+	pg_assert_contains('pg_booking_time_labels(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php'), 'the manage page\'s times');
+}
