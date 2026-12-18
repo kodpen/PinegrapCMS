@@ -288,7 +288,7 @@ function pg_xero_page_tax_rates($state, $connection)
     $offered = xero_tax_rates_for_sales($read['rates']);
     $fields = '';
 
-    foreach (pg_accounting_sync_site_tax_rates() as $local_id) {
+    foreach (pg_accounting_sync_site_tax_rates($target) as $local_id) {
 
         $pair = pg_accounting_sync_pair($target, 'tax', 'tax_rate', $local_id);
         $kept = is_array($pair) ? (string) $pair['remote_id'] : '';
@@ -320,7 +320,7 @@ function pg_xero_page_tax_rates($state, $connection)
 				<input type="hidden" name="connections_return" value="xero">
 				<input type="hidden" name="xero_tenant_form" value="' . h($state['tenant_id']) . '">
 				' . $fields . '
-				<div class="pg-field-help">' . h(lang('The rates of the tax zones, the products\' own rates, 0% for an untaxed sale and, with Rates by the buyer\'s country on, each EU state\'s standard and reduced rates.')) . '</div>
+				<div class="pg-field-help">' . h(lang('The rates of the tax zones, the products\' own rates, 0% for an untaxed sale, the rates of the sales and refunds waiting to be sent and, with Rates by the buyer\'s country on, each EU state\'s standard and reduced rates.')) . '</div>
 				<div class="d-flex flex-wrap align-items-center gap-3">
 					<button type="submit" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>
 				</div>
@@ -361,7 +361,7 @@ function pg_xero_page_save_tax_rates($state, $input)
     $offered = xero_tax_rates_for_sales($read['rates']);
     $chosen = array();
 
-    foreach (pg_accounting_sync_site_tax_rates() as $local_id) {
+    foreach (pg_accounting_sync_site_tax_rates($target) as $local_id) {
 
         $type = (isset($input['xero_tax_rate_' . $local_id]) && is_string($input['xero_tax_rate_' . $local_id])) ? trim($input['xero_tax_rate_' . $local_id]) : '';
 

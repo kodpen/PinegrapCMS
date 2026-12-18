@@ -684,11 +684,16 @@ function pg_accounting_sync_pair_drop(array $target, $kind, $local_table, $local
  * The tax rates the site charges, as pairing ids
  * (pg_accounting_sync_tax_local_ids()): every tax zone's rate, every
  * product's own rate and, with "Rates by the buyer's country" on, each EU
- * member state's standard and reduced rate today.
+ * member state's standard and reduced rate today. Given the company the
+ * site books into, the rates of the sales and refunds waiting there are
+ * added (pg_accounting_sync_waiting_tax_rates()): an ERP invoice typed at a
+ * rate no zone or product has, or an old order line, waits for its rate to
+ * be matched and must be listed to be matched.
  *
+ * @param array|null $target service, company (pg_accounting_sync_target())
  * @return int[]
  */
-function pg_accounting_sync_site_tax_rates()
+function pg_accounting_sync_site_tax_rates($target = null)
 {
     $rates = array();
 
@@ -707,7 +712,110 @@ function pg_accounting_sync_site_tax_rates()
         $rates = array_merge($rates, pg_accounting_sync_eu_tax_rates(pg_eu_vat_rates(), $today));
     }
 
+    $ids = pg_accounting_sync_tax_local_ids($rates);
+
+    return is_array($target) ? pg_accounting_sync_tax_rates_merge($ids, pg_accounting_sync_waiting_tax_rates($target)) : $ids;
+}
+
+/**
+ * The site's rate ids with the rates of waiting lines added, each once:
+ * 10, 10.00 and 10.000 are one id. Smallest first, 0 always; empty values,
+ * non-numbers and rates outside 0..100 are left out. Pure.
+ *
+ * @param int[] $ids   pairing ids (pg_accounting_sync_tax_local_ids())
+ * @param array $rates percents as stored on the lines
+ * @return int[]
+ */
+function pg_accounting_sync_tax_rates_merge(array $ids, array $rates)
+{
+    foreach ($ids as $id) {
+        $rates[] = ((int) $id) / 1000;
+    }
+
     return pg_accounting_sync_tax_local_ids($rates);
+}
+
+/**
+ * The rates order lines are sent at, as erp_order_lines() takes them: the
+ * stored order_items.tax_rate, else the rate worked back from the line's
+ * amounts (erp_line_tax_rate()) for a line written before it was kept.
+ * Needs includes/erp/bootstrap.php. Pure.
+ *
+ * @param array[] $items tax_rate, price, quantity, tax_total, product_tax_rate
+ * @return array percents, one per line
+ */
+function pg_accounting_sync_order_line_rates(array $items)
+{
+    $rates = array();
+
+    foreach ($items as $item) {
+        $stored = $item['tax_rate'] ?? null;
+
+        $rates[] = (($stored !== null) && ($stored !== ''))
+            ? (float) $stored
+            : erp_line_tax_rate(((int) ($item['price'] ?? 0)) * max(1, (int) ($item['quantity'] ?? 1)),
+                (int) ($item['tax_total'] ?? 0), $item['product_tax_rate'] ?? null);
+    }
+
+    return $rates;
+}
+
+/**
+ * The rates of the lines the company's waiting sales and refunds carry:
+ * an ERP invoice's or return's lines (erp_invoice_items), an order's lines
+ * for its sale or its order_refunds row. Read for the newest 500 waiting
+ * rows only, so the Connections page stays quick with a long queue.
+ *
+ * @param array $target service, company
+ * @return array percents, unordered, with repeats
+ */
+function pg_accounting_sync_waiting_tax_rates(array $target)
+{
+    $result = db_q("SELECT local_table, local_id FROM accounting_sync
+        WHERE service = ? AND company = ? AND status = 'waiting' AND kind IN ('sale', 'refund')
+        ORDER BY id DESC LIMIT 500", array((string) $target['service'], (string) $target['company']));
+
+    $ids = array('erp_invoices' => array(), 'orders' => array(), 'order_refunds' => array());
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        if (isset($ids[$row['local_table']])) {
+            $ids[$row['local_table']][(int) $row['local_id']] = (int) $row['local_id'];
+        }
+    }
+
+    $rates = array();
+
+    if ($ids['erp_invoices']) {
+        $lines = db_q("SELECT DISTINCT tax_rate FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $ids['erp_invoices']) . ")");
+
+        while ($lines && ($line = mysqli_fetch_row($lines))) {
+            $rates[] = $line[0];
+        }
+    }
+
+    $orders = $ids['orders'];
+
+    if ($ids['order_refunds']) {
+        $refunds = db_q("SELECT DISTINCT order_id FROM order_refunds WHERE id IN (" . implode(',', $ids['order_refunds']) . ")");
+
+        while ($refunds && ($refund = mysqli_fetch_row($refunds))) {
+            $orders[(int) $refund[0]] = (int) $refund[0];
+        }
+    }
+
+    if ($orders) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+        $items = db_items("SELECT order_items.tax_rate, order_items.price, order_items.quantity, order_items.tax_total,
+                products.tax_rate AS product_tax_rate
+            FROM order_items
+            LEFT JOIN products ON order_items.product_id = products.id
+            WHERE order_items.order_id IN (" . implode(',', $orders) . ") AND order_items.saved_for_later = 0");
+
+        $rates = array_merge($rates, pg_accounting_sync_order_line_rates(is_array($items) ? $items : array()));
+    }
+
+    return $rates;
 }
 
 /**
