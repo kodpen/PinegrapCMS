@@ -1409,7 +1409,8 @@ function pg_price_history_minor_units($value)
  *
  * Several rows stamped in that same second all come back;
  * pg_price_history_reference() takes the highest id of them. Rows come in
- * product order, oldest first.
+ * product order, oldest first, each with its currency: the rows written
+ * before a change of the base currency hold numbers of the old one.
  *
  * @param int[]  $ids        the products of the page
  * @param string $channel
@@ -1430,7 +1431,7 @@ function pg_price_history_window_sql($ids, $channel, $start, $end)
 
     $in = implode(',', $ids);
 
-    return "SELECT product_id, id, price, changed_at, source
+    return "SELECT product_id, id, price, currency, changed_at, source
         FROM product_price_history
         WHERE
             (product_id IN (" . $in . "))
@@ -1438,7 +1439,7 @@ function pg_price_history_window_sql($ids, $channel, $start, $end)
             AND (changed_at > '" . $start . "')
             AND (changed_at < '" . $end . "')
         UNION ALL
-        SELECT history.product_id, history.id, history.price, history.changed_at, history.source
+        SELECT history.product_id, history.id, history.price, history.currency, history.changed_at, history.source
         FROM product_price_history AS history
         INNER JOIN (
             SELECT product_id, MAX(changed_at) AS changed_at
@@ -1473,16 +1474,25 @@ function pg_price_history_window_sql($ids, $channel, $start, $end)
  * the price before it is unknown, and the current price comes back with the
  * kind 'current' rather than a lowest read from part of the window.
  *
+ * With $currency given, a row in another currency (written before the base
+ * currency was changed; products.price keeps its numbers) is no price of the
+ * window. When the price at the window's start is such a row, or the oldest
+ * row left is younger than the window while older rows are in another
+ * currency, the price before the change is unknown as before an 'initial'
+ * row, and the current price comes back with the kind 'current'. A row
+ * without a currency counts as the base currency's.
+ *
  * For manual it is the compare-at price, only when above the current price.
  *
- * @param array      $rows       the product's rows from pg_price_history_window_sql() (id, changed_at, price, source), any order
+ * @param array      $rows       the product's rows from pg_price_history_window_sql() (id, changed_at, price, currency, source), any order
  * @param int|string $current    the price the product sells at now, minor units
  * @param string     $rule       a key of pg_price_history_reference_rules()
  * @param int        $window_end unix time, not included
  * @param mixed      $compare_at products.compare_at_price, for the manual rule
+ * @param string     $currency   the base currency code now; '' reads the rows of every currency
  * @return array array('price' => int|null, 'kind' => 'lowest'|'current'|'manual'|'none', 'days' => int)
  */
-function pg_price_history_reference($rows, $current, $rule, $window_end, $compare_at = null)
+function pg_price_history_reference($rows, $current, $rule, $window_end, $compare_at = null, $currency = '')
 {
     $none = array('price' => null, 'kind' => 'none', 'days' => 0);
     $rules = pg_price_history_reference_rules();
@@ -1508,6 +1518,7 @@ function pg_price_history_reference($rows, $current, $rule, $window_end, $compar
     $at_start = null;
     $oldest = null;
     $lowest = null;
+    $other_currency = false;
 
     foreach ((array) $rows as $row) {
         if (!is_array($row) || !isset($row['price'], $row['changed_at']) || !is_numeric($row['changed_at'])) {
@@ -1525,26 +1536,35 @@ function pg_price_history_reference($rows, $current, $rule, $window_end, $compar
             'id' => isset($row['id']) ? (int) $row['id'] : 0,
             'price' => $price,
             'source' => isset($row['source']) ? (string) $row['source'] : '',
+            'foreign' => pg_price_history_row_other_currency($row, $currency),
         );
 
         if ($row['time'] >= $end) {
             continue;
         }
 
-        if (($oldest === null) || pg_price_history_row_before($row, $oldest)) {
+        if ($row['foreign']) {
+            $other_currency = true;
+        } elseif (($oldest === null) || pg_price_history_row_before($row, $oldest)) {
             $oldest = $row;
         }
 
+        // The price at the start is the newest row before it, whatever its
+        // currency: one in another currency says the price then is unknown.
         if ($row['time'] <= $start) {
             if (($at_start === null) || pg_price_history_row_before($at_start, $row)) {
                 $at_start = $row;
             }
-        } elseif (($lowest === null) || ($price < $lowest)) {
+        } elseif (!$row['foreign'] && (($lowest === null) || ($price < $lowest))) {
             $lowest = $price;
         }
     }
 
-    if (($at_start === null) && (($oldest === null) || ($oldest['source'] === 'initial'))) {
+    if (($at_start !== null) && $at_start['foreign']) {
+        $at_start = null;
+    }
+
+    if (($at_start === null) && (($oldest === null) || ($oldest['source'] === 'initial') || $other_currency)) {
         return array('price' => $current, 'kind' => 'current', 'days' => $days);
     }
 
@@ -1553,6 +1573,28 @@ function pg_price_history_reference($rows, $current, $rule, $window_end, $compar
     }
 
     return array('price' => $lowest, 'kind' => 'lowest', 'days' => $days);
+}
+
+/**
+ * True when a history row is in another currency than $currency: the base
+ * currency was changed after it was written. A row without a currency, or no
+ * currency to compare with, is not.
+ *
+ * @param array  $row      a history row with an optional 'currency'
+ * @param string $currency the base currency code now, '' for none
+ * @return bool
+ */
+function pg_price_history_row_other_currency($row, $currency)
+{
+    $currency = pg_price_history_currency_code($currency);
+
+    if (($currency === '') || !is_array($row) || !isset($row['currency'])) {
+        return false;
+    }
+
+    $code = pg_price_history_currency_code($row['currency']);
+
+    return ($code !== '') && ($code !== $currency);
 }
 
 /**
@@ -1586,12 +1628,16 @@ function pg_price_history_row_before($a, $b)
  * the earlier reduction's start would leave that reduction's price out and
  * show a reference above what visitors paid in the period.
  *
- * @param array    $rows    the product's history rows (id, changed_at, price), any order
- * @param int      $now     unix time
- * @param int|null $current the price shown now (minor units); null to read the rows alone
+ * A row in another currency than $currency (pg_price_history_row_other_currency())
+ * is left out: its number is no price to compare with.
+ *
+ * @param array    $rows     the product's history rows (id, changed_at, price, currency), any order
+ * @param int      $now      unix time
+ * @param int|null $current  the price shown now (minor units); null to read the rows alone
+ * @param string   $currency the base currency code now; '' reads the rows of every currency
  * @return int unix time
  */
-function pg_price_history_reference_window_end($rows, $now, $current = null)
+function pg_price_history_reference_window_end($rows, $now, $current = null, $currency = '')
 {
     $now = (int) $now;
     $newest = null;
@@ -1604,7 +1650,7 @@ function pg_price_history_reference_window_end($rows, $now, $current = null)
 
         $price = pg_price_history_minor_units($row['price']);
 
-        if (($price === null) || ((int) $row['changed_at'] > $now)) {
+        if (($price === null) || ((int) $row['changed_at'] > $now) || pg_price_history_row_other_currency($row, $currency)) {
             continue;
         }
 
@@ -1735,6 +1781,7 @@ function pg_price_reference_page($items, $now = null)
     }
 
     $days = pg_price_history_reference_rules();
+    $currency = pg_price_history_currency();
     $since = db_value(pg_price_history_page_since_sql($reduced, 'web', $now));
     $start = min(is_numeric($since) ? (int) $since : $now, $now) - $days[$rule] * 86400;
     $by_product = array();
@@ -1745,8 +1792,8 @@ function pg_price_reference_page($items, $now = null)
 
     foreach ($reduced as $id) {
         $rows = isset($by_product[$id]) ? $by_product[$id] : array();
-        $end = pg_price_history_reference_window_end($rows, $now, $items[$id]['price']);
-        $reference = pg_price_history_reference($rows, $items[$id]['price'], $rule, $end);
+        $end = pg_price_history_reference_window_end($rows, $now, $items[$id]['price'], $currency);
+        $reference = pg_price_history_reference($rows, $items[$id]['price'], $rule, $end, null, $currency);
 
         if ($reference['kind'] !== 'none') {
             $out[$id] = $reference;
