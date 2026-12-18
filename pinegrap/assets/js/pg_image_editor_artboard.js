@@ -495,9 +495,13 @@
     Editor.panels.image = function (body) {
         var self = this;
 
-        body.appendChild(el('div', { class: 'pgie-sec' }, [
-            button('pgie-btn pgie-primary', t('imagePick'), 'image', function () { self.pickPictures(); }, true),
-            el('p', { class: 'pgie-note', text: t('imageNote') })
+        // One row button: the choice as its title, the other ways in (a
+        // drop, a paste) as its note.
+        body.classList.add('pgie-parts');
+        body.appendChild(X.part(null, [
+            el('button', { type: 'button', class: 'pgie-rowbtn', onclick: function () { self.pickPictures(); } }, [
+                el('span', {}, [el('b', { text: t('imagePick') }), el('small', { text: t('imageNote') })]), icon('image')
+            ])
         ]));
 
         if (X.config().api && (this.saveMode !== 'callback') && this.stickerFilesSection) {
