@@ -16015,9 +16015,63 @@
         };
     }
 
+    // The Photos mode's states of a refused answer.
+    var OPENVERSE_FAILED = ['openverseBusy', 'openverseError'];
+
+    // The Photos mode's next state after a change, as the fields to set on
+    // its state plus `load`, the page to load (0: draw what is there).
+    // change.kind is 'open' (the mode shown), 'topic' (change.word pressed),
+    // 'search' (change.text typed) or 'more' (More photos pressed).
+    // - 'open': the first opening with an empty field presses the first
+    //   topic; a later one asks a refused page again (a kept answer is read
+    //   back, else one call), so a stale refusal is never shown again.
+    // - 'search': a typed word lifts the pressed topic and remembers it in
+    //   `before`; an emptied field (spaces alone are empty) presses that
+    //   topic again, else the first, so the tiles' place is never empty.
+    // - 'more': the rest of the shown answer, else its next page; after a
+    //   refused next page the same page is asked again.
+    function openverseStep(st, change) {
+        var failed = OPENVERSE_FAILED.indexOf(st.status) >= 0, shown = (st.photos || []).length, text;
+
+        switch (change && change.kind) {
+        case 'open':
+            if (!st.started) {
+                return String(st.search || '').trim() ? { started: true, load: 0 } : { started: true, topic: OPENVERSE_TOPICS[0], before: '', load: 1 };
+            }
+
+            return { load: failed ? (shown ? st.page + 1 : 1) : 0 };
+        case 'topic':
+            return { topic: change.word, before: '', search: '', load: 1 };
+        case 'search':
+            text = String(change.text || '');
+
+            if (text.trim()) {
+                return { search: text, topic: '', before: st.topic || st.before || '', load: 1 };
+            }
+
+            return { search: '', topic: st.topic || st.before || OPENVERSE_TOPICS[0], before: '', load: 1 };
+        case 'more':
+            if (st.limit < shown) {
+                return { limit: shown, load: 0 };
+            }
+
+            return { load: openverseMoreOffered(st) ? st.page + 1 : 0 };
+        }
+
+        return { load: 0 };
+    }
+
+    // Whether More photos is offered: the rest of the shown answer, or a
+    // next page while nothing is asked, again after a refused one.
+    function openverseMoreOffered(st) {
+        var shown = (st.photos || []).length;
+
+        return (st.limit < shown) || (!!st.more && (!st.status || ((OPENVERSE_FAILED.indexOf(st.status) >= 0) && (shown > 0))));
+    }
+
     var OPENVERSE = { openverseListUrl: openverseListUrl, openverseRecord: openverseRecord, openverseList: openverseList, openverseLayer: openverseLayer, openverseCredit: openverseCredit,
         OPENVERSE_TOPICS: OPENVERSE_TOPICS, OPENVERSE_EXAMPLES: OPENVERSE_EXAMPLES, openverseExamplesUrl: openverseExamplesUrl, openverseKeepKey: openverseKeepKey,
-        openverseKeep: openverseKeep, openverseKept: openverseKept };
+        openverseKeep: openverseKeep, openverseKept: openverseKept, openverseStep: openverseStep, openverseMoreOffered: openverseMoreOffered };
 
     // ---- the Assistant tab (pg_image_editor_assistant.js) ----
 

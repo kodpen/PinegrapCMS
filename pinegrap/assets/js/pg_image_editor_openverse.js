@@ -150,16 +150,29 @@
         this.drawOpenverse();
     };
 
-    // More photos: the rest of the answer shown, else its next page.
-    Editor.prototype.moreOpenverse = function () {
-        var st = this.openverse;
+    // A change of the mode (M.openverseStep()): its fields set, the topics
+    // marked, then the page it asks loaded or the state drawn.
+    Editor.prototype.stepOpenverse = function (change) {
+        var st = this.openverse, next = M.openverseStep(st, change), load = next.load;
 
-        if (st.limit < st.photos.length) {
-            st.limit = st.photos.length;
-            this.drawOpenverse();
-        } else if (st.more && !st.status) {
-            this.loadOpenverse(st.page + 1);
+        delete next.load;
+        Object.keys(next).forEach(function (k) { st[k] = next[k]; });
+
+        if (st.mark) {
+            st.mark();
         }
+
+        if (load) {
+            this.loadOpenverse(load);
+        } else {
+            this.drawOpenverse();
+        }
+    };
+
+    // More photos: the rest of the answer shown, else its next page, asked
+    // again after a refusal.
+    Editor.prototype.moreOpenverse = function () {
+        this.stepOpenverse({ kind: 'more' });
     };
 
     // The tiles and More photos from the state, wherever the panel shows
@@ -191,7 +204,7 @@
             grid.appendChild(el('p', { class: 'pgie-note', text: t((st.status === 'searching') ? 'openverseSearching' : st.status) }));
         }
 
-        st.moreBtn.hidden = !((st.limit < st.photos.length) || (st.more && !st.status));
+        st.moreBtn.hidden = !M.openverseMoreOffered(st);
     };
 
     // A tile pressed: the photo placed and selected, the mode kept; the
@@ -217,7 +230,8 @@
         var find = el('input', { type: 'search', class: 'pgie-input pgie-stkfind pgie-ovfind', value: st.search, placeholder: t('openverseFind'), 'aria-label': t('openverseFind') });
         var rows = [];
 
-        // Pressing a topic again keeps it; a typed search lifts it.
+        // Pressing a topic again keeps it; a typed search lifts it, an
+        // emptied field presses it again.
         var mark = function () {
             Array.prototype.forEach.call(topics.children, function (b, i) {
                 var on = (M.OPENVERSE_TOPICS[i] === st.topic);
@@ -229,19 +243,13 @@
 
         topics = this.wordRow(t('openverseTopics'), M.OPENVERSE_TOPICS.map(function (w) { return [w, t('openverseTopic' + w)]; }), st.topic, function (w) {
             clearTimeout(timer);
-            st.topic = w;
-            st.search = '';
             find.value = '';
-            mark();
-            self.loadOpenverse(1);
+            self.stepOpenverse({ kind: 'topic', word: w });
         });
         find.addEventListener('input', function () {
             clearTimeout(timer);
             timer = setTimeout(function () {
-                st.search = find.value;
-                st.topic = '';
-                mark();
-                self.loadOpenverse(1);
+                self.stepOpenverse({ kind: 'search', text: find.value });
             }, 500);
         });
         // The editor's letters stay out of the field.
@@ -252,6 +260,7 @@
             el('span', { text: t('openverseMore') }), icon('plus')
         ]);
         st.find = find;
+        st.mark = mark;
 
         body.classList.add('pgie-parts');
         body.appendChild(X.part(t('openversePart'), [find, topics, st.grid, st.moreBtn, el('p', { class: 'pgie-note', text: t('openverseNote') })]));
@@ -269,20 +278,9 @@
         body.appendChild(X.part(t('openverseYours'), rows));
 
         // The first opening with an empty field shows the first topic's
-        // examples; later ones draw what was found.
-        if (!st.started) {
-            st.started = true;
-
-            if (!st.search.trim()) {
-                st.topic = M.OPENVERSE_TOPICS[0];
-                mark();
-                this.loadOpenverse(1);
-
-                return;
-            }
-        }
-
-        this.drawOpenverse();
+        // examples; later ones draw what was found, or ask a refused page
+        // again.
+        this.stepOpenverse({ kind: 'open' });
     };
 
     // A row button of the panel: its label, an icon at its end.
@@ -344,8 +342,8 @@
     });
 
     Editor.inits.push(function () {
-        this.openverse = { search: '', topic: '', page: 1, serial: 0, photos: [], limit: 0, more: false, status: '', busy: '', started: false, memory: {},
-            grid: null, moreBtn: null, find: null };
+        this.openverse = { search: '', topic: '', page: 1, serial: 0, photos: [], limit: 0, more: false, status: '', busy: '', started: false, before: '', memory: {},
+            grid: null, moreBtn: null, find: null, mark: null };
     });
 
     // A link of the credit, opened beside the editor; plain text without
