@@ -31386,7 +31386,8 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   color: var(--pg-on-accent-fill);
 }
 /* Pointing at a row the screen can pin shows the pin and "⋯" in the place
-   of its marks; a pinned channel's pin shows only then too. */
+   of its marks; a pinned channel's pin shows only then too. Marks holding
+   Join stay, or Join would vanish as the pointer comes to click it. */
 .ws-menu-side .ws-side-row-tools {
   display: none;
   flex: none;
@@ -31397,7 +31398,7 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-menu-side .ws-channel-link.ws-side-has-tools:hover .ws-side-row-tools {
   display: inline-flex;
 }
-.ws-menu-side .ws-channel-link.ws-side-has-tools:hover .ws-side-marks {
+.ws-menu-side .ws-channel-link.ws-side-has-tools:hover .ws-side-marks:not(.ws-side-marks-join) {
   display: none;
 }
 .ws-menu-side .ws-side-row-tools > .no-popover {
@@ -31425,7 +31426,8 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     margin-left: 0;
   }
   /* A tap leaves the row in :hover; the marks stay. */
-  .ws-menu-side .ws-channel-link.ws-side-has-tools:is(*, :hover) .ws-side-marks {
+  .ws-menu-side .ws-channel-link.ws-side-has-tools:is(*, :hover) .ws-side-marks,
+  .ws-menu-side .ws-channel-link.ws-side-has-tools:is(*, :hover) .ws-side-marks:not(.ws-side-marks-join) {
     display: inline-flex;
   }
   .ws-menu-side .ws-side-row-tools > .ws-pin {

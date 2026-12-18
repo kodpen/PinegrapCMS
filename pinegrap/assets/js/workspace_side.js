@@ -1476,6 +1476,8 @@
                 marks.appendChild(rowShortcut('ws-side-join-now', '', t('join'), function () {
                     hooks.joinChannel(channel);
                 }));
+                // Kept while the row is pointed at, beside "⋯" (backend.src.css).
+                marks.classList.add('ws-side-marks-join');
             }
 
             if (marks.firstChild) {

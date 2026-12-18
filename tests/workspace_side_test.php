@@ -334,7 +334,7 @@ function test_workspace_side_rows_carry_their_marks()
 	// The pin no longer stands on a pinned row: it shows with "⋯" on pointing.
 	pg_assert_true((bool) preg_match('/\.ws-menu-side \.ws-side-row-tools \{[^}]*display: none;/', $css), 'the row\'s tools hide until pointed at');
 	pg_assert_contains('.ws-menu-side .ws-channel-link.ws-side-has-tools:hover .ws-side-row-tools {', $css);
-	pg_assert_contains('.ws-menu-side .ws-channel-link.ws-side-has-tools:hover .ws-side-marks {', $css, 'and take the marks\' place');
+	pg_assert_contains('.ws-menu-side .ws-channel-link.ws-side-has-tools:hover .ws-side-marks:not(.ws-side-marks-join) {', $css, 'and take the marks\' place');
 	pg_assert_contains("hooks.channelMenu(channel, rect.left, rect.bottom)", $script, '"⋯" opens the channel\'s menu');
 	pg_assert_contains("node.setAttribute('aria-hidden', 'true');", $script, 'the shortcuts inside a link stay out of its name');
 
@@ -401,6 +401,18 @@ function test_workspace_side_join_row_is_a_fold()
 	pg_assert_contains("api('ws_channel_join', { channel_id: channel.id })", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
 	pg_assert_same(lang('Search or go to'), ws_side_js_strings()['side_find'] ?? '', 'the search field\'s words');
 	pg_assert_same(lang(array('string' => '{var:1} channels you could join', 'vars' => '{1}')), ws_side_js_strings()['side_join'] ?? '');
+}
+
+// Pointing at a row puts "⋯" in the place of its marks; Join, a mark of a
+// channel not joined, stood among them, so it vanished as the pointer came
+// to click it. Marks holding Join stay while the row is pointed at.
+function test_workspace_side_join_stays_while_pointed_at()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+
+	pg_assert_contains("marks.classList.add('ws-side-marks-join');", workspace_side_test_channel_link(), 'the marks say they hold Join');
+	pg_assert_contains('.ws-menu-side .ws-channel-link.ws-side-has-tools:hover .ws-side-marks:not(.ws-side-marks-join) {', $css, 'pointing hides only marks without Join');
+	pg_assert_false(strpos($css, '.ws-menu-side .ws-channel-link.ws-side-has-tools:hover .ws-side-marks {') !== false, 'no rule hides every row\'s marks');
 }
 
 // The tour is played from the channel's header and, where the header is too
