@@ -6063,12 +6063,13 @@ else {
 		// pg_config_install_content(), so a password with a quote, a backslash
 		// or a closing tag in it is written as the installer used it to connect,
 		// and the command-line installation (includes/install_cli.php) writes
-		// the same file from the same fields.
+		// the same file from the same fields. A restore keeps the site's key
+		// (pg_install_encryption_key()).
 		$config_data = pg_config_install_content(function ($field) use ($liveform) {
 
 			return $liveform->get_field_value($field);
 
-		}, generate_encryption_key());
+		}, pg_install_encryption_key($install_new_site_language, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '', generate_encryption_key()));
 
 		// A host whose own certificate store cannot verify HTTPS gets the
 		// bundled root list (data/cacert.pem) as the CURL_CA_BUNDLE override,

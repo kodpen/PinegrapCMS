@@ -59,6 +59,21 @@ function pg_install_writes_new_site_state($new_site_language)
     return is_string($new_site_language) && ($new_site_language !== '');
 }
 
+// The encryption key the installation writes into data/config.php. A
+// restored backup ($new_site_language '') holds values sealed with the key
+// of the site it was taken from (the backup destination's secrets, mail and
+// payment keys): restored over that site, the key data/config.php has
+// ($existing) is kept, as a new one would leave each of them unreadable. A
+// new site, or a server with no key yet, takes $generated. Pure.
+function pg_install_encryption_key($new_site_language, $existing, $generated)
+{
+    if (!pg_install_writes_new_site_state($new_site_language) && is_string($existing) && (trim($existing) !== '')) {
+        return $existing;
+    }
+
+    return (string) $generated;
+}
+
 // The scheme the site's addresses start with (config.url_scheme), written
 // beside the host name: what the loaded site stores when it is one of the
 // two, else "http://", as the classic sample site ships. The baseline leaves

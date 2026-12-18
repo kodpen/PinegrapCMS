@@ -70,6 +70,19 @@ function test_install_restore_keeps_row_times()
 	pg_assert_true(($guard !== false) && ($guard < $rewrite), 'a restored backup keeps when its forms were submitted and its rows made');
 }
 
+function test_install_encryption_key()
+{
+	pg_assert_same('OLDKEY0123456789', pg_install_encryption_key('', 'OLDKEY0123456789', 'NEWKEY'), 'a backup restored over its site keeps the key its sealed values need');
+	pg_assert_same('NEWKEY', pg_install_encryption_key('', '', 'NEWKEY'), 'a server with no key yet gets a new one');
+	pg_assert_same('NEWKEY', pg_install_encryption_key('', '   ', 'NEWKEY'));
+	pg_assert_same('NEWKEY', pg_install_encryption_key('', null, 'NEWKEY'));
+	pg_assert_same('NEWKEY', pg_install_encryption_key('en', 'OLDKEY0123456789', 'NEWKEY'), 'a new site starts with a new key');
+
+	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	pg_assert_contains("}, pg_install_encryption_key(\$install_new_site_language, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '', generate_encryption_key()));", $installer, 'the installer writes the key the helper chooses');
+}
+
 function test_install_fill_confirm_fields()
 {
 	pg_assert_same(array('admin_email_address' => 'a@example.test', 'admin_password' => 'secret-12', 'admin_confirm_email_address' => 'a@example.test', 'admin_confirm_password' => 'secret-12'), pg_install_fill_confirm_fields(array('admin_email_address' => 'a@example.test', 'admin_password' => 'secret-12')), 'the screen asks once: the confirm values are the asked ones');
