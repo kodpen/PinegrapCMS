@@ -258,7 +258,10 @@ function test_campaign_profile_switch_bell()
 
 	pg_assert_true(pg_notification_visible($row, array('id' => 1, 'role' => '0')), 'an administrator');
 	pg_assert_true(!pg_notification_visible($row, array('id' => 2, 'role' => 1)), 'a designer');
-	pg_assert_contains('view_email_campaign_profiles.php', pg_notification_display($row)['url']);
+	// The report is on the Automatic sends tab always; the profiles screen
+	// leaves once no profile is left, and the bell said the report was there.
+	pg_assert_contains('messages_automatic.php#profile-flows', pg_notification_display($row)['url']);
+	pg_assert_contains('Automatic sends', pg_notification_display($row)['description']);
 }
 
 // A Send an e-mail box to the record's person is checked at publish with a
@@ -468,4 +471,71 @@ function test_campaign_profile_switch_announces_nothing()
 	pg_assert_same(0, pg_announce('workspace.flow.changed', array('id' => 1, 'change' => 'made')), 'made is not queued');
 	pg_assert_same(0, pg_announce('workspace.flow.changed', array('id' => 1, 'change' => 'published')), 'published is not queued');
 	ws_events_hush(false);
+}
+
+// A tick cut between a flow's save and its publish left a draft carrying the
+// profile; it counted as switched, so the next tick turned the head off with
+// no live flow behind it and neither the profile nor a flow mailed again.
+// A never-published draft is no switch, and the tick deletes it.
+function test_campaign_profile_switch_unpublished_draft()
+{
+	$draft = function ($profile_id) {
+		return json_encode(array('v' => 1, 'nodes' => array(array('id' => 'start', 'kind' => 'event', 'config' => array('event' => 'order.shipped', 'profile_id' => $profile_id, 'switched_at' => 1234)))));
+	};
+	$rows = array(
+		array('id' => 40, 'draft' => $draft(1), 'version_id' => 0),
+		array('id' => 41, 'draft' => $draft(2), 'version_id' => 7),
+		array('id' => 42, 'draft' => $draft(2), 'version_id' => 0),
+		array('id' => 43, 'draft' => $draft(1), 'version_id' => 9),
+	);
+
+	pg_assert_same(array(2 => 41, 1 => 43), pg_profile_flow_switched_rows($rows), 'the cut draft 40 is no switch');
+	pg_assert_same(array(40), pg_profile_flow_switch_orphans($rows), 'only the draft before its profile\'s first live flow; 42 is a pasted copy');
+	pg_assert_same(array(), pg_profile_flow_switch_orphans(array_slice($rows, 1, 2)));
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
+	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
+
+	pg_assert_contains('pg_profile_flow_switch_orphans(', $tick, 'the tick deletes them');
+	pg_assert_true(strpos($tick, 'pg_profile_flow_switch_orphans(') < strpos($tick, 'pg_profile_flow_dry_run('), 'before it plans');
+}
+
+// The drain turned a follower off while its head was still on (a switch under
+// way, or a head a cut tick left on): the head's campaigns made after that
+// got no follow-up. A follower waits for its head to be off.
+function test_campaign_profile_switch_followers_wait_for_head()
+{
+	$profiles = array(
+		1 => array('action' => 'order_shipped', 'action_item_id' => 0, 'enabled' => 1),
+		2 => array('action' => 'email_campaign_sent', 'action_item_id' => 1, 'enabled' => 1),
+		3 => array('action' => 'email_campaign_sent', 'action_item_id' => 2, 'enabled' => 1),
+	);
+
+	pg_assert_same(array(), pg_profile_flow_followers_done($profiles, array(1), array()), 'the head still on');
+
+	$profiles[1]['enabled'] = 0;
+
+	pg_assert_same(array(2, 3), pg_profile_flow_followers_done($profiles, array(1), array()), 'the head off');
+}
+
+// A tick cut after a chain was switched whole but before the file was written
+// left it out of the file: "Flows made so far" and the bell counted fewer
+// flows than the report listed.
+function test_campaign_profile_switch_recorded()
+{
+	$profiles = array(
+		1 => campaign_profile_switch_test_row(1, array('enabled' => 0)),
+		2 => campaign_profile_switch_test_row(2, array('enabled' => 0)),
+		3 => campaign_profile_switch_test_row(3),
+	);
+
+	pg_assert_same(array(1 => 40, 2 => 41), pg_profile_flow_switch_recorded(array(1 => 40), array(1 => 40, 2 => 41, 3 => 42), $profiles), 'head 3 is still on');
+	pg_assert_same(array(5 => 9), pg_profile_flow_switch_recorded(array(5 => 9), array(), $profiles));
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
+	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
+
+	pg_assert_contains('pg_profile_flow_switch_recorded(', $tick, 'the tick records them');
 }

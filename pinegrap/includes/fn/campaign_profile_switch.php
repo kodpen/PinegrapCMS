@@ -245,15 +245,18 @@ function pg_profile_flow_graph_profile($graph)
  */
 function pg_profile_flow_switched()
 {
-    $rows = db_items("SELECT id, draft FROM ws_flows WHERE draft LIKE '%\"profile_id\"%'");
+    $rows = db_items("SELECT id, draft, version_id FROM ws_flows WHERE draft LIKE '%\"profile_id\"%'");
 
     return pg_profile_flow_switched_rows(is_array($rows) ? $rows : array());
 }
 
 /**
- * The flows profiles became, from ws_flows rows (id, draft): per profile
- * the first flow made, the one the switch wrote; a start box copied into
- * another flow later carries the same profile_id. Pure.
+ * The flows profiles became, from ws_flows rows (id, draft, version_id):
+ * per profile the first flow made and published, the one the switch wrote;
+ * a start box copied into another flow later carries the same profile_id. A
+ * draft never published is no switch: a tick cut between the save and the
+ * publish left it, and counted as switched its head was turned off with no
+ * live flow behind it. Pure.
  *
  * @param array $rows
  * @return int[] head profile id => flow id
@@ -267,6 +270,10 @@ function pg_profile_flow_switched_rows($rows)
     });
 
     foreach ($rows as $row) {
+        if (array_key_exists('version_id', $row) && ((int) $row['version_id'] <= 0)) {
+            continue;
+        }
+
         $profile_id = pg_profile_flow_graph_profile((array) json_decode((string) $row['draft'], true));
 
         if (($profile_id > 0) && !isset($switched[$profile_id])) {
@@ -275,6 +282,43 @@ function pg_profile_flow_switched_rows($rows)
     }
 
     return $switched;
+}
+
+/**
+ * The drafts a cut tick left: per profile the never-published flows made
+ * before its first published one. The switch publishes at once, and a start
+ * box can only be pasted from a flow already made, so such a draft is the
+ * switch's own, cut between its save and its publish. Left there, it would
+ * be published by hand beside the flow a later tick makes, and both would
+ * mail every event. Pure.
+ *
+ * @param array $rows ws_flows rows (id, draft, version_id)
+ * @return int[] flow ids
+ */
+function pg_profile_flow_switch_orphans($rows)
+{
+    $orphans = array();
+    $published = array();
+
+    usort($rows, function ($a, $b) {
+        return (int) $a['id'] - (int) $b['id'];
+    });
+
+    foreach ($rows as $row) {
+        $profile_id = pg_profile_flow_graph_profile((array) json_decode((string) $row['draft'], true));
+
+        if (($profile_id <= 0) || isset($published[$profile_id])) {
+            continue;
+        }
+
+        if ((int) ($row['version_id'] ?? 0) > 0) {
+            $published[$profile_id] = true;
+        } else {
+            $orphans[] = (int) $row['id'];
+        }
+    }
+
+    return $orphans;
 }
 
 /**
@@ -409,7 +453,9 @@ function pg_profile_flow_followers_done($profiles, $heads, $waiting)
             $leader = (int) $profiles[$leader]['action_item_id'];
         }
 
-        if (!in_array($leader, array_map('intval', $heads), true)) {
+        // A head still on still makes campaigns (a tick cut before its
+        // turning off, or one under way): its followers wait for it.
+        if (!in_array($leader, array_map('intval', $heads), true) || ((int) ($profiles[$leader]['enabled'] ?? 0) !== 0)) {
             continue;
         }
 
@@ -638,6 +684,28 @@ function pg_profile_flow_heads_left_on($done, $profiles)
 }
 
 /**
+ * The chains the file counts as switched, with those a tick switched whole
+ * (flow live, head off) but was cut before it wrote the file: without them
+ * "Flows made so far" and the bell's count were short of the report. A head
+ * still on is not added; the tick turns it off first. Pure.
+ *
+ * @param int[] $switched head id => flow id the file holds
+ * @param int[] $done     head id => flow id (pg_profile_flow_convert() done)
+ * @param array $profiles id => row (enabled)
+ * @return int[]
+ */
+function pg_profile_flow_switch_recorded($switched, $done, $profiles)
+{
+    foreach ((array) $done as $head => $flow_id) {
+        if (!isset($switched[$head]) && isset($profiles[$head]) && ((int) ($profiles[$head]['enabled'] ?? 0) === 0)) {
+            $switched[$head] = (int) $flow_id;
+        }
+    }
+
+    return $switched;
+}
+
+/**
  * Whether a tick goes on to its next chain: always to its first, whatever
  * the plan before it cost (the budget counts from before the dry run, which
  * on a large site may take all of it), else while the budget lasts. Pure.
@@ -703,6 +771,17 @@ function pg_profile_flow_switch_tick($budget)
     $started = microtime(true);
     $now = time();
     $state['status'] = 'running';
+
+    // A draft a tick cut before its publish goes, so its chain is switched
+    // again from the start.
+    foreach (pg_profile_flow_switch_orphans((array) db_items("SELECT id, draft, version_id FROM ws_flows WHERE draft LIKE '%\"profile_id\"%'")) as $orphan) {
+        db("DELETE FROM ws_flows WHERE id = '" . (int) $orphan . "' AND version_id = 0");
+
+        if ((int) mysqli_affected_rows(db::$con) === 1) {
+            db("DELETE FROM ws_flow_versions WHERE flow_id = '" . (int) $orphan . "'");
+        }
+    }
+
     $run = pg_profile_flow_dry_run($now, pg_profile_flow_switched(), (int) $state['ceiling']);
     $turned = 0;
     $tried = 0;
@@ -719,6 +798,8 @@ function pg_profile_flow_switch_tick($budget)
         }
     }
 
+    // A chain a cut tick switched whole before it wrote the file.
+    $state['switched'] = pg_profile_flow_switch_recorded((array) $state['switched'], $run['plan']['done'], $run['profiles']);
     $pending = false;
 
     foreach ($run['plan']['flows'] as $head => $flow) {
