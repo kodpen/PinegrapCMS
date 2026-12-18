@@ -243,3 +243,124 @@ function test_tour_engine_leaves_keys_in_the_page_to_the_page()
 	pg_assert_true(($guard !== false) && ($enter !== false) && ($guard < $enter), 'asked before Enter or an arrow is read as a move');
 	pg_assert_true(($escape !== false) && ($guard !== false) && ($escape < $guard), 'Escape still closes the tour from anywhere');
 }
+
+// Runs named functions of the engine in Node with a prelude and prints the
+// JSON of one expression; null when Node is not there.
+function tour_engine_test_node($functions, $prelude, $expression)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$status = 1;
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	$script = $prelude . "\n";
+
+	foreach ($functions as $name) {
+		$function = tour_engine_test_function($name);
+		pg_assert_true($function !== '', 'the engine has ' . $name . '()');
+		$script .= $function . "\n";
+	}
+
+	$script .= 'console.log(JSON.stringify(' . $expression . '));';
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgtour');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// On the first visit to the dashboard the "What is this site for?" dialog is
+// open when the frame tour asks to start.  A Bootstrap 6 dialog sits in the
+// top layer and makes the page inert, so the tour ran unseen behind it, took
+// the Escape meant for the dialog and was then written down as watched.
+function test_tour_engine_auto_start_waits_out_an_open_dialog()
+{
+	$prelude = "var open = []; var document = { querySelector: function (s) { return open.length ? { s: s } : null; } };";
+	$got = tour_engine_test_node(array('dialogOpen'), $prelude, '[dialogOpen(), (open = [1], dialogOpen())]');
+
+	if ($got !== null) {
+		pg_assert_same(array(false, true), $got, 'an open dialog or drawer is noticed');
+	}
+
+	$open = tour_engine_test_function('dialogOpen');
+
+	pg_assert_contains('dialog[open]:not(.hiding)', $open, 'a Bootstrap 6 dialog or drawer that is open and not closing counts');
+
+	$first = tour_engine_test_function('beginFirstUnseen');
+	$ask = strpos($first, 'dialogOpen()');
+
+	pg_assert_true($ask !== false, 'the automatic start asks whether a dialog is open');
+	pg_assert_true(($ask !== false) && ($ask < strpos($first, 'begin(next)')), 'and asks it before the tour begins');
+	pg_assert_false(strpos(tour_engine_test_function('begin'), 'dialogOpen') !== false, 'Interface tour and Watch the tour still play at once');
+}
+
+// A step change waits 300 ms for the scroll before it paints and focuses
+// Next, and a step with before() waits for its callback.  Escape in that time
+// closed the tour, then the late callback painted it again and pulled focus
+// onto the hidden Next button: focus ended on the page body instead of the
+// My Menu toggle the tour gave it back to.
+function test_tour_engine_late_step_callbacks_do_nothing_after_the_tour_moved_on()
+{
+	$show = tour_engine_test_function('show');
+
+	pg_assert_true((bool) preg_match('/var reveal = function \(\) \{\s*if \(\(!running\) \|\| \(visit !== turn\)\) \{ return; \}/', $show), 'a late reveal() of a closed tour or a left step does nothing');
+
+	$go = tour_engine_test_function('goTo');
+
+	pg_assert_contains('var turn = ++visit;', $go, 'every landing is numbered');
+	pg_assert_contains('if ((!running) || (visit !== turn)) { return; }', $go, 'a before() that calls back late does not show its step after the tour moved on');
+
+	pg_assert_contains('visit++;', tour_engine_test_function('finish'), 'closing the tour turns every pending callback stale');
+}
+
+// The cut-out was clamped at the left and top only, with its width kept, so a
+// control at the edge of the screen (the bar across the top, the menu down the
+// left) had its ring drawn outside the screen on two or three sides.
+function test_tour_engine_ring_stays_inside_the_screen()
+{
+	$got = tour_engine_test_node(array('ringBox'), 'var RING = 4;', '[ringBox({left: 0, top: 0, right: 390, bottom: 48}, 2, 390, 844), ringBox({left: 100, top: 100, right: 200, bottom: 140}, 6, 1440, 900)]');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('left' => 4, 'top' => 4, 'width' => 382, 'height' => 46, 'right' => 386, 'bottom' => 50), $got[0], 'the bar across the top keeps its ring inside a 390 px screen');
+	pg_assert_same(array('left' => 94, 'top' => 94, 'width' => 112, 'height' => 52, 'right' => 206, 'bottom' => 146), $got[1], 'a control in the middle keeps its padding on every side');
+
+	pg_assert_contains('ringBox(', tour_engine_test_function('paint'), 'paint() draws the cut-out from ringBox()');
+}
+
+// Below 576 px the bubble is a sheet at the foot of the screen.  A control in
+// the lower half (the File Manager's status bar in "What you selected") was
+// then covered by the very bubble that describes it.
+function test_tour_engine_phone_sheet_moves_up_over_a_low_control()
+{
+	$got = tour_engine_test_node(array('sheetOnTop'), '', '[sheetOnTop({top: 709, bottom: 762}, 844), sheetOnTop({top: 0, bottom: 56}, 844), sheetOnTop({top: 0, bottom: 840}, 844), sheetOnTop(null, 844)]');
+
+	if ($got !== null) {
+		pg_assert_same(array(true, false, false, false), $got, 'only a control in the lower half sends the sheet to the top');
+	}
+
+	pg_assert_contains('pg-tour-sheet-top', tour_engine_test_function('paint'), 'paint() marks the bubble that goes to the top');
+
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_tour.css');
+
+	pg_assert_true((bool) preg_match('/\.pg-tour-bubble\.pg-tour-sheet-top\s*\{[^}]*top:\s*10px !important;[^}]*bottom:\s*auto;/', $css), 'the phone sheet sits at the top while it is marked');
+}

@@ -88,8 +88,19 @@ window.PgTour = (function () {
     var frame = null;
     var lastFocus = null;
 
+    // Raised on every landing and when the tour closes.  A step waits for its
+    // scroll (300 ms) and before() for its callback; a callback that arrives
+    // after the tour moved on or closed finds the number changed and does
+    // nothing, instead of painting a closed tour and pulling focus onto it.
+    var visit = 0;
+
     var GAP = 14;
     var EDGE = 12;
+
+    // How far the ring and its halo reach outside the cut-out: the cut-out
+    // stays this far inside the screen, so a control at its edge keeps the
+    // ring on every side.
+    var RING = 4;
 
     // Set once the person has clicked, touched or typed on the page while no
     // tour was up.  A tour that opens on its own after that would put its
@@ -207,6 +218,36 @@ window.PgTour = (function () {
         var style = window.getComputedStyle(element);
 
         return (style.visibility !== 'hidden') && (style.display !== 'none') && (parseFloat(style.opacity) > .05);
+    }
+
+    // Whether a dialog or drawer is open.  A Bootstrap 6 one sits in the
+    // browser's top layer and makes the rest of the page inert: a tour that
+    // opened then ran unseen behind it, took the Escape meant for it and was
+    // written down as watched.  One that is closing (.hiding) is not counted.
+    function dialogOpen() {
+        return !!document.querySelector('dialog[open]:not(.hiding)');
+    }
+
+    // The cut-out around a target rectangle: the padding added, then kept
+    // RING inside the screen on every side.  Pure.
+    function ringBox(rect, padding, viewportWidth, viewportHeight) {
+
+        var left = Math.max(RING, rect.left - padding);
+        var top = Math.max(RING, rect.top - padding);
+        var right = Math.max(left, Math.min(viewportWidth - RING, rect.right + padding));
+        var bottom = Math.max(top, Math.min(viewportHeight - RING, rect.bottom + padding));
+
+        return { left: left, top: top, width: right - left, height: bottom - top, right: right, bottom: bottom };
+    }
+
+    // On a phone the bubble is a sheet at the foot of the screen.  A control
+    // whose middle is in the lower half would sit under it, so the sheet goes
+    // to the top for that step.  Pure.
+    function sheetOnTop(box, viewportHeight) {
+
+        if (!box) { return false; }
+
+        return ((box.top + box.bottom) / 2) > (viewportHeight / 2);
     }
 
     // ── Chrome ──────────────────────────────────────────────────────────
@@ -409,17 +450,10 @@ window.PgTour = (function () {
         if (elements.length) {
 
             var padding = (step.padding === undefined) ? 6 : step.padding;
-            var rect = unionRect(elements);
+            var box = ringBox(unionRect(elements), padding, document.documentElement.clientWidth, document.documentElement.clientHeight);
 
-            var box = {
-                left: Math.max(0, rect.left - padding),
-                top: Math.max(0, rect.top - padding),
-                width: rect.width + (padding * 2),
-                height: rect.height + (padding * 2)
-            };
-
-            box.right = box.left + box.width;
-            box.bottom = box.top + box.height;
+            // Read by the phone rule of pg_tour.css only (under 576 px).
+            bubble.classList.toggle('pg-tour-sheet-top', sheetOnTop(box, document.documentElement.clientHeight));
 
             hole.style.display = '';
             hole.style.left = Math.round(box.left) + 'px';
@@ -440,7 +474,8 @@ window.PgTour = (function () {
             hole.style.height = '0px';
             hole.style.left = '0px';
             hole.style.top = '0px';
-            hole.style.top = '0px';
+
+            bubble.classList.remove('pg-tour-sheet-top');
 
             centre();
         }
@@ -573,7 +608,11 @@ window.PgTour = (function () {
 
         var elements = resolveAll(step.target);
 
+        var turn = visit;
+
         var reveal = function () {
+            if ((!running) || (visit !== turn)) { return; }
+
             paint();
 
             // Focus moving onto Next reads the dialog's name and description;
@@ -668,7 +707,11 @@ window.PgTour = (function () {
 
         index = next;
 
+        var turn = ++visit;
+
         enter(function () {
+
+            if ((!running) || (visit !== turn)) { return; }
 
             if (!targetReady(steps[index])) {
                 leave();
@@ -689,6 +732,7 @@ window.PgTour = (function () {
         leave();
 
         running = false;
+        visit++;
 
         window.removeEventListener('keydown', onKey, true);
         window.removeEventListener('resize', onReflow);
@@ -818,7 +862,9 @@ window.PgTour = (function () {
         // in: a step that opens the menu on the first item needs there to be a
         // first item, and that arrives over the network.  Waited out rather
         // than raced, and given up on rather than waited for forever.
-        if ((typeof next.ready === 'function') && (next.ready() !== true)) {
+        // An open dialog is waited out the same way; closing it is a click
+        // or a key, and the tour then waits for the next visit (touched).
+        if (dialogOpen() || ((typeof next.ready === 'function') && (next.ready() !== true))) {
 
             if (waited >= 4000) { return; }
 

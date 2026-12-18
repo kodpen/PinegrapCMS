@@ -148,7 +148,16 @@ function pg_tour_list_marked($current, $tour_key)
     return $keep;
 }
 
-// Writes the key down (pg_tour_list_marked()).
+// The stored text with the key written down (pg_tour_list_marked()).  Pure.
+function pg_tour_list_text($raw, $tour_key)
+{
+    return implode(',', pg_tour_list_marked(pg_tour_list(array('tours_seen' => (string) $raw)), (string) $tour_key));
+}
+
+// Writes the key down.  Two tabs ending two tours at once each read the list
+// and wrote it back whole, so the later write dropped the earlier key and its
+// tour opened again.  The write lands only on the list it was made from;
+// when another came first, it is made again from a fresh read.
 function pg_tour_mark($user_id, $tour_key)
 {
     $user_id = (int) $user_id;
@@ -163,11 +172,23 @@ function pg_tour_mark($user_id, $tour_key)
         return false;
     }
 
-    $current = pg_tour_list(array('tours_seen' => (string) db_value("SELECT tours_seen FROM user WHERE user_id = '" . e($user_id) . "'")));
+    for ($try = 0; $try < 3; $try++) {
 
-    db("UPDATE user SET tours_seen = '" . e(implode(',', pg_tour_list_marked($current, $tour_key))) . "' WHERE user_id = '" . e($user_id) . "'");
+        $raw = (string) db_value("SELECT tours_seen FROM user WHERE user_id = '" . e($user_id) . "'");
+        $next = pg_tour_list_text($raw, $tour_key);
 
-    return true;
+        if ($next === $raw) {
+            return true;
+        }
+
+        $written = db("UPDATE user SET tours_seen = '" . e($next) . "' WHERE user_id = '" . e($user_id) . "' AND COALESCE(tours_seen, '') = '" . e($raw) . "'");
+
+        if ($written && (mysqli_affected_rows(db::$con) > 0)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 // The words on the tour's own buttons.  Shared by every tour, so they are
