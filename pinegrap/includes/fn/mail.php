@@ -1162,6 +1162,23 @@ function pg_mail_commercial_content_html($organization, $preferences_url)
 }
 
 /**
+ * The commercial footer of an automatic campaign's HTML page: the
+ * organization and the links to update e-mail preferences or unsubscribe,
+ * whose <email_address_id> placeholder the send fills for the recipient's
+ * address. Every commercial mail carries them, with or without a contact.
+ * Pure.
+ *
+ * @param array  $organization pg_mail_organization()
+ * @param string $software     scheme, host and software directory, no
+ *                             trailing slash
+ * @return string HTML
+ */
+function pg_auto_campaign_commercial_footer_html($organization, $software)
+{
+    return pg_mail_commercial_content_html($organization, rtrim((string) $software, '/') . '/email_preferences.php?id=<email_address_id></email_address_id>');
+}
+
+/**
  * The fields a mail fills for the person it goes to (^^name^^,
  * ^^first_name^^, ^^last_name^^), from their contact: name is the nickname,
  * else salutation, first and last name and suffix. Pure.
@@ -1358,8 +1375,10 @@ function create_auto_email_campaigns($properties)
             // commercial content for footer.
             if ($email_campaign_profile['purpose'] == 'commercial') {
                 $body = pg_mail_page_tracking_codes($body, pg_mail_page_tracking_code($email_campaign_profile['page_name'], time()), HOSTNAME_SETTING);
-                // If there is a contact, then include email preferences info.
-                $commercial_content = pg_mail_commercial_content_html(pg_mail_organization(), $contact ? URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/email_preferences.php?id=<email_address_id></email_address_id>' : '');
+                // The preferences and unsubscribe links for every address,
+                // a guest's without a contact too: the send fills the
+                // placeholder per address, as the plain text footer does.
+                $commercial_content = pg_auto_campaign_commercial_footer_html(pg_mail_organization(), URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY);
             }
             // get URL for page
             $page_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_email_campaign.php?r=<reference_code></reference_code>';
