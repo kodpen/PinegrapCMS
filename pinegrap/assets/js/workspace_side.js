@@ -1424,6 +1424,8 @@
                 + (channel.joined ? '' : ' ws-notjoined'), workspaceUrl('channel=' + channel.id));
 
             node.setAttribute('data-ws-channel', channel.id);
+            // draw() gives the focus back to the row holding it by this key.
+            node.setAttribute('data-ws-side-key', 'c:' + channel.id);
             node.setAttribute('data-pg-menu-label', channel.name);
 
             if (now.channel === channel.id) {

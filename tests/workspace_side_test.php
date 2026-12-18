@@ -355,6 +355,24 @@ function test_workspace_side_rows_carry_their_marks()
 	pg_assert_true((bool) preg_match('/\.ws-menu-side \.ws-side-title \{[^}]*text-transform: none;/', $css), 'section names as written');
 }
 
+// The script's channelLink(), the row of a channel.
+function workspace_side_test_channel_link()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$start = strpos($script, '        function channelLink(channel, box, sortable, shutThreads) {');
+	pg_assert_true($start !== false, 'channelLink() is found');
+
+	return (string) substr($script, (int) $start, (int) strpos($script, '        function branchLink(thread) {') - (int) $start);
+}
+
+// A channel's row keeps the keyboard's focus when the list is drawn again
+// (a sync, a fold, a pin): draw() gives the focus back by data-ws-side-key,
+// which the channel's row lacked, so the focus fell to the page.
+function test_workspace_side_channel_row_keeps_focus()
+{
+	pg_assert_contains("node.setAttribute('data-ws-side-key', 'c:' + channel.id);", workspace_side_test_channel_link(), 'the row is found again after a draw');
+}
+
 // The channels not joined that stand in no group wait behind one row that
 // opens them in place, its state the person's; Join only where the screen
 // can join.
