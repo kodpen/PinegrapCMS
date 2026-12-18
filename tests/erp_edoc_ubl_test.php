@@ -151,3 +151,16 @@ function test_erp_ubl_read_amounts_in_kurus()
 	pg_assert_same(array('0015', 20.0, 20000), array($line['taxes'][0]['code'], $line['taxes'][0]['rate'], $line['taxes'][0]['amount']));
 	pg_assert_same(array('613', 50.0, 10000), array($line['withholdings'][0]['code'], $line['withholdings'][0]['rate'], $line['withholdings'][0]['amount']));
 }
+
+// A UBL-TR invoice never carries a document type declaration. One that does
+// is refused: its entities would be read into the supplier's text (an
+// internal one), or reach outside the document (an external one).
+function test_erp_ubl_read_refuses_a_document_type_declaration()
+{
+	$internal = erp_ubl_read(erp_ubl_test_invoice('<!DOCTYPE Invoice [<!ENTITY note "Pay to account 1">]>'));
+	$external = erp_ubl_read(erp_ubl_test_invoice('<!DOCTYPE Invoice [<!ENTITY note SYSTEM "file:///etc/hostname">]>'));
+
+	pg_assert_false($internal['success'], 'an internal entity is refused');
+	pg_assert_false($external['success'], 'an external entity is refused');
+	pg_assert_same(lang('The document carries a document type declaration, which an e-invoice never has.'), $internal['error']);
+}

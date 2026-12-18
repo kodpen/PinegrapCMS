@@ -14,8 +14,8 @@
  * Elements are found by namespace, never by prefix: a signer is free to call
  * the namespaces what it likes, and the schema (UBL 2.1, TR1.2 customisation)
  * is what fixes their meaning. The document is parsed without network access
- * and without entity substitution, so a hostile file can neither fetch
- * anything nor expand itself.
+ * and a document type declaration is refused, so a hostile file can neither
+ * fetch anything nor expand itself.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -191,6 +191,14 @@ function erp_ubl_read($xml)
 
     if (!$loaded || !$dom->documentElement || ($dom->documentElement->localName !== 'Invoice')) {
         return $fail(lang('The document is not a UBL invoice.'));
+    }
+
+    // Entities are not substituted while parsing, but the text of an
+    // element still reads through an entity reference into the entity's
+    // value. A UBL-TR invoice never declares a document type, so one that
+    // does is refused before anything is read from it.
+    if ($dom->doctype !== null) {
+        return $fail(lang('The document carries a document type declaration, which an e-invoice never has.'));
     }
 
     $xp = new DOMXPath($dom);
