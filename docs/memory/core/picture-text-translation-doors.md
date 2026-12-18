@@ -10,7 +10,7 @@ module: picture_translation
 - Left: the External API's files list still lists a language's picture.
 
 ## What does a move do?
-- `pg_picture_tr_follow($file_ids)` after the write moves each picture out of place to its source's folder (pure rule `pg_picture_tr_follow_moves()`) and marks the page cache. Called by File Manager's move (`pg_explorer_handle_move()`), the file window's save, a restore or drag out of the Recycle Bin (`handle_recycle.php`), Edit File and Edit Selected Files (`edit_files.php`).
+- `pg_picture_tr_follow($file_ids)` after the write moves each picture out of place to its source's folder (pure rule `pg_picture_tr_follow_moves()`) and marks the page cache. Called by File Manager's move (`pg_explorer_handle_move()`), the file window's save, a restore or drag out of the Recycle Bin (`handle_recycle.php`), Edit File and Edit Selected Files (`edit_files.php`), All Design Files' Folder cell.
 - While the source is in the Recycle Bin (`pg_folder_binned()`) its picture stays where it was, out of the bin's list; a restore anywhere brings it along.
 - The External API cannot move a file; a Workspace channel's folder takes only files with folder 0.
 

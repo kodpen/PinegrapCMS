@@ -5,7 +5,7 @@ module: files
 ---
 
 ## What does a rename change in Site Settings?
-- The settings store a file's name. A rename in the File Manager (`explorer_rename`, `includes/explorer/handle_items.php`), or the file window (`handle_file_window.php`) calls `pg_file_rename_follow_settings($old, $new)` after the files row is written.
+- The settings store a file's name. A rename in the File Manager (`explorer_rename`, `includes/explorer/handle_items.php`), the file window (`handle_file_window.php`) or the All Design Files list's quick edit (`pg_design_file_form_save()`) calls `pg_file_rename_follow_settings($old, $new)` after the files row is written.
 - It rewrites `config.og_default_image`, `organization_logo` and `app_icon` (`pg_file_rename_setting_columns()`, each only where the column exists) and the settings text `site_icon` when they held the old name; the pure part is `pg_file_rename_setting_changes()`.
 - Symptom fixed (site-identity hunt, 2026-12-02): a renamed logo left the pages with no favicon, og:image naming an address that answered 404, no logo in the JSON-LD and the shipped panel icon.
 
@@ -14,6 +14,6 @@ module: files
 - A move to another folder keeps the name, so nothing changes; a file moved to the Recycle Bin is parked under `pgbin_<id>_…` and shows as missing in the field (`settings-public-image-pickers.md`).
 
 ## How is it tested?
-- `tests/site_identity_test.php`: the changes for a name, and the three doors' wiring.
+- `tests/site_identity_test.php`: the changes for a name, and the doors' wiring.
 
 Related: docs/memory/ui/settings-public-image-pickers.md, docs/memory/platform/site-icon.md
