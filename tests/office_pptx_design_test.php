@@ -771,3 +771,25 @@ function test_office_pptx_design_list_markers()
 	pg_assert_same(array('', '1.', "\u{2022}", "\u{2022}"), array_column($note['paragraphs'], 'marker'), 'a text box takes no marker from the presentation\'s default style; an unknown number type as 1.; Symbol and private-use characters as bullets');
 	pg_assert_same(array('Point', 'Sub'), array_slice(array_column($content['paragraphs'], 'text'), 0, 2), 'the text itself has no marker');
 }
+
+// A shape, picture or group hidden in PowerPoint's Selection pane (cNvPr
+// hidden="1") is not drawn there, so it gives no element and is not counted
+// as left out.
+function test_office_pptx_design_hidden_shapes()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$fill = office_pptx_design_test_xfrm(0, 0, 10, 10) . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="000000"/></a:solidFill>';
+	$hidden = str_replace('name="Hidden"', 'name="Hidden" hidden="1"', office_pptx_design_test_sp($fill, '', 'Hidden'));
+	$false = str_replace('name="Shown"', 'name="Shown" hidden="0"', office_pptx_design_test_sp($fill, '', 'Shown'));
+	$group = str_replace('name="Group"', 'name="Group" hidden="true"', office_pptx_design_test_group(office_pptx_design_test_sp($fill, '', 'Inside'), 0, 0, 10, 10, 0, 0, 10, 10));
+	$frame = '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="5" name="Chart" hidden="1"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>'
+		. '<p:xfrm><a:off x="0" y="0"/><a:ext cx="10" cy="10"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"/></a:graphic></p:graphicFrame>';
+	$read = office_pptx_design_test_one($hidden . $group . $frame . $false . office_pptx_design_test_sp($fill, '', 'Box'));
+
+	pg_assert_same(array('Shown', 'Box'), array_column($read['slides'][0]['elements'], 'name'), 'a hidden shape and a hidden group give nothing');
+	pg_assert_same(array(), $read['left'], 'a hidden chart is not counted as left out');
+}
