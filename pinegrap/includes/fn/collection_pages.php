@@ -106,6 +106,40 @@ function pg_coll_pages_check($req)
 }
 
 /**
+ * Whether a list or a detail page may be made for this collection: its
+ * page is there, outside the recycle bin, and its form is a collection. A
+ * collection deleted from the Pages window keeps its form row, so the row
+ * alone would bind a new page to a collection in the bin. Pure.
+ *
+ * @param array|null|false $row    page_id, page_folder, collection
+ * @param array            $binned folder ids in the recycle bin
+ * @return bool
+ */
+function pg_coll_pages_collection_alive($row, $binned)
+{
+    if (!is_array($row) || (int) $row['page_id'] <= 0 || !(int) $row['collection']) {
+        return false;
+    }
+
+    return !in_array((int) $row['page_folder'], array_map('intval', (array) $binned), true);
+}
+
+/**
+ * $base with the number $n, cut so the address keeps within the 100
+ * characters a page name may have. Pure.
+ *
+ * @param string $base
+ * @param int    $n
+ * @return string
+ */
+function pg_coll_pages_numbered($base, $n)
+{
+    $tail = '-' . (int) $n;
+
+    return rtrim(mb_substr((string) $base, 0, 100 - strlen($tail), 'UTF-8'), '-') . $tail;
+}
+
+/**
  * The page that places the widget: on a list page a heading with the
  * collection's name above it, on the others the widget alone. Pure.
  *
@@ -450,7 +484,7 @@ function pg_coll_pages_make($req, $user)
     // The collection's page is named by the editor, not typed: another
     // design's page of that address moves it on to the next free one.
     for ($n = 2; ($what === 'collection') && pg_coll_pages_taken(array($name)) && ($n < 50); $n++) {
-        $name = trim((string) $req['name']) . '-' . $n;
+        $name = pg_coll_pages_numbered(trim((string) $req['name']), $n);
     }
 
     if (pg_coll_pages_taken(array($name))) {
@@ -468,7 +502,11 @@ function pg_coll_pages_make($req, $user)
     } else {
         $cid = (int) $req['collection_page_id'];
 
-        if (!pg_coll_ready() || !(int) db_value("SELECT collection FROM custom_form_pages WHERE page_id = '$cid' LIMIT 1")) {
+        $row = pg_coll_ready() ? db_item("SELECT page.page_id, page.page_folder, custom_form_pages.collection
+            FROM custom_form_pages INNER JOIN page ON page.page_id = custom_form_pages.page_id
+            WHERE custom_form_pages.page_id = '$cid' LIMIT 1") : null;
+
+        if (!pg_coll_pages_collection_alive($row, pg_recycle_bin_folder_ids())) {
             return $fail(lang('The collection could not be found.'), 'collection');
         }
     }

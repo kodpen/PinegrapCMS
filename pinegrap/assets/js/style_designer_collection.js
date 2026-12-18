@@ -68,13 +68,18 @@ StyleDesigner.definePart('collection', function (K) {
         return out.replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 100).replace(/-$/, '');
     }
 
-    // The first of base, base-2, base-3… not in taken (lower case).
+    // The first of base, base-2, base-3… not in taken (lower case), base
+    // cut so a numbered address keeps within the 100 characters of a page
+    // name.
     function _ncFree(base, taken) {
         base = base || 'page';
         var t = {};
         (taken || []).forEach(function (n) { t[String(n).toLowerCase()] = true; });
         if (!t[base]) return base;
-        for (var n = 2; ; n++) if (!t[base + '-' + n]) return base + '-' + n;
+        for (var n = 2; ; n++) {
+            var tail = '-' + n, name = base.slice(0, 100 - tail.length).replace(/-+$/, '') + tail;
+            if (!t[name]) return name;
+        }
     }
 
     // The address page k ('list' or 'detail') takes from its name while
@@ -390,6 +395,18 @@ StyleDesigner.definePart('collection', function (K) {
 
     // ── Making ──
 
+    // The made pages deleted from the design since, which "Try again" makes
+    // again: one the editor added as a tab and no longer has. With a new
+    // collection gone, the two pages bound to it go with it, or they would
+    // show a collection in the recycle bin.
+    function _ncGone(made, has, isNew) {
+        if (typeof has !== 'function') return [];
+        var all = ['collection', 'list', 'detail'];
+        var gone = all.filter(function (w) { return made[w] && made[w].tab && !has(made[w].page_id); });
+        if (isNew && gone[0] === 'collection') return all.filter(function (w) { return made[w]; });
+        return gone;
+    }
+
     function _ncSteps() { return S.choice === 'new' ? ['collection', 'list', 'detail'] : ['list', 'detail']; }
 
     function _ncRequest(what) {
@@ -412,6 +429,8 @@ StyleDesigner.definePart('collection', function (K) {
             if (what === 'list') {
                 tree = h.starter('form_list_view', _ncListDefs(defs));
                 _ncLinkCards(tree);
+                // A list made again after its detail page opens that page.
+                if (S.made.detail) cfg.detail_page_id = S.made.detail.page_id;
             } else {
                 var t = defs.filter(function (d) { return d.rss_field === 'title'; })[0];
                 if (t) cfg.title_field = t.name;
@@ -463,6 +482,15 @@ StyleDesigner.definePart('collection', function (K) {
     function _ncRun() {
         S.step = 'making';
         S.error = '';
+        _ncGone(S.made, S.host.has, S.choice === 'new').forEach(function (w) {
+            delete S.made[w];
+            // A page made again moves off its old address, which the page
+            // left in the recycle bin or bound to the gone collection keeps.
+            if (w !== 'collection' && S.pages) {
+                var own = String(S.pages[w].name).trim(), other = String(S.pages[w === 'list' ? 'detail' : 'list'].name).trim();
+                S.pages[w].name = _ncFree(own, S.host.addresses().concat([own, other]));
+            }
+        });
         var todo = _ncSteps().filter(function (w) { return !S.made[w]; });
         _ncDraw();
         _ncSay(_sdT('Making the collection, the list page and the detail page'));
@@ -477,7 +505,8 @@ StyleDesigner.definePart('collection', function (K) {
             S.host.api('make', req).then(function (res) {
                 if (!res || res.status !== 'success') throw new Error((res && res.message) || _sdT('The operation failed.'));
                 S.made[what] = { page_id: res.page_id, widget_id: res.widget_id, title: req.title };
-                return S.host.add(res.page_id, group).then(function (groupId) { if (groupId) S.groupId = groupId; }, function () { /* opened on the next load */ });
+                var m = S.made[what];
+                return S.host.add(res.page_id, group).then(function (groupId) { m.tab = true; if (groupId) S.groupId = groupId; }, function () { /* opened on the next load */ });
             }).then(next, function (err) {
                 S.busy = false;
                 S.failed = what;
