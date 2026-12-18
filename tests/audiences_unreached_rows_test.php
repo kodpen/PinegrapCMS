@@ -66,11 +66,38 @@ function test_audiences_recompute_rechecks_the_kind_before_each_write()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/audiences.php');
 	$start = strpos($source, 'function pg_audience_recompute(');
 	$body = substr($source, $start, strpos($source, 'function pg_audience_due_sql(') - $start);
-	$check = strpos($body, 'pg_audience_still_dynamic($group_id)');
+	$check = strpos($body, 'pg_audience_pass_check($group_id, $rules)');
 	$write = strpos($body, 'pg_audience_write($group_id, $diff)');
 
-	pg_assert_true($check !== false && $write !== false && $check < $write, 'the kind is read again inside the loop, before the write');
+	pg_assert_true($check !== false && $write !== false && $check < $write, 'the kind and the rules are read again inside the loop, before the write');
 	pg_assert_true(strpos($body, 'while (true)') < $check, 'the check runs on every page');
+}
+
+// A save of new rules while a pass runs puts the cursor back to 0 and marks
+// the group due; the running pass must stop there, neither writing the old
+// rules' page nor stamping the group done, which held the new rules back for
+// an hour with members the old rules chose.
+function test_audiences_pass_stops_when_the_rules_change_under_it()
+{
+	$rules = pg_audience_rules_clean(array('match' => 'all', 'conditions' => array(array('key' => 'customer', 'op' => 'yes'))));
+	$same = json_encode(array('conditions' => array(array('op' => 'yes', 'key' => 'customer', 'extra' => 1)), 'match' => 'all'));
+	$other = json_encode(array('match' => 'all', 'conditions' => array(array('key' => 'customer', 'op' => 'no'))));
+
+	pg_assert_same('static', pg_audience_pass_verdict(null, $rules), 'no dynamic row: switched back to static');
+	pg_assert_same('same', pg_audience_pass_verdict($same, $rules), 'the stored rules clean to the pass\'s own');
+	pg_assert_same('changed', pg_audience_pass_verdict($other, $rules), 'new rules saved meanwhile');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/audiences.php');
+	$start = strpos($source, 'function pg_audience_recompute_pass(');
+	$body = substr($source, $start, strpos($source, 'function pg_audience_due_sql(') - $start);
+	$changed = strpos($body, "if (\$check === 'changed')");
+
+	pg_assert_true($changed !== false, 'the pass looks for changed rules');
+	pg_assert_true($changed < strpos($body, 'pg_audience_write($group_id, $diff)'), 'before the page is written');
+	pg_assert_contains('pg_audience_restarted_answer()', substr($body, $changed, 400), 'and answers that a new pass is due');
+
+	$answer = pg_audience_restarted_answer();
+	pg_assert_same(false, $answer['done'], 'not done: the job ends its turn, Refresh now asks again');
 }
 
 function test_audiences_switch_review()
