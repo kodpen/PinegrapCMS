@@ -253,6 +253,7 @@
 - data-list-hunt.md: The bug hunt of the Workspace Data list (includes/workspace/wtable_list.php, 2026-12-05): the one fault it fixed and what read clean
 - data-site-access-api.md: A Data table's site access in the external API and MCP (#15997): GET and POST /workspace/tables/{id}/site-access, WorkspaceTableSiteAccess, who may, why the save is no MCP tool
 - data-site-access-drawing.md: The drawing of a Data table's Site access tab (workspace/data-site-access-drawing/): its boards, which step builds which line, what was not drawn; the second drawing [decision: decisions-made-workspace-81.md]
+- data-site-access-grid.md: The Site access tab's access grid and the reach scale (a new part): markup, states, keys, what is posted, where its script and rules live
 - data-site-access-people.md: The people given with a Data table's site access action: kept only at Named people, dropped at other levels, and the two sentences of a refused people value (#16079)
 - data-site-access-tab-save.md: What a save of a Data table's Share window says (#16121): a toast under the window's title, the window kept open, a refusal's alert on the Site access tab
 - data-site-access-tab.md: The Share window's Site access tab of a Data table (#15980): who sees it, what it holds, the user picker's right, the site_save action and its checks

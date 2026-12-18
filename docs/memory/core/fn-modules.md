@@ -164,6 +164,7 @@ description: Generated from the module field of the memory files: each includes/
 - `customer_values`: [[customer-value-groups-csv-api]], [[customer-value-hunt]], [[customer-value-report]], [[customer-value-report-screen]], [[customer-value-summary]], [[dashboard-v2-customers-card]]
 - `dashboard`: [[dashboard-v2-looks]]
 - `data_site`: [[data-rows-endpoint]], [[data-site-access]], [[data-site-access-api]], [[data-site-access-people]], [[data-site-access-tab]], [[data-site-add-key]], [[data-site-captcha]], [[data-site-overview]], [[data-site-writes]], [[data-site-writes-hunt]]
+- `data_site_tab`: [[data-site-access-grid]], [[data-site-access-tab]]
 - `data_tables`: [[data-site-overview]], [[data-tables-api]], [[data-tables-gate]], [[data-tables-screen]], [[main-menu-data-row]]
 - `data_view`: [[data-site-overview]], [[data-view]], [[data-view-widget-look]]
 - `db_maintenance`: [[crashed-myisam-table-repair]], [[database-engine-hunt]]
