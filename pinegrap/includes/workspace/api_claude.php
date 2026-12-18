@@ -208,6 +208,49 @@ function ws_claude_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.claude.requests.canvas',
+            'method'      => 'POST',
+            'path'        => '/workspace/claude/requests/{id}/canvas',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_claude_canvas',
+            'mcp'         => false,
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceClaudeCanvas',
+            'summary'     => 'Draw, read or edit a design in a talk',
+            'description' => 'For a request asked in the person\'s talk with Claude: draws a design on the Artifact Canvas (action draw: svg, or chart, as POST /workspace/channels/{id}/canvases takes them), reads one drawn in this talk (action read, message_id) or changes it in place (action edit: message_id, version as read gave it, operations as POST /workspace/messages/{id}/canvas/edit takes them). A drawing is kept in the talk\'s own folder, which only that person opens, and stands as a card under the answer: Open, Download (PNG, PDF, .pptx with two scenes or more) and Send to channel; an edit draws the same card again. Read and edit reach only a canvas of this talk. The same checks and limits as Pinegrap AI\'s draw_canvas, read_canvas and edit_canvas: a refusal is 422 with the sentence to act on; 409 conflict when the canvas changed since it was read; 409 when the request is closed or not of a talk (in a channel, draw with POST /workspace/channels/{id}/canvases under the request\'s message). To change the canvas the person has open, use POST /workspace/claude/requests/{id}/canvas-steps instead.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'action', 'in' => 'body', 'type' => 'enum', 'values' => array('draw', 'read', 'edit'), 'required' => true),
+                array('name' => 'svg', 'in' => 'body', 'type' => 'string', 'max_length' => 1048576, 'description' => 'draw: a whole <svg> element with the SVG namespace, each side 16 to 8000; no scripts, no outside addresses, no pictures as data. Draw by GET /workspace/canvas/guide.'),
+                array('name' => 'chart', 'in' => 'body', 'type' => 'object', 'description' => 'draw, instead of svg: a chart as the chart operation of a canvas edit takes it, without op.'),
+                array('name' => 'background', 'in' => 'body', 'type' => 'string', 'max_length' => 11, 'description' => 'draw: the artboard\'s colour as #rrggbb, or transparent; white when left out.'),
+                array('name' => 'layers', 'in' => 'body', 'type' => 'enum', 'values' => array('split', 'one'), 'description' => 'draw: split for a layer per top-level element, so one part can be changed later; one (the default) for the drawing as one layer.'),
+                array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 120, 'description' => 'draw: the design\'s name.'),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 4000, 'description' => 'draw: words beside the canvas, optional.'),
+                array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'read and edit: the line of this talk the canvas is in, as draw gave it.'),
+                array('name' => 'version', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'edit: the newest version, as read gave it.'),
+                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'layer' => 'string', 'type' => 'string', 'svg' => 'string', 'text' => 'string', 'color' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'rot' => 'number', 'name' => 'string'), 'max_items' => 20, 'description' => 'edit: objects of {op, ...} applied in order, all or none, as POST /workspace/messages/{id}/canvas/edit lists them.'),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.claude.requests.canvas_steps',
+            'method'      => 'POST',
+            'path'        => '/workspace/claude/requests/{id}/canvas-steps',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_claude_canvas_steps',
+            'mcp'         => false,
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceClaudeCanvasSteps',
+            'summary'     => 'Change the canvas a talk line was asked from',
+            'description' => 'For a request asked from the Assistant tab of an open Artifact Canvas (its brief carries the canvas block): the steps are kept for the answer and applied to that open canvas when the answer arrives, each one step the person can undo; nothing is saved until they press Save. The same checks and limits as Pinegrap AI\'s change_canvas: a known op with its own fields, colours as #rrggbb, with the scope of chosen layers only those, at most 20 a call and 60 an answer; one fault refuses the whole call (422 on operations). 409 when the request is closed or not of a talk, not_canvas when it was not asked from an open canvas (draw or change a design of the talk with POST /workspace/claude/requests/{id}/canvas).',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'type' => 'string', 'layer' => 'string', 'text' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'rot' => 'number', 'size' => 'number', 'font' => 'string', 'weight' => 'number', 'italic' => 'boolean', 'align' => 'string', 'color' => 'string', 'fill' => 'string', 'opacity' => 'number', 'to' => 'string', 'name' => 'string', 'locked' => 'boolean'), 'max_items' => 20, 'required' => true, 'description' => 'In order: add (type text with text, x, y, size, font, weight, color, align, name; type shape with shape rectangle or ellipse, x, y, w, h, color), remove (layer), text (layer, text, color), box (layer, x, y, w, h, rot), style (layer, font, size, weight, italic, align, color, fill, opacity), order (layer, to front, back, forward or backward), name (layer, name), lock (layer, locked), background (color), scene (name: adds a scene). A layer by its id or name from the canvas block; numbers in the board\'s pixels.'),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.claude.change_types',
             'method'      => 'GET',
             'path'        => '/workspace/claude/requests/{id}/change-types',
@@ -277,6 +320,8 @@ function ws_api_claude_session_routes()
         'workspace.claude.requests.fail',
         'workspace.claude.requests.page_design',
         'workspace.claude.requests.picture',
+        'workspace.claude.requests.canvas',
+        'workspace.claude.requests.canvas_steps',
         'workspace.claude.change_types',
         'workspace.claude.record',
     );
@@ -1464,6 +1509,229 @@ function ws_api_claude_picture($params)
 function ws_api_claude_picture_schema()
 {
     return array('file_id' => 'integer', 'name' => 'string', 'url' => 'string', 'width' => 'integer', 'height' => 'integer', 'node' => 'string', 'pending' => 'boolean');
+}
+
+/**
+ * An open request of the person's talk with Claude, for this caller, with
+ * the person who asked and the talk; 409 when it is closed or not of a talk.
+ *
+ * @param array  $viewer ws_api_claude_guard()
+ * @param int    $id
+ * @param string $refusal what a request outside a talk is told
+ * @return array row, asker, channel
+ */
+function ws_api_claude_talk_request($viewer, $id, $refusal)
+{
+    $row = ws_api_claude_request_or_404($id);
+
+    if (!in_array($row['status'], array('queued', 'sent', 'running'), true)) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
+    }
+
+    $row = ws_api_claude_request_for_caller($viewer, $row['id']);
+    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
+
+    if (!$asker || !ws_channel_is_assistant_talk($channel) || ((int) ($row['page_id'] ?? 0) > 0) || ((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0)) {
+        api_fail(409, 'not_talk', $refusal);
+    }
+
+    return array('row' => $row, 'asker' => $asker, 'channel' => $channel);
+}
+
+/**
+ * The canvas tool an action of POST /workspace/claude/requests/{id}/canvas
+ * runs, with only that tool's arguments; null for an unknown action. Pure.
+ *
+ * @param array $params
+ * @return array|null name, args
+ */
+function ws_api_claude_canvas_args($params)
+{
+    $keys = array(
+        'draw' => array('draw_canvas', array('svg', 'chart', 'background', 'layers', 'name', 'text')),
+        'read' => array('read_canvas', array('message_id')),
+        'edit' => array('edit_canvas', array('message_id', 'version', 'operations')),
+    );
+    $action = (string) ($params['action'] ?? '');
+
+    if (!isset($keys[$action])) {
+        return null;
+    }
+
+    $args = array();
+
+    foreach ($keys[$action][1] as $key) {
+        if (isset($params[$key]) && ($params[$key] !== '') && ($params[$key] !== array())) {
+            $args[$key] = $params[$key];
+        }
+    }
+
+    return array('name' => $keys[$action][0], 'args' => $args);
+}
+
+/**
+ * The document's maker for a canvas Claude draws or edits (ws_canvas_ai_by()),
+ * as POST /workspace/channels/{id}/canvases names it.
+ *
+ * @return array id, kind, handle
+ */
+function ws_api_claude_canvas_by()
+{
+    $agent = function_exists('ws_agent_claude_row') ? ws_agent_claude_row() : null;
+
+    return array('id' => $agent ? (int) $agent['id'] : 0, 'kind' => 'claude', 'handle' => $agent ? (string) $agent['handle'] : 'claude');
+}
+
+/**
+ * POST /workspace/claude/requests/{id}/canvas: draw_canvas, read_canvas and
+ * edit_canvas for Claude in the person's talk, run by Pinegrap AI's own
+ * runner (canvas_ai.php) through Claude's application, inside the talk's
+ * answer reach (its one person writes).
+ */
+function ws_api_claude_canvas($params)
+{
+    $viewer = ws_api_claude_guard('workspace.claude.requests.canvas');
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A design is drawn this way only for a request of a talk with an assistant; in a channel, use POST /workspace/channels/{id}/canvases.'));
+    $row = $talk['row'];
+    $call = ws_api_claude_canvas_args($params);
+    $field = array('draw_canvas' => isset($params['chart']) ? 'chart' : 'svg', 'read_canvas' => 'message_id', 'edit_canvas' => 'operations')[$call['name']];
+
+    if ($call['name'] !== 'read_canvas') {
+        api_dry_run_stop(($call['name'] === 'draw_canvas') ? 'drawn' : 'updated', 'workspace_claude_request', array('id' => (int) $row['id']));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
+
+    $state = array();
+    $asker = $talk['asker'];
+    $result = ws_talk_answering($talk['channel'], function () use ($row, &$state, $call, $asker) {
+        return ws_canvas_ai_tool_run($row, $state, $call['name'], $call['args'], $asker, ws_claude_app(), ws_api_claude_canvas_by());
+    });
+
+    if ($call['name'] !== 'read_canvas') {
+        ws_talk_work_tool($row, $call['name'], $call['args'], $result);
+    }
+
+    if (isset($result['error'])) {
+        $error = (string) $result['error'];
+
+        if (strpos($error, 'The canvas changed since') === 0) {
+            api_fail(409, 'conflict', $error);
+        }
+
+        api_fail_validation($error, $field);
+    }
+
+    if ($call['name'] !== 'read_canvas') {
+        ws_api_log(lang('Claude drew on a canvas'));
+    }
+
+    $read = ($call['name'] === 'read_canvas') ? $result : null;
+
+    api_ok(array(
+        'message_id' => (int) ($result['message_id'] ?? 0),
+        'version'    => (int) ($read ? ($read['version'] ?? 0) : ($result['version'] ?? 0)),
+        'note'       => (string) ($result['note'] ?? ''),
+        'canvas'     => $read,
+    ));
+}
+
+/**
+ * The answer of POST /workspace/claude/requests/{id}/canvas.
+ *
+ * @return array
+ */
+function ws_api_claude_canvas_schema()
+{
+    return array('message_id' => 'integer', 'version' => 'integer', 'note' => 'string', 'canvas' => 'object');
+}
+
+/**
+ * POST /workspace/claude/requests/{id}/canvas-steps: change_canvas for
+ * Claude, on a request asked from an open Artifact Canvas. The steps are
+ * kept in the request's work file and go with the answer's line; nothing is
+ * written to a file (assistant_talk_canvas.php).
+ */
+function ws_api_claude_canvas_steps($params)
+{
+    $viewer = ws_api_claude_guard('workspace.claude.requests.canvas_steps');
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('Steps go to an open canvas only for a request of a talk with an assistant.'));
+    $row = $talk['row'];
+
+    if (!is_array(ws_talk_canvas_asked((int) $row['id']))) {
+        api_fail(409, 'not_canvas', lang(array('string' => 'This request was not asked from an open canvas: draw or change a design of the talk with POST /workspace/claude/requests/{var:1}/canvas.', 'vars' => (int) $row['id'])));
+    }
+
+    api_dry_run_stop('kept', 'workspace_claude_request', array('id' => (int) $row['id']));
+
+    $state = array();
+    $args = array('operations' => $params['operations'] ?? null);
+    $result = ws_talk_canvas_tool_run($row, $state, $args);
+
+    ws_talk_work_tool($row, 'change_canvas', $args, $result);
+
+    if (isset($result['error'])) {
+        api_fail_validation((string) $result['error'], 'operations');
+    }
+
+    api_ok(array('operations' => (int) $result['operations'], 'note' => (string) $result['note']));
+}
+
+/**
+ * The answer of POST /workspace/claude/requests/{id}/canvas-steps.
+ *
+ * @return array
+ */
+function ws_api_claude_canvas_steps_schema()
+{
+    return array('operations' => 'integer', 'note' => 'string');
+}
+
+/**
+ * What the channel canvas routes tell Claude in a talk: the talk's own
+ * routes, for the request it works on. Pure but for lang().
+ *
+ * @param int $request_id
+ * @return string
+ */
+function ws_api_claude_talk_canvas_words($request_id)
+{
+    return lang(array('string' => 'This is a talk with an assistant, not a channel: draw, read or edit a design in it with POST /workspace/claude/requests/{var:1}/canvas, and send steps to the canvas the person has open with POST /workspace/claude/requests/{var:1}/canvas-steps.', 'vars' => (int) $request_id));
+}
+
+/**
+ * Stops a channel canvas route Claude calls in a talk where it works on a
+ * request, with the routes that serve the talk (409 talk). Nothing for any
+ * other channel or caller: the route's own checks answer them.
+ *
+ * @param int $channel_id
+ * @return void
+ */
+function ws_api_claude_talk_canvas_stop($channel_id)
+{
+    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
+
+    if (!ws_channel_is_assistant_talk($channel) || !function_exists('ws_claude_only')) {
+        return;
+    }
+
+    $claude = ws_api_is_claude();
+    $device = $claude ? null : ws_api_claude_session_device();
+
+    if (!$claude && !$device) {
+        return;
+    }
+
+    // The newest open request of the talk this caller may work on: the
+    // routine's, or the connection owner's own.
+    $request_id = (int) db_value("SELECT id FROM ws_ai_requests WHERE channel_id = '" . (int) $channel['id'] . "'
+        AND status IN ('queued', 'sent', 'running')" . ($device ? " AND requested_by = '" . (int) ws_api_viewer()['id'] . "'" : '') . ws_claude_only() . "
+        ORDER BY id DESC LIMIT 1");
+
+    if ($request_id > 0) {
+        api_fail(409, 'talk', ws_api_claude_talk_canvas_words($request_id));
+    }
 }
 
 /**

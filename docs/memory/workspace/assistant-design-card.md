@@ -9,7 +9,7 @@ description: A design the assistant draws in a talk (AC9): the canvas tools in a
 - The canvas is a line of the talk under the request, its file in the talk's own folder. Read and edit reach only a canvas of the request's own channel (`ws_canvas_ai_target()`), so never another person's talk.
 - `includes/workspace/assistant_talk_design.php`. After a draw, `ws_talk_design_kept()` names it in the request's work file as `designs` (file_id, message_id; the newest 4, `WS_TALK_DESIGNS`). A picture the server did not draw is left to the person's open panel tab (`ws_talk_piece_picture()`, `assistant-background-pieces.md`), after an edit too (`ws_talk_design_pending()`).
 - The canvas's own line is left out of the talk's view (`ws_talk_design_line()` in `ws_talk_line_left_out()`: not mine, an app's, a reply with a file); its card stands under the answer.
-- Claude has no route for it yet.
+- Claude draws, reads and edits it with `POST /workspace/claude/requests/{id}/canvas` (`assistant-claude-canvas-routes.md`).
 
 ## What is the card?
 - `ws_talk_design_cards()` (one files query, the newest version of each) gives each answer `designs`; `design()` in `pg_assistant_cards.js` draws them first among the results, in the panel, the Workspace and the Artifact Canvas's tab.

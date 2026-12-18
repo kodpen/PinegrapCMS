@@ -121,9 +121,9 @@ function test_assistant_canvas_block()
 	// The brief of a talk's request carries it.
 	pg_assert_contains('ws_talk_canvas_parts($row, $claude)', pg_test_function_source('ws_talk_told_parts'));
 
-	// Pinegrap AI changes it with change_canvas; Claude says it in words.
+	// Pinegrap AI changes it with change_canvas; Claude with its canvas-steps route.
 	pg_assert_contains('call change_canvas', ws_talk_canvas_parts($row)[2]);
-	pg_assert_contains('say in words', ws_talk_canvas_parts($row, true)[2]);
+	pg_assert_contains('/canvas-steps', ws_talk_canvas_parts($row, true)[2]);
 }
 
 // The line's place is the canvas; only such a line carries an outline, checked before it is sent.

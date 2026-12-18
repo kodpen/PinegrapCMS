@@ -553,6 +553,12 @@ function ws_api_canvas_agent($channel, $refused = null)
 function ws_api_canvases_create($params)
 {
     $viewer = ws_api_viewer();
+
+    // Claude in a talk with an assistant: the talk's own routes draw there.
+    if (function_exists('ws_api_claude_talk_canvas_stop')) {
+        ws_api_claude_talk_canvas_stop((int) $params['id']);
+    }
+
     $channel = ws_api_channel_or_404($viewer, $params['id']);
 
     if (!ws_can_post_channel($viewer, $channel)) {
@@ -874,6 +880,13 @@ function ws_api_canvas_get($params)
  */
 function ws_api_canvas_edit_target($viewer, $id)
 {
+    // Claude in a talk with an assistant: the talk's own routes edit there.
+    $asked = ((int) $id > 0) ? ws_message((int) $id) : null;
+
+    if ($asked && function_exists('ws_api_claude_talk_canvas_stop')) {
+        ws_api_claude_talk_canvas_stop((int) $asked['channel_id']);
+    }
+
     $message = ws_api_canvas_message(ws_api_message_or_404($viewer, $id));
     $channel = ws_api_channel_or_404($viewer, $message['channel_id']);
 
