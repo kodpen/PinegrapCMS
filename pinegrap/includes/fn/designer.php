@@ -3009,12 +3009,19 @@ function pg_designer_delete_design($style_id, $user, $collab_key = '')
     $out = array('ok' => false, 'error' => '', 'binned' => 0, 'home' => 0, 'folders' => 0, 'name' => '', 'recycled' => false,
                  'components' => 0, 'tpl_folders' => 0);
 
-    $style = $style_id > 0 ? db_item("SELECT style_id, style_name FROM style WHERE style_id = '$style_id' LIMIT 1") : null;
+    $style = $style_id > 0 ? db_item("SELECT style_id, style_name, style_layout FROM style WHERE style_id = '$style_id' LIMIT 1") : null;
     if (!$style) {
         $out['error'] = lang('The style could not be found.');
         return $out;
     }
     $out['name'] = (string)$style['style_name'];
+    // A classic style is not a design: every page naming it would go to the
+    // bin with it. The editor shows its Delete on a classic style opened to
+    // be moved (?classic=1), and its POST names any id.
+    if ((string)$style['style_layout'] !== 'visual_designer') {
+        $out['error'] = lang('Only designs made in the Page Design Studio can be deleted here.');
+        return $out;
+    }
 
     // The design is the designer's: a content-level operator never sees the
     // button, and this is what refuses the POST that does not need it.

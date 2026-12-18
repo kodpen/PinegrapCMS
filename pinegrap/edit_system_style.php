@@ -196,8 +196,10 @@ if (!$_POST) {
     // Deleting the design sends its live pages to the recycle bin and clears
     // the folders that use it (pg_designer_delete_design()); the button is
     // there for those who may do that, and the warning says what will happen.
+    // A classic style opened to be moved (?classic=1) is no design yet: it
+    // has no Delete here (pg_designer_delete_design() refuses it too).
     $delete_button = '';
-    if (pg_designer_is_full($user)) {
+    if (!$classic && pg_designer_is_full($user)) {
         $del_folders = (int)db_value("SELECT COUNT(folder_id) FROM folder WHERE folder_style = '$style_id' OR mobile_style_id = '$style_id'");
         // Once the bin holds styles the design goes there with its pages.
         require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
@@ -269,7 +271,7 @@ if (!$_POST) {
     if (!empty($_POST['submit_delete'])) {
         $dd = pg_designer_delete_design($style_id, $user, isset($_POST['collab_key']) ? (string)$_POST['collab_key'] : '');
         if (!$dd['ok']) {
-            output_error(h($dd['error']));
+            output_error(h($dd['error']) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
         $dd_message = pg_designer_delete_design_message($dd);
         $liveform->remove_form();
