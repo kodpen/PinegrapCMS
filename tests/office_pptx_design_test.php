@@ -771,3 +771,84 @@ function test_office_pptx_design_list_markers()
 	pg_assert_same(array('', '1.', "\u{2022}", "\u{2022}"), array_column($note['paragraphs'], 'marker'), 'a text box takes no marker from the presentation\'s default style; an unknown number type as 1.; Symbol and private-use characters as bullets');
 	pg_assert_same(array('Point', 'Sub'), array_slice(array_column($content['paragraphs'], 'text'), 0, 2), 'the text itself has no marker');
 }
+
+// A shape, picture or group hidden in PowerPoint's Selection pane (cNvPr
+// hidden="1") is not drawn there, so it gives no element and is not counted
+// as left out.
+function test_office_pptx_design_hidden_shapes()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$fill = office_pptx_design_test_xfrm(0, 0, 10, 10) . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="000000"/></a:solidFill>';
+	$hidden = str_replace('name="Hidden"', 'name="Hidden" hidden="1"', office_pptx_design_test_sp($fill, '', 'Hidden'));
+	$false = str_replace('name="Shown"', 'name="Shown" hidden="0"', office_pptx_design_test_sp($fill, '', 'Shown'));
+	$group = str_replace('name="Group"', 'name="Group" hidden="true"', office_pptx_design_test_group(office_pptx_design_test_sp($fill, '', 'Inside'), 0, 0, 10, 10, 0, 0, 10, 10));
+	$frame = '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="5" name="Chart" hidden="1"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>'
+		. '<p:xfrm><a:off x="0" y="0"/><a:ext cx="10" cy="10"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"/></a:graphic></p:graphicFrame>';
+	$read = office_pptx_design_test_one($hidden . $group . $frame . $false . office_pptx_design_test_sp($fill, '', 'Box'));
+
+	pg_assert_same(array('Shown', 'Box'), array_column($read['slides'][0]['elements'], 'name'), 'a hidden shape and a hidden group give nothing');
+	pg_assert_same(array(), $read['left'], 'a hidden chart is not counted as left out');
+}
+
+// The file's elements over all its slides are held to a total: a slide part
+// listed again and again (a few bytes each) cannot fill the memory with
+// copies of its elements.
+function test_office_pptx_design_total_elements()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$box = office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 1, 1) . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="000000"/></a:solidFill>');
+	$path = office_pptx_design_test_file(array('ppt/slides/slide1.xml' => office_pptx_design_test_slide(str_repeat($box, 3))));
+	$zip = new ZipArchive();
+	$zip->open($path);
+	$zip->addFromString('ppt/presentation.xml', '<?xml version="1.0" encoding="UTF-8"?><p:presentation' . office_pptx_design_test_ns() . '><p:sldIdLst>'
+		. str_repeat('<p:sldId id="256" r:id="rId10"/>', 5) . '</p:sldIdLst></p:presentation>');
+	$zip->close();
+	$read = pg_pptx_design_read($path, array('total' => 7));
+	@unlink($path);
+
+	pg_assert_same(7, array_sum(array_map(function ($slide) {
+		return count($slide['elements']);
+	}, $read['slides'])), 'seven elements over the file');
+	pg_assert_same(3, count($read['slides']), 'the slides after the total left out');
+	pg_assert_true($read['truncated'], 'the rest cut, said');
+	pg_assert_same(PG_PPTX_DESIGN_MAX_TOTAL, 20000, 'the total a file gives');
+}
+
+// Layouts, masters and themes are kept for the next slide only while they
+// add up to the cache's room: a file of many large layouts cannot keep
+// every tree in memory at once.
+function test_office_pptx_design_part_cache()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$layout = '<?xml version="1.0" encoding="UTF-8"?><p:sldLayout' . office_pptx_design_test_ns() . '><p:cSld><p:spTree/></p:cSld></p:sldLayout>';
+	$path = office_pptx_design_test_file(array('ppt/slides/slide1.xml' => office_pptx_design_test_slide('')), array(), array(
+		'ppt/slideLayouts/slideLayout1.xml' => $layout,
+		'ppt/slideLayouts/slideLayout2.xml' => $layout,
+		'ppt/slideLayouts/slideLayout3.xml' => $layout,
+	));
+	$zip = new ZipArchive();
+	$zip->open($path);
+	$state = array('zip' => $zip, 'refused' => '', 'parts' => array(), 'cached' => 0, 'cache' => 2 * strlen($layout));
+
+	foreach (array(1, 2, 3) as $n) {
+		$entry = pg_pptx_design_part($state, 'ppt/slideLayouts/slideLayout' . $n . '.xml');
+		pg_assert_true($entry !== null, 'layout ' . $n . ' read');
+	}
+
+	pg_assert_same(array('ppt/slideLayouts/slideLayout3.xml'), array_keys($state['parts']), 'the cache emptied when the third would not fit');
+	pg_assert_same(strlen($layout), $state['cached'], 'its size counted');
+	$zip->close();
+	@unlink($path);
+}

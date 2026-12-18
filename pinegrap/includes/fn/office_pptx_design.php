@@ -36,6 +36,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('PG_PPTX_DESIGN_MAX_ELEMENTS', 2000);
 
 /**
+ * The most elements a file gives over all its slides; past it the slides
+ * are cut. Each element costs about 2 KB, and one slide part may be listed
+ * hundreds of times.
+ */
+define('PG_PPTX_DESIGN_MAX_TOTAL', 20000);
+
+/**
  * How deep groups are followed; a deeper group is left out.
  */
 define('PG_PPTX_DESIGN_MAX_DEPTH', 32);
@@ -76,7 +83,8 @@ function pg_pptx_design_is_line($preset)
  * A presentation read as a design.
  *
  * @param string $path
- * @param array  $limits elements: the most elements a slide gives (PG_PPTX_DESIGN_MAX_ELEMENTS)
+ * @param array  $limits elements: the most elements a slide gives (PG_PPTX_DESIGN_MAX_ELEMENTS);
+ *                       total: the most over the file (PG_PPTX_DESIGN_MAX_TOTAL)
  * @return array ok, error, width, height (EMU), slides (n, hidden, background,
  *               elements, left, simplified), left (kind => count over the
  *               file), simplified (text boxes whose runs differ), truncated
@@ -135,6 +143,12 @@ function pg_pptx_design_read($path, $limits = array())
         'refused'    => '',
         'parts'      => array(),
         'max'        => max(1, (int) ($limits['elements'] ?? PG_PPTX_DESIGN_MAX_ELEMENTS)),
+        'total'      => max(1, (int) ($limits['total'] ?? PG_PPTX_DESIGN_MAX_TOTAL)),
+        'count'      => 0,
+        // Unpacked bytes of the parts kept for the next slides, and the room
+        // they may take (pg_pptx_design_part()).
+        'cached'     => 0,
+        'cache'      => PG_OFFICE_MAX_DOM,
         'size'       => 0,
         'truncated'  => count($parts) > PG_OFFICE_MAX_SLIDES,
     );
@@ -157,8 +171,8 @@ function pg_pptx_design_read($path, $limits = array())
         $out['simplified'] += $slide['simplified'];
         $out['slides'][] = $slide;
 
-        if ($state['size'] > PG_OFFICE_MAX_HTML) {
-            $state['truncated'] = true;
+        if (($state['size'] > PG_OFFICE_MAX_HTML) || ($state['count'] >= $state['total'])) {
+            $state['truncated'] = $state['truncated'] || ($index + 1 < count($parts));
             break;
         }
     }
@@ -190,8 +204,20 @@ function pg_pptx_design_part(&$state, $part)
     $entry = ($dom === null) ? null : array('dom' => $dom, 'rels' => $rels, 'folder' => pg_office_pptx_folder($part));
 
     // Layouts, masters and themes are shared by slides; a slide is read once.
+    // The kept trees are held to the cache's room in unpacked bytes (a tree
+    // takes many times its part in memory): one that would not fit empties
+    // the cache first, so a file of many large layouts holds one at a time.
     if (strpos($part, 'ppt/slides/') !== 0) {
+        $stat = ($entry === null) ? false : $state['zip']->statName($part);
+        $bytes = ($stat === false) ? 0 : (int) $stat['size'];
+
+        if ($state['parts'] && ($state['cached'] + $bytes > $state['cache'])) {
+            $state['parts'] = array();
+            $state['cached'] = 0;
+        }
+
         $state['parts'][$part] = $entry;
+        $state['cached'] += $bytes;
     }
 
     return $entry;
@@ -974,13 +1000,14 @@ function pg_pptx_design_resolve($place, $groups)
  */
 function pg_pptx_design_add(&$state, &$slide, $element)
 {
-    if (count($slide['elements']) >= $state['max']) {
+    if ((count($slide['elements']) >= $state['max']) || ($state['count'] >= $state['total'])) {
         $state['truncated'] = true;
 
         return false;
     }
 
     $slide['elements'][] = $element;
+    $state['count']++;
 
     return true;
 }
@@ -997,7 +1024,7 @@ function pg_pptx_design_add(&$state, &$slide, $element)
 function pg_pptx_design_tree(&$state, $context, $tree, &$slide, $depth)
 {
     foreach ($tree->childNodes as $shape) {
-        if (!($shape instanceof DOMElement) || ($state['size'] > PG_OFFICE_MAX_HTML)) {
+        if (!($shape instanceof DOMElement) || ($state['size'] > PG_OFFICE_MAX_HTML) || pg_pptx_design_hidden($shape)) {
             continue;
         }
 
@@ -1062,6 +1089,32 @@ function pg_pptx_design_tree(&$state, $context, $tree, &$slide, $depth)
                 break;
         }
     }
+}
+
+/**
+ * Whether a shape, picture, connector, frame or group is hidden (its own
+ * cNvPr hidden="1", the Selection pane's closed eye): PowerPoint draws
+ * nothing of it, nor of a hidden group's children. Pure.
+ *
+ * @param DOMElement $shape
+ * @return bool
+ */
+function pg_pptx_design_hidden($shape)
+{
+    foreach ($shape->childNodes as $child) {
+        // nvSpPr, nvPicPr, nvCxnSpPr, nvGraphicFramePr, nvGrpSpPr.
+        if (!($child instanceof DOMElement) || (strpos($child->localName, 'nv') !== 0)) {
+            continue;
+        }
+
+        foreach (pg_office_pptx_children($child, 'cNvPr') as $properties) {
+            return in_array(strtolower(pg_office_attr($properties, 'hidden')), array('1', 'true'), true);
+        }
+
+        return false;
+    }
+
+    return false;
 }
 
 /**

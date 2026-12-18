@@ -5,7 +5,7 @@ module: office_pptx_design
 ---
 
 ## What is it?
-- Since PR #11840 (the design file, `ui/image-editor-design-file.md`): `pg_pptx_design_read($path, $limits)` in `includes/fn/office_pptx_design.php` reads a .pptx as a design, without a library, for the Artifact Canvas to open as layers. Pure. Its slides become canvas documents through `pg_pptx_canvas_slide()` (`office-pptx-canvas-mapper.md`); `design_file` opens them (`ui/image-editor-design-file.md`).
+- Since PR #11840 (the design file, `ui/image-editor-design-file.md`): `pg_pptx_design_read($path, $limits)` in `includes/fn/office_pptx_design.php` reads a .pptx as a design for the Artifact Canvas to open as layers. Pure. Its slides become canvas documents through `pg_pptx_canvas_slide()` (`office-pptx-canvas-mapper.md`); `design_file` opens them (`ui/image-editor-design-file.md`).
 - It opens the package through the preview's gates and finds the slides with `pg_office_pptx_slides()` (`office-files.md`, `office-pptx-preview.md`).
 
 ## What does it give?
@@ -23,7 +23,7 @@ module: office_pptx_design
 
 ## What is left out and counted?
 - Kinds in `left`: `table`, `chart`, `diagram`, `object` (OLE), `other` (another graphic frame, groups deeper than 32), `ink`, `media` (video, audio), `shape` (a preset or path the canvas cannot draw), `picture` (linked or missing part), `mask` (a picture's custom path, kept as a rectangle), `effect` (shadow, 3D: the element kept), `gradient` (first colour kept), `pattern` (foreground kept).
-- Limits: 500 slides, 2000 elements a slide (`PG_PPTX_DESIGN_MAX_ELEMENTS`, `$limits['elements']` in tests), the text of `PG_OFFICE_MAX_HTML`; past one the rest is cut and `truncated` is set. A part too large or damaged refuses the file with the preview's sentences.
+- Limits: 500 slides, 2000 elements a slide (`PG_PPTX_DESIGN_MAX_ELEMENTS`), 20,000 a file (`PG_PPTX_DESIGN_MAX_TOTAL`; hidden shapes: `pptx-design-reader-hunt.md`), the text of `PG_OFFICE_MAX_HTML`; past one the rest is cut, `truncated` set. A part too large or damaged refuses the file with the preview's sentences.
 
 ## How is it tested?
 - `tests/office_pptx_design_test.php`, on presentations the test writes (never the owner's Canva files).
