@@ -30,8 +30,17 @@ function api_app_drawer_fault_tab($fault) {
 
 }
 
+// The fold of Overview that holds the field a refused Save names: the IP
+// list and the rate limit sit in Advanced, which is shut by default; ''
+// for a field outside a fold. Pure.
+function api_app_drawer_fault_fold($fault) {
+
+	return in_array($fault, array('ip', 'ip_allowlist', 'rate'), true) ? 'pg-fold-d-advanced' : '';
+
+}
+
 // What a refused drawer Save typed, for the drawer to open again with it:
-// array('app_id', 'tab', 'values'), the values in the shape of the screen's
+// array('app_id', 'tab', 'fold', 'values'), the values in the shape of the screen's
 // APPS rows (name, description, status, ip, expires, rate, scopes and, when
 // its section was posted, mail_boxes and mail_daily). Only these fields are
 // read, so no secret or token is ever handed back; each text is cut to 5000
@@ -77,6 +86,7 @@ function api_app_drawer_typed($app_id, $post, $fault, $group_keys) {
 	return array(
 		'app_id' => (int)$app_id,
 		'tab'    => api_app_drawer_fault_tab((string)$fault),
+		'fold'   => api_app_drawer_fault_fold((string)$fault),
 		'values' => $values
 	);
 

@@ -84,6 +84,18 @@ function test_api_app_drawer_typed_picks_the_faults_tab()
 
 	pg_assert_same('#d_perms', api_app_drawer_fault_tab('mail'), 'Send e-mail without approval sits on Permissions');
 	pg_assert_same('#d_general', api_app_drawer_fault_tab('other'), 'anything else opens Overview');
+
+	foreach (array('ip', 'ip_allowlist', 'rate') as $fault) {
+		pg_assert_same('pg-fold-d-advanced', api_app_drawer_fault_fold($fault), $fault . ' sits in Advanced, shown open');
+	}
+
+	foreach (array('name', 'description', 'mail') as $fault) {
+		pg_assert_same('', api_app_drawer_fault_fold($fault), $fault . ' sits in no fold');
+	}
+
+	$typed = api_app_drawer_typed(12, array('ip_allowlist' => 'x'), 'ip', array());
+
+	pg_assert_same('pg-fold-d-advanced', $typed['fold'], 'handed with the values');
 }
 
 // A switched-on status, a section not posted and odd input types.

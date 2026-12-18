@@ -2611,6 +2611,9 @@ echo '
 		drawerElement.classList.toggle("api-locked", locked);
 		var firstTab = document.querySelector("#api_drawer .pg-seg-item[data-bs-target=\'" + (back ? (back.tab || "#d_hooks") : "#d_general") + "\']");
 		if (firstTab) { pgUI.tab.show(firstTab); }
+		// A refused field inside a shut fold (Advanced) is shown open.
+		var faultFold = (back && back.fold) ? document.getElementById(back.fold) : null;
+		if (faultFold) { window.pgSettingsFoldOpen(faultFold); }
 		document.getElementById("d_foot_connections").hidden = false;
 		document.getElementById("d_foot_docs").hidden = true;
 		document.getElementById("d_close").hidden = true;
@@ -3133,7 +3136,7 @@ echo '
 
 	// Back from the Events tab\'s form or a sample: the drawer opens there again.
 	if (DRAWER_TYPED && APPS[DRAWER_TYPED.app_id]) {
-		window.addEventListener("load", function () { openApp(DRAWER_TYPED.app_id, {tab: DRAWER_TYPED.tab, typed: DRAWER_TYPED.values}); });
+		window.addEventListener("load", function () { openApp(DRAWER_TYPED.app_id, {tab: DRAWER_TYPED.tab, fold: DRAWER_TYPED.fold, typed: DRAWER_TYPED.values}); });
 	}
 
 	if (HOOKS_BACK && APPS[HOOKS_BACK.app_id]) {
