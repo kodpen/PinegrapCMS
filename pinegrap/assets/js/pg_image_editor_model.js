@@ -151,7 +151,7 @@
 
     var PROFILES = {
         photo: ['select', 'photos', 'crop', 'artboard', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'motion'],
-        canvas: ['select', 'photos', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
+        canvas: ['select', 'photos', 'crop', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
         annotate: ['arrow', 'rect', 'text', 'pen', 'redact'],
         optimise: ['export']
     };
@@ -253,14 +253,15 @@
         return null;
     }
 
-    // The mode a group opens the first time where it holds it: an opened
-    // photo (whose Photo item has Crop) opens Crop, a canvas Photos.
+    // The mode a group opens the first time on an opened photo where it
+    // holds it: Crop; a canvas opens Photos.
     var RAIL_FIRST = { photo: 'crop' };
 
     // The tool a press on item opens: its mode used last (last: item id to
-    // tool), else its first (RAIL_FIRST where the item has that mode).
-    function railOpen(item, last) {
-        var m = last && last[item.id], first = RAIL_FIRST[item.id];
+    // tool), else its first (RAIL_FIRST on an opened photo, photo true,
+    // where the item has that mode).
+    function railOpen(item, last, photo) {
+        var m = last && last[item.id], first = photo ? RAIL_FIRST[item.id] : null;
 
         if (m && (item.modes.indexOf(m) >= 0)) {
             return m;
@@ -15578,7 +15579,7 @@
     // photo has past the frame's edges on each axis, 0 centred. The place is
     // a share of the frame, so a resized or turned frame keeps it.
 
-    var FRAME_ZOOM = [1, 4];
+    var FRAME_ZOOM = [1, 8];
     var FRAME_SHARE = 0.45;
     var FRAME_PHOTO = ['src', 'pw', 'ph', 'zoom', 'fx', 'fy', 'fileId', 'fileName'];
     var FRAME_OWN = [
@@ -15679,8 +15680,119 @@
         return { zoom: clamp(Number(zoom) || 1, FRAME_ZOOM[0], FRAME_ZOOM[1]) };
     }
 
+    // ---- a picture cropped on a canvas (the crop part's canvas mode) ----
+    //
+    // The cut is kept as fields, never in the pixels: Apply turns the
+    // picture layer into a rectangle frame holding the same picture, its box
+    // the crop box, so every drawer of frames draws it. The whole photo is
+    // { x, y, w, h } unturned in the layers' units, turned by rot about c
+    // (the layer's middle); the crop box is in the photo's own units from
+    // its top left corner.
+
+    var CROP_RECT = { shape: 'rect', d: 'M0 0 H100 V100 H0 Z', vw: 100, vh: 100 };
+    var CROP_FIELDS = ['shape', 'd', 'vw', 'vh', 'pw', 'ph', 'zoom', 'fx', 'fy'];
+
+    // Why the layer is not cropped on a canvas: '' when it is; 'video',
+    // 'svg', 'unsplash' (a photo kept by its address), else 'none' (no
+    // layer, a locked one, or neither a picture nor a filled rectangle
+    // frame this crop made).
+    function cropRefusal(l) {
+        if (!l || l.locked) {
+            return 'none';
+        }
+
+        if ((l.type === 'video') || (l.type === 'svg')) {
+            return l.type;
+        }
+
+        if ((l.type !== 'image') && !((l.type === 'frame') && (l.shape === CROP_RECT.shape) && frameFit(l))) {
+            return 'none';
+        }
+
+        return (l.credit && (l.credit.source === 'unsplash')) ? 'unsplash' : '';
+    }
+
+    // The whole photo of a layer cropRefusal() lets through, with its crop
+    // box now (a picture layer's is the whole photo).
+    function cropPhoto(l) {
+        var fit = (l.type === 'frame') ? frameFit(l) : { x: l.x, y: l.y, w: l.w, h: l.h };
+
+        return { x: fit.x, y: fit.y, w: fit.w, h: fit.h, c: [l.x + l.w / 2, l.y + l.h / 2], rot: Number(l.rot) || 0,
+            box: { x: clamp(l.x - fit.x, 0, fit.w), y: clamp(l.y - fit.y, 0, fit.h), w: Math.min(l.w, fit.w), h: Math.min(l.h, fit.h) } };
+    }
+
+    // A point of the layers' space in the photo's own units.
+    function cropPoint(photo, x, y) {
+        var a = -photo.rot * Math.PI / 180, dx = x - photo.c[0], dy = y - photo.c[1];
+
+        return [photo.c[0] + dx * Math.cos(a) - dy * Math.sin(a) - photo.x, photo.c[1] + dx * Math.sin(a) + dy * Math.cos(a) - photo.y];
+    }
+
+    // The crop box in the layers' space: its unturned box, turned by rot
+    // about its own middle, as a layer's.
+    function cropPlace(photo, box) {
+        var a = photo.rot * Math.PI / 180, bx = photo.x + box.x + box.w / 2 - photo.c[0], by = photo.y + box.y + box.h / 2 - photo.c[1];
+        var cx = photo.c[0] + bx * Math.cos(a) - by * Math.sin(a), cy = photo.c[1] + bx * Math.sin(a) + by * Math.cos(a);
+
+        return { x: cx - box.w / 2, y: cy - box.h / 2, w: box.w, h: box.h, rot: photo.rot };
+    }
+
+    // Whether the frame can draw the box: it zooms the photo at most
+    // FRAME_ZOOM's top.
+    function cropHeld(photo, box) {
+        return (box.w > 0) && (box.h > 0) && (Math.min(photo.w / box.w, photo.h / box.h) <= FRAME_ZOOM[1] + 1e-9);
+    }
+
+    // The layer after Apply: a rectangle frame showing box of the photo,
+    // which stays where it was; the whole photo is a picture layer again.
+    // Its other fields (id, credit, alt, file, opacity, name, motion) are
+    // carried. pic is the picture's own size, kept as pw, ph when the photo
+    // is drawn at its shape, else the drawn size is.
+    function cropLayer(l, photo, box, pic) {
+        var n = clone(l), whole = (box.x < 0.5) && (box.y < 0.5) && (Math.abs(box.w - photo.w) < 1) && (Math.abs(box.h - photo.h) < 1);
+        var at = cropPlace(photo, whole ? { x: 0, y: 0, w: photo.w, h: photo.h } : box), p;
+        var share = function (off, room) {
+            return (room > 1e-9) ? Math.round(clamp(1 - 2 * off / room, -1, 1) * 1e6) / 1e6 : 0;
+        };
+
+        CROP_FIELDS.forEach(function (k) {
+            delete n[k];
+        });
+        n.x = at.x;
+        n.y = at.y;
+        n.w = at.w;
+        n.h = at.h;
+        n.rot = at.rot;
+
+        if (whole) {
+            n.type = 'image';
+
+            return n;
+        }
+
+        n.type = 'frame';
+        Object.keys(CROP_RECT).forEach(function (k) {
+            n[k] = CROP_RECT[k];
+        });
+        n.pw = photo.w;
+        n.ph = photo.h;
+
+        if (pic && (pic.w > 0) && (pic.h > 0) && (Math.abs(pic.w / pic.h - photo.w / photo.h) <= 0.001 * photo.w / photo.h)) {
+            n.pw = pic.w;
+            n.ph = pic.h;
+        }
+
+        n.zoom = clamp(photo.w / (n.pw * Math.max(box.w / n.pw, box.h / n.ph)), FRAME_ZOOM[0], FRAME_ZOOM[1]);
+        p = frameScaled(n);
+        n.fx = share(box.x, p.w - box.w);
+        n.fy = share(box.y, p.h - box.h);
+
+        return n;
+    }
+
     var FRAMES = { FRAME_ZOOM: FRAME_ZOOM, frameShapes: frameShapes, frameLayer: frameLayer, frameClear: frameClear, frameFill: frameFill,
-        frameFit: frameFit, frameMove: frameMove, frameZoom: frameZoom };
+        frameFit: frameFit, frameMove: frameMove, frameZoom: frameZoom,
+        cropRefusal: cropRefusal, cropPhoto: cropPhoto, cropPoint: cropPoint, cropPlace: cropPlace, cropHeld: cropHeld, cropLayer: cropLayer };
 
     // ---- From Unsplash (pg_image_editor_unsplash.js) ----
 

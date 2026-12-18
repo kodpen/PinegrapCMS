@@ -148,7 +148,7 @@ function test_image_editor_access_key_map()
 	pg_assert_same(array('Mod', 'Z'), $r['undoKeys'], 'undo is Mod+Z');
 	pg_assert_same(array('keysEdit', 'keysView', 'keysTouch'), $r['empty'], 'no tools, no tool group');
 	pg_assert_same(array('undo', 'redo', 'save', 'keyApply', 'keyEscape', 'keyHelp'), $r['photoEdit'], 'Enter applies the crop on a photo');
-	pg_assert_same(array('undo', 'redo', 'save', 'keyEscape', 'keyHelp'), $r['canvasEdit'], 'no crop row without Crop');
+	pg_assert_same(array('undo', 'redo', 'save', 'keyApply', 'keyEscape', 'keyHelp'), $r['canvasEdit'], 'Enter applies the crop of a picture layer on a canvas');
 }
 
 // The timeline group of the help sheet, shown with the Animate tool: K
