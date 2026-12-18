@@ -170,6 +170,26 @@ function pg_proto_phone_found_keeps($row, $draft_ids, $access_control_type)
 }
 
 /**
+ * The person's team link of a design handed out on a press for a page for
+ * signed-in visitors: their live team phone link (pg_proto_phone_pick())
+ * whose start page is still a draft. A later press shows the same code
+ * while the link lives; the lock and "Make a team link" only while there is
+ * none. Pure.
+ *
+ * @param array[] $rows      the design's links (pg_proto_links_of_design())
+ * @param int     $user_id
+ * @param int[]   $draft_ids the design's drafts
+ * @param int     $now
+ * @return array|null
+ */
+function pg_proto_phone_team_found($rows, $user_id, $draft_ids, $now)
+{
+    $row = pg_proto_phone_pick($rows, $user_id, 'team', $now);
+
+    return (($row !== null) && pg_proto_phone_found_keeps($row, $draft_ids, '')) ? $row : null;
+}
+
+/**
  * What the phone window shows of its link, with nothing that opens it: the
  * id, audience, start page, hint and the seconds it has left. Pure.
  *
@@ -508,7 +528,8 @@ function pg_proto_phone_panel($sub, $request, $user)
         return $answer;
     }
 
-    $row = pg_proto_phone_pick(pg_proto_links_of_design($style_id), (int) $user['id'], $audience, $now);
+    $links = pg_proto_links_of_design($style_id);
+    $row = pg_proto_phone_pick($links, (int) $user['id'], $audience, $now);
 
     // A found link whose own start page no longer opens for its audience
     // (moved behind a sign-in) or is no longer a draft would show the phone
@@ -528,8 +549,14 @@ function pg_proto_phone_panel($sub, $request, $user)
     // team link instead.
     $start = ($plan['start_page_id'] > 0) ? $plan['start_page_id'] : $draft_ids[0];
 
+    // A team link the person already has is shown again, as on any later
+    // press: the lock asks for one only while there is none.
     if (!pg_proto_link_page_shown($audience, pg_proto_link_page_access($start))) {
-        return array('status' => 'success', 'team_only' => true, 'start_page' => pg_proto_phone_start_name($pages, $start));
+        $row = pg_proto_phone_team_found($links, (int) $user['id'], $draft_ids, $now);
+
+        if (($row === null) || (pg_proto_link_token($row) === '')) {
+            return array('status' => 'success', 'team_only' => true, 'start_page' => pg_proto_phone_start_name($pages, $start));
+        }
     }
 
     $token = ($row === null) ? '' : pg_proto_link_token($row);
