@@ -13,7 +13,7 @@ module: office_sheets
 
 ## What does each change write?
 - Add: an empty worksheet after the last sheet, as `xl/worksheets/sheetN.xml` (the first free N), with the next sheet id and relationship id, the content type and relationship type and namespaces the workbook's worksheets already have. The new `<sheet>` declares the id's namespace itself when the workbook root does not: openpyxl and pandas declare it on each sheet element, and Add on their files said "The file could not be saved." before PR #12625.
-- Rename: the sheet's name, and every place that writes it before `!`: cell formulas, validation and conditional formulas, chart series, table column formulas, link locations, defined names, a pivot cache's source sheet. Names in quotes and other workbooks' sheets stay. A new name is quoted when Excel would quote it. Formula results are kept.
+- Rename: the sheet's name, and every place that writes it before `!`: cell formulas, validation and conditional formulas, chart series, table column formulas, link locations, defined names, a pivot cache's source sheet, a hyperlink kept as a relationship, a shape's `textlink`, a form control's cells (`office-sheets-hunt.md`). Names in quotes and other workbooks' sheets stay. A new name is quoted when Excel would quote it. Formula results are kept.
 - Delete: the sheet's part, its rels part, its printer settings, its relationship and content type, its local defined names (print area), its calculation chain entries (the chain goes when none is left). Local defined names of later sheets move up a place; when it was the open sheet, the next visible sheet (or the one before) opens and is marked selected.
 - Move: the order in `workbook.xml`; local defined names and the open sheet follow their sheets. No other part changes.
 - Every other part is carried byte for byte. `docProps/app.xml` keeps the old sheet titles; Excel writes it again on its next save.
@@ -21,7 +21,7 @@ module: office_sheets
 ## What is refused, with its reason?
 - Every change: a signed file, a password to change it, a protected workbook structure (`workbookProtection lockStructure`).
 - Add and rename: a name that is empty, longer than 31 characters, holds `\ / ? * [ ] :` or a control character, starts or ends with an apostrophe, is `History`, or is another sheet's name in any case (`pg_office_sheet_name_error()`).
-- Delete: a formula, defined name, chart, pivot cache or table elsewhere that points to the sheet; a sheet holding drawings, comments, tables, pivot tables or any part but printer settings; a chart sheet; the last visible sheet.
+- Delete: a formula, defined name, link, shape text link, form control, chart, pivot cache or table elsewhere that points to the sheet; a sheet holding drawings, comments, tables, pivot tables or any part but printer settings; a chart sheet; the last visible sheet.
 - Move: a reference across sheets (`Sheet1:Sheet3!A1`) anywhere, as the order sets what it takes in.
 - A worksheet, chart, pivot cache or table part past 32 MB to read: `sheets_large`. Messages: `pg_office_sheets_message()`; the file stays as it was.
 
