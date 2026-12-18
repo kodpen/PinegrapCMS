@@ -257,6 +257,7 @@ function test_a11y_reader_faults_match_the_audit()
 {
 	$cases = array(
 		'<h2>a</h2><h4>b</h4><h5 style="display:none">c</h5><h6>d</h6>',
+		'<h2>a</h2><h4 role="presentation">b</h4><h3 role="TAB">c</h3><h4>d</h4>',
 		'<img src="a"><img src="b" alt=""><img src="c" role="none"><img src="d" title="t"><input type="image" src="e" alt="x"><area href="/f">',
 		'<a href="/a"></a><a href="/b" title="Title"></a><a href="/c" aria-labelledby="n"></a><span id="n">N</span><a href="/d"><svg><title>Icon</title></svg></a>',
 		'<button></button><button><img src="x" alt="Send"></button><div role="button"></div><input type="button" value=" ">',

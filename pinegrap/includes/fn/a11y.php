@@ -410,7 +410,15 @@ function pg_a11y_rule_heading_order($xpath)
             continue;
         }
 
-        $level = ($heading->getAttribute('role') === 'heading') ? (int) $heading->getAttribute('aria-level') : (int) substr($heading->nodeName, 1);
+        // A heading element given another role (presentation, tab) is no
+        // heading to a screen reader; the designer's reader leaves it too.
+        $role = strtolower((string) strtok(trim($heading->getAttribute('role')), " \t\n"));
+
+        if (($role !== '') && ($role !== 'heading')) {
+            continue;
+        }
+
+        $level = ($role === 'heading') ? (int) $heading->getAttribute('aria-level') : (int) substr($heading->nodeName, 1);
 
         if (($level < 1) || ($level > 6)) {
             continue;

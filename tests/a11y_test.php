@@ -506,3 +506,11 @@ function test_a11y_figure_sql_keeps_to_covered_pages()
 	pg_assert_true(strpos($sql, "LEFT(code, 5) = 'a11y_'") !== false, $sql);
 	pg_assert_true(strpos(pg_a11y_figure_sql(array()), '(1 = 0)') !== false, 'no page covered: nothing counted');
 }
+
+// A heading element given another role (presentation, tab) is no heading to
+// a screen reader, and its level skips nothing.
+function test_a11y_heading_order_leaves_headings_with_another_role()
+{
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h2>A</h2><h4 role="presentation">B</h4><h5 role="tab">C</h5><h3>D</h3>')));
+	pg_assert_same(array('a11y_heading_order'), a11y_test_codes(a11y_test_page('<h2>A</h2><h4 role="presentation">B</h4><h4>C</h4>')));
+}
