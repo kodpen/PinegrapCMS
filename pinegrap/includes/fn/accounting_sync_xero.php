@@ -234,24 +234,48 @@ function pg_accounting_sync_xero_unmatched(array $lines, array $tax_types)
  * @param array  $line       description, quantity, unit_price, discount_amount, tax_rate,
  *                           tax_total (erp_order_lines() or erp_invoice_items shape)
  * @param array  $tax_types  tax rate id => Xero TaxType
+ * Xero works a line out as Quantity × UnitAmount − DiscountAmount, and takes
+ * a DiscountAmount on a sales invoice only. A credit note's discounted line,
+ * and a line whose total is not its quantity times its price (a part of a
+ * line returned, rounded on its own), go at the amount the site has: the
+ * quantity at the price after the discount when it divides, else one at the
+ * line's amount with the quantity named in the description.
+ *
  * @param string $account_id the income account
  * @param string $item_code  the item, '' for a line without a product
+ * @param bool   $discounts  the document takes a DiscountAmount (ACCREC)
  * @return array a LineItem
  */
-function pg_accounting_sync_xero_line(array $line, array $tax_types, $account_id, $item_code)
+function pg_accounting_sync_xero_line(array $line, array $tax_types, $account_id, $item_code, $discounts = true)
 {
     $description = trim((string) ($line['description'] ?? ''));
+    $description = ($description !== '') ? $description : '-';
+    $quantity = pg_accounting_sync_xero_quantity($line['quantity'] ?? 1);
+    $unit_price = (int) ($line['unit_price'] ?? 0);
+    $discount = (int) ($line['discount_amount'] ?? 0);
+    $product = (int) round((float) $quantity * $unit_price);
+    $gross = isset($line['line_total']) ? (int) $line['line_total'] : $product;
+
+    if ((($discount !== 0) && !$discounts) || ($gross !== $product)) {
+        $net = $gross - $discount;
+        $divides = is_int($quantity) && ($quantity > 0) && (($net % $quantity) === 0);
+        $unit_price = $divides ? intdiv($net, $quantity) : $net;
+        $description = $divides ? $description : $quantity . ' × ' . $description;
+        $quantity = $divides ? $quantity : 1;
+        $discount = 0;
+    }
+
     $item = array(
-        'Description' => mb_substr(($description !== '') ? $description : '-', 0, 4000),
-        'Quantity'    => pg_accounting_sync_xero_quantity($line['quantity'] ?? 1),
-        'UnitAmount'  => pg_accounting_sync_xero_amount($line['unit_price'] ?? 0),
+        'Description' => mb_substr($description, 0, 4000),
+        'Quantity'    => $quantity,
+        'UnitAmount'  => pg_accounting_sync_xero_amount($unit_price),
         'AccountID'   => (string) $account_id,
         'TaxType'     => (string) ($tax_types[pg_accounting_sync_tax_local_id($line['tax_rate'] ?? 0)] ?? ''),
         'TaxAmount'   => pg_accounting_sync_xero_amount($line['tax_total'] ?? 0),
     );
 
-    if ((int) ($line['discount_amount'] ?? 0) > 0) {
-        $item['DiscountAmount'] = pg_accounting_sync_xero_amount($line['discount_amount']);
+    if ($discount > 0) {
+        $item['DiscountAmount'] = pg_accounting_sync_xero_amount($discount);
     }
 
     if ((string) $item_code !== '') {
@@ -929,7 +953,7 @@ function pg_accounting_sync_xero_send_document(array $context, array $row, $type
 
     foreach ($lines as $line) {
         $xero_lines[] = pg_accounting_sync_xero_line($line, $tax_types, $context['accounts']['income']['id'],
-            $items['codes'][(int) ($line['product_id'] ?? 0)] ?? '');
+            $items['codes'][(int) ($line['product_id'] ?? 0)] ?? '', $type === 'ACCREC');
     }
 
     $collection = ($type === 'ACCREC') ? 'Invoices' : 'CreditNotes';
