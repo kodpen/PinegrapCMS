@@ -254,6 +254,7 @@
 - contact-group-joined-event.md: Flow event contact_group.joined: one ws_events_in row per contact added to a group, from pg_announce_contact_group_members(); payload, group filter kept as status, outputs [decision: decisions-made-product-27.md]
 - data-list-hunt.md: The bug hunt of the Workspace Data list (includes/workspace/wtable_list.php, 2026-12-05): the one fault it fixed and what read clean
 - data-site-access-api.md: A Data table's site access in the external API and MCP (#15997): GET and POST /workspace/tables/{id}/site-access, WorkspaceTableSiteAccess, who may, why the save is no MCP tool
+- data-site-access-cols.md: The Site access tab's one column list, the Advanced rows' sub-lines, "To use on the site", the unsaved foot and the close question (DSA3): rules, PHP and script twins, tests
 - data-site-access-drawing.md: The drawing of a Data table's Site access tab (workspace/data-site-access-drawing/): its boards, which step builds which line, what was not drawn; the second drawing [decision: decisions-made-workspace-81.md]
 - data-site-access-grid.md: The Site access tab's access grid and the reach scale (a new part): markup, states, keys, what is posted, where its script and rules live
 - data-site-access-people.md: The people given with a Data table's site access action: kept only at Named people, dropped at other levels, and the two sentences of a refused people value (#16079)
