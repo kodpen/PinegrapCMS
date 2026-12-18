@@ -67,6 +67,9 @@ define('PG_LTD_REPORT_LINES', 2000);
 define('PG_LTD_PART_LEVELS', 6);
 // Bytes of starter layouts Convert may post, all kinds together.
 define('PG_LTD_STARTERS_BYTES', 8388608);
+// Starts of one step that may end inside it (a fatal error, a timeout)
+// before the step is given up.
+define('PG_LTD_STEP_TRIES', 3);
 
 /**
  * The steps of one style, in order: a style moving alone, one of a set, or
@@ -204,6 +207,45 @@ function pg_ltd_state_next($state)
 }
 
 /**
+ * The cursor marked as starting the step under it: 'attempt' counts the
+ * starts of that one step. pg_ltd_run() clears it when the step finishes,
+ * so a count left in the cursor means requests ended inside the step.
+ *
+ * Pure: no query.
+ */
+function pg_ltd_state_attempt($state)
+{
+    $at = (int)$state['index'] . ':' . (string)$state['step'];
+    $n = (isset($state['attempt']['at']) && $state['attempt']['at'] === $at) ? (int)($state['attempt']['n'] ?? 0) : 0;
+    $state['attempt'] = array('at' => $at, 'n' => $n + 1);
+    return $state;
+}
+
+/**
+ * The cursor moved past a step started PG_LTD_STEP_TRIES times that never
+ * finished, with a failed line: the style is skipped (the set, for its
+ * design), so one fault in a step cannot hold the run, and every later
+ * move, for ever. Null while the step may run again.
+ *
+ * Pure: no query.
+ *
+ * @return array|null
+ */
+function pg_ltd_state_give_up($state)
+{
+    $at = (int)$state['index'] . ':' . (string)$state['step'];
+    if (!isset($state['attempt']['at']) || $state['attempt']['at'] !== $at || (int)($state['attempt']['n'] ?? 0) < PG_LTD_STEP_TRIES) return null;
+    $n = (int)$state['attempt']['n'];
+    unset($state['attempt']);
+    $set = ((string)$state['step'] === 'set_design');
+    $state = pg_ltd_state_line($state, 'failed', $set
+        ? lang(array('string' => 'The set\'s design stopped its request {var:1} times before it was made, so the set was skipped. The server\'s error log names the cause.', 'vars' => array($n)))
+        : lang(array('string' => 'A step of this style stopped its request {var:1} times before it finished, so the style was skipped. The server\'s error log names the cause.', 'vars' => array($n))));
+    $state['skip'] = $set ? 'set' : 'style';
+    return pg_ltd_state_next($state);
+}
+
+/**
  * Whether every chosen style has been worked.
  *
  * Pure: no query.
@@ -293,6 +335,27 @@ function pg_ltd_fold_body_classes($tree, $classes)
     }
     $tree['props']['cssClass'] = implode(' ', $merged);
     return $tree;
+}
+
+/**
+ * Whether a page tree's root lacks one of the design-wide body classes
+ * (pg_ltd_fold_body_classes() would add it); order and spacing do not count.
+ *
+ * Pure: no query.
+ *
+ * @param mixed  $tree
+ * @param string $classes  space-separated, '' for none
+ * @return bool
+ */
+function pg_ltd_body_classes_missing($tree, $classes)
+{
+    if (!is_array($tree)) return false;
+    $props = (isset($tree['props']) && is_array($tree['props'])) ? $tree['props'] : array();
+    $have = preg_split('/\s+/', trim((string)($props['cssClass'] ?? '')));
+    foreach (preg_split('/\s+/', trim((string)$classes)) as $cls) {
+        if ($cls !== '' && !in_array($cls, $have, true)) return true;
+    }
+    return false;
 }
 
 // ── Cursor and kept reports ─────────────────────────────────────────────
@@ -583,9 +646,27 @@ function pg_ltd_run($budget)
 
     $stop = microtime(true) + max(1, (int)$budget);
     $stepped = false;
-    while (!pg_ltd_state_done($state) && microtime(true) < $stop) {
-        $state = pg_ltd_run_step($state, $user);
-        pg_ltd_state_write($state);
+    try {
+        while (!pg_ltd_state_done($state) && microtime(true) < $stop) {
+            $given_up = pg_ltd_state_give_up($state);
+            if ($given_up !== null) {
+                $state = $given_up;
+                pg_ltd_state_write($state);
+                continue;
+            }
+            // The start is in the cursor before the step: a request that
+            // ends inside it (a fatal error, a timeout) leaves it counted.
+            $state = pg_ltd_state_attempt($state);
+            pg_ltd_state_write($state);
+            $state = pg_ltd_run_step($state, $user);
+            unset($state['attempt']);
+            pg_ltd_state_write($state);
+            $stepped = true;
+        }
+    } catch (Throwable $thrown) {
+        // The step is started again by the next request, counted, and the
+        // lock is released below instead of being held to the request's end.
+        error_log('Pinegrap move to the Page Design Studio: ' . $thrown->getMessage() . ' in ' . $thrown->getFile() . ':' . $thrown->getLine());
         $stepped = true;
     }
 
@@ -718,9 +799,33 @@ function pg_ltd_run_design($state, $row, $user)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
     $classes = trim((string)$row['additional_body_classes']);
+    // A page that could not take the design-wide body classes: the column
+    // keeps them, and the editor's next Save folds them as it does.
+    $classes_left = false;
     foreach ($open['pages'] as $page) {
-        if (empty($page['converted'])) continue;
+        if (empty($page['converted'])) {
+            // A page with a tree of its own takes them too, as the editor's
+            // Save puts them on every page: its code is written from the
+            // column, which is cleared below.
+            $own = json_decode((string)$page['tree_json'], true);
+            if (!pg_ltd_body_classes_missing($own, $classes)) continue;
+            if (!pg_collab_may_edit_page('', (int)$page['page_id'])) {
+                $classes_left = true;
+                $state = pg_ltd_state_line($state, 'skipped', lang(array('string' => 'Skipped: "{var:1}" is being edited in the Page Design Studio.', 'vars' => array($page['page_name']))));
+                continue;
+            }
+            $page['tree_json'] = pg_designer_tree_encode(pg_ltd_fold_body_classes($own, $classes));
+            $saved = pg_ltd_save_page($style_id, $page, $user);
+            if ($saved['ok']) {
+                $state = pg_ltd_state_line($state, 'made', lang(array('string' => 'The page "{var:1}" now carries the design\'s body classes.', 'vars' => array($page['page_name']))));
+            } else {
+                $classes_left = true;
+                $state = pg_ltd_state_line($state, 'failed', $page['page_name'] . ': ' . implode(' ', (array)$saved['errors']));
+            }
+            continue;
+        }
         if (!pg_collab_may_edit_page('', (int)$page['page_id'])) {
+            $classes_left = true;
             $state = pg_ltd_state_line($state, 'skipped', lang(array('string' => 'Skipped: "{var:1}" is being edited in the Page Design Studio.', 'vars' => array($page['page_name']))));
             continue;
         }
@@ -734,6 +839,7 @@ function pg_ltd_run_design($state, $row, $user)
             $state = pg_ltd_state_line($state, 'made', lang(array('string' => 'The page "{var:1}" now has a tree.', 'vars' => array($page['page_name']))), 'pages');
             foreach ($into['warnings'] as $w) $state = pg_ltd_state_line($state, 'skipped', $page['page_name'] . ': ' . $w);
         } else {
+            $classes_left = true;
             $state = pg_ltd_state_line($state, 'failed', $page['page_name'] . ': ' . implode(' ', (array)$saved['errors']));
         }
     }
@@ -742,7 +848,7 @@ function pg_ltd_run_design($state, $row, $user)
     foreach ($folder as $page_id) {
         $state = pg_ltd_state_line($state, 'made', lang(array('string' => 'The page "{var:1}" now has a tree.', 'vars' => array((string)db_value("SELECT page_name FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1")))), 'pages');
     }
-    if ($classes !== '') db("UPDATE style SET additional_body_classes = '' WHERE style_id = '$style_id' LIMIT 1");
+    if ($classes !== '' && !$classes_left) db("UPDATE style SET additional_body_classes = '' WHERE style_id = '$style_id' LIMIT 1");
 
     pg_classic_style_mark_design($style_id, 'legacy', (string)$user['username']);
     return pg_ltd_state_line($state, 'made', lang('The style is now a design.'), 'styles');
