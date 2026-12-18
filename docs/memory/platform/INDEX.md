@@ -34,6 +34,7 @@
 - backup-object-storage.md: The backup destination "S3-compatible storage" (remote type s3): its own card fields mapped onto the shared object storage client, multipart upload, the bucket's retention prune
 - backup-remote-stored-secret.md: Settings › Backups: an empty FTP password box keeps the stored password only for the same host, port and TLS; the S3 secret key is kept as is, since SigV4 never sends it
 - backup-restore-2-hunt.md: Second bug hunt of backup and restore (2026-12-01): the cloud destinations, the Backups card's save and test, the schedule, the restore's load and extract steps; two faults fixed, what read clean
+- backup-restore-4-hunt.md: Fourth bug hunt of backup and restore (2026-12-18): the installer's restore run and its backup upload; four faults fixed, what read clean, what was left
 - backup-upload-extraction.md: Backup archives: install-screen upload streamed into data/temp and checksum-checked; the file explorer's backup extract/upload and web-root zip extract follow the same rule plus name and size limits.
 - backups-designer-and-administrator.md: Backups: Designer and Administrator see, take and download (pg_backup_role_allowed()); the Administrator alone changes or restores (pg_backup_change_role_allowed()); a Manager sees none
 - backups-hunt.md: Third bug hunt of Backup Manager and Settings › Backups (2026-12-12), on the sandbox at 1,440 and 390 px, light and dark: six faults fixed, what read clean, what was left
@@ -103,7 +104,7 @@
 - encryption-key-reseal-wrong-key.md: Reset Encryption Key's reseal and AES-CBC without a MAC: how a value under the new key, or wrong-key garbage, is told apart and skipped (#14039, #14556)
 - erp-documents-in-file-manager.md: Why a file the ERP module keeps (erp_doc_type set, no folder) is read-only in the file manager, the five doors that refuse it by name, and the Artifact Canvas's save that used to write over it
 - excel-export-hunt.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
-- fediverse-hunt.md: Bug hunt of the Fediverse (ActivityPub) feature, 2026-12-11: what was fixed, what read clean, what was left
+- fediverse-hunt.md: Bug hunts of the Fediverse (ActivityPub) feature, 2026-12-11 and 2026-12-18: what was fixed, what read clean, what was left
 - feedback-answer.md: Satisfaction survey's message and answer page (FD4a): pg_feedback_message_send(), e-mail buttons, SMS kind, feedback.php, the page-side score write, 7-day change, review invitation, Don't ask me again
 - feedback-escalation.md: The 48-hour escalation of a low survey score's follow-up task: which tasks, to which escalation user, claimed once
 - feedback-followup.md: After a survey answer (FD5): feedback.received per write, a low score's task, channel line and feedback.detractor once, the 48-hour escalation, the outcome asked on closing
@@ -402,6 +403,7 @@
 - redirects-hunt.md: Bug hunt of the site's redirects apart from the 404 handler (2026-12-17): language-prefixed short link names and the main-host redirect behind a port-forwarding proxy fixed, what read clean
 - release-signature-slh-dsa-verifier.md: pg_slh_dsa_verify() and twin da_slh_dsa_verify(): SLH-DSA-SHA2-192s (FIPS 205) in plain PHP, raw or PEM key, NIST vectors; verifies line 2 of every release signature file
 - restore-files-placement.md: The install-screen restore replaces data/files and data/layouts only when the disk holds the backup's files, and names files it could not write (pg_restore_place_folder())
+- restore-keeps-site-state.md: A restore keeps the backup's e-mail addresses and row times and the site's encryption key; a new site's run state is written only for a starter folder or the baseline
 - restore-newer-version-refused.md: The install-screen restore refuses a backup taken with a newer software version, after loading and before the swap, so the site is never changed (pg_restore_version_newer())
 - router-no-functions-php.md: What runs before functions.php is loaded (router.php, the firewall's router phase, get_file.php), why lang() is unavailable there, and the waf_text() / get_file_text() wrappers.
 - scheduled-comment-claim.md: How job.php publishes scheduled comments: a conditional claim (pg_comment_schedule_claim_sql) so overlapping job runs never send the comment e-mails twice
@@ -465,7 +467,7 @@
 - smtp-tls-mail-html-hunt.md: Bug hunt of the SMTP TLS layer (includes/fn/smtp_tls.php, 2026-12-05, PR #13580): the three faults fixed and what was read clean
 - software-repair-hunt.md: Bug hunt of Repair Software (software_repair.php) and its shared update steps: what read clean, the fault fixed, what is left
 - speculation-prefetch-left-out.md: What the Speculation Rules block leaves out: link paths, page types, and designer pages whose system widget signs in or out, runs cart or checkout or shows an account
-- speculation-prefetch.md: Speculation Rules prefetch of menu links (2026.11.0, 11.0.127, #3184): what the block lists, what is left out, who gets none, the Features switch, counting and the page cache [decision: decisions-made-product-4.md]
+- speculation-prefetch.md: Speculation Rules prefetch of menu links (2026.11.0, 11.0.127, #3184): what the block lists, what is left out, who gets none, the Features switch, counting and the page cache [decision: decisions-made-product-249.md, decisions-made-product-4.md]
 - starter-site-defaults.md: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (search index, structure, accessibility) [decision: decisions-made-product-8.md, decisions-made-product-99.md]
 - stored-file-name-upload-rule.md: prepare_file_name() applies the upload rule (pg_upload_neutralize_name()) after the 100-character cut, so a cut never leaves a refused extension such as .php
 - structured-data-additions-rules.md: Rules an addition to the JSON-LD or the ?rss=true feeds keeps, what is left unbuilt (sameAs, FAQPage, ProductGroup, a feed per language), and where each block's memory is [decision: here]

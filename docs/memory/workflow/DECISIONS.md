@@ -62,6 +62,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-panel-21.md: Does a drawer float off the screen's edge? (owner, 2026-12-12, agent channel message 1947)
 - decisions-made-panel-21.md: Which gap and which corner? (architect's settlement, 2026-12-12, the owner's to change)
 - decisions-made-panel-21.md: What stays as it is?
+- decisions-made-panel-22.md: Does the Artifact Canvas take a dropped or pasted item as a layer? (owner, 2026-12-18, agent channel message 3414)
+- decisions-made-panel-22.md: What did the architect settle? (2026-12-18, the owner's to change)
 - decisions-made-panel-3.md: Why is jquery-multiselect-checkbox no Bootstrap 6 component? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which screens must never look worse? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which Bootstrap 6 components did the owner name? (2026-10-25)
@@ -472,6 +474,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-247.md: Does the connector form wait for Anthropic's answer on the URL pattern? (owner, 2026-12-17)
 - decisions-made-product-248.md: What did the form do with the pattern? (seen 2026-12-17)
 - decisions-made-product-248.md: What follows? (owner, 2026-12-17)
+- decisions-made-product-249.md: Does a browser's prefetch request count a page experiment's view or its page goal? (architect, 2026-12-18, agent channel message 3422)
+- decisions-made-product-249.md: What stays as it was?
+- decisions-made-product-249.md: Why, and what was not chosen?
 - decisions-made-product-25.md: Bookings on the Workspace calendar and the Google/Outlook sync (#6302, architect, 2026-11-03)
 - decisions-made-product-25.md: Reward points of an order later cancelled or refunded (#6306, owner, 2026-11-03)
 - decisions-made-product-25.md: Hand rows of a contact group filled by rules (#6319, architect, 2026-11-03)
