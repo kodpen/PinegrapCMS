@@ -76,17 +76,38 @@ function pg_seo_generic_anchor_texts()
     );
 }
 
-// Fold a link text for the generic-text match: the dotted and dotless i (I,
-// İ, ı) are made one letter before lowering. mb_strtolower() turns I into i
-// and İ into i plus a combining dot, so "TIKLA" never met "tıkla"; folding I
-// to ı alone would break English capitals ("CLICK HERE"). The visual editor's
-// link check (link_generic in style_designer.src.js) folds the same way.
+// Characters a button style puts around a link text ("Devamını oku →",
+// "Daha fazla…", "» Detaylar"): decoration, not words, so they are stripped
+// from both ends before the generic-text match. The visual editor's
+// link_generic rule (style_designer.src.js) carries a copy of this list.
+function pg_seo_anchor_edge_chars()
+{
+    return '.…:»›>→';
+}
+
+// A link text without the whitespace and pg_seo_anchor_edge_chars() at its
+// ends. A regex rather than trim(): trim() takes a byte list, and the
+// multibyte characters would cut the last byte off other letters.
+function pg_seo_trim_anchor_text($text)
+{
+    $edge = '[\s' . preg_quote(pg_seo_anchor_edge_chars(), '/') . ']+';
+    $trimmed = preg_replace('/^' . $edge . '|' . $edge . '$/u', '', (string) $text);
+
+    return is_string($trimmed) ? $trimmed : trim((string) $text);
+}
+
+// Fold a link text for the generic-text match: the edge characters are
+// stripped, then the dotted and dotless i (I, İ, ı) are made one letter
+// before lowering. mb_strtolower() turns I into i and İ into i plus a
+// combining dot, so "TIKLA" never met "tıkla"; folding I to ı alone would
+// break English capitals ("CLICK HERE"). The visual editor's link check
+// (link_generic in style_designer.src.js) folds the same way.
 function pg_seo_fold_anchor_text($text)
 {
-    $text = str_replace(array('I', 'İ', 'ı'), 'i', (string) $text);
+    $text = str_replace(array('I', 'İ', 'ı'), 'i', pg_seo_trim_anchor_text($text));
     $text = preg_replace('/\s+/u', ' ', $text);
 
-    return mb_strtolower(trim((string) $text), 'UTF-8');
+    return mb_strtolower((string) $text, 'UTF-8');
 }
 
 // Whether a link text is one of pg_seo_generic_anchor_texts(), whatever its
@@ -486,7 +507,11 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
 
     // The next sibling that is not whitespace or a comment: text between two
     // breaks makes them line breaks (an address, a signature), not a gap.
-    $stacked_breaks = $xpath->query('//br[following-sibling::node()[not(self::comment()) and not(self::text()[normalize-space(.) = ""])][1][self::br]]');
+    // XPath normalize-space() strips only ASCII whitespace, so the Unicode
+    // spaces (a non-breaking space from &nbsp; above all) are removed with
+    // translate() first: <br>&nbsp;<br> is a blank line too.
+    $unicode_spaces = "\u{00A0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}\u{200B}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}";
+    $stacked_breaks = $xpath->query('//br[following-sibling::node()[not(self::comment()) and not(self::text()[normalize-space(translate(., "' . $unicode_spaces . '", "")) = ""])][1][self::br]]');
 
     if ($stacked_breaks->length > 0) {
         $add('br_as_paragraph', $stacked_breaks->length);

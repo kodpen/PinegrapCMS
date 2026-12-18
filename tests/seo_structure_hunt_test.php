@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/seo.php');
 require_once(PG_FUNCTIONS_DIR . '/seo_structure.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/a11y.php');
 
 // rel="noreferrer" implies noopener (HTML standard), and the visual editor's
 // own check accepts either word: the stored finding must agree with it.
@@ -71,6 +72,27 @@ function test_seo_structure_breaks_between_lines_are_not_stacked()
 	pg_assert_same(2, $findings['br_as_paragraph']['occurrences'] ?? 0, 'whitespace and comments between breaks still stack');
 }
 
+// A blank line typed in a rich-text editor is often written <br>&nbsp;<br>:
+// a non-breaking space or other Unicode space between two breaks is no text.
+function test_seo_structure_breaks_around_unicode_space_stack()
+{
+	$cases = array(
+		'<p>a<br>&nbsp;<br>b</p>' => 'non-breaking space entity',
+		"<p>a<br> \u{00A0} <br>b</p>" => 'non-breaking space with spaces',
+		'<p>a<br><br>b</p>' => 'two breaks',
+		"<p>a<br>\u{2003}\u{3000}\u{FEFF}<br>b</p>" => 'other Unicode spaces',
+		'<p>a<br>&nbsp;<!-- gap -->&nbsp;<br>b</p>' => 'non-breaking spaces around a comment',
+	);
+
+	foreach ($cases as $html => $label) {
+		$findings = pg_seo_analyze_html($html, 'fragment');
+		pg_assert_same(1, $findings['br_as_paragraph']['occurrences'] ?? 0, $label);
+	}
+
+	$findings = pg_seo_analyze_html('<p>Street&nbsp;1<br>&nbsp;Ankara<br>Turkey</p>', 'fragment');
+	pg_assert_true(!isset($findings['br_as_paragraph']), 'text next to a non-breaking space is a line');
+}
+
 // Generic link texts are matched with the Turkish dotted and dotless i made
 // one letter: mb_strtolower() turns I into i, so "TIKLA" never met "tıkla",
 // while a Turkish-only fold (I to ı) would break "CLICK HERE".
@@ -86,4 +108,28 @@ function test_seo_structure_generic_anchor_folds_turkish_capitals()
 
 	pg_assert_true(pg_seo_is_generic_anchor('TIKLAYIN'), 'the helper folds I to the dotless i');
 	pg_assert_true(!pg_seo_is_generic_anchor('Kış koleksiyonu'), 'the helper keeps other texts apart');
+}
+
+// A trailing arrow, ellipsis or guillemet is button decoration: "DEVAMINI OKU
+// →" is as generic as "DEVAMINI OKU". The SEO structure check, the
+// accessibility rule and the visual editor strip the same characters.
+function test_seo_structure_generic_anchor_ignores_edge_punctuation()
+{
+	foreach (array('DEVAMINI OKU →', 'Daha fazla…', 'Read more »', '» Detaylar', 'İncele ›', 'Tıkla:') as $text) {
+		$findings = pg_seo_analyze_html('<p><a href="/a">' . $text . '</a></p>', 'fragment');
+		pg_assert_true(isset($findings['link_generic_anchor']), $text . ' is a generic link text for SEO');
+
+		$findings = pg_a11y_check_html('<!DOCTYPE html><html lang="tr"><head><title>T</title></head><body><main><a href="/a">' . $text . '</a></main></body></html>');
+		pg_assert_true(isset($findings['a11y_link_generic']), $text . ' is a generic link text for accessibility');
+	}
+
+	foreach (array('KIŞ İNDİRİMİ →', 'Yeni ürünler »') as $text) {
+		pg_assert_true(!pg_seo_is_generic_anchor($text), $text . ' stays descriptive');
+	}
+
+	pg_assert_same('daha fazla', pg_seo_fold_anchor_text('  Daha   fazla… '), 'the fold strips the edge characters');
+
+	// The editor's link_generic rule carries a copy of the edge characters.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_true(strpos($source, '[\\s' . pg_seo_anchor_edge_chars() . ']') !== false, 'the editor strips the same edge characters');
 }
