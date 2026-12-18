@@ -240,6 +240,7 @@ function pg_sw_list_order_sources()
                 array('__return_delivery_several', lang('The order has several deliveries (1 or empty)')),
                 array('__return_delivery_deadline', lang('Return requests accepted until')),
                 array('__return_reason_options_html', lang('Choices of the reason (HTML)')),
+                array('__return_delivery_note', lang('Note entered')),
             ),
         ),
         'order.return_delivery_lines' => array(
@@ -255,6 +256,7 @@ function pg_sw_list_order_sources()
                 array('__return_item_left', lang('How many may go back')),
                 array('__return_item_gift_card', lang('Gift card (1 or empty)')),
                 array('__return_item_qty_label', lang('Label of the quantity box')),
+                array('__return_item_qty', lang('Quantity entered')),
             ),
         ),
         'account.orders' => array(
@@ -1012,19 +1014,26 @@ function pg_sw_list_order_item_parts_rows(&$items, $fields, $data, $gift_cards, 
 // label, deadline, lines: id, name, quantity, returnable, gift_card); a
 // gift card line is marked, as it is never returnable; a delivery with
 // nothing left to give back gets no form, as pg_return_form_html() skips
-// it. Raw words: the pass escapes them once, the reasons are markup.
-function pg_sw_list_order_return_form_rows($deliveries)
+// it. $sent: what a refused request sent (pg_return_form_sent()): the
+// delivery it names gets its quantities, reason and note back, so the
+// customer fixes what is missing instead of filling the form again.
+// Raw words: the pass escapes them once, the reasons are markup.
+function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
 {
     $out = array('order.return_deliveries' => array(), 'order.return_delivery_lines' => array());
     $deliveries = is_array($deliveries) ? $deliveries : array();
-    $options = '<option value="">' . h(lang('Choose a reason')) . '</option>';
-    foreach (pg_return_reasons() as $code => $label) {
-        $options .= '<option value="' . h($code) . '">' . h($label) . '</option>';
-    }
+    $sent_id = (is_array($sent) && isset($sent['ship_to_id'])) ? (int)$sent['ship_to_id'] : 0;
+    $reasons = pg_return_reasons();
     $several = (count($deliveries) > 1);
     foreach ($deliveries as $delivery) {
         if (!is_array($delivery)) continue;
         $id = (int)$delivery['ship_to_id'];
+        $mine = ($sent_id > 0 && $sent_id === $id);
+        $chosen = $mine ? (string)$sent['reason'] : '';
+        $options = '<option value="">' . h(lang('Choose a reason')) . '</option>';
+        foreach ($reasons as $code => $label) {
+            $options .= '<option value="' . h($code) . '"' . (($chosen !== '' && (string)$code === $chosen) ? ' selected' : '') . '>' . h($label) . '</option>';
+        }
         $lines = array();
         $any = false;
         foreach ((array)$delivery['lines'] as $line) {
@@ -1037,6 +1046,7 @@ function pg_sw_list_order_return_form_rows($deliveries)
                 '__return_item_left'      => (string)$left,
                 '__return_item_gift_card' => !empty($line['gift_card']) ? '1' : '',
                 '__return_item_qty_label' => lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string)$line['name']))),
+                '__return_item_qty'       => ($mine && isset($sent['qty'][(int)$line['id']])) ? (string)$sent['qty'][(int)$line['id']] : '0',
             );
         }
         if (!$any) continue;
@@ -1047,6 +1057,7 @@ function pg_sw_list_order_return_form_rows($deliveries)
             '__return_delivery_several'    => ($several && $label !== '') ? '1' : '',
             '__return_delivery_deadline'   => isset($delivery['deadline']) ? (string)$delivery['deadline'] : '',
             '__return_reason_options_html' => $options,
+            '__return_delivery_note'       => $mine ? (string)$sent['note'] : '',
         );
         $out['order.return_delivery_lines'][$id] = $lines;
     }

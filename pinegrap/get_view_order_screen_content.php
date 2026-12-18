@@ -199,9 +199,11 @@ function get_view_order_screen_content($properties)
     if (pg_return_classic_visible(defined('USER_ID') ? USER_ID : 0, $order_user_id, !empty($render_context['email']))) {
         $return_answer = new liveform('order_receipt');
         $output_return_messages = $return_answer->get_messages();
+        // A refused request's values, read before remove() drops them.
+        $return_sent = pg_return_form_sent($return_answer->get_field_value('return_request'), $order_id);
         $return_answer->remove();
 
-        $output_returns = pg_return_classic_block($order_id, REQUEST_URL);
+        $output_returns = pg_return_classic_block($order_id, REQUEST_URL, $return_sent);
     }
 
     // prepare shipped quantity variables
