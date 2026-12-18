@@ -238,8 +238,10 @@ function pg_proto_verdicts_delete_link($link_id)
     }
 
     db("DELETE FROM prototype_verdicts WHERE link_id = '" . (int) $link_id . "'");
+    $deleted = max(0, (int) mysqli_affected_rows(db::$con));
+    pg_proto_verdicts_bell_forget();
 
-    return max(0, (int) mysqli_affected_rows(db::$con));
+    return $deleted;
 }
 
 /**
@@ -277,8 +279,19 @@ function pg_proto_verdicts_delete_design($style_ids)
     }
 
     db($sql);
+    $deleted = max(0, (int) mysqli_affected_rows(db::$con));
+    pg_proto_verdicts_bell_forget();
 
-    return max(0, (int) mysqli_affected_rows(db::$con));
+    return $deleted;
+}
+
+/**
+ * Deletes the bell rows of verdicts that are gone, with their read marks.
+ */
+function pg_proto_verdicts_bell_forget()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_record_gone('prototype_verdict');
 }
 
 /* ---------------------------------------------------------------------------

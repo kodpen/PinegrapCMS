@@ -1,6 +1,6 @@
 ---
 name: bell-row-deleted-record
-description: A deleted record takes its bell rows and their read marks with it, on every path that deletes it; a record in the Recycle Bin keeps them; orphans cleared by one upgrade step
+description: A deleted record takes its bell rows and their read marks with it; a record in the Recycle Bin keeps them; orphans cleared by steps 11.0.334 and 11.0.335
 module: notification_records
 ---
 
@@ -20,18 +20,15 @@ module: notification_records
 
 ## How is it built?
 - `pg_notification_delete_for_record($column, $ids)` (`includes/fn/notification_records.php`, `require_once` where used) finds the rows by column and action and hands them to `pg_notification_delete()`, which deletes the rows and every person's read marks; then `pg_form_unread_forget()`. The bell's own count is read on its next poll.
-- A column names a record only with the row's action (`pg_notification_record_kinds()`): `form_id` + `form_submited` (submitted form), `order_id` + `new_order`/`oversold`/`order_return` (order), `comment_id` + `new_comment` (comment), `product_id` + `out_stock` (product). `form_id` is also an order_return's return and a goal's span, so a bare `WHERE form_id = …` is wrong.
+- A column names a record only with the row's action (`pg_notification_record_kinds()`, kind => column, table, key, actions): `form_id` + `form_submited` (submitted form), `order_id` + `new_order`/`oversold`/`order_return` (order), `comment_id` + `new_comment` (comment), `product_id` + `out_stock` (product). `form_id` is also an order_return's return and a goal's span, so a bare `WHERE form_id = …` is wrong.
+- `reference_id` (INT) kinds: `booking` (`booking_refused`, `bookings`), `bundle` (`bundle_held`, `page_bundle`), `page` (`content_change`, `page.page_id`), `prototype_comment`, `prototype_verdict` (their tables), `launch_line` (`launch_answer`, `launch_summary_lines`; its `form_id` is the line's file count, not a record).
+- `pg_notification_delete_record_gone($kind)` deletes a kind's rows whose record is gone; used after deletes by a condition (a design's prototype comments, retention's bookings), where ids are not read first.
 
-## Which paths call it?
-- Submitted form: `pg_submitted_form_delete()` (Edit Submitted Form, Submitted Forms' bulk delete and Delete All, the API, Record rows, the assistant), the import's undo `pg_import_unwrite_record()`. Deleting a form or its page does not delete its submissions ("[PAGE DELETED]"), so their rows stay.
-- Order: `delete_order()` (View Order, the Orders list, the order history page); `pg_local_order_discard()`. A return is deleted only with its order, whose `order_id` its row carries.
-- Comment: `edit_comment.php`, the comments API, `comment_own.php`, `product_questions.php` (an answer and a question's answers), `pg_comment_delete_page_notifications()` (a page's permanent delete), `pg_comment_delete_record_thread()` (a submission's thread), `activitypub_moderation.php`, the import's undo, `assist_upkeep.php` (a removed reply).
-- Product: `pg_pb_delete_product()` (every product delete).
-
-## What is not yet covered?
-- `reference_id` rows (read with their action): `booking_refused` (bookings), `bundle_held`, `content_*`, `prototype_comment`, `prototype_verdict`, `launch_answer`, `goal_reached`, `workspace` (an inbox line, kept on purpose: `bell-delete-reads-inbox.md`). Not worked through yet; a step of their own.
+## Which paths call it, and which kinds have none?
+- `ui/bell-row-deleted-record-paths.md`.
 
 ## What cleared the rows already left?
-- Step 11.0.334 `upgrade_2026_11_0_bell_rows_record_gone()` (2026.11.0) runs `pg_notification_record_orphan_sql()`: a row of the kinds above whose record no longer exists, then read marks of rows that no longer exist. A row with no record id is left. Data only; a second run finds nothing. `tests/notification_records_test.php`.
+- Step 11.0.334 `upgrade_2026_11_0_bell_rows_record_gone()` (2026.11.0) runs `pg_notification_record_orphan_sql()` for the four column kinds: a row whose record no longer exists, then read marks of rows that no longer exist. A row with no record id is left. Data only; a second run finds nothing.
+- Step 11.0.335 `upgrade_2026_11_0_bell_rows_reference_gone()` does the same for the six `reference_id` kinds. `tests/notification_records_test.php`.
 
-Related: docs/memory/ui/notifications-one-inbox.md, docs/memory/ui/notification-links.md, docs/memory/designer/comments-reviews-hunt.md
+Related: docs/memory/ui/bell-row-deleted-record-paths.md, docs/memory/ui/notifications-one-inbox.md, docs/memory/ui/notification-links.md, docs/memory/designer/comments-reviews-hunt.md

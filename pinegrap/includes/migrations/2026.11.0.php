@@ -321,6 +321,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_channel_owner_gone();   // 11.0.332
 	upgrade_2026_11_0_currency_rate_decimals(); // 11.0.333
 	upgrade_2026_11_0_bell_rows_record_gone();   // 11.0.334
+	upgrade_2026_11_0_bell_rows_reference_gone(); // 11.0.335
 
 }
 
@@ -11233,9 +11234,10 @@ function upgrade_2026_11_0_bell_rows_record_gone() {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
 
+	$kinds = array('form_id', 'order_id', 'comment_id', 'product_id');
 	$tables = array();
 
-	foreach (pg_notification_record_kinds() as $kind) {
+	foreach (array_intersect_key(pg_notification_record_kinds(), array_flip($kinds)) as $kind) {
 		if (install_table_exists($kind['table'])) {
 			$tables[] = $kind['table'];
 		}
@@ -11243,7 +11245,7 @@ function upgrade_2026_11_0_bell_rows_record_gone() {
 
 	$removed = 0;
 
-	foreach (pg_notification_record_orphan_sql($tables, install_table_exists('notification_reads')) as $sql) {
+	foreach (pg_notification_record_orphan_sql($tables, install_table_exists('notification_reads'), $kinds) as $sql) {
 		if (db_q($sql) !== false) {
 			$removed += max(0, (int) mysqli_affected_rows(db::$con));
 		}
@@ -11254,6 +11256,48 @@ function upgrade_2026_11_0_bell_rows_record_gone() {
 		install_note('Notifications: the bell no longer lists submissions, orders, comments and products that were deleted.');
 	} else {
 		install_skipped(lang('Notifications: no bell row of a deleted record left'));
+	}
+
+}
+
+// 11.0.335 - The bell rows whose reference_id names a record that was
+// deleted (includes/fn/notification_records.php): a booking (a "move not
+// kept" row), a release bundle, a page (a content change waiting), a
+// prototype comment or verdict, a launch summary line. Every path that
+// deletes one now deletes its rows and their read marks; this removes the
+// rows left by earlier deletes, then the read marks of rows that no longer
+// exist. Data only, no schema change; a second run finds nothing.
+function upgrade_2026_11_0_bell_rows_reference_gone() {
+
+	if (!install_table_exists('notifications') || !install_column_exists('notifications', 'reference_id')) {
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'notifications.reference_id')));
+
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+
+	$kinds = array('booking', 'bundle', 'page', 'prototype_comment', 'prototype_verdict', 'launch_line');
+	$tables = array();
+
+	foreach (array_intersect_key(pg_notification_record_kinds(), array_flip($kinds)) as $kind) {
+		if (install_table_exists($kind['table'])) {
+			$tables[] = $kind['table'];
+		}
+	}
+
+	$removed = 0;
+
+	foreach (pg_notification_record_orphan_sql($tables, install_table_exists('notification_reads'), $kinds) as $sql) {
+		if (db_q($sql) !== false) {
+			$removed += max(0, (int) mysqli_affected_rows(db::$con));
+		}
+	}
+
+	if ($removed > 0) {
+		install_ran(lang(array('string' => 'Notifications: {var:1} bell rows and read marks of deleted bookings, bundles, pages, prototype comments and summary lines removed', 'vars' => $removed)));
+	} else {
+		install_skipped(lang('Notifications: no bell row of a deleted booking, bundle, page, prototype comment or summary line left'));
 	}
 
 }

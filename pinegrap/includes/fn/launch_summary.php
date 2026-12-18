@@ -811,7 +811,15 @@ function pg_launch_summary_line_remove($id)
         return false;
     }
 
-    return (bool) db_q("DELETE FROM launch_summary_lines WHERE id = ?", array((int) $id));
+    if (!db_q("DELETE FROM launch_summary_lines WHERE id = ?", array((int) $id))) {
+        return false;
+    }
+
+    // The writer's "customer answered" bell rows and their read marks.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_for_record('launch_line', (int) $id);
+
+    return true;
 }
 
 /**
