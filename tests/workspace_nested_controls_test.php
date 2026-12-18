@@ -40,7 +40,7 @@ function test_ws_channel_pin_is_no_button_inside_the_link()
 	$source = ws_nested_test_source('pinegrap/assets/js/workspace_side.js');
 	// The pin, "⋯" and Join are built by one helper, rowShortcut().
 	$shortcut = ws_nested_test_between($source, 'function rowShortcut(className, iconName, title, handler) {', 'return node;');
-	$row = ws_nested_test_between($source, 'function channelLink(channel, box, sortable) {', 'return node;');
+	$row = ws_nested_test_between($source, 'function channelLink(channel, box, sortable, shutThreads) {', 'return node;');
 
 	pg_assert_true($shortcut !== '', 'the row\'s shortcuts are built by rowShortcut()');
 	pg_assert_contains("rowShortcut('ws-pin'", $row, 'the pin is still built in channelLink()');

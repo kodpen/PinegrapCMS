@@ -219,15 +219,15 @@ function test_workspace_side_keys_follow_the_layout()
 {
 	$keys = ws_side_js_keys();
 
-	foreach (array('channels', 'th_mine', 'pal_open', 'new_channel', 'grp_new') as $key) {
+	foreach (array('channels', 'side_branch_show', 'pal_open', 'new_channel', 'grp_new') as $key) {
 		pg_assert_true(in_array($key, $keys, true), $key . ' is a word of the list');
 	}
 
-	foreach (array('search_messages', 'my_channels', 'other_channels', 'pinned', 'th_section', 'tour_start') as $key) {
+	foreach (array('search_messages', 'my_channels', 'other_channels', 'pinned', 'th_section', 'th_mine', 'tour_start') as $key) {
 		pg_assert_false(in_array($key, $keys, true), $key . ' is no longer drawn');
 	}
 
-	pg_assert_same(lang('My discussions'), ws_side_js_strings()['th_mine'] ?? '', 'the discussions\' heading');
+	pg_assert_same(lang('Show discussions'), ws_side_js_strings()['side_branch_show'] ?? '', 'a shut branch\'s fold');
 }
 
 // One search field opens the workspace search; the message search input,
