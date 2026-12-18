@@ -240,6 +240,20 @@ function pg_check_in_undo($ticket_id, $query = null, $date = null)
 }
 
 /**
+ * Whether an undo cancels the satisfaction survey a check-in queued for the
+ * ticket: one survey waits per ticket, so a series ticket still entered on
+ * another date keeps it; the guest came then. Pure.
+ *
+ * @param int|null $date    the series date undone, null for any other ticket
+ * @param int      $entries the series ticket's entries left after the undo
+ * @return bool
+ */
+function pg_check_in_undo_cancels_survey($date, $entries)
+{
+    return ($date === null) || ((int) $entries <= 0);
+}
+
+/**
  * The date a check-in or an undo writes for a ticket: the pick's date for a
  * series ticket, null for any other (its own row is written). Pure.
  *

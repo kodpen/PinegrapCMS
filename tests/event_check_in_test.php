@@ -447,3 +447,13 @@ function test_check_in_search_list_follows_a_scan_and_an_undo()
 	pg_assert_contains('refreshSearch();', $show, 'after an answer');
 	pg_assert_contains('refreshSearch();', $undo, 'after an undo');
 }
+
+// Undoing a series ticket's entry on one date cancelled the satisfaction
+// survey its entry on another date had queued: the guest had come. Only an
+// undo that leaves the ticket entered nowhere cancels it.
+function test_check_in_undo_keeps_the_survey_of_another_date()
+{
+	pg_assert_true(pg_check_in_undo_cancels_survey(null, 0), 'any other ticket: its one check-in undone');
+	pg_assert_true(pg_check_in_undo_cancels_survey(3, 0), 'a series ticket entered on no other date');
+	pg_assert_false(pg_check_in_undo_cancels_survey(3, 1), 'a series ticket still entered on another date');
+}
