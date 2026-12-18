@@ -123,9 +123,10 @@ function test_erp_bank_read_file_xlsx()
 	$read = erp_bank_read_file($path, 'Hesap Hareketleri.XLSX');
 
 	pg_assert_same('', $read['error'], 'read');
+	// 1250.0000000000002 is 1250 to Excel's 15 digits (pg_sheet_number_text()).
 	pg_assert_same(array(
 		array('Tarih', 'Açıklama', '', 'Tutar'),
-		array('2026-09-23', 'Fatura 1042', '', '1250.00'),
+		array('2026-09-23', 'Fatura 1042', '', '1250'),
 		array('2026-09-24', 'Kira', '', '-800'),
 	), $read['rows'], 'rows from the heading on, columns kept in place');
 
