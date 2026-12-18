@@ -6,12 +6,13 @@ module: mail_parse
 
 ## What does it do?
 - `pg_mail_parse($raw, $options)` in `includes/fn/mail_parse.php` turns a raw RFC 5322 message into decoded headers (`headers[name][]`), `subject`, `from` / `to` / `cc` / `reply_to` (`email`, `name`), `message_id`, `in_reply_to`, `references` (IDs without brackets), `date` (Unix time, 0 unknown), `text` and `html` in UTF-8, `attachments` and `errors`. Pure functions; tests in `tests/mail_parse_test.php`.
-- Loaded by `functions.php` since G1b (`mail-tables.md`); the tests `require_once` it.
-- The outgoing path (`mail.php`, PHPMailer) is separate; nothing is shared.
+- Loaded by `functions.php`; the tests `require_once` it.
+- The outgoing path (PHPMailer) is separate.
 
 ## How are parts sorted?
 - Inline `text/plain` and `text/html` parts become the bodies (several are joined); a part with a file name or `attachment` disposition is always an attachment, a text one too.
-- `message/rfc822` (a forwarded mail) is an attachment, never walked. `multipart/digest` children default to it.
+- `message/rfc822` (a forwarded mail) is an attachment, never walked; without a name it is called `<its subject>.eml`, dots out, else `message.eml`. `multipart/digest` children default to it.
+- `format=flowed` text (RFC 3676, `delsp`) is joined into paragraphs (`pg_mail_unflow()`).
 - Attachments: `filename` (made safe by `pg_mail_safe_filename()`: no path, no control or `<>:"|?*` characters, no direction overrides or zero-width characters (#12735), no leading dots, 200 bytes; may be `''`), `content_type`, `size`, `disposition`, `content_id`, `inline` (inline disposition, or a cid part without a name), `part` (MIME path `1.2.2`), `content` only with `with_content => true`.
 - HTML is returned as received, never cleaned: the card must not render it (`mail-decisions.md`, out of scope); turning it into text is the ingest's job.
 
@@ -21,10 +22,10 @@ module: mail_parse
 
 ## Which charsets?
 - RFC 2047 words (adjacent words of one charset joined before conversion, so a split character survives), RFC 2231 parameters and continuations, encoded words inside quoted parameters.
-- ISO-8859-1/-9 and windows-1252/-1254 by an own table (no mbstring or iconv needed); others through mbstring, else iconv.
+- ISO-8859-1/-9 and windows-1252/-1254 by an own table; others through mbstring, else iconv. `ks_c_5601-1987`/`euc-kr` are read as cp949, `gb2312`/`x-gbk` as gbk. HTML without a charset parameter uses its `<meta>` charset (not UTF-8).
 - ISO-8859-1/-9 are read as windows-1252/-1254, as browsers do: Outlook writes curly quotes and € under the ISO label, shown as C1 boxes before #12735.
 - `ISO-8859-8-I` / `-6-I` / `-E` read as the plain charset; ASCII's other names (`ANSI_X3.4-1968`…) fall back like `us-ascii` (mbstring made 8-bit bytes `?`) (#12735).
-- ISO-2022-JP (the usual Japanese mail charset), UTF-7, HZ and UTF-16/32 are converted even without an 8-bit byte; before #12522 their 7-bit text was kept as it came, so a Japanese subject and body showed `$B…(B` escape garbage.
+- ISO-2022-JP, UTF-7, HZ and UTF-16/32 are converted even without an 8-bit byte (before #12522 a Japanese subject showed `$B…(B` garbage).
 - Unlabelled, `us-ascii` or unknown charset with 8-bit bytes: valid UTF-8 is kept, else read as windows-1254. Labelled UTF-8 with broken bytes: only those become U+FFFD. Output is always valid UTF-8; header values never hold control characters or line breaks.
 
 ## Which limits and errors?

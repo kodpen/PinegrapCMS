@@ -373,15 +373,33 @@ function pg_mail_parse_leaf($fields, $body, $type, $params, $path, &$state)
 
     if (!$is_attachment && (($type === 'text/plain') || ($type === 'text/html'))) {
         $charset = isset($params['charset']) ? $params['charset'] : '';
+
+        // HTML sent without a charset parameter names it in its own meta tag.
+        if (($charset === '') && ($type === 'text/html')) {
+            $charset = pg_mail_html_meta_charset($data);
+        }
+
         $text = pg_mail_charset_to_utf8($data, $charset);
 
         if ($type === 'text/plain') {
+            // RFC 3676: Thunderbird and Apple Mail wrap paragraphs at about
+            // 72 characters and mark each soft break with a trailing space.
+            if (isset($params['format']) && (strtolower(trim($params['format'])) === 'flowed')) {
+                $text = pg_mail_unflow($text, isset($params['delsp']) && (strtolower(trim($params['delsp'])) === 'yes'));
+            }
+
             $state['text'][] = rtrim($text);
         } else {
             $state['html'][] = $text;
         }
 
         return;
+    }
+
+    // A forwarded mail is often attached without a name (Outlook, Apple
+    // Mail): it is named after its own subject, so it can be kept as a file.
+    if (($filename === '') && (($type === 'message/rfc822') || ($type === 'message/global'))) {
+        $filename = pg_mail_forwarded_filename($data);
     }
 
     $content_id = pg_mail_message_ids(pg_mail_parse_field($fields, 'content-id'));
@@ -401,6 +419,114 @@ function pg_mail_parse_leaf($fields, $body, $type, $params, $path, &$state)
     }
 
     $state['attachments'][] = $attachment;
+}
+
+/**
+ * The charset an HTML part names in its meta tag (<meta charset="..."> or
+ * the http-equiv Content-Type form), read from its first 4 KB; '' when none
+ * or when it names UTF-8.
+ *
+ * @param string $html bytes
+ *
+ * @return string
+ */
+function pg_mail_html_meta_charset($html)
+{
+    if (preg_match('~<meta\b[^>]*?charset\s*=\s*["\']?\s*([A-Za-z0-9._:-]{1,40})~i', substr((string) $html, 0, 4096), $match)) {
+        // UTF-8 is what an unlabelled part is tried as first anyway; named
+        // here it would turn a mislabelled Windows text into U+FFFD.
+        return preg_match('~^utf-?8$~i', $match[1]) ? '' : $match[1];
+    }
+
+    return '';
+}
+
+/**
+ * Plain text sent as format=flowed (RFC 3676) as paragraphs: a line ending
+ * in a space goes on in the next line of the same quote depth, space
+ * stuffing is taken off, and with delsp=yes the soft break's space is
+ * dropped. The signature separator "-- " is never joined. Quoted lines keep
+ * their ">" marks.
+ *
+ * @param string $text   UTF-8, LF line endings
+ * @param bool   $delsp
+ *
+ * @return string
+ */
+function pg_mail_unflow($text, $delsp = false)
+{
+    $out = array();
+    $paragraph = null;
+    $paragraph_depth = 0;
+    $prefix = function ($depth) {
+        return ($depth > 0) ? str_repeat('>', $depth) . ' ' : '';
+    };
+
+    foreach (explode("\n", (string) $text) as $line) {
+        $line = rtrim($line, "\r");
+        $depth = strspn($line, '>');
+        $line = (string) substr($line, $depth);
+
+        if (($line !== '') && ($line[0] === ' ')) {
+            $line = (string) substr($line, 1);
+        }
+
+        $flowed = ($line !== '') && (substr($line, -1) === ' ') && ($line !== '-- ');
+
+        if (($paragraph !== null) && (($depth !== $paragraph_depth) || ($line === '-- '))) {
+            $out[] = $prefix($paragraph_depth) . rtrim($paragraph, ' ');
+            $paragraph = null;
+        }
+
+        if ($flowed && $delsp) {
+            $line = substr($line, 0, -1);
+        }
+
+        $paragraph = ($paragraph === null) ? $line : $paragraph . $line;
+        $paragraph_depth = $depth;
+
+        if (!$flowed) {
+            $out[] = $prefix($depth) . $paragraph;
+            $paragraph = null;
+        }
+    }
+
+    if ($paragraph !== null) {
+        $out[] = $prefix($paragraph_depth) . rtrim($paragraph, ' ');
+    }
+
+    return implode("\n", $out);
+}
+
+/**
+ * The file name of a forwarded mail attached without one: its subject with
+ * dots taken out (a subject ending in ".html" must not name a web page),
+ * cut to 100 characters, and ".eml"; "message.eml" when it has none.
+ *
+ * @param string $data the attached message's bytes
+ *
+ * @return string
+ */
+function pg_mail_forwarded_filename($data)
+{
+    list($head) = pg_mail_split_head_body(str_replace("\r\n", "\n", substr((string) $data, 0, 65536)));
+    $state = array('options' => pg_mail_parse_limits(), 'errors' => array());
+    $subject = pg_mail_header_decode(pg_mail_parse_field(pg_mail_parse_header_block($head, $state), 'subject'));
+    $subject = trim(preg_replace('~\s+~u', ' ', str_replace('.', ' ', $subject)));
+
+    if (function_exists('mb_substr')) {
+        $subject = mb_substr($subject, 0, 100, 'UTF-8');
+    } else {
+        $subject = substr($subject, 0, 100);
+
+        while (($subject !== '') && !pg_mail_is_utf8($subject)) {
+            $subject = substr($subject, 0, -1);
+        }
+    }
+
+    $name = pg_mail_safe_filename(trim($subject));
+
+    return (($name === '') ? 'message' : $name) . '.eml';
 }
 
 /**
@@ -796,6 +922,24 @@ function pg_mail_charset_to_utf8($text, $charset)
         'cp367' => '',
         'unknown-8bit' => '',
         'x-unknown' => '',
+        // Labels browsers read as a wider code page (WHATWG Encoding) and
+        // mbstring does not know: Outlook writes Korean as ks_c_5601-1987
+        // with Windows-949 bytes; gb2312 mail holds GBK characters.
+        'ks_c_5601-1987' => 'cp949',
+        'ks_c_5601-1989' => 'cp949',
+        'ksc5601' => 'cp949',
+        'ksc_5601' => 'cp949',
+        'korean' => 'cp949',
+        'euc-kr' => 'cp949',
+        'x-gbk' => 'gbk',
+        'gb2312' => 'gbk',
+        'csgb2312' => 'gbk',
+        'chinese' => 'gbk',
+        'unicode-1-1-utf-8' => 'utf-8',
+        'unicode11utf8' => 'utf-8',
+        'unicode20utf8' => 'utf-8',
+        'x-unicode20utf8' => 'utf-8',
+        'x-mac-roman' => 'macintosh',
     );
 
     if (isset($aliases[$charset])) {
@@ -1003,6 +1147,14 @@ function pg_mail_address_list($value)
 
         if ($quoted && ($character === '\\') && ($i + 1 < $length)) {
             $current .= $character . $value[++$i];
+            continue;
+        }
+
+        // An encoded word is one token: a comma or a colon some mailers leave
+        // unencoded inside it ("=?utf-8?Q?Doe,_John?=") does not split it.
+        if (!$quoted && !$comment && ($character === '=') && preg_match('~\G=\?[^?\s]+\?[BbQq]\?[^?\s]*\?=~', $value, $word, 0, $i)) {
+            $current .= $word[0];
+            $i += strlen($word[0]) - 1;
             continue;
         }
 
