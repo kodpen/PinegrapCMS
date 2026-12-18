@@ -821,3 +821,34 @@ function test_office_pptx_design_total_elements()
 	pg_assert_true($read['truncated'], 'the rest cut, said');
 	pg_assert_same(PG_PPTX_DESIGN_MAX_TOTAL, 20000, 'the total a file gives');
 }
+
+// Layouts, masters and themes are kept for the next slide only while they
+// add up to the cache's room: a file of many large layouts cannot keep
+// every tree in memory at once.
+function test_office_pptx_design_part_cache()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$layout = '<?xml version="1.0" encoding="UTF-8"?><p:sldLayout' . office_pptx_design_test_ns() . '><p:cSld><p:spTree/></p:cSld></p:sldLayout>';
+	$path = office_pptx_design_test_file(array('ppt/slides/slide1.xml' => office_pptx_design_test_slide('')), array(), array(
+		'ppt/slideLayouts/slideLayout1.xml' => $layout,
+		'ppt/slideLayouts/slideLayout2.xml' => $layout,
+		'ppt/slideLayouts/slideLayout3.xml' => $layout,
+	));
+	$zip = new ZipArchive();
+	$zip->open($path);
+	$state = array('zip' => $zip, 'refused' => '', 'parts' => array(), 'cached' => 0, 'cache' => 2 * strlen($layout));
+
+	foreach (array(1, 2, 3) as $n) {
+		$entry = pg_pptx_design_part($state, 'ppt/slideLayouts/slideLayout' . $n . '.xml');
+		pg_assert_true($entry !== null, 'layout ' . $n . ' read');
+	}
+
+	pg_assert_same(array('ppt/slideLayouts/slideLayout3.xml'), array_keys($state['parts']), 'the cache emptied when the third would not fit');
+	pg_assert_same(strlen($layout), $state['cached'], 'its size counted');
+	$zip->close();
+	@unlink($path);
+}
