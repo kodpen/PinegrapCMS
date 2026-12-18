@@ -1305,6 +1305,16 @@ function mp_order_write($account, $package, $map_id) {
 
 	mp_order_take_stock($matched, (string)$order_number);
 
+	// The buyer's contact becomes a customer (first and last touch of the
+	// visitor journey) when visits were tied to it on the site, at the
+	// order's own date: a first connection brings months-old orders, so only
+	// the visits up to that date touch. No visit is tied here.
+	if (((int)$contact_id > 0) && function_exists('pg_lead_became')) {
+
+		pg_lead_became('order', (int)$contact_id, $order_id, (int)$order_date);
+
+	}
+
 	// A line the stock could not cover while its product takes no back
 	// orders: the same warning a web order raises.
 	pg_stock_oversold_warn($order_id, 'system', (string)$order_number);
