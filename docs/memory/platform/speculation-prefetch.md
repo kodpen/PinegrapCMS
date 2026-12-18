@@ -26,6 +26,8 @@ module: speculation
 - `config.speculation_prefetch` TINYINT(1) UNSIGNED NOT NULL DEFAULT 1 (`upgrade_2026_11_0_speculation_prefetch()`), `SPECULATION_PREFETCH` in `init.php` (0 while the column is missing). Settings › Features, the Speed row (`pgset-page-cache`), "Prefetch Menu Links", drawn and saved only once the column exists. Running sites get it on.
 
 ## How are prefetches counted and cached?
-- Counted once as a page view and session, as any request (decision #3184, point 3): a followed prefetch is served from the browser's cache with no second request. The not-found log still skips prefetch requests (`not-found-log.md`). Signed-in pages never carry the block, so a cached anonymous page (`page-file-cache.md`) carries the same block for everyone.
+- Counted once as a page view and session, as any request (decision #3184, point 3): a followed prefetch is served from the browser's cache with no second request. The not-found log still skips prefetch requests (`not-found-log.md`).
+- A prefetch is what `pg_request_is_prefetch()` says (404 log, experiments; [[page-experiments-prefetch]]).
+- Experiment views and page goals: not on a prefetch, by a beacon once shown ([[page-experiments-prefetch]]). Signed-in pages never carry the block, so a cached anonymous page (`page-file-cache.md`) carries the same block for everyone.
 
 Tests: `tests/speculation_rules_test.php`. The stock config row test (`tests/innodb_test.php`) counts the column.

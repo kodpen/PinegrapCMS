@@ -4,7 +4,8 @@
  *
  * The visitor beacon of the page cache: a page the router answered from a
  * stored copy posts here once it is shown, so the view is counted as if the
- * page had been drawn. A click on a site search result, the page speed and
+ * page had been drawn; a drawn page the browser only prefetched posts its
+ * experiment view and page goal here once it is shown. A click on a site search result, the page speed and
  * click beacon and a pop-up's events post here too.
  *
  * @author      Erdal Güral (Kodpen)
@@ -133,6 +134,13 @@ if ($page_view['exp_id'] > 0) {
 
 // A cached copy of a page another page's experiment names as its goal.
 pg_experiment_goal('page', array('page_id' => (int) $page_view['page_id']));
+
+// A drawn page the browser only prefetched carries a beacon for the
+// experiment alone (pg_experiment_prefetch_beacon_view()): its page view was
+// counted when it was drawn.
+if ($page_view['exp_only']) {
+    exit();
+}
 
 if (defined('VISITOR_TRACKING') && VISITOR_TRACKING) {
 

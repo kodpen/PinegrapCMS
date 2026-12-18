@@ -21,7 +21,8 @@ module: experiments
 
 ## How are views counted?
 - A drawn page: `get_page.php` calls `pg_experiment_count_view()` (not for HEAD): one `INSERT … ON DUPLICATE KEY UPDATE views = views + 1` on `pg_experiment_hourly_key(day, hour, experiment, variant_id)`.
-- A cached copy: the beacon payload has `exp_id`, `variant_id`; it is written into every experiment copy, also with visitor tracking off. `page_view.php` counts it only while `pg_experiment_beacon_view()` finds that variant in the page's running experiment, before the tracking switch; automated requests are dropped as before.
+
+- A prefetch counts nothing while drawing; a signed experiment-only beacon counts it once shown ([[page-experiments-prefetch]]).
 
 ## What drops the variant copies?
 - Nothing of its own: every copy is in the generation folder, so the designer's save of the live page or the draft raises it (`platform/page-cache-invalidation.md`). The experiment's own writes (start, pause, end, weights; PX4's sheet) must be write rows of `pg_page_cache_panel_dirties()` too.

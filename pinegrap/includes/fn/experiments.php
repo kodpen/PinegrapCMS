@@ -723,6 +723,47 @@ function pg_experiment_beacon_view($experiment, $experiment_id, $variant_id)
 }
 
 
+/**
+ * Whether a drawn page leaves its experiment counts (the view of its own
+ * experiment, a page goal of another) to a beacon the page posts once it is
+ * shown: only for a request the browser marks as a prefetch, which may never
+ * be followed, when there is something to count (the request joined an
+ * experiment on this page, or the visitor holds a pg_exp bucket) and a key
+ * to sign the beacon with. Otherwise the counts are made while drawing. Pure.
+ *
+ * @param bool   $prefetch  pg_request_is_prefetch()
+ * @param bool   $joined    pg_experiment_serve() served a variant
+ * @param bool   $has_bucket the request carries the pg_exp cookie
+ * @param string $key       ENCRYPTION_KEY
+ * @return bool
+ */
+function pg_experiment_counts_deferred($prefetch, $joined, $has_bucket, $key)
+{
+    return $prefetch && ($joined || $has_bucket) && ((string) $key !== '');
+}
+
+/**
+ * The view a prefetched page's beacon stands for, for
+ * pg_page_cache_beacon_payload(): the page, the experiment and variant when
+ * one was served, and the experiment-only mark, so page_view.php counts the
+ * experiment view and the page goal and leaves visitor tracking alone (the
+ * prefetch was counted as a page view when it was drawn). Pure.
+ *
+ * @param int        $page_id
+ * @param array|null $served pg_experiment_served()
+ * @return array
+ */
+function pg_experiment_prefetch_beacon_view($page_id, $served)
+{
+    return array(
+        'page_id' => (int) $page_id,
+        'exp_id' => is_array($served) ? (int) $served['experiment_id'] : 0,
+        'variant_id' => is_array($served) ? (int) $served['variant_id'] : 0,
+        'exp_only' => 1,
+    );
+}
+
+
 // ── Goals ──────────────────────────────────────────────────────────────────
 //
 // A goal is counted for the variant the visitor's pg_exp cookie holds, into

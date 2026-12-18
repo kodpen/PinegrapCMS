@@ -2635,14 +2635,23 @@ else
 	$pg_experiment = function_exists('pg_experiment_serve') ? pg_experiment_serve($page_id, $view_page_mode, $email_mode) : null;
 	$content = get_page_content($page_id, '', '', $view_page_mode, $email_mode, array() , $toolbar, $device_type);
 	$rendered_html_page = true;
-	if (is_array($pg_experiment) && (($_SERVER['REQUEST_METHOD'] ?? '') !== 'HEAD')) {
-		pg_experiment_count_view($pg_experiment['experiment_id'], $pg_experiment['variant_id']);
-	}
 	// A page another page's experiment names as its goal counts for the
 	// visitor's variant of that experiment; staff, the designer and Preview
 	// never count.
-	if (function_exists('pg_experiment_goal') && (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') && !$email_mode
-		&& ($view_page_mode !== 'edit') && empty($pg_panel_preview)) {
+	$pg_experiment_goal_here = function_exists('pg_experiment_goal') && (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') && !$email_mode
+		&& ($view_page_mode !== 'edit') && empty($pg_panel_preview);
+	// A prefetch may never be followed: the view and the goal are left to a
+	// signed beacon the page posts once it is shown (added below, after the
+	// page cache's copy is written), while the bucket is still drawn and sent.
+	$pg_experiment_deferred = function_exists('pg_experiment_counts_deferred') && pg_experiment_counts_deferred(
+		pg_request_is_prefetch($_SERVER),
+		is_array($pg_experiment),
+		$pg_experiment_goal_here && isset($_COOKIE[PG_EXPERIMENT_COOKIE]),
+		defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+	if (!$pg_experiment_deferred && is_array($pg_experiment) && (($_SERVER['REQUEST_METHOD'] ?? '') !== 'HEAD')) {
+		pg_experiment_count_view($pg_experiment['experiment_id'], $pg_experiment['variant_id']);
+	}
+	if (!$pg_experiment_deferred && $pg_experiment_goal_here) {
 		pg_experiment_goal('page', array('page_id' => (int) $page_id));
 	}
 	// if the toolbar should be outputted, then output it
@@ -3306,6 +3315,16 @@ if (VISITOR_TRACKING && !$pg_panel_preview) {
 // own address (includes/fn/page_cache.php).
 if (function_exists('pg_page_cache_store_page')) {
 	pg_page_cache_store_page($content, $page_id, $pg_visitor_page_name);
+}
+
+// A prefetched page whose experiment counts were left out while drawing
+// carries their beacon; the page cache's copy above has only its own.
+if (!empty($pg_experiment_deferred)) {
+	$pg_experiment_beacon = pg_page_cache_beacon_payload(pg_experiment_prefetch_beacon_view($page_id,
+		is_array($pg_experiment) ? $pg_experiment : null));
+	$content = pg_page_cache_beacon_inject($content, $pg_experiment_beacon,
+		pg_page_cache_beacon_sign($pg_experiment_beacon, (string) ENCRYPTION_KEY),
+		PATH . SOFTWARE_DIRECTORY . '/page_view.php');
 }
 
 // A feed answered to a reader who is not signed in carries its validators,
