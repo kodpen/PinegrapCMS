@@ -860,6 +860,14 @@ function ws_api_canvas_message($message)
 function ws_api_canvas_get($params)
 {
     $viewer = ws_api_viewer();
+
+    // Claude in a talk with an assistant: the talk's own routes read there.
+    $asked = ((int) $params['id'] > 0) ? ws_message((int) $params['id']) : null;
+
+    if ($asked && function_exists('ws_api_claude_talk_canvas_stop')) {
+        ws_api_claude_talk_canvas_stop((int) $asked['channel_id']);
+    }
+
     $message = ws_api_canvas_message(ws_api_message_or_404($viewer, $params['id']));
     $canvas = ws_api_canvas_present($message);
 

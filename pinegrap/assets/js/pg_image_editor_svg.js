@@ -250,13 +250,14 @@
 
     // A sanitized SVG's text as one SVG layer (a group) in the middle of
     // the visible stage, its ids made unique in the document, the file's
-    // view box fitted into the layer's box; false when it does not parse.
+    // view box fitted into the layer's box; null when it does not parse.
     // The group's id is the root's, which its style rules are scoped to.
-    Editor.prototype.svgImport = function (text, name) {
+    // Also the assistant's svg step (M.assistApply()).
+    Editor.prototype.svgLayer = function (text, name) {
         var parsedDoc = new DOMParser().parseFromString(String(text || ''), 'image/svg+xml'), root = parsedDoc.documentElement;
 
         if (!root || (root.localName !== 'svg') || parsedDoc.getElementsByTagName('parsererror').length) {
-            return false;
+            return null;
         }
 
         if (!root.getAttribute('id')) {
@@ -289,6 +290,18 @@
 
         if (name) {
             l.fileName = String(name);
+        }
+
+        return l;
+    };
+
+    // The layer of svgLayer() added to the document; false when the text
+    // does not parse.
+    Editor.prototype.svgImport = function (text, name) {
+        var l = this.svgLayer(text, name);
+
+        if (!l) {
+            return false;
         }
 
         this.toSelect();
