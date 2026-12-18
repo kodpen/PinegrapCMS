@@ -97,3 +97,44 @@ function test_settings_commerce_rows_gateway_rows_drawn_while_store_off()
 	$function = substr($js, (int) $start, (int) strpos($js, "\n}\n", (int) $start) - (int) $start);
 	pg_assert_contains("getElementById('ecommerce_surcharge_percentage_row')", $function, 'Surcharge follows the Cards switch');
 }
+
+function test_settings_commerce_rows_address_switched_on_unconnected()
+{
+	// Address autocomplete switched on with its provider's key gone from
+	// Connections gives no suggestions; the card says so, and the closed
+	// row asks for it as Payment methods does, not a plain Off.
+	$row = pg_commerce_fold_address(true, '', 'Google Places');
+
+	pg_assert_same(lang(array('string' => 'Connect {var:1} in Connections', 'vars' => array('Google Places'))), $row['line'], 'the provider to connect');
+	pg_assert_same(array(lang('Not connected'), 'pg-tone-amber'), $row['pill'], 'amber Not connected');
+	pg_assert_true($row['attention'], 'asks for attention');
+
+	$off = pg_commerce_fold_address(false, '', 'Google Places');
+	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), $off['pill'], 'store off: Off');
+	pg_assert_false($off['attention'], 'store off: no attention');
+
+	pg_assert_same(lang('Off'), pg_commerce_fold_address(true, '', '')['line'], 'switched off stays Off');
+	pg_assert_false(pg_commerce_fold_address(true, '', '')['attention'], 'switched off asks nothing');
+
+	$pane = settings_commerce_rows_hunt_test_pane();
+	pg_assert_contains('pg_commerce_fold_address($commerce_on, $commerce_addr_provider, $commerce_addr_unconnected)', $pane, 'the pane passes the unconnected provider');
+}
+
+function test_settings_commerce_rows_feed_build_failed()
+{
+	// A feed switched on whose last build failed still serves the file
+	// built before; the card says the build failed in red, and the closed
+	// row says it too instead of the old file's build time.
+	$now = mktime(12, 0, 0, 6, 15, 2026);
+	$row = pg_commerce_fold_feeds(true, true, 1, $now - 3600, 412, $now, 'H:i', 'j/n', 'Google Shopping');
+
+	pg_assert_same(lang(array('string' => '{var:1}: the last build failed', 'vars' => array('Google Shopping'))), $row['line'], 'names the feed');
+	pg_assert_same(array(lang('Failed'), 'pg-tone-amber'), $row['pill'], 'amber Failed');
+	pg_assert_true($row['attention'], 'asks for attention');
+
+	pg_assert_same(lang('The store is off: no feed is built'), pg_commerce_fold_feeds(false, true, 1, 0, 0, $now, 'H:i', 'j/n', 'Google Shopping')['line'], 'store off wins');
+	pg_assert_false(pg_commerce_fold_feeds(true, true, 1, $now - 3600, 412, $now)['attention'], 'a good build asks nothing');
+
+	$pane = settings_commerce_rows_hunt_test_pane();
+	pg_assert_contains('$commerce_feeds_failed', $pane, 'the pane passes the failed feed');
+}

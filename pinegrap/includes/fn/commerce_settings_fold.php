@@ -189,12 +189,19 @@ function pg_commerce_fold_shipping($store_on, $shipping_on, $multi, $carriers)
  * Address autocomplete's line: the provider that suggests, or Off.
  *
  * @param bool   $store_on
- * @param string $provider the provider's name, '' while autocomplete is off
+ * @param string $provider    the provider's name, '' while autocomplete is off
+ * @param string $unconnected the provider switched on whose key is not on
+ *                            Connections, '' for none: it gives no suggestions
  * @return array line, pill, attention
  */
-function pg_commerce_fold_address($store_on, $provider)
+function pg_commerce_fold_address($store_on, $provider, $unconnected = '')
 {
     $provider = trim((string) $provider);
+    $unconnected = trim((string) $unconnected);
+
+    if (($provider === '') && ($unconnected !== '')) {
+        return pg_commerce_fold_state($store_on, lang(array('string' => 'Connect {var:1} in Connections', 'vars' => array($unconnected))), array(lang('Not connected'), 'pg-tone-amber'), true);
+    }
 
     return pg_commerce_fold_state($store_on, ($provider !== '') ? $provider : lang('Off'), pg_commerce_fold_pill(true, $provider !== ''));
 }
@@ -355,14 +362,23 @@ function pg_commerce_fold_referral($store_on, $on, $reward, $currency)
  * @param int    $now
  * @param string $time_code the site's clock as a date() code (pg_time_format_code())
  * @param string $date_code the site's day and month (get_date_format_code())
+ * @param string $failed    the first feed switched on whose last build
+ *                          failed, by name, '' for none
  * @return array line, pill, attention
  */
-function pg_commerce_fold_feeds($store_on, $ready, $on, $built_at, $count, $now, $time_code = 'H:i', $date_code = 'j/n')
+function pg_commerce_fold_feeds($store_on, $ready, $on, $built_at, $count, $now, $time_code = 'H:i', $date_code = 'j/n', $failed = '')
 {
     $built_at = (int) $built_at;
+    $failed = trim((string) $failed);
 
     if (!$store_on) {
         return pg_commerce_fold_state(false, lang('The store is off: no feed is built'), null);
+    }
+
+    // The file built before is still served, but the card says the build
+    // failed: the row says so too, not the old file's time.
+    if ($ready && ($failed !== '')) {
+        return pg_commerce_fold_state(true, lang(array('string' => '{var:1}: the last build failed', 'vars' => array($failed))), array(lang('Failed'), 'pg-tone-amber'), true);
     }
 
     if ($ready && ((int) $on === 0)) {
