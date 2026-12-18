@@ -9304,6 +9304,17 @@ button.pg-job-open {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* A label led by its status dot lays the dot and the words out as two
+   columns (the text run becomes the second grid item), so a long label
+   wraps under its own first word: inline, the dot's inline-block glyph is a
+   break opportunity, and at 390 px a long first word left the dot alone on
+   the first line. The note variant's outer span holds no dot of its own and
+   keeps its block flow. */
+.pg-job-panel-text:has(> .pg-health-dot:first-child) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+}
 a.pg-job-panel-text {
   color: inherit;
   text-decoration: none;
@@ -19336,6 +19347,28 @@ button.pg-pill:disabled {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   margin: .15rem 0 .3rem;
+}
+/* Its bar is always drawn, the panel's thin one: an overlay scrollbar that
+   shows only while scrolling hid the clipped last column of a table a few
+   pixels wider than a narrow side panel, so nothing told the reader there
+   was more. A styled ::-webkit-scrollbar makes Chromium and Safari draw a
+   classic, always visible bar; Firefox takes the standard pair, which would
+   switch Chromium off its own rules, so only where those are not known. A
+   table that fits has no bar. */
+.ws-table-wrap::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+  background-color: transparent;
+}
+.ws-table-wrap::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background-color: var(--pg-scrollbar-thumb);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .ws-table-wrap {
+    scrollbar-width: thin;
+    scrollbar-color: var(--pg-scrollbar-thumb) transparent;
+  }
 }
 .ws-table-wrap .table.ws-table {
   width: auto;
