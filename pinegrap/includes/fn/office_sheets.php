@@ -249,8 +249,10 @@ function pg_office_sheets_part($xml, $old, $new, &$found = null, &$span = null)
         return ($out === $text) ? $m[0] : $m[1] . htmlspecialchars($out, ENT_NOQUOTES | ENT_XML1, 'UTF-8') . $m[3];
     }, (string) $xml);
 
+    // A link location, a shape's text linked to a cell (textlink) and a
+    // form control's cells (fmlaLink, fmlaRange, ...) are references too.
     if ($xml !== null) {
-        $xml = preg_replace_callback('/(\slocation\s*=\s*)(["\'])(.*?)\2/', function ($m) use ($formula) {
+        $xml = preg_replace_callback('/(\s(?:location|textlink|fmlaLink|fmlaRange|fmlaTxbx|fmlaGroup)\s*=\s*)(["\'])(.*?)\2/', function ($m) use ($formula) {
             $text = html_entity_decode($m[3], ENT_QUOTES | ENT_XML1, 'UTF-8');
             $out = $formula($text);
 
@@ -276,9 +278,46 @@ function pg_office_sheets_part($xml, $old, $new, &$found = null, &$span = null)
 }
 
 /**
+ * The hyperlinks a relationships part keeps to a place in the workbook
+ * (Target="#Sheet!A1": openpyxl's cell links, Excel's links on shapes and
+ * pictures), looked at or renamed as pg_office_sheets_part() does.
+ *
+ * @param string      $xml
+ * @param string|null $old
+ * @param string|null $new
+ * @param bool        $found set when a link names $old
+ * @return string|null
+ */
+function pg_office_sheets_rels_links($xml, $old, $new, &$found = null)
+{
+    $found = false;
+
+    return preg_replace_callback('/<(?:[\w.\-]+:)?Relationship(?=\s)(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/', function ($m) use ($old, $new, &$found) {
+        $target = pg_office_shift_attr($m[0], 'Target');
+
+        if (($target === null) || ($target === '') || ($target[0] !== '#') || (substr((string) pg_office_shift_attr($m[0], 'Type'), -10) !== '/hyperlink')) {
+            return $m[0];
+        }
+
+        $place = substr($target, 1);
+
+        // A link written as a URI may carry its name percent-encoded.
+        if (preg_match('/%[0-9A-Fa-f]{2}/', $place)) {
+            $place = rawurldecode($place);
+        }
+
+        $out = pg_office_sheets_formula($place, $old, $new, $hit);
+        $found = $found || $hit;
+
+        return ($hit && ($new !== null)) ? pg_office_shift_attr_set($m[0], 'Target', '#' . $out) : $m[0];
+    }, (string) $xml);
+}
+
+/**
  * Walks every part that may write a sheet's name (worksheets, chart sheets,
- * charts, pivot caches, tables), but $skip: renames in each with $new, or
- * only looks.
+ * charts, pivot caches, tables, drawings, form controls, and the hyperlinks
+ * the relationships of sheets and drawings keep), but $skip and its
+ * relationships: renames in each with $new, or only looks.
  *
  * @param ZipArchive  $zip
  * @param string|null $old
@@ -294,10 +333,14 @@ function pg_office_sheets_walk($zip, $old, $new, $skip, &$found = null, &$span =
     $span = false;
     $changed = array();
 
+    $skip_rels = ($skip === '') ? '' : preg_replace('#([^/]+)$#', '_rels/$1.rels', $skip);
+
     for ($index = 0; $index < $zip->numFiles; $index++) {
         $entry = (string) $zip->getNameIndex($index);
+        $rels = (bool) preg_match('#^xl/(?:worksheets|chartsheets|drawings)/_rels/[^/]+\.xml\.rels$#', $entry);
 
-        if (($entry === $skip) || !preg_match('#^xl/(?:worksheets|chartsheets|charts|pivotCache|tables)/[^/]+\.xml$#', $entry)) {
+        if (($entry === $skip) || ($entry === $skip_rels)
+            || (!$rels && !preg_match('#^xl/(?:worksheets|chartsheets|charts|pivotCache|tables|drawings|ctrlProps)/[^/]+\.xml$#', $entry))) {
             continue;
         }
 
@@ -308,7 +351,8 @@ function pg_office_sheets_walk($zip, $old, $new, $skip, &$found = null, &$span =
         }
 
         $xml = (string) pg_zip_entry_contents($zip, $entry, PG_OFFICE_EDIT_MAX_PART, $unread);
-        $out = pg_office_sheets_part($xml, $old, $new, $hit, $spans);
+        $spans = false;
+        $out = $rels ? pg_office_sheets_rels_links($xml, $old, $new, $hit) : pg_office_sheets_part($xml, $old, $new, $hit, $spans);
 
         if ($out === null) {
             return null;
@@ -1060,7 +1104,7 @@ function pg_office_sheets_message($code, $sheet)
         case 'sheets_last':
             return lang(array('string' => 'Sheet {var:1} is the last visible sheet, and a workbook keeps at least one.', 'vars' => $vars));
         case 'sheets_named':
-            return lang(array('string' => 'A formula, a defined name, a chart or a pivot table points to sheet {var:1}, so it is not deleted here.', 'vars' => $vars));
+            return lang(array('string' => 'A formula, a defined name, a link, a chart or a pivot table points to sheet {var:1}, so it is not deleted here.', 'vars' => $vars));
         case 'sheets_parts':
             return lang(array('string' => 'Sheet {var:1} has pictures, charts, comments, a table or other parts, so it is deleted in a spreadsheet program.', 'vars' => $vars));
         case 'sheets_span':

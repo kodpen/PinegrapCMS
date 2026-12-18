@@ -316,3 +316,68 @@ function test_office_sheets_move()
 
 	@array_map('unlink', (array) glob(sys_get_temp_dir() . '/office_edit_*.part'));
 }
+
+// Places outside a formula that name a sheet: a hyperlink kept as a
+// relationship ("#Sheet!A1", openpyxl's cell links and Excel's shape links),
+// a shape's text linked to a cell and a form control's cells.
+function office_sheets_test_links()
+{
+	$pns = 'http://schemas.openxmlformats.org/package/2006/relationships';
+	$rns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+	$parts = office_sheets_test_parts();
+	$parts['xl/worksheets/sheet1.xml'] = str_replace(array('Diğer!A3+', ' location="\'Diğer\'!A3"'), array('', ''), $parts['xl/worksheets/sheet1.xml']);
+	$parts['xl/worksheets/sheet1.xml'] = str_replace('</hyperlinks>', '<hyperlink ref="A1" r:id="rId1"/></hyperlinks><drawing r:id="rId2"/>', $parts['xl/worksheets/sheet1.xml']);
+	$parts['xl/worksheets/_rels/sheet1.xml.rels'] = '<?xml version="1.0"?><Relationships xmlns="' . $pns . '"><Relationship Type="' . $rns . '/hyperlink" Target="#\'Diğer\'!A1" TargetMode="External" Id="rId1"/>'
+		. '<Relationship Id="rId2" Type="' . $rns . '/drawing" Target="../drawings/drawing1.xml"/></Relationships>';
+	$parts['xl/drawings/drawing1.xml'] = '<?xml version="1.0"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"><xdr:sp macro="" textlink="Diğer!$A$3"/></xdr:wsDr>';
+	$parts['xl/ctrlProps/ctrlProp1.xml'] = '<?xml version="1.0"?><formControlPr xmlns="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main" objectType="Drop" fmlaLink="$B$1" fmlaRange="Diğer!$A$1:$A$3"/>';
+
+	return $parts;
+}
+
+function test_office_sheets_links_renamed()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$parts = office_sheets_test_links();
+	$path = office_sheets_test_save($parts, array('op' => 'sheet_rename', 'sheet' => 1, 'name' => 'Diğer', 'to' => 'Gider Kalemi'), $saved);
+	pg_assert_true($saved['ok'], 'renamed: ' . $saved['error']);
+	pg_assert_contains('Target="#&apos;Gider Kalemi&apos;!A1"', office_sheets_test_part($path, 'xl/worksheets/_rels/sheet1.xml.rels'), 'a hyperlink kept as a relationship follows the name');
+	pg_assert_contains('textlink="\'Gider Kalemi\'!$A$3"', office_sheets_test_part($path, 'xl/drawings/drawing1.xml'), 'a shape linked to a cell');
+	pg_assert_contains('fmlaRange="\'Gider Kalemi\'!$A$1:$A$3"', office_sheets_test_part($path, 'xl/ctrlProps/ctrlProp1.xml'), 'a form control\'s list');
+	unlink($path);
+}
+
+function test_office_sheets_links_hold_delete()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$links = office_sheets_test_links();
+	$cases = array(
+		'a hyperlink kept as a relationship' => array('xl/drawings/drawing1.xml' => '<xdr:wsDr xmlns:xdr="x"/>', 'xl/ctrlProps/ctrlProp1.xml' => '<formControlPr xmlns="x"/>'),
+		'a shape linked to a cell' => array('xl/worksheets/_rels/sheet1.xml.rels' => str_replace('#\'Diğer\'!A1', '#Liste!A1', $links['xl/worksheets/_rels/sheet1.xml.rels']), 'xl/ctrlProps/ctrlProp1.xml' => '<formControlPr xmlns="x"/>'),
+		'a form control\'s list' => array('xl/worksheets/_rels/sheet1.xml.rels' => str_replace('#\'Diğer\'!A1', '#Liste!A1', $links['xl/worksheets/_rels/sheet1.xml.rels']), 'xl/drawings/drawing1.xml' => '<xdr:wsDr xmlns:xdr="x"/>'),
+	);
+
+	foreach ($cases as $label => $replace) {
+		$parts = array_merge($links, $replace);
+		$parts['xl/calcChain.xml'] = '<?xml version="1.0"?><calcChain xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><c r="A1" i="1"/></calcChain>';
+		$path = office_sheets_test_save($parts, array('op' => 'sheet_delete', 'sheet' => 1, 'name' => 'Diğer'), $saved);
+		pg_assert_same('sheets_named', $saved['code'], $label . ' holds the sheet it points to');
+		pg_assert_same($parts['xl/workbook.xml'], office_sheets_test_part($path, 'xl/workbook.xml'), $label . ': the file stays as it was');
+		unlink($path);
+	}
+
+	// With every link pointing elsewhere the same sheet goes.
+	$parts = array_merge($links, $cases['a shape linked to a cell'], array('xl/drawings/drawing1.xml' => '<xdr:wsDr xmlns:xdr="x"/>'));
+	$parts['xl/calcChain.xml'] = '<?xml version="1.0"?><calcChain xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><c r="A1" i="1"/></calcChain>';
+	$path = office_sheets_test_save($parts, array('op' => 'sheet_delete', 'sheet' => 1, 'name' => 'Diğer'), $saved);
+	pg_assert_true($saved['ok'], 'deleted: ' . $saved['error']);
+	unlink($path);
+}
