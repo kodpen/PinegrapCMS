@@ -125,6 +125,24 @@ function pg_software_language_from_header($header, $local = null)
     return 'en';
 }
 
+// The language of a page that reads no database (test_secure_mode.php, which
+// has to answer while Secure Mode locks the site out): the config file's
+// ENFORCEMENT_SOFTWARE_LANGUAGE, else its DEFAULT_SOFTWARE_LANGUAGE, when
+// offered, else the browser's first offered language, as the installer
+// picks one. A site keeps its language in the database (config.
+// software_language) and the config file names none, so without the browser
+// a Turkish site's page spoke English. Pure.
+function pg_software_language_without_database($enforcement, $default, $accept_language, $local = null)
+{
+    foreach (array($enforcement, $default) as $code) {
+        if (pg_software_language_offered($code, $local)) {
+            return $code;
+        }
+    }
+
+    return pg_software_language_from_header($accept_language, $local);
+}
+
 // The first day of language $code's week for a date picker, as date('w')
 // counts it: 1 Monday, 0 Sunday, 6 Saturday. The shipped list's first_day;
 // a site language outside it ('fr', 'pt-BR', a front-end page's language)
