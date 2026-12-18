@@ -8,6 +8,7 @@ description: How a flow's derived value box reads the numbers it works with: add
 - An input written with no `{{node.*}}` / `{{trigger.*}}` in it: the site's way (`ws_flow_typed_number()`): on a Turkish site `1.000` is a thousand, `1.000,50` has decimals.
 - An input filled with the run's values: a machine number when `is_numeric()` (`1.25` from a constants box stays 1.25), else the site's way (`1.250,50`, English `1,250.50`, `18%`).
 - No number gives an empty value (compare: gt/gte/lt/lte 0; eq/neq compare as text).
+- A number past a float (`1e309`) is no number in `ws_flow_typed_number()`, and `ws_flow_derived_number()` writes '' for INF or NaN (a sum of two huge numbers); a constants row typed so is `bad_config`. Before, add/round gave the text `INF`.
 - Why: before the flow-values hunt only `is_numeric()` was read, so a typed `1.000` was 1 and a written amount gave ''.
 
 ## How does calculate read a value box's number?

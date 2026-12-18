@@ -905,3 +905,66 @@ function test_workspace_flow_loops_skipped_behind()
 	pg_assert_same(array('notify_3'), ws_flow_loop_skipped_behind($graph, $rows, 'notify_1', 2), 'the item\'s boxes only');
 	pg_assert_contains('ws_flow_loop_skipped_behind(', ws_flow_loops_test_source('ws_flow_step_mend_check'));
 }
+
+// A JSON object is no list, an empty one too; a big whole number in an item
+// keeps every digit.
+function test_workspace_flow_loops_items_object_and_big_numbers()
+{
+	foreach (array('{}', '{"data":{"items":{}}}') as $i => $text) {
+		$list = ws_flow_loop_items($text, $i ? 'data.items' : '');
+		pg_assert_false($list['ok'], 'an empty object is not a list of no items: ' . $text);
+		pg_assert_same('The value the box reads is not a list.', $list['error']);
+	}
+
+	pg_assert_true(ws_flow_loop_items('{"0":"a","1":"b"}')['ok'], 'an object keyed 0, 1 is still read as a list');
+	pg_assert_false(ws_flow_loop_items('{"data":[{"id":1},{"id":2}]}', 'data.1')['ok'], 'an object at a list place is no list');
+	pg_assert_same(array('x'), ws_flow_loop_items('{"rows":[["x"]]}', 'rows.0')['items'], 'a digit takes a list place');
+
+	$list = ws_flow_loop_items('[{"id":12345678901234567890},{"id":7}]');
+	pg_assert_true($list['ok']);
+	pg_assert_same('12345678901234567890', ws_flow_loop_item_values(array('fields' => array('id')), $list['json'], 1)['id'], 'a big id keeps its digits');
+	pg_assert_same('7', ws_flow_loop_item_values(array('fields' => array('id')), $list['json'], 2)['id']);
+}
+
+// "Try this box" on a value box read only inside a loop shows the last item
+// the run reached, as a box of the body does.
+function test_workspace_flow_loops_try_value_box_in_a_body()
+{
+	$nodes = array(
+		ws_flow_loops_test_node('start', 'manual'),
+		ws_flow_loops_test_node('for_each_1', 'for_each', array('mode' => 'count', 'count' => '3')),
+		ws_flow_loops_test_node('plus', 'value', array('rule' => 'add', 'a' => '{{node.for_each_1.index}}', 'b' => '10')),
+		ws_flow_loops_test_node('notify_1', 'notify', array('user_ids' => array(1), 'text' => 'Now {{node.plus.value}}')),
+		ws_flow_loops_test_node('for_each_end_1', 'for_each_end', array('for_each' => 'for_each_1')),
+	);
+	$edges = array(array('start', 'for_each_1', 'next'), array('for_each_1', 'notify_1', 'each'), array('notify_1', 'for_each_end_1', 'done'));
+	$graph = ws_flow_graph_normalize(array('nodes' => $nodes, 'edges' => array_map(function ($edge) {
+		return array('from' => $edge[0], 'to' => $edge[1], 'on' => $edge[2]);
+	}, $edges)));
+	$rows = array(
+		ws_flow_loops_test_row('start', 0, 'done', 'next'),
+		ws_flow_loops_test_row('for_each_1', 0, 'done', 'each', array('count' => 3, 'items' => '[1,2,3]')),
+		ws_flow_loops_test_row('notify_1', 1, 'done', 'done'),
+		ws_flow_loops_test_row('notify_1', 2, 'done', 'done'),
+	);
+
+	$values = ws_flow_loop_try_values($graph, 'plus', $rows);
+	pg_assert_same('2', $values['for_each_1']['index'] ?? null, 'the value box reads the last item reached');
+	pg_assert_same('12', ws_flow_pure_values($graph, $values)['plus']['value']);
+	pg_assert_same('2', ws_flow_loop_try_values($graph, 'notify_1', $rows)['for_each_1']['index'], 'a body box as before');
+}
+
+// Tried with a run whose list value is empty (a table's list cell with no
+// item), the For each box goes through no items, as the run does.
+function test_workspace_flow_loops_box_try_empty_list_value()
+{
+	$graph = ws_flow_loops_test_graph();
+	$each = array_column($graph['nodes'], null, 'id')['for_each_1'];
+
+	pg_assert_same(array('said' => 'The list holds 0 items.', 'outcome' => 'each'), ws_flow_loop_try($graph, $each, array('webhook_1' => array('body' => '')), true));
+	pg_assert_true(ws_flow_loop_items('')['ok'], 'as the run reads it');
+	pg_assert_same('The run chosen gave no value for the list.', ws_flow_loop_try($graph, $each, array('webhook_1' => array('status' => 'done')), true)['said'], 'no such value');
+
+	$each['config']['path'] = 'data.items';
+	pg_assert_same('The run chosen gave no value for the list.', ws_flow_loop_try($graph, $each, array('webhook_1' => array('body' => '')), true)['said'], 'a path in an empty value');
+}

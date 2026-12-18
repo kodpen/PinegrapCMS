@@ -16,6 +16,7 @@ description: Repeat N times (For each count mode, FL2) and value boxes inside a 
 ## May a value box read a box inside a loop?
 - Yes when every box reading it (directly or through other value boxes) is in that loop's body: `ws_flow_loop_pure_of()` gives each `value`/`constants` box the loop of its readers ('' when read inside and outside, in two loops, or by nothing), and the reference check uses that as the box's own loop. Read from outside too: `bad_reference` as before.
 - No runner change: `ws_step_run_values()` already gives `ws_flow_pure_values()` the values of the reader's pass (`ws_flow_loop_pass_values()`), so a derived box is worked out per round.
+- Box try against a run: `ws_flow_loop_try_values()` reads such a value box at the last item its loop's body reached (the For each box's index, item and fields of that pass); before the flow For each hunt it read pass 0 and showed an empty value.
 
 ## A faster pace?
 - The 5-minute schedule floor stays; a Wait box inside the body gives a minute per round. `ws_flow_steps_recheck()` asks no pass and `ws_flow_delay_recheck()` settles its own row, so a wait at pass > 0 wakes; the next item waits for it (`ws_flow_loop_walk()`).

@@ -455,13 +455,18 @@ function ws_flow_derived_sources($nodes, $ids)
 
 /**
  * A number as a derived value writes it: a whole number without a point,
- * else up to six places without trailing zeros. Pure.
+ * else up to six places without trailing zeros; '' for one past what a
+ * float holds (a sum of two huge numbers), never INF or NaN. Pure.
  *
  * @param float|int $number
  * @return string
  */
 function ws_flow_derived_number($number)
 {
+    if (!is_finite((float) $number)) {
+        return '';
+    }
+
     $text = rtrim(rtrim(sprintf('%.6F', (float) $number), '0'), '.');
 
     return (($text === '-0') || ($text === '')) ? '0' : $text;
@@ -476,7 +481,7 @@ function ws_flow_derived_number($number)
  * where commas mark decimals. Pure but for the site's language.
  *
  * @param string $text
- * @return float|null null when it is no number
+ * @return float|null null when it is no number, or one past a float
  */
 function ws_flow_typed_number($text)
 {
@@ -484,7 +489,8 @@ function ws_flow_typed_number($text)
     $comma = ws_calc_decimal_comma();
 
     if (is_numeric($text) && !($comma && preg_match('/^[+-]?[1-9][0-9]{0,2}(\.[0-9]{3})+$/', $text))) {
-        return (float) $text;
+        // 1e309 reads as INF: a number past what a float holds is none.
+        return is_finite((float) $text) ? (float) $text : null;
     }
 
     $number = ws_calc_number($text);
@@ -494,7 +500,7 @@ function ws_flow_typed_number($text)
         $number = ws_calc_number(substr($text, 0, $at) . ',' . substr($text, $at + 1));
     }
 
-    return $number;
+    return (($number === null) || is_finite((float) $number)) ? $number : null;
 }
 
 /**

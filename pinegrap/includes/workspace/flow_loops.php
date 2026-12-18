@@ -658,20 +658,31 @@ function ws_flow_loop_items($text, $path = '')
     $fail = function ($error) {
         return array('ok' => false, 'items' => array(), 'json' => '', 'error' => $error);
     };
-    // An empty text without a path: an empty list cell.
-    $value = (is_string($text) && (trim($text) === '') && ((string) $path === '')) ? array() : json_decode((string) $text, true);
+    // An empty text without a path: an empty list cell. Objects stay
+    // objects while the path is walked, so an empty one ({}) is told from
+    // an empty list; a whole number past an integer keeps its digits.
+    $value = (is_string($text) && (trim($text) === '') && ((string) $path === '')) ? array() : json_decode((string) $text, false, 512, JSON_BIGINT_AS_STRING);
 
     foreach ((((string) $path !== '') ? explode('.', (string) $path) : array()) as $key) {
-        if (!is_array($value) || !array_key_exists($key, $value)) {
+        if (is_object($value) && property_exists($value, $key)) {
+            $value = $value->{$key};
+        } elseif (is_array($value) && array_key_exists($key, $value)) {
+            $value = $value[$key];
+        } else {
             return $fail(lang(array('string' => 'The value has nothing at {var:1}.', 'vars' => $path)));
         }
+    }
 
-        $value = $value[$key];
+    // An object keyed 0, 1, ... in order is read as the list it spells.
+    if (is_object($value) && (count((array) $value) > 0)) {
+        $value = json_decode((string) json_encode($value), true, 512, JSON_BIGINT_AS_STRING);
     }
 
     if (!is_array($value) || (!empty($value) && (array_keys($value) !== range(0, count($value) - 1)))) {
         return $fail(lang('The value the box reads is not a list.'));
     }
+
+    $value = (array) json_decode((string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR), true, 512, JSON_BIGINT_AS_STRING);
 
     if (count($value) > WS_FLOW_LOOP_ITEMS_MAX) {
         return $fail(lang(array('string' => 'The list holds {var:1} items; a loop goes through at most {var:2}.', 'vars' => array(count($value), WS_FLOW_LOOP_ITEMS_MAX))));
@@ -787,9 +798,12 @@ function ws_flow_loop_try($graph, $node, $values, $chosen)
         }
 
         preg_match(WS_STEP_VALUE_PATTERN, trim((string) $config['list']), $match);
-        $text = (string) ($values[ws_step_value_box($match)][$match[2]] ?? '');
+        $given = $values[ws_step_value_box($match)][$match[2]] ?? null;
+        $text = (string) $given;
 
-        if ($text === '') {
+        // An empty value read without a path is a list of no items, as the
+        // run reads it (ws_flow_loop_items()).
+        if (($given === null) || (($text === '') && ((string) ($config['path'] ?? '') !== ''))) {
             return array('said' => $chosen ? lang('The run chosen gave no value for the list.') : lang('Choose a run to read the list with the values it gave.'), 'outcome' => '');
         }
 
@@ -864,9 +878,10 @@ function ws_flow_loop_item_values($config, $items, $pass)
  * @param string  $node_id the box reading them
  * @param array[] $rows    settled steps: node_id, pass, status, outcome, result; in pass, id order
  * @param int     $pass    the box's pass, 0 outside a loop
+ * @param string|null $loop the loop the box counts as in, null for the one whose body holds it
  * @return array ws_step_node_values()
  */
-function ws_flow_loop_pass_values($graph, $node_id, $rows, $pass)
+function ws_flow_loop_pass_values($graph, $node_id, $rows, $pass, $loop = null)
 {
     $pass = (int) $pass;
     $values = ws_step_node_values($rows);
@@ -875,7 +890,7 @@ function ws_flow_loop_pass_values($graph, $node_id, $rows, $pass)
         return $values;
     }
 
-    $loop = ws_flow_loop_of(ws_flow_loops($graph), (string) $node_id);
+    $loop = ($loop === null) ? ws_flow_loop_of(ws_flow_loops($graph), (string) $node_id) : (string) $loop;
     $start = ($loop !== '') ? ws_flow_graph_node($graph, $loop) : null;
 
     foreach ((array) $rows as $row) {
@@ -891,9 +906,11 @@ function ws_flow_loop_pass_values($graph, $node_id, $rows, $pass)
 /**
  * The values a box is tried with against a run (ws_flow_box_try()), as the
  * run view shows it: a box inside a loop at its last pass in that run, so
- * the For each box's place, item and fields are those of that item; any
- * other box, or one the run never reached, with every settled box, later
- * rows standing for earlier ones. Pure.
+ * the For each box's place, item and fields are those of that item; a
+ * value box read only inside a loop (ws_flow_loop_pure_of()) at the last
+ * item its body reached, as its readers worked it out; any other box, or
+ * one the run never reached, with every settled box, later rows standing
+ * for earlier ones. Pure.
  *
  * @param array   $graph   ws_flow_graph_normalize()
  * @param string  $node_id the box tried
@@ -903,11 +920,20 @@ function ws_flow_loop_pass_values($graph, $node_id, $rows, $pass)
 function ws_flow_loop_try_values($graph, $node_id, $rows)
 {
     $pass = 0;
+    $loops = ws_flow_loops($graph);
+    $loop = ws_flow_loop_of($loops, (string) $node_id);
+    $boxes = array((string) $node_id);
 
-    if (ws_flow_loop_of(ws_flow_loops($graph), (string) $node_id) !== '') {
+    // A value box has no row: its loop's body boxes tell the item reached.
+    if (($loop === '') && !empty($loops)) {
+        $loop = (string) (ws_flow_loop_pure_of(array_column((array) ($graph['nodes'] ?? array()), null, 'id'), $loops)[(string) $node_id] ?? '');
+        $boxes = ($loop !== '') ? $loops[$loop]['body'] : array();
+    }
+
+    if ($loop !== '') {
         foreach ((array) $rows as $row) {
-            if ((string) $row['node_id'] === (string) $node_id) {
-                $pass = (int) ($row['pass'] ?? 0);
+            if (in_array((string) $row['node_id'], $boxes, true)) {
+                $pass = max($pass, (int) ($row['pass'] ?? 0));
             }
         }
     }
@@ -924,7 +950,7 @@ function ws_flow_loop_try_values($graph, $node_id, $rows)
         }
     }
 
-    return ws_flow_loop_pass_values($graph, $node_id, array_merge($settled[0], $settled[1]), $pass);
+    return ws_flow_loop_pass_values($graph, $node_id, array_merge($settled[0], $settled[1]), $pass, $loop);
 }
 
 /**
