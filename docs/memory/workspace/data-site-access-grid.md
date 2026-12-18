@@ -22,6 +22,6 @@ module: data_site_tab
 ## Where are the script and the rules?
 - `assets/js/pg_data_site_tab.js` (not bundled; `pg_data_site_tab_script()` prints its tag beside the tab and on Design examples) replaced the inline lines of `workspace_wtables.php`: it turns the scale, the line, the picker, the captcha and the state line, and the fixed value's box.
 - The rules are in `backend.src.css` under "Site access tab of a Data table"; each value is a look token.
-- Built in PR (DSA1) of `plans/data-site-access-redraw.md`; `pg_data_site_access_pane()` and `pg_data_site_captcha_field()` moved there from `data_site.php` unchanged.
+- Built in #16217 (DSA1 of `plans/data-site-access-redraw.md`); `pg_data_site_access_pane()` and `pg_data_site_captcha_field()` moved there from `data_site.php` unchanged.
 
 Related: docs/memory/workspace/data-site-access-tab.md, docs/memory/workspace/data-site-access-drawing.md, docs/memory/plans/data-site-access-redraw-grid.md
