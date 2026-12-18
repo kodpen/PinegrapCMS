@@ -229,3 +229,70 @@ function test_api_app_access_state()
 	pg_assert_same('on', api_app_state($oauth, $now, 9), 'the served OAuth application');
 	pg_assert_same('unused', api_app_state($oauth, $now, 4), 'an OAuth application not served');
 }
+
+// Why nothing leaves the site for a subscription: the dispatcher's own rule
+// (api_webhook_app_usable()) with its reason. The screen read only the
+// status, so a subscription of an expired application read "Active" while
+// nothing was sent to it.
+function test_api_app_access_hooks_blocked()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
+
+	$now = 1800000000;
+
+	$cases = array(
+		array(null, 'gone'),
+		array(array('status' => 'active', 'expires_at' => 0), ''),
+		array(array('status' => 'active', 'expires_at' => $now), ''),
+		array(array('status' => 'active', 'expires_at' => $now + 60), ''),
+		array(array('status' => 'active', 'expires_at' => $now - 1), 'expired'),
+		array(array('status' => 'disabled', 'expires_at' => 0), 'off'),
+		array(array('status' => 'disabled', 'expires_at' => $now - 1), 'expired'),
+		array(array('status' => 'revoked', 'expires_at' => '0'), 'off')
+	);
+
+	foreach ($cases as $i => $case) {
+
+		$reason = api_app_hooks_blocked($case[0], $now);
+
+		pg_assert_same($case[1], $reason, 'case ' . $i);
+
+		$usable = is_array($case[0]) && api_webhook_app_usable($case[0]['status'], $case[0]['expires_at'], $now);
+
+		pg_assert_same($usable, ($reason === ''), 'case ' . $i . ' agrees with the dispatcher');
+	}
+}
+
+// The body of one POST branch of api_settings.php, from its action test to
+// the next one.
+function api_app_access_test_branch($action)
+{
+	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php');
+
+	$start = strpos($source, "\$action === '" . $action . "'");
+
+	if ($start === false) {
+		return '';
+	}
+
+	$tail = substr($source, $start + 1);
+
+	return preg_match('/\} elseif \((in_array\()?\$action\b/', $tail, $next, PREG_OFFSET_CAPTURE)
+		? substr($source, $start, $next[0][1] + 1)
+		: substr($source, $start);
+}
+
+// Send again and Send a sample promise a delivery: the dispatcher deleted
+// what they queued while the application was switched off or expired, so
+// Send again threw the held events away. Both are refused by name.
+function test_api_app_access_retry_and_sample_ask_whether_delivered()
+{
+	foreach (array('webhook_retry', 'webhook_sample') as $action) {
+
+		$body = api_app_access_test_branch($action);
+
+		pg_assert_true($body !== '', $action . ' branch found');
+		pg_assert_true(strpos($body, 'api_settings_hooks_blocked(') !== false, $action . ' asks api_settings_hooks_blocked()');
+	}
+}
+

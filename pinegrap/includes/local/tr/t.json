@@ -14032,6 +14032,7 @@
     "test-drive": "test-surusu",
     "text": "metin",
     "texts were approved as written in the source language ({var:1}, {var:2} text(s))": "metinler kaynak dildeki yazılışıyla onaylandı ({var:1}, {var:2} metin)",
+    "that application has expired, so nothing is delivered.": "o uygulamanın süresi doldu, bu yüzden hiçbir bildirim iletilmiyor.",
     "that application is switched off, so nothing is delivered.": "o uygulama kapalı, bu yüzden hiçbir bildirim iletilmiyor.",
     "the 3D Secure signature or verification is not valid": "3D Secure imzası veya doğrulaması geçersiz",
     "the 3D Secure verification could not be made": "3D Secure doğrulaması yapılamadı",
