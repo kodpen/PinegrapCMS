@@ -368,18 +368,25 @@
         return el('p', { class: 'pgie-note pgie-credit' }, parts.filter(function (part) { return part !== ''; }));
     }
 
-    // The credit comes first in the panel of one picture layer that has one.
-    var own = Editor.layerTypes.image.panel;
+    // The credit comes first in the panel of one picture layer that has one,
+    // and of the frame a crop on the canvas made of it.
+    ['image', 'frame'].forEach(function (type) {
+        var own = Editor.layerTypes[type] && Editor.layerTypes[type].panel;
 
-    Editor.layerTypes.image.panel = function (body, layers) {
-        var credit = (layers.length === 1) ? M.openverseCredit(layers[0]) : null;
-
-        if (credit) {
-            body.appendChild(creditLine(credit));
+        if (!Editor.layerTypes[type]) {
+            return;
         }
 
-        if (own) {
-            own.call(this, body, layers);
-        }
-    };
+        Editor.layerTypes[type].panel = function (body, layers) {
+            var credit = (layers.length === 1) ? M.openverseCredit(layers[0]) : null;
+
+            if (credit) {
+                body.appendChild(creditLine(credit));
+            }
+
+            if (own) {
+                own.call(this, body, layers);
+            }
+        };
+    });
 }(window.PgImageEditor.parts));

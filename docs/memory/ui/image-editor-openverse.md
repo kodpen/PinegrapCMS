@@ -16,7 +16,7 @@ module: image_editor
 ## What does a picked photo become?
 - Unlike Unsplash (`image-editor-unsplash.md`), an ordinary picture layer: the full-size pixels are fetched (the plain thumbnail when that fails), read by `readPicture()` of `pg_image_editor_layers.js` (at most 2000 px, PNG or JPEG, as `addPicture()`), so its src is a `data:` address and a save keeps it as the site's own `files` row.
 - `M.openverseLayer()`: middle of the view, at most 60 % of it, `fileName` and `alt` the title, `credit` {source `openverse`, title, creator, creatorUrl, license, licenseUrl, page}.
-- Its panel (the picture type's `panel`, first) shows "Photo by {creator} via Openverse · {licence} · Original page", each linked where the record gave an https address (`M.openverseCredit()`). CC0 and PDM ask for no credit; it is kept as Openverse asks, and so a person can check the source.
+- Its panel (the picture type's `panel`, first; the frame type's too, for the frame Crop on a canvas makes of it, `image-editor-canvas-crop.md`) shows "Photo by {creator} via Openverse · {licence} · Original page", each linked where the record gave an https address (`M.openverseCredit()`). CC0 and PDM ask for no credit; it is kept as Openverse asks, and so a person can check the source.
 
 ## What does the panel's content policy need?
 - `waf_csp_policy()`'s connect-src lists `https://api.openverse.org` (`waf/waf-csp-builtin-and-reporter.md`); tiles load under img-src `https:`.

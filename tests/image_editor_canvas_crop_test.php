@@ -169,3 +169,100 @@ function test_image_editor_canvas_crop_held()
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
 	pg_assert_same(array(8, true, false, true, false, 8), $r, 'an eighth of the photo is the smallest box');
 }
+
+// The part is listed and bundled after the frames and the free photos, its
+// lines labelled.
+function test_image_editor_canvas_crop_part()
+{
+	pg_assert_true(in_array('layercrop', pg_image_editor_parts(), true), 'the part is listed');
+
+	$strings = pg_image_editor_strings_layercrop();
+
+	foreach (array('layerCropNone', 'layerCropVideo', 'layerCropSvg', 'layerCropUnsplash') as $key) {
+		pg_assert_true(isset($strings[$key]), $key . ' is labelled');
+	}
+
+	$bundles = pg_js_bundles();
+	$files = $bundles['assets/js/pg_image_editor.min.js'];
+	$at = array_search('assets/js/pg_image_editor_layercrop.js', $files, true);
+
+	pg_assert_true($at !== false, 'bundled');
+	pg_assert_true($at > array_search('assets/js/pg_image_editor_frames.js', $files, true), 'after the frames');
+	pg_assert_true($at > array_search('assets/js/pg_image_editor_openverse.js', $files, true), 'after the free photos');
+}
+
+// On an editor: Crop takes the selected picture; the stage draws the whole
+// photo faint and the box's part, a save the layer as it is; Apply is one
+// step to a frame whose stage drawing and save painting use the photo's
+// numbers the crop showed; Escape leaves the layer as it was; a picture
+// layer with no crop fields draws as before.
+function test_image_editor_canvas_crop_editor()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.navigator = { platform: "Linux" }; global.Path2D = function () {};' . "\n"
+		. 'global.document = { activeElement: null, addEventListener: function () {}, createElementNS: function (ns, name) {'
+		. ' var n = { localName: name, attrs: {}, childNodes: [], firstChild: null,'
+		. ' setAttribute: function (k, v) { this.attrs[k] = String(v); }, getAttribute: function (k) { return this.attrs[k]; },'
+		. ' appendChild: function (c) { this.childNodes.push(c); this.firstChild = this.childNodes[0]; return c; } };'
+		. ' return n; } };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_crop', '_layers', '_sticker', '_svg', '_glyph', '_elements', '_frames', '_layercrop') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_canvas_crop_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["select", "crop"] }; e.tool = "crop"; e.ready = true;' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'var pic = { id: "l1", type: "image", src: "/a.jpg", x: 100, y: 50, w: 400, h: 200, rot: 30, opacity: 1 };' . "\n"
+		. 'e.doc = { layers: [pic] }; e.sel = ["l1"]; e.steps = 0; e.history = { key: null };' . "\n"
+		. 'e.render = e.renderView = e.renderPanel = none;' . "\n"
+		. 'e.change = function (fn) { this.steps++; fn(this.doc); };' . "\n"
+		. 'e.layer = function (id) { return this.doc.layers.filter(function (l) { return l.id === id; })[0] || null; };' . "\n"
+		. 'e.pictures = { "/a.jpg": { naturalWidth: 1600, naturalHeight: 800, complete: true } };' . "\n"
+		. 'var images = function (n) { return (n.localName === "image" ? [n.attrs] : []).concat.apply(n.localName === "image" ? [n.attrs] : [], n.childNodes.map(images)); };' . "\n"
+		. 'var box = function (a) { return [Number(a.x), Number(a.y), Number(a.width), Number(a.height)]; };' . "\n"
+		. 'var out = { plain: e.layerNode(pic).attrs };' . "\n"
+		. 'e.layerCropSync(); out.taken = !!e.layerCrop && e.layerCropping();' . "\n"
+		. 'e.layerCropBox({ x: 100, y: 20, w: 150, h: 100 }); e.layerCropBox({ x: 0, y: 0, w: 10, h: 10 });' . "\n"
+		. 'out.box = e.layerCrop.box;' . "\n"
+		. 'e.frameStage = true; out.stage = images(e.layerNode(pic)).map(function (a) { return [box(a), a.opacity || "", a.transform || ""]; });' . "\n"
+		. 'e.frameStage = false; out.save = e.layerNode(pic).localName;' . "\n"
+		. 'out.esc = Editor.escapes.some(function (fn) { return fn.call(e); }) && e.tool === "select" && e.doc.layers[0] === pic && e.steps === 0;' . "\n"
+		. 'e.tool = "crop"; e.layerCropSync(); e.layerCropBox({ x: 100, y: 20, w: 150, h: 100 }); e.applyLayerCrop();' . "\n"
+		. 'var f = e.doc.layers[0], fit = M.frameFit(f), drawn = [];' . "\n"
+		. 'out.apply = { steps: e.steps, tool: e.tool, type: f.type, sel: e.sel, crop: e.layerCrop, pw: f.pw };' . "\n"
+		. 'e.frameStage = true; out.frameStage = images(e.layerNode(f)).map(box);' . "\n"
+		. 'Editor.layerTypes.frame.paint.call(e, { translate: none, rotate: none, scale: none, clip: none, drawImage: function (i, x, y, w, h) { drawn.push([x + f.x, y + f.y, w, h]); } }, f);' . "\n"
+		. 'out.fit = [fit.x, fit.y, fit.w, fit.h]; out.painted = drawn[0];' . "\n"
+		. 'var corners = function (l, a) { var r = (l.rot || 0) * Math.PI / 180, cx = l.x + l.w / 2, cy = l.y + l.h / 2;'
+		. ' return [[a[0], a[1]], [a[0] + a[2], a[1] + a[3]]].map(function (p) { var dx = p[0] - cx, dy = p[1] - cy; return [cx + dx * Math.cos(r) - dy * Math.sin(r), cy + dx * Math.sin(r) + dy * Math.cos(r)]; }); };' . "\n"
+		. 'out.where = [corners(pic, out.stage[0][0]), corners(f, out.fit)];' . "\n"
+		. 'e.tool = "crop"; e.layerCropSync(); out.again = e.layerCrop.box;' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	$r = image_editor_canvas_crop_round($r);
+	pg_assert_same(array('href' => '/a.jpg', 'x' => '100', 'y' => '50', 'width' => '400', 'height' => '200', 'preserveAspectRatio' => 'none', 'transform' => 'rotate(30 300 150)'), $r['plain'], 'a picture layer with no crop fields draws as before');
+	pg_assert_true($r['taken'], 'Crop takes the selected picture');
+	pg_assert_same(array('x' => 100, 'y' => 20, 'w' => 150, 'h' => 100), $r['box'], 'a box past the frame\'s zoom is not taken');
+	pg_assert_same(array(array(array(100, 50, 400, 200), '0.35', ''), array(array(100, 50, 400, 200), '', '')), $r['stage'], 'the stage draws the whole photo faint and again cut to the box');
+	pg_assert_same('image', $r['save'], 'a drawing outside the stage holds the layer as it is');
+	pg_assert_true($r['esc'], 'Escape leaves the layer as it was, in no step');
+	pg_assert_same(array('steps' => 1, 'tool' => 'select', 'type' => 'frame', 'sel' => array('l1'), 'crop' => null, 'pw' => 1600), $r['apply'], 'Apply is one step to a frame, selected, in Select');
+	pg_assert_same($r['where'][0], $r['where'][1], 'the frame\'s photo is where the crop showed it');
+	pg_assert_same(array($r['fit']), $r['frameStage'], 'the stage draws the frame\'s photo there');
+	pg_assert_same($r['fit'], $r['painted'], 'and a save paints it there');
+	pg_assert_same(array('x' => 100, 'y' => 20, 'w' => 150, 'h' => 100), $r['again'], 'Crop on the frame opens the whole photo with its box');
+}
