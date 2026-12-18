@@ -230,6 +230,15 @@
   white-space: nowrap;
 }
 
+/* A medium window (a tablet, 834 px) has no room for the size beside the
+   name: the name was squeezed to nothing and the size ran under Undo and
+   Redo. The foot bar below the stage shows the same size there. */
+@media (min-width: 600px) and (max-width: 991.98px) and (min-height: 500px) {
+  .pgie .pg-doc-head-meta {
+    display: none;
+  }
+}
+
 .pgie .pg-doc-head-meta[hidden],
 .pgie .pg-doc-head-state[hidden],
 .pgie .pg-doc-head-menu[hidden] {
@@ -802,9 +811,6 @@
   border: 0;
   border-radius: 12px;
   background: transparent;
-  font-size: 10.5px;
-  font-weight: 550;
-  line-height: 1.2;
   cursor: pointer;
 }
 
@@ -815,8 +821,13 @@
   overflow-wrap: anywhere;
 }
 
+/* Above the editor's button reset (.pgie button), which would give the
+   labels the panel's 14 px and run them to the button's edges. */
 .pgie .pgie-tool {
   color: var(--pgie-muted);
+  font-size: 10.5px;
+  font-weight: 550;
+  line-height: 1.2;
 }
 
 .pgie .pgie-tool:hover {
@@ -1209,39 +1220,6 @@
   gap: 8px;
 }
 
-/* Adjust's Details: a folded part, its name and the chevron across it. */
-.pgie .pgie-fold {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--pgie-muted);
-  font-size: 12px;
-  font-weight: 650;
-  text-align: left;
-  cursor: pointer;
-}
-
-.pgie-fold:hover {
-  color: var(--pgie-tx);
-}
-
-.pgie-fold .pgie-ic {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--pgie-muted);
-}
-
-.pgie-fold[aria-expanded=true] .pgie-ic {
-  transform: rotate(180deg);
-}
-
 /* A filter's tile: the picture with the filter over its name, on the
    tiles' ground; the chosen one takes the accent line. */
 .pgie-ftile {
@@ -1396,18 +1374,6 @@
   background: var(--pgie-pw);
   color: var(--pgie-ink);
   font-weight: 650;
-}
-
-/* The caller's ratio (the shape the page shows the picture in). */
-.pgie .pgie-chip.pgie-chip-given {
-  border-style: dashed;
-  border-color: var(--pgie-pline);
-}
-
-.pgie-tiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
 }
 
 .pgie .pgie-tile {
@@ -1867,20 +1833,17 @@
   font-size: 13px;
 }
 
+/* A name too long for its column wraps onto a second line, so the tracks
+   of a panel stay in line; a longer one ends in an ellipsis and its whole
+   text is the tooltip. */
 .pgie-slide > span {
+  display: -webkit-box;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* A name too long for its column stands on its own line above the track. */
-.pgie-slide.pgie-headed {
-  grid-template-columns: minmax(0, 1fr) 52px;
-  row-gap: 2px;
-}
-
-.pgie-slide.pgie-headed > span {
-  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 /* A slider that cannot move now (a locked clip's). */
@@ -2066,7 +2029,8 @@
   background: var(--pgie-field);
 }
 
-/* A folded part and a row button. */
+/* A folded part (Adjust's Details, Text's More) and a row button: a
+   label across the panel, a chevron or an icon at its end. */
 .pgie .pgie-fold,
 .pgie .pgie-rowbtn {
   display: flex;
@@ -2088,6 +2052,10 @@
   font-size: 12px;
   font-weight: 650;
   color: var(--pgie-muted);
+}
+
+.pgie .pgie-fold:hover {
+  color: var(--pgie-tx);
 }
 
 .pgie-rowbtn {
@@ -2122,7 +2090,8 @@
   color: var(--pgie-muted);
 }
 
-.pgie-fold[aria-expanded="true"] .pgie-ic {
+.pgie-fold[aria-expanded="true"] .pgie-ic,
+.pgie-rowbtn[aria-expanded="true"] .pgie-ic {
   transform: rotate(180deg);
 }
 
@@ -2791,11 +2760,6 @@
 
 .pgie .pgie-stklabel,
 .pgie .pgie-stkfind {
-  width: 100%;
-}
-
-.pgie .pgie-stkopen {
-  justify-content: flex-start;
   width: 100%;
 }
 
@@ -4195,13 +4159,6 @@ a.pgie-langthumb:focus-visible {
   color: var(--pgie-ink);
 }
 
-.pgie-seg button .pgie-ic {
-  width: 15px;
-  height: 15px;
-  margin-inline-end: 4px;
-  vertical-align: -3px;
-}
-
 /* The path being drawn and a chosen point's handle lines. */
 .pgie-vover {
   position: absolute;
@@ -4510,14 +4467,6 @@ a.pgie-langthumb:focus-visible {
 
 
 /* -- Motion (pg_image_editor_motion.js) -- */
-
-.pgie-mname {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-}
 
 /* A phase that is set is marked on its tab, not by colour alone. */
 .pgie-tabline button.pgie-mhas::after {

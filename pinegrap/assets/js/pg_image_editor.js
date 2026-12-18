@@ -638,9 +638,9 @@
         range.addEventListener('blur', function () { track.classList.remove('is-focus'); });
         paint(Number(o.value) || 0);
 
-        // A name longer than its column holds stands on a line of its own
-        // above the track (M.slideHeaded()).
-        return el('div', { class: 'pgie-slide' + (M.slideHeaded(o.label) ? ' pgie-headed' : '') + (o.off ? ' pgie-off' : '') }, [el('span', { text: o.label, title: o.label }), track, num]);
+        // A name longer than its column wraps onto a second line; the
+        // tooltip holds it whole.
+        return el('div', { class: 'pgie-slide' + (o.off ? ' pgie-off' : '') }, [el('span', { text: o.label, title: o.label }), track, num]);
     }
 
     // The straightening ruler: dragged under a needle that stays at the
@@ -893,6 +893,63 @@
     Editor.menuItems = [];
     Editor.footItems = [];
     Editor.stillNotes = [];
+
+    // The parts as a tool's panel uses them, on the editor.
+
+    // A tile that draws its option as an icon (a kind, a frame, a set).
+    Editor.prototype.iconTile = function (name, label, on, onClick) {
+        var b = ratioTile({ w: 0, h: 0 }, label, on, onClick, { title: label });
+
+        b.firstChild.textContent = '';
+        b.firstChild.appendChild(icon(name));
+
+        return b;
+    };
+
+    // A choice among short words (choices [[value, word]]): an icon row with
+    // the words, equal widths; from five choices on, the editor's select.
+    Editor.prototype.wordRow = function (label, choices, value, pick) {
+        if (choices.length > 4) {
+            var select = el('select', { class: 'pgie-select', 'aria-label': label }, choices.map(function (c) {
+                return el('option', { value: c[0], text: c[1] });
+            }));
+
+            select.value = value;
+            select.addEventListener('change', function () { pick(select.value); });
+
+            return select;
+        }
+
+        var row = iconRow(label, choices.map(function (c) {
+            return { label: c[1], on: (c[0] === value), onClick: function () { pick(c[0]); } };
+        }));
+
+        row.classList.add('pgie-words');
+        Array.prototype.forEach.call(row.children, function (b, i) {
+            b.textContent = choices[i][1];
+            b.removeAttribute('aria-label');
+        });
+
+        return row;
+    };
+
+    // The slider row of a part: set(v, true) while it moves, one undo step
+    // a drag; letting go or a typed value ends the step and redraws. o adds
+    // to slideRow()'s options (unit, step, signed, zero).
+    Editor.prototype.slide = function (label, min, max, value, set, o) {
+        var self = this, opts = { label: label, min: min, max: max, step: 1, value: value,
+            input: function (v) { set(v, true); },
+            change: function () {
+                self.history.key = null;
+                self.render();
+            } };
+
+        Object.keys(o || {}).forEach(function (k) {
+            opts[k] = o[k];
+        });
+
+        return slideRow(opts);
+    };
 
     // The canvas's head of the document family (pgDocHead.build(),
     // assets/js/pg_doc_head.js): the rose tile, the name, "W × H px", the

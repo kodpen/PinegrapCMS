@@ -16184,12 +16184,6 @@
         return { w: Math.round(Math.min(26, 22 * ratio)), h: Math.round(Math.min(22, 26 / ratio)) };
     }
 
-    // Whether a slider row's name is too long for its 78 px column (more
-    // than ten letters at the panel's size): it then takes a line of its own.
-    function slideHeaded(label) {
-        return String(label || '').length > 10;
-    }
-
     // A typed colour code: six or three hex digits, with or without the
     // hash, spaces ignored. The colour as '#rrggbb' in lower case, or null.
     function hexParse(text) {
@@ -16211,7 +16205,7 @@
         return c.slice(1).toUpperCase();
     }
 
-    var PANEL = { RULER_PX: RULER_PX, stepRound: stepRound, slideFill: slideFill, slideHeaded: slideHeaded, numParse: numParse, numText: numText, numStep: numStep, numScrub: numScrub,
+    var PANEL = { RULER_PX: RULER_PX, stepRound: stepRound, slideFill: slideFill, numParse: numParse, numText: numText, numStep: numStep, numScrub: numScrub,
         rulerOffset: rulerOffset, rulerAngle: rulerAngle, tileShape: tileShape, hexParse: hexParse, hexText: hexText };
 
     var api = {
