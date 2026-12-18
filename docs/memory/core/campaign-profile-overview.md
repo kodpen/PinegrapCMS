@@ -1,6 +1,6 @@
 ---
 name: campaign-profile-overview
-description: Start file of e-mail campaign profiles turned into flows (MA9, #9077): what the switch is, the decisions that bind it, and which memory file holds each part (map, gaps, converter, dry run, switch, screens left, hunt)
+description: Start file of e-mail campaign profiles turned into flows (MA9, #9077): the decisions that bind it and which file holds each part
 module: campaign_profile_switch
 ---
 
