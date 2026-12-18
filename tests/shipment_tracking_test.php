@@ -425,3 +425,22 @@ function test_shipment_tracking_keeps_the_customer_notice_back_for_a_marketplace
 	pg_assert_contains("'notify' => pg_shipment_tracking_notify(", $apply, 'the arrival passes the notice switch');
 	pg_assert_contains("SELECT type FROM orders WHERE id = '", $apply, "a carrier webhook's row is read for its type");
 }
+
+function test_shipment_tracking_not_scanned_answer_keeps_a_parcel_on_its_way()
+{
+	// A service that answers a parcel in transit as not scanned (Geliver's
+	// UNKNOWN for a while) gives created with no time: nothing is written.
+	$answer = pg_label_answer('track', pg_label_track_not_scanned('s-1'));
+
+	foreach (array('in_transit', 'out_for_delivery') as $status) {
+		$decision = pg_shipment_tracking_decide(shipment_tracking_test_row(array('status' => $status)), $answer, 1800000000);
+
+		pg_assert_true($decision['ok'], $status);
+		pg_assert_same('', $decision['status'], $status);
+		pg_assert_false($decision['write'], $status);
+	}
+
+	// A parcel in an exception may still be announced again.
+	$decision = pg_shipment_tracking_decide(shipment_tracking_test_row(array('status' => 'exception')), $answer, 1800000000);
+	pg_assert_same('created', $decision['status']);
+}

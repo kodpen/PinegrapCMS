@@ -110,3 +110,24 @@ function test_carrier_webhook_basitkargo_is_added_by_hand()
 	pg_assert_same('', pg_carrier_webhook_function('basitkargo', 'verify'), 'its messages are not signed: the key in the address is the credential');
 	pg_assert_same(array('Durum Değişikliği', 'Kargo Hareketi'), pg_carrier_webhook_manual('basitkargo')['events']);
 }
+
+function test_carrier_webhook_basitkargo_late_status_change_keeps_a_parcel_on_its_way()
+{
+	// A status change carries no time, so one that arrives late or is sent
+	// again (READY_TO_SHIP after SHIPPED) is dated now: it must not move a
+	// parcel already on its way back to created.
+	$events = carrier_webhook_basitkargo_test_events(carrier_webhook_basitkargo_test_body('webhook_status.json', array('status' => 'READY_TO_SHIP')));
+	$event = $events[0];
+	$event['answer'] = pg_label_answer('track', $event['answer']);
+	pg_assert_same('created', $event['answer']['status']);
+
+	foreach (array('in_transit', 'out_for_delivery') as $status) {
+		$row = array(
+			'order_status' => 'shipped', 'state' => 'active', 'is_return' => 0, 'number' => 'ARS5566778899',
+			'carrier' => 'aras', 'tracking_url' => '', 'status' => $status, 'status_at' => 1700000000, 'delivered_at' => 0,
+		);
+		$decided = pg_carrier_webhook_decide($row, $event, 1800000000);
+
+		pg_assert_same('ignored', $decided['action'], $status);
+	}
+}
