@@ -1,6 +1,6 @@
 ---
 name: dev-machine-pull-refused
-description: dev.pinegrap.com's pull stops with "local changes would be overwritten" for hundreds of files whose content is unchanged: the cause (stale sizes in the index), how to tell, the fix
+description: dev.pinegrap.com's pull stops with "local changes would be overwritten" for hundreds of unchanged files: the cause (the site's own update rewrites them, stale sizes in the index), the fix
 ---
 
 ## What is seen?
@@ -10,6 +10,12 @@ description: dev.pinegrap.com's pull stops with "local changes would be overwrit
 ## Why does git refuse?
 - The files were written again with other line ends (LF where the index had recorded the CRLF copy): the content git stores is the same, the size on disk is not.
 - Git takes a file whose size differs from the size the index recorded as changed without reading it, and `git update-index --refresh` says "needs update" for the same reason. `core.autocrlf` (true in Git for Windows' own config) changes nothing here.
+
+## What writes the files again?
+- The site's own software update or Repair Software: it replaces the checkout's files from the build's package, with LF line ends and the build commit's time as their date.
+- Found on 2026-12-18: an update at 16:51 to build `bbd8a88.202612181245`, the commit the checkout already stood at, left 537 files so; the merge of the next 255 commits was refused.
+- Its traces: `data/backups/pre-update-<version>-<time>.zip` and `data/update_build.json` (`build`, `git_ref`) written at that minute, and every tracked file dated the build commit's time read as UTC.
+- Not seen yet: a build newer than the checkout's HEAD would leave real differences in many files. Then nothing is recorded before the files are compared with the build's commit.
 
 ## How is it told from a real change?
 - `git diff --quiet -- . ':!pinegrap/data/config.php'` exits 0: nothing but the config file differs.
