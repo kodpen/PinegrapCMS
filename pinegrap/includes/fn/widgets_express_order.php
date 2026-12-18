@@ -315,6 +315,9 @@ function _eo_restore_cart_from_reference_code()
         // The billing details on the row are whoever filled the cart before;
         // the checkout widgets would prefill them for the opener.
         pg_cart_link_reset_billing($new_oid);
+
+        // The visit that opened the link, as on the classic pages.
+        pg_cart_link_record_visit($new_oid);
     }
 
     // Surface a one-shot notice so the visitor knows the cart was restored.

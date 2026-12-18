@@ -75,29 +75,6 @@ function retrieve_order($request) {
     // The order belongs to whoever completes it: the signed-in opener, or no account for a guest.
     pg_cart_link_take_over($order['id']);
 
-    // If this visitor has a tracking code, then update tracking code in order.  If this visitor
-    // does not have a tracking code, then we don't update the tracking code for the order, because
-    // we don't want to lose a previous tracking code.
-
-    $tracking_code = get_tracking_code();
-
-    $sql_tracking_code = "";
-
-    if ($tracking_code != '') {
-        $sql_tracking_code = "tracking_code = '" . e($tracking_code) . "',";
-    }
-
-    $sql_utm = "";
-
-    if (!empty($_SESSION['software']['utm_source'])) {
-        $sql_utm =
-            "utm_source = '" . e($_SESSION['software']['utm_source']) . "',
-            utm_medium = '" . e($_SESSION['software']['utm_medium']) . "',
-            utm_campaign = '" . e($_SESSION['software']['utm_campaign']) . "',
-            utm_term = '" . e($_SESSION['software']['utm_term']) . "',
-            utm_content = '" . e($_SESSION['software']['utm_content']) . "',";
-    }
-
     // Clear billing information for order, in case the billing information contains information
     // for a different person (e.g. the person that setup the order).
     pg_cart_link_reset_billing($order['id']);
@@ -105,31 +82,9 @@ function retrieve_order($request) {
     // A link of a message sent to the left cart was followed.
     pg_cart_recovery_restored($order['id']);
 
-    // Update the IP address for the order because the visitor might have a different IP address now.
-
-    db("
-        UPDATE orders SET
-            $sql_tracking_code
-            $sql_utm
-            ip_address = IFNULL(INET_ATON('" . e(pg_auth_request_address()) . "'), 0)
-        WHERE id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'");
-
-    // If visitor tracking is on, update visitor record with order information, if visitor has not
-    // already created order or retrieved an order. A bot, or a request without a page view
-    // first, has no visitor record.
-
-    if (VISITOR_TRACKING && !empty($_SESSION['software']['visitor_id'])) {
-
-        db("
-            UPDATE visitors SET
-                order_id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "',
-                order_retrieved = '1',
-                stop_timestamp = UNIX_TIMESTAMP()
-            WHERE
-                (id = '" . e($_SESSION['software']['visitor_id']) . "')
-                AND (order_created = '0')
-                AND (order_retrieved = '0')");
-    }
+    // The visit that opened the link: the order's address, campaign code and
+    // UTM, and the visit's "order retrieved" (pg_cart_link_record_visit()).
+    pg_cart_link_record_visit($order['id']);
 
     log_activity(pg_log_lang(array('string' => 'The {var:1} was retrieved ({var:2}).', 'vars' => array($order_label, $reference_code))));
     return success_response(lang(array('string' => 'The {var:1} was retrieved.', 'vars' => array($order_label))));

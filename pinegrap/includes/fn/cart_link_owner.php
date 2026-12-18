@@ -121,3 +121,72 @@ function pg_cart_link_reset_billing($order_id)
 
     db_q("UPDATE orders SET " . implode(', ', $sets) . " WHERE id = ? AND status = 'incomplete'", $params);
 }
+
+// The order columns the visit that opened the link writes, pure: its campaign
+// code when it has one (an empty one keeps the earlier code), and the five UTM
+// fields together when it carries a source.
+function pg_cart_link_visit_columns($tracking_code, array $utm)
+{
+    $columns = array();
+
+    if ((string) $tracking_code !== '') {
+        $columns['tracking_code'] = (string) $tracking_code;
+    }
+
+    if (!empty($utm['utm_source'])) {
+        foreach (array('utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content') as $name) {
+            $columns[$name] = (string) ($utm[$name] ?? '');
+        }
+    }
+
+    return $columns;
+}
+
+// Records the visit that opened an order through its link, on every page that
+// restores one: the order takes the visit's address, campaign code and UTM
+// (pg_cart_link_visit_columns()), and the visit, when it has neither created
+// nor retrieved an order yet, is marked as having retrieved this one.
+function pg_cart_link_record_visit($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if ($order_id <= 0) {
+        return;
+    }
+
+    $columns = pg_cart_link_visit_columns(get_tracking_code(), array(
+        'utm_source'   => $_SESSION['software']['utm_source'] ?? '',
+        'utm_medium'   => $_SESSION['software']['utm_medium'] ?? '',
+        'utm_campaign' => $_SESSION['software']['utm_campaign'] ?? '',
+        'utm_term'     => $_SESSION['software']['utm_term'] ?? '',
+        'utm_content'  => $_SESSION['software']['utm_content'] ?? '',
+    ));
+
+    $sets = array();
+
+    foreach (array_keys($columns) as $column) {
+        $sets[] = $column . ' = ?';
+    }
+
+    $sets[] = 'ip_address = IFNULL(INET_ATON(?), 0)';
+
+    $params = array_values($columns);
+    $params[] = (string) pg_auth_request_address();
+    $params[] = $order_id;
+
+    db_q("UPDATE orders SET " . implode(', ', $sets) . " WHERE id = ?", $params);
+
+    // A bot, or a request without a page view first, has no visitor record.
+    if (VISITOR_TRACKING && !empty($_SESSION['software']['visitor_id'])) {
+        db_q(
+            "UPDATE visitors SET
+                order_id = ?,
+                order_retrieved = '1',
+                stop_timestamp = UNIX_TIMESTAMP()
+            WHERE
+                (id = ?)
+                AND (order_created = '0')
+                AND (order_retrieved = '0')",
+            array($order_id, (int) $_SESSION['software']['visitor_id']));
+    }
+}
