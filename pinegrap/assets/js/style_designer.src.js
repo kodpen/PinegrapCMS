@@ -18834,9 +18834,9 @@ const StyleDesigner = (function () {
         return '\u2039' + (label || _sdT('value')) + '\u203a';
     }
     // An svg content node's drawing as an element of `doc`: the first <svg>
-    // of its markup, without scripts, foreignObject, event handlers or script
-    // URLs (the same rules as pg_designer_svg_markup()), with the node's
-    // classes added. null when the markup holds no <svg>.
+    // of its markup, without scripts, foreignObject, base/meta/link, event
+    // handlers or script URLs (the same rules as pg_designer_svg_markup()),
+    // with the node's classes added. null when the markup holds no <svg>.
     function _sdSvgElement(doc, p) {
         var markup = String((p && p.html) || '');
         if (markup.toLowerCase().indexOf('<svg') === -1) return null;
@@ -18844,7 +18844,9 @@ const StyleDesigner = (function () {
         tpl.innerHTML = markup;
         var svg = tpl.content.querySelector('svg');
         if (!svg) return null;
-        svg.querySelectorAll('script, foreignObject, foreignobject, iframe, embed, object').forEach(function (n) { n.parentNode.removeChild(n); });
+        // A <base>, <meta> or <link> inside <title>/<desc> is HTML: a base
+        // href would move the canvas's relative script addresses elsewhere.
+        svg.querySelectorAll('script, foreignObject, foreignobject, iframe, embed, object, base, meta, link').forEach(function (n) { n.parentNode.removeChild(n); });
         [svg].concat(Array.prototype.slice.call(svg.querySelectorAll('*'))).forEach(function (n) {
             Array.prototype.slice.call(n.attributes).forEach(function (a) {
                 var name = a.name.toLowerCase();

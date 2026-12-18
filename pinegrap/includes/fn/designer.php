@@ -6799,14 +6799,26 @@ function pg_designer_svg_markup($raw)
  * where CDATA is no section). A tag never closed is dropped with the rest.
  * Anything the browser might read as a tag is read as one here, so dropping
  * is the only way the two can differ.
+ *
+ * <base>, <meta> and <link> go wherever they stand: inside <title>/<desc>
+ * they are HTML, and a <base href> moves every relative script address of
+ * the page to another host. Outside <title>/<desc> an HTML start tag that
+ * leaves foreign content (<p>, <div>, <font color>, </p>…) ends the drawing
+ * in the browser, so it ends here too, each open <svg> closed.
  */
 function _pg_svg_clean_tags($svg)
 {
     $drop = array('script' => 1, 'foreignobject' => 1, 'iframe' => 1, 'object' => 1, 'embed' => 1);
+    $void = array('base' => 1, 'meta' => 1, 'link' => 1);
+    $breaks = array_flip(array('b', 'big', 'blockquote', 'body', 'br', 'center', 'code', 'dd', 'div', 'dl', 'dt', 'em',
+        'embed', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head', 'hr', 'i', 'img', 'li', 'listing', 'menu', 'meta', 'nobr',
+        'ol', 'p', 'pre', 'ruby', 's', 'small', 'span', 'strong', 'strike', 'sub', 'sup', 'table', 'tt', 'u', 'ul', 'var'));
     $len  = strlen($svg);
     $out  = '';
     $skip = '';     // the dropped element whose content is being skipped
     $depth = 0;
+    $open = 0;      // <svg> elements open in the output
+    $html = 0;      // <title>/<desc> open: HTML is parsed inside them
     $i = 0;
     while ($i < $len) {
         $lt = strpos($svg, '<', $i);
@@ -6856,6 +6868,10 @@ function _pg_svg_clean_tags($svg)
         $i = $tag['end'];
         $lname = strtolower($tag['name']);
 
+        if (($skip === '') && ($html === 0) && ($closing ? ($lname === 'p' || $lname === 'br') : _pg_svg_breaks_out($tag, $lname, $breaks))) {
+            return $out . str_repeat('</svg>', $open);
+        }
+
         if ($skip !== '') {
             if ($lname === $skip) {
                 if ($closing) {
@@ -6873,7 +6889,12 @@ function _pg_svg_clean_tags($svg)
             }
             continue;
         }
-        if (!preg_match('/^[a-z][a-z0-9:_.-]*$/i', $tag['name'])) continue;
+        if (isset($void[$lname]) || !preg_match('/^[a-z][a-z0-9:_.-]*$/i', $tag['name'])) continue;
+        if ($lname === 'svg' && !$tag['self']) {
+            $open += $closing ? ($open > 0 ? -1 : 0) : 1;
+        } elseif (($lname === 'title' || $lname === 'desc') && !$tag['self']) {
+            $html += $closing ? ($html > 0 ? -1 : 0) : 1;
+        }
         if ($closing) {
             $out .= '</' . $tag['name'] . '>';
             continue;
@@ -6898,6 +6919,21 @@ function _pg_svg_clean_tags($svg)
         $out .= '<' . $tag['name'] . $attrs . ($tag['self'] ? '/>' : '>');
     }
     return $out;
+}
+
+/**
+ * Whether a start tag of _pg_svg_clean_tags() takes the browser out of
+ * foreign content: one of the HTML names in $breaks, or a <font> with a
+ * color, face or size attribute.
+ */
+function _pg_svg_breaks_out($tag, $lname, $breaks)
+{
+    if (isset($breaks[$lname])) return true;
+    if ($lname !== 'font') return false;
+    foreach ($tag['attrs'] as $a) {
+        if (in_array(strtolower($a[0]), array('color', 'face', 'size'), true)) return true;
+    }
+    return false;
 }
 
 /**
