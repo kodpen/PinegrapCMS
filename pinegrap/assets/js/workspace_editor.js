@@ -1468,17 +1468,18 @@
     }
 
     // A range copied from a sheet (Excel, Google Sheets, LibreOffice): rows
-    // of tab-separated cells, two rows at least, every row as wide; as the
-    // box's table, or '' for any other text.
+    // of tab-separated cells (a quoted cell read as one, tableClipboardRows()),
+    // two rows at least, every row as wide; as the box's table, or '' for any
+    // other text.
     function pasteSheet(text) {
-        var lines = String(text || '').replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n');
-        var width = lines[0].split('\t').length;
+        var rows = tableClipboardRows(text);
+        var width = rows.length ? rows[0].length : 0;
 
-        if (lines.length < 2 || width < 2 || lines.some(function (line) { return line.split('\t').length !== width; })) {
+        if (rows.length < 2 || width < 2 || rows.some(function (row) { return row.length !== width; })) {
             return '';
         }
 
-        return pasteTableRows(lines.map(function (line) { return line.split('\t'); }));
+        return pasteTableRows(rows);
     }
 
     // A pasted text that is one address alone, which links the words it is
@@ -7007,21 +7008,101 @@
         return true;
     }
 
+    // The rows of cells of a text copied from a sheet: tab-separated cells,
+    // a line a row. Excel and Google Sheets quote a cell that holds a line
+    // break, a tab or a quote ("" for a quote inside), so a field opening
+    // with a quote is read up to its closing quote, its line breaks kept in
+    // the cell; a quote that opens no closed field stays as written. The
+    // empty line a copy ends with is not a row.
+    function tableClipboardRows(text) {
+        text = String(text || '').replace(/\r\n?/g, '\n');
+
+        var rows = [];
+        var cells = [];
+        var at = 0;
+
+        while (at <= text.length) {
+            var value = null;
+
+            if (text.charAt(at) === '"') {
+                var close = at + 1;
+                var quoted = '';
+
+                while (close < text.length) {
+                    var next = text.indexOf('"', close);
+
+                    if (next < 0) {
+                        break;
+                    }
+
+                    quoted += text.slice(close, next);
+
+                    if (text.charAt(next + 1) === '"') {
+                        quoted += '"';
+                        close = next + 2;
+                        continue;
+                    }
+
+                    var after = text.charAt(next + 1);
+
+                    if (after === '' || after === '\t' || after === '\n') {
+                        value = quoted;
+                        at = next + 1;
+                    }
+
+                    break;
+                }
+            }
+
+            if (value === null) {
+                var end = at;
+
+                while (end < text.length && text.charAt(end) !== '\t' && text.charAt(end) !== '\n') {
+                    end++;
+                }
+
+                value = text.slice(at, end);
+                at = end;
+            }
+
+            cells.push(value);
+
+            if (text.charAt(at) === '\t') {
+                at++;
+                continue;
+            }
+
+            rows.push(cells);
+            cells = [];
+
+            if (at >= text.length) {
+                break;
+            }
+
+            at++;
+
+            if (at === text.length) {
+                break;
+            }
+        }
+
+        while (rows.length && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0] === '') {
+            rows.pop();
+        }
+
+        return rows;
+    }
+
     // Cells copied in a sheet (rows of tab-separated cells) written into the
     // table's model from the cell at `row` (-1 the header row) and `column`,
     // right and down. Columns are added up to `maxColumns` (named by
     // `label(number)`), body rows up to `maxRows`; what does not fit is left
     // out. Answers {changed, cut}.
     function tablePaste(model, text, row, column, maxColumns, maxRows, label) {
-        var lines = String(text || '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
         var cut = false;
         var changed = false;
 
-        if (lines === '') {
-            return { changed: false, cut: false };
-        }
-
-        lines.split('\n').forEach(function (line, down) {
+        tableClipboardRows(text).forEach(function (line, down) {
             var at = row + down;
 
             if (at >= maxRows) {
@@ -7029,7 +7110,7 @@
                 return;
             }
 
-            line.split('\t').forEach(function (value, right) {
+            line.forEach(function (value, right) {
                 var to = column + right;
 
                 if (to >= maxColumns) {
@@ -7049,7 +7130,9 @@
 
                 var cells = (at < 0) ? model.head : model.rows[at];
 
-                cells[to] = value.trim();
+                // A cell of the table holds one line: a line break in a
+                // copied cell becomes a space.
+                cells[to] = value.replace(/\s*\n\s*/g, ' ').trim();
                 changed = true;
             });
         });

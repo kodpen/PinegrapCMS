@@ -90,7 +90,7 @@ function workspace_editor_paste_test_run($steps)
 
 	foreach (array('fenceOpen', 'fenceInfo', 'fenceClose', 'tableRow', 'tableAlignments', 'tableCells', 'startsBlock', 'headingLine', 'ruleLine', 'listLine', 'textBlocks', 'parseBlocks', 'wrapLines',
 		'pasteStyle', 'pasteMarks', 'pasteWords', 'pasteRunsMarkup', 'pasteRunMarkup', 'pasteLink', 'pasteFlush', 'pasteOut', 'pasteLine', 'pasteHeading', 'pasteWalk', 'pasteItems',
-		'pasteItem', 'pasteCheck', 'pasteRows', 'pasteTableRows', 'pasteShared', 'pasteMarkup', 'pasteSheet', 'pastedUrl', 'pastedFiles') as $name) {
+		'pasteItem', 'pasteCheck', 'pasteRows', 'pasteTableRows', 'pasteShared', 'pasteMarkup', 'tableClipboardRows', 'pasteSheet', 'pastedUrl', 'pastedFiles') as $name) {
 		$part = workspace_editor_lists_test_function($name);
 		pg_assert_true($part !== '', $name . ' is found');
 		$script .= $part;
@@ -335,7 +335,8 @@ function test_workspace_editor_paste_tables()
 	pg_assert_same(array('table'), $answer[1], 'a table alone is one block: the table window opens');
 }
 
-// A sheet range is tab-separated rows of one width.
+// A sheet range is tab-separated rows of one width; a quoted cell (a line
+// break or a quote inside, "" for a quote) is one cell.
 function test_workspace_editor_paste_sheet()
 {
 	$cases = array(
@@ -348,6 +349,8 @@ function test_workspace_editor_paste_sheet()
 		array("a\tb\nc", ''),
 		array("a\tb\tc\nd\te", ''),
 		array("plain words", ''),
+		array("\"Kira\nOcak\"\t100\r\nAidat\t50\r\n", "| Kira Ocak | 100 |\n| --- | --- |\n| Aidat | 50 |"),
+		array("\"5\"\" pipe\"\tb\r\nc\td", "| 5\" pipe | b |\n| --- | --- |\n| c | d |"),
 		array(implode("\t", range(1, 13)) . "\n" . implode("\t", range(1, 13)), ''),
 	);
 	$steps = array();
