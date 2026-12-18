@@ -2956,7 +2956,7 @@ function get_express_order_content($properties) {
 
                 // loop through all referral sources to prepare all options for selection drop-down field
                 while ($row = mysqli_fetch_assoc($result)) {
-                    $referral_source_options[h($row['name'])] = h($row['code']);
+                    $referral_source_options[h($row['name'])] = (string) $row['code'];
                 }
                 
                 $output_referral_source =

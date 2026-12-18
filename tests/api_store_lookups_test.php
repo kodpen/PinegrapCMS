@@ -297,7 +297,10 @@ function test_api_store_lookups_screens_share_the_write_path()
 	$billing = api_store_lookups_test_source('get_billing_information.php');
 	pg_assert_same(1, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = \(string\) \$\w+\[\'code\'\];/', $billing), 'billing information leaves the drawn select\'s code to output_field()');
 	pg_assert_same(1, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = h\(\$\w+\[\'code\'\]\);/', $billing), 'billing information escapes the template select\'s code');
-	pg_assert_same(2, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = /', api_store_lookups_test_source('get_express_order.php')), 'express order escapes the referral source names');
+	$express = api_store_lookups_test_source('get_express_order.php');
+	pg_assert_same(2, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = /', $express), 'express order escapes the referral source names');
+	pg_assert_same(1, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = \(string\) \$\w+\[\'code\'\];/', $express), 'express order leaves the drawn select\'s code to output_field()');
+	pg_assert_same(1, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = h\(\$\w+\[\'code\'\]\);/', $express), 'express order escapes the template select\'s code');
 
 	// The shipping page hands verified addresses to an inline script: every
 	// text the API can write goes through escape_javascript().
