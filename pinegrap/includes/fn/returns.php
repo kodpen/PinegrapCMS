@@ -1897,13 +1897,48 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
 }
 
 /**
+ * What a refused return request sent, as order_return.php keeps it in the
+ * liveform 'order_receipt' (field return_request), so both order views draw
+ * the form again with it and the customer only fixes what the answer names.
+ *
+ * @param mixed $stored   the kept value
+ * @param int   $order_id the order the page shows; another order's values
+ *                        are ignored
+ * @return array ship_to_id, qty (order item id => quantity, whole numbers,
+ *               else '0'), reason (a code of pg_return_reasons() or ''), note
+ *               (at most PG_RETURN_NOTE_MAX characters); array() when nothing
+ *               was kept for this order
+ */
+function pg_return_form_sent($stored, $order_id)
+{
+    if (!is_array($stored) || !isset($stored['order_id']) || !is_scalar($stored['order_id'])
+        || (int)$stored['order_id'] <= 0 || (int)$stored['order_id'] !== (int)$order_id) return array();
+    $qty = array();
+    foreach ((isset($stored['qty']) && is_array($stored['qty'])) ? $stored['qty'] : array() as $item => $n) {
+        if ((int)$item <= 0 || (string)(int)$item !== (string)$item) continue;
+        $n = is_scalar($n) ? trim((string)$n) : '';
+        $qty[(int)$item] = (strlen($n) <= 6 && ctype_digit($n)) ? (string)(int)$n : '0';
+    }
+    $reason = (isset($stored['reason']) && is_string($stored['reason'])) ? $stored['reason'] : '';
+    $note = (isset($stored['note']) && is_string($stored['note'])) ? $stored['note'] : '';
+    return array(
+        'ship_to_id' => (isset($stored['ship_to_id']) && is_scalar($stored['ship_to_id'])) ? (int)$stored['ship_to_id'] : 0,
+        'qty'        => $qty,
+        'reason'     => array_key_exists($reason, pg_return_reasons()) ? $reason : '',
+        'note'       => mb_substr($note, 0, PG_RETURN_NOTE_MAX, 'UTF-8'),
+    );
+}
+
+/**
  * The form a customer asks for a return with: one per delivery that still
  * has something to give back, its lines with a box for the quantity, the
  * reason and a note. Posts to order_return.php.
  *
  * @param array $deliveries pg_return_customer_view()'s deliveries
  * @param array $form       action (the endpoint), send_to (back to this
- *                          page), token (the CSRF field), order_id
+ *                          page), token (the CSRF field), order_id, sent
+ *                          (optional, pg_return_form_sent(): the delivery a
+ *                          refused request named gets its values back)
  * @return string HTML, or '' when there is nothing to ask for
  */
 function pg_return_form_html($deliveries, $form)
@@ -1913,16 +1948,20 @@ function pg_return_form_html($deliveries, $form)
     }
 
     $several = (count($deliveries) > 1);
-    $options = '<option value="">' . h(lang('Choose a reason')) . '</option>';
-
-    foreach (pg_return_reasons() as $code => $label) {
-        $options .= '<option value="' . h($code) . '">' . h($label) . '</option>';
-    }
-
+    $sent = (isset($form['sent']) && is_array($form['sent'])) ? $form['sent'] : array();
+    $sent_id = isset($sent['ship_to_id']) ? (int) $sent['ship_to_id'] : 0;
     $html = '';
 
     foreach ($deliveries as $delivery) {
         $ship_to_id = (int) $delivery['ship_to_id'];
+        $mine = ($sent_id > 0) && ($sent_id === $ship_to_id);
+        $chosen = $mine ? (string) $sent['reason'] : '';
+        $options = '<option value="">' . h(lang('Choose a reason')) . '</option>';
+
+        foreach (pg_return_reasons() as $code => $label) {
+            $options .= '<option value="' . h($code) . '"' . ((($chosen !== '') && ((string) $code === $chosen)) ? ' selected' : '') . '>' . h($label) . '</option>';
+        }
+
         $rows = '';
         $any = false;
 
@@ -1933,7 +1972,7 @@ function pg_return_form_html($deliveries, $form)
             if ($left > 0) {
                 $any = true;
                 $cell = '<input type="number" class="form-control form-control-sm text-end" id="pg-ov-return-qty-' . $id . '"'
-                    . ' name="qty[' . $id . ']" min="0" max="' . $left . '" step="1" value="0" inputmode="numeric"'
+                    . ' name="qty[' . $id . ']" min="0" max="' . $left . '" step="1" value="' . h(($mine && isset($sent['qty'][$id])) ? (string) $sent['qty'][$id] : '0') . '" inputmode="numeric"'
                     . ' aria-label="' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '">';
             } elseif (!empty($line['gift_card'])) {
                 // Never returnable (pg_return_returnable()), not in a return.
@@ -1971,7 +2010,7 @@ function pg_return_form_html($deliveries, $form)
             . '<select class="form-select" id="pg-ov-return-reason-' . $ship_to_id . '" name="reason" required>' . $options . '</select></div>'
             . '<div class="mb-3"><label for="pg-ov-return-note-' . $ship_to_id . '" class="form-label small fw-semibold">' . h(lang('Note (optional)')) . '</label>'
             . '<textarea class="form-control" id="pg-ov-return-note-' . $ship_to_id . '" name="note" rows="2" maxlength="' . PG_RETURN_NOTE_MAX . '"'
-            . ' aria-describedby="pg-ov-return-note-help-' . $ship_to_id . '"></textarea>'
+            . ' aria-describedby="pg-ov-return-note-help-' . $ship_to_id . '">' . ($mine ? h((string) $sent['note']) : '') . '</textarea>'
             . '<div id="pg-ov-return-note-help-' . $ship_to_id . '" class="form-text">' . h(lang('Needed when the reason is "Another reason".')) . '</div></div>'
             . '<button type="submit" class="btn btn-outline-primary"><i class="bi bi-arrow-return-left me-1" aria-hidden="true"></i>' . h(lang('Request a return')) . '</button>'
             . '</form>';
@@ -2237,9 +2276,10 @@ function pg_return_classic_view_html($view, $form)
  * @param int    $order_id
  * @param string $send_to the page's own path, where order_return.php sends
  *                        the customer back with its answer
+ * @param array  $sent    pg_return_form_sent(): what a refused request sent
  * @return string HTML, or ''
  */
-function pg_return_classic_block($order_id, $send_to)
+function pg_return_classic_block($order_id, $send_to, $sent = array())
 {
     if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
         return '';
@@ -2257,6 +2297,7 @@ function pg_return_classic_block($order_id, $send_to)
         'send_to'  => (string) $send_to,
         'token'    => get_token_field(),
         'order_id' => (int) $order_id,
+        'sent'     => $sent,
     ));
 }
 

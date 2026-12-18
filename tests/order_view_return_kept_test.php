@@ -4,7 +4,8 @@
  *
  * Tests for the order view's return request form after a refused request:
  * what the customer sent (the quantities, the reason, the note) is read
- * back into the form's rows (includes/fn/widgets_lists_order.php).
+ * back into the widget's rows (includes/fn/widgets_lists_order.php) and the
+ * classic form (pg_return_form_html(), includes/fn/returns.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -34,18 +35,18 @@ function _ovrk_deliveries()
 function test_order_view_return_kept_sent_is_read_for_its_order()
 {
 	$stored = array('order_id' => '5', 'ship_to_id' => '7', 'qty' => array('11' => '1', '12' => 'x', 'a' => '2'), 'reason' => 'other', 'note' => '  ');
-	$sent = pg_sw_order_return_sent($stored, 5);
+	$sent = pg_return_form_sent($stored, 5);
 	pg_assert_same(7, $sent['ship_to_id'], 'the delivery');
 	pg_assert_same(array(11 => '1', 12 => '0'), $sent['qty'], 'whole numbers only, by item id');
 	pg_assert_same('other', $sent['reason'], 'a reason of the shop');
 	pg_assert_same('  ', $sent['note'], 'the note as typed');
-	pg_assert_same(array(), pg_sw_order_return_sent($stored, 6), 'another order gets nothing');
-	pg_assert_same(array(), pg_sw_order_return_sent(null, 5), 'nothing kept');
-	$odd = pg_sw_order_return_sent(array('order_id' => 5, 'ship_to_id' => 7, 'qty' => 'x', 'reason' => 'bogus', 'note' => array()), 5);
+	pg_assert_same(array(), pg_return_form_sent($stored, 6), 'another order gets nothing');
+	pg_assert_same(array(), pg_return_form_sent(null, 5), 'nothing kept');
+	$odd = pg_return_form_sent(array('order_id' => 5, 'ship_to_id' => 7, 'qty' => 'x', 'reason' => 'bogus', 'note' => array()), 5);
 	pg_assert_same(array(), $odd['qty'], 'no quantities');
 	pg_assert_same('', $odd['reason'], 'an unknown reason is dropped');
 	pg_assert_same('', $odd['note'], 'a note that is no text');
-	$long = pg_sw_order_return_sent(array('order_id' => 5, 'ship_to_id' => 7, 'note' => str_repeat('ğ', PG_RETURN_NOTE_MAX + 5)), 5);
+	$long = pg_return_form_sent(array('order_id' => 5, 'ship_to_id' => 7, 'note' => str_repeat('ğ', PG_RETURN_NOTE_MAX + 5)), 5);
 	pg_assert_same(PG_RETURN_NOTE_MAX, mb_strlen($long['note'], 'UTF-8'), 'the note is cut to the box, whole letters');
 }
 
@@ -53,7 +54,7 @@ function test_order_view_return_kept_sent_is_read_for_its_order()
 // note back; the other delivery's form stays empty.
 function test_order_view_return_kept_rows_get_the_sent_values()
 {
-	$sent = pg_sw_order_return_sent(array('order_id' => 5, 'ship_to_id' => 7, 'qty' => array(11 => '2'), 'reason' => 'other', 'note' => '<b>"too small"</b>'), 5);
+	$sent = pg_return_form_sent(array('order_id' => 5, 'ship_to_id' => 7, 'qty' => array(11 => '2'), 'reason' => 'other', 'note' => '<b>"too small"</b>'), 5);
 	$rows = pg_sw_list_order_return_form_rows(_ovrk_deliveries(), $sent);
 	$d = $rows['order.return_deliveries'][0];
 	pg_assert_same('<b>"too small"</b>', $d[0]['__return_delivery_note'], 'the note, raw: the pass escapes it once');
@@ -90,5 +91,23 @@ function test_order_view_return_kept_wiring()
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/order_return.php');
 	pg_assert_contains("\$messages->assign_field_value('return_request'", $src, 'kept on a refusal');
 	$w = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-	pg_assert_contains("pg_sw_order_return_sent(", $w, 'the order view reads it');
+	pg_assert_contains("pg_return_form_sent(", $w, 'the order view reads it');
+	$c = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
+	pg_assert_contains('pg_return_classic_block($order_id, REQUEST_URL, $return_sent)', $c, 'the classic view reads it');
+}
+
+// The classic form (and the widget's old __return_form token) draws the
+// same values, escaped.
+function test_order_view_return_kept_classic_form()
+{
+	$form = array('action' => '/x.php', 'send_to' => '/o', 'token' => '', 'order_id' => 5);
+	$sent = pg_return_form_sent(array('order_id' => 5, 'ship_to_id' => 7, 'qty' => array(11 => '2'), 'reason' => 'other', 'note' => '<b>"too small"</b>'), 5);
+	$html = pg_return_form_html(_ovrk_deliveries(), $form + array('sent' => $sent));
+	pg_assert_contains('name="qty[11]" min="0" max="2" step="1" value="2"', $html, 'the shirt');
+	pg_assert_contains('name="qty[12]" min="0" max="1" step="1" value="0"', $html, 'the mug');
+	pg_assert_contains('<option value="other" selected>', $html, 'the reason');
+	pg_assert_same(1, substr_count($html, ' selected'), 'only the refused delivery');
+	pg_assert_contains('>&lt;b&gt;&quot;too small&quot;&lt;/b&gt;</textarea>', $html, 'the note, escaped');
+	pg_assert_same(1, substr_count($html, 'too small'), 'only once');
+	pg_assert_same(pg_return_form_html(_ovrk_deliveries(), $form), pg_return_form_html(_ovrk_deliveries(), $form + array('sent' => array())), 'nothing sent: as before');
 }

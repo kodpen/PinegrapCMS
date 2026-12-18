@@ -66,7 +66,7 @@ function test_order_view_screen_returns()
 	$owner = strpos($source, 'if (!pg_order_view_owner_matches($order_user_id, $user_id)) {');
 	// The whole gate: USER_ID owns the order, and the page is not an e-mail.
 	$visible = strpos($source, "if (pg_return_classic_visible(defined('USER_ID') ? USER_ID : 0, \$order_user_id, !empty(\$render_context['email']))) {");
-	$block = strpos($source, '$output_returns = pg_return_classic_block($order_id, REQUEST_URL);');
+	$block = strpos($source, '$output_returns = pg_return_classic_block($order_id, REQUEST_URL, $return_sent);');
 	$layouts = strpos($source, "if (\$layout_type == 'system' || !\$layout_type) {");
 
 	pg_assert_true(($owner !== false) && ($visible !== false) && ($block !== false) && ($layouts !== false), 'all four are there');

@@ -1014,7 +1014,7 @@ function pg_sw_list_order_item_parts_rows(&$items, $fields, $data, $gift_cards, 
 // label, deadline, lines: id, name, quantity, returnable, gift_card); a
 // gift card line is marked, as it is never returnable; a delivery with
 // nothing left to give back gets no form, as pg_return_form_html() skips
-// it. $sent: what a refused request sent (pg_sw_order_return_sent()): the
+// it. $sent: what a refused request sent (pg_return_form_sent()): the
 // delivery it names gets its quantities, reason and note back, so the
 // customer fixes what is missing instead of filling the form again.
 // Raw words: the pass escapes them once, the reasons are markup.
@@ -1062,31 +1062,6 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
         $out['order.return_delivery_lines'][$id] = $lines;
     }
     return $out;
-}
-
-// What a refused return request sent, as order_return.php keeps it in the
-// liveform 'order_receipt' (field return_request), for the order $order_id:
-// array(ship_to_id, qty (order item id => quantity, whole numbers), reason
-// (a code of pg_return_reasons() or ''), note (at most PG_RETURN_NOTE_MAX
-// characters)), or array() when nothing was kept for this order.
-function pg_sw_order_return_sent($stored, $order_id)
-{
-    if (!is_array($stored) || !isset($stored['order_id']) || !is_scalar($stored['order_id'])
-        || (int)$stored['order_id'] <= 0 || (int)$stored['order_id'] !== (int)$order_id) return array();
-    $qty = array();
-    foreach ((isset($stored['qty']) && is_array($stored['qty'])) ? $stored['qty'] : array() as $item => $n) {
-        if ((int)$item <= 0 || (string)(int)$item !== (string)$item) continue;
-        $n = is_scalar($n) ? trim((string)$n) : '';
-        $qty[(int)$item] = (strlen($n) <= 6 && ctype_digit($n)) ? (string)(int)$n : '0';
-    }
-    $reason = (isset($stored['reason']) && is_string($stored['reason'])) ? $stored['reason'] : '';
-    $note = (isset($stored['note']) && is_string($stored['note'])) ? $stored['note'] : '';
-    return array(
-        'ship_to_id' => (isset($stored['ship_to_id']) && is_scalar($stored['ship_to_id'])) ? (int)$stored['ship_to_id'] : 0,
-        'qty'        => $qty,
-        'reason'     => array_key_exists($reason, pg_return_reasons()) ? $reason : '',
-        'note'       => mb_substr($note, 0, PG_RETURN_NOTE_MAX, 'UTF-8'),
-    );
 }
 
 // The rows of the returns lists: array('order.returns' => array(0 =>

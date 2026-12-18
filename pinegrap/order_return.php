@@ -116,11 +116,28 @@ $back = pg_safe_redirect_path(isset($_POST['send_to']) ? $_POST['send_to'] : '',
 $messages = new liveform('order_receipt');
 $action = isset($_POST['action']) ? (string) $_POST['action'] : '';
 
+// A refused request is drawn again with what was sent
+// (pg_return_form_sent()), so the customer only fixes what the answer names.
+$keep_request = function () use ($messages, $order_id) {
+    $messages->assign_field_value('return_request', array(
+        'order_id' => $order_id,
+        'ship_to_id' => isset($_POST['ship_to_id']) ? (int) $_POST['ship_to_id'] : 0,
+        'qty' => (isset($_POST['qty']) && is_array($_POST['qty'])) ? $_POST['qty'] : array(),
+        'reason' => (isset($_POST['reason']) && is_string($_POST['reason'])) ? $_POST['reason'] : '',
+        'note' => (isset($_POST['note']) && is_string($_POST['note'])) ? $_POST['note'] : '',
+    ));
+};
+
 // A request mails the customer and rings the staff's bell, and a withdrawn
 // request can be made again: a signed-in customer gets ten actions an hour,
 // more than any real return takes.
 if (function_exists('waf_rate_exceeded') && waf_rate_exceeded('return|' . $user_id, 'order_return', 10, 3600)) {
     $messages->mark_error('_error', h(lang('Too many return requests in a short time. Please try again later.')));
+
+    if ($action === 'request') {
+        $keep_request();
+    }
+
     $action = 'refused';
 }
 
@@ -141,16 +158,7 @@ switch ($action) {
 
         if (!$created['ok']) {
             $messages->mark_error('_error', h($created['error']));
-            // The order view draws the form again with what was sent
-            // (pg_sw_order_return_sent()), so the customer only fixes
-            // what the answer names.
-            $messages->assign_field_value('return_request', array(
-                'order_id' => $order_id,
-                'ship_to_id' => isset($_POST['ship_to_id']) ? (int) $_POST['ship_to_id'] : 0,
-                'qty' => (isset($_POST['qty']) && is_array($_POST['qty'])) ? $_POST['qty'] : array(),
-                'reason' => (isset($_POST['reason']) && is_string($_POST['reason'])) ? $_POST['reason'] : '',
-                'note' => (isset($_POST['note']) && is_string($_POST['note'])) ? $_POST['note'] : '',
-            ));
+            $keep_request();
             break;
         }
 

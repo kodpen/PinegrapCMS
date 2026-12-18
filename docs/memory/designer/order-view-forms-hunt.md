@@ -21,8 +21,7 @@ module: widgets_parts_forms
 - `order_return.php`: owner check, the hourly limit, the repeat of the same form, the answers through the widget's messages node.
 
 ## What was left, and why?
-- A refused return request (no reason, "Another reason" without a note, nothing chosen) comes back to an empty form: quantities, reason and note are lost. Keeping them needs the liveform's values read into the widget's rows; bigger than a hunt fix.
 - A cancel reason box a designer moved outside the cancel form still gets its name but is not sent with the form; the designer's own move, the button still cancels.
 - No sandbox or browser run: the faults were found and fixed in the tree builders, unit tests only.
 
-Related: designer/widget-default-parts-order-forms.md, designer/widget-default-parts-order-forms-labels.md
+Related: designer/order-view-return-kept.md (a refused return request keeps what was sent, fixed after the hunt), designer/widget-default-parts-order-forms.md, designer/widget-default-parts-order-forms-labels.md
