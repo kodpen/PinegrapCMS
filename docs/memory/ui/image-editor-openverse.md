@@ -1,15 +1,15 @@
 ---
 name: image-editor-openverse
-description: Free photos (Openverse) in the Artifact Canvas's Import (AC13): keyless CC0 and public domain search, pixels via its proxy, a picture layer saved as a file with its credit
+description: Free photos (Openverse) in the Artifact Canvas's Photos mode: keyless CC0 and public domain search, pixels via its proxy, a picture layer saved as a file with its credit
 module: image_editor
 ---
 
 ## Where is it offered?
-- Import's menu (`image-editor-import.md`) always has Free photos (Openverse): Openverse needs no key, so a site without an Unsplash key has a photo search too, on a panel screen and on a site page in Edit mode.
-- It opens a box over the editor (`this.confirmBox`, as From the site without the picker): a search field, the note "Only photos free of copyright are shown: CC0 and public domain.", tiles with the creator's name under each, and More photos while a next page is there. The search waits 500 ms after typing.
+- In the Photos mode, the Photo rail item's first mode on every canvas and opened photo (`image-editor-rail.md`; owner 2026-12-18, `workflow/decisions-made-product-254.md`). Photos opens first on a canvas, Crop on an opened photo. Its panel: `image-editor-photos-mode.md`.
+- Import's row Free photos (Openverse) opens that mode with the focus in its search field (`openOpenverse()`); offered where the rail has `photos`. The box over the editor it opened before PP1 is gone.
 
 ## What is asked, and under which licence?
-- The browser asks `https://api.openverse.org/v1/images/` itself (CORS `*`), keyless: `license=cc0,pdm`, `category=photograph`, `page_size=20` (the keyless maximum) (`M.openverseListUrl()`). A keyless caller gets 100 calls a minute and 1,000 a day per IP; a 429 shows "Openverse is busy. Try again later."
+- The browser asks `https://api.openverse.org/v1/images/` itself (CORS `*`), keyless: `license=cc0,pdm`, `category=photograph`, `page_size=20` (the keyless maximum) (`M.openverseListUrl()`; the examples' address is `M.openverseExamplesUrl()`, the same with `q=Nature&page=1`). A keyless caller gets 100 calls a minute and 1,000 a day per IP; a 429 shows "Openverse is busy. Try again later."
 - Licence: only CC0 and the Public Domain Mark. `M.openverseRecord()` drops any other record, and one whose id is no UUID; it keeps creator, title, licence and original page, links only over https.
 - Tile and pixel addresses are built from the id on Openverse's own thumbnail proxy (`/v1/images/{id}/thumb/`, `?full_size=true` for the photo), never taken from the record, so only that host is fetched.
 
@@ -22,7 +22,7 @@ module: image_editor
 - `waf_csp_policy()`'s connect-src lists `https://api.openverse.org` (`waf/waf-csp-builtin-and-reporter.md`); tiles load under img-src `https:`.
 
 ## What was seen in a browser?
-- On the dev site (2026-12-18): Import › Free photos (Openverse) opened its box, a search for "desk lamp" gave 20 tiles with their creators' names and More photos, and a picked photo became a picture layer with its credit line in the panel ("Photo by … via Openverse · CC0 · Original page").
+- On the dev site (2026-12-18, before PP1): the box's search for "desk lamp" gave 20 tiles with their creators' names and More photos, and a picked photo became a picture layer with its credit line in the panel ("Photo by … via Openverse · CC0 · Original page"). The Photos mode's look: the PP1 PR's Screen check.
 - Not tried: the save of a canvas holding such a photo, and a 429 from Openverse.
 
-Tests: `tests/image_editor_openverse_test.php`.
+Tests: `tests/image_editor_openverse_test.php` (the examples' address, the kept answer), `tests/image_editor_rail_test.php` (the mode on each profile).

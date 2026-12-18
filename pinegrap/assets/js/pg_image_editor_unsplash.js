@@ -36,6 +36,11 @@
         return (c && c.key && window.pgUI && window.pgUI.dialog) ? c : null;
     }
 
+    // Whether From Unsplash is offered (the Photos mode's row, Import's).
+    Editor.prototype.unsplashOffered = function () {
+        return !!unsplashConfig();
+    };
+
     // The dialog's script, loaded once: the editor's bridge may have
     // brought it already.
     Editor.prototype.unsplashScript = function () {
