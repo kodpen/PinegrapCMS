@@ -460,14 +460,14 @@ function pg_office_format_styles($document)
         return $new;
     };
 
-    // The place of an entry equal to $entry in the list, or its own place
-    // after the others when there is none.
-    $place = function ($parent, $local, $entry) {
+    // The place of an entry equal to $entry in the list from place $from
+    // on, or its own place after the others when there is none.
+    $place = function ($parent, $local, $entry, $from = 0) {
         $key = pg_office_format_key($entry);
         $entries = pg_office_format_children($parent, $local);
 
         foreach ($entries as $index => $existing) {
-            if (pg_office_format_key($existing) === $key) {
+            if (($index >= $from) && (pg_office_format_key($existing) === $key)) {
                 return $index;
             }
         }
@@ -574,7 +574,28 @@ function pg_office_format_styles($document)
                 $pattern->appendChild($back);
             }
 
-            $set_id($xf, 'fillId', 'applyFill', $place($fills, 'fill', $fill));
+            $from = 0;
+
+            // Excel draws fill 0 as none and fill 1 as the gray125 pattern,
+            // whatever the list holds there: a colour goes from the third
+            // place on, the two reserved fills written first when the list
+            // lacks them.
+            if ($set['fill'] !== '') {
+                $from = 2;
+
+                foreach (array('none', 'gray125') as $at => $type) {
+                    if (count(pg_office_format_children($fills, 'fill')) === $at) {
+                        $reserved = $element('fill');
+                        $reserved_pattern = $element('patternFill');
+                        $reserved_pattern->setAttribute('patternType', $type);
+                        $reserved->appendChild($reserved_pattern);
+                        $fills->appendChild($reserved);
+                        $fills->setAttribute('count', (string) ($at + 1));
+                    }
+                }
+            }
+
+            $set_id($xf, 'fillId', 'applyFill', $place($fills, 'fill', $fill, $from));
         }
 
         if (isset($set['sides'])) {
