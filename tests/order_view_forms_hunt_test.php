@@ -126,3 +126,14 @@ function test_order_view_forms_hunt_send_to_drops_the_cancel_notice()
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_same(0, preg_match("/'send_to'\s*=>\s*isset\(\\\$_SERVER\['REQUEST_URI'\]\)/", $src), 'the order view gives every form the cleaned address');
 }
+
+// A cancel cancel_order.php could not make is told, never left silent.
+function test_order_view_forms_hunt_failed_cancel_is_told()
+{
+	foreach (array('err', 'notfound') as $flag) {
+		$html = _eo_render_cancel_status_alert($flag);
+		pg_assert_contains('alert-danger', $html, $flag);
+		pg_assert_contains(h(lang('The order could not be cancelled.')), $html, $flag);
+	}
+	pg_assert_same('', _eo_render_cancel_status_alert('nonsense'), 'an unknown flag shows nothing');
+}
