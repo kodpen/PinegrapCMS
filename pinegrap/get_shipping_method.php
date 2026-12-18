@@ -129,11 +129,9 @@ function get_shipping_method_content($properties) {
         $arrival_date_id = $recipient['arrival_date_id'];
         $address_verified = $recipient['address_verified'];
         
-        // get country name
-        $query = "SELECT name FROM countries WHERE code = ?";
-        $result = db_q($query, array((string) $country_code)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        $country = h($row['name']);
+        // Named in the visitor's language from the stored code, also when
+        // the country was deleted meanwhile.
+        $country = h(pg_geo_country_label_site($country_code));
         
         // If this address is verified, then convert values that might not be upper-case to upper-case,
         // in order to match the other values.
@@ -935,8 +933,9 @@ function get_shipping_method_content($properties) {
         $requested_arrival_date = $recipient['arrival_date'];
         $arrival_date_id = $recipient['arrival_date_id'];
         
-        // get country name
-        $country = db_value("SELECT name FROM countries WHERE code = '" . e($country_code) . "'");
+        // Named in the visitor's language from the stored code, also when
+        // the country was deleted meanwhile.
+        $country = pg_geo_country_label_site($country_code);
         
         // If this address is verified, then convert values that might not be upper-case to upper-case,
         // in order to match the other values.

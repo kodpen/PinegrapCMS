@@ -456,10 +456,14 @@ function get_delivery_date($properties) {
     
     // If adjust transit is on for this shipping method, get transit adjustment days for country
     if ($shipping_method['adjust_transit']) {
-        $transit_adjustment_days =
-            db("SELECT transit_adjustment_days FROM countries WHERE code = '" . e($country) . "'");
+        // The first country with the code, as checkout matches it: db()
+        // answered an array when two countries shared a code, and adding it
+        // to the days was a TypeError.
+        $transit_result = db_q("SELECT transit_adjustment_days FROM countries WHERE code = ? ORDER BY id LIMIT 1", array((string) $country));
+        $transit_row = $transit_result ? mysqli_fetch_row($transit_result) : null;
+        $transit_adjustment_days = $transit_row ? (int) $transit_row[0] : 0;
 
-        if ($transit_adjustment_days) {
+        if ($transit_adjustment_days > 0) {
             $transit_days += $transit_adjustment_days;
         }
     }

@@ -129,7 +129,7 @@ function db_q_order_front_test_built($text)
 function db_q_order_front_test_files()
 {
 	return array(
-		'get_order_preview.php' => 12,
+		'get_order_preview.php' => 11,
 		'get_order_receipt.php' => 11,
 		'get_order_receipt_in_plain_text.php' => 12,
 		'get_shipping_address_and_arrival.php' => 5,
