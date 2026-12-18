@@ -592,7 +592,11 @@ function pg_shipping_method_label_field($drivers, $driver, $service)
         // A service without a list is one option; its typed code goes beside it.
         $selected = $free ? (isset($drivers[$driver]) && ($value === $driver . ':')) : ($value === $stored);
 
-        return '<option value="' . h($value) . '"' . ($free ? ' data-pg-service-code="1"' : '') . ($selected ? ' selected="selected"' : '') . '>' . h($text) . '</option>';
+        // Only a service that gives prices shows the Real-Time Rate switch
+        // (pg_shipping_method_has_realtime_rate()).
+        $rate = pg_shipping_method_has_realtime_rate('', (string) strstr($value, ':', true));
+
+        return '<option value="' . h($value) . '"' . ($free ? ' data-pg-service-code="1"' : '') . ($rate ? ' data-pg-rate="1"' : '') . ($selected ? ' selected="selected"' : '') . '>' . h($text) . '</option>';
     };
 
     $options = '<option value="">' . h(lang('None')) . '</option>';

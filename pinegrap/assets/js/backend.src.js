@@ -7890,7 +7890,9 @@ function init_shipping_method_service() {
         var option = link.find('option:selected');
         var linked = !!link.val();
 
-        $('#realtime_rate_row').toggleClass('show', linked || service_value.substr(0, 4) == 'usps' || service_value.substr(0, 3) == 'ups');
+        // A linked method is priced by its carrier service alone, so the
+        // switch shows only for a service that gives prices.
+        $('#realtime_rate_row').toggleClass('show', linked ? option.attr('data-pg-rate') == '1' : (service_value.substr(0, 4) == 'usps' || service_value.substr(0, 3) == 'ups'));
         $('#label_service_code_row').toggleClass('show', linked && option.attr('data-pg-service-code') == '1');
     };
 
