@@ -243,7 +243,9 @@ function pg_speculation_path($href, array $hosts, $base, $software_dir, $prefix 
         }
     }
 
-    if (preg_match('~\.[a-z0-9]{1,5}$~i', $rest) && !preg_match('~\.html?$~i', $rest)) {
+    // A file's extension holds a letter; a page name may end in a dot and
+    // digits (kampanya-2.0, arsiv-2026.12) and is kept.
+    if (preg_match('~\.(?=[0-9]*[a-z])[a-z0-9]{1,5}$~i', $rest) && !preg_match('~\.html?$~i', $rest)) {
         return '';
     }
 
