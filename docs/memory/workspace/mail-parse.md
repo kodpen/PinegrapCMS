@@ -22,7 +22,7 @@ module: mail_parse
 
 ## Which charsets?
 - RFC 2047 words (adjacent words of one charset joined before conversion, so a split character survives), RFC 2231 parameters and continuations, encoded words inside quoted parameters.
-- ISO-8859-1/-9 and windows-1252/-1254 by an own table; others through mbstring, else iconv. `ks_c_5601-1987`/`euc-kr` are read as cp949, `gb2312`/`x-gbk` as gbk. HTML without a charset parameter: `mail-parse-html-charset.md`.
+- ISO-8859-1/-9 and windows-1252/-1254 by an own table; others through mbstring, else iconv. `ks_c_5601-1987`/`euc-kr` are read as cp949, `gb2312`/`x-gbk` as gbk. HTML without a charset parameter: `mail-parse-meta-charset.md`.
 - ISO-8859-1/-9 are read as windows-1252/-1254, as browsers do: Outlook writes curly quotes and € under the ISO label, shown as C1 boxes before #12735.
 - `ISO-8859-8-I` / `-6-I` / `-E` read as the plain charset; ASCII's other names (`ANSI_X3.4-1968`…) fall back like `us-ascii` (mbstring made 8-bit bytes `?`) (#12735).
 - ISO-2022-JP, UTF-7, HZ and UTF-16/32 are converted even without an 8-bit byte (before #12522 a Japanese subject showed `$B…(B` garbage).
