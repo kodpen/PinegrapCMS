@@ -9187,7 +9187,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $item_rows = db_items(
         "SELECT oi.id AS item_id, oi.product_name,
                 oi.quantity, oi.price, oi.ship_to_id,
-                p.id AS product_id, p.address_name, p.image_name,
+                p.id AS product_id, p.address_name, p.enabled AS product_enabled, p.image_name,
                 p.short_description, p.full_description,
                 p.form AS product_has_form, p.form_name, p.form_quantity_type,
                 p.gift_card AS product_is_gift_card,
@@ -9204,6 +9204,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
 
     $items = array();
     $_ov_today = pg_preorder_today();
+    // The page a line's product opens on, as the cart links it.
+    $_ov_detail_page = pg_sw_catalog_detail_page_name(0);
     if (is_array($item_rows)) {
         foreach ($item_rows as $r) {
             $qty        = (int)$r['quantity'];
@@ -9214,11 +9216,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 ? $output_base . encode_url_path((string)$r['image_name'])
                 : '';
 
-            // Per-item detail URL — when products.address_name is set we can
-            // link to /<address_name> (catalog detail page slug).
-            $item_url = !empty($r['address_name'])
-                ? $output_base . encode_url_path((string)$r['address_name'])
-                : '';
+            // The product's detail page link (pg_sw_order_item_url()).
+            $item_url = pg_sw_order_item_url($r['address_name'] ?? '', !empty($r['product_enabled']), $_ov_detail_page, $output_base);
 
             // Per-item shipping summary (compact one-liner for the loop row),
             // its city line and country as the recipient's address writes them.
@@ -9449,16 +9448,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // neither and gets no event, nor does a payment the service has not
     // settled yet (a PayPal review, a Stripe debit still processing), whose
     // order carries its reference already.
-    if ($paid_at_ts > 0) {
+    // A cancelled order whose payment never settled gets none either
+    // (pg_sw_order_paid_step_ts()).
+    $_ov_paid_ts = pg_sw_order_paid_step_ts($order, $_order_view_has_paid_at_col);
+    if ($_ov_paid_ts > 0) {
         $timeline_events[] = array(
             'label' => lang('Payment Received'),
-            'ts'    => $_fmt_ts($paid_at_ts, true),
-            'kind'  => 'paid',
-        );
-    } elseif (!$order_awaiting_payment && trim((string)$order['transaction_id']) !== '' && $order_date_ts > 0) {
-        $timeline_events[] = array(
-            'label' => lang('Payment Received'),
-            'ts'    => $_fmt_ts($order_date_ts, true),
+            'ts'    => $_fmt_ts($_ov_paid_ts, true),
             'kind'  => 'paid',
         );
     }
