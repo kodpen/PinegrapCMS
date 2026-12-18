@@ -5,7 +5,7 @@ description: What a product copy (duplicate_product() and the bulk duplicate_pro
 
 ## Who calls it?
 - `duplicate_product()` in `includes/fn/ecommerce.php`: Edit Product > Duplicate and every product Duplicate Product Group copies.
-- The bulk Duplicate Products screen (`duplicate_products.php`, `duplicate_products()`) has its own column list (it rewrites the name, short description and an assortment option) but keeps the same things below with the same helper and lines (after #3705, pinned in `tests/product_duplicate_bulk_test.php`). A change to what a copy keeps goes into both.
+- The bulk Duplicate Products screen (`duplicate_products.php`, `duplicate_products()`) has its own column list (it rewrites the name, short description and an assortment option) but keeps the same things below with the same helper and lines (after #3705, pinned in `tests/product_duplicate_bulk_test.php`). A change to what a copy keeps goes into both. A bulk copy of a variant set member leaves the set only when its combination clashes (`duplicate-products-hunt.md`).
 
 ## What does the copy keep?
 - The fixed column list, zones, form fields, submit-form fields, attributes, group links, a price history of its own.

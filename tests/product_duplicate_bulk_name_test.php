@@ -48,3 +48,13 @@ function test_duplicate_products_makes_the_new_code_unique()
 	pg_assert_contains("get_unique_name(array(\n            'name' => pg_duplicate_products_base_name(\$row['name'], \$newletter),", $source);
 	pg_assert_false(strpos($source, 'substr($product_name, 0, -4)') !== false, 'the "[1]" is no longer cut off a unique name');
 }
+
+// The copy's code is free of other products' codes and barcodes alike: a
+// store using the EAN as the SKU got a copy whose code was another product's
+// barcode, which every other screen refuses and the barcode scan cannot tell apart.
+function test_duplicate_products_code_skips_barcodes()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_products.php');
+
+	pg_assert_contains('while (pg_product_name_holder($product_name)', $source);
+}
