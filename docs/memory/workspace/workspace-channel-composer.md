@@ -1,11 +1,11 @@
 ---
 name: workspace-channel-composer
-description: The channel's writing box in the rounder look (RL4): round tools and Send; under 576 px "+", the pill field and Send alone, tools and Send later in a sheet; Aa, paperclip, keyboard
+description: The channel's writing box (RL4): round tools, the Send later clock among them, and Send alone; under 576 px "+", the pill field and Send, the tools in a sheet; Aa, paperclip, keyboard
 ---
 
 ## What is the row on a wide screen?
-- `composer()` (workspace.js): the box `.ws-composer.pg-round` (corners `--pg-radius-card`), the field on top, then one row of attach, @, #, emoji, insert, /, Aa (and Pinegrap AI's rewrite), an empty `.ws-composer-hint` that grows, the count, Send (with the scheduled-send clock) or the microphone.
-- From 576 px the row's icon buttons are 30 px circles (`--pg-icon-button-size-sm` set to `--pg-icon-button-round`). Send (`.ws-send`) is the round filled button, its word only its `title`/`aria-label`; with Send later the pair is one pill (`.pg-button-split`), from 576 px only.
+- `composer()` (workspace.js): the box `.ws-composer.pg-round` (corners `--pg-radius-card`), the field on top, then one row of attach, @, #, emoji, insert, /, the Send later clock, Aa (and Pinegrap AI's rewrite), an empty `.ws-composer-hint` that grows, the count, Send or the microphone.
+- From 576 px the row's icon buttons are 30 px circles (`--pg-icon-button-size-sm` set to `--pg-icon-button-round`). Send (`.ws-send`) is the filled button alone at the row's end, its word only its `title`/`aria-label`; its width and the clock: `workspace-composer-phone-send-later.md`.
 - The hint span stays empty; the expanded box writes its "Ctrl+Enter to send" there (`workspace_editor.js` `expanded()`). Bold, italic, lists and undo (`.ws-composer-format`) show only in the expanded box ("Aa"); the selection bar formats everywhere.
 
 ## What do the paperclip and Insert hold?
@@ -15,7 +15,7 @@ description: The channel's writing box in the rounder look (RL4): round tools an
 ## What is it under 576 px?
 - One row (R1 lines 10-12, owner 2026-12-04, `workflow/decisions-made-workspace-54.md`): a round "+" (`.ws-composer-plus`, 40 px), the pill field with its hint (corner `calc(var(--pg-icon-button-touch) / 2)`), then the microphone, or Send alone once there is text (#15409). A grid; the tools row is `display: contents` and shows only Send, the microphone and the count.
 - "+" opens `toolsSheet()`: a `drawer drawer-bottom` (`.ws-tools-sheet`) of worded lines: Attach a file, Mention someone, Tag a record, Insert an emoji, Insert, New canvas, Slash commands, Send later, Format (Aa), Rewrite with AI when shown. A line runs its tool after the sheet has closed; a tool's menu stands by "+" (`shownTool()`).
-- With Aa on (`.ws-composer.is-expanded`) the box is the 576-768 px layout: field on top, every tool and the marks under it, icon buttons 30 px to fit 375 px. The clock is a round tool apart from Send.
+- With Aa on (`.ws-composer.is-expanded`) the box is the 576-768 px layout: field on top, every tool and the marks under it, icon buttons 30 px to fit 375 px.
 - The placeholder (`.ws-rich.is-empty::before`) is capped to `calc(100% - 1.8rem)`, the pill's two .9rem paddings: with `- .5rem` a long channel name drew a horizontal scrollbar (#15040).
 - Test: `tests/workspace_composer_round_test.php`.
 

@@ -14904,9 +14904,6 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-app.ws-thread-resizing .ws-pane-messages > .ws-msg {
   content-visibility: auto;
 }
-.ws-send-group .pg-button {
-  white-space: nowrap;
-}
 .ws-thread-panel > .ws-head,
 .ws-thread-panel > .alert,
 .ws-thread-panel > .ws-thread-source,
@@ -21356,9 +21353,9 @@ a.ws-chip-message:hover,
   letter-spacing: -.02em;
 }
 /* The rounder look's writing box (.ws-composer.pg-round): the field on
-   top with the card's corners, under it one row of round icon buttons and
-   Send, the round filled button at the row's end; Send later makes the
-   pair one pill. "+" belongs to the phone's one-row box only. */
+   top with the card's corners, under it one row of round icon buttons
+   (Send later, the clock, among them) and Send, the filled button at the
+   row's end. "+" belongs to the phone's one-row box only. */
 .ws-composer.pg-round {
   border-radius: var(--pg-radius-card);
 }
@@ -21370,18 +21367,22 @@ a.ws-chip-message:hover,
 .ws-composer > .ws-composer-plus {
   display: none;
 }
-.ws-composer-tools .pg-button.ws-send,
-.ws-composer-tools .ws-send-group > .pg-button {
+.ws-composer-tools .pg-button.ws-send {
+  /* Send stands alone, the row's height: never narrower than a circle, it
+     takes the room the row has up to the place the Send and clock pill
+     held, so the row stays one line where it is tight (the narrow
+     discussion panel, "Aa" on at 375 px). On a line of its own it keeps
+     the row's end. */
+  flex: 1 0 var(--pg-icon-button-size-sm);
+  justify-content: center;
+  margin-left: auto;
+  max-width: calc(var(--pg-icon-button-size-sm) * 1.75);
   min-height: var(--pg-icon-button-size-sm);
   height: var(--pg-icon-button-size-sm);
   padding: 0;
 }
-.ws-composer-tools .pg-button.ws-send {
-  justify-content: center;
-  width: var(--pg-icon-button-size-sm);
-}
-.ws-composer-tools .ws-send-group > .ws-send-later {
-  width: calc(var(--pg-icon-button-size-sm) * .75);
+.ws-composer.pg-round .pg-button.ws-send {
+  border-radius: var(--pg-radius-pill);
 }
 /* The sheet "+" opens on a phone (toolsSheet()): the tools as worded
    lines a finger hits. It floats as every drawer does; the safe area is
@@ -21542,7 +21543,7 @@ a.ws-chip-message:hover,
   .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools {
     display: contents;
   }
-  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > :not(.ws-send, .ws-send-group, .ws-voice-mic, .ws-composer-meter, .visually-hidden) {
+  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > :not(.ws-send, .ws-voice-mic, .ws-composer-meter, .visually-hidden) {
     display: none;
   }
   /* Placed by hand: the tools row's own children take the grid's cells. */
@@ -21553,27 +21554,16 @@ a.ws-chip-message:hover,
     grid-row: 2;
     grid-column: 1;
   }
-  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > :is(.ws-send, .ws-send-group, .ws-voice-mic) {
+  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > :is(.ws-send, .ws-voice-mic) {
     grid-row: 2;
     grid-column: 3;
   }
-  /* Send stands alone, the size of "+": the clock flush beside it took the
-     thumb aiming at Send. Send later is a line of the "+" sheet, which
-     clicks the hidden clock (toolsSheet()). With Aa on the clock is a
-     round tool of its own, the row's gap between it and Send. */
-  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > .ws-send-group > .ws-send-later {
-    display: none;
-  }
-  .ws-composer.pg-round > .ws-composer-tools > .ws-send-group > .pg-button {
-    border-radius: var(--pg-radius-pill);
-  }
-  .ws-composer.pg-round.is-expanded > .ws-composer-tools > .ws-send-group {
-    gap: inherit;
-  }
-  .ws-composer.pg-round.is-expanded > .ws-composer-tools > .ws-send-group > .ws-send-later {
-    justify-content: center;
+  /* Send stands alone, the size of "+"; Send later is a line of the "+"
+     sheet, which clicks the hidden clock (toolsSheet()). With Aa on the
+     clock is a round tool before "Aa" and Send widens in the row. */
+  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > .ws-send {
     width: var(--pg-icon-button-size-sm);
-    box-shadow: none;
+    max-width: none;
   }
   .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > .ws-composer-meter {
     grid-row: 3;
@@ -22173,11 +22163,8 @@ a.ws-chip-message:hover,
 .ws-share-choice + .ws-share-choice {
   margin-top: .4rem;
 }
-/* Scheduled messages (scheduled_messages.php): the send button's second
-   half, the line above the box that says some wait, and their cards. */
-.ws-composer-tools > .ws-send-group {
-  margin-left: auto;
-}
+/* Scheduled messages (scheduled_messages.php): the line above the box
+   that says some wait, and their cards. */
 .ws-sm-bar {
   display: flex;
   align-items: center;
