@@ -20,6 +20,9 @@ module: image_editor
 - The fold is kept in `localStorage` key `pgie-scene-strip-folded` ('1' folded, '0' open), for every canvas in that browser; without storage it lasts for the open editor.
 - Folded, the head alone is one slim row with an "Add a scene" button.
 
+## Where does a notice stand over it?
+- The editor's notice (`showMessage()`) stands 16 px above the stage's dock (the strip or the animation bar, `stageBar`), not over it: at 1440 px it covered "1 sahne / Sahne ekle" (CD3 #16269). Measured when the notice shows.
+
 ## What does a card do?
 - A press opens that scene; a mouse or pen drag reorders (`image-editor-scenes-play.md`); a finger scrolls the strip.
 - "…" (`sceneMenu()`) opens the card's context menu, the same `M.menuList()` items as a right click: Duplicate, Move earlier, Move later, then Delete under a line. A closed scene opens first. Each is one undo step and calls what the scene panel calls (`addScene(true)`, `M.sceneDelete()`, `M.sceneMove()`).

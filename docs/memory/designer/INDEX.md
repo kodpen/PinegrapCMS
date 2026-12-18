@@ -14,7 +14,7 @@
 - ad-region-interval-default.md: A blank autoplay Interval (stored 0) turns every five seconds on the classic <ad> region and the Ad Region widget alike, through pg_ad_region_interval_seconds() (#13199)
 - ad-region-widget.md: Ad Region widget (ad_region, #1836): the classic <ad> region in the designer; which ads show and in which order, the carousel and its rotation, raw ad markup, edit chips, what is left out.
 - address-labels-in-editor.md: City and state labels in the visual editor follow the store's default country (İlçe and İl for Turkey): the starters write its words, the canvas swaps default words; twin of the site render stamp
-- ads-ad-regions-hunt.md: The bug hunt in Ads and ad regions (2026-12-04): what was fixed, what was read clean, the issue it opened, what is left [decision: decisions-made-product-222.md, decisions-made-product-227.md]
+- ads-ad-regions-hunt.md: The bug hunts in Ads and ad regions (2026-12-04, 2026-12-18): what was fixed, what was read clean, the issue opened, what is left [decision: decisions-made-product-222.md, decisions-made-product-227.md]
 - affiliate-sign-up-widget-signed-out.md: The Affiliate Sign Up Form widget for a visitor who is not signed in: sign in first and come back, the starter's signed-out part, old trees fitted per request, its settings (#14132)
 - affiliate-sign-up-widget.md: The Affiliate Sign Up Form widget (classic "affiliate sign up form" page type): handler and page row, controls by name, prefill, terms, confirmation, what is left out.
 - ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool, "Sort it for me" and a flow say instead of "could not be made"
@@ -706,6 +706,7 @@
 - designer-interactions-more-entrances.md: The four later entrances (Zoom out, Blur in, Rotate in, Reveal, DO18): start and hover states, what Distance means for each, Reveal entrance-only, filter and clip-path composed with the node's own
 - designer-interactions-panel.md: Interactions section of the properties panel and on the canvas: nodes, rows, _sdFxSet(), undo, canvas binding, Play button, code view back to props._fx.
 - designer-interactions-part.md: The Interactions section of the designer's properties panel as the part 'interactions' (D5 part 7): what moved, what the core keeps, when it loads
+- designer-interactions-script-urls.md: Which interactions script file (pg_fx.min.js or its source) the published page, the designer canvas and the Preview load: one list from pg_fx_script_urls(), following development mode.
 - designer-interactions-script.md: What pg_fx.src.js does: entrance start states and the observer, stagger, hover and click, parallax, scroll-linked effects, the node's own styles, reduced motion, pgFxBind.
 - designer-interactions-values.md: How an interaction's number fields, Repeat and easing read a value that is not a plain number or bool (pg_fx_number(), the editor's twin), alike in the editor and on the page.
 - designer-interactions.md: Interactions of designer nodes: props._fx, data-pg-fx-* attributes, pg_fx.src.js (every effect), head style, fail-safe, twins, tests.

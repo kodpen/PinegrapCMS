@@ -1827,7 +1827,7 @@ function pg_image_editor_strings_layers()
 {
     return array(
         'noLayers'       => lang('No layers yet.'),
-        'hintSelect'     => lang('Click a layer to select it, with Shift to add more, or drag a box over layers. Drag a layer to move it; the handles resize and turn it. Ctrl+V pastes a picture or a video.'),
+        'hintSelect'     => lang('Click a layer to select it, with Shift to add more, or drag a box over layers. Drag a layer to move it; the handles resize and turn it. Drop a picture, a video or a sound here, or paste it with Ctrl+V, to add it as a layer.'),
         'selectAll'      => lang('Select all'),
         'layer_image'    => lang('Picture'),
         'rotate'         => lang('Rotate'),

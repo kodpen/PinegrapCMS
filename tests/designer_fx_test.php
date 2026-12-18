@@ -380,9 +380,59 @@ function test_designer_fx_inject()
 function test_designer_fx_preview_pattern()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$found = preg_match("~\\{ test: (/[^\\n]*?/[a-z]*), file: 'assets/js/pg_fx\\.min\\.js' \\}~", $js, $m);
-	pg_assert_true((bool) $found, 'the preview has a row for pg_fx.min.js');
+	$found = preg_match("~\\{ test: (/[^\\n]*?/[a-z]*), files: function \\(\\) \\{ return _sdFxScriptUrls\\(\\); \\} \\}~", $js, $m);
+	pg_assert_true((bool) $found, 'the preview has a row for the interactions script');
 	pg_assert_same(pg_fx_pattern(), $found ? $m[1] : '', 'the preview tests the same expression as the server');
+}
+
+// The published page, the canvas and the Preview load the interactions
+// script from one list: pg_fx_script_urls(), handed to the editor as
+// sdDesign.fxScripts. In development mode (or with the .min.js missing) it
+// names the source, so the editor no longer names pg_fx.min.js itself.
+function test_designer_fx_script_urls_one_source()
+{
+	pg_assert_same(pg_js_bundle_urls('assets/js/pg_fx.min.js'), pg_fx_script_urls(), 'the bundle as the site serves it');
+
+	$fx = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer_fx.php');
+	pg_assert_contains('pg_fx_script_urls()', $fx, 'pg_fx_inject() asks the same list');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_contains("'fxScripts'", $screen, 'the editor gets the list');
+	pg_assert_contains('pg_fx_script_urls()', $screen, 'the editor gets the same list');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_false(strpos($js, "'assets/js/pg_fx.min.js', document.baseURI") !== false, 'the canvas does not name the bundle itself');
+	pg_assert_false(strpos($js, "file: 'assets/js/pg_fx.min.js'") !== false, 'the Preview does not name the bundle itself');
+}
+
+// _sdFxScriptUrls() answers sdDesign.fxScripts resolved against the editor's
+// address, in order; without the list, the bundle's name.
+function test_designer_fx_editor_script_urls()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$start = strpos($js, '    // The interactions script\'s addresses');
+	$end = ($start === false) ? false : strpos($js, "\n    }\n", $start);
+	pg_assert_true($start !== false && $end !== false, '_sdFxScriptUrls() is found');
+	if ($start === false || $end === false) {
+		return;
+	}
+
+	$fn = substr($js, $start, $end + 7 - $start);
+	$script = 'var document = { baseURI: "https://example.test/pg/editor.php" }, _design = null, out = {};' . $fn
+		. 'out.none = _sdFxScriptUrls();'
+		. '_design = { fxScripts: [] }; out.empty = _sdFxScriptUrls();'
+		. '_design = { fxScripts: ["/pg/assets/js/pg_fx.src.js?v=12"] }; out.dev = _sdFxScriptUrls();'
+		. '_design = { fxScripts: ["/pg/assets/js/a.js?v=1", "/pg/assets/js/b.js?v=2"] }; out.two = _sdFxScriptUrls();'
+		. 'console.log(JSON.stringify(out));';
+	$got = _test_fx_node($script);
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('https://example.test/pg/assets/js/pg_fx.min.js'), $got['none'], 'no list: the bundle');
+	pg_assert_same(array('https://example.test/pg/assets/js/pg_fx.min.js'), $got['empty'], 'an empty list: the bundle');
+	pg_assert_same(array('https://example.test/pg/assets/js/pg_fx.src.js?v=12'), $got['dev'], 'development mode: the source');
+	pg_assert_same(array('https://example.test/pg/assets/js/a.js?v=1', 'https://example.test/pg/assets/js/b.js?v=2'), $got['two'], 'in order');
 }
 
 // Runs $script under Node and returns its JSON output, null without Node.

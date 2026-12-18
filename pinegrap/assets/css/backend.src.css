@@ -49639,6 +49639,97 @@ main#content.pg-install {
   font-size: var(--pg-text-meta);
 }
 
+/* One column list: a column a row, a box for what the site sees and one
+   for what it fills in; the heads tick or clear their column. */
+.pg-cols-head,
+.pg-cols-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 72px;
+  column-gap: 8px;
+  align-items: center;
+  padding-inline: 16px;
+}
+.pg-cols-head {
+  padding-block: 10px 8px;
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  line-height: var(--pg-leading);
+  color: var(--pg-fg-3);
+}
+.pg-cols-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.pg-cols-all.is-dim,
+.pg-cols-cell.is-dim {
+  opacity: .45;
+}
+.pg-cols-all.is-missing {
+  color: var(--pg-warning-ink);
+}
+.pg-cols-row {
+  min-height: 40px;
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.pg-cols-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--pg-text-2);
+}
+.pg-cols-cell {
+  display: grid;
+  place-items: center;
+}
+.pg-cols-none,
+.pg-cols-row.is-locked .pg-cols-name {
+  color: var(--pg-fg-3);
+}
+.pg-cols-fixed {
+  color: var(--pg-accent);
+}
+.pg-cols-locked {
+  grid-column: 2 / -1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-3);
+}
+.pg-site-missing,
+.pg-site-missing a {
+  color: var(--pg-warning-ink);
+}
+.pg-site-missing a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The tab's foot: the unsaved state before Save. */
+.pg-site-unsaved {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--pg-text-2);
+  color: var(--pg-fg-2);
+}
+.pg-site-unsaved-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pg-tone-amber);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pg-tone-amber) 18%, transparent);
+}
+
 /* On a phone the scale is 184 px, a stop 46; the sentence and what opens
    under a row take the full width. */
 @media (max-width: 575.98px) {
@@ -49662,6 +49753,13 @@ main#content.pg-install {
   }
   .pg-preset .form-field-card {
     scroll-snap-align: start;
+  }
+  /* The column list's boxes 56 and 76 px. */
+  .pg-cols-head,
+  .pg-cols-row {
+    grid-template-columns: minmax(0, 1fr) 56px 76px;
+    column-gap: 4px;
+    padding-inline: 12px;
   }
 }
 

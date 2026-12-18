@@ -2766,6 +2766,13 @@
 
         this.hideMessage();
         this.toastEl = el('div', { class: 'pgie-toast' + (isError ? ' pgie-error' : ''), role: isError ? 'alert' : 'status', text: message });
+
+        // A dock on the stage's foot (the scenes, the animation bar) stays
+        // in sight: the notice stands 16 px above it.
+        if (this.stageBar && (this.stageBar.parentNode === this.stage)) {
+            this.toastEl.style.bottom = (this.stageBar.offsetHeight + 16) + 'px';
+        }
+
         this.stage.appendChild(this.toastEl);
         this.toastTimer = setTimeout(function () { self.hideMessage(); }, isError ? 8000 : 5000);
     };

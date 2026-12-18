@@ -81,6 +81,12 @@ if (!$_POST) {
         ? get_relative_time(array('timestamp' => (int) $row['last_modified_timestamp'])) . ((string) $row['user_username'] !== '' ? ' ' . h($row['user_username']) : '')
         : '&mdash;';
     
+    // A form kept in the session is drawn only on the ad it was posted for;
+    // another ad's form left behind is dropped and the stored ad is drawn.
+    if ($liveform->field_in_session('id') && !pg_ad_form_session_is_for($liveform->get_field_value('id'), $id)) {
+        $liveform->remove_form();
+    }
+
     // if the form has not been submitted yet, pre-populate fields with data
     if ($liveform->field_in_session('id') == false) {
         $content = $row['content'];
@@ -122,8 +128,8 @@ if (!$_POST) {
                     
                     <form name="form" action="edit_ad.php" method="post">
                         ' . get_token_field() . '
-                        <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
-                        <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
+                        <input type="hidden" name="id" value="' . $id . '" />
+                        <input type="hidden" name="send_to" value="' . h(is_string($_GET['send_to'] ?? null) ? $_GET['send_to'] : '') . '" />
                         ' . pg_ad_form_layout(
                             pg_ad_form_cards($liveform) . pg_ad_form_status($liveform, pg_ad_form_status_row(lang('Last Modified'), $last_modified)),
                             '
@@ -160,7 +166,7 @@ if (!$_POST) {
         // if there is a send to, then forward user to send to
         if ($liveform->get_field_value('send_to') != '') {
             header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('send_to')));
-            
+            $liveform->remove_form();
         // else there is not a send to, so prepare notice and send user to view ads screen
         } else {
             
@@ -181,7 +187,7 @@ if (!$_POST) {
         
         // if there is an error, forward user back to edit ad screen
         if ($liveform->check_form_errors() == true) {
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_ad.php?id=' . $liveform->get_field_value('id') . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_ad.php?id=' . $id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
             exit();
         }
         
@@ -192,7 +198,7 @@ if (!$_POST) {
         // if there is a send to, then forward user to send to
         if ($liveform->get_field_value('send_to') != '') {
             header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('send_to')));
-            
+            $liveform->remove_form();
         // else there is not a send to, so prepare notice and send user to view ads screen
         } else {
             

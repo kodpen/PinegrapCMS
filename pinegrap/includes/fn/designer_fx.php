@@ -360,6 +360,20 @@ function pg_fx_head_style()
 }
 
 /**
+ * The addresses of the interactions script, in load order: the pg_fx bundle
+ * as pg_js_bundle_urls() serves it, so its source in development mode or
+ * when the .min.js is missing. One answer for the published page
+ * (pg_fx_inject()) and the editor's canvas and Preview (sdDesign.fxScripts,
+ * includes/designer_screen.php).
+ *
+ * @return array URLs
+ */
+function pg_fx_script_urls()
+{
+    return pg_js_bundle_urls('assets/js/pg_fx.min.js');
+}
+
+/**
  * The style and script of interactions, for a page whose HTML holds a
  * marker (pg_fx_pattern()): the style before </head> (at the start of a
  * fragment), the script before the last </body>. Asked once every shared
@@ -368,7 +382,7 @@ function pg_fx_head_style()
  *
  * @param string      $content page HTML
  * @param string|null $src     the script's address; null serves the
- *                             pg_fx bundle (pg_js_bundle_urls())
+ *                             pg_fx bundle (pg_fx_script_urls())
  * @return string
  */
 function pg_fx_inject($content, $src = null)
@@ -376,7 +390,7 @@ function pg_fx_inject($content, $src = null)
     if (stripos($content, 'data-pg-fx') === false || !preg_match(pg_fx_pattern(), $content)) return $content;
     if (strpos($content, 'id="pg-fx-css"') !== false) return $content;
 
-    $urls = ($src === null) ? pg_js_bundle_urls('assets/js/pg_fx.min.js') : array($src);
+    $urls = ($src === null) ? pg_fx_script_urls() : array($src);
     $file = '';
     foreach ($urls as $url) {
         $file .= '<script src="' . h($url) . '" defer></script>' . "\n";

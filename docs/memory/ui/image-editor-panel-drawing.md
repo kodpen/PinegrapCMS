@@ -7,7 +7,7 @@ module: image_editor
 ## Where is it?
 - `docs/memory/ui/image-editor-panel-drawing/`: the sheet `panel.html` (eight boards, their numbered change lists, the table of the parts), `panel-dark.jpg` and `panel-light.jpg`. Labels and lists are Turkish.
 - Each board is a page of its own (`today-crop.html`, `new-crop.html`, `today-adjust.html`, `new-adjust.html`, `today-text.html`, `new-text.html`, `parts.html`, `drop.html`), drawn with the editor's stylesheet by relative path and `board.css`; `?theme=dark` or `?theme=light` picks the theme.
-- Owner (2026-12-18, agent channel message 3417): "Evet, böyle yapılsın" (`workflow/decisions-made-panel-23.md`). The plans: `plans/canvas-panel-redraw.md` (the panel) and the drop plan, `canvas-drop-layers` (the sign).
+- Owner (2026-12-18, agent channel message 3417): "Evet, böyle yapılsın" (`workflow/decisions-made-panel-23.md`). The plans: `plans/canvas-panel-redraw.md` (the panel) and the drop plan, `canvas-drop-layers` (the sign), closed in CD3 (`image-editor-drop.md`).
 
 ## Which board shows what?
 - 1: today's Crop panel, the screen the owner sent (pins A to H). 2: the new Crop (lines 1 to 9).
@@ -32,6 +32,6 @@ module: image_editor
 - Board 8 shows today's panel on purpose: the sign does not wait for the panel.
 
 ## Where is it once the plans have closed?
-- The panel plan's close-out step deletes the folder and names here the commit that still holds it (`workflow/drawing-leaves-repo.md`); if the drop plan is still open then, the folder stays until it closes.
+- The panel plan's close-out step deletes the folder and names here the commit that still holds it (`workflow/drawing-leaves-repo.md`); the drop plan, closed first, does not hold it.
 
 Related: docs/memory/plans/canvas-panel-redraw.md, docs/memory/plans/canvas-panel-redraw-screens.md, docs/memory/ui/image-editor-overview.md, docs/memory/workflow/drawing-is-real.md
