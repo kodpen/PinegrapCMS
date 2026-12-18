@@ -20,7 +20,7 @@ description: Auto dialogs on the site: the browser's <dialog> in place of jQuery
 
 ## How is the dialog drawn?
 - A designed pop-up (`content` component, #10450) is drawn from a `<template>` instead: `auto-dialog-content.md`.
-- `software.open_dialog({url, width, height, title, class_name, modal, opened})`: a `<dialog class="pg-dialog …">`, title bar, close button, the address in an iframe; `showModal()`, or `show()` with `modal: false`. Escape (for `show()` its own keydown: the browser closes only a modal one), the close button and the backdrop close it; removed on close. Height + 25 for the bar; 75 % of the window on mobile. Returns the dialog, `false` for a non-web one.
+- `software.open_dialog({url, width, height, title, class_name, modal, opened})`: a `<dialog class="pg-dialog …">`, title bar, close button, the address in an iframe; `showModal()`, or `show()` with `modal: false`. Escape (`show()`: own keydown, focus given back, `auto-dialogs-hunt.md`), the close button and the backdrop close it; removed on close. Height + 25 for the bar; 75 % of the window on mobile. Returns the dialog, `false` for a non-web one.
 - A same-site address is framed with `pg_popup=1`: `visitors/popup-frame-not-a-page-view.md`.
 - `software.dialog_style()` adds the rules once (`#pg-dialog-style`): box, line, shadow, backdrop; no `ui-dialog` classes, no drag or resize.
 - While the notice's card is open (reopened by the visitor), a modal dialog waits for `pg:consent` and opens a tick later (it would make the notice inert). `open_dialog()` then calls `properties.opened(dialog)`, where `show_auto_dialog()` marks and counts it; before the hunt of message 10243 the waiting one was never marked and opened again on every page.
