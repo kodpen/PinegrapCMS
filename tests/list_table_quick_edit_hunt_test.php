@@ -103,3 +103,22 @@ JS
 	pg_assert_same('0', $result['idle'], 'an untouched field shows the new stored value');
 	pg_assert_same('0', $result['idleStored']);
 }
+
+/**
+ * A page moved out of the view (an archived folder's page moved to a live
+ * one) keeps its row with the stored value; the Folder cell printed the
+ * picker's label with its indentation, non-breaking spaces trim() keeps.
+ */
+function test_page_quick_out_of_view_cell_is_the_stored_value()
+{
+	$columns = array(
+		'folder' => array('type' => 'select', 'options' => array(3 => "\u{00A0}\u{00A0}\u{00A0}\u{00A0}Products & more")),
+		'sitemap' => array('type' => 'select', 'options' => array('1' => 'Yes', '0' => 'No')),
+		'name' => array('type' => 'text'),
+	);
+
+	pg_assert_same('Products &amp; more', pg_page_quick_out_of_view_html('folder', '3', $columns), 'the folder\'s name, without the picker\'s indentation');
+	pg_assert_same(pg_page_list_check_html(), pg_page_quick_out_of_view_html('sitemap', '1', $columns), 'a switch that is on is its mark');
+	pg_assert_same('', pg_page_quick_out_of_view_html('sitemap', '0', $columns));
+	pg_assert_same('a&lt;b', pg_page_quick_out_of_view_html('name', 'a<b', $columns));
+}

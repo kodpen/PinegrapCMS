@@ -680,7 +680,8 @@ function pg_page_quick_update($user, $page_id, $field, $value, $filter = '')
         $shown = function ($stored) use ($columns, $field) {
             $options = $columns[$field]['options'] ?? null;
 
-            return (is_array($options) && isset($options[$stored])) ? trim($options[$stored]) : $stored;
+            // Without the folder picker's indentation (non-breaking spaces).
+            return (is_array($options) && isset($options[$stored])) ? preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', (string) $options[$stored]) : $stored;
         };
 
         log_activity(
@@ -702,11 +703,7 @@ function pg_page_quick_update($user, $page_id, $field, $value, $filter = '')
     // Out of the view now (another folder, say): the cell still says what
     // was stored.
     if (!isset($answer['html'])) {
-        $answer['html'] = in_array($field, array('searchable', 'comments', 'sitemap', 'form_enabled'), true)
-            ? (($now === '1') ? pg_page_list_check_html() : '')
-            : (isset($columns[$field]['options'])
-            ? h(trim((string) ($columns[$field]['options'][$now] ?? '')))
-            : h($now));
+        $answer['html'] = pg_page_quick_out_of_view_html($field, $now, $columns);
     }
 
     if ($notice !== '') {
@@ -714,6 +711,30 @@ function pg_page_quick_update($user, $page_id, $field, $value, $filter = '')
     }
 
     return $answer;
+}
+
+/**
+ * What an edited cell shows when its page left the list's view: a switch
+ * its mark, a choice its label without the picker's indentation (folders
+ * are indented with non-breaking spaces, which trim() keeps), anything
+ * else the value. Pure.
+ *
+ * @param string $field   a key of pg_page_quick_edit_columns()
+ * @param string $now     the stored value (pg_page_quick_edit_value())
+ * @param array  $columns pg_page_quick_edit_columns()
+ * @return string HTML
+ */
+function pg_page_quick_out_of_view_html($field, $now, $columns)
+{
+    if (in_array($field, array('searchable', 'comments', 'sitemap', 'form_enabled'), true)) {
+        return ((string) $now === '1') ? pg_page_list_check_html() : '';
+    }
+
+    if (isset($columns[$field]['options'])) {
+        return h(preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', (string) ($columns[$field]['options'][$now] ?? '')));
+    }
+
+    return h((string) $now);
 }
 
 /**
