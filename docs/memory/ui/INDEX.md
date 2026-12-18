@@ -784,6 +784,7 @@
 - money-box-focus.md: A money box that opens focused is focused on document ready after the Inputmask binding, never by an inline script while the page parses (gift card Amount, #9047)
 - money-field-input-mask.md: Panel money boxes with the currency input mask: panel-language separators (pg_money_mask_attributes()), filled with pg_format_input_amount(), read with pg_normalize_amount() (#728, #986)
 - name-length-refusal.md: File and Catalog Manager and Pages Find & Replace refuse a name longer than its varchar column instead of letting the non-strict session cut it
+- narrow-column-status-dot-and-table-bar.md: In a narrow column a System Status detail row keeps its dot beside the label's first line (grid), and a message table's frame always draws a thin sideways bar (panel and guest page)
 - no-side-stripe-count.md: How tools/check_look.php counts coloured bars on a left edge (pg_look_bar_count(), the sheets, what is not a bar) and the baseline left: one, the list tables' shown row [decision: decisions-made-product-197.md]
 - no-side-stripe-places.md: Which panel and Workspace places took the looks without a coloured left bar (cards of a kind, chosen items, states, PHP screens' own bars) with their classes and aria
 - no-side-stripe.md: No coloured bar on a left edge: the looks that replace it (Chosen item, Card of a kind, State badge on Design examples) and the quotation line that stays [decision: decisions-made-product-197.md]

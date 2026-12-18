@@ -148,6 +148,7 @@
 - comments-widget-product-page.md: Product reviews on a designed product page (standard page with a catalog_item_view widget): thread, add_comment.php, links, e-mails, recent lists, canvas, templates, aggregateRating
 - comments-widget-recent-editor.md: The recent comments list in the editor: the kind twin, palette, Change type and copies, template starters, default layout, bind lists, fades, canvas states and samples
 - comments-widget-recent-gates.md: Which source pages a list of recent comments reads and why one adds nothing (sign-in pages, record filters included), who sees which comment, the record gate in SQL, 'mine' from the account's creation
+- comments-widget-recent-hunt.md: Bug hunt of the recent comments list (kind comments_recent) in Dec 2026: the two faults fixed and what read clean
 - comments-widget-recent-panel.md: The recent comments list's panel section: what it shows, the pages it offers and how each is labelled, tabs whose components are not loaded yet, notes, record filters, the stored page list
 - comments-widget-recent-reads.md: The statements a list of recent comments sends, the merge, when it is exact, index hints, measured cost, the idx_author index (11.0.36), page cache
 - comments-widget-recent.md: The Comments widget's recent mode (kind comments_recent): what a list shows, options, record filters, what it never does, tokens and flags, checks
@@ -964,6 +965,7 @@
 - figma-import-converter.md: The Figma converter (#11509): a frame of a Figma nodes answer to a designer tree, with the lists of pictures, instances, colours, variables and the report left for the next step [decision: here]
 - figma-start-frame-list.md: The Figma start of the New design window (#11558, ST3): when it is listed, the pane's states, the server reads (figma_file, figma_pictures), the frame list part and what Next hands on
 - figma-start-import.md: The Figma start's import (#11643): the four steps, pictures fetched with an upload's limits, Stop, shared components, variables, the report, the editor's tabs [decision: here]
+- folder-view-hunt.md: Bug hunt of the Folder View widget and the classic folder view page: chat attachments listed, settings lost on conversion; what read clean
 - folder-view-widget.md: The Folder View widget (classic "folder view" page type): settings and their fallback, the folder tree as a main loop plus nested folder_view.children lists, row tokens, flags, what is left out.
 - form-awaits-reply-switch.md: The "Waits for a reply" switch of a form, in the designer's form settings and on the panel's custom form settings; shows the rule's answer until changed; not on a content form; what a save stores [decision: decisions-made-product-160.md]
 - form-conditions-drawing.md: Drawing of a designed form's wider conditions in words, boards C1 to C3: the condition rows of the Form Field panel, the rule on a field group and a step, the canvas switch "Try the form" [decision: decisions-made-product-161.md]
@@ -1120,6 +1122,8 @@
 - order-preview-widget.md: The Order Preview widget (last classic checkout step): values from get_order_preview()'s custom-layout branch, page row, controls by name, sections, what is left out. [decision: here]
 - order-view-forms-hunt.md: Bug hunt of the order view's cancel and return request forms (2026-12-18): a deleted quantity box, the stale cancel notice, a failed cancel left silent; what read clean, what was left
 - order-view-not-found.md: Order view widget with no, unknown or foreign order id: message with a My Account link and a 404 with noindex; account order links skip order receipt e-mail pages
+- order-view-return-kept.md: A refused return request on the order view (widget and classic) comes back with the quantities, reason and note the customer sent; how the values travel and where they are read (PR #16475)
+- order-view-status-badge.md: The order view widget's status badge shows the status in the site's language (pg_order_log_status()), not the stored key; awaiting payment stays its own text (PR #16475, issue #16483)
 - overview-chains-hints.md: Designer Overview (#10235): a chain of single-child wrappers folded into one line, opened by a click or by a selection in it; a hint after a name the page repeats; the pure functions
 - overview-drop-targets.md: Designer Overview drop targets (#10263): the gap between rows as one 14 px target, the middle 14 px as "inside", the level picked by the pointer among legal parents, the label and the refused row
 - overview-long-drags.md: Designer Overview long drags (#10309): tree folded to its sections, a closed branch opened after 600 ms, 48 px scroll zones, the tree given back after Esc or a drop
@@ -1361,6 +1365,7 @@
 - system-widget-render-rules.md: System widget renderer rules: Messages node named after the liveform, state messages fitted to the loop parent, pg-hide-if-empty, stretched links, the PHP tree renderer mirroring the exporter.
 - system-widget-test-pages.md: System widget test URLs (/c /d /e /b/<slug>), the two dev.pinegrap.com backends, legacy page confusion, saved-cart link, stale-output causes, drawing a widget without saving (preview_widgets).
 - system-widget-type-and-name.md: Designer system widget rules: SW_TYPES, auto names, empty widget, gated type change (fork/all/cancel), the panel's copy button, walking all page tabs, pg_shared_component_usage() and usage_all rows.
+- tag-cloud-widget-hunt.md: Bug hunt of the Tag Cloud widget (2026-12-18): private pages' keywords were shown to every visitor; what read clean.
 - tag-cloud-widget.md: Tag Cloud widget (tag_cloud_region): the classic <tcloud> region in the designer; which keywords, their order, size and weight, the search links, translation, what is left out.
 - template-publish-hunt.md: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, a site with pages, palettes, a deleted design; four fixes, one issue, what read clean [decision: decisions-made-product-181.md]
 - text-inner-elements.md: Elements written inside a heading, paragraph, link or span text (span, strong, a, badge, icon) are picked by themselves on the canvas and in the overview, and edited through the text.
@@ -1412,6 +1417,7 @@
 - widget-edit-chip-coverage.md: Which system widget records carry the front-end edit pencil (products, groups, form records, calendar events), the calendar rule, and which renders and widget kinds draw none.
 - widget-entity-fields-account.md: W8 account values (the member's own): which widgets offer them, the __member_ names, gates (reward and affiliate programs), country and time zone words, when they are read.
 - widget-entity-fields-address.md: W8 address values: the order's recipients (ship_to, order view, receipt e-mail, recipient list) and the address book's saved recipients; tokens, words, dates, row tokens of the order lists.
+- widget-entity-fields-hunt.md: The bug hunt of the entity values a system widget may show (W8, 2026-12-18): the member's business country in English, tax exemption differing from the classic receipt, what read clean, what is left
 - widget-entity-fields-list.md: W8, the owner's entity allow-list (2026-10-26): every family is built; the columns kept off it.
 - widget-entity-fields-order.md: W8 order and order line values in the order view and its receipt e-mail: the tokens, who sees them, custom field labels, refund words, the line's product values, the queries.
 - widget-entity-fields.md: W8, entity values a system widget may show (owner allow-list 2026-10-26): the mechanism, which families are built (product, event, quiz, order, order line, account, addresses), the group card. [decision: decisions-made-widgets.md]

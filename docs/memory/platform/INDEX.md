@@ -246,6 +246,7 @@
 - kiosk-mode.md: kiosk.php: what its query string sets in the session, how logout restarts it (token and kiosk mode required, visitor cookies cleared), and why the text parameters must be strings
 - language-address-prefix.md: A target language's address prefix (/en/, /pt-br/): lower case everywhere, fallback to the lower-cased code, collision check in the languages save, router matching
 - language-redirect-choice-cache.md: The automatic language redirect's remembered choice (pg_language cookie) and the page cache: a language switch is never answered from a stored copy; what the 2026-12-18 hunt of the redirect read clean
+- language-redirect-hunt.md: Second hunt of the automatic language redirect (2026-12-18): a page shown at a short link's address now keeps that address in the other languages; what read clean
 - language-redirect-matching.md: How the automatic language redirect reads a browser language tag: regions, Chinese script before region, aliases
 - license-check.md: The panel's licence check (license_check(), includes/fn/output.php): when it asks, the Kodpen API call (PR #4381, the only one since P9), the card, the key field
 - link-resolve-js-twin.md: The link resolver's browser twin (assets/js/pg_link_resolve.js, window.PGLinkResolve): what it mirrors, how parity is tested, what it cannot mirror
