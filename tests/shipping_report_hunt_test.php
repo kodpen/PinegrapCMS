@@ -51,13 +51,36 @@ function test_shipping_report_sort_products_numeric_totals()
 	pg_assert_same(array(), pg_shipping_report_sort_products(array()));
 }
 
-// The day heading follows the site's date format: day then month, or month
-// then day on a month-day site, as the period text beside it does.
+// The day heading follows the site's date pattern (pg_date_pattern()):
+// the weekday, the day and month in the site's order, and the full name the
+// chart shows, written as the period text beside the table writes them.
 function test_shipping_report_day_name_follows_date_format()
 {
-	pg_assert_same(array(lang('Fri'), '13 ' . lang('Nov')), pg_shipping_report_day_name('2026-11-13', false));
-	pg_assert_same(array(lang('Fri'), lang('Nov') . ' 13'), pg_shipping_report_day_name('2026-11-13', true));
-	pg_assert_same(array(lang('Sun'), '1 ' . lang('Mar')), pg_shipping_report_day_name('2026-03-01', false));
+	foreach (array('en', 'tr') as $language) {
+		pg_assert_same(array(lang('Fri'), '13 ' . lang('Nov'), lang('Fri') . ' 13 ' . lang('Nov')), pg_shipping_report_day_name('2026-11-13', false, $language), $language . ' day-month');
+		pg_assert_same(array(lang('Fri'), lang('Nov') . ' 13', lang('Fri') . ' ' . lang('Nov') . ' 13'), pg_shipping_report_day_name('2026-11-13', true, $language), $language . ' month-day');
+		pg_assert_same(array(lang('Sun'), '1 ' . lang('Mar'), lang('Sun') . ' 1 ' . lang('Mar')), pg_shipping_report_day_name('2026-03-01', false, $language), $language . ' first of the month');
+	}
+}
+
+// A language that writes a day dot (German) keeps it in day-month order, as
+// "Fr., 18. Dez." in the period text; month-day order is kept as chosen.
+function test_shipping_report_day_name_keeps_the_day_dot()
+{
+	pg_assert_same(array(lang('Fri') . '.', '18. ' . lang('Dec'), lang('Fri') . '., 18. ' . lang('Dec')), pg_shipping_report_day_name('2026-12-18', false, 'de'), 'de day-month');
+	pg_assert_same(array(lang('Fri'), lang('Dec') . ' 18', lang('Fri') . ' ' . lang('Dec') . ' 18'), pg_shipping_report_day_name('2026-12-18', true, 'de'), 'de month-day');
+}
+
+// The day heading and the period text come from the same pattern.
+function test_shipping_report_day_name_matches_date_pattern()
+{
+	foreach (array('en', 'tr', 'de') as $language) {
+		foreach (array('day_month', 'month_day') as $format) {
+			$day = pg_shipping_report_day_name('2026-12-18', $format === 'month_day', $language);
+			$expected = strtr(date(pg_date_pattern('short', $format, false, $language), strtotime('2026-12-18 12:00:00')), array('Fri' => lang('Fri'), 'Dec' => lang('Dec')));
+			pg_assert_same($expected, $day[2], $language . ' ' . $format);
+		}
+	}
 }
 
 // The screen draws its headings and chart names through the helper, so the
@@ -67,6 +90,7 @@ function test_shipping_report_screen_uses_day_name()
 	$src = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/view_shipping_report.php');
 
 	pg_assert_contains('pg_shipping_report_day_name(', $src);
+	pg_assert_true(strpos($src, "implode(' ', pg_shipping_report_day_name(") === false);
 	pg_assert_contains('pg_shipping_report_sort_products(', $src);
 	pg_assert_true(strpos($src, 'rsort($products)') === false);
 }

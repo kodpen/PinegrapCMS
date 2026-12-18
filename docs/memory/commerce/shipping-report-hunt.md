@@ -9,6 +9,7 @@ description: Bug hunt of the Shipping Report and the Carrier Scorecard (2026-12-
 ## What was fixed?
 - Shipping Report: products with the same total were listed Z to A. `rsort()` on the rows compared them field by field (total, then name). Now `pg_shipping_report_sort_products()`: most units first, equal totals in the query's name order (A to Z), stable on PHP 7 too.
 - Shipping Report: the day headings and the chart's day names always read "13 Nov", also on a site set to month-day dates, while the period text beside them read "Nov 13". The screen computed the format and never used it. Now `pg_shipping_report_day_name()` writes "Nov 13" there.
+- Shipping Report (#16484): a day-dot language in day-month order (German) read "Fr" / "18 Dez." under the period "Fr., 18. Dez. 2026". `pg_shipping_report_day_name()` now cuts the heading from `pg_date_pattern('short'/'plain', …, false)`: weekday "Fr.", day "18. Dez.", the chart name "Fr., 18. Dez." (third element). English and Turkish read as before.
 - Tests: `tests/shipping_report_hunt_test.php`.
 
 ## What read clean?

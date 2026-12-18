@@ -396,7 +396,7 @@ $report_view_totals = isset($totals) ? $totals : array();
 $report_view_names = array();
 
 foreach ($dates as $date) {
-    $report_view_names[] = implode(' ', pg_shipping_report_day_name($date, $month_day));
+    $report_view_names[] = pg_shipping_report_day_name($date, $month_day)[2];
 }
 
 $report_view = array(
