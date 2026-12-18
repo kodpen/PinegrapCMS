@@ -421,3 +421,26 @@ function test_data_view_takes_the_page_language_form()
 	$chart = pg_data_view_html(pg_data_view_widget_format(array('table' => 7, 'label' => 11, 'values' => array(12)), 'tr'), 0, false, data_view_test_reader(), data_view_test_table());
 	pg_assert_true(preg_match('/>\d{1,3}\.\d{3}</', $chart) === 1, 'tr: a chart\'s axis');
 }
+
+function test_data_view_a_chart_whose_label_or_value_column_is_gone()
+{
+	$table = data_view_test_table();
+	$reader = data_view_test_reader();
+	$chart = function ($label, $values, $more = array()) {
+		return array_merge(array('table' => 7, 'show' => 'chart', 'kind' => 'bar', 'label' => $label, 'values' => $values), $more);
+	};
+
+	pg_assert_same('description', pg_data_view_rows($table, $chart(99, array(12)), 0, $reader)['state'], 'a deleted label column: no chart of nameless bars');
+	pg_assert_same('closed', pg_data_view_rows($table, $chart(14, array(12)), 0, $reader)['state'], 'a label column closed to the site');
+	pg_assert_same('description', pg_data_view_rows($table, $chart(11, array(99)), 0, $reader)['state'], 'its only value column deleted: no chart of zeros');
+	pg_assert_same('closed', pg_data_view_rows($table, $chart(11, array(14)), 0, $reader)['state'], 'its only value column closed');
+	pg_assert_same('', pg_data_view_rows($table, $chart(11, array(99), array('group' => 'count')), 0, $reader)['state'], 'a count needs no value column');
+
+	$some = pg_data_view_rows($table, $chart(11, array(99, 12)), 0, $reader);
+	pg_assert_same('', $some['state'], 'one of two value columns deleted: drawn with the other');
+	pg_assert_same(array('12'), array_map('strval', $some['data']['values']), 'the deleted one is no nameless series of zeros');
+
+	pg_assert_same('', pg_data_view_html($chart(99, array(12)), 0, false, $reader, $table), 'a visitor sees nothing');
+	pg_assert_contains('choose its table and columns again', pg_data_view_html($chart(99, array(12)), 0, true, $reader, $table), 'staff see why');
+	pg_assert_same('description', pg_data_view_rows($table, array('table' => 7, 'show' => 'table', 'columns' => array(98, 99)), 0, $reader)['state'], 'a table view whose columns are all deleted asks to choose them again');
+}
