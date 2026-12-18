@@ -363,10 +363,12 @@ function pg_a11y_name($xpath, $element)
 
 // ---- Rules: one per code, each returns one example per occurrence ---------
 
-// 2.4.2: the page has a title.
+// 2.4.2: the page has a title. An inline svg's <title> names the icon, not
+// the page: the HTML parser gives svg elements no namespace, so they are told
+// apart by their svg ancestor.
 function pg_a11y_rule_page_title($xpath)
 {
-    $title = $xpath->query('//title')->item(0);
+    $title = $xpath->query('//title[not(ancestor::*[local-name()="svg"])]')->item(0);
 
     return ($title && (trim($title->textContent) !== '')) ? array() : array('');
 }

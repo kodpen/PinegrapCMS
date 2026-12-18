@@ -450,3 +450,15 @@ function test_a11y_page_title_ignores_svg_titles()
 
 	pg_assert_true(in_array('a11y_page_title', a11y_test_codes($html), true), 'an svg title is no page title');
 }
+
+// A label with no text names nothing, whether it points at the field or
+// wraps it; the field's own options are no label text.
+function test_a11y_form_label_needs_label_text()
+{
+	$findings = pg_a11y_check_html(a11y_test_page('<h1>A</h1><label for="e"></label><input id="e" name="email">'
+		. '<label><input name="tel"></label><label><select name="il"><option>İstanbul</option></select></label>'
+		. '<label for="ara"><img src="b.png" alt="Ara"></label><input id="ara" name="ara">'));
+
+	pg_assert_same(3, isset($findings['a11y_form_label']) ? $findings['a11y_form_label']['occurrences'] : 0);
+	pg_assert_same('email', isset($findings['a11y_form_label']) ? $findings['a11y_form_label']['detail'] : '');
+}
