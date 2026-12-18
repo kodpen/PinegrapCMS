@@ -259,3 +259,18 @@ function pg_http_content_disposition($name, $inline)
     return ($inline ? 'inline' : 'attachment') . '; filename="' . $ascii . '"'
         . (($ascii !== $name) ? "; filename*=UTF-8''" . rawurlencode($name) : '');
 }
+
+/**
+ * The Content-Encoding a stored file is sent with: gzip for a .svgz whose
+ * bytes are gzip-compressed (a browser draws such a file only when told so,
+ * as a web server's own AddEncoding does), else '' (sent as stored). A .gz
+ * archive is a file to download, never an encoding.
+ *
+ * @param string $extension the file name's extension, lower case
+ * @param string $head      the file's first bytes
+ * @return string the header's value, without "Content-Encoding:", or ''
+ */
+function pg_http_content_encoding($extension, $head)
+{
+    return (($extension === 'svgz') && (strncmp((string) $head, "\x1f\x8b", 2) === 0)) ? 'gzip' : '';
+}

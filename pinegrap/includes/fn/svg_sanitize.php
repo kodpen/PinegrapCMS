@@ -38,10 +38,16 @@ function pg_svg_sanitize_elements()
 {
     $gradient = array('gradientUnits', 'gradientTransform', 'spreadMethod', 'href', 'xlink:href');
     $box = array('x', 'y', 'width', 'height');
+    $primitive = array_merge($box, array('in', 'result'));
+    $transfer = array('type', 'tableValues', 'slope', 'intercept', 'amplitude', 'exponent', 'offset');
+    $lit = array('surfaceScale', 'kernelUnitLength');
 
     return array(
         'svg'            => array_merge($box, array('viewBox', 'preserveAspectRatio', 'version', 'xmlns', 'xmlns:xlink')),
         'g'              => array(),
+        // Illustrator wraps a whole drawing in <switch> beside a
+        // foreignObject that is dropped; the first child left is drawn.
+        'switch'         => array(),
         'defs'           => array(),
         'title'          => array(),
         'desc'           => array(),
@@ -56,6 +62,7 @@ function pg_svg_sanitize_elements()
         'polygon'        => array('points', 'pathLength'),
         'text'           => array('x', 'y', 'dx', 'dy', 'rotate', 'textLength', 'lengthAdjust'),
         'tspan'          => array('x', 'y', 'dx', 'dy', 'rotate', 'textLength', 'lengthAdjust'),
+        'textPath'       => array('href', 'xlink:href', 'startOffset', 'method', 'spacing', 'side', 'textLength', 'lengthAdjust'),
         'image'          => array_merge($box, array('href', 'xlink:href', 'preserveAspectRatio')),
         'linearGradient' => array_merge($gradient, array('x1', 'y1', 'x2', 'y2')),
         'radialGradient' => array_merge($gradient, array('cx', 'cy', 'r', 'fx', 'fy', 'fr')),
@@ -74,6 +81,23 @@ function pg_svg_sanitize_elements()
         'feMerge'        => array_merge($box, array('result')),
         'feMergeNode'    => array('in'),
         'feDropShadow'   => array_merge($box, array('in', 'result', 'dx', 'dy', 'stdDeviation')),
+        // Primitives that only compute pixels; feImage, which fetches, is
+        // not listed.
+        'feTurbulence'       => array_merge($box, array('result', 'type', 'baseFrequency', 'numOctaves', 'seed', 'stitchTiles')),
+        'feDisplacementMap'  => array_merge($primitive, array('in2', 'scale', 'xChannelSelector', 'yChannelSelector')),
+        'feMorphology'       => array_merge($primitive, array('operator', 'radius')),
+        'feComponentTransfer' => $primitive,
+        'feFuncR'            => $transfer,
+        'feFuncG'            => $transfer,
+        'feFuncB'            => $transfer,
+        'feFuncA'            => $transfer,
+        'feConvolveMatrix'   => array_merge($primitive, array('order', 'kernelMatrix', 'divisor', 'bias', 'targetX', 'targetY', 'edgeMode', 'kernelUnitLength', 'preserveAlpha')),
+        'feTile'             => $primitive,
+        'feDiffuseLighting'  => array_merge($primitive, $lit, array('diffuseConstant')),
+        'feSpecularLighting' => array_merge($primitive, $lit, array('specularConstant', 'specularExponent')),
+        'feDistantLight'     => array('azimuth', 'elevation'),
+        'fePointLight'       => array('x', 'y', 'z'),
+        'feSpotLight'        => array('x', 'y', 'z', 'pointsAtX', 'pointsAtY', 'pointsAtZ', 'specularExponent', 'limitingConeAngle'),
         'style'          => array('type', 'media'));
 }
 
@@ -100,7 +124,7 @@ function pg_svg_sanitize_properties()
         'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap',
         'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'opacity', 'color',
         'display', 'visibility', 'overflow', 'clip-path', 'clip-rule', 'mask', 'filter', 'marker-start',
-        'marker-mid', 'marker-end', 'stop-color', 'stop-opacity', 'flood-color', 'flood-opacity',
+        'marker-mid', 'marker-end', 'stop-color', 'stop-opacity', 'flood-color', 'flood-opacity', 'lighting-color',
         'mix-blend-mode', 'isolation', 'paint-order', 'vector-effect', 'shape-rendering', 'text-rendering',
         'image-rendering', 'color-interpolation-filters', 'font-family', 'font-size', 'font-weight',
         'font-style', 'font-variant', 'font-stretch', 'letter-spacing', 'word-spacing', 'text-anchor',
@@ -385,7 +409,8 @@ function pg_svg_sanitize_sheet($text, $context, &$classes = null)
  */
 function pg_svg_sanitize_copy($source, $target, $out, $elements, $common, &$context)
 {
-    $name = $source->localName;
+    // A link is kept as the group of what it draws, without its address.
+    $name = ($source->localName === 'a') ? 'g' : $source->localName;
     $allowed = array_flip(array_merge($common, $elements[$name]));
 
     foreach ($source->attributes as $attribute) {
@@ -456,7 +481,7 @@ function pg_svg_sanitize_copy($source, $target, $out, $elements, $common, &$cont
             continue;
         }
 
-        if (($child->namespaceURI !== 'http://www.w3.org/2000/svg') || !isset($elements[$child->localName]) || ($child->localName === 'svg')) {
+        if (($child->namespaceURI !== 'http://www.w3.org/2000/svg') || (!isset($elements[$child->localName]) && ($child->localName !== 'a'))) {
             continue;
         }
 
@@ -481,7 +506,7 @@ function pg_svg_sanitize_copy($source, $target, $out, $elements, $common, &$cont
             continue;
         }
 
-        $element = $out->createElementNS('http://www.w3.org/2000/svg', $child->localName);
+        $element = $out->createElementNS('http://www.w3.org/2000/svg', ($child->localName === 'a') ? 'g' : $child->localName);
         $target->appendChild($element);
         pg_svg_sanitize_copy($child, $element, $out, $elements, $common, $context);
     }

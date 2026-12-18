@@ -99,3 +99,28 @@ function test_designer_svg_markup_text_cannot_turn_into_markup()
 	pg_assert_same('<svg><title>&gt;&lt;img src=x onerror=alert(1)&gt;</title></svg>', pg_designer_svg_markup($cases['markup in a CDATA section']), 'the section is text');
 	pg_assert_same('<svg><style>.a&gt;b{fill:red}</style></svg>', pg_designer_svg_markup('<svg><style><![CDATA[.a>b{fill:red}]]></style></svg>'), 'CDATA becomes escaped text');
 }
+
+// A <base href> anywhere in the page moves every relative script address
+// that follows it to another host, and a <meta http-equiv="refresh"> sends
+// the visitor away; neither is part of a drawing. Outside <title>/<desc>,
+// an HTML start tag such as <p> ends the drawing in the browser: what
+// follows it is the page's HTML, so the drawing ends there here too.
+function test_designer_svg_markup_keeps_html_out_of_the_page()
+{
+	$cases = array(
+		'a base after a breaking tag'  => '<svg><p><base href="//evil.example/"></p></svg>',
+		'a base in a title'            => '<svg><title><base href="//evil.example/"></title></svg>',
+		'a refresh after a breaking tag' => '<svg></p><meta http-equiv="refresh" content="0;url=https://evil.example/"></svg>',
+		'a style sheet link'           => '<svg><desc><link rel="stylesheet" href="https://evil.example/a.css"></desc></svg>',
+	);
+	foreach ($cases as $label => $raw) {
+		$out = pg_designer_svg_markup($raw);
+		pg_assert_false((bool)preg_match('~<(base|meta|link)\b~i', $out), $label . ': no ' . $out);
+		pg_assert_false(stripos($out, 'evil.example') !== false, $label . ': no outside address in ' . $out);
+	}
+	pg_assert_same('<svg><rect width="1"/></svg>', pg_designer_svg_markup('<svg><rect width="1"/><div><a href="https://evil.example/">Sign in</a></div><rect width="2"/></svg>'), 'the drawing ends at a breaking tag');
+	pg_assert_same('<svg><g><svg><rect/></svg></svg>', pg_designer_svg_markup('<svg><g><svg><rect/><p>x</p></svg></g></svg>'), 'each open drawing is closed');
+	pg_assert_same('<svg></svg>', pg_designer_svg_markup('<svg><font color="red">x</font></svg>'), 'a font with color breaks out');
+	pg_assert_same('<svg><font>x</font></svg>', pg_designer_svg_markup('<svg><font>x</font></svg>'), 'a bare font stays in the drawing');
+	pg_assert_same('<svg><title><b>Logo</b></title><rect/></svg>', pg_designer_svg_markup('<svg><title><b>Logo</b></title><rect/></svg>'), 'inside a title HTML does not end the drawing');
+}
