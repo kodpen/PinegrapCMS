@@ -473,6 +473,13 @@ function api_gift_cards_delete($params) {
 
 	api_dry_run_stop('deleted', 'gift_card', array('id' => $id, 'balance' => api_money($row['balance'])));
 
+	// Its e-mail, if not sent yet, must not deliver a code that is gone.
+	if (pg_schema_has('gift_cards', 'email_campaign_id')) {
+
+		api_exec(pg_gift_card_campaign_cancel_sql($id));
+
+	}
+
 	api_exec("DELETE FROM gift_cards WHERE id = '" . $id . "'");
 
 	log_activity(lang(array(

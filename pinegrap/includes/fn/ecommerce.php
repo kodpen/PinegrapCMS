@@ -14184,6 +14184,27 @@ function pg_gift_card_campaign_status_sql($gift_card_id, $from_status, $to_statu
             AND email_campaigns.status = '" . e($from_status) . "'";
 }
 
+// The statement that cancels the e-mail of a gift card being deleted (Edit
+// Gift Card, the API): its 'gift_card_ordered' campaign, ready for its
+// delivery date or paused by its order's cancel, becomes 'cancelled'. Run
+// before the row goes, while the card still names the campaign; left alone,
+// the e-mail sent a code checkout no longer finds. A sent campaign stays
+// complete.
+function pg_gift_card_campaign_cancel_sql($gift_card_id)
+{
+    return
+        "UPDATE email_campaigns
+         INNER JOIN gift_cards ON gift_cards.email_campaign_id = email_campaigns.id
+         SET
+            email_campaigns.status = 'cancelled',
+            email_campaigns.last_modified_timestamp = UNIX_TIMESTAMP()
+         WHERE
+            gift_cards.id = '" . (int) $gift_card_id . "'
+            AND gift_cards.email_campaign_id <> 0
+            AND email_campaigns.action = 'gift_card_ordered'
+            AND email_campaigns.status IN ('ready', 'paused')";
+}
+
 // The note templates a cancellation writes on the gift cards it expires
 // (process_order_cancellation()), as pairs of 'dated' ({var:1} the order
 // number, {var:2} the old date) and 'none' ({var:1} the order number): the

@@ -387,6 +387,11 @@ if (!$_POST) {
             go($_SERVER['PHP_SELF'] . '?id=' . (int) $gift_card['id']);
         }
 
+        // Its e-mail, if not sent yet, must not deliver a code that is gone.
+        if (pg_schema_has('gift_cards', 'email_campaign_id')) {
+            db(pg_gift_card_campaign_cancel_sql($liveform->get_field_value('id')));
+        }
+
         db("DELETE FROM gift_cards WHERE id = '" . e($liveform->get_field_value('id')) . "'");
         
         log_activity(lang(array('string'=>'gift card ({var:1}) was deleted','vars'=>pg_gift_card_log_code($gift_card['code']))), $_SESSION['sessionusername']);
