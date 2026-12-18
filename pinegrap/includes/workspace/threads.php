@@ -1823,6 +1823,12 @@ function ws_threads_purge($limit = WS_THREAD_PURGE_BATCH)
             db("DELETE FROM " . $table . " WHERE channel_id = '" . $thread_id . "'" . (($table === 'design_proposals') ? " AND agent <> 'editor'" : ''));
         }
 
+        // A note group shared in it is no longer shared there
+        // (note_group_shares.php).
+        if (function_exists('ws_note_group_shares_channel_gone')) {
+            ws_note_group_shares_channel_gone($thread_id);
+        }
+
         if (function_exists('ws_memory_ready') && ws_memory_ready()) {
             db("DELETE FROM ws_channel_memory WHERE channel_id = '" . $thread_id . "'");
         }

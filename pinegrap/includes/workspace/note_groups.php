@@ -137,6 +137,25 @@ function ws_note_group_present($row)
 }
 
 /**
+ * The SQL counting the notes of a group its owner reads in it: those the
+ * owner keeps there (their own, or shared with them by name) and those
+ * members put in that the group passes on to the owner. A member's note
+ * kept back from the group's shares (locked by its owner) is not counted,
+ * so the folder never tells of a note it does not list.
+ *
+ * @param string $alias the ws_note_groups alias of the query
+ * @return string a subquery giving the count
+ */
+function ws_note_group_owner_count_sql($alias)
+{
+    $g = preg_replace('/[^a-z0-9_]/i', '', (string) $alias);
+
+    return "(SELECT COUNT(*) FROM ws_note_places p WHERE p.group_id = " . $g . ".id
+        AND (p.user_id = " . $g . ".user_id OR EXISTS (SELECT 1 FROM ws_note_shares s
+            WHERE s.note_id = p.note_id AND s.via_group = " . $g . ".id AND s.user_id = " . $g . ".user_id)))";
+}
+
+/**
  * The person's own groups, in their order, each with the number of notes in
  * it.
  *
@@ -150,12 +169,12 @@ function ws_note_groups($viewer)
     }
 
     // Whether a group is shared: the screen asks before a note goes in or out.
-    $rows = (array) db_items("SELECT g.id, g.name, g.color, g.sort, g.locked, COUNT(p.note_id) AS notes,
+    // The count tells only of the notes the owner reads there
+    // (ws_note_group_owner_count_sql()).
+    $rows = (array) db_items("SELECT g.id, g.name, g.color, g.sort, g.locked, " . ws_note_group_owner_count_sql('g') . " AS notes,
             (SELECT COUNT(*) FROM ws_note_group_shares s WHERE s.group_id = g.id) AS shares
         FROM ws_note_groups g
-        LEFT JOIN ws_note_places p ON p.group_id = g.id
         WHERE g.user_id = '" . (int) $viewer['id'] . "'
-        GROUP BY g.id, g.name, g.color, g.sort, g.locked
         ORDER BY g.sort, g.id
         LIMIT " . WS_NOTE_GROUPS_MAX);
 
