@@ -9219,6 +9219,18 @@ button.pg-job-open {
   align-items: flex-start;
   padding: 4px 0;
 }
+/* A folder's row (pg_clean_up_folder_row()): the folded sub-row takes what
+   is left of the line beside the icon, and the paths inside it sit one a
+   line without bullets. Placement only. */
+.pg-clean-up-box .pg-sub-fold {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pg-clean-up-inside {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 /* Whatever opens takes the whole width and lands on the next line of the same
    row. flex-basis 100% rather than a block outside the row, so the panel
    belongs to its line and cannot drift away from it. */
