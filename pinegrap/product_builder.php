@@ -929,7 +929,7 @@ function pg_pb_insert_row($table, $data)
  * @param int    $id
  * @return void
  */
-function pg_pb_update_row($table, $data, $id_column, $id)
+function pg_pb_update_row($table, $data, $id_column, $id, $guard = array())
 {
     if (!$data) {
         return;
@@ -946,10 +946,22 @@ function pg_pb_update_row($table, $data, $id_column, $id)
             : '`' . $column . '` = \'' . e($value) . '\'';
     }
 
+    // A guard writes the row only while each named column still holds the
+    // given value; the caller reads mysqli_affected_rows() to know.
+    $where = '';
+
+    foreach ((array) $guard as $column => $value) {
+        if (!preg_match('/^[a-z_][a-z_0-9]*$/', $column)) {
+            output_error(lang('Query failed.') . ' (' . h($column) . ')');
+        }
+
+        $where .= " AND `" . $column . "` = '" . e($value) . "'";
+    }
+
     db(
         "UPDATE `" . $table . "`
         SET " . implode(', ', $assignments) . "
-        WHERE `" . $id_column . "` = '" . (int) $id . "'");
+        WHERE `" . $id_column . "` = '" . (int) $id . "'" . $where);
 }
 
 
@@ -8634,6 +8646,38 @@ function pg_pb_quick_more_shown($field, $product, $fields = null)
 }
 
 /**
+ * A price typed into the product list's Price cell in minor units, read as
+ * the product screen reads its price box (pg_pb_price_to_cents()), or false
+ * when products.price (a signed INT) cannot hold it. The bound is checked on
+ * the figure before the integer cast: cast first, a figure above PHP's
+ * integer range wraps, so 184467440737095516,16 was stored as a price of 0
+ * and a figure near 2^63 as a negative one. Pure.
+ *
+ * @param string $value as pg_list_edit_parse() read it
+ * @return int|false
+ */
+function pg_pb_quick_price_cents($value)
+{
+    if (pg_pb_price_above_column_top($value)) {
+        return false;
+    }
+
+    return pg_pb_price_to_cents($value);
+}
+
+/**
+ * Why a stock cell of the product list was not saved: the count moved
+ * (a sale, another screen) after the list was drawn.
+ *
+ * @param int|string $stored the count stored now
+ * @return string
+ */
+function pg_pb_quick_stock_changed_text($stored)
+{
+    return lang(array('string' => 'The stock of this product changed after the list was drawn: it is now {var:1}. The count you typed was not saved.', 'vars' => array(pg_format_number((int) $stored, 0))));
+}
+
+/**
  * Whether the product list draws the compare-at price column: only once a
  * product of the catalogue has one. Most shops never set one (in Turkey a
  * crossed-out price has to be the lowest of the last 30 days, which the
@@ -8825,9 +8869,11 @@ function pg_pb_quick_edit_value($field, $product, $fields = null, $metric = null
  * @param int    $product_id
  * @param string $field a key of pg_pb_quick_edit_columns()
  * @param mixed  $value as pg_list_edit_parse() read it
+ * @param array|null  $user the signed-in user; null reads it
+ * @param string|null $was  the value the cell opened with (pg_list_edit_was())
  * @return array the answer for pg_list_edit_reply()
  */
-function pg_pb_quick_update($product_id, $field, $value, $user = null)
+function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = null)
 {
     $product_id = (int) $product_id;
 
@@ -8890,10 +8936,9 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null)
                 return array('ok' => false, 'code' => 'bundle', 'message' => lang('A bundle priced as the sum of its products takes no price of its own.'));
             }
 
-            $change['price'] = pg_pb_price_to_cents($value);
+            $change['price'] = pg_pb_quick_price_cents($value);
 
-            // products.price is a signed INT of minor units.
-            if ($change['price'] > 2147483647) {
+            if ($change['price'] === false) {
                 return array('ok' => false, 'code' => 'invalid', 'message' => lang(array('string' => '{var:1} is too large.', 'vars' => array($columns['price']['label']))));
             }
 
@@ -8930,8 +8975,19 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null)
                 return array('ok' => false, 'code' => 'locations', 'message' => lang('Stock is kept per location: change it on the product screen.'));
             }
 
+            // Checkout lowers the stock relatively, so a count typed over
+            // the one the cell opened with would put the units sold since
+            // the list was drawn back on the shelf: decided as Edit Product
+            // decides (pg_pb_stock_save_action()), and written below only
+            // over the stored count.
+            $stock_action = pg_pb_stock_save_action((string) (int) $value, $was, $current['inventory_quantity']);
+
+            if ($stock_action === 'conflict') {
+                return array('ok' => false, 'code' => 'changed', 'message' => pg_pb_quick_stock_changed_text($current['inventory_quantity']));
+            }
+
             $change['inventory'] = '1';
-            $change['inventory_quantity'] = (int) $value;
+            $change['inventory_quantity'] = ($stock_action === 'keep') ? (int) $current['inventory_quantity'] : (int) $value;
             pg_pb_apply_stock_flag($change, $product_id);
             break;
 
@@ -8994,7 +9050,15 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null)
             unset($change['allowed_zone_ids']);
         }
 
-        pg_pb_update_row('products', $change, 'id', $product_id);
+        $stock = ($field === 'inventory_quantity');
+
+        pg_pb_update_row('products', $change, 'id', $product_id, $stock ? array('inventory_quantity' => (int) $current['inventory_quantity']) : array());
+
+        // A sale between the read above and this write: nothing was written.
+        if ($stock && (mysqli_affected_rows(db::$con) < 1)) {
+            return array('ok' => false, 'code' => 'changed', 'message' => pg_pb_quick_stock_changed_text(
+                db_value("SELECT inventory_quantity FROM products WHERE id = '" . $product_id . "'")));
+        }
 
         if ($field === 'price') {
             pg_price_history_record($product_id, 'panel');
