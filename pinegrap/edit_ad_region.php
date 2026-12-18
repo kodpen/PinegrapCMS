@@ -157,8 +157,8 @@ if (!$_POST) {
                 ' . $liveform->output_notices() . '
                 <form name="form" action="edit_ad_region.php" method="post">
                     ' . get_token_field() . '
-                    <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
-                    <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
+                    <input type="hidden" name="id" value="' . $id . '" />
+                    <input type="hidden" name="send_to" value="' . h(is_string($_GET['send_to'] ?? null) ? $_GET['send_to'] : '') . '" />
                     ' . pg_ad_region_form_layout(
                         pg_ad_region_form_card($liveform, $output_name_field_or_value)
                         . pg_ad_region_form_status($liveform, false,

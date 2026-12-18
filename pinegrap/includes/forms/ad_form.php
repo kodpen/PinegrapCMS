@@ -330,3 +330,24 @@ function pg_ad_form_values($liveform, $path = null)
         'sort_order' => (string) $liveform->get_field_value('sort_order'),
     );
 }
+
+/**
+ * Whether the edit form kept in the session was posted for this ad. A
+ * refused save comes back with what was typed; a form another ad left
+ * behind (a save sent back to a site page kept it) must not be drawn on
+ * this ad, where a Save would write the other ad's values into it.
+ *
+ * @param mixed $session_id  The id field kept in the session
+ * @param int   $id          The ad the screen opened
+ * @return bool
+ */
+function pg_ad_form_session_is_for($session_id, $id)
+{
+    if (!is_scalar($session_id)) {
+        return false;
+    }
+
+    $session_id = trim((string) $session_id);
+
+    return (preg_match('/^[0-9]+$/', $session_id) === 1) && ((int) $session_id === (int) $id) && ((int) $id > 0);
+}

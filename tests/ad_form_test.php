@@ -207,3 +207,32 @@ function test_ad_screens_use_wide_layout()
 		pg_assert_contains('pg_ad_form_layout(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' draws the shared save bar');
 	}
 }
+
+function test_ad_form_session_is_for_only_the_ad_it_was_posted_for()
+{
+	pg_assert_true(pg_ad_form_session_is_for('12', 12), 'a refused save of this ad comes back with what was typed');
+	pg_assert_true(pg_ad_form_session_is_for(' 12 ', 12), 'the posted id is read as a number');
+	pg_assert_false(pg_ad_form_session_is_for('12', 13), 'another ad\'s form left in the session is not drawn on this ad');
+	pg_assert_false(pg_ad_form_session_is_for(null, 12), 'nothing in the session: the stored ad is drawn');
+	pg_assert_false(pg_ad_form_session_is_for('', 12), 'a blank id is no ad');
+	pg_assert_false(pg_ad_form_session_is_for(array('12'), 12), 'a list is no ad');
+}
+
+function test_edit_ad_leaves_no_form_behind_after_a_save_or_delete_from_the_site()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_ad.php');
+
+	pg_assert_contains("pg_ad_form_session_is_for(\$liveform->get_field_value('id'), \$id)", $source, 'the screen draws a form from the session only for the ad it was posted for');
+	pg_assert_same(2, substr_count($source, "pg_safe_redirect_path(\$liveform->get_field_value('send_to')));\n            \$liveform->remove_form();"), 'a save and a delete sent back to the site page clear the form, as on the list path');
+}
+
+function test_edit_ad_screens_print_scalar_request_values()
+{
+	foreach (array('edit_ad.php', 'edit_ad_region.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_false(strpos($source, "h(\$_GET['id'])") !== false, $file . ' prints the id it checked at the top');
+		pg_assert_false(strpos($source, "h((\$_GET['send_to'] ?? ''))") !== false, $file . ' does not hand a send_to list to h()');
+		pg_assert_contains('<input type="hidden" name="id" value="' . "' . \$id . '" . '" />', $source, $file . ' posts the checked id');
+	}
+}
