@@ -522,7 +522,26 @@ function pg_a11y_label_text($label)
             $text .= $child->nodeValue;
         } elseif (($child->nodeType === XML_ELEMENT_NODE) && !in_array($child->nodeName, array('script', 'style', 'template', 'noscript', 'input', 'select', 'textarea'), true)
             && !pg_a11y_hidden($child)) {
-            $text .= ' ' . (($child->nodeName === 'img') ? $child->getAttribute('alt') : pg_a11y_label_text($child)) . ' ';
+            if (trim($child->getAttribute('aria-label')) !== '') {
+                $part = $child->getAttribute('aria-label');
+            } elseif (in_array($child->nodeName, array('img', 'area'), true)) {
+                $part = $child->getAttribute('alt');
+            } elseif ($child->nodeName === 'svg') {
+                $title = null;
+
+                foreach ($child->childNodes as $inner) {
+                    if (($inner->nodeType === XML_ELEMENT_NODE) && ($inner->nodeName === 'title')) {
+                        $title = $inner;
+                        break;
+                    }
+                }
+
+                $part = $title ? $title->textContent : '';
+            } else {
+                $part = pg_a11y_label_text($child);
+            }
+
+            $text .= ' ' . $part . ' ';
         }
     }
 
@@ -891,7 +910,11 @@ function pg_a11y_state_path()
  */
 function pg_a11y_pages()
 {
+    // The scope's page types come from the structure pass: without it loaded
+    // no page would be covered (a reader outside the report, the dashboard).
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/background_render.php');
+    require_once(PG_FUNCTIONS_DIR . '/seo.php');
+    require_once(PG_FUNCTIONS_DIR . '/seo_structure.php');
 
     $scope = pg_render_pass_scope('a11y');
     $pages = array();
@@ -1238,6 +1261,22 @@ function pg_a11y_report_summary()
     }
 
     return $summary;
+}
+
+/**
+ * The dashboard's Accessibility issues figure (includes/dashboard/v2/figures.php):
+ * occurrences and pages over the pages the report covers now, as the report
+ * counts them; a page binned, made private or archived kept counting until
+ * the next full pass ended. Pure.
+ *
+ * @param array $ids page ids, pg_a11y_covered_page_ids()
+ * @return string
+ */
+function pg_a11y_figure_sql($ids)
+{
+    return "SELECT COALESCE(SUM(occurrences), 0) AS issues, COUNT(DISTINCT entity_id) AS pages
+        FROM seo_issue
+        WHERE (entity_type = 'page') AND (LEFT(code, 5) = 'a11y_') AND " . pg_a11y_page_scope_sql('entity_id', $ids);
 }
 
 /**

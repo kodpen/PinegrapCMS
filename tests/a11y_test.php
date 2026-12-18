@@ -441,6 +441,11 @@ function test_a11y_page_scope_sql()
 	pg_assert_same('(1 = 0)', pg_a11y_page_scope_sql('entity_id', array()), 'no page covered: nothing to show');
 }
 
+// Muted audio makes no sound, as muted video does not: nothing to drown out.
+function test_a11y_media_autoplay_leaves_muted_audio()
+{
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><audio autoplay muted src="c.mp3"></audio>')));
+}
 
 // An inline svg's <title> names the icon, not the page.
 function test_a11y_page_title_ignores_svg_titles()
