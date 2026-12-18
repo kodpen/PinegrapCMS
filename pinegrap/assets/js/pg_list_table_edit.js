@@ -565,7 +565,9 @@
             noAutofill(control);
             control.setAttribute('enterkeyhint', 'next');
 
-            if (def.type === 'integer') {
+            // A phone's numeric keypad has no minus key, so a column that
+            // takes a negative number keeps the full keyboard.
+            if ((def.type === 'integer') && !(Number(def.min) < 0)) {
                 control.inputMode = 'numeric';
             } else if (def.type === 'money') {
                 control.inputMode = 'decimal';

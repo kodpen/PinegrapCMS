@@ -6,7 +6,7 @@ module: ship_date_adjustment_list_edit
 
 ## Which cells change?
 - Every list value `edit_ship_date_adjustment.php` changes (`pg_ship_date_adjustment_quick_edit_columns()`): Zip Code Prefix (required, exactly 3 characters), Shipping Method (a select of the screen's pick list, id => "name (code)"; the column is `shipping_method`, the field `shipping_method_id`) and Adjustment. Text: Created and Last Modified. `tests/ship_date_adjustment_list_edit_test.php` fails for a new column that is neither.
-- Adjustment is one integer box holding the stored signed days (-999 to 999, negative is earlier, 0 refused): the screen's days box and earlier/later select in one field, since the driver gives a cell one input. The cell still reads "3 days earlier".
+- Adjustment is one integer box holding the stored signed days (-999 to 999, negative is earlier, 0 refused): the screen's days box and earlier/later select in one field, since the driver gives a cell one input. The cell still reads "3 days earlier". Its box keeps the phone's full keyboard: the driver opens the numeric keypad (no minus key) only for an integer field whose `min` is not below 0.
 - A row whose stored method is not among the choices (deleted) keeps its method cell as text.
 
 ## How is a change checked and written?
