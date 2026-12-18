@@ -2054,6 +2054,30 @@ function erp_stock_plan_day_sort_value($day)
 }
 
 /**
+ * The screen's read of the plan: products that still track stock and are
+ * not bundles, out of the Recycle Bin, with name, stock, supplier and
+ * average cost. The nightly cache keeps a product's row until the next
+ * rebuild; a product switched off tracking stock (or made a bundle) since
+ * would otherwise stay listed and in New purchase order. Pure.
+ *
+ * @param string $live_sql pg_catalog_bin_live_sql('p')
+ * @param bool $bundles The products table has its bundle column.
+ * @return string
+ */
+function erp_stock_plan_screen_sql($live_sql, $bundles)
+{
+    return "SELECT sp.product_id, sp.units_day, sp.season, sp.supplier_id, sp.lead_days, sp.lead_source,
+            sp.days_left, sp.runout_day, sp.order_by_day, sp.quantity, sp.state, sp.last_sale,
+            p.name AS product_sku, p.short_description AS product_name, p.inventory_quantity, p.enabled,
+            COALESCE(a.title, '') AS supplier_name, COALESCE(c.avg_cost, 0) AS avg_cost
+        FROM erp_stock_plan sp
+        INNER JOIN products p ON p.id = sp.product_id AND p.inventory = '1'" . ($bundles ? " AND p.bundle = '0'" : '') . (string) $live_sql . "
+        LEFT JOIN erp_accounts a ON a.id = sp.supplier_id
+        LEFT JOIN erp_product_costs c ON c.product_id = sp.product_id
+        ORDER BY sp.product_id ASC";
+}
+
+/**
  * Every planned product with its name, stock, supplier and average cost,
  * and its dead-stock reading worked out now (P10).
  *
@@ -2069,15 +2093,7 @@ function erp_stock_plan_screen_rows($today, $history_from, $dead_days, $began = 
         return array();
     }
 
-    $rows = erp_stock_plan_select("SELECT sp.product_id, sp.units_day, sp.season, sp.supplier_id, sp.lead_days, sp.lead_source,
-            sp.days_left, sp.runout_day, sp.order_by_day, sp.quantity, sp.state, sp.last_sale,
-            p.name AS product_sku, p.short_description AS product_name, p.inventory_quantity, p.enabled,
-            COALESCE(a.title, '') AS supplier_name, COALESCE(c.avg_cost, 0) AS avg_cost
-        FROM erp_stock_plan sp
-        INNER JOIN products p ON p.id = sp.product_id" . pg_catalog_bin_live_sql('p') . "
-        LEFT JOIN erp_accounts a ON a.id = sp.supplier_id
-        LEFT JOIN erp_product_costs c ON c.product_id = sp.product_id
-        ORDER BY sp.product_id ASC");
+    $rows = erp_stock_plan_select(erp_stock_plan_screen_sql(pg_catalog_bin_live_sql('p'), pg_bundles_ready()));
 
     if ($rows === false) {
         return array();
