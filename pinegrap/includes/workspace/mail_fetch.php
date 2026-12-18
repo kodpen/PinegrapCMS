@@ -45,10 +45,11 @@ define('WS_MAIL_FETCH_KEEP', 3);
 define('WS_MAIL_FETCH_MAX_BYTES', 26214400);
 
 /**
- * What to search for. A box read for the first time, or whose folder was
- * renumbered (UIDVALIDITY changed), reads by date from the day before it was
- * added (or before its last good read), so years of old mail are not brought
- * in; otherwise every mail past the last UID, read or not, so mail somebody
+ * What to search for. A box with no position (never read, a dropped
+ * position after its server, account or folder was changed, or a read that
+ * stored none) or whose folder was renumbered (UIDVALIDITY changed) reads by
+ * date from the day before its last good read, or before it was added when
+ * it never had one, so years of old mail are not brought in; otherwise every mail past the last UID, read or not, so mail somebody
  * opened in a mail program still reaches the channel. Mail marked \Deleted
  * and not yet expunged is never read: a person deleted it in a mail program,
  * or a move without UID MOVE and UIDPLUS left the original behind, which a
@@ -63,7 +64,7 @@ function ws_mail_fetch_plan($box, $selected)
     $known = (int) $box['uidvalidity'];
 
     if (($known === 0) || ($known !== (int) $selected['uidvalidity'])) {
-        $from = (($known !== 0) && ((int) $box['ok_at'] > 0)) ? (int) $box['ok_at'] : (int) $box['created_at'];
+        $from = ((int) $box['ok_at'] > 0) ? (int) $box['ok_at'] : (int) $box['created_at'];
 
         return array('reset' => true, 'criteria' => 'UNDELETED SINCE ' . pg_imap_search_date(max(0, $from - 86400)));
     }
