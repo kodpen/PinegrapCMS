@@ -129,3 +129,42 @@ function test_language_redirect_is_off_without_the_setting()
 {
 	pg_assert_false(pg_lang_redirect_enabled());
 }
+
+// A move between languages the cookie does not name yet has to reach the page
+// hook, which remembers it; the source language is '' (the router has no code).
+function test_language_redirect_switch_unremembered()
+{
+	$prefixes = array('en' => 'en', 'pt-br' => 'pt-BR');
+
+	pg_assert_true(pg_lang_switch_unremembered('en', '', '', $prefixes), 'to the source, no cookie');
+	pg_assert_true(pg_lang_switch_unremembered('en', '', 'en', $prefixes), 'to the source, cookie names a target');
+	pg_assert_false(pg_lang_switch_unremembered('en', '', 'tr', $prefixes), 'to the source, already chosen');
+	pg_assert_true(pg_lang_switch_unremembered('', 'pt-BR', '', $prefixes), 'to a target, no cookie');
+	pg_assert_true(pg_lang_switch_unremembered('en', 'pt-BR', 'en', $prefixes), 'between targets');
+	pg_assert_false(pg_lang_switch_unremembered('', 'pt-BR', 'pt-BR', $prefixes), 'to a target, already chosen');
+	pg_assert_false(pg_lang_switch_unremembered('en', 'en', '', $prefixes), 'inside one language');
+	pg_assert_false(pg_lang_switch_unremembered(null, 'en', '', $prefixes), 'a visit starts');
+}
+
+// The pairs of config.translation_prefixes.
+function test_language_redirect_prefix_pairs()
+{
+	pg_assert_same(array('en' => 'en', 'pt-br' => 'pt-BR', 'de' => 'de'), pg_lang_prefix_pairs(' en=en, PT-BR=pt-BR,,de'), 'pairs');
+	pg_assert_same(array(), pg_lang_prefix_pairs(''), 'empty');
+}
+
+// The page cache lets a language switch through to the page hook while the
+// redirect is on; any other request is looked up as before.
+function test_language_redirect_page_cache_switch()
+{
+	$config = array('language_redirect' => '1', 'translation_prefixes' => 'en=en,de=de', 'hostname' => 'www.example.com');
+	$server = array('HTTP_HOST' => 'www.example.com', 'HTTP_REFERER' => 'https://www.example.com/en/about');
+
+	pg_assert_true(pg_page_cache_language_switch($config, $server, array(), '', '/'), 'English to the source');
+	pg_assert_false(pg_page_cache_language_switch($config, $server, array('pg_language' => 'tr'), '', '/'), 'source already chosen');
+	pg_assert_false(pg_page_cache_language_switch($config, $server, array(), 'en', '/'), 'inside English');
+	pg_assert_true(pg_page_cache_language_switch($config, $server, array('pg_language' => array('x')), 'de', '/'), 'English to German, odd cookie');
+	pg_assert_false(pg_page_cache_language_switch(array('language_redirect' => '0') + $config, $server, array(), '', '/'), 'redirect off');
+	pg_assert_false(pg_page_cache_language_switch($config, array('HTTP_REFERER' => 'https://www.google.com/') + $server, array(), '', '/'), 'from another site');
+	pg_assert_false(pg_page_cache_language_switch($config, array('HTTP_HOST' => 'www.example.com'), array(), 'en', '/'), 'no referer');
+}
