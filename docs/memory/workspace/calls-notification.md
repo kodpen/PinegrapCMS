@@ -21,5 +21,13 @@ description: A Workspace call's notification (#15825): the `call` inbox line for
 - Opening the conversation does not read it (`ws_channel_notices_condition()` leaves `kind = 'call'` out), so a missed call stays unread until read in the inbox or the bell.
 - With calls switched off the line is not shown (`ws_inbox_row_visible()`).
 
+## How fast does the push go?
+- A wake-up whose due lines include a `call` line goes with `Urgency: high`, every other with `normal` (`pg_push_urgency()`, pure; `pg_push_queue_ws_kinds()` reads the kinds in `pg_push_queue_run()`). Android holds a normal push to a dozing phone until its next maintenance window, past the 45 s ring; RFC 8030 names an incoming call as the high case (#16143).
+- A team device's native row gets the same header at the broker; whether the broker passes it on was not checked.
+
+## What was read for #16143?
+- Symptom: an Android phone got a message's banner but never a call's (2026-12-18). Read step by step, each pure step tested in `tests/workspace_call_push_test.php`: `ws_call_notice_to()` with the row as strings tells the other of two; no quiet hours set means no wait; the bell's ladder lets `call` through; `ws_inbox_row_visible()` keeps a call line while calls are on. No fault was found in the server's road besides the urgency.
+- Not tried on a real phone (Android Chrome, the Workspace open and closed, locked and unlocked): whether the push reaches the worker (chrome://serviceworker-internals, the push event), what `push_pending` answers (`call: true` row first), and whether a banner shows. If it still does not, look there first.
+
 ## Tests?
-- `tests/workspace_call_notice_test.php`. Not run: a real phone woken by the push.
+- `tests/workspace_call_notice_test.php`, `tests/workspace_call_push_test.php`. Not run: a real phone woken by the push.

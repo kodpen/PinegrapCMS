@@ -92,6 +92,12 @@
     var STATS_EVERY = 2000;
     var WEAK_LOSS = 0.05;
 
+    // How long a connected pair may go without a packet arriving on any of
+    // its incoming lines before the window says nothing comes through
+    // (milliseconds). A muted microphone and a camera turned off still send
+    // (silence, dark frames), so only a blocked or broken route reaches it.
+    var NO_MEDIA_AFTER = 10000;
+
     // How long "You are muted" stays after the muted voice drops
     // (milliseconds).
     var MUTED_HINT_HOLD = 3000;
@@ -286,6 +292,10 @@
 
         if (state.unmade) {
             return 'call_unmade';
+        }
+
+        if (state.silent) {
+            return 'call_no_media';
         }
 
         return (state.ringing && state.away) ? 'call_away' : '';
@@ -510,6 +520,13 @@
         return (which === 'denied')
             ? { title: 'call_mic_denied', text: 'call_mic_denied_how' }
             : { title: 'call_no_microphone', text: 'call_mic_missing_how' };
+    }
+
+    // A connection that is connected yet carries nothing: no packet came on
+    // its incoming lines for NO_MEDIA_AFTER since it was last connected
+    // (upAt) or since the last packet counted (flowAt).
+    function pairSilent(connected, upAt, flowAt, now) {
+        return !!connected && !!upAt && ((now - Math.max(upAt, flowAt || 0)) > NO_MEDIA_AFTER);
     }
 
     // One connection of the call: unmade, never connected LOST_AFTER after
@@ -1392,6 +1409,7 @@
 
             if (state === 'connected') {
                 held.lostAt = 0;
+                held.upAt = Date.now();
                 held.madeAt = held.madeAt || Date.now();
                 mine.connectedAt = mine.connectedAt || Date.now();
             } else if ((state === 'failed') || (state === 'disconnected')) {
@@ -2345,6 +2363,14 @@
                 held.loss = lossRatio(held.counts, counts);
                 held.counts = counts;
 
+                // Kept across a broken spell, unlike counts: a packet
+                // counted since the last read is media coming through.
+                if (counts.received > (held.received || 0)) {
+                    held.flowAt = Date.now();
+                }
+
+                held.received = counts.received;
+
                 if (call === mine) {
                     marksDraw(mine);
                 }
@@ -2540,11 +2566,17 @@
             return;
         }
 
+        var silent = ids.map(function (id) {
+            var held = mine.peers[id];
+
+            return pairSilent(held.pc.connectionState === 'connected', held.upAt, held.flowAt, now);
+        });
+
         ids.forEach(function (id, index) {
             var held = mine.peers[id];
 
             if (held.tile) {
-                held.tile.node.classList.toggle('is-lost', states[index] !== '');
+                held.tile.node.classList.toggle('is-lost', (states[index] !== '') || silent[index]);
             }
         });
 
@@ -2571,14 +2603,14 @@
             window.PGCallRing.ringback(ringing);
         }
 
-        var hint = hintKey({ ringing: ringing, away: !!mine.away, calledUntil: mine.calledUntil || 0, micLostUntil: mine.micLostUntil || 0, unmade: states.indexOf('unmade') >= 0, now: now });
+        var hint = hintKey({ ringing: ringing, away: !!mine.away, calledUntil: mine.calledUntil || 0, micLostUntil: mine.micLostUntil || 0, unmade: states.indexOf('unmade') >= 0, silent: silent.indexOf(true) >= 0, now: now });
 
         mine.hint.hidden = !hint;
         mine.hint.textContent = hint ? t(hint, (hint === 'call_called_you') ? mine.calledName : mine.name) : '';
 
         // Who may open the Calls card reads where a relay is entered.
         if (mine.relay) {
-            mine.relay.hidden = hint !== 'call_unmade';
+            mine.relay.hidden = (hint !== 'call_unmade') && (hint !== 'call_no_media');
         }
         mine.node.classList.toggle('is-connected', connected);
     }
@@ -3447,6 +3479,7 @@
         micAskWords: micAskWords,
         pairState: pairState,
         pairsOutcome: pairsOutcome,
+        pairSilent: pairSilent,
         soundHeldBack: soundHeldBack,
         unmadeKey: unmadeKey,
         joinState: joinState,

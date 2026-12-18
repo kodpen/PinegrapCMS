@@ -598,11 +598,44 @@ function pg_push_held_until($last_error)
 	return (int) gmmktime((int) $match[4], (int) $match[5], (int) $match[6], (int) $match[2], (int) $match[3], (int) $match[1]);
 }
 
+// How soon the push service is to deliver a wake-up (RFC 8030 Urgency): high
+// when one of the lines it wakes the device for is a Workspace call, normal
+// for everything else. Android delivers a normal push to a dozing phone at
+// its next maintenance window, minutes later, while a call rings for 45
+// seconds; high is the level the RFC names for an incoming call. Pure.
+//
+// @param string[] $ws_kinds the kinds of the Workspace inbox lines due
+// @return string high | normal
+function pg_push_urgency($ws_kinds)
+{
+	return in_array('call', array_map('strval', (array) $ws_kinds), true) ? 'high' : 'normal';
+}
+
+// The kinds of the Workspace inbox lines a wake-up is sent for, from the
+// queue rows about to go (source ws, reference_id the inbox line).
+function pg_push_queue_ws_kinds($rows)
+{
+	$ids = array();
+
+	foreach ((array) $rows as $row) {
+		if ((string) ($row['source'] ?? '') === 'ws') {
+			$ids[] = (int) $row['reference_id'];
+		}
+	}
+
+	if (!$ids) {
+		return array();
+	}
+
+	return array_map('strval', (array) db_values("SELECT DISTINCT kind FROM ws_inbox WHERE id IN (" . implode(',', array_unique($ids)) . ")"));
+}
+
 // One delivery. The address is a URL the browser gave us, so it goes out
 // through the outbound client that resolves the name once and calls the address
 // it resolved - the same protection the webhook sender uses. $badge is the
-// person's unread count, sent only to a native push row (pg_push_body()).
-function pg_push_send_to_subscription($subscription, $badge = 0)
+// person's unread count, sent only to a native push row (pg_push_body());
+// $urgency pg_push_urgency().
+function pg_push_send_to_subscription($subscription, $badge = 0, $urgency = 'normal')
 {
 	include_once(dirname(__FILE__) . '/api/outbound/http.php');
 
@@ -627,7 +660,7 @@ function pg_push_send_to_subscription($subscription, $badge = 0)
 	$headers = array(
 		'Authorization: vapid t=' . $token . ', k=' . pg_push_vapid_public_key(),
 		'TTL: 3600',
-		'Urgency: normal',
+		'Urgency: ' . (($urgency === 'high') ? 'high' : 'normal'),
 		'Content-Length: ' . strlen($body)
 	);
 
@@ -725,8 +758,8 @@ function pg_push_account($user_id)
 }
 
 // Wakes every browser one person has subscribed. Answers a row per device so a
-// caller can say which one refused.
-function pg_push_notify_user($user_id)
+// caller can say which one refused. $urgency: pg_push_urgency().
+function pg_push_notify_user($user_id, $urgency = 'normal')
 {
 	$sent = array();
 	$badge = null;
@@ -747,7 +780,7 @@ function pg_push_notify_user($user_id)
 			$badge = pg_push_badge($user_id);
 		}
 
-		$result = pg_push_send_to_subscription($subscription, (int) $badge);
+		$result = pg_push_send_to_subscription($subscription, (int) $badge, $urgency);
 
 		$sent[] = array(
 			'device'      => substr((string) $subscription['user_agent'], 0, 60),
@@ -978,6 +1011,7 @@ function pg_push_queue_run($budget_seconds = 10)
 			WHERE user_id = '" . $user_id . "' AND send_after <= '" . $now . "'");
 
 		$relevant = array();
+		$relevant_rows = array();
 		$stale = array();
 		$held = array();
 		$quiet = null;
@@ -1006,6 +1040,7 @@ function pg_push_queue_run($budget_seconds = 10)
 			}
 
 			$relevant[] = (int) $row['id'];
+			$relevant_rows[] = $row;
 		}
 
 		if ($stale) {
@@ -1020,7 +1055,7 @@ function pg_push_queue_run($budget_seconds = 10)
 			continue;
 		}
 
-		$sent = pg_push_notify_user($user_id);
+		$sent = pg_push_notify_user($user_id, pg_push_urgency(pg_push_queue_ws_kinds($relevant_rows)));
 		$delivered = false;
 		$error = '';
 		$wait = 0;

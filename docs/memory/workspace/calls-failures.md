@@ -22,6 +22,7 @@ description: Call failures and a phone (#16011): a video call joined with the vo
 
 ## What when a pair cannot connect?
 - `pairState(since, madeAt, lostAt, now)` (pure): a connection never `connected` 30 s (`LOST_AFTER`) after it began is `unmade`; one broken 30 s after it was made is `lost`. `pairsOutcome()`: every pair gone ends the call, `call_unmade` when any was never made, else "The connection was lost.".
+- A pair connected that carries nothing: `calls-no-media.md`.
 - `unmadeKey()`: a call ended from the other side, never connected, after more than 15 s of trying reads the same (the other gave up a moment earlier).
 - The ending shows the dialog "The connection could not be made." / "One of the two networks blocks a direct connection." with Close; a group with one unmade pair keeps going, its tile `is-lost` and the window's line saying the same sentence.
 - Who may open the Calls card (`ws_calls_settings_allowed()`) gets one more line with a link: "A relay (TURN) in Site Settings › Channels › Calls lets such calls through." The screen config's `calls.relay` holds the card's address only for them; the guest page never has it.
