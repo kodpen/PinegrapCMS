@@ -1616,6 +1616,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/page-revisions.md: Page revisions (page_revisions, 11.0.15): what a row holds, when a save writes one, the lazy first row of a page without one, source labels, where retention is, what is not covered
 - designer/page-schedule.md: Scheduled publishing of visual-designer pages (page.publish_at/unpublish_at, 11.0.17): what is stored, what a save does with the two times, the general job's pass, manual moves
 - designer/page-tab-link-counts.md: A page tab's tip on the Page Design Studio's page strip lists its outgoing, incoming and broken link counts, counted from the Prototype view's own data (tabCounts()); when, words, what shows none
+- designer/prototype-approval-hold.md: "Publish only after approval" on a prototype link (PA4): which link holds a draft, every writer of a draft going live reading the hold, role 0's Publish anyway with its reason in the Site Log
+- designer/prototype-approval-hunt.md: Bug hunt of prototype approval (2026-12-18): the hold read past a forged publish_from_draft, the design's verdict read keeping the newest; what read clean and what was left
 - designer/prototype-approval.md: Prototype approval start file: a share link asking Approve this page or Request changes, sealed to the draft; which file covers each part, A1 to A8 checked with their PRs
 - designer/prototype-arrangement.md: The Prototype view's layout(): frames, rows, chips, arrows; a grid of tab-group sections in flow order, shared parts left (wrapped at the grid's height), chips right, Start, Fit's corner, Tidy up
 - designer/prototype-badge-list.md: The Prototype view's amber count on a frame's head as a button (PX3, #10531): it lists the frame's links without a target, each opened in the links panel
@@ -1776,6 +1778,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/secure-mode-proxy-offer.md: Turning Secure Mode on through a proxy not yet trusted: the Add this proxy to Trusted Proxies box, what the save lists and checks, the log line, what test_secure_mode.php reports.
 - platform/send-feedback.md: Send feedback (SR6, #15363): the Feedback row opens a panel drawer; the /feedback body, headers by the check, each answer, its own installation id
 - platform/share-card.md: The share card (og:image drawn from the title, logo and site name for a page with no share picture): what it is, each feature with the PR that built it, the decisions, what was left out
+- platform/sheet-reader-html-table.md: The importers' sheet reader takes a workbook-named file that is an HTML table (a bank's ".xls" statement): when, rows and cells, character set, safety and limits, what stays out
 - platform/sheet-reader.md: The importers' own sheet reader (pg_sheet_rows(), includes/fn/sheet_read.php, #10466): .xlsx, .ods and .xls rows one at a time as typed cells, its limits, how it differs from PHPExcel
 - platform/short-link-redirects.md: Redirects are short link options (2026.11.0, 11.0.12): answer 0/301/302, * patterns tried only at 404, loop checks on every entry point; names in short-link-names.md.
 - platform/sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left
@@ -1976,7 +1979,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/notifications-menu.md: The bell's drawer #notifications at the right edge: opened by the bell, Ctrl+Q, pgBellOpen(); head, events, focus; only the list scrolls; the poll redraws when the count moves
 - ui/notifications-one-inbox.md: The bell as the one inbox (#3817): filters in bell-filters.md, a flow's runs folded, pgBellOpen(), the bell's count and the menu's Workspace count
 - ui/page-form-number-ranges.md: Page form Page Type Settings number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask
-- ui/panel-drawer-default.md: Every panel drawer's default: 12 px gap (8 under 576 px), 20 px corner, the card's surface, head/body/foot paddings, the bottom sheet's safe area and height; where the rules sit
+- ui/panel-drawer-backdrop.md: A drawer's backdrop only dims the page with --pg-scrim and never blurs it (backdrop-filter none, no filter in the transition); the main menu's phone drawer uses the same scrim; where the rules sit
+- ui/panel-drawer-default.md: Every panel drawer's default: 12 px gap (8 under 576 px), 20 px corner, the card's surface, paddings, the bottom sheet's safe area and height; where the rules sit
 - ui/panel-phone-screen-name.md: Below 768px a screen names itself in a line under the breadcrumb strip (pg_header_phone_name()), its back arrow on that line; what the hidden bar heading asks of a screen; the tour's phone step
 - ui/panel-screenshots.md: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/phone) on a setup_sandbox.sh instance with sample records: running it, adding a screen, the private page
 - ui/panel-shell-foot.md: Panel foot at the window's bottom, none on the Workspace channel view; top bar description ends 16px before the search field; no Ctrl+K there on Workspace screens
@@ -2002,6 +2006,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/settings-card-shared-style.md: What every Site Settings card shares since the scan of 2026-11-21: text sizes, one 32px field height, the select column and chevron, tag fields, swatch edge, quiet head buttons
 - ui/settings-claude-row.md: Claude's opened row in Site Settings › Assistants and agents as drawn: the sentence, the grid, the line to Connections, Try and Set up, the fold Key and secret, the drawer Set up on claude.ai
 - ui/settings-crossings-rule.md: The rule for a hand-over between a Site Settings card and its Connections page (owner, poll 232): one trip, the page finishes it, it returns by itself, nothing lost, no empty page
+- ui/settings-ecommerce-shipping-unconnected.md: Site Settings › Ecommerce, the Shipping row asks for a carrier or label service switched on whose keys are not on Connections: which parts, the line and pill, why
 - ui/settings-email-tabs.md: Site Settings › E-mail (EM1): one category, tabs E-mail sending and Mailboxes under their old gates, the tab kept in the address, old keys, pages and anchors opening their tab, the save per tab
 - ui/settings-features.md: Site Settings › Features: the Modules board of switch rows, what each row says and posts, Commerce and Accounting with Open, the old card ids, why it was redrawn and what stayed
 - ui/settings-fold-rows.md: Folded rows of a Site Settings pane (Assistants and agents, AT1): pg_settings_fold(), each part's state line, what opens a row, the cards kept whole inside the rows

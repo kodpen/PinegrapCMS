@@ -446,6 +446,8 @@
 - sheet-import-upload.md: How the CSV-only importers take .xlsx, .ods and .xls (pg_sheet_import_upload(), OS2a #10523); the sheet question, also on Products > Import and the bank import (OS2c)
 - sheet-read-dates-numbers.md: How the sheet reader counts dates (1904 workbooks, Excel's days before 1900-03-01), writes an .xls number, and how the import CSV survives the importers' backslash escape (#13545)
 - sheet-reader-differences.md: The sheet reader's .xls fixes to excel_reader2.php (SST, memory), .xlsx parts found through the relationships, its deliberate differences from PHPExcel, its tests
+- sheet-reader-html-table.md: The importers' sheet reader takes a workbook-named file that is an HTML table (a bank's ".xls" statement): when, rows and cells, character set, safety and limits, what stays out [decision: here]
+- sheet-reader-hunt.md: Bug hunt of the importers' sheet row reader (pg_sheet_rows(), .xlsx/.ods/.xls, 2026-12-18): what was fixed (17-digit numbers, a workbook read by its content), what read clean, what was left and why
 - sheet-reader-leading-zeros.md: Spreadsheet import keeps the leading zeros a number format shows (phone, post code, tax ID under 00000000000): which .xlsx, .ods, .xls formats count, what stays (#10622)
 - sheet-reader.md: The importers' own sheet reader (pg_sheet_rows(), includes/fn/sheet_read.php, #10466): .xlsx, .ods and .xls rows one at a time as typed cells, its limits, how it differs from PHPExcel [decision: here]
 - short-link-api.md: The short-link API routes cover the Short Links screen and its redirects (checked 2026-12-10): list, read, add, change, delete, answer code, patterns, the bin; restore stays in the File Manager
@@ -481,6 +483,7 @@
 - smtp-port-repair.md: An SMTP port that does not answer (cannot connect, timed out, wrong TLS mode) is tried on the same host's other secure port; stored and told when it verifies; the sentence when neither answers
 - smtp-tls-mail-html-hunt.md: Bug hunt of the SMTP TLS layer (includes/fn/smtp_tls.php, 2026-12-05, PR #13580): the three faults fixed and what was read clean
 - software-repair-hunt.md: Bug hunt of Repair Software (software_repair.php) and its shared update steps: what read clean, the fault fixed, what is left
+- speculation-prefetch-hunt.md: What the two bug hunts of the Speculation Rules prefetch (2026-12-18) fixed, read clean and left over
 - speculation-prefetch-left-out.md: What the Speculation Rules block leaves out: link paths, page types, and designer pages whose system widget signs in or out, runs cart or checkout or shows an account
 - speculation-prefetch.md: Speculation Rules prefetch of menu links (2026.11.0, 11.0.127, #3184): what the block lists, what is left out, who gets none, the Features switch, counting and the page cache [decision: decisions-made-product-249.md, decisions-made-product-4.md]
 - starter-site-defaults.md: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (search index, structure, accessibility) [decision: decisions-made-product-8.md, decisions-made-product-99.md]

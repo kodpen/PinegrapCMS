@@ -150,6 +150,7 @@
 - block-windows-calc.md: The Calculation window on the block windows' frame (BW2): its head (title as the name, line count, Undo and Redo of the writing area), the one-line tool row, the hint as a status line at the foot
 - block-windows-drawing.md: The drawing of the block windows (workspace/block-windows-drawing/): which board shows which window, how a step uses it, what was not drawn, where it is once the plan has closed [decision: decisions-made-workspace-79.md]
 - block-windows-frame.md: The block windows' frame (BW1): modal() with a head option draws the document head in place of the title bar and the foot; Checklist and Code block on it; windowMain() names and gates the main button
+- block-windows-table-history.md: The table window's Undo and Redo, moving a row or a column, pasting sheet cells into the grid (BW4, #16355): what one step is, the keys, the 100-step limit, what a paste that does not fit does
 - block-windows-table-window.md: The table window on the block frame (BW3): head with title and size, the Excel editor's bar, formula line, grid, status line; choose a cell then write; letter and number menus; phone
 - board-cards-hunt.md: The bug hunt of a Board card's "⋯" menu, cover box, labels from the card, a file dropped on a card and the first labels (2026-12-12): three faults fixed, what read clean
 - board-share-link-hunt.md: Bug hunt of the read-only share link of a channel's board (BD12, 2026-12-08): one look fault fixed on the shared page, what was read clean, the screens opened on a sandbox
@@ -346,7 +347,7 @@
 - mail-own-host-pictures.md: E-mail pane: Show pictures is offered only for pictures on another host; a picture on the site's own address is never loaded and a line says so (#10079)
 - mail-own-signature.md: A person's own e-mail signature (IB3, #9513): My e-mail settings on the E-mails toolbar, ws_profiles.mail_signature, where it stands in a sent mail and in the forms' previews [decision: here]
 - mail-pane-channel-pill.md: The channel as a pill "In #name" in the open conversation's head on Communication › Incoming e-mail (IM3, #10435): where it leads, when none is drawn, its words, the list row unchanged [decision: decisions-made-product-78.md]
-- mail-parse-hunt.md: Bug hunt of the incoming mail parser pg_mail_parse() and its hand-over to the Workspace ingest (2026-12-18): five faults fixed, what read clean, what was left
+- mail-parse-hunt.md: Bug hunt of the incoming mail parser pg_mail_parse() and its hand-over to the Workspace ingest (2026-12-18): six faults fixed, what read clean, what was left
 - mail-parse.md: Incoming mail MIME parser pg_mail_parse() (G1a of incoming e-mail): result shape, charset fallback, limits, error codes, what it leaves to ws_mail_ingest()
 - mail-phone-archived-channel.md: The WhatsApp and SMS cards' Channel field when the kept channel was archived: drawn by its name, marked, with a note (#13630)
 - mail-phone-conversations.md: A customer's WhatsApp message as a Workspace conversation (WA13, #9389, step 11.0.199): the WhatsApp box and its Channel field, threading by number, the card, what stays mail-only [decision: decisions-made-workspace-23.md]

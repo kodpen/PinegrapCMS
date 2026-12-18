@@ -46,6 +46,7 @@
 - search-console-download.md: Search Console daily download: the 97-day first window, the 3-day re-read, synced_to as the last day Google gave figures for, top lists grouped by row_key
 - search-console-hunt.md: Bug hunt of the Google Search Console connection (2026-12-02): what was fixed, what read clean, the issue it opened
 - search-console-screen-messages.md: Google Search Console screen and dashboard cards: when the tiles compare with the period before, the average position's change in places, and the messages its link, download and sitemap buttons leave [decision: decisions-made-product-199.md]
+- seo-generic-link-text.md: Generic link texts ("tıkla", "devamını oku", "read more"): one word list, one fold of the Turkish dotted and dotless i, the same answer in the SEO structure check, the a11y rule and the visual editor
 - seo-impact-window-days.md: The SEO screens' recent-views column starts its window with pg_seo_impact_since(): calendar days, not 86400-second blocks, so a clock change does not move the first day.
 - seo-issues-speed-hunt.md: Bug hunt of the SEO issues list and the page speed reports (2026-12-13): duplicate counts from live pages only, a JSON-LD @type list read; what read clean
 - seo-link-graph-self-links.md: SEO link graph: a page's link to itself is neither an incoming link nor a click-path step, so a page only its own menu item links to is an orphan

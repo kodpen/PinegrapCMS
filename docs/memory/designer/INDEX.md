@@ -164,6 +164,7 @@
 - component-options-model.md: Options of a shared component (#15679): props._options on its root, props._choices on a place, the first value as default, the site and canvas drawing, the save's cleaning
 - component-options-screen.md: A shared component's options on screen (#15698): the "Options" rows of the "Shared Component" section, the option's form, choosing its element on the canvas, and a place's rows under "This place"
 - component-overrides-fields.md: Opening a shared component's field "Can change per place" in the designer (CO3): the menu and palette row, the list, labels, the marks, the settings list with order, Rename and Close the field
+- component-overrides-hunt.md: Bug hunt of a shared component's per-place values (2026-12-18): the model and its JS twin, the site drawing, copies; a template or My library item lost variants, options and a place's values
 - component-overrides-model.md: The pure model of a shared component's per-place values: props._open on a component node, props._place on the placing shared_ref, stable field ids, apply, left-overs; PHP and its JS twin
 - component-overrides-overview.md: Start file for "Can change per place" and variants of a shared component: what a place may change, the owner decision, what it keeps, which file holds what [decision: decisions-made-product-106.md, decisions-made-product-110.md]
 - component-overrides-render.md: How a place's values of a shared component reach the site, the canvas and the Preview (CO2, #11595): the place marker, the per-call render and the cache rule, the draw checks, translation
@@ -1176,7 +1177,7 @@
 - prototype-approval-events.md: Prototype review's events (PA6): prototype.approved, prototype.changes_requested, prototype.commented, the guest's words as data, the Workspace start events, the two read-only API routes and MCP tools
 - prototype-approval-fingerprints.md: Approve this page and Request changes on a prototype share link, pure rules (PA1a): draft and node fingerprints, what changed, a verdict's state, Answer by, mail timing
 - prototype-approval-hold.md: "Publish only after approval" on a prototype link (PA4): which link holds a draft, every writer of a draft going live reading the hold, role 0's Publish anyway with its reason in the Site Log [decision: decisions-made-product-252.md]
-- prototype-approval-hunt.md: Bug hunt of prototype approval (2026-12-18): the hold read past a forged publish_from_draft, the design's verdict read keeping the newest; what read clean and what was left
+- prototype-approval-hunt.md: Bug hunt of prototype approval (2026-12-18): the hold read past a forged publish_from_draft, the design's verdict read keeping the newest; what read clean and what was left [decision: here]
 - prototype-approval-mails.md: The approver's answer mail (at most one an hour per link) and the "Answer by" reminder of the general job (PA5): when each goes, what it counts, what it carries
 - prototype-approval-review.md: A prototype link asking approval (PA2): the Share prototype dialog's and the API's approval fields, the viewer's "Review this page" box, the verdict door, the approver's receipt mail, the bell line
 - prototype-approval-round-two.md: Prototype approval round two (PA3): "Show what changed" outlines, the viewer page list marks, verdicts in the Comments list and the Share prototype dialog count
