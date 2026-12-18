@@ -1024,10 +1024,10 @@ function pg_office_docx_table_removable($nodes)
 }
 
 /**
- * The ends of the bookmarks and editing permissions in a document, by kind
- * and id.
+ * The ends of the bookmarks and editing permissions in a document, or in
+ * a part of it, by kind and id.
  *
- * @param DOMDocument $document
+ * @param DOMDocument|DOMElement $document
  * @return array key => number of ends found (1 or 2)
  */
 function pg_office_docx_table_ranges($document)
@@ -1187,6 +1187,7 @@ function pg_office_docx_tables_change($paragraphs, $changes, &$kinds, &$links)
     $document = $paragraphs[$deletes[0][4]]->ownerDocument;
     $ranges = pg_office_docx_table_ranges($document);
     $plan = new SplObjectStorage();
+    $held = array();
 
     foreach ($deletes as $delete) {
         list($action, $table, $row, $cell, $position) = $delete;
@@ -1209,13 +1210,17 @@ function pg_office_docx_tables_change($paragraphs, $changes, &$kinds, &$links)
             return $fail('table_delete', $position);
         }
 
-        $entry = isset($plan[$table]) ? $plan[$table] : array('whole' => false, 'rows' => array(), 'columns' => array());
+        // Kept to name the paragraph a refusal below is about.
+        $held[] = array($nodes, $position);
+
+        $entry = isset($plan[$table]) ? $plan[$table] : array('whole' => false, 'rows' => array(), 'columns' => array(), 'at' => null);
         $entry['whole'] = $entry['whole'] || ($action === 'delete');
 
         if ($action === 'row_delete') {
             $entry['rows'][] = $row;
         } elseif ($action === 'column_delete') {
             $entry['columns'][] = $column;
+            $entry['at'] = ($entry['at'] === null) ? $position : $entry['at'];
         }
 
         $plan[$table] = $entry;
@@ -1245,15 +1250,26 @@ function pg_office_docx_tables_change($paragraphs, $changes, &$kinds, &$links)
 
         // The cells a range covers may go, never the whole range.
         if (!empty($entry['columns']) && !pg_office_docx_table_columns_delete($table, $entry['columns'])) {
-            return $fail('table_delete', $deletes[0][4]);
+            return $fail('table_delete', $entry['at']);
         }
     }
 
-    // A bookmark or permission range may go whole, never lose one end.
+    // A bookmark or permission range may go whole, never lose one end; the
+    // refusal names the deleted part that held the end lost.
     foreach (pg_office_docx_table_ranges($document) as $key => $ends) {
-        if (($ends === 1) && isset($ranges[$key]) && ($ranges[$key] === 2)) {
-            return $fail('table_delete', $deletes[0][4]);
+        if (($ends !== 1) || !isset($ranges[$key]) || ($ranges[$key] !== 2)) {
+            continue;
         }
+
+        foreach ($held as $item) {
+            foreach ($item[0] as $node) {
+                if (isset(pg_office_docx_table_ranges($node)[$key])) {
+                    return $fail('table_delete', $item[1]);
+                }
+            }
+        }
+
+        return $fail('table_delete', $deletes[0][4]);
     }
 
     return array('ok' => true, 'code' => '', 'paragraph' => '', 'changed' => $changed);

@@ -734,3 +734,33 @@ function test_office_docx_table_width_unwritten()
 		office_docx_table_test_done($path);
 	}
 }
+
+// A delete refused for a bookmark that would lose one end names the
+// paragraph of the row that holds that end, not the first row deleted.
+function test_office_docx_table_delete_refusal_names_its_row()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$table = '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid>'
+		. '<w:tr>' . office_docx_table_test_cell('A1') . office_docx_table_test_cell('B1') . '</w:tr>'
+		. '<w:tr>' . office_docx_table_test_cell('A2') . office_docx_table_test_cell('B2') . '</w:tr>'
+		. '<w:tr><w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr><w:p><w:bookmarkStart w:id="7" w:name="mark"/><w:r><w:t>A3</w:t></w:r></w:p></w:tc>'
+		. office_docx_table_test_cell('B3') . '</w:tr></w:tbl>';
+
+	// Paragraphs: 0, A1 1, B1 2, A2 3, B2 4, A3 5, B3 6, 7 (the bookmark's end).
+	list($path) = office_docx_table_test_file(array('<w:p/>', $table, '<w:p><w:bookmarkEnd w:id="7"/></w:p>'));
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$before = sha1_file($path);
+	$saved = pg_office_docx_save($path, array(
+		array('cell' => 1, 'table' => 'row_delete'),
+		array('cell' => 5, 'table' => 'row_delete'),
+	), $read['version'], sys_get_temp_dir());
+
+	pg_assert_same('table_delete', $saved['code'], 'refused');
+	pg_assert_contains('paragraph 6 ', $saved['error'], 'the bookmark\'s row named, not the first row deleted');
+	pg_assert_same($before, sha1_file($path), 'the file as it was');
+	office_docx_table_test_done($path);
+}
