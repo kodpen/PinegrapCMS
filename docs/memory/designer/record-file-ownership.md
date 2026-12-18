@@ -13,7 +13,7 @@ module: record_files
 - Ask `pg_record_files_owned($file_ids, $leaving)` (`includes/fn/record_files.php`; `$leaving` is the SQL condition of the `form_data` rows that go) and delete the `files` row and the file on disk only for what it gives back (`pg_record_files_delete()`); the other `form_data` rows just go.
 - It gives back the uploads that no `form_data` row outside `$leaving` names and that no other column holding a file id names (`pg_record_file_id_uses()`: signatures, comments, contacts, chat, volunteer documents, Workspace...).
 - The doors: `pg_submitted_form_remove_upload()` (Edit Submitted Form's replace and removal; the API's update through `pg_submitted_form_set_upload()`), `pg_submitted_form_delete()`, `delete_fields.php`, `edit_field.php` and the erasure scope's `file_ids` (`pg_privacy_erase_scope()`). `tests/record_file_ownership_test.php` pins each.
-- Before the fix (#PR), each door deleted whatever `form_data` named: a library picture chosen for a record left the library on a replace, with its record, its field or an erasure.
+- Before the fix (#16363), each door deleted whatever `form_data` named: a library picture chosen for a record left the library on a replace, with its record, its field or an erasure.
 
 ## And an upload only the History names?
 - A restore (`pg_record_revision_restore_files()`) and the Preview's picture change keep the file they replace, so History can bring it back; Edit Submitted Form and the API delete a replaced upload the record owns.
