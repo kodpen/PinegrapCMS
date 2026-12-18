@@ -1,6 +1,6 @@
 ---
 name: product-bundles-hunt
-description: The product bundles bug hunt (2026-12-11, PR #15079): three faults fixed (API tracking flag, Workspace product change, the Bundle card's search), what read clean, what was left in issue #15086
+description: The product bundles bug hunts (2026-12-11 PR #15079, 2026-12-18 PR #16203): faults fixed, what read clean, what was left
 module: bundles
 ---
 
@@ -19,3 +19,10 @@ module: bundles
 ## What was left?
 - Issue #15086 (in `product_builder.php`, held by #15022 then): the empty bundle, the refused save and the discount field; fixed as [[product-bundle-card-states]].
 - A bundle in the Recycle Bin keeps its contents, so its components still cannot be deleted; the bundle can be restored, so that was not changed.
+
+## What did the second hunt (2026-12-18, #16203) fix?
+- Counter sale and POST /orders: a bundle and its component on two lines passed the stock check alone each; the line check now counts components (see [[product-bundles]]).
+- Cancel and restore of a line sold before its product became a bundle wrote the bundle's cached stock (see [[product-bundles-refresh]]).
+
+## What did it read clean?
+- The checkout and marketplace takes, partial marketplace line drops, the ERP invoice component moves and order profit, the supplier feed, bulk and Workspace writers, contents rules. Returns move no stock.
