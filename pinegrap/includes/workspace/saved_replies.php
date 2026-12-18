@@ -473,10 +473,25 @@ function ws_saved_reply_fill($body, $values)
 }
 
 /**
+ * The channel whose customer fills a reply: a discussion's own row carries
+ * no customer (threads.php writes contact_id 0), so a reply put in there is
+ * filled from the channel the discussion is about. Pure.
+ *
+ * @param array      $channel the channel being written in
+ * @param array|null $parent  ws_thread_parent_channel() of a discussion
+ * @return array
+ */
+function ws_saved_reply_place($channel, $parent)
+{
+    return (ws_channel_is_thread($channel) && is_array($parent)) ? $parent : $channel;
+}
+
+/**
  * The values a reply is filled with in a channel, as the reader sees its
  * customer (ws_customer_summary()): the customer's name when the reader may
  * see the record, the number of their latest order when the reader holds
- * the ecommerce right. Empty for a channel about nobody.
+ * the ecommerce right. Empty for a channel about nobody. In a discussion,
+ * the customer of the channel it is about (ws_saved_reply_place()).
  *
  * @param array $viewer
  * @param array $channel a ws_channels row the reader may read
@@ -484,6 +499,7 @@ function ws_saved_reply_fill($body, $values)
  */
 function ws_saved_reply_values($viewer, $channel)
 {
+    $channel = ws_saved_reply_place($channel, ws_channel_is_thread($channel) ? ws_thread_parent_channel($channel) : null);
     $identity = ws_customer_identity($viewer, $channel);
 
     if (!is_array($identity)) {
