@@ -253,6 +253,23 @@ function pg_stock_put_back_record($table, $id, $units)
 }
 
 /**
+ * Whether a cancelled or restored row moves its product's stock: the product
+ * tracks stock and is not a bundle. A bundle's stock is a cache of its
+ * components' (pg_bundle_refresh()): a line sold before the product was
+ * switched into a bundle has no components to give back, and units written
+ * on the bundle would show, and send to the marketplaces, stock its
+ * components do not have. Pure.
+ *
+ * @param mixed $inventory products.inventory (1 tracks stock)
+ * @param mixed $bundle    products.bundle, null before the bundle step
+ * @return bool
+ */
+function pg_stock_row_moves_stock($inventory, $bundle)
+{
+    return ((string) $inventory === '1') && ((string) $bundle !== '1');
+}
+
+/**
  * Put a cancelled line's units back on a tracked product at the order's
  * location, record them on the line (pg_stock_put_back_record()) and
  * announce the product as a sale's take announces it
@@ -272,6 +289,13 @@ function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location
 {
     $product_id = (int) $product_id;
     $units = (int) $units;
+
+    // A product switched into a bundle since the sale: its stock is a cache
+    // of its components', so nothing is written (pg_stock_row_moves_stock()).
+    if (pg_bundle_ids_among(array($product_id))) {
+        return 0;
+    }
+
     $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . $product_id . "'");
 
     $written = pg_stock_total_write($product_id, 'adjust', $units, $location_id, 'cancel', (string) $ref);
@@ -415,7 +439,8 @@ function pg_order_stock_put_back_units($order_id)
     }
 
     $taken_column = pg_stock_taken_ready('order_items') ? 'order_items.stock_taken' : 'NULL AS stock_taken';
-    $items = (array) db_items("SELECT order_items.id, order_items.quantity, " . $taken_column . ", products.inventory
+    $bundle_column = pg_bundles_ready() ? 'products.bundle' : 'NULL AS bundle';
+    $items = (array) db_items("SELECT order_items.id, order_items.quantity, " . $taken_column . ", products.inventory, " . $bundle_column . "
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql());
@@ -455,7 +480,7 @@ function pg_order_stock_put_back_units($order_id)
             continue;
         }
 
-        $rows[] = array('inventory' => $item['inventory'], 'stock_taken' => $item['stock_taken'], 'asked' => $quantity);
+        $rows[] = array('inventory' => pg_stock_row_moves_stock($item['inventory'], $item['bundle']) ? '1' : '0', 'stock_taken' => $item['stock_taken'], 'asked' => $quantity);
     }
 
     return pg_order_stock_put_back_preview($rows);
@@ -556,7 +581,8 @@ function pg_stock_take_again_amount($returned, $stock)
  * takes pg_stock_take_again_amount() at the order's location, raises
  * stock_taken by it and clears stock_returned. It works on the stored
  * component rows, so a bundle edited since the sale changes nothing. A
- * product that stopped tracking stock takes nothing and is not short.
+ * product that stopped tracking stock, or became a bundle, takes nothing and
+ * is not short (pg_stock_row_moves_stock()).
  *
  * @param int    $order_id
  * @param string $source   the writer: a key of pg_stock_reasons() for the
@@ -573,8 +599,9 @@ function pg_order_stock_take_again($order_id, $source)
         return $result;
     }
 
+    $bundle_column = pg_bundles_ready() ? 'products.bundle' : 'NULL AS bundle';
     $rows = (array) db_items("SELECT 'order_items' AS row_table, order_items.id, order_items.id AS order_item_id,
-            order_items.product_id, order_items.stock_returned, products.name, products.short_description, products.inventory
+            order_items.product_id, order_items.stock_returned, products.name, products.short_description, products.inventory, " . $bundle_column . "
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.stock_returned > 0)
@@ -582,7 +609,7 @@ function pg_order_stock_take_again($order_id, $source)
 
     if (pg_stock_returned_ready('order_item_components')) {
         $components = db_items("SELECT 'order_item_components' AS row_table, order_item_components.id, order_item_components.order_item_id,
-                order_item_components.product_id, order_item_components.stock_returned, products.name, products.short_description, products.inventory
+                order_item_components.product_id, order_item_components.stock_returned, products.name, products.short_description, products.inventory, " . $bundle_column . "
             FROM order_item_components
             INNER JOIN products ON products.id = order_item_components.product_id
             WHERE (order_item_components.order_id = '" . $order_id . "') AND (order_item_components.stock_returned > 0)
@@ -607,7 +634,7 @@ function pg_order_stock_take_again($order_id, $source)
         $location = null;
         $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . $product_id . "'");
 
-        if ((string) $row['inventory'] === '1') {
+        if (pg_stock_row_moves_stock($row['inventory'], $row['bundle'])) {
             $sale = pg_stock_sale_take($product_id, $returned, $location_id, $reason, $ref);
 
             if ($sale === null) {

@@ -316,3 +316,28 @@ function test_stock_taken_order_screen_passes_the_switch()
 	pg_assert_false(strpos($view, 'The stock is not put back') !== false, 'the old line is gone');
 	pg_assert_same(2, substr_count($view, "(\$status == 'cancelled') ? '' : pg_order_view_stock_taken_fact("), 'a cancelled order\'s lines carry no taken note');
 }
+
+// A product sold as a plain product and switched into a bundle since: its
+// stock is a cache of its components' (pg_bundle_refresh()), so a cancel of
+// the old line gives nothing back to it and a restore takes nothing from it.
+function test_stock_taken_bundle_row_moves_no_stock()
+{
+	pg_assert_true(pg_stock_row_moves_stock('1', '0'), 'a tracked plain product');
+	pg_assert_true(pg_stock_row_moves_stock(1, null), 'no bundle column before the step');
+	pg_assert_false(pg_stock_row_moves_stock('0', '0'), 'an untracked product');
+	pg_assert_false(pg_stock_row_moves_stock('1', '1'), 'a bundle, whose stock is a cache');
+	pg_assert_false(pg_stock_row_moves_stock('1', 1), 'a bundle read as a number');
+
+	$put_back = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_stock_put_back_units');
+	pg_assert_contains('pg_bundle_ids_among(array($product_id))', $put_back, 'the shared put-back refuses a bundle');
+
+	$again = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_take_again');
+	pg_assert_contains('pg_stock_row_moves_stock($row[\'inventory\'], $row[\'bundle\'])', $again, 'the restore leaves a bundle alone');
+
+	$preview = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_put_back_units');
+	pg_assert_contains('pg_stock_row_moves_stock($item[\'inventory\'], $item[\'bundle\'])', $preview, 'the cancel box counts as the put-back');
+
+	pg_assert_same(0, pg_order_stock_put_back_preview(array(
+		array('inventory' => pg_stock_row_moves_stock('1', '1') ? '1' : '0', 'stock_taken' => 3, 'asked' => 3),
+	)), 'a bundle row previews nothing');
+}
