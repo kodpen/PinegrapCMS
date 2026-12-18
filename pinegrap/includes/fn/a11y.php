@@ -741,52 +741,77 @@ function pg_a11y_rule_contrast($xpath)
         $size = '';
         $weight = '';
 
+        $unsure = false;
+
+        // Up from the text: the colours stop at the first ones written; the
+        // size and weight that make text large may sit higher still.
         for ($n = $element; $n && ($n->nodeType === XML_ELEMENT_NODE); $n = $n->parentNode) {
 
-            if (!$n->hasAttribute('style')) {
-                continue;
-            }
+            $measured = ($foreground !== null) && ($background !== null);
 
-            if (($foreground === null) && (($value = pg_a11y_style_value($n, 'color')) !== '')) {
-                $foreground = pg_a11y_color($value);
+            if ($n->hasAttribute('style')) {
 
-                if ($foreground === null) {
-                    break;
-                }
-            }
+                if (($foreground === null) && (($value = pg_a11y_style_value($n, 'color')) !== '')) {
+                    $foreground = pg_a11y_color($value);
 
-            if ($background === null) {
-                $value = pg_a11y_style_value($n, 'background-color');
-
-                if ($value === '') {
-                    $value = pg_a11y_style_value($n, 'background');
-                }
-
-                if ($value !== '') {
-                    $background = pg_a11y_color($value);
-
-                    // A background image or gradient under the text: no
-                    // single colour to measure against.
-                    if ($background === null) {
+                    if ($foreground === null) {
+                        $unsure = true;
                         break;
                     }
                 }
+
+                if ($background === null) {
+                    // A background image between the text and a colour below
+                    // it: no single colour under the text.
+                    $image = pg_a11y_style_value($n, 'background-image');
+
+                    if (($image !== '') && ($image !== 'none')) {
+                        $unsure = true;
+                        break;
+                    }
+
+                    $value = pg_a11y_style_value($n, 'background-color');
+
+                    if ($value === '') {
+                        $value = pg_a11y_style_value($n, 'background');
+                    }
+
+                    if ($value !== '') {
+                        $background = pg_a11y_color($value);
+
+                        // A background image or gradient under the text: no
+                        // single colour to measure against.
+                        if ($background === null) {
+                            $unsure = true;
+                            break;
+                        }
+                    }
+                }
+
+                if ($size === '') {
+                    $size = pg_a11y_style_value($n, 'font-size');
+                }
+
+                if ($weight === '') {
+                    $weight = pg_a11y_style_value($n, 'font-weight');
+                }
             }
 
-            if ($size === '') {
-                $size = pg_a11y_style_value($n, 'font-size');
+            if ($measured && ($size !== '') && ($weight !== '')) {
+                break;
             }
 
-            if ($weight === '') {
-                $weight = pg_a11y_style_value($n, 'font-weight');
-            }
-
-            if (($foreground !== null) && ($background !== null)) {
+            // A link, button or field takes its colour from the style sheets
+            // (the browser's link colour at least), not from an ancestor's
+            // inline colour: with none written on it or inside it, its text
+            // colour is unknown here.
+            if (($foreground === null) && ((($n->nodeName === 'a') && $n->hasAttribute('href')) || in_array($n->nodeName, array('button', 'input', 'select', 'textarea'), true))) {
+                $unsure = true;
                 break;
             }
         }
 
-        if (($foreground === null) || ($background === null)) {
+        if ($unsure || ($foreground === null) || ($background === null)) {
             continue;
         }
 

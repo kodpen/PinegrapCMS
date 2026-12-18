@@ -471,3 +471,33 @@ function test_a11y_contrast_reads_size_above_the_colours()
 	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="font-size:24px"><p style="color:#949494;background:#fff">Büyük</p></div>')));
 	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="font-size:19px;font-weight:bold"><p style="color:#949494;background:#fff">Kalın</p></div>')));
 }
+
+// A background image between the text and the colour it would be measured
+// against leaves no single colour under the text.
+function test_a11y_contrast_skips_text_over_a_background_image()
+{
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="background:#fff"><div style="background-image:url(a.jpg)"><p style="color:#eee">Resim üstünde</p></div></div>')));
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><p style="color:#eee;background-color:#fff;background-image:url(a.jpg)">Resim üstünde</p>')));
+	// background-image: none hides nothing.
+	pg_assert_same(array('a11y_contrast'), a11y_test_codes(a11y_test_page('<h1>A</h1><p style="color:#eee;background-color:#fff;background-image:none">Soluk</p>')));
+}
+
+// A link or button takes its colour from the style sheets, not from an
+// ancestor's inline colour: only a colour written on it or inside it counts.
+function test_a11y_contrast_links_do_not_inherit_inline_colour()
+{
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="color:#eee;background:#fff"><a href="/x">İletişim sayfası</a><button>Düğme</button></div>')));
+	pg_assert_same(array('a11y_contrast'), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="background:#fff"><a href="/x" style="color:#eee">İletişim sayfası</a></div>')));
+	pg_assert_same(array('a11y_contrast'), a11y_test_codes(a11y_test_page('<h1>A</h1><div style="background:#fff"><a href="/x"><span style="color:#eee">İletişim sayfası</span></a></div>')));
+}
+
+// The dashboard's Accessibility issues tile counts the pages the report
+// covers, as the report does.
+function test_a11y_figure_sql_keeps_to_covered_pages()
+{
+	$sql = pg_a11y_figure_sql(array(4, 9));
+
+	pg_assert_true(strpos($sql, '(entity_id IN (4,9))') !== false, $sql);
+	pg_assert_true(strpos($sql, "LEFT(code, 5) = 'a11y_'") !== false, $sql);
+	pg_assert_true(strpos(pg_a11y_figure_sql(array()), '(1 = 0)') !== false, 'no page covered: nothing counted');
+}
