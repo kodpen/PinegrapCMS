@@ -343,6 +343,7 @@ function ws_calls_settings_script()
         'turn'      => lang('The relay works: the browser got a relayed address.'),
         'no_turn'   => lang('The relay did not answer: check its address, the user and the secret.'),
         'no_browser' => lang('This browser cannot test calls.'),
+        'failed'    => lang('Something went wrong. Please try again.'),
     );
 
     return '
@@ -448,7 +449,10 @@ function ws_calls_settings_script()
                     return response.json();
                 }).then(function (json) {
                     if (!json || json.status !== \'success\') {
-                        throw new Error((json && json.message) || \'\');
+                        var refused = new Error((json && json.message) || words.failed);
+
+                        refused.said = true;
+                        throw refused;
                     }
 
                     var data = json.data || {};
@@ -463,7 +467,10 @@ function ws_calls_settings_script()
                         result.textContent = lines.join(\' \');
                     });
                 }).catch(function (error) {
-                    result.textContent = (error && error.message) || words.none;
+                    // Only a refusal of the server is shown as it came: a
+                    // lost request or an answer that is not JSON carries
+                    // the text of the browser itself.
+                    result.textContent = (error && error.said && error.message) || words.failed;
                 }).then(function () {
                     button.disabled = false;
                 });
