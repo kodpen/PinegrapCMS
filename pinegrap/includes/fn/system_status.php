@@ -1078,6 +1078,41 @@ function pg_system_status_cron_state($last, $stale_after, $now, $expected)
 }
 
 /**
+ * Function: pg_system_status_webhook_row
+ * ------------------------------------------
+ * How one subscription reads in the Webhooks tile: 'failing', 'stopped',
+ * 'no_application' (its application is gone or switched off), 'expired'
+ * (its application is past its expiry date) or 'active'. Only 'active' is
+ * counted as being delivered to, so the test of the application is the
+ * dispatcher's own (api_webhook_app_usable()). Pure; needs
+ * includes/api/outbound/webhooks.php.
+ *
+ * Compatibility: PHP 7.1 - 8.6
+ *
+ * @param string          $status         api_webhooks.status
+ * @param string|null     $app_status     api_apps.status, null when the application is gone
+ * @param int|string|null $app_expires_at api_apps.expires_at, 0 for none
+ * @param int             $now
+ * @return string
+ */
+function pg_system_status_webhook_row($status, $app_status, $app_expires_at, $now)
+{
+    if ($status === 'failing') {
+        return 'failing';
+    }
+
+    if ($status === 'disabled') {
+        return 'stopped';
+    }
+
+    if (api_webhook_app_usable($app_status, $app_expires_at, $now)) {
+        return 'active';
+    }
+
+    return ((string) $app_status === 'active') ? 'expired' : 'no_application';
+}
+
+/**
  * Function: pg_storage_usage
  * ------------------------------------------
  * What this installation is holding, in bytes: the database, the backup
@@ -4227,10 +4262,12 @@ function get_system_status_checks()
                 //
                 // The application is joined in because it decides whether the
                 // subscription is delivered to at all: the dispatcher skips one
-                // whose application was deleted or switched off, and something
-                // nothing is sent to must not be counted as active.
+                // whose application was deleted, switched off or is past its
+                // expiry date, and something nothing is sent to must not be
+                // counted as active.
                 $webhook_list = @mysqli_query(db::$con,
-                    "SELECT api_webhooks.url, api_webhooks.status, api_apps.status AS app_status
+                    "SELECT api_webhooks.url, api_webhooks.status, api_apps.status AS app_status,
+                            api_apps.expires_at AS app_expires_at
                         FROM api_webhooks
                         LEFT JOIN api_apps ON api_apps.id = api_webhooks.app_id
                         ORDER BY api_webhooks.id ASC
@@ -4248,22 +4285,39 @@ function get_system_status_checks()
         $webhook_failing = 0;
         $webhook_detail = array();
 
+        // api_webhook_app_usable(), the dispatcher's test of the application.
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
+
+        $webhook_now = time();
+
         while ($webhook_row = mysqli_fetch_assoc($webhook_list)) {
 
             $webhook_total++;
 
-            if ($webhook_row['status'] === 'failing') {
+            $webhook_row_state = pg_system_status_webhook_row(
+                $webhook_row['status'],
+                $webhook_row['app_status'],
+                $webhook_row['app_expires_at'],
+                $webhook_now
+            );
+
+            if ($webhook_row_state === 'failing') {
 
                 $webhook_failing++;
                 $webhook_state = 'fail';
                 $webhook_when = lang('Failing');
 
-            } elseif ($webhook_row['status'] === 'disabled') {
+            } elseif ($webhook_row_state === 'stopped') {
 
                 $webhook_state = 'info';
                 $webhook_when = lang('Stopped');
 
-            } elseif ($webhook_row['app_status'] !== 'active') {
+            } elseif ($webhook_row_state === 'expired') {
+
+                $webhook_state = 'fail';
+                $webhook_when = lang('Application expired');
+
+            } elseif ($webhook_row_state === 'no_application') {
 
                 $webhook_state = 'fail';
                 $webhook_when = lang('No application');
@@ -4358,7 +4412,8 @@ function get_system_status_checks()
             } else {
 
                 // Registered and not being sent to: every subscription is
-                // switched off, or the application behind it is gone. Nothing
+                // switched off, or the application behind it is gone,
+                // switched off or expired. Nothing
                 // is wrong with the site, so nothing comes off the score - but
                 // the green tile used to count these as active, and an
                 // integrator reading "2 active" while their endpoint hears
@@ -4367,7 +4422,7 @@ function get_system_status_checks()
                     'bi-send',
                     'fg-secondary',
                     'Webhooks',
-                    'Every event subscription is switched off, or the application that registered it is gone. Nothing is being delivered.',
+                    'Every event subscription is switched off, or the application that registered it is gone, switched off or expired. Nothing is being delivered.',
                     lang(array(
                         'string' => '{var:1} stopped',
                         'vars' => pg_format_number($webhook_total, 0),
