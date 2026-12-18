@@ -295,6 +295,7 @@
 - document-head.md: The document head rule: one head for a note, a Data table, the Artifact Canvas, the file window and the view windows; its order, state, main button, ⋯ menu, phone, each window's file [decision: decisions-made-product-120.md]
 - duplicate-calendar-event-hunt.md: Bug hunt of Duplicate Calendar Event (duplicate_calendar_event.php, PR #14026): two faults fixed, what read clean
 - duplicate-folder-hunt.md: Bug hunt of the Duplicate Folder screen (duplicate_folder.php, duplicate_folder_f.php, 2026-12-06, PR #14002): the bin refused, folder and page names after Find & Replace fixed, what read clean
+- duplicate-page-hunt.md: Bug hunt of Duplicate Page (duplicate_page_f.php, 2026-12-18): binned page refused, item comment switches and record comment counters copied; what read clean
 - duplicate-products-options.md: Duplicate Products (duplicate_products.php) copy options as a titled card of labelled form-field boxes above the list (step B11, #7552)
 - dynamic-region-shared-form.md: The dynamic region create and edit screens share includes/forms/dynamic_region_form.php: what it holds, the label fix, what stays in the screens
 - edit-contact-return-key.md: Return in an Edit Contact field saves through a hidden nameless first submit; before, with the address suppressed, it pressed Allow again, lifted the block and dropped the edits

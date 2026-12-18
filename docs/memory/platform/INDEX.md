@@ -111,6 +111,7 @@
 - erp-documents-in-file-manager.md: Why a file the ERP module keeps (erp_doc_type set, no folder) is read-only in the file manager, the five doors that refuse it by name, and the Artifact Canvas's save that used to write over it
 - excel-export-hunt.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
 - fediverse-hunt.md: Bug hunts of the Fediverse (ActivityPub) feature, 2026-12-11 and 2026-12-18: what was fixed, what read clean, what was left
+- feedback-answer-test.md: Test mode of the survey answer page (feedback.php?p=): the test e-mail's signed links, 7 days, survey and user named, the page drawn as the real one with a strip, nothing written [decision: here]
 - feedback-answer.md: Satisfaction survey's message and answer page (FD4a): pg_feedback_message_send(), e-mail buttons, SMS kind, feedback.php, the page-side score write, 7-day change, review invitation, Don't ask me again [decision: decisions-made-product-253.md]
 - feedback-escalation.md: The 48-hour escalation of a low survey score's follow-up task: which tasks, to which escalation user, claimed once
 - feedback-followup.md: After a survey answer (FD5): feedback.received per write, a low score's task, channel line and feedback.detractor once, the 48-hour escalation, the outcome asked on closing
@@ -311,6 +312,7 @@
 - office-docx-section-end.md: A paragraph, table or picture added after a Word section's last paragraph stays in that section: the section break moves after it (pg_office_docx_section_move(), #14872)
 - office-docx-sheets.md: A Word document drawn one sheet a section when the sections differ (a landscape part among portrait pages), each as wide as its page; a table held inside its sheet by its grid's widths (#15833)
 - office-docx-table-bar.md: The document bar's Table button and size grid, Tab between cells, Insert or Delete row, column and table with the caret in a table (pg_office_view.js, DA5); what a save sends
+- office-docx-table-hunt.md: Bug hunt of Word table rows and columns put in or deleted in the file (office_docx_table.php, 2026-12-18, #16343): what was fixed, what read clean, what was left
 - office-docx-table-refusals.md: What a Word table change is refused with (office_docx_table.php): table_merged, table_locked, table_delete, table_wide, add_locked, and why
 - office-docx-tables.md: Word tables put in after a paragraph, rows and columns put in or deleted, a table deleted (office_docx_table.php, DA4): the save entries, the new table's look and widths, the refusals
 - office-docx-text-width.md: How wide the text is where a new Word table or picture goes (pg_office_docx_table_text_width()): the section's page, a column of a section set in columns, a cell
@@ -321,6 +323,7 @@
 - office-empty-sheet-document.md: An empty sheet (<sheetData/>) and a .docx with no paragraph in the file window (#15036): the sheet drawn as the New Spreadsheet grid, the document offered a first paragraph before w:sectPr [decision: here]
 - office-files-scope.md: How far the own Word and Excel code goes: what is edited (simple formulas too), only shown, never built (charts, pivots, layout, other formulas), the rules every edit keeps [decision: decisions-made-product-115.md, decisions-made-product-120.md, decisions-made-product-79.md]
 - office-files.md: Word and Excel previews (includes/fn/office.php, pg_office_view.js): read on the server without a library, drawn in the file manager and the Workspace; limits, security, what is not read [decision: decisions-made-workspace-45.md]
+- office-format-hunt.md: Bug hunt of the server's Excel cell format writer (office_format.php, 2026-12-18): the reserved fills fixed; styles, sheet splice, LibreOffice and Google Sheets files read clean; merges left
 - office-formula-conditions.md: Order of operations, ^ and percent, comparisons, truth values and IF, IFERROR, AND, OR, NOT in the simple formula engine and its twin (SC2), and where Excel is not followed
 - office-formula-engine.md: The simple formula reader and calculator (includes/fn/office_formula.php): what is simple, order of operations, the tree, stored text, Turkish names, values as Excel's, rounding, what is not followed
 - office-formula-functions.md: The sheet's formula function registry (pg_office_formula_functions()), the status line's formula hint and the format bar's Functions list drawn from it, the twin's names
@@ -348,6 +351,7 @@
 - office-sheet-decimal-mark.md: The sheet grid draws numbers with the panel's decimal mark (a comma in Turkish) and reads typed numbers with it: "20,5" in Turkish (#12593), "1,234" as 1234 in English (#12629); the file keeps a point
 - office-sheet-format-borders.md: The border of a format entry (office_format.php): none, all sides, outline or bottom of the range turned into each cell's sides, how a side is written
 - office-sheet-format-controls.md: The sheet editor's format bar (OE3b) for the selected cells, its colour swatches, ranges waiting with the typed cells, and how each cell's look and number format is drawn [decision: here]
+- office-sheet-format-merges.md: A format range of an .xlsx is widened to every merged area it touches before it is written, as Excel's own selection does; why, the limits, what stays out [decision: here]
 - office-sheet-format.md: Format of selected cells of an .xlsx (office_format.php, OE3a): the save entry, how new styles are written beside the old ones, the number formats, what is refused and why [decision: decisions-made-product-115.md]
 - office-sheet-formula-save.md: Simple formulas in a workbook save (office_edit.php, SF2): typed "=" formulas, open formula cells, the changed sheet worked out in dependency order, circles, what loses its result
 - office-sheet-formula-view.md: Simple formulas in the workbook grid: typed with "=", the editor shows the formula, the hint, the Functions list, the decimal comma, values drawn by the twin pg_office_formula.js, refusals
