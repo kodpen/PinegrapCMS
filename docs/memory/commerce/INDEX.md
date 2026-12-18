@@ -521,6 +521,7 @@
 - product-attribute-no-thanks.md: The 'No Thanks' option (no_value) on the product page: offered where a product of the group lacks the attribute, classic page and designer catalog detail widget
 - product-attribute-options-save.md: How the product attribute create/edit screens clean, check and save options, and what removing one resets
 - product-attribute-title.md: An attribute's shown title (the label, or the name without one) and its "Title: option" line come from includes/fn/product_attributes.php; which readers call it, what printed nothing before (#12987)
+- product-builder-hunt.md: Bug hunt of the Product Builder (Create/Edit Product, product_builder.php) 2026-12-18: the variant JSON reader's PHP 8 TypeError fixed, what read clean, what was left
 - product-builder-parent-group.md: The Product Builder's parent group list for a new variant group (PR #4309): no empty choice, opens on the top group; what a posted 0 still does
 - product-bulk-duplicate-code.md: The bulk copy (duplicate_products.php): product code and description rules, why the old "[1]" cut wrote duplicate codes, binned products left out, attribute option field, export redirect
 - product-bulk-price-edit.md: Bulk price change (edit_products.php, pg_bulk_price_change(), and the Catalog Manager's): a value above zero, a decrease never ends at or below zero, an increase never lowers; no negative price

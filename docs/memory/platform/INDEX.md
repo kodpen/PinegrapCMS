@@ -310,7 +310,10 @@
 - office-docx-page.md: A Word document drawn as a white sheet and typed where it stands (renderDocument(), OP1, OP2 PR #11940): one typed sheet, the caret followed, what stays; the keys in office-docx-page-keys.md [decision: decisions-made-product-115.md]
 - office-docx-paragraph-kind.md: A .docx paragraph's kind (normal, heading 1-3, bulleted or numbered list) set from the format bar (office_docx_kind.php, OD2): save entry, styles and numbering used or added, refusals
 - office-docx-picture-bar.md: The document bar's Picture button (pg_office_view.js, DA7): the file window's picker kind office_picture, a channel's picture window with Upload, the checks before drawing, Undo and the save entry
-- office-docx-pictures.md: A PNG, JPEG or GIF put into a .docx after a paragraph (office_docx_picture.php, DA6): save entry, parts written, size drawn, refusals, picture paragraphs deleted
+- office-docx-picture-delete.md: Which .docx paragraphs holding pictures may be deleted (pg_office_docx_picture_drawings()): plain pictures yes, other drawings keep their paragraph
+- office-docx-picture-hunt.md: Bug hunt of a picture put into a Word document (office_docx_picture.php, 2026-12-18): what was fixed, what read clean, what was left
+- office-docx-picture-turn.md: A phone photo (a JPEG with an EXIF orientation) put into a .docx is turned in its drawing, not in its pixels, so Word and LibreOffice show it upright as the preview does
+- office-docx-pictures.md: A PNG, JPEG or GIF put into a .docx after a paragraph (office_docx_picture.php, DA6): save entry, parts written, size drawn, refusals
 - office-docx-section-end.md: A paragraph, table or picture added after a Word section's last paragraph stays in that section: the section break moves after it (pg_office_docx_section_move(), #14872)
 - office-docx-sheets.md: A Word document drawn one sheet a section when the sections differ (a landscape part among portrait pages), each as wide as its page; a table held inside its sheet by its grid's widths (#15833)
 - office-docx-table-bar.md: The document bar's Table button and size grid, Tab between cells, Insert or Delete row, column and table with the caret in a table (pg_office_view.js, DA5); what a save sends
@@ -370,6 +373,7 @@
 - office-sheet-text-format.md: A Text-formatted sheet cell (@, built-in 49) in the grid: look n "text", a typed formula or number stays text on screen as in the save and Excel (#12770), the twin typedFormulaTree()
 - office-sheet-tools.md: The workbook view's tools (pg_office_view.js, OE4): sort by a column, filter by value, find in the workbook, Download as CSV of the open sheet; nothing written to the file
 - office-sheet-undo.md: Undo and Redo of a workbook's list of changes (pg_office_view.js, PR #11993): the bar's pair, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, what one press takes back, Escape keeping the list
+- office-sheets-hunt.md: Bug hunt of adding, renaming, deleting and moving an .xlsx sheet (office_sheets.php through pg_office_xlsx_save(), 2026-12-18, PR #16388): what was fixed, what read clean, what was left
 - office-sheets.md: Add, rename, delete and move a sheet of an .xlsx (office_sheets.php, OE2a): the save entry, what each change writes, what is refused and why, one entry of a save's list
 - office-size-hunt.md: Bug hunt of Excel column widths, row heights and Freeze top row (office_size.php, the grid's sizes, PR #16376): the width units fixed, what read clean, what was left
 - office-window-room.md: Room the sheet and document editors keep in the file window: heights, the status line, row numbers, phone, sheet tabs, table cells, focus on open in both windows (screen hunts 2026-11-29, 2026-12-08)

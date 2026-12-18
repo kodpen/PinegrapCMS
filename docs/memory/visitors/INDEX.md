@@ -26,6 +26,8 @@
 - lead-sources-customer-rule.md: Who the Lead sources report counts as a lead that became a customer, and what a cancelled or refunded first order does (architect, 2026-11-26, request 3081) [decision: here]
 - lead-sources-report.md: First and last touch of a lead or customer (LJ5): the contact_journey rows kind 3 and 4, the four save paths, once per contact, and the Lead sources report under Visitors with its Excel
 - lead-tell.md: What the visitor journey's scores tell (LJ4): customer.hot and customer.returned from the scoring pass, their payload, the flow start boxes, the daily contacts_hot ops alert
+- lead-touch-hunt.md: Bug hunt of the first and last touch (lead_touch.php, its save paths) and the Lead sources screen (PR #16393): what was fixed, what read clean, what was left and why
+- lead-touch-save-paths.md: Where a contact becomes a lead or a customer (first and last touch): the form, order, payment callback, booking, deposit booking and paid invoice save paths that call pg_lead_became()
 - page-canonical-robots-directives.md: A page's own canonical address and noarchive / max-snippet (page.canonical_url, noarchive, max_snippet; 11.0.22, #802): storage, where it applies, languages, editors, PHP/JS twin.
 - page-clicks-designer-layer.md: The designer's Clicks layer (part clicks #10056, wired #10715): View menu row, palette row and panel, the read page_clicks, sdDesign.clicks, badges, tenth lines, side list, empty state [decision: here]
 - page-clicks-scope.md: What the clicks and scroll depth counter is for and where it stops: the owner's and the architect's lines of 2026-11-16 (polls 67 and 75, messages 5763, 5774), the bounds, what is left out, whose look [decision: here]
