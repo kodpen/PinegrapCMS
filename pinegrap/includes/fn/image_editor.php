@@ -8676,8 +8676,6 @@ function pg_image_editor_strings_textstyles()
         'textAddBody'       => lang('Add body text'),
         'fontPairs'         => lang('Font pairs'),
         'fontPairsError'    => lang('The font pairs could not be loaded.'),
-        'showAll'           => lang('Show all ({var:1})'),
-        'showLess'          => lang('Show less'),
         'fontPairClassicHead' => lang('Grand opening'),
         'fontPairClassicLine' => lang('Join us this Saturday at ten'),
         'fontPairModernHead' => lang('New collection'),
