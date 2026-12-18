@@ -27,7 +27,7 @@ function test_auto_dialogs_open_on_a_page_but_not_in_its_edit_mode()
 function test_the_page_asks_the_mode_before_printing_the_enabled_dialogs()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
-	$preview = strpos($source, "isset(\$_GET['preview_auto_dialog'])");
+	$preview = strpos($source, "pg_auto_dialog_preview_id(\$_GET['preview_auto_dialog'] ?? null)");
 	$asked = strpos($source, '} elseif (pg_auto_dialogs_open_in_mode($mode)) {');
 
 	pg_assert_true($preview !== false, 'the preview branch is there');
