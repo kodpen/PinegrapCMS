@@ -36,30 +36,9 @@ $ready = erp_order_profit_ready();
 // are a list, read with their types checked (erp_profitability_settings_save()).
 pg_request_single_values(array('erp_profitability_settings', 'target_margin', 'channel', 'export'));
 
-// ------------------------------------------------------------------ settings
-if ($_POST && ((string) ($_POST['erp_profitability_settings'] ?? '') === '1')) {
-    validate_token_field();
-
-    if ($ready) {
-        $saved = erp_profitability_settings_save($_POST, (int) $user['id']);
-
-        if ($saved['success']) {
-            log_activity(lang('erp profitability settings were saved'), $_SESSION['sessionusername']);
-            $liveform->add_notice(lang('The cost rates and the target margin were saved. The general job works out again the orders a changed rate applies to.'));
-        } else {
-            $liveform->mark_error($saved['field'], h($saved['error']));
-        }
-    }
-
-    go($self_url . '#erp_profitability_settings');
-}
-
-if (!$ready) {
-    $liveform->mark_error('', lang('Profitability comes with the software update; run the update to use it.'));
-}
-
 // The period comes from the address, as on the profit and loss screen; a
-// value sent as an array counts as not given.
+// value sent as an array counts as not given. A save and a failed export
+// come back to the same period and channel (erp_profitability_query()).
 $input = array(
     'range' => is_string($_GET['range'] ?? null) ? $_GET['range'] : 'month',
     'month' => is_string($_GET['month'] ?? null) ? $_GET['month'] : date('Y-m'),
@@ -71,11 +50,37 @@ $input = array(
 
 $period = erp_profit_period($input);
 
+$channel = erp_profitability_channel_in($_GET['channel'] ?? '');
+$period_url = $self_url . '?' . http_build_query(erp_profitability_query($period, $channel));
+
+// ------------------------------------------------------------------ settings
+if ($_POST && ((string) ($_POST['erp_profitability_settings'] ?? '') === '1')) {
+    validate_token_field();
+
+    if ($ready) {
+        $saved = erp_profitability_settings_save($_POST, (int) $user['id']);
+
+        if ($saved['success']) {
+            log_activity(lang('erp profitability settings were saved'), $_SESSION['sessionusername']);
+            $liveform->add_notice(lang('The cost rates and the target margin were saved. The general job works out again the orders a changed rate applies to.'));
+        } else {
+            // Name the row: the card lists every method and account.
+            $row_label = isset($saved['kind']) ? erp_profitability_rate_label(erp_profitability_rate_rows(), $saved['kind'], $saved['key']) : '';
+            $liveform->mark_error($saved['field'], h((($row_label !== '') ? $row_label . ': ' : '') . $saved['error']));
+        }
+    }
+
+    go($period_url . '#erp_profitability_settings');
+}
+
+if (!$ready) {
+    $liveform->mark_error('', lang('Profitability comes with the software update; run the update to use it.'));
+}
+
 if ($period['error'] !== '') {
     $liveform->add_warning(h($period['error']));
 }
 
-$channel = erp_profitability_channel_in($_GET['channel'] ?? '');
 $accounts = $ready ? erp_profitability_accounts() : array();
 $report = $ready ? erp_profitability_report($period['from'], $period['to'], $channel) : array(
     'groups' => array(), 'totals' => erp_profitability_totals(array()), 'orders' => 0, 'capped' => false,
@@ -93,7 +98,7 @@ if ($ready && (($_GET['export'] ?? '') === 'xlsx')) {
             @unlink($path);
         }
         $liveform->mark_error('_error', lang('The workbook could not be written.'));
-        go($self_url);
+        go($period_url);
     }
 
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -272,14 +277,13 @@ foreach (array('month' => lang('Month'), 'quarter' => lang('Quarter'), 'year' =>
     $range_options .= '<option value="' . $key . '"' . (($range === $key) ? ' selected' : '') . '>' . h($label) . '</option>';
 }
 
-$channel_options = '<option value="">' . lang('All channels') . '</option><option value="web"' . (($channel === 'web') ? ' selected' : '') . '>' . h(erp_profitability_channel_label('web', $accounts)) . '</option>';
+$channel_options = '';
 
-foreach ($accounts as $id => $name) {
-    $key = 'marketplace:' . (int) $id;
-    $channel_options .= '<option value="' . h($key) . '"' . (($channel === $key) ? ' selected' : '') . '>' . h($name) . '</option>';
+foreach (erp_profitability_channel_choices($channel, $accounts) as $key => $label) {
+    $channel_options .= '<option value="' . h($key) . '"' . (($channel === $key) ? ' selected' : '') . '>' . h($label) . '</option>';
 }
 
-$export_url = 'erp_profitability.php?' . http_build_query(array('range' => 'dates', 'from' => $period['from'], 'to' => $period['to'], 'channel' => $channel, 'export' => 'xlsx'));
+$export_url = 'erp_profitability.php?' . http_build_query(erp_profitability_query($period, $channel) + array('export' => 'xlsx'));
 
 // The settings card: a rate per payment method, shipping method and
 // marketplace account, used when the service gave no real figure, and the
@@ -333,7 +337,7 @@ if ($ready) {
         <section class="pg-card pg-report-frame mt-7 mb-0" id="erp_profitability_settings">
             <div class="pg-report-frame-head"><h3 class="pg-report-frame-title">' . lang('Cost rates and target margin') . '</h3></div>
             <div class="pg-report-frame-body">
-                <form method="post" action="' . h($self_url) . '">
+                <form method="post" action="' . h($period_url) . '">
                     ' . get_token_field() . '
                     <input type="hidden" name="erp_profitability_settings" value="1" />
                     <p class="pg-text-meta fg-secondary">' . lang('A rate is a percent plus a fixed amount, used only where the service gave no real figure; such a cost is marked as an estimate. Leave both empty for no rate.') . '</p>
