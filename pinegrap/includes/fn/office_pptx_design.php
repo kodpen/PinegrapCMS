@@ -997,7 +997,7 @@ function pg_pptx_design_add(&$state, &$slide, $element)
 function pg_pptx_design_tree(&$state, $context, $tree, &$slide, $depth)
 {
     foreach ($tree->childNodes as $shape) {
-        if (!($shape instanceof DOMElement) || ($state['size'] > PG_OFFICE_MAX_HTML)) {
+        if (!($shape instanceof DOMElement) || ($state['size'] > PG_OFFICE_MAX_HTML) || pg_pptx_design_hidden($shape)) {
             continue;
         }
 
@@ -1062,6 +1062,32 @@ function pg_pptx_design_tree(&$state, $context, $tree, &$slide, $depth)
                 break;
         }
     }
+}
+
+/**
+ * Whether a shape, picture, connector, frame or group is hidden (its own
+ * cNvPr hidden="1", the Selection pane's closed eye): PowerPoint draws
+ * nothing of it, nor of a hidden group's children. Pure.
+ *
+ * @param DOMElement $shape
+ * @return bool
+ */
+function pg_pptx_design_hidden($shape)
+{
+    foreach ($shape->childNodes as $child) {
+        // nvSpPr, nvPicPr, nvCxnSpPr, nvGraphicFramePr, nvGrpSpPr.
+        if (!($child instanceof DOMElement) || (strpos($child->localName, 'nv') !== 0)) {
+            continue;
+        }
+
+        foreach (pg_office_pptx_children($child, 'cNvPr') as $properties) {
+            return in_array(strtolower(pg_office_attr($properties, 'hidden')), array('1', 'true'), true);
+        }
+
+        return false;
+    }
+
+    return false;
 }
 
 /**
