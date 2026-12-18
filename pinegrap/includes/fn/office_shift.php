@@ -782,9 +782,8 @@ function pg_office_xlsx_shift_around($xml, $op, $prefix)
         'dimension' => function ($element, $tag) use ($lists) {
             return $lists($element, $tag, array('ref'), false, 'A1');
         },
-        'sheetView' => function ($element, $tag) use ($lists) {
-            return $lists($element, $tag, array('topLeftCell'), false, 'A1');
-        },
+        // A view's topLeftCell is a scroll position, not a reference, and
+        // keeps its number, as a pane's does (pg_office_shift_pane()).
         'pane' => function ($element, $tag) use ($op) {
             return pg_office_shift_pane($element, $tag, $op);
         },
@@ -896,9 +895,16 @@ function pg_office_xlsx_shift_around($xml, $op, $prefix)
 }
 
 /**
- * A pane with its first scrolling cell moved. A deleted one gives way to the
- * line that takes its place, and a frozen pane's stays below and right of
- * the frozen rows and columns: inside them Excel draws the frozen rows twice.
+ * A pane after a row or column is inserted or deleted. Its topLeftCell is a
+ * scroll position (the first cell shown in the scrolling part), not a
+ * reference to content, so it keeps its number: Excel does not scroll a
+ * sheet when rows are inserted. A frozen pane's split (ySplit for rows,
+ * xSplit for columns) grows by one with a line inserted inside the frozen
+ * part and shrinks by one with a line deleted there, never below one, so a
+ * delete never takes the pane away: the next line is frozen instead. An
+ * unscrolled frozen pane stays unscrolled, and its cell never lies inside
+ * the frozen part, where Excel draws the frozen lines twice. A split that is
+ * not frozen measures its parts in twips and keeps them.
  *
  * @param string $element
  * @param string $tag
@@ -907,26 +913,50 @@ function pg_office_xlsx_shift_around($xml, $op, $prefix)
  */
 function pg_office_shift_pane($element, $tag, $op)
 {
-    $top = pg_office_shift_attr($tag, 'topLeftCell');
-    $cell = ($top === null) ? null : pg_office_xlsx_cell(strtoupper($top));
-
-    if ($cell === null) {
+    if (!in_array(pg_office_shift_attr($tag, 'state'), array('frozen', 'frozenSplit'), true)) {
         return null;
     }
 
-    $moved = pg_office_shift_ref(pg_office_xlsx_column_name($cell[1]) . $cell[0], $op);
-    $moved = is_string($moved) ? pg_office_xlsx_cell($moved) : null;
-    $row = ($moved === null) ? $cell[0] : $moved[0];
-    $column = ($moved === null) ? $cell[1] : $moved[1];
+    $attribute = ($op['axis'] === 'row') ? 'ySplit' : 'xSplit';
+    $split = (int) pg_office_shift_attr($tag, $attribute);
 
-    if (in_array(pg_office_shift_attr($tag, 'state'), array('frozen', 'frozenSplit'), true)) {
-        $row = max($row, (int) pg_office_shift_attr($tag, 'ySplit') + 1);
-        $column = max($column, (int) pg_office_shift_attr($tag, 'xSplit'));
+    if ($split <= 0) {
+        return null;
     }
 
-    $new = pg_office_xlsx_column_name(min($column, PG_OFFICE_SHIFT_COLUMNS - 1)) . min($row, PG_OFFICE_SHIFT_ROWS);
+    $moved = $split;
 
-    return ($new === $top) ? null : substr_replace($element, pg_office_shift_attr_set($tag, 'topLeftCell', $new), 0, strlen($tag));
+    if ($op['at'] <= $split) {
+        $moved = $op['insert'] ? $split + 1 : max(1, $split - 1);
+    }
+
+    $end = ($op['axis'] === 'row') ? PG_OFFICE_SHIFT_ROWS : PG_OFFICE_SHIFT_COLUMNS;
+    $moved = min($moved, $end - 1);
+    $new_tag = ($moved === $split) ? $tag : pg_office_shift_attr_set($tag, $attribute, (string) $moved);
+
+    $top = pg_office_shift_attr($tag, 'topLeftCell');
+    $cell = ($top === null) ? null : pg_office_xlsx_cell(strtoupper($top));
+
+    if ($cell !== null) {
+        // 1-based line of the first scrolling cell on the shifted axis.
+        $line = ($op['axis'] === 'row') ? $cell[0] : $cell[1] + 1;
+        $line = ($line === $split + 1) ? $moved + 1 : max($line, $moved + 1);
+        $line = min($line, $end);
+
+        if ($op['axis'] === 'row') {
+            $cell[0] = $line;
+        } else {
+            $cell[1] = $line - 1;
+        }
+
+        $new = pg_office_xlsx_column_name($cell[1]) . $cell[0];
+
+        if ($new !== $top) {
+            $new_tag = pg_office_shift_attr_set($new_tag, 'topLeftCell', $new);
+        }
+    }
+
+    return ($new_tag === $tag) ? null : substr_replace($element, $new_tag, 0, strlen($tag));
 }
 
 /* ---------------------------------------------------------------------------

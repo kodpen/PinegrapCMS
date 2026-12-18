@@ -1862,6 +1862,18 @@
             }
 
             out.rows = rows;
+
+            // The frozen rows as the save writes them (pg_office_shift_pane()):
+            // a row inserted inside them joins them, one deleted there leaves
+            // them, never below one, so a delete keeps the pane.
+            if (sheet.sizes) {
+                var frozen = sheetSizes(sheet);
+
+                if (frozen.frozen > 0 && at <= frozen.frozen) {
+                    frozen.frozen = (op === 'insert') ? frozen.frozen + 1 : Math.max(1, frozen.frozen - 1);
+                    out.sizes = frozen;
+                }
+            }
         } else {
             out.rows = sheet.rows.map(function (row) {
                 var copy = copyOf(row);

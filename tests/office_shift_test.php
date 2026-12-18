@@ -336,12 +336,104 @@ function test_office_shift_frozen_pane()
 		pg_assert_contains('<pane ySplit="1" topLeftCell="A2"', $shifted['xml'], 'row ' . $row . ' deleted: the scrolling part still starts under the frozen row');
 	}
 
-	$shifted = pg_office_xlsx_shift_sheet($frozen, office_shift_test_op('row', 1, true), 'Liste');
-	pg_assert_contains('<pane ySplit="1" topLeftCell="A3"', $shifted['xml'], 'an insert above moves it down');
-
 	$columns = str_replace('<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft"', '<pane xSplit="1" topLeftCell="B1" activePane="topRight"', $frozen);
 	$shifted = pg_office_xlsx_shift_sheet($columns, office_shift_test_op('column', 2, false), 'Liste');
 	pg_assert_contains('<pane xSplit="1" topLeftCell="B1"', $shifted['xml'], 'a frozen column too');
+}
+
+// A frozen pane's split grows with a row or column inserted inside the frozen
+// part and shrinks (never below one) with one deleted there; its
+// topLeftCell is a scroll position, not a reference: it keeps its number, an
+// unscrolled pane stays unscrolled and the cell never lies in the frozen
+// part. An insert at row 1 under Freeze top row once saved ySplit 1 with
+// topLeftCell A3, opening with the header scrolled out of sight.
+function office_shift_test_pane($pane, $axis, $at, $insert)
+{
+	$ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+	$xml = '<worksheet xmlns="' . $ns . '"><sheetViews><sheetView workbookViewId="0">' . $pane . '</sheetView></sheetViews>'
+		. '<sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="A2"><v>2</v></c></row></sheetData></worksheet>';
+	$shifted = pg_office_xlsx_shift_sheet($xml, office_shift_test_op($axis, $at, $insert), 'Liste');
+	pg_assert_true($shifted['ok'], $shifted['error']);
+
+	return preg_match('/<pane [^>]*>/', $shifted['xml'], $match) ? $match[0] : '';
+}
+
+function test_office_shift_frozen_pane_split()
+{
+	$top = '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>';
+	$cases = array(
+		'insert at row 1: the new row joins the frozen part, the view is not scrolled' => array($top, 'row', 1, true, '<pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/>'),
+		'insert at row 2: under the frozen row, nothing changes' => array($top, 'row', 2, true, $top),
+		'insert far below: nothing changes' => array($top, 'row', 40, true, $top),
+		'delete one of two frozen rows' => array('<pane ySplit="2" topLeftCell="A3" state="frozen"/>', 'row', 1, false, '<pane ySplit="1" topLeftCell="A2" state="frozen"/>'),
+		'delete the second of two frozen rows' => array('<pane ySplit="2" topLeftCell="A3" state="frozen"/>', 'row', 2, false, '<pane ySplit="1" topLeftCell="A2" state="frozen"/>'),
+		'delete the only frozen row: the next row is frozen, the pane stays' => array($top, 'row', 1, false, $top),
+		'delete the first scrolling row' => array($top, 'row', 2, false, $top),
+		'a scrolled pane keeps its scroll on an insert in the frozen part' => array('<pane ySplit="1" topLeftCell="A20" state="frozen"/>', 'row', 1, true, '<pane ySplit="2" topLeftCell="A20" state="frozen"/>'),
+		'a scrolled pane keeps its scroll on an insert below' => array('<pane ySplit="1" topLeftCell="A20" state="frozen"/>', 'row', 5, true, '<pane ySplit="1" topLeftCell="A20" state="frozen"/>'),
+		'a scrolled pane keeps its scroll on a delete' => array('<pane ySplit="2" topLeftCell="A20" state="frozen"/>', 'row', 1, false, '<pane ySplit="1" topLeftCell="A20" state="frozen"/>'),
+		'a scrolled pane one row down stays one row down' => array('<pane ySplit="2" topLeftCell="A4" state="frozen"/>', 'row', 1, true, '<pane ySplit="3" topLeftCell="A4" state="frozen"/>'),
+		'a cell inside the frozen part comes out under it' => array('<pane ySplit="2" topLeftCell="A1" state="frozen"/>', 'row', 5, true, '<pane ySplit="2" topLeftCell="A3" state="frozen"/>'),
+		'xSplit: insert at column A grows it' => array('<pane xSplit="1" topLeftCell="B1" state="frozen"/>', 'column', 1, true, '<pane xSplit="2" topLeftCell="C1" state="frozen"/>'),
+		'xSplit: insert at column B keeps it' => array('<pane xSplit="1" topLeftCell="B1" state="frozen"/>', 'column', 2, true, '<pane xSplit="1" topLeftCell="B1" state="frozen"/>'),
+		'xSplit: delete one of two frozen columns' => array('<pane xSplit="2" topLeftCell="C1" state="frozen"/>', 'column', 1, false, '<pane xSplit="1" topLeftCell="B1" state="frozen"/>'),
+		'xSplit: delete the only frozen column' => array('<pane xSplit="1" topLeftCell="B1" state="frozen"/>', 'column', 1, false, '<pane xSplit="1" topLeftCell="B1" state="frozen"/>'),
+		'both splits: a row insert leaves the columns' => array('<pane xSplit="1" ySplit="1" topLeftCell="B2" state="frozen"/>', 'row', 1, true, '<pane xSplit="1" ySplit="2" topLeftCell="B3" state="frozen"/>'),
+		'a split that is not frozen keeps its sizes and scroll' => array('<pane ySplit="600" topLeftCell="A5" activePane="bottomLeft"/>', 'row', 1, true, '<pane ySplit="600" topLeftCell="A5" activePane="bottomLeft"/>'),
+	);
+
+	foreach ($cases as $label => $case) {
+		pg_assert_same($case[4], office_shift_test_pane($case[0], $case[1], $case[2], $case[3]), $label);
+	}
+
+	$ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+	$view = '<worksheet xmlns="' . $ns . '"><sheetViews><sheetView workbookViewId="0" topLeftCell="A1">' . $top . '</sheetView></sheetViews><sheetData/></worksheet>';
+	$shifted = pg_office_xlsx_shift_sheet($view, office_shift_test_op('row', 1, true), 'Liste');
+	pg_assert_contains('<sheetView workbookViewId="0" topLeftCell="A1">', $shifted['xml'], 'the view\'s own topLeftCell is a scroll position too: an insert at row 1 does not scroll the frozen rows');
+}
+
+// The panel twin (pg_office_view.js, shiftSheet()) gives the frozen row
+// count the save writes, so the grid agrees with the file before it is saved.
+function test_office_shift_frozen_rows_twin()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$script = <<<'JS'
+var L = window.pgOfficeView.sheetList;
+function frozen(count, steps) {
+	var sheets = [{ name: 'One', rows: [{ n: 1, cells: ['a'] }, { n: 2, cells: ['b'] }, { n: 3, cells: ['c'] }], sizes: { widths: [], frozen: count }, edit: { ok: true } }];
+	var list = steps.map(function (step) { return { op: step[0], sheet: 0, axis: step[1], at: step[2] }; });
+	return L.book(sheets, list).sheets[0].sizes.frozen;
+}
+console.log(JSON.stringify([
+	frozen(1, [['insert', 'row', 1]]),
+	frozen(1, [['insert', 'row', 2]]),
+	frozen(2, [['delete', 'row', 1]]),
+	frozen(1, [['delete', 'row', 1]]),
+	frozen(1, [['delete', 'row', 2]]),
+	frozen(0, [['insert', 'row', 1]]),
+	frozen(1, [['insert', 'row', 1], ['insert', 'row', 1]]),
+	frozen(1, [['insert', 'column', 0]])
+]));
+JS;
+	$file = @tempnam(sys_get_temp_dir(), 'pgsh');
+	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js') . "\n" . $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	pg_assert_same(array(2, 1, 1, 1, 1, 0, 3, 1), json_decode(implode("\n", $out), true), 'insert at row 1 grows it; below keeps it; a delete in it shrinks it, never below one; no frozen row stays none; a column leaves it');
 }
 
 // A page break's id is the zero-based row (or column) it lies above, so it
