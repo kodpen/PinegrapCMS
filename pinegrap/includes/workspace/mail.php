@@ -1209,10 +1209,13 @@ function ws_mail_ingest($raw, $box, $options = array())
 
     // A new conversation may get the box's automatic answer (mail_status.php),
     // unless a rule closed it; an ongoing one whose holder is away, their
-    // away text (mail_away.php).
-    if ($opened && ($ruled !== 'close') && function_exists('ws_mail_auto_reply')) {
+    // away text (mail_away.php). Never a list's mail, another automatic
+    // answer or an address nobody reads (RFC 3834).
+    $answer_ok = ws_mail_auto_reply_allowed($parsed);
+
+    if ($opened && ($ruled !== 'close') && $answer_ok && function_exists('ws_mail_auto_reply')) {
         ws_mail_auto_reply($box, $item_id);
-    } elseif (!$opened && function_exists('ws_mail_away_reply')) {
+    } elseif (!$opened && $answer_ok && function_exists('ws_mail_away_reply')) {
         ws_mail_away_reply($box, $item_id, $conversation);
     }
 

@@ -184,7 +184,7 @@ function test_workspace_mail_rules_wiring()
 	$rules = strpos($ingest, 'ws_mail_rules_run($box, $conversation_id, $channel, $message_id, $from_email, $subject, $now)');
 	$customer = strpos($ingest, "ws_notify((int) \$conversation['assignee_id'], 'mail_customer'");
 	$event = strpos($ingest, "ws_event('workspace.mail.received'");
-	$auto = strpos($ingest, "if (\$opened && (\$ruled !== 'close') && function_exists('ws_mail_auto_reply'))");
+	$auto = strpos($ingest, "if (\$opened && (\$ruled !== 'close') && \$answer_ok && function_exists('ws_mail_auto_reply'))");
 
 	pg_assert_true($block !== false && $opened !== false && $rules !== false && $event !== false && $auto !== false, 'every part is there');
 	pg_assert_true(($block < $opened) && ($opened < $rules), 'after the block check and the conversation\'s write');

@@ -74,6 +74,18 @@ function test_workspace_mail_undo_conversation_after_an_answer_is_taken_back()
 	pg_assert_same('closed', ws_mail_undo_conversation_fields(array('status' => 'closed') + $conversation, $item, 0, 'in')['status'], 'a status set since is left');
 }
 
+function test_workspace_mail_undo_leaves_automatic_answers_out()
+{
+	// Customer's mail, then the box's or the holder's automatic answer, then
+	// the person's answer taken back: the customer still waits for an
+	// answer, so the automatic one never counts as the last mail sent.
+	pg_assert_same("(direction = 'out' AND user_id = 0 AND send_state <> 'external')", ws_mail_auto_reply_sql(true), 'an automatic answer, never a Sent-folder copy');
+	pg_assert_same("(direction = 'out' AND user_id = 0)", ws_mail_auto_reply_sql(false), 'before the send state, every unwritten out item');
+
+	$later = workspace_mail_undo_test_source('includes/workspace/mail_later.php');
+	pg_assert_contains("AND NOT ' . ws_mail_auto_reply_sql()", $later, 'the undo reads the others without automatic answers');
+}
+
 function test_workspace_mail_undo_wiring()
 {
 	$actions = workspace_mail_undo_test_source('includes/workspace/actions.php');

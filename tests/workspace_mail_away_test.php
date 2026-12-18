@@ -127,7 +127,7 @@ function test_workspace_mail_away_step()
 function test_workspace_mail_away_wiring()
 {
 	$ingest = workspace_mail_away_test_source('includes/workspace/mail.php');
-	pg_assert_contains("} elseif (!\$opened && function_exists('ws_mail_away_reply')) {\n        ws_mail_away_reply(\$box, \$item_id, \$conversation);", $ingest, 'an ongoing conversation, after the box\'s own answer');
+	pg_assert_contains("} elseif (!\$opened && \$answer_ok && function_exists('ws_mail_away_reply')) {\n        ws_mail_away_reply(\$box, \$item_id, \$conversation);", $ingest, 'an ongoing conversation, after the box\'s own answer');
 
 	$status = workspace_mail_away_test_source('includes/workspace/mail_status.php');
 	pg_assert_contains('ws_mail_auto_reply_send($box, $item, $conversation, $text,', $status, 'the box\'s answer shares the sending');

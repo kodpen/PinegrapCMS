@@ -4,7 +4,7 @@ description: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11
 ---
 
 ## What is it?
-- Owner (2026-11-14, poll 3363, `workflow/decisions-made-workspace-29.md`): a person says they are away for a range of days, with a text and an optional stand-in. Built by IB12 (#9591).
+- Owner (2026-11-14, poll 3363, `workflow/decisions-made-workspace-29.md`): a person says they are away for a range of days, with a text and an optional stand-in. IB12 (#9591).
 - Kept in `ws_profiles.mail_away` TEXT NULL (step 11.0.211, `upgrade_2026_11_0_ws_mail_away()`), a JSON `start`, `end` (Y-m-d), `text`, `stand_in` (user id, 0 none), `plan_id`. Schema: owner 2026-11-15, channel decision 3500, shape 3505, in the decisions list (schema part 21). Readiness `ws_mail_away_ready()`; read by `ws_mail_away()`, checked by `ws_mail_away_input()` (pure), written by `ws_mail_away_save()`.
 
 ## Where is it set?
@@ -13,7 +13,7 @@ description: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11
 - No first day switches it off. A range at most 366 days (`WS_MAIL_AWAY_DAYS`), its last day not past. Over the API: `GET` and `POST /workspace/mail/away`, the write the team devices session's only (`mail-api-triage.md`).
 
 ## When does a sender get the text?
-- `ws_mail_ingest()` calls `ws_mail_away_reply()` for a mail in an ongoing conversation (the box's own automatic answer stays for a new one), after the loop gate, the block list and the hourly hold let it in.
+- `ws_mail_ingest()` calls `ws_mail_away_reply()` for a mail in an ongoing conversation (the box's own automatic answer stays for a new one), after the loop gate, the block list and the hourly hold let it in, and `ws_mail_auto_reply_allowed()` (`mail-status.md`).
 - Due (`ws_mail_away_reply_due()`): the holder (`assignee_id`) is away today in their time zone (`user.timezone` through `pg_timezone_canonical()`, so an old name such as US/Eastern is its zone, not UTC (#15696); else the site's; `ws_mail_away_today()`), the mail's `auth` is not `fail`, and this sender has not had the same text from this box since the first day began (an out item, `user_id` 0, same `to_list` and `body_text`). A changed text can go once more.
 - Sent to the mail's sender by `ws_mail_auto_reply_send()` (mail_status.php, shared with the box's automatic answer): the box's route, queued, `Auto-Submitted`, kept as an "Automatic answer" item under the card. Not a first answer; the status stays open. A demonstration site sends nothing.
 
