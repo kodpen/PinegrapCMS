@@ -114,9 +114,57 @@ function pg_tcw_rows($keywords, $page_name, $translate = null)
 }
 
 /**
+ * The pages' keyword counts a visitor may see: rows read per keyword and
+ * folder, kept only for the folders the visitor may view. A page in a
+ * private or membership folder is hidden from site search for a visitor
+ * without access, so its keywords would tell what the page is about and
+ * link to a search that finds nothing. Pure.
+ *
+ * @param array    $rows     rows (keyword, page_folder, count)
+ * @param callable $may_view folder id => whether the visitor may view it
+ * @return array keyword => count
+ */
+function pg_tcw_visible_page_counts($rows, $may_view)
+{
+    $counts = array();
+    $access = array();
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        if (!is_array($row) || !isset($row['keyword']) || (string)$row['keyword'] === '') continue;
+        $folder = isset($row['page_folder']) ? (int)$row['page_folder'] : 0;
+        if (!isset($access[$folder])) $access[$folder] = (bool)call_user_func($may_view, $folder);
+        if (!$access[$folder]) continue;
+        $word = (string)$row['keyword'];
+        $counts[$word] = (isset($counts[$word]) ? $counts[$word] : 0) + (int)(isset($row['count']) ? $row['count'] : 0);
+    }
+    return $counts;
+}
+
+/**
+ * The site's pages' keywords this request's visitor may see (keyword =>
+ * count): pages on the site (not in Drafts or the recycle bin) in folders
+ * the visitor may view, as site search shows them (registration and guest
+ * folders open to everyone). Rows of deleted pages are left out by the join.
+ *
+ * @return array keyword => count
+ */
+function pg_tcw_page_keyword_counts()
+{
+    $rows = db_items(
+        "SELECT tag_cloud_keywords.keyword, page.page_folder, COUNT(tag_cloud_keywords.keyword) AS count
+        FROM tag_cloud_keywords
+        INNER JOIN page ON page.page_id = tag_cloud_keywords.item_id
+        WHERE tag_cloud_keywords.item_type = 'page'" . pg_tcw_hidden_page_sql(pg_page_off_site_folder_ids()) . "
+        GROUP BY tag_cloud_keywords.keyword, page.page_folder");
+    return pg_tcw_visible_page_counts($rows, function ($folder) {
+        return check_view_access($folder, true);
+    });
+}
+
+/**
  * The 25 keywords used most by what the search results page searches: its
- * catalog items when it searches them, else the site's pages; most used
- * first, as the classic region reads them.
+ * catalog items when it searches them, else the site's pages the visitor
+ * may view (pg_tcw_page_keyword_counts()); most used first, as the classic
+ * region reads them.
  *
  * @param array $page search_results_pages row joined to page (page_id, search_catalog_items)
  * @return array rows (keyword, count)
@@ -124,19 +172,17 @@ function pg_tcw_rows($keywords, $page_name, $translate = null)
 function pg_tcw_keywords($page)
 {
     if (!is_array($page) || empty($page['page_id'])) return array();
+    if ((int)$page['search_catalog_items'] !== 1) {
+        return pg_tcw_merge_keywords(pg_tcw_page_keyword_counts(), array());
+    }
     // A joined list of the page's items: the classic region's OR of every
     // item grows with the catalog.
-    $join = ((int)$page['search_catalog_items'] === 1)
-        ? "INNER JOIN (SELECT DISTINCT item_id, item_type FROM tag_cloud_keywords_xref
-            WHERE search_results_page_id = '" . (int)$page['page_id'] . "') AS items
-            ON items.item_id = tag_cloud_keywords.item_id AND items.item_type = tag_cloud_keywords.item_type"
-        : '';
-    $where = ($join === '') ? "WHERE tag_cloud_keywords.item_type = 'page'" . pg_tcw_hidden_page_sql(pg_page_off_site_folder_ids()) : '';
     return (array)db_items(
         "SELECT tag_cloud_keywords.keyword, COUNT(tag_cloud_keywords.keyword) AS count
         FROM tag_cloud_keywords
-        $join
-        $where
+        INNER JOIN (SELECT DISTINCT item_id, item_type FROM tag_cloud_keywords_xref
+            WHERE search_results_page_id = '" . (int)$page['page_id'] . "') AS items
+            ON items.item_id = tag_cloud_keywords.item_id AND items.item_type = tag_cloud_keywords.item_type
         GROUP BY tag_cloud_keywords.keyword
         ORDER BY count DESC, tag_cloud_keywords.keyword ASC
         LIMIT 25");
@@ -245,14 +291,7 @@ function pg_tcw_widget_keywords($cfg)
     $scope = (isset($cfg['search_scope']) && in_array($cfg['search_scope'], array('all', 'pages', 'products'), true))
         ? $cfg['search_scope'] : 'all';
 
-    $counts = array();
-    if ($scope !== 'products') {
-        foreach ((array)db_items(
-            "SELECT keyword, COUNT(keyword) AS count FROM tag_cloud_keywords
-             WHERE item_type = 'page'" . pg_tcw_hidden_page_sql(pg_page_off_site_folder_ids()) . " GROUP BY keyword") as $row) {
-            $counts[(string)$row['keyword']] = (int)$row['count'];
-        }
-    }
+    $counts = ($scope !== 'products') ? pg_tcw_page_keyword_counts() : array();
 
     $lists = array();
     if ($scope !== 'pages' && defined('ECOMMERCE') && ECOMMERCE) {

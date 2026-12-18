@@ -2210,23 +2210,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             
             // else the search results page is set to not search products, so get tag cloud keywords for just pages
             } else {
-                // get the top 25 keywords
-                $query =
-                    "SELECT
-                        keyword,
-                        COUNT(keyword) AS count
-                    FROM tag_cloud_keywords
-                    WHERE (item_type = 'page')" . pg_tcw_hidden_page_sql(pg_page_off_site_folder_ids()) . "
-                   GROUP BY keyword
-                   ORDER BY
-                       count DESC,
-                       keyword ASC
-                    LIMIT 25";
-                $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-                
-                while ($row = mysqli_fetch_assoc($result)) {
-                    $tag_cloud_keywords[] = $row;
-                }
+                // the 25 keywords used most by the pages the visitor may view
+                $tag_cloud_keywords = pg_tcw_merge_keywords(pg_tcw_page_keyword_counts(), array());
             }
             
             // if there is at least one tag cloud keyword, then output them
