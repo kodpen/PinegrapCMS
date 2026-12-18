@@ -498,3 +498,65 @@ function test_mail_parse_html_meta_after_valid_utf8()
 	$japanese = pg_mail_parse("From: a@b.c\nContent-Type: text/html\n\n<meta charset=\"iso-2022-jp\"><p>\x1B\$B\$3\$s\$K\$A\$O\x1B(B</p>");
 	pg_assert_same("<meta charset=\"iso-2022-jp\"><p>\xE3\x81\x93\xE3\x82\x93\xE3\x81\xAB\xE3\x81\xA1\xE3\x81\xAF</p>", $japanese['html'], '7-bit ISO-2022-JP converted by the meta');
 }
+
+// A part with no charset parameter whose body starts with a UTF-16 byte order
+// mark (a Windows "Unicode" saved file pasted as the body) was not valid UTF-8,
+// had no meta and fell back on windows-1254: "ÿþ<\0p\0>\0…" in the card. The
+// mark names the encoding and is dropped, for plain and HTML parts alike, in
+// any transfer encoding.
+function test_mail_parse_unlabelled_utf16_byte_order_mark()
+{
+	if (!function_exists('mb_convert_encoding') && !function_exists('iconv')) {
+		return;
+	}
+
+	$turkish = "\xC5\x9E\xC3\xBCkran \xC3\xB6deme \xC4\xB1\xC4\x9F";
+	$html = '<p>' . $turkish . '</p>';
+	$marks = array(
+		'UTF-16LE' => "\xFF\xFE",
+		'UTF-16BE' => "\xFE\xFF",
+		'UTF-32LE' => "\xFF\xFE\x00\x00",
+		'UTF-32BE' => "\x00\x00\xFE\xFF",
+	);
+
+	foreach ($marks as $encoding => $mark) {
+		foreach (array('text/plain' => $turkish, 'text/html' => $html) as $type => $text) {
+			$bytes = $mark . mb_convert_encoding($text, $encoding, 'UTF-8');
+
+			$base64 = pg_mail_parse("From: a@b.c\nContent-Type: " . $type . "\nContent-Transfer-Encoding: base64\n\n" . chunk_split(base64_encode($bytes), 76, "\n"));
+			$eight = pg_mail_parse("From: a@b.c\nContent-Type: " . $type . "\nContent-Transfer-Encoding: 8bit\n\n" . $bytes);
+			$key = ($type === 'text/plain') ? 'text' : 'html';
+
+			pg_assert_same($text, $base64[$key], $encoding . ' mark, ' . $type . ', base64');
+			pg_assert_same($text, $eight[$key], $encoding . ' mark, ' . $type . ', 8bit');
+		}
+	}
+
+	foreach (array('text/plain' => $turkish, 'text/html' => $html) as $type => $text) {
+		$bytes = "\xEF\xBB\xBF" . $text;
+		$base64 = pg_mail_parse("From: a@b.c\nContent-Type: " . $type . "\nContent-Transfer-Encoding: base64\n\n" . base64_encode($bytes));
+		$eight = pg_mail_parse("From: a@b.c\nContent-Type: " . $type . "\nContent-Transfer-Encoding: 8bit\n\n" . $bytes);
+		$key = ($type === 'text/plain') ? 'text' : 'html';
+
+		pg_assert_same($text, $base64[$key], 'UTF-8 mark, ' . $type . ', base64');
+		pg_assert_same($text, $eight[$key], 'UTF-8 mark, ' . $type . ', 8bit');
+	}
+}
+
+// The byte order mark wins over a label it contradicts (WHATWG Encoding), as
+// the UTF-8 mark already did.
+function test_mail_parse_labelled_utf16_byte_order_mark_wins()
+{
+	if (!function_exists('mb_convert_encoding') && !function_exists('iconv')) {
+		return;
+	}
+
+	$turkish = "G\xC3\xBCle g\xC3\xBCle \xC5\x9Fimdi";
+	$bytes = "\xFE\xFF" . mb_convert_encoding($turkish, 'UTF-16BE', 'UTF-8');
+
+	$single = pg_mail_parse("From: a@b.c\nContent-Type: text/plain; charset=windows-1254\nContent-Transfer-Encoding: base64\n\n" . base64_encode($bytes));
+	pg_assert_same($turkish, $single['text'], 'a UTF-16BE mark under a single-byte label');
+
+	$swapped = pg_mail_parse("From: a@b.c\nContent-Type: text/plain; charset=utf-16le\nContent-Transfer-Encoding: base64\n\n" . base64_encode($bytes));
+	pg_assert_same($turkish, $swapped['text'], 'a UTF-16BE mark under a UTF-16LE label');
+}
