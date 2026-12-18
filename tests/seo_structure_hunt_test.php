@@ -70,3 +70,20 @@ function test_seo_structure_breaks_between_lines_are_not_stacked()
 	$findings = pg_seo_analyze_html('<p>One<br> <!-- gap --> <br>Two<br><br>Three</p>', 'fragment');
 	pg_assert_same(2, $findings['br_as_paragraph']['occurrences'] ?? 0, 'whitespace and comments between breaks still stack');
 }
+
+// Generic link texts are matched with the Turkish dotted and dotless i made
+// one letter: mb_strtolower() turns I into i, so "TIKLA" never met "tıkla",
+// while a Turkish-only fold (I to ı) would break "CLICK HERE".
+function test_seo_structure_generic_anchor_folds_turkish_capitals()
+{
+	foreach (array('DEVAMINI OKU', 'TIKLA', 'Tıkla', 'READ MORE', 'CLICK HERE', 'İNCELE', 'Daha  Fazla') as $text) {
+		$findings = pg_seo_analyze_html('<p><a href="/a">' . $text . '</a></p>', 'fragment');
+		pg_assert_true(isset($findings['link_generic_anchor']), $text . ' is a generic link text');
+	}
+
+	$findings = pg_seo_analyze_html('<p><a href="/a">KIŞ İNDİRİMİ ÜRÜNLERİ</a></p>', 'fragment');
+	pg_assert_true(!isset($findings['link_generic_anchor']), 'a descriptive text is no finding');
+
+	pg_assert_true(pg_seo_is_generic_anchor('TIKLAYIN'), 'the helper folds I to the dotless i');
+	pg_assert_true(!pg_seo_is_generic_anchor('Kış koleksiyonu'), 'the helper keeps other texts apart');
+}

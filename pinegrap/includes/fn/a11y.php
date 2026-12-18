@@ -624,23 +624,15 @@ function pg_a11y_rule_link_name($xpath)
 
 // 2.4.4: "click here" and "read more" say nothing out of context, which is how
 // a screen reader's list of links reads them. The word list is the SEO
-// check's (pg_seo_generic_anchor_texts()), when it is loaded.
+// check's (pg_seo_is_generic_anchor()), when it is loaded.
 function pg_a11y_rule_link_generic($xpath)
 {
-    if (!function_exists('pg_seo_generic_anchor_texts')) {
+    if (!function_exists('pg_seo_is_generic_anchor')) {
         return array();
     }
 
-    // Both sides folded with the Turkish dotted and dotless i made one letter
-    // (fold_keyword_for_duplicates()): mb_strtolower() turns I into i and İ
-    // into i plus a combining dot, so TIKLA or İNCELE never met tıkla or
-    // incele in the list.
-    $generic = array();
-
-    foreach (pg_seo_generic_anchor_texts() as $text) {
-        $generic[fold_keyword_for_duplicates($text)] = true;
-    }
-
+    // pg_seo_is_generic_anchor() folds the Turkish dotted and dotless i into
+    // one letter, so TIKLA or İNCELE meet tıkla or incele in the list.
     $examples = array();
 
     foreach ($xpath->query('//a[@href]') as $link) {
@@ -648,7 +640,7 @@ function pg_a11y_rule_link_generic($xpath)
         $text = trim(pg_a11y_name($xpath, $link), " \t\n.…:»›>→");
         $name = mb_strtolower($text);
 
-        if (($name !== '') && isset($generic[fold_keyword_for_duplicates($text)]) && !pg_a11y_hidden($link)) {
+        if (($name !== '') && pg_seo_is_generic_anchor($text) && !pg_a11y_hidden($link)) {
             $examples[] = pg_a11y_example($link, $name);
         }
     }

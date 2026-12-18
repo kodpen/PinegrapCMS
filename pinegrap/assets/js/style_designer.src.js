@@ -105189,9 +105189,20 @@ const StyleDesigner = (function () {
                 if (node.type === 'content' && (node.props.contentType === 'link' || node.props.contentType === 'button')) txt = node.props.text || '';
                 else if (node.type === 'semantic' && node.props.tag === 'a') txt = node.props.text || '';
                 else return false;
-                txt = txt.replace(/<[^>]+>/g, '').trim().toLowerCase();
+                // Dotted and dotless i made one letter before lowering, as
+                // pg_seo_fold_anchor_text() does: toLowerCase() turns I into
+                // i, so "TIKLA" never met "tıkla", and a Turkish-only fold
+                // would break "CLICK HERE".
+                var fold = function(s) { return s.replace(/[Iİı]/g, 'i').replace(/\s+/g, ' ').trim().toLowerCase(); };
+                txt = fold(txt.replace(/<[^>]+>/g, ''));
                 if (!txt) return false;
-                return ['tıkla', 'tıklayın', 'buraya tıklayın', 'buradan', 'devamı', 'daha fazla', 'link', 'click here', 'here', 'read more', 'more', 'learn more', 'this'].indexOf(txt) !== -1;
+                // The words of pg_seo_generic_anchor_texts(), so the canvas
+                // and the stored link_generic_anchor finding agree.
+                return ['tıkla', 'tıklayın', 'tıklayınız', 'buraya', 'buraya tıklayın',
+                    'buradan', 'devamı', 'devamını oku', 'daha fazla', 'daha fazlası',
+                    'detay', 'detaylar', 'incele', 'göster', 'link', 'bağlantı',
+                    'click here', 'click', 'read more', 'more', 'here', 'this link',
+                    'download', 'learn more', 'this'].map(fold).indexOf(txt) !== -1;
             }
         },
         { id: 'link_blank_noopener', label: _sdT('A link that opens in a new tab has no rel="noopener"'), seo: 'link_blank_no_noopener',

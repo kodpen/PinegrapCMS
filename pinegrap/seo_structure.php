@@ -76,6 +76,38 @@ function pg_seo_generic_anchor_texts()
     );
 }
 
+// Fold a link text for the generic-text match: the dotted and dotless i (I,
+// İ, ı) are made one letter before lowering. mb_strtolower() turns I into i
+// and İ into i plus a combining dot, so "TIKLA" never met "tıkla"; folding I
+// to ı alone would break English capitals ("CLICK HERE"). The visual editor's
+// link check (link_generic in style_designer.src.js) folds the same way.
+function pg_seo_fold_anchor_text($text)
+{
+    $text = str_replace(array('I', 'İ', 'ı'), 'i', (string) $text);
+    $text = preg_replace('/\s+/u', ' ', $text);
+
+    return mb_strtolower(trim((string) $text), 'UTF-8');
+}
+
+// Whether a link text is one of pg_seo_generic_anchor_texts(), whatever its
+// case.
+function pg_seo_is_generic_anchor($text)
+{
+    static $generic = null;
+
+    if ($generic === null) {
+        $generic = array();
+
+        foreach (pg_seo_generic_anchor_texts() as $word) {
+            $generic[pg_seo_fold_anchor_text($word)] = true;
+        }
+    }
+
+    $folded = pg_seo_fold_anchor_text($text);
+
+    return ($folded !== '') && isset($generic[$folded]);
+}
+
 // Parse a string of HTML into a DOMXPath, or NULL when the extension is
 // missing or the input has no markup worth walking.
 //
@@ -539,8 +571,6 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
 
     // ---- Links -------------------------------------------------------------
 
-    $generic_anchors = pg_seo_generic_anchor_texts();
-
     foreach ($xpath->query('//a') as $link) {
         $href = trim($link->getAttribute('href'));
         $anchor_text = pg_seo_visible_text($xpath, $link);
@@ -570,7 +600,7 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
                 $add('link_empty', 1, $href);
             }
         } elseif ($anchor_text !== '') {
-            if (in_array(mb_strtolower($anchor_text, 'UTF-8'), $generic_anchors)) {
+            if (pg_seo_is_generic_anchor($anchor_text)) {
                 $add('link_generic_anchor', 1, $anchor_text);
             }
         }
