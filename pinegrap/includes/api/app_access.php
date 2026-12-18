@@ -69,6 +69,38 @@ function api_app_oauth_unused($row, $served_id) {
 
 }
 
+// Why nothing leaves the site for the subscriptions of an application, or ''
+// when they are delivered: 'gone' (no row, $app null), 'expired' or 'off'
+// (switched off). The dispatcher's rule (api_webhook_app_usable()) with its
+// reason, so the screen neither shows "Active" beside a subscription nothing
+// is sent to nor queues a sample or a retry the dispatcher then deletes.
+// $app holds status and expires_at. Pure.
+function api_app_hooks_blocked($app, $now) {
+
+	if (!is_array($app)) {
+
+		return 'gone';
+
+	}
+
+	$expires = isset($app['expires_at']) ? (int)$app['expires_at'] : 0;
+
+	if (($expires > 0) && ($expires < (int)$now)) {
+
+		return 'expired';
+
+	}
+
+	if (!isset($app['status']) || ((string)$app['status'] !== 'active')) {
+
+		return 'off';
+
+	}
+
+	return '';
+
+}
+
 // The state an application's row shows in the list and the drawer, from its
 // api_apps row with the owner's user_username (null when the account was
 // deleted) and user_disabled_at: 'off' (switched off), 'expired', 'unused'

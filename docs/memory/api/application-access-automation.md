@@ -20,7 +20,7 @@ description: Application Access for automation platforms: the "Automation platfo
 - After the post the drawer opens on the Events tab again (`$_SESSION['software']['api_hooks_back']`): the form with its error and values, or the signing secret once, removed on leaving the tab.
 
 ## How is a sample sent?
-- "Send a sample" on each subscription that is not stopped: a select of its own events, Send, Cancel. `api_action=webhook_sample` uses the route's `api_webhook_test_refusal()` and `api_webhook_test_queue()`: queued for that subscription only, never announced, `X-Pinegrap-Test: 1`. The line ("The sample of … was queued") shows under that subscription.
+- "Send a sample" on each subscription that is not stopped: a select of its own events, Send, Cancel. `api_action=webhook_sample` uses the route's `api_webhook_test_refusal()` and `api_webhook_test_queue()`: queued for that subscription only, never announced, `X-Pinegrap-Test: 1`. Its line shows under that subscription; refused for an application off or expired.
 
 ## Where is an address shown whole?
 - Only in the form while typed; the list, the Event notifications card and the notices show scheme and host (`pg_ops_alert_mask_url()`).

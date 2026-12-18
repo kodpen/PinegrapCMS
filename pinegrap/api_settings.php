@@ -52,6 +52,35 @@ $liveform = new liveform('api_settings');
 
 $screen_url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/api_settings.php';
 
+// Why the subscriptions of an application are sent nothing ('gone', 'off',
+// 'expired'), or '' (api_app_hooks_blocked()).
+function api_settings_hooks_blocked($app_id) {
+
+	$row = db_item("SELECT status, expires_at FROM api_apps WHERE id = '" . (int)$app_id . "' LIMIT 1");
+
+	return api_app_hooks_blocked(is_array($row) ? $row : null, time());
+
+}
+
+// The refusal of Send again or Send a sample for that reason.
+function api_settings_hooks_blocked_text($reason) {
+
+	if ($reason === 'expired') {
+
+		return lang('Nothing is sent while this application has expired. Clear or move its expiry date first.');
+
+	}
+
+	if ($reason === 'off') {
+
+		return lang('Nothing is sent while this application is switched off. Turn it on first.');
+
+	}
+
+	return lang('The application that registered this is gone; nothing is delivered.');
+
+}
+
 /* ---------------------------------------------------------------------------
    Writes
    --------------------------------------------------------------------------- */
@@ -586,7 +615,16 @@ if ($_POST) {
 		$hook = db_item("SELECT id, url FROM api_webhooks
 			WHERE id = '" . $webhook_id . "' AND app_id = '" . $app_id . "' LIMIT 1");
 
-		if ($hook) {
+		// The dispatcher deletes what it picks up for an application that is
+		// switched off, expired or gone: a retry now would throw away the
+		// held events it promises to send.
+		$hook_off = $hook ? api_settings_hooks_blocked($app_id) : '';
+
+		if ($hook_off !== '') {
+
+			$liveform->add_error(api_settings_hooks_blocked_text($hook_off));
+
+		} elseif ($hook) {
 
 			db("UPDATE api_webhooks SET status = 'active' WHERE id = '" . (int)$hook['id'] . "'");
 
@@ -620,6 +658,9 @@ if ($_POST) {
 			db("DELETE FROM api_webhooks WHERE id = '" . (int)$hook['id'] . "'");
 
 			db("DELETE FROM api_webhook_queue WHERE webhook_id = '" . (int)$hook['id'] . "'");
+
+			// The Webhooks tile on System Status reads these rows.
+			pg_system_status_forget();
 
 			$liveform->add_notice(lang(array('string' => 'The subscription to {var:1} was removed.', 'vars' => h(pg_ops_alert_mask_url($hook['url'])))));
 
@@ -712,7 +753,15 @@ if ($_POST) {
 
 		$back = array('app_id' => $app_id);
 
-		if ($hook && ($event !== '')) {
+		// A sample for an application that is sent nothing would be deleted
+		// unsent by the dispatcher.
+		$hook_off = $hook ? api_settings_hooks_blocked($app_id) : '';
+
+		if ($hook && ($hook_off !== '')) {
+
+			$back['flash'] = array('webhook_id' => (int)$hook['id'], 'ok' => false, 'text' => api_settings_hooks_blocked_text($hook_off));
+
+		} elseif ($hook && ($event !== '')) {
 
 			$payloads = api_webhook_event_payloads();
 
@@ -855,7 +904,12 @@ if ($_POST) {
 			// subscription left behind is one this screen cannot show, because
 			// the list is drawn per application, and until the dispatcher
 			// learned to check it kept being delivered to.
-			api_webhooks_delete_for_app($app_id);
+			if (api_webhooks_delete_for_app($app_id) > 0) {
+
+				// The Webhooks tile on System Status reads these rows.
+				pg_system_status_forget();
+
+			}
 
 			// Its Workspace / commands go with it, so the names are free again.
 			if (pg_schema_has('ws_app_commands')) {
@@ -1235,7 +1289,7 @@ if (!empty($webhook_all)) {
 
 	}
 
-	$named = db_items("SELECT api_apps.id, api_apps.name, api_apps.status, user.user_role AS owner_role
+	$named = db_items("SELECT api_apps.id, api_apps.name, api_apps.status, api_apps.expires_at, user.user_role AS owner_role
 		FROM api_apps
 		LEFT JOIN user ON api_apps.owner_user_id = user.user_id
 		WHERE api_apps.id IN (" . implode(',', array_keys($wanted)) . ")");
@@ -1247,6 +1301,7 @@ if (!empty($webhook_all)) {
 			$webhook_app_names[(int)$row['id']] = array(
 				'name'   => $row['name'],
 				'status' => $row['status'],
+				'blocked' => api_app_hooks_blocked($row, time()),
 				'locked' => api_app_row_locked($row['owner_role'], $user['role'])
 			);
 
@@ -1396,6 +1451,8 @@ foreach ($apps as $app) {
 		'log'         => isset($log_rows[(int)$app['id']]) ? $log_rows[(int)$app['id']]['all'] : array(),
 		'log_errors'  => isset($log_rows[(int)$app['id']]) ? $log_rows[(int)$app['id']]['errors'] : array(),
 		'webhooks'    => isset($webhook_rows[(int)$app['id']]) ? $webhook_rows[(int)$app['id']] : array(),
+		// Why its subscriptions are sent nothing ('off', 'expired'), or ''.
+		'hooks_blocked' => api_app_hooks_blocked($app, time()),
 		'used'        => api_settings_ago($app['last_used_timestamp']),
 		'state'       => $status_label,
 		'state_tone'  => $state_tone,
@@ -1584,12 +1641,14 @@ if (!empty($webhook_all)) {
 
 		// Whether anything actually leaves the site for this address. The status
 		// column answers half of it: the dispatcher also skips a subscription
-		// whose application was deleted or switched off, and a row showing
-		// "Active" beside a line saying nothing is delivered is the screen
-		// arguing with itself.
+		// whose application was deleted, switched off or has expired, and a row
+		// showing "Active" beside a line saying nothing is delivered is the
+		// screen arguing with itself.
 		$orphan = ($owner_app === null);
 
-		$blocked = ($orphan || $owner_app['status'] !== 'active');
+		$block_reason = $orphan ? 'gone' : $owner_app['blocked'];
+
+		$blocked = ($block_reason !== '');
 
 		if ($orphan) {
 
@@ -1610,7 +1669,11 @@ if (!empty($webhook_all)) {
 				'vars'   => $owner_app['name']
 			));
 
-			if ($blocked) {
+			if ($block_reason === 'expired') {
+
+				$owner .= ' - ' . lang('that application has expired, so nothing is delivered.');
+
+			} elseif ($blocked) {
 
 				$owner .= ' - ' . lang('that application is switched off, so nothing is delivered.');
 
@@ -1699,7 +1762,7 @@ if (!empty($webhook_all)) {
 					' . get_token_field() . '
 					<input type="hidden" name="app_id" value="' . $hook_app_id . '">
 					<input type="hidden" name="webhook_id" value="' . (int)$hook['id'] . '">'
-					. (($hook['given_up'] > 0 || $hook['held'] > 0 || $hook['status'] === 'failing')
+					. (!$blocked && ($hook['given_up'] > 0 || $hook['held'] > 0 || $hook['status'] === 'failing')
 						? '<button type="submit" name="api_action" value="webhook_retry"
 							class="pg-button pg-button-quiet pg-button-sm">' . lang('Send again') . '</button>'
 						: '') . '
@@ -1829,7 +1892,7 @@ foreach (array_slice($refusal_rows, 0, 20) as $refusal) {
 $refusals_card = '
 	<div class="card mt-5" id="api_refusals">
 		<div class="card-header bg-reset border-0 d-flex flex-column md:flex-row align-items-start md:align-items-center gap-1 md:gap-3">
-			<h2 class="pg-title-section mb-0">' . h(lang('Refused calls')) . '</h2>
+			<h2 class="pg-title-section mb-0 text-nowrap">' . h(lang('Refused calls')) . '</h2>
 			<span class="small fg-2">'
 				. h(lang('Calls answered with an error in the last 30 days, by address, error code and application. The guide section says what an AI agent reads to call right.')) . '</span>
 		</div>'
@@ -2255,6 +2318,13 @@ echo '
 	var HOOK_LIMIT = ' . (int)api_webhook_subscription_limit() . ';
 	var HOOK_BLOCKED_TEXT = ' . json_encode(lang(array('string' => 'Not delivered: the application lacks {var:1}. Give it that permission and save.', 'vars' => '{1}')), JSON_UNESCAPED_UNICODE) . ';
 	var HOOK_BLOCKED_ACT = ' . json_encode(lang('Open Permissions'), JSON_UNESCAPED_UNICODE) . ';
+	// The line under each subscription of an application that is sent
+	// nothing (api_app_hooks_blocked()), and the pill it shows instead.
+	var HOOK_OFF_TEXT = ' . json_encode(array(
+		'off'     => lang('Not delivered: this application is switched off. Turn it on under Overview and save.'),
+		'expired' => lang('Not delivered: this application has expired. Clear or move its expiry date under Overview and save.')
+	), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) . ';
+	var HOOK_OFF_LABEL = ' . json_encode(lang('Not delivered'), JSON_UNESCAPED_UNICODE) . ';
 	var HOOK_MAX_EVENTS = ' . (int)$hook_bounds['events'] . ';
 	var HOOKS_BACK = ' . json_encode(is_array($hooks_back) ? array(
 		'app_id' => (int)$hooks_back['app_id'],
@@ -2337,7 +2407,11 @@ echo '
 			disabled: ' . json_encode(lang('Stopped'), JSON_UNESCAPED_UNICODE) . '
 		};
 		var classes = { active: "on", failing: "warn", disabled: "off" };
+		var off = (current && HOOK_OFF_TEXT[current.hooks_blocked]) || "";
 		box.innerHTML = hooks.map(function (h) {
+			// A stopped subscription keeps its own word; any other of an
+			// application that is sent nothing reads as the site-wide card.
+			var held = off && (h.status !== "disabled");
 			var meta = [];
 			if (h.last_success) { meta.push(' . json_encode(lang('Last delivered'), JSON_UNESCAPED_UNICODE) . ' + " " + h.last_success); }
 			if (h.last_failure) { meta.push(' . json_encode(lang('Last failure'), JSON_UNESCAPED_UNICODE) . ' + " " + h.last_failure); }
@@ -2346,14 +2420,15 @@ echo '
 			return "<div class=\'api-hook\'>" +
 				"<div class=\'api-hook-top\'>" +
 					"<span class=\'api-hook-url\'>" + esc(h.url) + "</span>" +
-					"<span class=\'api-status " + (classes[h.status] || "off") + "\'>" +
-						(labels[h.status] || esc(h.status)) + "</span>" +
+					"<span class=\'api-status " + (held ? "warn" : (classes[h.status] || "off")) + "\'>" +
+						(held ? esc(HOOK_OFF_LABEL) : (labels[h.status] || esc(h.status))) + "</span>" +
 				"</div>" +
 				"<div class=\'api-hook-events\'>" + h.events.map(function (name) {
 					return "<span class=\'api-chip\'>" + esc(name) + "</span>";
 				}).join("") + "</div>" +
 				(meta.length ? "<div class=\'api-hook-meta\'>" + meta.join(" &middot; ") + "</div>" : "") +
 				(h.error ? "<div class=\'api-hook-error\'><i class=\'bi bi-exclamation-triangle me-1\'></i>" + esc(h.error) + "</div>" : "") +
+				(held ? "<div class=\'api-hook-error\'><i class=\'bi bi-slash-circle me-1\' aria-hidden=\'true\'></i>" + esc(off) + "</div>" : "") +
 				// Events held back for a scope the application lacks, each
 				// scope with the way to give it.
 				(h.blocked || []).map(function (scope) {
@@ -2366,12 +2441,14 @@ echo '
 						"<i class=\'bi bi-" + (flash.ok ? "check2" : "exclamation-triangle") + " me-1\' aria-hidden=\'true\'></i>" + esc(flash.text) + "</div>"
 					: "") +
 				"<div class=\'api-hook-acts\'>" +
-					((h.given_up || h.held || h.status === "failing")
+					// Send again and a sample would be deleted unsent while the
+					// application is sent nothing; the server refuses them too.
+					((!off && (h.given_up || h.held || h.status === "failing"))
 						? "<button type=\'button\' class=\'pg-button pg-button-quiet pg-button-sm api-hook-act\' data-act=\'webhook_retry\' data-id=\'" + h.id + "\'>" +
 							' . json_encode(lang('Send again'), JSON_UNESCAPED_UNICODE) . ' + "</button>"
 						: "") +
 					// A stopped subscription is sent nothing, a sample neither.
-					((h.status !== "disabled")
+					((h.status !== "disabled" && !off)
 						? "<button type=\'button\' class=\'pg-button pg-button-quiet pg-button-sm api-sample-open\' data-id=\'" + h.id + "\' aria-expanded=\'false\'>" +
 							"<i class=\'bi bi-send\' aria-hidden=\'true\'></i>" + ' . json_encode(lang('Send a sample'), JSON_UNESCAPED_UNICODE) . ' + "</button>"
 						: "") +
