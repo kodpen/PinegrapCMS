@@ -258,3 +258,25 @@ function test_book_with_form_names_its_time()
 	pg_assert_contains('<input type="hidden" name="start" value="\' . (int) $bw_hold[\'start\'] . \'">', $source, 'the form carries its time');
 	pg_assert_contains('pg_booking_link_form_matches($bw_hold, $_POST)', $source, 'checked before the confirmation');
 }
+
+// On the night the clock goes back an hour comes twice: its two times
+// carry the zone's name for the hour, so two buttons never read the same.
+function test_book_with_repeated_hour_is_told_apart()
+{
+	$zone = 'America/New_York';
+	$at = function ($utc) {
+		return (new DateTime($utc, new DateTimeZone('UTC')))->getTimestamp();
+	};
+	// 00:30 EDT, 01:30 EDT, 01:30 EST, 02:30 EST on 2027-11-07.
+	$starts = array($at('2027-11-07 04:30:00'), $at('2027-11-07 05:30:00'), $at('2027-11-07 06:30:00'), $at('2027-11-07 07:30:00'));
+	$labels = pg_booking_time_labels($starts, $zone);
+
+	pg_assert_same(4, count(array_unique($labels)), 'four different labels');
+	pg_assert_same(pg_booking_time_label($starts[0], $zone), $labels[$starts[0]], 'an hour that comes once keeps its label');
+	pg_assert_contains('EDT', $labels[$starts[1]]);
+	pg_assert_contains('EST', $labels[$starts[2]]);
+	pg_assert_same(array(), pg_booking_time_labels(array(), $zone));
+
+	pg_assert_contains('pg_booking_time_labels(', _book_with_test_source(), 'the link\'s times');
+	pg_assert_contains('pg_booking_time_labels(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/booking_manage.php'), 'the manage page\'s times');
+}

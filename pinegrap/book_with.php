@@ -346,9 +346,9 @@ if ($bw_day !== '') {
             . '<input type="hidden" name="action" value="hold">'
             . '<p class="mb-5">' . h(lang('Choose a time:')) . '</p><div class="d-flex flex-wrap gap-3">';
 
-        foreach ($bw_starts as $bw_start) {
+        foreach (pg_booking_time_labels($bw_starts, $bw_policy['zone']) as $bw_start => $bw_start_label) {
             $bw_content .= '<button type="submit" name="start" value="' . (int) $bw_start . '" class="pg-button pg-button-sm pg-button-quiet">'
-                . h(pg_booking_time_label($bw_start, $bw_policy['zone'])) . '</button>';
+                . h($bw_start_label) . '</button>';
         }
 
         $bw_content .= '</div></form><p class="small fg-secondary mt-5 mb-0">' . h(pg_booking_link_zone_note($bw_policy['zone'])) . '</p>';
