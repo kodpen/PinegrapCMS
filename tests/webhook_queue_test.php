@@ -111,3 +111,13 @@ function test_webhook_due_row_leaves_out_subscriptions_failed_in_this_run()
 
 	pg_assert_true(strpos($skipping, "webhook_id NOT IN ('4', '9')") !== false, 'the failed subscriptions, once each');
 }
+
+// A chat notification (webhook_id 0) whose target timed out was tried again
+// row after row in the same run, so every subscription waited behind it.
+// After one failed chat row the run leaves the chat rows for its next pass.
+function test_webhook_due_row_leaves_out_chat_rows_after_a_failed_one()
+{
+	pg_assert_false(strpos(api_webhook_due_row_sql(array()), "webhook_id <> '0'"), 'chat rows are picked');
+	pg_assert_true(strpos(api_webhook_due_row_sql(array(), true), "webhook_id <> '0'") !== false, 'chat rows left out after a failed one');
+	pg_assert_true(strpos(api_webhook_due_row_sql(array(4), true), "webhook_id NOT IN ('4')") !== false, 'the failed subscriptions as well');
+}

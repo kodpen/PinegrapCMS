@@ -39,7 +39,8 @@ function pg_notify_channel_kinds()
  * Slack: https://hooks.slack.com/services/…; Teams: an incoming webhook or a
  * Workflows address (webhook.office.com, logic.azure.com,
  * api.powerplatform.com); Telegram: a bot token "<digits>:<key>" and a chat
- * id (a number, negative for a group, or an @channel name).
+ * id (a number, negative for a group, or an @channel name). No port but
+ * 443, no user part.
  *
  * @param string $kind
  * @param array  $target url, or token and chat_id
@@ -64,8 +65,10 @@ function pg_notify_target_valid($kind, $target)
 
     $parts = parse_url($url);
 
+    // Port 443 may be written out: Teams' Workflows and Logic Apps hand out
+    // their trigger address as "https://…logic.azure.com:443/workflows/…".
     if (!is_array($parts) || !isset($parts['scheme'], $parts['host']) || (strtolower($parts['scheme']) !== 'https')
-        || isset($parts['user']) || isset($parts['port'])) {
+        || isset($parts['user']) || (isset($parts['port']) && ((int) $parts['port'] !== 443))) {
         return false;
     }
 
@@ -131,7 +134,8 @@ function pg_notify_alert_message($code, $codes, $detail, $url, $site)
 
 /**
  * Slack's incoming webhook body: a text fallback and Block Kit blocks. Slack's
- * mrkdwn reads &, < and > as markup, so they are escaped. Pure.
+ * mrkdwn reads &, < and > as markup, so they are escaped, in the fallback
+ * as well. Pure.
  *
  * @param array $message pg_notify_message()
  * @return array
@@ -159,7 +163,9 @@ function pg_notify_slack_body($message)
         )));
     }
 
-    return array('text' => $message['title'] . (($message['site'] !== '') ? ' (' . $message['site'] . ')' : ''), 'blocks' => $blocks);
+    // The fallback text is the banner and the screen reader's line; Slack
+    // reads it as mrkdwn too, so a <!channel> in a name would call everyone.
+    return array('text' => $esc($message['title'] . (($message['site'] !== '') ? ' (' . $message['site'] . ')' : '')), 'blocks' => $blocks);
 }
 
 /**
@@ -422,7 +428,7 @@ function pg_notify_mask($text, $target)
     // A URL the target no longer holds (changed since the row was queued),
     // or a token in an address the provider echoed.
     $text = preg_replace('#https://hooks\.slack\.com/services/\S+#i', 'https://hooks.slack.com', $text);
-    $text = preg_replace('#(https://[a-z0-9.-]+\.(?:webhook\.office\.com|logic\.azure\.com|api\.powerplatform\.com))/\S*#i', '$1', $text);
+    $text = preg_replace('#(https://[a-z0-9.-]+\.(?:webhook\.office\.com|logic\.azure\.com|api\.powerplatform\.com))(?::\d+)?/\S*#i', '$1', $text);
     $text = preg_replace('#bot\d{3,20}:[A-Za-z0-9_-]{30,64}#', 'bot***', $text);
 
     return $text;
@@ -624,11 +630,15 @@ function pg_notify_post($target, $body)
  * same retry ladder as a webhook; given up, the failure is noted on the
  * target, never on a subscription.
  *
- * @param array $row id, event, payload, attempts
+ * @param array     $row     id, event, payload, attempts
+ * @param bool|null $reached set to whether the target took the row: false
+ *                           after a failed attempt, given up or not, so the
+ *                           dispatcher leaves the chat rows for its next run
  * @return bool true when done with the row (sent, dropped or given up)
  */
-function pg_notify_deliver($row)
+function pg_notify_deliver($row, &$reached = null)
 {
+    $reached = true;
     $payload = json_decode((string) $row['payload'], true);
     $id = is_array($payload) ? (string) ($payload['target'] ?? '') : '';
     $targets = pg_notify_targets(true);
@@ -649,6 +659,7 @@ function pg_notify_deliver($row)
         return true;
     }
 
+    $reached = false;
     $attempts = (int) $row['attempts'] + 1;
     $retry_in = api_http_should_retry($outcome) ? api_webhook_backoff($attempts) : 0;
     $exhausted = (($retry_in === 0) || ($attempts >= api_webhook_max_attempts()));
@@ -677,6 +688,25 @@ function pg_notify_deliver($row)
 }
 
 /**
+ * The test message a target is sent: it names where its notifications are
+ * chosen, the service's page of Connections. Pure but for the labels.
+ *
+ * @param string $url  the panel's absolute address
+ * @param string $site
+ * @return array pg_notify_message()
+ */
+function pg_notify_test_message($url, $site)
+{
+    return pg_notify_message(
+        lang('Test message from Pinegrap'),
+        lang('This target receives the notifications chosen for it on its service\'s page of Connections.'),
+        $url,
+        'info',
+        $site
+    );
+}
+
+/**
  * Sends a test message to a target at once, outside the queue. A success
  * clears the failure noted on it.
  *
@@ -691,13 +721,7 @@ function pg_notify_test($id)
         return array('ok' => false, 'status' => 0, 'error' => lang('This target no longer exists.'));
     }
 
-    $message = pg_notify_message(
-        lang('Test message from Pinegrap'),
-        lang('This target receives the notifications chosen for it in Site Settings.'),
-        URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/welcome.php',
-        'info',
-        pg_notify_site()
-    );
+    $message = pg_notify_test_message(URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/welcome.php', pg_notify_site());
 
     $request = pg_notify_request((string) $targets[$id]['kind'], $targets[$id], $message);
 

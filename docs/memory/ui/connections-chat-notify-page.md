@@ -16,6 +16,7 @@ module: notify_channels_page, connections_screen
 
 ## What does a write do?
 - Actions `notify_save`, `notify_add`, `notify_delete` (`connections_return` = the service). `pg_notify_page_apply()` (pure, tested) touches only a target of that service; another service's id is ignored. A new address or token the service does not give out is marked on `notify_new_url` / `notify_new_token`, nothing written.
+- A chat already a target is marked the same way (`pg_notify_same_chat()`: the same webhook, or the same bot token and chat ID): "This chat is already the target {name}: choose its alerts there." Before #16225 it became a second target and every alert reached that chat twice.
 - Only a change is written (`pg_notify_targets_save()`). "Save and send a test" saves, then `pg_notify_test()` at once outside the queue; its answer is a notice or an error.
 - Gate: who may open Site Settings › Updates and maintenance (`connections_chat_notify_may_manage()`), card `details` with `$can['chat_notify']` of `pg_connections_screen_page_cards()`.
 

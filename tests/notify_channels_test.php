@@ -45,6 +45,35 @@ function test_notify_channels_target_valid()
 	pg_assert_false(pg_notify_target_valid('slack', 'https://hooks.slack.com/services/T/B/X'), 'not an array');
 }
 
+function test_notify_channels_workflows_address_with_port_443()
+{
+	// Teams' Workflows and Logic Apps hand out their trigger address with
+	// ":443" written in it.
+	$logic = 'https://prod-01.westeurope.logic.azure.com:443/workflows/abc/triggers/manual/paths/invoke?api-version=2016-06-01&sig=SECRETSIG';
+	$power = 'https://default1234.ab.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/abc/triggers/manual/paths/invoke?api-version=1&sig=SECRETSIG';
+
+	pg_assert_true(pg_notify_target_valid('teams', array('url' => $logic)), 'a Logic Apps address with :443');
+	pg_assert_true(pg_notify_target_valid('teams', array('url' => $power)), 'a Power Platform address with :443');
+	pg_assert_false(pg_notify_target_valid('teams', array('url' => 'https://prod-01.westeurope.logic.azure.com:8443/workflows/x')), 'another port is refused');
+	pg_assert_false(pg_notify_target_valid('slack', array('url' => 'https://hooks.slack.com:8443/services/T/B/X')), 'Slack: another port is refused');
+	pg_assert_same('https://prod-01.westeurope.logic.azure.com', pg_notify_target_where('teams', array('url' => $logic)), 'shown as scheme and host');
+
+	$masked = pg_notify_mask('Failed: ' . $power . ' x', array('kind' => 'teams', 'url' => ''));
+	pg_assert_true(strpos($masked, 'SECRETSIG') === false, 'an old address with :443 is cut too');
+	pg_assert_true(strpos($masked, 'powerautomate') === false, 'its path is cut');
+}
+
+function test_notify_channels_test_message_names_connections()
+{
+	$message = pg_notify_test_message('https://example.com/pinegrap/welcome.php', 'Site');
+
+	pg_assert_same('info', $message['level'], 'an information');
+	pg_assert_same('https://example.com/pinegrap/welcome.php', $message['url'], 'the panel address');
+	pg_assert_same('Site', $message['site'], 'the site');
+	pg_assert_true(strpos($message['text'], 'Site Settings') === false, 'the targets are no longer chosen in Site Settings');
+	pg_assert_true(strpos($message['text'], 'Connections') !== false, 'it names Connections, where they are chosen');
+}
+
 function test_notify_channels_message_shape()
 {
 	$m = pg_notify_message("  Disk\n space  ", "line 1\r\nline 2", 'javascript:alert(1)', 'fatal', ' example.com ');
@@ -78,7 +107,8 @@ function test_notify_channels_slack_body()
 {
 	$body = pg_notify_slack_body(pg_notify_message('A <b> & c', 'x > y', 'https://example.com/a?b=1&c=2', 'error', 'Site'));
 
-	pg_assert_same('A <b> & c (Site)', $body['text'], 'the fallback text is plain');
+	pg_assert_same('A &lt;b&gt; &amp; c (Site)', $body['text'], 'the fallback text is escaped: Slack reads it as mrkdwn too');
+	pg_assert_same('&lt;!channel&gt; (S &amp; Co)', pg_notify_slack_body(pg_notify_message('<!channel>', '', '', 'info', 'S & Co'))['text'], 'a name cannot call @channel in the banner');
 	pg_assert_same(':red_circle: *A &lt;b&gt; &amp; c*' . "\n" . 'x &gt; y', $body['blocks'][0]['text']['text'], 'mrkdwn escaped');
 	pg_assert_same('context', $body['blocks'][1]['type'], 'the site as context');
 	pg_assert_same('https://example.com/a?b=1&c=2', $body['blocks'][2]['elements'][0]['url'], 'the button address as given');
