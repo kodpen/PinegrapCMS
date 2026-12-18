@@ -13,6 +13,9 @@ module: email_campaign_send
 - `pg_email_campaign_left_lists()` (pure) drops the recipient only when `opted_out > 0` and `still_in = 0`. No refusal recorded (group deleted, member removed by staff) leaves it to the global opt-in.
 - The job's legacy path (no retry columns) locks the four tables read here `READ` beside its own.
 
+## Is a "joined a contact group" mail read against its group?
+- Yes, for a `contact` recipient of an automatic campaign whose action is `contact_group_joined` (PR #16183): the stored contact's `opt_in` row of that group, as at creation (`core/auto-campaign-group-opt-out.md`).
+
 ## What did it fix?
 - A scheduled campaign to a list mailed a person who unticked that list on the e-mail preferences screen after the campaign was made: the send read only `contacts.opt_in`, while the pick at creation reads the group's `opt_in` row.
 - An automatic commercial mail stored without a contact (the action's contact merged or deleted, only its address left) was sent to an address whose contacts had all unsubscribed: neither creation nor the send read the address.

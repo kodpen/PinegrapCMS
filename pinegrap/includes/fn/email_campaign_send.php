@@ -179,19 +179,43 @@ function pg_email_campaign_list_counts_query($campaign_id, $email_address)
 }
 
 /**
+ * The contact group an automatic campaign was made for when its action is
+ * "joined a contact group", else 0. Pure.
+ *
+ * @param string|null     $action
+ * @param int|string|null $action_item_id
+ * @return int
+ */
+function pg_email_campaign_joined_group_id($action, $action_item_id)
+{
+    if ((string) $action !== 'contact_group_joined') {
+        return 0;
+    }
+
+    return max(0, (int) $action_item_id);
+}
+
+/**
  * Whether a commercial campaign recipient opted out since the campaign was
  * made, so it is dropped rather than sent: the global opt-in read as
  * pg_email_campaign_opt_out_rule() says, then the campaign's own lists.
  * The caller asks only for a commercial campaign; transactional ones reach
  * opted-out contacts.
  *
+ * An automatic "joined a contact group" campaign is read against that
+ * group as well, as its creation reads it (pg_auto_campaign_group_opted_out()):
+ * one scheduled for later went out to a contact who unticked the group in
+ * the meantime.
+ *
  * @param int        $campaign_id
  * @param string     $campaign_type  manual or automatic
  * @param int|string $contact_id
  * @param string     $email_address
+ * @param string     $action          the campaign's action ('' for a manual one)
+ * @param int|string $action_item_id  the campaign's action item
  * @return bool
  */
-function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $contact_id, $email_address)
+function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $contact_id, $email_address, $action = '', $action_item_id = 0)
 {
     $rule = pg_email_campaign_opt_out_rule($campaign_type, $contact_id);
 
@@ -216,6 +240,23 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
         return true;
     }
 
+    // A contact who unticked the group it joined before the "joined" mail's
+    // send time.
+    $joined_group_id = pg_email_campaign_joined_group_id($action, $action_item_id);
+
+    if (($rule === 'contact') && ($joined_group_id > 0)) {
+        $group = db_item(
+            "SELECT contact_groups.email_subscription, opt_in.opt_in
+            FROM contact_groups
+            LEFT JOIN opt_in ON (opt_in.contact_group_id = contact_groups.id) AND (opt_in.contact_id = '" . (int) $contact_id . "')
+            WHERE contact_groups.id = '" . $joined_group_id . "'
+            LIMIT 1");
+
+        if ($group && pg_auto_campaign_group_opted_out($group['email_subscription'], $group['opt_in'])) {
+            return true;
+        }
+    }
+
     // A recipient picked from the campaign's groups who unticked them on the
     // e-mail preferences screen after the campaign was scheduled.
     if ($rule === 'contact') {
@@ -227,6 +268,66 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
     }
 
     return false;
+}
+
+/**
+ * What a finished automatic campaign hands to create_auto_email_campaigns()
+ * for the profiles that follow it: its recipient's contact and address. The
+ * address goes too, so a campaign stored for an address without a contact
+ * (a guest's order) is followed up as well; given only the contact id 0,
+ * the follow-ups were never made. null when there is nobody to follow up:
+ * no profile, or the recipient was dropped (it opted out) or has no
+ * address. Pure.
+ *
+ * @param int|string $profile_id the campaign's email_campaign_profile_id
+ * @param array|null $recipient  contact_id and email_address of its recipient
+ * @return array|null
+ */
+function pg_email_campaign_follow_up_action($profile_id, $recipient)
+{
+    $profile_id = (int) $profile_id;
+
+    if (($profile_id < 1) || !is_array($recipient)) {
+        return null;
+    }
+
+    $contact_id = (int) ($recipient['contact_id'] ?? 0);
+    $email_address = trim((string) ($recipient['email_address'] ?? ''));
+
+    if (($contact_id < 1) && ($email_address === '')) {
+        return null;
+    }
+
+    return array(
+        'action' => 'email_campaign_sent',
+        'action_item_id' => $profile_id,
+        'contact_id' => $contact_id,
+        'email_address' => $email_address,
+    );
+}
+
+/**
+ * The follow-ups of a finished automatic campaign
+ * (pg_email_campaign_follow_up_action()), made from its first recipient.
+ *
+ * @param int        $campaign_id
+ * @param int|string $profile_id
+ * @return void
+ */
+function pg_email_campaign_create_follow_ups($campaign_id, $profile_id)
+{
+    $recipient = db_item(
+        "SELECT contact_id, email_address
+        FROM email_recipients
+        WHERE email_campaign_id = '" . (int) $campaign_id . "'
+        ORDER BY id
+        LIMIT 1");
+
+    $follow_up = pg_email_campaign_follow_up_action($profile_id, $recipient ? $recipient : null);
+
+    if ($follow_up !== null) {
+        create_auto_email_campaigns($follow_up);
+    }
 }
 
 /**

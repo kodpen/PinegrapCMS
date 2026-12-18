@@ -93,7 +93,7 @@ function email_campaign_job_prepare($email_recipient)
     // the meantime (pg_email_campaign_recipient_opted_out()).
     if (
         ($email_recipient['purpose'] == 'commercial')
-        && pg_email_campaign_recipient_opted_out($email_recipient['email_campaign_id'], $email_recipient['type'], $email_recipient['contact_id'], $email_recipient['email_address'])
+        && pg_email_campaign_recipient_opted_out($email_recipient['email_campaign_id'], $email_recipient['type'], $email_recipient['contact_id'], $email_recipient['email_address'], $email_recipient['action'], $email_recipient['action_item_id'])
     ) {
         return null;
     }
@@ -535,14 +535,9 @@ foreach ($email_campaigns as $email_campaign_id) {
         // found it already complete (finished by an overlapping run or by
         // Send now) does not queue the follow-ups a second time.
         if ($became_complete && $email_campaign && ($email_campaign['type'] == 'automatic')) {
-            // Get contact id from the campaign that was just sent so it can be used for new auto campaigns if necessary.
-            $contact_id = db_value("SELECT contact_id FROM email_recipients WHERE email_campaign_id = '" . $email_campaign['id'] . "'");
-
-            // Check if there are auto e-mail campaigns that should be created based on this auto e-mail campaign being sent.
-            create_auto_email_campaigns(array(
-                'action' => 'email_campaign_sent',
-                'action_item_id' => $email_campaign['email_campaign_profile_id'],
-                'contact_id' => $contact_id));
+            // The profiles that follow this one, for its recipient's contact
+            // or address.
+            pg_email_campaign_create_follow_ups($email_campaign['id'], $email_campaign['email_campaign_profile_id']);
         }
     }
 }
