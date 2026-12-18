@@ -374,12 +374,25 @@ function pg_mail_parse_leaf($fields, $body, $type, $params, $path, &$state)
     if (!$is_attachment && (($type === 'text/plain') || ($type === 'text/html'))) {
         $charset = isset($params['charset']) ? $params['charset'] : '';
 
+        // A UTF-8 byte order mark (an editor's saved file pasted as the
+        // body) names the encoding whatever the label says, as browsers
+        // read it (WHATWG Encoding), and is not part of the text.
+        if (strncmp($data, "\xEF\xBB\xBF", 3) === 0) {
+            $data = (string) substr($data, 3);
+            $charset = 'utf-8';
+        }
+
         // HTML sent without a charset parameter names it in its own meta tag.
         if (($charset === '') && ($type === 'text/html')) {
             $charset = pg_mail_html_meta_charset($data);
         }
 
         $text = pg_mail_charset_to_utf8($data, $charset);
+
+        // A UTF-16 or UTF-32 part's mark, which the conversion keeps as U+FEFF.
+        if (strncmp($text, "\xEF\xBB\xBF", 3) === 0) {
+            $text = (string) substr($text, 3);
+        }
 
         if ($type === 'text/plain') {
             // RFC 3676: Thunderbird and Apple Mail wrap paragraphs at about
