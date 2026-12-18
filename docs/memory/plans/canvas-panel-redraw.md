@@ -27,6 +27,6 @@ A `free` line with a condition is given out once it holds. CP2 to CP5 touch diff
 - CP3 (M) `free` after CP1: the Text panel (`_text.js`, `_textstyles.js`, `_fonts.js`), lines 13 to 19; the core's colour control (`swatches()`, `_colors.js`) becomes the two-row control of line 15 for every panel.
 - CP4 (M) `free` after CP1: Draw, Sticker, Frame, Elements, Tabler, photo frames, Redact, Area, Vector, shape builder, outline, warp and puppet panels.
 - CP5 (M) `free` after CP1: Canvas, Image, Resize, Export, Animate (motion, keyframes, scenes, tracks), sound, video clip and record panels; the layers list's rows; the phone's sheet (`_phone.js`).
-- CP6 (S) after CP2 to CP5: close-out. Rules no panel uses any more leave the stylesheet (`.pgie-seg` and the pills, each after a search); `ui/image-editor-panel-parts.md` complete, the panels' memory files corrected where they describe a control's look; the drawing folder and this plan's files deleted (the folder stays if the drop plan is still open). No `[NEW]` line.
+- CP6 (S) after CP2 to CP5: close-out. Unused rules leave the stylesheet (`.pgie-seg` and the pills, each after a search); `ui/image-editor-panel-parts.md` complete, panels' memory files corrected where they tell a look; this plan's files and the drawing folder deleted (the folder stays while the drop plan is open). Leftovers: `plans/canvas-panel-redraw-close-out.md`. No `[NEW]` line.
 
 Related: docs/memory/plans/canvas-panel-redraw-screens.md, docs/memory/ui/image-editor-panel-drawing.md, docs/memory/ui/image-editor-parts.md

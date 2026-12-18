@@ -19,4 +19,4 @@ description: Bug hunt of the panel's guided tours (includes/fn/tour.php, assets/
 - A role 3 user has no panel and so no frame tour.
 
 ## What was left?
-- The Workspace tour at 390px showed every step centred, with no ring (at 1440px the steps ring their controls). Not looked into: `workspace_tour.js` is the Workspace module's own.
+- Nothing. The Workspace tour under 768px shows every step centred with its drawing and no ring (at 1440px the steps ring their controls): by design, `narrow()` in `workspace_tour.js`, because a phone draws the screen differently enough that ringing its parts explains little. Architect (2026-12-18, agent channel message 3490): not a fault.
