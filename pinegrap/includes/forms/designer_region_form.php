@@ -146,3 +146,29 @@ function pg_designer_region_form_values($post)
         is_scalar($content) ? (string) $content : '',
     );
 }
+
+/**
+ * The region type an edit save posts: 'common' or 'designer'. A missing
+ * field, an array or any other value is 'designer', the type the screen
+ * edits. Pure.
+ *
+ * @param array $post  The posted fields
+ * @return string
+ */
+function pg_designer_region_posted_type($post)
+{
+    return (($post['type'] ?? null) === 'common') ? 'common' : 'designer';
+}
+
+/**
+ * A send_to request value as text: trimmed, '' when it is missing or not a
+ * scalar (?send_to[]=x). Whether it is a safe path is checked where it is
+ * followed (pg_safe_redirect_path()). Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_designer_region_send_to($value)
+{
+    return is_scalar($value) ? trim((string) $value) : '';
+}

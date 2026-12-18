@@ -142,3 +142,39 @@ function test_designer_region_duplicate_hands_a_common_region_on()
 	pg_assert_true($guard < strpos($source, 'INSERT INTO cregion'), 'before the INSERT');
 	pg_assert_contains("/duplicate_common_region.php?id=' . \$id . '&token=' . urlencode((string) (\$_SESSION['software']['token'] ?? '')));", substr($source, (int) $guard, 600), 'Duplicate Common Region makes the copy');
 }
+
+// A save or delete posted without its type or send_to field (a hand-made
+// request, a form cut short), or with either sent as an array, warned
+// "Undefined array key" or "Array to string conversion" and went back to
+// view_regions.php?filter=all__regions or all_Array_regions. The posted type
+// is common or designer, anything else designer.
+function test_designer_region_posted_type_is_common_or_designer()
+{
+	pg_assert_same('common', pg_designer_region_posted_type(array('type' => 'common')), 'common');
+	pg_assert_same('designer', pg_designer_region_posted_type(array('type' => 'designer')), 'designer');
+	pg_assert_same('designer', pg_designer_region_posted_type(array()), 'missing');
+	pg_assert_same('designer', pg_designer_region_posted_type(array('type' => array('common'))), 'array');
+	pg_assert_same('designer', pg_designer_region_posted_type(array('type' => 'dynamic')), 'unknown');
+}
+
+// ?send_to[]=x on Edit Designer Region ended in a TypeError from h() on the
+// hidden field; a posted array warned on save. An array or a missing value
+// is no send_to.
+function test_designer_region_send_to_is_text()
+{
+	pg_assert_same('/view_pages.php', pg_designer_region_send_to(' /view_pages.php '), 'trimmed text');
+	pg_assert_same('', pg_designer_region_send_to(null), 'missing');
+	pg_assert_same('', pg_designer_region_send_to(array('/x')), 'array');
+}
+
+function test_designer_region_screens_read_request_values_safely()
+{
+	$edit = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_designer_region.php'));
+	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_designer_region.php');
+
+	pg_assert_false(strpos($edit, "\$_POST['send_to'] ==") !== false || strpos($edit, "\$_POST['send_to'] !=") !== false, 'send_to is read through the helper');
+	pg_assert_false(strpos($edit, "\$_POST['type']") !== false, 'the type is read through the helper');
+	pg_assert_contains("h(pg_designer_region_send_to(\$_GET['send_to'] ?? null))", $edit, 'the hidden send_to is text');
+	pg_assert_contains("view_regions.php?filter=all_' . (\$deleted ? 'designer' : \$type) . '_regions'", $edit, 'a delete goes back to the designer regions');
+	pg_assert_false(strpos($add, "\$_SERVER['HTTP_HOST']") !== false, 'create redirects to the configured host');
+}

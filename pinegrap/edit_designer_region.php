@@ -101,7 +101,7 @@ if (!isset($_POST['name'])) {
                 <form name="form" action="edit_designer_region.php" method="post">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . h($id) . '">
-                    <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
+                    <input type="hidden" name="send_to" value="' . h(pg_designer_region_send_to($_GET['send_to'] ?? null)) . '" />
                     ' . pg_common_region_form_layout(
                         pg_designer_region_form_cards($form_name, $form_content, array(
                             'type' => $form_type,
@@ -124,9 +124,15 @@ $liveform->remove_form();
     
 } else {
     validate_token_field();
-    
+
+    // Read once: a missing field or an array is no send_to and the
+    // designer type.
+    $send_to = pg_designer_region_send_to($_POST['send_to'] ?? null);
+    $type = pg_designer_region_posted_type($_POST);
+    $deleted = (($_POST['submit_delete'] ?? '') == 'Delete');
+
     // if region was selected for delete
-    if (($_POST['submit_delete'] ?? '') == 'Delete') {
+    if ($deleted) {
         // The row is the <cregion> tag's only link to its shared component
         // and the component's undo: while the component exists the region
         // stays, and its own screen points at the component.
@@ -154,10 +160,7 @@ $liveform->remove_form();
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('designer region'), $stored_name) )), $_SESSION['sessionusername']);
 
 
-        // if there is not a send to, then prepare notice
-        if ($_POST['send_to'] == '') {
-            $notice = lang(array('string'=>'{var:1} was deleted successfully','vars'=>lang('Designer Region') ));
-        }
+        $notice = lang(array('string'=>'{var:1} was deleted successfully','vars'=>lang('Designer Region') ));
         
     } else {
         // A stale form of a region made a shared component meanwhile: its
@@ -191,15 +194,11 @@ $liveform->remove_form();
         if ($name_error !== '') {
             $liveform->add_fields_to_session(array('trim' => false));
             $liveform->mark_error('name', $name_error);
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_designer_region.php?id=' . $id . ((($_POST['send_to'] ?? '') != '') ? '&send_to=' . urlencode((string) $_POST['send_to']) : ''));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_designer_region.php?id=' . $id . (($send_to !== '') ? '&send_to=' . urlencode($send_to) : ''));
             exit();
         }
 
-        if ($_POST['type'] == 'common') {
-            $cregion_designer_type = 'no';
-        } else {
-            $cregion_designer_type = 'yes';
-        }
+        $cregion_designer_type = ($type === 'common') ? 'no' : 'yes';
         
         $query = "UPDATE cregion "
                 ."SET cregion_name = ?, "
@@ -218,22 +217,21 @@ $liveform->remove_form();
         )) or output_error('Query failed');
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('designer region'), $name) )), $_SESSION['sessionusername']);
         
-        // if there is not a send to, then prepare notice
-        if ($_POST['send_to'] == '') {
-            $notice = lang(array('string'=>'{var:1} was edited successfully','vars'=>lang('Designer Region') ));
-        }
+        // The notice names the type the region was saved as.
+        $notice = lang(array('string'=>'{var:1} was edited successfully','vars'=>(($type === 'common') ? lang('Common Region') : lang('Designer Region')) ));
     }
     
     // if there is a send to, then forward user to send to
-    if ($_POST['send_to'] != '') {
-        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_POST['send_to'] ?? '')));
+    if ($send_to !== '') {
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
         
-    // else there is not a send to, so prepare notice and send user to view ads screen
+    // Else the notice waits on the list: a deleted region's own list, else
+    // the list of the type it was saved as.
     } else {
         $liveform_view_styles = new liveform('view_regions');
         $liveform_view_styles->add_notice($notice);
         
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_regions.php?filter=all_' . $_POST['type'] . '_regions');
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_regions.php?filter=all_' . ($deleted ? 'designer' : $type) . '_regions');
     }
 }
 ?>
