@@ -2436,6 +2436,43 @@ function pg_data_site_api_problem_field($problem)
 }
 
 /**
+ * The fixed values their column cannot hold, as 'fixed:<column id>': a
+ * value (not the moment or the seconds) goes through the store's own cell
+ * check, as every row added from the site carries it. Without this a
+ * number column fixed to "abc", or a status to a word that is none of its
+ * choices, was saved, and every add from the site was then refused on a
+ * column the visitor never sees. Pure.
+ *
+ * @param array $fixed   column id => value (the rules' fixed)
+ * @param array $columns ws_wtable_columns()
+ * @return string[]
+ */
+function pg_data_site_fixed_cells_check($fixed, $columns)
+{
+    $problems = array();
+
+    if (!is_array($fixed) || !function_exists('ws_wtable_cell_check')) {
+        return $problems;
+    }
+
+    foreach ($fixed as $id => $value) {
+        $column = $columns[(string) (int) $id] ?? ($columns[(int) $id] ?? null);
+
+        if (!is_array($column) || in_array($value, array('now', 'elapsed'), true)) {
+            continue;
+        }
+
+        $check = ws_wtable_cell_check($column, $value);
+
+        if (empty($check['ok'])) {
+            $problems[] = 'fixed:' . $id;
+        }
+    }
+
+    return $problems;
+}
+
+/**
  * May the person store a table's site access, and is it right? Only who
  * manages the table, against the table's revision as the page read it.
  *
@@ -2465,14 +2502,19 @@ function ws_wtable_site_save_check($viewer, $table, $input)
         return ws_wtable_refusal('revision_missing', '', 409);
     }
 
+    $columns = ws_wtable_columns((int) $table['id']);
     $problems = array_merge(
         pg_data_site_levels_check($input['levels'] ?? null),
         array_map(function ($action) {
             return 'people:' . $action;
         }, pg_data_site_people_check($input['people'] ?? array())),
-        pg_data_site_rules_check($input['rules'] ?? null, pg_data_site_column_kinds(ws_wtable_columns((int) $table['id']))),
+        pg_data_site_rules_check($input['rules'] ?? null, pg_data_site_column_kinds($columns)),
         pg_data_site_captcha_check($input['rules']['captcha'] ?? false, $input['levels'] ?? array(), pg_data_site_captcha_provider())
     );
+
+    if (!$problems) {
+        $problems = pg_data_site_fixed_cells_check($input['rules']['fixed'] ?? array(), $columns);
+    }
 
     if ($problems) {
         return ws_wtable_refusal('site_invalid', (string) $problems[0]) + array('message' => pg_data_site_problem_text($problems, $input['people'] ?? array()));
