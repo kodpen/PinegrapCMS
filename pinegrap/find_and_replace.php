@@ -372,8 +372,12 @@ function find_replace_item_texts($def, $item) {
             $texts[] = [$label, (string) $item[$col]];
             continue;
         }
+        // A text written as inline HTML is read in the pieces a replace
+        // changes: its words and its worded attributes, not its markup.
         foreach (pg_tree_search_texts(json_decode((string) $item[$col], true)) as $text) {
-            $texts[] = [$label, $text['value']];
+            foreach ($text['runs'] as $run) {
+                $texts[] = [$label, $run];
+            }
         }
     }
     return $texts;

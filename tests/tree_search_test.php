@@ -177,3 +177,37 @@ function test_tree_search_widget_reads_trees_and_components()
 	pg_assert_true(strpos($body, 'pg_tree_search_matching_components(') !== false, 'pages whose words sit in a placed component are candidates');
 	pg_assert_true(strpos($body, 'pg_tree_search_plain_text($tree, $components)') !== false, 'the widget counts in the page tree and its components');
 }
+
+// A text written as inline HTML is replaced in its words and in its worded
+// attributes, never in its tags, classes or addresses.
+function tree_search_test_inline_tree()
+{
+	return array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'content', 'props' => array('contentType' => 'paragraph',
+			'text' => 'Strong <strong class="strong-x" title="Strong words">deals</strong> at <a href="/strong">Strong</a>'), 'children' => array()),
+	));
+}
+
+function test_tree_search_inline_markup_is_not_replaced()
+{
+	$tree = tree_search_test_inline_tree();
+	list($new, $count) = pg_tree_search_replace($tree, function ($text) {
+		$n = 0;
+		$out = str_ireplace('strong', 'Bold', $text, $n);
+		return array($out, $n);
+	});
+
+	pg_assert_same('Bold <strong class="strong-x" title="Bold words">deals</strong> at <a href="/strong">Bold</a>',
+		$new['children'][0]['props']['text'], 'words and the title replaced; tag names, the class and the address kept');
+	pg_assert_same(3, $count, 'the replacements counted are those of the words');
+
+	$texts = pg_tree_search_texts($tree);
+	pg_assert_same(array('Strong ', 'deals', ' at ', 'Strong', 'Strong words'), $texts[0]['runs'],
+		'Find reads the words between the tags and the worded attributes');
+
+	$plain = array('type' => 'component', 'props' => array('componentType' => 'markdown', 'markdown' => 'Use <strong> **here**'), 'children' => array());
+	pg_assert_same(array('Use <strong> **here**'), pg_tree_search_texts($plain)[0]['runs'], 'a plain text is read whole');
+
+	$far = file_get_contents(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
+	pg_assert_true(strpos($far, "foreach (\$text['runs'] as \$run)") !== false, 'Find & Replace lists and counts the pieces a replace changes');
+}
