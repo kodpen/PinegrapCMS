@@ -377,6 +377,10 @@ function pg_submitted_form_delete($form_id)
 
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
 
+    // The main menu's Forms count may have held it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
+    pg_form_unread_forget();
+
     $deleted_files = pg_record_files_delete($owned);
 
     // Its History, with the uploads only the History named (a restore and

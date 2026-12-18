@@ -58,7 +58,8 @@ function pg_form_unread_condition($user_id, $reads_ready, $targets_ready)
 
 /**
  * Where the Forms panel's "Unread" entry leads: Submitted Forms on the
- * unread filter with the other filters cleared, its period from the oldest
+ * unread filter with the other filters cleared (Not answered and the
+ * dashboard's Last 24 hours too: the list keeps them in the session), its period from the oldest
  * unread submission (when older than the list's default month) to today, so
  * the list shows every submission the menu counted. All six date parts go,
  * so a range picked earlier does not hide one. Pure.
@@ -85,6 +86,8 @@ function pg_form_unread_menu_url($oldest, $now)
         'query' => '',
         'payment' => 'any',
         'advanced_filters' => 'false',
+        'answered' => 'any',
+        'recent' => '0',
     ) + $range);
 }
 
@@ -181,5 +184,17 @@ function pg_form_unread_mark_read($form_id, $user_id)
         pg_notification_mark_read($ids, (int) $user_id);
     }
 
+    pg_form_unread_forget();
+}
+
+/**
+ * Drops the Forms count kept in the session, so the page drawn next counts
+ * again: called where the count changes for the person in this session (a
+ * submission opened or deleted, a bell row read, marked unread or deleted).
+ *
+ * @return void
+ */
+function pg_form_unread_forget()
+{
     unset($_SESSION['software']['menu_counts']['forms_unread']);
 }
