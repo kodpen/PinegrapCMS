@@ -1619,7 +1619,7 @@ $output_print_payment =
     ($payment_method ? '<div><strong>' . ($order_on_account ? lang('Put on account') : lang(h($payment_method))) . '</strong></div>' : '') .
     ($special_offer_code ? '<div>' . lang('Special Offer Code') . ': ' . h($special_offer_code) . '</div>' : '') .
     ($reference_code ? '<div>' . lang('Reference Code') . ': ' . h($reference_code) . '</div>' : '') .
-    (((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) && ($currency_code != '') ? '<div>' . lang('Currency') . ': ' . h(get_currency_name_from_code($currency_code)) . ' (' . h($currency_code) . ')</div>' : '');
+    (((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) && ($currency_code != '') ? '<div>' . lang('Currency') . ': ' . h(pg_currency_name_and_code(get_currency_name_from_code($currency_code), $currency_code)) . '</div>' : '');
 
 // Build print-friendly shipping section
 $output_print_shipping = '';

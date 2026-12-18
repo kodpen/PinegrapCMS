@@ -1990,7 +1990,7 @@ if (!$_POST) {
         
         // if there is a currency code, then output it
         if ($currency_code != '') {
-            $currency_name_and_code = get_currency_name_from_code($currency_code) . ' (' . $currency_code . ')';
+            $currency_name_and_code = pg_currency_name_and_code(get_currency_name_from_code($currency_code), $currency_code);
         }
         $output_currency_code_row = pg_order_view_kv(lang('Currency'), h($currency_name_and_code));
     } else {

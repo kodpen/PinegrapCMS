@@ -3088,18 +3088,44 @@ function pg_explorer_page_type_name($page_type)
 
     return ($name !== null) ? $name : $page_type;
 }
+/**
+ * The stored name of a currency the store lists, '' for a blank code or a
+ * currency it does not list (a marketplace order charged in another
+ * currency, a currency deleted after the order).
+ *
+ * @param string $currency_code
+ * @return string
+ */
 function get_currency_name_from_code($currency_code)
 {
-    // if the currency code is not blank, then get name from code
-    if ($currency_code != '') {
-        $query = "SELECT name FROM currencies WHERE code = ?";
-        $result = db_q($query, array((string) $currency_code)) or output_error("Query failed.");
-        $row = mysqli_fetch_assoc($result);
-        return $row['name'];
-        // else the currency code is blank, so return blank
-    } else {
+    if ((string) $currency_code === '') {
         return '';
     }
+
+    return (string) db_value("SELECT name FROM currencies WHERE code = '" . e((string) $currency_code) . "' ORDER BY id LIMIT 1");
+}
+
+/**
+ * A currency as the order and visitor screens and reports name it: the
+ * stored name in the panel language (pg_currency_label()) and the code,
+ * "Euro (EUR)"; the code alone when the store does not list it; '' without
+ * a code. Pure but for lang().
+ *
+ * @param string|null $name  get_currency_name_from_code()
+ * @param string|null $code
+ * @return string
+ */
+function pg_currency_name_and_code($name, $code)
+{
+    $code = trim((string) $code);
+
+    if ($code === '') {
+        return '';
+    }
+
+    $name = trim((string) $name);
+
+    return ($name === '') ? $code : pg_currency_label($name) . ' (' . $code . ')';
 }
 function get_login_region_content($login_region_id)
 {
