@@ -209,6 +209,22 @@ function pg_sa_custom_day_bounds($max, $today)
 }
 
 /**
+ * The step's refusal of a requested arrival day before a pre-order of the
+ * recipient's lines ships, translated, or '' when the day can be used
+ * (pg_preorder_arrival_problem(), the rule get_shipping_methods() keeps).
+ *
+ * @param string $arrival_date the requested day, Y-m-d ('0000-00-00' for At once)
+ * @param string $earliest     pg_preorder_order_earliest_arrival(), '' for none
+ * @return string
+ */
+function pg_sa_preorder_arrival_message($arrival_date, $earliest)
+{
+    $problem = pg_preorder_arrival_problem((string)$arrival_date, (string)$earliest);
+    if ($problem === '') return '';
+    return lang(array('string' => $problem, 'vars' => array(h(pg_preorder_date_text((string)$earliest)))));
+}
+
+/**
  * The widget's visibility flags.
  *
  * @param bool $has_recipient    a recipient of the visitor's order is being edited
