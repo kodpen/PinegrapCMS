@@ -54,7 +54,7 @@ function workspace_side_unread_test_run($steps)
 
 	$script = "'use strict';\n";
 
-	foreach (array('sideUnread', 'sideSum', 'sideStep') as $name) {
+	foreach (array('sideUnread', 'sideSum', 'sideStep', 'sideStepFrom') as $name) {
 		$part = workspace_side_unread_test_function($name);
 		pg_assert_true($part !== '', $name . ' is found in workspace_side.js');
 		$script .= $part;
@@ -65,6 +65,7 @@ function workspace_side_unread_test_run($steps)
 		. "  if (step[0] === 'unread') { return sideUnread(step[1], step[2]); }\n"
 		. "  if (step[0] === 'sum') { return sideSum(step[1], step[2]); }\n"
 		. "  if (step[0] === 'step') { return sideStep(step[1], step[2], step[3], step[4]); }\n"
+		. "  if (step[0] === 'from') { return sideStepFrom(step[1], step[2]); }\n"
 		. "  return null;\n"
 		. "})));\n";
 
@@ -193,6 +194,42 @@ function test_workspace_side_unread_step_with_shift_finds_the_next_unread()
 	}
 
 	pg_assert_same(array('c:2', 't:9', 'c:2', '', '', 'c:2'), $answer);
+}
+
+// The keys start from the row that is open: a discussion by its own key, a
+// direct message by its "d:" row (a talk is no channel row), a channel by
+// its "c:" row; nothing open, or a place the list does not draw, from the
+// top. Before, a direct message open made Alt+Down jump to the list's top.
+function test_workspace_side_unread_step_starts_at_the_open_row()
+{
+	$rows = array(
+		array('key' => 'c:1', 'unread' => false),
+		array('key' => 't:9', 'unread' => false),
+		array('key' => 'd:5', 'unread' => true),
+		array('key' => 'd:6', 'unread' => false),
+	);
+	$answer = workspace_side_unread_test_run(array(
+		array('from', $rows, array('channel' => 1, 'thread' => 0)),
+		array('from', $rows, array('channel' => 1, 'thread' => 9)),
+		array('from', $rows, array('channel' => 5, 'thread' => 0)),
+		array('from', $rows, array('channel' => 0, 'thread' => 0)),
+		array('from', $rows, array('channel' => 77, 'thread' => 0)),
+		array('from', $rows, null),
+		array('from', null, array('channel' => 5)),
+	));
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('c:1', 't:9', 'd:5', '', 'c:77', '', 'c:5'), $answer);
+
+	$from = workspace_side_unread_test_run(array(
+		array('step', $rows, 'd:5', 1, false),
+		array('step', $rows, 'd:5', -1, false),
+	));
+	pg_assert_same(array('d:6', 't:9'), $from, 'from a direct message: the next and the previous row, not the top');
+	pg_assert_contains("sideStepFrom(state.order, here())", workspace_side_unread_test_source(), 'stepTo() starts from the open row');
 }
 
 // The choice is kept in ws-side-filter; Unread drops the join row, sets the

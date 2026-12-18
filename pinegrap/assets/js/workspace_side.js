@@ -234,6 +234,27 @@
         return '';
     }
 
+    // The key of the open row the keys start from (now: { channel, thread }):
+    // a discussion's, else the channel's, or a direct message's "d:" row
+    // when that is how the list walks it; '' with nothing open.
+    function sideStepFrom(rows, now) {
+        var at = now || {};
+        var channel = parseInt(at.channel, 10) || 0;
+        var thread = parseInt(at.thread, 10) || 0;
+
+        if (thread) {
+            return 't:' + thread;
+        }
+
+        if (!channel) {
+            return '';
+        }
+
+        var direct = (rows || []).some(function (row) { return row.key === 'd:' + channel; });
+
+        return (direct ? 'd:' : 'c:') + channel;
+    }
+
     // The Unread filter's own count: the rows holding something new. The
     // channels and discussions as sideUnread() says, the people with unread
     // messages and the assistants whose answer waits unread.
@@ -2548,9 +2569,7 @@
     // with Shift the next holding something new. On the channel screen in
     // place, elsewhere by the row's address.
     function stepTo(step, unreadOnly) {
-        var now = here();
-        var currentKey = now.thread ? 't:' + now.thread : (now.channel ? 'c:' + now.channel : '');
-        var key = sideStep(state.order, currentKey, step, unreadOnly);
+        var key = sideStep(state.order, sideStepFrom(state.order, here()), step, unreadOnly);
         var hooks = state.hooks || {};
         var row = null;
 
