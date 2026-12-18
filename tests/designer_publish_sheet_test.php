@@ -138,6 +138,9 @@ function test_designer_publish_sheet_plan_publish_anyway()
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('rec.approval_override = p._approvalOverride;', $js, 'the reason goes with the page');
+	// The editor hands the held entry's override to the sheet's row, or the
+	// button never shows.
+	pg_assert_contains('override: !!(hold && hold.override),', $js, 'the row carries the override');
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("'anyway'          => lang('Publish anyway'),", $screen, 'the button text');
 }

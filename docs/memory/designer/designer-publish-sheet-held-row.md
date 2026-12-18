@@ -16,6 +16,7 @@ module: experiments_sheet
 ## What does the row say?
 - `_pgPublishRows()` hands a held row's `label` and `note` (the hold text) to `pg_designer_publish.js`: the badge shows the label, the row's tooltip the note. Without a label the badge reads the markup's "Held by an experiment".
 - A draft waiting for approval: role `approval`, `held`, `label` "Waiting for approval", `hold_text` naming the approver and the link's hint (`pg_proto_approval_hold_text()`), `override` for role 0. No `status`, no chip.
+- `_pgPublishRows()` copies the entry's `override` onto the row; before the expiry change it did not, so role 0 never saw "Publish anyway".
 - `_pgHeldText()` gives the draft settings box's title and the toast of a refused Publish the bundle's text, or the experiment's. The row's words never name an experiment for a bundled draft.
 - A pill that does not fit beside the page name goes under it, starting where the name starts, and its text breaks into lines; the name is cut only when it is longer than the row alone. One rule in the sheet's block of `style_designer.css` (the box out of the flow in the row's start padding), for every state's pill. Architect (2026-11-17, agent channel message 8148): accepted at 1440, this change at 390.
 - The hold is read when the editor opens; a bundle changed or an approval given meanwhile shows at the next load. The server refuses the publish with its own text either way.
