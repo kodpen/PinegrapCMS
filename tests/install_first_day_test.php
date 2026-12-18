@@ -38,6 +38,26 @@ function test_install_from_baseline()
 	pg_assert_true(!pg_install_from_baseline('en', 'later', false), 'no baseline file: the starter folder, as before');
 }
 
+function test_install_writes_new_site_state()
+{
+	pg_assert_true(pg_install_writes_new_site_state('en'), 'a starter site gets the administrator\'s addresses and the installation\'s times');
+	pg_assert_true(pg_install_writes_new_site_state('tr'), 'the baseline in Turkish too');
+	pg_assert_true(!pg_install_writes_new_site_state(''), 'a restored backup keeps its own addresses and times');
+	pg_assert_true(!pg_install_writes_new_site_state(null));
+}
+
+function test_install_restore_keeps_site_addresses()
+{
+	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	$start = strpos($installer, '$settings_email_address = $liveform->get_field_value(\'admin_email_address\');');
+	$guard = strpos($installer, 'if (pg_install_writes_new_site_state($install_new_site_language) == true) {', (int) $start);
+	$rewrite = strpos($installer, 'UPDATE custom_form_pages SET administrator_email_to_email_address = ?', (int) $start);
+
+	pg_assert_true(($start !== false) && ($rewrite !== false), 'the e-mail rewrite is found');
+	pg_assert_true(($guard !== false) && ($guard < $rewrite), 'a restored backup\'s form, product and campaign addresses are not replaced by the administrator\'s');
+}
+
 function test_install_fill_confirm_fields()
 {
 	pg_assert_same(array('admin_email_address' => 'a@example.test', 'admin_password' => 'secret-12', 'admin_confirm_email_address' => 'a@example.test', 'admin_confirm_password' => 'secret-12'), pg_install_fill_confirm_fields(array('admin_email_address' => 'a@example.test', 'admin_password' => 'secret-12')), 'the screen asks once: the confirm values are the asked ones');

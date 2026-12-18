@@ -5641,38 +5641,44 @@ else {
 		// set e-mail address in various places
 		
 
-		// The baseline leaves the site's addresses blank: they are written here.
-		if ($install_baseline == true) {
+		// A new site's placeholder addresses become the settings address. A restored backup
+		// keeps its own: its forms, products and campaigns still mail the people they named.
+		if (pg_install_writes_new_site_state($install_new_site_language) == true) {
 
-			db_q("UPDATE config SET email_address = ?, ecommerce_email_address = ?, affiliate_email_address = ?", array((string) $settings_email_address, (string) $settings_email_address, (string) $settings_email_address)) or exit(mysqli_error(db::$con));
+			// The baseline leaves the site's addresses blank: they are written here.
+			if ($install_baseline == true) {
+
+				db_q("UPDATE config SET email_address = ?, ecommerce_email_address = ?, affiliate_email_address = ?", array((string) $settings_email_address, (string) $settings_email_address, (string) $settings_email_address)) or exit(mysqli_error(db::$con));
+
+			}
+
+			$result = db_q("UPDATE config SET email_address = ? WHERE email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
+
+			$result = db_q("UPDATE config SET registration_email_address = ? WHERE registration_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
+
+			$result = db_q("UPDATE config SET membership_email_address = ? WHERE membership_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
+
+			$result = db_q("UPDATE config SET ecommerce_email_address = ? WHERE ecommerce_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
+
+			$result = db_q("UPDATE config SET affiliate_email_address = ? WHERE affiliate_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
+
+			$result = db_q("UPDATE custom_form_pages SET submitter_email_from_email_address = ? WHERE submitter_email_from_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
+
+			$result = db_q("UPDATE custom_form_pages SET administrator_email_to_email_address = ? WHERE administrator_email_to_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
+
+			$result = db_q("UPDATE custom_form_pages SET administrator_email_bcc_email_address = ? WHERE administrator_email_bcc_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
+
+			$result = db_q("UPDATE page SET comments_administrator_email_to_email_address = ? WHERE comments_administrator_email_to_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
+
+			$result = db_q("UPDATE products SET email_bcc = ? WHERE email_bcc != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
+
+			db("UPDATE email_campaign_profiles SET from_email_address = '" . escape($settings_email_address) . "' WHERE from_email_address != ''");
+
+			db("UPDATE email_campaign_profiles SET reply_email_address = '" . escape($settings_email_address) . "' WHERE reply_email_address != ''");
+
+			db("UPDATE email_campaign_profiles SET bcc_email_address = '" . escape($settings_email_address) . "' WHERE bcc_email_address != ''");
 
 		}
-
-		$result = db_q("UPDATE config SET email_address = ? WHERE email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
-
-		$result = db_q("UPDATE config SET registration_email_address = ? WHERE registration_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
-
-		$result = db_q("UPDATE config SET membership_email_address = ? WHERE membership_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
-
-		$result = db_q("UPDATE config SET ecommerce_email_address = ? WHERE ecommerce_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
-
-		$result = db_q("UPDATE config SET affiliate_email_address = ? WHERE affiliate_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
-
-		$result = db_q("UPDATE custom_form_pages SET submitter_email_from_email_address = ? WHERE submitter_email_from_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
-
-		$result = db_q("UPDATE custom_form_pages SET administrator_email_to_email_address = ? WHERE administrator_email_to_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
-
-		$result = db_q("UPDATE custom_form_pages SET administrator_email_bcc_email_address = ? WHERE administrator_email_bcc_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
-
-		$result = db_q("UPDATE page SET comments_administrator_email_to_email_address = ? WHERE comments_administrator_email_to_email_address != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
-
-		$result = db_q("UPDATE products SET email_bcc = ? WHERE email_bcc != ''", array((string) $settings_email_address)) or exit(mysqli_error(db::$con));
-
-		db("UPDATE email_campaign_profiles SET from_email_address = '" . escape($settings_email_address) . "' WHERE from_email_address != ''");
-
-		db("UPDATE email_campaign_profiles SET reply_email_address = '" . escape($settings_email_address) . "' WHERE reply_email_address != ''");
-
-		db("UPDATE email_campaign_profiles SET bcc_email_address = '" . escape($settings_email_address) . "' WHERE bcc_email_address != ''");
 
 		// A backup keeps its own users.  When it already has the user the form names (the same
 		// e-mail address first, otherwise the same username), no second row is added: sign-in
