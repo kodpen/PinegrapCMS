@@ -1267,8 +1267,9 @@ function erp_stock_plan_open_quantities(array $progress_lists)
  * with the season; the run-out day is today plus them; the order-by day is
  * the run-out day less lead time and safety days, none while the lead time
  * is unknown. The quantity covers lead time, safety and cover days, less the
- * stock and the open quantity on purchase orders, rounded up, never below 0;
- * an unknown lead time counts as 0 days for the quantity and the state.
+ * stock and the open quantity on purchase orders, rounded up, never below 0
+ * (a stock below 0, sold on back order, adds the units owed); an unknown
+ * lead time counts as 0 days for the quantity and the state.
  * Days left stop at ERP_STOCK_PLAN_MAX_DAYS_LEFT so the days stay dates.
  * Pure.
  *
@@ -1294,7 +1295,9 @@ function erp_stock_plan_forecast(array $in, array $settings)
     $runout = erp_stock_plan_shift_day($today, $days_left);
     $order_by = erp_stock_plan_shift_day($runout, -($lead_days + (int) $settings['safety']));
 
-    $need = $daily * ($lead_days + (int) $settings['safety'] + (int) $settings['cover']) - $stock - (float) $in['open'];
+    // Stock below 0 is units sold on back order and owed to customers: they
+    // are ordered on top of the cover, so the quantity reads the stock as is.
+    $need = $daily * ($lead_days + (int) $settings['safety'] + (int) $settings['cover']) - (int) $in['stock'] - (float) $in['open'];
     $quantity = max(0, (int) ceil(round($need, 6)));
 
     if (($lead !== null) && ($days_left < $lead)) {

@@ -174,6 +174,20 @@ function test_erp_stock_plan_open_orders_taken_off()
 	pg_assert_same(28, erp_stock_plan_forecast(array('speed' => 1.01) + $in, $settings)['quantity'], 'rounded up');
 }
 
+// Stock below 0 (sold on back order): the units already sold and owed to
+// customers are ordered on top of the cover; days left stay 0.
+function test_erp_stock_plan_back_order_units_ordered()
+{
+	$settings = erp_stock_plan_forecast_test_settings();
+	$in = array('speed' => 2.0, 'season' => 1.0, 'stock' => -5, 'open' => 0, 'lead' => 10, 'today' => '2026-11-20');
+
+	$plan = erp_stock_plan_forecast($in, $settings);
+	pg_assert_same(99, $plan['quantity'], '94 for the days plus the 5 owed');
+	pg_assert_same(0, $plan['days_left'], 'nothing left');
+	pg_assert_same('runs_out', $plan['state'], 'runs out before goods can come');
+	pg_assert_same(84, erp_stock_plan_forecast(array('open' => 15) + $in, $settings)['quantity'], 'open orders still taken off');
+}
+
 function test_erp_stock_plan_days_left_and_states()
 {
 	$settings = erp_stock_plan_forecast_test_settings();
