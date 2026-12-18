@@ -836,17 +836,28 @@ function pg_office_xlsx_shift_around($xml, $op, $prefix)
         });
     }
 
-    // Page breaks after a row (or column) move with it; one on the deleted
-    // line goes.
+    // A page break's id is the zero-based row (or column) it lies above, so
+    // it moves with the first row of the next page, its id + 1 counted from
+    // 1; a break above the deleted line goes.
     $breaks = ($op['axis'] === 'row') ? 'rowBreaks' : 'colBreaks';
 
     if ($xml !== null) {
         $xml = pg_office_shift_elements($xml, $prefix, $breaks, function ($element) use ($op, $prefix) {
             return pg_office_shift_elements($element, $prefix, 'brk', function ($brk, $tag) use ($op) {
                 $id = (int) pg_office_shift_attr($tag, 'id');
-                $moved = ($id >= 1) ? pg_office_shift_index($id, $op) : $id;
 
-                return ($moved === 0) ? '' : substr_replace($brk, pg_office_shift_attr_set($tag, 'id', (string) $moved), 0, strlen($tag));
+                if ($id < 1) {
+                    return null;
+                }
+
+                $moved = pg_office_shift_index($id + 1, $op);
+                $end = ($op['axis'] === 'row') ? PG_OFFICE_SHIFT_ROWS : PG_OFFICE_SHIFT_COLUMNS;
+
+                if (($moved === 0) || ($moved > $end)) {
+                    return '';
+                }
+
+                return substr_replace($brk, pg_office_shift_attr_set($tag, 'id', (string) ($moved - 1)), 0, strlen($tag));
             });
         });
     }
