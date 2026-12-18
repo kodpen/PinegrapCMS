@@ -17,5 +17,5 @@ module: clean_up_tool
 - The role (Manager and above, `pg_panel_security_scan_user()`), POST and token on `clean_up_run` and `maintenance_scan_fix`; the scan lock against a second run or a Fix the selected; links in `pg_clean_up_delete_path()` unlinked, never followed; a path that stays named and not counted.
 
 ## What was left?
-- A retired folder (`assets/templates`, `layouts`, `files`, ...) is listed as one row: a custom file a site put inside goes with it unseen. Changing that is a behaviour question.
+- A retired folder (`assets/templates`, `layouts`, `files`, ...) was one row, so a custom file a site put inside went with it unseen. Answered after the hunt: a folder's row now shows the files it holds (`platform/clean-up-tool-folder-files.md`).
 - The `../` entries (`../terminal.php`, `../error_log`) reach the web root above the software folder by design.

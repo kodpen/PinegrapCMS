@@ -403,7 +403,8 @@ function pg_clean_up_folder_row($path, array $files)
     }
 
     if ($count === 0) {
-        return pg_clean_up_list_row('folder', $path . ' · ' . $state);
+        return '<li class="list-group-item bg-reset border-0 fg-danger"><span class="material-icons me-5">folder</span>'
+            . '<span>' . h($path) . '<span class="pg-clean-up-state">' . h($state) . '</span></span></li>';
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
