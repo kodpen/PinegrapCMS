@@ -11,7 +11,7 @@ description: Price history bug hunts (2026-12-11, 2026-12-18): legacy pages prin
 - Now `pg_price_history_window_sql()` reads `currency`; `pg_price_history_reference()` and `pg_price_history_reference_window_end()` take the base currency and leave rows of another out (`pg_price_history_row_other_currency()`; a row without a currency counts as the base's).
 - A window whose start row is in another currency, or whose oldest row left is younger than it with older rows in another, gives "Current price", as before the `initial` row.
 - `pg_price_history_record()` returned at the first failed statement, so a bulk flush (import, mass edit, supplier feed) lost the rows of every later chunk. A failure now costs its own chunk.
-- The `GET /products/{id}/price-history` description lists `supplier` (a supplier feed's price rule).
+- The `GET /products/{id}/price-history` description lists `supplier` (a supplier feed's price rule, explained in its details).
 - Tests: `tests/price_history_test.php` (other currency, window end, window query, recorder), `tests/api_price_history_test.php` (every source named).
 
 ## What was left?

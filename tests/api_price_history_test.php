@@ -188,5 +188,5 @@ function test_api_price_history_route_names_every_source()
 		pg_assert_contains($source, $route['description'], 'source ' . $source);
 	}
 
-	pg_assert_contains('supplier feed', $route['description'], 'what a supplier row is');
+	pg_assert_contains('supplier feed', $route['details'], 'what a supplier row is');
 }
