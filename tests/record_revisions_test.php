@@ -179,16 +179,21 @@ function test_record_revisions_new_record_forgets_reused_id()
 		'includes/fn/collection_rows.php'       => '$id = (int)mysqli_insert_id(db::$con);',
 		'includes/fn/order_completion.php'      => '$submitted_form_id = mysqli_insert_id(db::$con);',
 		'includes/import/write_record.php'      => '$form_id = $saved ? (int) mysqli_insert_id(db::$con) : 0;',
+		'includes/fn/custom_form.php'           => '$form_id = (int)mysqli_insert_id(db::$con);',
 	);
-	$not_yet = array('includes/fn/custom_form.php');
+	// A new collection's sample items (posts, then rows of other kinds).
+	$inserts = array('includes/fn/custom_form.php' => 2);
 
 	foreach ($paths as $file => $insert_id) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
-		$at = strpos($source, $insert_id);
-		pg_assert_true($at !== false, $file . ' reads the new record id');
-		pg_assert_same(1, preg_match_all('/INSERT\s+INTO\s+forms\s*\(/', $source), $file . ' has one forms INSERT');
-		$next = substr($source, $at + strlen($insert_id), 200);
-		pg_assert_true(strpos($next, 'pg_record_revisions_forget(') !== false, $file . ' drops the reused id\'s revisions');
+		$count = isset($inserts[$file]) ? $inserts[$file] : 1;
+		pg_assert_same($count, preg_match_all('/INSERT\s+INTO\s+forms\s*\(/', $source), $file . ' has ' . $count . ' forms INSERT');
+		pg_assert_same($count, substr_count($source, $insert_id), $file . ' reads the new record id after each INSERT');
+		$at = -1;
+		while (($at = strpos($source, $insert_id, $at + 1)) !== false) {
+			$next = substr($source, $at + strlen($insert_id), 200);
+			pg_assert_true(strpos($next, 'pg_record_revisions_forget(') !== false, $file . ' drops the reused id\'s revisions');
+		}
 	}
 
 	// No other file inserts a forms row without being listed above.
@@ -203,7 +208,7 @@ function test_record_revisions_new_record_forgets_reused_id()
 		}
 	}
 	sort($found);
-	$listed = array_merge(array_keys($paths), $not_yet);
+	$listed = array_keys($paths);
 	sort($listed);
 	pg_assert_same($listed, $found, 'every forms INSERT is covered');
 }

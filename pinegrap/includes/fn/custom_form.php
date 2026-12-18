@@ -5239,6 +5239,7 @@ function pg_cf_seed_sample_records($page_id, $source, $user_id)
             VALUES ('$page_id', '1', '" . (int)$user_id . "', '" . e(generate_form_reference_code()) . "', '$when', '" . (int)$user_id . "', '$when')");
         $form_id = (int)mysqli_insert_id(db::$con);
         if ($form_id <= 0) continue;
+        pg_record_revisions_forget($form_id);
 
         $put = function ($name, $data, $file_id = 0, $type = 'standard') use ($dst, $form_id) {
             if (!isset($dst[$name])) return;
@@ -5335,6 +5336,7 @@ function _pg_cf_seed_given_records($page_id, $records, $user_id)
             VALUES ('$page_id', '1', '" . (int)$user_id . "', '" . e(generate_form_reference_code()) . "', '$when', '" . (int)$user_id . "', '$when')");
         $form_id = (int)mysqli_insert_id(db::$con);
         if ($form_id <= 0) continue;
+        pg_record_revisions_forget($form_id);
         // One row per value: a check box group keeps each ticked answer in
         // a row of its own, which is what its filters and the edit screen read.
         // A rich-text text area holds HTML, stored the way its editor's
