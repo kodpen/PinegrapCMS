@@ -25,8 +25,6 @@
 
     var STORE = 'pgie-recent-fonts', SAMPLE = 'Ağ Iı Şş Çç';
 
-    X.icons.fontPick = 'M4 19l5.5-14h1L16 19M6.2 14h7.6M17 9h4M19 7v4';
-
     // ---- the recent list ----
 
     // The last five Google families chosen in this browser, newest first.
@@ -250,8 +248,8 @@
     Editor.prototype.fontSheetButton = function (current) {
         var self = this;
 
-        return el('button', { type: 'button', class: 'pgie-btn pgie-gf-open', 'aria-haspopup': 'dialog', onclick: function () { self.openFontSheet(current); } }, [
-            icon('fontPick'), el('span', { text: t('googleFontsChoose') })
+        return el('button', { type: 'button', class: 'pgie-rowbtn pgie-gf-open', 'aria-haspopup': 'dialog', onclick: function () { self.openFontSheet(current); } }, [
+            el('span', { text: t('googleFontsChoose') }), icon('chevRight')
         ]);
     };
 }(window.PgImageEditor.parts));

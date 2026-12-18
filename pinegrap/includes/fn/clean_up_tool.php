@@ -31,6 +31,12 @@ if (!defined('PG_CLEAN_UP_KEEP_SECONDS')) {
     define('PG_CLEAN_UP_KEEP_SECONDS', 86400);
 }
 
+// A folder's row, opened, names this many of the files it holds, then
+// "and N more": the key still covers every one of them.
+if (!defined('PG_CLEAN_UP_FOLDER_SHOWN')) {
+    define('PG_CLEAN_UP_FOLDER_SHOWN', 50);
+}
+
 /**
  * Everything the tool would delete now. Paths are relative to the software
  * folder: the retired places that exist, every name in data/temp but the
@@ -44,8 +50,12 @@ if (!defined('PG_CLEAN_UP_KEEP_SECONDS')) {
  * web, and the records nothing writes again as the same file are kept by
  * pg_clean_up_temp_keep() with the reason for each.
  *
- * @return array items (list of path, folder, orphan), records (int, or null
- *               with e-commerce off)
+ * A folder is deleted whole, so its item carries the files it holds
+ * (pg_clean_up_folder_files()): its row shows them and the list key covers
+ * them, so a file a site put inside never goes unseen.
+ *
+ * @return array items (list of path, folder, orphan, and files for a
+ *               folder), records (int, or null with e-commerce off)
  */
 function pg_clean_up_read()
 {
@@ -62,7 +72,14 @@ function pg_clean_up_read()
 
     foreach (pg_clean_up_file_list() as $place) {
         if (file_exists($root . $place)) {
-            $items[] = array('path' => $place, 'folder' => is_dir($root . $place), 'orphan' => false);
+            $folder = is_dir($root . $place) && !is_link($root . $place);
+            $item = array('path' => $place, 'folder' => $folder, 'orphan' => false);
+
+            if ($folder) {
+                $item['files'] = pg_clean_up_folder_files($root, $place);
+            }
+
+            $items[] = $item;
         }
     }
 
@@ -158,7 +175,7 @@ function pg_clean_up_orphans(array $known, $directory, $since)
  *
  * @param string $root  the software folder, with its trailing slash
  * @param int    $since a Unix time
- * @return array[] items (path, folder, orphan)
+ * @return array[] items (path, folder, orphan, files for a folder)
  */
 function pg_clean_up_temp_items($root, $since)
 {
@@ -173,7 +190,14 @@ function pg_clean_up_temp_items($root, $since)
         $path = $root . $temp . '/' . $name;
 
         if (!pg_clean_up_touched_since($path, $since)) {
-            $items[] = array('path' => $temp . '/' . $name, 'folder' => is_dir($path) && !is_link($path), 'orphan' => false);
+            $folder = is_dir($path) && !is_link($path);
+            $item = array('path' => $temp . '/' . $name, 'folder' => $folder, 'orphan' => false);
+
+            if ($folder) {
+                $item['files'] = pg_clean_up_folder_files($root, $temp . '/' . $name);
+            }
+
+            $items[] = $item;
         }
     }
 
@@ -181,9 +205,45 @@ function pg_clean_up_temp_items($root, $since)
 }
 
 /**
- * The key of a list: the paths it names, in any order. The list's button
- * carries the key of what the person saw, and the delete runs only while
- * the list read again has the same key.
+ * Every file inside a folder the tool deletes whole, at any depth, sorted:
+ * paths relative to the software folder. A link is one entry that goes and
+ * is never followed into what it names; a folder is walked, not listed, so
+ * an empty one adds nothing. A sub-folder that cannot be read adds nothing
+ * either: the delete then fails on it and names the folder.
+ *
+ * @param string $root the software folder, with its trailing slash
+ * @param string $path the folder, relative to $root
+ * @return string[]
+ */
+function pg_clean_up_folder_files($root, $path)
+{
+    $files = array();
+    $entries = @scandir($root . $path);
+
+    if ($entries === false) {
+        return $files;
+    }
+
+    foreach (array_diff($entries, array('.', '..')) as $entry) {
+        $inside = $path . '/' . $entry;
+
+        if (!is_link($root . $inside) && is_dir($root . $inside)) {
+            $files = array_merge($files, pg_clean_up_folder_files($root, $inside));
+        } else {
+            $files[] = $inside;
+        }
+    }
+
+    sort($files, SORT_STRING);
+
+    return $files;
+}
+
+/**
+ * The key of a list: the paths it names and the files inside each folder,
+ * in any order. The list's button carries the key of what the person saw,
+ * and the delete runs only while the list read again has the same key, so
+ * a file that entered a folder after the list was shown stops it too.
  *
  * @param array[] $items pg_clean_up_read() items
  * @return string
@@ -194,6 +254,11 @@ function pg_clean_up_list_key(array $items)
 
     foreach ($items as $item) {
         $paths[] = (string) $item['path'];
+
+        foreach (isset($item['files']) ? (array) $item['files'] : array() as $file) {
+            // A path inside is marked apart, so it never reads as a row.
+            $paths[] = (string) $item['path'] . "\0" . (string) $file;
+        }
     }
 
     sort($paths, SORT_STRING);
@@ -206,16 +271,19 @@ function pg_clean_up_list_key(array $items)
  * the counts and the list's markup.
  *
  * @param array $read pg_clean_up_read()
- * @return array status, folders, files, records, count, empty, html
+ * @return array status, folders, files, inside (files inside the folders),
+ *               records, count, empty, html
  */
 function pg_clean_up_list_answer(array $read)
 {
     $folders = 0;
     $files = 0;
+    $inside = 0;
 
     foreach ($read['items'] as $item) {
         if (!empty($item['folder'])) {
             $folders++;
+            $inside += isset($item['files']) ? count((array) $item['files']) : 0;
         } else {
             $files++;
         }
@@ -228,6 +296,7 @@ function pg_clean_up_list_answer(array $read)
         'status'  => 'success',
         'folders' => $folders,
         'files'   => $files,
+        'inside'  => $inside,
         'records' => $records,
         'count'   => $count,
         'empty'   => ($count === 0),
@@ -262,7 +331,9 @@ function pg_clean_up_list_html(array $items, array $counts)
     $rows = '';
 
     foreach ($items as $item) {
-        $rows .= pg_clean_up_list_row(!empty($item['folder']) ? 'folder' : 'insert_drive_file', (string) $item['path']);
+        $rows .= !empty($item['folder'])
+            ? pg_clean_up_folder_row((string) $item['path'], isset($item['files']) ? (array) $item['files'] : array())
+            : pg_clean_up_list_row('insert_drive_file', (string) $item['path']);
     }
 
     if (!empty($counts['records'])) {
@@ -277,6 +348,10 @@ function pg_clean_up_list_html(array $items, array $counts)
 
     if ((int) $counts['folders'] > 0) {
         $parts[] = ((int) $counts['folders'] === 1) ? lang('1 folder') : lang(array('string' => '{var:1} folders', 'vars' => pg_format_number((int) $counts['folders'], 0)));
+    }
+
+    if (!empty($counts['inside'])) {
+        $parts[] = ((int) $counts['inside'] === 1) ? lang('1 file inside the folders') : lang(array('string' => '{var:1} files inside the folders', 'vars' => pg_format_number((int) $counts['inside'], 0)));
     }
 
     if (!empty($counts['records'])) {
@@ -302,6 +377,77 @@ function pg_clean_up_list_html(array $items, array $counts)
                     </div>
                     <div class="pg-card-inner-row d-block pg-text-2" data-pg-clean-up-said role="status" hidden></div>
                 </div>';
+}
+
+/**
+ * A folder's row: its path and how many files it holds ("folder, 14
+ * files"). One with files is a folded sub-row (pg_sub_fold()) that opens on
+ * their paths, the first PG_CLEAN_UP_FOLDER_SHOWN, then "and N more". Every
+ * one is shown, none is ticked: the folder is deleted whole. Paths print as
+ * text.
+ *
+ * @param string   $path  the folder, relative to the software folder
+ * @param string[] $files pg_clean_up_folder_files()
+ * @return string HTML
+ */
+function pg_clean_up_folder_row($path, array $files)
+{
+    $count = count($files);
+
+    if ($count === 0) {
+        $state = lang('folder, no files');
+    } elseif ($count === 1) {
+        $state = lang('folder, 1 file');
+    } else {
+        $state = lang(array('string' => 'folder, {var:1} files', 'vars' => pg_format_number($count, 0)));
+    }
+
+    if ($count === 0) {
+        return '<li class="list-group-item bg-reset border-0 fg-danger"><span class="material-icons me-5">folder</span>'
+            . '<span>' . h($path) . '<span class="pg-clean-up-state">' . h($state) . '</span></span></li>';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+
+    $inner = '';
+
+    foreach (array_slice($files, 0, PG_CLEAN_UP_FOLDER_SHOWN) as $file) {
+        $inner .= '<li>' . h((string) $file) . '</li>';
+    }
+
+    if ($count > PG_CLEAN_UP_FOLDER_SHOWN) {
+        $inner .= '<li class="pg-text-meta">' . h(lang(array('string' => 'and {var:1} more', 'vars' => pg_format_number($count - PG_CLEAN_UP_FOLDER_SHOWN, 0)))) . '</li>';
+    }
+
+    return '<li class="list-group-item bg-reset border-0 fg-danger"><span class="material-icons me-5">folder</span>'
+        . pg_sub_fold($path, $state, '<ul class="pg-clean-up-inside">' . $inner . '</ul>')
+        . '</li>';
+}
+
+/**
+ * What Fix the selected's confirm says of one retired place: a file "is
+ * deleted"; a folder also says how many files it holds, since the confirm
+ * shows no list.
+ *
+ * @param string   $place relative to the software folder
+ * @param int|null $files the files a folder holds, null for a file
+ * @return string
+ */
+function pg_clean_up_deleted_text($place, $files)
+{
+    if ($files === null) {
+        return lang(array('string' => '{var:1} is deleted', 'vars' => $place));
+    }
+
+    if ((int) $files === 0) {
+        return lang(array('string' => '{var:1} is deleted, an empty folder', 'vars' => $place));
+    }
+
+    if ((int) $files === 1) {
+        return lang(array('string' => '{var:1} is deleted with the 1 file it holds', 'vars' => $place));
+    }
+
+    return lang(array('string' => '{var:1} is deleted with the {var:2} files it holds', 'vars' => array($place, pg_format_number((int) $files, 0))));
 }
 
 /**

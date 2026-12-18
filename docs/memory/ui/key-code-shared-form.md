@@ -8,7 +8,8 @@ description: The key code create and edit screens share includes/forms/key_code_
 - Both screens still draw `includes/templates/edit_key_code.php`, chosen with `$screen` (`offers_keycodes_names_test.php` reads it there).
 
 ## What does a save share?
-- `pg_key_code_form_validate($liveform, $id)` (`null` on create): Offer Code required and an offer found for it; a typed code not used by another key code (edit leaves its own id out) and not an offer's own code; a typed expiration date valid. Create may leave the code empty for the generator.
+- `pg_key_code_form_validate($liveform, $id, null, $stored_code)` (`null` id on create): Offer Code required and an offer found for it; a typed code not used by another key code (edit leaves its own id out) and not an offer's own code; a typed expiration date valid. Create may leave the code empty for the generator.
+- Edit and the list's quick edit pass the row's stored code: a code left exactly as stored is not looked up, as the API's update does. The affiliate flows give one code a row per offer, so before, every save of such a row read "already in use". A changed code, case alone included, is checked.
 - Why the offer check: checkout applies an offer's own code first and never reads a key code with the same code (`api/api-catalogue-writes.md`). The API refused it before; the panel screens did not until #3010.
 - `pg_key_code_form_values($liveform, $code)`: code, offer code, enabled, stored expiration date, notes, single use, report. The screens `array_merge()` the user id (and the edit id) after it.
 - `pg_key_code_form_generate()`: ten CSPRNG characters 0-9/A-Z, checked against `key_codes` and `offers`, 50 tries, `''` after (the create screen then stops with an error). It replaced the recursive `generate_key_code()` of the create screen.

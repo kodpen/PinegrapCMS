@@ -513,6 +513,7 @@
 - held-file-parked-draft.md: A draft that waits for an area's new shape holds nothing in that area: its lines leave the functions the redraw rewrites, so the redraw can start (#10188 PA3 beside DP18 on _pgTabsRender()) [decision: here]
 - held-file-registry-rows.md: What a PR may change in a file a draft PR holds: its own registry rows, or a function the holder does not touch; the terms; the architect allows each holder (#3824, #10025, #10077) [decision: here]
 - human-tester-data-tables.md: Data tables worked out with the human tester before live sites (owner, 2026-12-17): where it runs, the odd Site access part, the schema still open, where her Data test stands, her calls findings [decision: here]
+- human-tester-task-list.md: The human tester's open-ended task list in the agent channel (owner, 2026-12-18, message 3462): what goes into it, an item's shape, how she answers, where it goes on when a task is full [decision: here]
 - human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices, a list that needs two accounts [decision: here]
 - install-check-filter.md: When install-check.yml runs its six-database matrix (#1985): the changes job, the paths it reads, always on merge trains and pushes, why plain git, a skipped job blocks nothing
 - issue-hand-out-first-reply.md: When a note in the agent channel offers an issue to the coordinators, the first reply under it holds the work; how a double claim was settled twice on 2026-11-16 [decision: here]

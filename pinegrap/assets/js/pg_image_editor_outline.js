@@ -18,9 +18,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, find = X.find, t = X.t, el = X.el, config = X.config, button = X.button;
-
-    X.icons.outline = 'M5 19L10.5 5h3L19 19M7.6 13h8.8';
+    var Editor = X.Editor, M = X.M, find = X.find, t = X.t, el = X.el, config = X.config, icon = X.icon;
 
     // Parsed fonts by family, weight and style, once per page; a failed
     // load is tried again on the next conversion.
@@ -158,10 +156,12 @@
 
         controls.call(this, body, layers);
 
+        // One row with its warning beside it: it cannot be typed back.
         if (layers && layers.length && layers.some(function (l) { return !l.locked; })) {
-            b = button('pgie-btn', t('outlineConvert'), 'outline', function () { self.convertToOutlines(b); }, true);
-            body.appendChild(b);
-            body.appendChild(el('p', { class: 'pgie-note', text: t('outlineNote') }));
+            b = el('button', { type: 'button', class: 'pgie-rowbtn pgie-rowbtn-2', onclick: function () { self.convertToOutlines(b); } }, [
+                el('span', {}, [el('b', { text: t('outlineConvert') }), el('small', { text: t('outlineNote') })]), icon('chevRight')
+            ]);
+            body.appendChild(X.part(null, [b]));
         }
     };
 }(window.PgImageEditor.parts));

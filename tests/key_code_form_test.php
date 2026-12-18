@@ -200,7 +200,7 @@ function test_key_code_form_generate_skips_codes_in_use()
 
 function test_key_code_form_screens_use_shared_form()
 {
-	foreach (array('add_key_code.php' => 'null', 'edit_key_code.php' => '$id') as $file => $id) {
+	foreach (array('add_key_code.php' => 'null', 'edit_key_code.php' => '$id, null, $key_code[\'code\']') as $file => $id) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_contains('includes/forms/key_code_form.php', $source, $file . ' loads the form');
@@ -353,4 +353,50 @@ function test_key_code_form_batch_leaves_the_typed_code_out_of_the_checks()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_key_code.php');
 	$batch = strpos($source, 'pg_key_code_form_batch_code($liveform, $quantity)');
 	pg_assert_true(($batch !== false) && ($batch < strpos($source, 'pg_key_code_form_validate($liveform, null)')), 'create screen drops the code before the checks');
+}
+
+function test_key_code_form_edit_keeps_its_own_unchanged_code()
+{
+	// The affiliate flows give one code a row per offer: the other row has
+	// the same code, so the stored code read "already in use" on every save.
+	$saved = isset($_SESSION) ? $_SESSION : null;
+	$_SESSION = array();
+
+	$liveform = new liveform('key_code_form_test');
+	$liveform->set('code', 'PARTNER');
+	$liveform->set('offer_code', 'GROUP2');
+
+	$calls = array();
+
+	pg_key_code_form_validate($liveform, '7', function ($table, $code, $except_id) use (&$calls) {
+		$calls[] = array($table, $code);
+
+		return ($table === 'key_codes') || ($code === 'GROUP2');
+	}, 'PARTNER');
+
+	pg_assert_false($liveform->check_field_error('code'), 'the code the row already has is not refused');
+	pg_assert_same(array(array('offers', 'GROUP2')), $calls, 'only the offer code is looked up');
+
+	$liveform->remove_form();
+	$liveform = new liveform('key_code_form_test');
+	$liveform->set('code', 'partner');
+	$liveform->set('offer_code', 'GROUP2');
+
+	pg_key_code_form_validate($liveform, '7', function ($table, $code, $except_id) {
+		return ($table === 'key_codes') || ($code === 'GROUP2');
+	}, 'PARTNER');
+
+	pg_assert_true($liveform->check_field_error('code'), 'a changed code is checked');
+
+	if ($saved === null) {
+		unset($_SESSION);
+	} else {
+		$_SESSION = $saved;
+	}
+}
+
+function test_key_code_screens_pass_the_stored_code()
+{
+	pg_assert_contains('pg_key_code_form_validate($liveform, $id, null, $key_code[\'code\'])', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_key_code.php'), 'edit screen');
+	pg_assert_contains('pg_key_code_form_validate($form, $id, null, $key_code[\'code\'])', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/key_code_list_edit.php'), 'list quick edit');
 }

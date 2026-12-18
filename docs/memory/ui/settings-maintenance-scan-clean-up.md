@@ -11,7 +11,7 @@ module: clean_up_tool
 
 ## How does the list open?
 - "Show the list" asks `api.php` `clean_up_list` on the click, never with the pane: the walk of the software folder can be long. While it loads the button reads "Reading the files"; a failed request says "The files could not be read." and the button reads "Try again". "Hide the list" folds it.
-- Opened: a `.pg-card-inner` with "To be deleted" and the counts, the rows of `pg_clean_up_list_row()` (escapes the name) in `.pg-clean-up-box` (scrolls past about ten rows, so the dialog never grows past its foot), then "2 files, 1 folder · cannot be undone" and the small danger button "Delete N items", which asks first (`data-confirm-content`). Empty: "Nothing to clean up."
+- Opened: a `.pg-card-inner` with "To be deleted" and the counts, the rows of `pg_clean_up_list_row()` (escapes the name; a folder's row is `pg_clean_up_folder_row()`, `platform/clean-up-tool-folder-files.md`) in `.pg-clean-up-box` (scrolls past about ten rows, so the dialog never grows past its foot), then "2 files, 1 folder · cannot be undone" and the small danger button "Delete N items", which asks first (`data-confirm-content`). Empty: "Nothing to clean up."
 - What it lists is `pg_clean_up_read()`: files in `data/files` with no `files` row, the retired places of `pg_clean_up_file_list()` that exist, everything in `data/temp` but `pg_clean_up_temp_keep()`, and the expired `iyzipay_3ds_state` rows with e-commerce on (one item).
 
 ## What does the delete do?
@@ -21,6 +21,6 @@ module: clean_up_tool
 - With no retired place left, `tool:clean_up` leaves the stored scan (`pg_maintenance_scan_fix_state_after()`). The answer redraws the list, the head, the Problems row and the Tools row's closed face.
 
 ## How does the Problems line fix?
-- Its fix kind is `asks`: the box comes unticked; "Fix the selected" runs the same `pg_clean_up_delete()` (`pg_maintenance_scan_fix_one()`), "Fixed" only when no path stays. The confirm names the retired places and that the rest of the list goes too.
+- Its fix kind is `asks`: the box comes unticked; "Fix the selected" runs the same `pg_clean_up_delete()` (`pg_maintenance_scan_fix_one()`), "Fixed" only when no path stays. The confirm names the retired places, a folder with the count of the files it holds (`pg_clean_up_deleted_text()`), and that the rest of the list goes too.
 
 Related: docs/memory/platform/clean-up-tool-file-list.md, docs/memory/ui/settings-maintenance-scan-pane.md, docs/memory/ui/settings-maintenance-scan-fix.md

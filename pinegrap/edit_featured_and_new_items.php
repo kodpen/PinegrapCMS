@@ -446,7 +446,8 @@ if (!$_POST) {
                     $featured_sort_order = $posted_sort_order;
                 }
                 
-                // update featured and new data for item
+                // Update featured and new data for the item; an empty New on
+                // Date is stored as the zero date, as strict mode refuses ''.
                 $query =
                     "UPDATE $table_name
                     SET
@@ -454,7 +455,7 @@ if (!$_POST) {
                         featured_sort_order = ?,
                         new_date = ?
                     WHERE $sql_where";
-                $result = db_q($query, array_merge(array((string) $featured, (string) $featured_sort_order, (string) prepare_form_data_for_input($liveform->get_field_value($new_date_field_name), 'date')), $where_values)) or output_error('Query failed.');
+                $result = db_q($query, array_merge(array((string) $featured, (string) $featured_sort_order, pg_featured_new_date_value($liveform->get_field_value($new_date_field_name))), $where_values)) or output_error('Query failed.');
             }
         }
     }

@@ -28,7 +28,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, t = X.t, el = X.el, button = X.button, section = X.section, pct = X.pct;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, t = X.t, el = X.el, button = X.button;
 
     var STILL = ['redact'];
     // A dragged diamond lands on a tenth of a second; Shift on a hundredth.
@@ -123,7 +123,7 @@
     // A picked group's keys are its own (keyTarget()): they move its
     // members as one, each keeping its own keys inside it.
     Editor.prototype.keysPanel = function (body, layers) {
-        var self = this, l = this.keyTarget(layers), keys, now, i, list;
+        var self = this, l = this.keyTarget(layers), keys, now, i, list, links = [];
 
         if (!l) {
             body.appendChild(el('p', { class: 'pgie-note', text: t('keysOne') }));
@@ -134,45 +134,47 @@
         now = this.keyNow();
         i = M.keyIndex(keys, now);
 
-        body.appendChild(el('p', { class: 'pgie-note', text: groupOfKey(l.id) ? t('keysGroupNote') : t('keysNote') }));
+        var intro = X.part(null, [el('p', { class: 'pgie-note', text: groupOfKey(l.id) ? t('keysGroupNote') : t('keysNote') })]);
+
+        body.appendChild(intro);
 
         if (groupOfKey(l.id)) {
-            this.groupOwnLine(body, groupOfKey(l.id));
+            this.groupOwnLine(intro, groupOfKey(l.id));
             // A group is never attached itself: the line says how a layer
             // is made to follow it.
-            body.appendChild(el('p', { class: 'pgie-note pgie-attgrp', text: t('attachGroupNote') }));
+            intro.appendChild(el('p', { class: 'pgie-note pgie-attgrp', text: t('attachGroupNote') }));
         }
 
         if (keys.length) {
-            list = el('div', { class: 'pgie-chips pgie-keylist', role: 'group', 'aria-label': t('keysList') });
-
-            keys.forEach(function (k, n) {
-                list.appendChild(el('button', { type: 'button', class: 'pgie-chip' + ((n === i) ? ' on' : ''), 'aria-pressed': (n === i) ? 'true' : 'false', text: seconds(k.t), onclick: function () {
-                    self.seek(self.motionStart() + k.t);
-                    self.renderPanel();
-                } }));
+            list = X.choice(t('keysList'), keys.map(function (k, n) { return [n, seconds(k.t)]; }), i, function (n) {
+                self.seek(self.motionStart() + keys[n].t);
+                self.renderPanel();
             });
-
-            body.appendChild(section(t('keysList'), list));
+            body.appendChild(X.part(t('keysList'), [list]));
         }
 
         this.keyPanelSig = this.keySig(l);
 
         if (i < 0) {
-            body.appendChild(el('div', { class: 'pgie-actions' }, [button('pgie-btn', t('keysAdd').replace('{time}', seconds(now)), 'plus', function () {
+            body.appendChild(X.part(null, [el('div', { class: 'pgie-actions' }, [button('pgie-btn', t('keysAdd').replace('{time}', seconds(now)), 'plus', function () {
                 var at = self.keyNow();
 
                 self.time = self.motionStart() + at;
                 self.setKey(l.id, at, {});
-            }, true)]));
+            }, true)])]));
         } else {
-            this.keyFields(body, l, keys[i]);
+            links.push(this.keyFields(body, l, keys[i]));
         }
 
         if (keys.length) {
-            body.appendChild(el('button', { type: 'button', class: 'pgie-link', text: t('keysClear'), onclick: function () {
+            links.push(el('button', { type: 'button', class: 'pgie-link', text: t('keysClear'), onclick: function () {
                 self.editKeys(l.id, function () { return []; });
             } }));
+        }
+
+        // Remove and Clear last, as the panel always had them.
+        if (links.length) {
+            body.appendChild(X.part(null, [el('div', { class: 'pgie-actions pgie-mstart' }, links)]));
         }
     };
 
@@ -221,60 +223,48 @@
         pick.addEventListener('change', function () {
             self.attachLayer(l.id, pick.value);
         });
-        body.appendChild(section(t('attachTo'), pick));
-        body.appendChild(el('p', { class: 'pgie-note', text: t('attachNote') }));
+        body.appendChild(X.part(t('attachTo'), [pick, el('p', { class: 'pgie-note', text: t('attachNote') })]));
     };
 
-    // The key at the playhead: its place, size, turn, opacity and ease.
+    // The key at the playhead: its place, size, turn, opacity and ease;
+    // answers its Remove link, which the tab puts last.
     Editor.prototype.keyFields = function (body, l, k) {
-        var self = this, span = Math.max(M.saveSize(this.doc).w, M.saveSize(this.doc).h);
-
-        body.appendChild(el('h3', { class: 'pgie-mwhole', text: t('keysAt').replace('{time}', seconds(k.t)) }));
+        var self = this, span = Math.max(M.saveSize(this.doc).w, M.saveSize(this.doc).h), rows = [];
 
         [
-            ['x', t('keysX'), -span, span, 1, k.x, function (v) { return Math.round(v) + ' px'; }, 1],
-            ['y', t('keysY'), -span, span, 1, k.y, function (v) { return Math.round(v) + ' px'; }, 1],
-            ['scale', t('keysScale'), 5, 400, 1, Math.round(k.scale * 100), function (v) { return pct(Math.round(v)); }, 100],
-            ['rot', t('keysRot'), -360, 360, 1, k.rot, function (v) { return Math.round(v) + '°'; }, 1],
-            ['opacity', t('keysOpacity'), 0, 100, 1, Math.round(k.opacity * 100), function (v) { return pct(Math.round(v)); }, 100]
+            ['x', t('keysX'), -span, span, 1, k.x, 'px', 1, true],
+            ['y', t('keysY'), -span, span, 1, k.y, 'px', 1, true],
+            ['scale', t('keysScale'), 5, 400, 1, Math.round(k.scale * 100), '%', 100, false],
+            ['rot', t('keysRot'), -360, 360, 1, k.rot, '°', 1, true],
+            ['opacity', t('keysOpacity'), 0, 100, 1, Math.round(k.opacity * 100), '%', 100, false]
         ].forEach(function (f) {
-            var shown = el('span', { class: 'pgie-val', text: f[6](f[5]) });
-            var slider = el('input', { type: 'range', class: 'pgie-range', min: String(f[2]), max: String(f[3]), step: String(f[4]), value: String(f[5]), 'aria-label': f[1] });
+            rows.push(X.slideRow({ label: f[1], min: f[2], max: f[3], step: f[4], value: Math.round(f[5]), unit: f[6], signed: f[8],
+                input: function (v) {
+                    var patch = {};
 
-            slider.addEventListener('input', function () {
-                var patch = {};
-
-                patch[f[0]] = Number(slider.value) / f[7];
-                shown.textContent = f[6](Number(slider.value));
-                self.setKey(l.id, k.t, patch, 'keys-' + f[0]);
-                self.applyMotion();
-                self.drawKeyPath();
-            });
-            slider.addEventListener('change', function () {
-                self.history.key = null;
-                self.render();
-            });
-            body.appendChild(section(f[1], slider, shown));
+                    patch[f[0]] = v / f[7];
+                    self.setKey(l.id, k.t, patch, 'keys-' + f[0]);
+                    self.applyMotion();
+                    self.drawKeyPath();
+                },
+                change: function () {
+                    self.history.key = null;
+                    self.render();
+                } }));
         });
+
+        body.appendChild(X.part(t('keysAt').replace('{time}', seconds(k.t)), rows));
 
         // The first key has nothing before it to ease from.
         if (k.t > M.keyList(l)[0].t) {
-            var eases = el('div', { class: 'pgie-chips', role: 'radiogroup', 'aria-label': t('keysEase') });
-
-            M.MOTION_EASES.forEach(function (ease) {
-                var on = (k.ease === ease);
-
-                eases.appendChild(el('button', { type: 'button', role: 'radio', class: 'pgie-chip' + (on ? ' on' : ''), 'aria-checked': on ? 'true' : 'false', text: t('motionEase_' + ease), onclick: function () {
-                    self.setKey(l.id, k.t, { ease: ease });
-                } }));
-            });
-
-            body.appendChild(section(t('keysEase'), eases));
+            body.appendChild(X.part(t('keysEase'), [X.choice(t('keysEase'), M.MOTION_EASES.map(function (ease) { return [ease, t('motionEase_' + ease)]; }), k.ease, function (ease) {
+                self.setKey(l.id, k.t, { ease: ease });
+            })]));
         }
 
-        body.appendChild(el('button', { type: 'button', class: 'pgie-link', text: t('keysRemove'), onclick: function () {
+        return el('button', { type: 'button', class: 'pgie-link', text: t('keysRemove'), onclick: function () {
             self.editKeys(l.id, function (keys) { return M.keyDrop(keys, k.t); });
-        } }));
+        } });
     };
 
     // What the Path tab shows for l at the playhead: the key it stands on,

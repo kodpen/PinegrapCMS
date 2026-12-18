@@ -6686,8 +6686,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         if (AUTO_DIALOGS) {
             // If the user is previewing an auto dialog, and the user has access to do that
             // (admin, designer, or manager), then just load that one auto dialog for a preview.
+            $preview_auto_dialog = pg_auto_dialog_preview_id($_GET['preview_auto_dialog'] ?? null);
+
             if (
-                (isset($_GET['preview_auto_dialog']) && $_GET['preview_auto_dialog'])
+                ($preview_auto_dialog > 0)
                 && USER_LOGGED_IN
                 && (USER_ROLE < 3)
             ) {
@@ -6696,7 +6698,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $auto_dialogs = db_items(
                     "SELECT *
                     FROM auto_dialogs
-                    WHERE id = '" . e($_GET['preview_auto_dialog']) . "'");
+                    WHERE id = '" . $preview_auto_dialog . "'");
 
                 // An address that would run as script is never opened, nor
                 // a designed pop-up whose component is gone.

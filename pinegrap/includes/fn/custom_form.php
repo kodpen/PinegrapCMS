@@ -728,6 +728,22 @@ function pg_cf_copy_field_choices($copied_ids, $field_map, $over)
 }
 
 /**
+ * The key that pairs a page's field with its duplicate's: the form type and
+ * the lower-cased name. Names are unique within one form only, so an
+ * Express Order page's shipping and billing forms may share one; the rows a
+ * designed form widget writes are form type 'custom', like a classic custom
+ * form page's, so they still pair by name. Pure.
+ *
+ * @param array $row a form_fields row ('form_type', 'name')
+ * @return string
+ */
+function pg_cf_copy_field_key($row)
+{
+    return (string)(isset($row['form_type']) ? $row['form_type'] : '') . "\0"
+        . mb_strtolower((string)(isset($row['name']) ? $row['name'] : ''), 'UTF-8');
+}
+
+/**
  * Copy a page's form fields to its duplicate (duplicate_page_f.php), with
  * every column: options with their administrator addresses, upload folders
  * and pick list targets, the targets' choices, quiz answers, RSS roles,
@@ -735,8 +751,11 @@ function pg_cf_copy_field_choices($copied_ids, $field_map, $over)
  * again: a designed form widget on the copied page wrote it
  * (pg_cf_reconcile_page_form()), and a W22b page keeps its classic layout
  * beside the widget, so only the rows the widget does not draw
- * (information, signature) come from here. A pick list target is the
- * copy's field of the same name. Returns how many fields were copied.
+ * (information, signature) come from here. A field is matched by its form
+ * and name (pg_cf_copy_field_key()): an Express Order page's shipping and
+ * billing forms may each hold a field of the same name. A pick list target
+ * is the copy's field of the same form and name. Returns how many fields
+ * were copied.
  *
  * @param int $from_page_id
  * @param int $to_page_id
@@ -750,8 +769,8 @@ function pg_cf_copy_page_fields($from_page_id, $to_page_id, $user_id)
     if ($from <= 0 || $to <= 0 || $from === $to) return 0;
 
     $have = array();
-    foreach ((array)db_items("SELECT id, name FROM form_fields WHERE page_id = '$to'") as $row) {
-        $have[mb_strtolower((string)$row['name'], 'UTF-8')] = (int)$row['id'];
+    foreach ((array)db_items("SELECT id, form_type, name FROM form_fields WHERE page_id = '$to'") as $row) {
+        $have[pg_cf_copy_field_key($row)] = (int)$row['id'];
     }
 
     // Original field id => the copy's field id, for every field of the
@@ -759,7 +778,7 @@ function pg_cf_copy_page_fields($from_page_id, $to_page_id, $user_id)
     $field_map = array();
     $copied    = array();
     foreach ((array)db_items("SELECT * FROM form_fields WHERE page_id = '$from' ORDER BY sort_order, id") as $row) {
-        $key = mb_strtolower((string)$row['name'], 'UTF-8');
+        $key = pg_cf_copy_field_key($row);
         if (isset($have[$key])) {
             $field_map[(int)$row['id']] = $have[$key];
             continue;

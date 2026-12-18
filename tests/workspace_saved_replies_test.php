@@ -358,3 +358,20 @@ function test_ws_saved_reply_fill()
 	pg_assert_same('{name} {order', ws_saved_reply_fill('{name} {order', $values), 'other braces stay');
 	pg_assert_same('a $1 \\1', ws_saved_reply_fill('a {customer}', array('customer' => '$1 \\1')), 'a value is never a pattern');
 }
+
+// A discussion's own channel row carries no customer: a reply put in there is
+// filled from the channel the discussion is about.
+function test_ws_saved_reply_place_of_a_discussion()
+{
+	$parent = array('id' => 4, 'kind' => 'public', 'contact_id' => 9);
+	$thread = array('id' => 12, 'kind' => 'thread', 'contact_id' => 0);
+	$plain = array('id' => 5, 'kind' => 'public', 'contact_id' => 3);
+
+	pg_assert_same(4, (int) ws_saved_reply_place($thread, $parent)['id'], 'a discussion reads its channel\'s customer');
+	pg_assert_same(12, (int) ws_saved_reply_place($thread, null)['id'], 'a discussion whose channel is gone keeps its own row');
+	pg_assert_same(5, (int) ws_saved_reply_place($plain, $parent)['id'], 'a channel keeps its own customer');
+
+	$values = ws_saved_replies_test_source('ws_saved_reply_values');
+	pg_assert_contains('ws_saved_reply_place(', $values);
+	pg_assert_contains('ws_thread_parent_channel(', $values);
+}

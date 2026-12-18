@@ -814,12 +814,27 @@ function duplicate_page($request) {
     }
 
     // If the page type supports a layout and this page has a custom layout,
-    // and there is a layout file on the file sytem, then duplicate the layout file.
+    // and there is a layout file on the file system, then duplicate the layout file.
     if (
         check_if_page_type_supports_layout($page_type)
         && file_exists(LAYOUT_DIRECTORY_PATH . '/' . $page_id . '.php')
     ) {
-        file_put_contents(LAYOUT_DIRECTORY_PATH . '/' . $new_page['id'] . '.php', file_get_contents(LAYOUT_DIRECTORY_PATH . '/' . $page_id . '.php'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
+        $layout_code = (string) file_get_contents(LAYOUT_DIRECTORY_PATH . '/' . $page_id . '.php');
+
+        // The copy's form fields have ids of their own (copied above), and
+        // a form page's layout names its fields by id: copied as it stood,
+        // the copy's form drew no labels and its answers were posted under
+        // the original's field ids, so the copy's fields stayed empty.
+        $form_field_rows = "SELECT id, name, form_type FROM form_fields WHERE page_id = '%d' ORDER BY sort_order, id";
+        $field_id_map = pg_layout_field_id_map(
+            (array) db_items(sprintf($form_field_rows, (int) $page_id)),
+            (array) db_items(sprintf($form_field_rows, (int) $new_page['id'])));
+
+        file_put_contents(
+            LAYOUT_DIRECTORY_PATH . '/' . $new_page['id'] . '.php',
+            pg_layout_remap_field_ids($layout_code, $field_id_map, $page_type));
     }
     
     log_activity(lang(array('string'=>'{var:1} ({var:2}) was duplicated','vars'=>array(lang('page'), $original_page_name) )), $_SESSION['sessionusername']);

@@ -26,6 +26,7 @@
 - auto-dialog-content.md: What an auto dialog shows: content url (its address in an iframe) or component (a shared component drawn into a template and copied into the dialog); columns, readers, the page, the script, the API [decision: decisions-made-schema-28.md]
 - auto-dialog-open-settings.md: When, to whom and where an auto dialog opens: open_on (delay, scroll, leave), open_scroll, audience (all, cart), place (centre, top, bottom, corner); defaults, readers, triggers, the cart rule [decision: decisions-made-schema-23.md]
 - auto-dialog-pop-ups.md: Start file for pop-ups (Auto Dialogs): the owner's decision, the browser's <dialog>, consent wait, Opening card, designed content, Pop-ups blocks, counts, cart touch; which file holds what [decision: decisions-made-schema-23.md, decisions-made-schema-28.md, decisions-made-schema-29.md]
+- auto-dialogs-hunt.md: Bug hunt of Auto Dialogs (list, Create, Edit, the site's pick, open and close): what was fixed, what read clean, what was left
 - aws-sigv4-signing.md: includes/fn/aws_sign.php: AWS Signature Version 4 without an SDK (header signing, presigned links), tested against the AWS test suite; used by Amazon SES, written for object storage too
 - background-render-hunt.md: Bug hunt in the background page renderer (2026-12-06, #13847): pg_background_render() and its passes (structure, records, accessibility, search index); what was fixed and what read clean
 - background-render.md: pg_background_render(): the one in-process page render of the passes that draw many pages; what it catches, restores and lends; which pages each pass covers and as whom (audit_run.php)
@@ -49,6 +50,8 @@
 - certificate-chain-key-check.md: Certificate chain key check: a certificate authority on P-256 told once a certificate by the Certificate alert, and the System Status tile "Certificate Chain"
 - chat-attachment-access.md: Panel team chat attachments open only for the conversation's sides or a role-0 administrator, served private, no-store, whatever their folder allows (#5973)
 - clean-up-tool-file-list.md: The Cleanup tool's list (pg_clean_up_file_list()) and data/temp sweep: never list a live file name, how to verify before adding, and $temp_keep for non-regenerable temp files. [decision: decisions-made-product-205.md, decisions-made.md]
+- clean-up-tool-folder-files.md: Clean Up shows what a folder it deletes whole holds: the row's file count, the paths opened (first 50, then "and N more"), the list key over them, Fix the selected's confirm count
+- clean-up-tool-folder-rows.md: Clean Up shows what a retired folder holds before deleting it (architect, 2026-12-18, hunt #16241): the row's file count, the names on opening, the list key, the fix's confirmation [decision: here]
 - clean-up-tool-hunt.md: Bug hunt of the Clean Up tool's deletions (2026-12-18, #16241): a running job's files, fresh orphans, the list that changed after it was shown; what read clean, what was left
 - clean-up-tool-recent-kept.md: What Clean Up never deletes whatever its name: a data/temp entry or data/files file touched in the last day, a folder in data/files, a file a row names in another case (#16241)
 - cloud-file-picker-download.md: How the cloud picker's server side reads a picked Google, OneDrive or Dropbox file: the address per provider, the size limit, the streamed download and the store
@@ -117,6 +120,7 @@
 - feedback-rules.md: Satisfaction surveys' pure rules (includes/fn/feedback.php): score bands per kind, NPS/CSAT/effort sums, 30-day fatigue, low score, owner chooser, signed answer token [decision: here]
 - feedback-send-pass.md: Survey pass of the general job (FD3): hours 09:00-20:00, checks before a send, one reminder, no answer after 30 days, consent of service and commercial surveys, periodic NPS
 - feedback-sends.md: Satisfaction surveys queued (FD3): the events that queue one, the row and its token hash, the cancels, booking.completed, workspace.mail.closed, ticket.checked_in in flows
+- feedback-stop-erased.md: A personal data erasure takes a survey's "Don't ask me again" with it (architect, 2026-12-18, hunt #16220): why no mark is kept, what an erased person who returns gets [decision: here]
 - feedback-store.md: Satisfaction survey tables feedback_surveys and feedback_responses (11.0.263, FD1b): defaults, NULL token_hash, person_hash of a number, personal data erasure, export and inventory of the answers [decision: here]
 - feedback-whatsapp.md: A satisfaction survey's WhatsApp message (FD4b, #11111): the template chosen on the Sent by card, kept in the texts JSON, its values, rows waiting while it cannot be sent, kind feedback
 - ffmpeg-host.md: The host's ffmpeg (includes/fn/ffmpeg.php, PS4 #14715): where it is found, the call without a shell, the file,pipe whitelist, time and size limits, the probe kept in data/temp, the System Status line [decision: decisions-made-product-196.md]

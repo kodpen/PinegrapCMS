@@ -307,6 +307,67 @@ function pg_page_type_offer_properties($post, $may_manage_commerce)
 }
 
 /**
+ * The settings a basic user chose on Create Page that are out of their
+ * reach, as field => message: a custom form's contact group or private
+ * folder, a form list or item view's custom form. Edit Page keeps the stored
+ * one and says so; a new page has nothing stored to keep, so the save is
+ * refused with what was typed rather than creating the page with the
+ * setting quietly emptied. Pure: the rights come as callables.
+ *
+ * @param string   $page_type      The type the page is saved as
+ * @param array    $source         The posted fields
+ * @param int      $role           The user's role
+ * @param callable $contact_group  int id => bool, the user may use the group
+ * @param callable $edit_folder    int id => bool, the user may edit the folder
+ * @param callable $page_folder    int page id => the page's folder id
+ * @return array
+ */
+function pg_page_type_create_reach_errors($page_type, $source, $role, $contact_group, $edit_folder, $page_folder)
+{
+    if ((int) $role < 3) {
+        return array();
+    }
+
+    $id = function ($field) use ($source) {
+        $value = $source[$field] ?? '';
+
+        return (is_scalar($value) && (preg_match('/^\d{1,10}$/', trim((string) $value)) === 1)) ? (int) $value : 0;
+    };
+
+    $errors = array();
+
+    switch ($page_type) {
+        case 'custom form':
+            $group = $id('custom_form_contact_group_id');
+
+            if (($group > 0) && !$contact_group($group)) {
+                $errors['custom_form_contact_group_id'] = lang('You do not have access to the contact group you selected. Please select another contact group.');
+            }
+
+            $folder = $id('custom_form_private_folder_id');
+
+            if (($folder > 0) && !$edit_folder($folder)) {
+                $errors['custom_form_private_folder_id'] = lang('You do not have edit access to the private folder you selected. Please select another folder.');
+            }
+
+            break;
+
+        case 'form list view':
+        case 'form item view':
+            $field = str_replace(' ', '_', $page_type) . '_custom_form_page_id';
+            $form = $id($field);
+
+            if (($form > 0) && !$edit_folder((int) $page_folder($form))) {
+                $errors[$field] = lang('You do not have access to the custom form you selected. Please select another custom form.');
+            }
+
+            break;
+    }
+
+    return $errors;
+}
+
+/**
  * The properties a save writes for a page type, read from $_POST and held to
  * the access rules of edit_page.php: a basic user keeps the stored contact
  * group, private folder or custom form when the posted one is out of their

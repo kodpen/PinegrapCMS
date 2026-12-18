@@ -60,9 +60,9 @@ function test_audit_mass_edit_records_one_line_per_page()
 	$records = audit_panel_writers_test_positions($source, "pg_audit_record('update', 'page', ");
 	$updates = audit_panel_writers_test_positions($source, 'db("UPDATE page SET ');
 
-	pg_assert_same(2, count($records), $file . ': one record in the Find & Replace loop, one in the grid loop');
-	pg_assert_same(6, count($updates), $file . ': the Find & Replace update and the five grid field updates');
-	pg_assert_same(6, count($reads), $file . ': a lazy read before every field update');
+	pg_assert_same(3, count($records), $file . ': one record in the Find & Replace loop, one in the grid loop, one for a rename tried again after it');
+	pg_assert_same(7, count($updates), $file . ': the Find & Replace update, the five grid field updates and the rename tried again');
+	pg_assert_same(7, count($reads), $file . ': a read before every field update');
 
 	// Each update is preceded by its own lazy read, after the previous update.
 	$previous = 0;
@@ -72,6 +72,7 @@ function test_audit_mass_edit_records_one_line_per_page()
 	}
 	pg_assert_true(($updates[0] < $records[0]) && ($records[0] < $updates[1]), $file . ': Find & Replace records after its update, before the grid');
 	pg_assert_true($updates[5] < $records[1], $file . ': the grid records after its last field');
+	pg_assert_true($updates[6] < $records[2], $file . ': a rename tried again records after its update');
 	pg_assert_same(6, substr_count($source, 'if ($audit_before === null) {'), $file . ': each read is lazy, once per page');
 	pg_assert_same(2, substr_count($source, 'if ($audit_before !== null) {'), $file . ': an untouched page writes no line');
 }

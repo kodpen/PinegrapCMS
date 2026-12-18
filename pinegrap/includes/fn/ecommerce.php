@@ -12042,6 +12042,90 @@ function pg_duplicate_products_description($text, $count, $new_text)
 }
 
 /**
+ * The text a bulk copy's address name (duplicate_products.php) is made from:
+ * the copy's own short description, else its product code, else the
+ * original's id. Made from the original's description, the copy's address
+ * read as the original's with "[1]" added.
+ *
+ * @param string     $short_description the copy's short description
+ * @param string     $product_name      the copy's product code
+ * @param int|string $id                the original's id
+ * @return string
+ */
+function pg_duplicate_products_address_source($short_description, $product_name, $id)
+{
+    if ((string) $short_description !== '') {
+        return (string) $short_description;
+    }
+
+    if ((string) $product_name !== '') {
+        return (string) $product_name;
+    }
+
+    return (string) $id;
+}
+
+/**
+ * Whether a bulk copy (duplicate_products.php) of a variant set member must
+ * leave that set: its combination is empty, uses an attribute outside the
+ * set, misses one of the set's attributes, or equals another member's (the
+ * original's, when no option was chosen). The storefront picker could not
+ * tell two members of one combination apart, nor reach one without a full
+ * combination (the same rule as pg_pb_variant_set_clash()).
+ *
+ * @param array $copy           attribute id => option id of the copy
+ * @param array $set_attributes the set's attribute ids (empty: any)
+ * @param array $members        the set's other members: product id => array(attribute id => option id)
+ * @return bool
+ */
+function pg_duplicate_products_leaves_set($copy, $set_attributes, $members)
+{
+    $combination = array();
+
+    foreach ((array) $copy as $attribute_id => $option_id) {
+        $combination[(int) $attribute_id] = (int) $option_id;
+    }
+
+    if (!$combination) {
+        return true;
+    }
+
+    $set_attributes = array_map('intval', (array) $set_attributes);
+
+    if ($set_attributes) {
+        foreach (array_keys($combination) as $attribute_id) {
+            if (!in_array($attribute_id, $set_attributes, true)) {
+                return true;
+            }
+        }
+
+        foreach ($set_attributes as $attribute_id) {
+            if (!isset($combination[$attribute_id])) {
+                return true;
+            }
+        }
+    }
+
+    ksort($combination);
+
+    foreach ((array) $members as $options) {
+        $map = array();
+
+        foreach ((array) $options as $attribute_id => $option_id) {
+            $map[(int) $attribute_id] = (int) $option_id;
+        }
+
+        ksort($map);
+
+        if ($map === $combination) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Announce product.created for products the panel made (Create Product,
  * Duplicate, Duplicate Products), with the {id, name} the API and the
  * Workspace send, so a webhook subscriber and a flow started by "A new
@@ -13099,6 +13183,67 @@ function pg_key_code_import_row($row, $columns, $date_format)
     }
 
     return array('values' => $values, 'error' => $error);
+}
+
+/**
+ * The rows of a code already there that belong to the offer code a file
+ * line names (import_key_codes.php): the code has one row per offer in the
+ * affiliate flows, and each line of an export updates its own. Offer codes
+ * compare as the database compares them (pg_offer_codes_same()), so "group2"
+ * is the row of GROUP2; compared by PHP's case, the line found none and
+ * stamped its offer code on every row of the code. Pure.
+ *
+ * @param array  $existing   key_codes rows of the code, with offer_code
+ * @param string $offer_code the file's offer code
+ * @return array the matching rows, empty for none
+ */
+function pg_key_code_import_offer_rows(array $existing, $offer_code)
+{
+    $rows = array();
+
+    foreach ($existing as $current) {
+        if (pg_offer_codes_same($current['offer_code'] ?? '', $offer_code)) {
+            $rows[] = $current;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The columns an imported line changes on the rows of its code: each column
+ * the line gives (but the code) whose value differs on one of the rows. The
+ * offer code differs only when it names another offer (pg_offer_codes_same()):
+ * a case change alone is the same code to checkout, and was counted and
+ * stamped as a change. Pure.
+ *
+ * @param array $values   pg_key_code_import_row()'s values
+ * @param array $existing the rows the line updates
+ * @return array column => value
+ */
+function pg_key_code_import_changes(array $values, array $existing)
+{
+    $changes = array();
+
+    foreach ($values as $column => $value) {
+        if ($column === 'code') {
+            continue;
+        }
+
+        foreach ($existing as $current) {
+            $stored = $current[$column] ?? '';
+            $same = ($column === 'offer_code')
+                ? pg_offer_codes_same($stored, $value)
+                : ((string) $stored === (string) $value);
+
+            if (!$same) {
+                $changes[$column] = $value;
+                break;
+            }
+        }
+    }
+
+    return $changes;
 }
 
 /**

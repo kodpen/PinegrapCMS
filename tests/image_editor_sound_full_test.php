@@ -30,7 +30,7 @@ function test_image_editor_sound_full_split_duplicate()
 		. 'var e = clipEditor([]), out = {}, all = [];' . "\n"
 		. 'for (var i = 1; i <= M.SOUND_MAX; i++) { all.push(S(i)); }' . "\n"
 		. 'e.doc.sounds = all; e.time = 2000; e.steps = [];' . "\n"
-		. 'function tiles() { var b = N("div"); e.soundPanel(b, e.sounds()[0]); return find(b, "pgie-sndtiles")[0].kids.map(function (n) { return !!n.disabled; }); }' . "\n"
+		. 'function tiles() { var b = N("div"); e.soundPanel(b, e.sounds()[0]); return find(b, "pgie-iconrow")[0].kids.map(function (n) { return !!n.disabled; }); }' . "\n"
 		. 'out.fullTiles = tiles();' . "\n"
 		. 'e.soundSplit(e.sounds()[0]); e.soundDuplicate(e.sounds()[0]);' . "\n"
 		. 'out.full = [e.sounds().length, e.sounds()[e.sounds().length - 1].id, (e.doc.sounds || []).length, e.steps.length];' . "\n"

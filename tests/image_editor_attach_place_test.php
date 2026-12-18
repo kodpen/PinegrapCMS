@@ -41,10 +41,10 @@ function test_image_editor_attach_place_path_tab()
 		image_editor_attach_place_dom()
 		. 'var e = anim(fake([L("a", null, 0), L("b", ["g1"], 3), L("c", ["g1"], 6)])), out = {}, b, tabs;' . "\n"
 		. 'e.followOffered = function () { return false; };' . "\n"
-		. 'e.sel = ["a"]; b = path(e); tabs = cls(b).indexOf("pgie-seg");' . "\n"
-		. 'out.one = cls(b).slice(tabs + 1, tabs + 5);' . "\n"
+		. 'e.sel = ["a"]; b = path(e); tabs = cls(b).indexOf("pgie-tabline pgie-subtabs");' . "\n"
+		. 'out.one = [cls(b).slice(tabs + 1, tabs + 3), find(b.kids[tabs + 1], "pgie-note").length, find(b.kids[tabs + 2], "pgie-recact").length];' . "\n"
 		. 'out.select = find(b.kids[tabs + 1], "pgie-select").map(function (s) { return s.getAttribute("aria-label"); });' . "\n"
-		. 'out.follow = cls(b).indexOf("pgie-note pgie-follownote") - cls(b).indexOf("pgie-note pgie-recnote");' . "\n"
+		. 'out.follow = cls(b.kids[tabs + 2]).indexOf("pgie-note pgie-follownote") - cls(b.kids[tabs + 2]).indexOf("pgie-note pgie-recnote");' . "\n"
 		. 'out.lineOne = find(b, "pgie-attgrp").length;' . "\n"
 		. 'e.sel = ["b", "c"]; b = path(e);' . "\n"
 		. 'out.group = [find(b, "pgie-select").filter(function (s) { return s.getAttribute("aria-label") === "attachTo"; }).length, find(b, "pgie-attgrp").map(function (p) { return p.textContent; })];' . "\n"
@@ -58,7 +58,7 @@ function test_image_editor_attach_place_path_tab()
 	}
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
-	pg_assert_same(array('pgie-sec', 'pgie-note', 'pgie-mwhole', 'pgie-actions pgie-recact'), $r['one'], 'Attach to and its note first, then Record');
+	pg_assert_same(array(array('pgie-part', 'pgie-part'), 1, 1), $r['one'], 'Attach to and its note first, then Record');
 	pg_assert_same(array('attachTo'), $r['select'], 'the first section is Attach to');
 	pg_assert_same(1, $r['follow'], 'Follow\'s note right under Record\'s');
 	pg_assert_same(0, $r['lineOne'], 'no group line for one layer');

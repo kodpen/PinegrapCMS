@@ -73,7 +73,7 @@ if (isset($_POST['submit_clear'])) {
 if (isset($_POST['submit_release'])) {
     validate_token_field();
 
-    $release_ip = isset($_POST['release_ip']) ? trim((string) $_POST['release_ip']) : '';
+    $release_ip = pg_waf_log_posted_address($_POST, 'release_ip');
     $release_return = pg_waf_release_return($_POST, $list_url);
 
     // Sent from Settings › Firewall, the message is shown there.
@@ -107,7 +107,7 @@ if (isset($_POST['submit_release'])) {
 if (isset($_POST['submit_allow'])) {
     validate_token_field();
 
-    $allow_ip = isset($_POST['allow_ip']) ? trim((string) $_POST['allow_ip']) : '';
+    $allow_ip = pg_waf_log_posted_address($_POST, 'allow_ip');
 
     if ($allow_ip !== ''
         && function_exists('waf_is_ip') && waf_is_ip($allow_ip)

@@ -18,7 +18,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, section = X.section, button = X.button, pct = X.pct;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, button = X.button;
 
     // Group and Ungroup: boxes held in a frame, and the frame broken.
     X.icons.group = 'M3.5 3.5h4M16.5 3.5h4v4M20.5 16.5v4h-4M7.5 20.5h-4v-4M3.5 7.5v-4M7 7h6v6H7zM11 11h6v6h-6z';
@@ -862,17 +862,18 @@
         return t('layer_' + l.type) + ' ' + (same.indexOf(l) + 1);
     };
 
-    // The Select tool's panel: the selection's arrange, align, opacity,
-    // duplicate and delete; then every layer, the top one first.
+    // The Select tool's panel: the selection's arrange, groups, align and
+    // distribute as icon rows, opacity as a slider row, duplicate and
+    // delete; then every layer, the top one first.
     Editor.prototype.layersPanel = function (body) {
         var self = this, picked = this.selected(), free = picked.filter(function (l) { return !l.locked; });
-        var row = function (items) { return el('div', { class: 'pgie-btnrow' }, items); };
-        var act = function (name, label, fn, off) {
-            var b = button('pgie-ibtn', label, name, fn);
+        // An icon row whose items may be off: [name, label, fn, off].
+        var row = function (label, items) {
+            var r = X.iconRow(label, items.map(function (it) { return { icon: it[0], label: it[1], onClick: it[2] }; }));
 
-            b.disabled = !!off;
+            items.forEach(function (it, i) { r.children[i].disabled = !!it[3]; });
 
-            return b;
+            return r;
         };
 
         if (!this.doc.layers.length) {
@@ -887,52 +888,49 @@
             // A picked group's opacity is its own (setOpacity()).
             var gid = M.groupPicked(this.doc.layers, this.sel), label = gid ? t('groupOpacity') : t('opacity');
             var opacity = Math.round(100 * (gid ? M.groupFx(this.doc.layers, gid).opacity : ((picked[0].opacity === undefined) ? 1 : picked[0].opacity)));
-            var value = el('span', { class: 'pgie-val', text: pct(opacity) });
-            var slider = el('input', { type: 'range', class: 'pgie-range', min: '0', max: '100', step: '1', value: String(opacity), 'aria-label': label });
+            var own = kind(picked[0]), can = this.groupState();
 
-            slider.addEventListener('input', function () {
-                var n = Number(slider.value);
-
-                value.textContent = pct(n);
-                self.setOpacity(picked, n / 100);
-            });
-            slider.addEventListener('change', function () { self.history.key = null; });
+            body.classList.add('pgie-parts');
 
             // Layers of one type get that type's own controls first (a
-            // shape's stroke and fill, a text's font).
-            var own = kind(picked[0]);
-
+            // shape's stroke and fill, a text's font). Controls not yet
+            // built of parts keep the padded column they were drawn for.
             if (own.panel && picked.every(function (l) { return l.type === picked[0].type; })) {
-                own.panel.call(self, body, picked);
+                var box = el('div', { class: 'pgie-ownpanel' });
+
+                own.panel.call(self, box, picked);
+                ownPanelInto(body, box);
             }
 
-            body.appendChild(section(t('arrange'), row([
-                act('front', t('bringFront'), function () { arrange('top'); }),
-                act('forward', t('bringForward'), function () { arrange('up'); }),
-                act('backward', t('sendBackward'), function () { arrange('down'); }),
-                act('back', t('sendBack'), function () { arrange('bottom'); })
-            ])));
-            var can = this.groupState();
-
-            body.appendChild(section(t('groups'), row([
-                act('group', t('groupLayers'), function () { self.groupLayers(); }, !can.group),
-                act('ungroup', t('ungroupLayers'), function () { self.ungroupLayers(); }, !can.ungroup)
-            ])));
-            body.appendChild(section(t('align'), row([
-                act('alignleft', t('alignLeft'), function () { align('left'); }, !free.length),
-                act('aligncenter', t('alignCenter'), function () { align('center'); }, !free.length),
-                act('alignright', t('alignRight'), function () { align('right'); }, !free.length),
-                act('aligntop', t('alignTop'), function () { align('top'); }, !free.length),
-                act('alignmiddle', t('alignMiddle'), function () { align('middle'); }, !free.length),
-                act('alignbottom', t('alignBottom'), function () { align('bottom'); }, !free.length),
-                act('distx', t('distributeX'), function () { spread('x'); }, free.length < 3),
-                act('disty', t('distributeY'), function () { spread('y'); }, free.length < 3)
-            ])));
-            body.appendChild(section(label, slider, value));
-            body.appendChild(row([
-                act('duplicate', t('duplicate'), function () { self.addLayers(self.selected(), 10); }),
-                act('trash', t('delete'), function () { self.removeLayers(); }, !free.length)
-            ]));
+            body.appendChild(X.part(t('arrange'), [row(t('arrange'), [
+                ['front', t('bringFront'), function () { arrange('top'); }],
+                ['forward', t('bringForward'), function () { arrange('up'); }],
+                ['backward', t('sendBackward'), function () { arrange('down'); }],
+                ['back', t('sendBack'), function () { arrange('bottom'); }]
+            ])]));
+            body.appendChild(X.part(t('groups'), [row(t('groups'), [
+                ['group', t('groupLayers'), function () { self.groupLayers(); }, !can.group],
+                ['ungroup', t('ungroupLayers'), function () { self.ungroupLayers(); }, !can.ungroup]
+            ])]));
+            body.appendChild(X.part(t('align'), [row(t('align'), [
+                ['alignleft', t('alignLeft'), function () { align('left'); }, !free.length],
+                ['aligncenter', t('alignCenter'), function () { align('center'); }, !free.length],
+                ['alignright', t('alignRight'), function () { align('right'); }, !free.length],
+                ['aligntop', t('alignTop'), function () { align('top'); }, !free.length],
+                ['alignmiddle', t('alignMiddle'), function () { align('middle'); }, !free.length],
+                ['alignbottom', t('alignBottom'), function () { align('bottom'); }, !free.length]
+            ]), row(t('distributeX') + ', ' + t('distributeY'), [
+                ['distx', t('distributeX'), function () { spread('x'); }, free.length < 3],
+                ['disty', t('distributeY'), function () { spread('y'); }, free.length < 3]
+            ])]));
+            body.appendChild(X.part(null, [X.slideRow({ label: label, min: 0, max: 100, step: 1, value: opacity, unit: '%',
+                input: function (n) { self.setOpacity(picked, n / 100); },
+                // Letting go ends the undo step: the next drag is one of its own.
+                change: function () { self.history.key = null; } })]));
+            body.appendChild(X.part(null, [row(t('duplicate') + ', ' + t('delete'), [
+                ['duplicate', t('duplicate'), function () { self.addLayers(self.selected(), 10); }],
+                ['trash', t('delete'), function () { self.removeLayers(); }, !free.length]
+            ])]));
 
             // The list is the rail's Layers button's, and Select's with
             // nothing selected: the selection's own panel ends here.
@@ -941,6 +939,23 @@
 
         this.layerList(body);
     };
+
+    // A type's own controls in the Select panel: built of parts (an Adjust
+    // inside layer), they join the panel's parts; otherwise they stay in
+    // their padded column, a part of its own.
+    function ownPanelInto(body, box) {
+        var kids = Array.prototype.slice.call(box.children);
+
+        if (!kids.length) {
+            return;
+        }
+
+        if (kids.every(function (n) { return /(^|\s)pgie-(part|tabline)(\s|$)/.test(n.className); })) {
+            kids.forEach(function (n) { body.appendChild(n); });
+        } else {
+            body.appendChild(box);
+        }
+    }
 
     // The selected layers moved in the stack: 'top', 'up', 'down', 'bottom'
     // (the panel's Arrange, the context menu's Order). A group moves whole,
@@ -1062,24 +1077,22 @@
 
     // Every layer, the top one first, with show and hide and lock; a press
     // on a name selects it (Shift adds). Select's panel with nothing
-    // selected and the rail's Layers button show it.
+    // selected and the rail's Layers button show it, a part of the panel:
+    // Select all is its head's action.
     Editor.prototype.layerList = function (body) {
         var self = this;
 
+        body.classList.add('pgie-parts');
+
         if (!this.doc.layers.length) {
-            body.appendChild(el('p', { class: 'pgie-note', text: t('noLayers') }));
+            body.appendChild(X.part(t('layers'), [el('p', { class: 'pgie-note', text: t('noLayers') })]));
             return;
         }
 
         var list = el('ul', { class: 'pgie-layerlist', 'aria-label': t('layers') });
-
         // Two layers or more: Select all, for a touch screen without Shift
         // or Ctrl+A.
-        if (this.doc.layers.length > 1) {
-            body.appendChild(el('div', { class: 'pgie-btnrow pgie-selall' }, [
-                button('pgie-btn', t('selectAll'), 'select', function () { self.selectAll(); }, true)
-            ]));
-        }
+        var all = (this.doc.layers.length > 1) ? el('button', { type: 'button', class: 'pgie-link pgie-selall', text: t('selectAll'), onclick: function () { self.selectAll(); } }) : null;
 
         // A row per layer and per group (M.groupRows()), the top first. A
         // group the selection lies inside is open, so its picked row shows.
@@ -1097,7 +1110,7 @@
             list.appendChild(r.group ? self.groupRow(r) : self.layerRow(find(self.doc, r.id), r.depth));
         });
 
-        body.appendChild(list);
+        body.appendChild(X.part(t('layers'), [list], all));
     };
 
     // A row's show/hide or lock button for the layers ids: on when every

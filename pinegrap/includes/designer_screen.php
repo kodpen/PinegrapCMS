@@ -549,6 +549,10 @@ function pg_designer_screen_render($ctx)
         // The Bootstrap Icons sheet the site loads (pg_design_icons_url()),
         // for the canvas, the assets panel row and the preview.
         'iconsUrl'      => pg_design_icons_url(),
+        // The interactions script the canvas and the Preview load, as the
+        // published page does (pg_fx_script_urls()): the source in
+        // development mode or when the .min.js is missing.
+        'fxScripts'     => pg_fx_script_urls(),
         // The site as the settings modal's address and search result
         // previews show it: its own address (the setting, not the request's
         // host, like a canonical URL), and the title and description a page

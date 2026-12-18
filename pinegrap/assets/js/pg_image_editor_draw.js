@@ -17,7 +17,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, icon = X.icon, section = X.section;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, section = X.section;
     var swatches = X.swatches;
 
     X.icons.triangle = 'M12 4.5l8.5 15h-17z';
@@ -720,47 +720,10 @@
         return X.part(null, [acts]);
     };
 
-    // A tile that draws its option as an icon (a kind, a frame, a set).
-    Editor.prototype.iconTile = function (name, label, on, onClick) {
-        var b = X.ratioTile({ w: 0, h: 0 }, label, on, onClick, { title: label });
-
-        b.firstChild.textContent = '';
-        b.firstChild.appendChild(icon(name));
-
-        return b;
-    };
-
     // A control that is not built of parts yet (the colour control) in a
     // part of its own; a part is kept as it is.
     Editor.prototype.asPart = function (node) {
         return node.classList.contains('pgie-part') ? node : X.part(null, [node]);
-    };
-
-    // A choice among short words (choices [[value, word]]): an icon row with
-    // the words, equal widths; from five choices on, the editor's select.
-    Editor.prototype.wordRow = function (label, choices, value, pick) {
-        if (choices.length > 4) {
-            var select = el('select', { class: 'pgie-select', 'aria-label': label }, choices.map(function (c) {
-                return el('option', { value: c[0], text: c[1] });
-            }));
-
-            select.value = value;
-            select.addEventListener('change', function () { pick(select.value); });
-
-            return select;
-        }
-
-        var row = X.iconRow(label, choices.map(function (c) {
-            return { label: c[1], on: (c[0] === value), onClick: function () { pick(c[0]); } };
-        }));
-
-        row.classList.add('pgie-words');
-        Array.prototype.forEach.call(row.children, function (b, i) {
-            b.textContent = choices[i][1];
-            b.removeAttribute('aria-label');
-        });
-
-        return row;
     };
 
     // A row of choices; the chosen one pressed. Kept for the panels not
@@ -794,24 +757,6 @@
         });
 
         return section(label, slider, out);
-    };
-
-    // The slider row of a part: set(v, true) while it moves, one undo step
-    // a drag; letting go or a typed value ends the step and redraws. o adds
-    // to slideRow()'s options (unit, step, signed, zero).
-    Editor.prototype.slide = function (label, min, max, value, set, o) {
-        var self = this, opts = { label: label, min: min, max: max, step: 1, value: value,
-            input: function (v) { set(v, true); },
-            change: function () {
-                self.history.key = null;
-                self.render();
-            } };
-
-        Object.keys(o || {}).forEach(function (k) {
-            opts[k] = o[k];
-        });
-
-        return X.slideRow(opts);
     };
 
     // The style controls for the selected drawn layers, or for what the tool

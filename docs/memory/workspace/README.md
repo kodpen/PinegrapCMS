@@ -35,7 +35,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `automation-flows-*`: 6 files.
 - `channel-memory-*`: 6 files; start at `channel-memory.md`.
 - `channel-note-*`: 6 files.
-- `data-site-*`: 16 files; start at `data-site-overview.md`.
+- `data-site-*`: 17 files; start at `data-site-overview.md`.
 - `direct-messages-*`: 9 files; start at `direct-messages.md`.
 - `mail-api-*`: 6 files; start at `mail-api.md`.
 - `mail-phone-*`: 9 files.
@@ -56,7 +56,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-flows-*`: 215 files; start at `workspace-flows-overview.md`.
 - `workspace-guest-*`: 6 files.
 - `workspace-mcp-*`: 6 files.
-- `workspace-menu-*`: 7 files.
+- `workspace-menu-*`: 8 files.
 - `workspace-message-*`: 7 files.
 - `workspace-my-*`: 9 files.
 - `workspace-notes-*`: 34 files; start at `workspace-notes.md`.

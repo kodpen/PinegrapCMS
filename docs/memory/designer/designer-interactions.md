@@ -21,7 +21,7 @@ module: designer_fx
 - In the Interactions section of the properties panel: `designer/designer-interactions-panel.md`.
 
 ## How does the page get the script?
-- `pg_fx_inject()` in `get_page_content.php` (not in an e-mail), once everything is drawn in, for a page matching `pg_fx_pattern()`: a `<style id="pg-fx-css">` before `</head>` and the `pg_fx.min.js` bundle (`pg_js_bundle_urls()`, sources in src mode) before the last `</body>`. The Preview's `_SD_PAGE_SCRIPTS` row uses the same expression.
+- `pg_fx_inject()` in `get_page_content.php` (not in an e-mail), once everything is drawn in, for a page matching `pg_fx_pattern()`: a `<style id="pg-fx-css">` before `</head>` and `pg_fx_script_urls()` before the last `</body>`; the canvas and Preview load the same list (`designer-interactions-script-urls.md`).
 - The head style hides load/view nodes until the script adds `pg-fx-armed`, only under `prefers-reduced-motion: no-preference` and `scripting: enabled`; a 3 s `pg-fx-failsafe` animation shows them if the script never runs. It also makes sticky nodes `position: sticky`. Scroll-linked, count, chapter and scene nodes have no trigger, so it never hides them: without the script they show as they are.
 
 ## What does pg_fx.src.js do?

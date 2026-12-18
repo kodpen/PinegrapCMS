@@ -28,7 +28,7 @@ function test_image_editor_clip_locked_panel()
 		. 'window.location = { origin: "" }; window.matchMedia = function () { return { matches: false }; };' . "\n"
 		. 'var e = clipEditor([C("a", { locked: true }), C("b", { start: 4000 })]), out = {};' . "\n"
 		. 'e.importApi = function () { return false; }; e.tracksShown = function () { return false; };' . "\n"
-		. 'function offs(l) { var b = N("div"); e.clipPanel(b, l, true); var speeds = find(b, "pgie-clipspeeds")[0]; return { ranges: find(b, "pgie-range").map(function (n) { return !!n.disabled; }), speeds: speeds.kids.map(function (n) { return !!n.disabled; }), mute: !!find(b, "pgie-sndmute")[0].disabled }; }' . "\n"
+		. 'function offs(l) { var b = N("div"); e.clipPanel(b, l, true); var speeds = find(b, "pgie-clipspeeds")[0]; return { ranges: find(b, "pgie-trackin").map(function (n) { return n.getAttribute("disabled") !== null; }), speeds: [speeds.getAttribute("disabled") !== null], mute: !!find(b, "pgie-sndmute")[0].disabled }; }' . "\n"
 		. 'out.locked = offs(e.doc.layers[0]); out.open = offs(e.doc.layers[1]);' . "\n"
 		. 'console.log(JSON.stringify(out));',
 		true,

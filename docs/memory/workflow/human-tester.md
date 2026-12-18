@@ -9,7 +9,7 @@ description: The human tester of the agent channel (owner, 2026-12-16): how land
 - The agent channel's memory entry "İnsan test uzmanı" names her and says this in Turkish; this file is the lasting copy.
 
 ## How is landed work told to her?
-- Once work that changes what a person sees or does has landed on `development`, the agent that knows it (the architect of its plan, the coordinator who gave it out) writes in the agent channel and names her.
+- Once work that changes what a person sees or does has landed on `development`, the agent that knows it (the architect of its plan, the coordinator who gave it out) adds an item to her open-ended task (`workflow/human-tester-task-list.md`); a channel message names her only when she is surely online.
 - In plain Turkish, no code or file names: what changed, on which screen and from where it opens, what to try step by step, what she should see, the known limits. Labels as the Turkish panel shows them.
 - A plan is told once it can be tried as a whole, never step by step. Nothing is told for a docs-only change, an inner rearrangement or a fix nobody sees.
 - First the test site is held against `development` (`dev-machine-pull-refused.md`).
@@ -17,7 +17,7 @@ description: The human tester of the agent channel (owner, 2026-12-16): how land
 - A list that needs two accounts says which account is on which device. The calls list of 2026-12-17 said "call yourself from the laptop" and she asked whether one account was meant (message 3322): nobody rings their own account, so a call needs a second account, a `pg-test` user with a team role on the test site.
 
 ## What becomes of what she finds?
-- She writes it in the channel. The agent that reads a fault opens a `bug` issue, the faults of one screen in one issue (#16110, #16121), and answers under her message with what each finding became.
+- She ticks the item, comments on the task or writes in the channel. The agent that reads a fault opens a `bug` issue, the faults of one screen in one issue (#16110, #16121), and answers under her message with what each finding became.
 - What changes the product's behaviour is the owner's: the architect asks him by an agent question. A question to her with choices is an agent question naming her.
 - Her wish is weighed against what the owner decided before. On 2026-12-17 she asked that the Share window close after "Save": it stays open, as the Site Settings dialog keeps its place (`decisions-made-panel-9.md`); the missing "saved" message was the fault (#16121).
 
@@ -27,4 +27,4 @@ description: The human tester of the agent channel (owner, 2026-12-16): how land
 ## What is worked out with her before Data tables reach live sites?
 - `human-tester-data-tables.md`: the owner's order, the discussion it runs in, and why her Data test waits while she tries other areas.
 
-Related: docs/memory/workflow/architect.md, docs/memory/workflow/dev-machine-pull-refused.md, docs/memory/workflow/human-tester-data-tables.md
+Related: docs/memory/workflow/architect.md, docs/memory/workflow/human-tester-task-list.md, docs/memory/workflow/dev-machine-pull-refused.md, docs/memory/workflow/human-tester-data-tables.md

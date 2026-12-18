@@ -9219,6 +9219,60 @@ button.pg-job-open {
   align-items: flex-start;
   padding: 4px 0;
 }
+/* A folder's row (pg_clean_up_folder_row()): the path, then its state
+   ("folder, 14 files") in the second ink. With files, the folded sub-row
+   loses its edge and its field height, so it reads as one more row of the
+   list with a chevron after the state, and opens on the paths inside, one
+   a line without bullets, indented under the path. */
+/* In the Tools row the list's box is the row's last flex item and takes a
+   line of its own across it (pg_maintenance_tools_row_html()). Hidden, it
+   is no item, so the closed row keeps its height. */
+#pgset_tools_list [data-pg-clean-up-box] {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.pg-clean-up-state {
+  margin-inline-start: 8px;
+  color: var(--pg-fg-2);
+}
+.pg-clean-up-box .pg-sub-fold {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--pg-radius-sm);
+  background: none;
+}
+.pg-clean-up-box .pg-sub-fold-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-height: 0;
+  padding: 0;
+}
+.pg-clean-up-box .pg-sub-fold[open] > .pg-sub-fold-head {
+  border-bottom: 0;
+}
+.pg-clean-up-box .pg-sub-fold-name {
+  font-size: inherit;
+  font-weight: inherit;
+}
+.pg-clean-up-box .pg-sub-fold-state {
+  flex: 0 1 auto;
+  font-size: inherit;
+  white-space: normal;
+}
+.pg-clean-up-box .pg-sub-fold-chevron {
+  margin-inline-start: 0;
+}
+.pg-clean-up-box .pg-sub-fold-body {
+  padding: 4px 0 4px 16px;
+}
+.pg-clean-up-inside {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 /* Whatever opens takes the whole width and lands on the next line of the same
    row. flex-basis 100% rather than a block outside the row, so the panel
    belongs to its line and cannot drift away from it. */
@@ -31372,7 +31426,8 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   color: var(--pg-on-accent-fill);
 }
 /* Pointing at a row the screen can pin shows the pin and "⋯" in the place
-   of its marks; a pinned channel's pin shows only then too. */
+   of its marks; a pinned channel's pin shows only then too. Marks holding
+   Join stay, or Join would vanish as the pointer comes to click it. */
 .ws-menu-side .ws-side-row-tools {
   display: none;
   flex: none;
@@ -31383,7 +31438,7 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-menu-side .ws-channel-link.ws-side-has-tools:hover .ws-side-row-tools {
   display: inline-flex;
 }
-.ws-menu-side .ws-channel-link.ws-side-has-tools:hover .ws-side-marks {
+.ws-menu-side .ws-channel-link.ws-side-has-tools:hover .ws-side-marks:not(.ws-side-marks-join) {
   display: none;
 }
 .ws-menu-side .ws-side-row-tools > .no-popover {
@@ -31411,7 +31466,8 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     margin-left: 0;
   }
   /* A tap leaves the row in :hover; the marks stay. */
-  .ws-menu-side .ws-channel-link.ws-side-has-tools:is(*, :hover) .ws-side-marks {
+  .ws-menu-side .ws-channel-link.ws-side-has-tools:is(*, :hover) .ws-side-marks,
+  .ws-menu-side .ws-channel-link.ws-side-has-tools:is(*, :hover) .ws-side-marks:not(.ws-side-marks-join) {
     display: inline-flex;
   }
   .ws-menu-side .ws-side-row-tools > .ws-pin {
@@ -49661,6 +49717,97 @@ main#content.pg-install {
   font-size: var(--pg-text-meta);
 }
 
+/* One column list: a column a row, a box for what the site sees and one
+   for what it fills in; the heads tick or clear their column. */
+.pg-cols-head,
+.pg-cols-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 72px;
+  column-gap: 8px;
+  align-items: center;
+  padding-inline: 16px;
+}
+.pg-cols-head {
+  padding-block: 10px 8px;
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  line-height: var(--pg-leading);
+  color: var(--pg-fg-3);
+}
+.pg-cols-all {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.pg-cols-all.is-dim,
+.pg-cols-cell.is-dim {
+  opacity: .45;
+}
+.pg-cols-all.is-missing {
+  color: var(--pg-warning-ink);
+}
+.pg-cols-row {
+  min-height: 40px;
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.pg-cols-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--pg-text-2);
+}
+.pg-cols-cell {
+  display: grid;
+  place-items: center;
+}
+.pg-cols-none,
+.pg-cols-row.is-locked .pg-cols-name {
+  color: var(--pg-fg-3);
+}
+.pg-cols-fixed {
+  color: var(--pg-accent);
+}
+.pg-cols-locked {
+  grid-column: 2 / -1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: var(--pg-text-meta);
+  color: var(--pg-fg-3);
+}
+.pg-site-missing,
+.pg-site-missing a {
+  color: var(--pg-warning-ink);
+}
+.pg-site-missing a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The tab's foot: the unsaved state before Save. */
+.pg-site-unsaved {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--pg-text-2);
+  color: var(--pg-fg-2);
+}
+.pg-site-unsaved-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pg-tone-amber);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pg-tone-amber) 18%, transparent);
+}
+
 /* On a phone the scale is 184 px, a stop 46; the sentence and what opens
    under a row take the full width. */
 @media (max-width: 575.98px) {
@@ -49684,6 +49831,13 @@ main#content.pg-install {
   }
   .pg-preset .form-field-card {
     scroll-snap-align: start;
+  }
+  /* The column list's boxes 56 and 76 px. */
+  .pg-cols-head,
+  .pg-cols-row {
+    grid-template-columns: minmax(0, 1fr) 56px 76px;
+    column-gap: 4px;
+    padding-inline: 12px;
   }
 }
 

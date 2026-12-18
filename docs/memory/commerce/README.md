@@ -27,7 +27,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `carrier-webhook-*`: 6 files; start at `carrier-webhook.md`.
 - `cart-recovery-*`: 6 files.
 - `counter-sale-*`: 11 files; start at `counter-sale-overview.md`.
-- `customer-rhythm-*`: 9 files; start at `customer-rhythm.md`.
+- `customer-rhythm-*`: 10 files; start at `customer-rhythm.md`.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
 - `event-tickets-*`: 11 files; start at `event-tickets.md`.
 - `express-order-*`: 11 files; start at `express-order-overview.md`.

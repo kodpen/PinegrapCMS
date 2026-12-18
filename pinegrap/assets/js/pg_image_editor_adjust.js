@@ -17,7 +17,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, icon = X.icon, section = X.section, button = X.button;
+    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, icon = X.icon;
 
     // The preview of the colour step, the sharpening and the vignette; the
     // server draws the same numbers (platform/image-editor-save.md).
@@ -51,39 +51,52 @@
         return ((this.doc.filter || 'none') !== 'none') || Object.keys(a).some(function (key) { return !!a[key]; });
     };
 
+    // The panel of parts: the tab line Adjustments | Filters, then the
+    // sliders (a row each) under Details, or the filter tiles. In the
+    // Adjust tool the head of the controls holds Reset while anything is
+    // set; an Adjust inside layer (Select) has none, as before.
     Editor.prototype.adjustPanel = function (body) {
-        var self = this, tabs = el('div', { class: 'pgie-seg', role: 'tablist' });
+        var self = this, reset = null, controls;
 
-        [['adjust', t('adjustments')], ['filters', t('filters')]].forEach(function (tab) {
-            var on = (self.adjustTab === tab[0]);
+        body.classList.add('pgie-parts');
+        body.appendChild(X.tabLine(t('adjustments'), [{ id: 'adjust', label: t('adjustments') }, { id: 'filters', label: t('filters') }], this.adjustTab, function (id) {
+            self.adjustTab = id;
+            self.render();
+        }, true));
 
-            tabs.appendChild(el('button', { type: 'button', role: 'tab', class: on ? 'on' : '', 'aria-selected': on ? 'true' : 'false', text: tab[1], onclick: function () {
-                self.adjustTab = tab[0];
-                self.render();
-            } }));
-        });
-
-        body.appendChild(tabs);
+        if ((this.tool === 'adjust') && this.hasColor()) {
+            reset = el('button', { type: 'button', class: 'pgie-link', text: t('reset'), onclick: function () {
+                self.change(function (doc) {
+                    doc.adjust = {};
+                    doc.filter = 'none';
+                });
+            } });
+        }
 
         if (this.adjustTab === 'filters') {
-            body.appendChild(this.filterTiles());
+            controls = X.part(reset ? '' : null, [this.filterTiles()], reset);
+            controls.classList.add('pgie-flush');
+            body.appendChild(controls);
             return;
         }
 
         // Five sliders, the rest under Details; an area takes no vignette or
         // sharpening (the server's mask step is a colour step).
-        var local = (this.adjustTarget(this.doc) !== this.doc);
+        var local = (this.adjustTarget(this.doc) !== this.doc), rows = [];
 
         M.ADJUST.filter(function (d) { return !local || ((d[0] !== 'vignette') && (d[0] !== 'sharpen')); }).forEach(function (d, i) {
             if ((i < 5) || self.adjustMore) {
-                body.appendChild(self.adjustSlider(d));
+                rows.push(self.adjustSlider(d));
             }
         });
 
-        body.appendChild(el('button', { type: 'button', class: 'pgie-more' + (this.adjustMore ? ' on' : ''), 'aria-expanded': this.adjustMore ? 'true' : 'false', onclick: function () {
+        controls = X.part(reset ? '' : null, rows, reset);
+        controls.classList.add('pgie-flush');
+        body.appendChild(controls);
+        body.appendChild(X.part(null, [el('button', { type: 'button', class: 'pgie-fold', 'aria-expanded': this.adjustMore ? 'true' : 'false', onclick: function () {
             self.adjustMore = !self.adjustMore;
             self.render();
-        } }, [el('span', { text: t('details') }), icon('chev')]));
+        } }, [el('span', { text: t('details') }), icon('chev')])]));
     };
 
     // What the sliders and filters change in doc: the document itself, or
@@ -110,26 +123,15 @@
         }, step, true);
     };
 
-    // A slider of one adjustment; a double click sets it back to 0.
+    // The slider row of one adjustment: name, track and a value that can
+    // be typed; a double click sets it back to 0. One undo step a drag.
     Editor.prototype.adjustSlider = function (d) {
         var self = this, key = d[0], value = Number((this.adjustTarget(this.doc).adjust || {})[key]) || 0;
-        var shown = function (n) { return ((n > 0) ? '+' : '') + n; };
-        var label = el('span', { class: 'pgie-val', text: shown(value) });
-        var slider = el('input', { type: 'range', class: 'pgie-range', min: String(d[1]), max: String(d[2]), step: '1', value: String(value), 'aria-label': t('adj_' + key) });
-        var set = function (n, step) {
-            label.textContent = shown(n);
-            self.setAdjust(key, n, step);
-        };
 
-        slider.addEventListener('input', function () { set(Number(slider.value), 'adjust-' + key); });
-        // Letting go ends the undo step: the next drag is one of its own.
-        slider.addEventListener('change', function () { self.history.key = null; });
-        slider.addEventListener('dblclick', function () {
-            slider.value = '0';
-            set(0, null);
-        });
-
-        return section(t('adj_' + key), slider, label);
+        return X.slideRow({ label: t('adj_' + key), min: d[1], max: d[2], step: 1, value: value, signed: true,
+            input: function (n) { self.setAdjust(key, n, 'adjust-' + key); },
+            // Letting go ends the undo step: the next drag is one of its own.
+            change: function () { self.history.key = null; } });
     };
 
     Editor.prototype.filterTiles = function () {
@@ -230,17 +232,6 @@
         if (this.doc.source) {
             this.adjustPanel(body);
         }
-    };
-
-    Editor.headers.adjust = function () {
-        var self = this;
-
-        return this.hasColor() ? el('button', { type: 'button', class: 'pgie-link', text: t('reset'), onclick: function () {
-            self.change(function (doc) {
-                doc.adjust = {};
-                doc.filter = 'none';
-            });
-        } }) : null;
     };
 
     Editor.hints.adjust = 'hintAdjust';

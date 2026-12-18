@@ -1,6 +1,6 @@
 ---
 name: layout-drawn-reader
-description: Which layout a classic page draws (pg_layout_drawn(), pg_layout_drawn_pages()): the design style's layout type override, the own file, and the five places that ask it (#13790)
+description: Which layout a classic page draws (pg_layout_drawn(), pg_layout_drawn_pages()): the design style's layout type override, the own file, and the places that ask it (#13790)
 module: layouts
 ---
 
@@ -16,6 +16,7 @@ module: layouts
 
 ## Who asks it?
 - `pg_layout_custom_page_ids()` (the layout code tab's pages, `_design.layoutPages`), `_pg_widget_type_facts()` (its `'modified'` is `drawn === 'file'`), hence `pg_classic_widget_offers()` and `pg_classic_type_facts()`, `pg_panel_layout_code()` (`layout_code`, refuses a page not drawing a custom layout before any sub action) and `edit_page_layout.php`.
+- Also `generate_layout.php`'s Edit Layout button, the Edit Layout and Generate Layout links of Edit Page (`edit_page.php`) and the form's Fields screen (`view_fields.php`), and the field-change warning (`pg_field_form_layout_warning()`, `drawn === 'file'`) ([[page-layouts-hunt]]).
 - The legacy run's `pg_ltd_type_target()` reads that `'modified'`, so a page whose file is not drawn is never a `file` target.
 
 ## What did it fix?

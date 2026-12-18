@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## What does Convert to outlines do?
-- Under the text controls of selected texts (Select's or the Text tool's panel), `pg_image_editor_outline.js` wraps `textControls()`. The texts become path layers in one undo step: same id, place, angle, colour, opacity and other fields; the letters are drawn on the text tool's own layout (`editor.textLayout(l)`, a hook in `pg_image_editor_text.js`).
+- A row button under the text controls of selected texts (Select's or the Text tool's panel), its warning inside it ("The letters become a shape…"); `pg_image_editor_outline.js` wraps `textControls()`. The texts become path layers in one undo step: same id, place, angle, colour, opacity and other fields; the letters are drawn on the text tool's own layout (`editor.textLayout(l)`, a hook in `pg_image_editor_text.js`).
 - The path (`M.outlineLayer()`): the first contour is its `knots`, the others its `subs` (`image-editor-vector.md`), closed, `fill: 'solid'`, `stroke: 0`. A text outline becomes `stroke` (twice its width) with `ink` (its colour), drawn under the fill; the shadow becomes the path's `shadow` in px. A background becomes a rounded `rect` layer under the path, which then carries the shadow.
 
 ## How are the letters read?

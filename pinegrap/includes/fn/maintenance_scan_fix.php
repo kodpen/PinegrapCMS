@@ -231,10 +231,15 @@ function pg_maintenance_scan_fix_effects(array $line)
         $effects[] = array('kind' => 'go', 'text' => lang('The System Info page is closed to all but Administrators'));
     } elseif ($action === 'clean_up') {
         // Clean Up deletes its whole list, as its own button does: the
-        // retired places by name, the rest in one line.
+        // retired places by name, a folder with the count of the files it
+        // holds (the confirm shows no list), the rest in one line.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up_tool.php');
+        $root = rtrim(PG_FUNCTIONS_DIR, '/\\') . '/';
+
         foreach (isset($line['items']) ? (array) $line['items'] : array() as $item) {
             if (is_string($item) && ($item !== '')) {
-                $effects[] = array('kind' => 'go', 'text' => lang(array('string' => '{var:1} is deleted', 'vars' => $item)));
+                $folder = is_dir($root . $item) && !is_link($root . $item);
+                $effects[] = array('kind' => 'go', 'text' => pg_clean_up_deleted_text($item, $folder ? count(pg_clean_up_folder_files($root, $item)) : null));
             }
         }
 

@@ -100,7 +100,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/channels.php::ws_ensure_first_channel'         => array('hidden'),
 		'includes/workspace/channels.php::ws_private_channels_for_audit'   => array('kinds'),
 		// Mark all as read: the reader's memberships, the room left out.
-		'includes/workspace/channels.php::ws_read_all'                     => array('hidden', 'hidden'),
+		'includes/workspace/channels.php::ws_read_all'                     => array("key:kind <> 'mailbox'", "key:kind <> 'mailbox'"),
 		'includes/workspace/claude.php::ws_claude_latest_requests'         => array('id'),
 		// Deleting the second of two pair rows made at once, by its id; the
 		// pair's row and the person's own list by the kind; an event's

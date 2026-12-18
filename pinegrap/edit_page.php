@@ -436,15 +436,23 @@ if (!$_POST) {
         $output_edit_custom_shipping_form = '';
         $output_edit_custom_billing_form = '';
 
-        // If this page has a custom layout, and user is an admin or designer,
-        // then output layout buttons in the button bar.
-        if (
-            check_if_page_type_supports_layout($page_type)
-            && ($layout_type == 'custom')
-            && (USER_ROLE < 2)
-        ) {
+        // If this page draws a custom layout, and user is an admin or
+        // designer, then output layout buttons in the button bar. Asked as
+        // the layout editor asks it (pg_layout_drawn_pages()): the style's
+        // layout type, when it has one, wins over the page's own, so the
+        // link is never one the editor refuses and never missing for a page
+        // the editor opens.
+        $pg_layout_drawn_custom = false;
+
+        if (check_if_page_type_supports_layout($page_type) && (USER_ROLE < 2)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
 
+            $pg_layout_drawn = pg_layout_drawn_pages(array((int) $page_id));
+            $pg_layout_drawn_custom = isset($pg_layout_drawn[(int) $page_id])
+                && pg_layout_drawn_custom($pg_layout_drawn[(int) $page_id]['drawn']);
+        }
+
+        if ($pg_layout_drawn_custom) {
             // The same target as the form screen's link. A page whose own
             // style is a visual design never reaches this screen (it is sent
             // to the designer above), so this is the classic link in practice.

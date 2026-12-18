@@ -179,10 +179,11 @@ function test_customer_rhythm_pass_time_moves_the_stage()
 	pg_assert_same(_crp_test_now(), $made['row']['stage_at']);
 }
 
-// H7: a rebuild that only changes the store curve moves no one. At 32 days
+// H7: a rebuild that only changes the store curve tells no one. At 32 days
 // of a 10-day interval the fixed curve says Slipping away; a new curve
 // below 10% at that band says Lost on yesterday's day too, so the stored
-// stage stays.
+// stage follows the curve the same night without a move, and the stage
+// before and its time stay those of the last told move.
 function test_customer_rhythm_pass_curve_alone_moves_no_one()
 {
 	$bands = array();
@@ -191,13 +192,22 @@ function test_customer_rhythm_pass_curve_alone_moves_no_one()
 		$bands[$band] = ($band >= 6) ? 0.05 : 0.5;
 	}
 
+	$store = _crp_test_store(array('fixed' => false, 'bands' => $bands));
 	$stored = _crp_test_stored(4, 10, 32, 1, array('stage_before' => 3, 'stage_at' => 123));
-	$made = _crp_test_row(_crp_test_two_orders(10, 32), $stored, _crp_test_store(array('fixed' => false, 'bands' => $bands)));
+	$made = _crp_test_row(_crp_test_two_orders(10, 32), $stored, $store);
 
 	pg_assert_false($made['moved']);
-	pg_assert_same(4, $made['row']['stage'], 'still Slipping away');
+	pg_assert_same(pg_customer_rhythm_stage_code('lost'), $made['row']['stage'], 'Lost the same night');
 	pg_assert_same(3, $made['row']['stage_before']);
 	pg_assert_same(123, $made['row']['stage_at']);
+
+	// The next night, under the same curve, still nothing is told.
+	$next = pg_customer_rhythm_pass_row('eabc', _crp_test_two_orders(10, 33), array(), $made['row'], $store, array(), _crp_test_now() + 86400);
+
+	pg_assert_false($next['moved'], 'next night');
+	pg_assert_same(pg_customer_rhythm_stage_code('lost'), $next['row']['stage']);
+	pg_assert_same(3, $next['row']['stage_before']);
+	pg_assert_same(123, $next['row']['stage_at']);
 }
 
 // The latest order refunded or cancelled since the last pass: the customer

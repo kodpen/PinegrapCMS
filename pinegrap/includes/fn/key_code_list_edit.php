@@ -295,7 +295,7 @@ function pg_key_code_quick_update($id, $field, $value, $user_id, array $quick_ed
     }
 
     $form->validate_required_field('code', lang('Key Code is required.'));
-    pg_key_code_form_validate($form, $id);
+    pg_key_code_form_validate($form, $id, null, $key_code['code']);
 
     if ($form->check_form_errors()) {
         $messages = array_values(array_filter($form->field_error_texts(), 'strlen'));

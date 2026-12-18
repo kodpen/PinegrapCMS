@@ -45,14 +45,17 @@ function test_workspace_read_all_marks_compare_numbers()
 	pg_assert_same(array(2 => 1000), ws_read_all_marks(array(array('channel_id' => 2, 'last_read_id' => '999', 'newest_id' => '1000'))));
 }
 
-// Every membership of the reader, muted ones too, archived channels,
-// mailbox rooms and direct messages left out; each through ws_channel_mark_read() under the
-// access check, nothing else written.
+// Every membership of the reader, muted ones too, direct messages and talks
+// with an assistant included; archived channels and mailbox rooms left out;
+// each through ws_channel_mark_read() under the access check, nothing else
+// written.
 function test_workspace_read_all_reads_through_the_channel_mark()
 {
 	$source = pg_test_function_source('ws_read_all');
 
-	pg_assert_contains("c.archived_at = 0 AND c.kind NOT IN ('mailbox', 'direct', 'assistant')", $source, 'archived channels, mailbox rooms, direct messages and talks with an assistant stay');
+	pg_assert_contains("c.archived_at = 0 AND c.kind <> 'mailbox'", $source, 'archived channels and mailbox rooms stay');
+	pg_assert_false(strpos($source, "'direct'") !== false, 'direct messages are read too');
+	pg_assert_false(strpos($source, "'assistant'") !== false, 'talks with an assistant are read too');
 	pg_assert_contains("WHERE m.user_id = '\" . \$me . \"'", $source, 'the reader\'s own memberships');
 	pg_assert_false(strpos($source, 'notify') !== false, 'muted channels are read too');
 	pg_assert_contains('ws_can_read_channel($viewer, ws_channel($channel_id))', $source);
@@ -75,8 +78,8 @@ function test_workspace_read_all_is_a_panel_action()
 }
 
 // A channel the reader holds an unread line in is read with it: joined with
-// nothing past the mark, or not joined; a mailbox room and a direct message
-// are left out.
+// nothing past the mark, or not joined; a mailbox room is left out, a direct
+// message and a talk with an assistant are read like any channel.
 function test_workspace_read_all_marks_take_the_channels_with_a_notification()
 {
 	$marks = ws_read_all_marks(array(
@@ -87,9 +90,11 @@ function test_workspace_read_all_marks_take_the_channels_with_a_notification()
 		array('channel_id' => 11, 'last_read_id' => null, 'newest_id' => 70, 'notices' => 3, 'kind' => 'mailbox'),
 		array('channel_id' => 12, 'last_read_id' => 50, 'newest_id' => 70, 'notices' => 0, 'kind' => 'mailbox'),
 		array('channel_id' => 13, 'last_read_id' => 50, 'newest_id' => 70, 'notices' => 1, 'kind' => 'direct'),
+		array('channel_id' => 14, 'last_read_id' => 20, 'newest_id' => 25, 'notices' => 0, 'kind' => 'assistant'),
+		array('channel_id' => 16, 'last_read_id' => 25, 'newest_id' => 25, 'notices' => 0, 'kind' => 'direct'),
 	));
 
-	pg_assert_same(array(4 => 157, 5 => 90, 8 => 0), $marks);
+	pg_assert_same(array(4 => 157, 5 => 90, 8 => 0, 13 => 70, 14 => 25), $marks);
 }
 
 // A channel met as a membership and again as a holder of a line is read once.
@@ -112,4 +117,31 @@ function test_workspace_read_all_asks_for_the_channels_with_a_notification()
 	pg_assert_contains('FROM ws_inbox i', $source);
 	pg_assert_contains("i.read_at = 0 AND i.channel_id > 0", $source);
 	pg_assert_contains('LEFT JOIN ws_channel_members', $source, 'a channel not joined counts too');
+}
+
+// The confirm window counts every row Unread lists, people and assistants
+// too, so it names conversations, not channels.
+function test_workspace_read_all_asks_about_conversations()
+{
+	$strings = ws_side_js_strings();
+
+	pg_assert_same(lang(array('string' => 'Mark {var:1} conversations as read?', 'vars' => '{1}')), $strings['side_read_ask'] ?? '');
+}
+
+// Over the API the route is the person's own session only, and it opens the
+// reads of direct messages and talks with an assistant, or the access check
+// would pass over them.
+function test_workspace_read_all_api_opens_direct_and_talk_reads()
+{
+	$source = pg_test_function_source('ws_api_channels_read_all');
+
+	pg_assert_contains('ws_api_own_words_only(', $source);
+	pg_assert_contains('ws_api_direct_reads_open();', $source);
+	pg_assert_contains('ws_talk_api_reach(true);', $source);
+	pg_assert_true(strpos($source, 'ws_api_own_words_only(') < strpos($source, 'ws_talk_api_reach(true);'), 'opened only after the own-session check');
+
+	$route = ws_read_all_api_routes()[0];
+
+	pg_assert_contains('direct messages and talks with an assistant', $route['description']);
+	pg_assert_false(strpos($route['description'], 'direct messages are left alone') !== false);
 }

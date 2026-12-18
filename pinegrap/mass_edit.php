@@ -151,7 +151,7 @@ if (!$_POST) {
             $query =
                 "SELECT page_id, page_name, page_title, page_meta_description, page_search, page_search_keywords
                 FROM page" . $live_pages_where . "
-                ORDER BY page_name ASC
+                ORDER BY page_name ASC, page_id ASC
                 LIMIT " . (($screen - 1) * MASS_EDIT_PAGES_PER_SCREEN) . ", " . MASS_EDIT_PAGES_PER_SCREEN;
             $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 
@@ -404,8 +404,40 @@ if (!$_POST) {
         // Only the fields that were changed are posted, so a site with many
         // pages stays under the max_input_vars PHP setting; the save loop
         // skips a page field that is not in the post.
+        // A typed change goes only with Apply Changes: the Previous and Next
+        // page links, Clear and the Find & Replace apply load another page,
+        // so leaving with a change asks first.
+        var mass_edit_saving = false;
+        var mass_edit_changed = function () {
+            var form = document.getElementById("mass_edit_form");
+            var changed = false;
+            if (!form) {
+                return false;
+            }
+            $(form).find("[name^=page_name_],[name^=page_title_],[name^=meta_description_],[name^=page_search_keywords_]").each(function () {
+                if (this.value !== this.defaultValue) {
+                    changed = true;
+                }
+            });
+            $(form).find("input[type=checkbox][name^=page_search_]").each(function () {
+                if (this.checked !== this.defaultChecked) {
+                    changed = true;
+                }
+            });
+            return changed;
+        };
+        window.addEventListener("beforeunload", function (event) {
+            if (mass_edit_saving || !mass_edit_changed()) {
+                return;
+            }
+            event.preventDefault();
+            event.returnValue = ' . json_encode(lang('You have unsaved changes.'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . ';
+            return event.returnValue;
+        });
+
         $("form[name=form]").on("submit", function () {
             var form = this;
+            mass_edit_saving = true;
             $(form).find("[name^=page_name_],[name^=page_title_],[name^=meta_description_],[name^=page_search_keywords_]").each(function () {
                 var el = this;
                 if (el.value === el.defaultValue) {
@@ -422,6 +454,7 @@ if (!$_POST) {
         });
         // A page brought back from the history cache gets its fields back.
         $(window).on("pageshow", function () {
+            mass_edit_saving = false;
             $("form[name=form] :disabled").prop("disabled", false);
         });
 
@@ -589,6 +622,8 @@ if (!$_POST) {
     $count_page_search_keywords_changes = 0;
     $count_page_search_changes = 0;
     $page_name_conflicts = array();
+    $page_name_pending = array();
+    $page_name_pending_rows = array();
     $page_name_refused = array();
     // Pages a value was not saved for because it is longer than its column:
     // the session is not strict, so the column would cut it without a word.
@@ -671,7 +706,10 @@ if (!$_POST) {
                     // is added here.
                     pg_short_link_page_renamed($page_id, $current_page_name, $new_page_name, false, $user['id'], $row['page_folder']);
                 } else {
-                    $page_name_conflicts[] = h($new_page_name);
+                    // Tried again after the loop: a page later in this save
+                    // may free the name.
+                    $page_name_pending[$page_id] = $new_page_name;
+                    $page_name_pending_rows[$page_id] = array('name' => $current_page_name, 'folder' => $row['page_folder']);
                 }
             }
         }
@@ -762,6 +800,26 @@ if (!$_POST) {
 
     }
 
+    // A rename refused because another page held the name: that page may
+    // have been renamed later in this save, as the pages are read in table
+    // order. Each rename that goes through now gets its own audit line.
+    $page_name_left = pg_page_bulk_retry_renames($page_name_pending,
+        function ($name, $page_id) {
+            return check_name_availability(array('name' => $name, 'ignore_item_id' => $page_id, 'ignore_item_type' => 'page', 'ignore_redirects_to_page' => $page_id));
+        },
+        function ($page_id, $name) use ($page_name_pending_rows, $user, &$count_change, &$count_page_name_changes) {
+            $count_change++;
+            $count_page_name_changes++;
+            $audit_before = pg_audit_fetch('page', $page_id);
+            db("UPDATE page SET page_name = '" . escape($name) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
+            pg_short_link_page_renamed($page_id, $page_name_pending_rows[$page_id]['name'], $name, false, $user['id'], $page_name_pending_rows[$page_id]['folder']);
+            pg_page_bulk_touch($page_id, $user['id']);
+            pg_audit_record('update', 'page', $page_id, $audit_before);
+        });
+
+    foreach ($page_name_left as $name) {
+        $page_name_conflicts[] = h($name);
+    }
 
     // The count lines, noticed one by one and logged as one line.
     $changed = array();

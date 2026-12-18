@@ -149,15 +149,16 @@ if ((isset($_GET['page_id'])) && ($_GET['page_id'] != '')) {
         check_if_page_type_supports_layout($page_type)
         && (USER_ROLE < 2)
     ) {
-        $layout_type = db_value(
-            "SELECT layout_type
-            FROM page
-            WHERE page_id = '" . e($_GET['page_id']) . "'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
 
-        // If this page has a custom layout type then output generate layout button.
-        if ($layout_type == 'custom') {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+        // If this page draws a custom layout then output the layout buttons.
+        // Asked as the layout editor asks it (pg_layout_drawn_pages()): the
+        // style's layout type, when it has one, wins over the page's own, so
+        // the link is never one the editor refuses and never missing for a
+        // page the editor opens.
+        $pg_layout_drawn = pg_layout_drawn_pages(array((int) $_GET['page_id']));
 
+        if (isset($pg_layout_drawn[(int) $_GET['page_id']]) && pg_layout_drawn_custom($pg_layout_drawn[(int) $_GET['page_id']]['drawn'])) {
             // A page of a visual design opens the designer's layout tab.
             $edit_layout_url = pg_layout_edit_url(
                 $_GET['page_id'],

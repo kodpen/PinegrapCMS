@@ -267,7 +267,7 @@ function ws_side_js_strings()
             'side_unread_tab' => lang('Unread'),
             'side_keys'       => lang('Alt+Up and Alt+Down: the channel before or after; with Shift: the next unread one'),
             'side_read_all'   => lang('Mark all as read'),
-            'side_read_ask'   => ws_js_template('Mark {var:1} channels as read?', 1),
+            'side_read_ask'   => ws_js_template('Mark {var:1} conversations as read?', 1),
             'side_read_yes'   => lang('Mark as read'),
             'side_all_read'   => lang('Everything is read'),
             // The talks-only list (the Workspace off): its search field

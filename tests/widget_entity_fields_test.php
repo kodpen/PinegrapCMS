@@ -586,3 +586,23 @@ function test_widget_entity_fields_order_custom_field_zero()
 	$v = pg_sw_entity_values('order', _wef_order(array('custom_field_1' => '  ')));
 	pg_assert_same('', $v['__order_custom_field_1_label'], 'blank: no label');
 }
+
+// A product listed without a group takes its category, featured mark and new
+// date from its first group a visitor can open: a group in the Recycle Bin or
+// a disabled one is passed over while a live one exists.
+function test_widget_entity_fields_catalog_first_group()
+{
+	$rows = array(
+		array('product' => '7', 'product_group' => '3', 'group_enabled' => '1', 'group_recycled' => '1', 'featured' => '1', 'new_date' => '2026-12-01', 'group_name' => 'Binned'),
+		array('product' => '7', 'product_group' => '5', 'group_enabled' => '0', 'group_recycled' => '0', 'featured' => '1', 'new_date' => '0000-00-00', 'group_name' => 'Off'),
+		array('product' => '7', 'product_group' => '9', 'group_enabled' => '1', 'group_recycled' => '0', 'featured' => '0', 'new_date' => '0000-00-00', 'group_name' => 'Live'),
+		array('product' => '8', 'product_group' => '4', 'group_enabled' => '0', 'group_recycled' => '0', 'featured' => '0', 'new_date' => '0000-00-00', 'group_name' => 'Only'),
+		array('product' => '8', 'product_group' => '2', 'group_enabled' => '0', 'group_recycled' => '1', 'featured' => '0', 'new_date' => '0000-00-00', 'group_name' => 'Gone'),
+	);
+	$first = pg_sw_catalog_first_groups($rows);
+	pg_assert_same('9', (string) $first[7]['product_group'], 'the live group wins over a lower id');
+	pg_assert_same('Live', $first[7]['group_name']);
+	pg_assert_same('2', (string) $first[8]['product_group'], 'none open: the lowest id of all, as before');
+	pg_assert_same(array(), pg_sw_catalog_first_groups(array()));
+	pg_assert_same(array(), pg_sw_catalog_first_groups(false));
+}

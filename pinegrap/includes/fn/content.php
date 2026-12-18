@@ -2975,6 +2975,28 @@ function pg_catalog_search_term($page_id, $layout_type)
 
     return '';
 }
+// One product of a browsed product group on a legacy catalog page
+// (get_catalog.php), from its row of products and products_groups_xref. Both
+// layouts read selection_type: a donation prints no price and gets no
+// reference price. $full_description adds the column the custom layout's
+// templates read. A column the row lacks is ''. Pure.
+function pg_catalog_browse_product_item($row, $full_description)
+{
+    $row = is_array($row) ? $row : array();
+    $item = array();
+
+    foreach (array('id', 'name', 'sort_order', 'short_description', 'full_description', 'keywords', 'image_name', 'price', 'selection_type', 'inventory', 'inventory_quantity') as $column) {
+        if (($column === 'full_description') && !$full_description) {
+            continue;
+        }
+
+        $item[$column] = isset($row[$column]) ? $row[$column] : '';
+    }
+
+    $item['type'] = 'product';
+
+    return $item;
+}
 // get product groups and products that should appear in search results for the site search and for the catalog search
 // the logic below might seem more complex than necessary, which is because we are trying to minimize the number of database queries,
 // in order to get good performance for sites with many product groups and products

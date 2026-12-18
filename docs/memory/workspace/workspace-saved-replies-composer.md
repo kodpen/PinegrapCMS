@@ -8,6 +8,7 @@ description: Saved replies in the panel (#3114): the composer's ; list (at(), ma
 - `match()`: shortcuts starting with the word first, then titles holding it (Turkish lower case), at most 8. Escape leaves that `;` (`replySkip`). Nothing matching: no list.
 - The list is read on the first `;` (`ws_saved_replies` action with `channel_id`) and kept 60 s per channel; a save or delete forgets it.
 - The server fills the body for the channel (`ws_saved_replies_for_box()`): `ws_saved_reply_fill()` swaps `{customer}`/`{order}` in any case; `ws_saved_reply_values()` reads `ws_customer_identity()` + `ws_customer_summary()` as the reader sees them: the name only when the record is known to them, the latest order number only with the ecommerce right. A placeholder without a value stays as typed, so the writer sees it. `labels` carries the names of the body's tags.
+- In a discussion the customer is the channel's it is about (`ws_saved_reply_place()`): a thread row carries no customer, so until the saved-replies bug hunt a discussion left `{customer}`/`{order}` unfilled.
 - The pick goes through `PGWsEditor.insertStored()`: the `;word` deleted and the blocks placed in one `change()`, so one Ctrl+Z brings `;word` back; tags become chips.
 
 ## And in the e-mail reply box?
