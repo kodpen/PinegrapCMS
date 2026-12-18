@@ -480,6 +480,9 @@ function pg_proto_draft_fingerprints($page_ids)
  */
 function pg_proto_review_pages_shown($page_ids, $audience, $access)
 {
+    // The link functions live in prototype_links.php; functions.php does not load it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+
     $out = array();
 
     foreach ((array) $page_ids as $id) {
@@ -504,6 +507,9 @@ function pg_proto_review_pages_shown($page_ids, $audience, $access)
  */
 function pg_proto_link_review_states($link, $page_ids)
 {
+    // The link functions live in prototype_links.php; functions.php does not load it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+
     if (!is_array($link) || !pg_proto_link_asks_approval($link) || !$page_ids) {
         return array();
     }
@@ -863,6 +869,9 @@ function pg_proto_verdict_receipt_words($row, $page_name, $design, $date, $url)
  */
 function pg_proto_verdict_receipt($link, $row, $page_name)
 {
+    // The link functions live in prototype_links.php; functions.php does not load it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+
     $approval = pg_proto_link_approval($link);
     $to = $approval['approver_email'];
 
@@ -913,6 +922,9 @@ function pg_proto_verdict_receipt($link, $row, $page_name)
  */
 function pg_proto_approval_hold_pick($links, $verdicts, $fingerprint, $access, $now)
 {
+    // The link functions live in prototype_links.php; functions.php does not load it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+
     foreach ((array) $links as $link) {
         if (!is_array($link) || !empty($link['bundle_id']) || !empty($link['revoked_at'])) {
             continue;

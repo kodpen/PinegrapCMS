@@ -197,6 +197,9 @@ function pg_proto_comment_token_ok($session_token, $posted)
  */
 function pg_proto_comment_session_opens($session, $link)
 {
+    // The link functions live in prototype_links.php; functions.php does not load it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+
     $id = (is_array($link) && isset($link['id'])) ? (int) $link['id'] : 0;
     $mark = (is_array($session) && isset($session['software']['prototype_link_open'][$id])) ? $session['software']['prototype_link_open'][$id] : null;
 
