@@ -19,7 +19,7 @@ module: form_unread
 - Staff edits and Add a submission create no `form_submited` row, so they never count.
 
 ## What was left, and why?
-- A deleted submission keeps its "A custom form was submitted" bell row, which opens a record that is gone; orders and comments do the same, so removing bell rows on delete is a rule for every record kind, not this hunt's.
+- A deleted submission kept its "A custom form was submitted" bell row, which opened a record that was gone. Fixed for every record kind after the hunt: `ui/bell-row-deleted-record.md`.
 - Reading a submission over the API marks nothing read: the API acts for an app, and the read state is the person's in the panel.
 - The list's default date type is Last modified while the entry's period starts at the oldest unread submitted time; since a record's last change is never before its submission, no row falls outside.
 - No screen changed, so no sandbox run (390 px, dark): the fixes change only the entry's address and when the count is read.

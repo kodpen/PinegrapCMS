@@ -501,9 +501,12 @@ function pg_product_question_delete_answers($question_id)
 
     $params = array((string) $id);
 
-    $notified = db_q("DELETE FROM notifications WHERE comment_id IN (SELECT id FROM (SELECT id FROM comments WHERE (answer_of = ?) AND (kind = 'answer')) AS answers)", $params);
+    // The answers' bell rows and their read marks, read while the answers
+    // are there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_for_record('comment_id', db_values("SELECT id FROM comments WHERE (answer_of = '" . $id . "') AND (kind = 'answer')"));
 
-    $notified = ($notified !== false) && pg_comment_likes_forget_comments("(answer_of = ?) AND (kind = 'answer')", $params);
+    $notified = pg_comment_likes_forget_comments("(answer_of = ?) AND (kind = 'answer')", $params);
 
     return $notified && (db_q("DELETE FROM comments WHERE (answer_of = ?) AND (kind = 'answer')", $params) !== false);
 }
@@ -546,8 +549,9 @@ function pg_product_question_answer_save($question_id, $text, $user_id, $name)
 
         // An answer staff wrote from the page has a panel notification; left
         // behind, the bell would name a comment that no longer exists.
-        $notified = db_q("DELETE FROM notifications WHERE comment_id = ?", array((string) (int) $answer['id']));
-        $notified = ($notified !== false) && pg_comment_likes_forget_ids(array((int) $answer['id']));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+        pg_notification_delete_for_record('comment_id', (int) $answer['id']);
+        $notified = pg_comment_likes_forget_ids(array((int) $answer['id']));
         $done = $notified ? db_q("DELETE FROM comments WHERE (id = ?) AND (kind = 'answer')", array((string) (int) $answer['id'])) : false;
 
         return ($done !== false) ? 'removed' : '';

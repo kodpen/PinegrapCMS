@@ -2508,6 +2508,10 @@ function pg_pb_delete_product($product_id)
 
     pg_audit_record('delete', 'products', $product_id, $audit_before);
 
+    // Its "out of stock" bell rows and their read marks.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_for_record('product_id', $product_id);
+
     // Queued here rather than at the screens that call this, because every one
     // of them - the product list, the builder, the bulk action - ends up on
     // this line.

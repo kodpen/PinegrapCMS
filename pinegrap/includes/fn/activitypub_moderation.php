@@ -330,7 +330,8 @@ function pg_ap_remove_comments($where, $params)
 
     db_q("DELETE FROM comments WHERE id IN (" . implode(',', $ids) . ")");
     pg_comment_likes_forget_ids($ids);
-    db_q("DELETE FROM notifications WHERE comment_id IN (" . implode(',', $ids) . ")");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_for_record('comment_id', $ids);
 
     foreach ($threads as $row) {
         if (function_exists('pg_comment_refresh_record_info')) {

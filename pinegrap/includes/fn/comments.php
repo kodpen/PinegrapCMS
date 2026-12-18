@@ -817,7 +817,8 @@ function pg_comment_refresh_record_info($page_id, $item_type, $item_id)
 }
 
 /**
- * Deletes the panel notifications of every comment written on a page, run by
+ * Deletes the panel notifications of every comment written on a page, with
+ * every person's read marks of them (pg_notification_delete_for_record()), run by
  * each path that deletes a page (Edit Page, the Pages list, the Recycle Bin)
  * just before the page's comments go. Without it a notification outlived its
  * comment: no page folder stood behind it, so Manager and above still saw
@@ -837,13 +838,25 @@ function pg_comment_delete_page_notifications($page_id)
         return false;
     }
 
-    // The derived table lets MySQL read comments in the subquery of a
-    // DELETE from notifications without a join on the deleted table.
-    if (!db_q(
-        "DELETE FROM notifications WHERE comment_id IN (SELECT id FROM (SELECT id FROM comments WHERE page_id = ?) AS page_comments)",
-        array((string) $pid))) {
+    $result = db_q("SELECT id FROM comments WHERE page_id = ?", array((string) $pid));
+
+    if (!($result instanceof mysqli_result)) {
         _pg_comment_db_failed();
         return false;
+    }
+
+    $ids = array();
+
+    while ($row = mysqli_fetch_row($result)) {
+        $ids[] = (int) $row[0];
+    }
+
+    mysqli_free_result($result);
+
+    // The rows and every person's read marks of them.
+    if ($ids) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+        pg_notification_delete_for_record('comment_id', $ids);
     }
 
     return true;
@@ -923,8 +936,28 @@ function pg_comment_delete_record_thread($form_id)
         _pg_comment_db_failed();
     }
 
+    // The thread's bell rows and their read marks, read while its comments
+    // are there.
+    $result = db_q("SELECT id FROM comments WHERE " . $thread, $id);
+
+    if ($result instanceof mysqli_result) {
+        $comment_ids = array();
+
+        while ($row = mysqli_fetch_row($result)) {
+            $comment_ids[] = (int) $row[0];
+        }
+
+        mysqli_free_result($result);
+
+        if ($comment_ids) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+            pg_notification_delete_for_record('comment_id', $comment_ids);
+        }
+    } else {
+        _pg_comment_db_failed();
+    }
+
     $statements = array(
-        "DELETE FROM notifications WHERE comment_id IN (SELECT id FROM (SELECT id FROM comments WHERE " . $thread . ") AS thread_comments)",
         "DELETE FROM comments WHERE " . $thread,
         "DELETE FROM watchers WHERE " . $thread,
         "DELETE FROM allow_new_comments_for_items WHERE " . $thread,

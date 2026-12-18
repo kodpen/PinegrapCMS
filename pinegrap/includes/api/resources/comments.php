@@ -657,7 +657,9 @@ function api_comments_delete($params) {
 
 	pg_comment_likes_forget_ids(array($id));
 
-	api_exec("DELETE FROM notifications WHERE comment_id = '" . $id . "'");
+	// Its bell rows and their read marks go with it.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+	pg_notification_delete_for_record('comment_id', $id);
 
 	// A question goes with its staff answers, as on the comments screen.
 	if (api_comment_kind($row) === 'question') {

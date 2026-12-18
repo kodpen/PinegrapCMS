@@ -334,7 +334,7 @@ function test_product_question_answer_remove_notifications()
 	$source = product_questions_test_source('includes/fn/product_questions.php');
 	$start = strpos($source, 'function pg_product_question_answer_save(');
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
-	$notice = strpos($body, 'DELETE FROM notifications WHERE comment_id = ?');
+	$notice = strpos($body, "pg_notification_delete_for_record('comment_id'");
 	$answer = strpos($body, "DELETE FROM comments WHERE (id = ?) AND (kind = 'answer')");
 
 	pg_assert_true($notice !== false, 'the notification is deleted');

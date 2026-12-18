@@ -59,7 +59,9 @@ function test_submitted_form_delete_comments_tables()
 
 	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
-	foreach (array('DELETE FROM notifications WHERE comment_id IN', 'DELETE FROM comments WHERE', 'DELETE FROM watchers WHERE', 'DELETE FROM allow_new_comments_for_items WHERE', 'DELETE FROM submitted_form_info WHERE submitted_form_id = ?', 'DELETE FROM files WHERE id = ?') as $statement) {
+	pg_assert_contains("pg_notification_delete_for_record('comment_id'", $body, 'the thread\'s bell rows and their read marks');
+
+	foreach (array('DELETE FROM comments WHERE', 'DELETE FROM watchers WHERE', 'DELETE FROM allow_new_comments_for_items WHERE', 'DELETE FROM submitted_form_info WHERE submitted_form_id = ?', 'DELETE FROM files WHERE id = ?') as $statement) {
 		pg_assert_contains($statement, $body, $statement);
 	}
 

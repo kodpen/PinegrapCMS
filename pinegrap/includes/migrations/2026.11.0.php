@@ -320,6 +320,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_wtable_site_access(); // 11.0.331
 	upgrade_2026_11_0_ws_channel_owner_gone();   // 11.0.332
 	upgrade_2026_11_0_currency_rate_decimals(); // 11.0.333
+	upgrade_2026_11_0_bell_rows_record_gone();   // 11.0.334
 
 }
 
@@ -11211,5 +11212,48 @@ function upgrade_2026_11_0_currency_rate_decimals() {
 	install_modify_column('currencies', 'exchange_rate', "DECIMAL(18,8) NOT NULL DEFAULT 0");
 
 	install_note('Store: currency exchange rates keep eight decimals. Saved rates gain the precision at their next update.');
+
+}
+
+// 11.0.334 - The bell rows of a record that was deleted
+// (includes/fn/notification_records.php). Every path that deletes a
+// submitted form, an order, a comment or a product now deletes its bell rows
+// and their read marks; before, they stayed, raised the unread count and
+// opened a record that was gone. This removes the rows left by those earlier
+// deletes: only a row whose action binds it to a record and whose record no
+// longer exists, then the read marks of rows that no longer exist. Data only,
+// no schema change; a second run finds nothing.
+function upgrade_2026_11_0_bell_rows_record_gone() {
+
+	if (!install_table_exists('notifications')) {
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'notifications')));
+
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+
+	$tables = array();
+
+	foreach (pg_notification_record_kinds() as $kind) {
+		if (install_table_exists($kind['table'])) {
+			$tables[] = $kind['table'];
+		}
+	}
+
+	$removed = 0;
+
+	foreach (pg_notification_record_orphan_sql($tables, install_table_exists('notification_reads')) as $sql) {
+		if (db_q($sql) !== false) {
+			$removed += max(0, (int) mysqli_affected_rows(db::$con));
+		}
+	}
+
+	if ($removed > 0) {
+		install_ran(lang(array('string' => 'Notifications: {var:1} bell rows and read marks of deleted records removed', 'vars' => $removed)));
+		install_note('Notifications: the bell no longer lists submissions, orders, comments and products that were deleted.');
+	} else {
+		install_skipped(lang('Notifications: no bell row of a deleted record left'));
+	}
 
 }
