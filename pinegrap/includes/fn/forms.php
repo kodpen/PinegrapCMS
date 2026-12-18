@@ -3102,7 +3102,10 @@ function get_currency_name_from_code($currency_code)
         return '';
     }
 
-    return (string) db_value("SELECT name FROM currencies WHERE code = '" . e((string) $currency_code) . "' ORDER BY id LIMIT 1");
+    $result = db_q("SELECT name FROM currencies WHERE code = ? ORDER BY id LIMIT 1", array((string) $currency_code));
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+
+    return is_array($row) ? (string) $row['name'] : '';
 }
 
 /**

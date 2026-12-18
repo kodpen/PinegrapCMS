@@ -45,8 +45,8 @@ function test_currency_name_from_code_reads_one_value()
 	$start = strpos($source, 'function get_currency_name_from_code(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 
-	pg_assert_true(strpos($body, "\$row['name']") === false, 'no array read of a row that may be missing');
-	pg_assert_contains('db_value(', $body);
+	pg_assert_contains("is_array(\$row) ? (string) \$row['name'] : ''", $body, 'no array read of a row that may be missing');
+	pg_assert_true(strpos($body, 'output_error(') === false, 'a missing row is no error');
 }
 
 // Every screen that names an order's or a visitor's currency goes through
