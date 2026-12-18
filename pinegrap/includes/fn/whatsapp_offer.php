@@ -44,6 +44,10 @@ define('PG_WHATSAPP_OFFER_KEY_LENGTH', 10);
 // The longest validity a key may be given, in days.
 define('PG_WHATSAPP_OFFER_DAYS_MAX', 365);
 
+// The longest code a copy-code button copies; Meta refuses the send of a
+// longer one, so a shared code over it fails every message.
+define('PG_WHATSAPP_OFFER_COPY_MAX', 20);
+
 
 /* ---------------------------------------------------------------------------
    The setting (pure)
@@ -163,6 +167,13 @@ function pg_whatsapp_offer_check($offer, $components)
         $errors['offer_code'] = lang('Choose the offer whose code the message carries.');
     }
 
+    // A key is always short enough; a shared code is the offer's own, which
+    // may hold up to 50 characters and spaces.
+    if (($offer['mode'] === 'shared') && ($offer['code'] !== '') && $copy
+        && !preg_match('/^[A-Za-z0-9_-]{1,' . PG_WHATSAPP_OFFER_COPY_MAX . '}$/D', $offer['code'])) {
+        $errors['offer_code'] = lang(array('string' => 'A copy-code button copies at most {var:1} letters and digits without spaces: choose an offer with a shorter code, or a key for each person.', 'vars' => array(PG_WHATSAPP_OFFER_COPY_MAX)));
+    }
+
     if (($offer['mode'] === 'key') && (($offer['days'] < 1) || ($offer['days'] > PG_WHATSAPP_OFFER_DAYS_MAX))) {
         $errors['offer_days'] = lang(array('string' => 'Give the key a validity of 1 to {var:1} days.', 'vars' => array(PG_WHATSAPP_OFFER_DAYS_MAX)));
     }
@@ -224,6 +235,52 @@ function pg_whatsapp_offer_needed($components)
 }
 
 /**
+ * Whether a template's offer may still be sent: one of the offers holding
+ * the code is switched on and has not ended. One that starts later may be
+ * announced before it runs.
+ *
+ * @param array  $offers rows of status and end_date
+ * @param string $today  Y-m-d, the site's day
+ * @return bool
+ */
+function pg_whatsapp_offer_usable($offers, $today)
+{
+    foreach ((array) $offers as $row) {
+        if (is_array($row) && ((string) ($row['status'] ?? '') === 'enabled') && ((string) $today <= (string) ($row['end_date'] ?? ''))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * A template's stored offer setting once its offer's code was changed on the
+ * offer's screen, matched as the database matches codes (no case, no
+ * trailing spaces).
+ *
+ * @param mixed  $raw the column's value
+ * @param string $old
+ * @param string $new
+ * @return string|null the new JSON, null when the template holds another offer
+ */
+function pg_whatsapp_offer_renamed($raw, $old, $new)
+{
+    $offer = pg_whatsapp_offer_read($raw);
+    $key = function ($code) {
+        return mb_strtolower(rtrim((string) $code, ' '));
+    };
+
+    if (($offer['mode'] === '') || ($key($offer['code']) !== $key($old))) {
+        return null;
+    }
+
+    $offer['code'] = trim((string) $new);
+
+    return pg_whatsapp_offer_json($offer);
+}
+
+/**
  * A send's components with the offer code in its places.
  *
  * @param array  $components
@@ -251,24 +308,56 @@ function pg_whatsapp_offer_fill($components, $code)
 /**
  * The offers a template may carry, for the designer's list.
  *
- * @return array rows: code, description, status
+ * @return array rows: code, description, status, end_date
  */
 function pg_whatsapp_offer_offers()
 {
-    return (array) db_items("SELECT code, description, status FROM offers ORDER BY code LIMIT 500");
+    return (array) db_items("SELECT code, description, status, end_date FROM offers ORDER BY code LIMIT 500");
 }
 
 /**
- * Whether an offer with this code exists and is switched on.
+ * Whether an offer with this code exists, is switched on and has not ended
+ * (pg_whatsapp_offer_usable()).
  *
  * @param string $code
  * @return bool
  */
 function pg_whatsapp_offer_enabled($code)
 {
-    $result = db_q("SELECT id FROM offers WHERE (code = ?) AND (status = 'enabled') LIMIT 1", array((string) $code));
+    $result = db_q("SELECT status, end_date FROM offers WHERE code = ?", array((string) $code));
+    $offers = array();
 
-    return ($result !== false) && (mysqli_num_rows($result) > 0);
+    while (($result !== false) && ($row = mysqli_fetch_assoc($result))) {
+        $offers[] = $row;
+    }
+
+    return pg_whatsapp_offer_usable($offers, date('Y-m-d'));
+}
+
+/**
+ * Moves the templates of an offer whose code was changed to the new code,
+ * as the offer's key codes are moved; otherwise every message of those
+ * templates is refused as carrying a missing offer.
+ *
+ * @param string $old
+ * @param string $new
+ * @return void
+ */
+function pg_whatsapp_offer_rename($old, $new)
+{
+    $result = db_q("SELECT id, offer FROM whatsapp_templates WHERE offer <> ''");
+
+    if ($result === false) {
+        return;
+    }
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $json = pg_whatsapp_offer_renamed($row['offer'], $old, $new);
+
+        if ($json !== null) {
+            db_q("UPDATE whatsapp_templates SET offer = ? WHERE id = '" . (int) $row['id'] . "'", array($json));
+        }
+    }
 }
 
 /**
@@ -291,7 +380,7 @@ function pg_whatsapp_offer_code_for_send($offer, $template, $number)
     }
 
     if (!pg_whatsapp_offer_enabled($offer['code'])) {
-        return $fail(lang(array('string' => 'The offer {var:1} of the template is missing or switched off.', 'vars' => array($offer['code']))));
+        return $fail(lang(array('string' => 'The offer {var:1} of the template is missing, switched off or over.', 'vars' => array($offer['code']))));
     }
 
     if ($offer['mode'] === 'shared') {
