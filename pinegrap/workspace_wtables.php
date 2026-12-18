@@ -2648,10 +2648,13 @@ $shell . '
                     window.setTimeout(function () { drawer.querySelector(".drawer-body").scrollTop = 0; }, 50);
                 }
                 if (target !== drawer) { target.scrollIntoView({ block: "nearest" }); }
-                // The focus starts on the chosen tab, above what the tab
-                // holds, not on its first field.
-                var tab = whole ? drawer.querySelector("[data-ws-share-tab][aria-selected=true]") : null;
-                if (tab) { tab.focus({ preventScroll: true }); }
+                // A whole tab opens with the focus on the window itself, as
+                // a click on its menu item opens it: no field of the tab is
+                // marked before anyone reaches it, and Tab starts at the top.
+                if (whole) {
+                    if (!drawer.hasAttribute("tabindex")) { drawer.tabIndex = -1; }
+                    drawer.focus({ preventScroll: true });
+                }
             });
         });
     }
