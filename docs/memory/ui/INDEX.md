@@ -1134,6 +1134,7 @@
 - text-area-fits-its-text.md: A submitted form's text area (Edit Submitted Form, Add Submitted Form) opens as tall as its text up to a third of the window; .pg-fit-text, pgFitTextArea(), no resize grip on touch (#15827, PR #15843)
 - theme-csv-import.md: Create Theme system theme CSV import (add_theme_file.php): heading and rows checked before the file record is written, quoted rule columns, rollback of a refused rule insert
 - theme-designer-module-hunt.md: Bug hunt of the Theme Designer's module loader (get_theme_designer_module.php): what was read, the five faults fixed, the pure helpers in includes/fn/theme_designer_module.php, what was left
+- theme-javascript-files-hunt.md: Bug hunt of Create Theme, Edit Theme, Edit JS and the All Design Files list (2026-12-18): what was fixed, what read clean, what was left
 - theme-screens-names-and-returns.md: Theme screens: no ".." in stored names, the design-file gate, the new name said, upload errors on the form, Edit CSS's way back, System refused on the server
 - theme-screens.md: Create and Edit Theme, the themes list and where Private label branding is drawn: labelled fields, theme tools in the toolbar, named list marks
 - themes-list-preview-hunt.md: The bug hunt of the All Themes list and the page panel's theme and style preview (slug themes-list-preview): ids that name no theme or style, what was fixed, read clean and left

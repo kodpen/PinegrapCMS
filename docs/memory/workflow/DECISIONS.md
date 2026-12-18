@@ -1167,6 +1167,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-8.md: Does the owner answer an agent's question in the channel? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-80.md: Where do followed discussions, direct messages and assistants stand in the Workspace list? (owner, 2026-12-18, poll of agent channel message 3411)
 - decisions-made-workspace-81.md: How is a Data table's Site access tab put together? (owner, 2026-12-18, poll of channel message 3409, discussion "veri tablosu geliştirme")
+- decisions-made-workspace-82.md: Who sees an agent question on a channel's open items line? (owner, 2026-12-19, agent channel message 3764)
 - decisions-made-workspace-9.md: How does a channel become an agent channel? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: Where do an agent channel's decisions show? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: May agents' messages be marked? (owner, 2026-11-08, #8188)
