@@ -5784,224 +5784,231 @@ else {
 
 				last_modified_timestamp = UNIX_TIMESTAMP()");
 
-		// set all timestamps to the current timestamp
+		// A new site's rows carry the times its starter folder or baseline was made in; they
+		// become the installation's. A restored backup keeps its own, the submitted forms'
+		// dates among them.
+		if (pg_install_writes_new_site_state($install_new_site_language) == true) {
+
+			// set all timestamps to the current timestamp
 		
 
-		$query = "UPDATE ad_regions SET created_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE ad_regions SET created_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE ad_regions SET last_modified_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE ad_regions SET last_modified_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE ads SET created_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE ads SET created_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE ads SET last_modified_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE ads SET last_modified_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE arrival_dates SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE arrival_dates SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		db(
+			db(
 
-		"UPDATE auto_dialogs
+			"UPDATE auto_dialogs
 
-			SET
+				SET
 
-				created_timestamp = UNIX_TIMESTAMP(),
+					created_timestamp = UNIX_TIMESTAMP(),
 
-				last_modified_timestamp = UNIX_TIMESTAMP()");
+					last_modified_timestamp = UNIX_TIMESTAMP()");
 
-		$query = "UPDATE calendar_event_locations SET created_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE calendar_event_locations SET created_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE calendar_event_locations SET last_modified_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE calendar_event_locations SET last_modified_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE calendars SET created_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE calendars SET created_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE calendars SET last_modified_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE calendars SET last_modified_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE contact_groups SET created_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE contact_groups SET created_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE contact_groups SET last_modified_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE contact_groups SET last_modified_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE countries SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE countries SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE cregion SET cregion_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE cregion SET cregion_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE currencies SET created_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE currencies SET created_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE currencies SET last_modified_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE currencies SET last_modified_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE dregion SET dregion_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE dregion SET dregion_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		db("UPDATE email_campaign_profiles SET created_timestamp = UNIX_TIMESTAMP()");
+			db("UPDATE email_campaign_profiles SET created_timestamp = UNIX_TIMESTAMP()");
 
-		db("UPDATE email_campaign_profiles SET last_modified_timestamp = UNIX_TIMESTAMP()");
+			db("UPDATE email_campaign_profiles SET last_modified_timestamp = UNIX_TIMESTAMP()");
 
-		$query = "UPDATE files SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE files SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE folder SET folder_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE folder SET folder_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE form_fields SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE form_fields SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		db(
+			db(
 
-		"UPDATE forms
+			"UPDATE forms
 
-			SET
+				SET
 
-				submitted_timestamp = UNIX_TIMESTAMP(),
+					submitted_timestamp = UNIX_TIMESTAMP(),
 
-				last_modified_timestamp = UNIX_TIMESTAMP()");
+					last_modified_timestamp = UNIX_TIMESTAMP()");
 
-		$query = "UPDATE key_codes SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE key_codes SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE login_regions SET created_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE login_regions SET created_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE login_regions SET last_modified_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE login_regions SET last_modified_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE menus SET created_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE menus SET created_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE menus SET last_modified_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE menus SET last_modified_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE menu_items SET created_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE menu_items SET created_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE menu_items SET last_modified_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE menu_items SET last_modified_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE offers SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE offers SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE offer_rules SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE offer_rules SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE offer_actions SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE offer_actions SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE order_reports SET created_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE order_reports SET created_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE order_reports SET last_modified_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE order_reports SET last_modified_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE page SET page_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE page SET page_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE pregion SET pregion_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE pregion SET pregion_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		db("UPDATE product_attributes SET created_timestamp = UNIX_TIMESTAMP()");
+			db("UPDATE product_attributes SET created_timestamp = UNIX_TIMESTAMP()");
 
-		db("UPDATE product_attributes SET last_modified_timestamp = UNIX_TIMESTAMP()");
+			db("UPDATE product_attributes SET last_modified_timestamp = UNIX_TIMESTAMP()");
 
-		$query = "UPDATE products SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE products SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE product_groups SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE product_groups SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE referral_sources SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE referral_sources SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE shipping_methods SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE shipping_methods SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE short_links SET created_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE short_links SET created_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE short_links SET last_modified_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE short_links SET last_modified_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE states SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE states SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE style SET style_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE style SET style_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE tax_zones SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE tax_zones SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE verified_shipping_addresses SET created_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE verified_shipping_addresses SET created_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE verified_shipping_addresses SET last_modified_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE verified_shipping_addresses SET last_modified_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE visitor_reports SET created_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE visitor_reports SET created_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE visitor_reports SET last_modified_timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE visitor_reports SET last_modified_timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
 
-		$query = "UPDATE zones SET timestamp = UNIX_TIMESTAMP()";
+			$query = "UPDATE zones SET timestamp = UNIX_TIMESTAMP()";
 
-		$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+			$result = mysqli_query(db::$con, $query) or exit(mysqli_error(db::$con));
+
+		}
 
 		// The files and the design templates come from the backup folder, or from the folder an
 		// archive was extracted into.  A backup without one of the two folders leaves the site's

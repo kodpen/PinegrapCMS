@@ -58,6 +58,18 @@ function test_install_restore_keeps_site_addresses()
 	pg_assert_true(($guard !== false) && ($guard < $rewrite), 'a restored backup\'s form, product and campaign addresses are not replaced by the administrator\'s');
 }
 
+function test_install_restore_keeps_row_times()
+{
+	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	$start = strpos($installer, 'last_modified_timestamp = UNIX_TIMESTAMP()");');
+	$rewrite = strpos($installer, 'submitted_timestamp = UNIX_TIMESTAMP(),', (int) $start);
+	$guard = strpos($installer, 'if (pg_install_writes_new_site_state($install_new_site_language) == true) {', (int) $start);
+
+	pg_assert_true(($start !== false) && ($rewrite !== false), 'the time rewrite is found');
+	pg_assert_true(($guard !== false) && ($guard < $rewrite), 'a restored backup keeps when its forms were submitted and its rows made');
+}
+
 function test_install_fill_confirm_fields()
 {
 	pg_assert_same(array('admin_email_address' => 'a@example.test', 'admin_password' => 'secret-12', 'admin_confirm_email_address' => 'a@example.test', 'admin_confirm_password' => 'secret-12'), pg_install_fill_confirm_fields(array('admin_email_address' => 'a@example.test', 'admin_password' => 'secret-12')), 'the screen asks once: the confirm values are the asked ones');
