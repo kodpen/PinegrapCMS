@@ -186,6 +186,14 @@
         return { profile: profile, list: list, mini: mini };
     }
 
+    // The tool "Choose a picture" (a frame, a start box) opens: Image,
+    // whose panel holds Picture from Files, wherever the editor has a side
+    // panel, though no rail lists it; the mini bar has none and keeps
+    // Image only when the caller named it, else Sticker.
+    function pictureTool(tools) {
+        return (!tools.mini || (tools.list.indexOf('image') >= 0)) ? 'image' : 'sticker';
+    }
+
     // Rail items that hold several tools, each a mode of the item's switch
     // at the top of its panel, in the switch's order.
     var RAIL_GROUPS = {
@@ -1957,6 +1965,28 @@
         return { x: textRound(x), y: Number(l.y) || 0, w: layout.w, h: layout.h };
     }
 
+    // What a text's box measures: before a letter is typed, the hint the
+    // typing box shows, so the box holds the whole of it.
+    function textShown(l, hint) {
+        if (String(l.text || '') !== '') {
+            return l;
+        }
+
+        var o = clone(l);
+
+        o.text = String(hint || '');
+        return o;
+    }
+
+    // The x of a text whose fitted box (textFit() with layout) is centred
+    // on cx, whatever its alignment.
+    function textMiddleX(l, layout, cx) {
+        var o = clone(l);
+
+        o.x = 0;
+        return textRound(cx - layout.w / 2 - textFit(o, layout).x);
+    }
+
     // A handle of a text's box dragged to box (M.resizeBox()): the letters
     // scale, by the height from a corner or a top or bottom side, by the
     // width from a left or right side; the opposite corner or side stays
@@ -1992,7 +2022,7 @@
 
     var TEXT = {
         TEXT_FONTS: TEXT_FONTS, TEXT_WEIGHTS: TEXT_WEIGHTS, textDefaults: textDefaults, textFamilyName: textFamilyName,
-        textFamily: textFamily, textFont: textFont, textFontLetters: textFontLetters, textLayout: textLayout, textFit: textFit, textResize: textResize,
+        textFamily: textFamily, textFont: textFont, textFontLetters: textFontLetters, textLayout: textLayout, textFit: textFit, textShown: textShown, textMiddleX: textMiddleX, textResize: textResize,
         textEffects: textEffects
     };
 
@@ -16211,7 +16241,7 @@
     var api = {
         mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp,
         flipRot: flipRot, coverScale: coverScale, fitZoom: fitZoom, centred: centred, fitView: fitView, zoomAt: zoomAt,
-        PROFILES: PROFILES, TOOLS: TOOLS, resolveTools: resolveTools,
+        PROFILES: PROFILES, TOOLS: TOOLS, resolveTools: resolveTools, pictureTool: pictureTool,
         RAIL_GROUPS: RAIL_GROUPS, railGroup: railGroup, railItems: railItems, railItemOf: railItemOf, railOpen: railOpen,
         clone: clone, sameDocument: sameDocument, newDocument: newDocument, docSize: docSize, History: History,
         RATIOS: RATIOS, givenRatio: givenRatio, cropRatios: cropRatios, cropBox: cropBox, pictureMatrix: pictureMatrix, fitRatio: fitRatio, resizeCrop: resizeCrop,

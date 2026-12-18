@@ -291,11 +291,12 @@
         return id ? this.doc.layers.filter(function (l) { return (l.id === id) && isSlot(l); })[0] || null : null;
     };
 
-    // Picture from Files for a box: the Image tool with its list open.
+    // Picture from Files for a box: the Image panel with its list open
+    // (M.pictureTool()).
     Editor.prototype.slotPick = function (id) {
         this.slotTarget = id;
         this.stickerFiles.open = true;
-        this.tool = (this.tools.list.indexOf('image') >= 0) ? 'image' : 'sticker';
+        this.tool = M.pictureTool(this.tools);
         this.render();
     };
 

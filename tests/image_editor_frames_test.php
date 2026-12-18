@@ -203,7 +203,7 @@ function test_image_editor_frames_editor()
 	$r = image_editor_frames_node($head
 		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
 		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
-		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["sticker", "image"] }; e.tool = "select";' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["sticker"], mini: false }; e.tool = "select";' . "\n"
 		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
 		. 'e.doc = M.newDocument({ blank: { width: 1000, height: 500 } }); e.doc.layers = [];' . "\n"
 		. 'e.sel = []; e.steps = 0; e.history = { key: null }; e.render = e.renderView = e.renderPanel = none; e.view = { k: 1 };' . "\n"
@@ -239,7 +239,7 @@ function test_image_editor_frames_editor()
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
 	pg_assert_same(array('steps' => 1, 'sel' => array('l0'), 'type' => 'frame', 'name' => '[frameCircle]', 'empty' => true), $r['add'], 'an empty frame, named, selected, one step');
-	pg_assert_same(array('image', 'l0'), $r['pick'], 'Choose a picture opens Picture from Files for it');
+	pg_assert_same(array('image', 'l0'), $r['pick'], 'Choose a picture opens the Image panel with Picture from Files, though the rail has no Image');
 	pg_assert_same(array('steps' => 2, 'src' => '/f.jpg', 'fileId' => 5, 'pw' => 800, 'count' => 1, 'target' => null), $r['fill'], 'the file fills the frame in one step');
 	pg_assert_true($r['edit'], 'a double press on a filled frame moves its photo');
 	pg_assert_same(1, $r['move']['steps'], 'a drag is one step');

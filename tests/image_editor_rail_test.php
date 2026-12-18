@@ -71,6 +71,25 @@ function test_image_editor_rail_profiles()
 	pg_assert_same(array(array('id' => 'select', 'modes' => array('select')), array('id' => 'frame', 'modes' => array('frame')), array('id' => 'text', 'modes' => array('text'))), $r['frame'], 'a single photo tool is its own item');
 }
 
+// "Choose a picture" (a frame, a start box) opens the Image panel wherever
+// there is a side panel, though no rail lists Image; the mini bar has no
+// panel and keeps Image only when the caller names it, else Sticker.
+function test_image_editor_rail_picture_tool()
+{
+	$r = image_editor_rail_node(
+		'console.log(JSON.stringify(["photo", "canvas"].map(function (p) { return M.pictureTool(M.resolveTools(p)); })'
+		. '.concat([M.pictureTool(M.resolveTools("photo", ["sticker"])), M.pictureTool(M.resolveTools("photo", ["sticker", "image"])),'
+		. ' M.resolveTools("canvas").list.indexOf("image")])));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('image', 'image', 'sticker', 'image', -1), $r, 'the panel opens Image, the mini bar as named, the rail has no Image');
+}
+
 // A group opens its first mode the first time and the mode used last after;
 // every tool finds its item, and the modes keep their letters.
 function test_image_editor_rail_open_and_keys()

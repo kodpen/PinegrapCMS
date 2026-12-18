@@ -184,15 +184,15 @@
         this.addLayers([l], 0);
     };
 
-    // Picture from Files for a frame: the Image tool with its list open. It
-    // ends a picking for a "Your picture" box, so the next picture does not
-    // replace that box.
+    // Picture from Files for a frame: the Image panel with its list open
+    // (M.pictureTool()). It ends a picking for a "Your picture" box, so the
+    // next picture does not replace that box.
     Editor.prototype.framePick = function (id) {
         this.frameTarget = id;
         this.slotTarget = null;
         this.frameEditEnd();
         this.stickerFiles.open = true;
-        this.tool = (this.tools.list.indexOf('image') >= 0) ? 'image' : 'sticker';
+        this.tool = M.pictureTool(this.tools);
         this.render();
     };
 
