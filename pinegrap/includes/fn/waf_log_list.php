@@ -137,6 +137,19 @@ function pg_waf_log_list_filters(array $input)
 }
 
 /**
+ * The address a Release or Allow form posted: one value, trimmed; one sent
+ * as an array (release_ip[]=x) or not at all counts as not given.
+ *
+ * @param array  $post the posted fields
+ * @param string $key  release_ip or allow_ip
+ * @return string
+ */
+function pg_waf_log_posted_address(array $post, $key)
+{
+    return (isset($post[$key]) && is_scalar($post[$key])) ? trim((string) $post[$key]) : '';
+}
+
+/**
  * The screen's address with the filters that differ from the defaults
  * (period 7 days, every category, no search), relative to the software
  * directory. The Release, Allow and Clear forms post to it and their handlers
