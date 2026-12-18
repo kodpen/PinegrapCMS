@@ -2330,10 +2330,17 @@
   text-overflow: ellipsis;
 }
 
-/* A part in a body not built of parts (Select's panel shows a drawn
-   layer's style): the body pads it, the hairline stays. */
-.pgie-pb:not(.pgie-parts) > .pgie-part {
+/* A part in a padded column (Select's panel shows a drawn layer's style,
+   in its body or in the layer type's own holder): the column pads it, the
+   hairline stays between parts. */
+.pgie-pb:not(.pgie-parts) > .pgie-part,
+.pgie-ownpanel > .pgie-part {
   padding: 12px 0 0;
+}
+
+.pgie-ownpanel > .pgie-part:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 /* The colour control in a part (Editor.asPart()): the part spaces it. */

@@ -22,6 +22,6 @@ module: image_editor
 - Vector's Smooth, Sharp and Closed: an icon row with their words; Closed is an on-off button.
 
 ## How does a part look in a body not built of parts?
-- Select's panel shows a drawn layer's, a sticker's or a redaction's own controls with these makers; until it is built of parts, a part there loses its padding and keeps its hairline (`.pgie-pb:not(.pgie-parts) > .pgie-part`, Draw's rules in the stylesheet).
+- Select's panel shows a drawn layer's, a sticker's or a redaction's own controls with these makers; a part in a padded column (the body, or the layer type's own holder `.pgie-ownpanel`) loses its padding and keeps its hairline (Draw's rules in the stylesheet).
 
 Related: docs/memory/ui/image-editor-panel-parts.md, docs/memory/plans/canvas-panel-redraw.md, docs/memory/ui/image-editor-elements.md, docs/memory/ui/image-editor-frames.md
