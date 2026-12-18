@@ -122,3 +122,18 @@ function test_page_quick_out_of_view_cell_is_the_stored_value()
 	pg_assert_same('', pg_page_quick_out_of_view_html('sitemap', '0', $columns));
 	pg_assert_same('a&lt;b', pg_page_quick_out_of_view_html('name', 'a<b', $columns));
 }
+
+/**
+ * A form widget standing on several pages gives them one form name; the
+ * list refused that name on one of them as "already in use", where Edit
+ * Page takes it (pg_page_type_custom_form_errors(), #15050).
+ */
+function test_page_quick_form_name_shared_by_the_widget_is_free()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+
+	pg_assert_same(false, pg_page_quick_form_name_taken(array(12, 13), array(7, 12, 13)), 'the widget\'s own pages share it');
+	pg_assert_same(true, pg_page_quick_form_name_taken(array(12, 40), array(7, 12, 13)), 'another form holding it refuses it');
+	pg_assert_same(true, pg_page_quick_form_name_taken(array(40), array()), 'no widget: any other holder refuses it');
+	pg_assert_same(false, pg_page_quick_form_name_taken(array(), array()));
+}

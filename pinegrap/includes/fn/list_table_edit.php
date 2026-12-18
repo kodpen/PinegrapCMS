@@ -535,9 +535,23 @@ function pg_page_quick_rename($user, $page, $name)
 }
 
 /**
+ * Whether a form name is held by another form, as the page screen decides
+ * it (pg_page_type_custom_form_errors()): the pages a form widget gives
+ * one name share it, any other page holding it refuses it. Pure.
+ *
+ * @param int[] $holders    the other pages whose form has the name
+ * @param int[] $share_with pg_cf_page_form_share_pages() of the page
+ * @return bool
+ */
+function pg_page_quick_form_name_taken($holders, $share_with)
+{
+    return count(pg_cf_form_name_held_by($holders, $share_with)) > 0;
+}
+
+/**
  * Write a custom form page's form name or switch, as the page screen's
  * form settings do: on a custom form page only, the name unique among
- * the forms.
+ * the forms but for the pages its form widget shares it with.
  *
  * @param array  $user
  * @param array  $page  pg_page_bulk_fetch()
@@ -554,10 +568,14 @@ function pg_page_quick_form_write($user, $page, $field, $value)
     }
 
     if ($field === 'form_name') {
-        $taken = db_q("SELECT COUNT(*) AS taken FROM custom_form_pages WHERE (form_name = ?) AND (page_id != ?)", array((string) $value, $page_id));
-        $taken = $taken ? mysqli_fetch_assoc($taken) : null;
+        $holders = db_q("SELECT page_id FROM custom_form_pages WHERE (form_name = ?) AND (page_id != ?)", array((string) $value, $page_id));
+        $holder_ids = array();
 
-        if (!$taken || ((int) $taken['taken'] > 0)) {
+        while ($holders && ($holder = mysqli_fetch_assoc($holders))) {
+            $holder_ids[] = (int) $holder['page_id'];
+        }
+
+        if (!$holders || pg_page_quick_form_name_taken($holder_ids, pg_cf_page_form_share_pages($page_id))) {
             return array('ok' => false, 'message' => lang('The form name that you entered is already in use. Please enter a different form name.'));
         }
 
