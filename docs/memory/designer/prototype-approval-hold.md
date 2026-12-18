@@ -9,7 +9,7 @@ module: prototype_verdicts
 - An expired link keeps holding; only revoking it lifts the hold (the read skips `revoked_at`, never `expires_at`). Owner (2026-12-18): expiry does not release the hold, so a link nobody can answer any more never lets a draft go live unapproved.
 - The pick returns `expired`; `pg_proto_approval_hold_text()` then says the link has expired and the page stays a draft until the link is revoked. This is the "Waiting for approval" line of the designer's Publish window and every writer's refusal.
 - `pg_proto_approval_holds($page_ids)` reads drafts only, the links and verdicts in a few queries; `pg_proto_approval_hold($id)`, `pg_proto_approval_hold_message()`. The fingerprint is the stored draft's (`pg_proto_draft_fingerprint_of_row()`).
-- It loads `includes/fn/prototype_links.php` itself (`pg_proto_link_page_access()`), which `functions.php` does not load. Without it every save of a held draft and the scheduled job died with "Call to undefined function pg_proto_link_page_access()" (fixed with the expiry change).
+- It loads `includes/fn/prototype_links.php` itself (`pg_proto_link_page_access()`), which `functions.php` does not load; without it the save of a held draft and the scheduled job died with "Call to undefined function" (#16386). `tests/prototype_links_loaded_test.php` keeps every such caller loading it.
 - A third hold beside the experiment's and the bundle's, read only where a draft goes live: it never stops a bin or an API delete, so it is not inside `pg_experiment_variant_hold_message()`.
 
 ## Where is it read?

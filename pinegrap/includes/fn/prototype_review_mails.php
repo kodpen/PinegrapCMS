@@ -219,6 +219,10 @@ function pg_proto_answer_mail($link_id, $now = 0)
         return false;
     }
 
+    // The link functions live in prototype_links.php, which functions.php
+    // does not load; the editor's comment answer reaches here without it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+
     $link = pg_proto_link_get((int) $link_id);
 
     if (($link === null) || (pg_proto_link_state($link, $now) !== 'ok') || !pg_proto_link_asks_approval($link)) {
@@ -294,6 +298,11 @@ function pg_proto_answer_by_reminders_run($now)
     if (!pg_proto_approval_ready() || !function_exists('pg_config_text_claim')) {
         return 0;
     }
+
+    // The link functions live in prototype_links.php, which functions.php
+    // does not load and the scheduled job does not either. Loaded before the
+    // pass is claimed, so the day's reminders are never claimed and lost.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
 
     $stored = pg_config_text('prototype_reminders_at');
     $last = ($stored !== '') ? (int) $stored : 0;

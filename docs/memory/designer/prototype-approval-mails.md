@@ -19,4 +19,8 @@ module: prototype_review_mails
 - Undecided pages (`pg_proto_undecided_pages()`): the design's draft pages the link shows (`pg_proto_link_page_shown()`) with no standing verdict or one given to an earlier draft ("Changed since your last review"). Approve and Request changes on the current draft both count as decided.
 - A date set or changed after that day's pass gets no reminder.
 
+## Why do both load prototype_links.php themselves?
+- `functions.php` loads this module but not the link module, and neither the job nor the editor's comment answer (`includes/panel/designer.php`, `proto_comment_answer`) loads it. Until #16386 the reminder pass died with "Call to undefined function pg_proto_link_state()" after claiming the day's pass, losing that day's reminders, and an editor answer was saved but its request died in `pg_proto_answer_mail()`.
+- The reminder run loads it before it claims the pass. `tests/prototype_links_loaded_test.php` fails for any function of a module `functions.php` loads that calls a link function without loading it, unless it is listed as reached only from a caller that has.
+
 Related: docs/memory/designer/prototype-approval-review.md, docs/memory/designer/prototype-approval-fingerprints.md, docs/memory/designer/prototype-approval.md
