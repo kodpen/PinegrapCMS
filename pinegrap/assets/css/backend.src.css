@@ -33020,6 +33020,23 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-cn-editor .ws-rich-field {
     min-height: 12rem;
 }
+/* The tool row under the box starts below it: pulled up, its ground covered
+   the box's bottom edge and focus ring. */
+.ws-cn-editor > .ws-nb-tools {
+    margin-top: 0;
+}
+/* The empty box has room for its whole help: it wraps, not cut. */
+.ws-cn-editor .ws-rich.is-empty::before {
+    white-space: normal;
+}
+/* On a phone the row wraps and a group's divider began the second line:
+   the gap alone parts the groups there. */
+@media (max-width: 639.98px) {
+    .ws-cn-editor .ws-nb-tool-group + .ws-nb-tool-group {
+        padding-left: 0;
+        border-left: 0;
+    }
+}
 /* The Versions drawer: 480 px from the end, a tall sheet on a phone so the
    version shown stays in sight under the list */
 .ws-cn-versions {
