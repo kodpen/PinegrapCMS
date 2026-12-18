@@ -164,6 +164,50 @@ function test_record_revisions_writers()
 	}
 }
 
+// A record whose id was used before (InnoDB on MySQL 5.7 hands the newest
+// deleted id out again after a server start) must not inherit the deleted
+// record's revisions: every path that inserts a forms row drops that id's
+// revisions right after reading the new id. includes/fn/custom_form.php (the
+// sample items of a new collection) is held by another open change and is
+// listed as not yet covered.
+function test_record_revisions_new_record_forgets_reused_id()
+{
+	$paths = array(
+		'import_submitted_forms.php'            => '$submitted_form_id = mysqli_insert_id(db::$con);',
+		'custom_form.php'                       => '$form_id = mysqli_insert_id(db::$con);',
+		'includes/fn/submitted_form_writes.php' => '$form_id = (int) mysqli_insert_id(db::$con);',
+		'includes/fn/collection_rows.php'       => '$id = (int)mysqli_insert_id(db::$con);',
+		'includes/fn/order_completion.php'      => '$submitted_form_id = mysqli_insert_id(db::$con);',
+		'includes/import/write_record.php'      => '$form_id = $saved ? (int) mysqli_insert_id(db::$con) : 0;',
+	);
+	$not_yet = array('includes/fn/custom_form.php');
+
+	foreach ($paths as $file => $insert_id) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$at = strpos($source, $insert_id);
+		pg_assert_true($at !== false, $file . ' reads the new record id');
+		pg_assert_same(1, preg_match_all('/INSERT\s+INTO\s+forms\s*\(/', $source), $file . ' has one forms INSERT');
+		$next = substr($source, $at + strlen($insert_id), 200);
+		pg_assert_true(strpos($next, 'pg_record_revisions_forget(') !== false, $file . ' drops the reused id\'s revisions');
+	}
+
+	// No other file inserts a forms row without being listed above.
+	$found = array();
+	$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
+	foreach ($it as $f) {
+		if (substr($f->getFilename(), -4) !== '.php') {
+			continue;
+		}
+		if (preg_match('/INSERT\s+INTO\s+`?forms`?\s*\(/', (string) file_get_contents($f->getPathname()))) {
+			$found[] = str_replace('\\', '/', substr($f->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
+		}
+	}
+	sort($found);
+	$listed = array_merge(array_keys($paths), $not_yet);
+	sort($listed);
+	pg_assert_same($listed, $found, 'every forms INSERT is covered');
+}
+
 // An erasure finds the items whose earlier revision held the address as a
 // whole value, written as values_json writes it, LIKE's own characters
 // taken literally.

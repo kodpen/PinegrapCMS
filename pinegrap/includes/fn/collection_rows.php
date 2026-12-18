@@ -706,6 +706,7 @@ function pg_coll_rows_db_ops($spec, $form_id, $field, $user_id)
                 return false;
             }
             $id = (int)mysqli_insert_id(db::$con);
+            pg_record_revisions_forget($id);
             foreach ($all_fields as $f) {
                 if ((string)$f['type'] === 'file upload' || (string)$f['type'] === 'signature') {
                     $ok = db_q("INSERT INTO form_data (form_id, form_field_id, file_id, name) VALUES (?, ?, '0', ?)",

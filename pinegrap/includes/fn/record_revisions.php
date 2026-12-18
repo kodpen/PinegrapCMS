@@ -75,6 +75,32 @@ function pg_record_revisions_ready()
 }
 
 /**
+ * Drops the revisions held under the id of a record just created. The rows
+ * of a deleted record stay until the daily sweep, and InnoDB on MySQL 5.7
+ * sets AUTO_INCREMENT to MAX(id)+1 at server start: a new record could get
+ * the id of the newest deleted one and show that record's History (Compare
+ * and Load included), and the sweep would never see its rows as orphans.
+ * Every INSERT into forms calls this right after reading the new id.
+ *
+ * @param int $form_id forms.id
+ * @return int rows removed
+ */
+function pg_record_revisions_forget($form_id)
+{
+    $form_id = (int) $form_id;
+
+    if ($form_id <= 0 || !pg_schema_has('record_revisions', 'source')) {
+        return 0;
+    }
+
+    if (!db_q("DELETE FROM record_revisions WHERE form_id = ?", array((string) $form_id))) {
+        return 0;
+    }
+
+    return max(0, (int) mysqli_affected_rows(db::$con));
+}
+
+/**
  * The source labels, as a list.
  *
  * @return array<int,string>
@@ -633,10 +659,11 @@ function pg_record_revision_decode($values_json)
  * The field-by-field comparison of a revision with the current values, in
  * form order; information fields hold no value and are left out.
  *
- * @param array $fields   form_fields rows: id, label, type
+ * @param array $fields   form_fields rows: id, label, type, wysiwyg
  * @param array $revision pg_record_revision_decode() of the revision
  * @param array $current  pg_record_revision_values() of the stored item
- * @return array list of field_id, label, type, revision, current, changed
+ * @return array list of field_id, label, type, revision, current, changed,
+ *               rich (a rich-text area, whose values are HTML)
  */
 function pg_record_revision_compare($fields, $revision, $current)
 {
@@ -658,6 +685,7 @@ function pg_record_revision_compare($fields, $revision, $current)
             'revision' => $old,
             'current'  => $new,
             'changed'  => ($old !== $new),
+            'rich'     => ((string) $field['type'] === 'text area') && !empty($field['wysiwyg']),
         );
     }
 
@@ -752,15 +780,18 @@ function pg_record_revision_form_value($list)
 }
 
 /**
- * The text the History section shows for a value: tags dropped, white
- * space folded, several values joined, a file by its name (by its id when
- * its record is gone), cut at 300 characters.
+ * The text the History section shows for a value: white space folded,
+ * several values joined, a file by its name (by its id when its record is
+ * gone), cut at 300 characters. A rich-text value is HTML: its tags are
+ * dropped and its entities read. Any other value is text as typed, so
+ * "Ali <ali@example.com>" keeps its address.
  *
  * @param array $list
  * @param array $file_names file id => name
+ * @param bool  $rich       true for the values of a rich-text area
  * @return string plain text, to be escaped where printed
  */
-function pg_record_revision_value_text($list, $file_names)
+function pg_record_revision_value_text($list, $file_names, $rich = false)
 {
     $parts = array();
 
@@ -771,7 +802,8 @@ function pg_record_revision_value_text($list, $file_names)
             continue;
         }
 
-        $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $value), ENT_QUOTES, 'UTF-8')));
+        $text = $rich ? html_entity_decode(strip_tags((string) $value), ENT_QUOTES, 'UTF-8') : (string) $value;
+        $text = trim((string) preg_replace('/\s+/u', ' ', $text));
 
         if ($text !== '') {
             $parts[] = $text;
@@ -1100,8 +1132,8 @@ function pg_record_revision_compare_markup($form_id, $page_id, $revision, $base)
     $out = '';
 
     foreach ($rows as $row) {
-        $old = pg_record_revision_value_text($row['revision'], $names);
-        $new = pg_record_revision_value_text($row['current'], $names);
+        $old = pg_record_revision_value_text($row['revision'], $names, !empty($row['rich']));
+        $new = pg_record_revision_value_text($row['current'], $names, !empty($row['rich']));
 
         $out .=
             '<tr>

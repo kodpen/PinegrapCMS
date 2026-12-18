@@ -611,6 +611,7 @@ function pg_import_write_record($item, $import)
         (string) $editor_id,
     ));
     $form_id = $saved ? (int) mysqli_insert_id(db::$con) : 0;
+    pg_record_revisions_forget($form_id);
 
     if ($form_id <= 0) {
         return array('result' => 'failed', 'id' => 0, 'reason' => lang('The record could not be saved.'));

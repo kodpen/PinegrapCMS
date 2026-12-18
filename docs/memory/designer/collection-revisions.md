@@ -15,6 +15,7 @@ module: record_revisions
 
 ## What does a row hold?
 - `form_id` (= `forms.id`), `page_id` (its form), `revision_no` (per item, `COALESCE(MAX)+1` in the INSERT, unique `(form_id, revision_no)`; retries by `pg_page_revision_retry_delay()`), `values_json` MEDIUMTEXT, `record_json` TEXT (`address_name`, `complete`), `values_hash`, `user_id`, `source` (edit/restore/api/workspace/designer, anything else becomes `edit`), `created_at`. No foreign keys.
+- A new record drops rows left under its id (`pg_record_revisions_forget()`, `collection-revisions-hunt.md`).
 - `values_json` (`pg_record_revision_values()`, pure): field id => list in `form_data.id` order; a file as `{"file_id": n}` only (never copied: a file gone since is not restored); empty values and blank rows dropped, so a blank row written or removed is no change.
 - A non-UTF-8 byte is written as `?` (`pg_record_revision_json()`, #12846); before, the item was stored as `{}` and a restore emptied every field.
 - A row above its column (`pg_record_revision_fits()`) or a failed write is skipped and logged ("Item revisions: …"). The save is never stopped.
@@ -24,10 +25,10 @@ module: record_revisions
 
 ## How long are they kept?
 - The page settings (`pg_page_revisions_retention()`), Features "Revisions Kept per Page or Item". `pg_record_revisions_trim()` after each write.
-- `job.php` runs `pg_record_revisions_sweep()` daily (state `data/temp/record_revisions_sweep.json`): rows whose `forms` row or `custom_form_pages` row is gone, then up to 1,000 items over `keep` whose oldest row is past the `days` cutoff (`pg_record_revisions_sweep_items_sql()`, #12846). Before, items with only young extra rows took the 1,000 places every day.
+- `job.php` runs `pg_record_revisions_sweep()` daily (state `data/temp/record_revisions_sweep.json`): rows whose `forms` row or `custom_form_pages` row is gone, then up to 1,000 items over `keep` whose oldest row is past the `days` cutoff (`pg_record_revisions_sweep_items_sql()`, #12846).
 
 ## What does an erasure do?
-- `pg_privacy_erase_tables()` entry `record_revisions` deletes by `form_id` in scope `revision_form_ids` = the records erased, the records of the blanked address cells, and the records whose revision holds the address as a whole field value (`pg_record_revision_value_patterns()`, #12846; before, an address edited out stayed in History) (`pg_privacy_erase_revision_form_ids()`, pure). The export shows current values only (no revisions).
+- `pg_privacy_erase_tables()` entry `record_revisions` deletes by `form_id` in scope `revision_form_ids` = the records erased, the records of the blanked address cells, and the records whose revision holds the address as a whole field value (`pg_record_revision_value_patterns()`, #12846) (`pg_privacy_erase_revision_form_ids()`, pure). The export shows current values only (no revisions).
 
 ## Where are the tests?
 - `tests/record_revisions_test.php`, `tests/privacy_erase_test.php` (pinned table list).

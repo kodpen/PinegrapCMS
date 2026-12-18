@@ -162,6 +162,7 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
     }
 
     $form_id = (int) mysqli_insert_id(db::$con);
+    pg_record_revisions_forget($form_id);
 
     // The signatures drawn on the form, stored after the loop.
     $signature_pending = array();
