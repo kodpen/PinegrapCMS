@@ -7378,17 +7378,15 @@ function process_install_backup_upload($liveform, $install_site_exists) {
 	// Work out where the site backup sits inside the archive.  A backup folder is a folder that
 	// holds a database dump, so we look for sql.sql and refuse anything else.  This also stops
 	// someone from unpacking a random archive into the backups folder.
-	$archive_root = false;
-
 	$entry_count = $zip->numFiles;
 
 	$total_size = 0;
 
+	$entry_names = array();
+
 	for ($index = 0; $index < $entry_count; $index++) {
 
-		$entry_name = $zip->getNameIndex($index);
-
-		$entry_name = str_replace('\\', '/', $entry_name);
+		$entry_names[] = (string) $zip->getNameIndex($index);
 
 		$statistics = $zip->statIndex($index);
 
@@ -7398,20 +7396,13 @@ function process_install_backup_upload($liveform, $install_site_exists) {
 
 		}
 
-		if ($entry_name == 'sql.sql') {
-
-			$archive_root = '';
-
-		}
-		elseif (preg_match('/^([^\/]+)\/sql\.sql$/', $entry_name, $matches)) {
-
-			$archive_root = $matches[1] . '/';
-
-		}
-
 	}
 
-	if ($archive_root === false) {
+	// sql.sql at the top wins over any folder's, as the restore reads an archive
+	// (pg_restore_archive_root()): a site file named sql.sql under files/ is no dump.
+	$archive_root = pg_restore_archive_root($entry_names);
+
+	if ($archive_root === null) {
 
 		$zip->close();
 

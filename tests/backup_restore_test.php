@@ -204,6 +204,24 @@ function test_backup_restore_percent()
 	pg_assert_same(100, pg_restore_percent(array('offset' => 1000, 'size' => 1000)));
 }
 
+// Where the backup sits in an archive: sql.sql at the top wins over any
+// folder's, so a site file named sql.sql under files/ is never taken for the
+// dump; else the first single folder that holds one.
+function test_backup_restore_archive_root()
+{
+	pg_assert_same('', pg_restore_archive_root(array('sql.sql', 'files/a.jpg', 'files/sql.sql')), 'a site file named sql.sql after the dump');
+	pg_assert_same('', pg_restore_archive_root(array('files/sql.sql', 'layouts/sql.sql', 'sql.sql')), 'and before it');
+	pg_assert_same('site/', pg_restore_archive_root(array('site/', 'site/sql.sql', 'site/files/sql.sql')), 'a folder zipped by hand');
+	pg_assert_same('a/', pg_restore_archive_root(array('a/sql.sql', 'b/sql.sql')), 'the first folder');
+	pg_assert_same('site/', pg_restore_archive_root(array('site\\sql.sql')), 'a name written with backslashes');
+	pg_assert_same(null, pg_restore_archive_root(array('site/files/sql.sql', 'readme.txt')), 'no dump at the top or in a single folder');
+	pg_assert_same(null, pg_restore_archive_root(array()));
+
+	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	pg_assert_contains('$archive_root = pg_restore_archive_root($entry_names);', $installer, 'the installation screen\'s upload finds the backup the way the restore does');
+}
+
 // A backup is an archive when its name ends in .zip, in any case.
 function test_backup_restore_is_archive()
 {
