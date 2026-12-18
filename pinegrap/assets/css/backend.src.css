@@ -3101,7 +3101,7 @@ body:not(.toolbar) .software-content > #footer {
   bottom: 0;
   left: 0;
   z-index: 1029;
-  background: #00000059;
+  background: var(--pg-scrim);
   opacity: 0;
   /* Hidden state must not swallow taps meant for the page underneath. */
   visibility: hidden;
@@ -41099,6 +41099,41 @@ select.pg-list-table-field option.private {
   .xl\:drawer,
   .\32 xl\:drawer {
     --bs-drawer-inset: var(--pg-drawer-inset, 8px);
+  }
+}
+/* A drawer's backdrop only dims the page with the look's scrim; v6 also
+   blurs it 8 px and animates the blur, which builds a filter layer over the
+   whole page on every open and makes the drawer stutter. `none`, not a
+   zero blur, so no filter layer is built at all; the transition fades the
+   colour only. Unlayered, so it beats v6's components layer, @starting-style
+   included; the colour stays a variable so the fade-in from transparent
+   still runs. */
+.drawer,
+.sm\:drawer,
+.md\:drawer,
+.lg\:drawer,
+.xl\:drawer,
+.\32 xl\:drawer {
+  --bs-drawer-backdrop-bg: var(--pg-scrim);
+  --bs-drawer-backdrop-blur: 0px;
+}
+.drawer::backdrop,
+.sm\:drawer::backdrop,
+.md\:drawer::backdrop,
+.lg\:drawer::backdrop,
+.xl\:drawer::backdrop,
+.\32 xl\:drawer::backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drawer::backdrop,
+  .sm\:drawer::backdrop,
+  .md\:drawer::backdrop,
+  .lg\:drawer::backdrop,
+  .xl\:drawer::backdrop,
+  .\32 xl\:drawer::backdrop {
+    transition: background-color var(--bs-drawer-transition-duration) var(--bs-drawer-transition-timing), display var(--bs-drawer-transition-duration) allow-discrete, overlay var(--bs-drawer-transition-duration) allow-discrete;
   }
 }
 

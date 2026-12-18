@@ -7,7 +7,7 @@ description: Look A's dialogs and drawers (#8860): the scrim, the three dialog w
 - `ui/look-sheet/dialogs.html` with `dialogs-dark.jpg` and `dialogs-light.jpg`; approved by the owner on 2026-11-12 (#8860, `workflow/decisions-made-panel-7.md`). The tokens and shared parts: `look-sheet-numbers.md`.
 
 ## What is a dialog made of?
-- Scrim over the page: `rgba(3,4,7,.6)` dark, `rgba(22,27,38,.3)` light, blur 2 px.
+- Scrim over the page: `--pg-scrim`, `rgba(3,4,7,.6)` dark, `rgba(22,27,38,.3)` light. Only the Settings window blurs it, 2 px; a drawer never does (`panel-drawer-backdrop.md`).
 - Surface: the card's gradient, 1 px line, radius 20, the large shadow. Widths: 420 (confirm), 560 (form), 760 (a wide form); a field inside sits on the 12-column grid of the add page.
 - Head: padding 20 16 0 24; title 17/650 in the Display cut, one line of 13 px second text under it; the close icon button at the right. A confirm has no close button.
 - Body: padding 16 24 20. Foot: padding 0 24 20, no line; buttons at the right, "Cancel" (ghost, or quiet in a confirm) before the main button. The left end holds a hint (`Esc`) or a third way out as a ghost button. A foot under a body that scrolls gets a line and padding 14 24.
