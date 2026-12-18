@@ -759,3 +759,102 @@ function test_sheet_read_xlsx_refuses_a_row_past_any_sheet()
 	pg_assert_same('', $error, 'the last row is read');
 	pg_assert_same(array(1, 16777216), array_keys($rows), 'both rows');
 }
+
+// -- a number as the sheet holds it, a workbook by its content --------------
+
+// Excel writes a formula's result with 17 significant digits (=B2*1.18 as
+// 117.99999999999999, 0.03 as 2.9999999999999999E-2), past the 15 it keeps
+// and shows; the importers took that text into the record. A number is
+// given to 15 significant digits, as an .xls number is; a whole number and
+// one of 15 digits or fewer stay as the file writes them.
+function test_sheet_read_numbers_keep_fifteen_significant_digits()
+{
+	$given = array(
+		'117.99999999999999' => '118',
+		'2.9999999999999999E-2' => '0.03',
+		'0.30000000000000004' => '0.3',
+		'1234567.8901234567' => '1234567.89012346',
+		'-19.989999999999998' => '-19.99',
+		'12.5' => '12.5',
+		'0.0000001' => '0.0000001',
+		'123456789012345.6' => '123456789012346',
+		'1234567890123456789' => '1234567890123456789',
+		'2500000000000000' => '2500000000000000',
+		'1.5E+20' => '1.5E+20',
+		'0.000012345678901234567' => '0.000012345678901234567',
+	);
+
+	$cells = '';
+	$ods_cells = '';
+	$column = 0;
+
+	foreach (array_keys($given) as $value) {
+		$cells .= '<c r="' . pg_office_xlsx_column_name($column++) . '1"><v>' . $value . '</v></c>';
+		$ods_cells .= '<table:table-cell office:value-type="float" office:value="' . $value . '"><text:p>x</text:p></table:table-cell>';
+	}
+
+	$xlsx = sheet_read_test_xlsx('<row r="1">' . $cells . '</row>');
+	$ods = sheet_read_test_ods('<table:table-row>' . $ods_cells . '</table:table-row>');
+
+	foreach (array('xlsx' => $xlsx, 'ods' => $ods) as $kind => $path) {
+		list($rows, $error) = sheet_read_test_all($path, $kind);
+		unlink($path);
+
+		pg_assert_same('', $error, $kind . ' read');
+		$index = 0;
+
+		foreach ($given as $value => $expected) {
+			pg_assert_same(array('t' => 'n', 'v' => $expected), $rows[1][$index++], $kind . ' ' . $value);
+		}
+	}
+
+	pg_assert_same('1234567.89012346', pg_sheet_number_text('1234567.8901234567'), 'the helper');
+	pg_assert_same('abc', pg_sheet_number_text('abc'), 'not a number');
+}
+
+// A workbook whose name says another format than its bytes (a bank's .xls
+// that is a .xlsx inside, an .ods saved as .xlsx, an .xls named .xlsx) is
+// read by its content: before, every importer that goes by the name said
+// "The file could not be read." The sheet names follow the same reader.
+function test_sheet_read_a_workbook_by_its_content()
+{
+	$dir = sys_get_temp_dir() . '/pg_sheet_kind_' . bin2hex(random_bytes(4));
+	mkdir($dir);
+
+	$xlsx = sheet_read_test_xlsx('<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><v>7</v></c></row>', array('Tarih'));
+	$ods = sheet_read_test_ods('<table:table-row><table:table-cell office:value-type="string"><text:p>Tarih</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="7"><text:p>7</text:p></table:table-cell></table:table-row>');
+	copy($xlsx, $dir . '/statement.xls');
+	copy($ods, $dir . '/book.xlsx');
+	copy(dirname(__FILE__) . '/fixtures/sheet_read/book.xls', $dir . '/old.xlsx');
+	copy($ods, $dir . '/book.xls');
+	unlink($xlsx);
+	unlink($ods);
+
+	$expected = array(1 => array(array('t' => 's', 'v' => 'Tarih'), array('t' => 'n', 'v' => '7')));
+
+	foreach (array('statement.xls', 'book.xlsx', 'book.xls') as $name) {
+		list($rows, $error) = sheet_read_test_all($dir . '/' . $name, pg_sheet_kind($name));
+		pg_assert_same('', $error, $name . ' read by its content');
+		pg_assert_same($expected, $rows, $name . ' rows');
+	}
+
+	list($rows, $error) = sheet_read_test_all($dir . '/old.xlsx', 'xlsx');
+	list($real, $real_error) = sheet_read_test_all(dirname(__FILE__) . '/fixtures/sheet_read/book.xls', 'xls');
+	pg_assert_same('', $error, 'an .xls named .xlsx is read');
+	pg_assert_same($real, $rows, 'as the .xls itself');
+
+	pg_assert_same(array('S'), pg_sheet_names($dir . '/statement.xls', 'xls', $names_error), 'names of a .xlsx named .xls');
+	pg_assert_same(array('One', 'Two'), pg_sheet_names($dir . '/book.xlsx', 'xlsx', $names_error), 'names of an .ods named .xlsx');
+
+	// What the content cannot name keeps the name's reader, which refuses it.
+	file_put_contents($dir . '/text.xls', "Tarih\tTutar\n");
+	list($rows, $error) = sheet_read_test_all($dir . '/text.xls', 'xls');
+	pg_assert_same('read', $error, 'text named .xls');
+	pg_assert_same('', pg_sheet_file_kind($dir . '/text.xls', ''), 'an unknown name stays unknown');
+
+	foreach (glob($dir . '/*') as $file) {
+		unlink($file);
+	}
+
+	rmdir($dir);
+}

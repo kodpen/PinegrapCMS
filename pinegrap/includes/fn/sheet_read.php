@@ -84,6 +84,63 @@ function pg_sheet_kind($file_name)
 }
 
 /**
+ * The reader a workbook's bytes ask for, when its name asks for another: an
+ * OLE compound file is an .xls, a zip with OpenDocument's spreadsheet
+ * mimetype an .ods, any other zip holding a workbook a .xlsx (a zip is never
+ * an .xls). Banks and older programs save a .xlsx under .xls, and an
+ * operator renames files; Excel and LibreOffice open them by their content.
+ * What the content does not name (text, a damaged file) keeps $kind, whose
+ * reader refuses it; an unknown $kind stays unknown.
+ *
+ * @param string $path the file on disk
+ * @param string $kind pg_sheet_kind() of its name
+ * @return string xlsx, ods, xls, or $kind
+ */
+function pg_sheet_file_kind($path, $kind)
+{
+    $kind = (string) $kind;
+
+    if (!in_array($kind, array('xlsx', 'xlsm', 'ods', 'xls'), true)) {
+        return $kind;
+    }
+
+    $handle = @fopen((string) $path, 'rb');
+    $head = $handle ? (string) fread($handle, 8) : '';
+
+    if ($handle) {
+        fclose($handle);
+    }
+
+    if ($head === "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") {
+        return 'xls';
+    }
+
+    if ((substr($head, 0, 4) !== "PK\x03\x04") || !class_exists('ZipArchive')) {
+        return $kind;
+    }
+
+    $zip = new ZipArchive();
+
+    if ($zip->open((string) $path) !== true) {
+        return $kind;
+    }
+
+    $mimetype = $zip->getFromName('mimetype', 200);
+    $workbook = ($zip->locateName('xl/workbook.xml') !== false) || ($zip->locateName('_rels/.rels') !== false);
+    $zip->close();
+
+    if (is_string($mimetype) && (strpos($mimetype, 'opendocument.spreadsheet') !== false)) {
+        return 'ods';
+    }
+
+    if ($workbook || ($kind === 'xls')) {
+        return ($kind === 'xlsm') ? 'xlsm' : 'xlsx';
+    }
+
+    return $kind;
+}
+
+/**
  * The rows of one sheet, one at a time: the key is the row number (1 for
  * the first), the value the row's cells from column A, a gap as null. Rows
  * with no cell are not given.
@@ -105,7 +162,7 @@ function pg_sheet_rows($path, $kind, &$error, $sheet = 0)
     $error = '';
     $sheet = max(0, (int) $sheet);
 
-    switch ((string) $kind) {
+    switch (pg_sheet_file_kind((string) $path, (string) $kind)) {
         case 'xlsx':
         case 'xlsm':
             yield from pg_sheet_xlsx_rows((string) $path, $sheet, $error);
@@ -182,6 +239,38 @@ function pg_sheet_float_text($value)
     }
 
     return sprintf('%.17G', $value);
+}
+
+/**
+ * A number's text as the sheet holds it: to 15 significant digits, as Excel
+ * keeps and shows a number and as an .xls number is read. Excel writes a
+ * formula's result with 17 (117.99999999999999 for 118,
+ * 2.9999999999999999E-2 for 0.03), which an importer took into the record.
+ * A whole number, a number of 15 digits or fewer, and one that 15 digits
+ * would only write in exponent form stay as the file writes them.
+ *
+ * @param string $text a number cell's value
+ * @return string
+ */
+function pg_sheet_number_text($text)
+{
+    $text = (string) $text;
+
+    if (!is_numeric($text) || !preg_match('/^\s*[+-]?(\d*)\.?(\d*)(?:([eE])[+-]?\d+)?\s*$/', $text, $match) || ((strpos($text, '.') === false) && !isset($match[3]))) {
+        return $text;
+    }
+
+    // The significant digits: leading zeros are none, nor are trailing
+    // zeros after the point.
+    $digits = ltrim($match[1] . rtrim($match[2], '0'), '0');
+
+    if (strlen($digits) <= 15) {
+        return $text;
+    }
+
+    $short = sprintf('%.15G', (float) $text);
+
+    return (!isset($match[3]) && (stripos($short, 'E') !== false)) ? $text : $short;
 }
 
 /**
@@ -581,7 +670,7 @@ function pg_sheet_xlsx_cell($type, $parts, $strings, $is_date, $date1904)
         return array('t' => 'd', 'v' => ($date1904 && ((float) $value >= 1)) ? pg_sheet_float_text((float) $value + 1462) : pg_sheet_excel_serial($value));
     }
 
-    return array('t' => 'n', 'v' => $value);
+    return array('t' => 'n', 'v' => pg_sheet_number_text($value));
 }
 
 /**
@@ -1046,7 +1135,7 @@ function pg_sheet_ods_cell($reader)
         case 'percentage':
         case 'currency':
             if (($value !== null) && is_numeric(trim($value))) {
-                return array('t' => 'n', 'v' => trim($value));
+                return array('t' => 'n', 'v' => pg_sheet_number_text(trim($value)));
             }
             break;
 

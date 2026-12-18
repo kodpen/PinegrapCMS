@@ -283,3 +283,29 @@ function test_products_import_xlsx_keeps_a_formats_leading_zeros()
 
 	pg_assert_same(array(array('barcode', 'price'), array('8690000012345', '12.5'), array('0000000012345', '100')), $rows);
 }
+
+// The importer's own .xlsx walk gives a formula's 17-digit result to 15
+// significant digits, as the sheet reader does; and a workbook whose name
+// says another format (a .xlsx named .xls) is read by its content.
+function test_products_import_sheet_number_digits_and_content()
+{
+	if (!class_exists('ZipArchive') || !class_exists('XMLReader')) {
+		return;
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'pg_products_digits') . '.xlsx';
+	$zip = new ZipArchive();
+	$zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+	$zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>');
+	$zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>');
+	$zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
+	$zip->addFromString('xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+		. '<row r="1"><c r="A1" t="inlineStr"><is><t>name</t></is></c><c r="B1" t="inlineStr"><is><t>price</t></is></c></row>'
+		. '<row r="2"><c r="A2" t="inlineStr"><is><t>Lamp</t></is></c><c r="B2"><v>117.99999999999999</v></c></row>'
+		. '</sheetData></worksheet>');
+	$zip->close();
+
+	pg_assert_same(array(array('name', 'price'), array('Lamp', '118')), products_import_sheet_test_rows($path, 'products.xlsx'), 'the .xlsx walk');
+	pg_assert_same(array(array('name', 'price'), array('Lamp', '118')), products_import_sheet_test_rows($path, 'products.xls'), 'a .xlsx named .xls');
+	unlink($path);
+}

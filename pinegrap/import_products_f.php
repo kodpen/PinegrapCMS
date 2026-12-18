@@ -118,7 +118,9 @@ function pg_products_import_to_csv($source_path, $file_name, &$error, $sheet = 0
 {
     $error = '';
 
-    $kind = pg_sheet_kind($file_name);
+    // By the file's content when its name says another format (a .xlsx
+    // saved as .xls), as the sheet reader reads it.
+    $kind = pg_sheet_file_kind($source_path, pg_sheet_kind($file_name));
 
     if ($kind == '') {
         $error = lang('The file was empty.');
@@ -605,6 +607,9 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
                             // A code or barcode shown with leading zeros.
                             $padded = pg_sheet_zero_pad(array('t' => 'n', 'v' => (string) $value), $zero_styles[$style]);
                             $value = $padded['v'];
+                        } else {
+                            // A formula's 17-digit result as the sheet shows it.
+                            $value = pg_sheet_number_text($value);
                         }
                     }
 
