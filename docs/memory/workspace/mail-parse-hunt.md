@@ -1,6 +1,6 @@
 ---
 name: mail-parse-hunt
-description: Bug hunt of the incoming mail parser pg_mail_parse() and its hand-over to the Workspace ingest (2026-12-18): five faults fixed, what read clean, what was left
+description: Bug hunt of the incoming mail parser pg_mail_parse() and its hand-over to the Workspace ingest (2026-12-18): six faults fixed, what read clean, what was left
 module: mail_parse
 ---
 
@@ -14,13 +14,14 @@ module: mail_parse
 - A forwarded mail attached as `message/rfc822` without a name (Outlook, Apple Mail) was refused by the ingest as nameless, or dropped when inline. It is named `<subject>.eml` (`pg_mail_forwarded_filename()`: dots out, so `Fwd: index.html` cannot name a refused type; `message.eml` without a subject).
 - Outlook's Korean label `ks_c_5601-1987` and Chinese `gb2312` mail with GBK characters fell back on windows-1254. These labels (and `euc-kr`, `x-gbk`, `unicode-1-1-utf-8`, `x-mac-roman`) are read as browsers read them.
 - HTML without a charset parameter that names it in `<meta>` was read as windows-1254. The meta charset is used now, unless it says UTF-8 (the fallback tries UTF-8 first anyway).
+- A UTF-8 byte order mark at the start of a plain or HTML body stayed in the text (an invisible first character, or `ï»¿` under a single-byte label). `pg_mail_parse_leaf()` drops it and reads the part as UTF-8 whatever the label or `<meta>` says, as browsers do; a UTF-16 part's mark left by the conversion is dropped too. Only a leading mark goes (#16353).
 
 ## What read clean?
 - RFC 2047 words split across folds and joined per charset, unknown charsets, Q `_`, words without spaces around them; RFC 2231 continuations and charsets; nested multipart, a boundary that is a prefix of another, a missing closing boundary; quoted-printable soft breaks and trailing space; base64 with inner padding; dates with comments, `UT`, a wrong day name.
 - Ingest: a failed item INSERT is read back as duplicate or `not_saved`; a failed message INSERT unwinds; `sent_at` past 2106 and a 64 KB `to_list` are clipped by the non-strict `sql_mode`, not refused.
 
 ## What was left, and why?
-- `includes/workspace/mail.php` was held by the open PR #16287 and was not changed.
 - Two mails with the same Message-ID (a broken form script that writes one for every mail) are one mail: the second is `duplicate`. Changing the key is a schema and behaviour question.
 - A part with no name that is not a picture shown by `cid:` (an `application/pdf` without a name) is still refused by its type; naming it would be a behaviour change of `mail-ingest.md`.
-- A UTF-8 byte order mark at the start of a body stays in the text.
+- A forwarded mail kept as `<subject>.eml` is still refused by the channel's upload check when libmagic reads it as `text/html` (it does when the attached mail starts with `Subject:`, `To:`, `Message-ID:` or `X-…` and holds HTML near the top; `From:`, `Received:`, `Return-Path:`, `Date:` read as `message/rfc822`). The check is `ws_upload_inspect()` (`workspace/files.php`), a safety rule every upload shares, so loosening it for `.eml` is a security question, not changed.
+- The ingest in `includes/workspace/mail.php` was re-read after the fixes: the text, HTML, attachment sorting and unwinding keep them; nothing there needed a change.

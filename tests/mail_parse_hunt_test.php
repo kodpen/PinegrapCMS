@@ -6,7 +6,8 @@
  * met with real-world mail: an encoded display name holding a comma,
  * format=flowed plain text, a forwarded mail attached without a name, the
  * charset labels Outlook writes for Korean and Chinese, and HTML that names
- * its charset only in a meta tag. Every fixture is inline.
+ * its charset only in a meta tag, and a byte order mark before the body.
+ * Every fixture is inline.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -109,4 +110,42 @@ function test_mail_parse_hunt_html_meta_charset()
 
 	$utf8 = pg_mail_parse("Content-Type: text/html\n\n<meta charset=\"utf-8\">\xFE");
 	pg_assert_true(strpos($utf8['html'], "\xC5\x9F") !== false, 'a meta UTF-8 does not turn Windows bytes into U+FFFD');
+}
+
+// A body saved by an editor with a UTF-8 byte order mark kept the mark as
+// the text's first character: an invisible U+FEFF in the card, the search
+// and the first line, and "ï»¿" where the body was read as a single-byte
+// charset.
+function test_mail_parse_hunt_byte_order_mark_dropped()
+{
+	$bom = "\xEF\xBB\xBF";
+
+	$plain = pg_mail_parse("From: a@example.com\nContent-Type: text/plain; charset=utf-8\n\n" . $bom . "Merhaba d\xC3\xBCnya");
+	pg_assert_same("Merhaba d\xC3\xBCnya", $plain['text'], 'plain text labelled UTF-8');
+
+	$html = pg_mail_parse("From: a@example.com\nContent-Type: text/html; charset=utf-8\n\n" . $bom . '<p>Hi</p>');
+	pg_assert_same('<p>Hi</p>', $html['html'], 'HTML labelled UTF-8');
+
+	// The mark names UTF-8 whatever the label says, as browsers read it.
+	$labelled = pg_mail_parse("From: a@example.com\nContent-Type: text/plain; charset=windows-1254\n\n" . $bom . "G\xC3\xBCle g\xC3\xBCle");
+	pg_assert_same("G\xC3\xBCle g\xC3\xBCle", $labelled['text'], 'a UTF-8 mark under a single-byte label');
+
+	$unlabelled = pg_mail_parse("From: a@example.com\n\n" . $bom . "Hi \xFF");
+	pg_assert_same("Hi \xEF\xBF\xBD", $unlabelled['text'], 'no label: read as UTF-8, a broken byte replaced');
+
+	$meta = pg_mail_parse("From: a@example.com\nContent-Type: text/html\n\n" . $bom . "<meta charset=\"windows-1254\"><p>\xC3\xBC</p>");
+	pg_assert_same("<meta charset=\"windows-1254\"><p>\xC3\xBC</p>", $meta['html'], 'the mark wins over a meta charset');
+
+	$two = pg_mail_parse("From: a@example.com\nContent-Type: multipart/mixed; boundary=b\n\n--b\nContent-Type: text/plain; charset=utf-8\n\n"
+		. $bom . "One\n--b\nContent-Type: text/plain; charset=utf-8\n\n" . $bom . "Two\n--b--\n");
+	pg_assert_same("One\n\nTwo", $two['text'], 'each part loses its own mark');
+
+	if (function_exists('mb_convert_encoding') || function_exists('iconv')) {
+		$utf16 = pg_mail_parse("From: a@example.com\nContent-Type: text/plain; charset=utf-16le\nContent-Transfer-Encoding: base64\n\n"
+			. base64_encode("\xFF\xFEH\x00i\x00"));
+		pg_assert_same('Hi', $utf16['text'], 'a UTF-16 mark left by the conversion');
+	}
+
+	$inner = pg_mail_parse("From: a@example.com\nContent-Type: text/plain; charset=utf-8\n\nA" . $bom . 'B');
+	pg_assert_same('A' . $bom . 'B', $inner['text'], 'only a leading mark is dropped');
 }
