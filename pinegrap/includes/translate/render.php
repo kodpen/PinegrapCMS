@@ -538,6 +538,15 @@ function pg_tr_path_is_file($rest)
  */
 function pg_tr_prefix_path($path, $prefix)
 {
+    // A page answered at a short link's address keeps that address in the
+    // other languages (the language switcher, the automatic redirect).
+    $short_link = pg_lang_short_link_path($path, $prefix, (string) PATH,
+        defined('PG_SHORT_LINK_ADDRESS') ? (string) PG_SHORT_LINK_ADDRESS : '');
+
+    if ($short_link !== '') {
+        return $short_link;
+    }
+
     return pg_tr_prefix_path_rule($path, $prefix, (string) PATH, pg_tr_prefix_map(), pg_tr_page_names(), 'pg_tr_path_is_file');
 }
 
