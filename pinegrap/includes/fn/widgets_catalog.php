@@ -957,6 +957,39 @@ function pg_sw_catalog_is_new($new_date, $now = null)
     return $new_ts && ($now - $new_ts) <= (30 * 86400) && $new_ts <= $now;
 }
 
+// The group a product listed without a group context takes its category,
+// featured mark and new date from, by product id: its lowest group id among
+// the groups a visitor can open, else its lowest group id of all. $rows are
+// products_groups_xref rows with group_enabled from product_groups (a
+// missing group reads as closed; binning writes enabled = 0, so a group in
+// the Recycle Bin is closed too; group_recycled is read when given). Before,
+// the lowest id won even when that group was binned or disabled, and the
+// card named a group nobody could open.
+function pg_sw_catalog_first_groups($rows)
+{
+    $first = array();
+    $first_open = array();
+
+    foreach ((array) $rows as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+
+        $pid = (int) ($row['product'] ?? 0);
+        $gid = (int) ($row['product_group'] ?? 0);
+        $open = ((string) ($row['group_enabled'] ?? '0') === '1') && ((string) ($row['group_recycled'] ?? '0') !== '1');
+
+        if (!isset($first[$pid]) || $gid < (int) $first[$pid]['product_group']) {
+            $first[$pid] = $row;
+        }
+        if ($open && (!isset($first_open[$pid]) || $gid < (int) $first_open[$pid]['product_group'])) {
+            $first_open[$pid] = $row;
+        }
+    }
+
+    return array_replace($first, $first_open);
+}
+
 /**
  * The SELECT columns the rating is read from. A column the table does not
  * have fails the whole query (a listing would show "No products found"), so
@@ -2256,19 +2289,20 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
 
     $first_group_by_product = array();   // product_id → ['id'=>..., 'name'=>..., 'featured'=>0/1, 'new_date'=>'YYYY-MM-DD', 'sort_order'=>N]
     if ($active_group_id <= 0 && $product_ids_str !== '') {
-        // No configured group → resolve each product's "first" xref row (lowest
-        // product_group id) for category_id / category_name / featured / is_new.
+        // No configured group → resolve each product's "first" xref row (the
+        // lowest product_group id among the groups a visitor can open,
+        // pg_sw_catalog_first_groups()) for category_id / category_name /
+        // featured / is_new.
         $fg_rows = db_items(
             "SELECT xref.product, xref.product_group, xref.sort_order, xref.featured, xref.new_date,
-                    product_groups.name AS group_name
+                    product_groups.name AS group_name, product_groups.enabled AS group_enabled
              FROM products_groups_xref xref
              LEFT JOIN product_groups ON product_groups.id = xref.product_group
              WHERE xref.product IN ($product_ids_str)
              ORDER BY xref.product ASC, xref.product_group ASC"
         );
         if (is_array($fg_rows)) {
-            foreach ($fg_rows as $r) {
-                $pid = (int)$r['product'];
+            foreach (pg_sw_catalog_first_groups($fg_rows) as $pid => $r) {
                 if (!isset($first_group_by_product[$pid])) {
                     $first_group_by_product[$pid] = array(
                         'id'         => (int)$r['product_group'],
@@ -6877,15 +6911,16 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                 "SELECT name FROM product_groups WHERE id = '" . (int)$product_group_id . "' LIMIT 1"
             );
         } else {
-            $fg_row = db_item(
-                "SELECT xref.product_group, xref.sort_order, xref.featured, xref.new_date,
-                        product_groups.name AS group_name
+            $fg_rows = db_items(
+                "SELECT xref.product, xref.product_group, xref.sort_order, xref.featured, xref.new_date,
+                        product_groups.name AS group_name, product_groups.enabled AS group_enabled
                  FROM products_groups_xref xref
                  LEFT JOIN product_groups ON product_groups.id = xref.product_group
                  WHERE xref.product = '" . (int)$p_id . "'
-                 ORDER BY xref.product_group ASC
-                 LIMIT 1"
+                 ORDER BY xref.product_group ASC"
             );
+            $fg_groups = pg_sw_catalog_first_groups(is_array($fg_rows) ? $fg_rows : array());
+            $fg_row = isset($fg_groups[(int)$p_id]) ? $fg_groups[(int)$p_id] : null;
             if ($fg_row) {
                 $category_id    = (int)$fg_row['product_group'];
                 $category_name  = isset($fg_row['group_name']) ? (string)$fg_row['group_name'] : '';
