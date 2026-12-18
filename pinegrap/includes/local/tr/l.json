@@ -1961,6 +1961,7 @@
     "language, languages, translation, translate, multilingual, prefix, hreflang, locale, source language": "language, languages, dil, diller, translation, translate, çeviri, çok dilli, multilingual, prefix, önek, hreflang, locale, yerel ayar, source language, kaynak dil",
     "large print, audio, easy read, step-free, hearing loop, wheelchair": "büyük punto, ses, kolay okuma, basamaksız, işitme döngüsü, tekerlekli sandalye",
     "large print, easy read, audio, phone, help with a form": "büyük punto, kolay okuma, ses, telefon, form doldurmada yardım",
+    "larger than the upload limit": "yükleme sınırından büyük",
     "last 30 days": "son 30 gün",
     "last 6 hours": "son 6 saat",
     "last backup {var:1}": "son yedek {var:1}",

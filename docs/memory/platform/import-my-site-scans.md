@@ -18,4 +18,11 @@ module: files
 ## How is an existing file backed up on an import with a tag?
 - As the ZIP import does: the backup name is `pg_file_name_add_suffix($name, 'backup')` (within the 100-character column), the disk file is renamed first, and only then the row; a failed rename leaves the old file and row alone and the new file takes a unique name of its own (#7750). Before, the row was renamed first and a failed rename was ignored, so the import wrote over the old file's bytes and its "backup" row named nothing.
 
+## How is a fetched page turned into style code?
+- `import_design_page_markup($content, $content_type)`: liveSite dynamic blocks out, `pg_imported_page_to_utf8()` with the charset of the answer's Content-Type header first (`import_design_header_charset()`; a browser puts it before the meta tag), then the meta's, windows-1252 when none; `pg_imported_page_drop_xml_declaration()`; `pg_defuse_php_tags()`. Tests: `tests/import_design_hunt_test.php`.
+- Before (#16327) none of the first two ran here (Import ZIP File had them since #13962): a windows-1254 page kept its bytes under the utf-8 tag (broken letters, style code cut by MySQL), and an XHTML page's `<?xml …?>`, defused to `&lt;?xml`, showed as text at the top of the page.
+
+## Can one import back up its own file under a tag?
+- No: `$imported_file_ids` holds the files this import wrote, and a name match on one of them is no old file; the new file takes a unique name. Before (#16327), two addresses ending in one name (`/images/logo.png`, `/blog/images/logo.png`) made the second rename the first to `-backup`, so the first's references showed the second's bytes (the ZIP import's #13962 fault).
+
 Related: docs/memory/platform/import-design-fetch.md

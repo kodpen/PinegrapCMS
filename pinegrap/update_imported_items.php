@@ -93,12 +93,15 @@ function pg_imported_page_take_meta($content, $name)
  * came out broken and MySQL cut the stored style code at the first of them.
  * A file that already reads as UTF-8 is left alone; otherwise the charset its
  * meta tag or XML declaration declares is used, and windows-1252 when it declares none or one
- * mbstring does not know, as a browser reads such a file. Pure.
+ * mbstring does not know, as a browser reads such a file. A charset the
+ * server named in its Content-Type header ($charset, Import My Site) comes
+ * before the file's own, as a browser takes it. Pure.
  *
  * @param string $content
+ * @param string $charset
  * @return string
  */
-function pg_imported_page_to_utf8($content)
+function pg_imported_page_to_utf8($content, $charset = '')
 {
     $content = (string) $content;
 
@@ -106,9 +109,9 @@ function pg_imported_page_to_utf8($content)
         return $content;
     }
 
-    $declared = '';
+    $declared = strtolower(trim((string) $charset));
 
-    if (preg_match('/(?:<meta\s[^>]*charset|<\?xml\s[^>]*encoding)\s*=\s*["\']?\s*([a-zA-Z0-9_.:-]+)/i', $content, $match)) {
+    if (($declared === '') && preg_match('/(?:<meta\s[^>]*charset|<\?xml\s[^>]*encoding)\s*=\s*["\']?\s*([a-zA-Z0-9_.:-]+)/i', $content, $match)) {
         $declared = strtolower($match[1]);
     }
 
