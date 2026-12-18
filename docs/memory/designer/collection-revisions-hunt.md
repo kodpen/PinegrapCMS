@@ -6,10 +6,10 @@ module: record_revisions
 
 ## What was fixed?
 - A new record whose id was used before showed the deleted record's History (Compare and Load too) and the sweep never removed those rows: MySQL 5.7 resets AUTO_INCREMENT to `MAX(id)+1` at server start. Every `forms` INSERT now calls `pg_record_revisions_forget()`, as pages do (`page-revisions-reused-id.md`, architect 2026-12-06: fix on the create side).
+- A new collection's sample items (`includes/fn/custom_form.php`, two INSERTs) call the forget too (#16305); the pinning test `test_record_revisions_new_record_forgets_reused_id` counts two INSERTs for that file and checks the call after each.
 - History's Compare ran every value through `strip_tags()`: a plain value "Ali <ali@example.com>" read "Ali" on both sides, marked Changed with nothing to see. Only a rich-text area's value is HTML now (`pg_record_revision_value_text($list, $names, $rich)`, `rich` from `pg_record_revision_compare()`).
 
 ## What was left?
-- `includes/fn/custom_form.php` (a new collection's sample items, two INSERTs) does not call the forget yet: an open PR held the file. The pinning test lists it as not yet covered; the next change of that file adds the call and moves it into the list.
 - A restore on the edit screen points a file field back at the revision's file and keeps the file it replaces, as newer revisions name it. That file is then named by no `form_data` row: deleting the record or an erasure (`file_ids` reads `form_data` and `form_signatures`) leaves it in `files` and on disk. Collecting the revisions' file ids instead could delete a library picture the Preview chose (`record-edit-in-place-server.md`), so the fix needs a rule for which files a record owns.
 - A field added to the form after a revision was taken is emptied by restoring it: a revision drops empty values, so "no value" and "no such field yet" read alike. Behaviour as the docblock of `pg_record_revision_load()` states it.
 
