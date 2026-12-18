@@ -38,6 +38,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/request_scheme.php');
 // kept as one copy per value, which the router finds by them.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_audience.php');
 
+// The language redirect's referer and switch rules, for the lookup's check
+// that a change of language reaches the page hook which remembers it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/language_redirect.php');
+
 // Longest lifetime, in seconds, a shared cache may keep a page.
 define('PG_PAGE_CACHE_TTL_MAX', 3600);
 
@@ -1126,6 +1130,15 @@ function pg_page_cache_lookup(array $config, array $server, array $cookies, $uri
         'maintenance' => pg_page_cache_maintenance_holds($config, $now),
     ));
 
+    // A visitor moving from a page in one language to a page in another is
+    // remembered by the language redirect's page hook (pg_lang_redirect_page());
+    // a stored copy would answer without it, and the next visit would be sent
+    // back to the language they left.
+    if (($reason === '') && pg_page_cache_language_switch($config, $server, $cookies,
+        defined('FRONTEND_LANGUAGE') ? (string) FRONTEND_LANGUAGE : '', defined('PATH') ? (string) PATH : '/')) {
+        $reason = 'language_switch';
+    }
+
     $out = array('state' => 'bypass', 'reason' => $reason, 'key' => '', 'generation' => 0, 'file' => '', 'entry' => null, 'age' => 0);
 
     if ($reason !== '') {
@@ -1171,6 +1184,43 @@ function pg_page_cache_lookup(array $config, array $server, array $cookies, $uri
     }
 
     return $out;
+}
+
+/**
+ * Whether the request changes the visitor's language in a way the automatic
+ * language redirect has yet to remember (pg_lang_switch_unremembered()): the
+ * redirect is on, the referring page is a page of this site in another
+ * language, and the pg_language cookie does not name the one asked for.
+ *
+ * @param array  $config  the config row
+ * @param array  $server  $_SERVER
+ * @param array  $cookies $_COOKIE
+ * @param string $current the language the address is in (FRONTEND_LANGUAGE), '' for the source
+ * @param string $path    the site's path (PATH)
+ * @return bool
+ */
+function pg_page_cache_language_switch(array $config, array $server, array $cookies, $current, $path)
+{
+    if (empty($config['language_redirect'])) {
+        return false;
+    }
+
+    $prefixes = pg_lang_prefix_pairs(isset($config['translation_prefixes']) ? (string) $config['translation_prefixes'] : '');
+
+    if (!$prefixes) {
+        return false;
+    }
+
+    $referer_language = pg_lang_referer_language(
+        isset($server['HTTP_REFERER']) ? (string) $server['HTTP_REFERER'] : '',
+        array(isset($server['HTTP_HOST']) ? (string) $server['HTTP_HOST'] : '', isset($config['hostname']) ? (string) $config['hostname'] : ''),
+        (string) $path,
+        $prefixes,
+        '');
+
+    $cookie = (isset($cookies[PG_LANGUAGE_COOKIE]) && is_string($cookies[PG_LANGUAGE_COOKIE])) ? $cookies[PG_LANGUAGE_COOKIE] : '';
+
+    return pg_lang_switch_unremembered($referer_language, (string) $current, $cookie, $prefixes);
 }
 
 /**

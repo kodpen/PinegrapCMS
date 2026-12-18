@@ -346,6 +346,64 @@ function pg_lang_referer_language($referer, $hosts, $path, $prefixes, $source)
 }
 
 /**
+ * prefix => language code from config.translation_prefixes ("en=en,pt-br=pt-BR"),
+ * as the router matches the prefixes: lower-cased, a pair without a code
+ * standing for itself.
+ *
+ * @param string $value
+ * @return array
+ */
+function pg_lang_prefix_pairs($value)
+{
+    $map = array();
+
+    foreach (explode(',', (string) $value) as $pair) {
+        $pair = trim($pair);
+
+        if ($pair === '') {
+            continue;
+        }
+
+        $parts = explode('=', $pair, 2);
+        $prefix = strtolower(trim($parts[0]));
+        $code = isset($parts[1]) ? trim($parts[1]) : $prefix;
+
+        if ($prefix !== '') {
+            $map[$prefix] = $code;
+        }
+    }
+
+    return $map;
+}
+
+/**
+ * Whether a request moves from a page in one language to a page in another
+ * that the visitor's pg_language cookie does not name yet: the page hook
+ * remembers that choice, so a stored copy must not answer for it
+ * (pg_page_cache_language_switch()). The source language is '' here, since
+ * the router does not know its code; a cookie naming no served target stands
+ * for it (or for a language no longer served, which the redirect ignores).
+ *
+ * @param string|null $referer_language pg_lang_referer_language() with '' as the source
+ * @param string      $current          the language the request is in, '' for the source
+ * @param string      $cookie           the pg_language cookie as sent, '' for none
+ * @param array       $prefixes         prefix => code of the served targets
+ * @return bool
+ */
+function pg_lang_switch_unremembered($referer_language, $current, $cookie, $prefixes)
+{
+    if (($referer_language === null) || ($referer_language === $current)) {
+        return false;
+    }
+
+    if ($current !== '') {
+        return $cookie !== $current;
+    }
+
+    return ($cookie === '') || in_array($cookie, array_values($prefixes), true);
+}
+
+/**
  * Whether the request is a person's browser opening a page: a GET for a
  * top-level document from a client that is not a crawler.
  */

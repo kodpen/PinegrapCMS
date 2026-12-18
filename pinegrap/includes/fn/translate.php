@@ -393,29 +393,11 @@ function pg_tr_prefix($code)
  */
 function pg_tr_prefix_map()
 {
-    $map = array();
-
     if (!defined('TRANSLATION_PREFIXES')) {
-        return $map;
+        return array();
     }
 
-    foreach (explode(',', (string) TRANSLATION_PREFIXES) as $pair) {
-        $pair = trim($pair);
-
-        if ($pair === '') {
-            continue;
-        }
-
-        $parts = explode('=', $pair, 2);
-        $prefix = strtolower(trim($parts[0]));
-        $code = isset($parts[1]) ? trim($parts[1]) : $prefix;
-
-        if ($prefix !== '') {
-            $map[$prefix] = $code;
-        }
-    }
-
-    return $map;
+    return pg_lang_prefix_pairs(TRANSLATION_PREFIXES);
 }
 
 /**
