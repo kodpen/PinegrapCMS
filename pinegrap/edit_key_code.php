@@ -105,7 +105,7 @@ if (!$_POST) {
     } else {
 
         $liveform->validate_required_field('code', lang('Key Code is required.'));
-        pg_key_code_form_validate($liveform, $id);
+        pg_key_code_form_validate($liveform, $id, null, $key_code['code']);
 
         // If there is an error, forward user back to previous screen.
         if ($liveform->check_form_errors()) {

@@ -173,3 +173,20 @@ function test_key_code_import_screen_skips_an_offers_own_code()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_key_codes.php');
 	pg_assert_contains('pg_key_code_export_line(', $source, 'the export writes guarded lines');
 }
+
+function test_key_code_import_offer_code_compares_as_the_database()
+{
+	$existing = array(
+		array('offer_code' => 'GROUP1', 'enabled' => '1', 'expiration_date' => '0000-00-00', 'notes' => '', 'single_use' => '0', 'report' => 'key_code'),
+		array('offer_code' => 'GROUP2', 'enabled' => '1', 'expiration_date' => '0000-00-00', 'notes' => '', 'single_use' => '0', 'report' => 'key_code'),
+	);
+
+	// A file that writes the offer code in another case names the same offer:
+	// only its row is compared, the other offer's row is left alone.
+	pg_assert_same(array($existing[1]), pg_key_code_import_offer_rows($existing, 'group2 '), 'the row of the offer, whatever the case');
+	pg_assert_same(array(), pg_key_code_import_offer_rows($existing, 'GROUP3'), 'no row of another offer');
+
+	pg_assert_same(array(), pg_key_code_import_changes(array('code' => 'P', 'offer_code' => 'group2', 'enabled' => 1), array($existing[1])), 'case alone is no change');
+	pg_assert_same(array('enabled' => 0), pg_key_code_import_changes(array('code' => 'P', 'offer_code' => 'GROUP2', 'enabled' => 0), array($existing[1])), 'a changed column');
+	pg_assert_same(array('offer_code' => 'GROUP9'), pg_key_code_import_changes(array('code' => 'P', 'offer_code' => 'GROUP9'), $existing), 'another offer code');
+}
