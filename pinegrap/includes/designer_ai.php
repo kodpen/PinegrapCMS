@@ -2413,6 +2413,11 @@ function _pg_dai_position($tree, $index, $op)
 
             $path = $index[$sibling];
             $at = array_pop($path);
+            $kept = _pg_dai_kept_on_path($tree, $path);
+
+            if ($kept !== '') {
+                return array('ok' => false, 'error' => $key . ': ' . $sibling . ' is inside a part the page runs (' . $kept . '); nothing goes there.', 'code' => 'design_keep_inside');
+            }
 
             return array('ok' => true, 'error' => '', 'code' => '', 'path' => $path, 'at' => ($key === 'after') ? $at + 1 : $at);
         }
@@ -2434,6 +2439,12 @@ function _pg_dai_position($tree, $index, $op)
         return array('ok' => false, 'error' => 'parent: ' . $parent . ' is an island; nothing goes inside it.', 'code' => 'design_keep_inside');
     }
 
+    $kept = _pg_dai_kept_on_path($tree, $index[$parent]);
+
+    if ($kept !== '') {
+        return array('ok' => false, 'error' => 'parent: ' . $parent . ' is inside a part the page runs (' . $kept . '); nothing goes there.', 'code' => 'design_keep_inside');
+    }
+
     if (($node['type'] === 'content') || in_array(_pg_dai_tag($node), array('img', 'hr', 'br', 'input'), true)) {
         return array('ok' => false, 'error' => 'parent: ' . $parent . ' cannot hold other elements.', 'code' => 'design_op_invalid');
     }
@@ -2446,6 +2457,31 @@ function _pg_dai_position($tree, $index, $op)
     }
 
     return array('ok' => true, 'error' => '', 'code' => '', 'path' => $index[$parent], 'at' => $at);
+}
+
+/**
+ * The label of the first island (a <pg-keep> part, a widget, a locked or
+ * bound element) among the nodes from the page down to a path, the node at
+ * the path included; '' when there is none. A node put inside one would be
+ * written into a part the page runs.
+ *
+ * @param array $tree
+ * @param array $path
+ * @return string
+ */
+function _pg_dai_kept_on_path($tree, $path)
+{
+    $path = array_values((array) $path);
+
+    for ($depth = 0; $depth <= count($path); $depth++) {
+        $node = _pg_dai_at($tree, array_slice($path, 0, $depth));
+
+        if (pg_design_ai_island_kind($node) !== '') {
+            return pg_design_ai_island_label($node);
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -3089,9 +3125,16 @@ function _pg_dai_replace_text($tree, $index, $op)
     $changes = array();
     $total = 0;
     $same = 0;
+    pg_design_ai_replace_failed(false);
     $slot = &_pg_dai_at($tree, $path);
     _pg_dai_replace_text_walk($slot, $pattern, $replace, $changes, $total, $same);
     unset($slot);
+
+    // A text the search gave up on would be left as it is while the card
+    // counts the others: all or nothing.
+    if (pg_design_ai_replace_failed(false)) {
+        return $fail('find: the search gives up on some of the page\'s words (' . ($regex ? 'the regular expression backtracks too much' : 'the text is too long to search') . '); write it more simply.');
+    }
 
     if (($total === 0) && ($same > 0)) {
         return $fail('replace: "' . pg_design_ai_cut($find) . '" already reads "' . pg_design_ai_cut($replace) . '" wherever it is found; nothing would change.');
@@ -3285,6 +3328,27 @@ function pg_design_ai_replace_in_sentence($text, $pattern, $replace, &$count = 0
 }
 
 /**
+ * Whether a search of replace_text failed on a text (a regular expression
+ * that runs past PCRE's backtracking or stack limit): such a text would be
+ * left unchanged without a word, the others replaced. true sets it, false
+ * clears it; it answers the flag as it was.
+ *
+ * @param bool|null $set
+ * @return bool
+ */
+function pg_design_ai_replace_failed($set = null)
+{
+    static $failed = false;
+    $was = $failed;
+
+    if ($set !== null) {
+        $failed = (bool) $set;
+    }
+
+    return $was;
+}
+
+/**
  * Replaces in one run of words. In markup ($encoded) an entity is read as
  * the letter it stands for ("&" finds "&amp;"), a match never starts or
  * ends inside one, only the matched letters change and the replacement goes
@@ -3310,12 +3374,25 @@ function pg_design_ai_replace_in_words($text, $pattern, $replace, $encoded, &$co
     };
 
     if (!$encoded) {
-        $new = @preg_replace_callback($pattern, $with, $text, -1, $count);
+        // An empty match (\b, a lookahead) is no words: it is left as it
+        // is and not counted, as the Find and Replace window skips it.
+        $n = 0;
+        $new = @preg_replace_callback($pattern, function ($m) use ($with, &$n) {
+            if ((string) $m[0] === '') {
+                return '';
+            }
+
+            $n++;
+
+            return $with($m);
+        }, $text);
 
         if ($new === null) {
-            $count = 0;
+            pg_design_ai_replace_failed(true);
             return $text;
         }
+
+        $count = $n;
 
         return $new;
     }
@@ -3335,7 +3412,13 @@ function pg_design_ai_replace_in_words($text, $pattern, $replace, $encoded, &$co
 
     $at[strlen($decoded)] = count($units);
 
-    if (!@preg_match_all($pattern, $decoded, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+    $matched = @preg_match_all($pattern, $decoded, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+    if ($matched === false) {
+        pg_design_ai_replace_failed(true);
+    }
+
+    if (!$matched) {
         return $text;
     }
 

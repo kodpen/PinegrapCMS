@@ -19,6 +19,7 @@ description: The proposal operation replace_text: an agent changes a page's word
 - No match: 422 `design_text_not_found`, field `ops[N]`, hint "read it with design_pages_get and copy them, or set match_case false" (`agent-guide-hints.md`).
 - Words found that already read as asked (`match_case` false, "monday" -> "Monday" on a page with "Monday"): `design_op_invalid`, "already reads … nothing would change" (before #13135 `design_text_not_found`).
 - Empty `find`, no `replace`, either over 1,000 characters, or `replace` equal to `find` with `match_case`: `design_op_invalid`. An unknown `node`: `design_node_unknown`.
+- A search that gives up on any text (PCRE's backtrack or stack limit, a regular expression of `replace_text_many`): `design_op_invalid`, "the search gives up on some of the page's words"; before the 2026-12-18 hunt that text stayed as it was while the others changed (`pg_design_ai_replace_failed()`).
 
 ## What does the dry run show?
 - One step line: matches and texts counted, then up to ten texts as `id: "before" -> "after"` (a field other than text named after the id), each cut at 200 characters, then "and N more".
