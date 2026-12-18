@@ -176,3 +176,38 @@ function test_api_app_drawer_typed_is_wired()
 	pg_assert_contains('var DRAWER_TYPED = ', $screen, 'handed to the script');
 	pg_assert_contains('back.typed', $screen, 'the drawer fills from them');
 }
+
+// The answer of a refused Save carries the sentence for the drawer to write
+// under the field it names, and the rejected values (the IP list's chips to
+// mark); the sentence is plain text, shown with textContent (#16453).
+function test_api_app_drawer_typed_carries_the_sentence_and_rejected_values()
+{
+	$typed = api_app_drawer_typed(12, array('ip_allowlist' => '10.0.0.1, 999.1.1.1, x<y'), 'ip', array(), array(), 'Not an IP address or range: 999.1.1.1', array('999.1.1.1', 'x<y'));
+
+	pg_assert_same('d_ip', $typed['focus'], 'the field');
+	pg_assert_same('Not an IP address or range: 999.1.1.1', $typed['message'], 'the sentence');
+	pg_assert_same(array('999.1.1.1', 'x<y'), $typed['rejected'], 'every value that failed, unescaped');
+
+	$plain = api_app_drawer_typed(12, array(), 'name', array(), array());
+
+	pg_assert_same('', $plain['message'], 'no sentence given');
+	pg_assert_same(array(), $plain['rejected'], 'no rejected values');
+
+	$odd = api_app_drawer_typed(12, array(), 'rate', array(), array(), array('x'), array('a', array('b'), 3, 'a'));
+
+	pg_assert_same('', $odd['message'], 'a sentence is a string');
+	pg_assert_same(array('a', '3'), $odd['rejected'], 'strings, once each');
+}
+
+// Every refusal of the update branch hands its sentence to the drawer, and
+// the script writes it under the field with the look's field error part.
+function test_api_app_drawer_refusal_is_drawn_at_its_field()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php');
+
+	pg_assert_true(substr_count($screen, 'api_app_drawer_refused($app_id, $_POST, ') >= 4, 'every refusal');
+	pg_assert_true(substr_count($screen, 'api_app_drawer_refused($app_id, $_POST, \'name\', $sentence') === 1, 'the blank name hands its sentence');
+	pg_assert_contains('pgFieldInvalid(', $screen, 'the look\'s field error part');
+	pg_assert_contains('theme-danger', $screen, 'the rejected chips take the danger tone');
+	pg_assert_contains('back.message', $screen, 'the sentence reaches the drawer');
+}
