@@ -448,3 +448,22 @@ function test_audiences_order_conditions_leave_cancelled_orders_out()
 		pg_assert_true(strpos($query['sql'], "orders.status <> 'incomplete'") === false, $condition['key'] . ' does not take a cancelled order');
 	}
 }
+
+// A group that is deleted leaves its id in other groups' rules. "Is not in"
+// it would then select every contact and mail them all; it selects nobody,
+// as an offer naming a deleted group applies to nobody.
+function test_audiences_not_in_a_deleted_group_selects_nobody()
+{
+	$params = array();
+	$sql = pg_audience_sql_condition(array('key' => 'group', 'op' => 'not_in', 'value' => 9), 1800000000, $params);
+
+	pg_assert_contains('NOT IN (SELECT contacts_contact_groups_xref.contact_id', $sql, 'still the contacts outside the group');
+	pg_assert_contains('EXISTS (SELECT 1 FROM contact_groups WHERE contact_groups.id = ?)', $sql, 'only while the group is there');
+	pg_assert_same(array(9, 9), $params, 'the group id bound for both');
+
+	$params = array();
+	$sql = pg_audience_sql_condition(array('key' => 'group', 'op' => 'in', 'value' => 9), 1800000000, $params);
+
+	pg_assert_true(strpos($sql, 'EXISTS') === false, '"is in" a deleted group already selects nobody');
+	pg_assert_same(array(9), $params, 'one id for "is in"');
+}

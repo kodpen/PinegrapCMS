@@ -781,9 +781,19 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
 
         case 'group':
             $params[] = $value;
-
-            return pg_audience_sql_in("SELECT contacts_contact_groups_xref.contact_id FROM contacts_contact_groups_xref"
+            $members = pg_audience_sql_in("SELECT contacts_contact_groups_xref.contact_id FROM contacts_contact_groups_xref"
                 . " WHERE contacts_contact_groups_xref.contact_group_id = ?", $op === 'in');
+
+            if ($op === 'in') {
+                return $members;
+            }
+
+            // A deleted group keeps its id in the rules that named it and has
+            // no rows left: "is not in" it would select every contact. It
+            // selects nobody, as "is in" it does.
+            $params[] = $value;
+
+            return '(' . $members . ' AND EXISTS (SELECT 1 FROM contact_groups WHERE contact_groups.id = ?))';
     }
 
     return '';
