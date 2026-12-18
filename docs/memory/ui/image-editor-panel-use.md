@@ -12,6 +12,13 @@ module: image_editor
 - A list (layers, scenes, tracks) keeps its rows; only the controls inside a row change. The phone's sheet keeps its place and height; a tile row may scroll sideways.
 - A part the kit lacks is asked of the architect, not drawn by the panel.
 
+## What did the Image panel become?
+- One row button (`Editor.panels.image`, `_artboard.js`): "Choose an image from this computer" its `<b>`, the drop-or-paste note its `<small>`, the image icon at its end; Picture from Files a row button under it. The frame's and the start slot's "for" notes (`_frames.js`, `_starts.js`) are parts of their own above it (#16335).
+- No profile lists `image`; a caller naming it in `tools` gets the mini bar, which has no side panel. So no screen draws this panel today; it was looked at by setting `tool = 'image'` from the console.
+
+## Why did the row buttons have no ground?
+- `.pgie .pgie-fold, .pgie .pgie-rowbtn` (0,2,0) set `background: none` over the single-class `.pgie-rowbtn` rule; Text's "Choose from Google Fonts" and the openers drew bare. Now `none` is the fold's alone and the row button's ground and hover stand under `.pgie .pgie-rowbtn` (#16335).
+
 ## What helpers does the core give a panel?
 - On `Editor.prototype` in `pg_image_editor.js` (from Draw's file in CP6, #16291): `iconTile(icon, label, on, onClick)` a tile drawing an icon, its name the tooltip; `wordRow(label, choices, value, pick)` as above (`.pgie-words`); `slide(label, min, max, value, set, o)` a slider row whose `set(v, true)` runs while it moves, one undo step a drag, letting go redraws.
 - `X.iconTile()` of the motion part is another tile: icon over its name (motion kinds, scene changes).

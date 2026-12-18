@@ -8,7 +8,7 @@ module: image_editor
 - Plan `canvas-panel-redraw` CP5 (#16259): the Canvas panel (size as two number fields, anchor grid on the field ground, presets as tiles drawing their shape, the chosen one named in the head), Resize inside the size's part, Export (format and longest side as `choice()`, quality as a slider row, Save with these settings in a foot bar), the layers list (a part "Layers", Select all its head's action).
 - Animate: the layer's name as a part head, In / Loop / Out / Path as a tab line (`.pgie-subtabs`, a set phase keeps its dot `.pgie-mhas`), kinds as tiles of an icon (`X.iconTile()`, the bar's Motion popover shares them), direction as an icon row, delay and duration as time slider rows, ease, repeat and the picture's move as `choice()`.
 - Path tab: Attach to, Record (its speed a word row, Follow's note after Record's), the key list as `choice()`, the key's fields as slider rows; Remove and Clear stay last. Scenes, the sound and the clip panels the same way; Split, Duplicate, Delete, Detach, Replace as icon rows.
-- Not turned yet: the Image panel (its photo frames and site files are CP4's), the tracks and the play bar (the stage's dock, a timeline, not a setting).
+- The Image panel after CP6: `image-editor-panel-use.md`. Not turned: the tracks and the play bar (the stage's dock, a timeline, not a setting).
 
 ## What did the kit gain?
 - `choice(label, items, value, pick, off)`: two to four words of nine letters or fewer as an icon row of words, else the editor's select.
