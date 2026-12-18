@@ -18,17 +18,17 @@ module: note_docx
 ## What does each part of a note become?
 - The title in the Title style, as written, then the text: a paragraph's lines joined by line breaks, an empty line between paragraphs.
 - `#` to `###` headings 1-3; **bold**, _italic_, ~~strike~~, ==highlight== (yellow), `code` (Consolas), [words](address) and bare addresses as hyperlinks.
-- Lists as the screen finds them (`ws_text_blocks()`), plus a paragraph whose lines from its first item on are all items with two or more indents: each indent a level (`pg_note_docx_levels()`). Bullets share num 1; each numbered run gets a num started from 1 at every level (PR #13457).
+- Lists as the screen finds them (`ws_text_blocks()`), plus a paragraph whose lines from its first item on are all items with two or more indents: each indent a level (`pg_note_docx_levels()`). Bullets share num 1; each numbered run gets a num started from 1 at every level (PR #13457). A run not written 1, 2, 3 stays text.
 - A checklist line led by ☑ or ☐; a quote in Quote; a code block line by line in Code; `---` a paragraph with a bottom border; a table with a bold head row repeated on each page, its alignments, a formula cell as its result; a `::: Title` as a bold line before its block.
 - A calculation block as "label = result" lines, a line ending with "=" with its result, hidden lines left out: what the note shows.
 
 ## Which pictures go in?
-- A line that is only a link to a file of this site (`ws_note_media_line()`) of a picture kind: put in when it is one of the note's own files (`ws_note_export_attachments()`, what any reader of the note may read), PNG, JPEG or GIF by its bytes, 5 MB or under (`PG_NOTE_DOCX_PICTURE_MAX`), as wide as the text at most. Else its name stands in its place.
+- The note's own pictures, as `workspace-note-word-file-pictures.md` says.
 
 ## What is the file called?
 - `ws_note_export_name()` with `.docx` (80 characters, the id on a collision or a Windows device name, then a count).
 
 ## How is it tested?
-- `tests/note_docx_test.php`: every part read back with `pg_office_docx_read()` (also as editable), the pictures, the tags, a note the reader may not view, the names. python-docx and LibreOffice open the file; Word itself not checked.
+- `tests/note_docx_test.php`: every part read back with `pg_office_docx_read()` (also as editable), the pictures, the tags, a note the reader may not view, the names. LibreOffice draws pictures and links (`note-word-file-hunt.md`); Word not checked.
 
-Related: docs/memory/workspace/channel-document-drawing.md, docs/memory/workspace/workspace-notes-export.md, docs/memory/platform/office-new-files.md
+Related: docs/memory/workspace/note-word-file-hunt.md, docs/memory/workspace/channel-document-drawing.md, docs/memory/workspace/workspace-notes-export.md, docs/memory/platform/office-new-files.md

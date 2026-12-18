@@ -294,3 +294,72 @@ function test_note_docx_title_is_plain_text()
 	pg_assert_contains('<w:pStyle w:val="Title"/></w:pPr><w:r><w:t xml:space="preserve">Q1 **draft** _v2_ see https://shop.test</w:t></w:r></w:p>', $document, 'the title as written');
 	pg_assert_false(strpos($document, '<w:hyperlink') !== false, 'no link in the title');
 }
+
+// A list with sub-items whose numbers are not 1, 2, 3 as written ("3." after
+// a paragraph, a skipped number) stays text: Word would count it from 1 and
+// the file would say other numbers than the note does.
+function test_note_docx_sub_list_keeps_the_numbers_written()
+{
+	$out = note_docx_test_read('T', "Steps:\n3. c\n  - x\n5. d\n\nMore:\n1. a\n  1. x\n  3. y\n2. b");
+	$document = $out['parts']['word/document.xml'];
+
+	pg_assert_contains('3. c', $out['html'], 'the item numbered 3 keeps its number');
+	pg_assert_contains('5. d', $out['html'], 'and the one numbered 5');
+	pg_assert_contains('3. y', $out['html'], 'a skipped number in a sub-list keeps the paragraph as written');
+	pg_assert_false(strpos($document, '<w:numPr>') !== false, 'nothing is renumbered');
+
+	$kept = note_docx_test_read('T', "1. a\n  1. x\n  2. y\n2. b");
+	pg_assert_same(4, substr_count($kept['parts']['word/document.xml'], '<w:numPr>'), 'a sub-list numbered 1, 2 as written is still a list');
+}
+
+// A picture far taller than wide (a screenshot of a long page) is scaled to
+// the page's text height too, not only its width: an inline picture taller
+// than the page is cut at the page's foot in Word and LibreOffice.
+function test_note_docx_tall_picture_fits_the_page()
+{
+	$path = tempnam(sys_get_temp_dir(), 'pg_note_docx_tall_');
+	$ihdr = 'IHDR' . pack('NN', 400, 8000) . "\x08\x02\x00\x00\x00";
+	file_put_contents($path, "\x89PNG\r\n\x1a\n" . pack('N', 13) . $ihdr . pack('N', crc32($ihdr)));
+	$out = note_docx_test_read('T', '[Long page](https://shop.test/long.png)', array('long.png' => $path), 'shop.test/');
+	@unlink($path);
+
+	pg_assert_true((bool) preg_match('#<wp:extent cx="(\d+)" cy="(\d+)"/>#', $out['parts']['word/document.xml'], $extent), 'the picture is put in');
+	pg_assert_true((int) $extent[2] <= PG_NOTE_DOCX_PICTURE_HEIGHT * 635, 'no taller than the page\'s text: ' . $extent[2]);
+	pg_assert_same(20, (int) round((int) $extent[2] / (int) $extent[1]), 'its shape kept');
+}
+
+// Only a picture that may go in is fetched for the file: a note's video, a
+// document or a photo over the limit stays in the object store.
+function test_note_docx_only_pictures_are_fetched()
+{
+	pg_assert_true(pg_note_docx_wanted_file('photo.JPG', 1000), 'a picture under the limit');
+	pg_assert_true(pg_note_docx_wanted_file('photo.png', PG_NOTE_DOCX_PICTURE_MAX), 'one of the limit itself');
+	pg_assert_false(pg_note_docx_wanted_file('photo.png', PG_NOTE_DOCX_PICTURE_MAX + 1), 'not one over it');
+	pg_assert_false(pg_note_docx_wanted_file('film.mp4', 1000), 'not a video');
+	pg_assert_false(pg_note_docx_wanted_file('offer.pdf', 1000), 'not a document');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/note_docx.php');
+	pg_assert_contains("ws_note_export_attachments(\$note, 'pg_note_docx_wanted_file')", $source, 'the Word file asks for its pictures only');
+	$io = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php');
+	pg_assert_true((bool) preg_match('#if \(\(\$keep !== null\) && !\$keep\(\$name, \(int\) \$file\[\'size\'\]\)\) \{\s*continue;\s*\}\s*// The export packs the bytes#', $io), 'the files left out are never fetched');
+}
+
+// The main part names its pictures and links in the relationships namespace
+// exactly as the standard spells it, without a trailing slash: with one,
+// r:embed and r:id are foreign attributes, and LibreOffice drew no picture
+// and no link target.
+function test_note_docx_relationship_ids_in_the_right_namespace()
+{
+	$png = note_docx_test_picture();
+	$out = note_docx_test_read('T', "[A dot](https://shop.test/dot.png)\n\n[Site](https://a.test/x)", array('dot.png' => $png), 'shop.test/');
+	@unlink($png);
+
+	$dom = new DOMDocument();
+	pg_assert_true($dom->loadXML($out['parts']['word/document.xml']), 'the main part is XML');
+	$r = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+	$blip = $dom->getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'blip')->item(0);
+	$link = $dom->getElementsByTagNameNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main', 'hyperlink')->item(0);
+
+	pg_assert_true(($blip !== null) && $blip->hasAttributeNS($r, 'embed'), 'the picture names its part by r:embed');
+	pg_assert_true(($link !== null) && $link->hasAttributeNS($r, 'id'), 'the link names its address by r:id');
+}

@@ -315,10 +315,12 @@ function ws_note_export_rows($viewer)
 /**
  * The files a note keeps in its folder, as the zip will carry them.
  *
- * @param array $note
+ * @param array         $note
+ * @param callable|null $keep function (string $name, int $size): bool, the
+ *                            files wanted; the others are never fetched
  * @return array[] path (on disk), zip (path inside the zip), url (as the note links it)
  */
-function ws_note_export_attachments($note)
+function ws_note_export_attachments($note, $keep = null)
 {
     $out = array();
 
@@ -332,8 +334,12 @@ function ws_note_export_attachments($note)
         return $out;
     }
 
-    foreach ((array) db_items("SELECT name FROM files WHERE folder = '" . $folder_id . "' ORDER BY id") as $file) {
+    foreach ((array) db_items("SELECT name, size FROM files WHERE folder = '" . $folder_id . "' ORDER BY id") as $file) {
         $name = (string) $file['name'];
+
+        if (($keep !== null) && !$keep($name, (int) $file['size'])) {
+            continue;
+        }
 
         // The export packs the bytes: a file in the object store is fetched.
         $path = ($name !== '') ? pg_file_reader_path($name) : '';
