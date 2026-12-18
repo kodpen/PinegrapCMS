@@ -2403,6 +2403,12 @@
   box-shadow: none;
 }
 
+/* Nor does the selection bar show over the box, as on an opened photo's
+   crop. */
+.pgie-layercrop .pgie-actwrap {
+  display: none;
+}
+
 .pgie-third {
   position: absolute;
   background: rgba(255, 255, 255, 0.5);
