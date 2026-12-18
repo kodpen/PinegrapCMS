@@ -14,6 +14,7 @@
 - api-panel-gate.md: How panel code loads a gated includes/api/ file (keys.php, scopes.php) after init.php: pg_api_panel_require(), the empty page it fixed, the test that refuses a bare require
 - api-php-credentials-in-body.md: api.php accepting username/password in the request body: API_USERNAME vs API_AUTHENTICATED, CSRF skip, remember-me, login throttle, WAF rate buckets.
 - api-php-role-gate-and-actions.md: api.php general role gate before handlers, the exempt column, the designer endpoint's content-role allowlist, read vs write gates on shared_component, and the role numbers to compare against.
+- application-programs-hunt.md: Code bug hunt of application programmes (2026-12-18): the list, Set-up, Open and Close, the site's period check and entry row; two faults fixed, what read clean, what was left
 - application-review-correction-link.md: A not eligible application entry's correction link (AR4, V4): sent from the submitted form's Application card, application_fix.php with the named fields, the re-check, until the programme closes
 - application-review-criterion-ids.md: How a programme round's criterion ids (c1, c2…) are given on the Set-up save, and why a removed criterion's id is never given again (cid_top)
 - application-review-decisions.md: A programme's Decisions tab (AR6, #11149): accepted, rejected, waitlisted, declined; the decision e-mails' preview and send; the waitlist call; the result on the submitter's form item view
