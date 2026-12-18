@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## What does the Adjust tool offer?
-- Two tabs (Adjustments, Filters). Sliders: brightness, contrast, saturation, exposure, temperature, and under Details gamma, vignette (0-100), sharpen (0-100); the others -100 to 100, 0 changes nothing. A double click sets a slider to 0; one drag is one undo step (letting go ends it); Reset in the panel header clears the adjustments and the filter.
+- Two tabs (Adjustments, Filters). Sliders: brightness, contrast, saturation, exposure, temperature, and under Details gamma, vignette (0-100), sharpen (0-100); the others -100 to 100, 0 changes nothing. A double click sets a slider to 0; one drag is one undo step (letting go ends it); Reset (a part head at the right over the panel's body, under the mode bar) clears the adjustments and the filter.
 - Filters (none, mono, sepia, cool, warm, fade, vivid, noir, chrome) are fixed values of the same numbers, added to the sliders' and kept in range (`colorValues()`); the document keeps `adjust` and `filter` apart. The tiles show the picture with each filter over the current sliders, drawn with `applyColor()` on a small canvas.
 
 ## How is the colour computed?

@@ -121,7 +121,7 @@
         }
 
         var self = this;
-        var tabs = el('div', { class: 'pgie-seg pgie-tabs', role: 'tablist', 'aria-label': t('assistTabs') });
+        var tabs = X.arrowKeys(el('div', { class: 'pgie-tabline pgie-tabs', role: 'tablist', 'aria-label': t('assistTabs') }));
         var more = el('span', { class: 'pg-assistant-more' });
         var close = X.button('pgie-ibtn sm pgie-sheet-close', t('closePanel'), 'close', function () {
             self.sheetOpen = false;

@@ -16022,6 +16022,92 @@
     var ASSIST = { ASSIST_LAYERS: ASSIST_LAYERS, ASSIST_TEXT: ASSIST_TEXT, ASSIST_OPS: ASSIST_OPS, assistScope: assistScope, assistOutline: assistOutline,
         assistAllowed: assistAllowed, assistFind: assistFind, assistApply: assistApply };
 
+    // ---- the side panel's parts (pg_image_editor.js) ----
+
+    // The ruler's scale: a tick every 2 degrees 8 px apart.
+    var RULER_PX = 4;
+
+    // A number kept to the decimals of step (0.5 keeps one, 1 none), so
+    // adding steps leaves no binary tail.
+    function stepRound(v, step) {
+        var s = String(step || 1), dot = s.indexOf('.'), places = (dot < 0) ? 0 : s.length - dot - 1, k = Math.pow(10, places);
+
+        return Math.round(Math.round(v / (step || 1)) * (step || 1) * k) / k;
+    }
+
+    // A slider's fill, its knob and its zero in per cent of the track: the
+    // fill runs from 0 (or the nearer end when 0 is outside the range) to
+    // the value, to the right above it and to the left below it.
+    function slideFill(v, min, max) {
+        var span = (max - min) || 1, at = (clamp(v, min, max) - min) / span * 100, zero = (clamp(0, min, max) - min) / span * 100;
+        var r = function (n) { return Math.round(n * 10000) / 10000; };
+
+        return { from: r(Math.min(at, zero)), len: r(Math.abs(at - zero)), at: r(at), zero: r(zero), notch: (min < 0) && (max > 0) };
+    }
+
+    // A typed number: the panel's decimal separator, a typographic minus,
+    // a plus sign and the unit are accepted. NaN when nothing is a number.
+    function numParse(text, sep) {
+        var s = String((text === null || text === undefined) ? '' : text).replace(/[\s\u00a0]/g, '').replace(/\u2212/g, '-').replace(/^\+/, '').replace(/(px|%|°)$/i, '');
+
+        if (sep && (sep !== '.')) {
+            s = s.split(sep).join('.');
+        }
+
+        return /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN;
+    }
+
+    // A number as the field shows it: the panel's separator, and with
+    // signed a plus above 0 and a typographic minus below it.
+    function numText(v, sep, signed) {
+        var n = Math.round(v * 10) / 10, s = String(Math.abs(n)).replace('.', sep || '.');
+
+        if (n < 0) {
+            return '\u2212' + s;
+        }
+
+        return ((n > 0) && signed) ? '+' + s : s;
+    }
+
+    // An arrow key on a number field: one step, ten with Shift.
+    function numStep(v, dir, shift, step, min, max) {
+        step = step || 1;
+
+        return clamp(stepRound((Number(v) || 0) + dir * step * (shift ? 10 : 1), step), (min === undefined) ? -Infinity : min, (max === undefined) ? Infinity : max);
+    }
+
+    // Dragging a number field's letter dx px from where it was pressed:
+    // a step a pixel, ten with Shift.
+    function numScrub(start, dx, shift, step, min, max) {
+        return numStep(start, Math.round(dx), shift, step, min, max);
+    }
+
+    // How far the ruler's ticks slide, in px, for an angle: the ruler moves
+    // under the needle the other way.
+    function rulerOffset(v) {
+        var o = -v * RULER_PX;
+
+        return (o === 0) ? 0 : o;
+    }
+
+    // The angle after dragging the ruler dx px from where it was pressed.
+    function rulerAngle(start, dx, min, max, step) {
+        return clamp(stepRound(start - dx / RULER_PX, step || 0.5), min, max);
+    }
+
+    // The shape a ratio tile draws (width / height; 0 is free) inside a
+    // 26 x 22 px box.
+    function tileShape(ratio) {
+        if (!(ratio > 0)) {
+            return { w: 26, h: 20 };
+        }
+
+        return { w: Math.round(Math.min(26, 22 * ratio)), h: Math.round(Math.min(22, 26 / ratio)) };
+    }
+
+    var PANEL = { RULER_PX: RULER_PX, stepRound: stepRound, slideFill: slideFill, numParse: numParse, numText: numText, numStep: numStep, numScrub: numScrub,
+        rulerOffset: rulerOffset, rulerAngle: rulerAngle, tileShape: tileShape };
+
     var api = {
         mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp,
         flipRot: flipRot, coverScale: coverScale, fitZoom: fitZoom, centred: centred, fitView: fitView, zoomAt: zoomAt,
@@ -16039,7 +16125,7 @@
 
     // A name taken twice would hide a function: the model refuses to load,
     // so the tests stop it.
-    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST].forEach(function (part) {
+    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL].forEach(function (part) {
         Object.keys(part).forEach(function (name) {
             if (api.hasOwnProperty(name)) {
                 throw new Error('PgImageEditorModel: ' + name + ' is named twice');

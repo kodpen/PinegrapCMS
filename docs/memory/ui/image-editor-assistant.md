@@ -6,7 +6,7 @@ module: image_editor
 
 ## Where is the tab?
 - Part `assistant` (`assets/js/pg_image_editor_assistant.js`, bundled after every panel part and before `menu` (which must stay last), so its `renderPanel()` wraps every other part's), labels `pg_image_editor_strings_assistant()`, rules under its line at the end of `pg_image_editor.src.css`.
-- The right panel (`aside.pgie-panel`) gets a tab holder at its top: the look's segment `.pgie-seg.pgie-tabs` "Layers" | "Assistant", More's place and, on a small screen, the sheet's close. "Layers" holds what the panel held before, unchanged, under the holder. The tab chosen is kept in `localStorage` `pgie.panelTab`.
+- The right panel (`aside.pgie-panel`) gets a tab holder at its top: the tab line `.pgie-tabline.pgie-tabs` (`image-editor-panel-parts.md`) "Layers" | "Assistant", More's place and, on a small screen, the sheet's close. "Layers" holds what the panel held before, unchanged, under the holder. The tab chosen is kept in `localStorage` `pgie.panelTab`.
 - "Assistant" is a holder `.pgie-assist` drawn once and put back on every redraw, so the talk keeps its field, scroll and polling: `.pg-assistant-context`, `.pg-assistant-about`, `.pg-assistant-talk`, the scope row, `.pg-assistant-foot`. On a phone the sheet holds it.
 
 ## When is it offered?
