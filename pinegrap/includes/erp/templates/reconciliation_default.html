@@ -66,7 +66,7 @@
     .reply { border: 1px solid #999; padding: 10px 12px; margin-top: 22px; font-size: 9pt; page-break-inside: avoid; }
     .reply .box { display: inline-block; width: 9pt; height: 9pt; border: 1px solid #333; vertical-align: middle; margin-right: 6px; }
     .reply td { padding: 4px 12px 4px 0; }
-    .reply .line { border-bottom: 1px solid #999; display: inline-block; min-width: 150px; }
+    .reply .blank { border-bottom: 1px solid #999; display: inline-block; min-width: 150px; }
     .sign { margin-top: 22px; }
     .sign td { width: 50%; padding: 0 12px 0 0; font-size: 8.5pt; color: #666; }
     .sign .line { border-top: 1px solid #999; margin-top: 36px; padding-top: 4px; }
@@ -171,7 +171,7 @@
         <tr>
             <td style="width:34%"><span class="box"></span> {{label.agree}}</td>
             <td style="width:34%"><span class="box"></span> {{label.disagree}}</td>
-            <td>{{label.our_balance}}: <span class="line">&nbsp;</span></td>
+            <td>{{label.our_balance}}: <span class="blank">&nbsp;</span></td>
         </tr>
     </table>
     <table class="sign">
