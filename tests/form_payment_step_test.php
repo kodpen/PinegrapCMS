@@ -252,3 +252,26 @@ function test_form_payment_wiring()
 	pg_assert_contains("\$paid_in_full = ((int) (\$values['paid_at'] ?? 0) > 0) && (\$gift_card_short <= 0);", $completion, 'paid in full: paid_at and nothing the gift cards left unpaid');
 	pg_assert_contains("if (\$paid_in_full) {\n        pg_form_payment_mark_paid(\$order_id);", $completion, 'an offline completion leaves the record unpaid');
 }
+
+// The fee order's billing contact: the contact's business address, or its
+// home address when the form filled that one; the phone likewise.
+function test_form_payment_contact_address()
+{
+	$business = pg_form_payment_contact(array('id' => '5', 'first_name' => 'Ada', 'business_address_1' => 'Work St 1', 'business_city' => 'Izmir',
+		'business_country' => 'TR', 'home_address_1' => 'Home St 2', 'home_city' => 'Ankara', 'home_country' => 'TR'), 'a@example.com', 3);
+	pg_assert_same(array('Work St 1', 'Izmir', 'TR'), array($business['address_1'], $business['city'], $business['country']), 'the business address first');
+	pg_assert_same(5, $business['contact_id'], 'the contact');
+	pg_assert_same('a@example.com', $business['email_address'], 'the submitter address when the contact has none');
+
+	$home = pg_form_payment_contact(array('id' => 5, 'home_address_1' => 'Home St 2', 'home_address_2' => 'Flat 3', 'home_city' => 'Ankara',
+		'home_state' => 'Cankaya', 'home_zip_code' => '06000', 'home_country' => 'TR', 'home_phone' => '555'), '', 0);
+	pg_assert_same(array('Home St 2', 'Flat 3', 'Ankara', 'Cankaya', '06000', 'TR', '555'),
+		array($home['address_1'], $home['address_2'], $home['city'], $home['state'], $home['zip_code'], $home['country'], $home['phone_number']),
+		'a form that filled the home address bills to it');
+
+	$mixed = pg_form_payment_contact(array('business_country' => 'DE', 'home_address_1' => 'Home St 2', 'home_city' => 'Ankara', 'home_country' => 'TR'), '', 0);
+	pg_assert_same(array('Home St 2', 'Ankara', 'TR'), array($mixed['address_1'], $mixed['city'], $mixed['country']), 'one address whole, never parts of both');
+
+	$none = pg_form_payment_contact(null, 'b@example.com', 0);
+	pg_assert_same(array('', '', ''), array($none['address_1'], $none['city'], $none['country']), 'no contact: no address');
+}
