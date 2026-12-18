@@ -286,6 +286,7 @@
 - design-files-modify-dialog.md: Design files list Modify Selected is an in-page pgUI dialog (no popup); its fields belong to the list form, edit_files.php only takes the post
 - design-files-screens.md: All Design Files: type read from the name, Artifact Canvas script outside the table, Recycle Bin left out, blocked rename, optimize way back; a name opens the File Manager's file window
 - designer-region-shared-form.md: The designer region create and edit screens share includes/forms/designer_region_form.php: what it holds, the label fix, what stays in the screens
+- designer-regions-hunt.md: Bug hunt of the Designer Regions screens (Create, Edit, Duplicate Designer Region, the All Designer Regions list): what was fixed, what read clean, what was left
 - detail-screen-values.md: Read-only values on details screens (Visit Details, submitted forms) as text not headings, escaped once, long links wrapping; Visit Details' wide layout; ERP quarter option wording
 - details-panel-rule.md: The one structure rule of a list's details panel ("Detaylar"): name, buttons with their names, pictures, lines without hairlines, SEO last; empty and dash-only values left out [decision: decisions-made-product-144.md, decisions-made-product-185.md]
 - dialog-focus-on-open.md: Dialogs and drawers take focus when shown (pg_ui.js focusShown()): [autofocus], else the first field, else the dialog; never a button; pgConfirm() focuses Cancel when danger [decision: decisions-made-product-149.md]
@@ -605,7 +606,7 @@
 - list-table-order-side-lists.md: Product attributes, cart quotes, returns, subscriptions and a contact's orders on the list table driver (TD10a): printed whole, what changes in place and what stays on the record's screen
 - list-table-overview.md: The panel list table driver as a whole: the decision behind it, its parts by label, which file holds what, the recipe for a new list, its filter, where a new screen is registered [decision: decisions-made-product-186.md]
 - list-table-own-code-screens.md: Screens with their own DataTables code moved off it (TD13b): All Offers on the driver with multi-value chip filters, the link picker printed, product group and File Manager tables plain
-- list-table-phone-block-value.md: A list card below 768 px: a block value (a table, a list, a pre box, an open fold) takes the card's full width under its label; the Audit trail's Changes table wraps in its cells [decision: here]
+- list-table-phone-block-value.md: A list card below 768 px: a block value (table, list, pre box, open fold) takes the card's full width; the Audit trail's Changes table wraps; a multi-line quick-edit field fills its column [decision: here]
 - list-table-phone-card-values.md: The phone card below 768 px: a .text-nowrap cell wraps instead of being cut; the card's "Details" moves focus into the sheet, Escape closes it, focus comes back to the button
 - list-table-phone.md: A list on the table driver below 768 px: the phone card (name, first four shown columns, buttons, "Details"), the page scrolls instead of the frame, the sticky bar, the observers' root [decision: decisions-made-product-144.md]
 - list-table-printed.md: Browser mode of the list table driver: a small list printed whole (pg_list_table_printed()), its sort kept by list_table_sort, the toolbar search box
@@ -955,6 +956,7 @@
 - rich-text-editor-turkish.md: CKEditor 4's own Turkish texts (lang/tr.js): the Media Embed dialog, the Anchor (Çapa) button, shortcut tips; the stamp that makes browsers fetch it again
 - rich-text-path-placeholder.md: How rich text is stored with the {path} placeholder (prepare_rich_text_editor_content_for_input()): which addresses fold, why a //host address (Media Embed's YouTube player) keeps its two slashes [decision: here]
 - rich-text-source-dialog.md: The rich text editor's Source dialog with the code editor: isolated in a shadow root (the dialog resets every element), sized like its textarea, Enter, Tab and used keys kept from the dialog
+- row-end-switch-feedback.md: Where the error sentence of a switch at the end of a list row goes: in the row's text column the switch names with data-pg-feedback-in (#16503)
 - save-bar-helper.md: pg_save_bar() (SH6a): the framed bar's markup, options, .pg-savebar frame, screens that took it; the buttons' order ghost, quiet, filled and the hidden Return button (SH6b)
 - save-bar-phone.md: The save bar below 576 px (SH6c): three actions share one row with their icons hidden, others two per row, .pg-bar-rows keeps kept screens on two per row
 - screen-composition-nesting.md: Frames and field sizes inside a settings pane's opened row: no card in a card, one frame at most, one field height, unit suffixes, selects that show their value; ask the architect first [decision: here]

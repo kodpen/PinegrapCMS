@@ -187,6 +187,7 @@
 - erp-percent-shares.md: Whole-percent shares of a set of amounts (erp_percent_shares()) add up to 100; the dashboard's Receivables by age card reads them once for its bar and legend.
 - erp-period-lock-hunt.md: The bug hunt of the ERP period lock and the accountant pack (architect, 2026-11-26, request 3141): what it fixed, what was read clean, what was left [decision: here]
 - erp-period-lock.md: ERP period lock (config.erp_lock_date, 4.79): what it refuses, the two checks every ledger or till write meets, which date a cancel, return or payment is judged by, who moves the lock.
+- erp-price-terms-hunt.md: Bug hunt of ERP account prices (erp_account_prices.php and the line editor's use of them, 2026-12-18): what was fixed, what read clean, what was left
 - erp-product-suggestion-list.md: Invoice/waybill line editors: the product suggestion list leaves the lines table for the overlay host while open, fixed placement, keyboard, why (.table-responsive clipping).
 - erp-profit-hunt.md: The bug hunt of the ERP Profit and loss screen (2026-12-08): what it fixed, what it read clean, what was left
 - erp-profit-report-rows.md: ERP profit and loss rows (#14519): no margin on a negative revenue, the By account row of an uninvoiced order, and costing a bundle line without a move or with a move of cost 0
@@ -209,6 +210,7 @@
 - erp-receipt-corrections-and-gift-card.md: ERP receipt cancel, settlement removal/late allocation, FX reversal, and the gift card as the only automatic settlement.
 - erp-receipt-not-for-return.md: A receipt is never allocated to a return document: erp_post_receipt() and POST /erp/receipts refuse it (#1063, PR #1132), and the bank statement suggestion offers only invoices (PR #1228).
 - erp-receipt-rate-and-invoice-lock.md: A receipt locks the invoice it closes; a panel transfer between foreign-currency tills without a recorded rate is refused, not written one to one; receipt and transfer rates are bounded
+- erp-reconciliation-hunt.md: Bug hunt of the ERP reconciliation letter (2026-12-18): what was fixed (intro wording, signature lines, phone preview) and what read clean
 - erp-reconciliation-letter.md: ERP account reconciliation letter (cari mutabakat): as-of balance from the ledger, option sanitizing, reference, row cap, e-mail attachments, screen pattern.
 - erp-recurring-documents.md: Repeating ERP expenses (4.96) and invoices (4.93): what may repeat, how a run claims a date, lock and error handling, where runs start, draft or issue mode, stop and restart.
 - erp-recurring-invoice-day.md: The day of the month a repeating invoice keeps: the 31st repeats on each month's last day, not the 28th; upgrade step 11.0.60 moves recurrences written before back
@@ -231,6 +233,7 @@
 - erp-stock-plan-bell-api.md: Stock plan low stock bell and GET /erp/stock-plan (PR #10687): products announced, the once-per-drop stamp, minimum notice for unplanned products, API fields and filters, MCP tool
 - erp-stock-plan-dead-stock.md: When Stock Planning calls a product dead stock (erp_stock_plan_dead()): only days in stock count, from the last sale or the first night in the record; the first-night row; limits (#12713, PR #12757) [decision: here]
 - erp-stock-plan-forecast.md: Stock plan forecast (erp_stock_plan, 11.0.251, #10654): units a day, season, supplier, lead time, days left, order-by day, quantity, states, dead stock, the nightly rebuild, erp_accounts.lead_days
+- erp-stock-plan-hunt.md: Bug hunt of ERP Stock Planning (2026-12-18): the two faults fixed (back-ordered units, untracked products on the screen), what read clean, what was left
 - erp-stock-plan-screen.md: Stock Planning screen (erp_stock_plan.php, #10693): filters, columns, dead stock value, settings card in config_text, the account card's Lead time, New purchase order per supplier by POST
 - erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687 [decision: decisions-made-product-80.md, decisions-made-schema-30.md]
 - erp-stock-return-cost-rounding.md: A line returned in parts takes back exactly the cost and quantity its stock move recorded: each return's share is the difference of rounded running totals.

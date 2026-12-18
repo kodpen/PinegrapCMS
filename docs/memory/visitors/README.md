@@ -24,6 +24,7 @@ Visitor statistics, page and article views, search engine index flags.
 
 ## Clusters
 
+- `page-clicks-*`: 6 files; start at `page-clicks.md`.
 - `visitor-report-*`: 6 files.
 
 ## Files

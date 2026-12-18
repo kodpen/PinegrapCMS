@@ -1168,6 +1168,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-80.md: Where do followed discussions, direct messages and assistants stand in the Workspace list? (owner, 2026-12-18, poll of agent channel message 3411)
 - decisions-made-workspace-81.md: How is a Data table's Site access tab put together? (owner, 2026-12-18, poll of channel message 3409, discussion "veri tablosu geliştirme")
 - decisions-made-workspace-82.md: Who sees an agent question on a channel's open items line? (owner, 2026-12-19, agent channel message 3764)
+- decisions-made-workspace-83.md: Where does Send later stand in the writing box from 576 px? (owner, 2026-12-19, agent channel message 3783)
 - decisions-made-workspace-9.md: How does a channel become an agent channel? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: Where do an agent channel's decisions show? (owner, 2026-11-08, in the architect's window)
 - decisions-made-workspace-9.md: May agents' messages be marked? (owner, 2026-11-08, #8188)
@@ -1936,7 +1937,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/list-table-layout.md: How a list on the table driver looks from 768 px (backend.src.css): the frame, one-line rows, sticky name and actions columns, the selection bar, the details panel's layout rule, the SEO score column
 - ui/list-table-modern-look.md: The modern look of the table driver lists (2026-12-08): 14 px, the name leading, quiet row buttons and ghost bulk buttons drawn by the driver, the shown row's accent edge
 - ui/list-table-overview.md: The panel list table driver as a whole: the decision behind it, its parts by label, which file holds what, the recipe for a new list, its filter, where a new screen is registered
-- ui/list-table-phone-block-value.md: A list card below 768 px: a block value (a table, a list, a pre box, an open fold) takes the card's full width under its label; the Audit trail's Changes table wraps in its cells
+- ui/list-table-phone-block-value.md: A list card below 768 px: a block value (table, list, pre box, open fold) takes the card's full width; the Audit trail's Changes table wraps; a multi-line quick-edit field fills its column
 - ui/list-table-quick-edit-values.md: Which values of each driver list change in quick edit, which stay text and why, how such an edit is checked, written and drawn (includes/fn/list_table_edit.php)
 - ui/list-table-rollout.md: How the panel lists moved from DataTables to the list table driver (TD1-TD14, done with #8253): the driver, the rules that still hold, where each batch is noted, what the removal took out
 - ui/list-view-excel-export.md: "Export this view to Excel" on every panel list as a whole: what the file holds, limits and refusals, typed cells, what checks a new list, where each part is written up
@@ -2253,7 +2254,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/channel-note-move.md: Move to this channel (ws_note_move(), POST /workspace/notes/{id}/move) makes a person's note the channel's; Copy to my notes (ws_note_copy_mine()) is the way back
 - workspace/channel-note-owned.md: A channel's note (ws_notes.owner_channel_id): access from the channel, off My Notes and its limit (ws_note_own_sql(), guard test), WS_NOTE_CHANNEL_LIMIT, who deletes it, deleted with its channel
 - workspace/channel-notes-written.md: A document in a channel is a note written there: Write a note, POST /workspace/channels/{id}/notes, edit through the channel's share, the card touched on a save, note_card's fields
-- workspace/channel-open-items-line.md: The open items line under a channel's pin (OI1 #9783) and on GET /workspace/channels/{id} (OI2 #9827): open polls, agent questions, the running check-in, waiting approvals; whose answer each waits for
+- workspace/channel-open-items-line.md: The open items line under a channel's pin (OI1 #9783) and on GET /workspace/channels/{id} (OI2 #9827): open polls, agent questions (only for those asked), the running check-in, approvals
 - workspace/channel-settings-drawer.md: The Channel settings drawer (channelForm(), #9616): four tabs, icon and colour popovers by the name, switches at the row end, one versions list; what stays in Channel info
 - workspace/channel-state-lines.md: The system lines a channel writes when the channel itself changes: name, a discussion's title, topic, customer, department, watch switch, summary, group (#15893)
 - workspace/channel-tie-lines.md: The lines a channel gets when a mailbox, a table, a GitHub repository or a flow's home is tied to it or taken away, a mailbox room's reader lines, and a guest's link running out (#15842)
