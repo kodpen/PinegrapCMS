@@ -27,7 +27,7 @@ module: audiences
 - Returns: `order_returns.requested_at` through the order. Subscriptions: `subscriptions.status` through `user.user_contact`.
 - Forms: `forms.complete = 1` by page; a form answer is `form_data` of one field, equal or containing.
 - Visits: only through the order a visit made (`visitors.order_id`), always within a window on the indexed `start_timestamp` (landing page and UTM take a required `days`), never a per-contact scan (`visitors/high-volume-counter-rules.md`).
-- Groups: in or not in another group's xref rows (any source). A rule reaching its own group is refused: [[audiences-group-loop]].
+- Groups: in or not in another group's xref rows (any source); a self-reaching rule and a deleted group: [[audiences-group-loop]].
 - Rhythm stage: `commerce/customer-rhythm-group-rule.md`; surveys: `platform/feedback-report.md`.
 
 ## Tests?

@@ -781,9 +781,19 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
 
         case 'group':
             $params[] = $value;
-
-            return pg_audience_sql_in("SELECT contacts_contact_groups_xref.contact_id FROM contacts_contact_groups_xref"
+            $members = pg_audience_sql_in("SELECT contacts_contact_groups_xref.contact_id FROM contacts_contact_groups_xref"
                 . " WHERE contacts_contact_groups_xref.contact_group_id = ?", $op === 'in');
+
+            if ($op === 'in') {
+                return $members;
+            }
+
+            // A deleted group keeps its id in the rules that named it and has
+            // no rows left: "is not in" it would select every contact. It
+            // selects nobody, as "is in" it does.
+            $params[] = $value;
+
+            return '(' . $members . ' AND EXISTS (SELECT 1 FROM contact_groups WHERE contact_groups.id = ?))';
     }
 
     return '';
@@ -1319,6 +1329,57 @@ function pg_audience_still_dynamic($group_id)
 }
 
 /**
+ * Whether a running pass may write its page: 'static' when the group is no
+ * longer filled by rules, 'changed' when other rules were saved since the
+ * pass read them, 'same' otherwise. Pure.
+ *
+ * @param string|null $stored the group's stored rules, null when it is not dynamic
+ * @param array       $rules  the cleaned rules the pass runs
+ * @return string
+ */
+function pg_audience_pass_verdict($stored, array $rules)
+{
+    if ($stored === null) {
+        return 'static';
+    }
+
+    return (pg_audience_rules_clean((string) $stored) === $rules) ? 'same' : 'changed';
+}
+
+/**
+ * pg_audience_pass_verdict() for the group as stored now, read again before
+ * each page's write.
+ *
+ * @param int   $group_id
+ * @param array $rules the cleaned rules the pass runs
+ * @return string|null null on a failed query
+ */
+function pg_audience_pass_check($group_id, array $rules)
+{
+    $result = db_q("SELECT rules FROM contact_groups WHERE id = ? AND kind = 'dynamic'", array((int) $group_id));
+
+    if (!$result) {
+        return null;
+    }
+
+    $row = mysqli_fetch_assoc($result);
+
+    return pg_audience_pass_verdict($row ? (string) $row['rules'] : null, $rules);
+}
+
+/**
+ * What a pass answers when the rules changed under it: not done and nothing
+ * changed, so the general job ends its turn and Refresh now asks again; the
+ * group stays due for the new rules' pass. Pure.
+ *
+ * @return array
+ */
+function pg_audience_restarted_answer()
+{
+    return array('done' => false, 'added' => 0, 'removed' => 0, 'cursor' => 0, 'restarted' => true);
+}
+
+/**
  * Writes one page's change into the xref.
  *
  * @param int   $group_id
@@ -1475,9 +1536,9 @@ function pg_audience_recompute_pass($group_id, $budget)
         }
 
         $diff = pg_audience_diff($selected, $by_rule, $by_other);
-        $dynamic = pg_audience_still_dynamic($group_id);
+        $check = pg_audience_pass_check($group_id, $rules);
 
-        if ($dynamic === false) {
+        if ($check === 'static') {
             // Switched back to static mid-pass: end without writing or
             // announcing, and leave no cursor or state for a later switch.
             db_q('UPDATE contact_groups SET compute_cursor = 0 WHERE id = ?', array($group_id));
@@ -1485,7 +1546,14 @@ function pg_audience_recompute_pass($group_id, $budget)
             return null;
         }
 
-        if (($dynamic === null) || !pg_audience_write($group_id, $diff)) {
+        if ($check === 'changed') {
+            // New rules were saved mid-pass: the save put the cursor back to
+            // 0 and made the group due. End without writing this page or
+            // stamping the group, so the next run starts the new rules' pass.
+            return pg_audience_restarted_answer();
+        }
+
+        if (($check === null) || !pg_audience_write($group_id, $diff)) {
             return null;
         }
 
