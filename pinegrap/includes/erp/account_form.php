@@ -168,7 +168,7 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
                     <label for="credit_limit" class="form-label">' . h(lang(array('string' => 'Credit limit ({var:1})', 'vars' => erp_base_currency()))) . '</label>
                     ' . $liveform->output_field(array(
                         'type' => 'text', 'id' => 'credit_limit', 'name' => 'credit_limit',
-                        'class' => 'form-control', 'maxlength' => '20', 'inputmode' => 'decimal',
+                        'class' => 'form-control', 'maxlength' => (string) erp_account_amount_box_width(), 'inputmode' => 'decimal',
                         'autocomplete' => 'off', 'placeholder' => lang('No limit'))) . '
                     <div class="form-text">' . h((erp_credit_mode() === 'block')
                         ? lang('The most this customer may owe, in the base currency. An invoice typed in the ERP that would take the balance past it is refused until a payment comes in. Empty is no limit; order invoices are never held back.')
@@ -421,7 +421,7 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
                         <span class="form-adorn-text" aria-hidden="true">' . (erp_fx_enabled() ? lang('in the account currency') : BASE_CURRENCY_SYMBOL) . '</span>
                         ' . $liveform->output_field(array(
                             'type' => 'text', 'id' => 'opening_amount', 'name' => 'opening_amount',
-                            'class' => 'form-ghost text-end', 'maxlength' => '15',
+                            'class' => 'form-ghost text-end', 'maxlength' => (string) erp_account_amount_box_width(),
                             'inputmode' => 'decimal', 'autocomplete' => 'off')) . '
                     </label>
                     <div class="form-text">' . lang('Positive when they owe you, negative when you owe them.') . (erp_fx_enabled() ? ' ' . lang('A foreign-currency opening figure is converted at the recorded rate of its date.') : '') . '</div>
@@ -958,6 +958,19 @@ function erp_account_form_check_formats($liveform, $country_code = '')
 function erp_account_amount_fits($kurus)
 {
     return is_int($kurus) && ($kurus <= ERP_MAX_LINE_AMOUNT) && ($kurus >= -ERP_MAX_LINE_AMOUNT);
+}
+
+/**
+ * How many characters the opening amount and the credit limit boxes hold:
+ * the largest figure erp_account_amount_fits() takes, with a sign, both
+ * decimals and a thousands mark every three digits. Fifteen cut one
+ * billion with kurus short in the opening box. Pure.
+ *
+ * @return int
+ */
+function erp_account_amount_box_width()
+{
+    return strlen('-' . number_format(ERP_MAX_LINE_AMOUNT / 100, 2, ',', '.'));
 }
 
 /**

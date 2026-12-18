@@ -104,3 +104,16 @@ function test_erp_account_form_empty_country_follows_store()
 	pg_assert_contains("'data-erp-store-country' => erp_default_country_code()", $source);
 	pg_assert_contains('var tr = ((select.value || select.getAttribute("data-erp-store-country") || "") === "TR");', $source);
 }
+
+// The opening amount and the credit limit boxes hold the largest figure the
+// save takes, signed and written with separators: at 15 characters the
+// opening box stopped one billion with kurus ("1.000.000.000,00") mid-way.
+function test_erp_account_amount_box_holds_cap()
+{
+	$largest = '-' . number_format(ERP_MAX_LINE_AMOUNT / 100, 2, ',', '.');
+	pg_assert_true(erp_account_amount_box_width() >= strlen($largest), $largest);
+
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/erp/account_form.php');
+	pg_assert_contains("'id' => 'opening_amount', 'name' => 'opening_amount',\n                            'class' => 'form-ghost text-end', 'maxlength' => (string) erp_account_amount_box_width(),", $source);
+	pg_assert_contains("'class' => 'form-control', 'maxlength' => (string) erp_account_amount_box_width(), 'inputmode' => 'decimal',", $source);
+}
