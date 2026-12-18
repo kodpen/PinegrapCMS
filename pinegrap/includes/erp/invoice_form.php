@@ -101,6 +101,41 @@ function erp_invoice_form_line($source, $stored = false)
 }
 
 /**
+ * The discount a stored line's box holds when it is the account terms' own
+ * discount for the line's product, or ''.
+ *
+ * The editor (erp_invoice_editor.js, fillFromProduct()) takes a discount the
+ * terms put in a line back out when another product is picked on it, and
+ * learns which one that is from the row's data-erp-terms-discount mark. A
+ * pick in the open page sets the mark; a line drawn from a saved draft or
+ * quote gets it here, so the old product's discount is not stacked on the
+ * next product's own price. A discount that differs from the terms was
+ * typed by hand and keeps no mark.
+ *
+ * @param string     $discount_rate  The line's discount box, see erp_invoice_form_line()
+ * @param array|null $terms          erp_account_price_terms() for the line's product
+ * @return string  The box's value, '' for no mark
+ */
+function erp_invoice_form_terms_discount($discount_rate, $terms)
+{
+    $discount_rate = trim((string) $discount_rate);
+
+    // An own price wins over a discount on the same row: the terms then put
+    // nothing in the discount box.
+    if (($discount_rate === '') || !is_array($terms) || ((int) ($terms['price'] ?? 0) > 0)) {
+        return '';
+    }
+
+    $rate = round((float) ($terms['discount_rate'] ?? 0), 3);
+
+    if (($rate <= 0) || !is_numeric($discount_rate) || (round((float) $discount_rate, 3) !== $rate)) {
+        return '';
+    }
+
+    return rtrim(rtrim(number_format((float) $discount_rate, 3, '.', ''), '0'), '.');
+}
+
+/**
  * Whether any of the display rows carries a withholding, so the column is
  * shown from the start.
  *
@@ -213,7 +248,7 @@ function erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown 
     }
 
     return '
-            <tr class="erp-line" data-erp-line>
+            <tr class="erp-line" data-erp-line' . (((string) ($line['terms_discount'] ?? '') !== '') ? ' data-erp-terms-discount="' . h((string) $line['terms_discount']) . '"' : '') . '>
                 <td class="fg-secondary align-middle text-nowrap" data-erp-line-no>' . (is_int($index) ? ($index + 1) : '') . '</td>
                 <td class="position-relative">
                     <input type="hidden" name="' . h($name('product_id')) . '" value="' . (int) $line['product_id'] . '" data-erp-product-id />
@@ -464,8 +499,14 @@ function erp_invoice_form_cards($liveform, $options = array())
         $withholding_rates[(string) $code] = $known['rate'];
     }
 
+    // A sale's line whose discount is the account terms' for its product is
+    // marked as such, as a pick in the open page marks it.
+    $terms_account_id = $is_purchase || $is_order ? 0 : (int) $liveform->get_field_value('account_id');
     $output_rows = '';
     foreach (array_values($lines) as $index => $line) {
+        if (($terms_account_id > 0) && ((int) ($line['product_id'] ?? 0) > 0) && (trim((string) ($line['discount_rate'] ?? '')) !== '')) {
+            $line['terms_discount'] = erp_invoice_form_terms_discount($line['discount_rate'], erp_account_price_terms($terms_account_id, (int) $line['product_id']));
+        }
         $output_rows .= erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown, !$is_order);
     }
 
