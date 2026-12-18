@@ -11664,12 +11664,16 @@ function pgConfirmFocusAction(variant) {
     }
 
     // Right after the field, or after the row wrapper holding it (a switch
-    // inside a .form-field: at the end of the .form-field).
+    // inside a .form-field: at the end of the .form-field). A chips field's
+    // hidden store stands before its box (pg_fields.js): after the box, so
+    // the message sits under it and `.tagin.is-invalid + .pg-chips` holds.
     function pgPutFeedback(el, feedback) {
         var wrapper = el.closest ? el.closest(PG_FEEDBACK_WRAPPERS) : null;
         var field = (wrapper && wrapper.classList.contains('switch') && wrapper.closest) ? wrapper.closest('.form-field') : null;
 
-        if (field) {
+        if (el.pgChipsBox && el.pgChipsBox.parentNode) {
+            el.pgChipsBox.insertAdjacentElement('afterend', feedback);
+        } else if (field) {
             field.appendChild(feedback);
         } else if (wrapper) {
             wrapper.insertAdjacentElement('afterend', feedback);
@@ -11691,7 +11695,11 @@ function pgConfirmFocusAction(variant) {
             if (pgIsControl(node) || (node.querySelector && node.querySelector('input, select, textarea'))) break;
         }
 
-        node = field ? field.lastElementChild : (wrapper ? wrapper.nextElementSibling : null);
+        if (el.pgChipsBox && el.pgChipsBox.parentNode) {
+            node = el.pgChipsBox.nextElementSibling;
+        } else {
+            node = field ? field.lastElementChild : (wrapper ? wrapper.nextElementSibling : null);
+        }
 
         return pgIsFeedback(node) ? node : null;
     }
@@ -11817,6 +11825,20 @@ function pgConfirmFocusAction(variant) {
         }
 
         if (feedback.id) pgDescribedBy(el, feedback.id, on);
+
+        // A chips field is typed in the box's own input, so a screen reader
+        // reads the message and the state there.
+        var ghost = el.pgChipsBox ? el.pgChipsBox.querySelector('.form-ghost') : null;
+
+        if (ghost && feedback.id) {
+            pgDescribedBy(ghost, feedback.id, on);
+
+            if (on) {
+                ghost.setAttribute('aria-invalid', 'true');
+            } else {
+                ghost.removeAttribute('aria-invalid');
+            }
+        }
     }
 
     // Marks a field invalid or clears it, for a script that checks a field
