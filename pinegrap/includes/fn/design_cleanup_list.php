@@ -97,11 +97,15 @@ function pg_cleanup_refs_add_files(&$refs, $names, $dir)
 /**
  * Adds one page: its tree and code as classes, and the file names and
  * variables they, its meta tags and its structured data refer to (a share
- * picture, a logo). The last two are read when the row carries them.
+ * picture, a logo). Its own stylesheets and scripts (page_custom_css,
+ * page_custom_js: a page drawn with them while its style has none) count
+ * by their references, the scripts also by the classes they set. The
+ * optional columns are read when the row carries them.
  *
  * @param array $state
  * @param array $refs
- * @param array $row page_name, page_tree_json, page_tree_code, optional page_meta_tags, custom_jsonld
+ * @param array $row page_name, page_tree_json, page_tree_code, optional page_meta_tags, custom_jsonld,
+ *                   page_custom_css, page_custom_js
  * @return void
  */
 function pg_cleanup_add_page_row(&$state, &$refs, $row)
@@ -112,12 +116,43 @@ function pg_cleanup_add_page_row(&$state, &$refs, $row)
     pg_cleanup_add_tree($state, json_decode($json, true), $name);
     pg_cleanup_add_markup($state, $code, $name);
     $text = array($json, $code);
-    foreach (array('page_meta_tags', 'custom_jsonld') as $col) {
+    foreach (array('page_meta_tags', 'custom_jsonld', 'page_custom_css', 'page_custom_js') as $col) {
         if (isset($row[$col])) {
             $text[] = (string) $row[$col];
         }
     }
+    if (isset($row['page_custom_js']) && (string) $row['page_custom_js'] !== '') {
+        pg_cleanup_add_script($state, (string) $row['page_custom_js'], $name);
+    }
     pg_cleanup_refs_add($refs, implode("\n", $text));
+}
+
+/**
+ * Adds one style (any design, classic or visual): its tree and code as
+ * classes, its additional body classes (a setting the page's body carries,
+ * named in no tree), and the file names and variables its code, head, tree,
+ * stylesheets and scripts refer to. The scripts of the design being
+ * cleaned ($style_id) are read as scripts too.
+ *
+ * @param array $state
+ * @param array $refs
+ * @param array $row      row_id, style_name, style_code, style_head, style_tree_json, style_custom_css,
+ *                        style_custom_js, optional additional_body_classes
+ * @param int   $style_id the design being cleaned
+ * @return void
+ */
+function pg_cleanup_add_style_row(&$state, &$refs, $row, $style_id)
+{
+    $source = (string) $row['style_name'];
+    pg_cleanup_add_tree($state, json_decode((string) $row['style_tree_json'], true), $source);
+    pg_cleanup_add_markup($state, $row['style_code'] . "\n" . $row['style_head'], $source);
+    if (isset($row['additional_body_classes'])) {
+        pg_cleanup_add_class_text($state, (string) $row['additional_body_classes'], $source);
+    }
+    pg_cleanup_refs_add($refs, implode("\n", array($row['style_code'], $row['style_head'], $row['style_tree_json'], $row['style_custom_css'], $row['style_custom_js'])));
+    if ((int) $row['row_id'] === (int) $style_id) {
+        pg_cleanup_add_design_scripts($state, (string) $row['style_custom_js']);
+    }
 }
 
 /**
@@ -233,9 +268,10 @@ function pg_cleanup_rule_list($sheets, $state)
  * name with any character beyond letters, digits, dot, dash and underscore
  * cannot be matched plainly and is never listed, nor is a name in $skip
  * (the design's variables file, a custom look or palette: found by name
- * or by id, not by a reference).
+ * or by id, not by a reference), nor a classic theme (`theme`: the site
+ * loads the one switched on, a classic style names one by id).
  *
- * @param array $files rows id, name, size, timestamp
+ * @param array $files rows id, name, size, timestamp, optional theme
  * @param array $refs  pg_cleanup_refs_add()
  * @param array $skip  lower-case names
  * @return array rows, bytes
@@ -250,7 +286,7 @@ function pg_cleanup_file_list($files, $refs, $skip = array())
         // Every design's variables file, not only this design's: each is
         // found by its name, so no text names it.
         if (!preg_match('~^[A-Za-z0-9_.\-]+\.[A-Za-z0-9]{2,5}$~', $name) || isset($skip[$low]) || isset($refs['files'][$low])
-            || pg_design_variables_file_is($name)) {
+            || pg_design_variables_file_is($name) || !empty($f['theme'])) {
             continue;
         }
         $out['rows'][] = array(
@@ -348,6 +384,13 @@ function pg_cleanup_text_sources()
         array('calendar_events', 'id', array('full_description'), 'markup'),
         array('email_campaigns', 'id', array('body'), 'markup'),
         array('ads', 'id', array('content', 'caption'), 'markup'),
+        // Classic list and item layouts of submitted forms, and the bodies
+        // of the e-mails the site sends: their markup is drawn with the
+        // design's stylesheets too.
+        array('form_list_view_pages', 'id', array('layout', 'search_advanced_layout'), 'markup'),
+        array('form_item_view_pages', 'id', array('layout'), 'markup'),
+        array('email_campaign_profiles', 'id', array('body'), 'markup'),
+        array('custom_form_pages', 'id', array('submitter_email_body', 'administrator_email_body'), 'markup'),
     );
 }
 
@@ -405,7 +448,7 @@ function pg_cleanup_design_lists($style_id)
     // A page's meta tags and structured data may name a share picture.
     if (pg_schema_has('page', 'page_tree_json')) {
         $page_cols = array('page_name', 'page_tree_json', 'page_tree_code');
-        foreach (array('page_meta_tags', 'custom_jsonld') as $col) {
+        foreach (array('page_meta_tags', 'custom_jsonld', 'page_custom_css', 'page_custom_js') as $col) {
             if (pg_schema_has('page', $col)) {
                 $page_cols[] = $col;
             }
@@ -416,14 +459,11 @@ function pg_cleanup_design_lists($style_id)
     }
 
     $columns = array('style_name', 'style_code', 'style_head', 'style_tree_json', 'style_custom_css', 'style_custom_js');
+    if (pg_schema_has('style', 'additional_body_classes')) {
+        $columns[] = 'additional_body_classes';
+    }
     pg_cleanup_each_row('style', 'style_id', $columns, function ($row) use (&$state, &$refs, $style_id) {
-        $source = (string) $row['style_name'];
-        pg_cleanup_add_tree($state, json_decode((string) $row['style_tree_json'], true), $source);
-        pg_cleanup_add_markup($state, $row['style_code'] . "\n" . $row['style_head'], $source);
-        pg_cleanup_refs_add($refs, implode("\n", array($row['style_code'], $row['style_head'], $row['style_tree_json'], $row['style_custom_css'], $row['style_custom_js'])));
-        if ((int) $row['row_id'] === $style_id) {
-            pg_cleanup_add_design_scripts($state, (string) $row['style_custom_js']);
-        }
+        pg_cleanup_add_style_row($state, $refs, $row, $style_id);
     });
 
     $components = array();
@@ -499,7 +539,8 @@ function pg_cleanup_design_lists($style_id)
             $skip[] = strtolower($f['file']);
         }
     }
-    $files = db_items("SELECT files.id, files.name, files.size, files.timestamp, files.folder FROM files WHERE files.design = '1'");
+    $files = db_items("SELECT files.id, files.name, files.size, files.timestamp, files.folder"
+        . (pg_schema_has('files', 'theme') ? ', files.theme' : '') . " FROM files WHERE files.design = '1'");
     $bin = array_flip(pg_recycle_bin_folder_ids());
     $files = array_values(array_filter(is_array($files) ? $files : array(), function ($f) use ($bin) {
         return !isset($bin[(int) $f['folder']]);

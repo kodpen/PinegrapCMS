@@ -14,11 +14,11 @@ module: design_cleanup_list
 
 ## What does each list count as unused?
 - Style rules: the finder (`design-cleanup-finder.md`) over the design's own sheets (`pg_cleanup_own_sheets()`: inline CSS rows and the handwritten Styles, never a linked or framework row). Known: Bootstrap 5.3.8's classes.
-- Classes in use: every page's tree and code (all designs), every style's tree, code and head, shared components, system widget starters, regions (dynamic ones as scripts), product, event, campaign and ad texts where the column exists, `pg_fx`, the design's scripts.
-- A linked script of the design that is not a file of the site may set any class: `script_unread`, nothing listed, a note names it. Each blocked or unreadable sheet gets one note at the list's end.
-- Files: design files (`files.design = 1`, not in the Recycle Bin) whose name no text above, no style's assets, no setting, no page's meta tags or structured data (`pg_cleanup_add_page_row()`) and no text file of the site (`.css`, `.js`, `.svg`, … up to 8 MB, `pg_cleanup_refs_add_files()`: a design stylesheet's picture or font) refers to, read without folder and case. A name with a space or odd characters, the variables file and custom looks and palettes are never listed.
-- Shared components: no page placement (`pg_shared_component_usage()`, bin and region tags included) and inside no other component. Variables: the design's own ("Your own") whose `--pg-var-c-<key>` nothing reads; built-in ones drive the look's tokens and are never listed.
-- Order: rules and files the largest first, the others by name.
+- Classes in use: every page's tree, code and own scripts (all designs), every style's tree, code, head and body classes, shared components, system widget starters, regions (dynamic ones as scripts), the record texts of `pg_cleanup_text_sources()` (products, events, campaigns, ads, classic form layouts, e-mail bodies), `pg_fx`, the design's scripts.
+- A linked script not on the site may set any class: `script_unread`, nothing listed. Each blocked or unreadable sheet gets one note at the list's end.
+- Files: design files (`files.design = 1`, not in the Recycle Bin) whose name no text above, no style's assets, no setting, no page's meta tags, structured data or own assets (`pg_cleanup_add_page_row()`) and no text file of the site (`.css`, `.js`, `.svg`, … up to 8 MB: a design stylesheet's picture or font) refers to, read without folder and case. Never listed: a name with a space or odd characters, a variables file, a look, a palette, a classic theme (`design-cleanup-hunt.md`).
+- Shared components: no page placement (`pg_shared_component_usage()`, bin and region tags included) and inside no other component. Variables: the design's own ("Your own") whose `--pg-var-c-<key>` nothing reads; built-in ones are never listed.
+- Order: rules and files largest first, the others by name.
 
 ## What does the window show?
 - Head "Clean up" and the design's name; the lead sentence; four lists in fixed order, the first with rows open (from the Publish check: the rules). A list head: fold, a box ticking the list (dash while some), name, count, size for rules and files. Past eight rows the list scrolls.
