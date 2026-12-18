@@ -123,3 +123,19 @@ function test_membership_warning_job_skips_a_binned_page()
 	pg_assert_true(($log !== false) && ($log < $group), 'a binned page is written to the Site Log');
 	pg_assert_true(strpos($source, "if (\$warning_page_state === 'ok') {") !== false, 'members are warned and marked only for a live page');
 }
+
+// A membership group filled by rules is changed by its rules alone: the job
+// takes out only the rows put there by hand, a form or a product. Before, it
+// took out the rule's own rows too, and the next recompute put back those
+// its rule still chose, announcing them as joining again every day.
+function test_membership_group_removal_leaves_rule_rows()
+{
+	$source = _membership_job_source();
+	$select = strpos($source, 'SELECT contacts_contact_groups_xref.contact_id AS id');
+	$delete = strpos($source, "DELETE FROM contacts_contact_groups_xref");
+
+	pg_assert_true(($select !== false) && ($delete !== false), 'the removal reads and deletes the link rows');
+	pg_assert_true(strpos(substr($source, $select, $delete - $select), '$membership_not_rule') !== false, 'the contacts read leave rule rows out');
+	pg_assert_true(strpos(substr($source, $delete, 400), '$membership_not_rule') !== false, 'the delete leaves rule rows alone');
+	pg_assert_true(strpos($source, "\$membership_not_rule = pg_audience_ready() ? \" AND (contacts_contact_groups_xref.source <> 'rule')\" : '';") !== false, 'only once the upgrade added the source column');
+}

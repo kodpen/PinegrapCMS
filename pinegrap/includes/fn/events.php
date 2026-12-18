@@ -228,11 +228,17 @@ function pg_contact_group_members_event($contact_group_id, $name, $added, $remov
 {
     $lists = array('added' => array(), 'removed' => array());
 
+    // Repeats are found through a keyed set: a recompute pass hands over
+    // every contact it added at once, and a search of the list for each id
+    // grew with the square of the pass.
     foreach (array('added' => $added, 'removed' => $removed) as $key => $ids) {
+        $seen = array();
+
         foreach ((array) $ids as $id) {
             $id = (int) $id;
 
-            if (($id > 0) && !in_array($id, $lists[$key], true)) {
+            if (($id > 0) && !isset($seen[$id])) {
+                $seen[$id] = true;
                 $lists[$key][] = $id;
             }
         }

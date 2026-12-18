@@ -1484,6 +1484,29 @@ function pg_audience_busy_answer()
 }
 
 /**
+ * What Refresh now answers for one run: the run's counts, the group's
+ * members, and wait when the run did nothing because another run holds the
+ * group or the rules changed under it, so the screen waits before it asks
+ * again rather than sending request after request while the general job
+ * finishes its turn. Pure.
+ *
+ * @param array $run    pg_audience_recompute()
+ * @param mixed $members the group's member count
+ * @return array
+ */
+function pg_audience_refresh_answer(array $run, $members)
+{
+    return array(
+        'status' => 'success',
+        'done' => !empty($run['done']),
+        'added' => (int) ($run['added'] ?? 0),
+        'removed' => (int) ($run['removed'] ?? 0),
+        'members' => (int) $members,
+        'wait' => !empty($run['busy']) || !empty($run['restarted']),
+    );
+}
+
+/**
  * The pass of pg_audience_recompute(), run while its lock is held.
  *
  * @param int $group_id

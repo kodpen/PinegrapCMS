@@ -173,13 +173,19 @@ $result = db_q($query, array((string) MEMBERSHIP_CONTACT_GROUP_ID)) or exit(mysq
 
 // if membership contact group exists
 if (mysqli_num_rows($result) > 0) {
+    // A membership group filled by rules is changed by its rules alone
+    // (core/audiences-doors.md): its rule rows stay, or the next recompute
+    // would put back those its rule still selects and announce them as
+    // joining again on every run.
+    $membership_not_rule = pg_audience_ready() ? " AND (contacts_contact_groups_xref.source <> 'rule')" : '';
+
     // get contacts in membership contact group who's membership is not valid (e.g. membership expired), so they can be removed from group
     $query =
         "SELECT contacts_contact_groups_xref.contact_id AS id
         FROM contacts_contact_groups_xref
         LEFT JOIN contacts ON contacts_contact_groups_xref.contact_id = contacts.id
         WHERE
-            (contacts_contact_groups_xref.contact_group_id = '" . MEMBERSHIP_CONTACT_GROUP_ID . "')
+            (contacts_contact_groups_xref.contact_group_id = '" . MEMBERSHIP_CONTACT_GROUP_ID . "')" . $membership_not_rule . "
             AND
             (
                 (contacts.member_id = '')
@@ -206,7 +212,7 @@ if (mysqli_num_rows($result) > 0) {
             "DELETE FROM contacts_contact_groups_xref
             WHERE
                 (contact_id = ?)
-                AND (contact_group_id = '" . MEMBERSHIP_CONTACT_GROUP_ID . "')";
+                AND (contact_group_id = '" . MEMBERSHIP_CONTACT_GROUP_ID . "')" . $membership_not_rule;
         $result = db_q($query, array((string) $contact['id'])) or exit(mysqli_error(db::$con));
     }
 
