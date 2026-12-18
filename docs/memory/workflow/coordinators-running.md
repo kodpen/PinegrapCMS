@@ -4,7 +4,7 @@ description: Who gives out work: every running coordinator keeps 10 workers, pla
 ---
 
 ## How is work given out now?
-- By the coordinators that run, of one kind; memory names none (`memory-names-no-agent.md`). How many run is the owner's word in the agent channel, never written here.
+- By the coordinators that run; memory names none (`memory-names-no-agent.md`). How many run is the owner's word in the agent channel, never written here. One may be set on the test-and-fix line (`coordinator-test-and-fix.md`).
 - Each keeps at most 10 workers working (`coordinator-workers.md`), inside the queue limit (`queue-limit.md`).
 - Order of work, the same at each: free plan steps (`php tools/free_work.php`), then open `bug` issues, then hunts in the places left (`bug-hunt.md`).
 - Owner (2026-12-05, agent channel): "önce iş adımları ilerlenecek sonra yer varsa hata avı". The places had gone to hunts because the plans' next lines lacked their `free` mark: the architect marks a plan's whole chain at once.
