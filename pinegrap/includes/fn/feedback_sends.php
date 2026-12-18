@@ -477,6 +477,30 @@ function pg_feedback_cancel_record($type, $id)
 }
 
 /**
+ * How a course survey's member is found: by the event's user, else by the
+ * row's recipient when it is an e-mail address, else by the row's contact
+ * (an SMS or WhatsApp row holds a number). Null when nothing names one.
+ * Pure.
+ *
+ * @param array $data user_id (the event), email and contact_id (the row)
+ * @return array|null column, value
+ */
+function pg_feedback_course_member(array $data)
+{
+    if ((int) ($data['user_id'] ?? 0) > 0) {
+        return array('user.user_id', (int) $data['user_id']);
+    }
+
+    $email = trim((string) ($data['email'] ?? ''));
+
+    if (($email !== '') && (strpos($email, '@') !== false)) {
+        return array('user.user_email', $email);
+    }
+
+    return ((int) ($data['contact_id'] ?? 0) > 0) ? array('user.user_contact', (int) $data['contact_id']) : null;
+}
+
+/**
  * What a record says for its surveys: email, phone (pg_sms_number() form),
  * contact_id, subject_id (service, event, course, form page or mail box),
  * staff_user_id (a booking's staff user), state (booking status, ticket
@@ -515,10 +539,15 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
             break;
 
         case 'course':
-            // The event names the member; the send has only the row's address.
-            $member = ((int) ($data['user_id'] ?? 0) > 0) ? "user_id = '" . (int) $data['user_id'] . "'"
-                : "(user_email <> '') AND (user_email = '" . e((string) ($data['email'] ?? '')) . "')";
-            $row = db_item("SELECT user_email AS email, user_contact AS contact_id, '" . $id . "' AS subject_id FROM user WHERE " . $member . " LIMIT 1");
+            // The event names the member; the send has only the row's
+            // recipient and contact. The number is the member's contact's.
+            $member = pg_feedback_course_member($data);
+            $row = ($member === null) ? null : db_item(
+                "SELECT user.user_email AS email, contacts.mobile_phone AS phone, user.user_contact AS contact_id, '" . $id . "' AS subject_id
+                FROM user
+                LEFT JOIN contacts ON contacts.id = user.user_contact
+                WHERE (" . $member[0] . " = '" . e((string) $member[1]) . "')" . (($member[0] === 'user.user_email') ? " AND (user.user_email <> '')" : '') . "
+                LIMIT 1");
             break;
 
         case 'form':

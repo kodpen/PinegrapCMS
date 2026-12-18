@@ -230,7 +230,7 @@ function test_feedback_sends_reminder_looks_again()
 function test_feedback_sends_course_found_at_the_send()
 {
 	pg_assert_contains("'email' => \$row['recipient']", pg_test_function_source('pg_feedback_send_due'), 'the send hands over the address');
-	pg_assert_contains("user_email = '\" . e((string) (\$data['email'] ?? ''))", pg_test_function_source('pg_feedback_record_facts'), 'the member by the address');
+	pg_assert_same(array('user.user_email', 'a@example.com'), pg_feedback_course_member(array('email' => 'a@example.com', 'contact_id' => 0)), 'the member by the address');
 }
 
 // A round started and finished in one page writes back the same stored
@@ -275,4 +275,18 @@ function test_feedback_sends_reminder_waits_for_the_template()
 	$start = strpos($source, '(reminded_at = 0) AND (stopped = 0)');
 	pg_assert_true($start !== false);
 	pg_assert_contains('pg_feedback_due_channel_sql($whatsapp_ready)', substr($source, (int) $start, 400), 'the reminder page reads the sendable channels');
+}
+
+// A course survey by SMS or WhatsApp: the member's number comes from their
+// contact, and the send, whose row holds a number and the contact, finds the
+// member by that contact. Before, the course read no number, so such a
+// survey was never queued, and the send looked the number up as an address.
+function test_feedback_sends_course_member_by_number()
+{
+	pg_assert_same(array('user.user_id', 5), pg_feedback_course_member(array('user_id' => 5, 'email' => 'a@example.com', 'contact_id' => 9)), 'the event names the member');
+	pg_assert_same(array('user.user_email', 'a@example.com'), pg_feedback_course_member(array('email' => 'a@example.com', 'contact_id' => 9)), 'an e-mail row by its address');
+	pg_assert_same(array('user.user_contact', 9), pg_feedback_course_member(array('email' => '905321234567', 'contact_id' => 9)), 'an SMS row by its contact');
+	pg_assert_same(null, pg_feedback_course_member(array('email' => '905321234567', 'contact_id' => 0)), 'nobody to find');
+	pg_assert_same(null, pg_feedback_course_member(array()), 'nothing given');
+	pg_assert_contains('contacts.mobile_phone AS phone', pg_test_function_source('pg_feedback_record_facts'), 'the member\'s number is read');
 }
