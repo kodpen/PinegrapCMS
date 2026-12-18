@@ -243,6 +243,7 @@
 - decisions-made-product-250.md: Decisions made, product part 250 (2026-12-18): the accounting sync books a gift card product's sale and the part gift cards paid on a fourth account, Gift cards (#16200)
 - decisions-made-product-251.md: Decisions made, product part 251 (2026-12-18): the Artifact Canvas gets all four packages of modern looks, the surface first (gradient, blend, texture, shadow, duotone)
 - decisions-made-product-252.md: Decisions made, product part 252 (2026-12-18): a prototype link's "Publish only after approval" hold stays when the link expires and ends when the link is revoked (poll 306)
+- decisions-made-product-253.md: Decisions made, product part 253 (2026-12-18): the score buttons of a survey's test e-mail open a test of the answer page that saves nothing (poll 305)
 - decisions-made-product-26.md: Decisions list, product part 26 (2026-11-04 on): the starter dumps stay deletable in the Backup Manager, with a confirmation that names the consequence
 - decisions-made-product-27.md: Decisions list, product part 27 (2026-11-04 midday on): image editor rail groups, Import, SVG layer, context menu; group-join triggers; no Delete for a store credit card on the gift card screen
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer
@@ -397,6 +398,7 @@
 - decisions-made-schema-73.md: Decisions list, schema part 73 (2026-12-15): a column on config was allowed for the talk's largest context and not added; a new site setting is a config_text key and needs no schema question
 - decisions-made-schema-74.md: Decisions list, schema part 74 (2026-12-16): the comment_likes table and comments.like_count for a member's like of a comment, as the owner allowed them
 - decisions-made-schema-75.md: Decisions list, schema part 75 (2026-12-17): five site access columns on ws_wtables and the table ws_wtable_site_people for a Data table's site access, as the owner allowed them
+- decisions-made-schema-76.md: Decisions made, schema part 76 (2026-12-18): currencies.exchange_rate is widened from DECIMAL(10,5) to DECIMAL(18,8), as the rate table and the ERP documents keep it (poll 303)
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema

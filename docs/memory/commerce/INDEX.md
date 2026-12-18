@@ -170,7 +170,7 @@
 - course-tables.md: Courses' data (2026.11.0, step 11.0.234): the course, course_lesson and course_progress tables, the open-lesson rule, rows written once, the certificate code [decision: here]
 - courses-admin-hunt.md: Bug hunt of the courses' admin side (#16086): files read, a folder no longer private kept in the editor, a deleted course left as a volunteer training (#16090)
 - cross-sell-hunt.md: The cross-sell items bug hunt (2026-12-06, PR #13980): six faults fixed in the cards of products bought together and the public action, what read clean
-- currencies-hunt.md: Bug hunts of store currencies and exchange rates (2026-12-12 #15136, 2026-12-18): what each fixed, what read clean, what was left
+- currencies-hunt.md: Bug hunts of store currencies and exchange rates (2026-12-12 #15136, 2026-12-18): what each fixed, what read clean, what was left [decision: decisions-made-schema-76.md]
 - currency-form-rules.md: What the currency create/edit screens refuse (the base, a market's currency, codes), how a new base rebases the rates, how the currency list sorts [decision: here]
 - currency-names-display.md: Stored currency names shown through pg_currency_label() in the panel language; the currency list's rate with the panel's separators (#4430)
 - customer-accounts-addresses-hunt.md: Bug hunt area 37, the shop customer's account (2026-11-24): address book, order history ownership, guest orders, erasure; what was fixed, the issue opened, what read clean [decision: decisions-made-product-109.md]

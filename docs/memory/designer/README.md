@@ -64,7 +64,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `email-designs-*`: 7 files; start at `email-designs.md`.
 - `form-list-*`: 8 files.
 - `layout-type-*`: 17 files; start at `layout-type-overview.md`.
-- `legacy-bootstrap-*`: 12 files; start at `legacy-bootstrap-overview.md`.
+- `legacy-bootstrap-*`: 13 files; start at `legacy-bootstrap-overview.md`.
 - `legacy-layouts-*`: 8 files.
 - `options-panel-*`: 7 files.
 - `page-revisions-*`: 7 files; start at `page-revisions.md`.

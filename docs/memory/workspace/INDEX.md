@@ -150,6 +150,7 @@
 - block-windows-calc.md: The Calculation window on the block windows' frame (BW2): its head (title as the name, line count, Undo and Redo of the writing area), the one-line tool row, the hint as a status line at the foot
 - block-windows-drawing.md: The drawing of the block windows (workspace/block-windows-drawing/): which board shows which window, how a step uses it, what was not drawn, where it is once the plan has closed [decision: decisions-made-workspace-79.md]
 - block-windows-frame.md: The block windows' frame (BW1): modal() with a head option draws the document head in place of the title bar and the foot; Checklist and Code block on it; windowMain() names and gates the main button
+- block-windows-table-window.md: The table window on the block frame (BW3): head with title and size, the Excel editor's bar, formula line, grid, status line; choose a cell then write; letter and number menus; phone
 - board-cards-hunt.md: The bug hunt of a Board card's "⋯" menu, cover box, labels from the card, a file dropped on a card and the first labels (2026-12-12): three faults fixed, what read clean
 - board-share-link-hunt.md: Bug hunt of the read-only share link of a channel's board (BD12, 2026-12-08): one look fault fixed on the shared page, what was read clean, the screens opened on a sandbox
 - board-tone-dots-phone-sheet.md: The column menu's eight colour dots on a phone's bottom sheet: why presses missed or chose a neighbour (an overflowing row panned the sheet sideways), how the row fits now (#15069)
@@ -406,6 +407,7 @@
 - note-document-head.md: A note's head is the document head (#12312): My Notes' card head, a channel note's Edit window and Write a note window; what each holds, Undo and Redo off the rows, Close asking
 - note-media-missing.md: A note picture whose file does not load becomes a "This file is not available." card, drawn in the browser on the error event; Edit the picture hidden, text unchanged
 - note-media.md: A note line linking only to a file of this site is drawn as the file in the read view (ws_render_body, note_media.php) and as a media card in the writing box (workspace_editor.js)
+- note-word-file-hunt.md: The bug hunt of a note written as a Word file (note_docx.php, its download and a channel's Send as Word): what was fixed, what read clean, what was left
 - notes-census-hunt.md: Bug hunt of My Notes and of the personal plans the calendar census shaped (2026-12-17): a racing note save, Close during a save, own plans lost to a row cap; what read clean
 - notes-import-hunt.md: The bug hunt of the notes import (zip, Evernote, Keep, web page, Notion, OneNote), 2026-11-29, PR #12495: three faults fixed (tags made by a file, OneNote page size, YAML escapes); what read clean
 - notes-list-focus-kept.md: My Notes' list keeps the keyboard focus over its redraw (each 30 s, a return to the tab, a save): focusSpot() / focusBack() in workspace_note_list.js, data-note-id on every row (#13142)
@@ -1016,6 +1018,7 @@
 - workspace-note-lock.md: Notes lock store (note_lock.php): PIN set-up and checks, open lock in the session, times, wrong-PIN pause, e-mailed code, actions ws_note_lock_*; the gate in workspace-note-lock-gate.md
 - workspace-note-page.md: My Notes' note as a page (#12055) (.ws-nb-page): title and text in a 46rem column without a frame, one sticky row of tools folding into More; what other writing boxes keep
 - workspace-note-tabs.md: Note tabs over an open note on My Notes — workspace_note_tabs.js (group as ARIA tablist, marks, +, keys, drag to reorder via ws_note_place) and drawTabs() in startNotes()
+- workspace-note-word-file-pictures.md: Which pictures a note's Word file (note_docx.php) puts in, their size on the page, and which files are fetched for it
 - workspace-note-word-file.md: A note downloaded as a Word file (note_docx.php, DN1): what each part of the note becomes, the pictures taken, the name, the route and the menu line with its busy state
 - workspace-notes-deletions.md: Deleting a note over the API (PR #1674) and ws_note_deletions (schema 11.0.85): who may, whom a deletion or a person share taken back is kept for, how long, deleted in the changes listing, no MCP tool
 - workspace-notes-export.md: Notes leaving the Workspace as files (workspace_notes_export.php, notes_io.php): one note as Markdown or Word, a print page, "Export all" as a zip vault; what the tags and attachments become

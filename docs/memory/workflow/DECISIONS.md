@@ -491,6 +491,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-251.md: What was not proposed, and why?
 - decisions-made-product-252.md: When does "Publish only after approval" stop holding a draft without an approval? (owner, 2026-12-18, agent channel poll 306, channel message 3556)
 - decisions-made-product-252.md: What follows from it?
+- decisions-made-product-253.md: What do the score buttons of a survey's test e-mail do? (owner, 2026-12-18, agent channel poll 305, channel message 3551)
+- decisions-made-product-253.md: What follows from it?
 - decisions-made-product-26.md: Starter dumps in the Backup Manager: deletable, with a warning (#6445, owner, 2026-11-04)
 - decisions-made-product-26.md: ERP account card: a tax number VIES does not confirm only warns (#6489, owner, 2026-11-04)
 - decisions-made-product-26.md: Edit Product > Duplicate on a variant set member: the copy leaves the set (#6524, owner, 2026-11-04)
@@ -926,6 +928,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-73.md: Where is the site's largest context for a talk kept? (owner, 2026-12-15, agent channel poll message 2642)
 - decisions-made-schema-74.md: May a comment's likes get a table and a column? (owner, 2026-12-16, poll of agent channel message 2965)
 - decisions-made-schema-75.md: May a Data table's site access get five columns and a table? (owner, 2026-12-17, poll of agent channel message 3120)
+- decisions-made-schema-76.md: How many decimals does a store currency's exchange rate keep? (owner, 2026-12-18, agent channel poll 303, channel message 3468)
 - decisions-made-schema-8.md: The Assistant card's daily summary (architect, 2026-11-02, #5014, #5227)
 - decisions-made-schema-8.md: The 2026-11 feature plans (architect, 2026-11-02; shapes in the issues)
 - decisions-made-schema-9.md: Which columns were approved?
@@ -2016,6 +2019,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/site-editor-picker-frame.md: On a site page in Edit mode the editor's Link and Image dialogs open the picker in a same-origin frame (picker_frame.php) inside a native dialog (#9117); the messages, the rights, what was refused
 - ui/submitted-forms-answered-filter.md: Submitted Forms' pill "Answered", the quiet toggle "Not answered" (never on a content form or a form that waits for no reply), the chip "Last 24 hours", the content form rule, a pressed quiet toggle
 - ui/system-status-gauge-flow.md: System Status gauge's flow, the animation of its bar on both dashboards (pg_health_flow.js): data drifting under a slit, pace by score, red on a failed security check, light by card style, cost
+- ui/toolbar-tools-row-past-edge.md: A control of a screen toolbar's tools row that starts past the right edge at 390 px is the row scrolling sideways, not a fault; what a phone check of a bar counts as a fault
 - ui/tour-keys.md: Which keys the guided tour engine (pg_tour.js onKey) takes: Escape from anywhere, Enter and the arrows only from its bubble or with nothing focused; a page field or button keeps its keys (#15119)
 - ui/translations-screen-overview.md: The Translations screen (translations.php) as a whole: what it is, the rules of its 2026-11 redraw, its parts by label and which memory file holds each
 - ui/upload-file-retired.md: Upload File (add_file.php) is retired; files are uploaded in the File Manager's Upload window (view_folders.php?view=files&upload=1), which has the cloud buttons; the ways in that moved
