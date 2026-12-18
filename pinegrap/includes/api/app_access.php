@@ -164,29 +164,42 @@ function api_app_oauth_create_refusal($kind, $existing_name) {
 
 }
 
-// The first entry of an IP allow list that is no address, CIDR range or
-// IPv4 wildcard, or '' when every entry is one. api_ip_allowlist_admits()
-// matches nothing for such an entry, so a list holding only bad entries
-// would refuse every call made with the key. Judged the firewall's way.
-function api_app_ip_allowlist_bad($allowlist) {
+// Every entry of an IP allow list that is no address, CIDR range or IPv4
+// wildcard, in the order typed; empty when every entry is one, or when the
+// list is not a string. Judged the firewall's way.
+function api_app_ip_allowlist_bad_all($allowlist) {
 
 	if (!is_string($allowlist) || !function_exists('waf_valid_ip_pattern')) {
 
-		return '';
+		return array();
 
 	}
 
+	$bad = array();
+
 	foreach (preg_split('/[\s,;]+/', trim($allowlist), -1, PREG_SPLIT_NO_EMPTY) as $entry) {
 
-		if (!waf_valid_ip_pattern($entry)) {
+		if (!waf_valid_ip_pattern($entry) && !in_array($entry, $bad, true)) {
 
-			return $entry;
+			$bad[] = $entry;
 
 		}
 
 	}
 
-	return '';
+	return $bad;
+
+}
+
+// The first entry of an IP allow list that is no address, CIDR range or
+// IPv4 wildcard, or '' when every entry is one. api_ip_allowlist_admits()
+// matches nothing for such an entry, so a list holding only bad entries
+// would refuse every call made with the key.
+function api_app_ip_allowlist_bad($allowlist) {
+
+	$bad = api_app_ip_allowlist_bad_all($allowlist);
+
+	return $bad ? $bad[0] : '';
 
 }
 

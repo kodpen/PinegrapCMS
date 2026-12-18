@@ -1,6 +1,6 @@
 ---
 name: api-drawer-refused-save
-description: Application Access's edit drawer after a refused Save: opened again on the tab of the fault with what was typed, the focus on the faulty field, the permission counts and the Send e-mail line right
+description: Application Access's edit drawer after a refused Save: reopened on the fault's tab with what was typed, the sentence under the faulty field, rejected IP chips marked, the focus there
 ---
 
 ## What does a refused drawer Save show?
@@ -8,6 +8,12 @@ description: Application Access's edit drawer after a refused Save: opened again
 
 ## How are the typed values handed back?
 - `api_app_drawer_typed()` (`includes/api/app_drawer_view.php`, pure) keeps only the drawer's own fields, cut to 5000 characters; no secret or token is ever handed back. Session `api_drawer_typed`, read once, as the AI agent tab's `api_agent_typed`; the script opens `openApp(id, {tab, fold, focus, typed})` over the saved row (`tests/api_app_drawer_typed_test.php`).
+
+## Where is the refusal's sentence written?
+- Inside the drawer, under the field it names, with the look's field error (`pgFieldInvalid(field, true, sentence)`): red edge, the sentence below, `aria-describedby`. The page's notice stays where it is, no copy in the drawer. Before, the sentence was only in that notice, under the drawer at 390 (#16453).
+- `api_app_drawer_refused($app_id, $post, $fault, $message, $rejected)` hands the sentence (plain text) and, for the IP list, every rejected value (`api_app_ip_allowlist_bad_all()`); the sentence names the first. Rejected chips take `theme-danger`; the chip box takes the red edge (`.tagin.is-invalid + .pg-chips`) and the sentence sits under the box (`pgPutFeedback()` puts a chips field's message after `el.pgChipsBox`, and `pgFieldAria()` ties it to the box's typing input too).
+- Send e-mail without approval is a switch at the end of a `.pg-card-inner-row`, no `.form-field`: the drawer's script writes its sentence under the row's text.
+- The mark, sentence and chip tone go on the field's first change (a chip added or removed, typing, the switch) and when another application is opened. A refusal naming no field is written at the top of the drawer body.
 
 ## Where does the focus go?
 - To the faulty field once the drawer is open, scrolled into view (`api_app_drawer_fault_field()`): Name, Description, the IP chips' typing box, Rate limit, or the Send e-mail switch with its fold opened. It stayed on Name, the drawer's first field, and the IP list sat below the fold at 390. (#16433)

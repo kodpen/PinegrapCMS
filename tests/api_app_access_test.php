@@ -180,6 +180,9 @@ function test_api_app_access_ip_allowlist_bad()
 	pg_assert_same('pg-test', api_app_ip_allowlist_bad('pg-test, 1.2.3.4/33'), 'the first bad entry');
 	pg_assert_same('1.2.3.4/33', api_app_ip_allowlist_bad('1.2.3.4, 1.2.3.4/33'), 'a prefix too long for IPv4');
 	pg_assert_same('', api_app_ip_allowlist_bad(array('1.2.3.4')), 'a list is not judged here');
+	pg_assert_same(array('pg-test', '1.2.3.4/33'), api_app_ip_allowlist_bad_all('pg-test, 1.2.3.4, 1.2.3.4/33'), 'every bad entry, in order');
+	pg_assert_same(array(), api_app_ip_allowlist_bad_all('1.2.3.4'), 'a good list: none');
+	pg_assert_same(array(), api_app_ip_allowlist_bad_all(array('x')), 'a list is not judged here either');
 }
 
 // An empty rate box keeps the stored limit; anything outside 1-6000 or not a

@@ -398,7 +398,7 @@ if ($_POST) {
 
 			$liveform->add_error(lang('Application Name is a required field!'));
 
-			api_app_drawer_refused($app_id, $_POST, 'name');
+			api_app_drawer_refused($app_id, $_POST, 'name', lang('Application Name is a required field!'));
 
 			header('Location: ' . $screen_url);
 
@@ -418,14 +418,16 @@ if ($_POST) {
 		if ($too_long !== '') {
 
 			if ($too_long === 'name') {
-				$liveform->add_error(lang(array('string' => 'The name can be at most {var:1} characters long.', 'vars' => 190)));
+				$too_long_text = lang(array('string' => 'The name can be at most {var:1} characters long.', 'vars' => 190));
 			} elseif ($too_long === 'description') {
-				$liveform->add_error(lang(array('string' => 'The description can be at most {var:1} characters long.', 'vars' => 500)));
+				$too_long_text = lang(array('string' => 'The description can be at most {var:1} characters long.', 'vars' => 500));
 			} else {
-				$liveform->add_error(lang(array('string' => 'The list of allowed IP addresses can be at most {var:1} characters long. Use a range (CIDR) to cover several addresses.', 'vars' => 500)));
+				$too_long_text = lang(array('string' => 'The list of allowed IP addresses can be at most {var:1} characters long. Use a range (CIDR) to cover several addresses.', 'vars' => 500));
 			}
 
-			api_app_drawer_refused($app_id, $_POST, $too_long);
+			$liveform->add_error($too_long_text);
+
+			api_app_drawer_refused($app_id, $_POST, $too_long, $too_long_text);
 
 			header('Location: ' . $screen_url);
 
@@ -449,7 +451,13 @@ if ($_POST) {
 				$liveform->add_error(lang('The rate limit is a whole number of requests a minute, from 1 to 6000.'));
 			}
 
-			api_app_drawer_refused($app_id, $_POST, ($bad_ip !== '') ? 'ip' : 'rate');
+			// The drawer writes the sentence of the first fault under its
+			// field (plain text there) and marks every rejected chip.
+			api_app_drawer_refused($app_id, $_POST, ($bad_ip !== '') ? 'ip' : 'rate',
+				($bad_ip !== '')
+					? lang(array('string' => 'Not an IP address or range: {var:1}', 'vars' => $bad_ip))
+					: lang('The rate limit is a whole number of requests a minute, from 1 to 6000.'),
+				api_app_ip_allowlist_bad_all(isset($_POST['ip_allowlist']) ? $_POST['ip_allowlist'] : ''));
 
 			header('Location: ' . $screen_url);
 
@@ -464,7 +472,7 @@ if ($_POST) {
 
 			$liveform->add_error($mail_send);
 
-			api_app_drawer_refused($app_id, $_POST, 'mail');
+			api_app_drawer_refused($app_id, $_POST, 'mail', $mail_send);
 
 			header('Location: ' . $screen_url);
 
@@ -2510,10 +2518,76 @@ echo '
 
 	var current = null;
 
+	// A refused Save\'s sentence, written under the field it names with the
+	// look\'s field error (pgFieldInvalid()), the rejected IP chips in the
+	// danger tone. It goes on the field\'s first change: a chip added or
+	// removed, typing, the switch. A refusal that names no field is written
+	// at the top of the drawer body.
+	var refusal = null;
+
+	function dropRefusal() {
+		if (refusal) { refusal(); refusal = null; }
+	}
+
+	function markRefusal(back) {
+		dropRefusal();
+		if (!back || !back.message) { return; }
+		var field = back.focus ? document.getElementById(back.focus) : null;
+		if (!field || typeof window.pgFieldInvalid !== "function") {
+			var body = drawerElement.querySelector(".drawer-body");
+			var note = document.createElement("div");
+			note.className = "invalid-feedback d-block mb-5";
+			note.textContent = back.message;
+			body.insertBefore(note, body.firstChild);
+			refusal = function () { note.remove(); };
+			return;
+		}
+		// Send e-mail without approval is a switch at the end of a row with
+		// no .form-field: its sentence goes under the row\'s text, where
+		// pgPutFeedback() has no place for it.
+		var rowText = (field.type === "checkbox" && field.closest(".pg-card-inner-row")) ? field.closest(".pg-card-inner-row").querySelector(".flex-grow-1") : null;
+		var own = null;
+		if (rowText) {
+			own = document.createElement("div");
+			own.className = "invalid-feedback d-block";
+			own.id = field.id + "-feedback";
+			own.textContent = back.message;
+			rowText.appendChild(own);
+			window.pgFieldInvalid(field, true);
+			field.setAttribute("aria-describedby", ((field.getAttribute("aria-describedby") || "") + " " + own.id).trim());
+		} else {
+			window.pgFieldInvalid(field, true, back.message);
+		}
+		var box = field.pgChipsBox || null;
+		var rejected = back.rejected || [];
+		if (box) {
+			box.querySelectorAll(".chip").forEach(function (chip) {
+				if (rejected.indexOf(chip.getAttribute("data-bs-chip-value")) >= 0) { chip.classList.add("theme-danger"); }
+			});
+		}
+		// The chips box writes every add or remove into its hidden store and
+		// fires its change; a switch changes; a box is typed in.
+		var type = (box || field.type === "checkbox") ? "change" : "input";
+		var clear = function () {
+			field.removeEventListener(type, onChange);
+			window.pgFieldInvalid(field, false);
+			if (own) {
+				field.setAttribute("aria-describedby", (field.getAttribute("aria-describedby") || "").split(/\s+/).filter(function (id) { return id && id !== own.id; }).join(" "));
+				own.remove();
+			}
+			var now = field.pgChipsBox;
+			if (now) { now.querySelectorAll(".chip.theme-danger").forEach(function (chip) { chip.classList.remove("theme-danger"); }); }
+		};
+		var onChange = function () { refusal = null; clear(); };
+		field.addEventListener(type, onChange);
+		refusal = clear;
+	}
+
 	function openApp(id, back) {
 		var saved = APPS[id];
 		if (!saved) { return; }
 		current = saved;
+		dropRefusal();
 		// After a refused Save the fields show what was typed; the head keeps
 		// the saved name.
 		var app = (back && back.typed) ? Object.assign({}, saved, back.typed) : saved;
@@ -2642,6 +2716,7 @@ echo '
 		// After a refused Save the focus goes to the field at fault, which
 		// may sit below the fold on a phone.
 		pgUI.drawer.show(drawerElement).then(function () {
+			markRefusal(back);
 			var fault = (back && back.focus) ? document.getElementById(back.focus) : null;
 			if (!fault || fault.disabled) { return; }
 			// A chips field types in the box drawn after its hidden store.
@@ -3152,7 +3227,7 @@ echo '
 
 	// Back from the Events tab\'s form or a sample: the drawer opens there again.
 	if (DRAWER_TYPED && APPS[DRAWER_TYPED.app_id]) {
-		window.addEventListener("load", function () { openApp(DRAWER_TYPED.app_id, {tab: DRAWER_TYPED.tab, fold: DRAWER_TYPED.fold, focus: DRAWER_TYPED.focus, typed: DRAWER_TYPED.values}); });
+		window.addEventListener("load", function () { openApp(DRAWER_TYPED.app_id, {tab: DRAWER_TYPED.tab, fold: DRAWER_TYPED.fold, focus: DRAWER_TYPED.focus, message: DRAWER_TYPED.message, rejected: DRAWER_TYPED.rejected, typed: DRAWER_TYPED.values}); });
 	}
 
 	if (HOOKS_BACK && APPS[HOOKS_BACK.app_id]) {

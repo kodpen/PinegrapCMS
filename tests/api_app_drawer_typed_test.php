@@ -176,3 +176,30 @@ function test_api_app_drawer_typed_is_wired()
 	pg_assert_contains('var DRAWER_TYPED = ', $screen, 'handed to the script');
 	pg_assert_contains('back.typed', $screen, 'the drawer fills from them');
 }
+
+// A refused Save hands the drawer its sentence and, for the IP list, every
+// value that failed the check, so the drawer writes the refusal under the
+// field and marks the rejected chips. The sentence was only in the page's
+// notice behind the drawer, hidden by it on a phone (#16453).
+function test_api_app_drawer_typed_carries_the_refusal()
+{
+	$typed = api_app_drawer_typed(12, array('ip_allowlist' => '999.1.1.1, 10.0.0.1, x'), 'ip', array(), array(), 'Not an IP address or range: 999.1.1.1', array('999.1.1.1', 'x'));
+
+	pg_assert_same('Not an IP address or range: 999.1.1.1', $typed['message'], 'the sentence');
+	pg_assert_same(array('999.1.1.1', 'x'), $typed['rejected'], 'every rejected value');
+
+	$plain = api_app_drawer_typed(12, array(), 'rate', array(), array(), 'The rate limit is a whole number of requests a minute, from 1 to 6000.', array('kept only for the IP list'));
+
+	pg_assert_same(array(), $plain['rejected'], 'no rejected chips outside the IP list');
+
+	$none = api_app_drawer_typed(12, array(), 'name', array(), array());
+
+	pg_assert_same('', $none['message'], 'no sentence given: none');
+	pg_assert_same(array(), $none['rejected'], 'no rejected values');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/api_settings.php');
+
+	pg_assert_contains('pgFieldInvalid(', $screen, 'the drawer marks the field with the look\'s field error');
+	pg_assert_contains('theme-danger', $screen, 'the rejected chips take the danger tone');
+	pg_assert_contains('back.message', $screen, 'the sentence reaches the drawer');
+}
