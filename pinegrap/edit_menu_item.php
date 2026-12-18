@@ -223,7 +223,8 @@ if (!$_POST) {
         // an item of another menu that names one of them as its parent (old
         // data) is not this menu's and stays.
         $parent_of = array();
-        foreach (db_items("SELECT id, parent_id FROM menu_items WHERE menu_id = '" . (int) $menu_id . "'") as $item_row) {
+        $result = db_q("SELECT id, parent_id FROM menu_items WHERE menu_id = ?", array((string) (int) $menu_id)) or output_error('Query failed.');
+        while ($item_row = mysqli_fetch_assoc($result)) {
             $parent_of[(int) $item_row['id']] = (int) $item_row['parent_id'];
         }
 
