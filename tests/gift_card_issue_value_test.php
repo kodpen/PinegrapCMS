@@ -55,3 +55,13 @@ function test_gift_card_value_issue_writes_the_value()
 	pg_assert_same(false, strpos($body, "'\" . \$line['price'] . \"'"), 'a card is issued with the line price as its base balance');
 	pg_assert_same(1, preg_match('/pg_order_gift_card_value\(/', $body), 'the issuing loop converts the price');
 }
+
+// The card e-mail's web version link is in the site's language, as every
+// other campaign footer's: it was the only one written in English.
+function test_gift_card_email_footer_is_translated()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/order_completion.php');
+
+	pg_assert_same(false, strpos($source, '>View this email at our site<'), 'the gift card e-mail footer is untranslated');
+	pg_assert_contains("lang('View this email at our site')", $source);
+}

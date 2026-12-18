@@ -2887,7 +2887,7 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             
             $footer =
                 '<div class="software_email_footer" style="font-family: arial; font-size: 11px; color: #666666; text-align: center; background-color: #ffffff; padding: 5px; margin-top: 15px">
-                    <a href="' . $page_url . '" style="color: #666666">View this email at our site</a><br>
+                    <a href="' . $page_url . '" style="color: #666666">' . lang('View this email at our site') . '</a><br>
                 </div>
                 </body>';
             $body = preg_replace('/<\/body>/i', $footer, $body);
