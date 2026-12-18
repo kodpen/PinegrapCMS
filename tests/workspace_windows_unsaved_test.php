@@ -92,7 +92,7 @@ function test_workspace_write_note_window_asks_before_dropping()
 	$write = workspace_windows_unsaved_test_function(workspace_windows_unsaved_test_source('workspace_channel_notes.js'), 'write');
 
 	pg_assert_contains("pgUI.dialog.on(win.node, 'hide', function (event) {", $write, 'the window listens to its hide');
-	pg_assert_contains("kit.ask(kit.t('window_close_unsaved'), kit.t('window_close_discard'), true)", $write, 'and asks before dropping a change');
-	pg_assert_contains("box.title.value !== '' || box.field.value() !== ''", $write, 'the title or the text counts as a change');
+	pg_assert_contains("kit.ask(kit.t(headed ? 'cn_close_unsaved' : 'window_close_unsaved'), kit.t(headed ? 'cn_close_discard' : 'window_close_discard'), true)", $write, 'and asks before dropping a change');
+	pg_assert_contains("return headed ? dirty : (box.title.value !== '' || box.field.value() !== '');", $write, 'a change in the head\'s window, the title or the text in the framed one');
 	pg_assert_true((bool) preg_match('/\.then\(function \(\) \{\s*leaving = true;\s*pgUI\.dialog\.hide\(win\.node\)/', $write), 'a saved or sent note closes without a question');
 }

@@ -145,7 +145,7 @@ function test_workspace_note_head_my_notes()
 }
 
 // A channel note's Edit window: the head with Save and Close, no foot;
-// Close asks while unsaved; Write a note keeps its row with Undo.
+// Close asks while unsaved.
 function test_workspace_note_head_channel_edit()
 {
 	$channel = workspace_note_head_test_source('assets/js/workspace_channel_notes.js');
@@ -160,12 +160,33 @@ function test_workspace_note_head_channel_edit()
 	pg_assert_contains("pgUI.dialog.on(win.node, 'hide'", $edit, 'closing is watched');
 	pg_assert_contains("kit.ask(kit.t('cn_close_unsaved'), kit.t('cn_close_discard'), true)", $edit, 'unsaved: the confirm dialog asks');
 	pg_assert_contains('note.labels, true);', $edit, 'its writing box leaves Undo and Redo to the head');
-	pg_assert_contains("'', '', {});", $write, 'Write a note keeps Undo and Redo on its row');
 
 	$words = workspace_note_head_test_source('includes/workspace/notes.php');
 
 	pg_assert_contains("'cn_close_unsaved'", $words);
 	pg_assert_contains("'cn_close_discard'", $words);
+}
+
+// The channel's Write a note window (Insert › "Document"): the same head
+// as Edit, its name in place of the Title field, the split button in the
+// head and no foot; without the head's script today's framed window.
+function test_workspace_note_head_channel_write()
+{
+	$channel = workspace_note_head_test_source('assets/js/workspace_channel_notes.js');
+	$write = workspace_note_head_test_function($channel, 'function write(kit, hooks) {');
+	$split = workspace_note_head_test_function($channel, 'function sendButton(kit, hooks, below) {');
+
+	pg_assert_contains('window.pgDocHead.build({', $write, 'Write a note draws the document head');
+	pg_assert_contains("kind: { icon: 'bi-journal-text', tone: 'amber'", $write, 'the amber note tile');
+	pg_assert_contains("name: kit.t('notes_untitled')", $write, 'named "Untitled note" until renamed');
+	pg_assert_contains('nameMax: 200', $write, 'the name stops at the title\'s limit');
+	pg_assert_contains('main: { node: button.node }', $write, 'the split button stands in the head as it is');
+	pg_assert_contains('win = headWindow(kit, head);', $write, 'a window with no foot');
+	pg_assert_contains("writingBox(kit, hooks, win.body, null, '', {}, true);", $write, 'no Title field; Undo and Redo leave the row for the head');
+	pg_assert_contains("kit.ask(kit.t(headed ? 'cn_close_unsaved' : 'window_close_unsaved'), kit.t(headed ? 'cn_close_discard' : 'window_close_discard'), true)", $write, 'the Edit window\'s closing words');
+	pg_assert_contains("windowNode(kit, kit.t('cn_write'), 'bi-journal-plus');", $write, 'without the head: today\'s framed window');
+	pg_assert_contains("below ? place.bottom + 6 : place.top - 6", $split, 'the arrow\'s menu opens below it in the head, above it in a foot');
+	pg_assert_contains("cn_save_note", $split, 'the main part reads "Save as a note"');
 }
 
 // The head's script and words are printed on the Workspace screens, before

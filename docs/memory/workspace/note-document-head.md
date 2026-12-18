@@ -1,10 +1,10 @@
 ---
 name: note-document-head
-description: A note's head is the document head (#12312): My Notes' card head (drawHead()) and a channel note's Edit window (edit()); what each holds, Undo and Redo off the rows, Close asking while unsaved
+description: A note's head is the document head (#12312): My Notes' card head, a channel note's Edit window and Write a note window; what each holds, Undo and Redo off the rows, Close asking
 ---
 
 ## Which note windows draw the document head?
-- My Notes' note card (`drawHead()` in `startNotes()`, `assets/js/workspace.js`) and a channel note's Edit window (`edit()`, `assets/js/workspace_channel_notes.js`) build `pgDocHead.build()` (rule `ui/document-head.md`, code `ui/document-head-part.md`). Since #12312.
+- My Notes' note card (`drawHead()` in `startNotes()`, `assets/js/workspace.js`), a channel note's Edit window (`edit()`, `assets/js/workspace_channel_notes.js`) and the channel's Write a note window (`write()`, same file) build `pgDocHead.build()` (rule `ui/document-head.md`, code `ui/document-head-part.md`). Since #12312.
 - `ws_screen_assets()` prints `pg_doc_head_includes()` before `workspace.min.js` on every Workspace screen but a record's (its drawer loads on demand and shows no channel note). Without `window.pgDocHead`, Edit opens the note on the notes screen.
 
 ## What does My Notes' head hold?
@@ -16,7 +16,7 @@ description: A note's head is the document head (#12312): My Notes' card head (d
 - The head is 46 px there (`.ws-nb-page > .ws-nb-doc-head > .pg-doc-head`), so its line meets the list card's head.
 
 ## What does a channel note's Edit window hold?
-- A dialog with no foot (`headWindow()`): tile, name (renamed in place, the same as the Title field), state, Undo and Redo, "Save" (dim until a change), Close. Save keeps the window open; the state says "Saved", no toast. Write a note keeps its old window and its row's Undo.
+- A dialog with no foot (`headWindow()`): tile, name (renamed in place, the same as the Title field), state, Undo and Redo, "Save" (dim until a change), Close. Save keeps the window open; the state says "Saved", no toast. Write a note takes the same head: `write-note-window.md`.
 - Close, Escape or a press outside ask while unsaved (`cn_close_unsaved`, "Discard the changes") through the Workspace's confirm dialog (`kit.ask()`), from the dialog's `hide` event.
 - A stale save still shows "Load their version" / "Keep mine" in the body; loading refills the box and clears the state.
 - Tests: `tests/workspace_note_head_test.php`.
