@@ -435,3 +435,15 @@ function test_check_in_answer_of_an_old_pick_is_dropped()
 		pg_assert_contains('pick.value !== asked', $body, $start . ' drops an answer of another pick');
 	}
 }
+
+// A name search left open kept "Check in" on a ticket just scanned, and
+// "Checked in" on one just undone: the list is read again after either.
+function test_check_in_search_list_follows_a_scan_and_an_undo()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
+	$show = substr($script, strpos($script, 'function showAnswer('), 1600);
+	$undo = substr($script, strpos($script, "post('undo'"), 1400);
+
+	pg_assert_contains('refreshSearch();', $show, 'after an answer');
+	pg_assert_contains('refreshSearch();', $undo, 'after an undo');
+}

@@ -118,6 +118,15 @@
         }
 
         showCounts(data);
+        refreshSearch();
+    }
+
+    // An open name search is read again, so its rows follow a check-in or
+    // an undo made beside it.
+    function refreshSearch() {
+        if (search && (search.value.trim().length >= 2)) {
+            runSearch();
+        }
     }
 
     // Resolves true once the ticket was sent and answered, false when another
@@ -270,7 +279,6 @@
                     button.disabled = true;
                     check('check_in', { ticket_id: String(ticket.id) }).then(function () {
                         button.disabled = false;
-                        runSearch();
                     });
                 });
                 head.appendChild(button);
@@ -395,6 +403,7 @@
                 lastTicketId = 0;
                 lastCode = '';
                 showCounts(data);
+                refreshSearch();
             }, function () {
                 showHint(texts.failed);
             }).then(function () {
