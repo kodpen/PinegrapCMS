@@ -13,6 +13,7 @@ module: widgets_parts
 - `_sdPartOffered()` now answers 0 below a list (`_sdListsAbove()`); the list itself, or a box holding it, still goes out whole. Test: `test_widget_parts_anywhere_designer_row_element_not_offered`.
 - The editor's `_sdPartPlaced()` built its pattern from the token unescaped, so the dot of a list's name (`order.returns`) matched any letter: a field named `order_returns` counted as placing the returns card in the editor, not on the site. The token is escaped now, as `preg_quote()` does. Test: `test_widget_parts_anywhere_designer_placed_twin`.
 - `pg_sw_default_parts_apply()` runs for every widget on every render and decoded, stripped of conditions and encoded the whole tree again for each check (about five times for an order view, two more in `pg_sw_default_loop_tails()`). The tree is now read without its conditions once; on a 300 KB order view tree the call went from 21 to 9 ms. No behaviour change; the existing tests cover it.
+- The canvas menu's "Show in Overview" item had no icon: `bi-list-tree` is not a Bootstrap Icons name. It is `bi-list-nested` now, as in the other menus. Seen on the sandbox while checking the parts entries.
 
 ## What read clean?
 - `pg_sw_placed()`: a binding, a literal `^^token^^` and an attribute `{{token}}` place; `show_if`, `show_if_2`, `show_if_3` and their params are taken out first; the "Show only when" flag (`eo_visible_if`) names a flag, never a token; the name is matched whole. Server and editor lists of default, lead, tail and loop tail parts match.

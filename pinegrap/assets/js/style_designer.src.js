@@ -39809,7 +39809,7 @@ const StyleDesigner = (function () {
             ((!multi && _sdAccess() === 'full' && _sdPartOffered(node))
                 ? _sdGuardItem({ icon: 'bi-arrows-move', label: _sdT('Move outside the widget'), handler: function() { _sdPlacePart(node, true); } }, [node])
                 : null),
-            { icon: 'bi-list-tree', label: _sdT('Show in Overview'), handler: function() { scrollTreeToNode(node); }},
+            { icon: 'bi-list-nested', label: _sdT('Show in Overview'), handler: function() { scrollTreeToNode(node); }},
             { sep: true },
             // Design decisions, but still changes to the page — same guard
             // as delete and duplicate, so the page lock reaches them too.
