@@ -11,6 +11,8 @@ module: stock_moves
 - A writer refusal the screen did not map (`location`, `product`, `too_many`) marked Quantity with "The transfer could not be saved."; `pg_stock_transfer_error_field()` maps every one and `too_many` says "The location the units go to cannot hold that many."
 - The filter row's Filter and Clear filters buttons stood in a `lg:col-1` column; "Süzgeçleri temizle" ran past the row and the page scrolled sideways at 1440 px. The column is `lg:col-auto` and wraps to its own line.
 
+- A refused transfer did not reopen its dialog (#16412): the inline script ran before the Bootstrap module set `window.bootstrap`. It waits on `pgUI.ready()`, and the first marked field carries `autofocus` so focus lands on it.
+
 ## What read clean?
 - The transfer check (whole quantity ≥ 1, fractions, minus, zero, the same location, a turned-off or unknown target), the two halves in one transaction with the rows under `FOR UPDATE` (a second transfer waits and is refused on what is left), the total rewritten after a refused second half, the token on the form.
 - The gate (`validate_ecommerce_access()` + `pg_stock_moves_user_may()`, the rows action through the same source), the filters, condition, period and back-to-list query, sorting, search, the export values, notes and who.

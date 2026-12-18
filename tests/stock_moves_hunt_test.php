@@ -119,3 +119,26 @@ function test_stock_moves_hunt_filter_buttons_take_their_width()
 	pg_assert_true(strpos($screen, '<div class="col-12 lg:col-auto d-flex gap-2">') !== false, 'the buttons\' column is as wide as they are');
 	pg_assert_true(strpos($screen, 'lg:col-1 d-flex gap-2') === false, 'never a twelfth of the row');
 }
+
+// A refused Transfer came back with data-pg-open-on-load, but the inline
+// script ran before the Bootstrap module had set window.bootstrap, so
+// pgUI.dialog.show() found no Dialog and the marked field stayed hidden.
+function test_stock_moves_hunt_refused_transfer_reopens_after_bootstrap()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
+	$script = substr($screen, (int) strpos($screen, "getElementById(\\'stock_transfer_dialog\\')"), 600);
+
+	pg_assert_true((bool) preg_match('/pgUI\.ready\(function \(\) \{\s*pgUI\.dialog\.show\(dialog\);/', $script), 'the dialog opens once pgUI is ready');
+	pg_assert_true(strpos($script, 'setTimeout') === false, 'no timer');
+	pg_assert_true(strpos($screen, 'bootstrap.Dialog') === false, 'no direct Bootstrap call');
+}
+
+// The reopened dialog focused Product even when From or Quantity was marked.
+function test_stock_moves_hunt_refused_transfer_focuses_the_marked_field()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
+
+	foreach (array('transfer_product', 'transfer_from', 'transfer_to', 'transfer_quantity') as $field) {
+		pg_assert_true(strpos($screen, 'id="' . $field . '" name="' . $field . '"\' . $stock_autofocus(\'' . $field . '\')') !== false, $field . ' can take the focus');
+	}
+}

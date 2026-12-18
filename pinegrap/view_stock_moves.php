@@ -144,6 +144,21 @@ $stock_field_error = function ($field) use ($liveform) {
     return $liveform->check_field_error($field) ? ' is-invalid' : '';
 };
 
+// The first marked field takes the focus when a refused transfer reopens the
+// dialog, not the Product box above it.
+$stock_autofocus_field = '';
+
+foreach (array('transfer_product', 'transfer_from', 'transfer_to', 'transfer_quantity') as $stock_field) {
+    if ($liveform->check_field_error($stock_field)) {
+        $stock_autofocus_field = $stock_field;
+        break;
+    }
+}
+
+$stock_autofocus = function ($field) use ($stock_autofocus_field) {
+    return ($field === $stock_autofocus_field) ? ' autofocus' : '';
+};
+
 $stock_toolbar = pg_screen_toolbar(array(
     'primary' => $stock_locations
         ? '<button type="button" class="pg-button pg-button-fill" data-bs-toggle="dialog" data-bs-target="#stock_transfer_dialog"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>' . lang('Transfer') . '</button>'
@@ -214,21 +229,21 @@ echo
             <p class="form-text mt-0">' . lang('Moves units of one product from one location to another. The product\'s total stays the same.') . '</p>
             <div class="mb-5">
                 <label class="form-label" for="transfer_product">' . lang('Product') . '</label>
-                <input type="text" class="form-control' . $stock_field_error('transfer_product') . '" id="transfer_product" name="transfer_product" value="' . h($stock_transfer_product) . '" placeholder="' . h(lang('SKU or #id')) . '" required />
+                <input type="text" class="form-control' . $stock_field_error('transfer_product') . '" id="transfer_product" name="transfer_product"' . $stock_autofocus('transfer_product') . ' value="' . h($stock_transfer_product) . '" placeholder="' . h(lang('SKU or #id')) . '" required />
             </div>
             <div class="row gx-3 mb-5">
                 <div class="col-6">
                     <label class="form-label" for="transfer_from">' . lang('From') . '</label>
-                    <select class="form-control' . $stock_field_error('transfer_from') . '" id="transfer_from" name="transfer_from">' . $stock_transfer_from . '</select>
+                    <select class="form-control' . $stock_field_error('transfer_from') . '" id="transfer_from" name="transfer_from"' . $stock_autofocus('transfer_from') . '>' . $stock_transfer_from . '</select>
                 </div>
                 <div class="col-6">
                     <label class="form-label" for="transfer_to">' . lang('To') . '</label>
-                    <select class="form-control' . $stock_field_error('transfer_to') . '" id="transfer_to" name="transfer_to">' . $stock_transfer_to . '</select>
+                    <select class="form-control' . $stock_field_error('transfer_to') . '" id="transfer_to" name="transfer_to"' . $stock_autofocus('transfer_to') . '>' . $stock_transfer_to . '</select>
                 </div>
             </div>
             <div class="mb-5">
                 <label class="form-label" for="transfer_quantity">' . lang('Quantity') . '</label>
-                <input type="number" min="1" step="1" class="form-control' . $stock_field_error('transfer_quantity') . '" id="transfer_quantity" name="transfer_quantity" value="' . h((string) $liveform->get_field_value('transfer_quantity')) . '" required />
+                <input type="number" min="1" step="1" class="form-control' . $stock_field_error('transfer_quantity') . '" id="transfer_quantity" name="transfer_quantity"' . $stock_autofocus('transfer_quantity') . ' value="' . h((string) $liveform->get_field_value('transfer_quantity')) . '" required />
             </div>
             <div class="mb-1">
                 <label class="form-label" for="transfer_note">' . lang('Note') . '</label>
@@ -243,11 +258,15 @@ echo
 </dialog>
 <script>
     // A refused transfer comes back with its dialog open and its fields kept.
+    // The Bootstrap module loads after this script: the dialog opens once
+    // pgUI says it is ready.
     (function () {
         var dialog = document.getElementById(\'stock_transfer_dialog\');
 
         if (dialog && dialog.hasAttribute(\'data-pg-open-on-load\') && window.pgUI) {
-            pgUI.dialog.show(dialog);
+            pgUI.ready(function () {
+                pgUI.dialog.show(dialog);
+            });
         }
     }());
 </script>' : '') . '
