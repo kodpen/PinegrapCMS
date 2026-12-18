@@ -292,6 +292,9 @@
     function choose() {
         var chosen = pick.value !== '';
 
+        // A ticket read under the last pick is read again under this one.
+        lastCode = '';
+        lastTicketId = 0;
         work.classList.toggle('d-none', !chosen);
         answer.classList.add('d-none');
         results.textContent = '';

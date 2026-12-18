@@ -409,3 +409,14 @@ function test_check_in_series_ticket_named_by_its_series()
 	pg_assert_same(array(4), pg_check_in_ticket_for_dates(array('recurrence_number' => 4), null), 'any other ticket: its own date');
 	pg_assert_same(array(0), pg_check_in_ticket_for_dates(array(), null), 'a single event');
 }
+
+// A ticket scanned under the wrong pick ("Ticket for another event or
+// date") was not read again for four seconds once the right date was
+// picked: the camera's repeat guard kept the code across the change.
+function test_check_in_pick_change_reads_the_same_code_again()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
+	$choose = substr($script, strpos($script, 'function choose() {'), 400);
+
+	pg_assert_contains("lastCode = '';", $choose, 'a new pick forgets the last code read');
+}
