@@ -5706,8 +5706,14 @@ function get_express_order_content($properties) {
 
                 $referral_source_options[''] = '';
 
+                // The template prints the label as given, so the name is escaped
+                // here; the code stays raw, so the stored code is selected again
+                // on a return visit, and the select escapes it once on output.
                 foreach ($referral_sources as $referral_source) {
-                    $referral_source_options[h($referral_source['name'])] = h($referral_source['code']);
+                    $referral_source_options[h($referral_source['name'])] = array(
+                        'value' => (string) $referral_source['code'],
+                        'escape' => true,
+                    );
                 }
 
                 $form->set('referral_source', 'options', $referral_source_options);
