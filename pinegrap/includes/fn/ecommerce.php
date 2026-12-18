@@ -15942,6 +15942,7 @@ function pg_products_import_fixed_column($heading)
         'google_product_category' => 'google_product_category',
         'gtin' => 'gtin',
         'brand' => 'brand',
+        'mpn' => 'mpn',
         'compare_at_price' => 'compare_at_price',
         'hs_code' => 'hs_code',
         'origin_country' => 'origin_country',

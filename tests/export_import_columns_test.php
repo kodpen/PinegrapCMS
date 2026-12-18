@@ -4,7 +4,8 @@
  *
  * Every column the Contacts and Products importers read is written by the
  * matching export, so an exported record comes back whole when the file is
- * imported as new records.
+ * imported as new records, and every heading the products export writes is
+ * one the products import reads.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -110,5 +111,35 @@ function test_export_import_columns_contacts_export_writes_every_imported_column
 		// The row prints each heading's value, and the SELECT reads it.
 		pg_assert_true(strpos($export, "\$row['" . $column . "']") !== false, 'the contacts export row writes ' . $column);
 		pg_assert_true(preg_match('/contacts\.' . $column . '\b/', $export) === 1, 'the contacts export reads ' . $column);
+	}
+}
+
+// Export headings the products import leaves out on purpose. Empty: every
+// heading the export writes is read back. A heading added here needs its
+// reason beside it.
+function export_import_columns_products_ignored_headings()
+{
+	return array();
+}
+
+function test_export_import_columns_products_import_reads_every_exported_heading()
+{
+	$body = export_import_columns_function_body(export_import_columns_source('export_products_f.php'), 'pg_products_export_columns');
+
+	// The fixed headings; a custom field's heading is its label, read by
+	// convert_column_name() after the fixed ones.
+	preg_match_all("/'heading'\s*=>\s*'([a-z0-9_]+)'/", $body, $matches);
+	$exported = array_values(array_unique($matches[1]));
+	pg_assert_true(count($exported) > 50, 'the export heading list was read');
+
+	$map = export_import_columns_function_body(export_import_columns_source('includes/fn/ecommerce.php'), 'pg_products_import_fixed_column');
+	preg_match_all("/'([a-z0-9_]+)'\s*=>/", $map, $matches);
+	$known = $matches[1];
+	pg_assert_true(in_array('gtin', $known, true), 'the importer heading map was read');
+
+	$ignored = export_import_columns_products_ignored_headings();
+
+	foreach ($exported as $heading) {
+		pg_assert_true(in_array($heading, $known, true) || in_array($heading, $ignored, true), 'the products import reads the exported heading ' . $heading);
 	}
 }
