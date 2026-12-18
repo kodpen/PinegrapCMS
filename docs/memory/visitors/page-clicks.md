@@ -35,6 +35,7 @@ module: page_clicks
 ## What did the bug hunts find?
 - Message 10214 (#10604): counted with the switch off; `telegram:` and the other kinds folded to ''; a part over 8 KB. Clean: bound, signature, forged body, figures, sweep, API.
 - Message 10776: bug hunt #10784.
+- 2026-12-18 (#16504): the section's elements table on a phone; the rest read clean (`page-clicks-hunt.md`).
 
 ## Tested?
 - `tests/page_clicks_test.php`; step, record, bound, figures, sweep on MariaDB.
