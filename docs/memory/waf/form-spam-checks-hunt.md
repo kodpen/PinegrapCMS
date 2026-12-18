@@ -17,7 +17,6 @@ description: Bug hunt of form spam protection (#15147) - CAPTCHA (maths, Turnsti
 - Comments, privacy request, e-mail a friend: CAPTCHA drawn and checked under the same switch; forms never reach the page cache (CSRF token).
 
 ## What was left?
-- hCaptcha's `not-using-dummy-passcode` counts as "retry"; hCaptcha's page says it means a test site key with another secret (a key fault). Not changed without trying it against the endpoint.
 - A classic custom layout labels its own answer box; `get_captcha_info()` gives it no id.
 
 Related: docs/memory/waf/form-submission-checks.md, docs/memory/waf/form-captcha-providers.md, docs/memory/designer/custom-form-options-and-rules.md
