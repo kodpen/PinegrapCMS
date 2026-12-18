@@ -14565,9 +14565,23 @@ const StyleDesigner = (function () {
         canvasDoc.head.appendChild(scr);
     }
 
-    // Interactions play on the canvas as on the page: the same file
-    // (pg_fx.min.js), loaded into the frame once and bound again after
-    // every render. pgFxEditing makes a node drawn again by a later render
+    // The interactions script's addresses (sdDesign.fxScripts, from
+    // pg_fx_script_urls()), resolved against the editor's address, in load
+    // order: the files the published page loads, so the source in
+    // development mode or when the .min.js is missing. An editor opened
+    // without the list keeps the bundle's name.
+    function _sdFxScriptUrls() {
+        var list = (_design && Array.isArray(_design.fxScripts) && _design.fxScripts.length) ? _design.fxScripts : ['assets/js/pg_fx.min.js'];
+        var out = [];
+        list.forEach(function (u) {
+            try { out.push(new URL(String(u), document.baseURI).href); } catch (e) {}
+        });
+        return out;
+    }
+
+    // Interactions play on the canvas as on the page: the same files
+    // (_sdFxScriptUrls()), loaded into the frame once, in order, and bound
+    // again after every render. pgFxEditing makes a node drawn again by a later render
     // show in place instead of playing its entrance on every change; the
     // Interactions section's Play button replays one (the part
     // 'interactions'). While the canvas's
@@ -14577,11 +14591,17 @@ const StyleDesigner = (function () {
         var win = canvasDoc.defaultView;
         if (win && typeof win.pgFxBind === 'function') { win.pgFxBind(canvasDoc); return; }
         if (canvasDoc.getElementById('pg-fx-js') || !canvasDoc.head) return;
+        var urls = _sdFxScriptUrls();
+        if (!urls.length) return;
         if (win) win.pgFxEditing = true;
-        var scr = canvasDoc.createElement('script');
-        scr.id = 'pg-fx-js';
-        try { scr.src = new URL('assets/js/pg_fx.min.js', document.baseURI).href; } catch (e) { return; }
-        canvasDoc.head.appendChild(scr);
+        urls.forEach(function (src, i) {
+            var scr = canvasDoc.createElement('script');
+            if (i === 0) scr.id = 'pg-fx-js';
+            // Inserted scripts run as they arrive; in order, as on the page.
+            scr.async = false;
+            scr.src = src;
+            canvasDoc.head.appendChild(scr);
+        });
     }
 
     function _reExecuteCanvasScripts(root) {
@@ -85141,7 +85161,9 @@ const StyleDesigner = (function () {
     })();
 
     // Platform scripts a visitor page gets when its markup holds their
-    // marker. The server's twins add the same file to the published page:
+    // marker: a row's `file`, or the addresses its `files` answers (those
+    // the server hands over, versioned already). The server's twins add the
+    // same file to the published page:
     // pg_theme_switcher_inject(), pg_bs_tips_inject() (its expression is
     // pg_bs_tips_pattern()), pg_scroller_inject() (pg_scroller_pattern()),
     // pg_page_scroll_inject() (pg_page_scroll_pattern()) and pg_fx_inject()
@@ -85152,7 +85174,7 @@ const StyleDesigner = (function () {
         { test: /data-bs-toggle\s*=\s*["']?(?:tooltip|popover|tab|pill|list)\b/i, file: 'assets/js/pg_bs_tips.js' },
         { test: /\sdata-pg-scroller(?=[\s=>\/])/i, file: 'assets/js/pg_scroller.js' },
         { test: /\sdata-pg-(?:to-top|scroll-progress|scrolled|spy)(?=[\s=>\/])/i, file: 'assets/js/pg_page_scroll.js' },
-        { test: /\sdata-pg-fx(?=[\s=>\/])/i, file: 'assets/js/pg_fx.min.js' },
+        { test: /\sdata-pg-fx(?=[\s=>\/])/i, files: function () { return _sdFxScriptUrls(); } },
         { test: /\sdata-pg-listen(?=[\s=>\/])/i, file: 'assets/js/pg_listen.js' },
         { test: /\sdata-pg-map(?=[\s=>\/])/i, file: 'assets/js/pg_map.js' },
         { test: /\sdata-pg-push(?=[\s=>\/])/i, file: 'assets/js/pg_site_push.js' },
@@ -85165,6 +85187,7 @@ const StyleDesigner = (function () {
         var out = [];
         _SD_PAGE_SCRIPTS.forEach(function (row) {
             if (!row.test.test(markup)) return;
+            if (row.files) { Array.prototype.push.apply(out, row.files()); return; }
             try {
                 var url = new URL(row.file, document.baseURI);
                 if (_SD_ASSET_STAMP) url.searchParams.set('v', _SD_ASSET_STAMP);
