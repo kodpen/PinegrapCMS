@@ -229,3 +229,42 @@ function test_custom_form_steps_draft_wiring()
 	pg_assert_true(strpos($src, 'pg_cf_apply_steps($tree_decoded, $cf_draft_key)') !== false, 'the renderer passes the draft key');
 	pg_assert_true(strpos($src, "\$mode === 'background' || pg_seo_rendering()") !== false, 'no draft in the editor Preview or the SEO pass');
 }
+
+// ── Keyboard, focus and the read-out line ──────────────────────────────
+
+// The steps script's own source, as the page gets it.
+function _test_cf_steps_script_src()
+{
+	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form_steps.php');
+	return substr($src, (int)strpos($src, 'function pg_cf_steps_script()'));
+}
+
+function test_custom_form_steps_enter_goes_to_next_step()
+{
+	// Enter in a field of an early step submitted the form through the last
+	// step's hidden Send button: the steps between were skipped, or the
+	// form went without them.
+	$js = _test_cf_steps_script_src();
+	pg_assert_true(strpos($js, '"keydown"') !== false, 'the form listens for Enter');
+	pg_assert_true(strpos($js, 'e.key!=="Enter"') !== false, 'only Enter');
+	pg_assert_true(strpos($js, 'e.isComposing') !== false, 'never while a character is being composed');
+	pg_assert_true(strpos($js, 'e.defaultPrevented') !== false, 'a control that takes Enter itself keeps it');
+	pg_assert_true(strpos($js, '"textarea"') === false && strpos($js, 'tagName!=="INPUT"') !== false, 'a text area keeps its new line');
+	pg_assert_true(strpos($js, 'e.preventDefault();next(k);') !== false, 'Enter runs Next, with its checks');
+}
+
+function test_custom_form_steps_count_read_once()
+{
+	// The "Step 1 of 3" line is a live region: rewriting it on every key
+	// made a screen reader say it again after each letter typed.
+	$js = _test_cf_steps_script_src();
+	pg_assert_true(strpos($js, 't.textContent!==tx') !== false, 'the line is written only when it changes');
+}
+
+function test_custom_form_steps_focus_skips_step_buttons()
+{
+	// A step with no field took the focus to its Back button.
+	$js = _test_cf_steps_script_src();
+	pg_assert_true(strpos($js, '!c.closest("[data-pg-step-nav]")') !== false, 'the step\'s own buttons are no first field');
+	pg_assert_true(strpos($js, 'steps[i].tabIndex=-1;steps[i].focus();') !== false, 'a step with neither field nor title takes the focus itself');
+}
