@@ -174,6 +174,21 @@
     }
 
     /**
+     * The stored value a refused save's answer names ('stored': a stock
+     * count that moved after the list was drawn), as the text a cell opens
+     * with; null when the answer names none, as every other refusal does.
+     */
+    function refusedStored(data) {
+        if (!data || (typeof data !== 'object') || data.ok) {
+            return null;
+        }
+
+        var stored = data.stored;
+
+        return ((typeof stored === 'string') || ((typeof stored === 'number') && isFinite(stored))) ? String(stored) : null;
+    }
+
+    /**
      * The text a cell names its row by, as shown: words of a block child
      * kept apart (textContent fused a gift card's code with the
      * "Expired" printed under it) and hidden text left out (unseen search
@@ -859,6 +874,27 @@
         });
     };
 
+    /**
+     * A refused save whose answer names the value stored now: the cell
+     * opens with it, so the next value is saved over that one instead of
+     * being refused again over the value the list was drawn with. A field
+     * the person typed in keeps their value; one they did not shows the
+     * stored value. The refusal's note is drawn after this.
+     */
+    D.takeRefused = function (cell, data) {
+        var stored = refusedStored(data);
+
+        if ((stored === null) || !cell.hasAttribute('data-pg-edit')) {
+            return;
+        }
+
+        cell.setAttribute('data-pg-edit-value', stored);
+
+        if (cell.pgQuick && !cell.pgQuickTyped) {
+            this.fieldStored(cell);
+        }
+    };
+
     /** A row's cell of a field, on screen. */
     D.fieldCell = function (id, field) {
         var row = this.tbody.querySelector('tr[data-pg-id="' + quote(id) + '"]');
@@ -1061,6 +1097,7 @@
                     window.pgToast({ message: String(data.notice), variant: 'info', delay: 8000 });
                 }
             } else {
+                self.takeRefused(cell, data);
                 self.fieldNote(cell, String(data.message || self.texts.saveFailed));
                 self.say(String(data.message || self.texts.saveFailed));
             }
@@ -1119,6 +1156,7 @@
                         failed++;
 
                         if (cell) {
+                            self.takeRefused(cell, data);
                             self.fieldNote(cell, String(data.message || self.texts.saveFailed));
                         }
 
@@ -1241,6 +1279,7 @@
     T.quickChanged = quickChanged;
     T.quickTyped = quickTyped;
     T.quickChoices = quickChoices;
+    T.refusedStored = refusedStored;
     T.rowNameText = rowNameText;
     T.tintSelect = tintSelect;
     T.searchChoice = searchChoice;

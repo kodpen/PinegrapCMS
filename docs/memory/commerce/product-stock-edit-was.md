@@ -17,7 +17,7 @@ description: Edit Product writes the stock count only when it was changed on the
 - Checkout lowers stock relatively (`inventory_quantity - n`, `includes/fn/order_completion.php`). The screen wrote back the count read when it opened on every save: stock 10, two orders took 3, a description save put it back to 10, unflagged a sold-out product and announced `inventory.changed` 7→10 (webhooks, back-in-stock mails, marketplace queue). Same mechanism as the gift card screen's `balance_was` ([[gift-card-balance-edit]]) and the Workspace drawer's `ws_quick_edit_moved`.
 
 ## Does the Products list's stock cell do the same?
-- Yes, since the products quick edit hunt (2026-12-18): `pg_pb_quick_update()` reads the cell's `was`, decides with `pg_pb_stock_save_action()` and writes `… AND inventory_quantity = <stored>` (`pg_pb_update_row()`'s `$guard`); a moved count is refused with code `changed` (`products-quick-edit-hunt.md`).
+- Yes, since the products quick edit hunt (2026-12-18): `pg_pb_quick_update()` reads the cell's `was`, decides with `pg_pb_stock_save_action()` and writes `… AND inventory_quantity = <stored>` (`pg_pb_update_row()`'s `$guard`); a moved count is refused with code `changed` and the stored count, which the cell then opens with (`products-quick-edit-hunt.md`, `products-quick-edit-stock-retry.md`).
 
 ## How was it checked?
 - Unit tests of the helper and source pins; no browser run (the paths need a sale between open and save, which a unit test covers through the pure decision).

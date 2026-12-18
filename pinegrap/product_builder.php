@@ -8685,6 +8685,25 @@ function pg_pb_quick_stock_changed_text($stored)
 }
 
 /**
+ * The refusal of a stock cell whose count moved, with the count stored now
+ * under 'stored': the list takes it as the cell's opening value, so the next
+ * count typed is judged against that stock, as Edit Product draws its screen
+ * again with the stored count after the same refusal. Pure.
+ *
+ * @param int|string|null $stored the count stored now
+ * @return array
+ */
+function pg_pb_quick_stock_changed_answer($stored)
+{
+    return array(
+        'ok' => false,
+        'code' => 'changed',
+        'message' => pg_pb_quick_stock_changed_text($stored),
+        'stored' => (string) (int) $stored,
+    );
+}
+
+/**
  * Whether the product list draws the compare-at price column: only once a
  * product of the catalogue has one. Most shops never set one (in Turkey a
  * crossed-out price has to be the lowest of the last 30 days, which the
@@ -8990,7 +9009,7 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
             $stock_action = pg_pb_stock_save_action((string) (int) $value, $was, $current['inventory_quantity']);
 
             if ($stock_action === 'conflict') {
-                return array('ok' => false, 'code' => 'changed', 'message' => pg_pb_quick_stock_changed_text($current['inventory_quantity']));
+                return pg_pb_quick_stock_changed_answer($current['inventory_quantity']);
             }
 
             $change['inventory'] = '1';
@@ -9063,8 +9082,8 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
 
         // A sale between the read above and this write: nothing was written.
         if ($stock && (mysqli_affected_rows(db::$con) < 1)) {
-            return array('ok' => false, 'code' => 'changed', 'message' => pg_pb_quick_stock_changed_text(
-                db_value("SELECT inventory_quantity FROM products WHERE id = '" . $product_id . "'")));
+            return pg_pb_quick_stock_changed_answer(
+                db_value("SELECT inventory_quantity FROM products WHERE id = '" . $product_id . "'"));
         }
 
         if ($field === 'price') {
