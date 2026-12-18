@@ -128,15 +128,15 @@ function test_image_editor_paste_handler()
 	pg_assert_contains('Promise.resolve(this.addPicture(f))', $body, 'a picture that cannot be opened is said, a frame or slot taking it too');
 }
 
-// The Select tool's hint names the paste of a video; the refusal names
-// what Import takes.
+// The Select tool's hint names the drop and the paste of a picture, a
+// video or a sound; the refusal names what Import takes.
 function test_image_editor_paste_words()
 {
 	$layers = pg_image_editor_strings_layers();
 	$board = pg_image_editor_strings_artboard();
 
-	pg_assert_contains('Ctrl+V pastes a picture or a video.', $layers['hintSelect'], 'the hint');
-	pg_assert_false(strpos($layers['hintSelect'], 'Ctrl+V pastes a picture.') !== false, 'not pictures only');
+	pg_assert_contains('Drop a picture, a video or a sound here, or paste it with Ctrl+V, to add it as a layer.', $layers['hintSelect'], 'the hint names the drop and the paste');
+	pg_assert_false(strpos($layers['hintSelect'], 'Ctrl+V pastes a picture') !== false, 'not the paste alone');
 	pg_assert_contains('{name}', $board['importRefused'], 'the refusal names the file');
 	pg_assert_contains('MP4', $board['importRefused'], 'and what Import takes');
 }
