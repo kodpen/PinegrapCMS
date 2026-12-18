@@ -222,7 +222,7 @@ function pg_design_file_form_name($name_posted, $stored_name)
  * (.php, .htaccess, ...) is refused as an upload of it is, before
  * prepare_file_name() quietly turns its dot into an underscore; the mail
  * signing key (pg_file_withheld()) keeps its name; the name must not be
- * ".htaccess" and no other item may hold it. Read by the design files
+ * ".htaccess" and no other item may hold a new one. Read by the design files
  * list's quick edit. Plain text.
  *
  * @param string        $name_posted The trimmed name as typed
@@ -261,7 +261,10 @@ function pg_design_file_form_refusal($name_posted, $stored_name, $id, $available
         };
     }
 
-    if (!$available($name, (int) $id)) {
+    // The stored name is the file's own: a name the router reserved later
+    // (robots.txt) or one another file of an older site holds in another
+    // case would otherwise refuse every Folder or Description change.
+    if (($name !== (string) $stored_name) && !$available($name, (int) $id)) {
         return lang(array('string' => '{var:1} already exists. Please choose a different file name.', 'vars' => array($name)));
     }
 
