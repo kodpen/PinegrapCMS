@@ -113,10 +113,11 @@ function pg_seo_html_xpath($html)
 // Visible text of a node with script, style and noscript removed. Used for
 // word counts and for deciding whether an element is empty.
 //
-// The fast path matters: this is called once per heading, link, paragraph
-// and button on the page. Almost none of them contain a script, so the
-// expensive branch - clone the subtree into a scratch document, strip, read
-// back - only runs for the handful that do.
+// textContent alone runs the text of neighbouring blocks together: rendered
+// menus and lists are written </li><li> with no whitespace between them, so
+// "Home" and "About" read as one word "HomeAbout". The walk below puts a space
+// at the edge of every block element and none at an inline one, so
+// <b>bold</b>ly stays one word.
 function pg_seo_visible_text($xpath, $node = NULL)
 {
     $context = $node ? $node : $xpath->document->documentElement;
@@ -125,21 +126,63 @@ function pg_seo_visible_text($xpath, $node = NULL)
         return '';
     }
 
-    if ($xpath->query('.//script|.//style|.//noscript', $context)->length === 0) {
-        return trim(preg_replace('/\s+/u', ' ', $context->textContent));
+    $parts = array();
+    pg_seo_collect_text($context, $parts);
+
+    return trim(preg_replace('/\s+/u', ' ', implode('', $parts)));
+}
+
+// Element names whose edges separate words when the text is read.
+function pg_seo_block_elements()
+{
+    static $blocks = NULL;
+
+    if ($blocks === NULL) {
+        $blocks = array_flip(array(
+            'address', 'article', 'aside', 'blockquote', 'body', 'br', 'caption', 'dd', 'details',
+            'dialog', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form',
+            'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'li', 'main', 'nav', 'ol', 'option',
+            'p', 'pre', 'section', 'summary', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
+        ));
     }
 
-    $scratch = new DOMDocument();
-    $scratch->appendChild($scratch->importNode($context->cloneNode(TRUE), TRUE));
-    $scratch_xpath = new DOMXPath($scratch);
+    return $blocks;
+}
 
-    foreach ($scratch_xpath->query('//script|//style|//noscript') as $removable) {
-        if ($removable->parentNode) {
-            $removable->parentNode->removeChild($removable);
+// Appends the visible text under $node to $parts. Recursive on purpose: the
+// depth is the markup's nesting depth, which libxml already caps.
+function pg_seo_collect_text($node, &$parts)
+{
+    $blocks = pg_seo_block_elements();
+
+    foreach ($node->childNodes as $child) {
+        if (($child->nodeType === XML_TEXT_NODE) || ($child->nodeType === XML_CDATA_SECTION_NODE)) {
+            $parts[] = $child->nodeValue;
+            continue;
+        }
+
+        if ($child->nodeType !== XML_ELEMENT_NODE) {
+            continue;
+        }
+
+        $name = strtolower($child->nodeName);
+
+        if (($name === 'script') || ($name === 'style') || ($name === 'noscript') || ($name === 'template')) {
+            continue;
+        }
+
+        $is_block = isset($blocks[$name]);
+
+        if ($is_block) {
+            $parts[] = ' ';
+        }
+
+        pg_seo_collect_text($child, $parts);
+
+        if ($is_block) {
+            $parts[] = ' ';
         }
     }
-
-    return trim(preg_replace('/\s+/u', ' ', $scratch->textContent));
 }
 
 // Word count of a text string. Turkish is space separated like English, so
@@ -409,7 +452,9 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
         $add('p_empty', $empty_paragraphs);
     }
 
-    $stacked_breaks = $xpath->query('//br[following-sibling::*[1][self::br]]');
+    // The next sibling that is not whitespace or a comment: text between two
+    // breaks makes them line breaks (an address, a signature), not a gap.
+    $stacked_breaks = $xpath->query('//br[following-sibling::node()[not(self::comment()) and not(self::text()[normalize-space(.) = ""])][1][self::br]]');
 
     if ($stacked_breaks->length > 0) {
         $add('br_as_paragraph', $stacked_breaks->length);
@@ -536,8 +581,10 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
             $add('link_empty_href', 1, $anchor_text);
         }
 
+        // noreferrer implies noopener (HTML standard); the visual editor's
+        // check accepts either word as well.
         if (strtolower($link->getAttribute('target')) === '_blank') {
-            if (strpos(strtolower($link->getAttribute('rel')), 'noopener') === FALSE) {
+            if (!preg_match('/\bno(opener|referrer)\b/', strtolower($link->getAttribute('rel')))) {
                 $add('link_blank_no_noopener', 1, $href);
             }
         }
@@ -731,10 +778,29 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
                     continue;
                 }
 
-                foreach (array('price', 'availability') as $offer_field) {
-                    if (!isset($offer[$offer_field]) || ($offer[$offer_field] === '')) {
-                        $missing_offer_fields[$offer_field] = TRUE;
+                // The price has three legal homes: price on an Offer, lowPrice
+                // on an AggregateOffer, and price inside a priceSpecification.
+                $price_sources = array(
+                    $offer['price'] ?? NULL,
+                    $offer['lowPrice'] ?? NULL,
+                    (isset($offer['priceSpecification']) && is_array($offer['priceSpecification']))
+                        ? ($offer['priceSpecification']['price'] ?? NULL) : NULL,
+                );
+                $has_price = FALSE;
+
+                foreach ($price_sources as $price_source) {
+                    if (($price_source !== NULL) && ($price_source !== '')) {
+                        $has_price = TRUE;
+                        break;
                     }
+                }
+
+                if (!$has_price) {
+                    $missing_offer_fields['price'] = TRUE;
+                }
+
+                if (!isset($offer['availability']) || ($offer['availability'] === '')) {
+                    $missing_offer_fields['availability'] = TRUE;
                 }
             }
 
