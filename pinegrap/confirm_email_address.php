@@ -65,6 +65,12 @@ switch ($pg_eap_state) {
         $pg_eap_message = lang('This address change is done already.');
         break;
 
+    case 'gone':
+        $pg_eap_message = lang(array(
+            'string' => 'Nothing was changed: {var:1} is no longer in use here, so this link has nothing left to move to {var:2}.',
+            'vars'   => array($pg_eap_old, $pg_eap_new)));
+        break;
+
     case 'taken':
         $pg_eap_message = lang(array(
             'string' => '{var:1} is already used by another contact, so nothing was changed. The e-mails sent to {var:1} can be managed through the link below.',
@@ -86,14 +92,10 @@ switch ($pg_eap_state) {
 $pg_eap_content = '<p>' . h($pg_eap_message) . '</p>';
 
 // The preferences link of the new address: read here only by whoever opened
-// the link mailed to that address. After "done" only when a contact has it.
+// the link mailed to that address. "done" means a contact has it.
 $pg_eap_preferences_url = '';
 
-if (
-    ($pg_eap_state === 'confirmed')
-    || ($pg_eap_state === 'taken')
-    || (($pg_eap_state === 'done') && (pg_eap_contact_count($pg_eap_new) > 0))
-) {
+if (in_array($pg_eap_state, array('confirmed', 'taken', 'done'), true)) {
     $pg_eap_preferences_url = pg_email_preferences_url($pg_eap_new);
 }
 
