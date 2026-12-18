@@ -934,6 +934,34 @@ function pg_proto_approval_hold_pick($links, $verdicts, $fingerprint, $access, $
 }
 
 /**
+ * The drafts whose approval hold a page save reads: the saved page itself
+ * when it is a draft going live, and the draft a writer copying a draft into
+ * a live page names (publish_from_draft). Both are read, so a named draft
+ * never stands in for the page's own. Pure.
+ *
+ * @param int   $page_id      the page saved
+ * @param bool  $goes_live    the saved page is a stored draft going live
+ * @param mixed $publish_from the save's publish_from_draft
+ * @return int[]
+ */
+function pg_proto_approval_hold_ids($page_id, $goes_live, $publish_from)
+{
+    $ids = array();
+
+    if ($goes_live && ((int) $page_id > 0)) {
+        $ids[(int) $page_id] = (int) $page_id;
+    }
+
+    $from = (is_int($publish_from) || (is_string($publish_from) && ctype_digit($publish_from))) ? (int) $publish_from : 0;
+
+    if ($from > 0) {
+        $ids[$from] = $from;
+    }
+
+    return array_values($ids);
+}
+
+/**
  * The approval holds of a list of pages: page id => pg_proto_approval_hold_pick()
  * with the page's name, for the drafts a link holds; the others are left out.
  *

@@ -4031,9 +4031,15 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     // live page (a release bundle, an experiment's winner) names the draft
     // as publish_from_draft. An administrator may publish it anyway with a
     // reason, which goes to the Site Log.
-    $approval_from = ($draft_plan['was'] && !$draft_plan['want']) ? $page_id : 0;
-    if (!empty($page['publish_from_draft'])) $approval_from = (int)$page['publish_from_draft'];
-    $approval_hold = ($approval_from > 0 && function_exists('pg_proto_approval_hold')) ? pg_proto_approval_hold($approval_from) : null;
+    // Both are read: a named draft never stands in for the saved page's own.
+    $approval_hold = null;
+    if (function_exists('pg_proto_approval_hold_ids')) {
+        foreach (pg_proto_approval_hold_ids($page_id, $draft_plan['was'] && !$draft_plan['want'],
+            isset($page['publish_from_draft']) ? $page['publish_from_draft'] : 0) as $approval_from) {
+            $approval_hold = pg_proto_approval_hold($approval_from);
+            if ($approval_hold) break;
+        }
+    }
     $approval_reason = '';
     if ($approval_hold) {
         $approval_reason = pg_proto_approval_override_reason($page, $user);
