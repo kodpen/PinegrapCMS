@@ -1,6 +1,6 @@
 ---
 name: list-table-phone-block-value
-description: A list card below 768 px: a block value (a table, a list, a pre box, an open fold) takes the card's full width under its label; the Audit trail's Changes table wraps in its cells
+description: A list card below 768 px: a block value (table, list, pre box, open fold) takes the card's full width; the Audit trail's Changes table wraps; a multi-line quick-edit field fills its column
 module: list_table
 ---
 
@@ -17,6 +17,10 @@ module: list_table
 
 ## Which other lists hold a block value in a cell?
 - Messages > Sends: the Recipients fold (`includes/fn/messages_sends.php`), a list once opened. Checked at 320 and 360 px with #13289.
+
+## How wide is a multi-line quick-edit field in a phone card?
+- Below 768 px `textarea.pg-list-table-field-lines` has no minimum width and fills its value column, as the one-line fields do; from 768 px it keeps `min-width: 14rem` in the table (`assets/css/backend.src.css`, after its own rule).
+- Symptom (#16500, fixed by #16506): at 390 px the 224 px Description textarea on All Design Files ran about 21 px past the card's right edge and was cut off; Comments, Key Codes, Gift Cards and Themes shared the rule. Checked at 390 and 1440 px, light and dark.
 
 Pinned by `tests/list_screen_phone_test.php`.
 
