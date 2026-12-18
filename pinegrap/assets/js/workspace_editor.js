@@ -1468,17 +1468,18 @@
     }
 
     // A range copied from a sheet (Excel, Google Sheets, LibreOffice): rows
-    // of tab-separated cells, two rows at least, every row as wide; as the
-    // box's table, or '' for any other text.
+    // of tab-separated cells (a quoted cell read as one, tableClipboardRows()),
+    // two rows at least, every row as wide; as the box's table, or '' for any
+    // other text.
     function pasteSheet(text) {
-        var lines = String(text || '').replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n');
-        var width = lines[0].split('\t').length;
+        var rows = tableClipboardRows(text);
+        var width = rows.length ? rows[0].length : 0;
 
-        if (lines.length < 2 || width < 2 || lines.some(function (line) { return line.split('\t').length !== width; })) {
+        if (rows.length < 2 || width < 2 || rows.some(function (row) { return row.length !== width; })) {
             return '';
         }
 
-        return pasteTableRows(lines.map(function (line) { return line.split('\t'); }));
+        return pasteTableRows(rows);
     }
 
     // A pasted text that is one address alone, which links the words it is
