@@ -641,13 +641,13 @@ function pg_a11y_rule_frame_title($xpath)
     return $examples;
 }
 
-// 1.4.2: sound that starts by itself drowns out the screen reader. A muted
-// video is fine.
+// 1.4.2: sound that starts by itself drowns out the screen reader. Muted
+// audio or video makes no sound and is fine.
 function pg_a11y_rule_media_autoplay($xpath)
 {
     $examples = array();
 
-    foreach ($xpath->query('//audio[@autoplay]|//video[@autoplay][not(@muted)]') as $media) {
+    foreach ($xpath->query('//audio[@autoplay][not(@muted)]|//video[@autoplay][not(@muted)]') as $media) {
         $source = $media->getAttribute('src');
 
         if ($source === '') {

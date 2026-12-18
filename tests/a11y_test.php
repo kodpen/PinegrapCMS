@@ -440,3 +440,13 @@ function test_a11y_page_scope_sql()
 	pg_assert_same('(seo_issue.entity_id IN (3,7))', pg_a11y_page_scope_sql('seo_issue.entity_id', array(7, 3, '3', 0, -2)));
 	pg_assert_same('(1 = 0)', pg_a11y_page_scope_sql('entity_id', array()), 'no page covered: nothing to show');
 }
+
+
+// An inline svg's <title> names the icon, not the page.
+function test_a11y_page_title_ignores_svg_titles()
+{
+	$html = '<!DOCTYPE html><html lang="tr"><head></head><body><main><h1>A</h1>'
+		. '<svg role="img"><title>Sepet</title></svg></main></body></html>';
+
+	pg_assert_true(in_array('a11y_page_title', a11y_test_codes($html), true), 'an svg title is no page title');
+}
