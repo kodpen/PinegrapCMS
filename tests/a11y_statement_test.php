@@ -88,7 +88,7 @@ function test_a11y_statement_print_view_escapes()
 
 	$flags = pg_a11y_statement_flags(pg_a11y_statement_parts(pg_a11y_statement_clean(array()), array('summary' => array(), 'error_pages' => 0, 'pages' => 0, 'last_run' => 0), array(), 'example.com'));
 	pg_assert_false($flags['a11y_assessed'], 'not assessed before the first pass');
-	pg_assert_true($flags['no_limitations'], 'no limitation rows');
+	pg_assert_false($flags['no_limitations'], 'no "nothing found" before the first pass');
 }
 
 function test_a11y_statement_registered()
@@ -115,4 +115,59 @@ function test_a11y_statement_assessment_claims_only_pages_checked()
 	$data = array('summary' => array(), 'error_pages' => 0, 'pages' => 29, 'scope_pages' => 31, 'nightly' => false, 'last_run' => 1700000000);
 	$html = pg_a11y_statement_html(pg_a11y_statement_parts(pg_a11y_statement_clean(array()), $data, _a11y_statement_test_rules(), 'example.com'));
 	pg_assert_contains('automatic check of 29 of 31 published pages.', $html, 'the print view says it');
+}
+
+function test_a11y_statement_unchecked_claims_no_limitations()
+{
+	$flags = pg_a11y_statement_flags(pg_a11y_statement_parts(pg_a11y_statement_clean(array()), array('summary' => array(), 'error_pages' => 0, 'pages' => 0, 'last_run' => 0), array(), 'example.com'));
+	pg_assert_false($flags['no_limitations'], 'before the first full pass the widget never says nothing was found');
+	pg_assert_true($flags['a11y_unchecked'], 'it says the limitations follow the first check');
+
+	$flags = pg_a11y_statement_flags(pg_a11y_statement_parts(pg_a11y_statement_clean(array()), array('summary' => array(), 'error_pages' => 0, 'pages' => 4, 'last_run' => 1700000000), array(), 'example.com'));
+	pg_assert_true($flags['no_limitations'], 'a finished pass with nothing found');
+	pg_assert_false($flags['a11y_unchecked'], 'and checked');
+}
+
+function test_a11y_statement_widget_has_assessment_section()
+{
+	$data = array('summary' => array(), 'error_pages' => 0, 'pages' => 29, 'scope_pages' => 31, 'nightly' => false, 'last_run' => 1700000000);
+	$parts = pg_a11y_statement_parts(pg_a11y_statement_clean(array()), $data, _a11y_statement_test_rules(), 'example.com');
+	pg_assert_contains('automatic check of 29 of 31 published pages.', $parts['tokens']['__a11y_assessment'], 'the widget has the assessment approach as a token');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("'__a11y_assessment'", $js, 'in the token palette and the starter');
+	pg_assert_contains("['a11y_unchecked',", $js, 'the not-yet-checked flag is in the flag palette');
+}
+
+function test_a11y_statement_dates_in_site_format()
+{
+	pg_assert_same('2 November 2026', pg_a11y_statement_date_text('2026-11-02', 'day_month'), 'day first');
+	pg_assert_same('November 2, 2026', pg_a11y_statement_date_text('2026-11-02', 'month_day'), 'month first');
+	pg_assert_same('', pg_a11y_statement_date_text(''), 'no date, nothing');
+
+	$settings = pg_a11y_statement_clean(array('date' => '2026-11-02'));
+	$data = array('summary' => array(), 'error_pages' => 0, 'pages' => 3, 'last_run' => strtotime('2026-11-01 12:00:00'));
+	$parts = pg_a11y_statement_parts($settings, $data, _a11y_statement_test_rules(), 'example.com');
+
+	pg_assert_same(pg_a11y_statement_date_text('2026-11-02'), $parts['tokens']['__a11y_date'], 'the statement date as the site writes a date');
+	pg_assert_false(strpos($parts['tokens']['__a11y_date'], '2026-11-02'), 'no ISO date for a visitor');
+	pg_assert_false(strpos($parts['tokens']['__a11y_last_check'], '2026-11-01'), 'nor for the last check');
+	pg_assert_contains(h($parts['tokens']['__a11y_date']), pg_a11y_statement_html($parts), 'the print view writes the same date');
+}
+
+function test_a11y_statement_widget_keeps_line_breaks()
+{
+	$settings = pg_a11y_statement_clean(array('contact' => "Main Street 1\n34000 Istanbul & <Co>", 'feedback' => "Line one\r\nLine two"));
+	$data = array('summary' => array(), 'error_pages' => 0, 'pages' => 0, 'last_run' => 0);
+	$parts = pg_a11y_statement_parts($settings, $data, _a11y_statement_test_rules(), 'example.com');
+	$tree = json_encode(array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'p', 'text' => '^^__a11y_contact^^'), 'children' => array()),
+		array('type' => 'semantic', 'props' => array('tag' => 'p', 'text' => '^^__a11y_feedback^^'), 'children' => array()),
+	)));
+	$html = _render_system_widget_accessibility_statement($tree, 7, array(), 'live', $parts);
+
+	pg_assert_contains('Main Street 1<br>', $html, 'a postal address keeps its lines');
+	pg_assert_contains('34000 Istanbul &amp; &lt;Co&gt;', $html, 'escaped once');
+	pg_assert_false(strpos($html, '&amp;amp;'), 'never twice');
+	pg_assert_contains('Line one<br>', $html, 'the feedback text keeps its lines');
 }
