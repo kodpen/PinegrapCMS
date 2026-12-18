@@ -130,7 +130,28 @@
         s = s.replace(/(^|[^\p{L}\p{N}_])__([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)__(?![\p{L}\p{N}_])/gu, '$1<strong>$2</strong>');
         s = s.replace(/~~([^ \t\n~](?:[\s\S]*?[^ \t\n~])?)~~/g, '<del>$1</del>');
         s = s.replace(/\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])?)\*/g, '<em>$1</em>');
-        return s.replace(/(^|[^\p{L}\p{N}_])_([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)_(?![\p{L}\p{N}_])/gu, '$1<em>$2</em>');
+        s = s.replace(/(^|[^\p{L}\p{N}_])_([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)_(?![\p{L}\p{N}_])/gu, '$1<em>$2</em>');
+        return nest(s);
+    }
+
+    // Twin of pg_markdown_nest(): crossing marks are closed and opened again.
+    function nest(s) {
+        if (s.indexOf('</') === -1) return s;
+        var open = [];
+        s = s.replace(/<(\/?)(strong|em|del)>/g, function (m, slash, tag) {
+            if (slash === '') { open.push(tag); return m; }
+            var at = open.lastIndexOf(tag);
+            if (at === -1) return m;
+            var above = open.slice(at + 1), out = '';
+            open = open.slice(0, at).concat(above);
+            above.slice().reverse().forEach(function (t) { out += '</' + t + '>'; });
+            out += m;
+            above.forEach(function (t) { out += '<' + t + '>'; });
+            return out;
+        });
+        var before;
+        do { before = s; s = s.replace(/<(strong|em|del)><\/\1>/g, ''); } while (s !== before);
+        return s;
     }
 
     // Twin of pg_markdown_inline().

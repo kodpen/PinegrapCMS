@@ -72,6 +72,7 @@ function markdown_test_samples()
 		"> A quote\nwritten on\ntwo lines\n\nAfter.\n\n> # Head\nnot lazy\n\n> ```\n> code\nout\n\n> a\n- b",
 		"- a\n- b\n\n* * *\n\n- c\n- - -\n1. d\n\n- - -",
 		"[a](<https://x.com/a>) ![p](</img/p.png> \"P\") [b](<javascript:alert(1)>) [c](<>)",
+		"~~a *b~~ c* and **x _y** z_ and [*l ~~k*~~](/p)",
 	);
 }
 
@@ -190,6 +191,18 @@ function test_markdown_second_reading()
 		pg_markdown_html(markdown_test_samples()[35]), 'a rule after a list is a rule, not an item');
 	pg_assert_same('<p><a href="https://x.com/a">a</a> <img src="/img/p.png" alt="p" title="P" class="img-fluid" loading="lazy"> b c</p>',
 		pg_markdown_html(markdown_test_samples()[36]), 'an address in angle brackets keeps the link');
+}
+
+// Marks that overlap are drawn as nested tags, closed and opened again
+// where they cross, as a browser reads them.
+function test_markdown_overlapping_marks_nest()
+{
+	if (!markdown_test_loaded()) {
+		return;
+	}
+
+	pg_assert_same('<p><del>a <em>b</em></del><em> c</em> and <strong>x <em>y</em></strong><em> z</em> and <a href="/p"><em>l <del>k</del></em></a></p>',
+		pg_markdown_html(markdown_test_samples()[37]), 'overlapping marks close and open again instead of crossing');
 }
 
 // The browser twin answers the same markup for every sample.
