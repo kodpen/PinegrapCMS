@@ -4,12 +4,12 @@ description: The Workspace list's All / Unread filter (#11141, board L2): which 
 ---
 
 ## What does the filter draw?
-- `.ws-side-filter`, the look's `pg-seg` across the list under the search field: "All" and "Unread", the chosen one `aria-pressed="true"`. Unread carries `.pg-seg-count`, the number of rows holding something new (not of messages); its title names the keys (`side_keys`).
+- `.ws-side-filter`, the look's `pg-seg` across the list under the search field: "All" and "Unread", the chosen one `aria-pressed="true"`. Unread carries `.pg-seg-count`, the number of rows holding something new (not of messages), assistants included (`sideUnreadCount()`, `workspace-menu-chats.md`); its title names the keys (`side_keys`).
 - The choice is the person's on every page: localStorage `ws-side-filter`, `unread` or `all` (`readFilter()` / `writeFilter()` in `assets/js/workspace_side.js`).
 
 ## Which rows does Unread keep?
 - `sideUnread(item, isThread)`: any row with `notices` above zero (joined or not, muted or not, a discussion too); else a joined, not muted channel or a discussion with `unread` above zero. The open channel and the open discussion stay listed even when read.
-- Today stays. Pinned, groups and the other joined channels keep only such rows. A group is drawn only when something under it is listed (`groupListed()`), and its fold is set aside (the toggle is disabled). The join row, New group and the empty-group line go; a channel not joined shows while it is open or holds a notice, in place.
+- Today stays. Pinned, groups and the other joined channels keep only such rows. A group is drawn only when something under it is listed (`groupListed()`), and its fold is set aside (the toggle is disabled). The join row and the empty group's line go; a channel not joined shows while it is open or holds a notice, in place.
 - Section folds (Channels) are kept as the person set them; a branch has no fold with Unread (`workspace-menu-branch.md`).
 - Nothing unread: one line "Everything is read" (`.ws-side-all-read`, `role="status"`) under the Channels heading.
 

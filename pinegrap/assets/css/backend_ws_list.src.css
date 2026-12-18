@@ -1,0 +1,62 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The Workspace list's sections (assets/js/workspace_side.js): an empty
+ * group's one quiet line, "Chats" with the people and the assistants in two
+ * runs under a hairline, the door to the Chat switch on one line, the
+ * Channels heading's "+". A source of backend.min.css
+ * (includes/asset_lists/css/backend.txt), after the list's own rules in
+ * backend.src.css.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+@layer custom {
+
+  /* An empty group: one quiet line for everybody. While a channel is
+     dragged it is the drop place, the group's dashed frame (.ws-drop-into). */
+  .ws-menu-side .ws-group-empty-line {
+    padding: 5px 10px;
+    overflow: hidden;
+    color: var(--pg-fg-3);
+    font-size: var(--pg-text-count);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Chats: the people, then the assistants; a hairline between the two, as
+     the one that closes the pinned channels. */
+  .ws-menu-side .ws-side-run:not(:last-child):not(:empty) {
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--pg-border-color-translucent);
+  }
+
+  /* AI Chat's face among the assistants' pictures: the robot on the
+     avatar's ground. */
+  .ws-menu-side .ws-side-ai-chat .ws-assistant-face {
+    display: inline-grid;
+    place-items: center;
+    background: var(--pg-bg-2);
+    color: var(--pg-fg-2);
+    font-size: var(--pg-text-count);
+  }
+
+  /* "Direct messages are off. Turn on Chat" in the people's place: one
+     line as the rows around it, cut with an ellipsis and whole in its
+     tooltip. */
+  .ws-menu-side .ws-side-direct-door {
+    align-items: center;
+  }
+
+  .ws-menu-side .ws-side-direct-door .ws-channel-name {
+    overflow: hidden;
+    overflow-wrap: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+}

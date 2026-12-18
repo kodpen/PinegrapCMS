@@ -21,7 +21,7 @@ description: Direct messages with the Workspace off: the talk actions let throug
 - Its list is `ws_side_talks_payload()` (`talks: true`, empty nav and channels, `directs`, `chat`, `card`), printed with the page on `workspace.php` only.
 
 ## What does the talks-only list show?
-- `workspace_side.js` with `talks`: the panel's head "Chat" with no gear or new channel; a search field filtering the direct messages by name ("Search a person or a conversation", "Nobody found."); "Direct messages" with its "+" (`?new=direct` off the screen); "Site visitors". No All / Unread, Today, channels, discussions or tools dock.
+- `workspace_side.js` with `talks`: the panel's head "Chat" with no gear or new channel; a search field filtering the direct messages by name ("Search a person or a conversation", "Nobody found."); "Chats" with its "+" (`?new=direct` off the screen): the people, then AI Chat for staff; "Site visitors" while a visitor conversation exists. No All / Unread, Today, channels, discussions or tools dock.
 - At its foot the card: "Workspace", "Turn on the Workspace to reach more: channels, tasks, notes, flows.", the button "Turn on the Workspace" and Close.
 - The button goes to Site Settings › Features › Modules and shows only for a person who may open that category (`pg_settings_may_open('features', $user)`, `ws_talks_card()`). Architect (2026-11-29).
 - Close posts `tour_seen` with `chat_workspace_card.1` (`WS_TALKS_CARD_KEY`): kept in `user.tours_seen`, where the panel keeps a person's closed hint cards (`ui/launch-journey-first-week-path.md`); the card is not sent again.
