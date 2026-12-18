@@ -11,7 +11,8 @@ module: kb_votes
 ## How does a page ask?
 - In a Form Item View widget, a button (or a link, made a button) bound to the action "Was this helpful? Yes" (`kb_vote_yes`) or "… No" (`kb_vote_no`), offered in the designer's action list for `form_item_view`. The question text is the designer's own.
 - `_pg_sw_apply_kb_vote_bindings($tree, $open)` draws both hidden (`hidden` + `d-none`); `$open` only for a collection form (`custom_form_pages.collection = 1`, `pg_kb_vote_form_open()`) and not in an e-mail; then they carry `data-pg-kb-vote` (yes/no) and `data-pg-kb-record="^^submitted_form_id^^"`.
-- `pg_kb_vote_inject()` (from `get_page_content.php`) adds `assets/js/pg_kb_vote.js` with its labels only to a page holding such a button. The script shows the buttons when a record is shown and the cookie does not list it; otherwise, and after a vote, it hides them and writes "Thank you for your feedback." after the last one (`[data-pg-kb-thanks]`, `role="status"`). Read from the cookie in the browser, so a cached page asks once too.
+- `pg_kb_vote_inject()` (from `get_page_content.php`) adds `assets/js/pg_kb_vote.js` with its labels only to a page holding such a button. The script shows the buttons when a record is shown and the cookie does not list it; otherwise, and after a vote, it hides them and writes "Thank you for your feedback." after the last one (`[data-pg-kb-thanks]`, `role="status"`, `tabindex="-1"`; it takes the focus when a button had it).
+- After a press, a 404 or 400 keeps them hidden with "This article no longer takes answers."; another failure shows them again with "Your answer could not be saved…". A bound link answers Space too (#16420, `kb-votes-hunt.md`). Read from the cookie in the browser, so a cached page asks once too.
 
 ## What does kb_vote.php accept?
 - Root, public, POST only (405): `record` (forms.id), `answer` yes|no and the header `X-PG-Vote` (400 without them; a plain cross-site form cannot set it). No form token.

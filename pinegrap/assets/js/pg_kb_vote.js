@@ -58,20 +58,31 @@
     }
 
     // The thank-you line, once per record, after the last of its buttons.
+    // When the focus was on one of the buttons, which are hidden now, it
+    // moves to the line (tabindex -1: reached by the script only), so a
+    // keyboard or screen reader user is not sent back to the top of the
+    // page and hears the line.
     function thank(record, text) {
         var buttons = buttonsOf(record);
-        if (!buttons.length) return;
-        for (var i = 0; i < buttons.length; i++) show(buttons[i], false);
+        if (!buttons.length) return null;
+        var had = false;
+        for (var i = 0; i < buttons.length; i++) {
+            if (document.activeElement === buttons[i]) had = true;
+            show(buttons[i], false);
+        }
         var last = buttons[buttons.length - 1];
         var note = last.parentNode.querySelector('[data-pg-kb-thanks]');
         if (!note) {
             note = document.createElement('p');
             note.className = 'pg-kb-vote-thanks mb-0';
             note.setAttribute('role', 'status');
+            note.setAttribute('tabindex', '-1');
             note.setAttribute('data-pg-kb-thanks', '');
             last.parentNode.insertBefore(note, last.nextSibling);
         }
         note.textContent = text;
+        if (had && note.focus) note.focus();
+        return note;
     }
 
     function send(button) {
@@ -90,9 +101,21 @@
                 thank(record, String(config.thanks || ''));
                 return;
             }
-            for (var k = 0; k < buttons.length; k++) buttons[k].disabled = false;
-            thank(record, String(config.failed || ''));
-            for (var m = 0; m < buttons.length; m++) show(buttons[m], true);
+            // 404: the record was deleted, unpublished or taken off its
+            // collection after the page was opened; 400: the request can
+            // never be taken. Asking again would fail the same way.
+            if (request.status === 404 || request.status === 400) {
+                thank(record, String(config.gone || config.failed || ''));
+                return;
+            }
+            var note = thank(record, String(config.failed || ''));
+            for (var k = 0; k < buttons.length; k++) {
+                buttons[k].disabled = false;
+                show(buttons[k], true);
+            }
+            // Back to the button pressed, shown again, when the line took
+            // the focus.
+            if (note && document.activeElement === note) button.focus();
         };
         request.send(body);
     }
@@ -113,6 +136,16 @@
                 event.preventDefault();
                 if (!this.disabled) send(this);
             });
+            // A link bound to a vote is drawn role="button"; a button
+            // answers Space too, which a link does not by itself (a real
+            // button gets its click from the browser).
+            if (String(button.tagName).toLowerCase() !== 'button') {
+                button.addEventListener('keydown', function (event) {
+                    if (event.key !== ' ' && event.key !== 'Spacebar') return;
+                    event.preventDefault();
+                    if (!this.disabled) send(this);
+                });
+            }
         }
     }
 
