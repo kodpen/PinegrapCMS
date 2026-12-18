@@ -64,3 +64,23 @@ function test_product_customs_hunt_workbook_without_hs_code()
 
 	pg_assert_same(false, strpos($xml, '<cols>'), 'no column format');
 }
+
+// A customs line is declared with the product's name (Short Description, the
+// "Product Name" of the product screen): order_items.product_name holds the
+// Product ID / SKU, which told customs nothing about the goods. A product
+// deleted since keeps the line's own copy.
+function test_product_customs_hunt_label_line_declares_the_product_name()
+{
+	$shipment = pg_shipment_label_shipment(array('order_number' => '1001'), array('country' => 'US'), array(
+		array('product_name' => 'MUG-01', 'description' => " Stoneware\tmug ", 'quantity' => 2, 'price' => '1250', 'weight' => '1', 'hs_code' => '6912.00', 'origin_country' => 'TR', 'sku' => 'MUG-01'),
+		array('product_name' => 'PLATE-01', 'description' => null, 'quantity' => 1, 'price' => '900', 'weight' => '1', 'hs_code' => '', 'origin_country' => '', 'sku' => null),
+	));
+
+	pg_assert_same('Stoneware	mug', $shipment['goods'][0]['name'], 'the product name');
+	pg_assert_same('MUG-01', $shipment['goods'][0]['sku'], 'the SKU stays the SKU');
+	pg_assert_same('PLATE-01', $shipment['goods'][1]['name'], 'a deleted product keeps the line name');
+	pg_assert_same(array('title' => 'MUG-01', 'quantity' => 2), $shipment['items'][0], 'the packing lines are unchanged');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
+	pg_assert_same(2, substr_count($source, 'products.short_description AS description,'), 'both line queries read the product name');
+}
