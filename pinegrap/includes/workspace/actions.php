@@ -4352,10 +4352,20 @@ function ws_handle_action($action, $request)
             // joined when it may be (ws_file_group_head()), else the file is
             // posted alone; ws_attach takes it the same way but for a /create
             // command's file.
+            // parent_id: the message a reply answers, checked as ws_attach
+            // checks it; one deleted or cleared away meanwhile is left out
+            // and the copy posted on its own.
+            $parent_id = (int) ($request['parent_id'] ?? 0);
+
+            if (ws_message_parent_check($channel, $parent_id) !== '') {
+                $parent_id = 0;
+            }
+
             $asked_group = (int) ($request['group'] ?? 0);
             $follow = ws_file_group_follow_count($request['follow'] ?? 0);
             ws_file_group_sending($follow > 0);
             $result = ws_library_send($viewer, $channel, (int) ($request['file_id'] ?? 0), (string) ($request['body'] ?? ''), array(
+                'parent_id'  => $parent_id,
                 'file_group' => $asked_group,
                 // A talk's file: where it was sent from, as for a line (ws_send).
                 'asked_place' => ws_channel_is_assistant_talk($channel) ? ws_talk_place_for($viewer, $request) : '',

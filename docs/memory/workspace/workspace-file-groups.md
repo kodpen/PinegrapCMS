@@ -10,7 +10,7 @@ module: ws_file_groups
 - `ws_file_group_ready()` probes the column; before it every file is posted alone.
 
 ## When may a file join a group?
-- `ws_file_group_check()` (pure, `includes/fn/ws_file_groups.php`): the head is in the same channel (a discussion is its own channel), by the same sender (kind and id), carries a file, is not deleted, is under 10 minutes old (`WS_FILE_GROUP_SECONDS`), is no member of another group, and its group holds under 10 files (`WS_FILE_GROUP_MAX`).
+- `ws_file_group_check()` (pure): the head is in the same channel (a discussion is its own channel), by the same sender, carries a file, is not deleted, is under 10 minutes old (`WS_FILE_GROUP_SECONDS`), is no member of another group, its group holds under 10 files (`WS_FILE_GROUP_MAX`), and answers the file's `parent_id`.
 - `ws_file_group_head()` reads the head and counts its group's undeleted files (an unmarked head counts 1). A voice recording neither heads nor joins a group.
 
 ## How is a member written?

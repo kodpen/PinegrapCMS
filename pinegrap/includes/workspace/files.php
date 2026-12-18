@@ -863,6 +863,7 @@ function ws_message_send_file_bytes($viewer, $channel, $body, $original_name, $b
         'channel_id'  => (int) $channel['id'],
         'sender_kind' => ($app_id > 0) ? 'app' : 'user',
         'sender_id'   => ($app_id > 0) ? $app_id : (int) $viewer['id'],
+        'parent_id'   => (int) ($options['parent_id'] ?? 0),
     ), (int) $options['file_group'], $stored['name']) : 0;
 
     // Written into its group, so it announces nothing of its own.

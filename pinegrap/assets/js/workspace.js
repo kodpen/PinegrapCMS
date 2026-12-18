@@ -27335,7 +27335,7 @@
                         cardFor(file.wsName || file.name || '');
                     }
 
-                    api('ws_library_attach', { channel_id: channel.id, file_id: file.library, body: body, group: head, follow: follow }).then(posted).catch(failed);
+                    api('ws_library_attach', { channel_id: channel.id, file_id: file.library, body: body, group: head, follow: follow, parent_id: settings.parent_id || 0 }).then(posted).catch(failed);
                     return;
                 }
 

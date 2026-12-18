@@ -62,13 +62,16 @@ function ws_file_group_ready()
  * be no member of another group, and its group must hold fewer than
  * WS_FILE_GROUP_MAX files. A head at or below the channel's floor (a clear
  * came after it) is in an earlier version of the conversation: a file never
- * joins it there.
+ * joins it there. The file answers the message the head answers, or none
+ * when the head answers none: a member is drawn inside its head, so an
+ * answer of its own would be hidden there.
  *
  * @param array|null $head   the head's ws_messages row: id, channel_id,
  *                           sender_kind, sender_id, file_id, deleted_at,
- *                           created_at, file_group
+ *                           created_at, file_group, parent_id
  * @param array      $sender channel_id, sender_kind (user | app), sender_id;
- *                           floor: the channel's floor id (ws_channel_floor()), 0 none
+ *                           floor: the channel's floor id (ws_channel_floor()), 0 none;
+ *                           parent_id: the message the new file answers, 0 none
  * @param int        $files  the files the group holds now, the head's own included
  * @param int        $now    a Unix time
  * @return bool
@@ -94,6 +97,7 @@ function ws_file_group_check($head, $sender, $files, $now)
         && (((int) $now - $created) < WS_FILE_GROUP_SECONDS)
         && (($group === 0) || ($group === $head_id))
         && ($head_id > (int) ($sender['floor'] ?? 0))
+        && ((int) ($head['parent_id'] ?? 0) === (int) ($sender['parent_id'] ?? 0))
         && ((int) $files < WS_FILE_GROUP_MAX);
 }
 
@@ -102,7 +106,8 @@ function ws_file_group_check($head, $sender, $files, $now)
  * ws_file_group_check(); 0 when there is none to join, the column is
  * missing or the file is a voice recording, which is never a member.
  *
- * @param array  $sender  channel_id, sender_kind (user | app), sender_id
+ * @param array  $sender  channel_id, sender_kind (user | app), sender_id;
+ *                        parent_id: the message the new file answers, 0 none
  * @param int    $head_id the message the sender named as the head
  * @param string $name    the new file's name
  * @return int the head's id, or 0 to post the file alone
@@ -119,7 +124,7 @@ function ws_file_group_head($sender, $head_id, $name)
         return 0;
     }
 
-    $result = db_q("SELECT id, channel_id, sender_kind, sender_id, file_id, file_name, deleted_at, created_at, file_group
+    $result = db_q("SELECT id, channel_id, parent_id, sender_kind, sender_id, file_id, file_name, deleted_at, created_at, file_group
         FROM ws_messages WHERE id = ?", array($head_id));
     $head = $result ? mysqli_fetch_assoc($result) : null;
 
