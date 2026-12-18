@@ -778,6 +778,29 @@ function pg_co_options($tree)
     return $out;
 }
 
+// The node ids a component's root names (id => true): the nodes its
+// variants give props to and the elements its options set. A copy that
+// drops the designer's node ids (a template made from a design, a My
+// library item) keeps these, or the variants and options name nodes the
+// copy no longer has and draw nothing.
+function pg_co_named_node_ids($tree)
+{
+    $ids = array();
+    if (!is_array($tree)) return $ids;
+    foreach (pg_co_variants($tree) as $variant) {
+        foreach ($variant['nodes'] as $id => $props) $ids[(string) $id] = true;
+    }
+    foreach (pg_co_options($tree) as $option) $ids[$option['node']] = true;
+    return $ids;
+}
+
+// The props of a placing shared_ref node that are the place's own, not the
+// component's: its values, its variant and its option choices.
+function pg_co_place_prop_keys()
+{
+    return array('_place', '_variant', '_choices');
+}
+
 // A place's choices as kept: valid ids, each an index 0 to 11 (a switch's
 // true or false as 1 or 0); anything else dropped; at most 12. Which option
 // still has the id is not known here (pg_co_choices_kept()).

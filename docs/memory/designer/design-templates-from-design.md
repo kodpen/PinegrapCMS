@@ -16,6 +16,7 @@ description: Templates made from a design (2026.4.8): design_template table, cus
 - A page form carries its structured data settings: `schema_type` with the editor's settings, and `schema_author` read apart (`pg_dtc_form_schema_author()`: `organization` or `field:<name>`, left out for the contact), so Publish writes both into the new form (`tests/design_template_form_schema_test.php`).
 - The design's CSS, JS, fonts, head code and body classes travel in the `'assets'` entry: `add_system_style.php` puts them into its hidden fields, install hands them to `save_system_style()`. Asset `pages` become `key:<page key>` (`design-asset-records.md`).
 - The editor's notes on a node (`props._notes`, `_notes_by`, `_notes_at`) are dropped by `pg_dtc_tokenize_tree()` with `_id` and `_expanded`: before PR #5976 a template carried the notes' text and the staff names to every site it was opened on.
+- A node a component's variant or option names keeps its `_id` (`component-overrides-hunt.md`).
 - A new key added to the template array is added to this export too, or templates made from designs lose it.
 
 ## What trap does the template list hold?

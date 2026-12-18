@@ -346,7 +346,8 @@ function pg_dtc_place_prop_keys()
  *
  * The editor's own state on a node (_id, _expanded, _sharedDirty) and the
  * team's notes on it (props._notes, _notes_by, _notes_at) are dropped; the editor gives the nodes their ids again when the template is
- * opened. A shared_ref is pointed at the template's entry for the row it
+ * opened. A node a shared component's variant or option names keeps its
+ * _id (pg_co_named_node_ids()), which opening the template keeps. A shared_ref is pointed at the template's entry for the row it
  * places: props.templateWidget ($ctx['widgets_by_sid'], row id => key) or
  * props.templateShared ($ctx['shared_by_sid']), keeping what the place sets
  * (pg_dtc_place_prop_keys()); one placing a row that is in neither (deleted
@@ -358,7 +359,12 @@ function pg_dtc_place_prop_keys()
 function pg_dtc_tokenize_tree($node, $ctx, &$dropped = 0, $depth = 0)
 {
     if (!is_array($node) || $depth > 80) return $node;
-    unset($node['_id'], $node['_expanded'], $node['_sharedDirty']);
+    // A shared component's root names the nodes its variants and options
+    // change by their ids: those keep them (pg_co_named_node_ids()).
+    $named = pg_co_named_node_ids($node);
+    if ($named) $ctx['co_named_ids'] = $named;
+    if (!isset($node['_id']) || !is_scalar($node['_id']) || empty($ctx['co_named_ids'][(string)$node['_id']])) unset($node['_id']);
+    unset($node['_expanded'], $node['_sharedDirty']);
 
     if (isset($node['type']) && $node['type'] === 'shared_ref') {
         $sid = isset($node['props']['sharedId']) ? (int)$node['props']['sharedId'] : 0;
