@@ -287,7 +287,14 @@ function pg_delivery_problem_changes(array $problem, array $input, array $assign
 
     if (array_key_exists('assigned_to', $input)) {
         $assigned = (int) $input['assigned_to'];
-        $assigned = isset($assignees[$assigned]) ? $assigned : 0;
+
+        // The holder posted back unchanged stays, though they lost the
+        // orders right or their account was disabled: only a choice made
+        // in the select takes the problem from them. Nobody new is given
+        // a problem without the right.
+        if (($assigned !== (int) $problem['assigned_to']) && !isset($assignees[$assigned])) {
+            $assigned = 0;
+        }
 
         if ($assigned !== (int) $problem['assigned_to']) {
             $changes['assigned_to'] = $assigned;
@@ -819,11 +826,18 @@ function pg_delivery_problem_field($id, $label, $control, $help = '')
  * @param array  $assignees user id => name
  * @param int    $current
  * @param string $form  the form the select belongs to, '' = the one around it
+ * @param string $current_name the holder's user name, '' when the account
+ *                             is gone; drawn when they are not among
+ *                             $assignees, so the select shows who holds it
  * @return string
  */
-function pg_delivery_problem_assignee_select($id, array $assignees, $current, $form = '')
+function pg_delivery_problem_assignee_select($id, array $assignees, $current, $form = '', $current_name = '')
 {
     $options = '<option value="0">' . h(lang('Nobody yet')) . '</option>';
+
+    if (((int) $current > 0) && !isset($assignees[(int) $current]) && ((string) $current_name !== '')) {
+        $options .= '<option value="' . (int) $current . '" selected>' . h(lang(array('string' => '{var:1} (no longer has access)', 'vars' => array((string) $current_name)))) . '</option>';
+    }
 
     foreach ($assignees as $user_id => $name) {
         $options .= '<option value="' . (int) $user_id . '"' . (((int) $current === (int) $user_id) ? ' selected' : '') . '>' . h($name) . '</option>';
@@ -926,7 +940,7 @@ function pg_delivery_problem_drawer(array $problem, array $filters, $summary, $n
         $foot = '<span class="pg-text-2">' . h(lang(array('string' => 'Closed: {var:1}', 'vars' => array($reason)))) . ' · ' . $date($problem['closed_at']) . '</span>'
             . '<span class="flex-grow-1"></span><button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Close')) . '</button>';
     } else {
-        $body .= pg_delivery_problem_field('delivery_problem_assignee', lang('Assignee'), pg_delivery_problem_assignee_select('delivery_problem_assignee', pg_delivery_problem_assignees(), (int) $problem['assigned_to']))
+        $body .= pg_delivery_problem_field('delivery_problem_assignee', lang('Assignee'), pg_delivery_problem_assignee_select('delivery_problem_assignee', pg_delivery_problem_assignees(), (int) $problem['assigned_to'], '', (string) ($problem['assignee'] ?? '')))
             . pg_delivery_problem_field('delivery_problem_note', lang('Note'), '<input type="text" class="pg-input" id="delivery_problem_note" name="note" maxlength="' . PG_DELIVERY_PROBLEMS_NOTE . '" value="' . h((string) $problem['note']) . '" aria-describedby="delivery_problem_note_help">', lang('Only staff see the note.'))
             . '<div class="border-top pt-5" data-delivery-close-panel hidden>' . pg_delivery_problem_close_fields('delivery_problem_close') . '</div>';
 

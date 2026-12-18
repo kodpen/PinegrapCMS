@@ -254,3 +254,25 @@ function test_delivery_problems_assignees_skip_disabled_accounts()
 	$body = substr($module, $start, strpos($module, "\n}\n", $start) - $start);
 	pg_assert_contains("(user_manage_ecommerce = 'yes'))\" . pg_user_enabled_sql() . \"", $body, 'only enabled accounts with the orders right are offered');
 }
+
+function test_delivery_problems_assignee_who_lost_the_right_is_kept()
+{
+	// The list named the assignee, the drawer said "Nobody yet", and saving
+	// only a note took the problem away from them without anyone choosing it.
+	$people = array(3 => 'ayse', 5 => 'mehmet');
+	$problem = _delivery_problems_test_problem(array('assigned_to' => 8, 'note' => ''));
+
+	$out = pg_delivery_problem_changes($problem, array('assigned_to' => 8, 'note' => 'Called'), $people, 2000, 3);
+	pg_assert_same(array('note' => 'Called', 'updated_at' => 2000), $out['changes'], 'the assignee posted back unchanged is kept');
+
+	$out = pg_delivery_problem_changes($problem, array('assigned_to' => 0, 'note' => ''), $people, 2000, 3);
+	pg_assert_same(array('assigned_to' => 0, 'updated_at' => 2000), $out['changes'], '"Nobody yet" chosen takes it away');
+
+	$out = pg_delivery_problem_changes(_delivery_problems_test_problem(), array('assigned_to' => 8), $people, 2000, 3);
+	pg_assert_same(array(), $out['changes'], 'nobody new is given a problem without the orders right');
+
+	$html = pg_delivery_problem_assignee_select('x', $people, 8, '', 'pat');
+	pg_assert_contains('<option value="8" selected>pat (no longer has access)</option>', $html, 'the drawer shows who holds it');
+	pg_assert_false(strpos(pg_delivery_problem_assignee_select('x', $people, 3, '', 'ayse'), 'no longer') !== false, 'a person with the right is listed once');
+	pg_assert_false(strpos(pg_delivery_problem_assignee_select('x', $people, 8), 'value="8"') !== false, 'a deleted account is not drawn');
+}
