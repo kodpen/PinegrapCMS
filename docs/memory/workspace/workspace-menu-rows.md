@@ -26,10 +26,10 @@ description: The Workspace list's rows (#11079, board L3): 30 px rows, the notic
 
 ## Where are the channels not joined?
 - Those in no group wait behind one row "N channels you could join" (`.ws-side-join`, word `side_join`); open or shut is the person's (`ws-side-open`, key `join`). Shut, the open channel still shows. Inside a group they stay dimmed in place.
-- On the channel screen each carries Join (`hooks.joinChannel`, `ws_channel_join`); elsewhere the row only opens the channel.
+- On the channel screen each carries Join (`hooks.joinChannel`), kept on pointing (`channel-list-hunt.md`); elsewhere the row only opens it.
 
 ## What else changed with the rows?
 - Section headings (`sectionToggle()`): the name as written, 12 px, third ink; the chevron shows on pointing, on focus and while closed; Channels and Chats end in a "+" (`workspace-menu-chats.md`).
-- The pinned part ends in a hairline when more follows.
+- The pinned part ends in a hairline if more follows.
 
 Related: docs/memory/workspace/workspace-menu-list.md, docs/memory/workspace/workspace-menu-unread.md, docs/memory/workspace/workspace-menu-branch.md
