@@ -7083,7 +7083,9 @@ function waf_country_unknown_refused($refuse_unknown, $ip)
         return false;
     }
 
-    $ip = trim((string) $ip);
+    // A link-local peer may carry its interface (fe80::1%eth0), which no
+    // address check accepts.
+    $ip = preg_replace('/%[^%]*$/', '', trim((string) $ip));
 
     return !(waf_is_ip($ip) && waf_ip_is_private_or_reserved($ip));
 }

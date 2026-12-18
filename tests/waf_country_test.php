@@ -165,6 +165,7 @@ function test_waf_country_unknown_refused_only_for_public_addresses()
 	pg_assert_false(waf_country_unknown_refused(true, '10.1.2.3'), 'private');
 	pg_assert_false(waf_country_unknown_refused(true, '172.17.0.1'), 'container bridge');
 	pg_assert_false(waf_country_unknown_refused(true, 'fd00::5'), 'unique local');
+	pg_assert_false(waf_country_unknown_refused(true, 'fe80::1%eth0'), 'link-local with a zone id');
 	pg_assert_true(waf_country_unknown_refused(true, '2a00:1450:4001::1'), 'public IPv6');
 	pg_assert_true(waf_country_unknown_refused(true, ''), 'no address: as before');
 
