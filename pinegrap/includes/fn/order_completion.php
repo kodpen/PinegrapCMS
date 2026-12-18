@@ -2686,6 +2686,25 @@ function pg_order_gift_card_expiration($delivery_date, $validity_days, $now)
 }
 
 /**
+ * The balance, in base minor units, of a gift card an order issues: the
+ * line's price, which is in the order's currency, at the order's rate
+ * (pg_order_card_to_base()), so the card pays that price again in a cart of
+ * that currency. A card is kept in the base currency; a market order wrote
+ * its price as base units, and a card bought for 50 EUR held 50 of the
+ * base. With no known rate the price as it is. Pure.
+ *
+ * @param int|string $price minor units of the order's currency
+ * @param float|null $rate  pg_order_card_rate()
+ * @return int
+ */
+function pg_order_gift_card_value($price, $rate)
+{
+    $base = pg_order_card_to_base($price, $rate);
+
+    return ($base === null) ? max(0, (int) round((float) $price)) : $base;
+}
+
+/**
  * When a gift card's e-mail goes out: noon of the delivery date the buyer
  * chose, or '' (at once) when none was chosen. Pure.
  *
@@ -2718,6 +2737,9 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
     }
 
     $number_of_gift_cards = pg_order_gift_card_count($line['quantity']);
+
+    // The card's worth in the base currency, which its balance is kept in.
+    $value = pg_order_gift_card_value($line['price'], pg_order_card_rate_for($order_id));
 
     // One card and one e-mail per unit, each from the recipient form filled
     // for that unit.
@@ -2758,8 +2780,8 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
                 last_modified_timestamp)
             VALUES (
                 '" . $code . "',
-                '" . $line['price'] . "',
-                '" . $line['price'] . "',
+                '" . $value . "',
+                '" . $value . "',
                 '" . $expiration_date . "',
                 '" . (int) $order_id . "',
                 '" . $line['order_item_id'] . "',
@@ -2788,7 +2810,7 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
 
         $fields[] = array(
             'name' => 'amount',
-            'data' => preg_replace('~' . preg_quote($gift_card_separators['decimal'], '~') . '0+$~', '', pg_format_number($line['price'] / 100, 2)),
+            'data' => preg_replace('~' . preg_quote($gift_card_separators['decimal'], '~') . '0+$~', '', pg_format_number($value / 100, 2)),
             'type' => '');
 
         $fields[] = array(
