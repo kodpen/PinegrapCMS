@@ -109,6 +109,13 @@
 
         lastTicketId = (data.ticket && data.ticket.state === 'used') ? data.ticket.id : 0;
 
+        // No answer, or a write that failed, asks for the ticket again: the
+        // camera reads it again after one second, not four, and not every
+        // frame while the connection is down.
+        if (!data.text || (data.answer === 'failed')) {
+            lastCodeAt = Date.now() - 3000;
+        }
+
         if (undoButton) {
             undoButton.classList.toggle('d-none', lastTicketId === 0);
         }

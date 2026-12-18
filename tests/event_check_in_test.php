@@ -457,3 +457,15 @@ function test_check_in_undo_keeps_the_survey_of_another_date()
 	pg_assert_true(pg_check_in_undo_cancels_survey(3, 0), 'a series ticket entered on no other date');
 	pg_assert_false(pg_check_in_undo_cancels_survey(3, 1), 'a series ticket still entered on another date');
 }
+
+// "No answer came … scan it again" and "The ticket could not be checked
+// in. Scan it again." were followed by four seconds in which the camera
+// ignored that ticket: its repeat guard kept the code.
+function test_check_in_scan_again_after_no_answer()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
+	$show = substr($script, strpos($script, 'function showAnswer('), 1800);
+
+	pg_assert_contains("if (!data.text || (data.answer === 'failed')) {", $show, 'an answer that asks for another scan');
+	pg_assert_contains('lastCodeAt = Date.now() - 3000;', $show, 'reads it again after one second');
+}
