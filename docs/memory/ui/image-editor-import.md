@@ -10,7 +10,7 @@ module: image_editor
 - From the site: on a panel screen the one picker, kind `canvas_picture` (`picker-site-lists.md`); on a site page in Edit mode the Files list of the Sticker part in a box over the editor (`openImportFiles()`, `this.confirmBox`, so Escape closes it and gives the focus back to the button), searchable, SVG files included (`sticker_files` with `svg: true`).
 - A file dropped anywhere on the window (`image-editor-drop.md`) and a paste (Ctrl+V) go through the same `importFile()`, several files in their order (`image-editor-paste.md`).
 - An item of this site dropped or pasted by its address (dragged from another tab, a copied address) becomes a layer as From the site makes it, nothing uploaded again; with a callback save a picture goes through `importFile()` (`image-editor-drop-address.md`).
-- The Image item left the canvas rail (owner, 2026-11-04); a caller's tool list may still name `image` and gets its panel.
+- The Image item left the canvas rail (owner, 2026-11-04); what its panel is for now: `image-editor-image-panel.md`.
 
 ## What does an import make?
 - The kind is `M.importKind()`: by the type, by the name where the type is missing or generic. A file it refuses (a PDF, a QuickTime `.mov`) is said in the notice ("{name} cannot be imported: …"), a picture the browser cannot open too ("{name} cannot be opened as a picture."); never dropped in silence.
