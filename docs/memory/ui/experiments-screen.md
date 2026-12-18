@@ -5,7 +5,7 @@ module: experiments_results
 ---
 
 ## Where is it?
-- `experiments.php` (root, `validate_area_access('designer')`): the Page Design Studio row (21) of the main menu after Translations, the panel search chip `Experiments` under the `design` gate, and "All experiments" in the toolbar of a page's sheet (`page_experiments.php`), whose experiment names link to `experiments.php?id=<n>`. Active row 21 for both screens.
+- `experiments.php` (root, `validate_area_access('designer')`): main menu row 21, search chip `Experiments`, and "All experiments" in the toolbar of a page's sheet (`page_experiments.php`), whose experiment names link to `experiments.php?id=<n>`. Active row 21 for both screens.
 - The list skips experiments of pages in a folder the user may not edit (`check_edit_access()`); a detail of one refuses with Access denied.
 
 ## What does one experiment show?
@@ -16,8 +16,9 @@ module: experiments_results
 - When the page left the site (Recycle Bin, deleted), the screen drops Start, publishing a variant and the sheet link and says "The page is in the Recycle Bin." instead of the `pgbin_` name; pause, end and keeping A still post to the sheet, which accepts them without a live page.
 
 ## How is a variant judged?
-- `pg_experiment_significance($views_a, $goals_a, $views_b, $goals_b)` (pure): rates, relative lift (null without a control rate), pooled two-proportion z, two-sided p (`pg_experiment_two_sided_p()`, Abramowitz–Stegun erf), significant below 0.05, and the views each variant still needs at these rates for 95 % confidence and 80 % power (0 when significant, null for equal rates or no views).
-- `pg_experiment_verdict_kind()` → ahead / behind / more / even / none, judged by the views it carries (`views_a`, `views_b`, `goals_a`, `goals_b`): none only when neither version has views; more when one version has none or nobody converted yet (needed null; sentences "Not enough visits yet." / "No conversions counted yet."). Before, both cases fell to "No visits counted yet." or "same rate". The API's `verdict` keeps the same five values.
+- `pg_experiment_significance($views_a, $goals_a, $views_b, $goals_b)` (pure): rates, relative lift (null without a control rate), pooled two-proportion z, two-sided p (`pg_experiment_two_sided_p()`, Abramowitz–Stegun erf), significant below 0.05 only while the normal approximation holds, and the views each variant still needs at these rates for 95 % confidence and 80 % power (0 when significant, null for equal rates or no views).
+- The approximation holds when each version expects 5 conversions and 5 non-conversions at the pooled rate; below it never significant, needed at least the views that reach it (`page-experiments-hunt.md`).
+- `pg_experiment_verdict_kind()` → ahead / behind / more / even / none, judged by the views it carries (`views_a`, `views_b`, `goals_a`, `goals_b`): none only when neither version has views; more when one version has none or nobody converted yet (needed null; sentences "Not enough visits yet." / "No conversions counted yet."). The API's `verdict` keeps the same five values.
 - Percentages go through `pg_experiment_percent()` (`{var:1}%` and `pg_format_number()`): `%37,5` in Turkish.
 
 ## How is the chart drawn?

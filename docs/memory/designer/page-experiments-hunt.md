@@ -1,6 +1,6 @@
 ---
 name: page-experiments-hunt
-description: The bug hunt in page experiments (A/B tests) (2026-12-11, #15110): what was fixed, what was read clean, the issue it opened, what is left
+description: The bug hunts in page experiments (A/B tests) (2026-12-11 #15110, 2026-12-18): what was fixed, what was read clean, the issues opened, what is left
 module: experiments
 ---
 
@@ -10,6 +10,7 @@ module: experiments
 ## What was fixed?
 - A variant draft binned after its experiment ended showed its parked name (`pgbin_<id>_<name>`) on the sheet, with an Edit link to the binned page, and on the results screen. Both now say "The variant draft is in the Recycle Bin." (`pg_experiment_page_binned()`, pure, by the prefix under the draft's own id).
 - The API gave the parked name for a binned live page and a binned variant: `api_experiment_page_name()` strips the prefix (`pg_experiment_live_page_label()`), null for a deleted page.
+- 2026-12-18: the results screen and the API called six visits (3 of 3 against 0 of 3, p 0.014) "behind, and the difference is unlikely to be chance". `pg_experiment_significance()` now calls a result significant only when each version expects at least 5 conversions and 5 non-conversions at the pooled rate (`min(views) * min(goals, views - goals) >= 5 * views`); below it, needed is at least `ceil(5 * views / min(goals, views - goals)) - min(views)`.
 
 ## Which issue was opened?
 - #15113 (fixed): the goal "A form is sent" never counted a Custom Form widget that shows an existing form, since the widget posted only that form's own page id. The widget now also posts the drawing page (`visitors/experiment-goals.md`).
