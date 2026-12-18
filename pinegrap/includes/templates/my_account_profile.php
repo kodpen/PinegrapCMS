@@ -56,6 +56,18 @@ if (!defined('PG_INIT_LOADED')) {
 		<label for="business_fax"><?=h(lang('Fax'))?></label>
 		<input type="tel" name="business_fax" id="business_fax" class="form-control">
 	</div>
+	<?php if ($tax_number): ?>
+	<div class="form-group">
+		<label for="tax_number"><?=h(lang('VKN / TCKN'))?></label>
+		<input type="text" name="tax_number" id="tax_number" class="form-control">
+	</div>
+	<?php endif ?>
+	<?php if ($tax_office): ?>
+	<div class="form-group">
+		<label for="tax_office"><?=h(lang('Tax Office'))?></label>
+		<input type="text" name="tax_office" id="tax_office" class="form-control">
+	</div>
+	<?php endif ?>
 	<h2><?=h(lang('Billing / Mailing Address'))?></h2>
 	<div class="form-group">
 		<label for="company"><?=h(lang('Organization'))?></label>
