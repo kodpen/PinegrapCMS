@@ -6,7 +6,7 @@ module: form_summary
 
 ## What was fixed?
 - With the advanced filters on and Status "Incomplete", the Summary said "No submissions in this period." while the Submissions tab listed rows: the summary counts sent submissions only (`forms.complete = '1'`).
-- Now the empty state reads "The summary counts sent submissions only, and the Status filter shows incomplete ones." (`pg_form_summary_incomplete_only()`, the fourth argument of `pg_form_summary_cards_html()`). Test: `tests/form_summary_test.php`.
+- Now (#16325) the empty state reads "The summary counts sent submissions only, and the Status filter shows incomplete ones." (`pg_form_summary_incomplete_only()`, the fourth argument of `pg_form_summary_cards_html()`). Test: `tests/form_summary_test.php`.
 
 ## What read clean?
 - Counts and shares on a sandbox form with every kind (star rating, 0–10 scale, radio with "Other", check boxes, a two-row table, a ranking, a text area, a date): each bar, average, "N answers" and the "Other" texts matched the stored rows.

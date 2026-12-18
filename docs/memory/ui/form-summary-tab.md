@@ -23,7 +23,7 @@ module: form_summary
 - Choice (list, radio group, check boxes, picture choice): a bar per option, most first, "count · share"; "Other" is one bar with its five latest texts under it.
 - Table question: one card titled by the table's legend, a legend of the columns in the tone colours, each row one stacked bar (`.progress-stacked`, its counts read out in `aria-label`).
 - Ranking: the options by average place, first first, the average beside each. Text: the five latest answers cut at two lines and "All answers" (the list). Date, time, file, signature: the head only. Staff-only fields and information blocks have no card; a hidden input has no mark on its row, so it gets a card.
-- No submission in the period: the look's empty state (`.pg-card-inner > .ws-empty`) "No submissions in this period."; with the Status filter "Incomplete": "The summary counts sent submissions only, and the Status filter shows incomplete ones." (#PR).
+- No submission in the period: the look's empty state (`.pg-card-inner > .ws-empty`) "No submissions in this period."; with the Status filter "Incomplete": "The summary counts sent submissions only, and the Status filter shows incomplete ones." (#16325).
 
 ## What draws it?
 - Bootstrap's `.progress` themed by the panel, `pg-card`, `pg-figure-value`, `pg-text-*`; the screen's own rule block `.pg-form-summary*` in `backend.src.css` only places things (bar line, legend dot in `var(--pg-tone)`, two-line clamp). Long labels wrap: nothing scrolls sideways at 390 px.
