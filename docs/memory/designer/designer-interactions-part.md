@@ -9,7 +9,7 @@ description: The Interactions section of the designer's properties panel as the 
 - Handed to every editor (`designer_screen.php`).
 
 ## What does the core keep, and why?
-- What the page and the canvas need at open: `_sdFxSpec()`, `_sdFxNormalize()`, `_sdFxAttrs()` (twins of `includes/fn/designer_fx.php`), `_sdFxTakes()`, `_sdFxIntoFirstTag()`, `_sdFxCanvas()` (loads `pg_fx.min.js` into the frame).
+- What the page and the canvas need at open: `_sdFxSpec()`, `_sdFxNormalize()`, `_sdFxAttrs()` (twins of `includes/fn/designer_fx.php`), `_sdFxTakes()`, `_sdFxIntoFirstTag()`, `_sdFxScriptUrls()`, `_sdFxCanvas()` (loads the interactions script into the frame).
 - `propsInteractions(n)` draws the section with an empty `<div data-sd-fx-body>`; `_sdFxBind(n)` runs `_sdPartCall('interactions', 'fill', [body, n])` and then applies the panel's search box again.
 
 ## When does the part load?
