@@ -48,7 +48,7 @@ function test_captcha_verify_outcome_pass_and_retry()
 	pg_assert_same('pass', pg_captcha_verify_outcome(200, '{"success":true,"error-codes":[]}'));
 	pg_assert_same('pass', pg_captcha_verify_outcome(200, '{"success":true}'), 'hCaptcha leaves the codes out');
 
-	foreach (array('missing-input-response', 'invalid-input-response', 'timeout-or-duplicate', 'expired-input-response', 'already-seen-response', 'not-using-dummy-passcode') as $code) {
+	foreach (array('missing-input-response', 'invalid-input-response', 'timeout-or-duplicate', 'expired-input-response', 'already-seen-response') as $code) {
 		pg_assert_same('retry', pg_captcha_verify_outcome(200, '{"success":false,"error-codes":["' . $code . '"]}'), $code);
 	}
 
@@ -64,6 +64,12 @@ function test_captcha_verify_outcome_misconfigured()
 	}
 
 	pg_assert_same('misconfigured', pg_captcha_verify_outcome(200, '{"success":false,"error-codes":["invalid-input-response","invalid-input-secret"]}'), 'the keys before the token');
+
+	// hCaptcha's test site key with a real secret (answer of api.hcaptcha.com
+	// to the test key's token), and the code its page names for the same
+	// mismatch: the site's keys, not the visitor's answer.
+	pg_assert_same('misconfigured', pg_captcha_verify_outcome(200, '{"success":false,"credit":false,"hostname":"dummy-key-pass","error-codes":["not-using-dummy-secret"]}'), 'test site key, real secret');
+	pg_assert_same('misconfigured', pg_captcha_verify_outcome(200, '{"success":false,"error-codes":["not-using-dummy-passcode"]}'), 'test site key, other secret');
 	pg_assert_same('misconfigured', pg_captcha_verify_outcome(400, '{"success":false,"error-codes":["invalid-input-secret"]}'), 'with an error status');
 }
 
@@ -103,6 +109,34 @@ function test_captcha_widget_html()
 		pg_captcha_widget_html('hcaptcha', '10000000-ffff-ffff-ffff-000000000001', false));
 
 	pg_assert_same('', pg_captcha_widget_html('recaptcha', 'x', true));
+}
+
+// The widget speaks the page's language, not the browser's: Turnstile takes
+// it on the widget (data-language), hCaptcha on its script (hl). A code that
+// is no language code is left to the provider.
+function test_captcha_widget_speaks_the_page_language()
+{
+	pg_assert_same('tr', pg_captcha_widget_language('tr'));
+	pg_assert_same('pt-br', pg_captcha_widget_language('pt_BR'));
+	pg_assert_same('de', pg_captcha_widget_language(' DE '));
+	pg_assert_same('', pg_captcha_widget_language(''));
+	pg_assert_same('', pg_captcha_widget_language('tr"><x'));
+	pg_assert_same('', pg_captcha_widget_language(array('tr')));
+
+	pg_assert_same(
+		'<div class="cf-turnstile software_captcha_widget" data-sitekey="0xsite" data-language="tr"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>',
+		pg_captcha_widget_html('turnstile', '0xsite', true, 'tr'));
+
+	pg_assert_same(
+		'<div class="h-captcha software_captcha_widget" data-sitekey="0xsite"></div><script src="https://js.hcaptcha.com/1/api.js?hl=de" async defer></script>',
+		pg_captcha_widget_html('hcaptcha', '0xsite', true, 'de'));
+
+	pg_assert_same(
+		'<div class="h-captcha software_captcha_widget" data-sitekey="0xsite"></div><script src="https://js.hcaptcha.com/1/api.js" async defer></script>',
+		pg_captcha_widget_html('hcaptcha', '0xsite', true, 'x"y'), 'no language code, no hl');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
+	pg_assert_contains("pg_captcha_widget_language(lang(array('info' => '')))", $source, 'the widget is drawn in the page\'s language');
 }
 
 // The token is read from the provider's own field, as one string.
@@ -145,6 +179,46 @@ function test_captcha_csp_sources_merge()
 		waf_csp_add_sources($built_in, pg_captcha_csp_sources('hcaptcha')));
 
 	pg_assert_same('script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com', pg_captcha_csp_text('turnstile'));
+}
+
+// The providers' published test keys let every answer through (Turnstile's
+// always-pass secret passes even a made-up token), so they are no check:
+// forms keep the built-in question, the settings refuse them, and a pass
+// answered under a testing key is not taken as one.
+function test_captcha_test_keys_are_no_check()
+{
+	pg_assert_true(pg_captcha_test_keys('turnstile', '1x00000000000000000000AA', '0x4AAAAAAAsecret'), 'Turnstile always-pass site key');
+	pg_assert_true(pg_captcha_test_keys('turnstile', '3x00000000000000000000FF', ''), 'Turnstile forced-challenge site key');
+	pg_assert_true(pg_captcha_test_keys('turnstile', '0x4AAAAAAAB', '1x0000000000000000000000000000000AA'), 'Turnstile always-pass secret');
+	pg_assert_true(pg_captcha_test_keys('hcaptcha', '10000000-ffff-ffff-ffff-000000000001', 'ES_secret'), 'hCaptcha test site key');
+	pg_assert_true(pg_captcha_test_keys('hcaptcha', 'a1b2c3d4-0000-1111-2222-333344445555', '0x0000000000000000000000000000000000000000'), 'hCaptcha test secret');
+	pg_assert_false(pg_captcha_test_keys('turnstile', '0x4AAAAAAAB', '0x4AAAAAAAsecret'), 'real Turnstile keys');
+	pg_assert_false(pg_captcha_test_keys('hcaptcha', 'a1b2c3d4-0000-1111-2222-333344445555', 'ES_secret'), 'real hCaptcha keys');
+	pg_assert_false(pg_captcha_test_keys('recaptcha', '1x00000000000000000000AA', ''), 'no such provider');
+
+	// Answers of the two endpoints to their test keys.
+	pg_assert_same('misconfigured', pg_captcha_verify_outcome(200, '{"challenge_ts":"2026-12-18T05:37:36.196Z","error-codes":[],"hostname":"example.com","metadata":{"result_with_testing_key":true},"success":true}'), 'Turnstile test secret');
+	pg_assert_same('misconfigured', pg_captcha_verify_outcome(200, '{"success":true,"credit":false,"hostname":"dummy-key-pass","challenge_ts":"2026-12-18T05:38:13.435Z"}'), 'hCaptcha test keys');
+	pg_assert_same('pass', pg_captcha_verify_outcome(200, '{"success":true,"hostname":"www.example.com","metadata":{"result_with_testing_key":false}}'), 'a real pass');
+
+	$empty = array('turnstile' => pg_captcha_test_app('', '', false), 'hcaptcha' => pg_captcha_test_app('', '', false));
+
+	$decision = pg_captcha_settings_decide(pg_captcha_test_post('turnstile', array(
+		'captcha_turnstile_site_key' => '1x00000000000000000000AA',
+		'captcha_turnstile_secret'   => '1x0000000000000000000000000000000AA',
+	)), $empty, '');
+
+	pg_assert_same('', $decision['ask'], 'test keys are not asked about');
+	pg_assert_true(isset($decision['marks']['captcha_turnstile_secret']), 'test keys are refused on the secret');
+
+	$stored = array('turnstile' => pg_captcha_test_app('', '', false), 'hcaptcha' => pg_captcha_test_app('10000000-ffff-ffff-ffff-000000000001', '0x0000000000000000000000000000000000000000', false));
+	$decision = pg_captcha_settings_decide(array('captcha_provider' => 'hcaptcha'), $stored, '');
+
+	pg_assert_same('none', $decision['apps']['hcaptcha']['action'], 'stored test keys are not switched on');
+	pg_assert_true(isset($decision['marks']['captcha_provider']), 'the choice is refused');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
+	pg_assert_contains('!pg_captcha_test_keys($provider, $site_key, $secret)', $source, 'forms never use test keys');
 }
 
 // A stored provider's keys as the card's decision reads them.

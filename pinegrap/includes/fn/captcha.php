@@ -95,6 +95,36 @@ function pg_captcha_app_key($provider)
 }
 
 /**
+ * Whether keys are a provider's published test keys. Turnstile's always-pass
+ * secret answers success to any token, a made-up one too, and hCaptcha's
+ * test site key draws a widget whose fixed answer passes with its test
+ * secret: on a live site either lets every bot through. Pure.
+ *
+ * @param string $provider
+ * @param string $site_key
+ * @param string $secret
+ * @return bool
+ */
+function pg_captcha_test_keys($provider, $site_key, $secret)
+{
+    $site_key = (string) $site_key;
+    $secret = (string) $secret;
+
+    if ($provider === 'turnstile') {
+        // 1x00000000000000000000AA ... 3x00000000000000000000FF and
+        // 1x0000000000000000000000000000000AA ... 3x...AA.
+        return (bool) (preg_match('/^[0-9]x0{20}[A-Z]{2}$/', $site_key) || preg_match('/^[0-9]x0{31}[A-Z]{2}$/', $secret));
+    }
+
+    if ($provider === 'hcaptcha') {
+        // 10000000-ffff-ffff-ffff-000000000001 ... and 0x followed by 40 zeros.
+        return (bool) (preg_match('/^[0-9]0{7}-ffff-ffff-ffff-[0-9]{12}$/i', $site_key) || preg_match('/^0x0{40}$/', $secret));
+    }
+
+    return false;
+}
+
+/**
  * A provider's keys on this site.
  *
  * @param string $provider
@@ -124,7 +154,7 @@ function pg_captcha_app($provider)
 
 /**
  * The provider forms use, with its keys: the first one switched on whose
- * site key and secret are both readable. Read once per request with one
+ * site key and secret are both readable and are not its test keys. Read once per request with one
  * query, so the security policy header and the forms share it.
  *
  * @return array|null provider, site_key, secret; null for the built-in
@@ -174,7 +204,8 @@ function pg_captcha_active()
         $secret = isset($secret['client_secret']) ? (string) $secret['client_secret'] : '';
         $site_key = (string) $found[$key]['client_id'];
 
-        if (($site_key !== '') && ($secret !== '')) {
+        // Test keys are no check at all, so they fall back to the question.
+        if (($site_key !== '') && ($secret !== '') && !pg_captcha_test_keys($provider, $site_key, $secret)) {
             $active = array('provider' => $provider, 'site_key' => $site_key, 'secret' => $secret);
             break;
         }
@@ -209,15 +240,41 @@ function pg_captcha_in_use($provider, $captcha_on, $active_provider)
 }
 
 /**
+ * The language a provider's widget is told to speak: an ISO 639-1 code with
+ * an optional region, lower case with a hyphen (pt_BR -> pt-br), as both
+ * providers take it. Anything else is '' and leaves the choice to the
+ * provider, which then follows the browser. Pure.
+ *
+ * @param mixed $code the page's language (lang(array('info' => '')))
+ * @return string
+ */
+function pg_captcha_widget_language($code)
+{
+    if (!is_string($code)) {
+        return '';
+    }
+
+    $code = strtolower(str_replace('_', '-', trim($code)));
+
+    return preg_match('/^[a-z]{2}(-[a-z0-9]{2,4})?$/', $code) ? $code : '';
+}
+
+/**
  * The element a provider's script draws its widget in, and the script itself
  * when $with_script.
+ *
+ * Without a language both providers follow the browser's, so a Turkish page
+ * opened in an English browser showed an English check under a Turkish
+ * label. Turnstile takes the language on each widget (data-language);
+ * hCaptcha only on its script (hl), which is loaded once per page.
  *
  * @param string $provider
  * @param string $site_key
  * @param bool   $with_script
+ * @param string $language pg_captcha_widget_language(), '' for the browser's
  * @return string '' for an unknown provider
  */
-function pg_captcha_widget_html($provider, $site_key, $with_script)
+function pg_captcha_widget_html($provider, $site_key, $with_script, $language = '')
 {
     $definition = pg_captcha_provider_definition($provider);
 
@@ -225,10 +282,19 @@ function pg_captcha_widget_html($provider, $site_key, $with_script)
         return '';
     }
 
-    $html = '<div class="' . h($definition['class']) . ' software_captcha_widget" data-sitekey="' . h($site_key) . '"></div>';
+    $language = pg_captcha_widget_language($language);
+    $script = $definition['script'];
+
+    $html = '<div class="' . h($definition['class']) . ' software_captcha_widget" data-sitekey="' . h($site_key) . '"'
+        . ((($provider === 'turnstile') && ($language !== '')) ? ' data-language="' . h($language) . '"' : '')
+        . '></div>';
+
+    if (($provider === 'hcaptcha') && ($language !== '')) {
+        $script .= '?hl=' . rawurlencode($language);
+    }
 
     if ($with_script) {
-        $html .= '<script src="' . h($definition['script']) . '" async defer></script>';
+        $html .= '<script src="' . h($script) . '" async defer></script>';
     }
 
     return $html;
@@ -249,7 +315,7 @@ function pg_captcha_widget($active)
     $with_script = !$script_printed;
     $script_printed = true;
 
-    return pg_captcha_widget_html($active['provider'], $active['site_key'], $with_script);
+    return pg_captcha_widget_html($active['provider'], $active['site_key'], $with_script, pg_captcha_widget_language(lang(array('info' => ''))));
 }
 
 /**
@@ -314,15 +380,22 @@ function pg_captcha_verify_outcome($status, $body)
         return 'unavailable';
     }
 
+    // A pass under test keys (Turnstile marks it, hCaptcha names the
+    // hostname dummy-key-pass) proves nothing: every token passes.
     if (((int) $status === 200) && ($answer['success'] === true)) {
-        return 'pass';
+        $testing = (isset($answer['metadata']['result_with_testing_key']) && ($answer['metadata']['result_with_testing_key'] === true))
+            || (isset($answer['hostname']) && ($answer['hostname'] === 'dummy-key-pass'));
+
+        return $testing ? 'misconfigured' : 'pass';
     }
 
     $codes = pg_captcha_error_codes($body);
 
-    $misconfigured = array('missing-input-secret', 'invalid-input-secret', 'sitekey-secret-mismatch', 'invalid-sitekey');
-    // not-using-dummy-passcode: hCaptcha's test keys were sent a real token.
-    $retry = array('missing-input-response', 'invalid-input-response', 'timeout-or-duplicate', 'expired-input-response', 'already-seen-response', 'not-using-dummy-passcode');
+    // not-using-dummy-secret, not-using-dummy-passcode: hCaptcha's test site
+    // key paired with another secret. A key fault the operator must hear of:
+    // as 'retry' the visitor was asked again forever with nothing logged.
+    $misconfigured = array('missing-input-secret', 'invalid-input-secret', 'sitekey-secret-mismatch', 'invalid-sitekey', 'not-using-dummy-secret', 'not-using-dummy-passcode');
+    $retry = array('missing-input-response', 'invalid-input-response', 'timeout-or-duplicate', 'expired-input-response', 'already-seen-response');
 
     if (array_intersect($codes, $misconfigured)) {
         return 'misconfigured';
@@ -384,6 +457,8 @@ function pg_captcha_verify_request($provider, $site_key, $secret, $token, $ip)
         $detail = $error;
     } elseif ($codes = pg_captcha_error_codes($body)) {
         $detail = implode(', ', $codes);
+    } elseif ($outcome === 'misconfigured') {
+        $detail = 'test keys';
     } else {
         $detail = 'HTTP ' . $status;
     }
@@ -579,7 +654,11 @@ function pg_captcha_settings_fields()
     if ($selected !== '') {
         $label = pg_captcha_providers()[$selected]['label'];
 
-        if (pg_captcha_provider() !== $selected) {
+        if ((pg_captcha_provider() !== $selected) && pg_captcha_test_keys($selected, $apps[$selected]['site_key'], $apps[$selected]['secret'])) {
+            $warning = lang(array(
+                'string' => 'The stored {var:1} keys are its test keys, which let every answer through, so forms show the built-in question. Enter the keys of a widget made for this site\'s domain on its page of Connections.',
+                'vars'   => array(h($label))));
+        } elseif (pg_captcha_provider() !== $selected) {
             $warning = !function_exists('curl_init')
                 ? lang('This server has no cURL extension, so it cannot check a CAPTCHA with the provider and forms show the built-in question.')
                 : lang(array(
@@ -625,6 +704,19 @@ function pg_captcha_settings_fields()
 function pg_captcha_post($post, $name)
 {
     return (isset($post[$name]) && is_string($post[$name])) ? trim($post[$name]) : '';
+}
+
+/**
+ * Why a provider's test keys are refused.
+ *
+ * @param string $label the provider's name
+ * @return string
+ */
+function pg_captcha_test_keys_sentence($label)
+{
+    return lang(array(
+        'string' => 'These are the {var:1} test keys, which let every answer through. Enter the keys of a widget made for this site\'s domain.',
+        'vars'   => array(h($label))));
 }
 
 /**
@@ -694,6 +786,8 @@ function pg_captcha_settings_decide($post, $before, $refusal)
                         'vars'   => array(h($definition['label']))));
                 } elseif ($refusal !== '') {
                     $decision['marks']['captcha_provider'] = $refusal;
+                } elseif (pg_captcha_test_keys($provider, $was['site_key'], $was['secret'])) {
+                    $decision['marks']['captcha_provider'] = pg_captcha_test_keys_sentence($definition['label']);
                 } else {
                     $app['action'] = 'enable';
                     $app['site_key'] = $was['site_key'];
@@ -752,6 +846,11 @@ function pg_captcha_settings_decide($post, $before, $refusal)
                     $decision['marks'][$name . 'secret'] = $was['secret_stored']
                         ? lang('The stored secret key cannot be read with this site\'s encryption key. Enter it again.')
                         : lang(array('string' => '{var:1} is required.', 'vars' => array(lang('Secret Key'))));
+                    $marked = true;
+                }
+
+                if (!$marked && pg_captcha_test_keys($provider, $app['site_key'], $secret)) {
+                    $decision['marks'][$name . 'secret'] = pg_captcha_test_keys_sentence($definition['label']);
                     $marked = true;
                 }
 
