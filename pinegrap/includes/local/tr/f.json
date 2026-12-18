@@ -1230,7 +1230,7 @@
     "Flows Pinegrap AI drafts": "Pinegrap AI'ın taslağını hazırladığı akışlar",
     "Flows are not set up on this site yet.": "Bu sitede akışlar henüz kurulmadı.",
     "Flows made": "Oluşturulan akışlar",
-    "Flows made: {var:1}. The report is on the E-mail Campaign Profiles screen.": "Oluşturulan akış: {var:1}. Rapor E-posta Kampanya Profilleri ekranındadır.",
+    "Flows made: {var:1}. The report is on the Automatic sends tab.": "Oluşturulan akış: {var:1}. Rapor Otomatik gönderimler sekmesindedir.",
     "Flows made: {var:1}; profiles left: {var:2}": "Oluşturulan akış: {var:1}; kalan profil: {var:2}",
     "Flows may hand jobs to an assistant": "Akışlar asistana iş verebilir",
     "Flows of my channels": "Kanallarımın akışları",
