@@ -321,6 +321,20 @@ $commerce_parts['stock-locations'] = array('html' => '
 $commerce_addr_provider = pg_addr_provider();
 $commerce_addr_provider = ($commerce_addr_provider !== '') ? pg_addr_provider_definition($commerce_addr_provider)['label'] : '';
 
+// The provider the card shows, switched on but without its key on
+// Connections: it gives no suggestions, and the row asks for it.
+$commerce_addr_unconnected = '';
+
+if ($commerce_addr_provider === '') {
+    $commerce_addr_shown = pg_addr_settings_provider();
+    $commerce_addr_app = pg_addr_app($commerce_addr_shown);
+
+    if ($commerce_addr_app['enabled'] && !pg_addr_app_complete($commerce_addr_shown, $commerce_addr_app)) {
+        $commerce_addr_definition = pg_addr_provider_definition($commerce_addr_shown);
+        $commerce_addr_unconnected = ($commerce_addr_definition !== null) ? $commerce_addr_definition['label'] : '';
+    }
+}
+
 $commerce_parts['address-autocomplete'] = array('html' => '
     <div id="pgset-address-autocomplete" class="pg-set-card">
         <div class="card">
@@ -332,7 +346,7 @@ $commerce_parts['address-autocomplete'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_commerce_fold_address($commerce_on, $commerce_addr_provider);
+    </div>') + pg_commerce_fold_address($commerce_on, $commerce_addr_provider, $commerce_addr_unconnected);
 
 $pg_settings_scripts[] = pg_addr_settings_script();
 $pg_settings_scripts[] = pg_commerce_settings_reveal_script();
@@ -804,17 +818,24 @@ if (!$product_feeds_ready) {
     $product_feeds_notice = lang('E-commerce is turned off, so no feed is built.');
 }
 
-// The feeds switched on and their last build, for the row's line.
+// The feeds switched on, their last build and the first whose last build
+// failed, for the row's line.
 $commerce_feeds_on = 0;
 $commerce_feeds_built = 0;
 $commerce_feeds_count = 0;
+$commerce_feeds_failed = '';
+$commerce_feeds_texts = pg_product_feed_format_texts();
 
-foreach ($product_feeds_settings['formats'] as $commerce_feed) {
+foreach ($product_feeds_settings['formats'] as $commerce_feed_format => $commerce_feed) {
     if (!$commerce_feed['enabled']) {
         continue;
     }
 
     $commerce_feeds_on++;
+
+    if (($commerce_feeds_failed === '') && ($commerce_feed['error'] !== '')) {
+        $commerce_feeds_failed = isset($commerce_feeds_texts[$commerce_feed_format]) ? $commerce_feeds_texts[$commerce_feed_format]['label'] : (string) $commerce_feed_format;
+    }
 
     if ((int) $commerce_feed['built_at'] > $commerce_feeds_built) {
         $commerce_feeds_built = (int) $commerce_feed['built_at'];
@@ -870,7 +891,7 @@ $commerce_parts['feeds'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_commerce_fold_feeds($commerce_on, $product_feeds_ready, $commerce_feeds_on, $commerce_feeds_built, $commerce_feeds_count, time(), pg_time_format_code(), get_date_format_code());
+    </div>') + pg_commerce_fold_feeds($commerce_on, $product_feeds_ready, $commerce_feeds_on, $commerce_feeds_built, $commerce_feeds_count, time(), pg_time_format_code(), get_date_format_code(), $commerce_feeds_failed);
 
 // ── The rows ──
 $commerce_rows = array();
