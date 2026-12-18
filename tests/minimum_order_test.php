@@ -209,3 +209,71 @@ function test_minimum_order_removed_with_the_group()
 		pg_assert_true(($delete !== false) && ($removed !== false) && ($removed > $delete), $file . ' removes the minimum when it deletes the group');
 	}
 }
+
+// A page form that keeps its warnings until a messages box shows them.
+class pg_test_minimum_order_form
+{
+	public $warnings = array();
+
+	function get_warning_messages()
+	{
+		return $this->warnings;
+	}
+
+	function add_warning($warning)
+	{
+		$this->warnings[] = $this->defuse_message($warning);
+	}
+
+	function defuse_message($message)
+	{
+		return str_replace('^^', '&#94;&#94;', $message);
+	}
+}
+
+// The cart's warning is added once: a render whose messages are held back
+// (the designer's Preview) left it pending, and the next visit to the cart
+// showed it twice.
+function test_minimum_order_warning_added_once()
+{
+	$form = new pg_test_minimum_order_form();
+	pg_minimum_order_add_warning_once($form, 'Orders from your account start at ^^x^^.');
+	pg_minimum_order_add_warning_once($form, 'Orders from your account start at ^^x^^.');
+	pg_assert_same(array('Orders from your account start at &#94;&#94;x&#94;&#94;.'), $form->warnings, 'once, as stored');
+
+	pg_minimum_order_add_warning_once($form, 'Another warning.');
+	pg_assert_same(2, count($form->warnings), 'another warning is still added');
+
+	pg_minimum_order_add_warning_once(null, 'No form.');
+	pg_minimum_order_add_warning_once($form, '');
+	pg_assert_same(2, count($form->warnings), 'nothing for no form or no message');
+
+	$cart = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+	pg_assert_contains("pg_minimum_order_add_warning_once(\$_pg_cart_form_lf, \$_pg_cart_minimum['message']);", $cart, 'the cart widget adds it once');
+}
+
+// The express order page is the cart and the checkout in one: a customer
+// below their group's minimum is told there before filling the form, not
+// only by the refusal after it, in the designer widget and the classic page.
+function test_minimum_order_express_order_warns()
+{
+	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+	$at = strpos($widget, '$_eo_lf = class_exists(\'liveform\')');
+	$warn = strpos($widget, 'pg_minimum_order_warn($_eo_lf)', (int) $at);
+	pg_assert_true(($at !== false) && ($warn !== false), 'the express order widget warns');
+	pg_assert_true($warn > strpos($widget, '$_eo_offers = ($_eo_write && function_exists(\'apply_offers_to_cart\'))'), 'after the offers refresh the line prices');
+	pg_assert_true($warn > strpos($widget, 'if ($cart_count === 0) {', (int) $at), 'only with lines in the cart');
+	pg_assert_true($warn < strpos($widget, '$errors_html  = $_eo_lf ? (string)$_eo_lf->output_errors()'), 'before the messages are drawn');
+	pg_assert_contains("\$sections_html['errors_notices'] = \$eo_has_messages_node ? '' : (\$errors_html . \$warnings_html . \$notices_html);", $widget, 'the errors section shows warnings');
+	pg_assert_contains(". \$errors_html\n        . \$warnings_html\n        . \$notices_html", $widget, 'the plain layout shows warnings');
+	pg_assert_contains("if (method_exists(\$_eo_lf, 'clear_warnings')) \$_eo_lf->clear_warnings();", $widget, 'shown warnings are taken from the session');
+
+	$classic = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_express_order.php');
+	$warn = strpos($classic, 'pg_minimum_order_warn($form)');
+	pg_assert_true($warn !== false, 'the classic express order page warns');
+	pg_assert_true($warn > strpos($classic, '$result = apply_offers_to_cart();'), 'after the offers');
+	pg_assert_contains("\$form->output_errors() . '\n            ' . \$form->get_warnings() . '\n            ' . \$form->output_notices()", $classic, 'the system layout shows the warning');
+
+	$liveform = (string) file_get_contents(PG_FUNCTIONS_DIR . '/liveform.class.php');
+	pg_assert_contains('function clear_warnings()', $liveform);
+}
