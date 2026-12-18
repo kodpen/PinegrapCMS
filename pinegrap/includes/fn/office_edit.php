@@ -3350,6 +3350,23 @@ function pg_office_xlsx_chain_parts($zip, $workbook, $dropped, $spool)
         return $out;
     }
 
+    return pg_office_xlsx_chain_removal($zip, $spool);
+}
+
+/**
+ * The calculation chain taken out of a workbook, with its relationship and
+ * content type: what a save writes when no entry of the chain is left, as a
+ * workbook without formulas has none and Excel reports an empty chain as
+ * damage.
+ *
+ * @param ZipArchive $zip
+ * @param callable   $spool
+ * @return array|false parts (part name => file), removed (part names); false when they cannot be read or written
+ */
+function pg_office_xlsx_chain_removal($zip, $spool)
+{
+    $out = array('parts' => array(), 'removed' => array());
+    $name = 'xl/calcChain.xml';
     $book = pg_sheet_xlsx_workbook($zip);
     $ids = array();
 

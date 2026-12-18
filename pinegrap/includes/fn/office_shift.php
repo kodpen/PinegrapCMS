@@ -1105,6 +1105,7 @@ function pg_office_xlsx_shift_parts($zip, $op, $fail, $spool)
     }
 
     $parts = array($sheet['part'] => $file);
+    $removed = array();
 
     $chain = pg_office_xlsx_shift_chain($zip, $op, $sheet_id);
 
@@ -1112,7 +1113,16 @@ function pg_office_xlsx_shift_parts($zip, $op, $fail, $spool)
         return $fail('read');
     }
 
-    if ($chain !== null) {
+    if ($chain === '') {
+        $removal = pg_office_xlsx_chain_removal($zip, $spool);
+
+        if ($removal === false) {
+            return $fail('save');
+        }
+
+        $parts = array_merge($parts, $removal['parts']);
+        $removed = $removal['removed'];
+    } elseif ($chain !== null) {
         $file = $spool($chain);
 
         if ($file === null) {
@@ -1122,7 +1132,13 @@ function pg_office_xlsx_shift_parts($zip, $op, $fail, $spool)
         $parts['xl/calcChain.xml'] = $file;
     }
 
-    return pg_office_xlsx_recalc_parts($zip, $sheets, $parts, $workbook, $fail, $spool, 1);
+    $result = pg_office_xlsx_recalc_parts($zip, $sheets, $parts, $workbook, $fail, $spool, 1);
+
+    if ($result['ok']) {
+        $result['removed'] = $removed;
+    }
+
+    return $result;
 }
 
 /**
@@ -1133,7 +1149,7 @@ function pg_office_xlsx_shift_parts($zip, $op, $fail, $spool)
  * @param ZipArchive $zip
  * @param array      $op
  * @param string     $sheet_id
- * @return string|null|false the new part; null when there is none or nothing changed; false when it cannot be read
+ * @return string|null|false the new part; '' when no entry is left; null when there is none or nothing changed; false when it cannot be read
  */
 function pg_office_xlsx_shift_chain($zip, $op, $sheet_id)
 {
@@ -1181,5 +1197,9 @@ function pg_office_xlsx_shift_chain($zip, $op, $sheet_id)
         return false;
     }
 
-    return ($out === $xml) ? null : $out;
+    if ($out === $xml) {
+        return null;
+    }
+
+    return preg_match('/<' . preg_quote(isset($root[1]) ? $root[1] : '', '/') . 'c(?=[\s\/>])/', $out) ? $out : '';
 }
