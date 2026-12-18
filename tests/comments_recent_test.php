@@ -199,6 +199,7 @@ function comments_recent_test_facts($over = array())
 	return $over + array(
 		'exists' => true,
 		'binned' => false,
+		'draft' => false,
 		'archived' => false,
 		'staff' => false,
 		'view' => true,
@@ -226,6 +227,8 @@ function test_comments_recent_source_decision_table()
 	$refused = array(
 		'missing' => array('exists' => false),
 		'binned' => array('binned' => true),
+		'a draft, for a visitor' => array('draft' => true),
+		'a draft, for staff' => array('draft' => true, 'staff' => true, 'show' => 'pending'),
 		'archived for a visitor' => array('archived' => true),
 		'a folder the visitor may not open' => array('view' => false),
 		'comments off' => array('comments_on' => false),
@@ -248,6 +251,8 @@ function test_comments_recent_source_decision_table()
 	$reasons = array(
 		'missing' => 'missing',
 		'binned' => 'binned',
+		'a draft, for a visitor' => 'draft',
+		'a draft, for staff' => 'draft',
 		'archived for a visitor' => 'archived',
 		'a folder the visitor may not open' => 'closed',
 		'comments off' => 'comments_off',
@@ -536,6 +541,7 @@ function test_comments_recent_sql_text()
 	$rows = comments_recent_test_squash(pg_comments_recent_rows_sql(array(9, '10', 'x', 0, 9), " AND (comments.published = '1')"));
 	pg_assert_contains("WHERE (comments.id IN (9,10)) AND (comments.published = '1')", $rows, 'whole numbers, each once, under the audience');
 	pg_assert_contains('LEFT JOIN user ON comments.created_user_id = user.user_id', $rows, 'the writer\'s badge');
+	pg_assert_contains('user.user_id', str_replace('= user.user_id', '', $rows), 'the writer\'s account, for the picture (null once the account is deleted)');
 	pg_assert_false(strpos($rows, 'files'), 'no attachment read');
 	pg_assert_same('', pg_comments_recent_rows_sql(array('x'), ''), 'no id, no statement');
 

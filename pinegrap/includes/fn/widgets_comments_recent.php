@@ -169,7 +169,9 @@ function pg_comments_recent_sign_in_page($page_type, $properties)
 /**
  * Whether one source page adds comments to the list, and as what. Pure.
  *
- * Facts: exists, binned (in the Recycle Bin), archived (an archived folder),
+ * Facts: exists, binned (in the Recycle Bin), draft (in the Drafts folder:
+ * off the site, as the menus and the feeds treat it), archived (an archived
+ * folder),
  * staff (edit access to the page's folder in a live render), view (the
  * visitor could open the page now: check_view_access() without the
  * registration and guest grant in a live render, a public folder in a
@@ -186,7 +188,9 @@ function pg_comments_recent_sign_in_page($page_type, $properties)
  *
  * A page with a record view adds that view's records' threads ('record');
  * any other page adds its own thread ('page'). Refusals, in order:
- * 'missing', 'binned', 'archived' (for a visitor who may not edit it),
+ * 'missing', 'binned', 'draft' (for staff too: its comments would be
+ * listed on the live site and linked to a page visitors cannot open),
+ * 'archived' (for a visitor who may not edit it),
  * 'closed' (a folder the visitor may not open), 'sign_in' (a page that asks
  * a visitor who is not signed in, and every background render, to sign in
  * first), 'comments_off', 'classic'
@@ -225,6 +229,9 @@ function pg_comments_recent_source_decision($facts)
     }
     if ($on('binned')) {
         return $refuse('binned');
+    }
+    if ($on('draft')) {
+        return $refuse('draft');
     }
     if ($on('archived') && !$on('staff')) {
         return $refuse('archived');
@@ -1115,6 +1122,7 @@ function pg_comments_recent_sources($ids, $show, $viewer, $fetch = 'db_items', $
 
         $facts += array(
             'binned' => in_array($folder, $bin, true),
+            'draft' => pg_page_is_draft($folder),
             'archived' => ((string) $row['folder_archived'] === '1'),
             'staff' => $staff,
             'view' => $live ? (pg_preview_as_view_access($folder) == true) : (get_access_control_type($folder) === 'public'),
