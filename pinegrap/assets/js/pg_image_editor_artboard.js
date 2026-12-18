@@ -209,17 +209,31 @@
 
     // ---- the panel ----
 
+    // A word's first letter, the number field's letter (W and H, G and Y).
+    function initial(word) {
+        return String(word || '').charAt(0).toLocaleUpperCase();
+    }
+
     // Canvas size, then (the Canvas tool) the anchor, fitting and the
-    // presets, then the background.
+    // presets, then the background; of the panel's parts: the size as two
+    // number fields, the anchor's grid, the presets as tiles drawing their
+    // shape (the chosen one named in the head).
     Editor.prototype.boardSection = function (body, full) {
         var self = this, box = this.boardBox(), a = { width: Math.round(box.w), height: Math.round(box.h) }, b = this.board;
-        var w = el('input', { type: 'number', class: 'pgie-input', min: '16', max: '8000', value: String(a.width), 'aria-label': t('width') });
-        var h = el('input', { type: 'number', class: 'pgie-input', min: '16', max: '8000', value: String(a.height), 'aria-label': t('height') });
-        var commit = function () { self.setBoardSize(w.value, h.value); };
+        var size = function (key, label) {
+            return X.numField({ value: a[key], label: label, letter: initial(label), unit: 'px', min: 16, max: 8000, step: 1,
+                change: function (v) {
+                    a[key] = v;
+                    self.setBoardSize(a.width, a.height);
+                } });
+        };
 
-        w.addEventListener('change', commit);
-        h.addEventListener('change', commit);
-        body.appendChild(section(t('canvasSize'), el('div', { class: 'pgie-wh' }, [w, el('span', { text: '×' }), h, el('span', { text: 'px' })])));
+        body.classList.add('pgie-parts');
+        body.appendChild(X.part(t('canvasSize'), [el('div', { class: 'pgie-size' }, [
+            size('width', t('width')),
+            el('span', { text: '\u00d7', 'aria-hidden': 'true' }),
+            size('height', t('height'))
+        ])]));
 
         if (full) {
             var grid = el('div', { class: 'pgie-anchors', role: 'group', 'aria-label': t('anchor') });
@@ -240,18 +254,23 @@
             ]);
 
             fits.firstChild.disabled = !this.contentBox(false);
-            body.appendChild(section(t('anchor'), el('div', { class: 'pgie-boardrow' }, [grid, fits])));
+            body.appendChild(X.part(t('anchor'), [el('div', { class: 'pgie-boardrow' }, [X.arrowKeys(grid), fits])]));
 
-            var chips = el('div', { class: 'pgie-chips' }), now = M.boardPreset(a.width, a.height);
+            var now = M.boardPreset(a.width, a.height), chosen = '', tiles = [];
 
             M.BOARD_PRESETS.forEach(function (p) {
-                chips.appendChild(el('button', { type: 'button', class: 'pgie-chip' + ((now === p[0]) ? ' on' : ''), text: t('preset_' + p[0]), title: p[1] + ' × ' + p[2] + ' px',
-                    'aria-pressed': (now === p[0]) ? 'true' : 'false', onclick: function () { self.setBoardSize(p[1], p[2]); } }));
+                var on = (now === p[0]), label = t('preset_' + p[0]);
+
+                if (on) {
+                    chosen = label;
+                }
+
+                tiles.push(X.ratioTile(M.tileShape(p[1] / p[2]), label, on, function () { self.setBoardSize(p[1], p[2]); }, { title: p[1] + ' \u00d7 ' + p[2] + ' px' }));
             });
-            body.appendChild(section(t('boardPresets'), chips));
+            body.appendChild(X.part(t('boardPresets'), [X.ratioTiles(t('boardPresets'), tiles, true)], chosen));
         }
 
-        body.appendChild(X.swatches(t('boardBackground'), this.boardFill(), function (color, live) { self.setBoardBackground(color, live); }, { transparent: true }));
+        body.appendChild(X.part(null, [X.swatches(t('boardBackground'), this.boardFill(), function (color, live) { self.setBoardBackground(color, live); }, { transparent: true })]));
     };
 
     Editor.panels.artboard = function (body) {
@@ -443,16 +462,14 @@
     };
 
     // Select with nothing selected on a canvas: the canvas first, then the
-    // layers.
+    // layers' part (layerList(), its note when there are none).
     var layersPanel = Editor.panels.select;
 
     Editor.panels.select = function (body) {
         if (this.doc.artboard && !this.sel.length) {
             this.boardSection(body, false);
-
-            if (this.doc.layers.length) {
-                body.appendChild(el('div', { class: 'pgie-lbl', text: t('layers') }));
-            }
+            this.layerList(body);
+            return;
         }
 
         layersPanel.call(this, body);
@@ -1674,7 +1691,8 @@
 
         if (!list) {
             list = el('ul', { class: 'pgie-layerlist', 'aria-label': t('layers') });
-            body.appendChild(list);
+            // Under the list's note that there are no layers, in its part.
+            (body.lastChild || body).appendChild(list);
         }
 
         list.appendChild(el('li', { class: 'pgie-lrow pgie-picrow' + (on ? ' on' : '') }, [

@@ -1102,11 +1102,6 @@
   height: 14px;
 }
 
-/* Select all above the list. */
-.pgie-selall {
-  margin-bottom: 8px;
-}
-
 /* The selected picture's file name in its panel. */
 .pgie-picname {
   display: flex;
@@ -1703,6 +1698,12 @@
   height: 18px;
 }
 
+/* A button that cannot act now, as the editor's other buttons. */
+.pgie-iconrow button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
 .pgie-two {
   display: grid;
   grid-template-columns: 2fr 3fr;
@@ -1812,6 +1813,21 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* A name too long for its column stands on its own line above the track. */
+.pgie-slide.pgie-headed {
+  grid-template-columns: minmax(0, 1fr) 52px;
+  row-gap: 2px;
+}
+
+.pgie-slide.pgie-headed > span {
+  grid-column: 1 / -1;
+}
+
+/* A slider that cannot move now (a locked clip's). */
+.pgie-slide.pgie-off {
+  opacity: 0.38;
 }
 
 .pgie-track {
@@ -3053,9 +3069,8 @@
   grid-template-columns: repeat(3, 24px);
   gap: 3px;
   padding: 4px;
-  border: 1px solid var(--pgie-line);
-  border-radius: 9px;
-  background: var(--pgie-surface);
+  border-radius: 10px;
+  background: var(--pgie-field);
 }
 
 .pgie .pgie-anchor {
@@ -3071,7 +3086,7 @@
 }
 
 .pgie .pgie-anchor:hover {
-  background: var(--pgie-hover);
+  background: var(--pgie-field-h);
 }
 
 .pgie-anchor span {
@@ -3403,7 +3418,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  margin: 12px 0 0;
 }
 
 .pgie .pgie-resize-open {
@@ -3424,6 +3438,7 @@
 
 .pgie-resize-custom {
   margin: 8px 0 0 24px;
+  align-self: stretch;
 }
 
 .pgie-resize-line {
@@ -4370,16 +4385,6 @@ a.pgie-langthumb:focus-visible {
 
 /* -- Motion (pg_image_editor_motion.js) -- */
 
-.pgie-mlayer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-  padding: 9px 12px;
-  border: 1px solid var(--pgie-line);
-  border-radius: 10px;
-}
-
 .pgie-mname {
   min-width: 0;
   overflow: hidden;
@@ -4389,27 +4394,13 @@ a.pgie-langthumb:focus-visible {
 }
 
 /* A phase that is set is marked on its tab, not by colour alone. */
-.pgie-seg button.pgie-mhas::after {
+.pgie-tabline button.pgie-mhas::after {
   content: " \2022";
 }
 
-.pgie-mkinds {
-  margin-bottom: 16px;
-}
-
-.pgie .pgie-mkinds .pgie-tile.on {
-  border-color: var(--pgie-sel);
-  background: var(--pgie-pw);
-  color: var(--pgie-ink);
-}
-
-.pgie .pgie-mkinds .pgie-tile:disabled {
+.pgie .pgie-mkinds .pgie-ratio:disabled {
   opacity: 0.4;
   cursor: not-allowed;
-}
-
-.pgie-msays {
-  margin-top: 4px;
 }
 
 /* With nothing to move yet: a text or a sticker to add. */
@@ -4417,15 +4408,6 @@ a.pgie-langthumb:focus-visible {
   justify-content: flex-start;
   flex-wrap: wrap;
   margin: 4px 0 8px;
-}
-
-.pgie-mwhole {
-  margin: 20px 0 12px;
-  padding-top: 16px;
-  border-top: 1px solid var(--pgie-line);
-  color: var(--pgie-tx);
-  font-size: 13px;
-  font-weight: 600;
 }
 
 .pgie .pgie-select {
@@ -5183,10 +5165,6 @@ button.pgie-sndfile:hover {
   white-space: nowrap;
 }
 
-.pgie .pgie-sndhead {
-  margin-bottom: 16px;
-}
-
 .pgie-sndfiles,
 .pgie-sndlist {
   display: flex;
@@ -5200,25 +5178,9 @@ button.pgie-sndfile:hover {
   overflow-y: auto;
 }
 
-.pgie-sndvolrow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.pgie-sndvolrow .pgie-range {
-  flex: 1;
-}
-
-.pgie-sndvol .pgie-sndmute.on {
+.pgie .pgie-sndmute.on {
   background: var(--pgie-pw);
   color: var(--pgie-ink);
-}
-
-.pgie-sndfades {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
 }
 
 .pgie .pgie-sndaddbtn {
@@ -5634,22 +5596,6 @@ button.pgie-sndfile:hover {
 }
 
 .pgie .pgie-sadd:disabled {
-  opacity: 0.38;
-}
-
-.pgie-sname {
-  margin: 0 0 12px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.pgie .pgie-sacts {
-  margin: 4px 0 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--pgie-line);
-}
-
-.pgie .pgie-sacts .pgie-tile:disabled {
   opacity: 0.38;
 }
 
@@ -6320,17 +6266,6 @@ button.pgie-sndfile:hover {
   box-sizing: border-box;
 }
 
-/* Six speeds on one row, the numbers lined up. */
-.pgie-seg.pgie-clipspeeds {
-  margin-bottom: 0;
-}
-
-.pgie-clipspeeds button {
-  padding: 0 2px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 /* A clip's row on the tracks: taller, its clips side by side as bars with
    a strip of their frame and their source times; a dashed cut with
    scissors where a split left one source going on; the amber line where
@@ -6549,19 +6484,6 @@ button.pgie-sndfile:hover {
   height: 14px;
 }
 
-/* The Effects tab: Reset on the right, the six sliders two a row. */
-.pgie-clipfxhead {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.pgie-clipfx {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: 12px;
-  row-gap: 6px;
-}
-
 .pgie-clipcut .pgie-ic {
   position: absolute;
   top: -1px;
@@ -6625,8 +6547,8 @@ button.pgie-sndfile:hover {
 .pgie-cliptimes span:not(.pgie-cliparrow) {
   flex: 1;
   padding: 6px 10px;
-  border: 1px solid var(--pgie-line);
-  border-radius: 6px;
+  border-radius: 8px;
+  background: var(--pgie-field);
   text-align: center;
 }
 
@@ -6809,7 +6731,7 @@ button.pgie-sndfile:hover {
   overscroll-behavior-x: contain;
 }
 
-.pgie-mpop .pgie-mkinds > .pgie-tile {
+.pgie-mpop .pgie-mkinds > .pgie-ratio {
   flex: 0 0 76px;
 }
 
@@ -7060,6 +6982,17 @@ button.pgie-sndfile:hover {
    line. The lanes span the whole width, so --pgie-trname is 0. */
 .pgie-phrows {
   margin: 4px 0 8px;
+}
+
+/* A body of the panel's parts runs to the sheet's sides: the play bar, the
+   scene strip and the rows keep the side room the padded body gave them. */
+.pgie-pb.pgie-parts > .pgie-mbar,
+.pgie-pb.pgie-parts > .pgie-sstrip {
+  margin: 8px 12px 6px;
+}
+
+.pgie-pb.pgie-parts > .pgie-phrows {
+  margin: 4px 16px 8px;
 }
 
 .pgie-phrows .pgie-tracks {

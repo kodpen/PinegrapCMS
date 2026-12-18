@@ -33,7 +33,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, t = X.t, el = X.el, icon = X.icon, section = X.section, button = X.button;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, t = X.t, el = X.el, icon = X.icon, button = X.button;
     var PHONE = '(max-width: 599.98px)';
     // A transition's frame on the stage is drawn at most this many pixels wide.
     var FX_MAX = 1600;
@@ -655,52 +655,40 @@
         });
 
         var s = list[at], last = (at === list.length - 1), many = list.length > 1;
-        var length = el('input', { type: 'range', class: 'pgie-range', min: String(M.MOTION_MIN), max: String(M.MOTION_MAX), step: '500', value: String(s.duration), 'aria-label': t('sceneDuration') });
-        var shown = el('span', { class: 'pgie-val', text: seconds(s.duration) });
 
-        body.appendChild(el('h3', { class: 'pgie-sname', text: t('sceneName').replace('{n}', at + 1) }));
-
-        length.addEventListener('input', function () {
-            shown.textContent = seconds(Number(length.value));
-            self.change(function (doc) { M.sceneSet(doc, s.id, { duration: Number(length.value) }); }, 'scene-duration', true);
-        });
-        length.addEventListener('change', function () {
-            self.history.key = null;
-            self.render();
-        });
-        body.appendChild(section(t('sceneDuration'), length, shown));
+        body.classList.add('pgie-parts');
+        body.appendChild(X.part(t('sceneName').replace('{n}', at + 1), [X.timeRow({ label: t('sceneDuration'), min: M.MOTION_MIN, max: M.MOTION_MAX, step: 500, value: s.duration,
+            input: function (n) { self.change(function (doc) { M.sceneSet(doc, s.id, { duration: n }); }, 'scene-duration', true); },
+            change: function () {
+                self.history.key = null;
+                self.render();
+            } })]));
 
         // The last scene has no next one: its transition would never play.
         if (many && !last) {
-            var tr = s.transition, kinds = el('div', { class: 'pgie-tiles pgie-skinds', role: 'radiogroup', 'aria-label': t('sceneTransition') });
+            var tr = s.transition, kinds = X.arrowKeys(el('div', { class: 'pgie-ratios pgie-skinds', role: 'radiogroup', 'aria-label': t('sceneTransition') })), parts = [kinds];
 
             M.SCENE_TRANSITIONS.forEach(function (kind) {
-                var on = (tr.kind === kind), b = X.tile(TRANSITION_ICONS[kind], t('motion_' + kind), function () {
+                var on = (tr.kind === kind), b = X.iconTile(TRANSITION_ICONS[kind], t('motion_' + kind), on, function () {
                     self.change(function (doc) { M.sceneSet(doc, s.id, { transition: { kind: kind } }); });
                 });
 
-                b.classList.toggle('on', on);
                 b.setAttribute('role', 'radio');
+                b.removeAttribute('aria-pressed');
                 b.setAttribute('aria-checked', on ? 'true' : 'false');
                 kinds.appendChild(b);
             });
 
-            body.appendChild(section(t('sceneTransition'), kinds));
-
             if (tr.kind !== 'none') {
-                var time = el('input', { type: 'range', class: 'pgie-range', min: String(M.SCENE_TRANSITION_MIN), max: String(M.SCENE_TRANSITION_MAX), step: '100', value: String(tr.ms), 'aria-label': t('sceneTransitionTime') });
-                var timeShown = el('span', { class: 'pgie-val', text: seconds(tr.ms) });
-
-                time.addEventListener('input', function () {
-                    timeShown.textContent = seconds(Number(time.value));
-                    self.change(function (doc) { M.sceneSet(doc, s.id, { transition: { ms: Number(time.value) } }); }, 'scene-transition', true);
-                });
-                time.addEventListener('change', function () {
-                    self.history.key = null;
-                    self.render();
-                });
-                body.appendChild(section(t('sceneTransitionTime'), time, timeShown));
+                parts.push(X.timeRow({ label: t('sceneTransitionTime'), min: M.SCENE_TRANSITION_MIN, max: M.SCENE_TRANSITION_MAX, step: 100, value: tr.ms,
+                    input: function (n) { self.change(function (doc) { M.sceneSet(doc, s.id, { transition: { ms: n } }); }, 'scene-transition', true); },
+                    change: function () {
+                        self.history.key = null;
+                        self.render();
+                    } }));
             }
+
+            body.appendChild(X.part(t('sceneTransition'), parts, t('motion_' + tr.kind)));
         }
 
         var acts = [
@@ -710,15 +698,10 @@
             [t('sceneLater'), 's_later', function () { self.sceneChange(function (doc) { M.sceneMove(doc, s.id, 1); }); }, last]
         ];
 
-        body.appendChild(el('div', { class: 'pgie-tiles pgie-sacts' }, acts.map(function (a) {
-            var b = X.tile(a[1], a[0], a[2]);
-
-            b.disabled = a[3];
-
-            return b;
-        })));
-
-        body.appendChild(el('p', { class: 'pgie-note', text: t('sceneNote') }));
+        body.appendChild(X.part(null, [
+            X.iconRow(t('sceneName').replace('{n}', at + 1), acts.map(function (a) { return { icon: a[1], label: a[0], onClick: a[2], off: a[3] }; })),
+            el('p', { class: 'pgie-note', text: t('sceneNote') })
+        ]));
     };
 
     // The Animate panel: the open scene's after a click on the strip, until

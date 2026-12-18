@@ -79,6 +79,30 @@
         return X.decimal(ms / 1000) + ' ' + t('motionSecondsUnit');
     }
 
+    // A time slider of the panel's parts (its slider row), shown and typed
+    // in seconds, kept in ms. o: label; min, max, step and value in ms;
+    // off; input(ms) while it moves, change(ms) once let go or typed. Set on the
+    // parts for the panels after this file (keys, scenes, sounds, clips).
+    function timeRow(o) {
+        var s = function (ms) { return ms / 1000; }, ms = function (v) { return Math.round(v * 1000); };
+
+        return X.slideRow({ label: o.label, min: s(o.min), max: s(Math.max(o.min, o.max)), step: s(o.step || 100), value: s(o.value), unit: t('motionSecondsUnit'), off: o.off,
+            input: o.input ? function (v) { o.input(ms(v)); } : null,
+            change: o.change ? function (v) { o.change(ms(v)); } : null });
+    }
+
+    X.timeRow = timeRow;
+
+    // A choice tile of the panel's parts drawing an icon over its name (a
+    // motion's kind, a scene's change).
+    function iconTile(name, label, on, onClick) {
+        return el('button', { type: 'button', class: 'pgie-ratio' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', onclick: onClick }, [
+            el('span', { class: 'pgie-ratio-shape' }, [icon(name)]), el('span', { text: label })
+        ]);
+    }
+
+    X.iconTile = iconTile;
+
     // The playhead as m:ss.d with the panel's decimal separator.
     function clockText(ms) {
         var tenths = Math.max(0, Math.round(ms / 100)), m = Math.floor(tenths / 600), s = (tenths % 600) / 10;
@@ -173,22 +197,22 @@
         }
 
         var l = layers[0], a = l.anim || {}, phase = this.motionTab, cur = a[phase] || null;
-        var tabs = el('div', { class: 'pgie-seg', role: 'tablist', 'aria-label': t('tool_motion') });
 
-        body.appendChild(el('div', { class: 'pgie-mlayer' }, [
-            el('span', { class: 'pgie-mname', text: (layers.length > 1) ? t('motionLayers').replace('{n}', layers.length) : this.layerName(l) })
-        ]));
+        var head = X.part((layers.length > 1) ? t('motionLayers').replace('{n}', layers.length) : this.layerName(l), []);
+
+        head.classList.add('pgie-mlayer');
+        body.classList.add('pgie-parts');
+        body.appendChild(head);
 
         var panes = Editor.motionPanes, pane = panes.filter(function (p) { return p.id === phase; })[0];
-
-        [['in', t('motionIn')], ['loop', t('motionLoop')], ['out', t('motionOut')]].concat(panes.map(function (p) { return [p.id, t(p.label), p]; })).forEach(function (tab) {
-            var on = (phase === tab[0]), has = tab[2] ? tab[2].has.call(self, a) : !!a[tab[0]];
-
-            tabs.appendChild(el('button', { type: 'button', role: 'tab', class: (on ? 'on' : '') + (has ? ' pgie-mhas' : ''), 'aria-selected': on ? 'true' : 'false', text: tab[1], onclick: function () {
-                self.motionTab = tab[0];
-                self.render();
-            } }));
-        });
+        var list = [['in', t('motionIn')], ['loop', t('motionLoop')], ['out', t('motionOut')]].concat(panes.map(function (p) { return [p.id, t(p.label), p]; }));
+        // A phase that is set is marked on its tab.
+        var tabs = X.tabLine(t('tool_motion'), list.map(function (tab) {
+            return { id: tab[0], label: tab[1], cls: (tab[2] ? tab[2].has.call(self, a) : !!a[tab[0]]) ? 'pgie-mhas' : '' };
+        }), phase, function (id) {
+            self.motionTab = id;
+            self.render();
+        }, true);
 
         body.appendChild(tabs);
 
@@ -204,7 +228,10 @@
             return;
         }
 
-        body.appendChild(this.motionKinds(l, phase, cur));
+        var kinds = X.part(null, [this.motionKinds(l, phase, cur)]);
+
+        kinds.classList.add('pgie-flush');
+        body.appendChild(kinds);
 
         if (cur) {
             this.motionFields(body, l, phase, cur);
@@ -219,12 +246,12 @@
     // after(), when given, runs after a pick.
     Editor.prototype.motionKinds = function (l, phase, cur, after) {
         var self = this, kinds = (phase === 'loop') ? M.MOTION_LOOP : M.MOTION_IN;
-        var grid = el('div', { class: 'pgie-tiles pgie-mkinds', role: 'group', 'aria-label': t('motion_' + phase + 'Kinds') });
+        var grid = X.arrowKeys(el('div', { class: 'pgie-ratios pgie-mkinds', role: 'group', 'aria-label': t('motion_' + phase + 'Kinds') }));
 
         ['none'].concat(kinds).forEach(function (kind) {
             var on = cur ? (cur.kind === kind) : (kind === 'none');
             var off = ((kind === 'type') && (l.type !== 'text')) || ((kind === 'draw') && (UNDRAWABLE.indexOf(l.type) >= 0));
-            var b = X.tile('m_' + kind, t('motion_' + kind), function () {
+            var b = iconTile('m_' + kind, t('motion_' + kind), on, function () {
                 if (kind === 'none') {
                     self.setMotion(phase, null);
 
@@ -254,8 +281,6 @@
                 }
             });
 
-            b.classList.toggle('on', on);
-            b.setAttribute('aria-pressed', on ? 'true' : 'false');
             b.disabled = off;
 
             if (off) {
@@ -430,18 +455,28 @@
         var self = this, tools = this.tools.list, start = el('div', { class: 'pgie-actions pgie-mstart' });
         var movable = this.doc.layers.some(function (l) { return (STILL.indexOf(l.type) < 0) && !l.hidden; });
 
+        var note = function (key) {
+            var part = X.part(null, [el('p', { class: 'pgie-note', text: t(key) })]);
+
+            part.classList.add('pgie-flush');
+            body.classList.add('pgie-parts');
+            body.appendChild(part);
+
+            return part;
+        };
+
         if (this.sel.length) {
-            body.appendChild(el('p', { class: 'pgie-note', text: t('motionStill') }));
+            note('motionStill');
             return;
         }
 
         if (movable && this.layerList) {
-            body.appendChild(el('p', { class: 'pgie-note', text: t('motionPick') }));
+            note('motionPick');
             this.layerList(body);
             return;
         }
 
-        body.appendChild(el('p', { class: 'pgie-note', text: t('motionNothing') }));
+        var part = note('motionNothing');
 
         if ((tools.indexOf('text') >= 0) && this.addTextMiddle) {
             start.appendChild(button('pgie-btn', t('textAdd'), 'text', function () { self.addTextMiddle(); }, true));
@@ -452,85 +487,69 @@
         }
 
         if (start.childNodes.length) {
-            body.appendChild(start);
+            part.appendChild(start);
         }
     };
 
     Editor.prototype.motionFields = function (body, l, phase, cur) {
-        var self = this, end = this.motionEnd();
+        var self = this, end = this.motionEnd(), fields = [], notes = [];
 
         if ((DIRECTED.indexOf(cur.kind) >= 0) || (TURNING.indexOf(cur.kind) >= 0)) {
-            var dirs = el('div', { class: 'pgie-seg', role: 'radiogroup', 'aria-label': t('motionDirection') });
             var list = (TURNING.indexOf(cur.kind) >= 0) ? ['left', 'right'] : M.MOTION_DIRS;
             var now = (list.indexOf(cur.dir) >= 0) ? cur.dir : list[1];
 
-            list.forEach(function (dir) {
-                var on = (now === dir), b = el('button', { type: 'button', role: 'radio', class: on ? 'on' : '', 'aria-checked': on ? 'true' : 'false', title: t('motionDir_' + dir), 'aria-label': t('motionDir_' + dir), onclick: function () {
+            body.appendChild(X.part(t('motionDirection'), [X.iconRow(t('motionDirection'), list.map(function (dir) {
+                return { icon: 'm_' + dir, label: t('motionDir_' + dir), on: (now === dir), onClick: function () {
                     self.setMotion(phase, { dir: dir });
                     self.motionPreview(phase);
-                } });
-
-                b.appendChild(icon('m_' + dir));
-                dirs.appendChild(b);
-            });
-
-            body.appendChild(section(t('motionDirection'), dirs));
+                } };
+            }))], t('motionDir_' + now)));
         }
 
-        body.appendChild(this.motionSlider(phase, 'delay', t('motionDelay'), 0, Math.max(0, end - 100), Number(cur.delay) || 0));
-
-        body.appendChild(this.motionSlider(phase, 'ms', (phase === 'loop') ? t('motionPeriod') : t('motionDuration'), 100, Math.min(10000, end), Number(cur.ms) || 800));
+        fields.push(this.motionSlider(phase, 'delay', t('motionDelay'), 0, Math.max(0, end - 100), Number(cur.delay) || 0));
+        fields.push(this.motionSlider(phase, 'ms', (phase === 'loop') ? t('motionPeriod') : t('motionDuration'), 100, Math.min(10000, end), Number(cur.ms) || 800));
+        body.appendChild(X.part(null, fields));
 
         if (phase !== 'loop') {
-            var eases = el('div', { class: 'pgie-chips', role: 'radiogroup', 'aria-label': t('motionEase') });
-
-            M.MOTION_EASES.forEach(function (ease) {
-                var on = ((cur.ease || 'linear') === ease);
-
-                eases.appendChild(el('button', { type: 'button', role: 'radio', class: 'pgie-chip' + (on ? ' on' : ''), 'aria-checked': on ? 'true' : 'false', text: t('motionEase_' + ease), onclick: function () {
-                    self.setMotion(phase, { ease: ease });
-                    self.motionPreview(phase);
-                } }));
-            });
-
-            body.appendChild(section(t('motionEase'), eases));
+            body.appendChild(X.part(t('motionEase'), [X.choice(t('motionEase'), M.MOTION_EASES.map(function (ease) { return [ease, t('motionEase_' + ease)]; }), cur.ease || 'linear', function (ease) {
+                self.setMotion(phase, { ease: ease });
+                self.motionPreview(phase);
+            })]));
         }
 
-        body.appendChild(el('p', { class: 'pgie-note pgie-msays', text: this.motionSays(l) }));
+        notes.push(el('p', { class: 'pgie-note pgie-msays', text: this.motionSays(l) }));
 
         Editor.motionDocks.forEach(function (d) {
             var n = d.note.call(self);
 
             if (n) {
-                body.appendChild(n);
+                notes.push(n);
             }
         });
+        body.appendChild(X.part(null, notes));
     };
 
     // A time slider in steps of a tenth of a second.
     Editor.prototype.motionSlider = function (phase, field, label, min, max, value) {
-        var self = this, shown = el('span', { class: 'pgie-val', text: seconds(value) });
-        var slider = el('input', { type: 'range', class: 'pgie-range', min: String(min), max: String(Math.max(min, max)), step: '100', value: String(value), 'aria-label': label });
+        var self = this;
 
-        slider.addEventListener('input', function () {
-            var n = Number(slider.value), patch = {};
+        return timeRow({ label: label, min: min, max: max, step: 100, value: value,
+            input: function (n) {
+                var patch = {};
 
-            shown.textContent = seconds(n);
-            patch[field] = n;
+                patch[field] = n;
 
-            // The exit's delay counts back from the end again: its own end goes.
-            if ((phase === 'out') && (field === 'delay')) {
-                patch.at = 0;
-            }
+                // The exit's delay counts back from the end again: its own end goes.
+                if ((phase === 'out') && (field === 'delay')) {
+                    patch.at = 0;
+                }
 
-            self.setMotion(phase, patch, 'motion-' + phase + '-' + field);
-        });
-        slider.addEventListener('change', function () {
-            self.history.key = null;
-            self.render();
-        });
-
-        return section(label, slider, shown);
+                self.setMotion(phase, patch, 'motion-' + phase + '-' + field);
+            },
+            change: function () {
+                self.history.key = null;
+                self.render();
+            } });
     };
 
     // The timing in a sentence: when each phase runs.
@@ -557,50 +576,36 @@
 
     // The whole animation: its length, its repeat and the picture's move.
     Editor.prototype.motionWhole = function (body) {
-        var self = this, m = M.docMotion(this.doc);
-        var length = el('input', { type: 'range', class: 'pgie-range', min: String(M.MOTION_MIN), max: String(M.MOTION_MAX), step: '500', value: String(m.duration), 'aria-label': t('motionLength') });
-        var shown = el('span', { class: 'pgie-val', text: seconds(m.duration) });
-        var repeat = el('select', { class: 'pgie-select', 'aria-label': t('motionRepeatCount') });
+        var self = this, m = M.docMotion(this.doc), repeat = [], times = [];
 
-        body.appendChild(el('h3', { class: 'pgie-mwhole', text: t('motionWhole') }));
+        var whole = X.part(t('motionWhole'), [timeRow({ label: t('motionLength'), min: M.MOTION_MIN, max: M.MOTION_MAX, step: 500, value: m.duration,
+            input: function (n) { self.setDocMotion({ duration: n }, 'motion-length'); },
+            change: function () {
+                self.history.key = null;
+                self.render();
+            } })]);
 
-        length.addEventListener('input', function () {
-            shown.textContent = seconds(Number(length.value));
-            self.setDocMotion({ duration: Number(length.value) }, 'motion-length');
-        });
-        length.addEventListener('change', function () {
-            self.history.key = null;
-            self.render();
-        });
-        body.appendChild(section(t('motionLength'), length, shown));
+        whole.classList.add('pgie-mwhole');
+        body.classList.add('pgie-parts');
+        body.appendChild(whole);
 
         [0, 1, 2, 3, 5, 10].forEach(function (n) {
-            var o = el('option', { value: String(n), text: n ? t('motionTimes').replace('{n}', n) : t('motionForever') });
-
-            o.selected = (m.loop === n);
-            repeat.appendChild(o);
+            times.push([n, n ? t('motionTimes').replace('{n}', n) : t('motionForever')]);
         });
-        repeat.addEventListener('change', function () { self.setDocMotion({ loop: Number(repeat.value) }); });
-        body.appendChild(section(t('motionRepeatCount'), repeat));
+        repeat.push(X.choice(t('motionRepeatCount'), times, m.loop, function (n) { self.setDocMotion({ loop: n }); }));
 
         // WCAG 2.2.2: motion past 5 seconds beside other content needs a way
         // to pause it, which a saved GIF, APNG or WebP has not.
         if (M.motionLong(this.motionTotal(), m.loop) && this.motionMoves()) {
-            body.appendChild(el('p', { class: 'pgie-note pgie-mlong', role: 'note', text: t('motionLongNote') }));
+            repeat.push(el('p', { class: 'pgie-note pgie-mlong', role: 'note', text: t('motionLongNote') }));
         }
 
+        body.appendChild(X.part(t('motionRepeatCount'), repeat));
+
         if (this.img) {
-            var bases = el('div', { class: 'pgie-chips', role: 'radiogroup', 'aria-label': t('motionBase') });
-
-            M.MOTION_BASES.forEach(function (base) {
-                var on = (m.base === base);
-
-                bases.appendChild(el('button', { type: 'button', role: 'radio', class: 'pgie-chip' + (on ? ' on' : ''), 'aria-checked': on ? 'true' : 'false', text: t('motionBase_' + base), onclick: function () {
-                    self.setDocMotion({ base: base });
-                } }));
-            });
-
-            body.appendChild(section(t('motionBase'), bases));
+            body.appendChild(X.part(t('motionBase'), [X.choice(t('motionBase'), M.MOTION_BASES.map(function (base) { return [base, t('motionBase_' + base)]; }), m.base, function (base) {
+                self.setDocMotion({ base: base });
+            })]));
         }
     };
 

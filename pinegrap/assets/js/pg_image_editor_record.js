@@ -26,7 +26,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, button = X.button, section = X.section;
+    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, button = X.button;
 
     var STILL = ['redact'];
     var PHONE = '(max-width: 599.98px)';
@@ -486,28 +486,24 @@
         return bar;
     };
 
-    // The Path tab: recording after Attach to (keysTop()), then the keys.
+    // The Path tab: recording after Attach to (keysTop()), then the keys;
+    // a part of Record, its speed and its note.
     Editor.prototype.recPanel = function (body, layers) {
-        var self = this, rates = el('div', { class: 'pgie-seg pgie-recrates', role: 'radiogroup', 'aria-label': t('recRate') });
+        var self = this;
 
         if (!this.keyTarget(layers)) {
             return;
         }
 
-        body.appendChild(el('h3', { class: 'pgie-mwhole', text: t('recTitle') }));
-        body.appendChild(el('div', { class: 'pgie-actions pgie-recact' }, [this.recButton('pgie-btn pgie-recbtn')]));
-
-        M.RECORD_RATES.forEach(function (r) {
-            var on = (self.recRate === r);
-
-            rates.appendChild(el('button', { type: 'button', role: 'radio', class: on ? 'on' : '', 'aria-checked': on ? 'true' : 'false', text: rateText(r), disabled: self.recording ? 'disabled' : null, onclick: function () {
+        body.appendChild(X.part(t('recTitle'), [
+            el('div', { class: 'pgie-actions pgie-recact' }, [this.recButton('pgie-btn pgie-recbtn')]),
+            el('div', { class: 'pgie-part-head' }, [el('span', { text: t('recRate') })]),
+            X.choice(t('recRate'), M.RECORD_RATES.map(function (r) { return [r, rateText(r)]; }), this.recRate, function (r) {
                 self.recRate = r;
                 self.renderPanel();
-            } }));
-        });
-
-        body.appendChild(section(t('recRate'), rates));
-        body.appendChild(el('p', { class: 'pgie-note pgie-recnote', text: t('recNote') }));
+            }, !!this.recording),
+            el('p', { class: 'pgie-note pgie-recnote', text: t('recNote') })
+        ]));
     };
 
     Editor.motionPanes.forEach(function (pane) {

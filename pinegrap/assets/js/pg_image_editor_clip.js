@@ -31,7 +31,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, icon = X.icon, button = X.button, section = X.section, tile = X.tile, SVGNS = X.SVGNS, find = X.find;
+    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, icon = X.icon, button = X.button, SVGNS = X.SVGNS, find = X.find;
 
     var PHONE = '(max-width: 599.98px)';
     // The stage's canvas of a clip is at most this long on its long edge:
@@ -1591,17 +1591,13 @@
 
     // ---- the panel ----
 
-    Editor.prototype.clipSlider = function (l, field, label, min, max, value, show) {
-        var self = this, shown = el('span', { class: 'pgie-val', text: show(value) });
-        var slider = el('input', { type: 'range', class: 'pgie-range', min: String(min), max: String(Math.max(min, max)), step: ((field === 'volume') || (field === 'radius')) ? '1' : '100', value: String(value), 'aria-label': label });
-
-        // A locked clip's numbers stay as they are, as its effects do.
-        slider.disabled = !!l.locked;
-
-        slider.addEventListener('input', function () {
-            var n = Number(slider.value), c = M.clipLayer(l), patch = {};
-
-            shown.textContent = show(n);
+    // A slider row of the panel's parts: volume in per cent, corners in
+    // px, the times in seconds (X.timeRow()). A locked clip's numbers stay
+    // as they are, as its effects do.
+    Editor.prototype.clipSlider = function (l, field, label, min, max, value) {
+        var self = this;
+        var input = function (n) {
+            var c = M.clipLayer(l), patch = {};
 
             if (field === 'volume') {
                 patch.volume = n / 100;
@@ -1614,13 +1610,17 @@
             }
 
             self.clipSet(l.id, patch, 'clip-' + l.id + '-' + field, true);
-        });
-        slider.addEventListener('change', function () {
+        };
+        var change = function () {
             self.history.key = null;
             self.render();
-        });
+        };
 
-        return section(label, slider, shown);
+        if ((field === 'volume') || (field === 'radius')) {
+            return X.slideRow({ label: label, min: min, max: Math.max(min, max), step: 1, value: value, unit: (field === 'volume') ? '%' : 'px', off: !!l.locked, input: input, change: change });
+        }
+
+        return X.timeRow({ label: label, min: min, max: max, step: 100, value: value, off: !!l.locked, input: input, change: change });
     };
 
     // The clip's controls: its file, source in and out, start, speed,
@@ -1631,90 +1631,86 @@
         var part = M.clipPart(this.doc.layers, l), sp = M.clipSpan(l);
         var meta = [(part.of > 1) ? t('clipSameSource') : '', (l.width && l.height) ? l.width + ' × ' + l.height : '', clock(c.length)].filter(Boolean).join(' · ');
         var name = (l.name || t('layer_video')) + ((part.n > 1) ? ' (' + part.n + ')' : '');
+        var times = function (from, to) {
+            return el('div', { class: 'pgie-cliptimes' }, [el('span', { text: clock(from) }), el('span', { class: 'pgie-cliparrow', 'aria-hidden': 'true', text: '→' }), el('span', { text: clock(to) })]);
+        };
+        var head = X.part(null, [el('div', { class: 'pgie-sndfile pgie-sndhead pgie-cliphead' }, [icon('video'), el('span', { text: name }), el('em', { text: meta })])]);
 
-        body.appendChild(el('div', { class: 'pgie-sndfile pgie-sndhead pgie-cliphead' }, [icon('video'), el('span', { text: name }), el('em', { text: meta })]));
+        head.classList.add('pgie-flush');
+        body.classList.add('pgie-parts');
+        body.appendChild(head);
 
         // The part's source and timeline times, as the bar shows them.
-        body.appendChild(section(t('clipFromSource'), el('div', { class: 'pgie-cliptimes' }, [el('span', { text: clock(c.from) }), el('span', { class: 'pgie-cliparrow', 'aria-hidden': 'true', text: '→' }), el('span', { text: clock(c.to) })]), el('span', { class: 'pgie-val', text: seconds(c.to - c.from) })));
-        body.appendChild(section(t('clipOnTimeline'), el('div', { class: 'pgie-cliptimes' }, [el('span', { text: clock(sp.from) }), el('span', { class: 'pgie-cliparrow', 'aria-hidden': 'true', text: '→' }), el('span', { text: clock(sp.to) })]), el('span', { class: 'pgie-val', text: seconds(sp.to - sp.from) })));
+        body.appendChild(X.part(t('clipFromSource'), [times(c.from, c.to)], seconds(c.to - c.from)));
+        body.appendChild(X.part(t('clipOnTimeline'), [times(sp.from, sp.to)], seconds(sp.to - sp.from)));
+
+        var cut = X.part(null, [
+            this.clipSlider(l, 'from', t('clipFrom'), 0, c.length, c.from),
+            this.clipSlider(l, 'to', t('clipTo'), 0, c.length, c.to),
+            this.clipSlider(l, 'start', t('soundStart'), 0, Math.max(this.motionEnd(), c.start), c.start)
+        ]);
 
         if (failed) {
-            body.appendChild(el('p', { class: 'pgie-note pgie-warn', text: t('clipBroken') }));
+            cut.insertBefore(el('p', { class: 'pgie-note pgie-warn', text: t('clipBroken') }), cut.firstChild);
         }
 
-        body.appendChild(this.clipSlider(l, 'from', t('clipFrom'), 0, c.length, c.from, clock));
-        body.appendChild(this.clipSlider(l, 'to', t('clipTo'), 0, c.length, c.to, clock));
-        body.appendChild(this.clipSlider(l, 'start', t('soundStart'), 0, Math.max(this.motionEnd(), c.start), c.start, seconds));
+        body.appendChild(cut);
         this.clipFramePanel(body, l);
 
-        var speeds = el('div', { class: 'pgie-seg pgie-clipspeeds', role: 'group', 'aria-label': t('clipSpeed') });
+        var speeds = X.choice(t('clipSpeed'), M.CLIP_SPEEDS.map(function (s) { return [s, speedText(s)]; }), c.speed, function (s) {
+            self.clipSet(l.id, { speed: s });
+        }, !!l.locked);
 
-        M.CLIP_SPEEDS.forEach(function (s) {
-            var on = (s === c.speed);
-
-            var b = el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', text: speedText(s), onclick: function () {
-                self.clipSet(l.id, { speed: s });
-            } });
-
-            b.disabled = !!l.locked;
-            speeds.appendChild(b);
-        });
-        body.appendChild(section(t('clipSpeed'), speeds, el('span', { class: 'pgie-val', text: seconds((c.to - c.from) / c.speed) })));
+        speeds.classList.add('pgie-clipspeeds');
+        body.appendChild(X.part(t('clipSpeed'), [speeds], seconds((c.to - c.from) / c.speed)));
 
         if (c.sound) {
-            var mute = button('pgie-ibtn pgie-sndmute' + (c.muted ? ' on' : ''), t(c.muted ? 'soundUnmute' : 'soundMute'), c.muted ? 'mute' : 'volume', function () {
+            var mute = button('pgie-ibtn sm pgie-sndmute' + (c.muted ? ' on' : ''), t(c.muted ? 'soundUnmute' : 'soundMute'), c.muted ? 'mute' : 'volume', function () {
                 self.clipSet(l.id, { muted: !c.muted });
             });
-            var vol = this.clipSlider(l, 'volume', t('soundVolume'), 0, 100, Math.round(c.volume * 100), function (n) { return X.pct(Math.round(n)); });
+            var sound = [this.clipSlider(l, 'volume', t('soundVolume'), 0, 100, Math.round(c.volume * 100))];
 
             mute.setAttribute('aria-pressed', c.muted ? 'true' : 'false');
             mute.disabled = !!l.locked;
-            vol.classList.add('pgie-sndvol');
-            vol.appendChild(el('div', { class: 'pgie-sndvolrow' }, [mute, vol.lastChild]));
-            body.appendChild(vol);
 
             if (c.speed !== 1) {
-                body.appendChild(el('p', { class: 'pgie-note', text: t('clipSpeedMuted') }));
+                sound.push(el('p', { class: 'pgie-note', text: t('clipSpeedMuted') }));
             }
+
+            body.appendChild(X.part(t('soundVolume'), sound, mute));
         } else {
-            body.appendChild(el('p', { class: 'pgie-note', text: t('clipNoSound') }));
+            body.appendChild(X.part(null, [el('p', { class: 'pgie-note', text: t('clipNoSound') })]));
         }
 
-        var split = tile('scissors', t('clipSplit'), function () { self.clipSplitHere(l.id); });
-        var detach = tile('music', t('clipDetach'), function () { self.clipDetach(l); });
-        var tiles = [split, detach];
-
-        split.disabled = !!l.locked;
-        split.title = t('clipSplitNote');
-
-        detach.disabled = !c.sound || (c.speed !== 1) || l.locked || M.clipDetached(l, M.soundList(this.doc, origin()), this.motionStart());
-        detach.title = t('clipDetachNote');
+        var acts = [
+            { icon: 'scissors', label: t('clipSplit'), title: t('clipSplitNote'), off: !!l.locked, onClick: function () { self.clipSplitHere(l.id); } },
+            { icon: 'music', label: t('clipDetach'), title: t('clipDetachNote'), onClick: function () { self.clipDetach(l); },
+                off: !c.sound || (c.speed !== 1) || !!l.locked || M.clipDetached(l, M.soundList(this.doc, origin()), this.motionStart()) }
+        ];
 
         if (this.importApi()) {
-            var swap = tile('replace', t('clipReplace'), function () { self.clipReplace(l); });
-
-            swap.disabled = !!l.locked;
-            tiles.push(swap);
+            acts.push({ icon: 'replace', label: t('clipReplace'), off: !!l.locked, onClick: function () { self.clipReplace(l); } });
         }
 
         if (whole) {
-            tiles.push(tile('duplicate', t('duplicate'), function () { self.addLayers([l], 10); }));
-            tiles.push(tile('trash', t('delete'), function () { self.clipRemove(l); }));
+            acts.push({ icon: 'duplicate', label: t('duplicate'), onClick: function () { self.addLayers([l], 10); } });
+            acts.push({ icon: 'trash', label: t('delete'), onClick: function () { self.clipRemove(l); } });
         }
 
-        body.appendChild(el('div', { class: 'pgie-tiles pgie-sndtiles' }, tiles));
-        body.appendChild(el('p', { class: 'pgie-note', text: t('clipNote') }));
+        var tail = X.part(null, [X.iconRow(t('layer_video'), acts), el('p', { class: 'pgie-note', text: t('clipNote') })]);
 
         if (whole && this.tracksShown()) {
-            body.appendChild(el('p', { class: 'pgie-note', text: t('clipTracksNote') }));
+            tail.appendChild(el('p', { class: 'pgie-note', text: t('clipTracksNote') }));
         }
+
+        body.appendChild(tail);
     };
 
     // Picture in picture: Corners (0 to half the shorter side) and Border
     // (white, black, red, blue; the chosen one again takes it off).
     Editor.prototype.clipFramePanel = function (body, l) {
         var self = this, f = M.clipFrame(l), side = Math.floor(Math.min(Math.abs(l.w), Math.abs(l.h)) / 2);
-        var corners = this.clipSlider(l, 'radius', t('clipCorners'), 0, Math.max(1, side), f.radius, function (n) { return Math.round(n) + ' px'; });
+        var corners = this.clipSlider(l, 'radius', t('clipCorners'), 0, Math.max(1, side), f.radius);
         var swatches = el('div', { class: 'pgie-swatches pgie-clipborders', role: 'group', 'aria-label': t('clipBorder') });
 
         M.CLIP_BORDERS.forEach(function (color, i) {
@@ -1727,8 +1723,8 @@
             swatches.appendChild(b);
         });
 
-        body.appendChild(corners);
-        body.appendChild(section(t('clipBorder'), swatches));
+        body.appendChild(X.part(null, [corners]));
+        body.appendChild(X.part(t('clipBorder'), [swatches]));
     };
 
     // The Animate tool with one clip selected: tabs Clip and Motion (the
@@ -1743,16 +1739,13 @@
             return;
         }
 
-        var tabs = el('div', { class: 'pgie-seg pgie-cliptabs', role: 'tablist', 'aria-label': t('layer_video') });
+        var tabs = X.tabLine(t('layer_video'), [{ id: 'clip', label: t('clipTab') }, { id: 'fx', label: t('clipTabFx') }, { id: 'motion', label: t('clipTabMotion') }], this.clipTab, function (id) {
+            self.clipTab = id;
+            self.render();
+        }, true);
 
-        [['clip', t('clipTab')], ['fx', t('clipTabFx')], ['motion', t('clipTabMotion')]].forEach(function (tab) {
-            var on = (self.clipTab === tab[0]);
-
-            tabs.appendChild(el('button', { type: 'button', role: 'tab', class: on ? 'on' : '', 'aria-selected': on ? 'true' : 'false', text: tab[1], onclick: function () {
-                self.clipTab = tab[0];
-                self.render();
-            } }));
-        });
+        tabs.classList.add('pgie-cliptabs');
+        body.classList.add('pgie-parts');
 
         if (this.clipTab === 'motion') {
             motionPanel.call(this, body);
@@ -1781,77 +1774,62 @@
     // The Effects tab: the six sliders and Reset, then the transition into
     // the next clip on the row (or a note when no clip meets this one).
     Editor.prototype.clipFxPanel = function (body, l) {
-        var self = this, fx = M.clipFx(l), grid = el('div', { class: 'pgie-clipfx' }), next = M.clipTouching(this.doc.layers, l, 1);
+        var self = this, fx = M.clipFx(l), rows = [], next = M.clipTouching(this.doc.layers, l, 1);
         var labels = { brightness: t('adj_brightness'), contrast: t('adj_contrast'), saturation: t('adj_saturation'), temperature: t('adj_temperature'), blur: t('clipFxBlurLabel'), vignette: t('adj_vignette') };
         var reset = el('button', { type: 'button', class: 'pgie-link', text: t('clipFxReset'), onclick: function () { self.clipSet(l.id, { fx: null }); } });
 
         reset.disabled = !M.clipFxOn(l) || !!l.locked;
-        body.appendChild(el('div', { class: 'pgie-clipfxhead' }, [reset]));
 
         M.CLIP_FX.forEach(function (d) {
-            var key = d[0], shown = el('span', { class: 'pgie-val', text: signed(fx[key], d[1] < 0) });
-            var slider = el('input', { type: 'range', class: 'pgie-range', min: String(d[1]), max: String(d[2]), step: '1', value: String(fx[key]), 'aria-label': labels[key] });
+            var key = d[0];
 
-            slider.disabled = !!l.locked;
-            slider.addEventListener('input', function () {
-                var now = find(self.doc, l.id), patch = {};
+            rows.push(X.slideRow({ label: labels[key], min: d[1], max: d[2], step: 1, value: fx[key], signed: d[1] < 0, off: !!l.locked,
+                input: function (v) {
+                    var now = find(self.doc, l.id), patch = {};
 
-                shown.textContent = signed(Number(slider.value), d[1] < 0);
-                patch[key] = Number(slider.value);
-                self.clipSet(l.id, { fx: Object.assign({}, (now && now.fx) || {}, patch) }, 'clip-' + l.id + '-fx-' + key, true);
-            });
-            slider.addEventListener('change', function () {
-                self.history.key = null;
-                self.render();
-            });
-            grid.appendChild(section(labels[key], slider, shown));
+                    patch[key] = v;
+                    self.clipSet(l.id, { fx: Object.assign({}, (now && now.fx) || {}, patch) }, 'clip-' + l.id + '-fx-' + key, true);
+                },
+                change: function () {
+                    self.history.key = null;
+                    self.render();
+                } }));
         });
 
-        body.appendChild(grid);
+        body.appendChild(X.part(t('clipTabFx'), rows, reset));
 
         if (!next) {
-            body.appendChild(section(t('clipTransition'), el('p', { class: 'pgie-note', text: t('clipTransitionNone') })));
+            body.appendChild(X.part(t('clipTransition'), [el('p', { class: 'pgie-note', text: t('clipTransitionNone') })]));
         } else {
             var tr = M.sceneTransition(l.transition), kind = M.clipTransition(l) ? tr.kind : 'none';
-            var kinds = el('div', { class: 'pgie-tiles pgie-skinds', role: 'radiogroup', 'aria-label': t('clipTransition') });
+            var kinds = X.arrowKeys(el('div', { class: 'pgie-ratios pgie-skinds', role: 'radiogroup', 'aria-label': t('clipTransition') })), parts = [kinds];
 
             M.CLIP_TRANSITIONS.forEach(function (k) {
-                var on = (kind === k), b = tile('m_' + k, (k === 'none') ? t('clipTransitionOff') : t('motion_' + k), function () {
+                var on = (kind === k), b = X.iconTile('m_' + k, (k === 'none') ? t('clipTransitionOff') : t('motion_' + k), on, function () {
                     self.clipSet(l.id, { transition: (k === 'none') ? null : { kind: k, ms: tr.ms } });
                 });
 
-                b.classList.toggle('on', on);
                 b.setAttribute('role', 'radio');
+                b.removeAttribute('aria-pressed');
                 b.setAttribute('aria-checked', on ? 'true' : 'false');
                 b.disabled = !!l.locked;
                 kinds.appendChild(b);
             });
 
-            body.appendChild(section(t('clipTransition'), kinds));
-
             if (kind !== 'none') {
-                var time = el('input', { type: 'range', class: 'pgie-range', min: String(M.SCENE_TRANSITION_MIN), max: String(M.SCENE_TRANSITION_MAX), step: '100', value: String(tr.ms), 'aria-label': t('sceneTransitionTime') });
-                var timeShown = el('span', { class: 'pgie-val', text: seconds(tr.ms) });
-
-                time.disabled = !!l.locked;
-                time.addEventListener('input', function () {
-                    timeShown.textContent = seconds(Number(time.value));
-                    self.clipSet(l.id, { transition: { kind: kind, ms: Number(time.value) } }, 'clip-' + l.id + '-transition', true);
-                });
-                time.addEventListener('change', function () {
-                    self.history.key = null;
-                    self.render();
-                });
-                body.appendChild(section(t('sceneTransitionTime'), time, timeShown));
+                parts.push(X.timeRow({ label: t('sceneTransitionTime'), min: M.SCENE_TRANSITION_MIN, max: M.SCENE_TRANSITION_MAX, step: 100, value: tr.ms, off: !!l.locked,
+                    input: function (n) { self.clipSet(l.id, { transition: { kind: kind, ms: n } }, 'clip-' + l.id + '-transition', true); },
+                    change: function () {
+                        self.history.key = null;
+                        self.render();
+                    } }));
             }
+
+            body.appendChild(X.part(t('clipTransition'), parts));
         }
 
-        body.appendChild(el('p', { class: 'pgie-note', text: t('clipFxNote') + ' ' + t('clipFxNoteSound') }));
+        body.appendChild(X.part(null, [el('p', { class: 'pgie-note', text: t('clipFxNote') + ' ' + t('clipFxNoteSound') })]));
     };
-
-    function signed(n, sign) {
-        return (sign && (n > 0)) ? '+' + n : String(n);
-    }
 
     // The footer's hint while the tracks show a clip; an armed Record or
     // Follow keeps its own.

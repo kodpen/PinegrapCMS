@@ -24,7 +24,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, icon = X.icon, button = X.button, section = X.section, tile = X.tile, SVGNS = X.SVGNS;
+    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, icon = X.icon, button = X.button, SVGNS = X.SVGNS;
 
     // As the tracks: a phone (upright or sideways) gets the panel only.
     var NO_ROWS = '(max-width: 599.98px), (max-height: 499.98px)';
@@ -614,14 +614,13 @@
 
     // ---- the panel ----
 
-    Editor.prototype.soundSlider = function (snd, field, label, min, max, value, show) {
-        var self = this, shown = el('span', { class: 'pgie-val', text: show(value) });
-        var slider = el('input', { type: 'range', class: 'pgie-range', min: String(min), max: String(Math.max(min, max)), step: (field === 'volume') ? '1' : '100', value: String(value), 'aria-label': label });
+    // A slider row of the panel's parts: the volume in per cent, the
+    // others in seconds (X.timeRow()).
+    Editor.prototype.soundSlider = function (snd, field, label, min, max, value) {
+        var self = this;
+        var input = function (n) {
+            var patch = {};
 
-        slider.addEventListener('input', function () {
-            var n = Number(slider.value), patch = {};
-
-            shown.textContent = show(n);
             patch[field] = (field === 'volume') ? n / 100 : n;
 
             // The cut keeps its fades inside it.
@@ -632,19 +631,22 @@
             }
 
             self.soundSet(snd.id, patch, 'sound-' + snd.id + '-' + field, true);
-        });
-        slider.addEventListener('change', function () {
+        };
+        var change = function () {
             self.history.key = null;
             self.render();
-        });
+        };
 
-        return section(label, slider, shown);
+        if (field === 'volume') {
+            return X.slideRow({ label: label, min: min, max: Math.max(min, max), step: 1, value: value, unit: '%', input: input, change: change });
+        }
+
+        return X.timeRow({ label: label, min: min, max: max, step: 100, value: value, input: input, change: change });
     };
 
     Editor.prototype.soundPanel = function (body, snd) {
         var self = this, entry = this.soundBufs[snd.src], len = snd.to - snd.from, total = this.motionTotal();
-        var type = (M.soundType(snd.name) || '').toUpperCase();
-        var pct100 = function (n) { return Math.round(n) + '%'; };
+        var type = (M.soundType(snd.name) || '').toUpperCase(), head;
 
         // On a phone held upright the play bar comes first, as in the
         // layers' motion panel.
@@ -652,45 +654,43 @@
             body.appendChild(this.motionBar());
         }
 
-        body.appendChild(el('div', { class: 'pgie-sndfile pgie-sndhead' }, [icon('music'), el('span', { text: snd.name }), el('em', { text: [type, clock(snd.length)].filter(Boolean).join(' · ') })]));
+        body.classList.add('pgie-parts');
+        head = X.part(null, [el('div', { class: 'pgie-sndfile pgie-sndhead' }, [icon('music'), el('span', { text: snd.name }), el('em', { text: [type, clock(snd.length)].filter(Boolean).join(' · ') })])]);
+        head.classList.add('pgie-flush');
+        body.appendChild(head);
 
         if (entry && (entry.state === 'error')) {
-            body.appendChild(el('p', { class: 'pgie-note pgie-warn', text: t('soundError') }));
+            head.appendChild(el('p', { class: 'pgie-note pgie-warn', text: t('soundError') }));
         }
 
-        body.appendChild(this.soundSlider(snd, 'start', t('soundStart'), 0, Math.max(total, snd.start), snd.start, seconds));
-        body.appendChild(this.soundSlider(snd, 'from', t('soundFrom'), 0, snd.length, snd.from, clock));
-        body.appendChild(this.soundSlider(snd, 'to', t('soundTo'), 0, snd.length, snd.to, clock));
+        body.appendChild(X.part(null, [
+            this.soundSlider(snd, 'start', t('soundStart'), 0, Math.max(total, snd.start), snd.start),
+            this.soundSlider(snd, 'from', t('soundFrom'), 0, snd.length, snd.from),
+            this.soundSlider(snd, 'to', t('soundTo'), 0, snd.length, snd.to)
+        ]));
 
-        var mute = button('pgie-ibtn pgie-sndmute' + (snd.muted ? ' on' : ''), t(snd.muted ? 'soundUnmute' : 'soundMute'), snd.muted ? 'mute' : 'volume', function () {
+        var mute = button('pgie-ibtn sm pgie-sndmute' + (snd.muted ? ' on' : ''), t(snd.muted ? 'soundUnmute' : 'soundMute'), snd.muted ? 'mute' : 'volume', function () {
             self.soundSet(snd.id, { muted: !snd.muted });
         });
-        var vol = this.soundSlider(snd, 'volume', t('soundVolume'), 0, 100, Math.round(snd.volume * 100), pct100);
 
         mute.setAttribute('aria-pressed', snd.muted ? 'true' : 'false');
-        vol.classList.add('pgie-sndvol');
-        vol.appendChild(el('div', { class: 'pgie-sndvolrow' }, [mute, vol.lastChild]));
-        body.appendChild(vol);
+        body.appendChild(X.part(t('soundVolume'), [this.soundSlider(snd, 'volume', t('soundVolume'), 0, 100, Math.round(snd.volume * 100))], mute));
 
-        body.appendChild(el('div', { class: 'pgie-sndfades' }, [
-            this.soundSlider(snd, 'fadeIn', t('soundFadeIn'), 0, Math.min(10000, len), snd.fadeIn, seconds),
-            this.soundSlider(snd, 'fadeOut', t('soundFadeOut'), 0, Math.min(10000, len), snd.fadeOut, seconds)
+        body.appendChild(X.part(null, [
+            this.soundSlider(snd, 'fadeIn', t('soundFadeIn'), 0, Math.min(10000, len), snd.fadeIn),
+            this.soundSlider(snd, 'fadeOut', t('soundFadeOut'), 0, Math.min(10000, len), snd.fadeOut)
         ]));
 
-        var split = tile('scissors', t('soundSplit'), function () { self.soundSplit(snd); });
         var sp = M.soundSpan(snd), at = this.time;
 
-        var copy = tile('duplicate', t('duplicate'), function () { self.soundDuplicate(snd); });
-
-        split.disabled = (at === null) || (at < sp.from + M.SOUND_MIN) || (at > sp.to - M.SOUND_MIN) || this.soundsFull();
-        split.title = t('soundSplitNote');
-        copy.disabled = this.soundsFull();
-        body.appendChild(el('div', { class: 'pgie-tiles pgie-sndtiles' }, [
-            split,
-            copy,
-            tile('trash', t('delete'), function () { self.soundDelete(snd.id); })
+        body.appendChild(X.part(null, [
+            X.iconRow(t('soundTitle'), [
+                { icon: 'scissors', label: t('soundSplit'), title: t('soundSplitNote'), onClick: function () { self.soundSplit(snd); }, off: (at === null) || (at < sp.from + M.SOUND_MIN) || (at > sp.to - M.SOUND_MIN) || this.soundsFull() },
+                { icon: 'duplicate', label: t('duplicate'), onClick: function () { self.soundDuplicate(snd); }, off: this.soundsFull() },
+                { icon: 'trash', label: t('delete'), onClick: function () { self.soundDelete(snd.id); } }
+            ]),
+            el('p', { class: 'pgie-note', text: t('soundNote') })
         ]));
-        body.appendChild(el('p', { class: 'pgie-note', text: t('soundNote') }));
     };
 
     // The whole animation's fields end with the sounds: each to pick, and
@@ -710,8 +710,7 @@
             list.appendChild(el('p', { class: 'pgie-note', role: 'status', text: this.soundNotice }));
         }
 
-        body.appendChild(el('h3', { class: 'pgie-mwhole', text: t('soundRows') }));
-        body.appendChild(list);
+        body.appendChild(X.part(t('soundRows'), [list]));
     };
 
     var motionPanel = Editor.panels.motion;

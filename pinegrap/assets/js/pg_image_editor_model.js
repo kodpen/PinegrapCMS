@@ -16046,9 +16046,10 @@
     }
 
     // A typed number: the panel's decimal separator, a typographic minus,
-    // a plus sign and the unit are accepted. NaN when nothing is a number.
+    // a plus sign and the unit (px, %, °, or a short word as the seconds'
+    // s and sn) are accepted. NaN when nothing is a number.
     function numParse(text, sep) {
-        var s = String((text === null || text === undefined) ? '' : text).replace(/[\s\u00a0]/g, '').replace(/\u2212/g, '-').replace(/^\+/, '').replace(/(px|%|°)$/i, '');
+        var s = String((text === null || text === undefined) ? '' : text).replace(/[\s\u00a0]/g, '').replace(/\u2212/g, '-').replace(/^\+/, '').replace(/(px|%|°|[a-z\u00e7\u011f\u0131\u00f6\u015f\u00fc]{1,3})$/i, '');
 
         if (sep && (sep !== '.')) {
             s = s.split(sep).join('.');
@@ -16105,7 +16106,13 @@
         return { w: Math.round(Math.min(26, 22 * ratio)), h: Math.round(Math.min(22, 26 / ratio)) };
     }
 
-    var PANEL = { RULER_PX: RULER_PX, stepRound: stepRound, slideFill: slideFill, numParse: numParse, numText: numText, numStep: numStep, numScrub: numScrub,
+    // Whether a slider row's name is too long for its 78 px column (more
+    // than ten letters at the panel's size): it then takes a line of its own.
+    function slideHeaded(label) {
+        return String(label || '').length > 10;
+    }
+
+    var PANEL = { RULER_PX: RULER_PX, stepRound: stepRound, slideFill: slideFill, slideHeaded: slideHeaded, numParse: numParse, numText: numText, numStep: numStep, numScrub: numScrub,
         rulerOffset: rulerOffset, rulerAngle: rulerAngle, tileShape: tileShape };
 
     var api = {

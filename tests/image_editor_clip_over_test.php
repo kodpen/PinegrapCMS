@@ -139,8 +139,7 @@ function test_image_editor_clip_over_effects_tab()
 	pg_assert_true(strpos($fx, "t('clipFxBlurLabel')") !== false && strpos($fx, "t('clipTransitionOff')") !== false, 'its labels');
 	pg_assert_true(strpos($fx, "t('clipFxNote') + ' ' + t('clipFxNoteSound')") !== false, 'both sentences of the note');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
-	pg_assert_true((bool) preg_match('/\.pgie-clipfx \{[^}]*row-gap: \d+px;/', $css), 'the slider rows apart');
+	pg_assert_true(strpos($fx, 'X.slideRow(') !== false, 'the six sliders as the panel\'s slider rows');
 }
 
 // The stage and a save draw the corners and border from M.clipFrame(); the
@@ -161,7 +160,7 @@ function test_image_editor_clip_over_wired()
 	pg_assert_true(strpos($tracks, 'M.layerUntil(l, end)') !== false, 'the tracks\' line stops at the layer\'s end');
 
 	$motion = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_motion.js');
-	pg_assert_true(strpos($motion, "if ((phase === 'out') && (field === 'delay')) {\n                patch.at = 0;") !== false, 'the exit\'s delay counts from the end again');
+	pg_assert_true(strpos($motion, "if ((phase === 'out') && (field === 'delay')) {\n                    patch.at = 0;") !== false, 'the exit\'s delay counts from the end again');
 
 	$doc = json_decode('{"v":1,"source":null,"geometry":{},"artboard":{"width":1920,"height":1080,"background":"#000"},"layers":['
 		. '{"id":"v2","type":"video","fileId":3,"src":"/b.mp4","radius":24,"border":"#ffffff","x":1200,"y":600,"w":560,"h":315,"rot":0},'

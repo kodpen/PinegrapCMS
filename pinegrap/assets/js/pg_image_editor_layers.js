@@ -1053,24 +1053,22 @@
 
     // Every layer, the top one first, with show and hide and lock; a press
     // on a name selects it (Shift adds). Select's panel with nothing
-    // selected and the rail's Layers button show it.
+    // selected and the rail's Layers button show it, a part of the panel:
+    // Select all is its head's action.
     Editor.prototype.layerList = function (body) {
         var self = this;
 
+        body.classList.add('pgie-parts');
+
         if (!this.doc.layers.length) {
-            body.appendChild(el('p', { class: 'pgie-note', text: t('noLayers') }));
+            body.appendChild(X.part(t('layers'), [el('p', { class: 'pgie-note', text: t('noLayers') })]));
             return;
         }
 
         var list = el('ul', { class: 'pgie-layerlist', 'aria-label': t('layers') });
-
         // Two layers or more: Select all, for a touch screen without Shift
         // or Ctrl+A.
-        if (this.doc.layers.length > 1) {
-            body.appendChild(el('div', { class: 'pgie-btnrow pgie-selall' }, [
-                button('pgie-btn', t('selectAll'), 'select', function () { self.selectAll(); }, true)
-            ]));
-        }
+        var all = (this.doc.layers.length > 1) ? el('button', { type: 'button', class: 'pgie-link pgie-selall', text: t('selectAll'), onclick: function () { self.selectAll(); } }) : null;
 
         // A row per layer and per group (M.groupRows()), the top first. A
         // group the selection lies inside is open, so its picked row shows.
@@ -1088,7 +1086,7 @@
             list.appendChild(r.group ? self.groupRow(r) : self.layerRow(find(self.doc, r.id), r.depth));
         });
 
-        body.appendChild(list);
+        body.appendChild(X.part(t('layers'), [list], all));
     };
 
     // A row's show/hide or lock button for the layers ids: on when every
