@@ -612,6 +612,26 @@ function pg_delivery_tower_pass_record()
 }
 
 /**
+ * The record a problem pass works from: a walk under way goes on as it
+ * was; otherwise a new walk starts at $now. The site's first walk finds
+ * what was already wrong and stays quiet (delivery_tower_tell.php): no
+ * walk ever started, or the first one ended before it read a page, as its
+ * record still says quiet. Pure.
+ *
+ * @param array $record pg_delivery_tower_pass_record()
+ * @param int   $now
+ * @return array after, at, quiet, told
+ */
+function pg_delivery_tower_pass_start($record, $now)
+{
+    if (!empty($record['after'])) {
+        return $record;
+    }
+    $quiet = empty($record['at']) || !empty($record['quiet']);
+    return array('after' => 0, 'at' => (int) $now, 'quiet' => $quiet ? 1 : 0, 'told' => array());
+}
+
+/**
  * The problem pass, until $deadline: pages of parcels from the kept place,
  * their labels and open problems read alongside, the rows opened and
  * closed; then the open rows whose parcel or order is gone are closed.
@@ -626,12 +646,7 @@ function pg_delivery_tower_pass_record()
  */
 function pg_delivery_tower_pass_run($deadline, $now, $figures)
 {
-    $record = pg_delivery_tower_pass_record();
-    if (empty($record['after'])) {
-        // No walk ever started: this one finds what was already wrong and
-        // stays quiet (delivery_tower_tell.php).
-        $record = array('after' => 0, 'at' => $now, 'quiet' => empty($record['at']) ? 1 : 0, 'told' => array());
-    }
+    $record = pg_delivery_tower_pass_start(pg_delivery_tower_pass_record(), $now);
     $told = is_array($record['told']) ? $record['told'] : array();
     $names = array_flip(pg_delivery_tower_kind_codes());
 

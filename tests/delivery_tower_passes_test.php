@@ -73,6 +73,26 @@ function test_delivery_tower_pass_due_hourly()
 	pg_assert_true(pg_delivery_tower_pass_due(array('after' => 120, 'at' => $now - 60), $now), 'a walk under way goes on next tick');
 }
 
+function test_delivery_tower_pass_start_keeps_the_first_walk_quiet()
+{
+	$now = _dt_passes_test_at('2026-11-20 15:00');
+	$first = pg_delivery_tower_pass_start(array('after' => 0, 'at' => 0, 'quiet' => 0, 'told' => array()), $now);
+	pg_assert_same(array('after' => 0, 'at' => $now, 'quiet' => 1, 'told' => array()), $first, 'no walk ever started: the first one is quiet');
+
+	// The first walk stopped before its first page was read (a failed
+	// query): the record keeps at and quiet, so the walk started again an
+	// hour later is still the quiet first one.
+	$again = pg_delivery_tower_pass_start(array('after' => 0, 'at' => $now, 'quiet' => 1, 'told' => array()), $now + 3600);
+	pg_assert_same(1, $again['quiet'], 'a first walk that read nothing stays quiet');
+	pg_assert_same($now + 3600, $again['at']);
+
+	$next = pg_delivery_tower_pass_start(array('after' => 0, 'at' => $now, 'quiet' => 0, 'told' => array('parcel_stuck' => array('count' => 2, 'orders' => array()))), $now + 3600);
+	pg_assert_same(array('after' => 0, 'at' => $now + 3600, 'quiet' => 0, 'told' => array()), $next, 'a later walk is announced and counts afresh');
+
+	$going = array('after' => 1200, 'at' => $now, 'quiet' => 1, 'told' => array());
+	pg_assert_same($going, pg_delivery_tower_pass_start($going, $now + 60), 'a walk under way goes on as it was');
+}
+
 function test_delivery_tower_summary_across_ticks()
 {
 	$tz = 'Europe/Istanbul';

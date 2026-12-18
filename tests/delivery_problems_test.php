@@ -74,6 +74,16 @@ function test_delivery_problems_close_label()
 	pg_assert_same('The parcel was removed', pg_delivery_problem_close_label(array('close_reason' => $codes['status']), null, 'paid'), 'its parcel row is gone');
 }
 
+function test_delivery_problems_close_label_reads_the_delivery_at_the_close()
+{
+	$codes = pg_delivery_tower_close_reasons();
+	$problem = array('close_reason' => $codes['status'], 'closed_at' => 5000);
+	pg_assert_same('Scanned by the carrier', pg_delivery_problem_close_label($problem, array('status' => 'delivered', 'status_at' => 9000, 'delivered_at' => 9000), 'paid'), 'a parcel delivered after a later scan closed the problem did not close it');
+	pg_assert_same('Delivered', pg_delivery_problem_close_label($problem, array('status' => 'delivered', 'status_at' => 4900, 'delivered_at' => 4900), 'paid'), 'a delivery before the close closed it');
+	pg_assert_same('Delivered', pg_delivery_problem_close_label($problem, array('status' => 'delivered', 'status_at' => 4900, 'delivered_at' => 0), 'paid'), 'a delivered status before the close closed it');
+	pg_assert_same('Scanned by the carrier', pg_delivery_problem_close_label($problem, array('status' => 'delivered', 'status_at' => 9000, 'delivered_at' => 0), 'paid'), 'a delivered status after the close did not');
+}
+
 function test_delivery_problems_changes()
 {
 	$people = array(3 => 'ayse', 5 => 'mehmet');

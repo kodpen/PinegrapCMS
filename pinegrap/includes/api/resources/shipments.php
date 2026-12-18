@@ -127,7 +127,7 @@ function api_shipment_problem_close_reason($row) {
 
 	}
 
-	if (((int)$row['delivered_at'] > 0) || ((string)$row['status'] === 'delivered')) {
+	if (pg_delivery_problem_closed_by_delivery($row, $row)) {
 
 		return 'delivered';
 

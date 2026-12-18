@@ -19,7 +19,7 @@ module: delivery_tower_tell
 - Fields and sample in `webhook_payloads.php`; the API reference blocks come from them. Area "Orders" (`api_app_event_area()`).
 
 ## Why is the first walk quiet?
-- On a site's first walk every parcel already in trouble in the last 90 days gets a row (24k on the 100k test copy). Announcing them would start a customer flow for old parcels at once. The record's `quiet` is set when no walk ever started (`at` 0) and cleared when that walk ends. Its alerts are sent.
+- On a site's first walk every parcel already in trouble in the last 90 days gets a row (24k on the 100k test copy). Announcing them would start a customer flow for old parcels at once. The record's `quiet` is set when no walk ever started (`at` 0), kept while that first walk has not ended, even one stopped before its first page (`pg_delivery_tower_pass_start()`), and cleared when it ends. Its alerts are sent.
 
 ## How do flows start on it?
 - `ws_events_catalog()` once `pg_delivery_tower_ready()`: record the order, right `ecommerce`, filter `problem_kind` (`ws_events_problem_kinds()`; `ws_events_filter_value()` reads `kind`). Outputs in `ws_flow_event_outputs()`; the Orders area of quick setup.

@@ -232,7 +232,7 @@ function pg_delivery_problem_close_label(array $problem, $parcel, $order_status)
         return lang('The parcel was removed');
     }
 
-    if (((int) $parcel['delivered_at'] > 0) || ((string) $parcel['status'] === 'delivered')) {
+    if (pg_delivery_problem_closed_by_delivery($problem, $parcel)) {
         return lang('Delivered');
     }
 
@@ -241,6 +241,28 @@ function pg_delivery_problem_close_label(array $problem, $parcel, $order_status)
     }
 
     return lang('Scanned by the carrier');
+}
+
+/**
+ * Whether the parcel's delivery is what closed a problem the pass closed:
+ * delivered (by its delivered_at, else its delivered status) at or before
+ * the close. A parcel delivered after a later scan had already closed the
+ * problem did not settle it, though its row says delivered now. Pure.
+ *
+ * @param array $problem closed_at
+ * @param array $parcel  status, status_at, delivered_at
+ * @return bool
+ */
+function pg_delivery_problem_closed_by_delivery(array $problem, array $parcel)
+{
+    $closed = (int) ($problem['closed_at'] ?? 0);
+    $delivered = (int) ($parcel['delivered_at'] ?? 0);
+
+    if ($delivered <= 0 && ((string) ($parcel['status'] ?? '') === 'delivered')) {
+        $delivered = max(1, (int) ($parcel['status_at'] ?? 0));
+    }
+
+    return ($delivered > 0) && (($closed <= 0) || ($delivered <= $closed));
 }
 
 /**
