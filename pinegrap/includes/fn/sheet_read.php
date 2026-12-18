@@ -185,6 +185,38 @@ function pg_sheet_float_text($value)
 }
 
 /**
+ * A number's text as the sheet holds it: to 15 significant digits, as Excel
+ * keeps and shows a number and as an .xls number is read. Excel writes a
+ * formula's result with 17 (117.99999999999999 for 118,
+ * 2.9999999999999999E-2 for 0.03), which an importer took into the record.
+ * A whole number, a number of 15 digits or fewer, and one that 15 digits
+ * would only write in exponent form stay as the file writes them.
+ *
+ * @param string $text a number cell's value
+ * @return string
+ */
+function pg_sheet_number_text($text)
+{
+    $text = (string) $text;
+
+    if (!is_numeric($text) || !preg_match('/^\s*[+-]?(\d*)\.?(\d*)(?:([eE])[+-]?\d+)?\s*$/', $text, $match) || ((strpos($text, '.') === false) && !isset($match[3]))) {
+        return $text;
+    }
+
+    // The significant digits: leading zeros are none, nor are trailing
+    // zeros after the point.
+    $digits = ltrim($match[1] . rtrim($match[2], '0'), '0');
+
+    if (strlen($digits) <= 15) {
+        return $text;
+    }
+
+    $short = sprintf('%.15G', (float) $text);
+
+    return (!isset($match[3]) && (stripos($short, 'E') !== false)) ? $text : $short;
+}
+
+/**
  * How many digits a number format always shows when it is made only of 0
  * placeholders (a post code's 00000, a tax ID's 00000000000), with or
  * without fixed text around them ("TR"0000, \T\R0000, 00000-0000); 0 for
@@ -581,7 +613,7 @@ function pg_sheet_xlsx_cell($type, $parts, $strings, $is_date, $date1904)
         return array('t' => 'd', 'v' => ($date1904 && ((float) $value >= 1)) ? pg_sheet_float_text((float) $value + 1462) : pg_sheet_excel_serial($value));
     }
 
-    return array('t' => 'n', 'v' => $value);
+    return array('t' => 'n', 'v' => pg_sheet_number_text($value));
 }
 
 /**
@@ -1046,7 +1078,7 @@ function pg_sheet_ods_cell($reader)
         case 'percentage':
         case 'currency':
             if (($value !== null) && is_numeric(trim($value))) {
-                return array('t' => 'n', 'v' => trim($value));
+                return array('t' => 'n', 'v' => pg_sheet_number_text(trim($value)));
             }
             break;
 

@@ -605,6 +605,9 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
                             // A code or barcode shown with leading zeros.
                             $padded = pg_sheet_zero_pad(array('t' => 'n', 'v' => (string) $value), $zero_styles[$style]);
                             $value = $padded['v'];
+                        } else {
+                            // A formula's 17-digit result as the sheet shows it.
+                            $value = pg_sheet_number_text($value);
                         }
                     }
 
