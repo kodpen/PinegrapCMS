@@ -1891,7 +1891,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/image-editor-menu.md: The Artifact Canvas's context menu: where it opens (right click, long press, Shift+F10, menu key), which items M.menuList() gives, the keys and focus, the long-press traps it fixes
 - ui/image-editor-new-presentation.md: The "Presentation (16:9)" size and the "New presentation" doors (CP2): the open option presentation, the dialog's title, size and name, the strip open
 - ui/image-editor-overview.md: The Artifact Canvas (code name image editor) as a whole: what it is, the decisions that bind it, browser or server, the document in rotated space, which file holds each part
-- ui/image-editor-panel-drawing.md: The drawing of the Artifact Canvas's side panel and drop sign (ui/image-editor-panel-drawing/): its eight boards, which step builds which line, what was not drawn
+- ui/image-editor-panel-drawing.md: The drawing of the Artifact Canvas's side panel and drop sign, in git at e07f4c79: its eight boards, which step built which line, what was not drawn
+- ui/image-editor-panel-use.md: Building an Artifact Canvas panel of the parts: which part a control becomes, iconTile/wordRow/slide, the wrapping slider label, the button reset trap, who still uses .pgie-seg
 - ui/image-editor-picture-to-layer.md: Convert to a layer in the Artifact Canvas (#9198): the photo as a picture layer at the bottom of a canvas, so layers can go under it; what goes into its pixels, where offered, saving
 - ui/image-editor-presentation-save.md: An Artifact Canvas presentation saved as a .pptx, a slide per scene (CP3b, #12794): what counts as one, kinds, reopening, the Save arrow's rows, the .png canvas notice
 - ui/image-editor-rail.md: The Artifact Canvas rail's group items Photo (Fotoğraf) and Vector (Vektör): which tools they hold, the mode switch, the mode reopened, letters and hints, M.railItems()
