@@ -23,4 +23,4 @@ module: stock_moves
 - `product_builder.php`'s side column prints `pg_stock_product_moves_card()` in edit mode: the quantity per location, the last 10 moves and a link to the history filtered by `#<id>` (the Transfer dialog takes the filter's text); nothing on a site without locations, for an untracked product or for a bundle (its seeded rows are never kept up).
 
 ## What guards it?
-- `tests/stock_locations_moves_test.php`: the filters and their condition, the product reference, the transfer check and ref, the save plan (changes only, refusals, forged ids), one label per reason, the list definition and the card's wiring. `tests/stock_moves_hunt_test.php`: the hunt's four faults.
+- `tests/stock_locations_moves_test.php`: the filters and their condition, the product reference, the transfer check and ref, the save plan (changes only, refusals, forged ids), one label per reason, the list definition and the card's wiring. `tests/stock_moves_hunt_test.php`: the hunt's faults.

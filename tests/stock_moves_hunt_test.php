@@ -109,3 +109,13 @@ function test_stock_moves_hunt_every_refusal_has_its_field_and_text()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
 	pg_assert_true(strpos($screen, "mark_error(pg_stock_transfer_error_field(\$stock_done['error'])") !== false, 'the screen marks the field the module names');
 }
+
+// The Filter and Clear filters buttons stood in a 1/12 column: in Turkish
+// "Süzgeçleri temizle" ran past the row and the page scrolled sideways at 1440.
+function test_stock_moves_hunt_filter_buttons_take_their_width()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
+
+	pg_assert_true(strpos($screen, '<div class="col-12 lg:col-auto d-flex gap-2">') !== false, 'the buttons\' column is as wide as they are');
+	pg_assert_true(strpos($screen, 'lg:col-1 d-flex gap-2') === false, 'never a twelfth of the row');
+}

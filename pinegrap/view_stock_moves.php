@@ -192,7 +192,7 @@ echo
                     <input type="text" class="form-control form-control-sm' . ($stock_invalid['to'] ? ' is-invalid' : '') . '" id="stock_filter_to" name="to" value="' . h($stock_to_text) . '" data-pg-date />
                     ' . ($stock_invalid['to'] ? '<div class="invalid-feedback">' . lang('Enter a valid date.') . '</div>' : '') . '
                 </div>
-                <div class="col-12 lg:col-1 d-flex gap-2">
+                <div class="col-12 lg:col-auto d-flex gap-2">
                     <button type="submit" class="btn btn-sm btn-solid theme-secondary">' . lang('Filter') . '</button>
                     ' . ($stock_has_filter ? '<a class="btn btn-sm btn-text theme-secondary" href="view_stock_moves.php">' . lang('Clear filters') . '</a>' : '') . '
                 </div>
