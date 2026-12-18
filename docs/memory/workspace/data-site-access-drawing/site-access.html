@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Data table, Share window: the Site access tab with ready set-ups, an access grid and one column list</title>
+<link rel="stylesheet" href="../../ui/look-sheet/sheet.css">
+<link rel="stylesheet" href="../../ui/look-sheet/boards.css">
+<style>
+/* The sheet's own frame: captions, pins and lists on the look sheet's tokens.
+   Each board is the drawer itself, drawn by the product's stylesheets in a
+   page of its own (today.html, new-*.html, part-reach.html). */
+.boards { grid-auto-columns: 546px; gap: 30px; align-items: start; }
+.boards.second { grid-auto-flow: row; grid-template-columns: 408px 814px 1568px; margin-top: 44px; }
+.shot { position: relative; padding-left: 34px; }
+.frame { position: relative; width: 512px; overflow: hidden; border-radius: 20px; box-shadow: var(--shadow); }
+.frame iframe { position: absolute; left: -276px; top: -12px; width: 800px; height: calc(100% + 24px); border: 0; }
+.phone .frame { width: 374px; }
+.phone .frame iframe { left: -8px; top: -8px; width: 390px; height: calc(100% + 16px); }
+.part .frame { width: 780px; }
+.part .frame iframe { left: 0; top: 0; width: 780px; height: 100%; }
+.pin { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; font: 600 13px/1 Inter, sans-serif; font-style: normal; color: var(--on-accent); background: linear-gradient(180deg, var(--a1), var(--a2)); }
+.pin.was { color: var(--fg); background: var(--thumb); box-shadow: inset 0 0 0 1px var(--field-line); }
+.cap small { display: block; margin-top: 2px; }
+.chg { margin: 16px 0 0 34px; padding: 0; list-style: none; display: grid; gap: 10px; font-size: 13px; color: var(--fg2); }
+.chg li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; }
+.chg li > i { position: static; }
+.chg b { color: var(--fg); font-weight: 600; }
+.chg em { font-style: normal; color: var(--teal); font-weight: 600; }
+.chg code, .rules code { font: 500 12px/1.4 ui-monospace, Consolas, monospace; color: var(--fg); background: var(--quiet); padding: 1px 5px; border-radius: 5px; }
+.rules { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--fg2); }
+.rules caption { text-align: left; margin: 0 4px 10px; font: 650 16px/1.3 Inter, sans-serif; color: var(--fg); caption-side: top; }
+.rules th { text-align: left; padding: 8px 12px; font-weight: 600; color: var(--fg3); border-bottom: 1px solid var(--line); }
+.rules td { padding: 9px 12px; vertical-align: top; border-bottom: 1px solid var(--line); }
+.rules td:first-child { color: var(--fg); font-weight: 600; white-space: nowrap; }
+.rules + .rules { margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="stage">
+<h1 class="sheet-title">Veri tablosu › Paylaş › Site erişimi (ikinci çizim)</h1>
+<p class="sheet-sub">Sekme hedeften başlar: bir hazır kurulum dört izni birden kurar, ızgara kimin ne yaptığını tek bakışta gösterir, sütunlar tek listede iki kutuyla seçilir, en üstteki cümle sonucu düz sözle söyler. Yeni parça erişim ölçeğidir (pano 7). Saklanan hiçbir şey değişmez: alan adları, kayıt, denetimler ve şema bugünkü gibidir. Panolar ürünün kendi stil dosyalarıyla çizildi; numaralar altlarındaki satırları gösterir, <em style="font-style:normal;color:var(--teal);font-weight:600">yeni</em> sözü bugün olmayan bir işlevi işaretler.</p>
+
+<div class="boards">
+
+<div class="board">
+<p class="cap"><b>1 · Bugün, fark için</b><small>Tablo "İlanlar": herkes görür, üyeler ekler ve günceller, silme kapalı.</small></p>
+<div class="shot">
+<i class="pin was" data-at="#ws-wt-site-access > p" style="top:123px">A</i>
+<i class="pin was" data-at="#ws-wt-site-access > .pg-card-inner" style="top:171px">B</i>
+<i class="pin was" data-at="#ws-wt-site-access > .pg-text-meta" style="top:533px">C</i>
+<i class="pin was" data-at="[data-pg-fold=fixed]" style="top:1187px">D</i>
+<i class="pin was" data-at=".drawer-footer" style="top:1390px">E</i>
+<div class="frame" style="height:1444px"><iframe data-src="today.html" title="Bugün"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin was">A</i><span><b>Durum satırı.</b> Kilit simgesiyle tek cümle: açık ya da kapalı. Kimin ne yaptığını söylemez.</span></li>
+<li><i class="pin was">B</i><span><b>Dört izin, dört açılır liste.</b> Bir düzeyi değiştirmek iki tıklama; öbür düzeylerin ne açtığı liste açılmadan görülmez; tablonun siteye ne kadar açık olduğu bir bakışta okunmaz.</span></li>
+<li><i class="pin was">C</i><span><b>İki sütun listesi.</b> Aynı sütunlar alt alta iki kez: "Sitenin gördüğü", "Sitenin yazdığı". Sabit değer verilen sütun burada belli olmaz; kapalı türler listede yoktur, altta dipnotla sayılır.</span></li>
+<li><i class="pin was">D</i><span><b>Gelişmiş satırlar.</b> Alt söz satırın ne olduğunu anlatır, ne ayarlandığını değil.</span></li>
+<li><i class="pin was">E</i><span><b>Ayak.</b> Yalnızca "Kaydet". Kaydedilmemiş değişiklik olduğu belli olmaz; çekmece kapanınca seçimler sormadan gider.</span></li>
+</ol>
+</div>
+
+<div class="board">
+<p class="cap"><b>2 · Yeni: kapalı tablo, ilk açılış</b><small>Hiçbir izin açılmamış. Göz önce duruma, sonra hazır kurulumlara gider.</small></p>
+<div class="shot">
+<i class="pin" data-at="[data-ws-site-summary]" style="top:135px">1</i>
+<i class="pin" data-at=".pg-preset" style="top:264px">2</i>
+<i class="pin" data-at="[data-ws-site-grid]" style="top:468px">3</i>
+<i class="pin" data-at="[data-ws-site-columns]" style="top:737px">4</i>
+<i class="pin" data-at=".drawer-footer" style="top:1319px">5</i>
+<div class="frame" style="height:1373px"><iframe data-src="new-closed.html" title="Kapalı tablo"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">1</i><span><b>Özet kartı.</b> Bugün A. Yeni: <code>div.pg-card-inner.pg-site-sum</code>. Simge karosu (<code>pg-icon-tile-lg</code>; kapalı <code>bi-lock</code> gri, açık <code>bi-globe2</code> teal, eksik varken amber), kalın tek cümle, altında kapsam sözü, sağda hap: "Kapalı" (<code>pg-tone-gray</code>), "Açık" (<code>pg-tone-teal</code>), "2 eksik" (<code>pg-tone-amber</code>). Cümle ve hap seçimle birlikte, kaydetmeden değişir.</span></li>
+<li><i class="pin">2</i><span><b>Hazır kurulum.</b> <em>Yeni.</em> Altı seçim kartı (<code>.pg-start.pg-start-choice.pg-preset</code>: üç sütun, 8 piksel aralık, kart içi 10 × 12, köşe 12): Kapalı, Liste, Başvuru, Üye alanı, İlan panosu, Özel. Bir karta basmak dört düzeyi birden kurar (düzeyler parça tablosunda). Sütun listesi boşsa doldurur ("Görür": okunabilenlerin hepsi; "Doldurur": yazılabilenlerin hepsi), doluysa dokunmaz. Kaydedilmez: seçili kart dört düzeyden okunur.</span></li>
+<li><i class="pin">3</i><span><b>Erişim ızgarası.</b> Bugün B. Yeni: <code>div.pg-card-inner.pg-access</code>. Başlıkta durak adları bir kez: Kimse, Kişiler, Üyeler, Herkes. Her izin bir satır: gri simge karosu, ad, erişim ölçeği (pano 7). Kapalı satır tek satırdır; açık satırın altına açıklama cümlesi gelir. Bir düzey tek tıklamayla değişir.</span></li>
+<li><i class="pin">4</i><span><b>Sütun listesi.</b> Bugün C. Yeni: tek liste <code>div.pg-card-inner.pg-cols</code>. Her sütun bir satır (40 piksel), adı ve türü, iki onay kutusu: "Görür" (<code>site_columns[]</code>) ve "Doldurur" (<code>site_write[]</code>), 72 piksellik iki sütunda. Hiçbir izin açık değilken kutular soluk (yüzde 45), yine işaretlenir.</span></li>
+<li><i class="pin">5</i><span><b>Ayak.</b> Bugün E. Yeni: değişiklik yokken "Kaydet" kapalı; ilk değişiklikte solda "Kaydedilmemiş değişiklikler" (amber nokta) belirir, "Kaydet" açılır. <em>Yeni:</em> değişiklik varken çekmece kapatılırsa (çarpı, Esc, dışarı tıklama) Çalışma Alanı'nın onay penceresi sorar; sözleri #16180'deki gibi.</span></li>
+</ol>
+</div>
+
+<div class="board">
+<p class="cap"><b>3 · Yeni: "İlan panosu" seçilince</b><small>Tek tıklama: herkes görür, üyeler ekler, kendi satırlarını günceller ve siler.</small></p>
+<div class="shot">
+<i class="pin" data-at=".pg-preset .form-field-card:has(:checked)" style="top:373px">6</i>
+<i class="pin" data-at="[data-ws-site-action=view]" style="top:518px">7</i>
+<i class="pin" data-at="[data-ws-site-action=update]" style="top:666px">8</i>
+<i class="pin" data-at=".pg-cols-head" style="top:850px">9</i>
+<i class="pin" data-at=".pg-cols-row:has(.pg-cols-fixed)" style="top:1007px">10</i>
+<i class="pin" data-at=".pg-cols-row:has(.pg-cols-none)" style="top:1087px">11</i>
+<i class="pin" data-at="[data-pg-fold=fixed]" style="top:1209px">12</i>
+<i class="pin" data-at=".pg-site-use" style="top:1438px">13</i>
+<div class="frame" style="height:1625px"><iframe data-src="new-board.html" title="İlan panosu"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">6</i><span><b>Seçili kurulum.</b> Kart, seçim kartının kendi seçili hâlini alır (vurgu çerçevesi, işaret). Dört ölçek birden yerine oturur, özet cümlesi ve hap değişir.</span></li>
+<li><i class="pin">7</i><span><b>Açık satır.</b> Ölçek seçili durağa kadar dolar; düğmede kitlenin simgesi durur (<code>bi-person-check-fill</code>, <code>bi-people-fill</code>, <code>bi-globe2</code>). Altındaki cümle bugünkü cümledir (<code>pg_data_site_price()</code>), sözü değişmez.</span></li>
+<li><i class="pin">8</i><span><b>Güncelle ve Sil.</b> Ölçek üç duraklıdır: "Herkes" durağı yoktur, bugünkü kural. "Üyeler" seçiliyken cümle üyenin yalnızca kendi eklediği satırı değiştirdiğini söyler.</span></li>
+<li><i class="pin">9</i><span><b>Sütun başlığı.</b> <em>Yeni:</em> "Görür" ve "Doldurur" düğmedir; basınca o kutuların hepsini işaretler, hepsi işaretliyse kaldırır.</span></li>
+<li><i class="pin">10</i><span><b>Sabit değerli sütun.</b> "Doldurur" kutusu yerine iğne (<code>pg-icon-button-sm</code>, <code>bi-pin-angle-fill</code>, vurgu rengi), ipucu "Sabit değer: eklendiği an"; basınca "Sabit değerler" satırı açılır. Bugün aynı sütun hem sabit hem yazılır seçilebiliyor, kayıt geri çeviriyor.</span></li>
+<li><i class="pin">11</i><span><b>Formül ve kapalı türler.</b> Formül sütununda "Doldurur" yerine çizgi, ipucu "Formül hesaplanır, doldurulmaz". Kişi, satır bağlantısı, kayıt bağlantısı, arama ve toplama sütunları listede soluk durur: "Siteye kapalı" (<code>bi-lock</code>). Bugünkü dipnot kalkar.</span></li>
+<li><i class="pin">12</i><span><b>Gelişmiş.</b> Satırlar ve içleri değişmez. Alt söz ayarlananı söyler: "1 sütun: Yayın tarihi", "1 sütun: Fiyat", "Üye başına 5 satır, günde 50 satır"; ayar yokken "Ayarlanmadı", "Sınır yok".</span></li>
+<li><i class="pin">13</i><span><b>Sitede kullanmak için.</b> <em>Yeni,</em> yalnızca tablo açıkken. İki satır: göstermek için Veri sistem bileşeni; ekleme, güncelleme ve silme için sayfayı bir geliştirici yazar. Hazır form olmadığını seçimden hemen sonra söyler.</span></li>
+</ol>
+</div>
+
+<div class="board">
+<p class="cap"><b>4 · Yeni: elle ayar ve eksik parça</b><small>Ölçekler elle değişti; bir izinde kişi yok, doldurulacak sütun seçilmemiş.</small></p>
+<div class="shot">
+<i class="pin" data-at=".pg-site-sum-issues" style="top:247px">14</i>
+<i class="pin" data-at=".pg-preset .form-field-card:has(:checked)" style="top:437px">15</i>
+<i class="pin" data-at="[data-ws-site-action=add]" style="top:656px">16</i>
+<i class="pin" data-at="[data-ws-site-action=update]" style="top:770px">17</i>
+<i class="pin" data-at=".pg-site-missing" style="top:1283px">18</i>
+<div class="frame" style="height:1769px"><iframe data-src="new-custom.html" title="Elle ayar"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">14</i><span><b>Eksikler.</b> Özet kartının altında her eksik bir satır (<code>bi-exclamation-triangle</code>, <code>--pg-warning-ink</code>); satıra basınca eksik yere kayar ve odağı oraya verir. Hap eksikleri sayar. Eksik kaydı engellemez; kaydın bugünkü denetimleri ve geri çevirme sözleri değişmez.</span></li>
+<li><i class="pin">15</i><span><b>"Özel".</b> Ölçekler hiçbir kuruluma uymayınca seçili kart "Özel" olur. "Özel"e basmak bir şeyi değiştirmez.</span></li>
+<li><i class="pin">16</i><span><b>Kişiler.</b> "Kişiler" durağı seçilince satırın altında bugünkü kişi seçici açılır (<code>pg-combobox pg-input-sm</code>, aynı arama, aynı hak kuralı). Başka durağa geçince gizlenir, seçilenler kaybolmaz.</span></li>
+<li><i class="pin">17</i><span><b>Eksik satır.</b> "Kişiler" seçili, kimse yok: açıklama yerine amber uyarı "Kişi seçilmedi: bu izin kimseye açılmaz."</span></li>
+<li><i class="pin">18</i><span><b>Eksik sütun.</b> "Ekle" ya da "Güncelle" açık, "Doldurur" boş: başlık amber, listenin altında uyarı ve tek tıklamalık çare "Yazılabilenlerin hepsini işaretle". "Görüntüle" açık, "Görür" boşken aynısı: "Okunabilenlerin hepsini işaretle".</span></li>
+</ol>
+</div>
+
+<div class="board">
+<p class="cap"><b>5 · Yeni: "Başvuru" seçilince</b><small>Herkes satır ekler, kimse göremez.</small></p>
+<div class="shot">
+<i class="pin" data-at="[data-ws-site-action=add]" style="top:568px">19</i>
+<i class="pin" data-at=".pg-cols-head" style="top:888px">20</i>
+<div class="frame" style="height:1687px"><iframe data-src="new-inbox.html" title="Başvuru"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">19</i><span><b>CAPTCHA.</b> "Ekle" Herkes'teyken satırın altında bugünkü anahtar (<code>pg-switch</code>, <code>site_captcha</code>) ve sağlayıcı sözü durur; başka durakta gizlenir. Sözler ve kural değişmez.</span></li>
+<li><i class="pin">20</i><span><b>Soluk kutular.</b> "Görüntüle" Kimse iken "Görür" kutuları soluk (yüzde 45), altta not: "Görüntüle kapalı: işaretlense de hiçbir sütun gösterilmez." "Ekle" ve "Güncelle" ikisi de Kimse iken "Doldurur" kutuları aynı.</span></li>
+</ol>
+</div>
+
+</div>
+
+<div class="boards second">
+
+<div class="board phone">
+<p class="cap"><b>6 · Telefonda</b><small>390 piksel. Pano 3'ün aynısı.</small></p>
+<div class="shot">
+<i class="pin" data-at=".pg-preset" style="top:351px">21</i>
+<i class="pin" data-at="[data-ws-site-grid]" style="top:473px">22</i>
+<i class="pin" data-at="[data-ws-site-columns]" style="top:854px">23</i>
+<div class="frame" style="height:1635px"><iframe data-src="new-phone.html" title="Telefonda"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">21</i><span><b>Hazır kurulum tek satır.</b> Kartlar yana kayar (kart 148 piksel, <code>scroll-snap</code>); açılışta seçili kart görünür yere gelir.</span></li>
+<li><i class="pin">22</i><span><b>Izgara.</b> Ölçek 184 piksel (durak 46), satır içi 12 piksel; açıklama ve ek satır tam genişlikte.</span></li>
+<li><i class="pin">23</i><span><b>Sütun listesi.</b> Kutu sütunları 56 ve 76 piksel; sütun adı tek satır, sığmazsa üç nokta.</span></li>
+</ol>
+</div>
+
+<div class="board part">
+<p class="cap"><b>7 · Yeni parça: erişim ölçeği</b><small>Üç kat büyütülmüş. Bir satırın dört (ya da üç) seçeneği tek ray üstünde.</small></p>
+<div class="shot">
+<i class="pin" data-at=".part-row:nth-child(1)" style="top:38px">24</i>
+<i class="pin" data-at=".part-row:nth-child(2)" style="top:152px">25</i>
+<i class="pin" data-at=".part-row:nth-child(3)" style="top:303px">26</i>
+<i class="pin" data-at=".part-row:nth-child(5)" style="top:606px">27</i>
+<i class="pin" data-at=".part-row:nth-child(6)" style="top:758px">28</i>
+<div class="frame" style="height:900px"><iframe data-src="part-reach.html" title="Erişim ölçeği"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">24</i><span><b>Yapı.</b> <code>span.pg-reach[role=radiogroup]</code>; her durak <code>label.pg-reach-stop</code> içinde bir radyo (<code>site_level[view]</code> …, değerler bugünkü 0–3). Ray 30 piksel yüksek, köşe 15, zemin <code>--pg-surface-inset</code>, 1 piksel iç çizgi. Durak 58 piksel (telefonda 46). Durak adları ızgaranın başlığında bir kez yazar (<code>--pg-text-meta</code>, <code>--pg-fg-3</code>).</span></li>
+<li><i class="pin">25</i><span><b>Kapalı.</b> Dolgu yok. Düğme gri: <code>--pg-surface-2</code>, 1 piksel çizgi, <code>bi-lock-fill</code>.</span></li>
+<li><i class="pin">26</i><span><b>Açık.</b> Düğme 24 piksel, vurgu geçişi (<code>--pg-accent-1</code> → <code>--pg-accent-2</code>), simge 12 piksel. Dolgu soldan düğmeye kadar, raydan 3 piksel içeride: vurgu yüzde 16, çizgisi yüzde 34. Geçilen durağın noktası vurgu rengi, kalanlar <code>--pg-fg-3</code>; nokta 6 piksel.</span></li>
+<li><i class="pin">27</i><span><b>Fare ve klavye.</b> Üzerine gelinen durağın noktası 10 piksel ve <code>--pg-fg-2</code>; ipucunda düzeyin tam adı ("Adı verilen kişiler", "Oturum açmış her üye"). Sekme ölçeğe girer; Sol ve Sağ ok durak değiştirir, Home ve End uçlara gider. Odakta düğmenin çevresinde 2 piksel vurgu halkası, 2 piksel açıkta.</span></li>
+<li><i class="pin">28</i><span><b>Üç duraklı.</b> Güncelle ve Sil'de ray dörtte üç genişlikte, sola yaslı; başlıktaki "Herkes"in altı boş kalır.</span></li>
+</ol>
+</div>
+
+<div class="board">
+<table class="rules">
+<caption>Hazır kurulumlar</caption>
+<tr><th>Kart</th><th>Görüntüle</th><th>Ekle</th><th>Güncelle</th><th>Sil</th><th>Kart sözü</th></tr>
+<tr><td>Kapalı</td><td>Kimse</td><td>Kimse</td><td>Kimse</td><td>Kimse</td><td>Site kullanamaz</td></tr>
+<tr><td>Liste</td><td>Herkes</td><td>Kimse</td><td>Kimse</td><td>Kimse</td><td>Herkes görür</td></tr>
+<tr><td>Başvuru</td><td>Kimse</td><td>Herkes</td><td>Kimse</td><td>Kimse</td><td>Herkes ekler, kimse görmez</td></tr>
+<tr><td>Üye alanı</td><td>Üyeler</td><td>Üyeler</td><td>Üyeler</td><td>Üyeler</td><td>Üyeler görür ve ekler</td></tr>
+<tr><td>İlan panosu</td><td>Herkes</td><td>Üyeler</td><td>Üyeler</td><td>Üyeler</td><td>Herkes görür, üyeler ekler</td></tr>
+<tr><td>Özel</td><td colspan="4">Yukarıdakilerin hiçbiri; elle ayarlanınca kendiliğinden seçilir</td><td>Elle ayarlandı</td></tr>
+</table>
+<table class="rules">
+<caption>Parça ve kural tablosu</caption>
+<tr><th>Parça</th><th>Tarif</th><th>Durumlar ve kural</th></tr>
+<tr><td>Özet kartı</td><td><code>div.pg-card-inner.pg-site-sum</code> &gt; <code>div.pg-card-inner-row</code>: <code>span.pg-icon-tile.pg-icon-tile-lg</code>, <code>.pg-site-sum-text</code> (<code>--pg-weight-strong</code>), <code>.pg-text-meta</code>, <code>span.pg-pill</code></td><td>Cümle dört izinden kurulur: "Herkes görür.", "Üyeler satır ekler.", "2 kişi her satırı günceller." Aynı kitle art arda gelirse birleşir; kapalı izinler sonda tek cümlede sayılır ("Güncelleme ve silme kapalı."). Hepsi kapalıyken "Hiçbir sayfa bu tabloyu kullanamaz."</td></tr>
+<tr><td>Hazır kurulum</td><td><code>div.pg-start.pg-start-choice.pg-preset[role=radiogroup]</code>; kart <code>div.form-field.form-field-card</code> (<code>input.radio</code>, <code>label.pg-start-head</code> içinde simge, <code>strong</code>, <code>.pg-start-mark</code>; <code>div.form-text</code>)</td><td>Seçili, seçili değil, odakta (seçim kartının kendi hâlleri). Alan adı gönderilmez</td></tr>
+<tr><td>Erişim ızgarası</td><td><code>div.pg-card-inner.pg-access</code>: <code>.pg-access-head</code> (<code>.pg-access-stops</code>), satır <code>.pg-access-row</code> (ad sütunu, 232 piksel ölçek sütunu; satır içi 10 × 16) içinde <code>.pg-access-what</code>, <code>.pg-reach</code>, <code>p.pg-access-line</code>, <code>.pg-access-more</code></td><td>Kapalı satır (yalnız ad ve ölçek), açık satır (cümle), kişili satır (seçici), CAPTCHA'lı satır, eksik satır (<code>.is-missing</code>)</td></tr>
+<tr><td>Erişim ölçeği</td><td>Pano 7. <code>span.pg-reach</code>, <code>label.pg-reach-stop</code>, <code>.pg-reach-dot</code>, <code>.pg-reach-knob</code>; <code>--pg-reach-at</code> seçili durak, <code>--pg-reach-stops</code> durak sayısı</td><td>Kapalı, üç açık durak, üzerinde, odakta, üç duraklı. Bir radyo grubudur: ekran okuyucu düzeyin tam adını okur</td></tr>
+<tr><td>Sütun listesi</td><td><code>div.pg-card-inner.pg-cols</code>: <code>.pg-cols-head</code> (iki <code>button.pg-cols-all</code>), satır <code>.pg-cols-row</code> (ad ve tür, iki <code>.pg-cols-cell</code> içinde <code>input.pg-checkbox</code>); ızgara <code>1fr 72px 72px</code></td><td>İşaretli, boş, soluk (<code>.is-dim</code>), sabit değerli (iğne), formül (çizgi), kapalı tür (<code>.is-locked</code>), eksik başlık (<code>.is-missing</code>)</td></tr>
+<tr><td>Eksik</td><td>Üç durum: "Kişiler" seçili ve kimse yok; "Görüntüle" açık ve "Görür" boş; "Ekle" ya da "Güncelle" açık ve "Doldurur" boş</td><td>Özet kartında satır, yerinde amber uyarı, hapta sayı. Kaydı engellemez; sunucunun denetimleri bugünkü gibi</td></tr>
+<tr><td>Gelişmiş</td><td>Bugünkü <code>section.pg-set-fold-item</code> satırları ve içleri</td><td>Alt söz ayarlananı sayar; ayar yokken "Ayarlanmadı", "Sınır yok"</td></tr>
+<tr><td>Ayak</td><td><code>div.drawer-footer</code>: <code>span.pg-site-unsaved[role=status]</code> (6 piksel amber nokta, <code>--pg-text-2</code>), <code>button.pg-button.pg-button-fill</code> "Kaydet"</td><td>Değişiklik yok ("Kaydet" kapalı), değişiklik var, kaydedildi (bugünkü bildirim)</td></tr>
+<tr><td>Değişmeyenler</td><td colspan="2">Alan adları (<code>site_level[]</code>, <code>site_people[][]</code>, <code>site_columns[]</code>, <code>site_write[]</code>, <code>site_fixed[]</code>, <code>site_check[]</code>, <code>site_limit[]</code>, <code>site_captcha</code>), <code>site_save</code> ve denetimleri, düzeylerin anlamı ve açıklama cümleleri, kişi seçme hakkı, CAPTCHA kuralı, "Gelişmiş" satırlarının içi, "Ekip" sekmesi, çekmecenin genişliği (32rem). Şema değişikliği yok.</td></tr>
+<tr><td>Eklenen kurallar</td><td colspan="2"><code>board.css</code> içinde "The tab's new rules" başlığı altındadır; adım onları <code>backend.src.css</code>'e taşır. Her değer görünümün bir belirtecidir; yeni renk, köşe ya da yazı ölçüsü tanımlanmadı.</td></tr>
+</table>
+</div>
+
+</div>
+</div>
+<script>
+// The sheet's theme, from its address (?theme=light, else dark), handed on to
+// each board; then every pin is put in the gutter beside the part of the
+// board it names (data-at), where the sheet may read its boards. The places
+// written in the markup are the ones measured at the last rendering.
+(function () {
+    var theme = /theme=light/.test(location.search) ? 'light' : 'dark';
+
+    function place(frame) {
+        var shot = frame.closest('.shot');
+        var doc;
+        var last = -100;
+
+        try { doc = frame.contentDocument; } catch (error) { return; }
+
+        if (!doc || !shot) {
+            return;
+        }
+
+        Array.prototype.forEach.call(shot.querySelectorAll('.pin[data-at]'), function (pin) {
+            var node = doc.querySelector(pin.getAttribute('data-at'));
+
+            if (!node) {
+                return;
+            }
+
+            var box = node.getBoundingClientRect();
+            var top = Math.round(frame.offsetTop + box.top + Math.min(box.height, 44) / 2 - 12);
+
+            top = Math.max(top, last + 28, 2);
+            last = top;
+            pin.style.top = top + 'px';
+        });
+    }
+
+    document.documentElement.setAttribute('data-theme', theme);
+    Array.prototype.forEach.call(document.querySelectorAll('iframe[data-src]'), function (frame) {
+        frame.addEventListener('load', function () { window.setTimeout(function () { place(frame); }, 600); });
+        frame.src = frame.getAttribute('data-src') + '?theme=' + theme;
+    });
+})();
+</script>
+</body>
+</html>
