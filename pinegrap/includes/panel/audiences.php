@@ -53,13 +53,7 @@ function pg_panel_audience_refresh($request, $action)
 
     $count = db_value("SELECT COUNT(*) FROM contacts_contact_groups_xref WHERE contact_group_id = '" . $group_id . "'");
 
-    return array(
-        'status' => 'success',
-        'done' => $run['done'],
-        'added' => $run['added'],
-        'removed' => $run['removed'],
-        'members' => (int) $count,
-    );
+    return pg_audience_refresh_answer($run, $count);
 }
 
 function pg_panel_audience_count($request, $action)

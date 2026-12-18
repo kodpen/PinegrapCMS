@@ -447,8 +447,10 @@
                     return;
                 }
 
+                // Another run holds the group (the general job) or its
+                // rules changed: wait a second rather than ask at once.
                 status.textContent = fill(text.refreshing, answer);
-                step();
+                setTimeout(step, answer.wait ? 1000 : 0);
             }).catch(function () {
                 status.textContent = text.refresh_failed;
                 button.disabled = false;

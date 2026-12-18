@@ -143,3 +143,29 @@ function test_audiences_recompute_holds_the_group_lock_while_it_reads_and_writes
 		'a group another run holds answers not done, so the job ends its turn and the screen asks again'
 	);
 }
+
+// Refresh now asks again until the pass is done. A run that found another
+// run holding the group (the general job), or whose rules changed under it,
+// did nothing: the answer says to wait, and the screen waits a second
+// before it asks again instead of sending request after request at once.
+function test_audiences_refresh_answer_waits_when_nothing_ran()
+{
+	pg_assert_same(
+		array('status' => 'success', 'done' => false, 'added' => 0, 'removed' => 0, 'members' => 12, 'wait' => true),
+		pg_audience_refresh_answer(pg_audience_busy_answer(), '12'),
+		'another run holds the group'
+	);
+	pg_assert_true(pg_audience_refresh_answer(pg_audience_restarted_answer(), 0)['wait'], 'the rules changed under the pass');
+	pg_assert_same(
+		array('status' => 'success', 'done' => false, 'added' => 40, 'removed' => 2, 'members' => 300, 'wait' => false),
+		pg_audience_refresh_answer(array('done' => false, 'added' => 40, 'removed' => 2, 'cursor' => 10000), 300),
+		'a pass that stopped at its budget asks again at once'
+	);
+	pg_assert_false(pg_audience_refresh_answer(array('done' => true, 'added' => 1, 'removed' => 0, 'cursor' => 0), 5)['wait'], 'a finished pass');
+
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/audiences.php');
+	pg_assert_true(strpos($panel, 'return pg_audience_refresh_answer($run, $count);') !== false, 'the panel answers through it');
+
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_audience_editor.js');
+	pg_assert_true(strpos($script, 'setTimeout(step, answer.wait ? 1000 : 0)') !== false, 'the screen waits before it asks again');
+}
