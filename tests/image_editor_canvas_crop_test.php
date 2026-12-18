@@ -266,3 +266,79 @@ function test_image_editor_canvas_crop_editor()
 	pg_assert_same($r['fit'], $r['painted'], 'and a save paints it there');
 	pg_assert_same(array('x' => 100, 'y' => 20, 'w' => 150, 'h' => 100), $r['again'], 'Crop on the frame opens the whole photo with its box');
 }
+
+// Inside the mode Ctrl+Z and Ctrl+Y step through the crop's own changes (a
+// drag, a ratio tile, Reset), stop at the first state and never reach the
+// document's history; the stage takes the focus from the button that
+// opened the mode, so Enter applies.
+function test_image_editor_canvas_crop_keys()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.navigator = { platform: "Linux" }; global.Path2D = function () {};' . "\n"
+		. 'var button = { tagName: "BUTTON", type: "button", getAttribute: function () { return null; } };' . "\n"
+		. 'global.document = { activeElement: button, addEventListener: function () {}, createElementNS: function () { return {}; } };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_crop', '_layers', '_sticker', '_svg', '_glyph', '_elements', '_frames', '_layercrop') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_canvas_crop_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'var S = X.layerCropSteps, out = {};' . "\n"
+		. 'if (!S) { console.log(JSON.stringify({ error: "no layerCropSteps" })); process.exit(0); }' . "\n"
+		. 'var s = { past: [], future: [] };' . "\n"
+		. 'out.same = S.push(s, { box: 1, ratio: 0 }, { box: 1, ratio: 0 });' . "\n"
+		. 'out.pushed = S.push(s, { box: 1, ratio: 0 }, { box: 2, ratio: 0 }) && S.push(s, { box: 2, ratio: 0 }, { box: 3, ratio: 1 });' . "\n"
+		. 'out.walk = [S.undo(s, { box: 3, ratio: 1 }), S.undo(s, { box: 2, ratio: 0 }), S.undo(s, { box: 1, ratio: 0 }), S.redo(s, { box: 1, ratio: 0 })];' . "\n"
+		. 'S.push(s, { box: 2, ratio: 0 }, { box: 4, ratio: 0 }); out.dropped = s.future.length;' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["select", "crop"] }; e.tool = "crop"; e.ready = true;' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'var focused = []; e.stage = { focus: function () { focused.push("stage"); document.activeElement = e.stage; }, contains: function (n) { return n === e.stage; } };' . "\n"
+		. 'var pic = { id: "l1", type: "image", src: "/a.jpg", x: 0, y: 0, w: 400, h: 200 };' . "\n"
+		. 'e.doc = { layers: [pic] }; e.sel = ["l1"]; e.steps = 0; e.undos = 0; e.history = { key: null };' . "\n"
+		. 'e.render = e.renderView = e.renderPanel = none;' . "\n"
+		. 'e.change = function (fn) { this.steps++; fn(this.doc); }; e.undo = e.redo = function () { this.undos++; };' . "\n"
+		. 'e.layer = function (id) { return this.doc.layers.filter(function (l) { return l.id === id; })[0] || null; };' . "\n"
+		. 'e.pictures = {};' . "\n"
+		. 'var key = function (k, mod, shift) { var ev = { key: k, shiftKey: !!shift, target: document.activeElement };'
+		. ' return Editor.keys.some(function (fn) { return fn.call(e, ev, !!mod, k); }); };' . "\n"
+		. 'var b = function () { var x = e.layerCrop.box; return [x.x, x.y, x.w, x.h]; };' . "\n"
+		. 'e.layerCropSync(); out.focus = focused;' . "\n"
+		. 'var whole = b();' . "\n"
+		. 'e.layerCropDrag = { id: 1, box: e.layerCrop.box, was: e.layerCropState() }; e.layerCropBox({ x: 100, y: 0, w: 300, h: 200 }); e.endLayerCropDrag({ pointerId: 1 });' . "\n"
+		. 'var dragged = b(); e.layerCropRatio(1); var square = b();' . "\n"
+		. 'out.z1 = [key("z", true), b(), e.cropRatio]; out.z2 = [key("z", true), b()]; out.z3 = [key("z", true), b()];' . "\n"
+		. 'out.y1 = [key("y", true), b()]; out.y2 = [key("Z", true, true), b(), e.cropRatio]; out.y3 = [key("y", true), b()];' . "\n"
+		. 'out.kept = { undos: e.undos, steps: e.steps, layer: e.doc.layers[0] === pic };' . "\n"
+		. 'out.expect = [whole, dragged, square];' . "\n"
+		. 'out.enter = [key("Enter"), e.tool, e.steps, e.doc.layers[0].type];' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	$r = image_editor_canvas_crop_round($r);
+	pg_assert_false($r['same'], 'no change takes no step');
+	pg_assert_true($r['pushed'], 'each change takes a step');
+	pg_assert_same(array(array('box' => 2, 'ratio' => 0), array('box' => 1, 'ratio' => 0), null, array('box' => 2, 'ratio' => 0)), $r['walk'], 'undo walks back to the first state and stops; redo walks forward');
+	pg_assert_same(0, $r['dropped'], 'a new change drops the steps forward');
+	pg_assert_same(array('stage'), $r['focus'], 'the stage takes the focus from the button that opened the mode');
+	list($whole, $dragged, $square) = $r['expect'];
+	pg_assert_true($whole !== $dragged && $dragged !== $square, 'the drag and the ratio tile each changed the box');
+	pg_assert_same(array(true, $dragged, 0), $r['z1'], 'Ctrl+Z takes back the ratio tile');
+	pg_assert_same(array(true, $whole), $r['z2'], 'Ctrl+Z takes back the drag');
+	pg_assert_same(array(true, $whole), $r['z3'], 'at the first state Ctrl+Z does nothing more');
+	pg_assert_same(array(true, $dragged), $r['y1'], 'Ctrl+Y brings the drag back');
+	pg_assert_same(array(true, $square, 1), $r['y2'], 'Ctrl+Shift+Z brings the ratio tile back');
+	pg_assert_same(array(true, $square), $r['y3'], 'at the last state Ctrl+Y does nothing more');
+	pg_assert_same(array('undos' => 0, 'steps' => 0, 'layer' => true), $r['kept'], 'the document and its history are not touched');
+	pg_assert_same(array(true, 'select', 1, 'frame'), $r['enter'], 'Enter applies after the mode took the focus');
+}
