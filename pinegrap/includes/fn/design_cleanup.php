@@ -140,7 +140,8 @@ function pg_cleanup_add_classes(&$state, $classes)
 
 /**
  * Adds every word of a text: a name a script or a setting may turn into a
- * class. Colons stay inside a word (md:flex).
+ * class. Colons stay inside a word (md:flex), and so do letters beyond
+ * ASCII (kutu-başlık), as a selector reads them.
  *
  * @param array  $state
  * @param string $text
@@ -148,7 +149,7 @@ function pg_cleanup_add_classes(&$state, $classes)
  */
 function pg_cleanup_add_words(&$state, $text)
 {
-    if (preg_match_all('~-?[A-Za-z_][A-Za-z0-9_:\-]*~', (string) $text, $m)) {
+    if (preg_match_all('~-?[A-Za-z_\x80-\xFF][A-Za-z0-9_:\-\x80-\xFF]*~', (string) $text, $m)) {
         foreach ($m[0] as $word) {
             $state['used'][$word] = true;
         }
@@ -157,8 +158,9 @@ function pg_cleanup_add_words(&$state, $text)
 
 /**
  * Adds the value of a class attribute or a cssClass prop. A part written by
- * a token or by code ({...}, <?...?>) covers every name that starts with
- * the plain text before it; with no such text nothing can be told.
+ * a token or by code ({...}, ^^field^^, <?...?>) covers every name that
+ * starts with the plain text before it; with no such text nothing can be
+ * told.
  *
  * @param array  $state
  * @param string $value
@@ -168,11 +170,13 @@ function pg_cleanup_add_words(&$state, $text)
 function pg_cleanup_add_class_text(&$state, $value, $source = '')
 {
     $value = (string) $value;
-    if (strpos($value, '{') === false && strpos($value, '<?') === false) {
+    if (strpos($value, '{') === false && strpos($value, '<?') === false && strpos($value, '^^') === false) {
         pg_cleanup_add_classes($state, $value);
         return;
     }
     $value = preg_replace('~<\?.*?(\?>|$)~s', '{}', $value);
+    // A record's field written into a layout or a compiled widget template.
+    $value = preg_replace('~\^\^[^\s^]*\^\^~', '{}', $value);
     foreach (preg_split('~\s+~', trim($value), -1, PREG_SPLIT_NO_EMPTY) as $part) {
         $brace = strpos($part, '{');
         if ($brace === false) {
@@ -190,6 +194,8 @@ function pg_cleanup_add_class_text(&$state, $value, $source = '')
  * ('tone-' + tone, `size-${n}`) and the end of every name it builds after
  * a value (tone + '-card', `${size}_box`). An end is taken only when it
  * starts with a dash or an underscore, so a unit (n + 'px') covers nothing.
+ * A dynamic region is PHP, so its ways count too: 'tone-' . $tone,
+ * "size-$size", "lvl-{$lvl}", $kind . '-note'.
  *
  * @param array  $state
  * @param string $js
@@ -217,6 +223,26 @@ function pg_cleanup_add_script(&$state, $js, $source = '')
     }
     if (preg_match_all('~\}([\-_][A-Za-z][A-Za-z0-9_:\-]*)~', $js, $m)) {
         foreach ($m[1] as $suffix) {
+            $state['suffixes'][$suffix] = true;
+        }
+    }
+    if (strpos($js, '$') === false) {
+        return;
+    }
+    // PHP: a start joined to a variable or a call with a dot, or written
+    // right before a variable inside a string.
+    if (preg_match_all('~([A-Za-z0-9_:\-\x80-\xFF]+)[\'"]\s*\.\s*\$~', $js, $m)
+        + preg_match_all('~([A-Za-z0-9_:\-\x80-\xFF]+)[\'"]\s+\.\s+[A-Za-z_]\w*\s*\(~', $js, $m2)
+        + preg_match_all('~([A-Za-z0-9_:\-\x80-\xFF]+)\{?\$[A-Za-z_]~', $js, $m3)) {
+        foreach (array_merge($m[1], $m2[1], $m3[1]) as $prefix) {
+            $state['prefixes'][$prefix] = true;
+        }
+    }
+    // PHP: an end joined after a value with a dot, or written right after a
+    // variable inside a string ("$kind-note").
+    if (preg_match_all('~\.\s*[\'"]([\-_][A-Za-z][A-Za-z0-9_:\-]*)~', $js, $m)
+        + preg_match_all('~\$[A-Za-z_][A-Za-z0-9_]*(-[A-Za-z][A-Za-z0-9_:\-]*)~', $js, $m2)) {
+        foreach (array_merge($m[1], $m2[1]) as $suffix) {
             $state['suffixes'][$suffix] = true;
         }
     }
