@@ -31,7 +31,8 @@ function data_site_tab_test_row($html, $action)
 	pg_assert_true($start !== false, 'the grid has the ' . $action . ' row');
 	$end = strpos($html, 'data-ws-site-action="', $start + 10);
 
-	return substr($html, $start, ($end === false) ? null : $end - $start);
+	// PHP 7.1 reads a null length as 0: the last row takes the rest by strlen().
+	return substr($html, $start, (($end === false) ? strlen($html) : $end) - $start);
 }
 
 function test_data_site_tab_posts_the_same_level_fields()
