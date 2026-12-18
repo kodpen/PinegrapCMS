@@ -206,6 +206,49 @@ function test_activitypub_key_owner_must_share_the_key_host()
 	pg_assert_same('https://social.example/users/bob', $key['owner'], 'same host, case aside');
 }
 
+function test_activitypub_standalone_key_needs_its_owner_to_list_it()
+{
+	$pem = "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----";
+	$other = "-----BEGIN PUBLIC KEY-----\nBBBB\n-----END PUBLIC KEY-----";
+
+	// Mastodon's key lives in the actor's own document: nothing to confirm.
+	$mastodon = activitypub_test_fixture('mastodon_actor.json');
+	$key = pg_ap_key_from_document($mastodon, 'https://mastodon.example/users/alice#main-key');
+	pg_assert_false(pg_ap_key_owner_document_needed($mastodon, $key), 'the actor document');
+
+	// A document without an owner speaks for its own address.
+	$document = array('id' => 'https://social.example/keys/1', 'publicKeyPem' => $pem);
+	pg_assert_false(pg_ap_key_owner_document_needed($document, pg_ap_key_from_document($document, 'https://social.example/keys/1')), 'no owner');
+
+	// Any file on the same server (an upload under /files/) may claim any
+	// owner there: only the owner's document can say the key is its own.
+	$upload = array('id' => 'https://social.example/files/key.json', 'publicKeyPem' => $pem, 'owner' => 'https://social.example/users/admin');
+	$key = pg_ap_key_from_document($upload, 'https://social.example/files/key.json');
+	pg_assert_true(pg_ap_key_owner_document_needed($upload, $key), 'a key document naming another owner');
+
+	$admin = array('id' => 'https://social.example/users/admin', 'type' => 'Person',
+		'publicKey' => array('id' => 'https://social.example/users/admin#main-key', 'owner' => 'https://social.example/users/admin', 'publicKeyPem' => $other));
+	pg_assert_false(pg_ap_key_listed_by_owner($admin, 'https://social.example/files/key.json', $key), 'the owner lists another key');
+	pg_assert_false(pg_ap_key_listed_by_owner(null, 'https://social.example/files/key.json', $key), 'no owner document');
+
+	$admin['publicKey'] = array('id' => 'https://social.example/files/key.json', 'owner' => 'https://social.example/users/admin', 'publicKeyPem' => $pem);
+	pg_assert_true(pg_ap_key_listed_by_owner($admin, 'https://social.example/files/key.json', $key), 'the owner lists this key');
+
+	$admin['id'] = 'https://social.example/users/other';
+	pg_assert_false(pg_ap_key_listed_by_owner($admin, 'https://social.example/files/key.json', $key), 'a document of someone else');
+}
+
+function test_activitypub_remote_key_confirms_the_owner_before_caching()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/activitypub.php');
+	$body = substr($source, strpos($source, 'function pg_ap_remote_key('));
+
+	pg_assert_contains('pg_ap_key_owner_document_needed($document, $key)', $body);
+	pg_assert_contains('pg_ap_key_listed_by_owner(', $body);
+	pg_assert_true(strpos($body, 'pg_ap_key_listed_by_owner(') < strpos($body, 'file_put_contents($file'), 'confirmed before it is cached');
+	pg_assert_contains("empty(\$cached['confirmed'])", $body, 'an older cache entry is fetched again');
+}
+
 function test_activitypub_verifies_a_request_signed_by_mastodon()
 {
 	$request = activitypub_test_fixture('signed_request.json');

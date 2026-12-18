@@ -736,8 +736,62 @@ function pg_ap_key_from_document($document, $key_id)
 }
 
 /**
+ * Whether a key read from a document needs its owner's own document to
+ * confirm it: the key names an owner that is not the document it came in.
+ * The host check alone lets any file served by that host (an upload) claim
+ * any account there.
+ *
+ * @param array       $document the fetched document
+ * @param array|false $key      pg_ap_key_from_document()
+ * @return bool
+ */
+function pg_ap_key_owner_document_needed($document, $key)
+{
+    if (!is_array($key) || ((string) $key['owner'] === '')) {
+        return false;
+    }
+
+    $id = (is_array($document) && isset($document['id']) && is_string($document['id'])) ? preg_replace('/#.*$/', '', $document['id']) : '';
+
+    return $id !== (string) $key['owner'];
+}
+
+/**
+ * Whether the owner's actor document lists the key: its id is the key's
+ * owner and it carries the same public key under the key's id.
+ *
+ * @param mixed  $owner_document the owner's document, decoded
+ * @param string $key_id
+ * @param array  $key            pg_ap_key_from_document()
+ * @return bool
+ */
+function pg_ap_key_listed_by_owner($owner_document, $key_id, $key)
+{
+    if (!is_array($owner_document) || !isset($owner_document['id']) || ($owner_document['id'] !== (string) $key['owner'])) {
+        return false;
+    }
+
+    $keys = array();
+
+    if (isset($owner_document['publicKey']) && is_array($owner_document['publicKey'])) {
+        $keys = isset($owner_document['publicKey']['publicKeyPem']) ? array($owner_document['publicKey']) : $owner_document['publicKey'];
+    }
+
+    foreach ($keys as $candidate) {
+        if (is_array($candidate) && isset($candidate['id'], $candidate['publicKeyPem']) && ($candidate['id'] === (string) $key_id)
+            && (trim((string) $candidate['publicKeyPem']) === trim((string) $key['pem']))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * A remote key, from data/cache/ap/ while it is fresh, else fetched (by a
- * signed GET, as servers in authorized-fetch mode ask) and cached.
+ * signed GET, as servers in authorized-fetch mode ask) and cached. A key
+ * document that names another owner is taken only when that owner's
+ * document lists the key (pg_ap_key_listed_by_owner()).
  *
  * @param string $key_id
  * @param bool   $fresh  skip the cache
@@ -757,8 +811,9 @@ function pg_ap_remote_key($key_id, $fresh = false)
         $cached = json_decode((string) @file_get_contents($file), true);
 
         // Read back through the same rule, so an entry cached before the
-        // owner check is not trusted.
-        $cached = is_array($cached) ? pg_ap_key_from_document(array('publicKeyPem' => isset($cached['pem']) ? $cached['pem'] : '', 'owner' => isset($cached['owner']) ? (string) $cached['owner'] : ''), $key_id) : false;
+        // owner check is not trusted, nor one cached before its owner was
+        // asked to confirm it.
+        $cached = (is_array($cached) && !empty($cached['confirmed'])) ? pg_ap_key_from_document(array('publicKeyPem' => isset($cached['pem']) ? $cached['pem'] : '', 'owner' => isset($cached['owner']) ? (string) $cached['owner'] : ''), $key_id) : false;
 
         if ($cached) {
             return array('pem' => (string) $cached['pem'], 'owner' => (string) $cached['owner'], 'cached' => true);
@@ -787,16 +842,29 @@ function pg_ap_remote_key($key_id, $fresh = false)
         return false;
     }
 
-    $key = pg_ap_key_from_document(json_decode($answer['body'], true), $key_id);
+    $document = json_decode($answer['body'], true);
+    $key = pg_ap_key_from_document($document, $key_id);
 
     if (!$key) {
         return false;
     }
 
+    if (pg_ap_key_owner_document_needed($document, $key)) {
+        if (!function_exists('pg_ap_fetch')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_inbox.php');
+        }
+
+        $owner = pg_ap_fetch($key['owner']);
+
+        if (!$owner['ok'] || !pg_ap_key_listed_by_owner(json_decode($owner['body'], true), $key_id, $key)) {
+            return false;
+        }
+    }
+
     $directory = pg_ap_cache_directory();
 
     if (is_dir($directory) || @mkdir($directory, 0755, true)) {
-        @file_put_contents($file, json_encode($key), LOCK_EX);
+        @file_put_contents($file, json_encode(array('pem' => $key['pem'], 'owner' => $key['owner'], 'confirmed' => true)), LOCK_EX);
     }
 
     $key['cached'] = false;

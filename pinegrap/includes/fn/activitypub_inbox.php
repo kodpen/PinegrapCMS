@@ -14,8 +14,8 @@
  *   Like, Announce          one ap_reactions row per actor, kind and object
  *   Undo Like / Announce    that row removed
  *   Delete of the actor     its follower row, reactions and comments removed
- *   Create(Note) replying   handed to pg_ap_reply_receive() when it exists
- *     to one of our objects
+ *   Create(Note) replying   handed to pg_ap_reply_receive() when it exists,
+ *     to one of our objects  only a public or unlisted note
  *   Delete of a note        handed to pg_ap_reply_deleted() when it exists
  *
  * Anything else is answered 202 and written to the inbox log. Every action
@@ -172,6 +172,31 @@ function pg_ap_is_ours($id, $site)
 }
 
 /**
+ * Whether an object is addressed to the public: the Public collection in its
+ * to or cc, as Mastodon sends a public (to) or unlisted (cc) post, in any of
+ * the forms JSON-LD allows. A direct or followers-only post has none.
+ *
+ * @param array $object
+ * @return bool
+ */
+function pg_ap_addressed_to_public($object)
+{
+    $public = array('https://www.w3.org/ns/activitystreams#Public', 'as:Public', 'Public');
+
+    foreach (array('to', 'cc') as $field) {
+        $values = isset($object[$field]) ? $object[$field] : array();
+
+        foreach ((is_array($values) && !isset($values['id'])) ? $values : array($values) as $value) {
+            if (in_array(pg_ap_id($value), $public, true)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
  * The key of a reaction: one per kind, actor and object.
  *
  * @param string $kind 'like' or 'announce'
@@ -314,6 +339,12 @@ function pg_ap_inbox_plan($activity, $site)
             if (is_array($object) && isset($object['type']) && ($object['type'] === 'Note') && pg_ap_is_ours($reply_to, $site)
                 && (pg_ap_id(isset($object['attributedTo']) ? $object['attributedTo'] : $actor) === $actor)
                 && ($object_id !== '') && (pg_ap_host($object_id) === pg_ap_host($actor))) {
+                // A comment is shown on the page: a direct or followers-only
+                // note was not written for everyone to read.
+                if (!pg_ap_addressed_to_public($object)) {
+                    return $ignore('a reply not addressed to the public');
+                }
+
                 return array(array('do' => 'reply', 'actor' => $actor, 'note' => $object));
             }
 

@@ -17,9 +17,10 @@ module: activitypub
 ## What do the documents look like?
 - Actor id `<base>@<handle>`, key `#main-key`, inbox and shared inbox `<software dir>/ap_inbox.php` (AP2), `outbox` and `followers` under the actor. Name: `ap_settings.name`, else organization name, else title, else host; summary: `ap_settings.summary`, else the meta description; icon: `ap_settings.icon`, else the organization logo. Written by Settings › Fediverse (`ui/settings-fediverse.md`).
 - Expected shapes are the fixtures `tests/fixtures/activitypub/blog_*.json`, checked against Mastodon's actor (`mastodon_actor.json`).
-- Followers collection: the count only, no members. Outbox: empty until AP3 fills it.
+- Followers collection: the count only, no members.
 
 ## How are requests signed and checked?
 - `pg_ap_sign($method, $url, $body, $key, $time)`: draft-cavage HTTP Signatures, rsa-sha256 over `(request-target) host date` and `digest` with a body; returns header lines, false without a key.
 - `pg_ap_verify($request, $options)`: refuses no signature, an algorithm other than rsa-sha256/hs2019, unsigned `(request-target)`, host or date, a body without a matching signed Digest, a Date more than `PG_AP_SIGNATURE_WINDOW` (1 hour) from now either way, an unreadable key, a bad signature. A cached key that fails is fetched again once (rotation).
-- `pg_ap_remote_key()` fetches the key id's document by a signed GET (authorized-fetch servers ask for it) through `pg_curl_run()` with `check_address`, 1 MB cap, and caches it in `data/cache/ap/` for a day. `pg_ap_key_from_document()` refuses a key whose `owner` (else the document's `id`) is on another host than the key id: before, a key served by any server could name any actor as owner and pass `pg_ap_inbox_authorized()`, so it could Follow, reply or Delete as that actor. A cached entry is read back through the same rule.
+- `pg_ap_remote_key()` fetches the key id's document by a signed GET through `pg_curl_run()` with `check_address`, 1 MB cap, and caches it in `data/cache/ap/` for a day. `pg_ap_key_from_document()` refuses a key whose `owner` (else the document's `id`) is on another host than the key id, or any server could sign as any actor.
+- A key whose `owner` is not the document it came in (`pg_ap_key_owner_document_needed()`) is taken only when the owner's own document lists it, same id and PEM (`pg_ap_key_listed_by_owner()`, #16202): else an upload on a Misskey or Pleroma host signs as any account there. Mastodon's key sits in the actor document. Cache entries carry `confirmed`; older ones are fetched again.

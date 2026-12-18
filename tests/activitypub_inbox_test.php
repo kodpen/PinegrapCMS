@@ -239,6 +239,41 @@ function test_ap_inbox_reply_whose_note_lives_on_another_server_is_ignored()
 	pg_assert_same('ignore', pg_ap_inbox_plan($create, ap_inbox_test_site())[0]['do'], 'no id');
 }
 
+function test_ap_inbox_reply_not_addressed_to_the_public_is_ignored()
+{
+	// A direct message ("mentioned people only") to the site: only the
+	// site's actor is addressed. Stored, it would be shown on the page.
+	$create = ap_inbox_test_fixture('create_note.json');
+	$create['to'] = $create['object']['to'] = array('https://blog.example/@news');
+	$create['cc'] = $create['object']['cc'] = array();
+	pg_assert_same('ignore', pg_ap_inbox_plan($create, ap_inbox_test_site())[0]['do'], 'direct');
+
+	// Followers only: the followers collection and the mention, no Public.
+	$create = ap_inbox_test_fixture('create_note.json');
+	$create['to'] = $create['object']['to'] = array('https://mastodon.example/users/alice/followers');
+	$create['cc'] = $create['object']['cc'] = array('https://blog.example/@news');
+	pg_assert_same('ignore', pg_ap_inbox_plan($create, ap_inbox_test_site())[0]['do'], 'followers only');
+
+	// The note's own addressing decides, not the wrapping activity's.
+	$create = ap_inbox_test_fixture('create_note.json');
+	$create['object']['to'] = array('https://blog.example/@news');
+	$create['object']['cc'] = array();
+	pg_assert_same('ignore', pg_ap_inbox_plan($create, ap_inbox_test_site())[0]['do'], 'note not public');
+
+	// Unlisted keeps Public in cc; the short forms name the same collection.
+	foreach (array('https://www.w3.org/ns/activitystreams#Public', 'as:Public', 'Public') as $public) {
+		$create = ap_inbox_test_fixture('create_note.json');
+		$create['to'] = $create['object']['to'] = array('https://mastodon.example/users/alice/followers');
+		$create['cc'] = $create['object']['cc'] = array($public, 'https://blog.example/@news');
+		pg_assert_same('reply', pg_ap_inbox_plan($create, ap_inbox_test_site())[0]['do'], 'unlisted ' . $public);
+	}
+
+	// A single address instead of a list.
+	$create = ap_inbox_test_fixture('create_note.json');
+	$create['object']['to'] = 'https://www.w3.org/ns/activitystreams#Public';
+	pg_assert_same('reply', pg_ap_inbox_plan($create, ap_inbox_test_site())[0]['do'], 'string to');
+}
+
 function test_ap_inbox_note_that_answers_none_of_ours_is_ignored()
 {
 	$create = ap_inbox_test_fixture('create_note.json');
