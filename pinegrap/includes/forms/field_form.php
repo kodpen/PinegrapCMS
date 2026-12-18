@@ -1010,7 +1010,10 @@ function pg_field_form_touch_owner($form_type, $user_id, $product_id, $page_id)
 
 /**
  * Warns that a modified custom layout may need editing after its form's
- * fields changed.
+ * fields changed: when the page draws its own layout file
+ * (pg_layout_drawn_pages(), the style's layout type override and a missing
+ * file read as the site draws the page). The generated layout follows the
+ * fields by itself.
  *
  * @param liveform $liveform  the liveform of the screen the user lands on
  * @param string $page_type
@@ -1022,10 +1025,11 @@ function pg_field_form_layout_warning($liveform, $page_type, $page_id)
         return;
     }
 
-    $result = db_q("SELECT layout_type, layout_modified FROM page WHERE page_id = ?", array((string) $page_id)) or output_error('Query failed.');
-    $page = mysqli_fetch_assoc($result);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
 
-    if ($page && ($page['layout_type'] == 'custom') && $page['layout_modified']) {
+    $drawn = pg_layout_drawn_pages(array((int) $page_id));
+
+    if (isset($drawn[(int) $page_id]) && ($drawn[(int) $page_id]['drawn'] === 'file')) {
         $liveform->add_warning(lang('You might need to edit the custom layout now, because you have made changes to fields on the custom form.'));
     }
 }

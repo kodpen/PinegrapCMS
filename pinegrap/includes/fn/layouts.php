@@ -307,6 +307,88 @@ function pg_layout_save($page_id, $content)
     return array('ok' => true, 'modified' => $modified, 'message' => '');
 }
 
+// The original form's field ids against its copy's (duplicate_page()), as
+// pg_cf_copy_page_fields() pairs them: by name, case aside, the copy's first
+// field of a name, within the same form ('form_type': an express order page
+// holds a shipping and a billing form). A field the copy lacks, or one
+// keeping its id, is left out. Rows hold 'id', 'name' and optionally
+// 'form_type'. Pure.
+function pg_layout_field_id_map(array $old_rows, array $new_rows)
+{
+    $key_of = function ($row) {
+        return (isset($row['form_type']) ? (string) $row['form_type'] : '') . "\0" . mb_strtolower((string) $row['name'], 'UTF-8');
+    };
+    $new_ids = array();
+
+    foreach ($new_rows as $row) {
+        $key = $key_of($row);
+
+        if (!isset($new_ids[$key])) {
+            $new_ids[$key] = (int) $row['id'];
+        }
+    }
+
+    $map = array();
+
+    foreach ($old_rows as $row) {
+        $key = $key_of($row);
+        $old_id = (int) $row['id'];
+
+        if (($old_id > 0) && isset($new_ids[$key]) && ($new_ids[$key] > 0) && ($new_ids[$key] !== $old_id)) {
+            $map[$old_id] = $new_ids[$key];
+        }
+    }
+
+    return $map;
+}
+
+// A layout file with its form field ids moved by $map (old id => new id):
+// the label array ($field / $shipping_field), a control named field_<id>
+// (shipping_<recipient>_field_<id> on an express order page) and, on a
+// custom form page, whose controls are named by the bare id, the name, id
+// and for attributes holding it. Each kind is moved in one pass, so a new id
+// that is another field's old id is not moved again. Pure.
+function pg_layout_remap_field_ids($code, array $map, $page_type)
+{
+    $code = (string) $code;
+
+    if (!$map) {
+        return $code;
+    }
+
+    $move = function ($id) use ($map) {
+        return isset($map[(int) $id]) ? (string) $map[(int) $id] : $id;
+    };
+
+    $code = preg_replace_callback(
+        '/(\$(?:shipping_)?field\[\s*([\'"]?))([0-9]+)(?=\2\s*\])/',
+        function ($m) use ($move) {
+            return $m[1] . $move($m[3]);
+        },
+        $code
+    );
+
+    $code = preg_replace_callback(
+        '/(?<![A-Za-z0-9])(field_)([0-9]+)(?![0-9])/',
+        function ($m) use ($move) {
+            return $m[1] . $move($m[2]);
+        },
+        $code
+    );
+
+    if ((string) $page_type === 'custom form') {
+        $code = preg_replace_callback(
+            '/(\b(?:name|id|for)\s*=\s*([\'"]))([0-9]+)(?=(?:\[\])?\2)/i',
+            function ($m) use ($move) {
+                return $m[1] . $move($m[3]);
+            },
+            $code
+        );
+    }
+
+    return $code;
+}
+
 // Of the given pages, the ids of those that draw a custom layout
 // (pg_layout_drawn_custom(), the design style's override included): the
 // pages whose system region opens the layout code tab in the visual
