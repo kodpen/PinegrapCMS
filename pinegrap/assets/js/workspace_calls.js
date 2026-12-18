@@ -2053,7 +2053,11 @@
         notice.hidden = true;
         notice.setAttribute('role', 'status');
         notice.appendChild(el('span', '', t('call_muted_talk')));
-        unmute.addEventListener('click', function () { mute(false); });
+        // Remembered for the next call, as the Mute button is.
+        unmute.addEventListener('click', function () {
+            mute(false);
+            choicesSave({ muted: false });
+        });
         notice.appendChild(unmute);
         mine.mutedNotice = notice;
 
@@ -3236,6 +3240,21 @@
             if (event.key === 'Escape') {
                 event.stopPropagation();
                 close();
+                return;
+            }
+
+            // A modal dialog: Tab and Shift+Tab go round its own buttons
+            // and link, never to the page under the scrim.
+            if (event.key === 'Tab') {
+                var stops = Array.prototype.slice.call(box.querySelectorAll('button, a[href]'));
+                var at = stops.indexOf(document.activeElement);
+
+                if (!stops.length) {
+                    return;
+                }
+
+                event.preventDefault();
+                stops[(at < 0) ? 0 : ((at + (event.shiftKey ? stops.length - 1 : 1)) % stops.length)].focus();
             }
         };
 
