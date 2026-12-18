@@ -1,7 +1,7 @@
 ---
 name: currencies-hunt
-description: Bug hunt of store currencies and exchange rates (2026-12-12, #15136): the quick edit rate read 1000× too high, the donation box rewritten on each cart update; what read clean, what was left
-module: market_cart
+description: Bug hunts of store currencies and exchange rates (2026-12-12 #15136, 2026-12-18): what each fixed, what read clean, what was left
+module: market_cart, forms
 ---
 
 ## What did the hunt of 2026-12-12 fix?
@@ -22,3 +22,9 @@ module: market_cart
 - The visitor's currency: `pg_visitor_currency_row()` and `pg_visitor_currency_choice()`, `update_currency.php`, the classic, cart and widget pickers (rate 0 left out, none with markets on), a deleted currency in the session.
 - Prices in a foreign currency: `prepare_price_for_output()`, `pg_visitor_amount()`, the base-currency total and disclaimer on Express Order and Order Preview, the script's shipping and total update, typed donations on the cart, express order, order form and product page.
 - The store currencies API: create, update with kept columns, delete refusals, `offered`, the symbol as text.
+
+## What did the hunt of 2026-12-18 fix?
+- An order's currency the store does not list (a marketplace order in USD, a currency deleted later) gave a PHP warning and " (USD)" on View Order, Print Order, the visitor screen and the order and visitor reports: `pg_currency_name_and_code()` (`currency-names-display.md`). Test: `tests/currency_name_and_code_test.php`.
+- The dashboard's Exchange rates card printed a weak currency's base value as 0.0000; widget 16 with five fixed decimals. Test: `tests/dashboard_v2_shop_test.php`.
+- Left as a `bug` issue (schema): `currencies.exchange_rate` DECIMAL(10,5) loses most of a rate on a store whose base is a weak currency (EUR on a VND store 0.0000363 is kept as 0.00004).
+- Read clean: `includes/fn/order_currency.php` (charged pair, base sums, card rates, display, the fill), the market cart's rate and seal, the supplier feed, ERP profit and shipping label rate readers, the iyzico protected rate.

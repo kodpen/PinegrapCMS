@@ -2200,7 +2200,7 @@ function update_summarize_by_name($summarize_by_name, $summarize_by) {
         case 'currency_code':
             // if the currency is known then output currency
             if ($summarize_by_name != '') {
-                $summarize_by_name = get_currency_name_from_code($summarize_by_name) . ' (' . $summarize_by_name . ')';
+                $summarize_by_name = pg_currency_name_and_code(get_currency_name_from_code($summarize_by_name), $summarize_by_name);
                 
             // else the currency is not known so output placeholder
             } else {

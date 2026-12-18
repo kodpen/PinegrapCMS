@@ -18,6 +18,9 @@ if (!defined('PG_DASHBOARD_V2')) {
     exit;
 }
 
+// pg_currency_list_inverse_decimals(): the decimals of one unit in the base.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/currency_list_edit.php');
+
 /**
  * The card's rows. A day the feeds published nothing (a weekend, a holiday)
  * takes the last earlier rate, as an invoice of that day would; days before
@@ -81,7 +84,7 @@ function pg_dashboard_v2_fx_rows($currencies, $history, $dates, $base_symbol)
         $rows[] = array(
             'code'   => $code,
             'name'   => pg_currency_label((string) $currency['name']),
-            'rate'   => ($now > 0) ? pg_format_number($now, 4) . ' ' . $base_symbol : '-',
+            'rate'   => ($now > 0) ? pg_format_number($now, pg_currency_list_inverse_decimals($now)) . ' ' . $base_symbol : '-',
             'change' => $change,
             'tone'   => $tone,
             'points' => $points,
