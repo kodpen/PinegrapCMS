@@ -230,7 +230,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
             $waf_country_own = pg_geo_country();
 
-            if (!$waf_country_own_allowed && waf_country_refused($waf_country_own['code'], $waf_country_post_mode, $waf_country_post_list, (bool) $waf_country_post_unknown)) {
+            if (!$waf_country_own_allowed && waf_country_refused($waf_country_own['code'], $waf_country_post_mode, $waf_country_post_list, waf_country_unknown_refused((bool) $waf_country_post_unknown, $waf_country_own_ip))) {
                 $liveform->mark_error('waf_country_mode', lang(array(
                     'string' => 'Nothing was saved: these settings would refuse you, because this request comes from {var:1}. Let your country in, keep the control panel open, or add your address to the allowed IP addresses.',
                     'vars'   => array(($waf_country_own['code'] !== '') ? pg_geo_country_name($waf_country_own['code']) . ' (' . $waf_country_own['code'] . ')' : lang('an unknown country')))));

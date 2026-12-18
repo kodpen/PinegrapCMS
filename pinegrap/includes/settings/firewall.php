@@ -430,7 +430,7 @@ if (!empty($waf_country_ready)) {
 
     if ($waf_country_mode !== 'off') {
         $waf_country_here_label = ($waf_country_here['code'] !== '') ? pg_geo_country_name($waf_country_here['code']) . ' (' . $waf_country_here['code'] . ')' : lang('an unknown country');
-        $waf_country_here_refused = waf_country_refused($waf_country_here['code'], $waf_country_mode, $waf_country_list, (bool) $waf_country_unknown);
+        $waf_country_here_refused = waf_country_refused($waf_country_here['code'], $waf_country_mode, $waf_country_list, waf_country_unknown_refused((bool) $waf_country_unknown, waf_client_ip()));
         $waf_country_here_allowed = $waf_country_here_refused && waf_ip_is_allowed(waf_client_ip());
 
         if (!$waf_country_here_refused) {
