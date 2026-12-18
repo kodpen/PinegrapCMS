@@ -121,6 +121,10 @@ function test_ad_conversions_meta_answers()
 	$down = pg_ad_conversion_meta_answer(array('ok' => false, 'status' => 500, 'body' => '{"error":{"message":"An unknown error occurred","code":1}}'));
 	pg_assert_same(429, $down['status'], 'downtime is tried again');
 
+	// 368, a temporary block, is listed with the codes to wait and retry.
+	$blocked = pg_ad_conversion_meta_answer(array('ok' => false, 'status' => 400, 'body' => '{"error":{"message":"The action attempted has been deemed abusive or is otherwise disallowed","code":368,"fbtrace_id":"T3"}}'));
+	pg_assert_same(429, $blocked['status'], 'a temporary block is tried again');
+
 	$silent = pg_ad_conversion_meta_answer(array('ok' => false, 'status' => 0, 'body' => '', 'error' => 'Operation timed out'));
 	pg_assert_same(0, $silent['status'], 'no answer holds the service');
 	pg_assert_same('Operation timed out', $silent['error'], 'the transport error');

@@ -321,9 +321,10 @@ function pg_ad_conversion_meta_answer(array $http)
         $message .= ' fbtrace_id ' . substr((string) $error['fbtrace_id'], 0, 60);
     }
 
-    // Down or throttled: 1 and 2 (downtime), 4, 17, 32, 341, 613 (rate
-    // limits), as Meta's error handling guide lists them.
-    if (in_array($code, array(1, 2, 4, 17, 32, 341, 613), true)) {
+    // Down, throttled or blocked for a while: 1 and 2 (downtime), 4, 17, 32,
+    // 341, 613 (rate limits), 368 (a temporary block), as Meta's error
+    // handling guide lists them.
+    if (in_array($code, array(1, 2, 4, 17, 32, 341, 368, 613), true)) {
         $status = 429;
     }
 
