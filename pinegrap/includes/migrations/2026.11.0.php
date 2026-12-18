@@ -319,6 +319,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_comment_likes();           // 11.0.330
 	upgrade_2026_11_0_ws_wtable_site_access(); // 11.0.331
 	upgrade_2026_11_0_ws_channel_owner_gone();   // 11.0.332
+	upgrade_2026_11_0_currency_rate_decimals(); // 11.0.333
 
 }
 
@@ -11175,5 +11176,40 @@ function upgrade_2026_11_0_ws_channel_owner_gone() {
 	} else {
 		install_skipped(lang('Workspace: no channel whose owner is gone left to pass on'));
 	}
+
+}
+
+// 11.0.333 - A store currency's rate keeps eight decimals
+// (includes/fn/store_currencies.php, PG_STORE_CURRENCY_RATE_DECIMALS).
+// currencies.exchange_rate goes from DECIMAL(10,5) to DECIMAL(18,8), the
+// scale of currency_rates.rate and orders.charged_rate, so a strong currency
+// on a store whose base is a weak one (EUR on a VND store, 0.0000363) is no
+// longer rounded to 0.00004, and a rate under 0.000005 can be kept at all.
+// Stored rates are not rewritten: they gain the precision when they are
+// saved or refreshed next. A column that is already DECIMAL(18,8) is
+// skipped, so a rerun changes nothing. The table holds a handful of rows.
+function upgrade_2026_11_0_currency_rate_decimals() {
+
+	$column = install_column_info('currencies', 'exchange_rate');
+
+	if (!is_array($column)) {
+
+		install_skipped('currencies.exchange_rate does not exist, skipped');
+
+		return;
+
+	}
+
+	if (strtolower(str_replace(' ', '', (string) $column['Type'])) === 'decimal(18,8)') {
+
+		install_skipped('currencies.exchange_rate already keeps eight decimals');
+
+		return;
+
+	}
+
+	install_modify_column('currencies', 'exchange_rate', "DECIMAL(18,8) NOT NULL DEFAULT 0");
+
+	install_note('Store: currency exchange rates keep eight decimals. Saved rates gain the precision at their next update.');
 
 }

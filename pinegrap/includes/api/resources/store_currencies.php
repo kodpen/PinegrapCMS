@@ -34,16 +34,16 @@ function api_store_currency_symbol_stored($text) {
 
 }
 
-// An exchange rate as the column keeps it: five decimals; 1 for the base.
+// An exchange rate as the column keeps it: eight decimals; 1 for the base.
 // Pure.
 function api_store_currency_rate_stored($rate, $base) {
 
-	return ((int)$base === 1) ? '1.00000' : number_format((float)$rate, 5, '.', '');
+	return pg_store_currency_rate_text(((int)$base === 1) ? 1 : $rate);
 
 }
 
 // The message for a rate a non-base currency cannot be saved with, or '': it
-// must be above zero once rounded to the column's five decimals, and within
+// must be above zero once rounded to the column's eight decimals, and within
 // the column (the screen's limit). Pure.
 function api_store_currency_rate_error($rate, $base) {
 
@@ -63,7 +63,7 @@ function api_store_currency_rate_error($rate, $base) {
 
 		return lang(array(
 			'string' => 'Enter an exchange rate no greater than {var:1}.',
-			'vars'   => array(h(pg_format_number(PG_CURRENCY_FORM_MAX_RATE, 5)))
+			'vars'   => array(h(pg_format_number(PG_CURRENCY_FORM_MAX_RATE, 0)))
 		));
 
 	}
@@ -135,7 +135,7 @@ function api_store_currency_kept($row, $values) {
 
 	$kept = array();
 
-	if (number_format((float)$row['exchange_rate'], 5, '.', '') === number_format((float)$values['exchange_rate'], 5, '.', '')) {
+	if (pg_store_currency_rate_text($row['exchange_rate']) === pg_store_currency_rate_text($values['exchange_rate'])) {
 
 		$kept[] = 'exchange_rate';
 

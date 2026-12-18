@@ -55,20 +55,24 @@ function test_store_currency_rebased_rates_divides_by_the_new_base_old_rate()
 	$rates = array(1 => '1.00000', 2 => '0.92000', 3 => '0.79000', 4 => '34.50000');
 	$rebased = pg_store_currency_rebased_rates($rates, 2);
 
-	pg_assert_same('1.00000', $rebased[2], 'the new base is 1');
-	pg_assert_same('1.08696', $rebased[1], 'the old base: 1 / 0.92, rounded up');
-	pg_assert_same('0.85870', $rebased[3], '0.79 / 0.92 = 0.858695…, rounded, not cut');
-	pg_assert_same('37.50000', $rebased[4]);
+	pg_assert_same('1.00000000', $rebased[2], 'the new base is 1');
+	pg_assert_same('1.08695652', $rebased[1], 'the old base: 1 / 0.92, rounded');
+	pg_assert_same('0.85869565', $rebased[3], '0.79 / 0.92 = 0.8586956521…, rounded, not cut');
+	pg_assert_same('37.50000000', $rebased[4]);
 }
 
 function test_store_currency_rebased_rates_marks_a_rate_the_column_cannot_keep()
 {
-	$rebased = pg_store_currency_rebased_rates(array(1 => '1.00000', 2 => '0.00002', 3 => '30000.00000', 4 => '0.00001'), 4);
+	$rebased = pg_store_currency_rebased_rates(array(1 => '1.00000000', 2 => '0.00000002', 3 => '300000.00000000', 4 => '0.00000001'), 4);
 
-	pg_assert_same('', $rebased[3], '3000000000 is above the column');
-	pg_assert_same('', $rebased[1], '100000 is above the column');
-	pg_assert_same('2.00000', $rebased[2]);
-	pg_assert_same('1.00000', $rebased[4]);
+	pg_assert_same('', $rebased[3], '30000000000000 is above the column');
+	pg_assert_same('100000000.00000000', $rebased[1], '100000000 is within the column');
+	pg_assert_same('2.00000000', $rebased[2]);
+	pg_assert_same('1.00000000', $rebased[4]);
+
+	$weak = pg_store_currency_rebased_rates(array(1 => '1.00000000', 2 => '27550.00000000', 3 => '0.92000000'), 2);
+	pg_assert_same('0.00003339', $weak[3], 'EUR on a new VND base keeps four figures');
+	pg_assert_same('0.00003630', $weak[1], 'the old base on the new VND base');
 	pg_assert_same(array(), pg_store_currency_rebased_rates(array(1 => '1.00000', 2 => '0.00000'), 2), 'no old rate to divide by: nothing is rebased');
 	pg_assert_same(array(), pg_store_currency_rebased_rates(array(1 => '1.00000'), 9), 'an unknown base: nothing is rebased');
 }

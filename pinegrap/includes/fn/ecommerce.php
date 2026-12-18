@@ -10094,8 +10094,8 @@ function pg_currency_list_sort(array $rows, array $levels)
  * it back either way.
  *
  * @param float|int|string $amount
- * @param int              $decimals 2 for money; 5 for an exchange rate
- *                                   (currencies.exchange_rate is decimal(10,5))
+ * @param int              $decimals 2 for money; 8 for an exchange rate
+ *                                   (currencies.exchange_rate is DECIMAL(18,8))
  * @return string
  */
 function pg_format_input_amount($amount, $decimals = 2)
@@ -10119,8 +10119,8 @@ function pg_format_input_amount($amount, $decimals = 2)
  * be 123456,00) and read back with pg_normalize_amount() or
  * pg_pb_price_to_cents(), which take either way of writing.
  *
- * The exchange rate box passes 5 decimals, the scale of
- * currencies.exchange_rate (decimal(10,5)) and of what the rate updater
+ * The exchange rate box passes 8 decimals, the scale of
+ * currencies.exchange_rate (DECIMAL(18,8)) and of what the rate updater
  * writes; with two, a rate of 0.02853 was saved as 0.03.
  *
  * @param array|null $separators pg_number_separators(); null for the panel's

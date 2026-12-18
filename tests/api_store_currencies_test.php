@@ -184,19 +184,21 @@ function test_api_store_currency_symbol_round_trips_as_text()
 
 function test_api_store_currency_rate_as_stored_and_refused()
 {
-	pg_assert_same('1.00000', api_store_currency_rate_stored('0.5', 1), 'the base is 1');
-	pg_assert_same('0.00006', api_store_currency_rate_stored(0.00006, 0), 'five decimals, never 6.0E-5');
-	pg_assert_same('0.02800', api_store_currency_rate_stored('0.028', 0));
+	pg_assert_same('1.00000000', api_store_currency_rate_stored('0.5', 1), 'the base is 1');
+	pg_assert_same('0.00006000', api_store_currency_rate_stored(0.00006, 0), 'eight decimals, never 6.0E-5');
+	pg_assert_same('0.02800000', api_store_currency_rate_stored('0.028', 0));
+	pg_assert_same('0.00003630', api_store_currency_rate_stored('0.0000363', 0), 'EUR on a VND store keeps its figures');
 
 	pg_assert_same('', api_store_currency_rate_error('', 1), 'the base needs no rate');
 	pg_assert_same('', api_store_currency_rate_error('0.00001', 0));
-	pg_assert_same('', api_store_currency_rate_error('99999.99999', 0));
+	pg_assert_same('', api_store_currency_rate_error('0.000004', 0), 'under the old five-decimal step');
+	pg_assert_same('', api_store_currency_rate_error('9999999999', 0));
 
-	foreach (array('', 'abc', '0', '-1', '0.000004') as $rate) {
+	foreach (array('', 'abc', '0', '-1', '0.000000004') as $rate) {
 		pg_assert_true(api_store_currency_rate_error($rate, 0) !== '', var_export($rate, true) . ' is refused');
 	}
 
-	pg_assert_true(api_store_currency_rate_error('100000', 0) !== '', 'above the column is refused');
+	pg_assert_true(api_store_currency_rate_error('10000000000', 0) !== '', 'above the column is refused');
 }
 
 function test_api_store_currency_errors_are_the_screen_checks()

@@ -43,7 +43,7 @@ function pg_dashboard_widget_16($request, $user)
                         'href'  => $output_link_url,
                         'badge' => $currency['symbol'],
                         'name'  => h($currency['code']) . ' &mdash; ' . h(pg_currency_label($currency['name'])),
-                        'aside' => pg_format_number((float) $currency['exchange_rate'], 5),
+                        'aside' => pg_format_number((float) $currency['exchange_rate'], pg_store_currency_rate_shown_decimals($currency['exchange_rate'])),
                         'meta'  => '1 ' . $currency['symbol'] . ' = ' . $rate_display . ' ' . BASE_CURRENCY_SYMBOL,
                     ));
                 }
