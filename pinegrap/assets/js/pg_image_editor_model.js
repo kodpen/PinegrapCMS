@@ -11915,9 +11915,87 @@
     // ---- a drop on the window ----
 
     // Whether a drag carries something the canvas takes: a file (the type
-    // list's "Files"); text dragged from a page is left to the browser.
+    // list's "Files") or an address (text/uri-list: a picture, a video or a
+    // sound dragged from another tab, M.dropAddress()); text dragged from a
+    // page is left to the browser.
     function dropTakes(types) {
-        return !!types && (Array.prototype.indexOf.call(types, 'Files') >= 0);
+        return !!types && ((Array.prototype.indexOf.call(types, 'Files') >= 0) || (Array.prototype.indexOf.call(types, 'text/uri-list') >= 0));
+    }
+
+    // One address read against the page's origin ('https://host[:port]'):
+    // { url, same, path } for an http(s), protocol-relative or root-relative
+    // address, same when it is the page's own site, path without its query
+    // and fragment; null for anything else (data:, blob:, mailto:, text, an
+    // address with a user name). absolute: only an http(s) address counts.
+    function dropUrl(s, origin, absolute) {
+        var o = /^(https?):\/\/([^\/?#]+)$/i.exec(String(origin || '').replace(/\/+$/, '')), m, host, here, rest;
+
+        s = String(s || '').trim();
+
+        if (!s || /\s/.test(s) || !o) {
+            return null;
+        }
+
+        if (!absolute && /^\/\/[^\/]/.test(s)) {
+            s = o[1] + ':' + s;
+        } else if (!absolute && /^\/(?!\/)/.test(s)) {
+            s = o[1] + '://' + o[2] + s;
+        }
+
+        m = /^(https?):\/\/([^\/?#]*)([^#]*)/i.exec(s);
+
+        if (!m || !m[2] || (m[2].indexOf('@') >= 0)) {
+            return null;
+        }
+
+        var norm = function (scheme, h) {
+            scheme = scheme.toLowerCase();
+            h = h.toLowerCase();
+
+            return scheme + '://' + h.replace((scheme === 'https') ? /:443$/ : /:80$/, '');
+        };
+
+        host = norm(m[1], m[2]);
+        here = norm(o[1], o[2]);
+        rest = m[3].split('?')[0];
+
+        return { url: s, same: host === here, path: (rest === '') ? '/' : rest };
+    }
+
+    // The address a drop or a paste carries, read against the page's origin
+    // (dropUrl()): the first of text/uri-list (lines starting with # are
+    // comments), else the first picture, video or sound of text/html, else
+    // a text/plain that is one http(s) address; null when there is none.
+    // data: { uri, html, text } as the browser gives them.
+    function dropAddress(data, origin) {
+        var d = data || {}, lines = String(d.uri || '').split(/\r?\n/), i, a, m;
+        var ents = { '&amp;': '&', '&quot;': '"', '&#39;': "'", '&#x27;': "'", '&lt;': '<', '&gt;': '>' };
+
+        for (i = 0; i < lines.length; i++) {
+            var line = lines[i].trim();
+
+            if (line && (line.charAt(0) !== '#')) {
+                a = dropUrl(line, origin, false);
+
+                if (a) {
+                    return a;
+                }
+
+                break;
+            }
+        }
+
+        m = /<(?:img|video|audio|source)\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(String(d.html || ''));
+
+        if (m) {
+            a = dropUrl(String(m[1] || m[2] || m[3] || '').replace(/&(?:amp|quot|#39|#x27|lt|gt);/g, function (x) { return ents[x]; }), origin, false);
+
+            if (a) {
+                return a;
+            }
+        }
+
+        return dropUrl(d.text, origin, true);
     }
 
     // Where the n-th picture of a drop goes (its top left corner), w x h in
@@ -12472,7 +12550,7 @@
 
     var CLIP = {
         CLIP_SPEEDS: CLIP_SPEEDS, CLIP_TYPES: CLIP_TYPES, CLIP_MIN: CLIP_MIN, clipLayer: clipLayer, clipSpan: clipSpan, clipAt: clipAt,
-        clipFit: clipFit, clipCanvas: clipCanvas, clipNew: clipNew, clipReplace: clipReplace, clipEnd: clipEnd, clipSound: clipSound, clipDetach: clipDetach, clipDetached: clipDetached, clipDetachWhy: clipDetachWhy, clipDetachList: clipDetachList, clipType: clipType, importKind: importKind, pasteChoice: pasteChoice, dropTakes: dropTakes, dropPlace: dropPlace,
+        clipFit: clipFit, clipCanvas: clipCanvas, clipNew: clipNew, clipReplace: clipReplace, clipEnd: clipEnd, clipSound: clipSound, clipDetach: clipDetach, clipDetached: clipDetached, clipDetachWhy: clipDetachWhy, clipDetachList: clipDetachList, clipType: clipType, importKind: importKind, pasteChoice: pasteChoice, dropTakes: dropTakes, dropPlace: dropPlace, dropAddress: dropAddress,
         clipRowKey: clipRowKey, clipRow: clipRow, clipRipple: clipRipple, clipTrim: clipTrim, clipMove: clipMove, clipSplit: clipSplit, clipSplitPick: clipSplitPick, clipLength: clipLength,
         clipApply: clipApply, clipPart: clipPart, clipJoins: clipJoins, clipMotionNeed: clipMotionNeed, CLIP_STRIP_MAX: CLIP_STRIP_MAX, clipStripTimes: clipStripTimes,
         clipFramesAt: clipFramesAt, CLIP_FX: CLIP_FX, clipFx: clipFx, clipFxOn: clipFxOn, clipFxColor: clipFxColor, clipFxBlur: clipFxBlur,

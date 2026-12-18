@@ -363,15 +363,17 @@
     };
 
     // A picture from Files as a layer in the middle of the stage, at most
-    // 40 % of the picture; it keeps the file's address and id.
+    // 40 % of the picture; it keeps the file's address and id. One dropped
+    // by its address lands under the pointer (dropSpot, dropPlace()).
     Editor.prototype.addFilePicture = function (f) {
-        var self = this;
+        var self = this, spot = this.dropSpot;
 
         this.picture(f.url).then(function (img) {
             var vr = self.viewRect(), w = img.naturalWidth || f.width || 1, h = img.naturalHeight || f.height || 1;
             var fit = Math.min(1, 0.4 * vr.w / w, 0.4 * vr.h / h), lw = w * fit, lh = h * fit, c = self.stickerCentre();
+            var p = spot ? self.dropPlace(spot, lw, lh) : { x: c[0] - lw / 2, y: c[1] - lh / 2 };
 
-            self.addLayers([{ type: 'image', src: f.url, fileId: f.id, x: c[0] - lw / 2, y: c[1] - lh / 2, w: lw, h: lh, rot: 0, opacity: 1 }], 0);
+            self.addLayers([{ type: 'image', src: f.url, fileId: f.id, x: p.x, y: p.y, w: lw, h: lh, rot: 0, opacity: 1 }], 0);
         }, function () {
             self.showMessage(t('stickerFilesError'), true);
         });

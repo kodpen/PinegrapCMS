@@ -66,7 +66,7 @@ function test_image_editor_drop_takes()
 	pg_assert_true($r['files'], 'a file is taken');
 	pg_assert_true($r['mixed'], 'a file with an address beside it is taken');
 	pg_assert_false($r['text'], 'text dragged from a page is left to the browser');
-	pg_assert_false($r['link'], 'a link without a file is not taken yet');
+	pg_assert_true($r['link'], 'an address without a file is taken (M.dropAddress())');
 	pg_assert_false($r['none'], 'an empty list');
 	pg_assert_false($r['missing'], 'no list at all');
 	pg_assert_true($r['list'], 'the browser\'s DOMStringList-like list');

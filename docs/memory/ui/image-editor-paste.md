@@ -11,7 +11,7 @@ module: image_editor
 
 ## What is never pasted on the canvas?
 - A paste into a text field (INPUT, TEXTAREA, SELECT) or an edited text (`isContentEditable`) stays the field's; with a box open (`confirmBox`), while saving or in the Languages view nothing is pasted.
-- A clipboard holding only text, a file's path from a screen recorder too, fetches nothing: it is not a file, so the canvas ignores it.
+- A clipboard holding only text, a file's path from a screen recorder too, fetches nothing; one holding only an item's http(s) address goes as a dropped address does (`image-editor-drop-address.md`).
 
 ## What says why a paste failed?
 - The editor's notice (`showMessage()`): a refused type ("{name} cannot be imported: Import takes pictures, SVG drawings, MP4 or WebM videos and sounds."), a picture the browser cannot open, a video it cannot decode (`X.video.message()`), and a callback save (Workspace) with no Files for a video or a sound (`clipNeedsFiles`, `soundNeedsFiles`).

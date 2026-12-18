@@ -717,8 +717,9 @@
     // Files pasted from the clipboard go through Import one by one in their
     // order, as a drop does (importFile(): a picture, an SVG, a video, a
     // sound, or a notice saying why not); else layers copied with Ctrl+C
-    // come back. A text field or an edited text keeps its own paste, and a
-    // clipboard holding only text (a file's path too) fetches nothing.
+    // come back. A text field or an edited text keeps its own paste; a
+    // clipboard holding an address of the site takes the item it names
+    // (dropAddress()), any other text (a file's path too) fetches nothing.
     Editor.prototype.onPaste = function (e) {
         var self = this, data = e.clipboardData, files = [], items, choice, i;
 
@@ -741,6 +742,14 @@
         }
 
         choice = M.pasteChoice(files, !!(this.clip && this.clip.length));
+
+        // A clipboard holding only an item's address (copied from another
+        // tab) goes as a drop of it does (dropAddress()); layers copied with
+        // Ctrl+C come back first, as before.
+        if ((choice.action === '') && this.dropAddress && this.dropAddress(M.dropAddress(Editor.dropData(data), location.origin), null)) {
+            e.preventDefault();
+            return;
+        }
 
         if (choice.action === 'files') {
             e.preventDefault();
