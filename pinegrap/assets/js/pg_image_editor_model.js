@@ -16063,6 +16063,11 @@
                 var b = bounds([l]) || { x: l.x || 0, y: l.y || 0, w: l.w || 0, h: l.h || 0 };
                 var fill = ((typeof l.fill === 'string') && (l.fill !== 'none') && l.fill) ? l.fill : ((typeof l.color === 'string') ? l.color : '');
 
+                // A drawn shape: its colour, or none when it is an outline.
+                if (assistDrawn(l)) {
+                    fill = (isClosed(l) && (l.fill === 'none')) ? 'none' : String(l.color || '');
+                }
+
                 return {
                     id: String(l.id), kind: String(l.type || 'layer'), name: assistWords(opts.layerName ? opts.layerName(l) : (l.name || ''), 80),
                     box: [Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)], text: assistWords(l.text, ASSIST_TEXT), fill: fill
@@ -16086,7 +16091,7 @@
     // The operations an answer carries to the open canvas (the server
     // checks their shape, assistant_talk_canvas.php) and order's words as
     // reorder()'s.
-    var ASSIST_OPS = ['add', 'remove', 'text', 'box', 'style', 'order', 'name', 'lock', 'background', 'scene'];
+    var ASSIST_OPS = ['add', 'remove', 'text', 'box', 'style', 'order', 'name', 'lock', 'size', 'background', 'scene'];
     var ASSIST_ORDER = { front: 'top', back: 'bottom', forward: 'up', backward: 'down' };
 
     function assistColor(v) {
@@ -16095,6 +16100,32 @@
 
     function assistNumber(v) {
         return ((typeof v === 'number') && isFinite(v)) ? v : null;
+    }
+
+    // A layer the Draw or Pen tool makes: it has a colour and a stroke.
+    function assistDrawn(l) {
+        return (DRAW_KINDS.indexOf(l.type) >= 0) || (l.type === 'path');
+    }
+
+    // A text's lines broken between words so each fits width (a word
+    // longer than it stands alone); layout(l) measures as the stage does.
+    function assistWrap(l, width, layout) {
+        return String(l.text).split('\n').map(function (para) {
+            var lines = [], line = '';
+
+            para.split(' ').forEach(function (word) {
+                var next = line ? line + ' ' + word : word;
+
+                if (line && (layout(Object.assign({}, l, { text: next })).w > width)) {
+                    lines.push(line);
+                    line = word;
+                } else {
+                    line = next;
+                }
+            });
+
+            return lines.concat([line]).join('\n');
+        }).join('\n');
     }
 
     // The layer an operation names: by its id, else by the name the
@@ -16122,7 +16153,7 @@
     // A text's or a shape's look from an operation's fields; how many
     // applied (a font on a shape does not).
     function assistStyle(l, op) {
-        var n = 0, text = (l.type === 'text'), v;
+        var n = 0, text = (l.type === 'text'), drawn = assistDrawn(l), v;
 
         if (text && Object.prototype.hasOwnProperty.call(TEXT_FONTS, op.font)) {
             l.font = op.font;
@@ -16149,22 +16180,43 @@
             n++;
         }
 
-        if ((v = assistColor(op.color)) !== null) {
+        // A colour shows on a text, a drawn shape and an icon only; on an
+        // svg or a picture it would change nothing.
+        if ((text || drawn || (l.type === 'glyph')) && (v = assistColor(op.color)) !== null) {
             l.color = v;
             n++;
         }
 
-        // A text's fill is its background; a shape's is its colour, filled.
-        if ((v = assistColor(op.fill)) !== null) {
+        // A text's fill is its background; a closed shape's is its colour,
+        // filled; "none" takes either away.
+        if ((text || (drawn && isClosed(l))) && ((v = assistColor(op.fill)) !== null || (op.fill === 'none'))) {
             if (text) {
-                l.bg = v;
-            } else {
-                l.color = v;
-
-                if (l.fill === 'none') {
-                    l.fill = 'solid';
+                if (v) {
+                    l.bg = v;
+                } else {
+                    delete l.bg;
                 }
+            } else if (v) {
+                l.color = v;
+                l.fill = (l.fill === 'soft') ? 'soft' : 'solid';
+            } else {
+                l.fill = 'none';
             }
+            n++;
+        }
+
+        if (drawn && (v = assistNumber(op.stroke)) !== null) {
+            l.stroke = Math.round(clamp(v, 0, 1000) * 10) / 10;
+
+            // A line's box follows its stroke, its ends kept.
+            if (LINE_KINDS.indexOf(l.type) >= 0) {
+                Object.assign(l, lineBox.apply(null, lineEnds(l).concat([false, { kind: l.type, stroke: l.stroke || 1, head: l.head }])));
+            }
+            n++;
+        }
+
+        if (((l.type === 'rect') || (l.type === 'bubble')) && (v = assistNumber(op.radius)) !== null) {
+            l.radius = Math.round(clamp(v, 0, maxRadius(l)));
             n++;
         }
 
@@ -16174,6 +16226,42 @@
         }
 
         return n;
+    }
+
+    // An svg (make.svg(text): the editor's layer of a sanitized svg, as
+    // Import makes it) or a picture of Files (src, file_id and natural, its
+    // size, as the server wrote them into the op) as a new layer: w sets
+    // its width, its height kept to its shape; without w a picture takes
+    // at most 40 % of the board. Null when it cannot be made.
+    function assistMedia(op, size, make) {
+        var l, ratio, fit;
+
+        if (op.type === 'svg') {
+            l = (make.svg && (typeof op.svg === 'string')) ? make.svg(op.svg) : null;
+
+            if (!l) {
+                return null;
+            }
+
+            ratio = (l.vb && l.vb.w) ? l.vb.h / l.vb.w : ((l.w && l.h) ? l.h / l.w : 1);
+        } else {
+            if ((typeof op.src !== 'string') || !op.src || !Array.isArray(op.natural)) {
+                return null;
+            }
+
+            fit = Math.min(1, 0.4 * size.w / (op.natural[0] || 1), 0.4 * size.h / (op.natural[1] || 1));
+            l = { type: 'image', src: op.src, fileId: op.file_id, w: Math.round((op.natural[0] || 1) * fit), h: Math.round((op.natural[1] || 1) * fit), rot: 0, opacity: 1 };
+            l.x = Math.round((size.w - l.w) / 2);
+            l.y = Math.round((size.h - l.h) / 2);
+            ratio = (op.natural[1] || 1) / (op.natural[0] || 1);
+        }
+
+        if ((assistNumber(op.w) !== null) && (op.w > 0)) {
+            l.w = Math.round(op.w);
+            l.h = (assistNumber(op.h) !== null) && (op.h > 0) ? Math.round(op.h) : Math.round(op.w * ratio);
+        }
+
+        return l;
     }
 
     // One operation of the assistant run on the document as it stands now
@@ -16206,9 +16294,13 @@
 
                 l = make.text ? make.text(size.w / 2, size.h / 2) : Object.assign(textDefaults(), { type: 'text', x: size.w / 2, y: size.h / 2, w: 0, h: 0, rot: 0, opacity: 1 });
                 l.text = op.text;
+            } else if ((op.type === 'shape') && (op.shape === 'line')) {
+                l = make.shape ? make.shape('line') : { type: 'line', color: '#000000', stroke: 2, opacity: 1 };
+                l.stroke = (assistNumber(op.stroke) !== null) ? Math.max(0.5, op.stroke) : (l.stroke || 2);
+                Object.assign(l, lineBox([op.x, op.y], [op.x2, op.y2], false, { kind: 'line', stroke: l.stroke, head: l.head }));
             } else if (op.type === 'shape') {
                 v = (op.shape === 'ellipse') ? 'ellipse' : 'rect';
-                l = make.shape ? make.shape(v) : { type: v, color: '#000000', fill: 'solid', stroke: 0, opacity: 1 };
+                l = make.shape ? make.shape(v) : { type: v, color: '#000000', fill: 'none', stroke: 2, opacity: 1 };
                 l.w = Math.round(size.w / 4);
                 l.h = Math.round(size.h / 4);
                 l.x = Math.round((size.w - l.w) / 2);
@@ -16219,16 +16311,40 @@
                         l[k] = op[k];
                     }
                 });
+            } else if ((op.type === 'svg') || (op.type === 'image')) {
+                l = assistMedia(op, size, make);
+
+                if (!l) {
+                    return res(false, 'nofit', 'add', '');
+                }
             } else {
                 return res(false, 'unknown', 'add', '');
             }
 
-            ['x', 'y'].forEach(function (k) {
-                if (assistNumber(op[k]) !== null) {
-                    l[k] = op[k];
-                }
-            });
+            if ((op.shape !== 'line') || (op.type !== 'shape')) {
+                ['x', 'y'].forEach(function (k) {
+                    if (assistNumber(op[k]) !== null) {
+                        l[k] = op[k];
+                    }
+                });
+            }
+
             assistStyle(l, op);
+
+            // A shape added with a colour is filled; "none" keeps it an outline.
+            if ((op.type === 'shape') && isClosed(l) && (op.fill !== 'none') && (assistColor(op.color) || assistColor(op.fill))) {
+                l.fill = 'solid';
+            }
+
+            // A text of width w: its lines wrapped to it, placed in that box
+            // by its alignment (measured as the stage draws it).
+            if ((op.type === 'text') && make.layout && (assistNumber(op.w) !== null) && (op.w > 0)) {
+                l.text = assistWrap(l, op.w, make.layout);
+                v = make.layout(l);
+                l.x = ((assistNumber(op.x) !== null) ? op.x : (size.w - op.w) / 2) + ((l.align === 'center') ? (op.w - v.w) / 2 : ((l.align === 'right') ? op.w - v.w : 0));
+                l.w = v.w;
+                l.h = v.h;
+            }
 
             if ((typeof op.name === 'string') && op.name.trim()) {
                 l.name = assistWords(op.name, 80);
@@ -16240,9 +16356,21 @@
             return res(true, '', 'add', name(l));
         }
 
-        if ((op.op === 'background') || (op.op === 'scene')) {
+        if ((op.op === 'background') || (op.op === 'scene') || (op.op === 'size')) {
             if (!doc.artboard) {
                 return res(false, 'noboard', op.op, '');
+            }
+
+            // The board's sides; its layers stay where they are.
+            if (op.op === 'size') {
+                if ((assistNumber(op.w) === null) || (assistNumber(op.h) === null)) {
+                    return res(false, 'nofit', op.op, '');
+                }
+
+                doc.artboard.width = boardSide(op.w);
+                doc.artboard.height = boardSide(op.h);
+
+                return res(true, '', op.op, '');
             }
 
             if (op.op === 'background') {

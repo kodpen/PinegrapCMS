@@ -312,8 +312,8 @@
 
     // A row's words: what was done, or why not.
     var DID = { add: 'assistDidAdd', remove: 'assistDidRemove', text: 'assistDidText', box: 'assistDidBox', style: 'assistDidStyle', order: 'assistDidOrder',
-        name: 'assistDidName', lock: 'assistDidLock', unlock: 'assistDidUnlock', background: 'assistDidBackground', scene: 'assistDidScene' };
-    var WHY = { gone: 'assistGone', outside: 'assistOutside', locked: 'assistLocked', nottext: 'assistNotText', noboard: 'assistNoBoard' };
+        name: 'assistDidName', lock: 'assistDidLock', unlock: 'assistDidUnlock', size: 'assistDidSize', background: 'assistDidBackground', scene: 'assistDidScene' };
+    var WHY = { gone: 'assistGone', outside: 'assistOutside', locked: 'assistLocked', nottext: 'assistNotText', noboard: 'assistNoBoard', nofit: 'assistNoFit' };
 
     function rowText(r) {
         var key = r.ok ? DID[r.did] : WHY[r.reason];
@@ -334,6 +334,16 @@
 
         if (this.newShape) {
             make.shape = function (kind) { return self.newShape(kind); };
+        }
+
+        // A text of a given width is measured as the stage draws it.
+        if (this.textLayout) {
+            make.layout = function (l) { return self.textLayout(l); };
+        }
+
+        // An svg step, cleaned on the server, made a layer as Import makes it.
+        if (this.svgLayer) {
+            make.svg = function (text) { return self.svgLayer(text, ''); };
         }
 
         if (this.textEdit && this.endTextEdit) {
