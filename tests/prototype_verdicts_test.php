@@ -178,3 +178,15 @@ function test_prototype_verdicts_privacy_registrations()
 	$holders = pg_contact_holders();
 	pg_assert_false(isset($holders['prototype_links']) || isset($holders['prototype_verdicts']), 'no contact id is kept');
 }
+
+// A design past the read's limit keeps its newest verdicts: the standing
+// verdict of a page is among them, never cut off by the oldest.
+function test_prototype_verdicts_of_style_read_the_newest()
+{
+	$sql = pg_proto_verdicts_of_style_sql(7);
+
+	pg_assert_contains("WHERE style_id = '7'", $sql);
+	pg_assert_contains('ORDER BY id DESC LIMIT 5000', $sql, 'the newest are kept');
+	pg_assert_same('', pg_proto_verdicts_of_style_sql(0), 'no design');
+	pg_assert_same('', pg_proto_verdicts_of_style_sql('x'), 'no id');
+}

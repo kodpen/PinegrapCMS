@@ -528,20 +528,38 @@ function pg_proto_link_review_states($link, $page_ids)
 }
 
 /**
- * Every verdict of a design (idx_style), oldest first.
+ * The statement that reads a design's verdicts: the newest 5000 by id
+ * (idx_style), so a design with more keeps the verdicts that stand rather
+ * than the oldest ones; '' for no design. Pure.
+ *
+ * @param int $style_id
+ * @return string
+ */
+function pg_proto_verdicts_of_style_sql($style_id)
+{
+    return ((int) $style_id > 0)
+        ? "SELECT * FROM prototype_verdicts WHERE style_id = '" . (int) $style_id . "' ORDER BY id DESC LIMIT 5000"
+        : '';
+}
+
+/**
+ * Every verdict of a design (idx_style), oldest first; past 5000 the newest
+ * 5000 (pg_proto_verdicts_of_style_sql()).
  *
  * @param int $style_id
  * @return array[]
  */
 function pg_proto_verdicts_of_style($style_id)
 {
-    if (((int) $style_id <= 0) || !pg_proto_approval_ready()) {
+    $sql = pg_proto_verdicts_of_style_sql($style_id);
+
+    if (($sql === '') || !pg_proto_approval_ready()) {
         return array();
     }
 
-    $rows = db_items("SELECT * FROM prototype_verdicts WHERE style_id = '" . (int) $style_id . "' ORDER BY id LIMIT 5000");
+    $rows = db_items($sql);
 
-    return is_array($rows) ? $rows : array();
+    return is_array($rows) ? array_reverse($rows) : array();
 }
 
 /**

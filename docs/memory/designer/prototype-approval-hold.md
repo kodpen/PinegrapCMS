@@ -10,7 +10,7 @@ module: prototype_verdicts
 - A third hold beside the experiment's and the bundle's, read only where a draft goes live: it never stops a bin or an API delete, so it is not inside `pg_experiment_variant_hold_message()`.
 
 ## Where is it read?
-- `pg_designer_save_page()`, beside the experiment's hold: a stored draft saved as not a draft, or a save naming `publish_from_draft` (a writer copying a draft into a live page). Refused with `pg_proto_approval_hold_text()` in the dry run too.
+- `pg_designer_save_page()`, beside the experiment's hold: a stored draft saved as not a draft, and a save naming `publish_from_draft` (a writer copying a draft into a live page); both are read (`pg_proto_approval_hold_ids()`), so a named draft never stands in for the saved one. Refused with `pg_proto_approval_hold_text()` in the dry run too.
 - `pg_page_draft_move($id, false)` returns false for a held draft.
 - Writers through them: the Publish sheet and every editor save; the API's `POST /design/pages/{id}` times and its MCP tool (the save, then the job); the scheduled job (`pg_page_schedule_run()`: stays a draft, time cleared, own Site Log line); content proposals' approval (`_pg_cp_write()`, the save).
 - A release bundle's publish (`pg_page_bundle_check_item()`, `pg_page_bundle_write_item()`) and an experiment's winner (`pg_experiment_sheet_publish_winner()`) name the draft as `publish_from_draft`; the designs list's "publish every page" (`pg_designer_design_set_draft()`) counts `held` and its message says how many wait.
