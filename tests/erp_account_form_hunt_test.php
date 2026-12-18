@@ -46,3 +46,18 @@ function test_erp_account_credit_limit_fits()
 	pg_assert_false(erp_account_amount_fits(erp_kurus('99999999999999999999')), 'twenty digits read as a float');
 	pg_assert_false(erp_account_amount_fits(-ERP_MAX_LINE_AMOUNT - 1));
 }
+
+// The opening figure is refused when it does not fit an integer of kurus,
+// or when its base figure at the opening rate would not: past that bound
+// erp_to_base() cast the product to a random number on the ledger row.
+function test_erp_account_opening_refusal()
+{
+	pg_assert_same('', erp_account_opening_refusal(erp_kurus('-1.250,00'), 1.0));
+	pg_assert_same('', erp_account_opening_refusal(ERP_MAX_LINE_AMOUNT, 1.0));
+	pg_assert_same(lang('The amount is too large.'), erp_account_opening_refusal(erp_kurus('99999999999999999999'), 1.0));
+	pg_assert_same(lang('The amount is too large.'), erp_account_opening_refusal(-ERP_MAX_LINE_AMOUNT - 1, 1.0));
+	// Nine trillion fits the card but not the home currency at 5,000.
+	pg_assert_same(lang('The amount is too large in the home currency.'), erp_account_opening_refusal(erp_kurus('9.000.000.000.000'), 5000.0));
+	pg_assert_same('', erp_account_opening_refusal(erp_kurus('1.000.000,00'), 150.0));
+}
+

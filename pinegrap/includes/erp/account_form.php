@@ -938,6 +938,29 @@ function erp_account_amount_fits($kurus)
 }
 
 /**
+ * Why an opening figure cannot be booked, or '': one that does not fit the
+ * card (erp_account_amount_fits()), or whose base figure at the opening
+ * rate would pass ERP_MAX_BASE_AMOUNT, where erp_to_base() no longer
+ * returns a true integer and the ledger row got a random base amount. Pure.
+ *
+ * @param int|float $kurus          The opening figure in the account currency
+ * @param float     $exchange_rate  Base units per unit; 1 in the base currency
+ * @return string
+ */
+function erp_account_opening_refusal($kurus, $exchange_rate = 1.0)
+{
+    if (!erp_account_amount_fits($kurus)) {
+        return lang('The amount is too large.');
+    }
+
+    if (!erp_base_amount_fits($kurus, $exchange_rate)) {
+        return lang('The amount is too large in the home currency.');
+    }
+
+    return '';
+}
+
+/**
  * Marks the tax number when another active account already holds it, with
  * the message the New account dialog shows. The CSV import matches cards
  * by this number and account sync skips a number two cards carry, so a
