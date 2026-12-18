@@ -420,3 +420,18 @@ function test_check_in_pick_change_reads_the_same_code_again()
 
 	pg_assert_contains("lastCode = '';", $choose, 'a new pick forgets the last code read');
 }
+
+// A scan answered after the pick changed showed its answer and the old
+// pick's "N of M checked in" under the new pick; a name search's results
+// likewise. Each answer is drawn only while its pick is still chosen.
+function test_check_in_answer_of_an_old_pick_is_dropped()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
+
+	foreach (array('function check(', 'function runSearch(', 'function choose(') as $start) {
+		$body = substr($script, strpos($script, $start), 1200);
+
+		pg_assert_contains('var asked = pick.value;', $body, $start . ' notes its pick');
+		pg_assert_contains('pick.value !== asked', $body, $start . ' drops an answer of another pick');
+	}
+}

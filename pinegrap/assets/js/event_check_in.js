@@ -129,9 +129,21 @@
 
         busy = true;
 
+        // An answer that comes after the pick changed belongs to the old
+        // pick: it and its counts are not drawn under the new one.
+        var asked = pick.value;
+
         return post(request, values).then(function (data) {
+            if (pick.value !== asked) {
+                return;
+            }
+
             showAnswer(data);
         }, function () {
+            if (pick.value !== asked) {
+                return;
+            }
+
             showAnswer({ message: texts.failed });
         }).then(function () {
             busy = false;
@@ -280,7 +292,13 @@
             return;
         }
 
+        var asked = pick.value;
+
         post('search', { q: q }).then(function (data) {
+            if (pick.value !== asked) {
+                return;
+            }
+
             if (data && data.ok) {
                 drawResults(data.results || []);
             }
@@ -313,7 +331,15 @@
             // The address keeps its old pick.
         }
 
-        post('counts', {}).then(showCounts, function () {});
+        var asked = pick.value;
+
+        post('counts', {}).then(function (data) {
+            if (pick.value !== asked) {
+                return;
+            }
+
+            showCounts(data);
+        }, function () {});
     }
 
     pick.addEventListener('change', choose);
