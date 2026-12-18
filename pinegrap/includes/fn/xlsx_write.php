@@ -135,6 +135,22 @@ function pg_xlsx_date_serial($value)
 }
 
 /**
+ * NAN, INF or -INF as text, spelled out: PHP 8.5 warns when it casts NAN to a
+ * string.
+ *
+ * @param float $value
+ * @return string
+ */
+function pg_xlsx_not_finite_text($value)
+{
+    if (is_nan($value)) {
+        return 'NAN';
+    }
+
+    return ($value > 0) ? 'INF' : '-INF';
+}
+
+/**
  * The <row> elements for a block of rows: numbers as numeric cells, dates
  * (array('date' => …)) as dated numeric cells, money (array('money' => …))
  * as numeric cells with two decimals, everything else as inline text. Empty
@@ -165,9 +181,9 @@ function pg_xlsx_sheet_rows($rows, $first_row, $style = 0)
             // NAN or INF has no number form: <v>nan</v> made Excel repair
             // the workbook. It is written as the text PHP gives it.
             if (is_array($value) && isset($value['money']) && is_float($value['money']) && !is_finite($value['money'])) {
-                $value = (string) $value['money'];
+                $value = pg_xlsx_not_finite_text($value['money']);
             } elseif (is_float($value) && !is_finite($value)) {
-                $value = (string) $value;
+                $value = pg_xlsx_not_finite_text($value);
             }
 
             if (is_array($value) && isset($value['money']) && is_numeric($value['money'])) {
@@ -699,6 +715,7 @@ function pg_xlsx_write_layout($layout, $rows, $path)
             } elseif (is_int($value) || (is_float($value) && is_finite($value))) {
                 $data .= '<c r="' . $reference . '" s="' . $s . '"><v>' . pg_xlsx_number_text($value) . '</v></c>';
             } else {
+                $value = is_float($value) ? pg_xlsx_not_finite_text($value) : $value;
                 $data .= '<c r="' . $reference . '" s="' . $s . '" t="inlineStr"><is><t xml:space="preserve">' . pg_xlsx_cell_xml($value) . '</t></is></c>';
             }
         }

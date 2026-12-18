@@ -71,6 +71,8 @@ function test_xlsx_write_cells_number_that_is_not_finite()
 
 	pg_assert_true(stripos($rows, '<v>nan</v>') === false && stripos($rows, '<v>inf</v>') === false && stripos($rows, '<v>-inf</v>') === false, 'no number cell that is no number');
 	pg_assert_true(strpos($rows, '<c r="E1"><v>2.5</v></c>') !== false, 'a finite number stays a number');
+	pg_assert_true(strpos($rows, '<t xml:space="preserve">NAN</t>') !== false && strpos($rows, '<t xml:space="preserve">-INF</t>') !== false, 'written as text');
+	pg_assert_true(strpos(pg_xlsx_sheet_rows(array(array(array('money' => INF))), 1), '<t xml:space="preserve">INF</t>') !== false, 'money too');
 }
 
 // The survey results' Comments sheet wrote when an answer came as text,
