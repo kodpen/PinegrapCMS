@@ -12,7 +12,7 @@ description: Application Access's edit drawer after a refused Save: reopened on 
 ## Where is the refusal's sentence written?
 - Inside the drawer, under the field it names, with the look's field error (`pgFieldInvalid(field, true, sentence)`): red edge, the sentence below, `aria-describedby`. The page's notice stays where it is, no copy in the drawer. Before, the sentence was only in that notice, under the drawer at 390 (#16453).
 - `api_app_drawer_refused($app_id, $post, $fault, $message, $rejected)` hands the sentence (plain text) and, for the IP list, every rejected value (`api_app_ip_allowlist_bad_all()`); the sentence names the first. Rejected chips take `theme-danger`; the chip box takes the red edge (`.tagin.is-invalid + .pg-chips`) and the sentence sits under the box (`pgPutFeedback()` puts a chips field's message after `el.pgChipsBox`, and `pgFieldAria()` ties it to the box's typing input too).
-- Send e-mail without approval is a switch at the end of a `.pg-card-inner-row`, no `.form-field`: the drawer's script writes its sentence under the row's text.
+- Send e-mail without approval is a switch at the end of a `.pg-card-inner-row`, no `.form-field`: it names its text column (`data-pg-feedback-in`, `ui/row-end-switch-feedback.md`), so `pgFieldInvalid()` writes the sentence under the label and meta line, in the drawer (`d_`) and in New application (`n_`) alike (#16503).
 - The mark, sentence and chip tone go on the field's first change (a chip added or removed, typing, the switch) and when another application is opened. A refusal naming no field is written at the top of the drawer body.
 
 ## Where does the focus go?

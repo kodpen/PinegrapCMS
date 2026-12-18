@@ -10,6 +10,7 @@ description: Where a panel field's error message goes on Bootstrap 6 (pgPlaceInl
 - `pgPlaceInlineFeedback(el, errs)` in `backend.src.js`, called by `pgInjectAriaAndRequiredMarkers()` for every `.is-invalid` field: for a field whose closest wrapper is one of the four, the `.pg-inline-feedback` after the field moves to just after the wrapper; a `.switch` inside a `.form-field` puts it at the end of the `.form-field`. Without a message on the page, one is made from `errs` and placed the same way, with `aria-describedby`.
 - It runs from the `output_errors()` inline script and again on `DOMContentLoaded`: a message already after the wrapper is kept and an inner duplicate removed, `data-pg-feedback-injected` marks the field done.
 - A page's own static `.invalid-feedback` (no `pg-inline-feedback`) stays where the page put it.
+- `data-pg-feedback-in="<id>"`: message at the end of that element (`row-end-switch-feedback.md`).
 
 ## How do marks a script sets later reach a screen reader?
 - Symptom (#3026): the injector set `aria-invalid` only when it ran, so a field a script marked later (product code already used, blank SKU on save, option/attribute/barcode/price-rule boxes, local sale and ERP quick-account dialogs) got the red class alone and was focused with no error read; a cleared mark kept no aria state.

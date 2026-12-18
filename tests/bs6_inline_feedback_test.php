@@ -84,8 +84,10 @@ function pg_inline_feedback_test_run()
 function pg_inline_feedback_test_harness()
 {
 	return <<<'JS'
+var ALL = [];
 function El(tag, cls, attrs) {
     var self = this;
+    ALL.push(this);
     this.tagName = tag.toUpperCase();
     this.className = cls || '';
     this.attributes = attrs || {};
@@ -155,7 +157,10 @@ function shape(el) {
 function field(name) { var f = new El('input', 'form-control is-invalid', { name: name }); f.isField = true; return f; }
 function server(text) { var m = new El('div', 'invalid-feedback d-block pg-inline-feedback'); m.textContent = text; return m; }
 
-var document = { createElement: function (tag) { return new El(tag); } };
+var document = {
+    createElement: function (tag) { return new El(tag); },
+    getElementById: function (id) { for (var i = 0; i < ALL.length; i++) { if (id && ALL[i].id === id) { return ALL[i]; } } return null; }
+};
 var window = {};
 new Function('document', 'window', PG_SOURCE + '\nwindow.place = pgPlaceInlineFeedback; window.mark = pgFieldInvalid; window.aria = pgFieldAria;')(document, window);
 var place = window.place, mark = window.mark, aria = window.aria, out = {};
@@ -237,6 +242,30 @@ tree(new El('div', 'col'), [fa, fb, msgb]);
 aria(fa);
 out.not_borrowed = [fa.getAttribute('aria-invalid'), String(fa.getAttribute('aria-describedby'))];
 
+// A switch at the end of a list row names the row's text column
+// (data-pg-feedback-in): the sentence goes there, under the label and its
+// meta line, never beside the switch; it is linked beside the meta line and
+// goes with the mark.
+function rowSwitch(prefix) {
+    var sw = new El('input', 'pg-switch', { id: prefix + '_on', 'data-pg-feedback-in': prefix + '_text', 'aria-describedby': prefix + '_line' });
+    sw.isField = true;
+    var text = tree(new El('div', 'flex-grow-1', { id: prefix + '_text' }), [new El('label', 'pg-list-row-title'), new El('div', 'pg-text-meta', { id: prefix + '_line' })]);
+    return { sw: sw, text: text, row: tree(new El('div', 'pg-card-inner-row'), [new El('span', 'pg-icon-tile'), text, sw]) };
+}
+var rs = rowSwitch('d_mail');
+mark(rs.sw, true, 'Tick a mailbox');
+var made = rs.text.lastElementChild;
+out.row_switch_on = shape(rs.row).concat([rs.sw.getAttribute('aria-invalid'), String(rs.sw.getAttribute('aria-describedby') === 'd_mail_line ' + made.id)]);
+mark(rs.sw, false);
+out.row_switch_off = shape(rs.row).concat([String(rs.sw.getAttribute('aria-invalid')), String(rs.sw.getAttribute('aria-describedby'))]);
+
+// A server message printed after such a switch moves into its column.
+var rt = rowSwitch('n_mail');
+rt.sw.className = 'pg-switch is-invalid';
+rt.row.appendChild(server('Pick one'));
+place(rt.sw, null);
+out.row_switch_server = shape(rt.row);
+
 console.log(JSON.stringify(out));
 JS;
 }
@@ -288,6 +317,9 @@ function test_bs6_inline_feedback_script_marks()
 	pg_assert_same(array('form-control[FIELD]', 'MSG:Bad key', 'true', 'true'), $r['made_on'], 'sentence made after the form-adorn and linked');
 	pg_assert_same(array('form-control[FIELD]', 'null', 'null', 'false'), $r['made_off'], 'made message removed with the mark');
 	pg_assert_same(array('true', 'null'), $r['not_borrowed'], 'a later control\'s message is not borrowed');
+	pg_assert_same(array('pg-icon-tile', 'flex-grow-1[pg-list-row-title pg-text-meta MSG:Tick a mailbox]', 'FIELD', 'true', 'true'), $r['row_switch_on'], 'row-end switch: sentence in the named text column, linked');
+	pg_assert_same(array('pg-icon-tile', 'flex-grow-1[pg-list-row-title pg-text-meta]', 'FIELD', 'null', 'd_mail_line'), $r['row_switch_off'], 'row-end switch: sentence and link go with the mark');
+	pg_assert_same(array('pg-icon-tile', 'flex-grow-1[pg-list-row-title pg-text-meta MSG:Pick one]', 'FIELD'), $r['row_switch_server'], 'row-end switch: a server message moves into the column');
 
 	$js = pg_inline_feedback_test_backend();
 	pg_assert_contains("attributeFilter: ['class']", $js, 'class observer');
