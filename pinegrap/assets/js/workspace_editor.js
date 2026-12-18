@@ -6906,6 +6906,17 @@
         return String.fromCharCode(65 + index);
     }
 
+    // The table window's head meta: its size, the header row counted.
+    function tableMeta(columns, rows) {
+        return t(columns === 1 ? 'table_size_one_column' : 'table_size', columns, rows);
+    }
+
+    // The table window: under the document head the Excel editor's parts,
+    // a bar (rows, columns, the column's alignment, ready formulas), the
+    // formula line, the grid and one status line. A cell is chosen first and
+    // written in once typed into or double-clicked; Enter keeps what was
+    // written, Escape puts the old text back, Tab goes on. A column's letter
+    // and a row's number open their insert, align and delete menu.
     function openTable(markup, done, options) {
         options = options || {};
 
@@ -6917,6 +6928,7 @@
         var MAX_COLUMNS = 12;
         var MAX_ROWS = 200;
         var model = { head: [], rows: [], align: [] };
+        var fresh = !!options.fresh || !(typeof markup === 'string' && markup);
 
         if (markup && typeof markup === 'string') {
             var lines = markup.split('\n');
@@ -6951,19 +6963,60 @@
             model.align.push('');
         }
 
-        var win = modal(t('designer_table'), 'dialog-xl');
+        var untitled = t('table_untitled');
+        // Head: the table's tile, its title as the name (renamed in place,
+        // "Untitled table" while it has none), the size as meta.
+        var win = modal(t('designer_table'), 'dialog-xl', {
+            kind: { icon: 'bi-table', tone: 'teal', label: t('tool_table') },
+            name: titling.title || untitled,
+            nameMax: 160,
+            rename: function (name) {
+                titling.set(name === untitled ? '' : name);
+                nameTip();
+                win.changed();
+            },
+            meta: tableMeta(width, model.rows.length + 1),
+            main: windowMain(fresh, options.insertLabel)
+        });
 
-        titling.attach(win);
-        var tools = el('div', 'ws-table-tools');
+        // The name's tooltip tells what a title is for, as the title
+        // field's help did.
+        function nameTip() {
+            var name = win.head ? win.head.root.querySelector('.pg-doc-head-name') : null;
+
+            if (name) {
+                name.title = t('block_title_help');
+            }
+        }
+
+        win.node.classList.add('ws-table-window');
+
+        if (win.head) {
+            nameTip();
+        } else {
+            titling.attach(win);
+        }
+
+        var view = el('div', 'office-view');
+        var book = el('div', 'office-book');
+        var tools = el('div', 'office-format');
         var sheetBar = el('div', 'ws-sheet-bar');
         var refBox = el('span', 'ws-sheet-ref', 'A1');
         var formulaInput = el('input', tipFieldClass(touchScreen()) + ' ws-sheet-formula');
         var resultBox = el('span', 'ws-sheet-result');
-        var wrap = el('div', 'ws-table-edit-wrap');
-        var table = el('table', 'table table-sm ws-table ws-table-edit ws-table-sheet');
+        var pane = el('div', 'office-pane');
+        var table = el('table', 'office-sheet');
+        // The chosen cell (row -1 is the header row) and the one being
+        // written in: {cell, before}.
         var current = { row: -1, column: 0 };
+        var editing = null;
         var results = {};
+        var headMenuNode = null;
 
+        tools.setAttribute('role', 'toolbar');
+        tools.setAttribute('aria-label', t('table_tools'));
+        table.setAttribute('role', 'grid');
+        table.setAttribute('aria-label', t('tool_table'));
         formulaInput.type = 'text';
         formulaInput.spellcheck = false;
         formulaInput.setAttribute('aria-label', t('table_formula_bar'));
@@ -6971,88 +7024,80 @@
         sheetBar.appendChild(refBox);
         sheetBar.appendChild(formulaInput);
         sheetBar.appendChild(resultBox);
+        pane.appendChild(table);
+        book.appendChild(tools);
+        book.appendChild(sheetBar);
+        book.appendChild(pane);
+        book.appendChild(el('div', 'office-note office-status', t('table_status', MAX_COLUMNS, MAX_ROWS)));
+        view.appendChild(book);
+        win.body.appendChild(view);
 
-        win.body.appendChild(tools);
-        win.body.appendChild(sheetBar);
-        win.body.appendChild(wrap);
-        wrap.appendChild(table);
-        win.body.appendChild(el('div', 'form-text mt-3', t('table_hint')));
-        win.body.appendChild(el('div', 'form-text', t('table_formula_hint')));
-
-        // What a cell holds: its formula while it shows the value, its
-        // words otherwise.
-        function cellValue(cell) {
-            return cell.hasAttribute('data-raw') ? cell.getAttribute('data-raw') : serialize(cell, true);
-        }
-
-        function gridRow(row) {
-            return row + 1;
-        }
-
+        // A cell of the grid (its th or td) and what it holds: its formula
+        // while it shows the value, its words otherwise.
         function cellAt(row, column) {
-            return (row < 0)
-                ? table.querySelectorAll('thead .ws-cell-edit')[column]
-                : ((table.querySelectorAll('tbody tr')[row] || { querySelectorAll: function () { return []; } }).querySelectorAll('.ws-cell-edit')[column]);
+            return table.querySelector('[data-row="' + row + '"][data-column="' + column + '"]');
         }
 
-        // A formula cell that is not being edited shows what it comes to.
-        function showValue(cell, row, column) {
-            if (!cell || document.activeElement === cell) {
+        function cellValue(cell) {
+            var surface = cell.firstChild;
+
+            return surface.hasAttribute('data-raw') ? surface.getAttribute('data-raw') : serialize(surface, true);
+        }
+
+        // A formula cell that is not being written in shows what it comes
+        // to, at the right as a figure.
+        function showValue(cell) {
+            if (!cell || (editing && editing.cell === cell)) {
                 return;
             }
 
+            var surface = cell.firstChild;
             var raw = cellValue(cell);
-            var found = results[gridRow(row) + ':' + column];
+            var found = results[(+cell.getAttribute('data-row') + 1) + ':' + cell.getAttribute('data-column')];
 
             if (!isFormula(raw) || !found) {
-                if (cell.hasAttribute('data-raw')) {
-                    cell.textContent = raw;
-                    cell.removeAttribute('data-raw');
+                if (surface.hasAttribute('data-raw')) {
+                    surface.textContent = raw;
+                    surface.removeAttribute('data-raw');
                 }
 
-                cell.classList.remove('ws-cell-computed', 'ws-cell-error');
+                cell.classList.remove('office-num');
+                surface.classList.remove('ws-cell-error');
                 cell.removeAttribute('title');
                 return;
             }
 
-            cell.setAttribute('data-raw', raw);
-            cell.textContent = found.display;
-            cell.classList.add('ws-cell-computed');
-            cell.classList.toggle('ws-cell-error', !!found.error);
+            surface.setAttribute('data-raw', raw);
+            surface.textContent = found.display;
+            cell.classList.add('office-num');
+            surface.classList.toggle('ws-cell-error', !!found.error);
             cell.title = raw + (found.error ? ' · ' + found.error : '');
         }
 
         function showValues() {
-            Array.prototype.forEach.call(table.querySelectorAll('.ws-cell-edit'), function (cell) {
-                showValue(cell, +cell.getAttribute('data-row'), +cell.getAttribute('data-column'));
-            });
-
+            Array.prototype.forEach.call(table.querySelectorAll('[data-column]'), showValue);
             showCurrent();
         }
 
+        // The formula line: the chosen cell's name, its formula or words
+        // and, for a formula, what it comes to.
         function showCurrent() {
             var cell = cellAt(current.row, current.column);
-            var found = results[gridRow(current.row) + ':' + current.column];
+            var found = results[(current.row + 1) + ':' + current.column];
             var raw = cell ? cellValue(cell) : '';
 
-            refBox.textContent = sheetLetter(current.column) + (gridRow(current.row) + 1);
+            refBox.textContent = sheetLetter(current.column) + (current.row + 2);
 
             if (document.activeElement !== formulaInput) {
                 formulaInput.value = raw;
             }
 
-            resultBox.textContent = (isFormula(raw) && found) ? '= ' + found.display : '';
+            resultBox.textContent = (isFormula(raw) && found) ? found.display : '';
             resultBox.classList.toggle('ws-sheet-error-text', !!(found && found.error));
             resultBox.title = (found && found.error) ? found.error : '';
-
-            Array.prototype.forEach.call(table.querySelectorAll('.ws-sheet-col, .ws-sheet-num'), function (mark) {
-                mark.classList.toggle('active', mark.classList.contains('ws-sheet-col')
-                    ? (+mark.getAttribute('data-column') === current.column)
-                    : (+mark.getAttribute('data-row') === current.row));
-            });
         }
 
-        // The formula bar writes into the cell it names.
+        // The formula line writes into the cell it names.
         formulaInput.addEventListener('input', function () {
             var cell = cellAt(current.row, current.column);
 
@@ -7060,22 +7105,17 @@
                 return;
             }
 
-            cell.removeAttribute('data-raw');
-            cell.classList.remove('ws-cell-computed', 'ws-cell-error');
-            cell.textContent = formulaInput.value;
-            clearTimeout(calcTimer);
-            calcTimer = setTimeout(recalc, 350);
+            cell.firstChild.removeAttribute('data-raw');
+            cell.firstChild.classList.remove('ws-cell-error');
+            cell.classList.remove('office-num');
+            cell.firstChild.textContent = formulaInput.value;
+            later();
         });
 
         formulaInput.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter') {
+            if (event.key === 'Enter' && !event.isComposing) {
                 event.preventDefault();
-
-                if (current.row === model.rows.length - 1) {
-                    addRow(model.rows.length);
-                } else {
-                    focusCell(current.row + 1, current.column);
-                }
+                down();
             }
         });
 
@@ -7084,6 +7124,11 @@
         // itself.
         var calcTimer = 0;
         var calcSerial = 0;
+
+        function later() {
+            clearTimeout(calcTimer);
+            calcTimer = setTimeout(recalc, 350);
+        }
 
         function recalc() {
             read();
@@ -7125,49 +7170,269 @@
             }).catch(function () {});
         }
 
-        table.addEventListener('input', function (event) {
-            var cell = event.target.closest ? event.target.closest('.ws-cell-edit') : null;
-
-            if (cell && (+cell.getAttribute('data-row') === current.row) && (+cell.getAttribute('data-column') === current.column)) {
-                formulaInput.value = serialize(cell, true);
-            }
-
-            clearTimeout(calcTimer);
-            calcTimer = setTimeout(recalc, 350);
-        });
-
         // The grid as it is on the screen, back into the model.
         function read() {
-            var head = [];
-            var rowsOut = [];
-
-            Array.prototype.forEach.call(table.querySelectorAll('thead .ws-cell-edit'), function (cell) {
-                head.push(cellValue(cell));
+            model.head = Array.prototype.map.call(table.querySelectorAll('[data-row="-1"]'), cellValue);
+            model.rows = Array.prototype.map.call(table.querySelectorAll('tbody tr'), function (tr) {
+                return Array.prototype.map.call(tr.querySelectorAll('[data-column]'), cellValue);
             });
-
-            Array.prototype.forEach.call(table.querySelectorAll('tbody tr'), function (tr) {
-                rowsOut.push(Array.prototype.map.call(tr.querySelectorAll('.ws-cell-edit'), function (cell) {
-                    return cellValue(cell);
-                }));
-            });
-
-            model.head = head;
-            model.rows = rowsOut;
         }
 
-        function focusCell(row, column) {
+        // ── Choosing and writing ──
+
+        function caretAtEnd(node) {
+            var range = document.createRange();
+
+            range.selectNodeContents(node);
+            range.collapse(false);
+            window.getSelection().removeAllRanges();
+            window.getSelection().addRange(range);
+        }
+
+        // Frames a cell and takes the focus to it; what was being written
+        // elsewhere is kept.
+        function select(row, column) {
+            row = Math.max(-1, Math.min(model.rows.length - 1, row));
+            column = Math.max(0, Math.min(model.head.length - 1, column));
+
+            if (editing) {
+                stopEdit(true);
+            }
+
+            Array.prototype.forEach.call(table.querySelectorAll('.office-selected'), function (old) {
+                old.classList.remove('office-selected');
+                old.tabIndex = -1;
+            });
+
+            current.row = row;
+            current.column = column;
+
             var cell = cellAt(row, column);
 
             if (cell) {
+                cell.classList.add('office-selected');
+                cell.tabIndex = 0;
                 cell.focus();
+            }
 
-                var range = document.createRange();
-                range.selectNodeContents(cell);
-                range.collapse(false);
-                window.getSelection().removeAllRanges();
-                window.getSelection().addRange(range);
+            drawTools();
+            showCurrent();
+        }
+
+        // Writing in the chosen cell: from its words (a double click, F2)
+        // or from nothing (a key typed). A formula cell shows its formula.
+        function startEdit(clear) {
+            var cell = cellAt(current.row, current.column);
+
+            if (!cell || editing) {
+                return;
+            }
+
+            var surface = cell.firstChild;
+
+            editing = { cell: cell, before: cellValue(cell) };
+
+            if (surface.hasAttribute('data-raw')) {
+                surface.textContent = surface.getAttribute('data-raw');
+                surface.removeAttribute('data-raw');
+            }
+
+            surface.classList.remove('ws-cell-error');
+            cell.classList.remove('office-num');
+            cell.classList.add('office-editing');
+            surface.classList.add('office-editor');
+            surface.contentEditable = 'true';
+
+            if (clear) {
+                surface.textContent = '';
+            }
+
+            surface.focus();
+            caretAtEnd(surface);
+            formulaInput.value = clear ? '' : editing.before;
+        }
+
+        // Done writing: `keep` false puts the old text back (Escape).
+        function stopEdit(keep) {
+            if (!editing) {
+                return;
+            }
+
+            var cell = editing.cell;
+            var surface = cell.firstChild;
+            var before = editing.before;
+
+            editing = null;
+            surface.contentEditable = 'false';
+            surface.classList.remove('office-editor');
+            cell.classList.remove('office-editing');
+
+            if (!keep) {
+                surface.textContent = '';
+                inlineNodes(before, {}, surface);
+            }
+
+            showValue(cell);
+            showCurrent();
+            later();
+            win.changed();
+        }
+
+        // Enter: the cell below; the last row grows one.
+        function down() {
+            if (current.row === model.rows.length - 1) {
+                addRow(model.rows.length);
+            } else {
+                select(current.row + 1, current.column);
             }
         }
+
+        // Tab: the next cell, the first of the next row at a row's end, a
+        // new row after the last cell; Shift+Tab goes back.
+        function across(back) {
+            var row = current.row;
+            var column = current.column;
+            var lastColumn = model.head.length - 1;
+
+            if (back) {
+                if (column > 0) {
+                    select(row, column - 1);
+                } else if (row >= 0) {
+                    select(row - 1, lastColumn);
+                }
+            } else if (column < lastColumn) {
+                select(row, column + 1);
+            } else if (row === model.rows.length - 1) {
+                addRow(model.rows.length);
+                select(model.rows.length - 1, 0);
+            } else {
+                select(row + 1, 0);
+            }
+        }
+
+        table.addEventListener('mousedown', function (event) {
+            var cell = event.target.closest('[data-column]');
+
+            if (!cell || event.button !== 0 || (editing && editing.cell === cell)) {
+                return;
+            }
+
+            event.preventDefault();
+            select(+cell.getAttribute('data-row'), +cell.getAttribute('data-column'));
+        });
+
+        table.addEventListener('dblclick', function (event) {
+            var cell = event.target.closest('[data-column]');
+
+            if (cell && !(editing && editing.cell === cell)) {
+                select(+cell.getAttribute('data-row'), +cell.getAttribute('data-column'));
+                startEdit(false);
+            }
+        });
+
+        table.addEventListener('contextmenu', function (event) {
+            var cell = event.target.closest('[data-column]');
+
+            if (!cell) {
+                return;
+            }
+
+            event.preventDefault();
+
+            var row = +cell.getAttribute('data-row');
+            var column = +cell.getAttribute('data-column');
+
+            if (!(editing && editing.cell === cell)) {
+                select(row, column);
+            }
+
+            menu(event.clientX, event.clientY, cellMenuItems(row, column), win.node);
+        });
+
+        // Leaving a cell being written in (a click on the formula line, the
+        // bar or elsewhere) keeps what was written.
+        table.addEventListener('focusout', function (event) {
+            if (editing && event.target === editing.cell.firstChild) {
+                window.setTimeout(function () {
+                    if (editing && !editing.cell.contains(document.activeElement)) {
+                        stopEdit(true);
+                    }
+                }, 0);
+            }
+        });
+
+        table.addEventListener('input', function (event) {
+            if (editing && editing.cell.contains(event.target)) {
+                formulaInput.value = serialize(editing.cell.firstChild, true);
+            }
+
+            later();
+        });
+
+        table.addEventListener('keydown', function (event) {
+            var cell = event.target.closest ? event.target.closest('[data-column]') : null;
+
+            if (!cell || event.defaultPrevented || event.isComposing || event.keyCode === 229) {
+                return;
+            }
+
+            var key = event.key;
+
+            if (editing) {
+                if (key === 'Escape') {
+                    // Puts the old text back; the window stays open.
+                    event.preventDefault();
+                    event.stopPropagation();
+                    stopEdit(false);
+                    cell.focus();
+                } else if (key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault();
+                    stopEdit(true);
+                    down();
+                } else if (key === 'Tab') {
+                    event.preventDefault();
+                    stopEdit(true);
+                    across(event.shiftKey);
+                }
+
+                return;
+            }
+
+            var moves = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+
+            if (moves[key]) {
+                event.preventDefault();
+                select(current.row + moves[key][0], current.column + moves[key][1]);
+            } else if (key === 'Enter') {
+                event.preventDefault();
+                down();
+            } else if (key === 'Tab') {
+                event.preventDefault();
+                across(event.shiftKey);
+            } else if (key === 'F2') {
+                event.preventDefault();
+                startEdit(false);
+            } else if (key === 'Delete' || key === 'Backspace') {
+                event.preventDefault();
+                startEdit(true);
+                stopEdit(true);
+                cell.focus();
+            } else if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                // The key typed starts the cell's new text.
+                event.preventDefault();
+                startEdit(true);
+
+                if (!command('insertText', key)) {
+                    editing.cell.firstChild.textContent = key;
+                    caretAtEnd(editing.cell.firstChild);
+                }
+
+                formulaInput.value = key;
+                later();
+            }
+        });
+
+        // ── Rows and columns ──
 
         function addRow(at) {
             read();
@@ -7178,7 +7443,7 @@
 
             model.rows.splice(at, 0, model.head.map(function () { return ''; }));
             draw();
-            focusCell(at, Math.max(0, current.column));
+            select(at, Math.max(0, current.column));
         }
 
         function addColumn(at) {
@@ -7192,7 +7457,7 @@
             model.align.splice(at, 0, '');
             model.rows.forEach(function (row) { row.splice(at, 0, ''); });
             draw();
-            focusCell(-1, at);
+            select(-1, at);
         }
 
         function removeRow(at) {
@@ -7204,7 +7469,7 @@
 
             model.rows.splice(at, 1);
             draw();
-            focusCell(Math.min(at, model.rows.length - 1), current.column);
+            select(Math.min(at, model.rows.length - 1), current.column);
         }
 
         function removeColumn(at) {
@@ -7218,14 +7483,14 @@
             model.align.splice(at, 1);
             model.rows.forEach(function (row) { row.splice(at, 1); });
             draw();
-            focusCell(current.row, Math.min(at, model.head.length - 1));
+            select(current.row, Math.min(at, model.head.length - 1));
         }
 
         function setAlign(column, side) {
             read();
             model.align[column] = side;
             draw();
-            focusCell(current.row, column);
+            select(current.row, column);
         }
 
         // ── Formula patterns ──
@@ -7241,7 +7506,7 @@
             }
 
             draw();
-            focusCell(row, column);
+            select(row, column);
         }
 
         function patternItems() {
@@ -7304,7 +7569,7 @@
 
             model.rows.push(row);
             draw();
-            focusCell(model.rows.length - 1, Math.max(0, row.findIndex(isFormula)));
+            select(model.rows.length - 1, Math.max(0, row.findIndex(isFormula)));
         }
 
         // The formula of the cell copied to the cells under it, its row
@@ -7323,8 +7588,6 @@
             var source = (row >= 0 && model.rows[row]) ? String(model.rows[row][column] || '') : '';
 
             if (!isFormula(source)) {
-                formulaInput.classList.add('is-invalid');
-                window.setTimeout(function () { formulaInput.classList.remove('is-invalid'); }, 1200);
                 return;
             }
 
@@ -7333,9 +7596,10 @@
             }
 
             draw();
-            focusCell(row, column);
+            select(row, column);
         }
 
+        // The right-click menu of a cell.
         function cellMenuItems(row, column) {
             return [
                 { icon: 'bi-arrow-bar-up', label: t('row_above'), action: function () { addRow(Math.max(0, row)); }, disabled: row < 0 },
@@ -7352,111 +7616,223 @@
             ];
         }
 
-        function makeCell(tag, markupValue, row, column) {
-            var holder = el(tag);
-            var side = model.align[column];
-            var cell = cellSurface(markupValue);
+        // ── A letter's or a number's menu, as the Excel editor draws it ──
 
-            if (side) {
-                holder.className = 'text-' + (side === 'right' ? 'end' : (side === 'center' ? 'center' : 'start'));
+        function closeHeadMenu(refocus) {
+            if (!headMenuNode) {
+                return;
             }
 
-            cell.setAttribute('data-row', row);
-            cell.setAttribute('data-column', column);
+            headMenuNode.remove();
+            headMenuNode = null;
+            document.removeEventListener('pointerdown', outsideHeadMenu, true);
 
-            // Edited, a formula cell shows its formula again.
-            cell.addEventListener('focus', function () {
-                current.row = row;
-                current.column = column;
+            if (refocus) {
+                select(current.row, current.column);
+            }
+        }
 
-                if (cell.hasAttribute('data-raw')) {
-                    cell.textContent = cell.getAttribute('data-raw');
-                    cell.removeAttribute('data-raw');
-                    cell.classList.remove('ws-cell-computed', 'ws-cell-error');
+        function outsideHeadMenu(event) {
+            if (headMenuNode && !headMenuNode.contains(event.target)) {
+                closeHeadMenu(false);
+            }
+        }
 
-                    var range = document.createRange();
-                    range.selectNodeContents(cell);
-                    range.collapse(false);
-                    window.getSelection().removeAllRanges();
-                    window.getSelection().addRange(range);
-                }
+        // `items`: {icon, label, run} (run null: shut), {checked, label,
+        // run} for a row with a check, '-' for a line between groups.
+        function headMenu(anchor, items, label) {
+            closeHeadMenu(false);
+            closeMenu();
 
-                drawTools();
-                showCurrent();
-            });
+            var node = el('div', 'menu show office-head-menu');
+            var buttons = [];
 
-            cell.addEventListener('blur', function () {
-                window.setTimeout(function () { showValue(cell, row, column); }, 0);
-            });
+            node.setAttribute('role', 'menu');
+            node.setAttribute('aria-label', label);
 
-            cell.addEventListener('keydown', function (event) {
-                if (event.defaultPrevented) {
+            items.forEach(function (item) {
+                if (item === '-') {
+                    var line = el('hr', 'menu-divider');
+
+                    line.setAttribute('role', 'separator');
+                    node.appendChild(line);
                     return;
                 }
 
-                var last = (row === model.rows.length - 1) && (column === model.head.length - 1);
+                var entry = el('button', 'menu-item pg-link-body-emphasis');
 
-                if (event.key === 'Tab') {
+                entry.type = 'button';
+                entry.tabIndex = -1;
+                entry.setAttribute('role', item.checked === undefined ? 'menuitem' : 'menuitemradio');
+
+                if (item.checked !== undefined) {
+                    var check = el('span', 'bi bi-check-lg office-menu-check');
+
+                    check.setAttribute('aria-hidden', 'true');
+                    entry.setAttribute('aria-checked', item.checked ? 'true' : 'false');
+                    entry.appendChild(check);
+                } else if (item.icon) {
+                    entry.appendChild(icon(item.icon));
+                }
+
+                entry.appendChild(el('span', '', item.label));
+
+                if (!item.run) {
+                    entry.disabled = true;
+                    entry.setAttribute('aria-disabled', 'true');
+                } else {
+                    entry.addEventListener('click', function () {
+                        closeHeadMenu(false);
+                        item.run();
+                    });
+                    buttons.push(entry);
+                }
+
+                node.appendChild(entry);
+            });
+
+            node.addEventListener('keydown', function (event) {
+                event.stopPropagation();
+
+                var at = buttons.indexOf(document.activeElement);
+
+                if (event.key === 'Escape' || event.key === 'Tab') {
                     event.preventDefault();
-
-                    if (event.shiftKey) {
-                        if (column > 0) {
-                            focusCell(row, column - 1);
-                        } else if (row >= 0) {
-                            focusCell(row - 1, model.head.length - 1);
-                        }
-                    } else if (last) {
-                        addRow(model.rows.length);
-                        focusCell(model.rows.length - 1, 0);
-                    } else if (column < model.head.length - 1) {
-                        focusCell(row, column + 1);
-                    } else {
-                        focusCell(row + 1, 0);
-                    }
-                } else if (event.key === 'Enter') {
+                    closeHeadMenu(true);
+                } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && buttons.length) {
                     event.preventDefault();
-
-                    if (row === model.rows.length - 1) {
-                        addRow(model.rows.length);
-                    } else {
-                        focusCell(row + 1, column);
-                    }
+                    buttons[(at + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length].focus();
                 }
             });
 
-            cell.addEventListener('contextmenu', function (event) {
-                event.preventDefault();
-                current.row = row;
-                current.column = column;
-                menu(event.clientX, event.clientY, cellMenuItems(row, column), win.node);
+            var place = anchor.getBoundingClientRect();
+            var box = book.getBoundingClientRect();
+
+            node.style.left = Math.max(0, place.left - box.left) + 'px';
+            node.style.top = (place.bottom - box.top) + 'px';
+            book.appendChild(node);
+
+            // Near the right edge (a narrow screen) it stays in the window.
+            if (node.offsetLeft + node.offsetWidth > book.clientWidth) {
+                node.style.left = Math.max(0, book.clientWidth - node.offsetWidth) + 'px';
+            }
+
+            headMenuNode = node;
+            document.addEventListener('pointerdown', outsideHeadMenu, true);
+
+            // The menu takes the focus, so Escape closes it and not the
+            // window; the arrows go to its rows.
+            node.tabIndex = -1;
+            node.focus();
+        }
+
+        function columnMenu(anchor, column) {
+            var full = model.head.length >= MAX_COLUMNS;
+            var align = function (side) {
+                return { checked: model.align[column] === side, label: t('align_' + side), run: function () { setAlign(column, model.align[column] === side ? '' : side); } };
+            };
+
+            select(current.row, column);
+            headMenu(anchor, [
+                { icon: 'bi-plus-lg', label: t('col_left'), run: full ? null : function () { addColumn(column); } },
+                { icon: 'bi-plus-lg', label: t('col_right'), run: full ? null : function () { addColumn(column + 1); } },
+                '-',
+                align('left'),
+                align('center'),
+                align('right'),
+                '-',
+                { icon: 'bi-trash', label: t('table_delete_column_named', sheetLetter(column)), run: model.head.length <= 1 ? null : function () { removeColumn(column); } }
+            ], t('table_column_menu', sheetLetter(column)));
+        }
+
+        function rowMenu(anchor, row) {
+            var full = model.rows.length >= MAX_ROWS;
+
+            select(row, current.column);
+            headMenu(anchor, [
+                { icon: 'bi-plus-lg', label: t('row_above'), run: (full || row < 0) ? null : function () { addRow(row); } },
+                { icon: 'bi-plus-lg', label: t('row_below'), run: full ? null : function () { addRow(row + 1); } },
+                '-',
+                { icon: 'bi-trash', label: t('table_delete_row_named', row + 2), run: (row < 0 || model.rows.length <= 1) ? null : function () { removeRow(row); } }
+            ], (row < 0) ? t('table_head_row') : t('table_row_menu', row + 2));
+        }
+
+        // ── Drawing ──
+
+        function headButton(text, axis, at, label) {
+            var mark = el('button', 'office-head', text);
+
+            mark.type = 'button';
+            mark.tabIndex = -1;
+            mark.setAttribute('aria-haspopup', 'menu');
+            mark.setAttribute('aria-label', label);
+            mark.addEventListener('mousedown', function (event) { event.preventDefault(); });
+            mark.addEventListener('click', function () {
+                if (axis === 'column') {
+                    columnMenu(mark, at);
+                } else {
+                    rowMenu(mark, at);
+                }
             });
 
-            holder.appendChild(cell);
+            return mark;
+        }
+
+        function makeCell(tag, markupValue, row, column) {
+            var cell = el(tag);
+            var side = model.align[column];
+            var surface = cellSurface(markupValue);
+
+            surface.contentEditable = 'false';
+            cell.tabIndex = -1;
+            cell.setAttribute('data-row', row);
+            cell.setAttribute('data-column', column);
+
+            if (side) {
+                cell.style.textAlign = side;
+            }
+
+            cell.appendChild(surface);
+
+            return cell;
+        }
+
+        function numberCell(tag, row) {
+            var holder = el(tag);
+
+            holder.appendChild(headButton(String(row + 2), 'row', row, (row < 0) ? t('table_head_row') : t('table_row_menu', row + 2)));
 
             return holder;
         }
 
+        // The header row stays under the letters while the grid scrolls.
+        function holdHead() {
+            var letters = table.querySelector('thead tr');
+
+            if (letters && letters.offsetHeight) {
+                table.style.setProperty('--ws-sheet-head-top', letters.offsetHeight + 'px');
+            }
+        }
+
         function draw() {
+            closeHeadMenu(false);
+            editing = null;
             table.innerHTML = '';
 
             var thead = el('thead');
-            var letters = el('tr', 'ws-sheet-letters');
+            var letters = el('tr');
             var headRow = el('tr');
-            var number = function (row) {
-                var mark = el('th', 'ws-sheet-num', String(gridRow(row) + 1));
-                mark.setAttribute('data-row', row);
-                return mark;
-            };
 
-            letters.appendChild(el('th', 'ws-sheet-corner'));
+            letters.appendChild(el('th', 'office-corner'));
 
             model.head.forEach(function (value, column) {
-                var letter = el('th', 'ws-sheet-col', sheetLetter(column));
-                letter.setAttribute('data-column', column);
+                var letter = el('th');
+
+                letter.appendChild(headButton(sheetLetter(column), 'column', column, t('table_column_menu', sheetLetter(column))));
                 letters.appendChild(letter);
             });
 
-            headRow.appendChild(number(-1));
+            headRow.appendChild(numberCell('th', -1));
 
             model.head.forEach(function (value, column) {
                 headRow.appendChild(makeCell('th', value, -1, column));
@@ -7471,7 +7847,7 @@
             model.rows.forEach(function (row, rowIndex) {
                 var tr = el('tr');
 
-                tr.appendChild(number(rowIndex));
+                tr.appendChild(numberCell('th', rowIndex));
 
                 row.forEach(function (value, column) {
                     tr.appendChild(makeCell('td', value, rowIndex, column));
@@ -7481,73 +7857,75 @@
             });
 
             table.appendChild(tbody);
+            holdHead();
             drawTools();
             recalc();
+
+            if (win.head) {
+                win.head.setMeta(tableMeta(model.head.length, model.rows.length + 1));
+            }
+
+            win.changed();
         }
 
+        function barButton(className, label, iconName, title, action) {
+            var node = button(className, label, iconName, title);
+
+            node.addEventListener('mousedown', function (event) { event.preventDefault(); });
+            node.addEventListener('click', action);
+            tools.appendChild(node);
+
+            return node;
+        }
+
+        // The bar: rows, columns, the chosen column's alignment, the ready
+        // formulas, a total row, the formula copied down.
         function drawTools() {
             tools.innerHTML = '';
 
-            var addRowButton = button('pg-button pg-button-ghost pg-button-sm', t('add_row'), 'bi-plus-lg');
-            addRowButton.addEventListener('mousedown', function (event) { event.preventDefault(); });
-            addRowButton.addEventListener('click', function () { addRow(current.row + 1 > 0 ? current.row + 1 : model.rows.length); });
-            addRowButton.disabled = model.rows.length >= MAX_ROWS;
-            tools.appendChild(addRowButton);
+            barButton('pg-button pg-button-quiet pg-button-sm', t('add_row'), 'bi-plus-lg', '', function () {
+                addRow(current.row + 1 > 0 ? current.row + 1 : model.rows.length);
+            }).disabled = model.rows.length >= MAX_ROWS;
 
-            var addColumnButton = button('pg-button pg-button-ghost pg-button-sm', t('add_column'), 'bi-plus-lg');
-            addColumnButton.addEventListener('mousedown', function (event) { event.preventDefault(); });
-            addColumnButton.addEventListener('click', function () { addColumn(current.column + 1); });
-            addColumnButton.disabled = model.head.length >= MAX_COLUMNS;
-            tools.appendChild(addColumnButton);
+            barButton('pg-button pg-button-quiet pg-button-sm', t('add_column'), 'bi-plus-lg', '', function () {
+                addColumn(current.column + 1);
+            }).disabled = model.head.length >= MAX_COLUMNS;
 
-            tools.appendChild(el('span', 'ws-table-tools-gap'));
+            var seg = el('span', 'pg-seg');
 
-            [['left', 'bi-text-left', t('align_left')], ['center', 'bi-text-center', t('align_center')], ['right', 'bi-text-right', t('align_right')]].forEach(function (entry) {
-                var align = button('pg-icon-button pg-icon-button-sm' + (model.align[current.column] === entry[0] ? ' is-active' : ''), '', entry[1], entry[2]);
-                align.addEventListener('mousedown', function (event) { event.preventDefault(); });
-                align.addEventListener('click', function () { setAlign(current.column, (model.align[current.column] === entry[0]) ? '' : entry[0]); });
-                tools.appendChild(align);
+            seg.setAttribute('role', 'group');
+            seg.setAttribute('aria-label', t('table_alignment'));
+
+            [['left', 'bi-text-left'], ['center', 'bi-text-center'], ['right', 'bi-text-right']].forEach(function (entry) {
+                var on = model.align[current.column] === entry[0];
+                var item = button('pg-seg-item' + (on ? ' is-active' : ''), '', entry[1], t('align_' + entry[0]));
+
+                item.setAttribute('aria-pressed', on ? 'true' : 'false');
+                item.addEventListener('mousedown', function (event) { event.preventDefault(); });
+                item.addEventListener('click', function () { setAlign(current.column, on ? '' : entry[0]); });
+                seg.appendChild(item);
             });
 
-            tools.appendChild(el('span', 'ws-table-tools-gap'));
+            tools.appendChild(seg);
 
-            tools.appendChild(el('span', 'ws-table-tools-gap'));
-
-            // Formulas ready to use for the cell the caret is in.
-            var formulas = button('pg-button pg-button-ghost pg-button-sm', t('table_fx'), 'bi-plus-slash-minus');
-            formulas.addEventListener('mousedown', function (event) { event.preventDefault(); });
-            formulas.addEventListener('click', function () {
+            // Formulas ready to use for the chosen cell.
+            var formulas = barButton('pg-button pg-button-quiet pg-button-sm office-functions', '', '', '', function () {
                 var box = formulas.getBoundingClientRect();
 
+                closeHeadMenu(false);
                 menu(box.left, box.bottom + 4, patternItems(), win.node);
             });
-            tools.appendChild(formulas);
 
-            var totalRow = button('pg-icon-button pg-icon-button-sm', '', 'bi-calculator', t('table_total_row'));
-            totalRow.addEventListener('mousedown', function (event) { event.preventDefault(); });
-            totalRow.addEventListener('click', addTotalRow);
-            totalRow.disabled = model.rows.length >= MAX_ROWS;
-            tools.appendChild(totalRow);
+            formulas.setAttribute('aria-haspopup', 'menu');
+            formulas.appendChild(el('span', 'office-fx-mark', 'ƒx')).setAttribute('aria-hidden', 'true');
+            formulas.appendChild(el('span', 'pg-btn-label', t('calc_functions')));
 
-            var fill = button('pg-icon-button pg-icon-button-sm', '', 'bi-arrow-down-square', t('table_fill_down'));
-            fill.addEventListener('mousedown', function (event) { event.preventDefault(); });
-            fill.addEventListener('click', fillDown);
-            fill.disabled = current.row < 0 || current.row >= model.rows.length - 1;
-            tools.appendChild(fill);
+            barButton('pg-icon-button pg-icon-button-sm', '', 'bi-calculator', t('table_total_row'), addTotalRow).disabled = model.rows.length >= MAX_ROWS;
 
-            tools.appendChild(el('span', 'ws-table-tools-gap'));
+            var chosen = cellAt(current.row, current.column);
 
-            var dropRow = button('pg-icon-button pg-icon-button-sm ws-tool-danger', '', 'bi-dash-square', t('delete_row'));
-            dropRow.addEventListener('mousedown', function (event) { event.preventDefault(); });
-            dropRow.addEventListener('click', function () { removeRow(current.row); });
-            dropRow.disabled = current.row < 0 || model.rows.length <= 1;
-            tools.appendChild(dropRow);
-
-            var dropColumn = button('pg-icon-button pg-icon-button-sm ws-tool-danger', '', 'bi-layout-sidebar-inset-reverse', t('delete_column'));
-            dropColumn.addEventListener('mousedown', function (event) { event.preventDefault(); });
-            dropColumn.addEventListener('click', function () { removeColumn(current.column); });
-            dropColumn.disabled = model.head.length <= 1;
-            tools.appendChild(dropColumn);
+            barButton('pg-icon-button pg-icon-button-sm', '', 'bi-arrow-down-square', t('table_fill_down'), fillDown).disabled = current.row < 0
+                || current.row >= model.rows.length - 1 || !chosen || !isFormula(cellValue(chosen));
         }
 
         draw();
@@ -7569,14 +7947,23 @@
             return linesOut.join('\n');
         }
 
-        footerButtons(win, function () {
+        win.onMain(function () {
+            stopEdit(true);
+
             var result = tableOut();
 
             win.finish(function () { done(result); });
-        }, windowMain(!!options.fresh || !(typeof markup === 'string' && markup), options.insertLabel).label);
-        win.guard(tableOut);
+        });
+        win.guard(function () { return (win.head ? titling.value() : '') + '\u0000' + tableOut(); });
 
-        pgUI.dialog.on(win.node, 'shown', function () { focusCell(-1, 0); });
+        // The dialog opens on the first cell of the header row, framed.
+        current.row = -1;
+        current.column = 0;
+        cellAt(-1, 0).autofocus = true;
+        pgUI.dialog.on(win.node, 'shown', function () {
+            holdHead();
+            select(-1, 0);
+        });
         win.show();
     }
 

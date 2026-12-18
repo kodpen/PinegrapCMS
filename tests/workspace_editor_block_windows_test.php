@@ -195,3 +195,53 @@ function test_workspace_editor_calc_window_wiring()
 	pg_assert_same(false, strpos($part, "'form-text mt-0 mb-3', t('calc_hint')"), 'The hint is no longer above the area');
 	pg_assert_contains('area.autofocus = true;', $part, 'The dialog opens on the writing area, not on the head\'s name');
 }
+
+// The table window's head meta: its columns and rows, the header row
+// counted, "column" for a table of one column.
+function test_workspace_editor_table_meta()
+{
+	$words = array('table_size' => '{1} columns × {2} rows', 'table_size_one_column' => '{1} column × {2} rows');
+	$answer = workspace_editor_block_windows_test_run(array('t', 'tableMeta'), $words, '[tableMeta(4, 5), tableMeta(1, 2), tableMeta(12, 201)]');
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same('4 columns × 5 rows', $answer[0]);
+	pg_assert_same('1 column × 2 rows', $answer[1]);
+	pg_assert_same('12 columns × 201 rows', $answer[2]);
+}
+
+// The table window in the Excel editor's parts: the head (tile, title as
+// the name, size, main button), the bar with the alignment as one
+// segmented control and no delete buttons, the formula line, the grid,
+// the status line with the limits; the letters and numbers open their
+// menus; a cell is chosen, then written in.
+function test_workspace_editor_table_window_wiring()
+{
+	$part = workspace_editor_lists_test_function('openTable');
+
+	pg_assert_contains("kind: { icon: 'bi-table', tone: 'teal'", $part, 'The table\'s tile');
+	pg_assert_contains('name: titling.title || untitled,', $part, 'The title is the head\'s name, "Untitled table" without one');
+	pg_assert_contains("titling.set(name === untitled ? '' : name);", $part, 'A rename in the head is the block\'s title');
+	pg_assert_contains("name.title = t('block_title_help');", $part, 'The name\'s tooltip is the title field\'s old help');
+	pg_assert_contains('main: windowMain(fresh, options.insertLabel)', $part, 'The main button from windowMain()');
+	pg_assert_contains('win.onMain(function () {', $part, 'The main button in the head');
+	pg_assert_same(false, strpos($part, 'footerButtons('), 'No foot of its own');
+	pg_assert_contains('titling.attach(win);', $part, 'Without the head\'s script the title field stays');
+	pg_assert_contains("el('div', 'office-format')", $part, 'The bar is the Excel editor\'s');
+	pg_assert_contains("tools.setAttribute('role', 'toolbar');", $part);
+	pg_assert_contains("el('span', 'pg-seg')", $part, 'The alignments are one segmented control');
+	pg_assert_contains("'pg-button pg-button-quiet pg-button-sm office-functions'", $part, '"Functions" opens the ready formulas');
+	pg_assert_same(false, strpos($part, 'ws-tool-danger'), 'The delete buttons left the bar');
+	pg_assert_same(false, strpos($part, 'ws-table-tools-gap'), 'No dividers in the bar');
+	pg_assert_contains("el('table', 'office-sheet')", $part, 'The grid is the Excel editor\'s');
+	pg_assert_contains("table.setAttribute('role', 'grid');", $part);
+	pg_assert_contains("el('div', 'office-note office-status', t('table_status', MAX_COLUMNS, MAX_ROWS))", $part, 'One status line with the limits');
+	pg_assert_contains("el('button', 'office-head', text)", $part, 'Letters and numbers are buttons');
+	pg_assert_contains("el('div', 'menu show office-head-menu')", $part, 'They open the Excel editor\'s menu');
+	pg_assert_contains("t('table_delete_column_named', sheetLetter(column))", $part, 'The column menu deletes that column by its letter');
+	pg_assert_contains("cell.classList.add('office-selected');", $part, 'The chosen cell is framed');
+	pg_assert_contains("cell.classList.add('office-editing');", $part, 'Written in, it is the editor');
+	pg_assert_contains('stopEdit(false);', $part, 'Escape puts the old text back');
+}

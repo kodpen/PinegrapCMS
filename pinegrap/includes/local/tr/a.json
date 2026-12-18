@@ -433,7 +433,6 @@
     "A catalogue page is scored from the products it lists, so run it after the SEO score job.": "Bir katalog sayfası listelediği ürünlerden puanlanır; bu yüzden SEO puanı işinden sonra çalıştırın.",
     "A catamaran": "Bir katamaran",
     "A cell picks one of its rows, shown by its key or first text.": "Bir hücre onun satırlarından birini seçer; satır anahtarıyla ya da ilk metniyle gösterilir.",
-    "A cell that starts with = is worked out: =B2*C2, =SUM(D2:D5) (TOPLA), + - * / and %, IF and comparisons; the names of the calculations in the same text work too (=B2*Rate). The header is row 1.": "= ile başlayan hücre hesaplanır: =B2*C2, =TOPLA(D2:D5), + - * / ve %, EĞER ve karşılaştırmalar; aynı metindeki hesapların adları da kullanılabilir (=B2*Kur). Başlık 1. satırdır.",
     "A cell that starts with = is worked out: =B2*C2, =SUM(D2:D5) (TOPLA), + - * / and %. The header is row 1.": "= ile başlayan hücre hesaplanır: =B2*C2, =TOPLA(D2:D5) (SUM), + - * / ve %. Başlık 1. satırdır.",
     "A cell the formula uses holds text, not a number.": "Formülün kullandığı bir hücrede sayı değil metin var.",
     "A centered box whose width is capped for each screen size. The usual outer wrapper of a page section.": "Genişliği her ekran boyutunda bir üst sınırla tutulan, ortalanmış kutu. Bir sayfa bölümünün olağan dış sarmalayıcısıdır.",

@@ -41,7 +41,8 @@ function test_workspace_writing_box_look_toolbar_and_seg()
 	$editor = workspace_writing_box_look_source('workspace_editor.js');
 
 	pg_assert_contains("var node = button('pg-icon-button pg-icon-button-sm', spec.text || '', spec.icon,", $editor);
-	pg_assert_contains("' is-active' : ''), '', entry[1], entry[2])", $editor);
+	// The table window's alignment is one segmented control.
+	pg_assert_contains("button('pg-seg-item' + (on ? ' is-active' : ''), '', entry[1], t('align_' + entry[0]))", $editor);
 
 	$highlights = workspace_writing_box_look_source('workspace_highlights.js');
 

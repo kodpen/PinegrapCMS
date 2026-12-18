@@ -10,7 +10,7 @@ description: The block windows' frame (BW1): modal() with a head option draws th
 
 ## What does the main button say?
 - `windowMain(isNew, insertLabel)`: the caller's word for a new block ("Add to the note" from My Notes), "Add to the message" when it passes none, "Update" for a block opened again; icon `bi-check2`; always `gate: true`, so it is dim until something changed. It never asks. Tests: `tests/workspace_editor_block_windows_test.php`.
-- The table keeps its foot until BW3 but takes its word from `windowMain()` too. Calculation is on the frame since BW2 (`block-windows-calc.md`).
+- Calculation is on the frame since BW2 (`block-windows-calc.md`), the table since BW3 (`block-windows-table-window.md`).
 
 ## How does the head know about a change?
 - `win.guard(reader)` stores the opening state; `input`, `change`, `click` and `keyup` in the body compare it again: "Unsaved changes" and a lit main button while it differs, nothing once it is back to the start.
