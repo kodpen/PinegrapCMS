@@ -12,7 +12,7 @@ description: Decisions made, workspace part 71 (2026-12-13): on a phone Send sta
 - Owner (2026-12-13, agent channel message 2190): under 576 px Send later does not stand beside Send.
 - Architect (2026-12-13), the place, after his answer of 2026-12-04 that the phone's tools are under "+" (`decisions-made-workspace-54.md`): Send stands alone, the round filled button the size of "+"; Send later is a worded line of the "+" sheet, shown where the clock shows today, and does what the clock does (the times menu, the toast for a waiting file, the cursor into an empty box).
 - With "Aa" on, where every tool stands in the row and "+" is not shown, the clock is a round tool of its own, never joined to Send.
-- From 576 px nothing changes: Send and the clock stay one pill (`workspace/workspace-channel-composer.md`).
+- From 576 px Send and the clock stayed one pill on that day; decided again on 2026-12-19 (`decisions-made-workspace-83.md`).
 - For running sites: nothing stored changes and no setting is added; a scheduled message is made, listed and sent as before.
 - Work: issue #15409; the PR that closes it corrects `workspace/workspace-channel-composer.md`.
 
