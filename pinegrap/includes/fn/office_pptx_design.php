@@ -36,6 +36,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('PG_PPTX_DESIGN_MAX_ELEMENTS', 2000);
 
 /**
+ * The most elements a file gives over all its slides; past it the slides
+ * are cut. Each element costs about 2 KB, and one slide part may be listed
+ * hundreds of times.
+ */
+define('PG_PPTX_DESIGN_MAX_TOTAL', 20000);
+
+/**
  * How deep groups are followed; a deeper group is left out.
  */
 define('PG_PPTX_DESIGN_MAX_DEPTH', 32);
@@ -76,7 +83,8 @@ function pg_pptx_design_is_line($preset)
  * A presentation read as a design.
  *
  * @param string $path
- * @param array  $limits elements: the most elements a slide gives (PG_PPTX_DESIGN_MAX_ELEMENTS)
+ * @param array  $limits elements: the most elements a slide gives (PG_PPTX_DESIGN_MAX_ELEMENTS);
+ *                       total: the most over the file (PG_PPTX_DESIGN_MAX_TOTAL)
  * @return array ok, error, width, height (EMU), slides (n, hidden, background,
  *               elements, left, simplified), left (kind => count over the
  *               file), simplified (text boxes whose runs differ), truncated
@@ -135,6 +143,8 @@ function pg_pptx_design_read($path, $limits = array())
         'refused'    => '',
         'parts'      => array(),
         'max'        => max(1, (int) ($limits['elements'] ?? PG_PPTX_DESIGN_MAX_ELEMENTS)),
+        'total'      => max(1, (int) ($limits['total'] ?? PG_PPTX_DESIGN_MAX_TOTAL)),
+        'count'      => 0,
         'size'       => 0,
         'truncated'  => count($parts) > PG_OFFICE_MAX_SLIDES,
     );
@@ -157,8 +167,8 @@ function pg_pptx_design_read($path, $limits = array())
         $out['simplified'] += $slide['simplified'];
         $out['slides'][] = $slide;
 
-        if ($state['size'] > PG_OFFICE_MAX_HTML) {
-            $state['truncated'] = true;
+        if (($state['size'] > PG_OFFICE_MAX_HTML) || ($state['count'] >= $state['total'])) {
+            $state['truncated'] = $state['truncated'] || ($index + 1 < count($parts));
             break;
         }
     }
@@ -974,13 +984,14 @@ function pg_pptx_design_resolve($place, $groups)
  */
 function pg_pptx_design_add(&$state, &$slide, $element)
 {
-    if (count($slide['elements']) >= $state['max']) {
+    if ((count($slide['elements']) >= $state['max']) || ($state['count'] >= $state['total'])) {
         $state['truncated'] = true;
 
         return false;
     }
 
     $slide['elements'][] = $element;
+    $state['count']++;
 
     return true;
 }
