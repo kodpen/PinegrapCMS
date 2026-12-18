@@ -246,3 +246,11 @@
   height: 1px;
   background: var(--pg-border-color);
 }
+
+/* The about line's words wrap whole instead of ending in an ellipsis: a
+   list's line names the filters that go with the next line, and the person
+   reads them before they go. */
+.pg-assistant-about-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

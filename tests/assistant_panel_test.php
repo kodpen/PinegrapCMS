@@ -485,3 +485,40 @@ function test_assistant_panel_picker_keeps_the_draft()
 	pg_assert_contains('cards.picker(data.assistants || [assistant], assistant, words, picture, picked)', $talk, 'the picker calls through it');
 	pg_assert_contains('var draft = drafts[opts.id || ""];', $talk, 'taken back by the new box');
 }
+
+function test_assistant_panel_phone_keeps_the_focus()
+{
+	$panel = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
+
+	// Below 768 px the column covers the screen: the top bar, the menu and
+	// the screen behind it are inert while it is open, so Tab stays in the
+	// column instead of walking through buttons nobody sees. Only what the
+	// column made inert is given back.
+	pg_assert_contains('window.matchMedia("(max-width: 767.98px)")', $panel, 'the covering width');
+	pg_assert_contains('.software-navbar, .software-sidebar, .software-content', $panel, 'what lies behind');
+	pg_assert_contains('node.setAttribute("data-pg-assistant-inert", "");', $panel, 'marked as the column\'s own');
+	pg_assert_contains('shield();', $panel, 'kept up on open, shut and a width change');
+}
+
+function test_assistant_panel_about_line_shown_whole()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend_assistant_context.src.css');
+
+	// What leaves the screen is read before it goes: the list's line wraps
+	// in the about line instead of ending in an ellipsis, and the field
+	// leaves room for it under the message ceiling.
+	pg_assert_contains('name.title = name.textContent;', $talk, 'the whole line on hover');
+	pg_assert_true((bool) preg_match('/\.pg-assistant-about-name\s*\{[^}]*white-space:\s*normal;/', $css), 'the line wraps');
+	pg_assert_contains('field.maxLength = Math.max(1, (data.max || 4000) - ((aboutOn && about.view && viewLine) ? viewLine.length + 3 : 0));', $talk, 'room for the list\'s line');
+}
+
+function test_assistant_panel_answer_said_as_text()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	// A screen reader hears a new answer as its words, never its markup's
+	// entities ("&amp;", "&#039;").
+	pg_assert_contains('say.textContent = plainText(fresh[fresh.length - 1]).replace(/\s+/g, " ");', $talk, 'the answer\'s words');
+	pg_assert_false(strpos($talk, '.html.replace(/<[^>]*>/g, " ")') !== false, 'the markup stripped by hand');
+}

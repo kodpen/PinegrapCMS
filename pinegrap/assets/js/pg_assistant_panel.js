@@ -26,7 +26,10 @@
  *
  * Opening puts the focus in the field, closing gives it back to the
  * button. Escape shuts the column only where it lies over the page or
- * covers it (below 1200 px), never where it is docked.
+ * covers it (below 1200 px), never where it is docked. Where it covers the
+ * screen (below 768 px) the top bar, the menu and the screen behind it are
+ * inert while it is open, so Tab stays in the column; dialogs, drawers and
+ * menus opened from it sit outside them and still take the keys.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -46,6 +49,11 @@
 
         var talkBox = column.querySelector(".pg-assistant-talk");
         var covering = window.matchMedia ? window.matchMedia("(max-width: 1199.98px)") : null;
+        var phone = window.matchMedia ? window.matchMedia("(max-width: 767.98px)") : null;
+        // What the column covers on a phone: its siblings, never itself.
+        var behind = Array.prototype.filter.call(document.querySelectorAll(".software-navbar, .software-sidebar, .software-content"), function (node) {
+            return !node.contains(column);
+        });
         // null before the first reading, then "loading", "drawn" or "failed".
         var state = null;
         var talk = null;
@@ -58,6 +66,22 @@
 
         function isOpen() {
             return !column.hidden;
+        }
+
+        // Inert behind the column while it covers the screen; only what it
+        // made inert itself is given back.
+        function shield() {
+            var on = isOpen() && !!phone && phone.matches;
+
+            behind.forEach(function (node) {
+                if (on && !node.hasAttribute("inert")) {
+                    node.setAttribute("inert", "");
+                    node.setAttribute("data-pg-assistant-inert", "");
+                } else if (!on && node.hasAttribute("data-pg-assistant-inert")) {
+                    node.removeAttribute("inert");
+                    node.removeAttribute("data-pg-assistant-inert");
+                }
+            });
         }
 
         function keep(open) {
@@ -170,6 +194,7 @@
                 toggle.setAttribute("aria-pressed", "true");
             }
             keep(true);
+            shield();
 
             if (state === null || state === "failed") {
                 focusWanted = true;
@@ -187,6 +212,7 @@
                 toggle.setAttribute("aria-pressed", "false");
             }
             keep(false);
+            shield();
 
             if (talk) {
                 talk.pause();
@@ -296,6 +322,15 @@
         }
 
         window.addEventListener("hashchange", openFromAddress);
+
+        if (phone) {
+            if (phone.addEventListener) {
+                phone.addEventListener("change", shield);
+            } else if (phone.addListener) {
+                phone.addListener(shield);
+            }
+        }
+        shield();
 
         // Printed open by the header: the talk is read, the focus stays
         // where the screen puts it.
