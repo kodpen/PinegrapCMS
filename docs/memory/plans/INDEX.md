@@ -112,6 +112,3 @@
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from
 - user-docs-2026-11.md: Plan (owner 2026-11-23): pinegrap.com docs from #500 to 2026.11.0; features, help anchors, how-to pass and three new pages done; left the smaller changes and UD15
 - visitor-ai-assistant.md: Plan (approved 2026-10-19, watch list): visitor-facing AI assistant in the site bubble answering from the site's own content with hand-over to Live Chat; AI disclosure; Premium licence
-- workspace-list-branches-chats.md: Plan workspace-list-branches, step WL2 in words: one "Chats" section for direct messages and assistants, "Site visitors" only with a conversation, the one-line empty group, "Channels +"
-- workspace-list-branches-screens.md: Plan workspace-list-branches, step WL1 in words: a channel's followed discussions as a one-line branch under its row, the fold and its sum, Unread, the keys, the touch screen
-- workspace-list-branches.md: Plan (owner 2026-12-18): the Workspace list untangled: followed discussions as a branch under their channel, one "Chats" section, a one-line empty group, "Channels +"; steps WL1-WL3

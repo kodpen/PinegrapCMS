@@ -634,7 +634,7 @@ description: Generated from the module field of the memory files: each includes/
 - `tiktok_shop`: [[marketplace-tiktok]], [[tiktok-orders-hunt]], [[tiktok-shop-categories]], [[tiktok-shop-connection]], [[tiktok-shop-listings]], [[tiktok-shop-orders]], [[tiktok-shop-package-change]], [[tiktok-shop-search-products]], [[tiktok-shop-shipment]], [[tiktok-shop-stock-price]]
 - `tour`: [[tour-watched-list]]
 - `translate`: [[content-translation-fallback-engine]], [[content-translation-google-lasting-error]], [[content-translation-owner-save-jobs]], [[content-translation-record-save-jobs]], [[error-screen-language-and-status]], [[site-search-translated]], [[translate-engines-hunt]], [[translation-sign-in-redirects]], [[translation-source-save]], [[translations-screen-activity]], [[translations-screen-automation]], [[translations-screen-not-served]]
-- `tree_search`: [[tree-search]], [[tree-search-text-pieces]]
+- `tree_search`: [[tree-search]], [[tree-search-find-replace]], [[tree-search-text-pieces]]
 - `unsplash`: [[unsplash-access-key]]
 - `update`: [[ca-store-choice]], [[migration-screen]], [[software-repair-hunt]], [[update-rollback-installer]], [[update-screens-finish]], [[update-status-tile]], [[vendor-api-update-file-unavailable]], [[vendor-api-update-two-signatures]]
 - `user_list`: [[user-list-folder-filters]], [[user-screens-names-and-dates]]
