@@ -1407,8 +1407,27 @@ function waf_valid_ip_pattern($pattern)
         return ((int) $bits >= 0 && (int) $bits <= $max);
     }
 
-    // IPv4 wildcard form.
-    return (bool) preg_match('/^(?:\d{1,3}|\*)(?:\.(?:\d{1,3}|\*)){3}$/', $pattern);
+    // IPv4 wildcard form: four parts, each "*" or a number from 0 to 255.
+    // waf_ip_matches() compares a numeric part with the address's part as
+    // text, so a part past 255 or written with a leading zero ("010") would
+    // be stored and never match anything; both are refused here.
+    $parts = explode('.', $pattern);
+
+    if (count($parts) !== 4) {
+        return false;
+    }
+
+    foreach ($parts as $part) {
+        if ($part === '*') {
+            continue;
+        }
+
+        if (!preg_match('/^(?:0|[1-9]\d{0,2})$/', $part) || (int) $part > 255) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 
