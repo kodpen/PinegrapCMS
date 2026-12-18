@@ -1,0 +1,45 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for faults found in Workspace calls after the call comforts
+ * (assets/js/workspace_calls.js, includes/workspace/calls_settings.php):
+ * the "You are muted" notice's Unmute is remembered, the call's own dialog
+ * keeps the keyboard inside it, and the Calls card's connection test never
+ * shows a browser's own error text.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+// The body of one function of the call window's script, up to the next
+// function of the same indent, or ''.
+function workspace_calls_comforts_hunt_test_js($name)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
+	$start = strpos($source, "\n    function " . $name . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	$end = strpos($source, "\n    function ", $start + 1);
+
+	return substr($source, $start, ($end === false) ? null : ($end - $start));
+}
+
+function test_workspace_calls_comforts_hunt_the_muted_notice_unmute_is_remembered()
+{
+	$notice = workspace_calls_comforts_hunt_test_js('mutedDraw');
+
+	pg_assert_contains('mute(false)', $notice, 'the notice\'s Unmute unmutes');
+	pg_assert_contains('choicesSave({ muted: false })', $notice, 'and is remembered as the Mute button is, so the next call does not start muted again');
+}

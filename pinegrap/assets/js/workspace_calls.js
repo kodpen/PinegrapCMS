@@ -2053,7 +2053,11 @@
         notice.hidden = true;
         notice.setAttribute('role', 'status');
         notice.appendChild(el('span', '', t('call_muted_talk')));
-        unmute.addEventListener('click', function () { mute(false); });
+        // Remembered for the next call, as the Mute button is.
+        unmute.addEventListener('click', function () {
+            mute(false);
+            choicesSave({ muted: false });
+        });
         notice.appendChild(unmute);
         mine.mutedNotice = notice;
 
