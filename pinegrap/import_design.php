@@ -517,7 +517,8 @@ if ($action != 'import') {
 
         import_design_too_large(false);
 
-        $content = fetch_url_content($url);
+        $response = fetch_url_response($url);
+        $content = ($response === false) ? false : $response['content'];
 
         // If the download failed (no answer, a refused address, a status
         // outside 200-399 or more bytes than an upload may have), then skip
@@ -529,16 +530,7 @@ if ($action != 'import') {
 
         if ($item['type'] == 'html') {
 
-            // If this is a liveSite page that we are scanning, then remove
-            // dynamic liveSite code that we don't want to import or scan.
-            // This avoids the frontend JS, jquery files, and etc. from being imported.
-            // We don't want to import them because they are dynamically outputted.
-            $content = remove_dynamic_code_blocks($content);
-
-            // The markup becomes style code, which get_page_content.php
-            // evaluates when PHP_REGIONS is on. A PHP open tag served by the
-            // remote site is foreign code, not a design, so it is defused.
-            $content = pg_defuse_php_tags($content);
+            $content = import_design_page_markup($content, $response['content_type']);
 
             // If there is a base tag in the content, then get base URL from the tag.
             // We will need this in order to prepare URLs for images and etc.
@@ -1534,6 +1526,32 @@ function resolve_url_for_scan($base, $relative)
     }
 
     return $scheme . '://' . $host . $port_str . implode('/', $resolved);
+}
+
+// A fetched page as the markup of its style: the dynamic blocks of a liveSite
+// page taken out (the frontend JS and jQuery it prints are not imported),
+// read as UTF-8 in the charset the server or the page names (kept as it was,
+// its letters came out broken and MySQL cut the style code at the first of
+// them), its XML declaration taken out, and PHP open tags defused: the style
+// code is run through PHP when PHP_REGIONS is on, and a defused declaration
+// showed as text at the top of the page.
+function import_design_page_markup($content, $content_type)
+{
+    $content = remove_dynamic_code_blocks((string) $content);
+    $content = pg_imported_page_to_utf8($content, import_design_header_charset($content_type));
+    $content = pg_imported_page_drop_xml_declaration($content);
+
+    return pg_defuse_php_tags($content);
+}
+
+// The charset a Content-Type header names, lower-cased, or ''.
+function import_design_header_charset($content_type)
+{
+    if (preg_match('/;\s*charset\s*=\s*["\']?\s*([a-zA-Z0-9_.:-]+)/i', (string) $content_type, $match)) {
+        return strtolower($match[1]);
+    }
+
+    return '';
 }
 
 function remove_dynamic_code_blocks($content)

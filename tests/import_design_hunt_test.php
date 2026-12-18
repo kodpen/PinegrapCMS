@@ -71,6 +71,7 @@ _test_idh_load(array(
 	'remove_dynamic_code_blocks',
 	'import_design_header_charset',
 	'import_design_page_markup',
+	'import_design_import_summary',
 ));
 
 function test_import_design_take_chunk_keeps_pieces_within_limit()
@@ -104,4 +105,44 @@ function test_import_design_too_large_flag()
 	pg_assert_true(import_design_too_large(), 'set');
 	import_design_too_large(false);
 	pg_assert_false(import_design_too_large(), 'cleared');
+}
+
+function test_import_design_header_charset()
+{
+	pg_assert_same('windows-1254', import_design_header_charset('text/html; charset=windows-1254'), 'plain');
+	pg_assert_same('iso-8859-9', import_design_header_charset('text/html;Charset="ISO-8859-9"'), 'quoted, any case');
+	pg_assert_same('', import_design_header_charset('text/html'), 'none');
+}
+
+function test_imported_page_to_utf8_header_charset_first()
+{
+	// 0xFE is "ş" in windows-1254 and "þ" in windows-1252; with no meta tag
+	// the page reads in the charset its server named.
+	$page = "<html><head></head><body>Ba\xFEla</body></html>";
+
+	pg_assert_contains('Başla', pg_imported_page_to_utf8($page, 'windows-1254'), 'header charset');
+	pg_assert_contains("Ba\xC3\xBEla", pg_imported_page_to_utf8($page), 'no charset given: windows-1252 as before');
+}
+
+function test_import_design_page_markup_drops_xml_declaration()
+{
+	$page = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE html><html><body><?php echo 1; ?></body></html>";
+	$markup = import_design_page_markup($page, 'application/xhtml+xml');
+
+	pg_assert_same(0, strpos($markup, '<!DOCTYPE html>'), 'declaration gone, not shown as text');
+	pg_assert_contains('&lt;?php', $markup, 'PHP tag still defused');
+}
+
+function test_import_design_page_markup_reads_header_charset()
+{
+	$markup = import_design_page_markup("<html><body>Ba\xFEla</body></html>", 'text/html; charset=windows-1254');
+
+	pg_assert_contains('Başla', $markup, 'converted to UTF-8');
+}
+
+function test_import_design_summary_names_too_large_item()
+{
+	$summary = import_design_import_summary(1, array(array('url' => 'https://example.com/big.zip', 'reason' => 'size')));
+
+	pg_assert_contains('https://example.com/big.zip (' . h(lang('larger than the upload limit')) . ')', $summary['warning'], 'reason named');
 }
