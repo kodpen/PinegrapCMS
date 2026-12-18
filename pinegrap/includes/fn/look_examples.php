@@ -700,6 +700,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_timeline_pattern();
     $patterns[] = pg_look_examples_ws_list_row_pattern($p);
     $patterns[] = pg_look_examples_people_picker_pattern($p);
+    $patterns[] = pg_look_examples_reach_pattern($p);
     $patterns = array_merge($patterns, pg_look_examples_record_patterns($p));
     $patterns[] = pg_look_examples_doc_head_pattern();
     $patterns[] = pg_look_examples_figure_grid_pattern();
@@ -1509,6 +1510,59 @@ function pg_look_examples_people_picker_pattern($p)
         'html'    => '<div class="pg-look-line pg-look-375">' . $few . '</div>'
             . '<div class="pg-look-line pg-look-375">' . $many . '</div>'
             . '<p class="pg-text-meta">' . h(lang('From the Workspace forms that choose people: a 40 px row a person with the check, the face, the name and the department; a search with the count and the chips once there are more than eight; six rows, then it scrolls inside and never shrinks.')) . '</p>',
+    );
+}
+
+/**
+ * The reach scale (pg_reach_scale()) in an access grid as a Data table's
+ * Site access tab draws it: the stops' names once in the head, a row
+ * closed, a row at "Named people" naming nobody, a row at Everyone, a
+ * three-stop row at members. Each scale is live: a stop clicked, Left,
+ * Right, Home and End move its knob (pg_data_site_tab.js).
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_reach_pattern($p)
+{
+    $labels = pg_data_site_level_labels();
+    $icons = pg_data_site_level_icons();
+    $row = function ($key, $icon, $name, $count, $value, $line, $missing = false) use ($p, $labels, $icons) {
+        $stops = array();
+
+        for ($level = 0; $level < $count; $level++) {
+            $stops[] = array('value' => $level, 'label' => $labels[$level], 'icon' => $icons[$level]);
+        }
+
+        $id = $p . '_look_reach_' . $key;
+
+        return '<div class="pg-access-row">'
+            . '<span class="pg-access-what"><span class="pg-icon-tile pg-tone-gray"><i class="bi ' . $icon . '" aria-hidden="true"></i></span><span class="pg-access-name" id="' . $id . '">' . h($name) . '</span></span>'
+            . pg_reach_scale($id . '_level', $stops, $value, $id)
+            . (($line !== '') ? '<p class="pg-access-line' . ($missing ? ' is-missing' : '') . '">'
+                . ($missing ? '<i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' : '') . h($line) . '</p>' : '')
+            . '</div>';
+    };
+    $head = '';
+
+    foreach (pg_data_site_stop_names() as $name) {
+        $head .= '<span>' . h($name) . '</span>';
+    }
+
+    $grid = '<div class="pg-card-inner pg-access">'
+        . '<div class="pg-access-head" aria-hidden="true"><span></span><span class="pg-access-stops">' . $head . '</span></div>'
+        . $row('view', 'bi-eye', lang('View'), 4, 0, '')
+        . $row('add', 'bi-plus-square', lang('Add'), 4, 1, lang('No one is named: this permission opens to nobody.'), true)
+        . $row('everyone', 'bi-eye', lang('View'), 4, 3, pg_data_site_price('view', 3))
+        . $row('update', 'bi-pencil', lang('Update'), 3, 2, pg_data_site_price('update', 2))
+        . '</div>';
+
+    return array(
+        'id'      => 'pattern-reach-scale',
+        'title'   => lang('Reach scale'),
+        'classes' => array('.pg-access-head', '.pg-access-stops', '.pg-access-row', '.pg-access-what', '.pg-access-name', '.pg-access-line', '.is-missing', '.pg-reach', 'role="radiogroup"', '--pg-reach-at', '--pg-reach-stops', '.is-closed', '.pg-reach-stop', '.is-passed', '.pg-reach-dot', '.pg-reach-knob', 'pg_reach_scale()'),
+        'html'    => $grid
+            . '<p class="pg-text-meta"><code>pg_reach_scale()</code> ' . h(lang('From a Data table\'s Site access tab: a radio group drawn as a rail, the chosen stop a knob with its icon and the rail filled up to it; closed, the knob is grey with a lock. A stop\'s full name is its tooltip. Left and Right move the stop, Home and End go to the ends. Three stops take three quarters of the width.')) . '</p>',
     );
 }
 

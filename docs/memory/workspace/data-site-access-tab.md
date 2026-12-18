@@ -1,13 +1,14 @@
 ---
 name: data-site-access-tab
 description: The Share window's Site access tab of a Data table (#15980): who sees it, what it holds, the user picker's right, the site_save action and its checks
-module: data_site
+module: data_site, data_site_tab
 ---
 
 ## Where is it set?
 - On a table's page, ⋯ → Shares opens the Share window (`#ws-wt-shares`). For whoever manages the table (`ws_wtable_may(…, 'manage')`), once step 11.0.331 ran, it is titled "Share" with two tabs (`.pg-seg.pg-list-seg`): "Team", the shares as before, and "Site access" (`#ws-wt-site-access`). Anyone else sees "Shared with" alone. The drawer's foot holds Save only on Site access.
-- The tab (`pg_data_site_access_pane()`): the state line, "The table is closed to the site until a permission below is opened." while every level is Nobody, else "The table is open to the site as set below." (`pg_data_site_is_open()`); View, Add, Update, Delete, each a select of `pg_data_site_action_levels()` (Everyone on View and Add only) with one price line (`pg_data_site_price()`); Named people opens a picker under its row.
-- The screen's script turns the state line as a level is chosen; until #16025 it said closed on an open table.
+- The tab (`pg_data_site_access_pane()`, `includes/fn/data_site_tab.php`): the state line, "The table is closed to the site until a permission below is opened." while every level is Nobody, else "The table is open to the site as set below." (`pg_data_site_is_open()`).
+- Then View, Add, Update, Delete in the access grid, each a reach scale of `pg_data_site_action_levels()` (Everyone on View and Add only) with one price line (`pg_data_site_price()`) while open; Named people opens a picker under its row (`data-site-access-grid.md`).
+- The tab's script (`assets/js/pg_data_site_tab.js`) turns the state line as a level is chosen; until #16025 it said closed on an open table.
 - Under Add, while it is Everyone, the switch "Ask visitors who are not signed in for the captcha" (`pg_data_site_captcha_field()`, `site_captcha`, #16078), its line naming the provider ("Asked with Cloudflare Turnstile, …") or, with none, "No captcha provider is set up: set one up in Site Settings to ask for it.", the switch off and disabled. The script shows it as Add turns to Everyone. Rule: `data-site-captcha.md`.
 - Then "Columns the site sees", "Columns the site writes", and Fixed values, "Checks on values" (lowest/highest on a number, length, pattern, one of on text; the shared key "Checks" reads "Ölçümler" in Turkish) and Limits folded.
 - What a save says, in the window, and its refusals' alert on the tab: `data-site-access-tab-save.md`.
