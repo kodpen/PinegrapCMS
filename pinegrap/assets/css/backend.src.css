@@ -27881,6 +27881,14 @@ button.ws-file-name {
 .office-head-menu .menu-item {
   gap: .625rem;
 }
+/* A shut item (a move at an end, a delete on the last row): dimmed as the
+   panel's other menus draw one. The colour of .pg-link-body-emphasis wins
+   over Bootstrap's disabled colour, so the dimming is the opacity. */
+.office-head-menu .menu-item:disabled {
+  opacity: .5;
+  cursor: default;
+  pointer-events: none;
+}
 .office-head-menu .menu-item > .bi {
   flex: 0 0 auto;
   width: 1rem;

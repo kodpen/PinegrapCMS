@@ -330,7 +330,7 @@ function test_workspace_editor_table_move()
 function test_workspace_editor_table_paste()
 {
 	$answer = workspace_editor_block_windows_test_run(
-		array('tablePaste'),
+		array('tableClipboardRows', 'tablePaste'),
 		array(),
 		"(function () { var label = function (n) { return 'Column ' + n; }; var m = function () { return { head: ['A', 'B'], align: ['', 'right'], rows: [['1', '2'], ['3', '4']] }; };"
 		. " var out = []; var a = m(); out.push(tablePaste(a, 'x\\ty\\r\\nz\\tw\\n', 1, 0, 12, 200, label), a);"
@@ -354,6 +354,38 @@ function test_workspace_editor_table_paste()
 	pg_assert_same(array('Name', 'Cost'), $answer[5]['head'], 'Pasted on the header row, the first line is the header');
 	pg_assert_same(array(array('1', 'one'), array('3', '4')), $answer[7]['rows'], 'One value fills the chosen cell');
 	pg_assert_same(array('changed' => false, 'cut' => false), $answer[8], 'An empty paste changes nothing');
+}
+
+// A sheet puts a cell holding a line break or a quote on the clipboard as a
+// quoted field ("" for a quote inside); it is read as one cell, its line
+// break a space, and plain tab-separated text pastes as before.
+function test_workspace_editor_table_paste_quoted_cells()
+{
+	$answer = workspace_editor_block_windows_test_run(
+		array('tableClipboardRows', 'tablePaste'),
+		array(),
+		"(function () { var label = function (n) { return 'Column ' + n; }; var m = function () { return { head: ['A', 'B'], align: ['', ''], rows: [['1', '2'], ['3', '4']] }; };"
+		. " var out = [];"
+		. " var a = m(); out.push(tablePaste(a, '\"Kira\\nOcak\"\\t100\\r\\nAidat\\t50\\r\\n', 0, 0, 12, 200, label), a);"
+		. " var b = m(); out.push(tablePaste(b, '\"Kira\\r\\nOcak\"\\t100\\r\\nAidat\\t50\\r\\n', 0, 0, 12, 200, label), b);"
+		. " var c = m(); out.push(tablePaste(c, '\"5\"\" pipe\\nlong\"\\t\"say \"\"hi\"\"\"\\r\\n', 0, 0, 12, 200, label), c);"
+		. " var d = m(); out.push(tablePaste(d, 'x\\ty\\r\\nz\\tw\\r\\n', 0, 0, 12, 200, label), d);"
+		. " var e = m(); out.push(tablePaste(e, 'one\\r\\n', 1, 1, 12, 200, label), e);"
+		. " var f = m(); out.push(tablePaste(f, '5\" pipe\\t\"open', 0, 0, 12, 200, label), f);"
+		. " return out; })()"
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('changed' => true, 'cut' => false), $answer[0], 'A quoted cell with a line break pastes');
+	pg_assert_same(array(array('Kira Ocak', '100'), array('Aidat', '50')), $answer[1]['rows'], 'Two rows, the quoted cell one cell without its quotes');
+	pg_assert_same(array(array('Kira Ocak', '100'), array('Aidat', '50')), $answer[3]['rows'], 'A CRLF inside the quotes is one line break too');
+	pg_assert_same(array(array('5" pipe long', 'say "hi"'), array('3', '4')), $answer[5]['rows'], 'Doubled quotes inside a quoted cell are one quote');
+	pg_assert_same(array(array('x', 'y'), array('z', 'w')), $answer[7]['rows'], 'A plain tab-separated block pastes as before');
+	pg_assert_same(array(array('1', '2'), array('3', 'one')), $answer[9]['rows'], 'A single cell fills the chosen cell');
+	pg_assert_same(array(array('5" pipe', '"open'), array('3', '4')), $answer[11]['rows'], 'A quote that does not open a quoted cell stays as written');
 }
 
 // The table window keeps a history: Undo and Redo in the head, dim at the
