@@ -1,0 +1,306 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Which files a record (a submitted form, a collection item) owns. A record
+ * owns a file only when the file is an upload (files.attachment = 1) that
+ * nothing outside the rows being removed names: another record's form_data
+ * row, or any other place that holds a file by id (a signature, a comment's
+ * or a chat's attachment, a contact's picture, a volunteer document, a
+ * Workspace message...). A library picture (attachment = 0), which the
+ * designer's Preview may set as a record's picture, is only shown by the
+ * record and never goes with it.
+ *
+ * Every path that lets a record's file go (the upload replace and removal,
+ * the record's delete, a field's delete, the personal data erasure) asks
+ * pg_record_files_owned() and deletes the files row and the file on disk
+ * only for the ids it gives back; for the others only the form_data row
+ * goes. Uploads only a record's History names (a restore and the Preview's
+ * picture change keep the file they replace) go when the revisions naming
+ * them go and nothing names them any more (pg_record_revision_files_unnamed()).
+ *
+ * The places a file is held by id are the ones the file manager's
+ * "Where used" lists (includes/explorer/handle_file_usage.php) and the
+ * other id columns of the schema (pg_record_file_id_uses()).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The columns outside form_data that hold a files.id: table => columns. A
+ * file's own versions and translations belong to the file and are no use.
+ *
+ * @return array<string,array<int,string>>
+ */
+function pg_record_file_id_uses()
+{
+    return array(
+        'form_signatures'        => array('file_id'),
+        'comments'               => array('file_id'),
+        'contacts'               => array('file_id'),
+        'chat_messages'          => array('attachment_file_id'),
+        'volunteer_documents'    => array('file_id'),
+        'erp_signatures'         => array('file_id'),
+        'file_translation'       => array('picture_file_id'),
+        'system_theme_css_rules' => array('file_id'),
+        'ws_messages'            => array('file_id'),
+        'ws_poll_options'        => array('file_id'),
+        'ws_tasks'               => array('cover_file_id'),
+        'ws_voice'               => array('file_id'),
+        'ws_canvas_parts'        => array('file_id'),
+        'ws_file_edits'          => array('original_file_id', 'edited_file_id'),
+    );
+}
+
+/**
+ * The ids a record owns among its files (pure): uploads (attachment = 1)
+ * that nothing else names.
+ *
+ * @param array $files rows of files: id, attachment
+ * @param array $named ids something else still names
+ * @return array<int,int> ascending
+ */
+function pg_record_file_owned_ids(array $files, array $named)
+{
+    $named = array_flip(array_map('intval', $named));
+    $owned = array();
+
+    foreach ($files as $file) {
+        $id = isset($file['id']) ? (int) $file['id'] : 0;
+
+        if (($id > 0) && isset($file['attachment']) && ((int) $file['attachment'] === 1) && !isset($named[$id])) {
+            $owned[$id] = $id;
+        }
+    }
+
+    sort($owned);
+
+    return array_values($owned);
+}
+
+/**
+ * The file ids the given values_json strings of record_revisions hold
+ * (pure): a file is stored as {"file_id": n} (pg_record_revision_values()).
+ *
+ * @param array $values_json_list
+ * @return array<int,int> ascending, unique
+ */
+function pg_record_revision_file_ids(array $values_json_list)
+{
+    $ids = array();
+
+    foreach ($values_json_list as $values_json) {
+        foreach (pg_record_revision_decode($values_json) as $list) {
+            foreach ((array) $list as $value) {
+                if (is_array($value) && !empty($value['file_id']) && ((int) $value['file_id'] > 0)) {
+                    $ids[(int) $value['file_id']] = (int) $value['file_id'];
+                }
+            }
+        }
+    }
+
+    sort($ids);
+
+    return array_values($ids);
+}
+
+/**
+ * The LIKE pattern a revision's values_json names a file by. The closing
+ * brace keeps 1 from matching 12.
+ *
+ * @param int $file_id
+ * @return string
+ */
+function pg_record_revision_file_pattern($file_id)
+{
+    return '%{"file_id":' . (int) $file_id . '}%';
+}
+
+/**
+ * The ids among the given ones that some place outside form_data holds
+ * (pg_record_file_id_uses()).
+ *
+ * @param array<int,int> $ids
+ * @return array<int,int>
+ */
+function _pg_record_files_used_elsewhere(array $ids)
+{
+    $named = array();
+
+    if (!$ids) {
+        return $named;
+    }
+
+    $in = implode(',', $ids);
+
+    foreach (pg_record_file_id_uses() as $table => $columns) {
+        foreach ($columns as $column) {
+            if (!pg_schema_has($table, $column)) {
+                continue;
+            }
+
+            foreach (db_values("SELECT DISTINCT " . $column . " FROM " . $table . " WHERE " . $column . " IN (" . $in . ")") as $id) {
+                $named[] = (int) $id;
+            }
+        }
+    }
+
+    return $named;
+}
+
+/**
+ * The files a record may delete among those its removed rows name: the
+ * uploads that no form_data row outside them names and that no other place
+ * holds by id. The caller deletes the files row and the file on disk only
+ * for these; for the rest only its form_data rows go.
+ *
+ * @param array  $file_ids file ids the rows name
+ * @param string $leaving  SQL condition on form_data columns matching the
+ *                         rows that go (built from integers only); '' when
+ *                         the rows are deleted already
+ * @return array<int,array> rows of files (id, name) the record owns
+ */
+function pg_record_files_owned(array $file_ids, $leaving = '')
+{
+    $ids = array();
+
+    foreach ($file_ids as $id) {
+        if ((int) $id > 0) {
+            $ids[(int) $id] = (int) $id;
+        }
+    }
+
+    if (!$ids) {
+        return array();
+    }
+
+    $owned = array();
+
+    // A field deleted for every record can name thousands of files.
+    foreach (array_chunk(array_values($ids), 500) as $chunk) {
+        $in = implode(',', $chunk);
+        $files = db_items("SELECT id, name, attachment FROM files WHERE id IN (" . $in . ")", 'id');
+
+        if (!$files) {
+            continue;
+        }
+
+        $named = db_values(
+            "SELECT DISTINCT file_id FROM form_data
+            WHERE (file_id IN (" . $in . "))" . (((string) $leaving !== '') ? " AND NOT (" . $leaving . ")" : ''));
+
+        $named = array_merge($named, _pg_record_files_used_elsewhere(array_map('intval', array_keys($files))));
+
+        foreach (pg_record_file_owned_ids(array_values($files), $named) as $id) {
+            $owned[] = array('id' => $id, 'name' => (string) $files[$id]['name']);
+        }
+    }
+
+    return $owned;
+}
+
+/**
+ * Deletes the files rows and the files on disk of the given files.
+ *
+ * @param array $files rows of files: id, name
+ * @return array<int,string> names of the files deleted
+ */
+function pg_record_files_delete(array $files)
+{
+    $deleted = array();
+
+    foreach ($files as $file) {
+        if (db_q("DELETE FROM files WHERE id = ?", array((string) (int) $file['id']))) {
+            if ((string) $file['name'] !== '') {
+                @unlink(FILE_DIRECTORY_PATH . '/' . basename((string) $file['name']));
+            }
+
+            $deleted[] = (string) $file['name'];
+        }
+    }
+
+    return $deleted;
+}
+
+/**
+ * The uploads among the files removed revisions named that nothing names
+ * any more: no form_data row outside the rows that go, no other place, and
+ * no revision row outside the ones that go. A file id read from an old
+ * revision may since have been given out again to another feature's file,
+ * which then stays.
+ *
+ * @param array  $file_ids          file ids the removed revisions named
+ * @param string $leaving_data      SQL condition on form_data rows that go
+ * @param string $leaving_revisions SQL condition on record_revisions rows
+ *                                  that go; '' when deleted already
+ * @return array<int,array> rows of files (id, name)
+ */
+function pg_record_revision_files_unnamed(array $file_ids, $leaving_data = '', $leaving_revisions = '')
+{
+    $out = array();
+
+    foreach (pg_record_files_owned($file_ids, $leaving_data) as $file) {
+        $named = db_value(
+            "SELECT 1 FROM record_revisions
+            WHERE (values_json LIKE '" . escape(pg_record_revision_file_pattern($file['id'])) . "')"
+            . (((string) $leaving_revisions !== '') ? " AND NOT (" . $leaving_revisions . ")" : '') . "
+            LIMIT 1");
+
+        if (!$named) {
+            $out[] = $file;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Deletes the record_revisions rows matching a condition, then the uploads
+ * only those rows named (pg_record_revision_files_unnamed()).
+ *
+ * @param string $where SQL condition on record_revisions (built from
+ *                      integers only)
+ * @param int    $limit at most this many rows, 0 for all
+ * @return int rows removed
+ */
+function pg_record_revisions_delete_where($where, $limit = 0)
+{
+    $limit = ($limit > 0) ? " LIMIT " . (int) $limit : '';
+
+    $revision_ids = array_map('intval', db_values("SELECT revision_id FROM record_revisions WHERE " . $where . " ORDER BY revision_id" . $limit));
+
+    if (!$revision_ids) {
+        return 0;
+    }
+
+    $file_ids = array();
+    $removed = 0;
+
+    // Only the rows that hold a file are read whole.
+    foreach (array_chunk($revision_ids, 200) as $chunk) {
+        $in = implode(',', $chunk);
+
+        $file_ids = array_merge($file_ids, pg_record_revision_file_ids(db_values(
+            "SELECT values_json FROM record_revisions
+            WHERE (revision_id IN (" . $in . ")) AND (values_json LIKE '%{\"file_id\":%')")));
+
+        if (db("DELETE FROM record_revisions WHERE revision_id IN (" . $in . ")")) {
+            $removed += max(0, (int) mysqli_affected_rows(db::$con));
+        }
+    }
+
+    $file_ids = array_values(array_unique($file_ids));
+
+    if ($file_ids) {
+        pg_record_files_delete(pg_record_revision_files_unnamed($file_ids));
+    }
+
+    return $removed;
+}

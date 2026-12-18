@@ -136,7 +136,7 @@ function test_submitted_form_file_field_without_a_row()
 
 	// The removal both share reads a record without a row for the field.
 	$writes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
-	pg_assert_contains("if (\$file && (\$file['id'] != ''))", $writes, 'no row, no file');
+	pg_assert_contains("AND (file_id > 0)\");\n\n    \$owned = (\$form_id > 0) ? pg_record_files_owned(", $writes, 'no row, no file');
 }
 
 function test_submitted_form_marks_files_to_choose_again()
