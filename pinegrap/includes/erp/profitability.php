@@ -300,6 +300,76 @@ function erp_profitability_channel_in($asked)
 }
 
 /**
+ * The channel filter's choices: all, the web store, each marketplace account,
+ * and the channel shown when it is none of them (an account removed since,
+ * reached from its row in the By channel table), so the filter never reads
+ * "All channels" over one channel's figures. Pure.
+ *
+ * @param string $channel   erp_profitability_channel_in()
+ * @param array  $accounts  account id => name
+ * @return array  channel key => plain-text name
+ */
+function erp_profitability_channel_choices($channel, $accounts)
+{
+    $choices = array('' => lang('All channels'), 'web' => erp_profitability_channel_label('web', $accounts));
+
+    foreach ((array) $accounts as $id => $name) {
+        $choices['marketplace:' . (int) $id] = erp_profitability_channel_label('marketplace:' . (int) $id, $accounts);
+    }
+
+    $channel = (string) $channel;
+
+    if (($channel !== '') && !isset($choices[$channel])) {
+        $choices[$channel] = erp_profitability_channel_label($channel, $accounts);
+    }
+
+    return $choices;
+}
+
+/**
+ * The address query of the period and channel shown, so a redirect or a
+ * link keeps them: the period as dates, the channel left out for all. Pure.
+ *
+ * @param array  $period   erp_profit_period(): from, to
+ * @param string $channel  '' for all, web or marketplace:<id>
+ * @return array
+ */
+function erp_profitability_query($period, $channel)
+{
+    $query = array('range' => 'dates', 'from' => (string) $period['from'], 'to' => (string) $period['to']);
+
+    if ((string) $channel !== '') {
+        $query['channel'] = (string) $channel;
+    }
+
+    return $query;
+}
+
+/**
+ * The name of a rate row on the settings card, for the message about a value
+ * typed in it; a key no longer listed is named as the card names it. Pure.
+ *
+ * @param array  $rows  erp_profitability_rate_rows()
+ * @param string $kind  payment, shipping, marketplace
+ * @param string $key
+ * @return string  plain text, '' for an unknown kind
+ */
+function erp_profitability_rate_label($rows, $kind, $key)
+{
+    if (!in_array($kind, array('payment', 'shipping', 'marketplace'), true)) {
+        return '';
+    }
+
+    foreach ((array) ($rows[$kind] ?? array()) as $row) {
+        if ((string) $row['key'] === (string) $key) {
+            return (string) $row['label'];
+        }
+    }
+
+    return ($kind === 'payment') ? (string) $key : '#' . $key;
+}
+
+/**
  * A typed number with a point or a comma as its decimal sign and at most
  * $places decimals, as a string with a point; null when it is not one. Pure.
  *
@@ -568,7 +638,8 @@ function erp_profitability_settings_save($post, $user_id)
             $rate = erp_profitability_rate_in(is_string($row['percent'] ?? null) ? $row['percent'] : '', is_string($row['fixed'] ?? null) ? $row['fixed'] : '');
 
             if ($rate['error'] !== '') {
-                return array('success' => false, 'error' => $rate['error'], 'field' => 'rate_' . $kind . '_' . (int) $index);
+                return array('success' => false, 'error' => $rate['error'], 'field' => 'rate_' . $kind . '_' . (int) $index,
+                    'kind' => $kind, 'key' => $key);
             }
 
             $writes[] = array('kind' => $kind, 'key' => $key) + $rate;
