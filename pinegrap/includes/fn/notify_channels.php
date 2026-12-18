@@ -170,24 +170,30 @@ function pg_notify_slack_body($message)
 
 /**
  * Teams' body: a message carrying one Adaptive Card (1.4), as incoming
- * webhooks and Workflows both read it. Card text is plain. Pure.
+ * webhooks and Workflows both read it. A TextBlock renders a subset of
+ * Markdown (links, emphasis, lists), so a page or person name could draw a
+ * disguised link; every line is a RichTextBlock whose TextRun is plain text.
+ * Pure.
  *
  * @param array $message pg_notify_message()
  * @return array
  */
 function pg_notify_teams_body($message)
 {
+    $line = function ($text, $style) {
+        return array('type' => 'RichTextBlock', 'inlines' => array(array('type' => 'TextRun', 'text' => $text) + $style));
+    };
     $colour = array('error' => 'Attention', 'warning' => 'Warning', 'info' => 'Default');
     $body = array(
-        array('type' => 'TextBlock', 'text' => $message['title'], 'weight' => 'Bolder', 'size' => 'Medium', 'wrap' => true, 'color' => $colour[$message['level']]),
+        $line($message['title'], array('weight' => 'Bolder', 'size' => 'Medium', 'color' => $colour[$message['level']])),
     );
 
     if ($message['text'] !== '') {
-        $body[] = array('type' => 'TextBlock', 'text' => $message['text'], 'wrap' => true);
+        $body[] = $line($message['text'], array());
     }
 
     if ($message['site'] !== '') {
-        $body[] = array('type' => 'TextBlock', 'text' => $message['site'], 'isSubtle' => true, 'size' => 'Small', 'wrap' => true);
+        $body[] = $line($message['site'], array('isSubtle' => true, 'size' => 'Small'));
     }
 
     $card = array(

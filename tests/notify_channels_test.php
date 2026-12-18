@@ -123,10 +123,28 @@ function test_notify_channels_teams_body()
 	pg_assert_same('message', $body['type'], 'a message');
 	pg_assert_same('application/vnd.microsoft.card.adaptive', $attachment['contentType'], 'an Adaptive Card');
 	pg_assert_same('1.4', $attachment['content']['version'], 'card version');
-	pg_assert_same('Warning', $attachment['content']['body'][0]['color'], 'warning colour');
+	pg_assert_same('Warning', $attachment['content']['body'][0]['inlines'][0]['color'], 'warning colour');
 	pg_assert_same(3, count($attachment['content']['body']), 'title, text, site');
 	pg_assert_same('https://example.com/x', $attachment['content']['actions'][0]['url'], 'open action');
 	pg_assert_false(isset(pg_notify_teams_body(pg_notify_message('t', '', '', 'info', ''))['attachments'][0]['content']['actions']), 'no address, no action');
+}
+
+function test_notify_channels_teams_text_is_never_markdown()
+{
+	// A TextBlock renders a subset of Markdown, so a name or a mention could
+	// draw a disguised link or a list in the card; a TextRun is plain text.
+	$card = pg_notify_teams_body(pg_notify_message('**Big** _name_', '[Reset your password](https://evil.example)', '', 'error', '- Site'))['attachments'][0]['content'];
+
+	foreach ($card['body'] as $block) {
+		pg_assert_same('RichTextBlock', $block['type'], 'every line is a RichTextBlock');
+		pg_assert_same('TextRun', $block['inlines'][0]['type'], 'its words are a TextRun');
+	}
+
+	pg_assert_same('**Big** _name_', $card['body'][0]['inlines'][0]['text'], 'the title as written');
+	pg_assert_same('Bolder', $card['body'][0]['inlines'][0]['weight'], 'the title bold');
+	pg_assert_same('Attention', $card['body'][0]['inlines'][0]['color'], 'error colour');
+	pg_assert_same('[Reset your password](https://evil.example)', $card['body'][1]['inlines'][0]['text'], 'the text is not a link');
+	pg_assert_true($card['body'][2]['inlines'][0]['isSubtle'], 'the site subtle');
 }
 
 function test_notify_channels_telegram_request()
