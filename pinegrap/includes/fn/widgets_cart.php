@@ -905,7 +905,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
         $_pg_cart_minimum = pg_minimum_order_check(pg_minimum_order_customer(), (int) round((float) get_order_subtotal()), 1.0, 'cart');
         if (!$_pg_cart_minimum['ok']) {
-            $_pg_cart_form_lf->add_warning($_pg_cart_minimum['message']);
+            pg_minimum_order_add_warning_once($_pg_cart_form_lf, $_pg_cart_minimum['message']);
         }
     }
 
@@ -3591,7 +3591,16 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // silent redirect-back with no clue what failed — the exact "submit,
     // and not even an error" symptom. Reuse the legacy output helpers so
     // the styling matches the rest of the site (Bootstrap alerts).
+    // A signed-in customer below their contact group's minimum order value is
+    // told here, before filling the form, as the cart tells it: this page is
+    // the cart and the checkout in one (includes/fn/minimum_order.php). The
+    // lines and offers were refreshed above; an empty cart returned earlier.
+    if ($_eo_lf && $_eo_write) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
+        pg_minimum_order_warn($_eo_lf);
+    }
     $errors_html  = $_eo_lf ? (string)$_eo_lf->output_errors()  : '';
+    $warnings_html = $_eo_lf ? (string)$_eo_lf->get_warnings() : '';
     $notices_html = $_eo_lf ? (string)$_eo_lf->output_notices() : '';
     // CONSUME-ON-RENDER: errors/notices are ONE-SHOT — they are wiped from
     // the session once shown (see $_eo_consume_messages below). Otherwise
@@ -3603,6 +3612,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if (!$_eo_lf) return;
         if (method_exists($_eo_lf, 'unmark_errors')) $_eo_lf->unmark_errors();
         if (method_exists($_eo_lf, 'clear_notices')) $_eo_lf->clear_notices();
+        if (method_exists($_eo_lf, 'clear_warnings')) $_eo_lf->clear_warnings();
     };
 
     // Hidden `total` / `total_with_surcharge` fields — submit_order.php
@@ -3654,7 +3664,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // section renders empty and its content flows through the messages node.
     $eo_has_messages_node = is_array($tree_decoded_for_eo)
         ? _eo_tree_has_messages_node($tree_decoded_for_eo) : false;
-    $sections_html['errors_notices'] = $eo_has_messages_node ? '' : ($errors_html . $notices_html);
+    $sections_html['errors_notices'] = $eo_has_messages_node ? '' : ($errors_html . $warnings_html . $notices_html);
 
     // The messages node prints the errors itself when the designed tree is
     // drawn further down, and it consumes them from the session. Wiping them
@@ -4082,6 +4092,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     $form_html =
         '<div class="container py-4 pg-eo-wrap">'
         . $errors_html
+        . $warnings_html
         . $notices_html
         . $eo_mono_upsell
         . $eo_mono_applied

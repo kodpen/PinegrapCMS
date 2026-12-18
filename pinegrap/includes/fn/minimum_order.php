@@ -338,6 +338,46 @@ function pg_minimum_order_check($contact_id, $amount, $rate = 1.0, $context = 's
 }
 
 /**
+ * Adds a warning to a page's form unless it is already pending there: a
+ * render whose messages are held back (the designer's Preview) leaves it in
+ * the session, and the next render would show it twice.
+ *
+ * @param object|null $liveform get_warning_messages(), add_warning(), defuse_message()
+ * @param string      $message
+ * @return void
+ */
+function pg_minimum_order_add_warning_once($liveform, $message)
+{
+    if (!is_object($liveform) || ((string) $message === '')) {
+        return;
+    }
+
+    if (!in_array($liveform->defuse_message((string) $message), (array) $liveform->get_warning_messages(), true)) {
+        $liveform->add_warning((string) $message);
+    }
+}
+
+/**
+ * Warns the signed-in customer on a page that shows the cart's lines when
+ * the goods are below the minimum of their contact groups. Called after the
+ * page has refreshed the line prices and offers, before its messages are
+ * drawn.
+ *
+ * @param object|null $liveform the page's form
+ * @return array pg_minimum_order_check()
+ */
+function pg_minimum_order_warn($liveform)
+{
+    $check = pg_minimum_order_check(pg_minimum_order_customer(), (int) round((float) get_order_subtotal()), 1.0, 'cart');
+
+    if (!$check['ok']) {
+        pg_minimum_order_add_warning_once($liveform, $check['message']);
+    }
+
+    return $check;
+}
+
+/**
  * The statement that removes the settings row only while it still holds the
  * value read. Pure.
  *

@@ -1547,6 +1547,10 @@ class liveform {
     function clear_notices() {
         unset($_SESSION['software']['liveforms'][$this->form][$this->index]['notices']);
     }
+
+    function clear_warnings() {
+        unset($_SESSION['software']['liveforms'][$this->form][$this->index]['warnings']);
+    }
     
     function remove_form() {
         unset($_SESSION['software']['liveforms'][$this->form][$this->index]);

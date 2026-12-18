@@ -118,6 +118,14 @@ function get_express_order_content($properties) {
         
     $result = apply_offers_to_cart();
 
+    // A signed-in customer below their contact group's minimum order value is
+    // told here, before filling the form, as the cart tells it: this page is
+    // the cart and the checkout in one (includes/fn/minimum_order.php).
+    if ((int) db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'" . pg_order_item_active_sql()) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
+        pg_minimum_order_warn($form);
+    }
+
     // A signed-in customer's store credit is applied (or taken off when the
     // box was unticked) before the totals are read, so the total shown is the
     // one charged.
@@ -3830,6 +3838,7 @@ function get_express_order_content($properties) {
         
         $output =
             $form->output_errors() . '
+            ' . $form->get_warnings() . '
             ' . $form->output_notices() . '
             ' . $output_special_offers . '
             ' . $output_quick_add . '

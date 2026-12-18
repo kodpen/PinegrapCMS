@@ -22,11 +22,11 @@ module: minimum_order
 - A market cart (`pg_market_cart()` not null) is priced in its currency: the minimum is converted at the cart's rate like an offer threshold (`pg_market_cart_amount_for()`) and compared there (`pg_minimum_order_judge_in_cart()`); `minimum` stays base for the log. A 95.00 EUR cart was weighed as 95.00 base (#13836).
 
 ## What does the customer see?
-- Cart: a warning in its messages while it has lines, in the designer cart widget (`includes/fn/widgets_cart.php`) and the classic cart (`get_shopping_cart.php`): "Orders from your account start at X. Add Y more to place your order."
-- Both work it out after the page refreshes the lines (quantity, inventory, `update_order_item_prices()`, `apply_offers_to_cart()`), so it reads the prices the page shows (#10196, fixed in #10199).
+- Cart and express order page: a warning while it has lines, designer widget (`widgets_cart.php`) and classic page (`get_shopping_cart.php`, `get_express_order.php`; `minimum-order-hunt.md`): "Orders from your account start at X. Add Y more to place your order."
+- They work it out after the page refreshes the lines (quantity, inventory, `update_order_item_prices()`, `apply_offers_to_cart()`), so it reads the prices the page shows (#10196, fixed in #10199).
 - Submit (`submit_order.php`): one refusal before the pre-save hook (express order and order preview): "Sorry, the order was not accepted: orders from your account start at X, and Y is still missing." Logged. A payment's return is not refused (it may be paid).
 - Amounts in the visitor's currency: the minimum with `pg_visitor_money()`, the missing amount rounded up to a minor unit (`pg_minimum_order_shown_missing()`), never 0.00 on a refusal (#13344).
 - A market cart's message is in its own currency and symbol (`pg_order_display_begin()`), amounts as they are; the cart printed the base figure with the market's symbol, submit rounded it by the market's price rule (#13836).
 
 ## Which test guards it?
-- `tests/minimum_order_test.php`: the setting, groups, a guest, the limit, another currency, the money box and its range, the emptying, the missing amount shown, a market cart, the delete, the wiring.
+- `tests/minimum_order_test.php`: the setting, groups, a guest, the limit, currencies, the money box, the missing amount, a market cart, the delete, the warnings, the wiring.
