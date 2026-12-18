@@ -177,7 +177,8 @@ function test_workspace_editor_calc_window_wiring()
 	$part = workspace_editor_lists_test_function('openCalc');
 
 	pg_assert_contains("kind: { icon: 'bi-calculator', tone: 'violet'", $part, 'The calculation\'s tile');
-	pg_assert_contains('name: titling.title || untitled,', $part, 'The title is the head\'s name, "Untitled calculation" without one');
+	pg_assert_contains('name: titling.title,', $part, 'The title is the head\'s name');
+	pg_assert_contains('placeholder: untitled,', $part, 'Emptied, it stores no title and shows "Untitled calculation"');
 	pg_assert_contains("titling.set(name === untitled ? '' : name);", $part, 'A rename in the head is the block\'s title');
 	pg_assert_contains('undo: {', $part, 'Undo and Redo in the head');
 	pg_assert_contains('command(which);', $part, 'They walk the writing area\'s own history');
@@ -222,7 +223,8 @@ function test_workspace_editor_table_window_wiring()
 	$part = workspace_editor_lists_test_function('openTable');
 
 	pg_assert_contains("kind: { icon: 'bi-table', tone: 'teal'", $part, 'The table\'s tile');
-	pg_assert_contains('name: titling.title || untitled,', $part, 'The title is the head\'s name, "Untitled table" without one');
+	pg_assert_contains('name: titling.title,', $part, 'The title is the head\'s name');
+	pg_assert_contains('placeholder: untitled,', $part, 'Emptied, it stores no title and shows "Untitled table"');
 	pg_assert_contains("titling.set(name === untitled ? '' : name);", $part, 'A rename in the head is the block\'s title');
 	pg_assert_contains("name.title = t('block_title_help');", $part, 'The name\'s tooltip is the title field\'s old help');
 	pg_assert_contains('main: windowMain(fresh, options.insertLabel)', $part, 'The main button from windowMain()');
@@ -244,4 +246,132 @@ function test_workspace_editor_table_window_wiring()
 	pg_assert_contains("cell.classList.add('office-selected');", $part, 'The chosen cell is framed');
 	pg_assert_contains("cell.classList.add('office-editing');", $part, 'Written in, it is the editor');
 	pg_assert_contains('stopEdit(false);', $part, 'Escape puts the old text back');
+}
+
+// The table window's history: a change keeps the state before it, Undo
+// gives it back and keeps the state it left for Redo, a new change drops
+// what could be redone, at most 100 steps stay.
+function test_workspace_editor_table_history()
+{
+	$answer = workspace_editor_block_windows_test_run(
+		array('tableHistory'),
+		array(),
+		"(function () { var h = tableHistory(3); var out = [h.canUndo(), h.canRedo()];"
+		. " h.record('a'); h.record('b'); out.push(h.canUndo(), h.canRedo());"
+		. " out.push(h.undo('c'), h.undo('b'), h.undo('a'), h.canUndo(), h.canRedo());"
+		. " out.push(h.redo('a'), h.redo('b'), h.redo('c'), h.canRedo());"
+		. " h.undo('c'); h.record('d'); out.push(h.canRedo(), h.undo('e'));"
+		. " var l = tableHistory(3); ['1', '2', '3', '4', '5'].forEach(function (s) { l.record(s); });"
+		. " out.push(l.undo('6'), l.undo('5'), l.undo('4'), l.undo('3'));"
+		. " return out; })()"
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, false), array_slice($answer, 0, 2), 'Nothing to undo or redo at the start: both buttons dim');
+	pg_assert_same(array(true, false), array_slice($answer, 2, 2), 'A change can be undone');
+	pg_assert_same(array('b', 'a', null, false, true), array_slice($answer, 4, 5), 'Undo walks back one step a press and stops at the start');
+	pg_assert_same(array('b', 'c', null, false), array_slice($answer, 9, 4), 'Redo walks ahead again and stops at the end');
+	pg_assert_same(array(false, 'd'), array_slice($answer, 13, 2), 'A new change drops what could be redone and is the next undo');
+	pg_assert_same(array('5', '4', '3', null), array_slice($answer, 15, 4), 'Only the last steps up to the limit stay');
+}
+
+// The keys of the history: Ctrl+Z (Cmd on a Mac) undoes, Ctrl+Y and
+// Ctrl+Shift+Z redo; any other key is none of them.
+function test_workspace_editor_table_history_key()
+{
+	$answer = workspace_editor_block_windows_test_run(
+		array('tableHistoryKey'),
+		array(),
+		"[tableHistoryKey({ key: 'z', ctrlKey: true }), tableHistoryKey({ key: 'Z', metaKey: true, shiftKey: true }), tableHistoryKey({ key: 'y', ctrlKey: true }),"
+		. " tableHistoryKey({ key: 'z' }), tableHistoryKey({ key: 'z', ctrlKey: true, altKey: true }), tableHistoryKey({ key: 'c', ctrlKey: true })]"
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('undo', 'redo', 'redo', '', '', ''), $answer);
+}
+
+// Moving a column carries its header, its cells and its alignment; moving
+// a row carries its cells. The header row does not move; a move past an
+// end is refused; a formula's text stays as it was written.
+function test_workspace_editor_table_move()
+{
+	$answer = workspace_editor_block_windows_test_run(
+		array('tableMove'),
+		array(),
+		"(function () { var m = function () { return { head: ['A', 'B', 'C'], align: ['', 'right', 'center'], rows: [['1', '2', '=A2+B2'], ['4', '5', '6']] }; };"
+		. " var out = []; var a = m(); out.push(tableMove(a, 'column', 2, -1), a);"
+		. " var b = m(); out.push(tableMove(b, 'row', 0, 1), b);"
+		. " var c = m(); out.push(tableMove(c, 'column', 0, -1), tableMove(c, 'column', 2, 1), tableMove(c, 'row', 1, 1), tableMove(c, 'row', 0, -1), tableMove(c, 'row', -1, 1), c);"
+		. " return out; })()"
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(true, $answer[0], 'Column C moves left');
+	pg_assert_same(array('head' => array('A', 'C', 'B'), 'align' => array('', 'center', 'right'), 'rows' => array(array('1', '=A2+B2', '2'), array('4', '6', '5'))), $answer[1], 'The header, the cells and the alignment go with it; the formula is not rewritten');
+	pg_assert_same(true, $answer[2], 'Row 2 moves down');
+	pg_assert_same(array(array('4', '5', '6'), array('1', '2', '=A2+B2')), $answer[3]['rows'], 'The row\'s cells go with it');
+	pg_assert_same(array('A', 'B', 'C'), $answer[3]['head'], 'The header row stays');
+	pg_assert_same(array(false, false, false, false, false), array_slice($answer, 4, 5), 'Shut at the ends, and the header row does not move');
+	pg_assert_same(array('head' => array('A', 'B', 'C'), 'align' => array('', 'right', 'center'), 'rows' => array(array('1', '2', '=A2+B2'), array('4', '5', '6'))), $answer[9], 'A refused move changes nothing');
+}
+
+// Cells copied in a sheet (rows of tab-separated cells) fill the grid from
+// the chosen cell, right and down; the table grows up to its limits and
+// what does not fit is left out and told.
+function test_workspace_editor_table_paste()
+{
+	$answer = workspace_editor_block_windows_test_run(
+		array('tablePaste'),
+		array(),
+		"(function () { var label = function (n) { return 'Column ' + n; }; var m = function () { return { head: ['A', 'B'], align: ['', 'right'], rows: [['1', '2'], ['3', '4']] }; };"
+		. " var out = []; var a = m(); out.push(tablePaste(a, 'x\\ty\\r\\nz\\tw\\n', 1, 0, 12, 200, label), a);"
+		. " var b = m(); out.push(tablePaste(b, 'p\\tq\\tr\\ns\\tt\\tu\\nv', 1, 1, 3, 3, label), b);"
+		. " var c = m(); out.push(tablePaste(c, 'Name\\tCost', -1, 0, 12, 200, label), c);"
+		. " var d = m(); out.push(tablePaste(d, 'one', 0, 1, 12, 200, label), d);"
+		. " var e = m(); out.push(tablePaste(e, '', 0, 0, 12, 200, label), e);"
+		. " return out; })()"
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('changed' => true, 'cut' => false), $answer[0], 'A range that fits');
+	pg_assert_same(array(array('1', '2'), array('x', 'y'), array('z', 'w')), $answer[1]['rows'], 'Filled from the chosen cell right and down, a row added for it');
+	pg_assert_same(array('changed' => true, 'cut' => true), $answer[2], 'What does not fit is told');
+	pg_assert_same(array('A', 'B', 'Column 3'), $answer[3]['head'], 'A column added up to the limit, named as a new one');
+	pg_assert_same(array('', 'right', ''), $answer[3]['align'], 'The new column has no alignment');
+	pg_assert_same(array(array('1', '2', ''), array('3', 'p', 'q'), array('', 's', 't')), $answer[3]['rows'], 'Rows up to the limit; the rest is left out');
+	pg_assert_same(array('Name', 'Cost'), $answer[5]['head'], 'Pasted on the header row, the first line is the header');
+	pg_assert_same(array(array('1', 'one'), array('3', '4')), $answer[7]['rows'], 'One value fills the chosen cell');
+	pg_assert_same(array('changed' => false, 'cut' => false), $answer[8], 'An empty paste changes nothing');
+}
+
+// The table window keeps a history: Undo and Redo in the head, dim at the
+// ends; Ctrl+Z and Ctrl+Y; the moves in a letter's and a number's menu; a
+// paste on a chosen cell fills the grid, one written in takes it as text.
+function test_workspace_editor_table_window_history_wiring()
+{
+	$part = workspace_editor_lists_test_function('openTable');
+
+	pg_assert_contains('undo: {', $part, 'Undo and Redo in the head');
+	pg_assert_contains('history = tableHistory(100)', $part, 'At most 100 steps');
+	pg_assert_contains('win.head.setUndo(history.canUndo(), history.canRedo());', $part, 'The buttons are dim at the ends');
+	pg_assert_contains('tableHistoryKey(event)', $part, 'Ctrl+Z and Ctrl+Y');
+	pg_assert_contains("t('move_left')", $part, 'Move left in a column\'s menu');
+	pg_assert_contains("t('move_right')", $part, 'Move right in a column\'s menu');
+	pg_assert_contains("t('move_up')", $part, 'Move up in a row\'s menu');
+	pg_assert_contains("t('move_down')", $part, 'Move down in a row\'s menu');
+	pg_assert_contains("addEventListener('paste'", $part, 'A paste on the grid');
+	pg_assert_contains('tablePaste(model, ', $part, 'fills it from the chosen cell');
+	pg_assert_contains("t('table_paste_cut', MAX_COLUMNS, MAX_ROWS)", $part, 'The status line tells what was left out');
 }

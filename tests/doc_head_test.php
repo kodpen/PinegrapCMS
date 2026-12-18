@@ -141,6 +141,7 @@ function test_doc_head_name_and_main_button()
 		out = {
 			clean: D.cleanName("  Launch \n  plan  ", "Old"),
 			empty: D.cleanName("   ", "Old"),
+			optional: D.cleanName("   ", "Old", true),
 			fill: D.mainClass({ label: "Save" }),
 			quiet: D.mainClass({ style: "quiet" }),
 			word: D.word("Saved", { Saved: "Kaydedildi" }),
@@ -153,6 +154,7 @@ function test_doc_head_name_and_main_button()
 
 	pg_assert_same('Launch plan', $out['clean'], 'spaces trimmed and made one');
 	pg_assert_same('Old', $out['empty'], 'an empty name keeps the one before');
+	pg_assert_same('', $out['optional'], 'an optional name (a block\'s title) can be emptied');
 	pg_assert_same('pg-button pg-button-fill pg-button-sm pg-doc-head-main', $out['fill'], 'Save and New row are filled');
 	pg_assert_same('pg-button pg-button-quiet pg-button-sm pg-doc-head-main', $out['quiet'], 'the edit door is quiet');
 	pg_assert_same('Kaydedildi', $out['word'], 'the caller\'s words first');
