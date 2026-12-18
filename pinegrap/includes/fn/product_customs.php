@@ -74,6 +74,72 @@ function pg_product_hs_code_parse($value)
 }
 
 /**
+ * The HS code cell of an Import Products row, read against the product's
+ * stored code. A spreadsheet that opens a products CSV reads a code with at
+ * most one dot as a number and drops its zeros (0901.21 as 901.21, 6109.10
+ * as 6109.1, 2716.00 as 2716, 090121 as 90121), so for such a cell:
+ * - written as the stored code: taken as it is, so a shop importing its own
+ *   export keeps a short code it stored;
+ * - equal to the stored code as a number but written otherwise: the stored
+ *   code rewritten by the spreadsheet, kept ('kept', the stored code);
+ * - else a whole code is asked: 6 digits or more and, with a dot, a first
+ *   group of 4 digits ('short' when not).
+ * A code with two dots or more stays text in a spreadsheet and meets only
+ * pg_product_hs_code_parse(). Only this door applies the rule: the parser
+ * also reads stored codes, which keep meaning what they mean.
+ *
+ * @param mixed $cell the cell as read
+ * @param string|null $stored the product's stored code, null for a new product
+ * @return array|false array('state' => 'ok'|'kept'|'short', 'code' => string), false for a cell that is no code
+ */
+function pg_product_hs_code_import_cell($cell, $stored)
+{
+    $code = pg_product_hs_code_parse($cell);
+
+    if ($code === false) {
+        return false;
+    }
+
+    if (($code === '') || (($stored !== null) && ($code === (string) $stored)) || (substr_count($code, '.') > 1)) {
+        return array('state' => 'ok', 'code' => $code);
+    }
+
+    $stored_code = ($stored === null) ? false : pg_product_hs_code_parse($stored);
+
+    if (($stored_code !== false) && ($stored_code !== '') && (pg_product_hs_code_number($stored_code) === pg_product_hs_code_number($code))) {
+        return array('state' => 'kept', 'code' => $stored_code);
+    }
+
+    $groups = explode('.', $code);
+    $whole = (strlen(str_replace('.', '', $code)) >= 6) && ((count($groups) === 1) || (strlen($groups[0]) === 4));
+
+    return array('state' => $whole ? 'ok' : 'short', 'code' => $code);
+}
+
+/**
+ * A code with at most one dot as the number a spreadsheet reads it as, in a
+ * form that compares as text: leading zeros of the whole part and trailing
+ * zeros of the fraction dropped ("0901.20" and "901.2" both give "901.2").
+ * null for a code with two dots or more, which a spreadsheet keeps as text.
+ *
+ * @param string $code a code pg_product_hs_code_parse() returned
+ * @return string|null
+ */
+function pg_product_hs_code_number($code)
+{
+    $groups = explode('.', $code);
+
+    if (count($groups) > 2) {
+        return null;
+    }
+
+    $whole = ltrim($groups[0], '0');
+    $fraction = isset($groups[1]) ? rtrim($groups[1], '0') : '';
+
+    return (($whole === '') ? '0' : $whole) . (($fraction === '') ? '' : '.' . $fraction);
+}
+
+/**
  * The countries a product may come from: ISO 3166-1 alpha-2 code => English
  * name, the whole list rather than the shop's shipping countries, because
  * goods are made in countries a shop never ships to.
