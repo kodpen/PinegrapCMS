@@ -5,7 +5,8 @@ module: sheet_import
 ---
 
 ## Which reader does an upload get?
-- Which reader: the file's content, not its name (`pg_sheet_import_content_kind()`): an OLE file is .xls, a zip with an OpenDocument spreadsheet mimetype .ods, one with `xl/workbook.xml` .xlsx, any other zip its name's reader. Text goes on as a CSV file, so a tab text saved as `.xls` imports and a workbook named `.csv` is read as one. Products > Import and the bank import still go by the name (their own readers do).
+- Which reader: the file's content, not its name (`pg_sheet_import_content_kind()`): an OLE file is .xls, a zip with an OpenDocument spreadsheet mimetype .ods, one with `xl/workbook.xml` .xlsx, any other zip its name's reader. Text goes on as a CSV file, so a tab text saved as `.xls` imports and a workbook named `.csv` is read as one.
+- Products > Import and the bank import go by the name, but the sheet reader and the product import's .xlsx walk follow the content when it names another workbook format (`pg_sheet_file_kind()`, `sheet-reader-hunt.md`).
 
 ## How does a big sheet stay out of memory?
 - The CSV is written row by row as the sheet is read (a 40,000-row sheet took 20 MB held whole before the hunt); a late reader error empties it and refuses.
