@@ -10609,6 +10609,7 @@
     "This account is signed in on {var:1} devices, and the limit is {var:2}. To continue on this device, the oldest {var:3} will be signed out.": "Bu hesap {var:1} cihazda açık ve sınır {var:2}. Bu cihazda devam etmek için en eski {var:3} oturum kapatılacak.",
     "This account must set up two-step verification on the website before it can sign in from a device.": "Bu hesabın cihazdan oturum açabilmesi için önce web sitesinde iki adımlı doğrulamayı kurması gerekiyor.",
     "This account sends neither stock nor price.": "Bu hesap ne stok ne fiyat gönderiyor.",
+    "This account sends no prices. Switch on Send prices on the Account tab for these to go out.": "Bu hesap fiyat göndermiyor. Bunların gitmesi için Hesap sekmesinde Fiyat gönder seçeneğini açın.",
     "This account sends no prices. Switch on Send prices on the Connection tab for these to go out.": "Bu hesap fiyat göndermiyor. Bunların gitmesi için Bağlantı sekmesinde Fiyatları gönder seçeneğini açın.",
     "This account ships with the shop's own carrier, so {var:1} makes no label for its parcels.": "Bu hesap mağazanın kendi kargo firmasıyla gönderiyor, bu yüzden {var:1} paketleri için etiket hazırlamaz.",
     "This account signs in with Apple. To disconnect Apple, set a password first with Forgot Password, otherwise you would lose access.": "Bu hesap Apple ile giriş yapıyor. Apple bağlantısını kesmek için önce Parolamı Unuttum ile bir parola belirleyin, yoksa erişiminizi kaybedersiniz.",

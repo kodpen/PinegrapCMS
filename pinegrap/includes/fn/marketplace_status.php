@@ -125,6 +125,45 @@ function pg_marketplace_offers_switch_on($account, $can_pull_orders)
 }
 
 /**
+ * Whether an account's credentials point at its marketplace's test
+ * environment: Trendyol's "stage", eBay's "sandbox"; a marketplace without
+ * an environment field is live. Pure.
+ *
+ * @param array|null $credentials the account's decoded credentials
+ * @return bool
+ */
+function pg_marketplace_test_environment($credentials)
+{
+    $environment = (is_array($credentials) && isset($credentials['environment']) && is_string($credentials['environment']))
+        ? $credentials['environment'] : '';
+
+    return ($environment !== '') && ($environment !== 'production');
+}
+
+/**
+ * The account the Marketplaces screen shows: the one asked for when it is
+ * among the accounts, else the first, else 0. A link to an account removed
+ * since (a bookmark, another tab) would otherwise draw the screen with no
+ * account chosen and no word why. Pure.
+ *
+ * @param int $requested the account in the address or the refused form
+ * @param array $account_ids the accounts' ids, in the screen's order
+ * @return int
+ */
+function pg_marketplace_selected_id($requested, $account_ids)
+{
+    $requested = (int) $requested;
+
+    $ids = array_map('intval', array_values((array) $account_ids));
+
+    if (($requested > 0) && in_array($requested, $ids, true)) {
+        return $requested;
+    }
+
+    return $ids ? $ids[0] : 0;
+}
+
+/**
  * The Matched products card's links to Marketplace Products, in the order
  * the card draws them: the shop's products always, then the catalogue, the
  * listings and repricing where the marketplace and the site have them. The
