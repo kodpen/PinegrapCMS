@@ -122,6 +122,7 @@
 - email-campaign-job-log-user.md: Which user email_campaign_job.php writes into its activity log lines: the manager of a web run, else UNKNOWN (no session read in a scheduled run)
 - email-campaign-schedule-label.md: The schedule label on My Campaign Profiles built from two whole keys, the send time as {var:4} at the end
 - email-campaign-send-claims.md: Send now and the campaign job claim recipients with one conditional UPDATE, so overlapping runs never deliver twice; follow-ups only from the run that finished the campaign
+- email-campaign-send-hunt.md: Bug hunt of e-mail campaign sending and scheduling (PR #16183): guest unsubscribe link, follow-ups of a guest's mail, joined-group opt-out at the send; what read clean, what was left
 - email-campaign-send-opt-out.md: The opt-out reading of a commercial campaign recipient at the send (Send now and the job) (#11402): global opt-in by contact or by address, the campaign's own lists unticked since it was made [decision: decisions-made-product-20.md]
 - email-campaign-send.md: Send now and the campaign job share includes/fn/email_campaign_send.php: mail properties with purpose, refused deliveries stored as attempts, finish counts only deliveries
 - email-preferences-address-proof.md: A new address typed on the e-mail preferences page by a visitor not signed in: the signed stateless link to it, confirm_email_address.php, its states, the daily mail limits (EP1, poll 30) [decision: decisions-made-product-148.md]
