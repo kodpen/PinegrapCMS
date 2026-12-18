@@ -160,6 +160,9 @@
 		// application or a starting point, without a change event; the counts
 		// are read again after every click and key that may have done so.
 		var later = function () { window.setTimeout(function () { pickers.forEach(refresh); }, 0); };
+		// The counts on request, for a script that sets the radios with no
+		// click or key around it (the drawer opened again on page load).
+		root.pgAppAccess.refreshAll = function () { pickers.forEach(refresh); };
 		document.addEventListener('click', later, true);
 		document.addEventListener('keyup', later, true);
 	}

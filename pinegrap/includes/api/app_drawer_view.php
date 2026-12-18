@@ -39,14 +39,33 @@ function api_app_drawer_fault_fold($fault) {
 
 }
 
+// The id of the drawer's field a refused Save names, for the focus once the
+// drawer is open; '' for none. Pure.
+function api_app_drawer_fault_field($fault) {
+
+	$fields = array(
+		'name'         => 'd_name',
+		'description'  => 'd_description',
+		'ip'           => 'd_ip',
+		'ip_allowlist' => 'd_ip',
+		'rate'         => 'd_rate',
+		'mail'         => 'd_mail_on'
+	);
+
+	return isset($fields[$fault]) ? $fields[$fault] : '';
+
+}
+
 // What a refused drawer Save typed, for the drawer to open again with it:
-// array('app_id', 'tab', 'fold', 'values'), the values in the shape of the screen's
+// array('app_id', 'tab', 'fold', 'focus', 'values'), the values in the shape of the screen's
 // APPS rows (name, description, status, ip, expires, rate, scopes and, when
 // its section was posted, mail_boxes and mail_daily). Only these fields are
 // read, so no secret or token is ever handed back; each text is cut to 5000
 // characters to keep the session small. $group_keys are the permission
-// groups of api_scope_groups(). Pure.
-function api_app_drawer_typed($app_id, $post, $fault, $group_keys) {
+// groups of api_scope_groups(), $box_ids the mailboxes that exist now: one
+// removed since the drawer was opened is not handed back, so with none left
+// the section reads Off and asks for a mailbox again. Pure.
+function api_app_drawer_typed($app_id, $post, $fault, $group_keys, $box_ids) {
 
 	$post = is_array($post) ? $post : array();
 
@@ -78,8 +97,14 @@ function api_app_drawer_typed($app_id, $post, $fault, $group_keys) {
 
 		$on = ($post['mail_send'] === '1');
 
-		$values['mail_boxes'] = $on ? array_values(array_filter(array_map('trim', explode(',', $text('mail_send_boxes'))), 'strlen')) : array();
-		$values['mail_daily'] = $on ? $text('mail_send_daily') : 0;
+		$known = array_map('strval', is_array($box_ids) ? $box_ids : array());
+
+		$boxes = $on ? array_values(array_filter(array_map('trim', explode(',', $text('mail_send_boxes'))), function ($id) use ($known) {
+			return in_array($id, $known, true);
+		})) : array();
+
+		$values['mail_boxes'] = $boxes;
+		$values['mail_daily'] = $boxes ? $text('mail_send_daily') : 0;
 
 	}
 
@@ -87,6 +112,7 @@ function api_app_drawer_typed($app_id, $post, $fault, $group_keys) {
 		'app_id' => (int)$app_id,
 		'tab'    => api_app_drawer_fault_tab((string)$fault),
 		'fold'   => api_app_drawer_fault_fold((string)$fault),
+		'focus'  => api_app_drawer_fault_field((string)$fault),
 		'values' => $values
 	);
 
@@ -97,7 +123,7 @@ function api_app_drawer_typed($app_id, $post, $fault, $group_keys) {
 // the tab of $fault with it.
 function api_app_drawer_refused($app_id, $post, $fault) {
 
-	$_SESSION['software']['api_drawer_typed'] = api_app_drawer_typed($app_id, $post, $fault, array_keys(api_scope_groups()));
+	$_SESSION['software']['api_drawer_typed'] = api_app_drawer_typed($app_id, $post, $fault, array_keys(api_scope_groups()), array_keys(api_app_mail_send_box_list()));
 
 }
 
