@@ -221,13 +221,35 @@ function pg_fv_offline_folder_ids($bin_ids, $draft_id, $workspace_id = 0)
 // a CV or an identity scan in the public upload folder, get_file.php refuses
 // it to other visitors, and the list named it with a link that did not open.
 // The DKIM signing key, which older installations registered in a public
-// folder, is never served (get_file.php) and is left out the same way.
-function pg_fv_files_sql($folder_id)
+// folder, is never served (get_file.php) and is left out the same way. So is
+// a panel team chat attachment ($chat: the chat tables exist,
+// pg_fv_chat_ready()): it is stored with attachment = 0 in the chat upload
+// folder, the public top folder by default, and get_file.php opens it only
+// for the conversation's sides.
+function pg_fv_files_sql($folder_id, $chat = false)
 {
+    $not_chat = $chat
+        ? " AND (id NOT IN (SELECT m.attachment_file_id FROM chat_messages m
+            INNER JOIN chat_conversations c ON c.id = m.conversation_id AND c.channel = 'backend'
+            WHERE m.attachment_file_id > 0))"
+        : '';
     return "SELECT name, description, design
         FROM files
-        WHERE (folder = '" . (int)$folder_id . "') AND (attachment = 0) AND (LOWER(name) <> 'dkim.key')
+        WHERE (folder = '" . (int)$folder_id . "') AND (attachment = 0) AND (LOWER(name) <> 'dkim.key')" . $not_chat . "
         ORDER BY name ASC";
+}
+
+// Whether the panel chat's attachment column exists, so pg_fv_files_sql()
+// may ask it; before it the query would fail and list no file at all.
+function pg_fv_chat_ready()
+{
+    static $ready = null;
+    if ($ready === null) {
+        $ready = function_exists('pg_schema_has')
+            && pg_schema_has('chat_messages', 'attachment_file_id')
+            && pg_schema_has('chat_conversations', 'channel');
+    }
+    return $ready;
 }
 
 // What the folder view of $root_id may show, read as the classic page reads
@@ -271,7 +293,7 @@ function _pg_fv_read($root_id, $include_pages, $include_files)
                 ORDER BY page_name ASC");
         }
         if ($include_files) {
-            $data['files'][$id] = (array)db_items(pg_fv_files_sql($id));
+            $data['files'][$id] = (array)db_items(pg_fv_files_sql($id, pg_fv_chat_ready()));
         }
     }
     return $data;

@@ -112,6 +112,15 @@ function test_layout_widget_seed_types_reading_their_row()
 	}
 }
 
+// A classic folder view page's Include Pages and Include Files carry over;
+// with no folder_view_pages row the widget's own defaults apply.
+function test_layout_widget_seed_folder_view()
+{
+	pg_assert_same(array('include_pages' => false, 'include_files' => true), pg_layout_widget_seed('folder view', array('page_id' => '4', 'pages' => '0', 'files' => '1')));
+	pg_assert_same(array('include_pages' => true, 'include_files' => false), pg_layout_widget_seed('folder view', array('pages' => 1, 'files' => 0)));
+	pg_assert_same(array(), pg_layout_widget_seed('folder view', array()), 'no row: the widget\'s defaults');
+}
+
 // One function of style_designer.js, from its declaration to its closing
 // brace; '' when it is not there.
 function _layout_widget_js_function($js, $name)
