@@ -138,3 +138,34 @@ function test_settings_commerce_rows_feed_build_failed()
 	$pane = settings_commerce_rows_hunt_test_pane();
 	pg_assert_contains('$commerce_feeds_failed', $pane, 'the pane passes the failed feed');
 }
+
+function test_settings_commerce_rows_shipping_carrier_unconnected()
+{
+	// A carrier or label service switched on whose keys were removed on
+	// Connections drops its real-time rated methods from checkout (USPS:
+	// skips address verification) with only a log line; the closed row
+	// asks for it as Payment methods does.
+	$row = pg_commerce_fold_shipping(true, true, false, array('Geliver'), 'UPS');
+
+	pg_assert_same(lang(array('string' => 'Connect {var:1} in Connections', 'vars' => array('UPS'))), $row['line'], 'the carrier to connect');
+	pg_assert_same(array(lang('Not connected'), 'pg-tone-amber'), $row['pill'], 'amber Not connected');
+	pg_assert_true($row['attention'], 'asks for attention');
+
+	$store_off = pg_commerce_fold_shipping(false, true, false, array(), 'UPS');
+	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), $store_off['pill'], 'store off: Off');
+	pg_assert_false($store_off['attention'], 'store off: no attention');
+
+	$shipping_off = pg_commerce_fold_shipping(true, false, false, array(), 'UPS');
+	pg_assert_same(lang('Off'), $shipping_off['line'], 'Shipping off stays Off');
+	pg_assert_false($shipping_off['attention'], 'Shipping off asks nothing');
+
+	pg_assert_false(pg_commerce_fold_shipping(true, true, false, array('UPS'), '')['attention'], 'every part connected asks nothing');
+
+	// The first in the card's order: USPS, UPS, FedEx, then label services.
+	pg_assert_same('FedEx', pg_commerce_fold_unconnected(array(array('USPS', true), array('UPS', true), array('FedEx', false), array('Geliver', false))), 'the first unconnected part');
+
+	$pane = settings_commerce_rows_hunt_test_pane();
+	pg_assert_contains('pg_carrier_api_switched_on($commerce_carrier)', $pane, 'a carrier is read by its card switch');
+	pg_assert_contains('pg_carrier_api_ready($commerce_carrier)', $pane, 'and by its keys');
+	pg_assert_contains('$commerce_carriers, $commerce_shipping_unconnected)', $pane, 'the pane passes the unconnected part');
+}

@@ -141,8 +141,9 @@ function pg_commerce_fold_payments($store_on, $methods, $unconnected)
 }
 
 /**
- * The first payment method switched on whose keys are not all on its page
- * of Connections, for pg_commerce_fold_payments(). Pure.
+ * The first payment method (or carrier, label service) switched on whose
+ * keys are not all on its page of Connections, for
+ * pg_commerce_fold_payments() and pg_commerce_fold_shipping(). Pure.
  *
  * @param array $methods list of array(name, connected), in the checkout's
  *                       order
@@ -167,12 +168,21 @@ function pg_commerce_fold_unconnected($methods)
  * @param bool     $shipping_on the Shipping switch
  * @param bool     $multi       multi-recipient
  * @param string[] $carriers    the names of the carriers connected
+ * @param string   $unconnected the first carrier or label service switched on
+ *                              whose keys are not on Connections
+ *                              (pg_commerce_fold_unconnected()), '' for none
  * @return array line, pill, attention
  */
-function pg_commerce_fold_shipping($store_on, $shipping_on, $multi, $carriers)
+function pg_commerce_fold_shipping($store_on, $shipping_on, $multi, $carriers, $unconnected = '')
 {
     if (!$shipping_on) {
         return pg_commerce_fold_state($store_on, lang('Off'), pg_commerce_fold_pill(true, false));
+    }
+
+    $unconnected = trim((string) $unconnected);
+
+    if ($unconnected !== '') {
+        return pg_commerce_fold_state($store_on, lang(array('string' => 'Connect {var:1} in Connections', 'vars' => array($unconnected))), array(lang('Not connected'), 'pg-tone-amber'), true);
     }
 
     $line = $multi ? lang('Several recipients an order') : lang('One recipient an order');
