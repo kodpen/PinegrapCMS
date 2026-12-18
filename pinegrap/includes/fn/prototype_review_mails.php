@@ -175,6 +175,9 @@ function pg_proto_review_mail_send($approval, $words)
  */
 function pg_proto_review_mail_url($link)
 {
+    // The link functions live in prototype_links.php; functions.php does not load it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+
     $token = pg_proto_link_token($link);
 
     return ($token !== '') ? pg_proto_link_url($token) : '';
@@ -213,6 +216,9 @@ function pg_proto_answers_since_guest($link_id)
  */
 function pg_proto_answer_mail($link_id, $now = 0)
 {
+    // The link functions live in prototype_links.php; functions.php does not load it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+
     $now = ((int) $now > 0) ? (int) $now : time();
 
     if (!pg_proto_approval_ready()) {
@@ -258,6 +264,9 @@ function pg_proto_answer_mail($link_id, $now = 0)
  */
 function pg_proto_link_undecided_pages($link)
 {
+    // The link functions live in prototype_links.php; functions.php does not load it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+
     $page_ids = array();
     $fingerprints = array();
 
@@ -289,6 +298,9 @@ function pg_proto_link_undecided_pages($link)
  */
 function pg_proto_answer_by_reminders_run($now)
 {
+    // The link functions live in prototype_links.php; functions.php does not load it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+
     $now = (int) $now;
 
     if (!pg_proto_approval_ready() || !function_exists('pg_config_text_claim')) {
