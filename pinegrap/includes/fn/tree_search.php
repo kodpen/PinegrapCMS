@@ -265,7 +265,8 @@ function pg_tree_search_replace($tree, $replace)
 
 /**
  * The words of a tree a visitor reads, one text per line: inline markup
- * removed and entities decoded, for counting a site search term. The
+ * removed and its entities decoded, a plain text as typed, for counting a
+ * site search term. The
  * components the tree places are read from $components (id => decoded
  * tree), through nested ones, each at most once.
  *
@@ -282,8 +283,12 @@ function pg_tree_search_plain_text($tree, array $components = array())
     while ($queue) {
         $current = array_shift($queue);
         foreach (pg_tree_search_texts($current) as $text) {
-            $line = trim(html_entity_decode(strip_tags(str_replace('<', ' <', $text['value'])), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-            $line = preg_replace('/\s+/u', ' ', $line);
+            // A plain text is drawn escaped: what looks like a tag or an
+            // entity in it is shown as typed.
+            $line = ($text['format'] === 'inline')
+                ? html_entity_decode(strip_tags(str_replace('<', ' <', $text['value'])), ENT_QUOTES | ENT_HTML5, 'UTF-8')
+                : $text['value'];
+            $line = trim((string) preg_replace('/\s+/u', ' ', $line));
             if ($line !== '' && $line !== null) {
                 $lines[] = $line;
             }

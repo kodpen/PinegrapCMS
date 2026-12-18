@@ -246,3 +246,17 @@ function test_tree_search_like_terms()
 	$widgets = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
 	pg_assert_true(strpos($widgets, 'pg_tree_search_like_terms($query)') !== false, 'the Search Results widget pre-selects with both forms');
 }
+
+// A plain text is shown as typed (escaped): site search reads it as typed,
+// without taking out what looks like a tag or an entity.
+function test_tree_search_plain_text_keeps_plain_words()
+{
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'p', 'text' => 'Use <table> for AT&amp;T data'), 'children' => array()),
+		array('type' => 'component', 'props' => array('componentType' => 'markdown', 'markdown' => "Write <b>  here"), 'children' => array()),
+		array('type' => 'content', 'props' => array('contentType' => 'paragraph', 'text' => 'Inline <b>bold</b> &amp; more'), 'children' => array()),
+	));
+
+	pg_assert_same("Use <table> for AT&amp;T data\nWrite <b> here\nInline bold & more", pg_tree_search_plain_text($tree),
+		'plain texts as typed, inline markup removed and its entities decoded');
+}
