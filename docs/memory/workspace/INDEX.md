@@ -226,7 +226,7 @@
 - channel-note-card.md: A note's card in a channel and its windows: look (plain card, full width), Show all, the foot, the card menu, Write a note, Edit, the Versions drawer (workspace_channel_notes.js)
 - channel-note-move.md: Move to this channel (ws_note_move(), POST /workspace/notes/{id}/move) makes a person's note the channel's; Copy to my notes (ws_note_copy_mine()) is the way back [decision: here]
 - channel-note-owned.md: A channel's note (ws_notes.owner_channel_id): access from the channel, off My Notes and its limit (ws_note_own_sql(), guard test), WS_NOTE_CHANNEL_LIMIT, who deletes it, deleted with its channel [decision: decisions-made-schema-48.md, decisions-made-workspace-49.md]
-- channel-note-send-as-word.md: A channel's document as Word: Insert's "Document", the note window's split foot (ws_note_channel_word), the note card's "Send as Word" (ws_note_card_word) and "Download as Word"
+- channel-note-send-as-word.md: A channel's document as Word: Insert's "Document", the note window's split button (ws_note_channel_word), the note card's "Send as Word" (ws_note_card_word) and "Download as Word"
 - channel-notes-tab.md: A channel's Notes tab (PGWsChannelNotes.tab()), the panel action ws_channel_notes, GET /workspace/channels/{id}/notes, the notes count on the tabs, owner_channel_id on the note object
 - channel-notes-written.md: A document in a channel is a note written there: Write a note, POST /workspace/channels/{id}/notes, edit through the channel's share, the card touched on a save, note_card's fields [decision: decisions-made-workspace-42.md]
 - channel-open-items-line.md: The open items line under a channel's pin (OI1 #9783) and on GET /workspace/channels/{id} (OI2 #9827): open polls, agent questions, the running check-in, waiting approvals; whose answer each waits for [decision: decisions-made-workspace-33.md, decisions-made-workspace-34.md]
@@ -256,6 +256,7 @@
 - data-site-access-drawing.md: The drawing of a Data table's Site access tab (workspace/data-site-access-drawing/): its boards, which step builds which line, what was not drawn; the second drawing [decision: decisions-made-workspace-81.md]
 - data-site-access-grid.md: The Site access tab's access grid and the reach scale (a new part): markup, states, keys, what is posted, where its script and rules live
 - data-site-access-people.md: The people given with a Data table's site access action: kept only at Named people, dropped at other levels, and the two sentences of a refused people value (#16079)
+- data-site-access-summary.md: The Site access tab's summary card, ready set-ups and missing lines (DSA2): the sentence's rule, the six set-ups' levels, the PHP and script twins and their test
 - data-site-access-tab-save.md: What a save of a Data table's Share window says (#16121): a toast under the window's title, the window kept open, a refusal's alert on the Site access tab
 - data-site-access-tab.md: The Share window's Site access tab of a Data table (#15980): who sees it, what it holds, the user picker's right, the site_save action and its checks
 - data-site-access.md: A Data table's site access (11.0.331): the five ws_wtables columns, ws_wtable_site_people, pg_data_site_may() and the row scope, the rules' check, what goes with an account or a table [decision: decisions-made-schema-75.md]
@@ -397,7 +398,7 @@
 - model-assistants-anthropic.md: Anthropic (Claude) as a provider of model assistants: why it was added, how the Messages API is translated to and from Pinegrap AI's chat completions loop, what its reference said (2026-11-12) [decision: decisions-made-workspace-15.md]
 - model-assistants-hunt.md: Bug hunt of the Workspace model assistants (#16174): the Try error cleared by an answer, cancelled requests closed on screens and flow boxes, Try naming what is missing; what read clean
 - model-assistants.md: Model assistants (ws_agents kind 'model'): providers and their data terms, the card, how ws_ai_step() answers a model:<id> request with the assistant's address, key, model and application [decision: decisions-made-product-127.md]
-- note-document-head.md: A note's head is the document head (#12312): My Notes' card head (drawHead()) and a channel note's Edit window (edit()); what each holds, Undo and Redo off the rows, Close asking while unsaved
+- note-document-head.md: A note's head is the document head (#12312): My Notes' card head, a channel note's Edit window and Write a note window; what each holds, Undo and Redo off the rows, Close asking
 - note-media-missing.md: A note picture whose file does not load becomes a "This file is not available." card, drawn in the browser on the error event; Edit the picture hidden, text unchanged
 - note-media.md: A note line linking only to a file of this site is drawn as the file in the read view (ws_render_body, note_media.php) and as a media card in the writing box (workspace_editor.js)
 - notes-census-hunt.md: Bug hunt of My Notes and of the personal plans the calendar census shaped (2026-12-17): a racing note save, Close during a save, own plans lost to a row cap; what read clean
@@ -1169,6 +1170,7 @@
 - workspace-windows-unsaved-close.md: The Workspace windows that make something (block windows, "Add a table", "Write a note") ask before a close drops a change (#16192): how each knows it changed, what never asks, the shared sentence
 - workspace-writing-box-look.md: Which look recipe each button of the writing box's tips and windows, highlights, saved replies, voice player and translation line takes
 - workspace-writing-rules.md: How every AI is told to write a Workspace message (bold, code, lists, tables, no headings): one English text in code for the agent instructions, the guide, the assistants, the message routes [decision: decisions-made-product-92.md]
+- write-note-window.md: The channel's "Write a note" window (Insert › "Document") under the document head (BW5): name in place of the Title field, split button in the head, no foot, closing rule, faults left
 - ws-api-day-hunt.md: Bug hunt of the Workspace API's plan items, search and owner's day (includes/workspace/api_day.php, #13599): three faults fixed, what read clean
 - ws-api-gaps-hunt.md: Bug hunt of the Workspace API's channel reads, poll result and agent request routes (2026-12-11): board scope, brief and claim reach, lost races answering 409; what read clean and what was left
 - ws-highlights-hunt.md: Bug hunt of Workspace message highlights, 2026-12-05, #13581: five faults fixed (scope change, card note, My highlights counts and chips, selection bar), what read clean, what was left
