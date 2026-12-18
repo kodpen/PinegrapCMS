@@ -14,6 +14,7 @@ module: seo
 - `link_blank_no_noopener` fired on `target="_blank" rel="noreferrer"`. noreferrer implies noopener, and the visual editor's check already accepted it; the stored finding now agrees.
 - `product_schema_incomplete` said "price" for an `AggregateOffer` with `lowPrice` and for an Offer giving its price in `priceSpecification`. Both count as a price now.
 - Tests: `tests/seo_structure_hunt_test.php`.
+- After a click on a list row's SEO bar the fresh bar replaced the hovered one and its popover stayed at the top-left corner over the screen heading. Fixed by a general guard (`ui/popover-orphaned-control.md`).
 
 ## What read clean?
 - Severity weights and caps, the registry lookups, document-only and cross-layer code lists, layer attribution, `pg_seo_store_issues()` scopes, `pg_seo_forget_findings_sql()`.
@@ -22,6 +23,5 @@ module: seo
 
 ## What was left?
 - An uppercase Turkish anchor ("DEVAMINI OKU", "TIKLA") is not read as a generic anchor: `mb_strtolower()` makes I into i, not ı. The editor's check has the same reading.
-- After a click on a list row's SEO bar the bar is redrawn and its hover popover stays at the top-left corner until the next click (`pgTouchHidesTitlePopovers()` in backend.src.js removes it then).
 
 Related: docs/memory/visitors/seo-issues-speed-hunt.md, docs/memory/visitors/seo-structure-non-html-output.md, docs/memory/platform/audit-rule-registry.md
