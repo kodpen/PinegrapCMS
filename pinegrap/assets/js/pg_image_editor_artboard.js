@@ -540,6 +540,7 @@
         }
 
         if (on && d.sign.hidden) {
+            this.dropFrameRoom(d.sign);
             d.say.textContent = t('dropLayer');
         } else if (!on) {
             d.say.textContent = '';
@@ -556,6 +557,24 @@
             d.frame.style.height = (frame.h * k) + 'px';
             d.frame.style.transform = frame.rot ? 'rotate(' + frame.rot + 'deg)' : '';
         }
+    };
+
+    // The sign's dashed frame runs round the stage and the panel, not
+    // through the rail: its labels are as wide as its buttons. The rail's
+    // width (at the left) or height (a phone's bar at the bottom) goes to
+    // the frame's inset.
+    Editor.prototype.dropFrameRoom = function (sign) {
+        var rail = this.rail, b = sign.parentNode.getBoundingClientRect(), r = (rail && rail.offsetParent) ? rail.getBoundingClientRect() : null;
+        var left = 0, bottom = 0;
+
+        if (r && (r.width > r.height) && (r.bottom >= b.bottom - 1)) {
+            bottom = b.bottom - r.top;
+        } else if (r && (r.left <= b.left + 1)) {
+            left = r.right - b.left;
+        }
+
+        sign.style.setProperty('--pgie-drop-left', Math.max(0, Math.round(left)) + 'px');
+        sign.style.setProperty('--pgie-drop-bottom', Math.max(0, Math.round(bottom)) + 'px');
     };
 
     // The point of the document a drag is at, null off the stage.

@@ -1,6 +1,6 @@
 ---
 name: image-editor-drop-address
-description: A site item dropped or pasted on the Artifact Canvas by its address (CD2): M.dropAddress(), the action site_file and its gates, the layer by its kind, no outside fetch
+description: A site item dropped or pasted on the Artifact Canvas by its address (CD2 #16247): M.dropAddress(), the action site_file and its gates, the layer by its kind, no outside fetch, what was never tried
 module: image_editor, image_editor_drop
 ---
 
@@ -17,8 +17,11 @@ module: image_editor, image_editor_drop
 
 ## What becomes of the item?
 - With the editor's API (`dropSiteFile()`): a picture through `importPicked()` / `addFilePicture()` under the pointer (`dropSpot`, a photo frame under it filled), an SVG through `svg_import` by its id, a video through `clipPicked()`, a sound through `addSound()`. Nothing is uploaded again.
-- With a callback save (Workspace): a picture is fetched with the person's own session (`credentials: 'same-origin'`) and goes through `dropFiles()` / `importFile()`; a video or a sound gets `clipNeedsFiles` / `soundNeedsFiles`; a missing one "Sorry, we could not find the file.".
+- With a callback save (Workspace): a picture or an SVG is fetched with the person's own session (`credentials: 'same-origin'`) and goes through `dropFiles()` / `importFile()`; a video or a sound gets `clipNeedsFiles` / `soundNeedsFiles`; a missing one "Sorry, we could not find the file.".
 - Another site's address: "This item is on another site: copy it and paste it here, or save it and drop the file." Nothing is fetched.
 
 ## Where are the tests?
 - `tests/image_editor_drop_address_test.php`: the addresses (three kinds, same site or another, a query), the name and kind, the action's refusals and gates, the editor's paths.
+
+## What was never tried in a real browser?
+- CD1 and CD2 were tried on a sandbox with synthetic `DragEvent`s and `ClipboardEvent`s only. Not tried: a real drag from the desktop or from another browser tab (what each browser puts in a cross-tab drag), an MP4 address (headless Chromium has no H.264; WebM was tried), `site_file` for a role-3 user and for a Workspace conversation's file (read in code only).
