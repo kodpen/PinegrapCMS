@@ -83,7 +83,10 @@ function erp_ubl_unpack($content)
             return $fail(lang('The zip archive is damaged.'));
         }
 
-        $entry = unpack('vmethod/Vcrc/Vcompressed/Vsize/vname_length/vextra_length/vcomment_length', substr($content, $position + 10, 24));
+        // A central directory entry: the method at 10, the modification time
+        // and date, the CRC, then the sizes at 20 and 24 and the three
+        // lengths at 28; the local header's offset at 42 and the name at 46.
+        $entry = unpack('vmethod/vtime/vdate/Vcrc/Vcompressed/Vsize/vname_length/vextra_length/vcomment_length', substr($content, $position + 10, 24));
         $local = unpack('Voffset', substr($content, $position + 42, 4));
         $name = substr($content, $position + 46, (int) $entry['name_length']);
         $position += 46 + (int) $entry['name_length'] + (int) $entry['extra_length'] + (int) $entry['comment_length'];
