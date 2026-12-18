@@ -8099,6 +8099,7 @@
     "The runs could not be loaded.": "Çalıştırmalar yüklenemedi.",
     "The sale is complete, but the invoice was not issued: {var:1}": "Satış tamamlandı ama fatura kesilmedi: {var:1}",
     "The sale is not in Xero yet.": "Satış henüz Xero'da yok.",
+    "The sale is not in {var:1} yet.": "Satış henüz {var:1} içinde değil.",
     "The sales invoice the order screen created at Paraşüt for this order (ID: {var:1}) is no longer there: its id was removed from the order.": "Sipariş ekranının bu sipariş için Paraşüt'te oluşturduğu satış faturası (ID: {var:1}) artık orada yok: numara siparişten kaldırıldı.",
     "The sales team, the workshop and the finance desk, and how to reach them.": "Satış ekibi, servis atölyesi ve kredi masası; onlara nasıl ulaşacağınız.",
     "The sales, payments and refunds sent to {var:1} in the last week, and the last 50 sends.": "Son bir haftada {var:1} hizmetine gönderilen satışlar, ödemeler ve iadeler ile son 50 gönderim.",

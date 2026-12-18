@@ -504,6 +504,25 @@ function pg_accounting_sync_xero_not_ready($reason)
 }
 
 /**
+ * Whether an order's refund waits for the order's sale: until the service
+ * has the sale, as the order's payment waits. A refund sent without it took
+ * money out of a sale the books never had. Pure but for lang().
+ *
+ * @param array|null $sale     the order's sale row
+ * @param callable   $id_valid whether a remote id is the service's
+ * @param string     $name     the service's name
+ * @return array|null the answer to give, null when the refund may go
+ */
+function pg_accounting_sync_refund_waits_for_sale($sale, $id_valid, $name)
+{
+    if (is_array($sale) && call_user_func($id_valid, (string) ($sale['remote_id'] ?? ''))) {
+        return null;
+    }
+
+    return pg_accounting_sync_xero_not_ready(lang(array('string' => 'The sale is not in {var:1} yet.', 'vars' => (string) $name)));
+}
+
+/**
  * A refusal no try will change. Pure.
  *
  * @param string $reason
@@ -1196,6 +1215,13 @@ function pg_accounting_sync_xero_refund(array $context, array $row)
     $credit_note = xero_uuid_valid($row['remote_id']) ? (string) $row['remote_id'] : '';
 
     if ($credit_note === '') {
+        $waits = pg_accounting_sync_refund_waits_for_sale(pg_accounting_sync_pair($context['target'], 'sale', 'orders', (int) $refund['order_id']),
+            'xero_uuid_valid', 'Xero');
+
+        if ($waits !== null) {
+            return $waits;
+        }
+
         $lines = array();
 
         foreach (pg_accounting_sync_xero_refund_shares((int) $refund['amount_cents'], $order['lines']) as $rate_id => $gross) {

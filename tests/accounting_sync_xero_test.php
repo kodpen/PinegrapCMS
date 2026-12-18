@@ -211,3 +211,19 @@ function test_accounting_sync_xero_driver_found()
 {
 	pg_assert_same('pg_accounting_sync_send_xero', pg_accounting_sync_driver('xero'), 'Xero has a driver');
 }
+
+// An order's refund waits for its sale, as its payment does: a refund the
+// books got without the sale took money out of a sale they never had.
+function test_accounting_sync_xero_refund_waits_for_sale()
+{
+	$id = 'a3a3b7d4-5d0f-4a8c-8d62-1c0a3f0b2e11';
+
+	pg_assert_same(PG_ACCOUNTING_SYNC_XERO_NOT_READY, pg_accounting_sync_refund_waits_for_sale(null, 'xero_uuid_valid', 'Xero')['wait'] ?? 0, 'no sale row');
+	pg_assert_same(PG_ACCOUNTING_SYNC_XERO_NOT_READY, pg_accounting_sync_refund_waits_for_sale(array('remote_id' => '', 'status' => 'failed'), 'xero_uuid_valid', 'Xero')['wait'] ?? 0,
+		'a sale that failed');
+	pg_assert_same(null, pg_accounting_sync_refund_waits_for_sale(array('remote_id' => $id, 'status' => 'sent'), 'xero_uuid_valid', 'Xero'), 'the sale sent');
+
+	foreach (array('accounting_sync_xero.php', 'accounting_sync_quickbooks.php') as $file) {
+		pg_assert_contains('pg_accounting_sync_refund_waits_for_sale(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file), $file . ' asks before a refund');
+	}
+}
