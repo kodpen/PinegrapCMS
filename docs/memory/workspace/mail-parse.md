@@ -5,8 +5,7 @@ module: mail_parse
 ---
 
 ## What does it do?
-- `pg_mail_parse($raw, $options)` in `includes/fn/mail_parse.php` turns a raw RFC 5322 message into decoded headers (`headers[name][]`), `subject`, `from` / `to` / `cc` / `reply_to` (`email`, `name`), `message_id`, `in_reply_to`, `references` (IDs without brackets), `date` (Unix time, 0 unknown), `text` and `html` in UTF-8, `attachments` and `errors`. Pure functions; tests in `tests/mail_parse_test.php`.
-- Loaded by `functions.php`; the tests `require_once` it.
+- `pg_mail_parse($raw, $options)` in `includes/fn/mail_parse.php` turns a raw RFC 5322 message into decoded headers (`headers[name][]`), `subject`, `from` / `to` / `cc` / `reply_to` (`email`, `name`), `message_id`, `in_reply_to`, `references` (IDs without brackets), `date` (Unix time, 0 unknown), `text` and `html` in UTF-8, `attachments` and `errors`. Pure functions, loaded by `functions.php`; tests in `tests/mail_parse_test.php`.
 - The outgoing path (PHPMailer) is separate.
 
 ## How are parts sorted?
@@ -23,9 +22,10 @@ module: mail_parse
 ## Which charsets?
 - RFC 2047 words (adjacent words of one charset joined before conversion, so a split character survives), RFC 2231 parameters and continuations, encoded words inside quoted parameters.
 - ISO-8859-1/-9 and windows-1252/-1254 by an own table; others through mbstring, else iconv. `ks_c_5601-1987`/`euc-kr` are read as cp949, `gb2312`/`x-gbk` as gbk. HTML without a charset parameter: `mail-parse-meta-charset.md`.
-- ISO-8859-1/-9 are read as windows-1252/-1254, as browsers do: Outlook writes curly quotes and € under the ISO label, shown as C1 boxes before #12735.
-- `ISO-8859-8-I` / `-6-I` / `-E` read as the plain charset; ASCII's other names (`ANSI_X3.4-1968`…) fall back like `us-ascii` (mbstring made 8-bit bytes `?`) (#12735).
-- ISO-2022-JP, UTF-7, HZ and UTF-16/32 are converted even without an 8-bit byte (before #12522 a Japanese subject showed `$B…(B` garbage).
+- ISO-8859-1/-9 are read as windows-1252/-1254, as browsers do (Outlook's curly quotes and €, #12735).
+- `ISO-8859-8-I` / `-6-I` / `-E` read as the plain charset; ASCII's other names (`ANSI_X3.4-1968`…) fall back like `us-ascii` (#12735).
+- ISO-2022-JP, UTF-7, HZ and UTF-16/32 are converted even without an 8-bit byte (#12522).
+- A leading byte order mark wins over any label (WHATWG): UTF-8, UTF-16LE/BE, UTF-32LE/BE (`pg_mail_byte_order_mark()`); the part is read in it, the mark dropped. Only UTF-8's was read before #16439.
 - Unlabelled, `us-ascii` or unknown charset with 8-bit bytes: valid UTF-8 is kept, else read as windows-1254. Labelled UTF-8 with broken bytes: only those become U+FFFD. Output is always valid UTF-8; header values never hold control characters or line breaks.
 
 ## Which limits and errors?
