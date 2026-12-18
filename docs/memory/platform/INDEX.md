@@ -474,6 +474,8 @@
 - structured-data-feeds-hunt.md: Bug hunt of structured data and list feeds (2026-12-11, #15044): four feed faults fixed, what read clean, what is left
 - structured-data-open-graph.md: Rules for JSON-LD and Open Graph (2026.4.4): no invented data, json_encode only, custom JSON-LD, merchant parts, OG image resolvers. [decision: decisions-made-product-137.md, decisions-made-seo.md]
 - structured-data-switch.md: The structured data switch (config.strutured_data): where it sits, when JSON-LD is not emitted, and that a new installation starts with it on [decision: here]
+- svg-sanitizer-drawings-kept.md: Drawing elements pg_svg_sanitize() keeps since #16239 (switch, a as g, textPath, inner svg, pixel filter primitives) and the files that lost their drawing before
+- svg-sanitizer-hunt.md: Bug hunt of the SVG sanitizer and its callers (2026-12-18, #16239): what was fixed, what read clean, what was left
 - system-info-page.md: The System Info page si.php behind the switch "Public System Info page" (off: Administrators only), PHP's information in si.php?part=php, pi.php removed, the error page's pass/fail lines [decision: decisions-made-access.md]
 - system-status-ca-bundle.md: The "CA Store" and "CA Certificate Bundle" system status checks - which store outbound TLS verifies against and why, the probe from System Status, the bundle age, thresholds, weights and cache.
 - system-status-check-rules.md: System Status rules - a check row and its button share one read, the cache dropped by pg_system_status_forget() after a save, per-check detail boxes, confirm tiles on buttons.

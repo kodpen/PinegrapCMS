@@ -1334,6 +1334,7 @@
 - style-suggest.md: assets/js/pg_style_suggest.js: the lazy loader of the predictor and vocabulary, the element context, the light dropdown, the Attributes class field and the code view's class list on it
 - submitted-form-system-fields.md: Single record of submitted-form system fields (get_standard_fields_for_view), pg_sw_* helper functions, date format suffix and order_by_field for system widgets.
 - submitted-form-token-pitfalls.md: Pitfalls of submitted-form tokens in system widgets: single escape, single-pass replace, truncate before escape, submitted_form_info counters per page and who refreshes them on designed pages.
+- svg-node-html-breakout.md: The designer's svg content node drops base/meta/link and ends the drawing where an HTML tag would end it in the browser (#16239): a base href moved the page's scripts to another host
 - system-region-fill-once.md: A system widget placed twice on a classic page (side column and footer): each <system> tag is filled by its own render, so both copies get their own inline editing ids in the site's Edit mode
 - system-theme-css-hunt.md: The bug hunt of building a system theme's CSS (generate_system_theme_css.php, 2026-12-08): px fields typed with a unit, ad region rules leaking between regions, button hover selectors, what read clean
 - system-widget-bindings.md: System widget data flow via _bindings.* (text, src, href, action, eo_field, value, section, eo_visible_if, show_if) and _bindFormats, action bindings, href-bound UI rule, HTML token previews.
