@@ -67,3 +67,21 @@ function test_shipworks_order_feed_mark_is_audited()
 	pg_assert_true(($guard !== false) && ($guard > $mark), 'guarded by the rows it changed');
 	pg_assert_true(($audit !== false) && ($audit > $guard), 'the audit line after the guard');
 }
+
+// Every value the endpoint prints goes through the XML text writer: h()
+// keeps the control bytes XML 1.0 cannot carry, so one address with a
+// vertical tab made the whole download unreadable to ShipWorks, and it
+// prints a value with broken UTF-8 as nothing at all.
+function test_shipworks_order_feed_values_are_xml_text()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipworks.php');
+
+	pg_assert_same(0, preg_match('/\bh\(/', $src), 'no value is printed with h()');
+	pg_assert_true(substr_count($src, 'pg_product_feed_xml_text(') >= 30, 'the values go through the XML text writer');
+
+	pg_assert_same('Main St 1', pg_product_feed_xml_text("Main\x0B St\x1F 1"));
+	pg_assert_same('A &amp; B &lt;C&gt; &quot;D&quot; &apos;E&apos;', pg_product_feed_xml_text('A & B <C> "D" \'E\''));
+	$broken = pg_product_feed_xml_text("Caf\xE9");
+	pg_assert_true((strpos($broken, 'Caf') === 0) && (mb_strlen($broken, 'UTF-8') === 4) && mb_check_encoding($broken, 'UTF-8'), 'broken UTF-8 is replaced, not dropped');
+	pg_assert_same('', pg_product_feed_xml_text(null));
+}

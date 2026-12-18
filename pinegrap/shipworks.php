@@ -23,6 +23,11 @@ include('init.php');
 pg_request_single_values(array('username', 'password', 'action', 'start', 'order', 'tracking', 'shippingdate', 'carrier'));
 
 header("Content-Type: text/xml;charset=utf-8");
+
+// Every value printed below goes through pg_product_feed_xml_text(), the
+// product feed's XML text writer: the HTML escaper keeps the control
+// bytes XML 1.0 cannot carry (one address with a vertical tab made the whole
+// download unreadable), and it prints a value with broken UTF-8 as nothing.
 header("Last-Modified: " . gmdate("D, d M Y H:i:s") . " GMT");
 
 // HTTP/1.1
@@ -141,11 +146,11 @@ switch ($_REQUEST['action'] ?? '') {
             '<?xml version="1.0" standalone="yes" ?>
             <ShipWorks moduleVersion="3.0.0" schemaVersion="1.0.0">
                 <Store>
-                    <Name>' . h(ORGANIZATION_NAME) . '</Name>
-                    <Email>' . h(EMAIL_ADDRESS) . '</Email>
-                    <State>' . h(ORGANIZATION_STATE) . '</State>
-                    <Country>' . h(ORGANIZATION_COUNTRY) . '</Country>
-                    <Website>' . URL_SCHEME . h(HOSTNAME_SETTING) . '</Website>
+                    <Name>' . pg_product_feed_xml_text(ORGANIZATION_NAME) . '</Name>
+                    <Email>' . pg_product_feed_xml_text(EMAIL_ADDRESS) . '</Email>
+                    <State>' . pg_product_feed_xml_text(ORGANIZATION_STATE) . '</State>
+                    <Country>' . pg_product_feed_xml_text(ORGANIZATION_COUNTRY) . '</Country>
+                    <Website>' . pg_product_feed_xml_text(URL_SCHEME . HOSTNAME_SETTING) . '</Website>
                 </Store>
             </ShipWorks>';
 
@@ -243,7 +248,7 @@ switch ($_REQUEST['action'] ?? '') {
 
                 // If the customer has a member id, then include that in a note.
                 if ($order['member_id'] != '') {
-                    $output_member_id = '<Note>' . h(MEMBER_ID_LABEL) . ': ' . h($order['member_id']) . '</Note>';
+                    $output_member_id = '<Note>' . pg_product_feed_xml_text(MEMBER_ID_LABEL) . ': ' . pg_product_feed_xml_text($order['member_id']) . '</Note>';
                 }
 
                 $count = 0;
@@ -311,15 +316,15 @@ switch ($_REQUEST['action'] ?? '') {
                     foreach ($form_fields as $form_field) {
                         // If the label is not blank, then use it.
                         if ($form_field['label'] != '') {
-                            $output_label = h($form_field['label']) . ' ';
+                            $output_label = pg_product_feed_xml_text($form_field['label']) . ' ';
 
                         // Otherwise the label is blank (e.g. form field has been deleted since order was submitted)
                         // so use name for the label.
                         } else {
-                            $output_label = h($form_field['name']) . ': ';
+                            $output_label = pg_product_feed_xml_text($form_field['name']) . ': ';
                         }
 
-                        $output_notes .= '<Note public="true">' . $output_label . h($form_field['data']) . '</Note>';
+                        $output_notes .= '<Note public="true">' . $output_label . pg_product_feed_xml_text($form_field['data']) . '</Note>';
                     }
 
                     // Get order items for this ship.
@@ -352,9 +357,9 @@ switch ($_REQUEST['action'] ?? '') {
                             '<Item>
                                 <ItemID>' . $order_item['id'] . '</ItemID>
                                 <ProductID>' . $order_item['product_id'] . '</ProductID>
-                                <Code>' . h($order_item['product_name']) . '</Code>
-                                <SKU>' . h($order_item['product_name']) . '</SKU>
-                                <Name>' . h($order_item['short_description']) . '</Name>
+                                <Code>' . pg_product_feed_xml_text($order_item['product_name']) . '</Code>
+                                <SKU>' . pg_product_feed_xml_text($order_item['product_name']) . '</SKU>
+                                <Name>' . pg_product_feed_xml_text($order_item['short_description']) . '</Name>
                                 <Quantity>' . $order_item['quantity'] . '</Quantity>
                                 <UnitPrice>0</UnitPrice>
                                 <Weight>' . $order_item['weight'] . '</Weight>
@@ -367,35 +372,35 @@ switch ($_REQUEST['action'] ?? '') {
                             ' . $output_order_number_postfix . '
                             <OrderDate>' . $output_order_date . '</OrderDate>
                             <LastModified>' . gmdate('Y-m-d\TH:i:s', $order['last_modified_timestamp']) . '</LastModified>
-                            <ShippingMethod>' . h($ship_to['shipping_method_name']) . '</ShippingMethod>
+                            <ShippingMethod>' . pg_product_feed_xml_text($ship_to['shipping_method_name']) . '</ShippingMethod>
                             ' . $output_customer_id . '
                             <Notes>
-                                <Note>Order Date: ' . get_absolute_time(array('timestamp' => $order['order_date'], 'format' => 'plain_text')) . '</Note>
+                                <Note>Order Date: ' . pg_product_feed_xml_text(get_absolute_time(array('timestamp' => $order['order_date'], 'format' => 'plain_text'))) . '</Note>
                                 ' . $output_member_id . '
                                 ' . $output_notes . '
                             </Notes>
                             <ShippingAddress>
-                                <FullName>' . h($ship_to['first_name'] . ' ' . $ship_to['last_name']) . '</FullName>
-                                <Company>' . h($ship_to['company']) . '</Company>
-                                <Street1>' . h($ship_to['address_1']) . '</Street1>
-                                <Street2>' . h($ship_to['address_2']) . '</Street2>
-                                <City>' . h($ship_to['city']) . '</City>
-                                <State>' . h($ship_to['state']) . '</State>
-                                <PostalCode>' . h($ship_to['zip_code']) . '</PostalCode>
-                                <Country>' . h($ship_to['country']) . '</Country>
-                                <Phone>' . h($ship_to['phone_number']) . '</Phone>
+                                <FullName>' . pg_product_feed_xml_text($ship_to['first_name'] . ' ' . $ship_to['last_name']) . '</FullName>
+                                <Company>' . pg_product_feed_xml_text($ship_to['company']) . '</Company>
+                                <Street1>' . pg_product_feed_xml_text($ship_to['address_1']) . '</Street1>
+                                <Street2>' . pg_product_feed_xml_text($ship_to['address_2']) . '</Street2>
+                                <City>' . pg_product_feed_xml_text($ship_to['city']) . '</City>
+                                <State>' . pg_product_feed_xml_text($ship_to['state']) . '</State>
+                                <PostalCode>' . pg_product_feed_xml_text($ship_to['zip_code']) . '</PostalCode>
+                                <Country>' . pg_product_feed_xml_text($ship_to['country']) . '</Country>
+                                <Phone>' . pg_product_feed_xml_text($ship_to['phone_number']) . '</Phone>
                             </ShippingAddress>
                             <BillingAddress>
-                                <FullName>' . h($order['billing_first_name'] . ' ' . $order['billing_last_name']) . '</FullName>
-                                <Company>' . h($order['billing_company']) . '</Company>
-                                <Street1>' . h($order['billing_address_1']) . '</Street1>
-                                <Street2>' . h($order['billing_address_2']) . '</Street2>
-                                <City>' . h($order['billing_city']) . '</City>
-                                <State>' . h($order['billing_state']) . '</State>
-                                <PostalCode>' . h($order['billing_zip_code']) . '</PostalCode>
-                                <Country>' . h($order['billing_country']) . '</Country>
-                                <Phone>' . h($order['billing_phone_number']) . '</Phone>
-                                <Email>' . h($order['billing_email_address']) . '</Email>
+                                <FullName>' . pg_product_feed_xml_text($order['billing_first_name'] . ' ' . $order['billing_last_name']) . '</FullName>
+                                <Company>' . pg_product_feed_xml_text($order['billing_company']) . '</Company>
+                                <Street1>' . pg_product_feed_xml_text($order['billing_address_1']) . '</Street1>
+                                <Street2>' . pg_product_feed_xml_text($order['billing_address_2']) . '</Street2>
+                                <City>' . pg_product_feed_xml_text($order['billing_city']) . '</City>
+                                <State>' . pg_product_feed_xml_text($order['billing_state']) . '</State>
+                                <PostalCode>' . pg_product_feed_xml_text($order['billing_zip_code']) . '</PostalCode>
+                                <Country>' . pg_product_feed_xml_text($order['billing_country']) . '</Country>
+                                <Phone>' . pg_product_feed_xml_text($order['billing_phone_number']) . '</Phone>
+                                <Email>' . pg_product_feed_xml_text($order['billing_email_address']) . '</Email>
                             </BillingAddress>
                             <Items>
                                 ' . $output_items . '
@@ -457,7 +462,7 @@ switch ($_REQUEST['action'] ?? '') {
                     <ShipWorks moduleVersion="3.0.0" schemaVersion="1.0.0">
                         <Error>
                             <Code>4</Code>
-                            <Description>The order number is not valid (' . h($requested_order_number) . '), so the shipment could not be updated.</Description>
+                            <Description>The order number is not valid (' . pg_product_feed_xml_text($requested_order_number) . '), so the shipment could not be updated.</Description>
                         </Error>
                     </ShipWorks>';
 
@@ -477,7 +482,7 @@ switch ($_REQUEST['action'] ?? '') {
                 <ShipWorks moduleVersion="3.0.0" schemaVersion="1.0.0">
                     <Error>
                         <Code>4</Code>
-                        <Description>The order number is not valid (' . h($requested_order_number) . '), so the shipment could not be updated.</Description>
+                        <Description>The order number is not valid (' . pg_product_feed_xml_text($requested_order_number) . '), so the shipment could not be updated.</Description>
                     </Error>
                 </ShipWorks>';
 
@@ -501,7 +506,7 @@ switch ($_REQUEST['action'] ?? '') {
                 <ShipWorks moduleVersion="3.0.0" schemaVersion="1.0.0">
                     <Error>
                         <Code>5</Code>
-                        <Description>An order could not be found for the order number (' . h($requested_order_number) . '), so the shipment could not be updated.</Description>
+                        <Description>An order could not be found for the order number (' . pg_product_feed_xml_text($requested_order_number) . '), so the shipment could not be updated.</Description>
                     </Error>
                 </ShipWorks>';
 
@@ -525,7 +530,7 @@ switch ($_REQUEST['action'] ?? '') {
                 <ShipWorks moduleVersion="3.0.0" schemaVersion="1.0.0">
                     <Error>
                         <Code>6</Code>
-                        <Description>A recipient could not be found for the order number (' . h($requested_order_number) . '), so the shipment could not be updated.</Description>
+                        <Description>A recipient could not be found for the order number (' . pg_product_feed_xml_text($requested_order_number) . '), so the shipment could not be updated.</Description>
                     </Error>
                 </ShipWorks>';
 
@@ -594,7 +599,7 @@ switch ($_REQUEST['action'] ?? '') {
             <ShipWorks moduleVersion="3.0.0" schemaVersion="1.0.0">
                 <Error>
                     <Code>3</Code>
-                    <Description>Action (' . h($_REQUEST['action'] ?? '') . ') not supported.</Description>
+                    <Description>Action (' . pg_product_feed_xml_text($_REQUEST['action'] ?? '') . ') not supported.</Description>
                 </Error>
             </ShipWorks>';
 
