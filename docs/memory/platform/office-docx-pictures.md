@@ -1,6 +1,6 @@
 ---
 name: office-docx-pictures
-description: A PNG, JPEG or GIF put into a .docx after a paragraph (office_docx_picture.php, DA6): save entry, parts written, size drawn, refusals, picture paragraphs deleted
+description: A PNG, JPEG or GIF put into a .docx after a paragraph (office_docx_picture.php, DA6): save entry, parts written, size drawn, refusals
 module: office_docx_picture
 ---
 
@@ -23,13 +23,13 @@ module: office_docx_picture
 
 ## What size is it drawn at?
 - Its pixels at 96 per inch (9525 EMU a pixel); wider than the text, it is made as wide as the text keeping its shape. The text's width is the table step's (`office-docx-text-width.md`).
+- Still taller than the text, it is made as tall as the text: the page's height less the top and bottom margins (their size when negative) of the paragraph's section (`pg_office_docx_picture_text_height()`), 13958 twips when not written. Before the Word picture hunt a phone screenshot was cut at the page's foot.
+- A JPEG's EXIF orientation turns the drawing, sized as shown: `office-docx-picture-turn.md`.
 
 ## Which picture paragraphs can be deleted?
-- A paragraph whose drawings are all plain pictures (`w:drawing` in a run, one `pic:pic` in its graphic, no text box) is deleted like a paragraph of text, if nothing else keeps it (a field, a comment, the last of a cell, a section break...). Its part and relationship stay in the package.
-- `delete_picture` / `keep_picture` now mean a drawing of another kind (text box, chart, shape), a legacy VML picture (`pict`) or an embedded object: "holds a drawing, a text box or an embedded object".
-- Deleting a table holding a picture is still `table_delete` (`office-docx-tables.md`).
+- A paragraph holding only plain pictures, like one of text: `office-docx-picture-delete.md`.
 
 ## What was checked?
-- `tests/office_docx_picture_test.php`: the entry's checks, the size, parts, relationships, content types, ids, direction and line spacing, read back by `pg_office_read()`, deletes, a strict document, each refusal leaving the file as it was. Not opened in Word or LibreOffice.
+- `tests/office_docx_picture_test.php` and `office_docx_picture_hunt_test.php`: the entry's checks, the size, parts, relationships, content types, ids, direction and line spacing, read back by `pg_office_read()`, deletes, a strict document, each refusal leaving the file as it was, the text height. A tall screenshot opened in LibreOffice (PDF): whole on its page. Not opened in Word.
 
 Related: docs/memory/platform/office-docx-add-delete.md, docs/memory/platform/office-files.md
