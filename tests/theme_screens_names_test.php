@@ -24,7 +24,7 @@ function test_theme_screens_edit_theme_cards_and_labels()
 
 	pg_assert_false(strpos($source, 'class="field"') !== false, 'no legacy table.field');
 	pg_assert_false(strpos($source, '<select name="folder">') !== false, 'no hand-written folder select');
-	pg_assert_contains("pg_design_file_form_access_card(select_folder(\$file_folder))", $source, 'folder through the shared card');
+	pg_assert_contains("pg_design_file_form_access_card(pg_theme_file_folder_options(select_folder(\$file_folder)", $source, 'folder through the shared card');
 	pg_assert_contains('<label for="name" class="form-label">', $source, 'name label');
 	pg_assert_contains("'name'=>'name', 'id'=>'name'", $source, 'name field has its id');
 	pg_assert_contains('<label for="description" class="form-label">', $source, 'description label');

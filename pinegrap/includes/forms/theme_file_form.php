@@ -75,6 +75,35 @@ function pg_theme_file_form_validate($liveform)
 }
 
 /**
+ * The folder picker's options with the theme's folder kept when it is in the
+ * Recycle Bin. select_folder() leaves the bin and every folder in it out, so
+ * the browser would select the first folder and a Save that changed only
+ * another field would move the theme out of the bin. The folder is appended
+ * selected and marked; the save keeps it (pg_theme_file_folder_refusal()).
+ * Pure.
+ *
+ * @param string $options_html   the <option> tags select_folder() gave
+ * @param int    $folder_id      the folder the theme is in, 0 for none
+ * @param string $name           that folder's name
+ * @param array  $bin_folder_ids the Recycle Bin and every folder inside it
+ * @return string
+ */
+function pg_theme_file_folder_options($options_html, $folder_id, $name, array $bin_folder_ids)
+{
+    $folder_id = (int) $folder_id;
+
+    if (
+        ($folder_id <= 0)
+        || !in_array($folder_id, array_map('intval', $bin_folder_ids), true)
+        || (strpos($options_html, '<option value="' . $folder_id . '"') !== false)
+    ) {
+        return $options_html;
+    }
+
+    return $options_html . '<option value="' . $folder_id . '" selected>' . h(trim($name . ' ' . lang('(in the Recycle Bin)'))) . '</option>';
+}
+
+/**
  * Why a theme's save may not put it in the posted folder. Pure.
  *
  * @param string $posted         the posted folder id
@@ -315,6 +344,10 @@ function pg_theme_file_form_save($liveform, $user_id)
     if (function_exists('pg_file_storage_bring_home')) {
         pg_file_storage_bring_home(array($audit_id));
     }
+
+    // Read again under the stored name: a theme fetched home just now is on
+    // the disk, and the themes list must not warn that it is missing.
+    $theme_file_missing = !is_file(FILE_DIRECTORY_PATH . '/' . $name);
     
     log_activity(lang(array('string' => 'theme file ({var:1}) was modified', 'vars' => array($name))), $_SESSION['sessionusername']);
 
