@@ -5,8 +5,8 @@
  * Tests the sheet reader's HTML table (includes/fn/sheet_read.php): a bank's
  * "export to Excel" that is an HTML table under a workbook's name is read
  * by its content, its rows in document order with every cell as text; its
- * charset from the byte order mark, then the meta tag, else UTF-8 when the
- * bytes are valid UTF-8 and Windows-1254 otherwise; nothing it names is
+ * charset from the byte order mark, then UTF-8 when 8-bit bytes are valid
+ * UTF-8, then the meta tag, else Windows-1254; nothing it names is
  * fetched; the DOM and cell ceilings refuse it as large.
  *
  * @author      Erdal Güral (Kodpen)
@@ -126,8 +126,8 @@ function test_sheet_read_html_nested_table()
 	), $rows, 'inner rows in document order');
 }
 
-// The charset: a byte order mark first, then the meta tag, else UTF-8 when
-// the bytes are valid UTF-8 and Windows-1254 otherwise.
+// The charset: a byte order mark first, then valid UTF-8, then the meta
+// tag, else Windows-1254.
 function test_sheet_read_html_charset()
 {
 	$turkish = 'ŞAHİN GÜNEŞ ığüşöç';
@@ -153,6 +153,45 @@ function test_sheet_read_html_charset()
 		list($rows, $error) = sheet_read_html_test_read($bytes);
 		pg_assert_same('', $error, $label . ' read');
 		pg_assert_same($expected, $rows, $label);
+	}
+}
+
+// The incoming mail's order: a file holding an 8-bit byte that is wholly
+// valid UTF-8 is UTF-8 whatever its meta says (a file converted to UTF-8
+// keeps its template's old meta, while Windows-1254 Turkish is never valid
+// UTF-8); a meta naming UTF-16/UTF-32 without a byte order mark is UTF-8;
+// only a 7-bit file follows its meta.
+function test_sheet_read_html_charset_valid_utf8_first()
+{
+	$cases = array(
+		'meta windows-1254 over UTF-8 bytes' => array(
+			'<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1254"></head><body><table><tr><td>Açıklama</td></tr></table></body></html>',
+			'Açıklama',
+		),
+		'meta iso-8859-9 over UTF-8 bytes' => array('<meta charset="iso-8859-9"><table><tr><td>Açıklama</td></tr></table>', 'Açıklama'),
+		'Windows-1254 bytes under their meta' => array(
+			'<meta charset="windows-1254"><table><tr><td>A' . "\xE7\xFD" . 'klama</td></tr></table>',
+			'Açıklama',
+		),
+		'Windows-1254 bytes under a utf-8 meta keep their valid characters' => array(
+			'<meta charset="utf-8"><table><tr><td>A' . "\xE7\xFD" . 'klama</td></tr></table>',
+			"A\u{FFFD}\u{FFFD}klama",
+		),
+		'meta utf-16 without a byte order mark' => array('<meta charset="utf-16"><table><tr><td>Açıklama</td></tr></table>', 'Açıklama'),
+		'meta utf-32 without a byte order mark, 7-bit' => array('<meta charset="UTF-32"><table><tr><td>Tutar</td></tr></table>', 'Tutar'),
+		'7-bit file follows its meta' => array('<meta charset="utf-7"><table><tr><td>A+AOcBMQ-klama</td></tr></table>', 'Açıklama'),
+	);
+
+	if (function_exists('mb_convert_encoding') || function_exists('iconv')) {
+		$table = '<meta charset="windows-1254"><table><tr><td>Açıklama</td></tr></table>';
+		$utf16 = function_exists('mb_convert_encoding') ? mb_convert_encoding($table, 'UTF-16BE', 'UTF-8') : iconv('UTF-8', 'UTF-16BE', $table);
+		$cases['UTF-16BE byte order mark over a wrong meta'] = array("\xFE\xFF" . $utf16, 'Açıklama');
+	}
+
+	foreach ($cases as $label => $case) {
+		list($rows, $error) = sheet_read_html_test_read($case[0]);
+		pg_assert_same('', $error, $label . ' read');
+		pg_assert_same(array(1 => array('s:' . $case[1])), $rows, $label);
 	}
 }
 
