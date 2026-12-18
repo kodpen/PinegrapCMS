@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## Where are the parts?
-- Makers in the core (`assets/js/pg_image_editor.js`) on `PgImageEditor.parts`: `part`, `tabLine`, `ratioTile`, `ratioTiles`, `iconRow`, `choice`, `numField`, `slideRow`, `ruler`, `footBar`, `arrowKeys`; the mode bar is `modeSwitch()`. Variants CP5 added: `image-editor-panel-turned.md`. Pure maths in the model's `PANEL` section, tests `tests/image_editor_panel_test.php`.
+- Makers in the core (`assets/js/pg_image_editor.js`) on `PgImageEditor.parts`: `part`, `tabLine`, `ratioTile`, `ratioTiles`, `iconRow`, `choice`, `numField`, `slideRow`, `ruler`, `footBar`, `arrowKeys`, colour control `swatches` (`image-editor-colour-control.md`); the mode bar is `modeSwitch()`. Variants CP5 added: `image-editor-panel-turned.md`. Pure maths in the model's `PANEL` section, tests `tests/image_editor_panel_test.php`.
 - Rules under "The panel's parts" in the stylesheet's Panel controls, copied from the drawing's `board.css` (`ui/image-editor-panel-drawing.md`, board 7); tokens `--pgie-field`, `--pgie-field-h`, `--pgie-knob` in both themes' blocks. Plan: `plans/canvas-panel-redraw.md`; CP1 (#16233) built them with Crop.
 
 ## What is the panel's frame?

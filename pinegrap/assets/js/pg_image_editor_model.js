@@ -16190,8 +16190,29 @@
         return String(label || '').length > 10;
     }
 
+    // A typed colour code: six or three hex digits, with or without the
+    // hash, spaces ignored. The colour as '#rrggbb' in lower case, or null.
+    function hexParse(text) {
+        var s = String((text === null || text === undefined) ? '' : text).replace(/[\s\u00a0]/g, '').replace(/^#/, '').toLowerCase();
+
+        if (/^[0-9a-f]{3}$/.test(s)) {
+            s = s.charAt(0) + s.charAt(0) + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2);
+        }
+
+        return /^[0-9a-f]{6}$/.test(s) ? '#' + s : null;
+    }
+
+    // A colour's code as the colour control's head shows it: six hex
+    // digits in capitals without the hash; empty for none or a colour that
+    // is not a hex code.
+    function hexText(color) {
+        var c = /^#[0-9a-f]{6}$/i.test(String(color || '')) ? String(color) : '';
+
+        return c.slice(1).toUpperCase();
+    }
+
     var PANEL = { RULER_PX: RULER_PX, stepRound: stepRound, slideFill: slideFill, slideHeaded: slideHeaded, numParse: numParse, numText: numText, numStep: numStep, numScrub: numScrub,
-        rulerOffset: rulerOffset, rulerAngle: rulerAngle, tileShape: tileShape };
+        rulerOffset: rulerOffset, rulerAngle: rulerAngle, tileShape: tileShape, hexParse: hexParse, hexText: hexText };
 
     var api = {
         mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp,

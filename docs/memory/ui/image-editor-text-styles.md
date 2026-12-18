@@ -5,8 +5,8 @@ module: image_editor
 ---
 
 ## What does a person see?
-- At the top of the Text tool's panel three full-width buttons, each in its own style: "Add a heading", "Add a subheading", "Add body text". A press puts a text with those words in the board's middle, selected.
-- Under them the section "Font pairs": twelve tiles, two a row, each a heading and a line in the pair's two Google faces. A press puts both texts, stacked in the middle, as one group (`image-editor-groups.md`), selected; one undo step.
+- At the top of the Text tool's panel one card of three rows, each in its own size and with a plus: "Add a heading", "Add a subheading", "Add body text" (`.pgie-addlist`, over the panel's note). A press puts a text with those words in the board's middle, selected.
+- Under them the part "Font pairs": tiles two a row, each a heading and a line in the pair's two Google faces; the first four show, "Show all (12)" in the head opens the rest and "Show less" folds them (`this.pairsAll`). A press puts both texts, stacked in the middle, as one group (`image-editor-groups.md`), selected; one undo step.
 - Not on a caller's mini bar (`tools.mini`, the screenshot marker). Select's panel for a text does not show them.
 
 ## What sizes and looks do they take?
@@ -21,6 +21,6 @@ module: image_editor
 - Licence: the words and pairings are the product's own; the faces are Google Fonts under the SIL Open Font License, as the Text tool's.
 
 ## Where is the code?
-- `assets/js/pg_image_editor_textstyles.js` (part `textstyles`, bundled after `fonts`): `textStylesPanel()`, `fontPairTiles()`, `addStyledTexts(styles, words)`. It wraps `Editor.panels.text` to put its rows first; no core edit.
-- Model section `TEXTSTYLES`: `textPreset()`, `fontPairs()`, `fontPairStyles()`, `textStack()` (boxes stacked in the board's middle, each centred across). Rules under "Text styles and font pairs" in `pg_image_editor.src.css` (sizes on the look scale: 24, 17, 14 px).
+- `assets/js/pg_image_editor_textstyles.js` (part `textstyles`, bundled after `fonts`): `textStylesPanel()`, `fontPairTiles(holder, more)`, `addStyledTexts(styles, words)`. It wraps `Editor.panels.text`: puts the card into its first part (`.pgie-textadd`) and the pairs' part after it; no core edit.
+- Model section `TEXTSTYLES`: `textPreset()`, `fontPairs()`, `fontPairStyles()`, `textStack()` (boxes stacked in the board's middle, each centred across). Rules under "The text panel's parts" in the stylesheet's Panel controls, from the panel drawing (rows 24, 17, 13 px on the look scale).
 - Tests: `tests/image_editor_textstyles_test.php` (the model, the shipped file against the catalogue and the labels, a press on an editor).
