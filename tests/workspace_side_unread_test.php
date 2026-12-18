@@ -240,6 +240,6 @@ function test_workspace_side_unread_words()
 
 	pg_assert_same(lang('Everything is read'), $strings['side_all_read'] ?? '');
 	pg_assert_same(lang('Mark all as read'), $strings['side_read_all'] ?? '');
-	pg_assert_same(lang(array('string' => 'Mark {var:1} channels as read?', 'vars' => '{1}')), $strings['side_read_ask'] ?? '');
+	pg_assert_same(lang(array('string' => 'Mark {var:1} conversations as read?', 'vars' => '{1}')), $strings['side_read_ask'] ?? '');
 	pg_assert_true(strpos($strings['side_keys'] ?? '', 'Alt+') !== false, 'the keys are named');
 }

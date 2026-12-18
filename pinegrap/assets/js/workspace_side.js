@@ -2490,8 +2490,9 @@
         }).catch(function () {});
     }
 
-    // "Mark all as read" (ws_read_all): asked once, then every channel and
-    // discussion the person is in is read and the list asked again.
+    // "Mark all as read" (ws_read_all): asked once, then every channel,
+    // discussion, direct message and assistant talk the person is in is read
+    // and the list asked again.
     function markAllRead(count) {
         if (state.reading || !API_URL) {
             return;
