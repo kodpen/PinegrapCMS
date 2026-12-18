@@ -4,7 +4,8 @@
  *
  * Tests for the faults found in the ERP account add and edit screens
  * (includes/erp/account_form.php): figures too large for an integer of
- * kurus and the Turkish state that fills an empty province.
+ * kurus, the Turkish state that fills an empty province and a card
+ * without a country that kept no empty choice.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -77,4 +78,29 @@ function test_erp_account_form_turkish_state_fills_city()
 	$saved = erp_account_form_save_fields(new pg_test_account_hunt_post(array('city' => 'Austin', 'state' => 'TX')), 'US', 'USD', 0, '', '', '');
 	pg_assert_same('Austin', $saved['city']);
 	pg_assert_same('TX', $saved['state']);
+}
+
+// A card that holds no country keeps an empty choice in the select: without
+// one the browser chose the first country listed and Save wrote it onto the
+// card. A card with a country gets no empty choice.
+function test_erp_account_form_country_options_keep_empty()
+{
+	$rows = array(array('code' => 'UM', 'name' => 'United States Minor Outlying Islands'), array('code' => 'TR', 'name' => 'Turkey'), array('code' => 'tr', 'name' => 'Türkiye'));
+
+	$options = erp_account_form_country_options($rows, '');
+	pg_assert_same('', reset($options), 'the empty choice comes first');
+	pg_assert_same(3, count($options), 'one option a code');
+
+	$options = erp_account_form_country_options($rows, 'TR');
+	pg_assert_false(in_array('', $options, true));
+	pg_assert_same(2, count($options));
+}
+
+// The country select's script reads the empty choice as the store's country,
+// the one the save applies, rather than as a country outside Turkey.
+function test_erp_account_form_empty_country_follows_store()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/erp/account_form.php');
+	pg_assert_contains("'data-erp-store-country' => erp_default_country_code()", $source);
+	pg_assert_contains('var tr = ((select.value || select.getAttribute("data-erp-store-country") || "") === "TR");', $source);
 }

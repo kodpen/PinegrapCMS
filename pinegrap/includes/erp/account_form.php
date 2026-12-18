@@ -73,33 +73,9 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
         && !(defined('USER_ERP_READONLY') && USER_ERP_READONLY);
     $lookup_account_id = is_array($account) ? (int) ($account['id'] ?? 0) : 0;
 
-    $country_options = array();
-    if ($country === '') {
-        $country_options['—'] = '';
-    }
-    // Named and ordered in the panel language (pg_geo_country_label()); two
-    // rows that share a label keep both options by adding the code. A code
-    // the table holds twice (an old and a new name of one country) is one
-    // option, the older row's: two options with one value made the edit
-    // screen mark both selected.
-    $country_rows = array();
-    foreach ((array) db_items("SELECT code, name FROM countries WHERE code <> '' ORDER BY id") as $country_row) {
-        $code = strtoupper((string) $country_row['code']);
-        if (isset($country_rows[$code])) {
-            continue;
-        }
-        $country_rows[$code] = array(
-            'code' => $code,
-            'label' => pg_geo_country_label((string) $country_row['name'], (string) $country_row['code']));
-    }
-    $country_rows = array_values($country_rows);
-    foreach (pg_geo_sort_by_label($country_rows) as $country_row) {
-        $label = h($country_row['label']);
-        if (isset($country_options[$label])) {
-            $label .= ' (' . h($country_row['code']) . ')';
-        }
-        $country_options[$label] = $country_row['code'];
-    }
+    $country_options = erp_account_form_country_options(
+        (array) db_items("SELECT code, name FROM countries WHERE code <> '' ORDER BY id"),
+        (string) $liveform->get_field_value('country_code'));
 
     $output = '
     <div class="card my-7">
@@ -297,7 +273,8 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
                     <label for="country_code" class="form-label">' . lang('Country') . '</label>
                     ' . $liveform->output_field(array(
                         'type' => 'select', 'id' => 'country_code', 'name' => 'country_code',
-                        'class' => 'form-control', 'options' => $country_options)) . '
+                        'class' => 'form-control', 'options' => $country_options,
+                        'data-erp-store-country' => erp_default_country_code())) . '
                 </div>
             </div>
         </div>
@@ -307,12 +284,13 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
     (function () {
         // Follows a change of country: the Turkish-only fields and words
         // show for Turkey alone; the rules themselves are checked on save.
+        // The empty choice is the store\'s country, as the save reads it.
         var select = document.getElementById("country_code");
         if (!select) {
             return;
         }
         select.addEventListener("change", function () {
-            var tr = (select.value === "TR");
+            var tr = ((select.value || select.getAttribute("data-erp-store-country") || "") === "TR");
             document.querySelectorAll("[data-erp-tr-only]").forEach(function (element) {
                 element.classList.toggle("d-none", !tr);
             });
@@ -470,6 +448,51 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
     }
 
     return $output;
+}
+
+/**
+ * The country select's options, named and ordered in the panel language
+ * (pg_geo_country_label()); two rows that share a label keep both options
+ * by adding the code. A code the table holds twice (an old and a new name
+ * of one country) is one option, the older row's: two options with one
+ * value made the edit screen mark both selected.
+ *
+ * A card that holds no country gets an empty choice first, which the save
+ * keeps empty (the store's country applies). Without it the browser chose
+ * the first country listed and Save wrote that onto the card.
+ *
+ * @param array  $rows   countries rows (code, name) in id order
+ * @param string $value  The country the form holds
+ * @return array  label => code
+ */
+function erp_account_form_country_options(array $rows, $value)
+{
+    $options = array();
+
+    if (trim((string) $value) === '') {
+        $options['—'] = '';
+    }
+
+    $country_rows = array();
+    foreach ($rows as $country_row) {
+        $code = strtoupper((string) $country_row['code']);
+        if (($code === '') || isset($country_rows[$code])) {
+            continue;
+        }
+        $country_rows[$code] = array(
+            'code' => $code,
+            'label' => pg_geo_country_label((string) $country_row['name'], $code));
+    }
+
+    foreach (pg_geo_sort_by_label(array_values($country_rows)) as $country_row) {
+        $label = h($country_row['label']);
+        if (isset($options[$label])) {
+            $label .= ' (' . h($country_row['code']) . ')';
+        }
+        $options[$label] = $country_row['code'];
+    }
+
+    return $options;
 }
 
 /**
