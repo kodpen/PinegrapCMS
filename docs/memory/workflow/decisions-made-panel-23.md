@@ -13,10 +13,10 @@ description: Decisions list, panel part 23 (2026-12-18): the Artifact Canvas's s
 - The same drawing's board 8 is the sign the window shows while a file is dragged over it; it belongs to the drop plan (`decisions-made-panel-22.md`).
 - Unchanged by his answer: the panel's width, tabs, tools and modes, keys, words, the phone's sheet, what a document stores. No schema change.
 - Not chosen: "Yalnızca sürükle-bırak" (the panel left as it is for now).
-- The drawing: `ui/image-editor-panel-drawing.md`. The work: plan `canvas-panel-redraw` (`plans/canvas-panel-redraw.md`).
+- The drawing: `ui/image-editor-panel-drawing.md`. The work: plan `canvas-panel-redraw`, closed in CP6 (#16291); the parts: `ui/image-editor-panel-parts.md`.
 
 ## What did the architect settle? (2026-12-18, the owner's to change)
 - Three panels were drawn (Crop, Adjust, a text layer); the others are turned with the same parts by rules in words, each looked at on a sandbox in its own step.
 - The parts are built once in the editor's core; no panel adds a look of its own.
 
-Related: docs/memory/plans/canvas-panel-redraw.md, docs/memory/ui/image-editor-panel-drawing.md
+Related: docs/memory/ui/image-editor-panel-parts.md, docs/memory/ui/image-editor-panel-drawing.md

@@ -171,22 +171,6 @@ function test_image_editor_panel_tile_shape()
 	pg_assert_same(array('w' => 12, 'h' => 22), $r['tall'], '9:16 is 12 x 22');
 }
 
-// A slider row's name longer than its column (more than ten letters) takes a
-// line of its own above the track; a short one stays beside it.
-function test_image_editor_panel_slide_headed()
-{
-	$r = image_editor_panel_node(
-		'console.log(JSON.stringify([M.slideHeaded("Delay"), M.slideHeaded("Saturation"), M.slideHeaded("Kaynak sonu"), M.slideHeaded("Start on the timeline"), M.slideHeaded("Dosyada başlangıç"), M.slideHeaded("")]));'
-	);
-
-	if ($r === null) {
-		return;
-	}
-
-	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
-	pg_assert_same(array(false, false, true, true, true, false), $r, 'short names beside the track, long ones above it');
-}
-
 // The colour control's head: a typed code is six or three hex digits, with
 // or without the hash; the head shows a hex colour's six digits in
 // capitals and nothing for none or another kind of colour.

@@ -284,10 +284,10 @@
     // whose name holds the search; a press adds one as a picture layer.
     Editor.prototype.stickerFilesSection = function (body) {
         var self = this, st = this.stickerFiles, grid, find, timer = null;
-        var toggle = el('button', { type: 'button', class: 'pgie-btn pgie-stkopen', 'aria-expanded': st.open ? 'true' : 'false', onclick: function () {
+        var toggle = el('button', { type: 'button', class: 'pgie-rowbtn', 'aria-expanded': st.open ? 'true' : 'false', onclick: function () {
             st.open = !st.open;
             self.renderPanel();
-        } }, [X.icon(st.open ? 'minus' : 'plus'), el('span', { text: t('stickerFiles') })]);
+        } }, [el('span', { text: t('stickerFiles') }), X.icon('chev')]);
 
         if (!st.open) {
             body.appendChild(X.part(null, [toggle]));

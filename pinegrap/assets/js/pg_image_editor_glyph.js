@@ -158,10 +158,11 @@
 
     // ---- the Sticker tool's sections ----
 
-    // An open/close button for a section of the Sticker panel.
+    // An open/close row button for a section of the Sticker panel; its
+    // chevron turns while the section is open.
     function opener(open, label, toggle) {
-        return el('button', { type: 'button', class: 'pgie-btn pgie-stkopen', 'aria-expanded': open ? 'true' : 'false', onclick: toggle },
-            [X.icon(open ? 'minus' : 'plus'), el('span', { text: label })]);
+        return el('button', { type: 'button', class: 'pgie-rowbtn', 'aria-expanded': open ? 'true' : 'false', onclick: toggle },
+            [el('span', { text: label }), X.icon('chev')]);
     }
 
     function glyphButton(text, label, set, onclick) {
