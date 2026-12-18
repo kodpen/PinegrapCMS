@@ -111,3 +111,15 @@ function test_order_view_return_kept_classic_form()
 	pg_assert_same(1, substr_count($html, 'too small'), 'only once');
 	pg_assert_same(pg_return_form_html(_ovrk_deliveries(), $form), pg_return_form_html(_ovrk_deliveries(), $form + array('sent' => array())), 'nothing sent: as before');
 }
+
+// The order view's status badge shows the status in the site's language
+// (pg_order_log_status()), never the stored key ("cancelled").
+function test_order_view_status_badge_is_translated()
+{
+	pg_assert_same(lang('Cancelled'), pg_order_log_status('cancelled'), 'cancelled');
+	pg_assert_same(lang('Complete'), pg_order_log_status('complete'), 'complete');
+	pg_assert_same(lang('Exported'), pg_order_log_status('exported'), 'exported');
+	$w = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_contains("\$status_text  = pg_order_log_status((string)\$order['status']);", $w, 'the badge text');
+	pg_assert_contains("\$status_stage = _pg_order_status_stage((string)\$order['status']);", $w, 'the colour still from the stored key');
+}

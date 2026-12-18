@@ -9153,8 +9153,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // "awaiting payment" to the customer, not as complete: the status text is
     // replaced and the badge takes the pending colour, while orders.status
     // itself stays what it is.
-    $status_text  = (string)$order['status'];
-    $status_stage = _pg_order_status_stage($status_text);
+    // The customer reads the status in the site's language, never the
+    // stored key; the colour comes from the key.
+    $status_text  = pg_order_log_status((string)$order['status']);
+    $status_stage = _pg_order_status_stage((string)$order['status']);
     $order_awaiting_payment = $_order_view_has_paid_at_col && pg_order_awaiting_payment($order);
     if ($order_awaiting_payment) {
         $status_text  = lang('Awaiting Payment');
