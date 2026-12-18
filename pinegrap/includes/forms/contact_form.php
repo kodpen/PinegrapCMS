@@ -1644,7 +1644,8 @@ function pg_contact_form_save_groups($user, $contact_id, $contact_groups, $post)
             }
 
             if ($contact_group['email_subscription'] == 1) {
-                $opt_in = pg_contact_form_posted($post, 'contact_group_opt_in_' . $contact_group['id']);
+                // An unticked opt-in switch is not posted: 0, not '' (warning 1366).
+                $opt_in = pg_contact_form_number_posted($post, 'contact_group_opt_in_' . $contact_group['id']);
 
                 $result = db_q("SELECT contact_id FROM opt_in WHERE (contact_id = ?) AND (contact_group_id = ?)", $ids) or output_error('Query failed.');
 

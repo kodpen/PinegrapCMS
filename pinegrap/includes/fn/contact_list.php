@@ -1707,22 +1707,15 @@ function pg_contact_list_rows($user, $filter, $groups, $shows_groups, $contacts)
     $group_options = $shows_groups ? pg_contact_quick_group_options($user) : array();
 
     foreach ($contacts as $contact) {
-        $group_names = array();
         $contact['file_timestamp'] = $stamps[(int) $contact['file_id']] ?? 0;
 
         if ($followers) {
             $contact['followed_by_cell'] = pg_contact_list_followed_cell($followers[(int) $contact['id']] ?? array(), $people, (int) ($user['id'] ?? 0));
         }
 
-        if ($shows_groups) {
-            foreach ($groups as $group) {
-                if (in_array((string) $group['id'], $memberships[(int) $contact['id']] ?? array(), true)) {
-                    $group_names[] = h($group['name']);
-                }
-            }
-        }
+        $group_names = $shows_groups ? pg_contact_quick_group_names($memberships[(int) $contact['id']] ?? array(), $groups) : '';
 
-        $rows[] = pg_contact_list_row($contact, $user, $filter, implode(',<br />', $group_names), pg_contact_picture_name($contact['file_id'], $files),
+        $rows[] = pg_contact_list_row($contact, $user, $filter, $group_names, pg_contact_picture_name($contact['file_id'], $files),
             $memberships[(int) $contact['id']] ?? array(), $group_options);
     }
 

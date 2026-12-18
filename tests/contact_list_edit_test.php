@@ -197,3 +197,29 @@ function test_contact_quick_endpoint_answers_before_the_session_keeps_the_reques
 	pg_assert_true($endpoint < strpos($source, "\$_SESSION['software']['view_contacts'][\$key] = \$value;"), 'the edit\'s field and value are not kept as filters');
 	pg_assert_contains("'all_duplicate_contacts'", substr($source, $endpoint, 1200), 'a User does not edit through the duplicates view');
 }
+
+// The groups cell applies what was ticked and unticked in it since it was
+// drawn to the groups stored now: a group added or removed elsewhere (Edit
+// Contact, Organize Selected, another person's list) in the meantime stays
+// as it was put. Before, the cell's whole set was written back and undid it.
+function test_contact_quick_groups_merge_keeps_changes_made_elsewhere()
+{
+	$options = array('7' => 'B', '3' => 'A', '9' => 'C');
+
+	pg_assert_same(array('7', '3', '9'), pg_contact_quick_groups_merge(array('7', '9'), '7', array('7', '3'), $options), 'C ticked here, A added elsewhere: both kept');
+	pg_assert_same(array('3', '9'), pg_contact_quick_groups_merge(array('9'), '7,9', array('7', '3', '9'), $options), 'B unticked here; A added elsewhere stays');
+	pg_assert_same(array('9'), pg_contact_quick_groups_merge(array('3', '9'), '3', array(), $options), 'A removed elsewhere is not put back; C ticked here is added');
+	pg_assert_same(array('3'), pg_contact_quick_groups_merge(array('3'), null, array('7', '9'), $options), 'without the opened value the cell\'s set is written, as before');
+	pg_assert_same(array(), pg_contact_quick_groups_merge(array(), '7,3', array('7', '3', '12'), $options), 'a group not offered is never part of the answer');
+}
+
+// The groups cell of a row that left the view after the change (a group
+// filter, [None]) is drawn from the groups the contact is in now, as the
+// list draws it; before, it went blank.
+function test_contact_quick_group_names_as_the_list_draws_them()
+{
+	$groups = array(array('id' => '3', 'name' => 'A & Co'), array('id' => '7', 'name' => 'B'), array('id' => '9', 'name' => 'Rule'));
+
+	pg_assert_same('A &amp; Co,<br />Rule', pg_contact_quick_group_names(array(9, '3', '12'), $groups), 'in the list\'s order, escaped; a group the user may not see is left out');
+	pg_assert_same('', pg_contact_quick_group_names(array(), $groups));
+}

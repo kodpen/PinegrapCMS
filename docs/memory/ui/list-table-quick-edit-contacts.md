@@ -20,4 +20,6 @@ module: contact_list_edit
 - An e-mail or opt-in change gives the address's other contacts this contact's opt-in status (`pg_contact_form_sync_opt_in()`), as the screen's save does.
 - The answer re-reads the row in its view and redraws every cell, so a name change redraws the picture's letters; a row that left the view (an opt-out in My Subscribers) keeps the stored value in the cell until the list reloads.
 
+- The cell's change merges with the groups stored now and is redrawn out of the view: `contacts-quick-edit-hunt.md`.
+
 Related: docs/memory/ui/list-table-quick-edit-values.md, docs/memory/ui/contact-shared-form.md

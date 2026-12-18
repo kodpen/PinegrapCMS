@@ -156,6 +156,67 @@ function pg_contact_quick_group_value(array $member_ids, array $options)
 }
 
 /**
+ * The groups a cell's change leaves the contact in: what was ticked and
+ * unticked in the cell since it was drawn ($was, the value it opened with),
+ * applied to the groups stored now, so a group added or removed elsewhere
+ * in the meantime (Edit Contact, Organize Selected, another person's list)
+ * stays as it was put. Without $was (a page drawn by an older script) the
+ * cell's set is taken as it is. In the choices' order. Pure.
+ *
+ * @param array       $chosen  group ids, as pg_list_edit_parse() read them
+ * @param string|null $was     the value the cell opened with (pg_list_edit_was())
+ * @param array       $current the ids of every group the contact is in now
+ * @param array       $options group id => name
+ * @return string[]
+ */
+function pg_contact_quick_groups_merge(array $chosen, $was, array $current, array $options)
+{
+    $chosen = array_map('strval', $chosen);
+
+    if ($was === null) {
+        $in = $chosen;
+    } else {
+        $opened = array_map('trim', explode(',', (string) $was));
+        $current = array_map('strval', $current);
+        $added = array_diff($chosen, $opened);
+        $removed = array_diff($opened, $chosen);
+        $in = array_diff(array_merge($current, $added), $removed);
+    }
+
+    $merged = array();
+
+    foreach (array_keys($options) as $id) {
+        if (in_array((string) $id, $in, true)) {
+            $merged[] = (string) $id;
+        }
+    }
+
+    return $merged;
+}
+
+/**
+ * The groups cell as the list draws it (pg_contact_list_rows()): the names
+ * of the user's groups the contact is in, escaped, one a line. Pure.
+ *
+ * @param array $member_ids the ids of every group the contact is in
+ * @param array $groups     pg_contact_list_groups(): rows of id, name
+ * @return string HTML
+ */
+function pg_contact_quick_group_names(array $member_ids, array $groups)
+{
+    $member_ids = array_map('strval', $member_ids);
+    $names = array();
+
+    foreach ($groups as $group) {
+        if (in_array((string) $group['id'], $member_ids, true)) {
+            $names[] = h($group['name']);
+        }
+    }
+
+    return implode(',<br />', $names);
+}
+
+/**
  * What the contact screen would post for its group switches when the list
  * picks these groups: a switch on for each chosen group, each group's
  * opt-in switch as stored (on for a group the contact joins, as on the
@@ -362,9 +423,12 @@ function pg_contact_quick_stored($contact_id)
  * @param mixed  $value      as pg_list_edit_parse() read it (a list for the groups)
  * @param string $filter     the list's view
  * @param array  $groups     pg_contact_quick_group_options()
+ * @param string|null $was   the value the cell opened with (pg_list_edit_was());
+ *                           the groups cell applies its change to the groups
+ *                           stored now (pg_contact_quick_groups_merge())
  * @return array the answer for pg_list_edit_reply()
  */
-function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, array $groups = array())
+function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, array $groups = array(), $was = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
@@ -386,7 +450,8 @@ function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, ar
     }
 
     if ($field === 'groups') {
-        $refusal = $groups ? pg_contact_quick_groups_write($user, $stored, (array) $value, $groups) : lang('This column cannot be changed here.');
+        $chosen = pg_contact_quick_groups_merge((array) $value, $was, pg_contact_quick_member_ids($contact_id), $groups);
+        $refusal = $groups ? pg_contact_quick_groups_write($user, $stored, $chosen, $groups) : lang('This column cannot be changed here.');
 
         if ($refusal !== '') {
             return $refuse($refusal);
@@ -460,8 +525,13 @@ function pg_contact_quick_answer($user, $contact_id, $field, $now, $filter)
 
     // Out of the view now (an address taken out of My Subscribers, say):
     // the cell still says what was stored.
+    // A groups cell is drawn from the groups the contact is in now.
     if (!isset($answer['html'])) {
-        $answer['html'] = ($field === 'opt_in') ? h(($now === '1') ? lang('Yes') : lang('No')) : (($field === 'groups') ? '' : h($now));
+        if ($field === 'groups') {
+            $answer['html'] = pg_contact_quick_group_names(pg_contact_quick_member_ids($contact_id), pg_contact_list_groups($user));
+        } else {
+            $answer['html'] = ($field === 'opt_in') ? h(($now === '1') ? lang('Yes') : lang('No')) : h($now);
+        }
     }
 
     return $answer;
