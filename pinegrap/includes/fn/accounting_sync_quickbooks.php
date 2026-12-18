@@ -58,6 +58,10 @@ define('PG_ACCOUNTING_SYNC_QUICKBOOKS_GAP', 120000);
 // The item that carries lines without a product (shipping, surcharges).
 define('PG_ACCOUNTING_SYNC_QUICKBOOKS_CHARGES', 'pg-charges');
 
+// The item of the line that takes the part gift cards paid off a sale, made
+// on the Gift cards account.
+define('PG_ACCOUNTING_SYNC_QUICKBOOKS_GIFT_CARDS', 'pg-gift-cards');
+
 /* ---------------------------------------------------------------------------
    Pure parts
    --------------------------------------------------------------------------- */
@@ -180,6 +184,45 @@ function pg_accounting_sync_quickbooks_item($name, $description, $account_id)
     }
 
     return $item;
+}
+
+/**
+ * The line that takes the part gift cards paid off a sale: negative and
+ * untaxed, so the SalesReceipt's total and deposit are what the payment
+ * service took; its item is on the Gift cards account. Pure but for lang().
+ *
+ * @param int $cards what the gift cards gave, minor units
+ * @return array a document line (pg_accounting_sync_quickbooks_line() reads it)
+ */
+function pg_accounting_sync_quickbooks_gift_card_line($cards)
+{
+    return array(
+        'product_id'  => 0,
+        'gift_cards'  => true,
+        'description' => lang('Paid by gift card'),
+        'quantity'    => 1,
+        'line_total'  => -max(0, (int) $cards),
+        'tax_rate'    => 0,
+        'tax_total'   => 0,
+    );
+}
+
+/**
+ * A sparse update that moves an item's sales to another account. Pure.
+ *
+ * @param string $item_id
+ * @param string $sync_token
+ * @param string $account_id
+ * @return array
+ */
+function pg_accounting_sync_quickbooks_item_account($item_id, $sync_token, $account_id)
+{
+    return array(
+        'Id'               => (string) $item_id,
+        'SyncToken'        => (string) $sync_token,
+        'sparse'           => true,
+        'IncomeAccountRef' => array('value' => (string) $account_id),
+    );
 }
 
 /**
@@ -656,19 +699,27 @@ function pg_accounting_sync_quickbooks_customer_for(array $context, array $buyer
 /**
  * One item by its pairing, else by its name, else made, and paired.
  *
+ * An item of a gift card product (or the gift card line's) is made on the
+ * Gift cards account; one paired or found before is moved to it once, and
+ * the move is kept as an item_account pairing naming the account.
+ *
  * @param array  $context
- * @param int    $product_id 0 for the charges item
+ * @param int    $product_id 0 for the charges item (or the gift card line's)
  * @param string $name
  * @param string $description
  * @param string $key
+ * @param string $local_table products, or gift_cards for the gift card line's item
+ * @param bool   $gift_card   the item is booked to the Gift cards account
  * @return array ok, id, outcome
  */
-function pg_accounting_sync_quickbooks_item_for(array $context, $product_id, $name, $description, $key)
+function pg_accounting_sync_quickbooks_item_for(array $context, $product_id, $name, $description, $key, $local_table = 'products', $gift_card = false)
 {
-    $pair = pg_accounting_sync_pair($context['target'], 'item', 'products', (int) $product_id);
+    $account = (string) $context['accounts'][$gift_card ? 'gift_card' : 'income']['id'];
+    $pair = pg_accounting_sync_pair($context['target'], 'item', $local_table, (int) $product_id);
 
     if (is_array($pair) && pg_accounting_sync_quickbooks_id_valid($pair['remote_id'])) {
-        return array('ok' => true, 'id' => (string) $pair['remote_id'], 'outcome' => array());
+        return $gift_card ? pg_accounting_sync_quickbooks_item_on_account($context, $local_table, (int) $product_id, (string) $pair['remote_id'], $key)
+            : array('ok' => true, 'id' => (string) $pair['remote_id'], 'outcome' => array());
     }
 
     $call = pg_accounting_sync_quickbooks_call($context, 'GET', 'query?query='
@@ -679,10 +730,11 @@ function pg_accounting_sync_quickbooks_item_for(array $context, $product_id, $na
     }
 
     $id = pg_accounting_sync_quickbooks_first_id($call['data'], 'Item');
+    $found = ($id !== '');
 
-    if ($id === '') {
+    if (!$found) {
         $made = pg_accounting_sync_quickbooks_create($context, 'Item',
-            pg_accounting_sync_quickbooks_item($name, $description, $context['accounts']['income']['id']), $key);
+            pg_accounting_sync_quickbooks_item($name, $description, $account), $key);
 
         if (!$made['ok']) {
             return array('ok' => false, 'id' => '', 'outcome' => $made['outcome']);
@@ -692,25 +744,94 @@ function pg_accounting_sync_quickbooks_item_for(array $context, $product_id, $na
     }
 
     // The pairing keeps the item's id and, as its token, the name it has.
-    pg_accounting_sync_pair_save($context['target'], 'item', 'products', (int) $product_id, $id, $name);
+    pg_accounting_sync_pair_save($context['target'], 'item', $local_table, (int) $product_id, $id, $name);
 
-    return array('ok' => true, 'id' => $id, 'outcome' => array());
+    if (!$gift_card) {
+        return array('ok' => true, 'id' => $id, 'outcome' => array());
+    }
+
+    if (!$found) {
+        pg_accounting_sync_pair_save($context['target'], 'item', 'item_account_' . $local_table, (int) $product_id, $account);
+
+        return array('ok' => true, 'id' => $id, 'outcome' => array());
+    }
+
+    return pg_accounting_sync_quickbooks_item_on_account($context, $local_table, (int) $product_id, $id, $key);
+}
+
+/**
+ * Moves a gift card item made before (on the income account) to the Gift
+ * cards account, once for each account chosen: the item_account pairing
+ * names the account it was moved to.
+ *
+ * @param array  $context
+ * @param string $local_table products or gift_cards
+ * @param int    $product_id
+ * @param string $item_id
+ * @param string $key the item's requestid; the move adds the account to it
+ * @return array ok, id, outcome
+ */
+function pg_accounting_sync_quickbooks_item_on_account(array $context, $local_table, $product_id, $item_id, $key)
+{
+    $account = (string) $context['accounts']['gift_card']['id'];
+    $moved = pg_accounting_sync_pair($context['target'], 'item', 'item_account_' . $local_table, (int) $product_id);
+
+    if (is_array($moved) && ((string) $moved['remote_id'] === $account)) {
+        return array('ok' => true, 'id' => (string) $item_id, 'outcome' => array());
+    }
+
+    $read = pg_accounting_sync_quickbooks_read($context, 'Item', $item_id);
+
+    if (!$read['ok']) {
+        return array('ok' => false, 'id' => '', 'outcome' => $read['outcome']);
+    }
+
+    if ((string) ($read['record']['record']['IncomeAccountRef']['value'] ?? '') !== $account) {
+        $made = pg_accounting_sync_quickbooks_create($context, 'Item',
+            pg_accounting_sync_quickbooks_item_account($item_id, $read['record']['sync_token'], $account), substr(hash('sha256', $key . '/' . $account), 0, 50));
+
+        if (!$made['ok']) {
+            return array('ok' => false, 'id' => '', 'outcome' => $made['outcome']);
+        }
+    }
+
+    pg_accounting_sync_pair_save($context['target'], 'item', 'item_account_' . $local_table, (int) $product_id, $account);
+
+    return array('ok' => true, 'id' => (string) $item_id, 'outcome' => array());
 }
 
 /**
  * The item of each line's product (product id => item id, 0 the charges
  * item for lines without a product or with one deleted since).
  *
+ * The gift card line's item is keyed -1.
+ *
  * @param array $context
- * @param array $lines product_id, description
+ * @param array $lines              product_id, description, gift_cards (the gift card line)
  * @param array $row
+ * @param array $gift_card_products product ids whose items are on the Gift cards account
  * @return array ok, items, outcome
  */
-function pg_accounting_sync_quickbooks_items_for(array $context, array $lines, array $row)
+function pg_accounting_sync_quickbooks_items_for(array $context, array $lines, array $row, array $gift_card_products = array())
 {
     $items = array();
 
     foreach ($lines as $line) {
+        if (!empty($line['gift_cards'])) {
+            if (!isset($items[-1])) {
+                $item = pg_accounting_sync_quickbooks_item_for($context, 0, PG_ACCOUNTING_SYNC_QUICKBOOKS_GIFT_CARDS,
+                    lang('Paid by gift card'), pg_accounting_sync_key($row, 'item-gift-cards'), 'gift_cards', true);
+
+                if (!$item['ok']) {
+                    return array('ok' => false, 'items' => array(), 'outcome' => $item['outcome']);
+                }
+
+                $items[-1] = $item['id'];
+            }
+
+            continue;
+        }
+
         $product_id = (int) ($line['product_id'] ?? 0);
         $product = ($product_id > 0) ? db_item("SELECT name, short_description FROM products WHERE id = '" . $product_id . "' LIMIT 1") : null;
         $product_id = is_array($product) ? $product_id : 0;
@@ -722,7 +843,8 @@ function pg_accounting_sync_quickbooks_items_for(array $context, array $lines, a
         if ($product_id > 0) {
             $description = (trim((string) $product['short_description']) !== '') ? $product['short_description'] : ($line['description'] ?? '');
             $item = pg_accounting_sync_quickbooks_item_for($context, $product_id,
-                pg_accounting_sync_quickbooks_item_name($product['name'], $product_id), $description, pg_accounting_sync_key($row, 'item-' . $product_id));
+                pg_accounting_sync_quickbooks_item_name($product['name'], $product_id), $description, pg_accounting_sync_key($row, 'item-' . $product_id),
+                'products', in_array($product_id, $gift_card_products, true));
         } else {
             $item = pg_accounting_sync_quickbooks_item_for($context, 0, PG_ACCOUNTING_SYNC_QUICKBOOKS_CHARGES,
                 lang('Shipping and other charges'), pg_accounting_sync_key($row, 'item-0'));
@@ -786,13 +908,22 @@ function pg_accounting_sync_quickbooks_tax_rates(array $context, array $codes)
  * @param string $entity
  * @param array  $buyer
  * @param array  $lines    erp_order_lines() or erp_invoice_items rows
- * @param array  $document date, due_date, currency, number, note, account_id
+ * @param array  $document date, due_date, currency, number, note, account_id,
+ *                         gift_card_products (items on the Gift cards account),
+ *                         gift_cards (the part gift cards paid, a negative line)
  * @return array the driver's answer
  */
 function pg_accounting_sync_quickbooks_send_document(array $context, array $row, $entity, array $buyer, array $lines, array $document)
 {
     if (!$lines) {
         return pg_accounting_sync_xero_refused(lang('The record has no lines to send.'));
+    }
+
+    // The tax is the site's lines'; the gift card line holds none.
+    $taxed_lines = $lines;
+
+    if ((int) ($document['gift_cards'] ?? 0) > 0) {
+        $lines[] = pg_accounting_sync_quickbooks_gift_card_line($document['gift_cards']);
     }
 
     $codes = array();
@@ -815,7 +946,7 @@ function pg_accounting_sync_quickbooks_send_document(array $context, array $row,
         return $customer['outcome'];
     }
 
-    $items = pg_accounting_sync_quickbooks_items_for($context, $lines, $row);
+    $items = pg_accounting_sync_quickbooks_items_for($context, $lines, $row, (array) ($document['gift_card_products'] ?? array()));
 
     if (!$items['ok']) {
         return $items['outcome'];
@@ -830,7 +961,7 @@ function pg_accounting_sync_quickbooks_send_document(array $context, array $row,
     $quickbooks_lines = array();
 
     foreach ($lines as $line) {
-        $product_id = (int) ($line['product_id'] ?? 0);
+        $product_id = !empty($line['gift_cards']) ? -1 : (int) ($line['product_id'] ?? 0);
         $code = $context['us'] ? (((int) ($line['tax_total'] ?? 0) !== 0) ? 'TAX' : 'NON')
             : $codes[pg_accounting_sync_tax_local_id($line['tax_rate'] ?? 0)];
 
@@ -840,7 +971,7 @@ function pg_accounting_sync_quickbooks_send_document(array $context, array $row,
     $made = pg_accounting_sync_quickbooks_create($context, $entity, pg_accounting_sync_quickbooks_document($entity, $document + array(
         'customer_id' => $customer['id'],
         'lines'       => $quickbooks_lines,
-        'tax'         => pg_accounting_sync_quickbooks_tax_detail($lines, $context['us'], $rates['rates']),
+        'tax'         => pg_accounting_sync_quickbooks_tax_detail($taxed_lines, $context['us'], $rates['rates']),
         'us'          => $context['us'],
     )), pg_accounting_sync_key($row, 'create'));
 
@@ -907,11 +1038,19 @@ function pg_accounting_sync_quickbooks_sale(array $context, array $row)
         return pg_accounting_sync_quickbooks_no_accounts();
     }
 
+    if (pg_accounting_sync_gift_card_account_needed($sale) && ($context['accounts']['gift_card']['id'] === '')) {
+        return pg_accounting_sync_xero_not_ready(pg_accounting_sync_gift_card_account_missing('QuickBooks'));
+    }
+
+    // The part gift cards paid is a negative line, so the receipt deposits
+    // only the payment service's money (0 for an order paid wholly by card).
     return pg_accounting_sync_quickbooks_send_document($context, $row, 'SalesReceipt', pg_accounting_sync_xero_order_buyer($order), $sale['lines'], array(
-        'date'       => pg_accounting_sync_xero_date(!empty($order['paid_at']) ? $order['paid_at'] : ($order['order_date'] ?? 0)),
-        'currency'   => erp_base_currency(),
-        'note'       => lang(array('string' => 'Order {var:1}', 'vars' => (string) $order['order_number'])),
-        'account_id' => $account,
+        'date'               => pg_accounting_sync_xero_date(!empty($order['paid_at']) ? $order['paid_at'] : ($order['order_date'] ?? 0)),
+        'currency'           => erp_base_currency(),
+        'note'               => lang(array('string' => 'Order {var:1}', 'vars' => (string) $order['order_number'])),
+        'account_id'         => $account,
+        'gift_card_products' => $sale['gift_card_products'],
+        'gift_cards'         => $sale['paid']['cards'],
     ));
 }
 

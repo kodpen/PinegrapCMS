@@ -4,7 +4,7 @@
  *
  * Xero's page of Connections (connections.php?service=xero): what its
  * Status card adds (the organisation), its "Connection details" (the
- * application, the organisation, the three accounts the site's sales
+ * application, the organisation, the four accounts the site's sales
  * will be booked to and the tax rates matched to Xero's) and what those
  * forms save. The state is
  * includes/fn/xero.php's; the page is gated by Site Settings › Accounting
@@ -47,6 +47,10 @@ function pg_xero_page_roles()
         'bank'     => array(
             'label' => lang('Bank account'),
             'help'  => lang('Payments by bank transfer, cash or on delivery are recorded in this account.'),
+        ),
+        'gift_card' => array(
+            'label' => lang('Gift cards account'),
+            'help'  => lang('Gift cards sold, and the part of an order paid by gift card, go to this liability account. Until one is chosen only orders with a gift card wait; store credit stays on the customer.'),
         ),
     );
 }
@@ -222,6 +226,12 @@ function pg_xero_page_accounts($state, $connection)
         $gone = (($kept['id'] !== '') && !isset($offered[$kept['id']]))
             ? '<div class="pg-field-help text-break">' . h(lang(array('string' => 'The account chosen before, {var:1}, is no longer offered: choose another.', 'vars' => xero_account_label($kept)))) . '</div>'
             : '';
+
+        // Xero takes a payment only into an account opened for payments, so
+        // a liability account is offered for gift cards only once it is.
+        if (($role === 'gift_card') && !$offered) {
+            $gone .= '<div class="pg-field-help text-break">' . h(lang('No liability account takes payments. In Xero, edit a current liability account under Accounting › Chart of accounts, tick "Enable payments to this account", save and reload this page.')) . '</div>';
+        }
 
         $fields .= '
 				<div>

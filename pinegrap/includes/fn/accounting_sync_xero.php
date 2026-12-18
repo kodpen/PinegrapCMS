@@ -10,7 +10,9 @@
  *   its lines on the income account with the tax rate matched on Xero's
  *   Connections page and the site's own tax amount.
  * - A payment is a Xero payment of that invoice into the clearing account
- *   (online payments) or the bank account (offline, transfer, cash).
+ *   (online payments) or the bank account (offline, transfer, cash). Without
+ *   the ERP module the part gift cards paid is a second payment, into the
+ *   Gift cards account, and a gift card product's line is booked there too.
  * - A refund is an AUTHORISED credit note (ACCRECCREDIT). Without the ERP
  *   module it is paid out at once, unless the refund was store credit or a
  *   gift card; with it, the receipt that pays the return pays it out.
@@ -85,6 +87,89 @@ function pg_accounting_sync_xero_quantity($quantity)
 function pg_accounting_sync_xero_payment_role($method)
 {
     return in_array((string) $method, array('Offline Payment', 'cash', 'transfer'), true) ? 'bank' : 'clearing';
+}
+
+/**
+ * How an order's sale was paid: the part gift cards gave (what the cards
+ * really gave, SUM(applied_gift_cards.amount), never more than the sale)
+ * and the part the payment service took (orders.total, never more than the
+ * sale leaves). A card that fell short leaves the rest owing. Pure.
+ *
+ * @param int $grand_total the sale, minor units
+ * @param int $paid        orders.total
+ * @param int $cards       what the gift cards gave
+ * @return array cards, service (minor units)
+ */
+function pg_accounting_sync_gift_card_split($grand_total, $paid, $cards)
+{
+    $grand_total = max(0, (int) $grand_total);
+    $cards = min(max(0, (int) $cards), $grand_total);
+
+    return array('cards' => $cards, 'service' => min(max(0, (int) $paid), $grand_total - $cards));
+}
+
+/**
+ * Why an order with a gift card waits: the Gift cards account is not
+ * chosen. Pure but for lang().
+ *
+ * @param string $service Xero or QuickBooks
+ * @return string
+ */
+function pg_accounting_sync_gift_card_account_missing($service)
+{
+    return lang(array(
+        'string' => 'This order has a gift card: it waits until the Gift cards account is chosen on the Connections page of {var:1}.',
+        'vars'   => (string) $service,
+    ));
+}
+
+/**
+ * Whether an order's sale needs the Gift cards account: it sells a gift
+ * card product or gift cards paid part of it. Only such an order waits
+ * while the account is not chosen. Pure.
+ *
+ * @param array $sale pg_accounting_sync_xero_order()
+ * @return bool
+ */
+function pg_accounting_sync_gift_card_account_needed(array $sale)
+{
+    return ((int) ($sale['paid']['cards'] ?? 0) > 0)
+        || pg_accounting_sync_sells_gift_card((array) ($sale['lines'] ?? array()), (array) ($sale['gift_card_products'] ?? array()));
+}
+
+/**
+ * Whether any line sells a gift card product. Pure.
+ *
+ * @param array $lines              product_id
+ * @param array $gift_card_products product ids of gift card products
+ * @return bool
+ */
+function pg_accounting_sync_sells_gift_card(array $lines, array $gift_card_products)
+{
+    foreach ($lines as $line) {
+        if (in_array((int) ($line['product_id'] ?? 0), $gift_card_products, true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The account a sale's line is booked to: the Gift cards account for a gift
+ * card product (a card sold is owed, not earned), the income account for
+ * the rest. Pure.
+ *
+ * @param array $line               product_id
+ * @param array $gift_card_products product ids of gift card products
+ * @param array $accounts           role => id, ...
+ * @return string
+ */
+function pg_accounting_sync_line_account(array $line, array $gift_card_products, array $accounts)
+{
+    $role = in_array((int) ($line['product_id'] ?? 0), $gift_card_products, true) ? 'gift_card' : 'income';
+
+    return (string) ($accounts[$role]['id'] ?? '');
 }
 
 /**
@@ -830,7 +915,8 @@ function pg_accounting_sync_xero_tax_types(array $target, array $lines)
  * as Paraşüt's order invoice), null when the order is gone.
  *
  * @param int $order_id
- * @return array|null order, lines, totals, expected
+ * @return array|null order, lines, totals, expected, gift_card_products
+ *                    (ids), paid (pg_accounting_sync_gift_card_split())
  */
 function pg_accounting_sync_xero_order($order_id)
 {
@@ -843,21 +929,38 @@ function pg_accounting_sync_xero_order($order_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
     $items = (array) db_items("SELECT order_items.*, products.short_description,
-            products.tax_rate AS product_tax_rate, products.start AS product_start
+            products.tax_rate AS product_tax_rate, products.start AS product_start,
+            products.gift_card AS product_gift_card
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
         WHERE order_items.order_id = '" . (int) $order['id'] . "' AND order_items.saved_for_later = 0
         ORDER BY order_items.id ASC");
 
+    // What the cards really gave, as pg_order_gift_card_redeemed_sql()
+    // counts it: orders.gift_card_discount keeps what was asked of a card
+    // that fell short.
+    $order['gift_card_redeemed'] = (int) db_value("SELECT COALESCE(SUM(amount), 0) FROM applied_gift_cards WHERE order_id = '" . (int) $order['id'] . "'");
+
     $charged = erp_order_charged_items($order, $items);
     $built = $charged ? erp_order_lines($order, $charged, null, true)
-        : array('lines' => array(), 'totals' => array('grand_total' => 0, 'charges_left' => 0));
+        : array('lines' => array(), 'totals' => array('grand_total' => 0, 'charges_left' => 0, 'gift_card_total' => 0));
+
+    $gift_card_products = array();
+
+    foreach ($items as $item) {
+        if (!empty($item['product_gift_card']) && ((int) $item['product_id'] > 0)) {
+            $gift_card_products[] = (int) $item['product_id'];
+        }
+    }
 
     return array(
-        'order'    => $order,
-        'lines'    => $built['lines'],
-        'totals'   => $built['totals'],
-        'expected' => (int) ($order['total'] ?? 0) + (int) ($order['gift_card_discount'] ?? 0) - (int) $built['totals']['charges_left'],
+        'order'              => $order,
+        'lines'              => $built['lines'],
+        'totals'             => $built['totals'],
+        'expected'           => (int) ($order['total'] ?? 0) + (int) ($order['gift_card_discount'] ?? 0) - (int) $built['totals']['charges_left'],
+        'gift_card_products' => array_values(array_unique($gift_card_products)),
+        'paid'               => pg_accounting_sync_gift_card_split($built['totals']['grand_total'], (int) ($order['total'] ?? 0),
+            (int) ($built['totals']['gift_card_total'] ?? 0)),
     );
 }
 
@@ -937,7 +1040,8 @@ function pg_accounting_sync_xero_erp_buyer(array $invoice)
  * @param string $type     ACCREC or ACCRECCREDIT
  * @param array  $buyer
  * @param array  $lines    erp_order_lines() or erp_invoice_items rows
- * @param array  $document date, due_date, currency, reference, number
+ * @param array  $document date, due_date, currency, reference, number,
+ *                         gift_card_products (lines booked to the Gift cards account)
  * @return array the driver's answer
  */
 function pg_accounting_sync_xero_send_document(array $context, array $row, $type, array $buyer, array $lines, array $document)
@@ -970,8 +1074,10 @@ function pg_accounting_sync_xero_send_document(array $context, array $row, $type
 
     $xero_lines = array();
 
+    $gift_card_products = (array) ($document['gift_card_products'] ?? array());
+
     foreach ($lines as $line) {
-        $xero_lines[] = pg_accounting_sync_xero_line($line, $tax_types, $context['accounts']['income']['id'],
+        $xero_lines[] = pg_accounting_sync_xero_line($line, $tax_types, pg_accounting_sync_line_account($line, $gift_card_products, $context['accounts']),
             $items['codes'][(int) ($line['product_id'] ?? 0)] ?? '', $type === 'ACCREC');
     }
 
@@ -1013,12 +1119,17 @@ function pg_accounting_sync_xero_sale(array $context, array $row)
 
         $order = $sale['order'];
 
+        if (pg_accounting_sync_sells_gift_card($sale['lines'], $sale['gift_card_products']) && ($context['accounts']['gift_card']['id'] === '')) {
+            return pg_accounting_sync_xero_not_ready(pg_accounting_sync_gift_card_account_missing('Xero'));
+        }
+
         return pg_accounting_sync_xero_send_document($context, $row, 'ACCREC', pg_accounting_sync_xero_order_buyer($order), $sale['lines'], array(
-            'date'      => pg_accounting_sync_xero_date(!empty($order['paid_at']) ? $order['paid_at'] : ($order['order_date'] ?? 0)),
-            'due_date'  => '',
-            'currency'  => erp_base_currency(),
-            'reference' => (string) $order['order_number'],
-            'number'    => '',
+            'date'               => pg_accounting_sync_xero_date(!empty($order['paid_at']) ? $order['paid_at'] : ($order['order_date'] ?? 0)),
+            'due_date'           => '',
+            'currency'           => erp_base_currency(),
+            'reference'          => (string) $order['order_number'],
+            'number'             => '',
+            'gift_card_products' => $sale['gift_card_products'],
         ));
     }
 
@@ -1101,15 +1212,7 @@ function pg_accounting_sync_xero_payment_row(array $context, array $row)
             return pg_accounting_sync_xero_refused(lang('The order is gone.'));
         }
 
-        $role = pg_accounting_sync_xero_payment_role($order['order']['payment_method'] ?? '');
-
-        if ($context['accounts'][$role]['id'] === '') {
-            return pg_accounting_sync_xero_not_ready(lang('The accounts are not chosen on Xero\'s Connections page.'));
-        }
-
-        return pg_accounting_sync_xero_pay($context, $row, 'Invoice', $sale['remote_id'], $context['accounts'][$role]['id'],
-            pg_accounting_sync_xero_date(!empty($order['order']['paid_at']) ? $order['order']['paid_at'] : 0),
-            (int) $order['totals']['grand_total'], (string) $order['order']['order_number'], 'create');
+        return pg_accounting_sync_xero_order_payments($context, $row, $sale['remote_id'], $order);
     }
 
     $receipt = db_item("SELECT * FROM erp_cash_transactions WHERE id = '" . (int) $row['local_id'] . "' LIMIT 1");
@@ -1160,6 +1263,99 @@ function pg_accounting_sync_xero_payment_row(array $context, array $row)
 
     return pg_accounting_sync_xero_pay($context, $row, $kind, $paired['remote_id'], $context['accounts'][$role]['id'],
         pg_accounting_sync_xero_date($receipt['doc_date']), (int) $settled['amount'], (string) $receipt['description'], 'create');
+}
+
+/**
+ * An order's payments (ERP off): the part gift cards gave paid into the
+ * Gift cards account, the payment service's part into the clearing (or
+ * bank) account, so the clearing account receives only what the service
+ * pays out. An order paid wholly by gift card has the first alone.
+ *
+ * The gift card payment's id is kept on the row (sync_token) as soon as it
+ * is made, and the service payment's as remote_id, so a retry pays neither
+ * twice.
+ *
+ * @param array  $context
+ * @param array  $row
+ * @param string $invoice_id the sale's InvoiceID
+ * @param array  $order      pg_accounting_sync_xero_order()
+ * @return array the driver's answer
+ */
+function pg_accounting_sync_xero_order_payments(array $context, array $row, $invoice_id, array $order)
+{
+    $plan = pg_accounting_sync_xero_payment_plan($order['paid'], $context['accounts'],
+        pg_accounting_sync_xero_payment_role($order['order']['payment_method'] ?? ''), xero_uuid_valid($row['sync_token']));
+
+    if ($plan['wait'] === 'gift_card') {
+        return pg_accounting_sync_xero_not_ready(pg_accounting_sync_gift_card_account_missing('Xero'));
+    }
+
+    if ($plan['wait'] === 'accounts') {
+        return pg_accounting_sync_xero_not_ready(lang('The accounts are not chosen on Xero\'s Connections page.'));
+    }
+
+    $date = pg_accounting_sync_xero_date(!empty($order['order']['paid_at']) ? $order['order']['paid_at'] : 0);
+    $reference = (string) $order['order']['order_number'];
+    $card_payment = xero_uuid_valid($row['sync_token']) ? (string) $row['sync_token'] : '';
+    $service_payment = '';
+
+    foreach ($plan['payments'] as $payment) {
+        $made = pg_accounting_sync_xero_pay($context, $row, 'Invoice', $invoice_id, $payment['account'], $date,
+            $payment['amount'], $reference, $payment['operation']);
+
+        if (empty($made['ok'])) {
+            return $made;
+        }
+
+        if ($payment['operation'] === 'gift-card') {
+            $card_payment = (string) ($made['remote_id'] ?? '');
+            pg_accounting_sync_update((int) $row['id'], array('sync_token' => $card_payment));
+        } else {
+            $service_payment = (string) ($made['remote_id'] ?? '');
+        }
+    }
+
+    return array('ok' => true, 'remote_id' => ($service_payment !== '') ? $service_payment : $card_payment, 'sync_token' => $card_payment);
+}
+
+/**
+ * The payments an order's sale takes (ERP off), in the order they are
+ * made: the gift card part into the Gift cards account (unless made on an
+ * earlier try), then the payment service's part into its account. Nothing
+ * is paid while an account a part needs is not chosen. Pure.
+ *
+ * @param array  $paid       pg_accounting_sync_gift_card_split()
+ * @param array  $accounts   role => id, ...
+ * @param string $role       clearing or bank (pg_accounting_sync_xero_payment_role())
+ * @param bool   $cards_paid the gift card payment was made before
+ * @return array wait ('' to pay, gift_card, accounts), payments (operation, account, amount)
+ */
+function pg_accounting_sync_xero_payment_plan(array $paid, array $accounts, $role, $cards_paid)
+{
+    $cards = (int) ($paid['cards'] ?? 0);
+    $service = (int) ($paid['service'] ?? 0);
+    $gift_card_account = (string) ($accounts['gift_card']['id'] ?? '');
+    $service_account = (string) ($accounts[$role]['id'] ?? '');
+
+    if (($cards > 0) && ($gift_card_account === '')) {
+        return array('wait' => 'gift_card', 'payments' => array());
+    }
+
+    if (($service > 0) && ($service_account === '')) {
+        return array('wait' => 'accounts', 'payments' => array());
+    }
+
+    $payments = array();
+
+    if (($cards > 0) && !$cards_paid) {
+        $payments[] = array('operation' => 'gift-card', 'account' => $gift_card_account, 'amount' => $cards);
+    }
+
+    if ($service > 0) {
+        $payments[] = array('operation' => 'create', 'account' => $service_account, 'amount' => $service);
+    }
+
+    return array('wait' => '', 'payments' => $payments);
 }
 
 /**

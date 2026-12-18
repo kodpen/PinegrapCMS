@@ -211,7 +211,8 @@ function test_xero_state_parse()
 
 	pg_assert_same(array(
 		'connection_id' => 0, 'tenant_id' => '', 'tenant_name' => '', 'tenants' => array(),
-		'accounts' => array('income' => array('id' => '', 'code' => '', 'name' => ''), 'clearing' => array('id' => '', 'code' => '', 'name' => ''), 'bank' => array('id' => '', 'code' => '', 'name' => '')),
+		'accounts' => array('income' => array('id' => '', 'code' => '', 'name' => ''), 'clearing' => array('id' => '', 'code' => '', 'name' => ''), 'bank' => array('id' => '', 'code' => '', 'name' => ''),
+			'gift_card' => array('id' => '', 'code' => '', 'name' => '')),
 		'connected_at' => 0,
 	), $empty, 'nothing stored');
 
@@ -234,7 +235,7 @@ function test_xero_state_parse()
 	pg_assert_same(array('a3a3b7d4-5d0f-4a8c-8d62-1c0a3f0b2e11' => 'Corner Shop'), $state['tenants'], 'only identifiers with a name');
 	pg_assert_same(array('id' => 'e0a9b8c6-1d2f-4e3a-9b4c-5d6e7f8a9b01', 'code' => '200', 'name' => 'Sales'), $state['accounts']['income'], 'id, code and name kept');
 	pg_assert_same(array('id' => '', 'code' => '', 'name' => ''), $state['accounts']['clearing'], 'not an identifier: none chosen');
-	pg_assert_same(array('income', 'clearing', 'bank'), array_keys($state['accounts']), 'the three roles only');
+	pg_assert_same(array('income', 'clearing', 'bank', 'gift_card'), array_keys($state['accounts']), 'the four roles only');
 
 	$no_tenant = xero_state_parse(array('tenant_id' => '', 'tenant_name' => 'Old', 'accounts' => array('income' => array('id' => 'e0a9b8c6-1d2f-4e3a-9b4c-5d6e7f8a9b01'))));
 	pg_assert_same('', $no_tenant['tenant_name'], 'no organisation, no name');

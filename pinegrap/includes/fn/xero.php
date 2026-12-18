@@ -188,22 +188,25 @@ function xero_accounts_from_api($data)
 /**
  * The roles an account is chosen for: income (the revenue account sales
  * lines are booked to), clearing (where payments taken online wait for the
- * payout) and bank (where payments by transfer, cash or on delivery go).
+ * payout), bank (where payments by transfer, cash or on delivery go) and
+ * gift_card (the liability a gift card sold raises and a card spent lowers).
  * Pure.
  *
  * @return array role keys
  */
 function xero_account_roles()
 {
-    return array('income', 'clearing', 'bank');
+    return array('income', 'clearing', 'bank', 'gift_card');
 }
 
 /**
  * Whether an account may hold a role. Only an active account: income in a
  * revenue account; a payment in a bank account or one that takes payments
- * (EnablePaymentsToAccount), as POST /Payments asks. Pure.
+ * (EnablePaymentsToAccount), as POST /Payments asks; gift cards in a
+ * liability account that takes payments, since the part cards paid of an
+ * invoice is a payment into it. Pure.
  *
- * @param string $role    income, clearing or bank
+ * @param string $role    income, clearing, bank or gift_card
  * @param array  $account xero_accounts_from_api()'s item
  * @return bool
  */
@@ -223,6 +226,10 @@ function xero_account_fits($role, $account)
 
     if ($role === 'bank') {
         return ($account['type'] ?? '') === 'BANK';
+    }
+
+    if ($role === 'gift_card') {
+        return (($account['class'] ?? '') === 'LIABILITY') && !empty($account['payments']);
     }
 
     return false;
@@ -415,7 +422,8 @@ function xero_account_kept($stored)
  *
  * @param mixed $stored
  * @return array connection_id, tenant_id, tenant_name, tenants (id =>
- *               name), accounts (income, clearing, bank: id, code, name),
+ *               name), accounts (income, clearing, bank, gift_card: id,
+ *               code, name),
  *               connected_at
  */
 function xero_state_parse($stored)
