@@ -32,6 +32,7 @@
 //   config  the #pg-chat-config settings; read from the page when absent
 //   frame   in the Workspace's frame: href(key) a row's address, current
 //           the key of the open talk, count(n) the unread conversations,
+//           rows(n) the conversations listed, ai false leaves AI Chat out,
 //           leave() back from a talk; chat ('ai' or an id) and withUser
 //           the talk to open
 // Returns { filter(text) } for the list, or null when it cannot mount.
@@ -1072,11 +1073,18 @@ function pgChatMount(options) {
             body.appendChild(frameRow(String(conversation.id), conversation.title || '', face, frameUnread(conversation)));
         });
 
-        if (config.ai) {
+        // The Workspace list may draw AI Chat itself (frame.ai false).
+        if (config.ai && (frame.ai !== false)) {
             var robot = el('span', 'ws-ch-icon');
 
             robot.appendChild(el('i', 'bi bi-robot'));
             body.appendChild(frameRow('ai', config.ai.label, robot, false));
+        }
+
+        // How many conversations the rows hold, for the list to show or
+        // hide their section.
+        if (typeof frame.rows === 'function') {
+            frame.rows(conversations.length);
         }
 
         applyFilter();

@@ -13024,6 +13024,17 @@
                 },
                 dropTarget: function (node, groupId, group) { self.dropTarget(node, groupId, group); },
                 newGroup: function () { self.groupForm(null, {}); },
+                // The Channels heading's "+": its menu under the button, the
+                // two right edges on one line.
+                addMenu: function (anchor, items) {
+                    var rect = anchor.getBoundingClientRect();
+
+                    ctxMenu(rect.left, rect.bottom + 4, items);
+
+                    if (ctxNode && ctxNode.isConnected) {
+                        ctxNode.style.left = Math.max(8, rect.right - ctxNode.offsetWidth) + 'px';
+                    }
+                },
                 emptyState: function (kind, text, extra) { return emptyState(kind, text, extra); }
             };
         },

@@ -212,8 +212,8 @@ function ws_side_js_keys()
 {
     return array(
         'pal_open', 'pal_shortcut', 'new_channel', 'pin', 'unpin', 'channels',
-        'th_show_all', 'th_show_fewer', 'no_channels', 'dm_title', 'dm_new', 'dm_visitors', 'dm_door', 'side_in_call', 'as_title',
-        'side_expand', 'side_collapse', 'grp_expand', 'grp_collapse', 'grp_access', 'grp_empty', 'grp_new',
+        'th_show_all', 'th_show_fewer', 'no_channels', 'dm_title', 'dm_new', 'dm_visitors', 'dm_door', 'side_in_call', 'side_chats',
+        'side_expand', 'side_collapse', 'grp_expand', 'grp_collapse', 'grp_access', 'side_group_none', 'grp_new', 'side_channels_add',
         'more', 'loading', 'error_generic', 'join',
         'side_find', 'side_join', 'side_draft', 'side_unread', 'side_due', 'side_notices', 'side_row_new',
         'side_branch_hide', 'side_branch_show', 'side_branch_more', 'side_branch_less',
@@ -237,8 +237,13 @@ function ws_side_js_strings()
             'dm_door'     => lang('Direct messages are off. Turn on Chat'),
             // A direct message's row while its person is live in a call.
             'side_in_call' => lang('In a call'),
-            // The group of the person's talks with the assistants.
-            'as_title'    => lang('Assistants'),
+            // One section for the person's direct messages, their talks
+            // with the assistants and AI Chat.
+            'side_chats'  => lang('Chats'),
+            // A group with no channel, one quiet line.
+            'side_group_none' => lang('No channels yet'),
+            // The Channels heading's "+" while it opens a menu.
+            'side_channels_add' => lang('New channel or group'),
             'side_find'   => lang('Search or go to'),
             'side_join'   => ws_js_template('{var:1} channels you could join', 1),
             'side_draft'  => lang('Unsent draft'),
