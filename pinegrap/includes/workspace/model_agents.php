@@ -1524,6 +1524,14 @@ function ws_model_agent_test($id)
         return array('ok' => false, 'message' => lang('That assistant could not be found.'));
     }
 
+    // A key that cannot be read is said as such, not as the provider
+    // refusing the call made without it.
+    $providers = ws_model_providers();
+
+    if (!empty($providers[(string) $agent['provider']]['key']) && (ws_model_agent_key($agent) === '')) {
+        return array('ok' => false, 'message' => lang('Its key is missing or cannot be read on this server any more: paste it again.'));
+    }
+
     if (function_exists('set_time_limit')) {
         @set_time_limit(WS_AI_CALL_TIMEOUT + 30);
     }
@@ -1547,5 +1555,20 @@ function ws_model_agent_test($id)
     return array('ok' => true, 'message' => lang(array(
         'string' => '{var:1} answered in {var:2} seconds with the model {var:3}.',
         'vars'   => array((string) $agent['name'], number_format(microtime(true) - $started, 1), (string) $agent['model']),
-    )));
+    )) . ws_model_test_note(ws_model_agent_missing($agent)));
+}
+
+/**
+ * What the card's Try adds after a model that answered: what still keeps
+ * the assistant from answering requests (ws_model_agent_missing()), as
+ * ws_model_kick() passes such an assistant by and its requests wait. Pure.
+ *
+ * @param string $missing ws_model_agent_missing()
+ * @return string '' or the sentence, a space before it
+ */
+function ws_model_test_note($missing)
+{
+    $missing = trim((string) $missing);
+
+    return ($missing === '') ? '' : ' ' . lang('It does not answer requests yet:') . ' ' . $missing;
 }
