@@ -888,6 +888,78 @@ function pg_data_site_summary_card($levels, $named, $sees, $fills, $targets)
 }
 
 /**
+ * The stored rules as the tab draws them, which is what its Save stores
+ * again: "Sees" ids of columns the table still has and the site may read;
+ * "Fills in" ids of columns it may write that have no fixed value; a fixed
+ * value only on a column the site may write, in a mode its kind offers
+ * (the moment on a date, the seconds on a number); a check only on a
+ * written text or number column, with the fields its kind shows. A column
+ * deleted or given another kind after it was chosen would otherwise count
+ * in the summary, the column list's state and the Advanced sub-lines while
+ * no box or field shows it, and the next Save would drop it unsaid. Pure.
+ *
+ * @param array $rules   pg_data_site_rules_read()
+ * @param array $columns ws_wtable_columns()
+ * @return array the same keys
+ */
+function pg_data_site_rules_drawn($rules, $columns)
+{
+    $kinds = pg_data_site_column_kinds($columns);
+    $read = pg_data_site_open_kinds(false);
+    $write = pg_data_site_open_kinds(true);
+    $check_keys = array('number' => array('min', 'max'), 'text' => array('max_length', 'pattern', 'one_of'));
+    $kind_of = function ($id) use ($kinds) {
+        return isset($kinds[(int) $id]) ? $kinds[(int) $id] : '';
+    };
+
+    $fixed = array();
+
+    foreach ((array) ($rules['fixed'] ?? array()) as $id => $value) {
+        $kind = $kind_of($id);
+
+        if (($value === null) || !in_array($kind, $write, true)
+            || (($value === 'now') && ($kind !== 'date')) || (($value === 'elapsed') && ($kind !== 'number'))) {
+            continue;
+        }
+
+        $fixed[(int) $id] = $value;
+    }
+
+    $columns_seen = array();
+    $written = array();
+
+    foreach ((array) ($rules['columns'] ?? array()) as $id) {
+        if (in_array($kind_of($id), $read, true)) {
+            $columns_seen[] = (int) $id;
+        }
+    }
+
+    foreach ((array) ($rules['write'] ?? array()) as $id) {
+        if (in_array($kind_of($id), $write, true) && !array_key_exists((int) $id, $fixed)) {
+            $written[] = (int) $id;
+        }
+    }
+
+    $checks = array();
+
+    foreach ((array) ($rules['checks'] ?? array()) as $id => $check) {
+        $keys = $check_keys[$kind_of($id)] ?? array();
+
+        if (!$keys || !is_array($check) || !in_array((int) $id, $written, true)) {
+            continue;
+        }
+
+        $kept = array_intersect_key($check, array_flip($keys));
+
+        if ($kept) {
+            $checks[(int) $id] = $kept;
+        }
+    }
+
+    return array('columns' => $columns_seen, 'write' => $written, 'fixed' => $fixed, 'checks' => $checks) + (array) $rules;
+}
+
+/**
  * The Site access tab of a table's Share window, for whoever manages it:
  * the summary card and ready set-ups (pg_data_site_summary_card()), the
  * access grid (pg_data_site_access_grid()), the
@@ -905,7 +977,8 @@ function pg_data_site_summary_card($levels, $named, $sees, $fills, $targets)
  */
 function pg_data_site_access_pane($table, $columns, $named, $action_url, $search_url)
 {
-    $rules = pg_data_site_rules_read($table['site_rules'] ?? null);
+    // Only what the tab can show, and so what its Save keeps.
+    $rules = pg_data_site_rules_drawn(pg_data_site_rules_read($table['site_rules'] ?? null), $columns);
     $provider = pg_data_site_captcha_provider();
     $open_read = pg_data_site_open_kinds(false);
     $open_write = pg_data_site_open_kinds(true);
