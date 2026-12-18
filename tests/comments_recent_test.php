@@ -199,6 +199,7 @@ function comments_recent_test_facts($over = array())
 	return $over + array(
 		'exists' => true,
 		'binned' => false,
+		'draft' => false,
 		'archived' => false,
 		'staff' => false,
 		'view' => true,
@@ -226,6 +227,8 @@ function test_comments_recent_source_decision_table()
 	$refused = array(
 		'missing' => array('exists' => false),
 		'binned' => array('binned' => true),
+		'a draft, for a visitor' => array('draft' => true),
+		'a draft, for staff' => array('draft' => true, 'staff' => true, 'show' => 'pending'),
 		'archived for a visitor' => array('archived' => true),
 		'a folder the visitor may not open' => array('view' => false),
 		'comments off' => array('comments_on' => false),
@@ -248,6 +251,8 @@ function test_comments_recent_source_decision_table()
 	$reasons = array(
 		'missing' => 'missing',
 		'binned' => 'binned',
+		'a draft, for a visitor' => 'draft',
+		'a draft, for staff' => 'draft',
 		'archived for a visitor' => 'archived',
 		'a folder the visitor may not open' => 'closed',
 		'comments off' => 'comments_off',
@@ -536,6 +541,7 @@ function test_comments_recent_sql_text()
 	$rows = comments_recent_test_squash(pg_comments_recent_rows_sql(array(9, '10', 'x', 0, 9), " AND (comments.published = '1')"));
 	pg_assert_contains("WHERE (comments.id IN (9,10)) AND (comments.published = '1')", $rows, 'whole numbers, each once, under the audience');
 	pg_assert_contains('LEFT JOIN user ON comments.created_user_id = user.user_id', $rows, 'the writer\'s badge');
+	pg_assert_contains('user.user_id', str_replace('= user.user_id', '', $rows), 'the writer\'s account, for the picture (null once the account is deleted)');
 	pg_assert_false(strpos($rows, 'files'), 'no attachment read');
 	pg_assert_same('', pg_comments_recent_rows_sql(array('x'), ''), 'no id, no statement');
 
@@ -1316,6 +1322,8 @@ function test_comments_recent_wiring()
 	pg_assert_contains("UPDATE_SEARCH_INDEX", $recent, 'it prints nothing for the search index');
 	pg_assert_contains("'recent' => true", $recent, 'it draws as a list');
 	pg_assert_contains("'can_comment' => false", $recent, 'with no form');
+	pg_assert_contains('pg_comments_widget_photos(', $recent, 'a member\'s photo, as the thread shows it');
+	pg_assert_contains("\$values['__comment_avatar_url'] = \$photos[\$writer];", $recent, 'in place of the letter picture');
 	pg_assert_false(strpos($module, "\$cfg['filters']"), 'a form list\'s filters are never read in this mode');
 	pg_assert_contains("\$cfg['recent_filters']", comments_recent_test_php_body('pg_comments_recent_options'), 'the list\'s own key');
 	pg_assert_contains("pg_comments_recent_sources(\$options['page_ids'], \$options['show'], \$viewer, 'db_items', \$options['filters'])", $recent, 'the renderer hands the filters to the sources');

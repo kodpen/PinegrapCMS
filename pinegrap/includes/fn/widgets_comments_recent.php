@@ -169,7 +169,9 @@ function pg_comments_recent_sign_in_page($page_type, $properties)
 /**
  * Whether one source page adds comments to the list, and as what. Pure.
  *
- * Facts: exists, binned (in the Recycle Bin), archived (an archived folder),
+ * Facts: exists, binned (in the Recycle Bin), draft (in the Drafts folder:
+ * off the site, as the menus and the feeds treat it), archived (an archived
+ * folder),
  * staff (edit access to the page's folder in a live render), view (the
  * visitor could open the page now: check_view_access() without the
  * registration and guest grant in a live render, a public folder in a
@@ -186,7 +188,9 @@ function pg_comments_recent_sign_in_page($page_type, $properties)
  *
  * A page with a record view adds that view's records' threads ('record');
  * any other page adds its own thread ('page'). Refusals, in order:
- * 'missing', 'binned', 'archived' (for a visitor who may not edit it),
+ * 'missing', 'binned', 'draft' (for staff too: its comments would be
+ * listed on the live site and linked to a page visitors cannot open),
+ * 'archived' (for a visitor who may not edit it),
  * 'closed' (a folder the visitor may not open), 'sign_in' (a page that asks
  * a visitor who is not signed in, and every background render, to sign in
  * first), 'comments_off', 'classic'
@@ -225,6 +229,9 @@ function pg_comments_recent_source_decision($facts)
     }
     if ($on('binned')) {
         return $refuse('binned');
+    }
+    if ($on('draft')) {
+        return $refuse('draft');
     }
     if ($on('archived') && !$on('staff')) {
         return $refuse('archived');
@@ -591,6 +598,7 @@ function pg_comments_recent_rows_sql($ids, $audience)
             comments.created_user_id,
             comments.created_timestamp,
             user.user_username AS username,
+            user.user_id,
             user.user_badge,
             user.user_badge_label
         FROM comments
@@ -1115,6 +1123,7 @@ function pg_comments_recent_sources($ids, $show, $viewer, $fetch = 'db_items', $
 
         $facts += array(
             'binned' => in_array($folder, $bin, true),
+            'draft' => pg_page_is_draft($folder),
             'archived' => ((string) $row['folder_archived'] === '1'),
             'staff' => $staff,
             'view' => $live ? (pg_preview_as_view_access($folder) == true) : (get_access_control_type($folder) === 'public'),
@@ -1515,6 +1524,19 @@ function _render_system_widget_comments_recent($tree, $widget_id, $cfg, $mode = 
 
     $badge_label = defined('BADGE_LABEL') ? (string) BADGE_LABEL : '';
     $rows = array();
+    // The writers' photos, as the thread shows them, read once for a design
+    // that shows the picture (user_id is null once the account is deleted).
+    $photos = array();
+
+    if ($rows_by_id && (strpos((string) json_encode($tree), '__comment_avatar_url') !== false)) {
+        $writer_ids = array();
+
+        foreach ($rows_by_id as $row) {
+            $writer_ids[] = _pg_comments_row_int($row, 'user_id');
+        }
+
+        $photos = pg_comments_widget_photos($writer_ids);
+    }
 
     foreach ($read['entries'] as $entry) {
         $id = $entry['id'];
@@ -1561,12 +1583,18 @@ function _render_system_widget_comments_recent($tree, $widget_id, $cfg, $mode = 
             : $source['url'];
         $key = $source['page_id'] . ':' . ($record ? $entry['record_id'] : 0);
         $created = (int) _pg_comments_row_text($row, 'created_timestamp');
+        $values = pg_comments_recent_link_values($id, $thread_url, isset($titles[$key]) ? $titles[$key] : $source['title'], $label)
+            + pg_comments_widget_row_values($row, $flags, $env);
+        $writer = _pg_comments_row_int($row, 'user_id');
+
+        if (isset($photos[$writer])) {
+            $values['__comment_avatar_url'] = $photos[$writer];
+        }
 
         $rows[] = array(
             'id' => $id,
             'flags' => $flags,
-            'values' => pg_comments_recent_link_values($id, $thread_url, isset($titles[$key]) ? $titles[$key] : $source['title'], $label)
-                + pg_comments_widget_row_values($row, $flags, $env),
+            'values' => $values,
             'datetime' => ($settings['show_date'] && ($created > 0)) ? date('Y-m-d H:i:s', $created) : '',
             'depth' => 0,
         );
