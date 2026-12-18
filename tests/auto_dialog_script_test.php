@@ -331,3 +331,121 @@ JS;
 		pg_assert_same(3, $out['without_script'], $script . ': a page without the interactions file still opens it');
 	}
 }
+
+function test_a_bar_or_corner_popup_leaves_the_focus_where_the_visitor_was()
+{
+	// show() moves the focus into the dialog, as showModal() does: a bar or
+	// corner pop-up that opened after its delay took the focus from the
+	// field the visitor was typing in, and the next space pressed its close
+	// button. A centred one still takes the focus, the page behind it inert.
+	$code = <<<'JS'
+var field = element('input');
+var focused = [];
+field.focus = function (options) { document.activeElement = field; focused.push(options && options.preventScroll); };
+var make = document.createElement;
+document.createElement = function (tag) {
+    var made = make(tag);
+    if (tag === 'dialog') {
+        made.show = function () { this.open = 'plain'; document.activeElement = this; };
+        made.showModal = function () { this.open = 'modal'; document.activeElement = this; };
+    }
+    return made;
+};
+out = {};
+document.activeElement = field;
+software.show_auto_dialog({id: 5, url: '/news', place: 'corner', content: 'url'}, false, memory);
+out.corner = (document.activeElement === field);
+document.activeElement = field;
+software.show_auto_dialog({id: 6, url: '/news', place: 'top', content: 'url'}, false, memory);
+out.top = (document.activeElement === field);
+out.focused = focused;
+document.activeElement = document.body;
+software.show_auto_dialog({id: 7, url: '/news', place: 'bottom', content: 'url'}, false, memory);
+out.from_body = (document.activeElement === document.body);
+document.activeElement = field;
+software.show_auto_dialog({id: 8, url: '/news', place: 'centre', content: 'url'}, false, memory);
+out.centre = (document.activeElement === field);
+JS;
+
+	foreach (array('frontend.src.js', 'frontend.min.js') as $script) {
+		$out = auto_dialog_script_test_run($script, array('open_dialog', 'show_auto_dialog', 'popup_frame_url'), $code);
+
+		if ($out === null) {
+			continue;
+		}
+
+		pg_assert_same(true, $out['corner'], $script . ': a corner card leaves the focus in the field');
+		pg_assert_same(true, $out['top'], $script . ': so does a bar');
+		pg_assert_same(array(true, true), $out['focused'], $script . ': without scrolling the page');
+		pg_assert_same(false, $out['from_body'], $script . ': with nothing focused, the dialog keeps it');
+		pg_assert_same(false, $out['centre'], $script . ': a centred dialog takes the focus');
+	}
+}
+
+function test_a_scroll_popup_waits_for_the_page_to_load_before_calling_it_short()
+{
+	// The page's script runs at the body's end, before its images load: a
+	// page whose pictures give it its length read as too short to scroll,
+	// and a pop-up set to open at a share scrolled opened after a second.
+	// The page is measured again once loaded; a page still too short to
+	// scroll opens a second later, as before.
+	$code = <<<'JS'
+var window_listeners = {};
+window.addEventListener = function (name, callback) { (window_listeners[name] = window_listeners[name] || []).push(callback); };
+window.removeEventListener = function (name, callback) {
+    var list = window_listeners[name] || [];
+    if (list.indexOf(callback) !== -1) { list.splice(list.indexOf(callback), 1); }
+};
+window.dispatch = function (name) { (window_listeners[name] || []).slice().forEach(function (callback) { callback({}); }); };
+window.pageYOffset = 0;
+document.documentElement = {scrollHeight: 500, scrollTop: 0};
+document.body.scrollHeight = 500;
+document.readyState = 'interactive';
+out = {};
+var calls = 0;
+software.when_scrolled(50, function () { calls++; });
+run_timers();
+out.before_load = calls;
+document.documentElement.scrollHeight = 3000;
+window.dispatch('load');
+run_timers();
+out.after_load = calls;
+window.pageYOffset = 1200;
+window.dispatch('scroll');
+out.at_share = calls;
+window.dispatch('scroll');
+run_timers();
+out.once = calls;
+
+var short_calls = 0;
+document.documentElement.scrollHeight = 500;
+window.pageYOffset = 0;
+window_listeners = {};
+software.when_scrolled(50, function () { short_calls++; });
+window.dispatch('load');
+run_timers();
+out.short_page = short_calls;
+
+var loaded_calls = 0;
+document.readyState = 'complete';
+window_listeners = {};
+software.when_scrolled(50, function () { loaded_calls++; });
+run_timers();
+out.loaded_short_page = loaded_calls;
+JS;
+
+	foreach (array('frontend.src.js', 'frontend.min.js') as $script) {
+		$out = auto_dialog_script_test_run($script, array('when_scrolled'), $code);
+
+		if ($out === null) {
+			continue;
+		}
+
+		pg_assert_same(0, $out['before_load'], $script . ': not opened before the page has loaded');
+		pg_assert_same(0, $out['after_load'], $script . ': nor once loaded and long enough to scroll');
+		pg_assert_same(1, $out['at_share'], $script . ': opened at the share scrolled');
+		pg_assert_same(1, $out['once'], $script . ': and only once');
+		pg_assert_same(1, $out['short_page'], $script . ': a page still short once loaded opens it');
+		pg_assert_same(1, $out['loaded_short_page'], $script . ': as does one already loaded');
+	}
+}

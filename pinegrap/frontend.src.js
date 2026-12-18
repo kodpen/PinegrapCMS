@@ -2658,8 +2658,11 @@ var software = {
 
     // Calls back once the page is scrolled share percent of the way down
     // (1 to 100). A page too short to scroll counts as read through, so
-    // there it calls back after a second.
+    // there it calls back a second after it has loaded: before its images
+    // load, a page they give its length reads as too short.
     when_scrolled: function(share, callback) {
+        var done = false;
+
         function reached() {
             var doc = document.documentElement;
             var room = Math.max(doc.scrollHeight, document.body ? document.body.scrollHeight : 0) - window.innerHeight;
@@ -2668,20 +2671,32 @@ var software = {
             return (room <= 0) || ((top / room * 100) >= share);
         }
 
-        function check() {
-            if (reached()) {
+        function fire() {
+            if (!done) {
+                done = true;
                 window.removeEventListener('scroll', check);
                 callback();
             }
         }
 
-        if (reached()) {
-            setTimeout(callback, 1000);
+        function check() {
+            if (reached()) {
+                fire();
+            }
+        }
 
-            return;
+        function loaded() {
+            window.removeEventListener('load', loaded);
+            setTimeout(check, 1000);
         }
 
         window.addEventListener('scroll', check, {passive: true});
+
+        if (document.readyState === 'complete') {
+            loaded();
+        } else {
+            window.addEventListener('load', loaded);
+        }
     },
 
     // Calls back once the pointer leaves the window through its top edge,
@@ -6411,6 +6426,12 @@ var software = {
             });
         }
 
+        // show() moves the focus into the dialog as showModal() does: a bar
+        // or corner card that opens beside a usable page gives it back to
+        // the element the visitor was in, so typing there goes on (a space
+        // pressed its close button). A centred one keeps it.
+        var focused = modal ? null : document.activeElement;
+
         document.body.appendChild(dialog);
 
         if (typeof dialog.showModal !== 'function') {
@@ -6419,6 +6440,12 @@ var software = {
             dialog.showModal();
         } else {
             dialog.show();
+        }
+
+        if (focused && (focused !== document.body) && (typeof focused.focus === 'function')) {
+            try {
+                focused.focus({preventScroll: true});
+            } catch (e) {}
         }
 
         // Designed content arrives after pg_fx.src.js bound the page at
