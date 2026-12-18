@@ -308,8 +308,8 @@ function pg_customer_rhythm_pass_stored($row)
  * whole days, as the row stores it, so the bounds of a new row are those a
  * later pass reads back. Between orders a stage moves only as time passes:
  * when the stage of the last pass's day, worked out under today's curve,
- * is already today's stage, the curve alone changed it and the stored stage
- * stays (H7). A move keeps the stage before and its time; a new row is not
+ * is already today's stage, the curve alone changed it: the new stage is
+ * written without a move (H7). A move keeps the stage before and its time; a new row is not
  * a move. Null for a customer with no order of their own (a marketplace
  * buyer). Pure.
  *
@@ -351,8 +351,9 @@ function pg_customer_rhythm_pass_row($key, $orders, $lines, $stored, $store, $av
         $earlier['days'] = (int) floor(((int) $stored['updated_at'] - $customer['last']) / 86400);
         $then = pg_customer_rhythm_step($before, $earlier, $store['curve']);
 
+        // The stored stage follows the curve the same night, untold: the
+        // stage before and its time stay those of the last told move.
         if ($then['stage'] === $stage) {
-            $stage = $before['stage'];
             $moved = false;
         }
     }
