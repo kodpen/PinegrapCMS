@@ -174,7 +174,7 @@
 - customer-accounts-addresses-hunt.md: Bug hunt area 37, the shop customer's account (2026-11-24): address book, order history ownership, guest orders, erasure; what was fixed, the issue opened, what read clean [decision: decisions-made-product-109.md]
 - customer-rhythm-events.md: Customer rhythm events (customer_rhythm_tell.php): stage changed, reorder due, the 7-day brake, when a product stops being named, comparison share, settings row, payload, flow stage filter
 - customer-rhythm-group-rule.md: The contact group rule "Rhythm stage" is / is not (H11, RY5): the stage names it takes, the customer_rhythm rows it reads, contacts with two rows or none
-- customer-rhythm-hunt.md: Bug hunt of customer rhythm (2026-12-13): what was fixed, what read clean, what was left as it is
+- customer-rhythm-hunt.md: Bug hunts of customer rhythm (2026-12-13, 2026-12-18): what was fixed, what read clean, what was left as it is
 - customer-rhythm-reorder-link.md: The reorder link of customer.reorder_due (H9): reorder.php, signed products and 30 days, nothing stored, GET shows and POST fills the cart, the ended link, reorder_url
 - customer-rhythm-report-names.md: Who sees customer names in the Customers Report's Rhythm list and its "Export customers" CSV: contacts right, role 3 only their contact groups, "Name not shown", the may_name column (#14128)
 - customer-rhythm-report.md: Customer rhythm as read: Customers Report's Rhythm part (stages, came back after a reminder, list by stage and CSV, products), the contact card's Order rhythm card, the settings form, who sees names
@@ -516,7 +516,7 @@
 - product-bulk-price-edit.md: Bulk price change (edit_products.php, pg_bulk_price_change(), and the Catalog Manager's): a value above zero, a decrease never ends at or below zero, an increase never lowers; no negative price
 - product-bundle-card-states.md: The Product screen's Bundle card: the empty-bundle notice, the discount field only under the summed price, a refused save's error page naming the refused product (issue #15086) [decision: here]
 - product-bundles-backorder.md: A bundle's back order: the merchant's choice in products.bundle_backorder (11.0.176) and products.backorder as a cache of choice and components; what the screen, the refresh and a copy do
-- product-bundles-hunt.md: The product bundles bug hunt (2026-12-11, PR #15079): three faults fixed (API tracking flag, Workspace product change, the Bundle card's search), what read clean, what was left in issue #15086
+- product-bundles-hunt.md: The product bundles bug hunts (2026-12-11 PR #15079, 2026-12-18 PR #16203): faults fixed, what read clean, what was left
 - product-bundles-refresh.md: What refreshes a bundle's cached stock, tracking and price, and which stock, price and tracking writers refuse a bundle or put its cache back
 - product-bundles-storefront.md: Bundles in the catalog widgets (#2902): __is_bundle, __bundle_saving_formatted, is_bundle / has_bundle_saving flags, the product.bundle_items list, designer twins
 - product-bundles.md: Product bundles (includes/fn/bundles.php): schema 11.0.54, contents, the cached stock and price and what refreshes them, the product screen card, the delete refusal

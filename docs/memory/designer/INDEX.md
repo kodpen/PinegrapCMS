@@ -1119,6 +1119,7 @@
 - page-drafts.md: Drafts of visual-designer pages (2026.4.7): the private Drafts folder, page_drafts and the folder a page returns to, how a save sets the state, new pages start as drafts, Save vs Publish, copies. [decision: here]
 - page-experiments-hunt.md: The bug hunts in page experiments (A/B tests) (2026-12-11 #15110, 2026-12-18): what was fixed, what was read clean, the issues opened, what is left
 - page-experiments-model.md: Page experiments model: the three tables (11.0.153), statuses and moves, the weighted draw, the pg_exp bucket cookie, which requests never join [decision: here]
+- page-experiments-prefetch.md: A browser prefetch of an experiment page or a goal page counts nothing while drawing; a signed experiment-only beacon counts the view and the page goal once the page is shown (#16197) [decision: decisions-made-product-4.md]
 - page-experiments-serving.md: Serving a page experiment variant: body swap, the bucket at render and in the router, one cache copy per variant, private headers, views into experiment_hourly
 - page-experiments-sheet.md: The Experiments sheet (page_experiments.php, PX4 #6184): set-up with a variant draft, start/pause/end, Publish the winner through the page save, the chips, the holds on a variant draft
 - page-facts-hunt.md: Bug hunt of page facts (area 106, 2026-12-05): elements shown by the visit's facts and the page's record; nothing to fix in page_facts.php, one issue (#13420), what was read clean
