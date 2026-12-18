@@ -82,7 +82,7 @@ function get_view_order_screen_content($properties)
             orders.billing_city,
             orders.billing_state,
             orders.billing_zip_code,
-            countries.name AS billing_country,
+            orders.billing_country,
             orders.billing_phone_number,
             orders.billing_fax_number,
             orders.billing_email_address,
@@ -108,7 +108,6 @@ function get_view_order_screen_content($properties)
             orders.user_id,
             orders.reference_code
         FROM orders
-        LEFT JOIN countries ON orders.billing_country = countries.code
         WHERE
             (orders.id = ?)";
     $result = db_q($query, array((string) $order_id)) or output_error('Query failed.');
@@ -145,7 +144,9 @@ function get_view_order_screen_content($properties)
     $billing_city = $row['billing_city'];
     $billing_state = $row['billing_state'];
     $billing_zip_code = $row['billing_zip_code'];
-    $billing_country = $row['billing_country'];
+    // Named in the visitor's language from the stored code, also when the
+    // country was deleted after the order.
+    $billing_country = pg_geo_country_label_site($row['billing_country']);
     $billing_phone_number = $row['billing_phone_number'];
     $billing_fax_number = $row['billing_fax_number'];
     $billing_email_address = $row['billing_email_address'];
@@ -331,11 +332,9 @@ function get_view_order_screen_content($properties)
                 $original_shipping_cost = ($row['original_shipping_cost'] ?? 0) / 100;
                 $ship_to_offer_id = $row['offer_id'] ?? '';
                 
-                // get country name
-                $query = "SELECT name FROM countries WHERE code = ?";
-                $result = db_q($query, array((string) $country)) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
-                $country = $row['name'] ?? '';
+                // Named in the visitor's language from the stored code, also when the
+                // country was deleted after the order.
+                $country = pg_geo_country_label_site($country);
                 
                 // if this shipping address is verified, then convert salutation and country to all uppercase
                 if ($address_verified == 1) {
@@ -1743,7 +1742,7 @@ function get_view_order_screen_content($properties)
                 ship_tos.city,
                 ship_tos.state,
                 ship_tos.zip_code,
-                countries.name AS country,
+                ship_tos.country,
                 ship_tos.address_verified,
                 ship_tos.arrival_date,
                 ship_tos.arrival_date_id,
@@ -1758,10 +1757,15 @@ function get_view_order_screen_content($properties)
                 ship_tos.offer_id
             FROM ship_tos
             LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id
-            LEFT JOIN countries ON ship_tos.country = countries.code
             LEFT JOIN arrival_dates ON ship_tos.arrival_date_id = arrival_dates.id
             WHERE ship_tos.order_id = '" . e($order_id) . "'
             ORDER BY ship_tos.id");
+
+        // Each country named in the visitor's language from the stored code,
+        // also when the country was deleted after the order.
+        foreach ($ship_tos as $key => $ship_to) {
+            $ship_tos[$key]['country'] = pg_geo_country_label_site($ship_to['country']);
+        }
 
         $recipients = array_merge($recipients, $ship_tos);
 

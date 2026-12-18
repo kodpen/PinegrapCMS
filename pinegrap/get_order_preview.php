@@ -211,12 +211,10 @@ function get_order_preview_content($properties) {
                 $original_shipping_cost = $row['original_shipping_cost'] / 100;
                 $ship_to_offer_id = $row['offer_id'];
                 
-                // get country name
-                $query = "SELECT name FROM countries WHERE code = ?";
-                $result = db_q($query, array((string) $country)) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
-                // No row when the recipient has no shipping address yet.
-                $country = $row['name'] ?? '';
+                // Named in the visitor's language from the stored code, also
+                // when the country was deleted meanwhile; '' when the
+                // recipient has no shipping address yet.
+                $country = pg_geo_country_label_site($country);
                 
                 // if this shipping address is verified, then convert salutation and country to all uppercase
                 if ($address_verified == 1) {
@@ -2065,7 +2063,7 @@ function get_order_preview_content($properties) {
                 ship_tos.city,
                 ship_tos.state,
                 ship_tos.zip_code,
-                countries.name AS country,
+                ship_tos.country,
                 ship_tos.address_verified,
                 ship_tos.arrival_date,
                 ship_tos.arrival_date_id,
@@ -2080,14 +2078,16 @@ function get_order_preview_content($properties) {
                 ship_tos.complete
             FROM ship_tos
             LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id
-            LEFT JOIN countries ON ship_tos.country = countries.code
             LEFT JOIN arrival_dates ON ship_tos.arrival_date_id = arrival_dates.id
             WHERE ship_tos.order_id = '" . e($order_id) . "'
             ORDER BY ship_tos.id");
 
-        // The pickup place follows the method's description.
+        // The pickup place follows the method's description; the country is
+        // named in the visitor's language from the stored code, also when the
+        // country was deleted meanwhile.
         foreach ($ship_tos as $pickup_key => $pickup_ship_to) {
             $ship_tos[$pickup_key]['shipping_method_description'] = pg_stock_pickup_describe($pickup_ship_to['shipping_method_id'], $pickup_ship_to['shipping_method_description']);
+            $ship_tos[$pickup_key]['country'] = pg_geo_country_label_site($pickup_ship_to['country']);
         }
 
         $recipients = array_merge($recipients, $ship_tos);
@@ -2907,8 +2907,7 @@ function get_order_preview_content($properties) {
                     orders.billing_city,
                     orders.billing_state,
                     orders.billing_zip_code,
-                    countries.name AS billing_country,
-                    orders.billing_country AS billing_country_code,
+                    orders.billing_country,
                     orders.billing_phone_number,
                     orders.billing_fax_number,
                     orders.billing_email_address,
@@ -2917,7 +2916,6 @@ function get_order_preview_content($properties) {
                     orders.po_number,
                     orders.tax_exempt
                 FROM orders
-                LEFT JOIN countries ON orders.billing_country = countries.code
                 WHERE orders.id = '" . e($order_id) . "'");
 
             $billing_salutation = $order['billing_salutation'];
@@ -2929,8 +2927,9 @@ function get_order_preview_content($properties) {
             $billing_city = $order['billing_city'];
             $billing_state = $order['billing_state'];
             $billing_zip_code = $order['billing_zip_code'];
-            // The country in the visitor's language, as the receipt prints it.
-            $billing_country = pg_geo_country_label($order['billing_country'] ?? '', $order['billing_country_code'] ?? '');
+            // The country in the visitor's language, as the receipt prints it,
+            // also when the country was deleted meanwhile.
+            $billing_country = pg_geo_country_label_site($order['billing_country'] ?? '');
             $billing_phone_number = $order['billing_phone_number'];
             $billing_fax_number = $order['billing_fax_number'];
             $billing_email_address = $order['billing_email_address'];
