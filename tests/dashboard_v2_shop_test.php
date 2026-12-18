@@ -152,6 +152,29 @@ function test_dashboard_v2_shop_fx_rows_without_history()
 	pg_assert_same('', $rows[0]['change']);
 }
 
+// A currency worth a small part of the base (VND on a USD store) keeps four
+// significant figures, as the currency list's reverse rate does; four fixed
+// decimals printed 0.0000 $.
+function test_dashboard_v2_shop_fx_rows_keep_a_small_rate_readable()
+{
+	$rows = pg_dashboard_v2_fx_rows(array(array('id' => 3, 'base' => 0, 'code' => 'VND', 'name' => 'Dong', 'exchange_rate' => 25000)), array(), array('2026-03-10'), '$');
+
+	pg_assert_same(pg_format_number(0.00004, 8) . ' $', $rows[0]['rate']);
+
+	$rows = pg_dashboard_v2_fx_rows(array(array('id' => 2, 'base' => 0, 'code' => 'USD', 'name' => 'US Dollar', 'exchange_rate' => 0.025)), array(), array('2026-03-10'), '₺');
+
+	pg_assert_same(pg_format_number(40, 4) . ' ₺', $rows[0]['rate'], 'a rate above 0.001 keeps four decimals');
+}
+
+// Widget 16 writes the reverse rate the same way.
+function test_dashboard_widget_16_reverse_rate_keeps_a_small_rate_readable()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_16.php');
+
+	pg_assert_contains('pg_currency_list_inverse_decimals(', $source);
+	pg_assert_true(strpos($source, 'pg_format_number((1 / $currency[\'exchange_rate\']), 5)') === false, 'no fixed five decimals');
+}
+
 function test_dashboard_v2_shop_salesmap_data_shades_the_home_country()
 {
 	$collect = array(
