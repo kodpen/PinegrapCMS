@@ -164,29 +164,67 @@ function api_app_oauth_create_refusal($kind, $existing_name) {
 
 }
 
-// The first entry of an IP allow list that is no address, CIDR range or
-// IPv4 wildcard, or '' when every entry is one. api_ip_allowlist_admits()
-// matches nothing for such an entry, so a list holding only bad entries
-// would refuse every call made with the key. Judged the firewall's way.
-function api_app_ip_allowlist_bad($allowlist) {
+// Every entry of an IP allow list that is no address, CIDR range or IPv4
+// wildcard, in order and once each; array() when every entry is one.
+// api_ip_allowlist_admits() matches nothing for such an entry, so a list
+// holding only bad entries would refuse every call made with the key.
+// Judged the firewall's way.
+function api_app_ip_allowlist_bad_all($allowlist) {
 
 	if (!is_string($allowlist) || !function_exists('waf_valid_ip_pattern')) {
 
-		return '';
+		return array();
 
 	}
 
+	$bad = array();
+
 	foreach (preg_split('/[\s,;]+/', trim($allowlist), -1, PREG_SPLIT_NO_EMPTY) as $entry) {
 
-		if (!waf_valid_ip_pattern($entry)) {
+		if ((!waf_valid_ip_pattern($entry) || api_app_ip_octet_too_big($entry)) && !in_array($entry, $bad, true)) {
 
-			return $entry;
+			$bad[] = $entry;
 
 		}
 
 	}
 
-	return '';
+	return $bad;
+
+}
+
+// An IPv4 address or wildcard (999.1.1.1, 10.300.*.*) with an octet past
+// 255: the firewall's wildcard form takes any one to three digits, but such
+// an entry matches no address, so it would refuse every call. Pure.
+function api_app_ip_octet_too_big($entry) {
+
+	if (!preg_match('/^(?:\d{1,3}|\*)(?:\.(?:\d{1,3}|\*)){3}$/', (string)$entry)) {
+
+		return false;
+
+	}
+
+	foreach (explode('.', (string)$entry) as $octet) {
+
+		if (($octet !== '*') && ((int)$octet > 255)) {
+
+			return true;
+
+		}
+
+	}
+
+	return false;
+
+}
+
+// The first entry of an IP allow list that is no address, range or
+// wildcard (api_app_ip_allowlist_bad_all()), or '' when every entry is one.
+function api_app_ip_allowlist_bad($allowlist) {
+
+	$bad = api_app_ip_allowlist_bad_all($allowlist);
+
+	return $bad ? $bad[0] : '';
 
 }
 

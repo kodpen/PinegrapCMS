@@ -317,4 +317,5 @@ function test_api_app_access_ip_allowlist_bad_all()
 	pg_assert_same(array('999.1.1.1', 'pg-test'), api_app_ip_allowlist_bad_all('999.1.1.1, 1.2.3.4; pg-test 999.1.1.1'), 'every bad entry once, in order');
 	pg_assert_same(array(), api_app_ip_allowlist_bad_all(array('x')), 'a list is not judged here');
 	pg_assert_same('999.1.1.1', api_app_ip_allowlist_bad('999.1.1.1, pg-test'), 'the sentence keeps naming the first');
+	pg_assert_same(array('10.300.*.*'), api_app_ip_allowlist_bad_all('10.0.*.*, 10.300.*.*, 255.255.255.255'), 'a wildcard octet past 255; 255 itself is an address');
 }

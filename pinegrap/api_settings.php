@@ -396,9 +396,11 @@ if ($_POST) {
 
 		if ($existing && $name === '') {
 
-			$liveform->add_error(lang('Application Name is a required field!'));
+			$sentence = lang('Application Name is a required field!');
 
-			api_app_drawer_refused($app_id, $_POST, 'name');
+			$liveform->add_error($sentence);
+
+			api_app_drawer_refused($app_id, $_POST, 'name', $sentence);
 
 			header('Location: ' . $screen_url);
 
@@ -418,14 +420,16 @@ if ($_POST) {
 		if ($too_long !== '') {
 
 			if ($too_long === 'name') {
-				$liveform->add_error(lang(array('string' => 'The name can be at most {var:1} characters long.', 'vars' => 190)));
+				$sentence = lang(array('string' => 'The name can be at most {var:1} characters long.', 'vars' => 190));
 			} elseif ($too_long === 'description') {
-				$liveform->add_error(lang(array('string' => 'The description can be at most {var:1} characters long.', 'vars' => 500)));
+				$sentence = lang(array('string' => 'The description can be at most {var:1} characters long.', 'vars' => 500));
 			} else {
-				$liveform->add_error(lang(array('string' => 'The list of allowed IP addresses can be at most {var:1} characters long. Use a range (CIDR) to cover several addresses.', 'vars' => 500)));
+				$sentence = lang(array('string' => 'The list of allowed IP addresses can be at most {var:1} characters long. Use a range (CIDR) to cover several addresses.', 'vars' => 500));
 			}
 
-			api_app_drawer_refused($app_id, $_POST, $too_long);
+			$liveform->add_error($sentence);
+
+			api_app_drawer_refused($app_id, $_POST, $too_long, $sentence);
 
 			header('Location: ' . $screen_url);
 
@@ -436,20 +440,29 @@ if ($_POST) {
 		// An allow list entry that is no address or range, or a rate limit
 		// that is no whole number from 1 to 6000, is refused by name rather
 		// than stored: the first would refuse every call made with the key.
-		$bad_ip = $existing ? api_app_ip_allowlist_bad(isset($_POST['ip_allowlist']) ? $_POST['ip_allowlist'] : '') : '';
+		// Every rejected entry is handed to the drawer to mark its chip; the
+		// sentence names the first.
+		$bad_ips = $existing ? api_app_ip_allowlist_bad_all(isset($_POST['ip_allowlist']) ? $_POST['ip_allowlist'] : '') : array();
+		$bad_ip = $bad_ips ? $bad_ips[0] : '';
 		$rate = $existing ? api_app_rate_limit_in(isset($_POST['rate_limit_per_min']) ? $_POST['rate_limit_per_min'] : '') : null;
 
 		if (($bad_ip !== '') || ($rate === false)) {
+
+			$rate_sentence = lang('The rate limit is a whole number of requests a minute, from 1 to 6000.');
 
 			if ($bad_ip !== '') {
 				$liveform->add_error(lang(array('string' => 'Not an IP address or range: {var:1}', 'vars' => h($bad_ip))));
 			}
 
 			if ($rate === false) {
-				$liveform->add_error(lang('The rate limit is a whole number of requests a minute, from 1 to 6000.'));
+				$liveform->add_error($rate_sentence);
 			}
 
-			api_app_drawer_refused($app_id, $_POST, ($bad_ip !== '') ? 'ip' : 'rate');
+			if ($bad_ip !== '') {
+				api_app_drawer_refused($app_id, $_POST, 'ip', lang(array('string' => 'Not an IP address or range: {var:1}', 'vars' => $bad_ip)), $bad_ips);
+			} else {
+				api_app_drawer_refused($app_id, $_POST, 'rate', $rate_sentence);
+			}
 
 			header('Location: ' . $screen_url);
 
@@ -464,7 +477,7 @@ if ($_POST) {
 
 			$liveform->add_error($mail_send);
 
-			api_app_drawer_refused($app_id, $_POST, 'mail');
+			api_app_drawer_refused($app_id, $_POST, 'mail', $mail_send);
 
 			header('Location: ' . $screen_url);
 
@@ -2510,10 +2523,66 @@ echo '
 
 	var current = null;
 
+	// A refused Save\'s mark: the field\'s red edge and its sentence under it
+	// (the look\'s field error part), the rejected IP chips in the danger
+	// tone, or the sentence at the top of the drawer body when no field of
+	// the drawer is named.
+	var REFUSAL_FIELDS = ["d_name", "d_description", "d_ip", "d_rate", "d_mail_on"];
+
+	function clearRefusal(field) {
+		if (field) {
+			window.pgFieldInvalid(field, false);
+			if (field.pgChipsBox) {
+				field.pgChipsBox.querySelectorAll(".chip.theme-danger").forEach(function (chip) { chip.classList.remove("theme-danger"); });
+			}
+			return;
+		}
+		REFUSAL_FIELDS.forEach(function (id) {
+			var el = document.getElementById(id);
+			if (el && el.classList.contains("is-invalid")) { clearRefusal(el); }
+		});
+		var top = document.getElementById("d_refusal");
+		if (top) { top.remove(); }
+	}
+
+	function markRefusal(back) {
+		// Send e-mail without approval is still disabled here; the mail script
+		// enables it once the permissions are painted.
+		var field = back.focus ? document.getElementById(back.focus) : null;
+		if (field) {
+			window.pgFieldInvalid(field, true, back.message);
+			var rejected = back.rejected || [];
+			if (field.pgChipsBox && rejected.length) {
+				field.pgChipsBox.querySelectorAll(".chip").forEach(function (chip) {
+					if (rejected.indexOf(chip.getAttribute("data-bs-chip-value")) >= 0) { chip.classList.add("theme-danger"); }
+				});
+			}
+			return;
+		}
+		var top = document.createElement("div");
+		top.id = "d_refusal";
+		top.className = "alert theme-danger small mb-5";
+		top.setAttribute("role", "alert");
+		top.textContent = back.message;
+		var pane = drawerElement.querySelector(".drawer-body .tab-pane.active") || drawerElement.querySelector(".drawer-body");
+		pane.insertBefore(top, pane.firstChild);
+	}
+
+	// The mark goes on the first change: typing in a box, a chip added or
+	// removed (the chips\' store fires change), the switch turned.
+	drawerElement.addEventListener("input", function (e) {
+		if (e.target.classList && e.target.classList.contains("is-invalid")) { clearRefusal(e.target); }
+	});
+	drawerElement.addEventListener("change", function (e) {
+		if (e.target.classList && e.target.classList.contains("is-invalid")) { clearRefusal(e.target); }
+	});
+
 	function openApp(id, back) {
 		var saved = APPS[id];
 		if (!saved) { return; }
 		current = saved;
+		// One drawer serves every application: an earlier refusal\'s mark goes.
+		clearRefusal(null);
 		// After a refused Save the fields show what was typed; the head keeps
 		// the saved name.
 		var app = (back && back.typed) ? Object.assign({}, saved, back.typed) : saved;
@@ -2641,6 +2710,9 @@ echo '
 		drawerElement.classList.toggle("drawer-bottom", phone);
 		// After a refused Save the focus goes to the field at fault, which
 		// may sit below the fold on a phone.
+		// The sentence is drawn before the focus moves, so a screen reader
+		// reads it with the field.
+		if (back && back.message) { markRefusal(back); }
 		pgUI.drawer.show(drawerElement).then(function () {
 			var fault = (back && back.focus) ? document.getElementById(back.focus) : null;
 			if (!fault || fault.disabled) { return; }
@@ -3152,7 +3224,7 @@ echo '
 
 	// Back from the Events tab\'s form or a sample: the drawer opens there again.
 	if (DRAWER_TYPED && APPS[DRAWER_TYPED.app_id]) {
-		window.addEventListener("load", function () { openApp(DRAWER_TYPED.app_id, {tab: DRAWER_TYPED.tab, fold: DRAWER_TYPED.fold, focus: DRAWER_TYPED.focus, typed: DRAWER_TYPED.values}); });
+		window.addEventListener("load", function () { openApp(DRAWER_TYPED.app_id, {tab: DRAWER_TYPED.tab, fold: DRAWER_TYPED.fold, focus: DRAWER_TYPED.focus, message: DRAWER_TYPED.message, rejected: DRAWER_TYPED.rejected, typed: DRAWER_TYPED.values}); });
 	}
 
 	if (HOOKS_BACK && APPS[HOOKS_BACK.app_id]) {

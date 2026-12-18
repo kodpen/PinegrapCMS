@@ -11663,11 +11663,26 @@ function pgConfirmFocusAction(variant) {
         return !!(node && /^(INPUT|SELECT|TEXTAREA)$/.test(node.tagName));
     }
 
+    // The element a field's message is appended to, when it is not placed
+    // after the field: data-pg-feedback-in names it by id (a switch at the
+    // end of a list row, whose message goes under the row's text), else the
+    // .form-field around a .switch wrapper.
+    function pgFeedbackHost(el, wrapper) {
+        var hostId = el.getAttribute ? el.getAttribute('data-pg-feedback-in') : null;
+
+        if (hostId && document.getElementById(hostId)) return document.getElementById(hostId);
+
+        return (wrapper && wrapper.classList.contains('switch') && wrapper.closest) ? wrapper.closest('.form-field') : null;
+    }
+
     // Right after the field, or after the row wrapper holding it (a switch
-    // inside a .form-field: at the end of the .form-field).
+    // inside a .form-field: at the end of the .form-field). A chips field's
+    // hidden store stands before its box (pg_fields.js), so the message goes
+    // after the box: under it, and not between the store and the box, where
+    // it would sit above the box and break `.tagin.is-invalid + .pg-chips`.
     function pgPutFeedback(el, feedback) {
-        var wrapper = el.closest ? el.closest(PG_FEEDBACK_WRAPPERS) : null;
-        var field = (wrapper && wrapper.classList.contains('switch') && wrapper.closest) ? wrapper.closest('.form-field') : null;
+        var wrapper = el.pgChipsBox || (el.closest ? el.closest(PG_FEEDBACK_WRAPPERS) : null);
+        var field = pgFeedbackHost(el, wrapper);
 
         if (field) {
             field.appendChild(feedback);
@@ -11682,8 +11697,8 @@ function pgConfirmFocusAction(variant) {
     // control (Bootstrap's .is-invalid ~ .invalid-feedback), else the one
     // pgPutFeedback() places after its row wrapper.
     function pgFieldFeedback(el) {
-        var wrapper = el.closest ? el.closest(PG_FEEDBACK_WRAPPERS) : null;
-        var field = (wrapper && wrapper.classList.contains('switch') && wrapper.closest) ? wrapper.closest('.form-field') : null;
+        var wrapper = el.pgChipsBox || (el.closest ? el.closest(PG_FEEDBACK_WRAPPERS) : null);
+        var field = pgFeedbackHost(el, wrapper);
         var node;
 
         for (node = el.nextElementSibling; node; node = node.nextElementSibling) {
@@ -11810,13 +11825,28 @@ function pgConfirmFocusAction(variant) {
             el.removeAttribute('aria-invalid');
         }
 
+        // A chips field is typed in its box's ghost input, not in the hidden
+        // store: the mark and the message are read there.
+        var ghost = el.pgChipsBox ? el.pgChipsBox.querySelector('.form-ghost') : null;
+
+        if (ghost) {
+            if (on) {
+                ghost.setAttribute('aria-invalid', 'true');
+            } else {
+                ghost.removeAttribute('aria-invalid');
+            }
+        }
+
         if (!feedback) return;
 
         if (on && !feedback.id) {
             feedback.id = (el.id || ('pg-field-' + Math.random().toString(36).slice(2, 8))) + '-feedback';
         }
 
-        if (feedback.id) pgDescribedBy(el, feedback.id, on);
+        if (feedback.id) {
+            pgDescribedBy(el, feedback.id, on);
+            if (ghost) pgDescribedBy(ghost, feedback.id, on);
+        }
     }
 
     // Marks a field invalid or clears it, for a script that checks a field

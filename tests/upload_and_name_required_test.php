@@ -69,7 +69,7 @@ function test_upload_and_name_required_api_app_update_refuses_blank_name()
 	pg_assert_true($start !== false && $end !== false, 'update branch not found');
 
 	$branch = substr($source, $start, $end - $start);
-	$check = strpos($branch, "add_error(lang('Application Name is a required field!'))");
+	$check = strpos($branch, "lang('Application Name is a required field!')");
 	$write = strpos($branch, 'UPDATE api_apps SET');
 
 	pg_assert_true($check !== false, 'update branch does not refuse a blank name');

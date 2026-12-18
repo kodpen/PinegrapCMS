@@ -109,7 +109,7 @@ El.prototype.querySelector = function (sel) {
     var tags = sel.split(',').map(function (t) { return t.trim().toUpperCase(); });
     for (var i = 0; i < this.children.length; i++) {
         var c = this.children[i];
-        if (tags.indexOf(c.tagName) !== -1) { return c; }
+        if (tags.indexOf(c.tagName) !== -1 || (sel.charAt(0) === '.' && c.classList.contains(sel.slice(1)))) { return c; }
         var deep = c.querySelector(sel);
         if (deep) { return deep; }
     }
@@ -155,7 +155,8 @@ function shape(el) {
 function field(name) { var f = new El('input', 'form-control is-invalid', { name: name }); f.isField = true; return f; }
 function server(text) { var m = new El('div', 'invalid-feedback d-block pg-inline-feedback'); m.textContent = text; return m; }
 
-var document = { createElement: function (tag) { return new El(tag); } };
+var byId = {};
+var document = { createElement: function (tag) { return new El(tag); }, getElementById: function (id) { return byId[id] || null; } };
 var window = {};
 new Function('document', 'window', PG_SOURCE + '\nwindow.place = pgPlaceInlineFeedback; window.mark = pgFieldInvalid; window.aria = pgFieldAria;')(document, window);
 var place = window.place, mark = window.mark, aria = window.aria, out = {};
@@ -237,6 +238,31 @@ tree(new El('div', 'col'), [fa, fb, msgb]);
 aria(fa);
 out.not_borrowed = [fa.getAttribute('aria-invalid'), String(fa.getAttribute('aria-describedby'))];
 
+// A chips field: the hidden store stands before its box (pg_fields.js), so
+// the sentence goes after the box, the store stays next to the box for
+// `.tagin.is-invalid + .pg-chips`, and the ghost input typed in carries the
+// mark and the link (#16453).
+var fc = field('ip'); fc.className = 'form-control tagin'; fc.id = 'd_ip';
+var ghost = new El('input', 'form-ghost'); ghost.attributes['aria-describedby'] = 'd_ip_help';
+var chipsBox = tree(new El('div', 'chip-input pg-chips'), [new El('span', 'chip'), ghost]);
+fc.pgChipsBox = chipsBox;
+var boxc = tree(new El('div', 'form-field'), [new El('label', 'form-label'), fc, chipsBox, new El('div', 'form-text')]);
+mark(fc, true, 'Not an IP address or range: 999.1.1.1');
+out.chips_on = shape(boxc).concat([String(fc.classList.contains('is-invalid')), String(ghost.getAttribute('aria-invalid')), ghost.getAttribute('aria-describedby')]);
+mark(fc, false);
+out.chips_off = shape(boxc).concat([String(ghost.getAttribute('aria-invalid')), ghost.getAttribute('aria-describedby')]);
+
+// A switch at the end of a list row names where its sentence goes:
+// data-pg-feedback-in, the row's text column.
+var fs = field('mail'); fs.className = 'pg-switch'; fs.id = 'd_mail_on'; fs.attributes['data-pg-feedback-in'] = 'd_mail_text';
+var text = tree(new El('div', 'flex-grow-1', { id: 'd_mail_text' }), [new El('div', 'pg-text-meta')]);
+byId.d_mail_text = text;
+var rows = tree(new El('div', 'pg-card-inner-row'), [new El('span', 'pg-icon-tile'), text, fs]);
+mark(fs, true, 'Tick a mailbox');
+out.switch_row = shape(rows).concat([String(fs.getAttribute('aria-describedby') === text.lastElementChild.id)]);
+mark(fs, false);
+out.switch_row_off = shape(rows);
+
 console.log(JSON.stringify(out));
 JS;
 }
@@ -288,6 +314,10 @@ function test_bs6_inline_feedback_script_marks()
 	pg_assert_same(array('form-control[FIELD]', 'MSG:Bad key', 'true', 'true'), $r['made_on'], 'sentence made after the form-adorn and linked');
 	pg_assert_same(array('form-control[FIELD]', 'null', 'null', 'false'), $r['made_off'], 'made message removed with the mark');
 	pg_assert_same(array('true', 'null'), $r['not_borrowed'], 'a later control\'s message is not borrowed');
+	pg_assert_same(array('form-label', 'FIELD', 'chip-input[chip form-ghost]', 'MSG:Not an IP address or range: 999.1.1.1', 'form-text', 'true', 'true', 'd_ip_help d_ip-feedback'), $r['chips_on'], 'chips: the sentence under the box, the ghost marked and linked');
+	pg_assert_same(array('form-label', 'FIELD', 'chip-input[chip form-ghost]', 'form-text', 'null', 'd_ip_help'), $r['chips_off'], 'chips: cleared, the help link stays');
+	pg_assert_same(array('pg-icon-tile', 'flex-grow-1[pg-text-meta MSG:Tick a mailbox]', 'FIELD', 'true'), $r['switch_row'], 'a switch with data-pg-feedback-in: the sentence in the named element, linked');
+	pg_assert_same(array('pg-icon-tile', 'flex-grow-1[pg-text-meta]', 'FIELD'), $r['switch_row_off'], 'cleared');
 
 	$js = pg_inline_feedback_test_backend();
 	pg_assert_contains("attributeFilter: ['class']", $js, 'class observer');

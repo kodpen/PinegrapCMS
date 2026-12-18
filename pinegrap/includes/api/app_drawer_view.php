@@ -57,7 +57,11 @@ function api_app_drawer_fault_field($fault) {
 }
 
 // What a refused drawer Save typed, for the drawer to open again with it:
-// array('app_id', 'tab', 'fold', 'focus', 'values'), the values in the shape of the screen's
+// array('app_id', 'tab', 'fold', 'focus', 'message', 'rejected', 'values'):
+// focus is the id of the field at fault, message the refusal's sentence in
+// plain text (the drawer writes it under that field, or at the top of its
+// body when no field is named), rejected the values that failed (the IP
+// list's chips to mark), the values in the shape of the screen's
 // APPS rows (name, description, status, ip, expires, rate, scopes and, when
 // its section was posted, mail_boxes and mail_daily). Only these fields are
 // read, so no secret or token is ever handed back; each text is cut to 5000
@@ -65,7 +69,7 @@ function api_app_drawer_fault_field($fault) {
 // groups of api_scope_groups(), $box_ids the mailboxes that exist now: one
 // removed since the drawer was opened is not handed back, so with none left
 // the section reads Off and asks for a mailbox again. Pure.
-function api_app_drawer_typed($app_id, $post, $fault, $group_keys, $box_ids) {
+function api_app_drawer_typed($app_id, $post, $fault, $group_keys, $box_ids, $message = '', $rejected = array()) {
 
 	$post = is_array($post) ? $post : array();
 
@@ -108,22 +112,35 @@ function api_app_drawer_typed($app_id, $post, $fault, $group_keys, $box_ids) {
 
 	}
 
+	$kept = array();
+
+	foreach (is_array($rejected) ? $rejected : array() as $value) {
+
+		if (is_scalar($value) && !in_array((string)$value, $kept, true)) {
+			$kept[] = mb_substr((string)$value, 0, 200);
+		}
+
+	}
+
 	return array(
-		'app_id' => (int)$app_id,
-		'tab'    => api_app_drawer_fault_tab((string)$fault),
-		'fold'   => api_app_drawer_fault_fold((string)$fault),
-		'focus'  => api_app_drawer_fault_field((string)$fault),
-		'values' => $values
+		'app_id'   => (int)$app_id,
+		'tab'      => api_app_drawer_fault_tab((string)$fault),
+		'fold'     => api_app_drawer_fault_fold((string)$fault),
+		'focus'    => api_app_drawer_fault_field((string)$fault),
+		'message'  => is_string($message) ? $message : '',
+		'rejected' => array_slice($kept, 0, 50),
+		'values'   => $values
 	);
 
 }
 
 // A refused drawer Save: keeps what was typed for the screen's next draw
 // (session api_drawer_typed, read once), which opens the drawer again on
-// the tab of $fault with it.
-function api_app_drawer_refused($app_id, $post, $fault) {
+// the tab of $fault with it and writes $message (plain text) under that
+// field; $rejected are the values that failed.
+function api_app_drawer_refused($app_id, $post, $fault, $message = '', $rejected = array()) {
 
-	$_SESSION['software']['api_drawer_typed'] = api_app_drawer_typed($app_id, $post, $fault, array_keys(api_scope_groups()), array_keys(api_app_mail_send_box_list()));
+	$_SESSION['software']['api_drawer_typed'] = api_app_drawer_typed($app_id, $post, $fault, array_keys(api_scope_groups()), array_keys(api_app_mail_send_box_list()), $message, $rejected);
 
 }
 
