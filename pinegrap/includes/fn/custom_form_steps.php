@@ -362,27 +362,36 @@ function pg_cf_steps_script()
          . 'Array.prototype.forEach.call(steps[i].querySelectorAll("[data-pg-step-back]"),function(b){if(index(b)===i)b.hidden=(pl.prev<0);});'
          . 'Array.prototype.forEach.call(steps[i].querySelectorAll("[data-pg-step-next]"),function(b){if(index(b)===i)b.hidden=(pl.next<0);});'
          . 'if(prog){var t=prog.querySelector("[data-pg-step-count]");'
-         . 'if(t)t.textContent=t.getAttribute("data-pg-step-text").replace("%1",pl.n).replace("%2",pl.of);'
+         . 'if(t){var tx=t.getAttribute("data-pg-step-text").replace("%1",pl.n).replace("%2",pl.of);if(t.textContent!==tx)t.textContent=tx;}'
          . 'var b=prog.querySelector("[data-pg-step-bar]");if(b)b.style.width=(pl.n*100/pl.of)+"%";'
          . 'Array.prototype.forEach.call(prog.querySelectorAll("li"),function(li,k){'
          . 'li.hidden=!!(steps[k]&&steps[k].hasAttribute("data-pg-rule-off"));'
          . 'if(k===i){li.setAttribute("aria-current","step");}else{li.removeAttribute("aria-current");}'
          . 'li.classList.toggle("fw-semibold",k===i);li.classList.toggle("text-body-secondary",k!==i);});}'
-         . 'if(focus){var first=Array.prototype.filter.call(steps[i].elements,usable)[0];'
+         . 'if(focus){var first=Array.prototype.filter.call(steps[i].elements,function(c){return usable(c)&&!c.closest("[data-pg-step-nav]");})[0];'
          . 'if(first&&first.focus){first.focus();}else{var lg=steps[i].querySelector("legend");'
-         . 'if(lg){lg.tabIndex=-1;lg.focus();}}}};'
+         . 'if(lg){lg.tabIndex=-1;lg.focus();}else{steps[i].tabIndex=-1;steps[i].focus();}}}};'
+         . 'var next=function(k){var bad=Array.prototype.filter.call(steps[k].elements,function(c){return usable(c)&&c.willValidate&&!c.checkValidity();})[0];'
+         . 'steps[k].classList.add("was-validated");'
+         // The step's refused fields say why in text, as on submit
+         // (pg_cf_validation_script()); the browser's bubble without it.
+         . 'if(bad){if(form.pgFieldErrors){form.pgFieldErrors(steps[k]);}else{bad.reportValidity();}if(bad.focus)bad.focus();return;}'
+         . 'var nx=place(k).next;if(nx>=0){show(nx,true);save();}};'
          . 'var index=function(el){for(var k=0;k<steps.length;k++){if(steps[k].contains(el))return k;}return -1;};'
          . 'if(prog)prog.hidden=false;'
          . 'Array.prototype.forEach.call(form.querySelectorAll("[data-pg-step-nav]"),function(n){n.hidden=false;});'
          . 'form.addEventListener("click",function(e){var btn=e.target.closest("[data-pg-step-next],[data-pg-step-back]");'
          . 'if(!btn||!form.contains(btn))return;var k=index(btn);if(k<0)return;'
          . 'if(btn.hasAttribute("data-pg-step-back")){var pv=place(k).prev;if(pv>=0){show(pv,true);save();}return;}'
-         . 'var bad=Array.prototype.filter.call(steps[k].elements,function(c){return usable(c)&&c.willValidate&&!c.checkValidity();})[0];'
-         . 'steps[k].classList.add("was-validated");'
-         // The step's refused fields say why in text, as on submit
-         // (pg_cf_validation_script()); the browser's bubble without it.
-         . 'if(bad){if(form.pgFieldErrors){form.pgFieldErrors(steps[k]);}else{bad.reportValidity();}if(bad.focus)bad.focus();return;}'
-         . 'var nx=place(k).next;if(nx>=0){show(nx,true);save();}});'
+         . 'next(k);});'
+         // Enter in a field of a step before the last runs Next: the
+         // browser would send the form through the last step's hidden
+         // submit button and skip the steps between. A text area keeps its
+         // new line, a control that takes Enter itself (a suggestion list)
+         // keeps it, and with no shown step after it the form is sent.
+         . 'form.addEventListener("keydown",function(e){if(e.key!=="Enter"||e.defaultPrevented||e.isComposing)return;'
+         . 'var c=e.target;if(!c||c.tagName!=="INPUT"||["submit","button","reset","image","file"].indexOf((c.type||"").toLowerCase())!==-1)return;'
+         . 'var k=index(c);if(k<0||k!==cur||place(k).next<0)return;e.preventDefault();next(k);});'
          . 'form.addEventListener("submit",function(){var bad=Array.prototype.filter.call(form.elements,function(c){'
          . 'return !c.disabled&&c.willValidate&&!c.checkValidity();})[0];if(bad){var k=index(bad);if(k>=0&&k!==cur)show(k,false);}},true);'
          . 'form.addEventListener("submit",function(e){if(!e.defaultPrevented)drop();});'
