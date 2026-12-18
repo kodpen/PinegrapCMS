@@ -675,3 +675,86 @@ function test_price_reference_page_items()
 	), $items);
 	pg_assert_same(array(), pg_price_reference_page_items(null, array()), 'no rows');
 }
+
+// A row in another currency than the base currency now (the base currency
+// was changed; products.price keeps its numbers and the rows of the old
+// currency stay) is no price of the window: 100 dollars and 100 lira are not
+// the same price. With the price at the window's start in another currency,
+// the price before the change is unknown, as before the initial row: the
+// current price comes back.
+function test_price_history_reference_other_currency()
+{
+	$end = 1760000000;
+	$day = 86400;
+	$usd = price_history_test_row(1, $end - 60 * $day, 10000, 'initial') + array('currency' => 'USD');
+	$try_set = price_history_test_row(2, $end - 20 * $day, 300000, 'panel') + array('currency' => 'TRY');
+	$try_offer = price_history_test_row(3, $end - 2 * $day, 270000, 'offer') + array('currency' => 'TRY');
+	$rows = array($usd, $try_set, $try_offer);
+
+	pg_assert_same(array('price' => 270000, 'kind' => 'current', 'days' => 30), pg_price_history_reference($rows, 270000, 'lowest_30d', $end - 2 * $day, null, 'TRY'), 'the dollar row is not the lowest lira price');
+	pg_assert_same(array('price' => 300000, 'kind' => 'lowest', 'days' => 10), pg_price_history_reference($rows, 270000, 'lowest_10d', $end - 2 * $day, null, 'TRY'), 'a window inside the new currency');
+	pg_assert_same(array('price' => 10000, 'kind' => 'lowest', 'days' => 30), pg_price_history_reference($rows, 270000, 'lowest_30d', $end - 2 * $day), 'no currency given reads every row');
+
+	// A product added in the new currency, an old row of another product's
+	// kind never seen: rows without a currency count as the base currency.
+	$plain = array(price_history_test_row(8, $end - 7 * $day, 1500), price_history_test_row(9, $end - 3 * $day, 1300, 'api'));
+
+	pg_assert_same(array('price' => 1300, 'kind' => 'lowest', 'days' => 30), pg_price_history_reference($plain, 1000, 'lowest_30d', $end, null, 'TRY'), 'rows without a currency');
+
+	// The currency changed back: the newest row at the start is in the
+	// base currency again and says the price then.
+	$back = array(
+		price_history_test_row(1, $end - 90 * $day, 900, 'initial') + array('currency' => 'TRY'),
+		price_history_test_row(2, $end - 70 * $day, 50, 'panel') + array('currency' => 'USD'),
+		price_history_test_row(3, $end - 40 * $day, 1000, 'panel') + array('currency' => 'TRY'),
+		price_history_test_row(4, $end - 10 * $day, 1200, 'panel') + array('currency' => 'TRY'),
+	);
+
+	pg_assert_same(array('price' => 1000, 'kind' => 'lowest', 'days' => 30), pg_price_history_reference($back, 800, 'lowest_30d', $end, null, 'TRY'), 'changed back');
+}
+
+// A row in another currency neither starts the current price nor is the
+// price before it: the window ends now.
+function test_price_history_reference_window_end_other_currency()
+{
+	$now = 1760000000;
+	$day = 86400;
+	$rows = array(
+		price_history_test_row(1, $now - 60 * $day, 10000, 'initial') + array('currency' => 'USD'),
+		price_history_test_row(2, $now - 5 * $day, 9000, 'offer') + array('currency' => 'TRY'),
+	);
+
+	pg_assert_same($now, pg_price_history_reference_window_end($rows, $now, 9000, 'TRY'), 'the row before is in dollars');
+	pg_assert_same($now - 5 * $day, pg_price_history_reference_window_end($rows, $now, 9000), 'no currency given');
+
+	$rows[] = price_history_test_row(3, $now - $day, 8000, 'offer') + array('currency' => 'TRY');
+
+	pg_assert_same($now - $day, pg_price_history_reference_window_end($rows, $now, 8000, 'TRY'), 'two rows in lira');
+}
+
+// The window query brings each row's currency, so the reader can leave the
+// rows of another currency out.
+function test_price_history_window_sql_reads_currency()
+{
+	$sql = pg_price_history_window_sql(array(3), 'web', 1757408000, 1760000000);
+
+	pg_assert_contains('SELECT product_id, id, price, currency, changed_at, source', $sql);
+	pg_assert_contains('history.price, history.currency, history.changed_at', $sql);
+}
+
+// A failed statement costs the recorder its own chunk only: the products of
+// the chunks after it are still recorded, so one failure in a large import
+// does not leave the price changes of every product after it out.
+function test_price_history_record_goes_on_after_a_failed_chunk()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/price_history.php');
+	$start = strpos($source, 'function pg_price_history_record(');
+	$end = strpos($source, 'function &pg_price_history_queue_state(');
+
+	pg_assert_true(($start !== false) && ($end !== false), 'the recorder is found');
+
+	$body = substr($source, $start, $end - $start);
+
+	pg_assert_same(1, substr_count($body, 'return $written;'), 'a failure goes on with the next chunk; only the end returns');
+	pg_assert_same(3, substr_count($body, 'pg_price_history_log_failure('), 'each failure is still logged');
+}

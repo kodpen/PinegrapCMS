@@ -177,3 +177,16 @@ function test_api_price_history_object_is_declared()
 	pg_assert_same('datetime?', $schema['changed_at'], 'null only for a stamp of zero, which api_time() answers null');
 	pg_assert_same('integer', $schema['price']);
 }
+
+// The route description names every source a row can carry, so a client
+// reading a supplier feed's row knows what wrote it.
+function test_api_price_history_route_names_every_source()
+{
+	$route = api_price_history_test_route();
+
+	foreach (pg_price_history_sources() as $source) {
+		pg_assert_contains($source, $route['description'], 'source ' . $source);
+	}
+
+	pg_assert_contains('supplier feed', $route['details'], 'what a supplier row is');
+}
