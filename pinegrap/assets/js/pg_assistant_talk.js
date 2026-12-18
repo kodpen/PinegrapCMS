@@ -1637,7 +1637,7 @@
                 }
 
                 if (fresh.length) {
-                    say.textContent = fresh[fresh.length - 1].html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+                    say.textContent = plainText(fresh[fresh.length - 1]).replace(/\s+/g, " ");
                 }
                 draw(false);
             }).always(function () {

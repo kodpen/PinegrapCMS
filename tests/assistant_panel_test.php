@@ -512,3 +512,13 @@ function test_assistant_panel_about_line_shown_whole()
 	pg_assert_true((bool) preg_match('/\.pg-assistant-about-name\s*\{[^}]*white-space:\s*normal;/', $css), 'the line wraps');
 	pg_assert_contains('field.maxLength = Math.max(1, (data.max || 4000) - ((aboutOn && about.view && viewLine) ? viewLine.length + 3 : 0));', $talk, 'room for the list\'s line');
 }
+
+function test_assistant_panel_answer_said_as_text()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	// A screen reader hears a new answer as its words, never its markup's
+	// entities ("&amp;", "&#039;").
+	pg_assert_contains('say.textContent = plainText(fresh[fresh.length - 1]).replace(/\s+/g, " ");', $talk, 'the answer\'s words');
+	pg_assert_false(strpos($talk, '.html.replace(/<[^>]*>/g, " ")') !== false, 'the markup stripped by hand');
+}
