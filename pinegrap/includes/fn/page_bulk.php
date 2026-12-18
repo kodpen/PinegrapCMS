@@ -310,6 +310,36 @@ function pg_page_bulk_folder_ok($folder_id, $rows, $workspace, $bin, $drafts = 0
 }
 
 /**
+ * The renames of one bulk save that were refused because another page held
+ * the name, tried again until a round changes nothing: a page renamed later
+ * in the same save may have freed the name (old "contact" to "contact-old",
+ * new "contact-new" to "contact"), and the save reads the pages in table
+ * order, not in the order the names free up. A swap of two names still
+ * fails both, as each holds the other's name.
+ *
+ * @param array    $pending   page id => new name
+ * @param callable $available function ($name, $page_id): bool, the name is free
+ * @param callable $apply     function ($page_id, $name): writes the rename
+ * @return array the page ids => names still refused
+ */
+function pg_page_bulk_retry_renames(array $pending, callable $available, callable $apply)
+{
+    do {
+        $progress = false;
+
+        foreach ($pending as $page_id => $name) {
+            if ($available($name, $page_id)) {
+                $apply($page_id, $name);
+                unset($pending[$page_id]);
+                $progress = true;
+            }
+        }
+    } while ($progress && $pending);
+
+    return $pending;
+}
+
+/**
  * Marks a page changed now by a user: the Last Modified column of the Pages
  * list and its default sort read page_timestamp and page_user. For the
  * screens that write a page's columns one by one (mass_edit.php), called
