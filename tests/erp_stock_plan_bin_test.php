@@ -28,7 +28,8 @@ function erp_stock_plan_bin_body($file, $function)
 
 function test_erp_stock_plan_screen_leaves_the_recycle_bin_out()
 {
-	pg_assert_contains("INNER JOIN products p ON p.id = sp.product_id\" . pg_catalog_bin_live_sql('p') . \"", erp_stock_plan_bin_body('stock_plan.php', 'erp_stock_plan_screen_rows'), 'the screen lists live products only');
+	pg_assert_contains("erp_stock_plan_screen_sql(pg_catalog_bin_live_sql('p'), ", erp_stock_plan_bin_body('stock_plan.php', 'erp_stock_plan_screen_rows'), 'the screen lists live products only');
+	pg_assert_contains(" AND p.recycled = '0'", erp_stock_plan_screen_sql(" AND p.recycled = '0'", false), 'the read carries the filter');
 }
 
 function test_erp_stock_plan_api_leaves_the_recycle_bin_out()

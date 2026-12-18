@@ -11,6 +11,7 @@ description: Stock Planning screen (erp_stock_plan.php, #10693): filters, column
 - Toolbar: "Minimum stock", the day the record began in the grow slot, a State filter (counts; Dead stock is a filter value) and a Supplier filter (`erp_stock_plan_filters()`, `erp_stock_plan_row_matches()`).
 - Summary: counts of Runs out / Order now / Soon, the dead stock value over every planned product (products with no cost are counted apart), the three settings and a link to their card.
 - A product in the catalogue's Recycle Bin is not listed, nor counted in the summary (`erp-stock-plan-bell-api.md`).
+- Only products that track stock and are not bundles are listed (`erp_stock_plan_screen_sql()`), as the API and the bell read them. Why: `erp-stock-plan-hunt.md`.
 
 ## Where are the settings?
 - Card "Stock Planning": Site Settings › Accounting (`pgset-stock-plan`) for role < 3, `erp_settings.php#erp_stock_plan` for a role 3 user with the settings right, through `erp_settings_cards_refusals()` / `erp_settings_cards_save()` card `stock_plan` (`erp-settings-cards.md`).

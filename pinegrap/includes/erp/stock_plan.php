@@ -1267,8 +1267,9 @@ function erp_stock_plan_open_quantities(array $progress_lists)
  * with the season; the run-out day is today plus them; the order-by day is
  * the run-out day less lead time and safety days, none while the lead time
  * is unknown. The quantity covers lead time, safety and cover days, less the
- * stock and the open quantity on purchase orders, rounded up, never below 0;
- * an unknown lead time counts as 0 days for the quantity and the state.
+ * stock and the open quantity on purchase orders, rounded up, never below 0
+ * (a stock below 0, sold on back order, adds the units owed); an unknown
+ * lead time counts as 0 days for the quantity and the state.
  * Days left stop at ERP_STOCK_PLAN_MAX_DAYS_LEFT so the days stay dates.
  * Pure.
  *
@@ -1294,7 +1295,9 @@ function erp_stock_plan_forecast(array $in, array $settings)
     $runout = erp_stock_plan_shift_day($today, $days_left);
     $order_by = erp_stock_plan_shift_day($runout, -($lead_days + (int) $settings['safety']));
 
-    $need = $daily * ($lead_days + (int) $settings['safety'] + (int) $settings['cover']) - $stock - (float) $in['open'];
+    // Stock below 0 is units sold on back order and owed to customers: they
+    // are ordered on top of the cover, so the quantity reads the stock as is.
+    $need = $daily * ($lead_days + (int) $settings['safety'] + (int) $settings['cover']) - (int) $in['stock'] - (float) $in['open'];
     $quantity = max(0, (int) ceil(round($need, 6)));
 
     if (($lead !== null) && ($days_left < $lead)) {
@@ -2051,6 +2054,30 @@ function erp_stock_plan_day_sort_value($day)
 }
 
 /**
+ * The screen's read of the plan: products that still track stock and are
+ * not bundles, out of the Recycle Bin, with name, stock, supplier and
+ * average cost. The nightly cache keeps a product's row until the next
+ * rebuild; a product switched off tracking stock (or made a bundle) since
+ * would otherwise stay listed and in New purchase order. Pure.
+ *
+ * @param string $live_sql pg_catalog_bin_live_sql('p')
+ * @param bool $bundles The products table has its bundle column.
+ * @return string
+ */
+function erp_stock_plan_screen_sql($live_sql, $bundles)
+{
+    return "SELECT sp.product_id, sp.units_day, sp.season, sp.supplier_id, sp.lead_days, sp.lead_source,
+            sp.days_left, sp.runout_day, sp.order_by_day, sp.quantity, sp.state, sp.last_sale,
+            p.name AS product_sku, p.short_description AS product_name, p.inventory_quantity, p.enabled,
+            COALESCE(a.title, '') AS supplier_name, COALESCE(c.avg_cost, 0) AS avg_cost
+        FROM erp_stock_plan sp
+        INNER JOIN products p ON p.id = sp.product_id AND p.inventory = '1'" . ($bundles ? " AND p.bundle = '0'" : '') . (string) $live_sql . "
+        LEFT JOIN erp_accounts a ON a.id = sp.supplier_id
+        LEFT JOIN erp_product_costs c ON c.product_id = sp.product_id
+        ORDER BY sp.product_id ASC";
+}
+
+/**
  * Every planned product with its name, stock, supplier and average cost,
  * and its dead-stock reading worked out now (P10).
  *
@@ -2066,15 +2093,7 @@ function erp_stock_plan_screen_rows($today, $history_from, $dead_days, $began = 
         return array();
     }
 
-    $rows = erp_stock_plan_select("SELECT sp.product_id, sp.units_day, sp.season, sp.supplier_id, sp.lead_days, sp.lead_source,
-            sp.days_left, sp.runout_day, sp.order_by_day, sp.quantity, sp.state, sp.last_sale,
-            p.name AS product_sku, p.short_description AS product_name, p.inventory_quantity, p.enabled,
-            COALESCE(a.title, '') AS supplier_name, COALESCE(c.avg_cost, 0) AS avg_cost
-        FROM erp_stock_plan sp
-        INNER JOIN products p ON p.id = sp.product_id" . pg_catalog_bin_live_sql('p') . "
-        LEFT JOIN erp_accounts a ON a.id = sp.supplier_id
-        LEFT JOIN erp_product_costs c ON c.product_id = sp.product_id
-        ORDER BY sp.product_id ASC");
+    $rows = erp_stock_plan_select(erp_stock_plan_screen_sql(pg_catalog_bin_live_sql('p'), pg_bundles_ready()));
 
     if ($rows === false) {
         return array();

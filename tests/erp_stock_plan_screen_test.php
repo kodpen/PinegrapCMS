@@ -145,3 +145,16 @@ function test_erp_stock_plan_screen_order_by_heading()
 	pg_assert_false(strpos($source, "lang('State')") !== false, 'the state column and filter are not the province');
 	pg_assert_contains("'heading' => lang('Status')", $source, 'the column reads Status');
 }
+
+// The screen lists only products that still track stock and are not
+// bundles: a product switched off since the night's rebuild is not offered
+// for ordering until the rebuild drops its row.
+function test_erp_stock_plan_screen_sql_tracked_only()
+{
+	$sql = erp_stock_plan_screen_sql(" AND p.recycled = '0'", true);
+	pg_assert_true(strpos($sql, "p.inventory = '1'") !== false, 'tracked products only');
+	pg_assert_true(strpos($sql, "p.bundle = '0'") !== false, 'no bundle');
+	pg_assert_true(strpos($sql, "p.recycled = '0'") !== false, 'Recycle Bin filter kept');
+
+	pg_assert_true(strpos(erp_stock_plan_screen_sql('', false), 'p.bundle') === false, 'no bundle column before bundles');
+}
