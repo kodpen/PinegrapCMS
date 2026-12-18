@@ -373,6 +373,19 @@ function test_workspace_side_channel_row_keeps_focus()
 	pg_assert_contains("node.setAttribute('data-ws-side-key', 'c:' + channel.id);", workspace_side_test_channel_link(), 'the row is found again after a draw');
 }
 
+// A name the column cuts shows whole on pointing, as a discussion's and a
+// direct message's rows already did: a channel's row and a group's heading
+// had no tooltip, so a long name could not be read in the list.
+function test_workspace_side_cut_names_show_whole()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$row = workspace_side_test_channel_link();
+
+	pg_assert_contains("node.title = channel.name;", $row, 'the channel\'s name in its tooltip');
+	pg_assert_contains("+ (channel.joined ? '' : ' ws-notjoined') + ' no-popover'", $row, 'a plain tooltip, not the title popover');
+	pg_assert_contains("toggle.title = item.name + ' \\u00b7 ' + (shut ? t('grp_expand') : t('grp_collapse'));", $script, 'the group\'s name, then what a click does');
+}
+
 // The channels not joined that stand in no group wait behind one row that
 // opens them in place, its state the person's; Join only where the screen
 // can join.

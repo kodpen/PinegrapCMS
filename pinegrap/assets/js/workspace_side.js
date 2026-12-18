@@ -1421,12 +1421,14 @@
                 + ((now.channel === channel.id) ? ' active' : '')
                 + ((notices || (channel.unread && !muted) || (shutSum && (shutSum.notices || shutSum.unread))) ? ' ws-unread' : '')
                 + (muted ? ' ws-side-muted' : '')
-                + (channel.joined ? '' : ' ws-notjoined'), workspaceUrl('channel=' + channel.id));
+                + (channel.joined ? '' : ' ws-notjoined') + ' no-popover', workspaceUrl('channel=' + channel.id));
 
             node.setAttribute('data-ws-channel', channel.id);
             // draw() gives the focus back to the row holding it by this key.
             node.setAttribute('data-ws-side-key', 'c:' + channel.id);
             node.setAttribute('data-pg-menu-label', channel.name);
+            // The name whole, where the column cuts it.
+            node.title = channel.name;
 
             if (now.channel === channel.id) {
                 node.setAttribute('aria-current', 'page');
@@ -1685,7 +1687,8 @@
             toggle.type = 'button';
             toggle.setAttribute('aria-expanded', shut ? 'false' : 'true');
             toggle.setAttribute('data-ws-side-key', 'group:' + item.id);
-            toggle.title = shut ? t('grp_expand') : t('grp_collapse');
+            // The name whole, where the column cuts it, then what a click does.
+            toggle.title = item.name + ' \u00b7 ' + (shut ? t('grp_expand') : t('grp_collapse'));
             toggle.disabled = unreadOnly;
             toggle.appendChild(icon(shut ? 'bi-folder2' : 'bi-folder2-open', 'ws-group-icon'));
             toggle.appendChild(el('span', 'ws-group-name', item.name));
