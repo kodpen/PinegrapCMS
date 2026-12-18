@@ -238,7 +238,7 @@ if (($search !== '') && $ready && !$readonly) {
                 <span class="pg-text-meta">' . h(erp_money_out((int) $product['price'])) . '</span>
                 <form method="post" action="erp_account_prices.php" class="d-inline">' . get_token_field() . '
                     <input type="hidden" name="account_id" value="' . $account_id . '" /><input type="hidden" name="erp_action" value="add" /><input type="hidden" name="product_id" value="' . (int) $product['id'] . '" />
-                    <button type="submit" class="btn btn-sm btn-outline theme-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>' . lang('Add') . '</button>
+                    <button type="submit" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Add')) . '</span></button>
                 </form>
             </li>';
     }
@@ -281,7 +281,7 @@ pg_page_shell([
                     <form method="get" action="erp_account_prices.php" class="d-flex gap-1" role="search">
                         <input type="hidden" name="account_id" value="' . $account_id . '" />
                         <input type="search" class="form-control" name="search" value="' . h($search) . '" placeholder="' . h(lang('Product or code')) . '" aria-label="' . h(lang('Search')) . '" />
-                        <button type="submit" class="btn btn-outline theme-secondary" aria-label="' . h(lang('Search')) . '"><i class="bi bi-search" aria-hidden="true"></i></button>
+                        <button type="submit" class="pg-icon-button" aria-label="' . h(lang('Search')) . '"><i class="bi bi-search" aria-hidden="true"></i></button>
                     </form>
                 </div>
                 ' . $output_found . '
@@ -301,7 +301,7 @@ pg_page_shell([
                             <input type="text" class="form-control text-end' . ($discount_refused ? ' is-invalid' : '') . '" id="account_discount" name="account_discount" value="' . h($liveform->field_in_session('account_discount') ? (string) $liveform->get_field_value('account_discount') : erp_account_rate_input($account['discount_rate'] ?? 0)) . '" inputmode="decimal" placeholder="—"' . ($discount_refused ? ' aria-invalid="true"' : '') . (($readonly || !$ready) ? ' disabled' : '') . ' />
                             <div class="form-text">' . lang('Applied on the list price of every product that has no line of its own below. Empty is none.') . '</div>
                         </div>
-                        ' . ((!$readonly && $ready) ? '<button type="submit" class="btn btn-solid theme-success w-100 mt-5"><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Save')) . '</span></button>' : '') . '
+                        ' . ((!$readonly && $ready) ? '<button type="submit" class="pg-button pg-button-fill w-100 mt-5"><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Save')) . '</span></button>' : '') . '
                     </div>
                 </form>
                 <div class="card pg-card">
