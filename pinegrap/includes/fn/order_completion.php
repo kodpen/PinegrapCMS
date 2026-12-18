@@ -3439,6 +3439,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
     db_q($query['sql'], $query['params']) or output_error('Query failed.');
 
     $submitted_form_id = mysqli_insert_id(db::$con);
+    pg_record_revisions_forget($submitted_form_id);
 
     $submit_form_fields = db_items(
         "SELECT

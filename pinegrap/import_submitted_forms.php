@@ -353,6 +353,7 @@ if (!$_POST) {
                 $result = db_q($query, array((string) $custom_form_page_id, $complete, (string) $user['id'], (string) generate_form_reference_code(), (string) $user['id'])) or output_error('Query failed.');
                 
                 $submitted_form_id = mysqli_insert_id(db::$con);
+                pg_record_revisions_forget($submitted_form_id);
                 
                 // loop through all fields in order to insert data for field
                 foreach ($fields as $field) {

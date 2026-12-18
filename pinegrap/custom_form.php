@@ -749,6 +749,7 @@ if ($liveform->check_form_errors() == false) {
         (string) pg_auth_request_address(),
         (int) $user_id)) or output_error('Query failed.');
     $form_id = mysqli_insert_id(db::$con);
+    pg_record_revisions_forget($form_id);
     
     // if this is a quiz custom form, then initialize variables for tracking quiz score
     if ($quiz == 1) {

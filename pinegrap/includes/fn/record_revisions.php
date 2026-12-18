@@ -75,6 +75,32 @@ function pg_record_revisions_ready()
 }
 
 /**
+ * Drops the revisions held under the id of a record just created. The rows
+ * of a deleted record stay until the daily sweep, and InnoDB on MySQL 5.7
+ * sets AUTO_INCREMENT to MAX(id)+1 at server start: a new record could get
+ * the id of the newest deleted one and show that record's History (Compare
+ * and Load included), and the sweep would never see its rows as orphans.
+ * Every INSERT into forms calls this right after reading the new id.
+ *
+ * @param int $form_id forms.id
+ * @return int rows removed
+ */
+function pg_record_revisions_forget($form_id)
+{
+    $form_id = (int) $form_id;
+
+    if ($form_id <= 0 || !pg_schema_has('record_revisions', 'source')) {
+        return 0;
+    }
+
+    if (!db_q("DELETE FROM record_revisions WHERE form_id = ?", array((string) $form_id))) {
+        return 0;
+    }
+
+    return max(0, (int) mysqli_affected_rows(db::$con));
+}
+
+/**
  * The source labels, as a list.
  *
  * @return array<int,string>
