@@ -73,7 +73,7 @@ function test_form_unread_condition()
 function test_form_unread_menu_url()
 {
 	$now = mktime(12, 0, 0, 11, 28, 2026);
-	$base = 'view_submitted_forms.php?unread=1&custom_form=%5BAll%5D&query=&payment=any&advanced_filters=false';
+	$base = 'view_submitted_forms.php?unread=1&custom_form=%5BAll%5D&query=&payment=any&advanced_filters=false&answered=any&recent=0';
 	$month_ago = $now - 2678400;
 	$default_start = '&start_month=' . date('m', $month_ago) . '&start_day=' . date('d', $month_ago) . '&start_year=' . date('Y', $month_ago);
 	$stop = '&stop_month=11&stop_day=28&stop_year=2026';
@@ -81,6 +81,13 @@ function test_form_unread_menu_url()
 	pg_assert_same($base . $default_start . $stop, pg_form_unread_menu_url(0, $now), 'none unread');
 	pg_assert_same($base . $default_start . $stop, pg_form_unread_menu_url(mktime(9, 0, 0, 11, 20, 2026), $now), 'inside the default month');
 	pg_assert_same($base . '&start_month=03&start_day=05&start_year=2025' . $stop, pg_form_unread_menu_url(mktime(9, 0, 0, 3, 5, 2025), $now), 'older than the default month');
+
+	// The list keeps every filter in the session: a Not answered or a Last
+	// 24 hours kept from the dashboard's Reply link hid unread rows the
+	// count named.
+	parse_str((string) parse_url(pg_form_unread_menu_url(0, $now), PHP_URL_QUERY), $query);
+	pg_assert_same('any', $query['answered'] ?? null, 'Not answered is cleared');
+	pg_assert_same('0', $query['recent'] ?? null, 'Last 24 hours is cleared');
 }
 
 // The Forms row, the list's filter and the edit screen use the module.
@@ -110,4 +117,28 @@ function test_form_unread_kept_is_the_persons()
 	pg_assert_same(null, pg_form_unread_kept(array('count' => 4, 'oldest' => 0, 'at' => $now - 10), 1, $now), 'a count kept without its person counts afresh');
 	pg_assert_same(null, pg_form_unread_kept($kept, 1, $now + 60), 'a minute old');
 	pg_assert_same(null, pg_form_unread_kept(null, 1, $now), 'nothing kept');
+}
+
+// A read, an unread mark or a delete in the bell, and a deleted submission,
+// drop the kept count, so the next page counts again: before, the menu kept
+// the old number for a minute and its Unread entry opened an empty list.
+function test_form_unread_forget()
+{
+	$_SESSION['software']['menu_counts']['forms_unread'] = array('count' => 3, 'oldest' => 1, 'at' => time(), 'user' => 1);
+	$_SESSION['software']['menu_counts']['to_ship'] = array('count' => 2, 'at' => time());
+
+	pg_form_unread_forget();
+
+	pg_assert_true(!isset($_SESSION['software']['menu_counts']['forms_unread']), 'the Forms count is dropped');
+	pg_assert_true(isset($_SESSION['software']['menu_counts']['to_ship']), 'other kept counts stay');
+	unset($_SESSION['software']['menu_counts']['to_ship']);
+
+	$bell = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
+	pg_assert_true(substr_count($bell, 'pg_form_unread_forget();') >= 2, 'the bell\'s reads and deletes drop it');
+
+	$writes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+	pg_assert_contains('pg_form_unread_forget();', $writes, 'a deleted submission drops it');
+
+	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
+	pg_assert_contains('pg_form_unread_forget();', $module, 'opening a submission drops it');
 }

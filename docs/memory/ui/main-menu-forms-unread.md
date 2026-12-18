@@ -15,11 +15,12 @@ module: form_unread
 - The condition is a subquery on `notifications`, never a list of ids: a site whose bell nobody reads holds thousands.
 
 ## What does the "Unread" entry open?
-- An entry under All Forms while the count is above zero, the same pill on it. It opens `pg_form_unread_menu_url()`: `view_submitted_forms.php?unread=1` with the custom form `[All]`, the search, Unpaid and the advanced filters cleared, and all six date parts from the oldest unread submission (when older than the default month) to today, so a range picked earlier hides none.
+- An entry under All Forms while the count is above zero, the same pill on it. It opens `pg_form_unread_menu_url()`: `view_submitted_forms.php?unread=1` with the custom form `[All]`, the search, Unpaid, the advanced filters, Not answered (`answered=any`) and Last 24 hours (`recent=0`) cleared, and all six date parts from the oldest unread submission (when older than the default month) to today, so a range picked earlier hides none.
 - On Submitted Forms the toolbar's Unread toggle (`pg-button pg-button-quiet`, `aria-pressed`) shows and switches the filter; it is kept in the screen's session as `unread`, read by `pg_submitted_form_list_filter()` in the simple and the advanced view, so Export and Delete All follow it.
 
 ## When does the count fall?
-- Opening a submission in Edit Submitted Form (a GET, for a person who manages it) marks every bell row of that submission read for them (`pg_form_unread_mark_read()` → `pg_notification_mark_read()`) and drops the kept count, so the next page counts again. Reading the row in the bell lowers it too, within a minute.
+- Opening a submission in Edit Submitted Form (a GET, for a person who manages it) marks every bell row of that submission read for them (`pg_form_unread_mark_read()` → `pg_notification_mark_read()`) and drops the kept count, so the next page counts again.
+- The bell's Mark read, Mark unread, Remove, Mark all read and Delete All (`includes/panel/notifications.php`) and a deleted submission (`pg_submitted_form_delete()`) drop the kept count too (`pg_form_unread_forget()`), so the next page shows the new number (2026-12-18 hunt, `form-unread-hunt.md`).
 
 Test: `tests/form_unread_test.php`.
 

@@ -129,6 +129,10 @@ function pg_panel_edit_notifications($request, $action)
     if ($do_action === 'mark_all_read') {
         $rows = db_items("SELECT " . pg_notification_ladder_columns() . " FROM notifications");
         pg_notification_mark_read(pg_notification_readable_ids($rows, $sees), $user['id']);
+        // The main menu's Forms count is kept for a minute; the next page
+        // counts it again.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
+        pg_form_unread_forget();
 
         respond(array(
             'status' => 'success',
@@ -161,6 +165,9 @@ function pg_panel_edit_notifications($request, $action)
 
             pg_notification_mark_read(pg_notification_readable_ids($rows, $sees), $user['id']);
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
+        pg_form_unread_forget();
     }
 
     //return success json output
@@ -294,6 +301,9 @@ function pg_panel_remove_notifications($request, $action)
 
     // All at once: the workspace lines they stand for are read in one go.
     pg_notification_delete($ids);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
+    pg_form_unread_forget();
 
     log_activity(lang(array('string' => '{var:1} notifications have been deleted.', 'vars' => $i)), $_SESSION['sessionusername']);
 
