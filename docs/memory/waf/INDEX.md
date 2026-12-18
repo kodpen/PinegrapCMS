@@ -13,6 +13,8 @@
 - form-submission-checks.md: custom_form.php protections other than the limits - order of the checks, signed fill time and its retry rule, StopForumSpam over https, the staff-only exemption and the gaps still open.
 - form-submission-limits.md: custom_form.php per visitor address, per e-mail and per domain limits in waf_rate - atomic counting before the hook, inbox folding, settings, why the domain limit is off by default, known weak spots. [decision: decisions-made-product-11.md, decisions-made-schema-6.md]
 - geo-db-audience-country.md: The location database is fetched for a page or shared component carrying an audience condition on the visitor's country (#13781): the cheap tree check and when the general job reads it.
+- geo-db-leftover-sweep.md: A location database refresh first sweeps data/geo of what a stopped refresh left: downloads, temporary meta files, pairs meta.json does not name (#16243)
+- geo-list-hunt.md: Second bug hunt of the IP to country list (2026-12-18, #16243): two faults fixed, the issue opened (#16244), what read clean, what was left
 - rate-limits-ip-lists-hunt.md: Firewall rate limits and IP lists hunt (#15932): script names compared without case (IIS bypass of the sensitive and api.php allowances), what read clean, excluded-path issue #15933
 - security-scan-accounts-settings.md: Security Scan rules on accounts and settings: new staff account or key, world-writable core folder, risky PHP settings, PHP security fixes, public System Info page; places, severities [decision: decisions-made-product-205.md]
 - security-scan-api.md: GET /security-scan and its MCP tool security_scan_read: is the site at risk, the findings and the last run of the Security Scan, read only under system:read
