@@ -76,7 +76,7 @@ if (
     ||
     (
         ($inventory == 1)
-        && ($inventory_quantity == 0)
+        && ((int) $inventory_quantity <= 0)
         && ($backorder == 0)
     )
 ) {

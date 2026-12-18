@@ -79,7 +79,9 @@ function get_catalog($properties) {
                 $query = "SELECT id FROM product_groups WHERE address_name = ?";
                 $result = db_q($query, array((string) $product_group_address_name)) or output_error('Query failed.');
                 $row = mysqli_fetch_assoc($result);
-                $current_product_group_id = $row['id'];
+
+                // An unknown address name finds no group: the page answers "not found" below.
+                $current_product_group_id = is_array($row) ? $row['id'] : '';
                 
             // else if there is a default product group set, then use that
             } elseif ($product_group_id != 0) {
@@ -832,7 +834,7 @@ function get_catalog($properties) {
 
                     // don't set width for mobile
                     if ($device_type == 'mobile') {
-                        $output_new_cell_width = '';
+                        $output_desktop_cell_width = '';
                     } else {
                         $output_desktop_cell_width = $output_cell_width;
                     }
@@ -931,19 +933,9 @@ function get_catalog($properties) {
             $result = db_q($query, array((string) $current_product_group_id)) or output_error('Query failed.');
             
             // loop through all products in order to add them to array
+            // (with the selection type, so a donation prints no price)
             while ($row = mysqli_fetch_assoc($result)) {
-                $items[] = array(
-                    'id' => $row['id'],
-                    'name' => $row['name'],
-                    'sort_order' => $row['sort_order'],
-                    'short_description' => $row['short_description'],
-                    'keywords' => $row['keywords'],
-                    'image_name' => $row['image_name'],
-                    'price' => $row['price'],
-                    'inventory' => $row['inventory'],
-                    'inventory_quantity' => $row['inventory_quantity'],
-                    'type' => 'product'
-                );
+                $items[] = pg_catalog_browse_product_item($row, false);
                 
                 // add data to sorting arrays
                 $item_sort_orders[] = $row['sort_order'];
@@ -1522,20 +1514,7 @@ function get_catalog($properties) {
            
             // loop through all products in order to add them to array
             while ($row = mysqli_fetch_assoc($result)) {
-                $items[] = array(
-                    'id' => $row['id'],
-                    'name' => $row['name'],
-                    'sort_order' => $row['sort_order'],
-                    'short_description' => $row['short_description'],
-                    'full_description' => $row['full_description'],
-                    'keywords' => $row['keywords'],
-                    'image_name' => $row['image_name'],
-                    'price' => $row['price'],
-                    'selection_type' => $row['selection_type'],
-                    'inventory' => $row['inventory'],
-                    'inventory_quantity' => $row['inventory_quantity'],
-                    'type' => 'product'
-                );
+                $items[] = pg_catalog_browse_product_item($row, true);
                 
                 // add data to sorting arrays
                 $item_sort_orders[] = $row['sort_order'];
