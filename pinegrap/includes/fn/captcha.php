@@ -355,9 +355,11 @@ function pg_captcha_verify_outcome($status, $body)
 
     $codes = pg_captcha_error_codes($body);
 
-    $misconfigured = array('missing-input-secret', 'invalid-input-secret', 'sitekey-secret-mismatch', 'invalid-sitekey');
-    // not-using-dummy-passcode: hCaptcha's test keys were sent a real token.
-    $retry = array('missing-input-response', 'invalid-input-response', 'timeout-or-duplicate', 'expired-input-response', 'already-seen-response', 'not-using-dummy-passcode');
+    // not-using-dummy-secret, not-using-dummy-passcode: hCaptcha's test site
+    // key paired with another secret. A key fault the operator must hear of:
+    // as 'retry' the visitor was asked again forever with nothing logged.
+    $misconfigured = array('missing-input-secret', 'invalid-input-secret', 'sitekey-secret-mismatch', 'invalid-sitekey', 'not-using-dummy-secret', 'not-using-dummy-passcode');
+    $retry = array('missing-input-response', 'invalid-input-response', 'timeout-or-duplicate', 'expired-input-response', 'already-seen-response');
 
     if (array_intersect($codes, $misconfigured)) {
         return 'misconfigured';

@@ -48,7 +48,7 @@ function test_captcha_verify_outcome_pass_and_retry()
 	pg_assert_same('pass', pg_captcha_verify_outcome(200, '{"success":true,"error-codes":[]}'));
 	pg_assert_same('pass', pg_captcha_verify_outcome(200, '{"success":true}'), 'hCaptcha leaves the codes out');
 
-	foreach (array('missing-input-response', 'invalid-input-response', 'timeout-or-duplicate', 'expired-input-response', 'already-seen-response', 'not-using-dummy-passcode') as $code) {
+	foreach (array('missing-input-response', 'invalid-input-response', 'timeout-or-duplicate', 'expired-input-response', 'already-seen-response') as $code) {
 		pg_assert_same('retry', pg_captcha_verify_outcome(200, '{"success":false,"error-codes":["' . $code . '"]}'), $code);
 	}
 
@@ -64,6 +64,12 @@ function test_captcha_verify_outcome_misconfigured()
 	}
 
 	pg_assert_same('misconfigured', pg_captcha_verify_outcome(200, '{"success":false,"error-codes":["invalid-input-response","invalid-input-secret"]}'), 'the keys before the token');
+
+	// hCaptcha's test site key with a real secret (answer of api.hcaptcha.com
+	// to the test key's token), and the code its page names for the same
+	// mismatch: the site's keys, not the visitor's answer.
+	pg_assert_same('misconfigured', pg_captcha_verify_outcome(200, '{"success":false,"credit":false,"hostname":"dummy-key-pass","error-codes":["not-using-dummy-secret"]}'), 'test site key, real secret');
+	pg_assert_same('misconfigured', pg_captcha_verify_outcome(200, '{"success":false,"error-codes":["not-using-dummy-passcode"]}'), 'test site key, other secret');
 	pg_assert_same('misconfigured', pg_captcha_verify_outcome(400, '{"success":false,"error-codes":["invalid-input-secret"]}'), 'with an error status');
 }
 
