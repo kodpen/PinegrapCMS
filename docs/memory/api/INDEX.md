@@ -8,7 +8,7 @@
 - ad-conversions-click-ids.md: Ad click ids of the landing address (fbclid, gclid, ttclid, #10781): read list, value bound, held in the session only, into a purchase row's ids with consent, cleared on refusal, page cache [decision: here]
 - ad-conversions-counter-sales.md: The choices block of the Meta, GA4 and TikTok pages (event switches, Lead forms, counter sales) and "Send counter sales": a local order's purchase without any personal data [decision: here]
 - ad-conversions-ga4.md: GA4 Measurement Protocol (#10866): its Connections page, Measurement ID from the Google Analytics page, sealed API secret, sender, refunds from order_refunds, test
-- ad-conversions-hunt.md: Bug hunt of the ad conversions queue, GA4 and Meta senders, click ids, consent, counter sales and the log (2026-12-13): what was fixed, what read clean, what was left
+- ad-conversions-hunt.md: Bug hunts of ad conversions (2026-12-13, 2026-12-18): queue, GA4, Meta and TikTok senders, click ids, consent, counter sales, the log: what was fixed, what read clean
 - ad-conversions-log.md: Ad conversions log (#10907): the Events card on each service's Connections page (daily counts, last 50 events), the ad_events_refused operations alert, GET /reports/ad-conversions
 - ad-conversions-meta-test-event.md: Meta Conversions API "Send a test event": the 1.00 test purchase, its fixed user_data, never sent without the test event code (#14133) [decision: here]
 - ad-conversions-meta.md: Meta Conversions API (#10812): its Connections page and gate, the sealed token, the sender, how Meta's answers become a row's outcome, the registry row
