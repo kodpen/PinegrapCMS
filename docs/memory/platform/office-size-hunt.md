@@ -1,10 +1,10 @@
 ---
 name: office-size-hunt
-description: Bug hunt of Excel column widths, row heights and Freeze top row (office_size.php, the grid's sizes, PR #NNNN): the width units fixed, what read clean, what was left
+description: Bug hunt of Excel column widths, row heights and Freeze top row (office_size.php, the grid's sizes, PR #16376): the width units fixed, what read clean, what was left
 module: office_size
 ---
 
-## What was fixed (PR #NNNN)?
+## What was fixed (PR #16376)?
 - The grid drew every column 5 px wider than Excel and its Column width… field showed the file's number: a `<col>` width already holds the cell padding (ECMA-376 18.3.1.13), and `widthPx()` added 5 px again. A column set to 20 in Excel opened as 20.71 (150 px); 20 typed here opened in Excel as 19.29.
 - Now the file's width is drawn by the standard's formula, the field shows and takes Excel's characters and converts them (`charsOf()`, `widthFromChars()`, `pg_office_view.js`); the save's entry and `office_size.php` are unchanged (the file's width, up to 255). Units: `office-sheet-sizes-grid.md`. Tests: `tests/office_size_units_test.php`.
 
