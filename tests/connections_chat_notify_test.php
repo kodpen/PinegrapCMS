@@ -90,6 +90,29 @@ function test_connections_chat_notify_add_and_delete()
 	pg_assert_false($odd['changed'], 'a list is not an id');
 }
 
+// The same webhook or bot chat added twice was two targets, so every alert
+// reached that chat twice.
+function test_connections_chat_notify_add_refuses_a_chat_already_a_target()
+{
+	$targets = connections_chat_notify_test_targets();
+
+	$again = pg_notify_page_apply('notify_add', array('notify_new_label' => 'Again', 'notify_new_url' => ' https://hooks.slack.com/services/T000/B000/SECRETSECRET '),
+		'slack', $targets, array('a'), array(), 'cccccccccccccccc');
+	pg_assert_false($again['changed'], 'a Slack address already a target is not added again');
+	pg_assert_true(isset($again['marks']['notify_new_url']), 'it is marked on the address');
+	pg_assert_contains('Ops', $again['marks']['notify_new_url'], 'naming the target that holds it');
+	pg_assert_same(2, count($again['targets']), 'nothing added');
+
+	$bot = pg_notify_page_apply('notify_add', array('notify_new_token' => '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw0', 'notify_new_chat_id' => '-100123'),
+		'telegram', $targets, array('a'), array(), 'cccccccccccccccc');
+	pg_assert_false($bot['changed'], 'the same bot and chat is not added again');
+	pg_assert_true(isset($bot['marks']['notify_new_token']), 'it is marked on the token');
+
+	$other_chat = pg_notify_page_apply('notify_add', array('notify_new_token' => '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw0', 'notify_new_chat_id' => '-100999'),
+		'telegram', $targets, array('a'), array(), 'cccccccccccccccc');
+	pg_assert_true($other_chat['changed'], 'the same bot in another chat is a new target');
+}
+
 function test_connections_chat_notify_page_lists_targets_without_secrets()
 {
 	$groups = pg_notify_alert_groups(array('a' => array('label' => 'Backup failed'), 'b' => array('label' => 'No sales', 'group' => 'sales')));

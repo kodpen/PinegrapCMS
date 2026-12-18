@@ -10815,6 +10815,7 @@
     "This channel’s fields": "Bu kanalın alanları",
     "This charter enquiry could not be found, or it is not yours to see.": "Bu kiralama talebi bulunamadı ya da görme yetkiniz yok.",
     "This chat is already request {var:1}.": "Bu sohbet zaten {var:1} talebi.",
+    "This chat is already the target {var:1}: choose its alerts there.": "Bu sohbet zaten {var:1} hedefi: uyarılarını orada seçin.",
     "This check could not run on: {var}.": "Bu denetim şu sayfalarda çalışamadı: {var}.",
     "This check could not run. It blocks nothing.": "Bu denetim çalışamadı. Hiçbir şeyi engellemez.",
     "This checkout step has no next page, and no page for the next step was found on the site, so shoppers cannot go on from here. Choose one in the widget's Next page setting.": "Bu ödeme adımının sonraki sayfası yok ve sitede sonraki adım için bir sayfa bulunamadı, bu yüzden alışveriş yapanlar buradan devam edemez. Bileşenin Sonraki sayfa ayarından bir sayfa seçin.",

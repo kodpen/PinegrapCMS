@@ -61,10 +61,38 @@ function pg_notify_alert_groups($codes)
 }
 
 /**
+ * Whether two targets of a service post to the same chat: the same webhook
+ * address, or the same bot token and chat ID. Pure.
+ *
+ * @param string $kind
+ * @param array  $a
+ * @param array  $b
+ * @return bool
+ */
+function pg_notify_same_chat($kind, $a, $b)
+{
+    $kinds = pg_notify_channel_kinds();
+
+    if (!isset($kinds[$kind])) {
+        return false;
+    }
+
+    foreach ($kinds[$kind]['fields'] as $field) {
+        $left = trim((string) ($a[$field] ?? ''));
+
+        if (($left === '') || ($left !== trim((string) ($b[$field] ?? '')))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * What a write on a chat service's page does to the targets. Only a target
  * of that service is saved or deleted; the others are kept as they are. A
- * new target whose address or token the service does not give out is
- * marked and nothing is written. Pure.
+ * new target whose address or token the service does not give out, or whose
+ * chat is already a target, is marked and nothing is written. Pure.
  *
  * @param string $action  notify_save, notify_add or notify_delete
  * @param array  $post    notify_target (id), notify_label, notify_codes,
@@ -112,6 +140,18 @@ function pg_notify_page_apply($action, $post, $kind, $targets, $codes, $events, 
             $out['marks'][($kind === 'telegram') ? 'notify_new_token' : 'notify_new_url']
                 = lang('This is not an address or token the chosen service gives out. Check the bot token and the chat ID for Telegram.');
             return $out;
+        }
+
+        // The same webhook, or the same bot in the same chat, as a second
+        // target would post every alert there twice.
+        foreach ($targets as $held) {
+            if (is_array($held) && (($held['kind'] ?? '') === $kind) && pg_notify_same_chat($kind, $held, $new)) {
+                $out['marks'][($kind === 'telegram') ? 'notify_new_token' : 'notify_new_url'] = lang(array(
+                    'string' => 'This chat is already the target {var:1}: choose its alerts there.',
+                    'vars'   => array((string) ($held['label'] ?? '')),
+                ));
+                return $out;
+            }
         }
 
         $out['targets'][$new['id']] = $new;
