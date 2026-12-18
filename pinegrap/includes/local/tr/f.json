@@ -2818,6 +2818,7 @@
     "food, olive oil, honey, tea, jam, gifts to eat": "yiyecek, zeytinyağı, bal, çay, reçel, yenebilir hediyeler",
     "for <strong>{var:1}</strong>": "<strong>{var:1}</strong> için",
     "for the preview and WhatsApp's review": "önizleme ve WhatsApp incelemesi için",
+    "for {var:1}": "{var:1} için",
     "for {var:1} addresses": "{var:1} adres için",
     "for {var:1}, {var:2}": "{var:1} için, {var:2}",
     "foreign currency, exchange rate, exchange difference, usd, eur, currency": "foreign currency, exchange rate, exchange difference, usd, eur, currency, döviz, kur, kur farkı, usd, eur, para birimi",

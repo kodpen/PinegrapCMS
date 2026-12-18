@@ -77,6 +77,7 @@ function get_shipping_method_content($properties) {
                 ship_tos.address_1,
                 ship_tos.address_2,
                 ship_tos.city,
+                " . (pg_ship_to_district_ready() ? "ship_tos.district," : "") . "
                 ship_tos.state,
                 ship_tos.zip_code,
                 ship_tos.country,
@@ -142,7 +143,7 @@ function get_shipping_method_content($properties) {
 
         // if recipient mode is multi-recipient, then prepare "for [ship to name]"
         if (ECOMMERCE_RECIPIENT_MODE == 'multi-recipient') {
-            $for_ship_to_name = ' for' . ' ' . '<span class="software_highlight">' . $ship_to_name . '</span> &nbsp;';
+            $for_ship_to_name = ' ' . lang(array('string' => 'for {var:1}', 'vars' => array('<span class="software_highlight">' . $ship_to_name . '</span>'))) . ' &nbsp;';
         } else {
             $for_ship_to_name = '';
         }
@@ -169,12 +170,16 @@ function get_shipping_method_content($properties) {
             $address .= $address_2 . '<br />';
         }
 
-        if ($city) {
-            $address .= $city . ', ';
+        // "zip district city state", the district and the state left out when
+        // they repeat the city, as the Shipping Method widget and the order
+        // documents print it.
+        $city_line = _pg_sw_list_order_city_line($zip_code, $recipient['city'], $recipient['state'], $recipient['district'] ?? '');
+
+        if ($city_line !== '') {
+            $address .= h($city_line) . '<br />';
         }
 
-        $address .= $state . ' ' . h($zip_code) . '<br />
-            ' . $country;
+        $address .= $country;
 
         // get arrival date information
         $query = "SELECT name, custom FROM arrival_dates WHERE id = ?";
@@ -239,7 +244,7 @@ function get_shipping_method_content($properties) {
                     products.extra_shipping_cost
                  FROM order_items
                  LEFT JOIN products ON products.id = order_items.product_id
-                 WHERE order_items.order_id = ? AND order_items.ship_to_id = ?
+                 WHERE order_items.order_id = ? AND order_items.ship_to_id = ?" . pg_order_item_active_sql() . "
                  ORDER BY order_items.id ASC";
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $_GET['ship_to_id'])) or output_error('Query failed.');
 
@@ -336,7 +341,7 @@ function get_shipping_method_content($properties) {
 
                 // else product restriction message is not set, so use default message
                 } else {
-                    $product_restriction_message = 'This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.';
+                    $product_restriction_message = lang('This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.');
                 }
 
                 $output_product_description =
@@ -827,7 +832,7 @@ function get_shipping_method_content($properties) {
                 
                 $output_shipping_method_rows .=
                     '<tr class="data row_' . ($row_count % 2) . $software_notice_class . '">
-                        <td style="vertical-align: top; padding-right: 15px">' . $form->output_field(array('type'=>'radio', 'name'=>'shipping_method', 'id'=>$shipping_methods_for_output[$key]['shipping_method_id'], 'value'=>$shipping_methods_for_output[$key]['shipping_method_id'],  'class'=>'software_input_radio', 'required' => 'true')) . '<label for="' . $shipping_methods_for_output[$key]['shipping_method_id'] . '"> ' . $shipping_methods_for_output[$key]['shipping_method_name'] . '</label></td>
+                        <td style="vertical-align: top; padding-right: 15px">' . $form->output_field(array('type'=>'radio', 'name'=>'shipping_method', 'id'=>$shipping_methods_for_output[$key]['shipping_method_id'], 'value'=>$shipping_methods_for_output[$key]['shipping_method_id'],  'class'=>'software_input_radio', 'required' => 'true')) . '<label for="' . $shipping_methods_for_output[$key]['shipping_method_id'] . '"> ' . h($shipping_methods_for_output[$key]['shipping_method_name']) . '</label></td>
                         <td style="vertical-align: top; text-align: right; padding-right: 15px">' . prepare_price_for_output($original_price, $discounted, $discounted_price, 'html') . '</td>
                         <td style="vertical-align: top">' . $shipping_methods_for_output[$key]['shipping_method_description'] . '</td>
                     </tr>';
@@ -864,7 +869,7 @@ function get_shipping_method_content($properties) {
 
             // else product restriction message is not set, so use default message
             } else {
-                $no_shipping_methods_message = 'We could not find any shipping methods that would meet the requirements of this recipient.';
+                $no_shipping_methods_message = lang('We could not find any shipping methods that would meet the requirements of this recipient.');
             }
 
             $output_shipping_methods = '<div style="color: red; font-weight: bold; margin-bottom: 15px">' . h($no_shipping_methods_message) . '</div>';
@@ -972,7 +977,7 @@ function get_shipping_method_content($properties) {
 
         // else product restriction message is not set, so use default message
         } else {
-            $product_restriction_message = 'This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.';
+            $product_restriction_message = lang('This item cannot be delivered to the specified shipping address. Please remove it from your order to continue.');
         }
 
         // Get all items in cart for this ship to.
@@ -1006,7 +1011,7 @@ function get_shipping_method_content($properties) {
             FROM order_items
             LEFT JOIN products ON products.id = order_items.product_id
             WHERE
-                (order_items.order_id = '" . e($order_id) . "')
+                (order_items.order_id = '" . e($order_id) . "')" . pg_order_item_active_sql() . "
                 AND (order_items.ship_to_id = '" . e($_GET['ship_to_id']) . "')
             ORDER BY order_items.id");
 
@@ -1536,7 +1541,7 @@ function get_shipping_method_content($properties) {
             $no_shipping_methods_message = ECOMMERCE_NO_SHIPPING_METHODS_MESSAGE;
 
         } else {
-            $no_shipping_methods_message = 'We could not find any shipping methods that would meet the requirements of this recipient.';
+            $no_shipping_methods_message = lang('We could not find any shipping methods that would meet the requirements of this recipient.');
         }
 
         // If a submit button label was not entered for the page, then set default label.

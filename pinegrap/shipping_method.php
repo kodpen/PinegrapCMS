@@ -209,7 +209,7 @@ if ($liveform->check_form_errors() == false) {
 
     // If there was an error getting the realtime rate, then output error.
     if ($realtime_rate === false) {
-        output_error(lang('Sorry, that shipping method is not currently available, because we could not find a real-time rate.'));
+        output_error(lang('Sorry, that shipping method is not currently available, because we could not find a real-time rate.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
 
     $shipping_cost += $realtime_rate;
