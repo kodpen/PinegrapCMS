@@ -19,9 +19,11 @@ description: Who looks at a landed screen (owner 2026-11-30): the owner, or the 
 
 ## Which looks are assigned?
 - Owner (2026-12-04, agent channel poll 12, message 315): "A: Mimar baksın", asked who looks at the landed screens of plan `workspace-board-depth` (BD2, BD3, BD5 to BD9). Not chosen: "B: Ben bakacağım". The architect looks at each of them and writes the owner only the summary.
+- Owner (2026-12-18, agent channel poll 304, message 3485): "ben ve tuğba bakacak, bakınca cevap vermezsek sorun yoktur veya tugba geri bildirim verir", asked who looks at the screens of the five plans landing that day (`workspace-list-branches`, `block-windows`, `canvas-panel-redraw`, `canvas-drop-layers`, `data-site-access-redraw`).
+- Not chosen then: the architect, at each plan's end or at each step. He and the human tester look; no word after their look means no fault. The architect makes no look of them.
 
 ## What starts an assigned look?
-- The coordinator that gave the step out names the landed step to the architect (`coordinator-worker-brief.md`): the architect follows no PR to its merge (`architect-open-prs.md`), so without that word no look is made.
+- The coordinator that gave the step out names the landed step to the architect (`coordinator-worker-brief.md`): the architect follows no PR to its merge (`architect-open-prs.md`), so without that word no look is made. A plan whose look the owner kept is not named.
 
 ## Why an issue and not a file in `plans/`?
 - An issue can be given out the moment it is written, by any coordinator, and closes with its PR.
