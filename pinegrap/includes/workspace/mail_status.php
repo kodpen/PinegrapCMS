@@ -812,6 +812,21 @@ function ws_mail_item_is_auto_reply($item)
 }
 
 /**
+ * The SQL condition matching the automatic answers of ws_mail_items, as
+ * ws_mail_item_is_auto_reply() tells one: an out item without a writer,
+ * never a mail read from the box's Sent folder (send_state external). Pure.
+ *
+ * @param bool|null $ready the send state is kept (ws_mail_send_ready()); null asks
+ * @return string
+ */
+function ws_mail_auto_reply_sql($ready = null)
+{
+    $ready = ($ready === null) ? ws_mail_send_ready() : (bool) $ready;
+
+    return "(direction = 'out' AND user_id = 0" . ($ready ? " AND send_state <> 'external'" : '') . ')';
+}
+
+/**
  * The automatic answer's half of a box's form: the switch and the text.
  *
  * @param string     $prefix

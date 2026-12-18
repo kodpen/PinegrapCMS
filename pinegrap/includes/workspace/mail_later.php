@@ -648,6 +648,9 @@ function ws_mail_undo_conversation($conversation, $item, $first, $now)
 {
     $id = (int) $conversation['id'];
     $others = "conversation_id = '" . $id . "' AND id <> '" . (int) $item['id'] . "' AND " . ws_mail_drafts_excluded_sql();
+    // An automatic answer (the box's, or a holder's away text) is no answer:
+    // the customer it went to still waits for one, and it set no times.
+    $answers = $others . ' AND NOT ' . ws_mail_auto_reply_sql();
 
     if ($first) {
         if ((int) db_value("SELECT COUNT(*) FROM ws_mail_items WHERE " . $others) === 0) {
@@ -657,8 +660,8 @@ function ws_mail_undo_conversation($conversation, $item, $first, $now)
         return;
     }
 
-    $last_out = (int) db_value("SELECT MAX(created_at) FROM ws_mail_items WHERE " . $others . " AND direction = 'out'");
-    $last = db_item("SELECT direction FROM ws_mail_items WHERE " . $others . " ORDER BY created_at DESC, id DESC LIMIT 1");
+    $last_out = (int) db_value("SELECT MAX(created_at) FROM ws_mail_items WHERE " . $answers . " AND direction = 'out'");
+    $last = db_item("SELECT direction FROM ws_mail_items WHERE " . $answers . " ORDER BY created_at DESC, id DESC LIMIT 1");
     $fields = ws_mail_undo_conversation_fields($conversation, $item, $last_out, is_array($last) ? (string) $last['direction'] : 'out');
 
     db("UPDATE ws_mail_conversations SET status = '" . e($fields['status']) . "', first_reply_at = '" . (int) $fields['first_reply_at'] . "',
