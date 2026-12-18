@@ -53,3 +53,31 @@ function test_quick_update_reads_the_price_through_the_bound_check()
 
 	pg_assert_true(strpos($body, 'pg_pb_quick_price_cents(') !== false, 'the price cell is read by pg_pb_quick_price_cents()');
 }
+
+function test_quick_stock_cell_is_written_only_over_the_count_it_opened_with()
+{
+	$body = pg_quick_hunt_function_body('pg_pb_quick_update');
+
+	pg_assert_true(strpos($body, 'pg_pb_stock_save_action(') !== false, 'the stock cell decides as Edit Product does');
+	pg_assert_true(strpos($body, "'code' => 'changed'") !== false, 'a count moved meanwhile is refused');
+	pg_assert_true(strpos($body, "array('inventory_quantity' => ") !== false, 'the write is guarded by the stored count');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_products.php');
+
+	pg_assert_true(strpos($source, "\$edit['was']") !== false, 'the endpoint hands the opened value on');
+}
+
+function test_quick_stock_guard_is_part_of_the_row_update()
+{
+	$body = pg_quick_hunt_function_body('pg_pb_update_row');
+
+	pg_assert_true(strpos($body, '$guard') !== false, 'pg_pb_update_row() takes a guard');
+	pg_assert_true(strpos($body, ' AND `') !== false, 'the guard narrows the WHERE');
+}
+
+function test_quick_stock_refusal_names_the_stored_count()
+{
+	$text = pg_pb_quick_stock_changed_text(7);
+
+	pg_assert_true(strpos($text, '7') !== false, 'the refusal names the count stored now');
+}
