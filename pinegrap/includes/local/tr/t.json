@@ -4768,6 +4768,7 @@
     "The file is larger than this server accepts ({var:1}).": "Dosya, bu sunucunun kabul ettiğinden büyük ({var:1}).",
     "The file is larger than this server accepts in one request ({var:1}).": "Dosya, bu sunucunun tek istekte kabul ettiğinden büyük ({var:1}).",
     "The file is larger than this server allows.": "Dosya bu sunucunun izin verdiğinden büyük.",
+    "The file is larger than {var:1}": "Dosya {var:1} boyutundan büyük",
     "The file is larger than {var:1} MB.": "Dosya {var:1} MB'tan büyük.",
     "The file is larger than {var:1}, the biggest single file this server accepts.": "Dosya, bu sunucunun kabul ettiği en büyük tek dosya olan {var:1} boyutundan büyük.",
     "The file is larger than {var:1}; split it into smaller files.": "Dosya {var:1} boyutundan büyük; daha küçük dosyalara bölün.",

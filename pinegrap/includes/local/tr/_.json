@@ -466,6 +466,7 @@
     ".": " düzenliyor.",
     ". Your changes to it cannot be saved — leave a note instead.": " düzenliyor. Bu sayfadaki değişiklikleriniz kaydedilemez — bunun yerine not bırakın.",
     ".docx, .md or .txt · up to 8 MB": ".docx, .md veya .txt · en çok 8 MB",
+    ".docx, .md or .txt · up to {var:1}": ".docx, .md veya .txt · en çok {var:1}",
     "/ night": "/ gece",
     "/* Loading… */": "/* Yükleniyor… */",
     "/agent-channel on": "/ajan-kanalı on",

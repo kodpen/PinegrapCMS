@@ -33,8 +33,12 @@ require_once('includes/fn/document_start.php');
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
+// The most a file may be here: the form's own limit or this server's lower one.
+$doc_max = pg_document_start_max_bytes(pg_upload_limits()['file_max']);
+
 if (function_exists('pg_post_body_discarded') && pg_post_body_discarded()) {
-    echo encode_json(array('status' => 'error', 'title' => lang('The file is larger than 8 MB'), 'message' => lang('Save a shorter part of it, or paste its text.')));
+    $doc_refused = pg_document_start_size_refusal($doc_max);
+    echo encode_json(array('status' => 'error', 'title' => $doc_refused['title'], 'message' => $doc_refused['text']));
     exit();
 }
 
@@ -95,7 +99,7 @@ if ($doc_file_id > 0) {
     $doc_error = (int) $_FILES['file']['error'];
     $doc_name = (string) $_FILES['file']['name'];
     if ($doc_error === UPLOAD_ERR_INI_SIZE || $doc_error === UPLOAD_ERR_FORM_SIZE) {
-        $doc_refused = pg_document_start_refusal('a.txt', PG_DOCUMENT_START_MAX_BYTES + 1);
+        $doc_refused = pg_document_start_size_refusal($doc_max);
         echo encode_json(array('status' => 'error', 'title' => $doc_refused['title'], 'message' => $doc_refused['text']));
         exit();
     }
@@ -110,9 +114,9 @@ if ($doc_path === '') {
 }
 
 $doc_size = (int) @filesize($doc_path);
-$doc_refused = pg_document_start_refusal($doc_name, $doc_size);
+$doc_refused = pg_document_start_refusal($doc_name, $doc_size, null, $doc_max);
 $doc_read = ($doc_refused === null) ? pg_document_paragraphs($doc_path, $doc_name) : null;
-$doc_refused = $doc_refused ?: pg_document_start_refusal($doc_name, $doc_size, $doc_read);
+$doc_refused = $doc_refused ?: pg_document_start_refusal($doc_name, $doc_size, $doc_read, $doc_max);
 
 if ($doc_refused !== null) {
     echo encode_json(array('status' => 'error', 'title' => $doc_refused['title'], 'message' => $doc_refused['text']));
