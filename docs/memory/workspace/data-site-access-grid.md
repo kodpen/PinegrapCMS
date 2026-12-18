@@ -20,8 +20,8 @@ module: data_site_tab
 - Nothing changed: the radios are `site_level[view|add|update|delete]` with values 0 to 3 as the selects had; `site_people[action][]` and `site_captcha` as before. `tests/data_site_tab_test.php` pins the names and values.
 
 ## Where are the script and the rules?
-- `assets/js/pg_data_site_tab.js` (not bundled; `pg_data_site_tab_script()` prints its tag beside the tab and on Design examples) replaced the inline lines of `workspace_wtables.php`: it turns the scale, the line, the picker, the captcha and the state line, and the fixed value's box.
+- `assets/js/pg_data_site_tab.js` (not bundled; `pg_data_site_tab_script()` prints its tag beside the tab and on Design examples) replaced the inline lines of `workspace_wtables.php`: it turns the scale, the line, the picker, the captcha and the fixed value's box; DSA2 and DSA3 added the summary, the set-ups, the column list and the foot to it.
 - The rules are in `backend.src.css` under "Site access tab of a Data table"; each value is a look token.
-- Built in #16217 (DSA1 of `plans/data-site-access-redraw.md`); `pg_data_site_access_pane()` and `pg_data_site_captcha_field()` moved there from `data_site.php` unchanged.
+- Built in #16217 (DSA1 of the tab's redraw; DSA2 #16245, DSA3 #16264); `pg_data_site_access_pane()` and `pg_data_site_captcha_field()` moved there from `data_site.php` unchanged.
 
-Related: docs/memory/workspace/data-site-access-tab.md, docs/memory/workspace/data-site-access-drawing.md, docs/memory/plans/data-site-access-redraw-grid.md
+Related: docs/memory/workspace/data-site-access-tab.md, docs/memory/workspace/data-site-access-drawing.md

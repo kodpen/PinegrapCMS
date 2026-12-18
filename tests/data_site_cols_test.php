@@ -178,6 +178,10 @@ function test_data_site_tab_script_wires_the_foot()
 	pg_assert_contains('event.preventDefault();', $script, 'and held while the form changed');
 	pg_assert_contains("words.close_title", $script, 'asked in the Workspace\'s words');
 	pg_assert_contains('form.reset();', $script, 'a discard puts the form back');
+	// The panel's combobox draws its chips once: a person named since the
+	// page came stayed shown after a discard until it was drawn again.
+	pg_assert_contains('window.pgCombobox.refresh(people);', $script, 'a discard redraws the people pickers');
+	pg_assert_false(strpos($script, "trigger('change.select2')") !== false, 'not with select2\'s event, which the panel\'s combobox does not hear');
 	pg_assert_same('Close without saving?', pg_data_site_more_words()['close_title'], 'the question');
 	pg_assert_same('Discard the changes', pg_data_site_more_words()['close_discard'], 'its button');
 }
