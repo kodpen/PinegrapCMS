@@ -2644,6 +2644,9 @@ echo '
 		pgUI.drawer.show(drawerElement).then(function () {
 			var fault = (back && back.focus) ? document.getElementById(back.focus) : null;
 			if (!fault || fault.disabled) { return; }
+			// A chips field types in the box drawn after its hidden store.
+			var chips = fault.hasAttribute("data-pg-chips") ? fault.parentElement.querySelector(".pg-chips input") : null;
+			if (chips) { fault = chips; }
 			// Send e-mail without approval sits in a shut <details>.
 			var shut = fault.closest("details");
 			if (shut && !shut.open) { shut.open = true; }
