@@ -27,6 +27,7 @@ module: imap_client
 - `$session['error']`: `connect`, `tls`, `timeout`, `closed`, `refused`, `auth`, `auth_disabled`, `folder`, `protocol`, `too_large`; the first one stays, and a broken session answers every later command at once. `pg_imap_connect_error()` sorts a refused socket (the warning names `ssl://`, so TLS is read from the handshake's own words).
 - A `* BYE` and then a closed stream: `closed` with the BYE's words as `detail` (Gmail's "Temporary System Error", Dovecot's inactivity notice); before #12522 the detail was empty.
 - A literal over `PG_IMAP_MAX_LITERAL` (26 MB) is `too_large` before it is read; a line over 1 MB is `protocol`. Broken data never raises.
+- One command's whole response (lines and literals, `$session['read']`) is capped at `PG_IMAP_MAX_RESPONSE` (literal limit + 1 MB): `protocol`, checked before a literal is read.
 
 ## How is it tested?
-- `tests/imap_client_test.php`: the tokenizer, parsers, astrings, UTF-7 (RFC 3501 example), and whole sessions against a scripted server over two `php://memory` streams (`pg_imap_session($in, $out)`). A real server was not reached from the cloud session (port 993 is closed there).
+- `tests/imap_client_test.php`, `imap_client_hunt_test.php`: the tokenizer, parsers, astrings, UTF-7 (RFC 3501 example), and whole sessions against a scripted server over two `php://memory` streams (`pg_imap_session($in, $out)`). No real server was reached (port 993 is closed in the cloud).
