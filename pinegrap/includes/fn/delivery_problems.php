@@ -186,7 +186,9 @@ function pg_delivery_problem_note_start($note, $length = 60)
 
 /**
  * A note as it is kept: one line, at most PG_DELIVERY_PROBLEMS_NOTE
- * characters. A closing note is added after the note there was. Pure.
+ * characters. A closing note is added after the note there was; when both
+ * do not fit, the earlier note is shortened with an ellipsis so the closing
+ * note, typed last, stays whole. Pure.
  *
  * @param string $note
  * @param string $added '' = none
@@ -195,13 +197,23 @@ function pg_delivery_problem_note_start($note, $length = 60)
 function pg_delivery_problem_note_clean($note, $added = '')
 {
     $note = trim(preg_replace('/\s+/u', ' ', (string) $note));
-    $added = trim(preg_replace('/\s+/u', ' ', (string) $added));
+    $added = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $added)), 0, PG_DELIVERY_PROBLEMS_NOTE);
 
-    if ($added !== '') {
-        $note = ($note !== '') ? $note . ' · ' . $added : $added;
+    if ($added === '') {
+        return mb_substr($note, 0, PG_DELIVERY_PROBLEMS_NOTE);
     }
 
-    return mb_substr($note, 0, PG_DELIVERY_PROBLEMS_NOTE);
+    $room = PG_DELIVERY_PROBLEMS_NOTE - mb_strlen($added) - mb_strlen(' · ');
+
+    if (($note === '') || ($room < 2)) {
+        return $added;
+    }
+
+    if (mb_strlen($note) > $room) {
+        $note = rtrim(mb_substr($note, 0, $room - 1)) . '…';
+    }
+
+    return $note . ' · ' . $added;
 }
 
 /**

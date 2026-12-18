@@ -276,3 +276,13 @@ function test_delivery_problems_assignee_who_lost_the_right_is_kept()
 	pg_assert_false(strpos(pg_delivery_problem_assignee_select('x', $people, 3, '', 'ayse'), 'no longer') !== false, 'a person with the right is listed once');
 	pg_assert_false(strpos(pg_delivery_problem_assignee_select('x', $people, 8), 'value="8"') !== false, 'a deleted account is not drawn');
 }
+
+function test_delivery_problems_closing_note_is_kept_whole()
+{
+	// A note near 500 characters cut the closing note off: the reason typed
+	// at the close was lost.
+	$kept = pg_delivery_problem_note_clean(str_repeat('a', 495), 'Sent with Aras');
+	pg_assert_same(PG_DELIVERY_PROBLEMS_NOTE, mb_strlen($kept), 'held to the column');
+	pg_assert_same('… · Sent with Aras', mb_substr($kept, -18), 'the closing note stays whole; the earlier note gives way');
+	pg_assert_same(PG_DELIVERY_PROBLEMS_NOTE, mb_strlen(pg_delivery_problem_note_clean('Called', str_repeat('b', 600))), 'a closing note longer than the column is cut');
+}
