@@ -482,8 +482,11 @@ function get_billing_information($properties) {
             $referral_source_options[''] = '';
 
             // loop through all referral sources to prepare all options for selection drop-down field
+            // The label is printed as it is, so the name is escaped here;
+            // output_field() escapes the value itself, and an escaped code
+            // was posted back as "A&amp;B" and stored on the order so.
             while ($row = mysqli_fetch_assoc($result)) {
-                $referral_source_options[h($row['name'])] = h($row['code']);
+                $referral_source_options[h($row['name'])] = (string) $row['code'];
             }
 
             $output_referral_source =
