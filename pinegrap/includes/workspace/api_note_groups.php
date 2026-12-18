@@ -332,7 +332,7 @@ function ws_api_note_groups_reached($viewer, $ids)
     $readable = ws_api_note_groups_readable_counts($viewer, $ids, $channels);
     $out = array();
 
-    foreach ((array) db_items("SELECT g.*, (SELECT COUNT(*) FROM ws_note_places p WHERE p.group_id = g.id) AS notes
+    foreach ((array) db_items("SELECT g.*, " . ws_note_group_owner_count_sql('g') . " AS notes
         FROM ws_note_groups g WHERE g.id IN (" . $list . ") ORDER BY g.name, g.id") as $group) {
         $own = $shares[(int) $group['id']] ?? array();
         $access = ws_note_group_reach_of((int) $viewer['id'], $group, $own, $channels);

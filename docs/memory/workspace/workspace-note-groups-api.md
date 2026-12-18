@@ -11,6 +11,7 @@ description: Note groups in the external API and MCP (includes/workspace/api_not
 - Read: own groups and groups reached through `ws_note_group_reach_of()` with `ws_api_readable_channel_ids()` (so Claude's application sees a channel-shared group only where Claude may be asked). `access` is owner / edit / view.
 - Rename, recolour, delete: only the owner (`ws_note_group_for()`), anybody else 404. Order: own groups only.
 - Place: the note through `ws_api_note_or_404()`; a group not reached is 422 `group_id`, checked before `ws_note_place_check()` so its remaining `group_id` refusals are the shared group's gate, answered 403 `forbidden`.
+- Owner counts: `note_count` of an own group comes from `ws_note_group_owner_count_sql()`, the notes the owner keeps there and the members' notes the group passes on to them, as the screen's folder counts.
 - Member counts: for a group shared with the owner, `note_count` counts only the notes they read in it (their own put in, and `via_group` shares to them by name or in a channel the application reads; `ws_api_note_groups_readable_counts()`), as Shared with me counts; before the 2026-12-08 hunt it counted every place, so it disagreed with `note_ids` and told of notes kept back.
 
 ## How does the notes lock reach these routes?
