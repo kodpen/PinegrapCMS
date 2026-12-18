@@ -412,3 +412,195 @@ function test_lead_touch_a_staff_booking_is_no_earlier_act()
 	pg_assert_same('not_first', lead_touch_test_earlier_verdict('booking', 41, array(array(40, 'cancelled', 'site'), array(39, 'confirmed', 'site'), array(41, 'confirmed', 'site')), array()), 'an earlier site booking still counts');
 	pg_assert_same('mark', lead_touch_test_earlier_verdict('booking', 41, array(array(40, 'cancelled', 'site'), array(41, 'confirmed', 'site')), array()), 'a cancelled booking is still none');
 }
+
+// Runs pg_lead_became() for contact 12 over a stubbed database in a separate
+// PHP: each step is an order (id, at) that is complete before it asks, at
+// the order's own time when given, else now. The visits tied to the
+// contact are id => started_at. Returns the verdicts and the journey rows
+// written, or null when PHP cannot be started again.
+function lead_touch_test_order_steps(array $visits, array $steps)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgleadorder');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+
+$GLOBALS['orders'] = array();
+$GLOBALS['journey'] = array();
+
+function pg_lead_ready() { return true; }
+function pg_schema_has($table, $column = null) { return true; }
+function e($value) { return (string) $value; }
+
+function db_values($sql)
+{
+	if (strpos($sql, 'FROM user WHERE user_contact') !== false) {
+		return array();
+	}
+
+	throw new Exception('unexpected db_values: ' . $sql);
+}
+
+function db_value($sql)
+{
+	if (strpos($sql, 'GET_LOCK') !== false || strpos($sql, 'RELEASE_LOCK') !== false) {
+		return 1;
+	}
+
+	if (strpos($sql, 'FROM contact_journey') !== false) {
+		return count($GLOBALS['journey']);
+	}
+
+	if (strpos($sql, 'FROM orders') !== false) {
+		$not = preg_match("/id <> '(\\d+)'/", $sql, $match) ? (int) $match[1] : 0;
+
+		return count(array_filter($GLOBALS['orders'], function ($id) use ($not) { return $id !== $not; }));
+	}
+
+	if (strpos($sql, 'FROM erp_invoices') !== false) {
+		return 0;
+	}
+
+	throw new Exception('unexpected db_value: ' . $sql);
+}
+
+function db_items($sql)
+{
+	if (strpos($sql, 'FROM lead_visits') === false || !preg_match("/started_at <= '(\\d+)'/", $sql, $match)) {
+		throw new Exception('unexpected db_items: ' . $sql);
+	}
+
+	$rows = array();
+
+	foreach ($GLOBALS['visits'] as $id => $started) {
+		if ($started <= (int) $match[1]) {
+			$rows[] = array('id' => $id, 'started_at' => $started);
+		}
+	}
+
+	return $rows;
+}
+
+function db_q($sql, array $values)
+{
+	if (strpos($sql, 'INSERT INTO contact_journey') === false) {
+		throw new Exception('unexpected db_q: ' . $sql);
+	}
+
+	$GLOBALS['journey'][] = array('at' => (int) $values[2], 'ref_id' => (int) $values[3], 'first' => (int) $values[5], 'last' => (int) $values[6]);
+
+	return true;
+}
+
+require $pg_dir . '/includes/fn/lead_touch.php';
+
+$verdicts = array();
+
+foreach ($GLOBALS['steps'] as $step) {
+	$GLOBALS['orders'][] = (int) $step[0];
+	$verdicts[] = pg_lead_became('order', 12, (int) $step[0], $step[1]);
+}
+
+echo json_encode(array('verdicts' => $verdicts, 'journey' => $GLOBALS['journey']));
+PHP;
+
+	file_put_contents($file, '<?php' . "\n"
+		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. '$GLOBALS[\'visits\'] = ' . var_export($visits, true) . ";\n"
+		. '$GLOBALS[\'steps\'] = ' . var_export($steps, true) . ";\n"
+		. $script . "\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	$result = json_decode(implode("\n", $lines), true);
+
+	if (($code !== 0) || !is_array($result) || !isset($result['verdicts'])) {
+		return array('verdicts' => array('error: ' . implode("\n", $lines)), 'journey' => array());
+	}
+
+	return $result;
+}
+
+// The body of a function in a source file, up to its closing brace.
+function lead_touch_test_function_body($path, $name)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $path);
+	$start = strpos($source, 'function ' . $name . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	$body = substr($source, $start);
+	$end = strpos($body, "\n}\n");
+
+	return ($end === false) ? $body : substr($body, 0, $end);
+}
+
+// A counter sale (Create Order, POST /orders) to a contact who came through
+// the site makes the contact a customer, after the order takes its contact
+// and before the ERP invoice; the browser is staff's, so nothing is tied.
+function test_lead_touch_a_counter_sale_makes_a_customer()
+{
+	$body = lead_touch_test_function_body('/includes/fn/local_order.php', 'pg_local_order_complete');
+	$asks = strpos($body, "pg_lead_became('order'");
+
+	pg_assert_true($asks !== false, 'a counter sale asks');
+	pg_assert_true($asks > strpos($body, 'contact_id = \'" . (int) $contact_id'), 'after the order takes its contact');
+	pg_assert_true($asks < strpos($body, 'erp_invoice_from_order('), 'before the ERP invoice, so the row is the order\'s');
+	pg_assert_true($asks < strpos($body, 'if (!$erp) {'), 'with the ERP off too');
+	pg_assert_true(strpos($body, "pg_lead_tie(") === false, 'no visit is tied: the browser is not the person\'s');
+	pg_assert_true((bool) preg_match('/if \(\(\$contact_id > 0\)[^{]*\{\s*pg_lead_became\(\'order\'/', $body), 'a walk-in sale (no contact) does not ask');
+
+	$tied = lead_touch_test_order_steps(array(7 => 1000), array(array(100, null), array(101, null)));
+
+	if ($tied === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_same(array('mark', 'already'), $tied['verdicts'], 'a counter sale with a tied visit, then a site order');
+	pg_assert_same(100, $tied['journey'][0]['ref_id'] ?? 0, 'the row is the counter sale\'s');
+
+	$untied = lead_touch_test_order_steps(array(), array(array(100, null), array(101, null)));
+	pg_assert_same(array('no_visit', 'not_first'), $untied['verdicts'], 'with no tied visit no row; the later site order is not the first');
+	pg_assert_same(array(), $untied['journey']);
+}
+
+// A marketplace order of a contact who came through the site makes the
+// contact a customer at the order's date (a first connection imports
+// months-old orders), from the visits up to that date.
+function test_lead_touch_a_marketplace_order_makes_a_customer_at_its_date()
+{
+	$body = lead_touch_test_function_body('/includes/api/outbound/orders.php', 'mp_order_write');
+	$asks = strpos($body, "pg_lead_became('order'");
+
+	pg_assert_true($asks !== false, 'a marketplace order asks');
+	pg_assert_true($asks > strpos($body, 'INSERT INTO orders'), 'once the order is written');
+	pg_assert_contains("pg_lead_became('order', (int)\$contact_id, \$order_id, (int)\$order_date)", $body, 'at the order\'s date');
+	pg_assert_true(strpos($body, "pg_lead_tie(") === false, 'no visit is tied');
+
+	$dated = lead_touch_test_order_steps(array(7 => 1000, 8 => 1500, 9 => 3000), array(array(200, 2000), array(201, null)));
+
+	if ($dated === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_same(array('mark', 'already'), $dated['verdicts'], 'a marketplace order with a tied visit, then a site order');
+	pg_assert_same(array('at' => 2000, 'ref_id' => 200, 'first' => 7, 'last' => 8), $dated['journey'][0] ?? array(), 'the order\'s date; a visit after it is no touch');
+
+	$later = lead_touch_test_order_steps(array(9 => 3000), array(array(200, 2000), array(201, null)));
+	pg_assert_same(array('no_visit', 'not_first'), $later['verdicts'], 'only a visit after the order\'s date: no row; the later site order is not the first');
+}

@@ -632,6 +632,14 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         pg_order_complete_contact_groups($contact_id, $contact_groups);
     }
 
+    // The picked contact becomes a customer (first and last touch of the
+    // visitor journey) from the visits tied to it before, with the ERP off
+    // too; the row is the order's, written before its invoice. No visit is
+    // tied here: the browser at the till is staff's, not the person's.
+    if (($contact_id > 0) && function_exists('pg_lead_became')) {
+        pg_lead_became('order', $contact_id, $order_id);
+    }
+
     // 6. Tell whoever is subscribed, the same event a web order raises.
     if (function_exists('pg_announce')) {
         pg_announce('order.created', array('id' => $order_id, 'order_number' => (string) $order_number));
