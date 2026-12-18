@@ -21,6 +21,76 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(dirname(__FILE__) . '/../settings/fold.php');
 
+// The tab of the drawer that holds the field a refused Save names: Send
+// e-mail without approval sits on Permissions, every other field the
+// update branch checks on Overview. Pure.
+function api_app_drawer_fault_tab($fault) {
+
+	return ($fault === 'mail') ? '#d_perms' : '#d_general';
+
+}
+
+// What a refused drawer Save typed, for the drawer to open again with it:
+// array('app_id', 'tab', 'values'), the values in the shape of the screen's
+// APPS rows (name, description, status, ip, expires, rate, scopes and, when
+// its section was posted, mail_boxes and mail_daily). Only these fields are
+// read, so no secret or token is ever handed back; each text is cut to 5000
+// characters to keep the session small. $group_keys are the permission
+// groups of api_scope_groups(). Pure.
+function api_app_drawer_typed($app_id, $post, $fault, $group_keys) {
+
+	$post = is_array($post) ? $post : array();
+
+	$text = function ($field) use ($post) {
+		return (isset($post[$field]) && is_scalar($post[$field])) ? mb_substr((string)$post[$field], 0, 5000) : '';
+	};
+
+	$scopes = array();
+
+	$posted_scopes = (isset($post['scope']) && is_array($post['scope'])) ? $post['scope'] : array();
+
+	foreach ($group_keys as $group_key) {
+		$choice = isset($posted_scopes[$group_key]) ? $posted_scopes[$group_key] : '';
+		$scopes[$group_key] = in_array($choice, array('read', 'write'), true) ? $choice : '';
+	}
+
+	$values = array(
+		'name'        => $text('name'),
+		'description' => $text('description'),
+		'status'      => ($text('status') === 'active') ? 'active' : 'disabled',
+		'ip'          => $text('ip_allowlist'),
+		'expires'     => $text('expires_at'),
+		'rate'        => $text('rate_limit_per_min'),
+		'scopes'      => $scopes
+	);
+
+	// A hidden section posts nothing and the saved state stays.
+	if (isset($post['mail_send']) && is_string($post['mail_send'])) {
+
+		$on = ($post['mail_send'] === '1');
+
+		$values['mail_boxes'] = $on ? array_values(array_filter(array_map('trim', explode(',', $text('mail_send_boxes'))), 'strlen')) : array();
+		$values['mail_daily'] = $on ? $text('mail_send_daily') : 0;
+
+	}
+
+	return array(
+		'app_id' => (int)$app_id,
+		'tab'    => api_app_drawer_fault_tab((string)$fault),
+		'values' => $values
+	);
+
+}
+
+// A refused drawer Save: keeps what was typed for the screen's next draw
+// (session api_drawer_typed, read once), which opens the drawer again on
+// the tab of $fault with it.
+function api_app_drawer_refused($app_id, $post, $fault) {
+
+	$_SESSION['software']['api_drawer_typed'] = api_app_drawer_typed($app_id, $post, $fault, array_keys(api_scope_groups()));
+
+}
+
 // A Copy button for the text of a <code>, with its status beside it. Every
 // button says only "Copy", so it is named by itself and the caption of what
 // it copies ("Copy Key"). The status sits in the same box: the drawer is a

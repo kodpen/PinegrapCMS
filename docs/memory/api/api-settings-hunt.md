@@ -24,8 +24,11 @@ description: Second bug hunt of Application Access (api_settings.php), 2026-12-1
 - Escaping: list, card and OAuth client rows through `h()`; the drawer's script through `esc()`; `APPS` is JSON without unescaped slashes, so no `</script>`.
 - Masked addresses (scheme and host) everywhere a subscription is shown or logged.
 
+## What does a refused drawer Save show?
+- The error, and the same drawer open again on the tab of the fault (Overview for name, description, IP list, rate; Permissions for Send e-mail without approval) with every typed value of every tab, the head keeping the saved name. Before, the drawer closed and the typed values were lost.
+- `api_app_drawer_typed()` (`includes/api/app_drawer_view.php`, pure) keeps only the drawer's own fields, cut to 5000 characters; no secret or token is ever handed back. Session `api_drawer_typed`, read once, as the AI agent tab's `api_agent_typed`; the script opens `openApp(id, {tab, typed})` over the saved row (`tests/api_app_drawer_typed_test.php`).
+
 ## What was left?
-- A refused drawer Save (blank name, bad IP, rate) shows the error but closes the drawer and drops what was typed on its other tabs; showing it again needs the typed values handed through the session as the AI agent tab does.
 - System Status's Webhooks tile reads only the application's status, not its expiry (outside this screen).
 
 Related: docs/memory/api/application-access-hunt.md, docs/memory/api/api-webhook-queue.md, docs/memory/api/application-access-automation.md
