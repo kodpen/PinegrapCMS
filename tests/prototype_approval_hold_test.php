@@ -71,7 +71,6 @@ function test_prototype_approval_hold_pick_skips_links_that_hold_nothing()
 		'no publish rule' => prototype_approval_hold_test_link(array('publish_rule' => 0)),
 		'asks no approval' => prototype_approval_hold_test_link(array('approval' => 0)),
 		'revoked' => prototype_approval_hold_test_link(array('revoked_at' => 100)),
-		'expired' => prototype_approval_hold_test_link(array('expires_at' => 4000)),
 		'a bundle link' => prototype_approval_hold_test_link(array('bundle_id' => 3)),
 	);
 
@@ -83,6 +82,40 @@ function test_prototype_approval_hold_pick_skips_links_that_hold_nothing()
 	$anyone = prototype_approval_hold_test_link(array('audience' => 'anyone'));
 	pg_assert_same(null, pg_proto_approval_hold_pick(array($anyone), array(), $fp, 'private', 5000), 'not shown');
 	pg_assert_true(is_array(pg_proto_approval_hold_pick(array($anyone), array(), $fp, 'public', 5000)), 'shown');
+}
+
+// An expired link keeps holding the draft; only revoking it lifts the hold.
+function test_prototype_approval_hold_pick_an_expired_link_still_holds()
+{
+	$fp = str_repeat('a', 40);
+	$expired = prototype_approval_hold_test_link(array('expires_at' => 4000));
+	$got = pg_proto_approval_hold_pick(array($expired), array(), $fp, 'public', 5000);
+
+	pg_assert_true(is_array($got), 'an expired link holds');
+	pg_assert_same(11, $got['link_id']);
+	pg_assert_true(!empty($got['expired']), 'marked expired');
+
+	$open = pg_proto_approval_hold_pick(array(prototype_approval_hold_test_link(array('expires_at' => 6000))), array(), $fp, 'public', 5000);
+	pg_assert_true(empty($open['expired']), 'a link not yet expired');
+
+	// Approved before it expired: the approval still counts.
+	pg_assert_same(null, pg_proto_approval_hold_pick(array($expired), array(prototype_approval_hold_test_verdict(11, 'approved', $fp)), $fp, 'public', 5000));
+
+	$revoked = prototype_approval_hold_test_link(array('expires_at' => 4000, 'revoked_at' => 4500));
+	pg_assert_same(null, pg_proto_approval_hold_pick(array($revoked), array(), $fp, 'public', 5000), 'revoked');
+}
+
+function test_prototype_approval_hold_text_of_an_expired_link_says_revoking_lifts_it()
+{
+	$text = pg_proto_approval_hold_text('Spring', array('link_id' => 11, 'hint' => 'ab12cd', 'approver_name' => 'Ayşe', 'expired' => true));
+
+	pg_assert_contains('Spring', $text);
+	pg_assert_contains('ab12cd', $text);
+	pg_assert_contains('expired', $text);
+	pg_assert_contains('revoke', $text);
+
+	$open = pg_proto_approval_hold_text('Spring', array('link_id' => 11, 'hint' => 'ab12cd', 'approver_name' => 'Ayşe'));
+	pg_assert_true(strpos($open, 'expired') === false, 'an open link is not called expired');
 }
 
 function test_prototype_approval_hold_pick_takes_the_first_link_still_waiting()

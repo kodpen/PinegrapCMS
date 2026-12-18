@@ -17,7 +17,7 @@ module: prototype_verdicts
 - Every writer of a draft going live in `prototype_approval_hold_test.php`'s list; a content proposal's fields are a fixed key list, so a proposer cannot send `approval_override` or `publish_from_draft`.
 
 ## What was left?
-- Revoking a link, or its expiry, releases its hold (`pg_proto_approval_hold_pick()` skips such links, as the plan built it): a designer can revoke and publish without role 0's "Publish anyway". Changing it is a behaviour question for the architect.
+- Owner (2026-12-18): a link's expiry keeps its hold; only revoking the link releases it (`prototype-approval-hold.md`). A designer who revokes the link can still publish without role 0's "Publish anyway".
 - The hold reads the stored draft: a draft changed and published in the same save is not caught (`prototype-approval-hold.md`).
 - The Comments list's stamp is the sum of the newest comment id and the newest verdict id: a deleted newest comment and a new verdict could cancel out and the list is not fetched until the next change.
 

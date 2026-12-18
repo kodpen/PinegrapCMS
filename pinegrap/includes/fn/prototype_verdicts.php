@@ -894,9 +894,11 @@ function pg_proto_verdict_receipt($link, $row, $page_name)
 /**
  * The link that holds a draft back from the site, or null: a link of the
  * draft's design (no bundle link) asking approval with "Publish only after
- * approval", neither revoked nor expired, that shows the page, and whose
- * standing verdict on it does not approve the draft as it is now. Every such
- * link must approve; the first one still waiting is named. Pure.
+ * approval", not revoked, that shows the page, and whose standing verdict on
+ * it does not approve the draft as it is now. Every such link must approve;
+ * the first one still waiting is named. An expired link keeps holding: only
+ * revoking it lifts the hold, so a link nobody can answer any more never lets
+ * a draft go live unapproved. Pure.
  *
  * A third hold beside an open experiment's variant and a release bundle's
  * draft (pg_experiment_variant_hold_message()), read only where a draft goes
@@ -907,7 +909,7 @@ function pg_proto_verdict_receipt($link, $row, $page_name)
  * @param string $fingerprint the draft's fingerprint now
  * @param string $access      the access control of the folder the draft goes live in
  * @param int    $now
- * @return array|null link_id, hint, approver_name
+ * @return array|null link_id, hint, approver_name, expired
  */
 function pg_proto_approval_hold_pick($links, $verdicts, $fingerprint, $access, $now)
 {
@@ -919,7 +921,7 @@ function pg_proto_approval_hold_pick($links, $verdicts, $fingerprint, $access, $
         $expires = isset($link['expires_at']) ? (int) $link['expires_at'] : 0;
         $approval = pg_proto_link_approval($link);
 
-        if (!$approval['publish_rule'] || (($expires > 0) && ($expires <= (int) $now))
+        if (!$approval['publish_rule']
             || !pg_proto_link_page_shown(isset($link['audience']) ? $link['audience'] : '', $access)) {
             continue;
         }
@@ -944,6 +946,7 @@ function pg_proto_approval_hold_pick($links, $verdicts, $fingerprint, $access, $
                 'link_id' => $id,
                 'hint' => isset($link['token_hint']) ? (string) $link['token_hint'] : '',
                 'approver_name' => $approval['approver_name'],
+                'expired' => ($expires > 0) && ($expires <= (int) $now),
             );
         }
     }
@@ -1057,7 +1060,8 @@ function pg_proto_approval_hold($page_id)
 
 /**
  * Why a held draft stays off the site, naming the approver and the link by
- * its hint. Pure but for lang().
+ * its hint; for an expired link, that the hold lifts when it is revoked.
+ * Pure but for lang().
  *
  * @param string $page_name
  * @param array  $hold pg_proto_approval_hold_pick()
@@ -1067,6 +1071,12 @@ function pg_proto_approval_hold_text($page_name, $hold)
 {
     $hint = isset($hold['hint']) ? (string) $hold['hint'] : '';
     $name = isset($hold['approver_name']) ? (string) $hold['approver_name'] : '';
+
+    if (!empty($hold['expired'])) {
+        return lang(array(
+            'string' => 'The page "{var:1}" waits for approval on the prototype link {var:2}…, which has expired, so it stays a draft until the link is revoked.',
+            'vars' => array((string) $page_name, $hint)));
+    }
 
     if ($name === '') {
         return lang(array(
