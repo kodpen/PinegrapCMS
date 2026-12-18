@@ -1069,7 +1069,7 @@ function ws_model_channel_allowed($agent, $channel)
 function ws_model_response_problem($agent, $response)
 {
     if (($response['http'] === 200) && isset($response['json']['choices'][0]['message']) && is_array($response['json']['choices'][0]['message'])) {
-        if ((int) $agent['door_failures'] > 0) {
+        if (ws_model_error_clears($agent)) {
             db("UPDATE ws_agents SET door_failures = 0, door_error = '' WHERE id = '" . (int) $agent['id'] . "'");
         }
 
@@ -1085,6 +1085,20 @@ function ws_model_response_problem($agent, $response)
     ws_model_hold($agent, ws_model_http_error($agent, $response));
 
     return 'error';
+}
+
+/**
+ * Does an answer have anything to clear on the assistant's row: failures
+ * counted, or an error the card shows. The card's Try writes its error
+ * without counting a failure (ws_model_agent_test()), so the count alone
+ * would leave that error under an assistant that answers again. Pure.
+ *
+ * @param array $agent the raw row: door_failures, door_error
+ * @return bool
+ */
+function ws_model_error_clears($agent)
+{
+    return ((int) ($agent['door_failures'] ?? 0) > 0) || ((string) ($agent['door_error'] ?? '') !== '');
 }
 
 /**
@@ -1188,8 +1202,44 @@ function ws_model_watchdog()
         ws_model_running(null);
     }
 
-    db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(lang('The assistant did not take it within a day.')) . "', ai_state = NULL
-        WHERE agent LIKE 'model:%' AND status = 'queued' AND created_at < '" . ($now - WS_AI_QUEUE_TTL) . "'");
+    ws_model_requests_cancel(ws_model_queue_expired_where($now), lang('The assistant did not take it within a day.'));
+}
+
+/**
+ * The model assistants' requests left queued for a day. Pure.
+ *
+ * @param int $now
+ * @return string SQL condition on ws_ai_requests
+ */
+function ws_model_queue_expired_where($now)
+{
+    return "agent LIKE 'model:%' AND status = 'queued' AND created_at < '" . ((int) $now - WS_AI_QUEUE_TTL) . "'";
+}
+
+/**
+ * Cancels the model assistants' open requests under a condition, each closed
+ * as an app agent's expired request is (ws_agent_queue_expire()): the asking
+ * message stamped, so the open screens redraw the line under it, and a
+ * flow's agent box waiting on it goes on (ws_agent_request_cancel()).
+ *
+ * @param string $where  SQL condition on ws_ai_requests
+ * @param string $reason
+ */
+function ws_model_requests_cancel($where, $reason)
+{
+    if (!function_exists('ws_agent_request_cancel')) {
+        return;
+    }
+
+    foreach ((array) db_items("SELECT id, message_id FROM ws_ai_requests WHERE " . $where . " LIMIT 200") as $row) {
+        if (!ws_agent_request_cancel((int) $row['id'], $reason)) {
+            continue;
+        }
+
+        if ((int) $row['message_id'] > 0) {
+            ws_message_touch((int) $row['message_id']);
+        }
+    }
 }
 
 /**
@@ -1221,8 +1271,7 @@ function ws_model_kick($budget = WS_AI_BUDGET)
         $agent = ws_model_agent_row(ws_model_agent_id_of($value));
 
         if (!$agent) {
-            db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(lang('The assistant was removed.')) . "', ai_state = NULL
-                WHERE agent = '" . e($value) . "' AND status IN ('queued', 'sent', 'running')");
+            ws_model_requests_cancel("agent = '" . e($value) . "' AND status IN ('queued', 'sent', 'running')", lang('The assistant was removed.'));
             continue;
         }
 
@@ -1475,6 +1524,14 @@ function ws_model_agent_test($id)
         return array('ok' => false, 'message' => lang('That assistant could not be found.'));
     }
 
+    // A key that cannot be read is said as such, not as the provider
+    // refusing the call made without it.
+    $providers = ws_model_providers();
+
+    if (!empty($providers[(string) $agent['provider']]['key']) && (ws_model_agent_key($agent) === '')) {
+        return array('ok' => false, 'message' => lang('Its key is missing or cannot be read on this server any more: paste it again.'));
+    }
+
     if (function_exists('set_time_limit')) {
         @set_time_limit(WS_AI_CALL_TIMEOUT + 30);
     }
@@ -1498,5 +1555,20 @@ function ws_model_agent_test($id)
     return array('ok' => true, 'message' => lang(array(
         'string' => '{var:1} answered in {var:2} seconds with the model {var:3}.',
         'vars'   => array((string) $agent['name'], number_format(microtime(true) - $started, 1), (string) $agent['model']),
-    )));
+    )) . ws_model_test_note(ws_model_agent_missing($agent)));
+}
+
+/**
+ * What the card's Try adds after a model that answered: what still keeps
+ * the assistant from answering requests (ws_model_agent_missing()), as
+ * ws_model_kick() passes such an assistant by and its requests wait. Pure.
+ *
+ * @param string $missing ws_model_agent_missing()
+ * @return string '' or the sentence, a space before it
+ */
+function ws_model_test_note($missing)
+{
+    $missing = trim((string) $missing);
+
+    return ($missing === '') ? '' : ' ' . lang('It does not answer requests yet:') . ' ' . $missing;
 }

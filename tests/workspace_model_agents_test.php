@@ -636,3 +636,46 @@ function test_workspace_model_http_error_reads_a_listed_error()
 
 	pg_assert_true(strpos(ws_model_http_error($agent, $listed), 'API key not valid') !== false, 'the reason is told');
 }
+
+// An answer clears the error the card shows, also one the card's Try left
+// without counting a failure: it stayed under the assistant after its
+// requests were answered again.
+function test_workspace_model_answer_clears_a_try_error()
+{
+	pg_assert_true(ws_model_error_clears(array('door_failures' => 2, 'door_error' => 'x')), 'failures counted');
+	pg_assert_true(ws_model_error_clears(array('door_failures' => 0, 'door_error' => 'OpenAI refused the key (HTTP 401).')), 'the Try\'s error alone');
+	pg_assert_false(ws_model_error_clears(array('door_failures' => 0, 'door_error' => '')), 'nothing to clear');
+	pg_assert_false(ws_model_error_clears(array()), 'a row without the columns');
+	pg_assert_contains('ws_model_error_clears($agent)', workspace_model_agents_test_source('ws_model_response_problem'), 'an answer asks it');
+}
+
+// A model assistant's request cancelled by the day's expiry or because the
+// assistant was removed is closed the way an app agent's is: the line under
+// the asking message is redrawn and a flow's agent box waiting on it goes
+// on. Before, the row alone was cancelled and both kept waiting.
+function test_workspace_model_cancelled_requests_are_closed()
+{
+	pg_assert_same("agent LIKE 'model:%' AND status = 'queued' AND created_at < '" . (100000 - WS_AI_QUEUE_TTL) . "'", ws_model_queue_expired_where(100000), 'a day queued');
+
+	$cancel = workspace_model_agents_test_source('ws_model_requests_cancel');
+	pg_assert_contains('ws_agent_request_cancel(', $cancel, 'closed with the agents\' cancel, which lets a flow box go on');
+	pg_assert_contains('ws_message_touch(', $cancel, 'the asking message is stamped');
+
+	pg_assert_contains('ws_model_requests_cancel(ws_model_queue_expired_where(', workspace_model_agents_test_source('ws_model_watchdog'), 'the day\'s expiry');
+	pg_assert_contains('ws_model_requests_cancel(', workspace_model_agents_test_source('ws_model_kick'), 'a removed assistant');
+	pg_assert_false(strpos(workspace_model_agents_test_source('ws_model_watchdog') . workspace_model_agents_test_source('ws_model_kick'), "SET status = 'cancelled'") !== false, 'no bare cancel left');
+}
+
+// The card's Try says what still keeps the assistant from answering
+// requests: before, it said the model answered while the assistant had no
+// application (its requests then waited a day unanswered), and a key that
+// could not be read came back as the provider refusing it.
+function test_workspace_model_try_names_what_is_missing()
+{
+	pg_assert_same('', ws_model_test_note(''), 'nothing missing');
+	pg_assert_same(' It does not answer requests yet: It is paused.', ws_model_test_note('It is paused.'), 'the missing sentence follows');
+
+	$try = workspace_model_agents_test_source('ws_model_agent_test');
+	pg_assert_contains('ws_model_test_note(ws_model_agent_missing($agent))', $try, 'the answer names what is missing');
+	pg_assert_true(strpos($try, 'ws_model_agent_key($agent) === \'\'') < strpos($try, 'ws_model_http('), 'no call without a key');
+}
