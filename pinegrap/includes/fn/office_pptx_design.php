@@ -145,6 +145,10 @@ function pg_pptx_design_read($path, $limits = array())
         'max'        => max(1, (int) ($limits['elements'] ?? PG_PPTX_DESIGN_MAX_ELEMENTS)),
         'total'      => max(1, (int) ($limits['total'] ?? PG_PPTX_DESIGN_MAX_TOTAL)),
         'count'      => 0,
+        // Unpacked bytes of the parts kept for the next slides, and the room
+        // they may take (pg_pptx_design_part()).
+        'cached'     => 0,
+        'cache'      => PG_OFFICE_MAX_DOM,
         'size'       => 0,
         'truncated'  => count($parts) > PG_OFFICE_MAX_SLIDES,
     );
@@ -200,8 +204,20 @@ function pg_pptx_design_part(&$state, $part)
     $entry = ($dom === null) ? null : array('dom' => $dom, 'rels' => $rels, 'folder' => pg_office_pptx_folder($part));
 
     // Layouts, masters and themes are shared by slides; a slide is read once.
+    // The kept trees are held to the cache's room in unpacked bytes (a tree
+    // takes many times its part in memory): one that would not fit empties
+    // the cache first, so a file of many large layouts holds one at a time.
     if (strpos($part, 'ppt/slides/') !== 0) {
+        $stat = ($entry === null) ? false : $state['zip']->statName($part);
+        $bytes = ($stat === false) ? 0 : (int) $stat['size'];
+
+        if ($state['parts'] && ($state['cached'] + $bytes > $state['cache'])) {
+            $state['parts'] = array();
+            $state['cached'] = 0;
+        }
+
         $state['parts'][$part] = $entry;
+        $state['cached'] += $bytes;
     }
 
     return $entry;
