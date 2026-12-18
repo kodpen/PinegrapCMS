@@ -3343,6 +3343,14 @@ function _eo_render_cancel_status_alert($flash)
                  .   h(lang('This order was already cancelled.'))
                  .   '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="' . h(lang('Close')) . '"></button>'
                  . '</div>';
+        case 'err':
+        case 'notfound':
+            // cancel_order.php could not cancel it: said, not left silent.
+            return '<div class="alert alert-danger alert-dismissible fade show" role="alert">'
+                 .   '<i class="bi bi-exclamation-triangle me-1"></i>'
+                 .   h(lang('The order could not be cancelled.'))
+                 .   '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="' . h(lang('Close')) . '"></button>'
+                 . '</div>';
     }
     return '';
 }

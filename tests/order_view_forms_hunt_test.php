@@ -95,3 +95,45 @@ function test_order_view_forms_hunt_label_names_its_own_control()
 	pg_sw_form_label_for($node, array('return_tracking'));
 	pg_assert_same('box', pg_sw_form_attr($node['children'][1], 'for'));
 }
+
+// A design that deleted only the quantity box from its cell gets the box
+// back in that cell: one cell per column, the words said once.
+function test_order_view_forms_hunt_qty_box_back_in_its_cell()
+{
+	require_once __DIR__ . '/widget_default_parts_order_forms_test.php';
+	$tree = json_decode(pg_sw_default_parts_apply(json_encode(_pof_node('root', array(), array(
+		_pof_node('semantic', array('tag' => 'div', '_bindings' => array('text' => '__return_form'))),
+	))), 'order_view'), true);
+	$form = &$tree['children'][0]['children'][0]['children'][0];
+	$cell = &$form['children'][2]['children'][0]['children'][1]['children'][0]['children'][0]['children'][2];
+	pg_assert_same('To return', $cell['props']['customName']);
+	array_shift($cell['children']);
+	unset($cell, $form);
+	$new = _pof_render($tree);
+	pg_assert_same(9, substr_count($new, '<td'), 'three lines of three cells');
+	pg_assert_same(1, substr_count($new, 'Already in a return'), 'only the cup is in a return');
+	pg_assert_same(1, preg_match_all('/name="qty\[301\]"/', $new), 'the quantity box comes back');
+	pg_assert_true(preg_match('/<td class="text-end">\s*<input [^>]*name="qty\[301\]"/', $new) === 1, 'in its own cell');
+}
+
+// The forms come back to the page without cancel_order.php's notice flag:
+// a return request sent after a refused cancel does not repeat its notice.
+function test_order_view_forms_hunt_send_to_drops_the_cancel_notice()
+{
+	pg_assert_same('/account/order?id=9', pg_sw_order_view_send_to('/account/order?id=9&cancelled=shipped'));
+	pg_assert_same('/account/order', pg_sw_order_view_send_to('/account/order?cancelled=1'));
+	pg_assert_same('/account/order?id=9&x=^^a^^', pg_sw_order_view_send_to('/account/order?id=9&x=^^a^^'), 'nothing to drop: left as it was');
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_same(0, preg_match("/'send_to'\s*=>\s*isset\(\\\$_SERVER\['REQUEST_URI'\]\)/", $src), 'the order view gives every form the cleaned address');
+}
+
+// A cancel cancel_order.php could not make is told, never left silent.
+function test_order_view_forms_hunt_failed_cancel_is_told()
+{
+	foreach (array('err', 'notfound') as $flag) {
+		$html = _eo_render_cancel_status_alert($flag);
+		pg_assert_contains('alert-danger', $html, $flag);
+		pg_assert_contains(h(lang('The order could not be cancelled.')), $html, $flag);
+	}
+	pg_assert_same('', _eo_render_cancel_status_alert('nonsense'), 'an unknown flag shows nothing');
+}

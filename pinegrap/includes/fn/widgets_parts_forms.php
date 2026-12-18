@@ -87,6 +87,16 @@ function pg_sw_form_send_to_field($send_to)
     return '<input type="hidden" name="send_to" value="' . str_replace('^', '&#94;', h((string)$send_to)) . '">';
 }
 
+// The page the order view's forms come back to: the address it was read
+// at, without cancel_order.php's notice flag (cancelled=), so a form sent
+// after a cancel answer does not show that answer again.
+function pg_sw_order_view_send_to($uri)
+{
+    $uri = (string)$uri;
+    if (!preg_match('/[?&]cancelled=/', $uri)) return $uri;
+    return _pg_acct_url_without($uri, array('cancelled'));
+}
+
 // Gives each label among $node's children that names no control the id of
 // a control beside it bound to one of $values (_bindings.value): the first
 // one after the label, else the last one before it; and a help line
@@ -232,12 +242,32 @@ function pg_sw_part_order_return_qty_cell()
     $done['_bindings']['show_if_2'] = '__return_item_gift_card';
     $done['_bindParams']['show_if_2'] = array('op' => 'empty');
     return pg_sw_part_el('td', 'text-end', 'To return', array(), array(
-        pg_sw_part_el('input', 'form-control form-control-sm text-end', 'Quantity', array_merge_recursive(
-            array('_bindings' => array('value' => 'return_qty')), pg_sw_part_when('__return_item_left', 'gt', '0'))),
+        pg_sw_part_order_return_qty_box(),
         pg_sw_part_el('span', 'small text-muted', 'Gift card', array_merge(array('text' => lang('Gift cards cannot be returned')),
             pg_sw_part_when('__return_item_gift_card', 'not_empty'))),
         pg_sw_part_el('span', 'small text-muted', 'Already in a return', $done),
     ));
+}
+
+// A delivery line's quantity box, shown while some of the line may go back.
+function pg_sw_part_order_return_qty_box()
+{
+    return pg_sw_part_el('input', 'form-control form-control-sm text-end', 'Quantity', array_merge_recursive(
+        array('_bindings' => array('value' => 'return_qty')), pg_sw_part_when('__return_item_left', 'gt', '0')));
+}
+
+// The index of the cell in a delivery line's row $row whose words say why
+// nothing may go back (a gift card, already in a return), or -1: the
+// quantity box's cell when the design deleted only the box.
+function pg_sw_order_return_qty_cell_at($row)
+{
+    foreach ((isset($row['children']) && is_array($row['children'])) ? $row['children'] : array() as $i => $c) {
+        if (isset($c['props']['tag']) && strtolower((string)$c['props']['tag']) === 'td'
+            && (pg_sw_form_has_binding($c, 'show_if', '__return_item_left') || pg_sw_form_has_binding($c, 'show_if', '__return_item_gift_card'))) {
+            return $i;
+        }
+    }
+    return -1;
 }
 
 // The reason of a return request, as the part draws it.
@@ -353,9 +383,10 @@ function pg_sw_part_order_return_moves($cfg = array())
 // may go back, the reason is required with the shop's reasons, the note
 // sends at most PG_RETURN_NOTE_MAX characters. A return's move (sent with
 // its tracking number, withdraw) posts its own action for the row's return.
-// A form without its reason
-// or its button gets them back, a delivery line without its quantity box
-// gets the cell back. $ctx: action, token, order_id, send_to.
+// A form without its reason or its button gets them back; a delivery line
+// without its quantity box gets it back in the cell that says why nothing
+// may go back, or the whole cell when that is gone too.
+// $ctx: action, token, order_id, send_to.
 function pg_sw_order_return_form_wire(&$node, $ctx)
 {
     if (!is_array($node)) return;
@@ -389,7 +420,15 @@ function pg_sw_order_return_form_wire(&$node, $ctx)
     } elseif (pg_sw_list_is_sourced($node) && $node['props']['source'] === 'order.return_delivery_lines') {
         if (!pg_sw_form_has_binding($node, 'value', 'return_qty') && isset($node['children'][0]['type']) && $node['children'][0]['type'] === 'semantic') {
             if (!isset($node['children'][0]['children']) || !is_array($node['children'][0]['children'])) $node['children'][0]['children'] = array();
-            $node['children'][0]['children'][] = pg_sw_part_order_return_qty_cell();
+            // Only the box deleted: it goes back into its cell, so the row
+            // keeps one cell per column and says its words once.
+            $at = pg_sw_order_return_qty_cell_at($node['children'][0]);
+            if ($at >= 0) {
+                if (!isset($node['children'][0]['children'][$at]['children']) || !is_array($node['children'][0]['children'][$at]['children'])) $node['children'][0]['children'][$at]['children'] = array();
+                array_unshift($node['children'][0]['children'][$at]['children'], pg_sw_part_order_return_qty_box());
+            } else {
+                $node['children'][0]['children'][] = pg_sw_part_order_return_qty_cell();
+            }
         }
     } elseif ($sem && $tag === 'input' && $value === 'return_qty') {
         $add = array('type' => 'number', 'name' => 'qty[^^__return_item_id^^]', 'min' => '0', 'max' => '^^__return_item_left^^',
