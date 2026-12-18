@@ -12,6 +12,9 @@ module: featured_new_items
 - A Catalog Listing or Catalog Item View widget with no product group set gives each product the category name, `__featured` and `__is_new` of one of its groups. It took the lowest group id even when that group was disabled or in the Recycle Bin (binning writes `enabled = 0`), so the card named a group nobody could open and showed its marks.
 - Now `pg_sw_catalog_first_groups()` (`includes/fn/widgets_catalog.php`) takes the lowest id among the enabled groups, the lowest of all only when none is enabled.
 
+## What did a second hunt (2026-12-18) look at?
+- In progress: the product field, the save, the site's catalog and widgets.
+
 ## What read clean?
 - Gates: `validate_user()` + `validate_ecommerce_access()`, the token checked on the post; only the posted rows are saved (`pg_featured_new_item_posted()`).
 - Featured Order boxes: 0-65535 checked on the server; the places list and the catalog both break a tie by name; a moved page keeps the numbers other pages hold.
