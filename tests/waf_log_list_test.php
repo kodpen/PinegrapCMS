@@ -80,6 +80,18 @@ function test_waf_log_list_url()
 	pg_assert_same('view_waf_log.php?search=a%20b%26c%3Dd', pg_waf_log_list_url(array('search' => 'a b&c=d')), 'the search is encoded, missing keys count as defaults');
 }
 
+// The address a Release or Allow form posts: one value, trimmed. One sent as
+// an array (release_ip[]=x) raised "Array to string conversion" and the
+// screen reported "No automatic ban on Array".
+function test_waf_log_posted_address()
+{
+	pg_assert_same('1.2.3.4', pg_waf_log_posted_address(array('release_ip' => ' 1.2.3.4 '), 'release_ip'));
+	pg_assert_same('2001:db8::/64', pg_waf_log_posted_address(array('allow_ip' => '2001:db8::/64'), 'allow_ip'));
+	pg_assert_same('', pg_waf_log_posted_address(array(), 'release_ip'), 'not sent');
+	pg_assert_same('', pg_waf_log_posted_address(array('release_ip' => array('1.2.3.4')), 'release_ip'), 'an array counts as not given');
+	pg_assert_same('', pg_waf_log_posted_address(array('allow_ip' => null), 'allow_ip'), 'null counts as not given');
+}
+
 function test_waf_log_list_condition()
 {
 	pg_assert_same(array('sql' => 'log_timestamp >= ?', 'params' => array(1000000 - 7 * 86400)), pg_waf_log_list_condition(pg_waf_log_list_filters(array()), 1000000));
