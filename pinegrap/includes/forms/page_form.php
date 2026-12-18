@@ -4074,6 +4074,39 @@ function pg_page_form_bulk_name($name, $page_type)
 }
 
 /**
+ * What Create Page and Edit Page say when check_name_availability() refuses
+ * the name. A short link in the Recycle Bin keeps its name and is on no list,
+ * so a plain "in use" would point nowhere: the short link form's message
+ * names the bin instead. Pure.
+ *
+ * @param bool $short_link_binned Whether a short link in the Recycle Bin
+ *                                holds the name
+ * @return string
+ */
+function pg_page_form_name_taken_message($short_link_binned)
+{
+    if ($short_link_binned) {
+        return lang('A short link in the Recycle Bin has this name: restore it, or delete it for good, in the File Manager.');
+    }
+
+    return lang('The page name that you entered is already in use. Please enter a different page name.');
+}
+
+/**
+ * The message for a page name check_name_availability() refused, asking
+ * whether a short link in the Recycle Bin holds it.
+ *
+ * @param string $name The cleaned page name
+ * @return string
+ */
+function pg_page_form_name_taken_error($name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
+
+    return pg_page_form_name_taken_message(pg_short_link_form_name_binned($name, null));
+}
+
+/**
  * Marks the errors on the screen's liveform and sends the user back to the
  * form. Returns only when there is no error.
  *

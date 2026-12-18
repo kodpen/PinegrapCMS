@@ -318,7 +318,7 @@ if (!$_POST) {
 
     if (check_name_availability(array('name' => $name)) == false) {
         $liveform_add_page->add_fields_to_session();
-        $liveform_add_page->mark_error('name', lang('The page name that you entered is already in use. Please enter a different page name.'));
+        $liveform_add_page->mark_error('name', pg_page_form_name_taken_error($name));
         header('Location: ' . $form_url);
         exit();
     }
