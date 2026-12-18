@@ -56,6 +56,30 @@ function test_experiment_significance_too_few()
 	pg_assert_true(($r['needed'] > 3600) && ($r['needed'] < 3800), 'about 3,700 more each: ' . $r['needed']);
 }
 
+// A handful of visits is never "beyond chance": the normal approximation
+// holds only with at least 5 expected conversions and non-conversions on
+// each side at the pooled rate.
+function test_experiment_significance_tiny_samples()
+{
+	// 3 of 3 against 0 of 3: z about 2.45, p about 0.014, on six visits.
+	$r = pg_experiment_significance(3, 3, 3, 0);
+	pg_assert_false($r['significant'], 'six visits tell nothing');
+	pg_assert_same('more', pg_experiment_verdict_kind($r), 'too early to call');
+	// Pooled 0.5: 10 views each, 7 more.
+	pg_assert_same(7, $r['needed'], 'the views each version still needs');
+
+	// 1 of 20 against 8 of 20: pooled 0.225, 4.5 expected conversions.
+	$r = pg_experiment_significance(20, 1, 20, 8);
+	pg_assert_false($r['significant'], 'under five expected conversions');
+	pg_assert_same(3, $r['needed'], 'ceil(5 / 0.225) = 23 views each');
+	pg_assert_same('Not enough visits yet: about 3 more for each version.', pg_experiment_verdict_sentence($r, 'b'), 'the sentence asks for more');
+
+	// 1 of 1000 against 9 of 1000: pooled 0.005, 5 expected each.
+	$r = pg_experiment_significance(1000, 1, 1000, 9);
+	pg_assert_true($r['significant'], 'enough expected conversions');
+	pg_assert_same(0, $r['needed'], 'nothing more needed');
+}
+
 // Empty, equal and impossible figures never divide by zero.
 function test_experiment_significance_edges()
 {

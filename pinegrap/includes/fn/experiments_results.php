@@ -80,13 +80,23 @@ function pg_experiment_significance($views_a, $goals_a, $views_b, $goals_b)
         return $out;
     }
 
-    $pooled = ($goals_a + $goals_b) / ($views_a + $views_b);
+    $views = $views_a + $views_b;
+    $goals = $goals_a + $goals_b;
+    $pooled = $goals / $views;
     $se = sqrt($pooled * (1 - $pooled) * (1 / $views_a + 1 / $views_b));
+
+    // The z-test's normal approximation holds only when each version expects
+    // at least 5 conversions and 5 non-conversions at the pooled rate; below
+    // that a few visits (3 of 3 against 0 of 3) give p < 0.05 by chance.
+    // Integer cross-multiplication keeps the boundary exact.
+    $fewest = min($views_a, $views_b);
+    $rarer = min($goals, $views - $goals);
+    $approximation_holds = ($fewest * $rarer >= 5 * $views);
 
     if ($se > 0) {
         $out['z'] = ($rate_b - $rate_a) / $se;
         $out['p'] = pg_experiment_two_sided_p($out['z']);
-        $out['significant'] = ($out['p'] < 0.05);
+        $out['significant'] = ($out['p'] < 0.05) && $approximation_holds;
     }
 
     if ($out['significant']) {
@@ -95,7 +105,12 @@ function pg_experiment_significance($views_a, $goals_a, $views_b, $goals_b)
         // Views per variant for 95 % confidence (1.96) and 80 % power (0.84)
         // if the rates stay as they are.
         $n = pow(1.96 + 0.84, 2) * ($rate_a * (1 - $rate_a) + $rate_b * (1 - $rate_b)) / pow($rate_b - $rate_a, 2);
-        $out['needed'] = max(0, (int) ceil($n) - min($views_a, $views_b));
+        $out['needed'] = max(0, (int) ceil($n) - $fewest);
+
+        // And at least the views that let the test be read at all.
+        if (!$approximation_holds && ($rarer > 0)) {
+            $out['needed'] = max($out['needed'], (int) ceil(5 * $views / $rarer) - $fewest, 1);
+        }
     }
 
     return $out;
