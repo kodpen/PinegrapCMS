@@ -102,6 +102,18 @@ function pg_development_mode()
 }
 
 /**
+ * The Site Log line of a change of the mode, as Maintenance mode has its own:
+ * the screen's line names only the category saved.
+ *
+ * @param bool $on the mode after the change
+ * @return string
+ */
+function pg_development_mode_log_line($on)
+{
+    return $on ? lang('Development mode was switched on.') : lang('Development mode was switched off.');
+}
+
+/**
  * Turn the switch on or off and write an audit row when it changed.
  *
  * @param bool $on

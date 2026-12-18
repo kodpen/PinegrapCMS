@@ -1991,15 +1991,30 @@ function pg_chat_page_config()
 }
 
 /**
+ * The chat script's file under the software directory: the chat_backend
+ * bundle's as pg_js_bundle_files() picks it, the .min.js when the site runs
+ * minified and the copy is there, else its source, so an update that left
+ * the copy out still serves a working chat.
+ *
+ * @return string
+ */
+function pg_chat_script_file()
+{
+    $files = pg_js_bundle_files('assets/js/chat_backend.min.js');
+
+    return $files ? $files[0] : 'assets/js/chat_backend.src.js';
+}
+
+/**
  * The chat script's address, with its file time as the version.
  *
  * @return string
  */
 function pg_chat_script_url()
 {
-    $js_file = 'assets/js/chat_backend.' . ENVIRONMENT_SUFFIX . '.js';
+    $js_file = pg_chat_script_file();
 
-    return PATH . SOFTWARE_DIRECTORY . '/' . $js_file . '?v=' . @filemtime(dirname(__FILE__) . '/' . $js_file);
+    return PATH . SOFTWARE_DIRECTORY . '/' . $js_file . '?v=' . (int) @filemtime(dirname(__FILE__) . '/' . $js_file);
 }
 
 /**
