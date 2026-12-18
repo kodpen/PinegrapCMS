@@ -428,8 +428,8 @@ function test_workspace_channel_notes_js_send_as_word()
 
 	pg_assert_true($empty !== '' && $choices !== '', 'emptyField() and sendChoices() are in the card\'s script');
 	pg_assert_contains("'ws_note_channel_word' : 'ws_note_channel_write'", $script, 'the main part sends the chosen action');
-	pg_assert_contains("var choice = 'note';", $script, 'the window opens on Save as a note every time');
-	pg_assert_contains("kit.el('span', 'pg-button-split')", $script, 'the foot\'s main button is the look\'s split button');
+	pg_assert_contains("var picked = 'note';", $script, 'the window opens on Save as a note every time');
+	pg_assert_contains("kit.el('span', 'pg-button-split')", $script, 'the window\'s main button is the look\'s split button');
 	pg_assert_contains("label: t('cn_document'), action: function () {\n                        window.PGWsChannelNotes.write(", $workspace, 'Insert\'s Document opens the note window');
 	pg_assert_true(strpos($workspace, "label: t('cn_document')") > strpos($workspace, "label: t('insert_table')"), 'right after Table');
 	pg_assert_contains('noteHere ? { icon: \'bi-journal-plus\', label: t(\'cn_document\')', $workspace, 'where Write a note is offered');

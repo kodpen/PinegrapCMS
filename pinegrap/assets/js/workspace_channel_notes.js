@@ -327,17 +327,22 @@
     // (marks, lists, headings, a table, code), as the notes screen gives;
     // with headHistory the row has no Undo and Redo (a head holds them).
     function writingBox(kit, hooks, holder, title, body, labels, headHistory) {
-        var titleInput = kit.form.input('text', title || '');
+        var titleInput = null;
 
-        var touchClass = titleTouchClass(!!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+        // A null title: no Title field (the window's head holds the name).
+        if (title !== null) {
+            titleInput = kit.form.input('text', title || '');
 
-        if (touchClass) {
-            titleInput.classList.add(touchClass);
+            var touchClass = titleTouchClass(!!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+
+            if (touchClass) {
+                titleInput.classList.add(touchClass);
+            }
+
+            titleInput.maxLength = 200;
+            titleInput.placeholder = kit.t('notes_untitled');
+            holder.appendChild(kit.form.field(kit.t('notes_title'), titleInput));
         }
-
-        titleInput.maxLength = 200;
-        titleInput.placeholder = kit.t('notes_untitled');
-        holder.appendChild(kit.form.field(kit.t('notes_title'), titleInput));
 
         var wrap = kit.el('div', 'ws-nb-editor ws-cn-editor');
         var field = hooks.richField(wrap, {
@@ -396,36 +401,166 @@
         ];
     }
 
+    // The Write a note window's main button: its main part does the chosen
+    // thing, "Save as a note" (the window opens on it every time) or "Send
+    // as Word"; the arrow picks one from the screen's menu, below it in the
+    // window's head and above it in a foot. Without hooks.word the plain
+    // fill button. Returns {node, send, more, choice()}.
+    function sendButton(kit, hooks, below) {
+        var picked = 'note';
+        var send = lookButton(kit, 'fill', kit.t('cn_save_note'), 'bi-journal-check');
+        var label = send.querySelector('.pg-btn-label');
+        var out = { node: send, send: send, more: null, choice: function () { return picked; } };
+
+        if (below) {
+            send.classList.add('pg-button-sm');
+        }
+
+        if (!hooks.word || !hooks.menu) {
+            return out;
+        }
+
+        var group = kit.el('span', 'pg-button-split');
+        var more = lookButton(kit, 'fill pg-button-split-more', '', 'bi-chevron-down');
+
+        if (below) {
+            more.classList.add('pg-button-sm');
+        }
+
+        more.setAttribute('aria-label', kit.t('cn_send_choices'));
+        more.setAttribute('aria-haspopup', 'menu');
+        more.title = kit.t('cn_send_choices');
+        more.addEventListener('click', function (event) {
+            var place = more.getBoundingClientRect();
+
+            event.stopPropagation();
+            hooks.menu(more, Math.max(8, place.right - 240), below ? place.bottom + 6 : place.top - 6, sendChoices(picked).map(function (line) {
+                return {
+                    icon: line.icon,
+                    label: kit.t(line.label),
+                    checked: line.checked,
+                    action: function () {
+                        picked = line.key;
+                        label.textContent = kit.t(line.label);
+                    }
+                };
+            }), !below);
+        });
+        group.appendChild(send);
+        group.appendChild(more);
+        out.node = group;
+        out.more = more;
+
+        return out;
+    }
+
     /**
-     * Write a note (the paperclip) or Insert's Document: a window with a
-     * title and the note's writing box. Its foot is Cancel and a split
-     * button: the main part does the chosen thing, "Save as a note" (the
-     * note and its card in the channel in one move) or "Send as Word" (the
-     * text posted as a .docx file message, no note kept); the arrow picks
-     * one. The window opens on "Save as a note" every time. An empty title
-     * or text is refused under its field.
+     * Insert's Document: the note's writing box in a window. With the
+     * document head (as a note's Edit window): the amber note tile, the
+     * name in place of the Title field ("Untitled note" until renamed),
+     * the state, Undo and Redo, the split button (sendButton()) and Close;
+     * no foot. Without the head's script, today's framed window: a Title
+     * field, Cancel and the split button in the foot. An empty title or
+     * text is refused before anything is sent.
      *
      * @param {object} kit   window.PGWsKit
      * @param {object} hooks channelId, richField, menu, sync, word (Send as
      *                       Word offered)
      */
     function write(kit, hooks) {
-        var win = windowNode(kit, kit.t('cn_write'), 'bi-journal-plus');
-        var box = writingBox(kit, hooks, win.body, '', '', {});
+        var headed = !!window.pgDocHead;
+        var button = sendButton(kit, hooks, headed);
+        var send = button.send;
+        var box = null;
+        var head = null;
+        var win = null;
+        // The note's title in the head's window: its name once renamed.
+        var named = '';
+        var dirty = false;
+        var leaving = false;
+
+        // The head's window: unsaved from the first change on.
+        var touched = function () {
+            if (!dirty) {
+                dirty = true;
+                head.setState('unsaved');
+            }
+        };
+
+        if (headed) {
+            head = window.pgDocHead.build({
+                kind: { icon: 'bi-journal-text', tone: 'amber', label: kit.t('cn_write') },
+                name: kit.t('notes_untitled'),
+                // The Title field's limit (writingBox()).
+                nameMax: 200,
+                rename: function (name) {
+                    named = name;
+                    touched();
+                },
+                undo: {
+                    onUndo: function () { if (box) { box.field.rich.undo(); } },
+                    onRedo: function () { if (box) { box.field.rich.redo(); } }
+                },
+                main: { node: button.node },
+                close: {
+                    label: kit.t('close'),
+                    onClick: function () { pgUI.dialog.hide(win.node); }
+                }
+            });
+            win = headWindow(kit, head);
+            win.node.setAttribute('aria-label', kit.t('cn_write'));
+            box = writingBox(kit, hooks, win.body, null, '', {}, true);
+        } else {
+            win = windowNode(kit, kit.t('cn_write'), 'bi-journal-plus');
+            box = writingBox(kit, hooks, win.body, '', '', {});
+        }
 
         if (!box) {
+            if (head) {
+                head.destroy();
+            }
+
             win.node.remove();
             return;
         }
 
-        // A refusal under its field: the title's under its row, the text's
-        // under the writing box.
+        var title = function () {
+            return headed ? named : box.title.value;
+        };
+
+        var changed = function () {
+            return headed ? dirty : (box.title.value !== '' || box.field.value() !== '');
+        };
+
+        if (headed) {
+            var undoState = function () {
+                head.setUndo(box.field.rich.canUndo(), box.field.rich.canRedo());
+
+                // A block put in by a tool fires no input of its own.
+                if (box.field.rich.canUndo()) {
+                    touched();
+                }
+            };
+
+            box.field.rich.node.addEventListener('input', touched);
+            box.field.rich.watch(undoState);
+            undoState();
+        }
+
+        // A refusal under its field: the title's under its row (over the
+        // writing box where the head holds the name), the text's under the
+        // writing box.
         var errors = {
             title: kit.form.error(''),
             body: kit.form.error('')
         };
 
-        box.title.closest('.ws-plan-field').appendChild(errors.title);
+        if (headed) {
+            win.body.insertBefore(errors.title, win.body.firstChild);
+        } else {
+            box.title.closest('.ws-plan-field').appendChild(errors.title);
+        }
+
         win.body.appendChild(errors.body);
         Object.keys(errors).forEach(function (key) {
             errors[key].setAttribute('role', 'alert');
@@ -437,7 +572,10 @@
             Object.keys(errors).forEach(function (key) {
                 errors[key].classList.add('d-none');
             });
-            box.title.removeAttribute('aria-invalid');
+
+            if (box.title) {
+                box.title.removeAttribute('aria-invalid');
+            }
 
             if (!line) {
                 return false;
@@ -446,74 +584,52 @@
             line.textContent = message;
             line.classList.remove('d-none');
 
-            if (field === 'title') {
+            if (field === 'title' && box.title) {
                 box.title.setAttribute('aria-invalid', 'true');
                 box.title.focus();
+            } else if (field === 'title') {
+                // The head's name opens for writing.
+                var name = head.root.querySelector('button.pg-doc-head-name');
+
+                if (name) {
+                    name.click();
+                }
             }
 
             return true;
         }
 
-        win.footer.appendChild(kit.el('span', 'flex-grow-1'));
+        if (!headed) {
+            win.footer.appendChild(kit.el('span', 'flex-grow-1'));
 
-        var cancel = lookButton(kit, 'ghost', kit.t('cancel'));
+            var cancel = lookButton(kit, 'ghost', kit.t('cancel'));
 
-        cancel.setAttribute('data-bs-dismiss', 'dialog');
-        win.footer.appendChild(cancel);
-
-        var choice = 'note';
-        var send = lookButton(kit, 'fill', kit.t('cn_save_note'), 'bi-journal-check');
-        var label = send.querySelector('.pg-btn-label');
-        var more = null;
-
-        if (hooks.word && hooks.menu) {
-            var group = kit.el('span', 'pg-button-split');
-
-            more = lookButton(kit, 'fill pg-button-split-more', '', 'bi-chevron-down');
-
-            more.setAttribute('aria-label', kit.t('cn_send_choices'));
-            more.setAttribute('aria-haspopup', 'menu');
-            more.title = kit.t('cn_send_choices');
-            more.addEventListener('click', function (event) {
-                var place = more.getBoundingClientRect();
-
-                event.stopPropagation();
-                hooks.menu(more, Math.max(8, place.right - 240), place.top - 6, sendChoices(choice).map(function (line) {
-                    return {
-                        icon: line.icon,
-                        label: kit.t(line.label),
-                        checked: line.checked,
-                        action: function () {
-                            choice = line.key;
-                            label.textContent = kit.t(line.label);
-                        }
-                    };
-                }), true);
-            });
-            group.appendChild(send);
-            group.appendChild(more);
-            win.footer.appendChild(group);
-        } else {
-            win.footer.appendChild(send);
+            cancel.setAttribute('data-bs-dismiss', 'dialog');
+            win.footer.appendChild(cancel);
+            win.footer.appendChild(button.node);
         }
 
         send.addEventListener('click', function () {
-            var title = box.title.value;
             var body = box.field.value();
+            var empty = emptyField(title(), body);
 
-            if (refuse(emptyField(title, body), kit.t(emptyField(title, body) === 'title' ? 'cn_title_needed' : 'cn_text_needed'))) {
+            if (refuse(empty, kit.t(empty === 'title' ? 'cn_title_needed' : 'cn_text_needed'))) {
                 return;
             }
 
             busy(send, true);
 
-            if (more) {
-                busy(more, true);
+            if (button.more) {
+                busy(button.more, true);
             }
 
-            kit.api((choice === 'word') ? 'ws_note_channel_word' : 'ws_note_channel_write', {
+            if (head) {
+                head.setState('saving');
+            }
+
+            kit.api((button.choice() === 'word') ? 'ws_note_channel_word' : 'ws_note_channel_write', {
                 channel_id: hooks.channelId,
-                title: title,
+                title: title(),
                 body: body
             }).then(function () {
                 leaving = true;
@@ -525,8 +641,12 @@
             }).catch(function (error) {
                 busy(send, false);
 
-                if (more) {
-                    busy(more, false);
+                if (button.more) {
+                    busy(button.more, false);
+                }
+
+                if (head) {
+                    head.setState('unsaved');
                 }
 
                 if (!refuse(error && error.field, (error && error.message) || '')) {
@@ -535,18 +655,17 @@
             });
         });
 
-        // A title or a text written asks in the look's confirm dialog
-        // before the window drops it, whichever way it is closed but by its
-        // own main button; a yes closes it, anything else keeps it.
-        var leaving = false;
-
+        // A change asks in the look's confirm dialog before the window drops
+        // it, whichever way it is closed but by its own main button; a yes
+        // closes it, anything else keeps it. The head's window asks with the
+        // Edit window's rule and words.
         pgUI.dialog.on(win.node, 'hide', function (event) {
-            if (leaving || !(box.title.value !== '' || box.field.value() !== '')) {
+            if (leaving || !changed()) {
                 return;
             }
 
             event.preventDefault();
-            kit.ask(kit.t('window_close_unsaved'), kit.t('window_close_discard'), true).then(function (yes) {
+            kit.ask(kit.t(headed ? 'cn_close_unsaved' : 'window_close_unsaved'), kit.t(headed ? 'cn_close_discard' : 'window_close_discard'), true).then(function (yes) {
                 if (yes) {
                     leaving = true;
                     pgUI.dialog.hide(win.node);
