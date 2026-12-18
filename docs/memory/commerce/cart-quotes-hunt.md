@@ -1,6 +1,6 @@
 ---
 name: cart-quotes-hunt
-description: Bug hunts of cart quotes (PR #15070, #15313): the link page says a refused press once, the form names its columns, a user-role maker reaches only their contact groups; what read clean
+description: Bug hunts of cart quotes (PR #15070, #15313, 2026-12-18): the link page says a refused press once, the form names its columns, a user-role maker reaches only their contact groups; what read clean
 module: cart_quotes
 ---
 
@@ -17,9 +17,12 @@ module: cart_quotes
 - The box searches (products, contacts, Turkish letters), Add to Cart into a guest cart and a second press adding nothing, the gift card cut to 100 on the page.
 - A product in the Recycle Bin never reaches the product box: binning writes `enabled = 0`, and the search asks `enabled = '1'`.
 
+- 2026-12-18: the plan against the cart's own rules (`pg_cart_line_quantity_limit()`, `pg_cart_line_stock_allowance()`: same minimum, maximum and stock cut), apply's same-cart check and its `initialize_order()`, completion through `pg_order_complete()` only, the API state filter against `pg_cart_quote_state()`, cancel and new link racing the last day, the Workspace card's open count, erasure and export.
 - #15313: the token (43 base64url, hash and 6-character hint), GET changing nothing, expiry in the site's zone and its agreement across state, API filter and Workspace card, prices and currency (no price kept, market price on add, member prices on reprice), the plan, apply, completion, API list/get.
 
 ## What was left?
 - The list prints a quantity unformatted ("× 100000") where the link page writes "100.000"; several e-Gift Card products share one short description, so a quote's names do not tell them apart.
+- A gift card line the cart already holds: `add_order_item()` refuses the sum past 100 cards and the quote's line is dropped with no word while the other lines go in (rare; the plan does not read the cart).
+- The shared cart link leaves the builder's custom billing answers, VAT id and tax exemption on the order: bug #16194 (`cart-link-order-owner.md`).
 
 Related: docs/memory/commerce/cart-quotes.md, docs/memory/commerce/cart-quotes-screens.md, docs/memory/ui/cart-quote-screen-layout.md
