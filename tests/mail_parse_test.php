@@ -463,3 +463,38 @@ function test_mail_parse_ascii_label_names()
 	pg_assert_same("\xC5\x9F", pg_mail_charset_to_utf8("\xFE", 'iso646-us'));
 	pg_assert_same("caf\xC3\xA9", pg_mail_charset_to_utf8("caf\xC3\xA9", 'csASCII'));
 }
+
+// HTML whose Content-Type names no charset: valid UTF-8 with an 8-bit byte
+// is read as UTF-8 before the meta tag, so a template's old meta over bytes
+// a relay turned into UTF-8 stays readable; otherwise the meta is obeyed,
+// and a meta naming UTF-16 or UTF-32 is read as UTF-8 (#16387).
+function test_mail_parse_html_meta_after_valid_utf8()
+{
+	$latin1 = pg_mail_parse("From: a@b.c\nContent-Type: text/html\n\n<meta charset=\"iso-8859-1\"><p>\xC3\xBC</p>");
+	pg_assert_same("<meta charset=\"iso-8859-1\"><p>\xC3\xBC</p>", $latin1['html'], 'valid UTF-8 under a Latin-1 meta');
+
+	$turkish = pg_mail_parse("From: a@b.c\nContent-Type: text/html\n\n<meta charset=\"iso-8859-9\"><p>\xFE\xF0\xFD</p>");
+	pg_assert_same("<meta charset=\"iso-8859-9\"><p>\xC5\x9F\xC4\x9F\xC4\xB1</p>", $turkish['html'], 'windows-1254 bytes read with the meta');
+
+	$utf16 = pg_mail_parse("From: a@b.c\nContent-Type: text/html\n\n<meta charset=\"utf-16\"><p>hi</p>");
+	pg_assert_same('<meta charset="utf-16"><p>hi</p>', $utf16['html'], 'a UTF-16 meta over ASCII read as UTF-8');
+
+	$utf16_8bit = pg_mail_parse("From: a@b.c\nContent-Type: text/html\n\n<meta charset=\"UTF-16LE\"><p>\xC3\xBC</p>");
+	pg_assert_same("<meta charset=\"UTF-16LE\"><p>\xC3\xBC</p>", $utf16_8bit['html'], 'a UTF-16 meta over UTF-8');
+
+	$utf32 = pg_mail_parse("From: a@b.c\nContent-Type: text/html\n\n<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-32\"><p>hi</p>");
+	pg_assert_same('<meta http-equiv="Content-Type" content="text/html; charset=utf-32"><p>hi</p>', $utf32['html'], 'a UTF-32 meta read as UTF-8');
+
+	$labelled = pg_mail_parse("From: a@b.c\nContent-Type: text/html; charset=iso-8859-9\n\n<meta charset=\"utf-8\"><p>\xC3\xBC</p>");
+	pg_assert_same("<meta charset=\"utf-8\"><p>\xC3\x83\xC2\xBC</p>", $labelled['html'], 'a named charset parameter is obeyed as before');
+
+	if (!function_exists('mb_convert_encoding') && !function_exists('iconv')) {
+		return;
+	}
+
+	$cyrillic = pg_mail_parse("From: a@b.c\nContent-Type: text/html\n\n<meta charset=\"windows-1251\"><p>\xCF\xF0\xE8</p>");
+	pg_assert_same("<meta charset=\"windows-1251\"><p>\xD0\x9F\xD1\x80\xD0\xB8</p>", $cyrillic['html'], 'Cyrillic read with the meta');
+
+	$japanese = pg_mail_parse("From: a@b.c\nContent-Type: text/html\n\n<meta charset=\"iso-2022-jp\"><p>\x1B\$B\$3\$s\$K\$A\$O\x1B(B</p>");
+	pg_assert_same("<meta charset=\"iso-2022-jp\"><p>\xE3\x81\x93\xE3\x82\x93\xE3\x81\xAB\xE3\x81\xA1\xE3\x81\xAF</p>", $japanese['html'], '7-bit ISO-2022-JP converted by the meta');
+}

@@ -382,8 +382,14 @@ function pg_mail_parse_leaf($fields, $body, $type, $params, $path, &$state)
             $charset = 'utf-8';
         }
 
-        // HTML sent without a charset parameter names it in its own meta tag.
-        if (($charset === '') && ($type === 'text/html')) {
+        // HTML sent without a charset parameter may name it in its own meta
+        // tag, a weaker hint than the MIME label: a relay that turned the
+        // bytes into UTF-8 and dropped the label leaves the template's old
+        // meta behind. Valid UTF-8 holding an 8-bit byte is read as UTF-8
+        // (the fallback below); the meta is obeyed otherwise, which keeps
+        // 7-bit ISO-2022-JP, UTF-7 and HZ converted.
+        if (($charset === '') && ($type === 'text/html')
+            && !(preg_match('~[\x80-\xFF]~', $data) && pg_mail_is_utf8($data))) {
             $charset = pg_mail_html_meta_charset($data);
         }
 
@@ -437,7 +443,7 @@ function pg_mail_parse_leaf($fields, $body, $type, $params, $path, &$state)
 /**
  * The charset an HTML part names in its meta tag (<meta charset="..."> or
  * the http-equiv Content-Type form), read from its first 4 KB; '' when none
- * or when it names UTF-8.
+ * or when it names UTF-8, UTF-16 or UTF-32.
  *
  * @param string $html bytes
  *
@@ -447,8 +453,11 @@ function pg_mail_html_meta_charset($html)
 {
     if (preg_match('~<meta\b[^>]*?charset\s*=\s*["\']?\s*([A-Za-z0-9._:-]{1,40})~i', substr((string) $html, 0, 4096), $match)) {
         // UTF-8 is what an unlabelled part is tried as first anyway; named
-        // here it would turn a mislabelled Windows text into U+FFFD.
-        return preg_match('~^utf-?8$~i', $match[1]) ? '' : $match[1];
+        // here it would turn a mislabelled Windows text into U+FFFD. A meta
+        // tag cannot truly name UTF-16 or UTF-32 (its own bytes were read as
+        // ASCII), so those labels are read as UTF-8 too, as browsers do
+        // (WHATWG HTML prescan).
+        return preg_match('~^(?:utf-?8|utf-?16(?:le|be)?|utf-?32(?:le|be)?)$~i', $match[1]) ? '' : $match[1];
     }
 
     return '';
