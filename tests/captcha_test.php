@@ -181,6 +181,46 @@ function test_captcha_csp_sources_merge()
 	pg_assert_same('script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com', pg_captcha_csp_text('turnstile'));
 }
 
+// The providers' published test keys let every answer through (Turnstile's
+// always-pass secret passes even a made-up token), so they are no check:
+// forms keep the built-in question, the settings refuse them, and a pass
+// answered under a testing key is not taken as one.
+function test_captcha_test_keys_are_no_check()
+{
+	pg_assert_true(pg_captcha_test_keys('turnstile', '1x00000000000000000000AA', '0x4AAAAAAAsecret'), 'Turnstile always-pass site key');
+	pg_assert_true(pg_captcha_test_keys('turnstile', '3x00000000000000000000FF', ''), 'Turnstile forced-challenge site key');
+	pg_assert_true(pg_captcha_test_keys('turnstile', '0x4AAAAAAAB', '1x0000000000000000000000000000000AA'), 'Turnstile always-pass secret');
+	pg_assert_true(pg_captcha_test_keys('hcaptcha', '10000000-ffff-ffff-ffff-000000000001', 'ES_secret'), 'hCaptcha test site key');
+	pg_assert_true(pg_captcha_test_keys('hcaptcha', 'a1b2c3d4-0000-1111-2222-333344445555', '0x0000000000000000000000000000000000000000'), 'hCaptcha test secret');
+	pg_assert_false(pg_captcha_test_keys('turnstile', '0x4AAAAAAAB', '0x4AAAAAAAsecret'), 'real Turnstile keys');
+	pg_assert_false(pg_captcha_test_keys('hcaptcha', 'a1b2c3d4-0000-1111-2222-333344445555', 'ES_secret'), 'real hCaptcha keys');
+	pg_assert_false(pg_captcha_test_keys('recaptcha', '1x00000000000000000000AA', ''), 'no such provider');
+
+	// Answers of the two endpoints to their test keys.
+	pg_assert_same('misconfigured', pg_captcha_verify_outcome(200, '{"challenge_ts":"2026-12-18T05:37:36.196Z","error-codes":[],"hostname":"example.com","metadata":{"result_with_testing_key":true},"success":true}'), 'Turnstile test secret');
+	pg_assert_same('misconfigured', pg_captcha_verify_outcome(200, '{"success":true,"credit":false,"hostname":"dummy-key-pass","challenge_ts":"2026-12-18T05:38:13.435Z"}'), 'hCaptcha test keys');
+	pg_assert_same('pass', pg_captcha_verify_outcome(200, '{"success":true,"hostname":"www.example.com","metadata":{"result_with_testing_key":false}}'), 'a real pass');
+
+	$empty = array('turnstile' => pg_captcha_test_app('', '', false), 'hcaptcha' => pg_captcha_test_app('', '', false));
+
+	$decision = pg_captcha_settings_decide(pg_captcha_test_post('turnstile', array(
+		'captcha_turnstile_site_key' => '1x00000000000000000000AA',
+		'captcha_turnstile_secret'   => '1x0000000000000000000000000000000AA',
+	)), $empty, '');
+
+	pg_assert_same('', $decision['ask'], 'test keys are not asked about');
+	pg_assert_true(isset($decision['marks']['captcha_turnstile_secret']), 'test keys are refused on the secret');
+
+	$stored = array('turnstile' => pg_captcha_test_app('', '', false), 'hcaptcha' => pg_captcha_test_app('10000000-ffff-ffff-ffff-000000000001', '0x0000000000000000000000000000000000000000', false));
+	$decision = pg_captcha_settings_decide(array('captcha_provider' => 'hcaptcha'), $stored, '');
+
+	pg_assert_same('none', $decision['apps']['hcaptcha']['action'], 'stored test keys are not switched on');
+	pg_assert_true(isset($decision['marks']['captcha_provider']), 'the choice is refused');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
+	pg_assert_contains('!pg_captcha_test_keys($provider, $site_key, $secret)', $source, 'forms never use test keys');
+}
+
 // A stored provider's keys as the card's decision reads them.
 function pg_captcha_test_app($site_key, $secret, $enabled)
 {
