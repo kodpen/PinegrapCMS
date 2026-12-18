@@ -152,6 +152,36 @@ function test_workspace_side_chats_sections()
 	), $answer);
 }
 
+// With Unread "Chats" is drawn only with something under or on its heading:
+// direct messages on (the heading's "+"), an assistant whose answer waits
+// (assistants counts those then), AI Chat while it is open. The door to the
+// Chat switch and a closed AI Chat are not drawn there, so they alone drew
+// a bare heading over nothing.
+function test_workspace_side_chats_sections_with_unread()
+{
+	$answer = workspace_side_chats_test_run(array(
+		array('sections', array('directs' => false, 'door' => true, 'assistants' => 0, 'ai' => false, 'visitors' => 0, 'unread' => true)),
+		array('sections', array('directs' => false, 'door' => false, 'assistants' => 0, 'ai' => true, 'visitors' => 0, 'unread' => true)),
+		array('sections', array('directs' => false, 'door' => false, 'assistants' => 0, 'ai' => true, 'aiOpen' => true, 'visitors' => 0, 'unread' => true)),
+		array('sections', array('directs' => false, 'door' => true, 'assistants' => 1, 'ai' => true, 'visitors' => 0, 'unread' => true)),
+		array('sections', array('directs' => true, 'door' => false, 'assistants' => 0, 'ai' => false, 'visitors' => 0, 'unread' => true)),
+		array('sections', array('directs' => false, 'door' => true, 'assistants' => 0, 'ai' => true, 'visitors' => 2, 'unread' => true)),
+	));
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('channels'),
+		array('channels'),
+		array('channels', 'directs'),
+		array('channels', 'directs'),
+		array('channels', 'directs'),
+		array('channels', 'visitors'),
+	), $answer);
+}
+
 // The kept folds read only the sections' keys: a shut "My discussions"
 // (threads) or "Assistants" (assistants) of before shuts nothing now.
 function test_workspace_side_chats_fold_keys()

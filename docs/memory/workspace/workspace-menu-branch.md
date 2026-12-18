@@ -15,7 +15,7 @@ description: Workspace list: followed discussions as a branch under their channe
 
 ## Unread and the keys?
 - Unread lists a channel new itself, open, or holding a new or the open discussion (`sideBranchKeeps()`); its branch shows only those, with no fold and no "more".
-- Alt+Up / Alt+Down walk a channel, then its discussions (`sideBranchOrder()`), passing a shut branch. Tests: `tests/workspace_side_branch_test.php`.
+- Alt+Up / Alt+Down walk a channel, then its discussions (`sideBranchOrder()`), passing a shut branch, then the people of "Chats". They start from the open row as `sideStepFrom()` names it (a person's talk is `d:<id>`); until #16275 a direct message open sent them to the list's top. Tests: `tests/workspace_side_branch_test.php`.
 
 ## What else?
 - Dragging a channel moves its box: `makeSortable()` in `workspace.js` moves the part's child (`sideUnit`), not the link.
