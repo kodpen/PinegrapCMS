@@ -561,7 +561,7 @@ if (!empty($_POST['orders'])) {
         // skipped and counted (pg_shipping_bulk_mark_skip()).
         case 'mark_shipped':
 
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_import.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
             require_once(PG_FUNCTIONS_DIR . '/update_order.php');
 
             $bulk_marked = 0;
@@ -595,7 +595,9 @@ if (!empty($_POST['orders'])) {
                     $left = $left || pg_shipping_bulk_mark_left($items[$recipient['id']]);
                 }
 
-                $skip = pg_shipping_bulk_mark_skip((string) $status, count($recipients), _order_has_shipped($order_id), $left);
+                // A parcel only a carrier label put there told nobody, so it
+                // does not keep the order from being marked.
+                $skip = pg_shipping_bulk_mark_skip((string) $status, count($recipients), pg_order_ship_mark_has_told($order_id), $left);
 
                 if ($skip !== '') {
                     $bulk_skipped[$skip]++;
