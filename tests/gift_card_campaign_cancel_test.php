@@ -69,3 +69,38 @@ function test_gift_card_campaign_wired_in()
 	$migration = file_get_contents($root . 'includes/migrations/2026.11.0.php');
 	pg_assert_contains("install_add_column('gift_cards', 'email_campaign_id', \"INT UNSIGNED NOT NULL DEFAULT 0\");", $migration, 'the column comes from the open version');
 }
+
+// A deleted card's e-mail is cancelled, whether it waits for its delivery
+// date (ready) or for its order's restore (paused): it would send a code
+// checkout no longer finds.
+function test_gift_card_campaign_delete_cancels_an_unsent_campaign()
+{
+	$sql = pg_test_gift_card_campaign_sql_flat(pg_gift_card_campaign_cancel_sql('42'));
+
+	pg_assert_contains('UPDATE email_campaigns INNER JOIN gift_cards ON gift_cards.email_campaign_id = email_campaigns.id', $sql, 'the campaign the card names');
+	pg_assert_contains("SET email_campaigns.status = 'cancelled'", $sql);
+	pg_assert_contains("gift_cards.id = '42'", $sql, 'only this card');
+	pg_assert_contains("gift_cards.email_campaign_id <> 0", $sql, 'a card before the link column matches no campaign');
+	pg_assert_contains("email_campaigns.action = 'gift_card_ordered'", $sql, 'only a gift card campaign');
+	pg_assert_contains("email_campaigns.status IN ('ready', 'paused')", $sql, 'a sent campaign stays complete');
+}
+
+// Both doors that delete a card cancel its e-mail first, while the card row
+// still names the campaign, behind the column check.
+function test_gift_card_campaign_delete_doors_cancel_before_delete()
+{
+	$doors = array(
+		'edit_gift_card.php' => "DELETE FROM gift_cards WHERE id = '\" . e(",
+		'includes/api/resources/gift_cards.php' => "api_exec(\"DELETE FROM gift_cards",
+	);
+
+	foreach ($doors as $file => $delete) {
+		$source = file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
+		$cancel = strpos($source, 'pg_gift_card_campaign_cancel_sql(');
+		$deleted = strpos($source, $delete);
+
+		pg_assert_true($cancel !== false, $file . ' cancels the deleted card\'s e-mail');
+		pg_assert_true(($cancel !== false) && ($deleted !== false) && ($cancel < $deleted), $file . ' cancels it before the row goes');
+		pg_assert_contains("pg_schema_has('gift_cards', 'email_campaign_id')", $source, $file . ' checks the column first');
+	}
+}

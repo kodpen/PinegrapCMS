@@ -15,6 +15,7 @@ description: Start file for the gift-card-* files: what a gift card is, the scre
 
 ## Which rules bind a gift card on a cart and an order?
 - At most 100 units a line: `gift-card-line-quantity-limit.md`.
+- A card an order issues is worth the line price in base units at the order's rate: `gift-card-issued-value.md`.
 - Every unit needs a recipient with a valid e-mail before the order is charged: `gift-card-recipient-check.md`.
 - An order's card expires validity days after the delivery date or today: `gift-card-order-expiry.md`.
 - Credit and plain cards never pay for a gift card line: `gift-card-line-credit-cap.md`.

@@ -1,6 +1,6 @@
 ---
 name: gift-cards-hunt
-description: Bug hunt of the gift card screens and the gift card on a cart and an order (2026-12-11, #15052): what was fixed, what read clean, what was left
+description: Bug hunts of the gift card screens, the gift card on a cart and an order, issuing and redeeming (2026-12-11 #15052, 2026-12-18 #16177): what was fixed, what read clean, what was left
 ---
 
 ## What did the hunt of 2026-12-11 fix?
@@ -9,9 +9,18 @@ description: Bug hunt of the gift card screens and the gift card on a cart and a
 
 ## What was left?
 - #15056: a cancelled order still mails its gift card on the delivery date. The `email_campaigns` row names no card or order, so stopping it needs a link (schema) and a restore rule; `process_order_cancellation()` sits in `ecommerce.php`.
-- The API's gift card log lines still print the whole code (`includes/api/resources/gift_cards.php`, out of a gift card hunt's bounds).
 
 ## What read clean?
 - Gift Cards list (empty, active, spent, expired, store credit, top amount, longest From and Recipient) and its totals; Add and Edit Gift Card at 1440 and 390 px, light and dark, with a failed save (bad balance, bad date, blank amount, quantity 0, a 3,000-character note); Redemption History; the Store Credit card and its refused Delete.
 - Applying a code (express order, order preview) and its refresh at submit (deleted, expired, spent, someone else's credit, a repeat); `remove_gift_card_from_order.php`; the custom layouts' remaining balance (major units on both sides).
 - The legacy cart and the express order rewrite a line's recipients for its quantity; the quick edit's access matches the screen's.
+
+## What did the hunt of 2026-12-18 (#16177) fix?
+- The API's create, update and delete Site Log lines printed the whole code; now `pg_gift_card_log_code()` (`gift-card-code-in-site-log.md`).
+- A market order issued its gift cards with the foreign line price as base units (`gift-card-issued-value.md`).
+- The card e-mail's "View this email at our site" link was English in every language.
+- A deleted card's unsent e-mail still went out (`order-cancel-gift-card-email.md`).
+
+## What read clean on 2026-12-18?
+- `includes/fn/gift_card_list_edit.php` (quick edit guards, change check, cells), `includes/fn/gift_card_recipients.php` and its callers (order preview, `cart_action.php`, the express order's quantity change).
+- `pg_order_complete_gift_cards()` partial use and concurrent spend, `pg_gift_card_applied_discount()`, the checkout list's per-card split, the express order's apply and recipient checks, Add Gift Card, the API list search.
