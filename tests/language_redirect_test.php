@@ -168,3 +168,17 @@ function test_language_redirect_page_cache_switch()
 	pg_assert_false(pg_page_cache_language_switch($config, array('HTTP_REFERER' => 'https://www.google.com/') + $server, array(), '', '/'), 'from another site');
 	pg_assert_false(pg_page_cache_language_switch($config, array('HTTP_HOST' => 'www.example.com'), array(), 'en', '/'), 'no referer');
 }
+
+// A page answered at a short link's address (/promo, a QR code) is the same
+// page under the language's directory (/en/promo), as the router cuts the
+// prefix before it looks the link up; any other address is not the link's.
+function test_language_redirect_short_link_address_takes_the_prefix()
+{
+	pg_assert_same('/en/promo', pg_lang_short_link_path('/promo', 'en', '/', 'promo'), 'the link');
+	pg_assert_same('/site/de/Yaz_Kampanyası/', pg_lang_short_link_path('/site/Yaz_Kampanyası/', 'de', '/site/', 'Yaz_Kampanyası/'), 'below the site, as requested');
+	pg_assert_same('/en/promo/2026', pg_lang_short_link_path('/promo/2026', 'en', '/', 'promo/2026'), 'a name with a slash');
+	pg_assert_same('', pg_lang_short_link_path('/about', 'en', '/', 'promo'), 'another address');
+	pg_assert_same('', pg_lang_short_link_path('/promo', 'en', '/', ''), 'no link answered');
+	pg_assert_same('', pg_lang_short_link_path('/promo', 'en', '/site/', 'promo'), 'outside the site');
+	pg_assert_same('', pg_lang_short_link_path('/', 'en', '/', ''), 'the home page');
+}
