@@ -14,7 +14,7 @@ module: product_customs
 - Tests: `tests/product_customs_hunt_test.php`.
 
 ## What was left?
-- A CSV opened and saved in Excel still loses a leading zero or a last zero; the file cannot stop it, and the parser takes "901.21" (any digit groups). A tighter rule (first group 4 digits, 6+ digits) would change what saved values mean: needs a decision.
+- A CSV opened and saved in Excel loses a leading zero or a last zero: Import Products handles it at its door since #16416 (`product-hs-code-import.md`); the general parser is unchanged.
 - A country by name ("Turkey") or "UK" is refused (row left out, named in the import result); lower case and spaces are taken. Accepting names is a behaviour choice.
 - A JSON number for `hs_code` in the Site API is read as text ("6109.1"); the schema says string.
 - A bundle is declared as one line with its own HS code, not its contents.

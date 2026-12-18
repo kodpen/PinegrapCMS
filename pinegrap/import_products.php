@@ -423,6 +423,11 @@ if (!$_POST) {
     $rows_decimal_too_large = array();
     $rows_quantity_not_whole = array();
     $rows_not_customs = array();
+    // Rows whose HS code is not whole (a spreadsheet may have dropped a
+    // zero), and rows whose stored HS code was kept because the cell was the
+    // same code rewritten as a number.
+    $rows_hs_code_short = array();
+    $rows_hs_code_kept = array();
     $rows_shelf_too_long = array();
     $rows_quantity_too_large = array();
     $rows_text_too_long = array();
@@ -616,7 +621,7 @@ if (!$_POST) {
                     details,
                     seo_analysis_current,
                     contact_group_id,
-                    address_name" . ($bin_ready ? ', recycled' : '') . "
+                    address_name" . ($bin_ready ? ', recycled' : '') . (isset($customs_positions['hs_code']) ? ', hs_code' : '') . "
                 FROM products
                 WHERE name = ?";
             $result = db_q($query, array((string) $row[$name_key])) or output_error('Query failed.');
@@ -649,6 +654,24 @@ if (!$_POST) {
                     if (pg_products_import_contact_group_refused($user['role'], pg_products_import_row_value($row, $contact_group_position), $row_2['contact_group_id'], $contact_group_may)) {
                         $rows_contact_group_denied[] = $row_label;
                         continue;
+                    }
+
+                    // The HS code cell against the stored code: one a
+                    // spreadsheet rewrote as a number leaves the stored code
+                    // (an empty cell is never written), one that is not whole
+                    // leaves the row out (pg_product_hs_code_import_cell()).
+                    if (isset($customs_positions['hs_code'], $row[$customs_positions['hs_code']])) {
+                        $hs_cell = pg_product_hs_code_import_cell($row[$customs_positions['hs_code']], (string) $row_2['hs_code']);
+
+                        if (is_array($hs_cell) && ($hs_cell['state'] === 'short')) {
+                            $rows_hs_code_short[] = $row_label;
+                            continue;
+                        }
+
+                        if (is_array($hs_cell) && ($hs_cell['state'] === 'kept')) {
+                            $row[$customs_positions['hs_code']] = '';
+                            $rows_hs_code_kept[] = $row_label;
+                        }
                     }
 
                     $enabled = '';
@@ -989,6 +1012,17 @@ if (!$_POST) {
                     continue;
                 }
 
+                // A new product's HS code must be whole: a spreadsheet may
+                // have dropped a zero (pg_product_hs_code_import_cell()).
+                if (isset($customs_positions['hs_code'], $row[$customs_positions['hs_code']])) {
+                    $hs_cell = pg_product_hs_code_import_cell($row[$customs_positions['hs_code']], null);
+
+                    if (is_array($hs_cell) && ($hs_cell['state'] === 'short')) {
+                        $rows_hs_code_short[] = $row_label;
+                        continue;
+                    }
+                }
+
                 // Create new product
                 $insert_columns = '';
                 $insert_values = '';
@@ -1322,6 +1356,18 @@ if (!$_POST) {
     if ($rows_not_customs) {
         $rows_listed = implode(', ', array_slice($rows_not_customs, 0, 50)) . ((count($rows_not_customs) > 50) ? ', ...' : '');
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their HS code or country of origin is not valid: {var:1}.', 'vars' => array($rows_listed))));
+    }
+
+    // Rows left out because their HS code is not a whole code.
+    if ($rows_hs_code_short) {
+        $rows_listed = implode(', ', array_slice($rows_hs_code_short, 0, 50)) . ((count($rows_hs_code_short) > 50) ? ', ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their HS code is not a whole code (at least 6 digits, and 4 digits before the first dot): {var:1}. A spreadsheet may have dropped a zero; format the hs_code column as text or use the .xlsx export.', 'vars' => array($rows_listed))));
+    }
+
+    // Rows whose HS code cell was the stored code rewritten as a number.
+    if ($rows_hs_code_kept) {
+        $rows_listed = implode(', ', array_slice($rows_hs_code_kept, 0, 50)) . ((count($rows_hs_code_kept) > 50) ? ', ...' : '');
+        $liveform_view_products->add_notice(lang(array('string' => 'These products kept their stored HS code, because the file had it with a zero dropped, as a spreadsheet writes it: {var:1}.', 'vars' => array($rows_listed))));
     }
 
     // Rows left out because a shelf address is longer than its column.
