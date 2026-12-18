@@ -320,3 +320,98 @@ function test_office_shift_save_refusals()
 	@unlink(sys_get_temp_dir() . '/office_edit_' . sha1($path) . '.lock');
 	unlink($path);
 }
+
+// A frozen pane's first scrolling cell stays below and right of the frozen
+// rows and columns: deleting the first row under a frozen header once set it
+// to A1, inside the frozen part.
+function test_office_shift_frozen_pane()
+{
+	$ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+	$frozen = '<worksheet xmlns="' . $ns . '"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+		. '<sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="A2"><v>2</v></c></row></sheetData></worksheet>';
+
+	foreach (array(1, 2) as $row) {
+		$shifted = pg_office_xlsx_shift_sheet($frozen, office_shift_test_op('row', $row, false), 'Liste');
+		pg_assert_true($shifted['ok'], 'row ' . $row . ' deleted: ' . $shifted['error']);
+		pg_assert_contains('<pane ySplit="1" topLeftCell="A2"', $shifted['xml'], 'row ' . $row . ' deleted: the scrolling part still starts under the frozen row');
+	}
+
+	$shifted = pg_office_xlsx_shift_sheet($frozen, office_shift_test_op('row', 1, true), 'Liste');
+	pg_assert_contains('<pane ySplit="1" topLeftCell="A3"', $shifted['xml'], 'an insert above moves it down');
+
+	$columns = str_replace('<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft"', '<pane xSplit="1" topLeftCell="B1" activePane="topRight"', $frozen);
+	$shifted = pg_office_xlsx_shift_sheet($columns, office_shift_test_op('column', 2, false), 'Liste');
+	pg_assert_contains('<pane xSplit="1" topLeftCell="B1"', $shifted['xml'], 'a frozen column too');
+}
+
+// A page break's id is the zero-based row (or column) it lies above, so it
+// belongs to the first row of the next page: deleting the last row of a page
+// once took the break away.
+function test_office_shift_page_breaks()
+{
+	$parts = office_shift_test_parts();
+	$sheet = $parts['xl/worksheets/sheet1.xml'];
+	$cases = array(
+		array('row', 4, false, '<brk id="3" max="16383" man="1"/>', 'the last row of the page deleted: the break moves up with the next page'),
+		array('row', 5, true, '<brk id="5" max="16383" man="1"/>', 'a row inserted at the first row of the next page pushes the break down'),
+		array('row', 4, true, '<brk id="5" max="16383" man="1"/>', 'one inserted above it too'),
+		array('row', 6, true, '<brk id="4" max="16383" man="1"/>', 'one inserted below it leaves it'),
+	);
+
+	foreach ($cases as $case) {
+		$shifted = pg_office_xlsx_shift_sheet($sheet, office_shift_test_op($case[0], $case[1], $case[2]), 'Liste');
+		pg_assert_true($shifted['ok'], $case[4] . ': ' . $shifted['error']);
+		pg_assert_contains($case[3], $shifted['xml'], $case[4]);
+	}
+
+	$shifted = pg_office_xlsx_shift_sheet($sheet, office_shift_test_op('row', 5, false), 'Liste');
+	pg_assert_false(strpos($shifted['xml'], '<rowBreaks') !== false, 'the first row of the next page deleted: its break goes, with its empty list');
+}
+
+// A range or a column-width entry wholly pushed past the grid's last line by
+// an insert is gone: it was kept on the last line, where two width entries
+// for column XFD made Excel repair the file.
+function test_office_shift_pushed_off_the_grid()
+{
+	$row = office_shift_test_op('row', 2, true);
+	$column = office_shift_test_op('column', 2, true);
+
+	pg_assert_same(null, pg_office_shift_ref('A1048576:B1048576', $row), 'a range on the last row');
+	pg_assert_same('A1:A1048576', pg_office_shift_ref('A1:A1048576', $row), 'a range reaching the last row stays whole');
+	pg_assert_same(null, pg_office_shift_ref('XFD1:XFD9', $column), 'a range on the last column');
+
+	$ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+	$shifted = pg_office_xlsx_shift_sheet('<worksheet xmlns="' . $ns . '"><cols><col min="16383" max="16383" width="5"/><col min="16384" max="16384" width="9"/></cols><sheetData/></worksheet>', $column, 'Liste');
+	pg_assert_true($shifted['ok'], 'inserted: ' . $shifted['error']);
+	pg_assert_contains('<cols><col min="16384" max="16384" width="5"/></cols>', $shifted['xml'], 'one entry for the last column');
+}
+
+// Deleting the row of the workbook's last formula leaves no entry in the
+// calculation chain: the chain goes with its relationship and content type,
+// as after a cell edit, since Excel reports an empty chain as damage.
+function test_office_shift_chain_emptied()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+	$rns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+	$parts = office_shift_test_parts();
+	$parts['xl/calcChain.xml'] = '<?xml version="1.0"?><calcChain xmlns="' . $ns . '"><c r="D1" i="1"/></calcChain>';
+	$parts['xl/_rels/workbook.xml.rels'] = str_replace('</Relationships>', '<Relationship Id="rId9" Type="' . $rns . '/calcChain" Target="calcChain.xml"/></Relationships>', $parts['xl/_rels/workbook.xml.rels']);
+	$parts['[Content_Types].xml'] = '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/calcChain.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml"/></Types>';
+
+	$path = office_shift_test_save($parts, array('sheet' => 0, 'name' => 'Liste', 'op' => 'delete', 'row' => 1), $saved);
+	pg_assert_true($saved['ok'], 'row 1 deleted: ' . $saved['error']);
+
+	$zip = new ZipArchive();
+	$zip->open($path);
+	pg_assert_same(false, $zip->locateName('xl/calcChain.xml'), 'the chain is gone');
+	pg_assert_false(strpos((string) $zip->getFromName('xl/_rels/workbook.xml.rels'), 'calcChain') !== false, 'with its relationship');
+	pg_assert_false(strpos((string) $zip->getFromName('[Content_Types].xml'), 'calcChain') !== false, 'and its content type');
+	$zip->close();
+	unlink($path);
+	@array_map('unlink', (array) glob(sys_get_temp_dir() . '/office_edit_*.part'));
+}
