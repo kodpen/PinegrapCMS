@@ -43826,10 +43826,44 @@ textarea.pg-campaign-text {
 }
 
 /* Communication's tab strip (an area strip, .pg-area-tabs): the segmented
-   control, one line at any width. Under 576 px only the open tab shows its
-   label, the others their icon. */
+   control, one line at any width. The strip is a size container, so its
+   labels fold by the width it has (the main menu open or folded), not the
+   window's: below 60rem only the open tab shows its label, the others
+   their icon. Seven tabs with every label take 783 px in English, 841 in
+   Turkish and 900 in German. */
 .pg-messages-tabs {
   margin-bottom: 20px;
+  container-type: inline-size;
+}
+@container (max-width: 60rem) {
+  .pg-messages-tabs .pg-seg-item:not(.is-active) .pg-messages-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* On a phone the strip fills its line, and the open tab's label is cut
+   with an ellipsis rather than pushing the last tab past the edge. */
+@container (max-width: 36rem) {
+  .pg-messages-tabs .pg-seg {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .pg-messages-tabs .pg-seg-item {
+    flex: 1 1 auto;
+  }
+  .pg-messages-tabs .pg-seg-item.is-active {
+    min-width: 0;
+  }
+  .pg-messages-tabs .pg-seg-item.is-active .pg-messages-tab-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 /* A notice under the strip. */
 .pg-messages-note {
@@ -44103,23 +44137,6 @@ textarea.pg-campaign-text {
 .pg-messages-filters .pg-seg {
   max-width: 100%;
   overflow-x: auto;
-}
-@media (max-width: 575.98px) {
-  .pg-messages-tabs .pg-seg {
-    display: flex;
-    flex: 1 1 auto;
-  }
-  .pg-messages-tabs .pg-seg-item {
-    flex: 1 1 auto;
-  }
-  .pg-messages-tabs .pg-seg-item:not(.is-active) .pg-messages-tab-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 
 }

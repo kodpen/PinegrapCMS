@@ -6,7 +6,7 @@ module: messages_area
 
 ## How is the tab strip drawn?
 - As the segmented control the flow window has for Canvas and List (owner, #9295: "tablar boyle olsa ya"): `nav.pg-messages-tabs` > `.pg-seg` > `a.pg-seg-item`, each with its icon and `span.pg-messages-tab-label`.
-- One line at any width: under 576 px only the open tab shows its label; the others show their icon, the label kept for screen readers and as `title`. Before MA12 the `nav-tabs` strip broke into three lines at 390 px.
+- One line at any width: the strip is a size container; below 60rem of its own width only the open tab shows its label, the others their icon (the label kept for screen readers and as `title`); below 36rem it fills the line and the open label ends in an ellipsis (`messages-area-shell-hunt.md`).
 
 ## How are the filters and notices drawn?
 - A filter of few choices is `pg_messages_seg_filter()`: links keeping the other filters, the default value left out of the address, the chosen one `is-active` with `aria-current="true"`. Several sit in `div.pg-messages-filters`, one wrapping row. Campaigns' channel and state; Sends' channel (source, state and period stay selects: too many choices).
@@ -20,7 +20,7 @@ module: messages_area
 - Owner (2026-11-13, #2276 in the agent channel): "Sonuç kısmı biraz daha dolmalı bir bar gibi olabilir". `pg_messages_progress_html()`: a slim bar (120 px, shrinking on a phone) of the done share, the figure beside it ("1 / 2 · 50%"), the delivery note under them; teal when complete. Campaigns' Result, Sends' campaign rows and a queued SMS campaign (texts the provider took of those queued).
 
 ## How do the Channels cards stay even?
-- `div.pg-messages-channels` is a grid, two columns and `grid-auto-rows: 1fr` from 768 px (one column, rows as tall as their text, below), the pill on the title line, inside a padded `pg-card pg-messages-card` (before, the heading sat on the card's border). Each card is an `a.pg-card-inner.pg-messages-channel`.
+- `div.pg-messages-channels` is a grid, two columns and `grid-auto-rows: 1fr` from 768 px (one column, rows as tall as their text, below), the pill on the title line, inside a padded `pg-card pg-messages-card`. Each card is an `a.pg-card-inner.pg-messages-channel`.
 
 ## Which old screens are still inside the area?
 - Never carried over as they are; each is redrawn from `messages-area-drawing/messages-area.html` (removed once built; in git at `592ad1f18a`) by the step named.

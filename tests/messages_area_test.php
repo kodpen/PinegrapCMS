@@ -250,3 +250,51 @@ function test_messages_area_strip_comes_before_notices_on_old_screens()
 		}
 	}
 }
+
+// The strip stays one line however many tabs the viewer has: the labels of
+// the other tabs fold into icons by the width the strip has (a container
+// query), not by the window's, and the open tab's label is cut with an
+// ellipsis on the narrowest phone. With seven tabs the full-label strip is
+// 783 px in English, 841 in Turkish and 900 in German; a 576 px window
+// switch left Surveys and Channels past the edge on tablets and Channels
+// past it at 390 px.
+function messages_area_css_block($css, $head)
+{
+	$start = strpos($css, $head);
+
+	if ($start === false) {
+		return '';
+	}
+
+	$depth = 0;
+	$open = strpos($css, '{', $start);
+
+	for ($i = $open; $i < strlen($css); $i++) {
+		if ($css[$i] === '{') {
+			$depth++;
+		} elseif ($css[$i] === '}') {
+			$depth--;
+
+			if ($depth === 0) {
+				return substr($css, $start, $i - $start + 1);
+			}
+		}
+	}
+
+	return '';
+}
+
+function test_messages_area_tab_strip_folds_by_its_own_width()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_contains('container-type: inline-size;', messages_area_css_block($css, ".pg-messages-tabs {\n"), 'the strip is a size container');
+	pg_assert_false(strpos($css, "@media (max-width: 575.98px) {\n  .pg-messages-tabs") !== false, 'no window-width switch for the strip');
+
+	$fold = messages_area_css_block($css, '@container (max-width: 60rem) {');
+	pg_assert_contains('.pg-messages-tabs .pg-seg-item:not(.is-active) .pg-messages-tab-label {', $fold, 'other tabs show their icon while every label would not fit (German: 900 px)');
+
+	$narrow = messages_area_css_block($css, '@container (max-width: 36rem) {');
+	pg_assert_contains('.pg-messages-tabs .pg-seg-item.is-active {', $narrow, 'the open tab may shrink on a phone');
+	pg_assert_contains('text-overflow: ellipsis;', $narrow, 'its label is cut, not pushed past the edge');
+}
