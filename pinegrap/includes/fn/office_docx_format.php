@@ -170,7 +170,7 @@ function pg_office_docx_run_look($run)
     $color = pg_office_docx_child($properties, 'color');
     $value = ($color !== null) ? (string) pg_office_attr($color, 'val') : '';
 
-    if (preg_match('/^[0-9A-Fa-f]{6}$/', $value)) {
+    if (preg_match('/^[0-9A-Fa-f]{6}$/D', $value)) {
         $look['c'] = strtoupper($value);
     }
 
@@ -219,7 +219,7 @@ function pg_office_docx_look_style($look)
     $style = array();
     $highlights = pg_office_docx_highlight_colors();
 
-    if (isset($look['c']) && is_string($look['c']) && preg_match('/^[0-9A-F]{6}$/', $look['c'])) {
+    if (isset($look['c']) && is_string($look['c']) && preg_match('/^[0-9A-F]{6}$/D', $look['c'])) {
         $style[] = 'color:#' . $look['c'];
     }
 
@@ -367,7 +367,8 @@ function pg_office_docx_format_request($format)
 function pg_office_docx_format_value($property, $value)
 {
     if ($property === 'color') {
-        return (is_string($value) && preg_match('/^[0-9A-Fa-f]{6}$/', $value)) ? strtoupper($value) : null;
+        // D: a line end after the six digits is not let through by $.
+        return (is_string($value) && preg_match('/^[0-9A-Fa-f]{6}$/D', $value)) ? strtoupper($value) : null;
     }
 
     if ($property === 'highlight') {
@@ -892,7 +893,9 @@ function pg_office_docx_align_request($align)
 
 /**
  * A paragraph's alignment as the editor's bar shows it, from its own
- * properties: one the bar does not offer (distribute, thai) is start.
+ * properties: the justified kinds the bar does not offer (distributed,
+ * Thai distributed, Arabic kashida) are justify, as a word processor
+ * stretches their lines to both edges.
  *
  * @param DOMElement $paragraph
  * @return string start, center, end or justify
@@ -906,7 +909,9 @@ function pg_office_docx_paragraph_align($paragraph)
         return 'start';
     }
 
-    $map = array('left' => 'start', 'start' => 'start', 'center' => 'center', 'right' => 'end', 'end' => 'end', 'both' => 'justify');
+    $map = array('left' => 'start', 'start' => 'start', 'center' => 'center', 'right' => 'end', 'end' => 'end', 'both' => 'justify',
+        'distribute' => 'justify', 'thaidistribute' => 'justify', 'lowkashida' => 'justify', 'mediumkashida' => 'justify',
+        'highkashida' => 'justify');
     $value = strtolower((string) pg_office_attr($jc, 'val'));
 
     return isset($map[$value]) ? $map[$value] : 'start';

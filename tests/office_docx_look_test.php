@@ -165,7 +165,8 @@ function test_office_docx_look_align()
 	pg_assert_same('start', pg_office_docx_paragraph_align(office_docx_look_test_paragraph('<w:r><w:t>x</w:t></w:r>')), 'no alignment is start');
 	pg_assert_same('end', pg_office_docx_paragraph_align(office_docx_look_test_paragraph('', '<w:pPr><w:jc w:val="right"/></w:pPr>')), 'right is end');
 	pg_assert_same('justify', pg_office_docx_paragraph_align(office_docx_look_test_paragraph('', '<w:pPr><w:jc w:val="both"/></w:pPr>')), 'both is justified');
-	pg_assert_same('start', pg_office_docx_paragraph_align(office_docx_look_test_paragraph('', '<w:pPr><w:jc w:val="distribute"/></w:pPr>')), 'one the bar does not offer is start');
+	pg_assert_same('justify', pg_office_docx_paragraph_align(office_docx_look_test_paragraph('', '<w:pPr><w:jc w:val="distribute"/></w:pPr>')), 'distributed is justified');
+	pg_assert_same('start', pg_office_docx_paragraph_align(office_docx_look_test_paragraph('', '<w:pPr><w:jc w:val="numTab"/></w:pPr>')), 'one the bar does not offer is start');
 }
 
 function test_office_docx_look_save_and_read_back()

@@ -2088,7 +2088,9 @@ function pg_office_docx_paragraph_props($paragraph)
                     $align = strtolower((string) pg_office_attr($property, 'val'));
                     // Start and end, never left and right: in a right to
                     // left paragraph Word's left is its start.
-                    $out['align'] = in_array($align, array('center', 'right', 'both', 'end'), true) ? (($align === 'both') ? 'justify' : (($align === 'center') ? 'center' : 'end')) : '';
+                    // The distributed and kashida kinds are justified too.
+                    $justified = array('both', 'distribute', 'thaidistribute', 'lowkashida', 'mediumkashida', 'highkashida');
+                    $out['align'] = in_array($align, $justified, true) ? 'justify' : (in_array($align, array('center', 'right', 'end'), true) ? (($align === 'center') ? 'center' : 'end') : '');
                     break;
 
                 case 'bidi':
