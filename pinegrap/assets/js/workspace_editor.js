@@ -7587,8 +7587,8 @@
 
         // Head: the checklist's tile, its name as text, the item count.
         var win = modal(t('designer_checklist'), 'dialog-lg', {
-            kind: { icon: 'bi-ui-checks', tone: 'blue', label: t('designer_checklist') },
-            name: t('designer_checklist'),
+            kind: { icon: 'bi-ui-checks', tone: 'blue', label: t('tool_checklist') },
+            name: t('tool_checklist'),
             meta: checklistMeta(items.length),
             main: windowMain(!markup, (options || {}).insertLabel)
         });
@@ -7763,8 +7763,8 @@
 
         // Head: the code block's tile and its name as text.
         var win = modal(t('designer_code'), 'dialog-lg', {
-            kind: { icon: 'bi-code-slash', tone: 'gray', label: t('designer_code') },
-            name: t('designer_code'),
+            kind: { icon: 'bi-code-slash', tone: 'gray', label: t('tool_codeblock') },
+            name: t('tool_codeblock'),
             main: windowMain(!markup, (options || {}).insertLabel)
         });
 
