@@ -9,8 +9,10 @@
  * A PNG, JPEG or GIF goes into the package as a part of its own under
  * word/media, named by a relationship of the main part, its extension given
  * a content type when the package has none for it, and is drawn inline at
- * its own size (its pixels at 96 per inch), made smaller to the width of
- * the text where it is wider. A picture the preview would not show (over
+ * its own size (its pixels at 96 per inch), made smaller to the width and
+ * height of the text where it is larger. A JPEG's EXIF orientation (a phone
+ * photo) turns the drawing, so it stands as the preview shows it. A picture
+ * the preview would not show (over
  * PG_OFFICE_MAX_IMAGE, or the document's pictures together over
  * PG_OFFICE_MAX_IMAGES) is refused.
  *
@@ -86,7 +88,7 @@ function pg_office_docx_picture_sniff($bytes)
  * base64, name => its description, optional].
  *
  * @param mixed $picture
- * @return array|string bytes, kind (png, jpeg, gif), width, height (pixels), name; or the refusal's code
+ * @return array|string bytes, kind (png, jpeg, gif), width, height (pixels as stored), name, turn (EXIF orientation); or the refusal's code
  */
 function pg_office_docx_picture_request($picture)
 {
@@ -133,6 +135,10 @@ function pg_office_docx_picture_request($picture)
         return 'picture_type';
     }
 
+    // A photo stored on its side with an EXIF orientation is shown upright
+    // by browsers; Word and LibreOffice draw the stored pixels, so the
+    // drawing is turned instead (pg_office_docx_picture_paragraph()).
+    $turn = ($kind === 'jpeg') ? pg_office_docx_picture_turn($bytes) : 1;
     $name = '';
 
     if (isset($picture['name'])) {
@@ -149,7 +155,28 @@ function pg_office_docx_picture_request($picture)
         $name = mb_substr(trim(preg_replace('/\s+/u', ' ', $name)), 0, PG_OFFICE_DOCX_PICTURE_MAX_NAME, 'UTF-8');
     }
 
-    return array('bytes' => $bytes, 'kind' => $kind, 'width' => $width, 'height' => $height, 'name' => $name);
+    return array('bytes' => $bytes, 'kind' => $kind, 'width' => $width, 'height' => $height, 'name' => $name, 'turn' => $turn);
+}
+
+/**
+ * A JPEG's EXIF orientation, read from its own bytes as browsers read it:
+ * 1 to 8, 1 when it has none or it cannot be read.
+ *
+ * @param string $bytes
+ * @return int
+ */
+function pg_office_docx_picture_turn($bytes)
+{
+    $file = @tempnam(sys_get_temp_dir(), 'pg_docx_picture_');
+
+    if (!is_string($file) || ($file === '')) {
+        return 1;
+    }
+
+    $turn = (@file_put_contents($file, $bytes) === strlen($bytes)) ? pg_image_jpeg_exif_orientation($file) : 1;
+    @unlink($file);
+
+    return (($turn >= 1) && ($turn <= 8)) ? $turn : 1;
 }
 
 /**
@@ -335,18 +362,45 @@ function pg_office_docx_picture_rel(&$context, &$links, $picture)
 }
 
 /**
- * The size a picture is drawn at, in EMU: its pixels at 96 per inch, made
- * smaller (keeping its shape) to the given width.
+ * How tall the text is where a picture goes after a paragraph, in twips:
+ * the page's height less its top and bottom margins in the paragraph's
+ * section (a cell's too). An inline picture taller than that is cut at the
+ * page's foot in Word and LibreOffice alike.
  *
- * @param int $width  pixels
- * @param int $height pixels
- * @param int $widest twips
+ * @param DOMElement $paragraph
+ * @return int
+ */
+function pg_office_docx_picture_text_height($paragraph)
+{
+    $section = pg_office_docx_paragraph_section($paragraph);
+    $size = ($section !== null) ? pg_office_docx_child($section, 'pgSz') : null;
+    $margins = ($section !== null) ? pg_office_docx_child($section, 'pgMar') : null;
+    $height = (($size !== null) && (pg_office_attr($size, 'h') !== '')) ? (int) pg_office_attr($size, 'h') : 16838;
+
+    // A negative margin lets the text run under a header or footer; the
+    // page keeps the same room either way.
+    foreach (array('top', 'bottom') as $side) {
+        $height -= (($margins !== null) && (pg_office_attr($margins, $side) !== '')) ? abs((int) pg_office_attr($margins, $side)) : 1440;
+    }
+
+    return ($height > 1000) ? $height : 13958;
+}
+
+/**
+ * The size a picture is drawn at, in EMU: its pixels at 96 per inch, made
+ * smaller (keeping its shape) to the given width, then to the given height.
+ *
+ * @param int $width   pixels, as shown
+ * @param int $height  pixels, as shown
+ * @param int $widest  twips
+ * @param int $tallest twips; 0 for no limit
  * @return int[] width, height
  */
-function pg_office_docx_picture_extent($width, $height, $widest)
+function pg_office_docx_picture_extent($width, $height, $widest, $tallest = 0)
 {
     $cx = $width * PG_OFFICE_DOCX_PICTURE_EMU_PIXEL;
     $cy = $height * PG_OFFICE_DOCX_PICTURE_EMU_PIXEL;
+    $own = array($cx, $cy);
     $most = max(1, $widest) * PG_OFFICE_DOCX_PICTURE_EMU_TWIP;
 
     if ($cx > $most) {
@@ -354,7 +408,36 @@ function pg_office_docx_picture_extent($width, $height, $widest)
         $cx = $most;
     }
 
+    $most = $tallest * PG_OFFICE_DOCX_PICTURE_EMU_TWIP;
+
+    if (($tallest > 0) && ($cy > $most)) {
+        $cx = max(1, (int) round($own[0] * $most / $own[1]));
+        $cy = $most;
+    }
+
     return array($cx, $cy);
+}
+
+/**
+ * How a picture's EXIF orientation is drawn: the drawing's turn (in
+ * 60,000ths of a degree, clockwise) and mirror, the mirror applied first.
+ *
+ * @param int $turn 1 to 8
+ * @return array rot, flipH, flipV
+ */
+function pg_office_docx_picture_turn_xfrm($turn)
+{
+    $all = array(
+        2 => array(0, true, false),
+        3 => array(10800000, false, false),
+        4 => array(0, false, true),
+        5 => array(16200000, true, false),
+        6 => array(5400000, false, false),
+        7 => array(5400000, true, false),
+        8 => array(16200000, false, false),
+    );
+
+    return isset($all[$turn]) ? $all[$turn] : array(0, false, false);
 }
 
 /**
@@ -365,14 +448,15 @@ function pg_office_docx_picture_extent($width, $height, $widest)
  * @param string     $align  the paragraph's alignment (jc), '' for none
  * @param string     $rel_id the picture part's relationship
  * @param int        $id     the drawing's id in the document
- * @param int[]      $extent width, height in EMU
+ * @param int[]      $extent width, height in EMU, as shown on the page
  * @param string     $name   the picture's description
  * @param bool       $strict
  * @param bool       $bidi   right to left
  * @param bool       $single single lines, over an exact line height the paragraph would take
+ * @param int        $turn   the picture's EXIF orientation, 1 to 8
  * @return DOMElement not yet placed
  */
-function pg_office_docx_picture_paragraph($near, $align, $rel_id, $id, $extent, $name, $strict, $bidi = false, $single = false)
+function pg_office_docx_picture_paragraph($near, $align, $rel_id, $id, $extent, $name, $strict, $bidi = false, $single = false, $turn = 1)
 {
     $ns = pg_office_docx_picture_namespaces($strict);
     $text = function ($value) {
@@ -380,7 +464,16 @@ function pg_office_docx_picture_paragraph($near, $align, $rel_id, $id, $extent, 
     };
     $title = 'Picture ' . (int) $id;
     $alt = ($name !== '') ? ' descr="' . $text($name) . '"' : '';
-    $size = 'cx="' . (int) $extent[0] . '" cy="' . (int) $extent[1] . '"';
+    // A drawing turned a quarter keeps its own (stored) size and gives the
+    // line the shown one through its effect extent, as Word writes a
+    // turned picture.
+    list($rot, $flip_h, $flip_v) = pg_office_docx_picture_turn_xfrm($turn);
+    $own = ($turn >= 5) ? array((int) $extent[1], (int) $extent[0]) : array((int) $extent[0], (int) $extent[1]);
+    $side = intdiv((int) $extent[0] - $own[0], 2);
+    $top = intdiv((int) $extent[1] - $own[1], 2);
+    $effect = 'l="' . $side . '" t="' . $top . '" r="' . ((int) $extent[0] - $own[0] - $side) . '" b="' . ((int) $extent[1] - $own[1] - $top) . '"';
+    $size = 'cx="' . $own[0] . '" cy="' . $own[1] . '"';
+    $xfrm = (($rot !== 0) ? ' rot="' . $rot . '"' : '') . ($flip_h ? ' flipH="1"' : '') . ($flip_v ? ' flipV="1"' : '');
 
     // In CT_PPr order: bidi, spacing, jc.
     $properties = ($bidi ? '<w:bidi/>' : '') . ($single ? '<w:spacing w:line="240" w:lineRule="auto"/>' : '')
@@ -388,13 +481,13 @@ function pg_office_docx_picture_paragraph($near, $align, $rel_id, $id, $extent, 
     $xml = '<w:p xmlns:w="' . $text($near->namespaceURI) . '" xmlns:wp="' . $ns['wp'] . '" xmlns:a="' . $ns['a'] . '" xmlns:pic="' . $ns['pic'] . '" xmlns:r="' . $ns['r'] . '">'
         . (($properties !== '') ? '<w:pPr>' . $properties . '</w:pPr>' : '')
         . '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
-        . '<wp:extent ' . $size . '/><wp:effectExtent l="0" t="0" r="0" b="0"/>'
+        . '<wp:extent ' . $size . '/><wp:effectExtent ' . $effect . '/>'
         . '<wp:docPr id="' . (int) $id . '" name="' . $title . '"' . $alt . '/>'
         . '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
         . '<a:graphic><a:graphicData uri="' . $ns['uri'] . '"><pic:pic>'
         . '<pic:nvPicPr><pic:cNvPr id="0" name="' . $title . '"' . $alt . '/><pic:cNvPicPr/></pic:nvPicPr>'
         . '<pic:blipFill><a:blip r:embed="' . $text($rel_id) . '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
-        . '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ' . $size . '/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+        . '<pic:spPr><a:xfrm' . $xfrm . '><a:off x="0" y="0"/><a:ext ' . $size . '/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
         . '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
 
     $fragment = new DOMDocument('1.0', 'UTF-8');
@@ -436,8 +529,12 @@ function pg_office_docx_picture_add($anchor, $after, $picture, &$context, &$link
     // where it does.
     $bidi = ($properties !== null) ? pg_office_docx_child($properties, 'bidi') : null;
     $bidi = ($bidi !== null) && !in_array(strtolower(pg_office_attr($bidi, 'val')), array('0', 'false', 'off'), true);
-    $extent = pg_office_docx_picture_extent($picture['width'], $picture['height'], pg_office_docx_table_text_width($anchor));
-    $paragraph = pg_office_docx_picture_paragraph($anchor, $align, $rel_id, $context['id'], $extent, $picture['name'], $context['strict'], $bidi, !empty($context['exact']));
+    // Sized as it is shown: a photo turned a quarter by its orientation
+    // swaps its sides.
+    $turn = isset($picture['turn']) ? (int) $picture['turn'] : 1;
+    $shown = ($turn >= 5) ? array($picture['height'], $picture['width']) : array($picture['width'], $picture['height']);
+    $extent = pg_office_docx_picture_extent($shown[0], $shown[1], pg_office_docx_table_text_width($anchor), pg_office_docx_picture_text_height($anchor));
+    $paragraph = pg_office_docx_picture_paragraph($anchor, $align, $rel_id, $context['id'], $extent, $picture['name'], $context['strict'], $bidi, !empty($context['exact']), $turn);
     $after->parentNode->insertBefore($paragraph, $after->nextSibling);
 
     return $paragraph;

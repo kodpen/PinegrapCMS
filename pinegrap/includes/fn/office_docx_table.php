@@ -281,6 +281,40 @@ function pg_office_docx_table_style($zip, $document)
 }
 
 /**
+ * The section properties of what goes after a paragraph: the section that
+ * ends at this or the next paragraph holding a section break, or with the
+ * body's own. What is added after a section's last paragraph stays in it
+ * (pg_office_docx_section_move()).
+ *
+ * @param DOMElement $paragraph
+ * @return DOMElement|null sectPr
+ */
+function pg_office_docx_paragraph_section($paragraph)
+{
+    $section = null;
+    $paragraphs = $paragraph->ownerDocument->getElementsByTagNameNS((string) $paragraph->namespaceURI, 'p');
+    $past = false;
+
+    foreach ($paragraphs as $node) {
+        if ($node->isSameNode($paragraph)) {
+            $past = true;
+        }
+
+        if ($past && (($properties = pg_office_docx_child($node, 'pPr')) !== null) && (($found = pg_office_docx_child($properties, 'sectPr')) !== null)) {
+            $section = $found;
+            break;
+        }
+    }
+
+    if ($section === null) {
+        $body = $paragraph->ownerDocument->documentElement ? pg_office_docx_child($paragraph->ownerDocument->documentElement, 'body') : null;
+        $section = ($body !== null) ? pg_office_docx_child($body, 'sectPr') : null;
+    }
+
+    return $section;
+}
+
+/**
  * How wide the text is where a table goes after a paragraph, in twips:
  * the cell's own width inside a table cell, else the page's width less its
  * side margins in the paragraph's section (what is added after a
@@ -308,30 +342,7 @@ function pg_office_docx_table_text_width($paragraph)
         return 4000;
     }
 
-    // What goes after a paragraph is in the paragraph's own section: the
-    // one that ends at this or the next paragraph holding a section break,
-    // or with the body's own. What is added after a section's last
-    // paragraph stays in it (pg_office_docx_section_move()).
-    $section = null;
-    $paragraphs = $paragraph->ownerDocument->getElementsByTagNameNS((string) $paragraph->namespaceURI, 'p');
-    $past = false;
-
-    foreach ($paragraphs as $node) {
-        if ($node->isSameNode($paragraph)) {
-            $past = true;
-        }
-
-        if ($past && (($properties = pg_office_docx_child($node, 'pPr')) !== null) && (($found = pg_office_docx_child($properties, 'sectPr')) !== null)) {
-            $section = $found;
-            break;
-        }
-    }
-
-    if ($section === null) {
-        $body = $paragraph->ownerDocument->documentElement ? pg_office_docx_child($paragraph->ownerDocument->documentElement, 'body') : null;
-        $section = ($body !== null) ? pg_office_docx_child($body, 'sectPr') : null;
-    }
-
+    $section = pg_office_docx_paragraph_section($paragraph);
     $size = ($section !== null) ? pg_office_docx_child($section, 'pgSz') : null;
     $margins = ($section !== null) ? pg_office_docx_child($section, 'pgMar') : null;
 

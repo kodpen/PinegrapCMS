@@ -111,7 +111,7 @@ function test_office_docx_picture_request()
 	$png = office_docx_picture_test_png(3, 2);
 	$picture = pg_office_docx_picture_request(array('data' => base64_encode($png), 'name' => "  Logo\n bizim "));
 
-	pg_assert_same(array('bytes' => $png, 'kind' => 'png', 'width' => 3, 'height' => 2, 'name' => 'Logo bizim'), $picture, 'a PNG with its size and description');
+	pg_assert_same(array('bytes' => $png, 'kind' => 'png', 'width' => 3, 'height' => 2, 'name' => 'Logo bizim', 'turn' => 1), $picture, 'a PNG with its size and description');
 	pg_assert_same('jpeg', pg_office_docx_picture_request(array('data' => base64_encode(office_docx_picture_test_jpeg())))['kind'], 'a JPEG');
 	pg_assert_same(array(4, 3), array_slice(array_values(pg_office_docx_picture_request(array('data' => base64_encode(office_docx_picture_test_jpeg())))), 2, 2), 'the JPEG\'s size');
 	pg_assert_same('gif', pg_office_docx_picture_request(array('data' => chunk_split(base64_encode(office_docx_picture_test_gif()), 8)))['kind'], 'a GIF, its base64 in lines');
