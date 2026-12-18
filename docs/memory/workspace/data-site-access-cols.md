@@ -32,4 +32,4 @@ module: data_site_tab
 ## What pins it?
 - `tests/data_site_cols_test.php`: the fields, pin, dash, lock, dim and missing markup, the sub-lines' words, the foot; PHP and script compared in Node over every mix of levels and tick counts.
 
-Related: docs/memory/workspace/data-site-access-summary.md, docs/memory/workspace/data-site-access-tab.md, docs/memory/plans/data-site-access-redraw-parts.md
+Related: docs/memory/workspace/data-site-access-summary.md, docs/memory/workspace/data-site-access-tab.md, docs/memory/workspace/data-site-access-drawing.md

@@ -24,4 +24,4 @@ module: data_site_tab
 - `summary()` and `presetOf()` in `assets/js/pg_data_site_tab.js` (`window.PGDataSiteTab`) are the twins; the words come from the page (`pg_data_site_summary_words()`, `data-ws-site-words`) and the set-ups' levels from `data-ws-site-presets`.
 - `tests/data_site_summary_test.php` runs both in Node over every mix of levels (144) with four people and tick variants and compares the whole answer; a change to one side is made to the other in the same PR.
 
-Related: docs/memory/plans/data-site-access-redraw-parts.md, docs/memory/workspace/data-site-access-drawing.md
+Related: docs/memory/workspace/data-site-access-tab.md, docs/memory/workspace/data-site-access-drawing.md
