@@ -459,6 +459,8 @@ function pg_kb_vote_inject($content)
         'cookie' => PG_KB_VOTE_COOKIE,
         'thanks' => lang('Thank you for your feedback.'),
         'failed' => lang('Your answer could not be saved. Please try again later.'),
+        // The record was deleted or unpublished after the page was opened.
+        'gone'   => lang('This article no longer takes answers.'),
     );
     $file = '<script>window.pgKbVote = ' . encode_json($config) . ';</script>' . "\n"
           . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_kb_vote.js?v='
