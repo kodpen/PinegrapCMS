@@ -229,6 +229,13 @@ body.pg-tour-open { overflow: hidden; }
         max-height: calc(100dvh - 20px);
     }
 
+    /* A control in the lower half of the screen would sit under the sheet:
+       it goes to the top for that step (sheetOnTop() in pg_tour.js). */
+    .pg-tour-bubble.pg-tour-sheet-top {
+        top: 10px !important;
+        bottom: auto;
+    }
+
     .pg-tour-arrow { display: none !important; }
 }
 
