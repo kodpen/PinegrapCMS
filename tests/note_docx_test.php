@@ -344,3 +344,22 @@ function test_note_docx_only_pictures_are_fetched()
 	pg_assert_true((bool) preg_match('#if \(\(\$keep !== null\) && !\$keep\(\$name, \(int\) \$file\[\'size\'\]\)\) \{\s*continue;\s*\}\s*// The export packs the bytes#', $io), 'the files left out are never fetched');
 }
 
+// The main part names its pictures and links in the relationships namespace
+// exactly as the standard spells it, without a trailing slash: with one,
+// r:embed and r:id are foreign attributes, and LibreOffice drew no picture
+// and no link target.
+function test_note_docx_relationship_ids_in_the_right_namespace()
+{
+	$png = note_docx_test_picture();
+	$out = note_docx_test_read('T', "[A dot](https://shop.test/dot.png)\n\n[Site](https://a.test/x)", array('dot.png' => $png), 'shop.test/');
+	@unlink($png);
+
+	$dom = new DOMDocument();
+	pg_assert_true($dom->loadXML($out['parts']['word/document.xml']), 'the main part is XML');
+	$r = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+	$blip = $dom->getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'blip')->item(0);
+	$link = $dom->getElementsByTagNameNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main', 'hyperlink')->item(0);
+
+	pg_assert_true(($blip !== null) && $blip->hasAttributeNS($r, 'embed'), 'the picture names its part by r:embed');
+	pg_assert_true(($link !== null) && $link->hasAttributeNS($r, 'id'), 'the link names its address by r:id');
+}

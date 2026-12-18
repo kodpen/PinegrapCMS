@@ -921,6 +921,8 @@ function pg_note_docx_package($doc, $title, $body, $path)
 {
     $ns = 'http://schemas.openxmlformats.org/';
     $head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n";
+    // The relationship types' prefix; the r: namespace is the same without
+    // its trailing slash.
     $relationship = $ns . 'officeDocument/2006/relationships/';
     $w = 'xmlns:w="' . $ns . 'wordprocessingml/2006/main"';
     $zip = new ZipArchive();
@@ -964,7 +966,7 @@ function pg_note_docx_package($doc, $title, $body, $path)
 
     $zip->addFromString('word/_rels/document.xml.rels', $head . '<Relationships xmlns="' . $ns . 'package/2006/relationships">' . $rels . '</Relationships>');
     $zip->addFromString('word/document.xml', $head
-        . '<w:document ' . $w . ' xmlns:r="' . $relationship . '" xmlns:wp="' . $ns . 'drawingml/2006/wordprocessingDrawing"'
+        . '<w:document ' . $w . ' xmlns:r="' . rtrim($relationship, '/') . '" xmlns:wp="' . $ns . 'drawingml/2006/wordprocessingDrawing"'
         . ' xmlns:a="' . $ns . 'drawingml/2006/main" xmlns:pic="' . $ns . 'drawingml/2006/picture"><w:body>' . $body
         . '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
         . '<w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/>'
