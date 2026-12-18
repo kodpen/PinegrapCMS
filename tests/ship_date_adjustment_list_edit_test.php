@@ -112,3 +112,17 @@ function test_ship_date_adjustment_quick_edit_answers_before_the_screen()
 	pg_assert_true(strpos($src, 'pg_list_edit_request($quick_edit') < strpos($src, 'validate_ecommerce_access($user);'), 'a refusal is JSON');
 	pg_assert_contains("'edit' => array('url' => 'view_ship_date_adjustments.php', 'columns' => \$quick_edit)", $src);
 }
+
+/**
+ * An earlier adjustment is a negative number of days. The driver gave
+ * every whole-number field inputmode="numeric", and a phone's numeric
+ * keypad has no minus key, so "3 days earlier" could not be typed there.
+ */
+function test_ship_date_adjustment_quick_edit_days_box_lets_a_phone_type_minus()
+{
+	$columns = pg_ship_date_adjustment_quick_edit_columns(ship_date_adjustment_list_edit_test_methods());
+	pg_assert_true($columns['adjustment']['min'] < 0, 'earlier is negative');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table_edit.js');
+	pg_assert_contains("if ((def.type === 'integer') && !(Number(def.min) < 0)) {\n                control.inputMode = 'numeric';", $js);
+}
