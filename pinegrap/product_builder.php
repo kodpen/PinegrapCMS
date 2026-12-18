@@ -8634,6 +8634,26 @@ function pg_pb_quick_more_shown($field, $product, $fields = null)
 }
 
 /**
+ * A price typed into the product list's Price cell in minor units, read as
+ * the product screen reads its price box (pg_pb_price_to_cents()), or false
+ * when products.price (a signed INT) cannot hold it. The bound is checked on
+ * the figure before the integer cast: cast first, a figure above PHP's
+ * integer range wraps, so 184467440737095516,16 was stored as a price of 0
+ * and a figure near 2^63 as a negative one. Pure.
+ *
+ * @param string $value as pg_list_edit_parse() read it
+ * @return int|false
+ */
+function pg_pb_quick_price_cents($value)
+{
+    if (pg_pb_price_above_column_top($value)) {
+        return false;
+    }
+
+    return pg_pb_price_to_cents($value);
+}
+
+/**
  * Whether the product list draws the compare-at price column: only once a
  * product of the catalogue has one. Most shops never set one (in Turkey a
  * crossed-out price has to be the lowest of the last 30 days, which the
@@ -8890,10 +8910,9 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null)
                 return array('ok' => false, 'code' => 'bundle', 'message' => lang('A bundle priced as the sum of its products takes no price of its own.'));
             }
 
-            $change['price'] = pg_pb_price_to_cents($value);
+            $change['price'] = pg_pb_quick_price_cents($value);
 
-            // products.price is a signed INT of minor units.
-            if ($change['price'] > 2147483647) {
+            if ($change['price'] === false) {
                 return array('ok' => false, 'code' => 'invalid', 'message' => lang(array('string' => '{var:1} is too large.', 'vars' => array($columns['price']['label']))));
             }
 
