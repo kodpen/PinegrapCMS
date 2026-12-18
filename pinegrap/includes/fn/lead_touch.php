@@ -139,7 +139,8 @@ function pg_lead_touch_booking_sources()
 
 /**
  * Whether the contact had an act of the same kind before this one: a lead
- * act a complete form or a booking made (pg_lead_touch_booking_statuses()),
+ * act a complete form or a booking the person made (pg_lead_touch_booking_statuses()
+ * and pg_lead_touch_booking_sources()),
  * a customer act a complete order or a paid sales invoice.
  *
  * @param int    $kind PG_LEAD_JOURNEY_LEAD or PG_LEAD_JOURNEY_CUSTOMER
@@ -162,8 +163,14 @@ function pg_lead_touch_earlier($kind, $contact_id, $act, $ref_id)
 
         $user_ids = array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_contact = '" . $contact_id . "'"));
 
+        // Only a booking the person made (on the site or through a booking
+        // link) is a lead act: one staff made in the panel or through the API
+        // makes no lead, so it must not keep the person's later act from
+        // making one either.
         return $user_ids && function_exists('pg_booking_ready') && pg_booking_ready()
-            && ((int) db_value("SELECT COUNT(*) FROM bookings WHERE user_id IN (" . implode(',', $user_ids) . ") AND status IN ('" . implode("', '", pg_lead_touch_booking_statuses()) . "')" . $not('booking')) > 0);
+            && ((int) db_value("SELECT COUNT(*) FROM bookings WHERE user_id IN (" . implode(',', $user_ids) . ")
+                AND status IN ('" . implode("', '", pg_lead_touch_booking_statuses()) . "')
+                AND source IN ('" . implode("', '", pg_lead_touch_booking_sources()) . "')" . $not('booking')) > 0);
     }
 
     if ((int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status IN ('complete', 'exported')" . $not('order')) > 0) {

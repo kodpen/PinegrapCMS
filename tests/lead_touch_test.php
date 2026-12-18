@@ -291,3 +291,124 @@ function test_lead_touch_an_order_the_payment_service_completed_makes_a_customer
 	$body = substr($body, 0, strpos($body, "\n}\n"));
 	pg_assert_true(strpos($body, "pg_lead_tie('order'") !== false && strpos($body, "pg_lead_tie('order'") < strpos($body, "pg_lead_became('order'"), 'the browser is tied first, so its visits are the touches');
 }
+
+// Runs pg_lead_touch_earlier() for a lead act of contact 12 (user 5) over
+// the given bookings (id, status, source) and complete form ids, with the
+// database stubbed in a separate PHP: the query's own status, source and
+// "not this act" conditions are applied to the rows. Returns the verdict
+// the act gets, or null when PHP cannot be started again.
+function lead_touch_test_earlier_verdict($act, $ref_id, array $bookings, array $forms)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgleadearlier');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+
+function pg_booking_ready() { return true; }
+function pg_schema_has($table, $column = null) { return true; }
+
+function lead_touch_stub_in($sql, $column)
+{
+	if (!preg_match('/\b' . $column . " IN \\(([^)]*)\\)/", $sql, $match)) {
+		return null;
+	}
+
+	return array_map(function ($value) { return trim($value, " '"); }, explode(',', $match[1]));
+}
+
+function lead_touch_stub_not($sql)
+{
+	return preg_match("/id <> '(\\d+)'/", $sql, $match) ? (int) $match[1] : 0;
+}
+
+function db_values($sql)
+{
+	if (strpos($sql, 'FROM user WHERE user_contact') !== false) {
+		return array(5);
+	}
+
+	throw new Exception('unexpected db_values: ' . $sql);
+}
+
+function db_value($sql)
+{
+	$not = lead_touch_stub_not($sql);
+
+	if (strpos($sql, 'FROM forms') !== false) {
+		return count(array_filter($GLOBALS['forms'], function ($id) use ($not) { return $id !== $not; }));
+	}
+
+	if (strpos($sql, 'FROM bookings') !== false) {
+		$statuses = lead_touch_stub_in($sql, 'status');
+		$sources = lead_touch_stub_in($sql, 'source');
+
+		return count(array_filter($GLOBALS['bookings'], function ($row) use ($not, $statuses, $sources) {
+			return ($row[0] !== $not)
+				&& (($statuses === null) || in_array($row[1], $statuses, true))
+				&& (($sources === null) || in_array($row[2], $sources, true));
+		}));
+	}
+
+	throw new Exception('unexpected db_value: ' . $sql);
+}
+
+require $pg_dir . '/includes/fn/lead_touch.php';
+
+$facts = array('kind' => PG_LEAD_JOURNEY_LEAD, 'contact_id' => 12, 'staff' => false, 'marked' => false, 'touches' => array('first' => 1, 'last' => 2));
+$facts['earlier'] = pg_lead_touch_earlier(PG_LEAD_JOURNEY_LEAD, 12, $GLOBALS['act'], $GLOBALS['ref_id']);
+
+echo json_encode(array('verdict' => pg_lead_touch_verdict($facts)));
+PHP;
+
+	file_put_contents($file, '<?php' . "\n"
+		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. '$GLOBALS[\'act\'] = ' . var_export((string) $act, true) . ";\n"
+		. '$GLOBALS[\'ref_id\'] = ' . var_export((int) $ref_id, true) . ";\n"
+		. '$GLOBALS[\'bookings\'] = ' . var_export($bookings, true) . ";\n"
+		. '$GLOBALS[\'forms\'] = ' . var_export($forms, true) . ";\n"
+		. $script . "\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	$result = json_decode(implode("\n", $lines), true);
+
+	if (($code !== 0) || !is_array($result) || !isset($result['verdict'])) {
+		return 'error: ' . implode("\n", $lines);
+	}
+
+	return $result['verdict'];
+}
+
+// A booking staff made in the panel or through the API makes no lead, so it
+// is no earlier lead act either: the person's later form or own site booking
+// still makes the lead. A booking the person made on the site stays one.
+function test_lead_touch_a_staff_booking_is_no_earlier_act()
+{
+	$panel = array(array(40, 'confirmed', 'panel'));
+
+	$verdict = lead_touch_test_earlier_verdict('form', 70, $panel, array(70));
+
+	if ($verdict === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_same('mark', $verdict, 'a panel booking, then the person\'s form');
+	pg_assert_same('mark', lead_touch_test_earlier_verdict('form', 70, array(array(40, 'done', 'api')), array(70)), 'an API booking, then the person\'s form');
+	pg_assert_same('not_first', lead_touch_test_earlier_verdict('form', 70, array(array(40, 'confirmed', 'site')), array(70)), 'a site booking, then a form');
+	pg_assert_same('not_first', lead_touch_test_earlier_verdict('form', 70, array(array(40, 'requested', 'link')), array(70)), 'a booking-link booking, then a form');
+	pg_assert_same('mark', lead_touch_test_earlier_verdict('booking', 41, array(array(40, 'confirmed', 'panel'), array(41, 'confirmed', 'site')), array()), 'a panel booking, then the person\'s own site booking');
+	pg_assert_same('not_first', lead_touch_test_earlier_verdict('booking', 41, array(array(40, 'cancelled', 'site'), array(39, 'confirmed', 'site'), array(41, 'confirmed', 'site')), array()), 'an earlier site booking still counts');
+	pg_assert_same('mark', lead_touch_test_earlier_verdict('booking', 41, array(array(40, 'cancelled', 'site'), array(41, 'confirmed', 'site')), array()), 'a cancelled booking is still none');
+}

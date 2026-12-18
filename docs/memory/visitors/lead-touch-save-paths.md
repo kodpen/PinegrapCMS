@@ -7,7 +7,7 @@ module: lead_touch
 ## Where is it called?
 - `custom_form.php` and `submit_order.php` right after `pg_lead_tie()`, so the visits tied back are the touches.
 - An order the payment service's message completed (`pg_order_complete_from_payment()`: every PayTR order, a card callback that beat the return): there, from the visits tied before; the visitor's return that then finds the order complete ties the browser and asks again through `pg_lead_order_return()` (`already` when the callback wrote it) (#16393).
-- A booking: `pg_booking_confirm()` with a source of `pg_lead_touch_booking_sources()` (`site`, `link`), through `pg_lead_became_booking()` (the account's `user_contact`; a guest booking has no contact). Panel and API bookings make no lead.
+- A booking: `pg_booking_confirm()` with a source of `pg_lead_touch_booking_sources()` (`site`, `link`), through `pg_lead_became_booking()` (the account's `user_contact`; a guest booking has no contact). Panel and API bookings make no lead, and `pg_lead_touch_earlier()` counts no such booking as an earlier lead act, so the person's later form or own site booking still makes the lead (#16460).
 - A deposit booking becomes one in `pg_booking_deposit_mark_paid()`, not `pg_booking_confirm()`, and asks the same there (#16393): before, it made no lead yet counted as an earlier booking, so no later form made one either.
 - A paid invoice: `erp_invoice_refresh_paid()` (`includes/erp/settlement.php`), where `erp.invoice.paid` is announced, through `pg_lead_became_invoice()` (sales invoices only, the account's `erp_accounts.contact_id`).
 
