@@ -24,13 +24,33 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * Checks the theme's name in the form (field 'name'): required, ending in
  * ".css", not ".htaccess" and not used by another file or item. Marks the
  * first errors on the field; the name and extension errors come before the
- * other two are looked at.
+ * other two are looked at. A folder changed to one deleted or sent to the
+ * Recycle Bin since the form was drawn is marked on field 'folder'.
  *
  * @param liveform $liveform the form, its 'id' field the edited theme
  * @return string the name as it would be stored (prepare_file_name())
  */
 function pg_theme_file_form_validate($liveform)
 {
+    // The folder was offered when the form was drawn. Deleted since, the
+    // theme would sit in no folder, unseen in the File Manager; sent to the
+    // Recycle Bin since, it would sit there with no restore record. A theme
+    // already in such a folder keeps it when only another field changes.
+    $posted_folder = $liveform->get_field_value('folder');
+    $posted_folder = is_scalar($posted_folder) ? (string) $posted_folder : '';
+    $stored_folder = (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $liveform->get_field_value('id') . "'");
+    $folder_refusal = pg_theme_file_folder_refusal(
+        $posted_folder,
+        $stored_folder,
+        ((int) $posted_folder > 0) && (bool) db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . (int) $posted_folder . "'"),
+        pg_recycle_bin_folder_ids());
+
+    if ($folder_refusal === 'missing') {
+        $liveform->mark_error('folder', lang('The folder you selected no longer exists. Please select another folder.'));
+    } elseif ($folder_refusal === 'bin') {
+        $liveform->mark_error('folder', lang('A folder in the recycle bin cannot be used here.'));
+    }
+
     $liveform->validate_required_field('name', lang('Name is required.'));
 
     if (($liveform->check_form_errors() == false) && (mb_strtolower(mb_substr($liveform->get_field_value('name'), mb_strrpos($liveform->get_field_value('name'), '.'))) != '.css')) {
@@ -52,6 +72,35 @@ function pg_theme_file_form_validate($liveform)
     }
 
     return $name;
+}
+
+/**
+ * Why a theme's save may not put it in the posted folder. Pure.
+ *
+ * @param string $posted         the posted folder id
+ * @param int    $stored         the folder the theme is in now
+ * @param bool   $exists         whether a folder with the posted id exists
+ * @param array  $bin_folder_ids the Recycle Bin and every folder inside it
+ * @return string '' (allowed: the stored folder, or one that exists outside
+ *                the bin), 'missing' or 'bin'
+ */
+function pg_theme_file_folder_refusal($posted, $stored, $exists, array $bin_folder_ids)
+{
+    $folder_id = (int) $posted;
+
+    if (($folder_id > 0) && ($folder_id === (int) $stored)) {
+        return '';
+    }
+
+    if (($folder_id <= 0) || !$exists) {
+        return 'missing';
+    }
+
+    if (in_array($folder_id, array_map('intval', $bin_folder_ids), true)) {
+        return 'bin';
+    }
+
+    return '';
 }
 
 /**
@@ -246,8 +295,26 @@ function pg_theme_file_form_save($liveform, $user_id)
             user = ?
         WHERE id = ?";
     
-    $result = db_q($query, array((string) $name, (string) $liveform->get_field_value('folder'), (string) $liveform->get_field_value('description'), (string) $file_extension, (string) $liveform->get_field_value('activated_desktop_theme'), (string) $liveform->get_field_value('activated_mobile_theme'), (string) (int) $user_id, (string) $liveform->get_field_value('id'))) or output_error('Query failed.');
+    $result = db_q($query, array((string) $name, (string) $liveform->get_field_value('folder'), (string) $liveform->get_field_value('description'), (string) $file_extension, (string) $liveform->get_field_value('activated_desktop_theme'), (string) $liveform->get_field_value('activated_mobile_theme'), (string) (int) $user_id, (string) $liveform->get_field_value('id')));
+
+    // The record still holds the stored name: a file renamed above goes
+    // back to it, or the theme would name a file that is not on the disk.
+    if (!$result) {
+        if (($name !== $original_name) && !$theme_file_missing) {
+            @rename(FILE_DIRECTORY_PATH . '/' . $name, FILE_DIRECTORY_PATH . '/' . $original_name);
+        }
+
+        output_error(lang('Query failed.'));
+    }
+
     pg_audit_record('update', 'files', $audit_id, $audit_before);
+
+    // A theme may not stay in the object store: one an earlier fetch left
+    // there showed "not on the disk" here and in the CSS editor, so it is
+    // fetched home now, under the name the record took.
+    if (function_exists('pg_file_storage_bring_home')) {
+        pg_file_storage_bring_home(array($audit_id));
+    }
     
     log_activity(lang(array('string' => 'theme file ({var:1}) was modified', 'vars' => array($name))), $_SESSION['sessionusername']);
 
