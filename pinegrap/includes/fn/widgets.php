@@ -9593,7 +9593,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         );
         $_ov_return_form  = $_ov_returns['can_request'] ? pg_return_form_html($_ov_returns['deliveries'], $_ov_return_cfg) : '';
         $_ov_return_rows  = pg_sw_list_order_return_rows($_ov_returns['returns'], $_ov_return_cfg)
-                          + pg_sw_list_order_return_form_rows($_ov_returns['can_request'] ? $_ov_returns['deliveries'] : array());
+                          + pg_sw_list_order_return_form_rows($_ov_returns['can_request'] ? $_ov_returns['deliveries'] : array(),
+                              pg_sw_order_return_sent((new liveform('order_receipt'))->get_field_value('return_request'), (int)$order['id']));
     }
     $_ov_has_returns = !empty($_ov_return_rows['order.returns']);
     // A layout made before returns existed places neither token: it is

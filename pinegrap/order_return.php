@@ -141,6 +141,16 @@ switch ($action) {
 
         if (!$created['ok']) {
             $messages->mark_error('_error', h($created['error']));
+            // The order view draws the form again with what was sent
+            // (pg_sw_order_return_sent()), so the customer only fixes
+            // what the answer names.
+            $messages->assign_field_value('return_request', array(
+                'order_id' => $order_id,
+                'ship_to_id' => isset($_POST['ship_to_id']) ? (int) $_POST['ship_to_id'] : 0,
+                'qty' => (isset($_POST['qty']) && is_array($_POST['qty'])) ? $_POST['qty'] : array(),
+                'reason' => (isset($_POST['reason']) && is_string($_POST['reason'])) ? $_POST['reason'] : '',
+                'note' => (isset($_POST['note']) && is_string($_POST['note'])) ? $_POST['note'] : '',
+            ));
             break;
         }
 
