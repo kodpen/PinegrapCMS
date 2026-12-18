@@ -256,12 +256,12 @@
 - data-list-hunt.md: The bug hunt of the Workspace Data list (includes/workspace/wtable_list.php, 2026-12-05): the one fault it fixed and what read clean
 - data-site-access-api.md: A Data table's site access in the external API and MCP (#15997): GET and POST /workspace/tables/{id}/site-access, WorkspaceTableSiteAccess, who may, why the save is no MCP tool
 - data-site-access-cols.md: The Site access tab's one column list, the Advanced rows' sub-lines, "To use on the site", the unsaved foot and the close question (DSA3): rules, PHP and script twins, tests
-- data-site-access-drawing.md: The drawing of a Data table's Site access tab (workspace/data-site-access-drawing/): its boards, which step builds which line, what was not drawn; the second drawing [decision: decisions-made-workspace-81.md]
+- data-site-access-drawing.md: The drawing of a Data table's Site access tab (in git at e07f4c7959): its boards, which step built which line, what was not drawn; the second drawing [decision: decisions-made-workspace-81.md]
 - data-site-access-grid.md: The Site access tab's access grid and the reach scale (a new part): markup, states, keys, what is posted, where its script and rules live
 - data-site-access-people.md: The people given with a Data table's site access action: kept only at Named people, dropped at other levels, and the two sentences of a refused people value (#16079)
 - data-site-access-summary.md: The Site access tab's summary card, ready set-ups and missing lines (DSA2): the sentence's rule, the six set-ups' levels, the PHP and script twins and their test
-- data-site-access-tab-save.md: What a save of a Data table's Share window says (#16121): a toast under the window's title, the window kept open, a refusal's alert on the Site access tab
-- data-site-access-tab.md: The Share window's Site access tab of a Data table (#15980): who sees it, what it holds, the user picker's right, the site_save action and its checks
+- data-site-access-tab-save.md: What a save of a Data table's Share window says (#16121): a toast under the window's title, the window kept open, a refusal's alert on the Site access tab, the foot after either
+- data-site-access-tab.md: The Share window's Site access tab of a Data table (#15980, drawn anew 2026-12): who sees it, what it holds top to bottom, what a change keeps, the user picker's right, site_save and its checks [decision: decisions-made-workspace-81.md]
 - data-site-access.md: A Data table's site access (11.0.331): the five ws_wtables columns, ws_wtable_site_people, pg_data_site_may() and the row scope, the rules' check, what goes with an account or a table [decision: decisions-made-schema-75.md]
 - data-site-add-key.md: An add from a site page sent again after a lost answer is the same add (#16057, issue #16036): the key, the store it is kept in and how long, the repeat's answer, pg_data.js's one resend [decision: here]
 - data-site-captcha.md: The captcha of a Data table's add from the site (#16078): when the Site access tab and the API may turn it on, the provider it needs, what start tells a page, pg_data.js captcha(element)
@@ -344,6 +344,7 @@
 - mail-own-host-pictures.md: E-mail pane: Show pictures is offered only for pictures on another host; a picture on the site's own address is never loaded and a line says so (#10079)
 - mail-own-signature.md: A person's own e-mail signature (IB3, #9513): My e-mail settings on the E-mails toolbar, ws_profiles.mail_signature, where it stands in a sent mail and in the forms' previews [decision: here]
 - mail-pane-channel-pill.md: The channel as a pill "In #name" in the open conversation's head on Communication › Incoming e-mail (IM3, #10435): where it leads, when none is drawn, its words, the list row unchanged [decision: decisions-made-product-78.md]
+- mail-parse-hunt.md: Bug hunt of the incoming mail parser pg_mail_parse() and its hand-over to the Workspace ingest (2026-12-18): five faults fixed, what read clean, what was left
 - mail-parse.md: Incoming mail MIME parser pg_mail_parse() (G1a of incoming e-mail): result shape, charset fallback, limits, error codes, what it leaves to ws_mail_ingest()
 - mail-phone-archived-channel.md: The WhatsApp and SMS cards' Channel field when the kept channel was archived: drawn by its name, marked, with a note (#13630)
 - mail-phone-conversations.md: A customer's WhatsApp message as a Workspace conversation (WA13, #9389, step 11.0.199): the WhatsApp box and its Channel field, threading by number, the card, what stays mail-only [decision: decisions-made-workspace-23.md]

@@ -96,6 +96,7 @@
 - collection-pages-made.md: What "Create" of "New collection with pages" (DO23) makes: one call per thing, the collections' folder closed to visitors, drafts, upload folder, tabs, a stop half way, the closing line
 - collection-pages.md: "New collection with pages" (DO23): the Pages window's last row and palette row, the part 'collection', the two steps, how a field is stored, tests and sizes
 - collection-references.md: A form list or detail element prints a field of the record, product or page a reference points at (__ref binding, spec, one read per form, escaping, what is never read)
+- collection-revisions-hunt.md: Bug hunt of collection item revisions (record_revisions, History and restore, retention, erasure): what was fixed, what read clean, what was left [decision: here]
 - collection-revisions.md: Collection item revisions (record_revisions, 11.0.123, C7a #3068; History and restore C7b #3099): which items, which writers, what a row holds, the History section, restore, retention, erasure
 - collection-rows-delete-history.md: Collection "Rows" field on delete and in History: a deleted record's rows go with it, the delete confirmations name the count, a loaded revision keeps only rows that exist [decision: here]
 - collection-rows-editor.md: The rows editor of a collection's Record rows field on Add and Edit Submitted Form: the table, the one JSON field rows_<id>, check before save, write after, Open the row and the Row of link back
@@ -1172,6 +1173,7 @@
 - prototype-approval-events.md: Prototype review's events (PA6): prototype.approved, prototype.changes_requested, prototype.commented, the guest's words as data, the Workspace start events, the two read-only API routes and MCP tools
 - prototype-approval-fingerprints.md: Approve this page and Request changes on a prototype share link, pure rules (PA1a): draft and node fingerprints, what changed, a verdict's state, Answer by, mail timing
 - prototype-approval-hold.md: "Publish only after approval" on a prototype link (PA4): which link holds a draft, every writer of a draft going live reading the hold, role 0's Publish anyway with its reason in the Site Log
+- prototype-approval-hunt.md: Bug hunt of prototype approval (2026-12-18): the hold read past a forged publish_from_draft, the design's verdict read keeping the newest; what read clean and what was left
 - prototype-approval-mails.md: The approver's answer mail (at most one an hour per link) and the "Answer by" reminder of the general job (PA5): when each goes, what it counts, what it carries
 - prototype-approval-review.md: A prototype link asking approval (PA2): the Share prototype dialog's and the API's approval fields, the viewer's "Review this page" box, the verdict door, the approver's receipt mail, the bell line
 - prototype-approval-round-two.md: Prototype approval round two (PA3): "Show what changed" outlines, the viewer page list marks, verdicts in the Comments list and the Share prototype dialog count
@@ -1237,6 +1239,7 @@
 - record-edit-in-place-preview.md: "Edit content here" in the designer's Preview (RE3, #11677): the part recordedit, the switch, how frames find elements, the controls in place, the foot bar, a field changed meanwhile
 - record-edit-in-place-server.md: Server of a collection item's fields corrected in place from the designer's Preview (RE1, #11551): controls, rights, approval, changed-meanwhile check, write order, panel actions
 - record-edit-in-place-spots.md: Which bound elements of a page the Preview lets a person correct in place for one collection item, and with which control (RE2, #11583): PGRecordEditSpots, scopes, tokens, properties
+- record-file-ownership.md: Which files a collection item or submitted form owns (its uploads, never a chosen library picture), what a door that lets a file go must do, and the uploads only its History names [decision: here]
 - record-files-designed-hunt.md: Bug hunt of record uploads on designed pages (includes/record_files.php, 2026-12-05, PR #13648): the four faults fixed, what read clean, what was left and why
 - record-media-field-share-image.md: A form's RSS media upload opens with the record; og:image comes from the form's share image field, then the media field, and skips an upload an anonymous visitor cannot open (#2191, #2174, #2891)
 - record-tree-lists.md: Help centre HC9: list sources "Records that point at the record" (a category tree in one widget) and "Path to the record" (breadcrumbs), what they read and show

@@ -745,7 +745,7 @@
 - marketplace-settings-layout.md: Marketplaces screen (marketplace_settings.php) on the wide layout: account tiles, work cards in the form column, the account card in the status column, the Settings drawer sections and form-field rows
 - marketplace-settings-screen-a11y.md: Marketplaces account screen: phone-width rows, inks, named dialogs, current account, counts, a refused Connect or Save with its messages inside, long names, toolbar
 - mass-edit-find-replace.md: The Find & Replace card of mass_edit.php: its liveform fields, what a refused apply comes back with, the first-draw defaults; the Get Edit Form address
-- mass-edit-hunt.md: Bug hunt of Mass Edit (mass_edit.php, 2026-12-18): renames retried after the save loop, stable grid order, a question before leaving with typed changes; what read clean
+- mass-edit-hunt.md: Bug hunt of Mass Edit (mass_edit.php, 2026-12-18): renames retried after the save loop, stable grid order, a question before leaving with typed changes; what read clean [decision: here]
 - mass-edit-live-pages-and-input-vars.md: Pages › Mass Edit reads only live pages and posts only changed fields, with a max_input_vars marker
 - menu-item-shared-form.md: The menu item create and edit screens share includes/forms/menu_item_form.php
 - menu-items-sort-order.md: The menu screen's Save Order (sort_menu_items): the posted tree is checked against the menu as it is now before any row is written; stale or looping trees are refused

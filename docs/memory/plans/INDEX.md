@@ -52,9 +52,6 @@
 - cryptography-strengthening-own-side.md: Plan cryptography-strengthening (owner 2026-12-16): what of post-quantum is the software's own to do and what is the server's or a standard's; step CS5, the key exchange line of System Status
 - cryptography-strengthening-sealed.md: Plan cryptography-strengthening, steps CS6-CS8, written from census CS3: every value sealed at rest moves to the authenticated form (AES-256-GCM) the gateway secrets already have
 - cryptography-strengthening.md: Plan (owner 2026-12-16): the December 2026 curve advisories but the release signature: a certificate chain warning, passkey algorithms, the sealed values' census; steps CS1-CS4
-- data-site-access-redraw-grid.md: Plan data-site-access-redraw, step DSA1 in words: the access grid of four rows and the reach scale, a radio group on one rail, with its states, keys and phone measures
-- data-site-access-redraw-parts.md: Plan data-site-access-redraw, steps DSA2 and DSA3 in words: the summary card, the six ready set-ups, what is missing, the one column list, the Advanced sub-lines, "To use on the site", the foot
-- data-site-access-redraw.md: Plan (owner 2026-12-18): a Data table's Site access tab drawn anew: a summary sentence, ready set-ups, an access grid of reach scales (a new part), one column list, an unsaved foot; steps DSA1-DSA4
 - design-template-bikeshop-design.md: Design of plans/design-template-bikeshop.md: the shipped features the Bike Shop template reuses, what it does not build, its look and Turkish words
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands

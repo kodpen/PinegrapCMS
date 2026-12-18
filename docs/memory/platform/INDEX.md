@@ -353,6 +353,7 @@
 - office-sheet-freeze-locked-windows.md: Freeze top row is not offered on a workbook whose windows are locked (workbookProtection lockWindows): the reader's sizes.locked and the grid's freezable() (#13339, PR #13387)
 - office-sheet-head-menu.md: The sheet grid's row and column head menu (pg_office_view.js): insert, delete, Column width…, Row height…, Freeze top row; where it opens, what it puts in the list of changes
 - office-sheet-number-text.md: Sheet number formats (#12542): drawn before the save, typed values and format entries turning number-like text into numbers, the text-count line, the recalculation sentence
+- office-sheet-rows-columns-hunt.md: Bug hunt of inserting and deleting Excel rows and columns (office_shift.php, PR #16306): the four faults fixed, what read clean, what was left
 - office-sheet-rows-columns.md: Insert and delete a row or column of an .xlsx (office_shift.php): the save entry, what moves, what is refused and why, one entry of a save's list
 - office-sheet-sizes-grid.md: The sheet grid's column widths, row heights and frozen top rows (pg_office_view.js, SA4): how they are drawn, the drag on a head's edge, the menu items, the list entry [decision: decisions-made-product-115.md]
 - office-sheet-sizes.md: Column width, row height and Freeze top row of an .xlsx (office_size.php, SA3): the save entries, how each is written, what the reader gives the grid (widths, heights, frozen row), refusals [decision: decisions-made-product-115.md]
@@ -541,6 +542,7 @@
 - whatsapp-template-authentication.md: Why the WhatsApp template designer does not offer the Authentication type (#10356): Meta's fixed code shape, no sender of codes; saved ones still list and read
 - whatsapp-template-designer.md: WhatsApp template designer, first half (WA8, #9350): whatsapp_template.php, drafts in whatsapp_templates, the draft check, samples column, phone preview and its JS twin, Send myself a test [decision: here]
 - whatsapp-template-header-files.md: Which files the WhatsApp template designer offers for a picture, video or document header, and what happens to a header it does not make (LOCATION)
+- whatsapp-template-hunt.md: Bug hunt of the WhatsApp template designer (2026-12-18, #16304): rejection at once, unnoted Meta id, preview button order, JS twin letters; read clean, left
 - whatsapp-template-parameter-order.md: In which order the WhatsApp template designer lists a template's examples for review and the test send's parameters: positional by number, named as they appear
 - whatsapp-template-variable-names.md: Which name a WhatsApp template's variable row shows (the designer's label from the samples column), matched to the body's variables in the order they stand in the message (#14360)
 - whatsapp-templates.md: WhatsApp templates (whatsapp_templates, step 11.0.197, WA3): read from Meta page by page, the refresh plan, the job every six hours and after a card save, the readers
