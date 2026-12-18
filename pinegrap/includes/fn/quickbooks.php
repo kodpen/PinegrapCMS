@@ -263,20 +263,22 @@ function quickbooks_accounts_from_api($data)
 /**
  * The roles an account is chosen for: income (the account of the items the
  * sales lines name), clearing (where a sale paid online is deposited until
- * the payout, Undeposited Funds as a rule) and bank (where payments by
- * transfer, cash or on delivery go). Pure.
+ * the payout, Undeposited Funds as a rule), bank (where payments by
+ * transfer, cash or on delivery go) and gift_card (the liability a gift
+ * card sold raises and a card spent lowers). Pure.
  *
  * @return array role keys
  */
 function quickbooks_account_roles()
 {
-    return array('income', 'clearing', 'bank');
+    return array('income', 'clearing', 'bank', 'gift_card');
 }
 
 /**
  * Whether an account may hold a role: an active income account for
  * income; a bank or other current asset account, which a SalesReceipt's
- * DepositToAccountRef takes, for clearing; a bank account for bank. Pure.
+ * DepositToAccountRef takes, for clearing; a bank account for bank; an
+ * other current liability account for gift cards. Pure.
  *
  * @param string $role
  * @param array  $account quickbooks_accounts_from_api()'s item
@@ -300,6 +302,10 @@ function quickbooks_account_fits($role, $account)
 
     if ($role === 'bank') {
         return $type === 'Bank';
+    }
+
+    if ($role === 'gift_card') {
+        return $type === 'Other Current Liability';
     }
 
     return false;
@@ -458,7 +464,8 @@ function quickbooks_error_message($status, $data, $fallback)
  * @param mixed $stored
  * @return array environment, sign_in (quickbooks_sign_in()), sign_in_read_at,
  *               connection_id, realm_id, company_name, country, accounts
- *               (income, clearing, bank: id, number, name), connected_at
+ *               (income, clearing, bank, gift_card: id, number, name),
+ *               connected_at
  */
 function quickbooks_state_parse($stored)
 {
