@@ -133,9 +133,12 @@ function pg_notify_alert_message($code, $codes, $detail, $url, $site)
 }
 
 /**
- * Slack's incoming webhook body: a text fallback and Block Kit blocks. Slack's
- * mrkdwn reads &, < and > as markup, so they are escaped, in the fallback
- * as well. Pure.
+ * Slack's incoming webhook body: a text fallback and Block Kit blocks. The
+ * fallback is read as mrkdwn, so &, < and > are escaped there. The blocks
+ * are plain_text: mrkdwn has no escape for *, _, ~ or `, so a page or person
+ * name would turn bold or struck through. A header holds at most 150
+ * characters and a section 3,000; past that Slack refuses the whole message,
+ * so each is cut. Pure.
  *
  * @param array $message pg_notify_message()
  * @return array
@@ -145,14 +148,27 @@ function pg_notify_slack_body($message)
     $esc = function ($text) {
         return str_replace(array('&', '<', '>'), array('&amp;', '&lt;', '&gt;'), $text);
     };
+    $cut = function ($text, $max) {
+        if (function_exists('mb_strlen')) {
+            return (mb_strlen($text, 'UTF-8') > $max) ? mb_substr($text, 0, $max - 1, 'UTF-8') . "\xE2\x80\xA6" : $text;
+        }
+
+        return (strlen($text) > $max) ? substr($text, 0, $max) : $text;
+    };
+    $plain = function ($text, $max) use ($cut) {
+        return array('type' => 'plain_text', 'text' => $cut($text, $max), 'emoji' => true);
+    };
     $mark = array('error' => ':red_circle:', 'warning' => ':warning:', 'info' => ':information_source:');
-    $line = $mark[$message['level']] . ' *' . $esc($message['title']) . '*';
     $blocks = array(
-        array('type' => 'section', 'text' => array('type' => 'mrkdwn', 'text' => $line . (($message['text'] !== '') ? "\n" . $esc($message['text']) : ''))),
+        array('type' => 'header', 'text' => $plain($mark[$message['level']] . ' ' . $message['title'], 150)),
     );
 
+    if ($message['text'] !== '') {
+        $blocks[] = array('type' => 'section', 'text' => $plain($message['text'], 3000));
+    }
+
     if ($message['site'] !== '') {
-        $blocks[] = array('type' => 'context', 'elements' => array(array('type' => 'mrkdwn', 'text' => $esc($message['site']))));
+        $blocks[] = array('type' => 'context', 'elements' => array($plain($message['site'], 2000)));
     }
 
     if ($message['url'] !== '') {

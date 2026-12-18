@@ -109,10 +109,31 @@ function test_notify_channels_slack_body()
 
 	pg_assert_same('A &lt;b&gt; &amp; c (Site)', $body['text'], 'the fallback text is escaped: Slack reads it as mrkdwn too');
 	pg_assert_same('&lt;!channel&gt; (S &amp; Co)', pg_notify_slack_body(pg_notify_message('<!channel>', '', '', 'info', 'S & Co'))['text'], 'a name cannot call @channel in the banner');
-	pg_assert_same(':red_circle: *A &lt;b&gt; &amp; c*' . "\n" . 'x &gt; y', $body['blocks'][0]['text']['text'], 'mrkdwn escaped');
-	pg_assert_same('context', $body['blocks'][1]['type'], 'the site as context');
-	pg_assert_same('https://example.com/a?b=1&c=2', $body['blocks'][2]['elements'][0]['url'], 'the button address as given');
-	pg_assert_same(1, count(pg_notify_slack_body(pg_notify_message('t', '', '', 'info', ''))['blocks']), 'no site, no address: one block');
+	pg_assert_same('header', $body['blocks'][0]['type'], 'the title as a header');
+	pg_assert_same(':red_circle: A <b> & c', $body['blocks'][0]['text']['text'], 'plain text is sent as written');
+	pg_assert_same('x > y', $body['blocks'][1]['text']['text'], 'the text as written');
+	pg_assert_same('context', $body['blocks'][2]['type'], 'the site as context');
+	pg_assert_same('https://example.com/a?b=1&c=2', $body['blocks'][3]['elements'][0]['url'], 'the button address as given');
+	pg_assert_same(1, count(pg_notify_slack_body(pg_notify_message('t', '', '', 'info', ''))['blocks']), 'no text, site or address: one block');
+}
+
+function test_notify_channels_slack_blocks_are_plain_text()
+{
+	// mrkdwn has no escape for *, _, ~ or `, so a name would turn bold or
+	// struck through; plain_text shows them as written. A section over
+	// 3,000 characters or a header over 150 makes Slack refuse the message.
+	$body = pg_notify_slack_body(pg_notify_message('*Sale* ~old~ ' . str_repeat('t', 200), '_x_ `y` ' . str_repeat('ş', 4000), '', 'warning', '*Shop*'));
+
+	foreach ($body['blocks'] as $block) {
+		$text = isset($block['text']) ? $block['text'] : $block['elements'][0];
+		pg_assert_same('plain_text', $text['type'], $block['type'] . ': plain text');
+	}
+
+	pg_assert_true(strpos($body['blocks'][0]['text']['text'], '*Sale* ~old~') !== false, 'the title as written');
+	pg_assert_true(mb_strlen($body['blocks'][0]['text']['text'], 'UTF-8') <= 150, 'the header within Slack\'s limit');
+	pg_assert_true(strpos($body['blocks'][1]['text']['text'], '_x_ `y`') === 0, 'the text as written');
+	pg_assert_true(mb_strlen($body['blocks'][1]['text']['text'], 'UTF-8') <= 3000, 'the section within Slack\'s limit');
+	pg_assert_same('*Shop*', $body['blocks'][2]['elements'][0]['text'], 'the site as written');
 }
 
 function test_notify_channels_teams_body()
