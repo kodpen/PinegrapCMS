@@ -19,7 +19,7 @@ module: sheet_read
 - .xls: SST across CONTINUE records, CODEPAGE for BIFF5 text, BOOLERR, formula results of each kind (a text result after a SHRFMLA or ARRAY record still comes through the library's STRING handling), RK signs, dates by format, 1904.
 
 ## What was left, and why?
-- A Turkish bank's ".xls" that is an HTML table: not a workbook; reading HTML tables would be a new reader, a feature for the architect.
+- A Turkish bank's ".xls" that is an HTML table was left as a new reader for the architect; it is read since (`sheet-reader-html-table.md`).
 - A BIFF5 (Excel 95) formula's text result after a shared formula record is read by the library without the code page: such files are rare, and the fix would move the walk's FORMULA/STRING pairing.
 - Excel's East Asian built-in date formats (ids 27-36, 50-58) are not dates: no Turkish or English Excel writes them.
 - An .xls is read whole by the library (about 40 bytes of memory a byte of file); the upload limit bounds it, as before.

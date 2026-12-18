@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * One sheet of a workbook (.xlsx, .ods or .xls) read a row at a time, for
- * the importers.
+ * the importers; also a bank's "export to Excel" that is an HTML table under
+ * a workbook's name.
  *
  * pg_sheet_rows() is a generator: each step gives one row of the sheet, so
  * a large .xlsx or .ods is never held whole. A .xlsx is walked with the
@@ -11,7 +12,8 @@
  * row, column and string limits; an .ods has its content.xml streamed the
  * same way and keeps the importers' long-standing cell ceilings; an .xls
  * is a binary record stream, read whole by excel_reader2.php through the
- * guarded reader in includes/sheet_read_xls.php.
+ * guarded reader in includes/sheet_read_xls.php. An HTML table is parsed
+ * whole by PHP's DOM, as data only: its cells' text, nothing fetched.
  *
  * A cell comes out typed, so each importer keeps its own rules for the text
  * it makes of it (pg_sheet_cell_text() is the product importer's):
@@ -67,6 +69,12 @@ define('PG_SHEET_MAX_COLUMNS', 18278);
 define('PG_SHEET_MAX_ROWS', 16777216);
 
 /**
+ * The widest an HTML cell's colspan is taken, as browsers hold it (HTML's
+ * table model): a larger number is cut to it, not refused.
+ */
+define('PG_SHEET_HTML_MAX_COLSPAN', 1000);
+
+/**
  * The reader for a file name: xlsx (also .xlsm), ods, xls, or ''.
  *
  * @param string $file_name
@@ -89,12 +97,14 @@ function pg_sheet_kind($file_name)
  * mimetype an .ods, any other zip holding a workbook a .xlsx (a zip is never
  * an .xls). Banks and older programs save a .xlsx under .xls, and an
  * operator renames files; Excel and LibreOffice open them by their content.
- * What the content does not name (text, a damaged file) keeps $kind, whose
- * reader refuses it; an unknown $kind stays unknown.
+ * HTML (a table, or a page holding one) is html: Turkish banks' "export to
+ * Excel" writes one and names it .xls. What the content does not name
+ * (text, a damaged file, Excel 2003 XML) keeps $kind, whose reader refuses
+ * it; an unknown $kind stays unknown, so a file named .html is not read.
  *
  * @param string $path the file on disk
  * @param string $kind pg_sheet_kind() of its name
- * @return string xlsx, ods, xls, or $kind
+ * @return string xlsx, ods, xls, html, or $kind
  */
 function pg_sheet_file_kind($path, $kind)
 {
@@ -105,14 +115,18 @@ function pg_sheet_file_kind($path, $kind)
     }
 
     $handle = @fopen((string) $path, 'rb');
-    $head = $handle ? (string) fread($handle, 8) : '';
+    $head = $handle ? (string) fread($handle, 1024) : '';
 
     if ($handle) {
         fclose($handle);
     }
 
-    if ($head === "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") {
+    if (substr($head, 0, 8) === "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") {
         return 'xls';
+    }
+
+    if (pg_sheet_head_is_html($head)) {
+        return 'html';
     }
 
     if ((substr($head, 0, 4) !== "PK\x03\x04") || !class_exists('ZipArchive')) {
@@ -147,12 +161,13 @@ function pg_sheet_file_kind($path, $kind)
  *
  * $error is set when the walk ends: '' when the whole sheet was read;
  * 'read' when the file could not be read (rows already given may be cut
- * short); 'large' when an .ods passed its ceilings; 'sheet' when the
- * workbook has no such sheet. A caller drops what it took when $error is
- * not ''.
+ * short); 'large' when an .ods or an HTML table passed its ceilings;
+ * 'sheet' when the workbook has no such sheet. A caller drops what it took
+ * when $error is not ''.
  *
  * @param string $path  the file on disk
- * @param string $kind  pg_sheet_kind(): xlsx, ods or xls
+ * @param string $kind  pg_sheet_kind(): xlsx, ods or xls (the content may
+ *                      make it html, pg_sheet_file_kind())
  * @param string $error see above
  * @param int    $sheet which sheet, 0 for the first
  * @return Generator
@@ -174,6 +189,10 @@ function pg_sheet_rows($path, $kind, &$error, $sheet = 0)
 
         case 'xls':
             yield from pg_sheet_xls_rows((string) $path, $sheet, $error);
+            break;
+
+        case 'html':
+            yield from pg_sheet_html_rows((string) $path, $sheet, $error);
             break;
 
         default:
@@ -1294,4 +1313,270 @@ function pg_sheet_xls_sheets($path)
     }
 
     return $reader->pg_sheet_list();
+}
+
+/**
+ * Whether a file's first bytes are HTML: a page or a bare table, after a
+ * byte order mark, white space and comments. Excel 2003 XML (a Workbook
+ * element) and text are not.
+ *
+ * @param string $head the file's first bytes
+ * @return bool
+ */
+function pg_sheet_head_is_html($head)
+{
+    $head = (string) $head;
+
+    if (strncmp($head, "\xEF\xBB\xBF", 3) === 0) {
+        $head = substr($head, 3);
+    } elseif ((strncmp($head, "\xFF\xFE", 2) === 0) || (strncmp($head, "\xFE\xFF", 2) === 0)) {
+        // UTF-16: the markup is ASCII, one byte of each pair.
+        $head = str_replace("\0", '', substr($head, 2));
+    }
+
+    $head = strtolower(ltrim($head));
+
+    while (strncmp($head, '<!--', 4) === 0) {
+        $end = strpos($head, '-->');
+
+        if ($end === false) {
+            return false;
+        }
+
+        $head = ltrim(substr($head, $end + 3));
+    }
+
+    if (strncmp($head, '<?xml', 5) === 0) {
+        return (strpos($head, '<html') !== false) && (strpos($head, '<workbook') === false);
+    }
+
+    return (bool) preg_match('~^<(?:!doctype\s+html|html|head|body|meta|title|style|table)[\s>/]~', $head);
+}
+
+/**
+ * The rows of an HTML table, as pg_sheet_rows() gives them: every tr that
+ * holds no other row, in document order (a row holding a table gives way
+ * to the table's rows); its td and th cells as text (type s), a colspan
+ * followed by empty cells. Dates and amounts stay the bank's text, which the
+ * importer reads as it reads a CSV's.
+ *
+ * The file is parsed as data by PHP's DOM, nothing it names fetched
+ * (LIBXML_NONET), and only its text is taken. It is held to the preview's
+ * DOM ceiling (PG_OFFICE_MAX_DOM) and its cells to the .ods ceilings
+ * (PG_SHEET_ODS_MAX_CELLS, PG_SHEET_ODS_MAX_RANGE); past them $error is
+ * large. Its charset is the byte order mark's, then the meta tag's, else
+ * UTF-8 when the bytes are valid UTF-8 and Windows-1254 otherwise.
+ *
+ * @param string $path
+ * @param int    $sheet only 0: a page is one sheet
+ * @param string $error '' or read, large, sheet
+ * @return Generator
+ */
+function pg_sheet_html_rows($path, $sheet, &$error)
+{
+    $error = '';
+
+    if ((int) $sheet !== 0) {
+        $error = 'sheet';
+        return;
+    }
+
+    $size = is_file($path) ? @filesize($path) : false;
+
+    if (($size === false) || !class_exists('DOMDocument') || !class_exists('DOMXPath')) {
+        $error = 'read';
+        return;
+    }
+
+    if ($size > (defined('PG_OFFICE_MAX_DOM') ? PG_OFFICE_MAX_DOM : 8 * 1024 * 1024)) {
+        $error = 'large';
+        return;
+    }
+
+    $bytes = (string) @file_get_contents($path);
+    $dom = pg_sheet_html_document($bytes);
+
+    if ($dom === null) {
+        $error = 'read';
+        return;
+    }
+
+    $rows = array();
+    $made = 0;
+    $width = 0;
+    $xpath = new DOMXPath($dom);
+
+    foreach ($xpath->query('//tr[not(.//tr)]') as $tr) {
+        $cells = array();
+
+        foreach ($tr->childNodes as $node) {
+            if (!($node instanceof DOMElement) || (($node->nodeName !== 'td') && ($node->nodeName !== 'th'))) {
+                continue;
+            }
+
+            $span = min(PG_SHEET_HTML_MAX_COLSPAN, max(1, (int) $node->getAttribute('colspan')));
+            $cells[] = array('t' => 's', 'v' => pg_sheet_html_cell_text($node));
+
+            for ($i = 1; $i < $span; $i++) {
+                $cells[] = array('t' => 's', 'v' => '');
+            }
+
+            $made += $span;
+        }
+
+        if (empty($cells)) {
+            continue;
+        }
+
+        $rows[] = $cells;
+        $width = max($width, count($cells));
+
+        // The importers square every row to the widest.
+        if (($made > PG_SHEET_ODS_MAX_CELLS) || (count($rows) * $width > PG_SHEET_ODS_MAX_RANGE)) {
+            $error = 'large';
+            return;
+        }
+    }
+
+    unset($xpath, $dom);
+
+    if (empty($rows)) {
+        $error = 'read';
+        return;
+    }
+
+    foreach ($rows as $index => $cells) {
+        yield $index + 1 => $cells;
+    }
+}
+
+/**
+ * An HTML file's bytes as a DOM, or null. The text is turned into UTF-8 by
+ * its charset (pg_sheet_html_charset()), every character past ASCII written
+ * as a character reference and the meta tags' charset taken out, so libxml
+ * reads the same characters whatever it guesses the encoding to be.
+ *
+ * @param string $bytes
+ * @return DOMDocument|null
+ */
+function pg_sheet_html_document($bytes)
+{
+    list($charset, $mark) = pg_sheet_html_charset($bytes);
+    $text = pg_mail_charset_to_utf8(substr((string) $bytes, $mark), $charset);
+
+    if (function_exists('mb_encode_numericentity')) {
+        $text = mb_encode_numericentity($text, array(0x80, 0x10FFFF, 0, 0x1FFFFF), 'UTF-8');
+    } else {
+        $text = preg_replace_callback('~[\x{80}-\x{10FFFF}]~u', function ($match) {
+            return '&#' . pg_sheet_utf8_code_point($match[0]) . ';';
+        }, $text);
+    }
+
+    if (!is_string($text) || ($text === '')) {
+        return null;
+    }
+
+    $text = preg_replace('~(<meta\b[^>]*?)\bcharset\s*=~i', '$1data-charset=', $text);
+
+    if (!is_string($text)) {
+        return null;
+    }
+
+    $dom = new DOMDocument();
+    $previous = libxml_use_internal_errors(true);
+    $loaded = $dom->loadHTML($text, LIBXML_NONET | LIBXML_COMPACT | LIBXML_NOERROR | LIBXML_NOWARNING);
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+
+    return $loaded ? $dom : null;
+}
+
+/**
+ * An HTML file's charset and the length of its byte order mark: the mark's
+ * (UTF-8, UTF-16) first, then a meta tag's in the first 8 KB (charset= in
+ * either form), else '' (pg_mail_charset_to_utf8() then keeps valid UTF-8
+ * and reads anything else as Windows-1254).
+ *
+ * @param string $bytes
+ * @return array charset, mark length
+ */
+function pg_sheet_html_charset($bytes)
+{
+    $bytes = (string) $bytes;
+
+    if (strncmp($bytes, "\xEF\xBB\xBF", 3) === 0) {
+        return array('utf-8', 3);
+    }
+
+    if (strncmp($bytes, "\xFF\xFE", 2) === 0) {
+        return array('utf-16le', 2);
+    }
+
+    if (strncmp($bytes, "\xFE\xFF", 2) === 0) {
+        return array('utf-16be', 2);
+    }
+
+    if (preg_match('~<meta\b[^>]*?\bcharset\s*=\s*["\']?\s*([a-z0-9_.:-]{1,40})~i', substr($bytes, 0, 8192), $match)) {
+        return array(strtolower($match[1]), 0);
+    }
+
+    return array('', 0);
+}
+
+/**
+ * A cell's text as a browser shows it: script, style and template left out,
+ * a line break or a block between words read as a space, every run of white
+ * space (a no-break space too) one space, the ends trimmed.
+ *
+ * @param DOMNode $node
+ * @return string
+ */
+function pg_sheet_html_cell_text($node)
+{
+    $text = '';
+
+    foreach ($node->childNodes as $child) {
+        if ($child instanceof DOMText) {
+            $text .= $child->nodeValue;
+        } elseif ($child instanceof DOMElement) {
+            $name = $child->nodeName;
+
+            if (in_array($name, array('script', 'style', 'template'), true)) {
+                continue;
+            }
+
+            $block = in_array($name, array('br', 'p', 'div', 'li', 'tr', 'table'), true);
+            $text .= ($block ? ' ' : '') . pg_sheet_html_cell_text($child) . ($block ? ' ' : '');
+        }
+    }
+
+    $text = str_replace("\xC2\xA0", ' ', $text);
+
+    return trim((string) preg_replace('~[ \t\r\n\f\v]+~', ' ', $text));
+}
+
+/**
+ * The code point of one UTF-8 character.
+ *
+ * @param string $char
+ * @return int
+ */
+function pg_sheet_utf8_code_point($char)
+{
+    $bytes = array_values((array) unpack('C*', (string) $char));
+    $count = count($bytes);
+
+    if ($count === 2) {
+        return (($bytes[0] & 0x1F) << 6) | ($bytes[1] & 0x3F);
+    }
+
+    if ($count === 3) {
+        return (($bytes[0] & 0x0F) << 12) | (($bytes[1] & 0x3F) << 6) | ($bytes[2] & 0x3F);
+    }
+
+    if ($count === 4) {
+        return (($bytes[0] & 0x07) << 18) | (($bytes[1] & 0x3F) << 12) | (($bytes[2] & 0x3F) << 6) | ($bytes[3] & 0x3F);
+    }
+
+    return $count ? $bytes[0] : 0xFFFD;
 }

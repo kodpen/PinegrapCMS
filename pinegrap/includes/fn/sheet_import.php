@@ -78,6 +78,9 @@ function pg_sheet_names($path, $kind, &$error)
         $names = pg_sheet_ods_names($path, $error);
     } elseif ($kind === 'xls') {
         $names = pg_sheet_xls_names($path);
+    } elseif ($kind === 'html') {
+        // A bank's HTML table named as a workbook is one sheet.
+        $names = array('Sheet1');
     }
 
     if (($error === '') && empty($names)) {
