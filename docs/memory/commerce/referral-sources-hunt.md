@@ -10,6 +10,7 @@ description: Bug hunt of referral sources on the panel and at checkout (2026-12-
 ## What was fixed?
 - The billing information page drawn by `output_field()` (`get_billing_information.php`) passed each code through `h()`, and `output_field()` escapes an option's value again. A code with `&`, `'`, `"`, `<` or `>` (e.g. "A&B") was posted back as "A&amp;B" and stored so in `orders.referral_source_code` and, with "update my contact", `contacts.lead_source`; the stored code was never preselected again. The code now goes in as it is. Test: `tests/api_store_lookups_test.php`.
 - The express order page's drawn select (`get_express_order.php`, the `output_field()` path near "How did you hear about us?") had the same double escape (issue #16457); it now passes the raw code too, and its template select keeps `h()`. Same test.
+- The designed (template) billing page (#16499): the option values were `h()` codes while the stored raw code was assigned, so a code with `&`, quotes or `<>` was not preselected on a return visit and a second Continue stored it empty. Each option is now `array('value' => <raw code>, 'escape' => true)`: `liveform::prepare()` compares the raw value and prints it escaped once. An option without `'escape'` is still printed as given. Test: `tests/liveform_test.php`.
 
 ## What read clean?
 - Quick edit: the screen's checks on all three values, the 50-character limit (`mb_strlen`), the collation-blind clash with other names and codes, the JSON refusal before the access gate, the row read again for the answer.
@@ -18,4 +19,4 @@ description: Bug hunt of referral sources on the panel and at checkout (2026-12-
 - Checkout lists sources by `sort_order, name` on every path; a deleted source is no longer offered; an order keeps its code, View Order prints it escaped (`h()`), and the Edit Contact select keeps an unknown stored value as a choice (`core/contact-lead-source.md`).
 
 ## What was left?
-- A template select (`$form->set('referral_source', 'options', …)`) compares the stored raw code with the escaped option value, so a code with `&` or quotes is not preselected on a return visit. Nothing wrong is stored.
+- The express order page's template select (`$form->set('referral_source', 'options', …)` in `get_express_order.php`) still hands `h()` codes, so such a code is not preselected there on a return visit; fix it as the billing page was.

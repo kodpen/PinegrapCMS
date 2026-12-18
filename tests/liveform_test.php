@@ -331,3 +331,32 @@ function test_liveform_select_escapes_option_values()
 		pg_assert_contains('<option value="plain">Plain</option>', $select, 'a plain value is unchanged');
 	});
 }
+
+// A template's select prints an option's value as given, unless the option
+// asks to be escaped: then the raw value is compared with the stored value,
+// so a code with & or quotes is selected again, and printed escaped once.
+function test_liveform_prepare_select_escapes_marked_option_values()
+{
+	_test_liveform_with_session(function ($form) {
+		$code = 'C&D"ğ\'<>';
+		$form->set('referral_source', 'options', array(
+			'' => '',
+			'Ağ &amp; Söz' => array('value' => $code, 'escape' => true),
+			'Plain' => array('value' => 'Colleagues', 'escape' => true),
+		));
+		$form->assign_field_value('referral_source', $code);
+
+		$html = $form->prepare('<select name="referral_source"></select>');
+
+		pg_assert_contains('<option value="C&amp;D&quot;ğ&#039;&lt;&gt;" selected>Ağ &amp; Söz</option>', $html, 'the stored code is selected and escaped once');
+		pg_assert_contains('<option value="Colleagues">Plain</option>', $html, 'a plain code is unchanged');
+	});
+
+	// An option given as a plain value is still printed as given.
+	_test_liveform_with_session(function ($form) {
+		$form->set('pick', 'options', array('A' => 'a&amp;b'));
+		$form->assign_field_value('pick', 'a&amp;b');
+
+		pg_assert_contains('<option value="a&amp;b" selected>A</option>', $form->prepare('<select name="pick"></select>'), 'an unmarked value is printed as given');
+	});
+}

@@ -291,12 +291,13 @@ function test_api_store_lookups_screens_share_the_write_path()
 	}
 
 	// Checkout prints the referral sources as options: the name is escaped
-	// by the caller. A template's select (liveform->set()) prints the value as
-	// given, so the code is escaped there; output_field() escapes the value
-	// itself, so a code escaped before reached the order as "A&amp;B".
+	// by the caller. Both selects take the raw code: output_field() escapes the
+	// value itself, and a template's select (liveform->set()) escapes an option
+	// marked 'escape', so the stored code matches and is selected again.
 	$billing = api_store_lookups_test_source('get_billing_information.php');
 	pg_assert_same(1, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = \(string\) \$\w+\[\'code\'\];/', $billing), 'billing information leaves the drawn select\'s code to output_field()');
-	pg_assert_same(1, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = h\(\$\w+\[\'code\'\]\);/', $billing), 'billing information escapes the template select\'s code');
+	pg_assert_same(1, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = array\(\s*\'value\' => \(string\) \$\w+\[\'code\'\],\s*\'escape\' => true,/', $billing), 'billing information hands the template select the raw code, escaped once on output');
+	pg_assert_same(0, preg_match_all('/= h\(\$\w+\[\'code\'\]\)/', $billing), 'billing information escapes no referral source code itself');
 	$express = api_store_lookups_test_source('get_express_order.php');
 	pg_assert_same(2, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = /', $express), 'express order escapes the referral source names');
 	pg_assert_same(1, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = \(string\) \$\w+\[\'code\'\];/', $express), 'express order leaves the drawn select\'s code to output_field()');
