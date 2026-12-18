@@ -26,6 +26,7 @@ module: accounting_sync
 - One record per order, never a daily summary.
 - Each buyer is a customer: the pairing, else the e-mail, else made. Each product is an item not tracked as stock: the pairing, else its code, else made; stock stays on the site.
 - Xero: an AUTHORISED invoice and a payment to the chosen clearing account; a refund a credit note paid out. QuickBooks: a SalesReceipt for a paid order, an Invoice and a Payment from the ERP; a refund a RefundReceipt or a CreditMemo.
+- Gift cards (architect, 2026-12-18, decided, not yet built): a fourth account takes a gift card product's line and, as a negative line, the part gift cards paid, so clearing gets only the payment service's money (`workflow/decisions-made-product-250.md`).
 
 ## Which currency and tax?
 - A sale goes in its own currency. When the books lack it the send fails with the service's reason; the site never turns multicurrency on there (neither service can turn it off).
