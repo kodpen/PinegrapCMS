@@ -30,30 +30,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_audit');
 
-// Every filter is one value; one sent as an array (?from[]=x) counts as not
-// given: it wrote "Array to string conversion" into the log, and a record
-// number (?id[]=x) cast to 1 narrowed the trail to the first record.
-$date_or_empty = function ($value) {
-    $value = is_string($value) ? trim($value) : '';
-
-    return preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? $value : '';
-};
-
 $types = erp_audit_object_types();
-$type = is_string($_GET['type'] ?? null) ? $_GET['type'] : '';
-$filters = array(
-    'from' => $date_or_empty($_GET['from'] ?? ''),
-    'to' => $date_or_empty($_GET['to'] ?? ''),
-    'user' => mb_substr(trim(is_string($_GET['user'] ?? null) ? $_GET['user'] : ''), 0, 100),
-    'type' => (isset($types[$type]) || ($type === 'log')) ? $type : '',
-    'id' => max(0, is_scalar($_GET['id'] ?? null) ? (int) $_GET['id'] : 0),
-    'search' => mb_substr(trim(is_string($_GET['search'] ?? null) ? $_GET['search'] : ''), 0, 100),
-);
-
-// A range given the wrong way round is read the right way round.
-if (($filters['from'] !== '') && ($filters['to'] !== '') && ($filters['from'] > $filters['to'])) {
-    list($filters['from'], $filters['to']) = array($filters['to'], $filters['from']);
-}
+$filters = erp_audit_filters($_GET);
 
 $query = array_filter($filters, function ($value) {
     return ($value !== '') && ($value !== 0);
@@ -190,7 +168,7 @@ pg_page_shell([
                     <div class="col-6 md:col-2">
                         <label class="pg-field-label" for="audit_type">' . lang('Record') . '</label>
                         <select class="form-control form-control-sm" id="audit_type" name="type">' . $type_options . '</select>
-                        ' . (($filters['id'] > 0) ? '<input type="hidden" name="id" value="' . (int) $filters['id'] . '" />' : '') . '
+                        ' . (($filters['id'] > 0) ? '<input type="hidden" name="id" value="' . (int) $filters['id'] . '" /><input type="hidden" name="id_type" value="' . h($filters['type']) . '" />' : '') . '
                     </div>
                     <div class="col-12 md:col-4">
                         <label class="pg-field-label" for="audit_search">' . lang('Search') . '</label>
@@ -207,7 +185,7 @@ pg_page_shell([
 
             <div class="card pg-card erp-list-card my-7">
                 <div class="card-body p-0 table-responsive">
-                    <table class="table erp-list-table table-hover mb-0" data-pg-sort>
+                    <table class="table erp-list-table erp-audit-table table-hover mb-0" data-pg-sort>
                         <thead>
                             <tr>
                                 <th style="width:11rem">' . lang('Date') . '</th>
