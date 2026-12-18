@@ -18,6 +18,10 @@ description: Bug hunt of the verified shipping addresses (2026-12-06, #13927): w
 - The checkout does not check an address against this list: the list is only a picker that fills the shipping fields (country first, then the state code), so no "verified only" rule exists to bypass.
 - The API checks the state, the required fields and 50-character limits.
 
+## What did the second read (2026-12-18) find?
+- Nothing new: no change to the area since the first hunt. Read again: the checkout picker's data (`get_shipping_address_and_arrival.php`, every string through `escape_javascript()`, which also escapes `</`), and that deleting a country or a state deletes its states and verified addresses, so the picker's script never meets a state without a country.
+- Left as designed: the picker's country list shows every country and its state list every state of it, then says no verified address exists for that state; "Use This Address" leaves the District field as it was.
+
 ## Which issues were opened?
 - None.
 
