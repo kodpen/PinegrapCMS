@@ -183,7 +183,7 @@ if (!$_POST) {
         (string) $liveform->get_field_value('head'),
         (string) $user['id'],
         (string) (int) $liveform->get_field_value('id'),
-    )) or output_error('Query failed.');
+    )) or output_error(lang('Query failed.'));
 
     log_activity(lang(array('string' => 'additional head content for style ({var:1}) was modified', 'vars' => array($name))), $_SESSION['sessionusername']);
 
