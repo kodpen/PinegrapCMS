@@ -282,6 +282,7 @@
 - design-file-edit-screens-layout.md: Edit CSS, Edit JS and the design file text editor (edit_theme_css.php, edit_javascript.php, editor_edit_file.php) on the wide edit layout: code card, Summary rows, save bar
 - design-file-missing-on-disk.md: What the theme, file, design file, comment and quote signature screens do when a files row has no file on the disk; the Turkish "noise" theme file and upgrade step 10.5
 - design-file-shared-form.md: includes/forms/design_file_form.php: the File Access Control, Description, layout and Summary cards of the design file screens, and the rename check and save of the All Design Files quick edit
+- design-files-list-hunt.md: Bug hunt of the All Design Files list and its quick edit (2026-12-18): what was fixed, what read clean, what was left
 - design-files-modify-dialog.md: Design files list Modify Selected is an in-page pgUI dialog (no popup); its fields belong to the list form, edit_files.php only takes the post
 - design-files-screens.md: All Design Files: type read from the name, Artifact Canvas script outside the table, Recycle Bin left out, blocked rename, optimize way back; a name opens the File Manager's file window
 - designer-region-shared-form.md: The designer region create and edit screens share includes/forms/designer_region_form.php: what it holds, the label fix, what stays in the screens
@@ -477,7 +478,7 @@
 - image-editor-fill-drawing.md: The drawing of the Artifact Canvas's Fill part and gradient bar (plan canvas-modern-looks, ML1 and ML2): where it is, what each board shows, which step builds which line [decision: decisions-made-product-251.md]
 - image-editor-follow.md: The Artifact Canvas's Follow (Animate tool): a layer moves with an area boxed on a video, by an own template-matching tracker; its numbers, limits and checks [decision: decisions-made-product-63.md, decisions-made-product-69.md, decisions-made-product-80.md]
 - image-editor-fonts.md: The Artifact Canvas's Google Fonts choice in the Text tool and the one font catalogue it shares with the visual designer
-- image-editor-frames.md: The Artifact Canvas's photo frames (AC10): the Frames set in Elements, the frame layer type and its fields, a picture dropped or picked into it, the photo moved and zoomed inside, how it saves
+- image-editor-frames.md: The Artifact Canvas's photo frames (AC10): the Picture frames set in Elements, the frame layer type and its fields, a picture dropped or picked into it, the photo moved and zoomed inside, how it saves
 - image-editor-glyph.md: The Artifact Canvas's Bootstrap Icons and emoji in the Sticker tool: the glyph layer, where the icon font and map come from, the emoji set and its recent row
 - image-editor-groups-look.md: Artifact Canvas group's own size, turn, opacity and Animate keys (GC1b): l.gfx on members, the group box, keys over a member's own, the bars, server draw [decision: here]
 - image-editor-groups.md: Artifact Canvas layer groups (GC1a): l.grp on each layer, Group and Ungroup keys, a press picking the group and a click a member, order, copy, delete, the list's group rows, server draw [decision: decisions-made-product-80.md]
