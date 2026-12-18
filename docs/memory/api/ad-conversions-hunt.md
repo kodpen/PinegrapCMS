@@ -1,6 +1,6 @@
 ---
 name: ad-conversions-hunt
-description: Bug hunt of the ad conversions queue, GA4 and Meta senders, click ids, consent, counter sales and the log (2026-12-13): what was fixed, what read clean, what was left
+description: Bug hunts of ad conversions (2026-12-13, 2026-12-18): queue, GA4, Meta and TikTok senders, click ids, consent, counter sales, the log: what was fixed, what read clean
 module: ad_conversions
 ---
 
@@ -22,7 +22,11 @@ module: ad_conversions
 - Meta: server event, answer codes, test send with its code, the without-person refusal.
 - Log: daily counts, share, the alert's one-a-day claim, the report; privacy erase by order and by e-mail hash.
 
-## What was left?
-- A Lead or sign-up row (order 0) is not given up when the visitor refuses marketing on the banner; it is due at once and goes on the next job pass.
-- A refund of 0 never gets a row, so the refund statement reads it again each pass inside its limit of 100.
-- Meta's code 368 is listed in `meta-capi-facts.md` as wait and retry, but the sender gives it up as a 400.
+## What did the second hunt fix (2026-12-18)?
+- A Lead or sign-up row (order 0) is given up when the visitor refuses marketing on the banner (`ad-conversions-queue.md`); before, it went on the next job pass.
+- The GA4 refund pass leaves refunds of 0 out of its read, so 100 of them no longer hide a newer refund.
+- Meta's code 368 (a temporary block) is tried again, as `meta-capi-facts.md` lists it.
+
+## What did the second hunt read clean?
+- TikTok: body, E.164 phone hash from the order by reference, answers (code 0, 40100 and 5xxxx tried again), test refusal without the code, page writes.
+- Click ids capture and hold; the visitor events' consent plan; the log's counts and alert.

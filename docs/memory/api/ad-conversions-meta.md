@@ -28,7 +28,7 @@ module: ad_conversions_meta
 
 ## How are Meta's answers read?
 - 2xx with `events_received` ≥ 1: sent. 2xx with none: refused.
-- A Graph error: `error_user_msg` or `message`, code, subcode, `fbtrace_id` into `last_error`. Codes 1, 2, 4, 17, 32, 341, 613 answer 429 so the row is tried again; 190 (token) and other 400s are given up.
+- A Graph error: `error_user_msg` or `message`, code, subcode, `fbtrace_id` into `last_error`. Codes 1, 2, 4, 17, 32, 341, 368, 613 answer 429 so the row is tried again (368, a temporary block, since the 2026-12-18 hunt); 190 (token) and other 400s are given up.
 - "Send a test event" and its test code: `ad-conversions-meta-test-event.md`.
 
 ## Registry?

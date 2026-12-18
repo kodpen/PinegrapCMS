@@ -128,6 +128,14 @@ function test_ad_conversions_ga4_refunds_sql_skips_queued()
 	pg_assert_same('R7K2Q9AB12-refund-77', pg_ad_conversion_ga4_refund_event_id('R7K2Q9AB12', 77), 'the id the statement builds is the one the rows get');
 }
 
+// A refund of nothing never gets a row, so the statement leaves it out: with
+// 100 of them in the window the limit would keep returning them and a newer
+// refund with an amount would never be sent.
+function test_ad_conversions_ga4_refunds_sql_skips_nothing_refunded()
+{
+	pg_assert_contains('r.amount_cents > 0', pg_ad_conversion_ga4_refunds_sql(), 'a refund of nothing is not read');
+}
+
 // The address and the two bodies of Google's answers.
 function test_ad_conversions_ga4_answers()
 {
