@@ -23,7 +23,7 @@ Each entry of the `$all_table_defs` array has these fields:
 ]
 ```
 
-- `tree` (`'page'` or `'component'`): the column is a designer tree; the search reads and replaces the words of its nodes, and a replace writes the tree whole (`designer/tree-search.md`).
+- `tree` (`'page'`, `'style'` or `'component'`): the column is a designer tree; the search reads and replaces the words of its nodes, and a replace writes the tree whole (`designer/tree-search.md`).
 
 ## How is the result URL built?
 - `url_raw = true` → `OUTPUT_PATH . url` (frontend page, used for pregion).
@@ -46,5 +46,5 @@ Each entry of the `$all_table_defs` array has these fields:
 - The Scope boxes are liveform fields (ticked by default only on a first draw), so a refused search comes back with the boxes the user ticked (#5879).
 - The results screen does not clear the liveform session (the back arrow opens the same search) and has its own Find & Replace button posting the same values. Both Find & Replace buttons ask first (`data-confirm-content`).
 - A replace sets each table's `touch` columns, so the lists' Last Modified shows the changed rows (#5883). A changed submission sets `forms.last_modified_*` once and a collection item gets a revision (#13975).
-- Page Styles leaves out visual designs: the tree draws their code on every designer save (#13975).
-- Audit lines: one per product and per shared component; the other tables none.
+- Page Styles leaves out visual designs: the tree draws their code on every designer save (#13975). Their trees are searched under Visual Designs (`designer/tree-search.md`).
+- Audit lines: one per product, per shared component and per visual design; the other tables none.
