@@ -4,7 +4,7 @@ description: The channel's "Write a note" window (Insert › "Document") under t
 ---
 
 ## What does the window hold?
-- `write()` in `assets/js/workspace_channel_notes.js` builds `pgDocHead.build()` into `headWindow()`, as a channel note's Edit window does (`note-document-head.md`): the amber `bi-journal-text` tile (label "Write a note"), the name, the state, Undo and Redo, the split button, Close. On a phone the head's own rule: Back, the state as a dot, Undo and Redo in ⋯.
+- Since #16232, `write()` in `assets/js/workspace_channel_notes.js` builds `pgDocHead.build()` into `headWindow()`, as a channel note's Edit window does (`note-document-head.md`): the amber `bi-journal-text` tile (label "Write a note"), the name, the state, Undo and Redo, the split button, Close. On a phone the head's own rule: Back, the state as a dot, Undo and Redo in ⋯.
 - The body is the writing box alone: `writingBox(…, null, …, true)` draws no Title field and leaves Undo and Redo off its row. No foot, no "Cancel".
 - Without `window.pgDocHead` the window keeps its framed look: header "Write a note", the Title field, the row's Undo, "Cancel" and the split button in the foot.
 
