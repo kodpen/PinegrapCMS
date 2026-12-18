@@ -281,9 +281,23 @@ if (!$_POST) {
     // Every check below reads the type: one that is no page type is a
     // standard page, as the form offers it first.
     $_POST['type'] = pg_page_type_posted($_POST['type'] ?? null, 'standard');
-    
+
+    // A type the user was not given is saved as a standard page, so the
+    // checks below read the type the page is saved as.
+    if (!pg_page_type_user_may_set($user, $_POST['type'])) {
+        $_POST['type'] = 'standard';
+    }
+
+    $form_url = URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_page.php';
+
+    // A folder deleted or binned while the form was open, or the Workspace
+    // folder: refused before anything is written, with what was typed. It
+    // goes before the access check, which answers a missing folder with an
+    // error page and would stop the request on a posted array.
+    pg_page_form_refuse($liveform_add_page, pg_page_form_folder_errors($_POST['folder'] ?? ''), $form_url);
+
     // verify that user has access to create page in the requested folder
-    if (check_edit_access($_POST['folder']) == false) {
+    if (check_edit_access((string) $_POST['folder']) == false) {
         log_activity(lang('access denied because user does not have access to create page in the requested folder'), $_SESSION['sessionusername']);
         output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
@@ -298,12 +312,6 @@ if (!$_POST) {
         exit();
     }
     
-    $form_url = URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_page.php';
-
-    // A folder deleted or binned while the form was open, or the Workspace
-    // folder: refused before anything is written.
-    pg_page_form_refuse($liveform_add_page, pg_page_form_folder_errors($_POST['folder'] ?? ''), $form_url);
-
     $clean_name = pg_page_form_clean_name($name, $_POST['type']);
     pg_page_form_refuse($liveform_add_page, array_filter(array('name' => $clean_name['error'])), $form_url);
     $name = $clean_name['name'];
@@ -319,6 +327,22 @@ if (!$_POST) {
     if ($_POST['type'] == 'custom form') {
         pg_page_form_refuse($liveform_add_page, pg_page_type_custom_form_errors(0), $form_url);
     }
+
+    // A contact group, private folder or custom form out of a basic user's
+    // reach.
+    pg_page_form_refuse($liveform_add_page, pg_page_type_create_reach_errors(
+        $_POST['type'],
+        $_POST,
+        $user['role'],
+        function ($contact_group_id) use ($user) {
+            return validate_contact_group_access($user, $contact_group_id);
+        },
+        function ($folder_id) {
+            return check_edit_access($folder_id);
+        },
+        function ($page_id) {
+            return db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'");
+        }), $form_url);
 
     // A number box out of its range would be cut by its column without a word.
     pg_page_form_refuse($liveform_add_page, pg_page_form_number_errors($_POST['type'], $_POST), $form_url);
@@ -382,8 +406,7 @@ if (!$_POST) {
         $_POST['style'] = 0;
     }
 
-    // A type the user was not given is saved as a standard page.
-    $type = pg_page_type_user_may_set($user, $_POST['type']) ? $_POST['type'] : 'standard';
+    $type = $_POST['type'];
 
     // An administrator or designer picks the layout type of a type that has
     // one; everybody else, and every other type, starts on the system layout.
@@ -469,22 +492,6 @@ if (!$_POST) {
 
     switch ($type) {
         case 'custom form':
-            // if user has a user role,
-            // and a contact group was selected
-            // and user does not have access to contact group,
-            // then don't allow contact group to be changed
-            if (($user['role'] == 3) && ($properties['contact_group_id'] != 0) && (validate_contact_group_access($user, $properties['contact_group_id']) == false)) {
-                $properties['contact_group_id'] = 0;
-                log_activity(lang('access denied to set contact group for custom form because user did not have access to contact group'), $_SESSION['sessionusername']);
-            }
-
-            // If the user selected a private folder that he/she does not have edit access to,
-            // then don't allow folder to be set and log activity.
-            if ($properties['private_folder_id'] && (check_edit_access($properties['private_folder_id']) == false)) {
-                $properties['private_folder_id'] = 0;
-                log_activity(lang('access denied to set private folder for custom form because user did not have edit access to folder'), $_SESSION['sessionusername']);
-            }
-
             // If commerce is enabled and the user has access to commerce, then save offer properties.
             if ((ECOMMERCE) && (USER_MANAGE_ECOMMERCE)) {
                 $properties['offer'] = ($_POST['custom_form_offer'] ?? 0);
@@ -496,26 +503,6 @@ if (!$_POST) {
             break;
 
         case 'form list view':
-        case 'form item view':
-            // if user has a user role, then verify that user has access to custom form that was selected
-            if ($user['role'] == 3) {
-                // get folder of custom form
-                $custom_form_folder_id = db_value(
-                    "SELECT page_folder
-                    FROM page
-                    WHERE page_id = '" . escape($properties['custom_form_page_id']) . "'");
-
-                // if the user does not have access to custom form, don't allow custom form to be changed
-                if (check_edit_access($custom_form_folder_id) == false) {
-                    $properties['custom_form_page_id'] = 0;
-                    if ($type == 'form list view') {
-                        log_activity(lang('access denied to set custom form for form list view because user did not have access to modify folder that custom form was in'), $_SESSION['sessionusername']);
-                    } else {
-                        log_activity(lang('access denied to set custom form for form item view because user did not have access to modify folder that custom form was in'), $_SESSION['sessionusername']);
-                    }
-                }
-            }
-
             // A new form list view starts with search on, its results shown
             // and 25 to a page.
             if ($type == 'form list view') {

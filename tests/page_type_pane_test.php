@@ -165,3 +165,36 @@ function test_page_type_change_screens_share_the_leftovers()
 	$quick = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
 	pg_assert_same(1, substr_count($quick, 'pg_page_type_change_drop($current, $type, $page_id)'), 'the Pages list quick edit drops it too');
 }
+
+function test_page_type_create_reach_errors_refuse_what_a_basic_user_cannot_reach()
+{
+	$no = function ($id) {
+		return false;
+	};
+	$yes = function ($id) {
+		return true;
+	};
+	$folder_of = function ($page_id) {
+		return ($page_id == 7) ? 3 : null;
+	};
+	$form = array('custom_form_contact_group_id' => '4', 'custom_form_private_folder_id' => '5');
+
+	pg_assert_same(array(), pg_page_type_create_reach_errors('custom form', $form, 2, $no, $no, $folder_of), 'a manager reaches everything');
+	pg_assert_same(array(), pg_page_type_create_reach_errors('custom form', $form, 3, $yes, $yes, $folder_of));
+	pg_assert_same(array('custom_form_contact_group_id', 'custom_form_private_folder_id'),
+		array_keys(pg_page_type_create_reach_errors('custom form', $form, 3, $no, $no, $folder_of)));
+	pg_assert_same(array(), pg_page_type_create_reach_errors('custom form', array('custom_form_contact_group_id' => '0', 'custom_form_private_folder_id' => ''), 3, $no, $no, $folder_of), 'none chosen');
+	pg_assert_same(array(), pg_page_type_create_reach_errors('custom form', array('custom_form_contact_group_id' => array('4')), 3, $no, $no, $folder_of), 'an array is no choice');
+
+	$asked = array();
+	$edit = function ($folder_id) use (&$asked) {
+		$asked[] = $folder_id;
+		return $folder_id == 3;
+	};
+	pg_assert_same(array(), pg_page_type_create_reach_errors('form list view', array('form_list_view_custom_form_page_id' => '7'), 3, $no, $edit, $folder_of));
+	pg_assert_same(array(3), $asked, 'the form page\'s folder is asked');
+	pg_assert_same(array('form_item_view_custom_form_page_id'),
+		array_keys(pg_page_type_create_reach_errors('form item view', array('form_item_view_custom_form_page_id' => '8'), 3, $no, $edit, $folder_of)));
+	pg_assert_same(array(), pg_page_type_create_reach_errors('form item view', array('form_item_view_custom_form_page_id' => '0'), 3, $no, $no, $folder_of), 'none chosen');
+	pg_assert_same(array(), pg_page_type_create_reach_errors('standard', $form, 3, $no, $no, $folder_of));
+}
