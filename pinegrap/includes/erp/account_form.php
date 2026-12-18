@@ -895,6 +895,10 @@ function erp_account_form_check_formats($liveform, $country_code = '')
 
     if (($credit_limit !== '') && (!erp_credit_limit_text_valid($credit_limit) || (erp_kurus($credit_limit) < 0))) {
         $liveform->mark_error('credit_limit', lang('Enter the credit limit as an amount, or leave it empty for none.'));
+    } elseif (($credit_limit !== '') && !erp_account_amount_fits(erp_kurus($credit_limit))) {
+        // Twenty digits read as a float, which the save cast to a random
+        // integer (a warning from PHP 8.5).
+        $liveform->mark_error('credit_limit', lang('The amount is too large.'));
     }
 
     // Checked like the invoice address: the invoice mail falls back to it,
@@ -917,6 +921,20 @@ function erp_account_form_check_formats($liveform, $country_code = '')
         && function_exists('erp_edoc_person_name') && (erp_edoc_person_name((string) $liveform->get_field_value('title')) === null)) {
         $liveform->mark_error('title', lang('A person needs a first name and a surname. If this is a company, choose company as the taxpayer type.'));
     }
+}
+
+/**
+ * Whether a figure typed on the account form fits the card: a true integer
+ * of kurus no larger than the line cap (ERP_MAX_LINE_AMOUNT, ten trillion
+ * in the main unit) either way. erp_kurus() reads more than sixteen whole
+ * digits as a float, and an (int) cast of it stored a random number. Pure.
+ *
+ * @param int|float $kurus
+ * @return bool
+ */
+function erp_account_amount_fits($kurus)
+{
+    return is_int($kurus) && ($kurus <= ERP_MAX_LINE_AMOUNT) && ($kurus >= -ERP_MAX_LINE_AMOUNT);
 }
 
 /**
