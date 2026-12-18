@@ -22,8 +22,8 @@ No (architect, 2026-12-02, after the hunt of PR #12920; follows `workflow/decisi
 
 ## What happens to the rates when another currency becomes the base?
 
-They are rebased in the same save, no wait for the next refresh: each rate divided by the new base's old rate, rounded (never cut) to five decimals, the new base 1.00000; the old base gets 1 / that rate. `pg_store_currency_rebased_rates()` (pure) works them out, `pg_store_currency_rebase()` writes them from `pg_store_currency_save()`, announces `currency.updated` for each moved rate and queues supplier feeds in a moved currency, as a refresh does.
-- A rate the column cannot keep on the new base (above 99999.99999 or under 0.00001) keeps its old value; Edit Currency's save says so on the list (`pg_store_currency_rebase_unwritten()`).
+They are rebased in the same save, no wait for the next refresh: each rate divided by the new base's old rate, rounded (never cut) to eight decimals, the new base 1; the old base gets 1 / that rate. `pg_store_currency_rebased_rates()` (pure) works them out, `pg_store_currency_rebase()` writes them from `pg_store_currency_save()`, announces `currency.updated` for each moved rate and queues supplier feeds in a moved currency, as a refresh does.
+- A rate the column cannot keep on the new base (above 9,999,999,999 or under 0.00000001) keeps its old value; Edit Currency's save says so on the list (`pg_store_currency_rebase_unwritten()`).
 - A new currency created as the base has no old rate to divide by: nothing is rebased, the refresh does it.
 - Tests: `tests/store_currency_market_rebase_test.php`.
 
@@ -40,7 +40,9 @@ currencies by code.
 
 Units of this currency per 1 base unit (USD on a TRY store: 0.02002). The
 form says so under the box; the list shows the reverse under each rate. A
-rate above 99999.99999 (`decimal(10,5)`) is refused, not cut.
+rate above 9,999,999,999 (`PG_STORE_CURRENCY_RATE_MAX`; the column is
+`DECIMAL(18,8)`, `commerce/currency-rate-eight-decimals.md`) is refused, not
+cut.
 
 ## How does the currency list sort?
 

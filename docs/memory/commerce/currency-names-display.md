@@ -16,7 +16,7 @@ module: ecommerce
 - Before, a Turkish site read "US Dollar (USD)" in a layout's picker and "ABD Doları (USD)" in the classic one.
 
 ## How is the rate written in the currency list?
-- `pg_format_number((float) $rate, 5)`, as the dashboard card writes it: "0,01495" in Turkish. Before (#4430) the list printed the stored decimal "0.01495".
+- `pg_format_number($rate, pg_store_currency_rate_shown_decimals($rate))`, as the dashboard card (widget 16) writes it: five decimals, up to eight when the figures past the fifth are not zeros ("0,01495", "0,0000363" in Turkish). Before (#4430) the list printed the stored decimal "0.01495".
 - The reverse rate under it ("1 USD = 6,4620 TRY") has four decimals, or four significant figures for a smaller figure (`pg_currency_list_inverse_decimals()`): "1 VND = 0,00004000 USD". With four fixed decimals a rate above 10,000 read 0,0000 (PR #12920). The dashboard's Exchange rates card and widget 16 write one unit in the base the same way (2026-12-18 hunt); before, VND on a USD store read 0.0000 $.
 
 ## What is not changed?
