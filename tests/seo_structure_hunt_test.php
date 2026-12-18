@@ -1,0 +1,61 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Faults of the SEO structure analysis (seo_structure.php): what the markup
+ * rules read as a finding and what they let through.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/seo.php');
+require_once(PG_FUNCTIONS_DIR . '/seo_structure.php');
+
+// rel="noreferrer" implies noopener (HTML standard), and the visual editor's
+// own check accepts either word: the stored finding must agree with it.
+function test_seo_structure_noreferrer_counts_as_noopener()
+{
+	$findings = pg_seo_analyze_html('<p><a href="https://example.com/" target="_blank" rel="noreferrer">Example site</a></p>', 'fragment');
+	pg_assert_true(!isset($findings['link_blank_no_noopener']), 'noreferrer is enough');
+
+	$findings = pg_seo_analyze_html('<p><a href="https://example.com/" target="_blank" rel="nofollow">Example site</a></p>', 'fragment');
+	pg_assert_true(isset($findings['link_blank_no_noopener']), 'nofollow alone is still a finding');
+}
+
+// An AggregateOffer names its price as lowPrice, and an Offer may give it in
+// a priceSpecification: both are a price.
+function test_seo_structure_product_offer_price_forms()
+{
+	$aggregate = '<script type="application/ld+json">{"@type":"Product","name":"A","offers":{"@type":"AggregateOffer","lowPrice":"5.00","highPrice":"9.00","priceCurrency":"TRY","availability":"https://schema.org/InStock"}}</script>';
+	pg_assert_true(!isset(pg_seo_analyze_html($aggregate, 'fragment')['product_schema_incomplete']), 'lowPrice is a price');
+
+	$specification = '<script type="application/ld+json">{"@type":"Product","name":"A","offers":{"@type":"Offer","priceSpecification":{"@type":"PriceSpecification","price":"5.00","priceCurrency":"TRY"},"availability":"https://schema.org/InStock"}}</script>';
+	pg_assert_true(!isset(pg_seo_analyze_html($specification, 'fragment')['product_schema_incomplete']), 'a price specification is a price');
+
+	$none = '<script type="application/ld+json">{"@type":"Product","name":"A","offers":{"@type":"Offer","availability":"https://schema.org/InStock"}}</script>';
+	$findings = pg_seo_analyze_html($none, 'fragment');
+	pg_assert_same('price', $findings['product_schema_incomplete']['detail'] ?? '', 'an offer with no price is still a finding');
+}
+
+// Menu items, list items and paragraphs written with no whitespace between
+// them are separate words: the rendered menus are (</li><li>), and reading
+// them as one word undercounted every page and ran words of headings and
+// links together.
+function test_seo_structure_visible_text_separates_blocks()
+{
+	$xpath = pg_seo_html_xpath('<div id="t"><ul><li>Home</li><li>About</li></ul><p>One</p><p>Two <b>bold</b>ly<br>three</p><table><tr><td>a</td><td>b</td></tr></table><script>var x;</script></div>');
+	$text = pg_seo_visible_text($xpath, $xpath->query('//div[@id="t"]')->item(0));
+
+	pg_assert_same('Home About One Two boldly three a b', $text, 'blocks split words, inline elements do not, scripts are left out');
+	pg_assert_same(9, pg_seo_count_words($text), 'nine words');
+
+	$xpath = pg_seo_html_xpath('<h2><span>Spring</span> <span>sale</span></h2>');
+	pg_assert_same('Spring sale', pg_seo_visible_text($xpath, $xpath->query('//h2')->item(0)), 'inline text is read as written');
+}

@@ -536,8 +536,10 @@ function pg_seo_analyze_html($html, $mode = 'document', $context = array(), &$li
             $add('link_empty_href', 1, $anchor_text);
         }
 
+        // noreferrer implies noopener (HTML standard); the visual editor's
+        // check accepts either word as well.
         if (strtolower($link->getAttribute('target')) === '_blank') {
-            if (strpos(strtolower($link->getAttribute('rel')), 'noopener') === FALSE) {
+            if (!preg_match('/\bno(opener|referrer)\b/', strtolower($link->getAttribute('rel')))) {
                 $add('link_blank_no_noopener', 1, $href);
             }
         }
