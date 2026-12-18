@@ -29,4 +29,4 @@ description: The table window on the block frame (BW3): head with title and size
 - At 390 px the grid ran past the window's edge and the bar showed two dividers side by side (PR #16192's finds); the title field's placeholder was cut. The pane now scrolls inside the window, the bar has no dividers, the field is gone.
 - The old table window's rules (`.ws-table-edit`, `.ws-table-sheet`, `.ws-sheet-num`, `.ws-cell-computed`) were deleted with it.
 
-Related: docs/memory/workspace/block-windows-frame.md, docs/memory/workspace/block-windows-calc.md, docs/memory/plans/block-windows-table.md
+Related: docs/memory/workspace/block-windows-frame.md, docs/memory/workspace/block-windows-calc.md, docs/memory/workspace/workspace-block-windows.md

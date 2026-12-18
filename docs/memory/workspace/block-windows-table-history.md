@@ -24,4 +24,4 @@ description: The table window's Undo and Redo, moving a row or a column, pasting
 - `tests/workspace_editor_block_windows_test.php`: the four pure functions under Node, red first, and the wiring.
 - Sandbox, Chromium: My Notes (new table and one opened again) and a channel's writing box ("Small table in the message"), 1440 and 390, light and dark; a range pasted with Ctrl+V from the clipboard. Not tried: Firefox, Safari, a real Excel or Google Sheets clipboard.
 
-Related: docs/memory/workspace/block-windows-table-window.md, docs/memory/plans/block-windows-table.md, docs/memory/platform/office-sheet-undo.md
+Related: docs/memory/workspace/block-windows-table-window.md, docs/memory/workspace/workspace-block-windows.md, docs/memory/platform/office-sheet-undo.md

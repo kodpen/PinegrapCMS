@@ -9,7 +9,7 @@ description: Drawing in words of a document written in a channel as a note: boar
 ## Board B1: Insert's "Document"
 1. The writing box's Insert menu gets the item "Document" right after "Table", with the note icon. It is offered where "Write a note" is offered today.
 2. A click opens today's "Write a note" window unchanged: the title, the text with its toolbar.
-3. The window's foot: "Cancel", then a split button. Its main part reads "Save as a note" (today's "Send"); its arrow opens two lines, "Save as a note" (ticked) and "Send as Word".
+3. The window's foot: "Cancel", then a split button (since #16232 it stands in the window's head and the foot is gone: `write-note-window.md`). Its main part reads "Save as a note" (today's "Send"); its arrow opens two lines, "Save as a note" (ticked) and "Send as Word".
 4. "Save as a note" does what "Write a note" does today: the note is kept in the channel and its card is posted.
 5. "Send as Word" posts the text as a .docx file message named after the title; no note is kept. The file opens in the preview window as any Word file.
 6. The choice is not remembered: the window opens on "Save as a note" every time.

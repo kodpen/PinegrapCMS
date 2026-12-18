@@ -5,7 +5,8 @@ description: Pasting into a Workspace writing box (#2018): HTML mapped to the bo
 
 ## What happens on a paste?
 - `paste()` (assets/js/workspace_editor.js) on every surface. Plain text, line by line (`pastePlain()`), in a one-line field, a table or checklist cell and after Ctrl/Cmd+Shift+V (`surface.wsPlainPaste`, set on keydown).
-- In a writing box `Editor.pasteSmart(text, html)`, in this order: one address alone (`pastedUrl()`, the link rule `PASTE_LINK`) over selected words links them (`linkSelection()` → `linkRange()`, one undo step); a sheet range (`pasteSheet()`) or HTML that is one table alone opens `openTable()` filled (`options.fresh`: the button says Insert), its answer put in by `insertBlock()`; other HTML goes in as the box's nodes (`insertMarkup()` → `markupNodes()`, the same builder as `setMarkup()`); else plain paste.
+- In a writing box `Editor.pasteSmart(text, html)`, in this order: one address alone (`pastedUrl()`, the link rule `PASTE_LINK`) over selected words links them (`linkSelection()` → `linkRange()`, one undo step); a sheet range (`pasteSheet()`) or HTML that is one table alone opens `openTable()` filled, its answer put in by `insertBlock()`; other HTML goes in as the box's nodes (`insertMarkup()` → `markupNodes()`, the same builder as `setMarkup()`); else plain paste.
+- The filled table window is a new block (`options.fresh`): its main button reads "Add to the note" / "Add to the message" (`windowMain()`).
 
 ## How is HTML read, and why is it safe?
 - `pasteHtml()`: `DOMParser` 'text/html' builds a detached, inert document (no script runs, nothing loads), never put in the page; `pasteMarkup(body, headings)` walks it and answers stored markup text. Only that text reaches the box, through `parseBlocks()`/`inlineNodes()`: no element, attribute, style or class of the source survives, and nothing on this path uses `innerHTML` or `insertHTML` (the test checks).
