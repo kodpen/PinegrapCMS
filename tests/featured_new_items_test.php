@@ -347,3 +347,34 @@ function test_featured_new_items_save_writes_zero_date()
 	pg_assert_contains("pg_featured_new_date_value(\$liveform->get_field_value(\$new_date_field_name))", $source);
 	pg_assert_false(strpos($source, "(string) prepare_form_data_for_input(\$liveform->get_field_value(\$new_date_field_name), 'date')") !== false, 'the raw box is not written');
 }
+
+// A product that is only a choice of a select-type group has no row of its
+// own: the product field names those groups instead of saying the product is
+// in no group.
+function test_featured_new_product_choice_groups()
+{
+	$items = array(
+		array('type' => 'product group', 'id' => 1, 'name' => 'Root', 'parent_product_group_id' => 0, 'display_type' => 'browse', 'level' => 0),
+		array('type' => 'product group', 'id' => 2, 'name' => 'Shirts', 'parent_product_group_id' => 1, 'display_type' => 'browse', 'level' => 1),
+		array('type' => 'product group', 'id' => 3, 'name' => 'Tee <b>', 'parent_product_group_id' => 2, 'display_type' => 'select', 'level' => 2),
+		array('type' => 'product group', 'id' => 4, 'name' => 'Polo', 'parent_product_group_id' => 2, 'display_type' => 'select', 'level' => 2),
+		array('type' => 'product', 'id' => 3, 'name' => 'Mug', 'parent_product_group_id' => 2, 'level' => 2),
+	);
+
+	pg_assert_same(array('Tee <b>'), pg_featured_new_product_choice_groups($items, array('3')));
+	pg_assert_same(array('Tee <b>', 'Polo'), pg_featured_new_product_choice_groups($items, array(4, 3, 3)));
+	// A browse group and the root are not a choice group.
+	pg_assert_same(array(), pg_featured_new_product_choice_groups($items, array(1, 2)));
+	// A group not in the list (binned, or under a select group) is unknown.
+	pg_assert_same(array(), pg_featured_new_product_choice_groups($items, array(99)));
+	pg_assert_same(array(), pg_featured_new_product_choice_groups(array(), array(3)));
+	pg_assert_same(array(), pg_featured_new_product_choice_groups($items, null));
+}
+
+// The product field's empty state asks which groups hold the product.
+function test_featured_new_items_product_in_choice_group_message()
+{
+	$source = featured_new_items_source();
+	pg_assert_contains('pg_featured_new_product_choice_groups($items, ', $source);
+	pg_assert_contains("'This product is a choice of {var:1}. Feature that product group to show it.'", $source);
+}

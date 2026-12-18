@@ -189,7 +189,19 @@ if (!$_POST) {
         $output_empty = lang('No product or group yet. Add products in Products, then feature them here.');
     } elseif (!$view_page['rows']) {
         if ($product_id > 0) {
-            $output_empty = lang('This product is in no product group yet. Add it to a group to feature it.');
+            // A product that is only a choice of a select-type group has no
+            // row of its own: name the group to feature instead.
+            $choice_group_ids = array();
+            $choice_result = db_q("SELECT product_group FROM products_groups_xref WHERE product = ?", array((string) $product_id));
+            if ($choice_result) {
+                while ($choice_row = mysqli_fetch_assoc($choice_result)) {
+                    $choice_group_ids[] = $choice_row['product_group'];
+                }
+            }
+            $choice_groups = pg_featured_new_product_choice_groups($items, $choice_group_ids);
+            $output_empty = $choice_groups
+                ? lang(array('string' => 'This product is a choice of {var:1}. Feature that product group to show it.', 'vars' => array(implode(', ', $choice_groups))))
+                : lang('This product is in no product group yet. Add it to a group to feature it.');
         } elseif ($view['query'] !== '') {
             $output_empty = lang('No items match your search.');
         } elseif ($view['show'] === 'featured') {
