@@ -12,6 +12,6 @@ description: Decisions made, workspace part 82 (2026-12-19): a channel's open it
 - So: the line, its counted list and `open_items` of `GET /workspace/channels/{id}` carry an agent question only for the people it asks: those it mentions, else the channel's owners (`workspace/agent-questions.md`). Nobody else gets the item. The question's message stays readable in the conversation by everyone who reads the channel.
 - Unchanged: a poll and a check-in are asked of everybody and show to everybody. An approval request still shows to everybody, with the pill for its approvers: his words name the agent question, and message 3765 told him so.
 - The architect's, not his: the place of the rule (`ws_channel_open_items()`, one list for the screen and the API) and the tests. No schema.
-- Not in the code on 2026-12-19; given out as one fix. Its PR corrects `workspace/channel-open-items-line.md` and removes this line.
+- Built by #16515 (`workspace/channel-open-items-line.md`).
 
 Related: docs/memory/workflow/decisions-made.md, docs/memory/workflow/decisions-made-workspace-34.md, docs/memory/workspace/channel-open-items-line.md, docs/memory/workspace/agent-questions.md
