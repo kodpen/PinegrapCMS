@@ -105,6 +105,34 @@ function test_captcha_widget_html()
 	pg_assert_same('', pg_captcha_widget_html('recaptcha', 'x', true));
 }
 
+// The widget speaks the page's language, not the browser's: Turnstile takes
+// it on the widget (data-language), hCaptcha on its script (hl). A code that
+// is no language code is left to the provider.
+function test_captcha_widget_speaks_the_page_language()
+{
+	pg_assert_same('tr', pg_captcha_widget_language('tr'));
+	pg_assert_same('pt-br', pg_captcha_widget_language('pt_BR'));
+	pg_assert_same('de', pg_captcha_widget_language(' DE '));
+	pg_assert_same('', pg_captcha_widget_language(''));
+	pg_assert_same('', pg_captcha_widget_language('tr"><x'));
+	pg_assert_same('', pg_captcha_widget_language(array('tr')));
+
+	pg_assert_same(
+		'<div class="cf-turnstile software_captcha_widget" data-sitekey="0xsite" data-language="tr"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>',
+		pg_captcha_widget_html('turnstile', '0xsite', true, 'tr'));
+
+	pg_assert_same(
+		'<div class="h-captcha software_captcha_widget" data-sitekey="0xsite"></div><script src="https://js.hcaptcha.com/1/api.js?hl=de" async defer></script>',
+		pg_captcha_widget_html('hcaptcha', '0xsite', true, 'de'));
+
+	pg_assert_same(
+		'<div class="h-captcha software_captcha_widget" data-sitekey="0xsite"></div><script src="https://js.hcaptcha.com/1/api.js" async defer></script>',
+		pg_captcha_widget_html('hcaptcha', '0xsite', true, 'x"y'), 'no language code, no hl');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
+	pg_assert_contains("pg_captcha_widget_language(lang(array('info' => '')))", $source, 'the widget is drawn in the page\'s language');
+}
+
 // The token is read from the provider's own field, as one string.
 function test_captcha_token()
 {

@@ -209,15 +209,41 @@ function pg_captcha_in_use($provider, $captcha_on, $active_provider)
 }
 
 /**
+ * The language a provider's widget is told to speak: an ISO 639-1 code with
+ * an optional region, lower case with a hyphen (pt_BR -> pt-br), as both
+ * providers take it. Anything else is '' and leaves the choice to the
+ * provider, which then follows the browser. Pure.
+ *
+ * @param mixed $code the page's language (lang(array('info' => '')))
+ * @return string
+ */
+function pg_captcha_widget_language($code)
+{
+    if (!is_string($code)) {
+        return '';
+    }
+
+    $code = strtolower(str_replace('_', '-', trim($code)));
+
+    return preg_match('/^[a-z]{2}(-[a-z0-9]{2,4})?$/', $code) ? $code : '';
+}
+
+/**
  * The element a provider's script draws its widget in, and the script itself
  * when $with_script.
+ *
+ * Without a language both providers follow the browser's, so a Turkish page
+ * opened in an English browser showed an English check under a Turkish
+ * label. Turnstile takes the language on each widget (data-language);
+ * hCaptcha only on its script (hl), which is loaded once per page.
  *
  * @param string $provider
  * @param string $site_key
  * @param bool   $with_script
+ * @param string $language pg_captcha_widget_language(), '' for the browser's
  * @return string '' for an unknown provider
  */
-function pg_captcha_widget_html($provider, $site_key, $with_script)
+function pg_captcha_widget_html($provider, $site_key, $with_script, $language = '')
 {
     $definition = pg_captcha_provider_definition($provider);
 
@@ -225,10 +251,19 @@ function pg_captcha_widget_html($provider, $site_key, $with_script)
         return '';
     }
 
-    $html = '<div class="' . h($definition['class']) . ' software_captcha_widget" data-sitekey="' . h($site_key) . '"></div>';
+    $language = pg_captcha_widget_language($language);
+    $script = $definition['script'];
+
+    $html = '<div class="' . h($definition['class']) . ' software_captcha_widget" data-sitekey="' . h($site_key) . '"'
+        . ((($provider === 'turnstile') && ($language !== '')) ? ' data-language="' . h($language) . '"' : '')
+        . '></div>';
+
+    if (($provider === 'hcaptcha') && ($language !== '')) {
+        $script .= '?hl=' . rawurlencode($language);
+    }
 
     if ($with_script) {
-        $html .= '<script src="' . h($definition['script']) . '" async defer></script>';
+        $html .= '<script src="' . h($script) . '" async defer></script>';
     }
 
     return $html;
@@ -249,7 +284,7 @@ function pg_captcha_widget($active)
     $with_script = !$script_printed;
     $script_printed = true;
 
-    return pg_captcha_widget_html($active['provider'], $active['site_key'], $with_script);
+    return pg_captcha_widget_html($active['provider'], $active['site_key'], $with_script, pg_captcha_widget_language(lang(array('info' => ''))));
 }
 
 /**
