@@ -24,4 +24,4 @@ description: The channel's "Write a note" window (Insert › "Document") under t
 ## How is it tested?
 - `tests/workspace_note_head_test.php` (`test_workspace_note_head_channel_write`), `tests/workspace_windows_unsaved_test.php`, `tests/workspace_channel_notes_js_test.php` (`test_workspace_channel_notes_js_send_as_word`).
 
-Related: docs/memory/plans/block-windows.md, docs/memory/workspace/note-document-head.md, docs/memory/workspace/channel-note-send-as-word.md
+Related: docs/memory/workspace/workspace-block-windows.md, docs/memory/workspace/note-document-head.md, docs/memory/workspace/channel-note-send-as-word.md

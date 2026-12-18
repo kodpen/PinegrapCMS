@@ -26,4 +26,4 @@ description: The Calculation window on the block windows' frame (BW2): its head 
 - Checklist: the item being written lost its 2px focus ring inside the row's grey ground (`.ws-check-edit-row > .ws-cell-edit:focus-visible`), a box in a box BW1 left.
 - Checklist and Code block: the "Title" field's help is cut with an ellipsis at 390 px, whole in the field's tooltip.
 
-Related: docs/memory/workspace/block-windows-frame.md, docs/memory/plans/block-windows.md, PR #16252
+Related: docs/memory/workspace/block-windows-frame.md, docs/memory/workspace/workspace-block-windows.md, PR #16252

@@ -22,4 +22,4 @@ description: The block windows' frame (BW1): modal() with a head option draws th
 - Code block: tile `bi-code-slash`, `pg-tone-gray`, the name "Code block" as text, no meta.
 - Neither has Undo and Redo in the head. Their bodies, the block title field included, are as before.
 
-Related: docs/memory/plans/block-windows.md, docs/memory/plans/block-windows-screens.md, docs/memory/workspace/block-windows-drawing.md
+Related: docs/memory/workspace/workspace-block-windows.md, docs/memory/workspace/block-windows-drawing.md
