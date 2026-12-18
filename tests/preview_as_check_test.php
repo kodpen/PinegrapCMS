@@ -261,3 +261,57 @@ function test_preview_as_check_waits_for_a_draw_on_its_way()
 	$failed = preview_as_check_test_fn($part, 'failed');
 	pg_assert_contains('S.waiting = false;', $failed, 'a failed draw starts no run');
 }
+
+// "Empty" chooses no record: no single-record widget has the case, so the
+// server draws the chosen record under it (pg_preview_as_setup()) and the
+// "Record" chooser stays free. Before, the chooser was dimmed under
+// "Empty" while the chosen record was drawn.
+function test_preview_as_check_empty_leaves_the_record_chooser_free()
+{
+	$res = preview_as_check_test_run(array('recordSids', 'recordSet'),
+		'var S = { setups: { 5: { source: "product", cases: ["typical", "long", "sold_out"] }, 7: { source: "form", cases: ["typical", "long"] }, 9: { source: "", cases: ["typical", "empty", "long"] } } };'
+		. 'var c = function (k) { return { case: k, records: {} }; };'
+		. 'console.log(JSON.stringify({ page: recordSet(c("empty")), product: recordSet(c("empty"), "5"), form: recordSet(c("empty"), "7"), long: recordSet(c("long"), "7") }));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_false($res['page'], 'no record widget has "Empty"');
+	pg_assert_false($res['product']);
+	pg_assert_false($res['form']);
+	pg_assert_true($res['long'], '"Long" still chooses the record');
+}
+
+// A kept choice the page no longer offers is forgotten: a visitor with no
+// "Visitor" menu (the server draws "Signed in" on any page) is drawn again
+// signed out; a case the page lacks is dropped without a new draw (the
+// server drew it as typical). Before, a page that lost its audience
+// condition kept drawing the sample account with no menu to leave it.
+function test_preview_as_check_forgets_what_the_page_no_longer_offers()
+{
+	$res = preview_as_check_test_run(array('stale'),
+		'var c1 = { case: "error", who: "signed_in", visit: "returning" }, r1 = stale(c1, { visitor: false }, ["typical", "long"]);'
+		. 'var c2 = { case: "long", who: "signed_in", visit: "first_visit" }, r2 = stale(c2, { visitor: true }, ["typical", "long"]);'
+		. 'var c3 = { case: "error", who: "signed_out", visit: "first_visit" }, r3 = stale(c3, { visitor: false }, ["typical"]);'
+		. 'console.log(JSON.stringify({ c1: c1, r1: r1, c2: c2, r2: r2, c3: c3, r3: r3 }));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('case' => 'typical', 'who' => 'signed_out', 'visit' => 'first_visit'), $res['c1']);
+	pg_assert_same(array('redraw' => true, 'changed' => true), $res['r1']);
+	pg_assert_same(array('case' => 'long', 'who' => 'signed_in', 'visit' => 'first_visit'), $res['c2'], 'an offered choice stays');
+	pg_assert_same(array('redraw' => false, 'changed' => false), $res['r2']);
+	pg_assert_same(array('redraw' => false, 'changed' => true), $res['r3'], 'a dropped case needs no new draw');
+
+	$part = preview_as_check_test_source('assets/js/style_designer_previewas.js');
+	pg_assert_contains('stale(c, offer(), pageCases())', preview_as_check_test_fn($part, 'answer'), 'the answer forgets it');
+
+	// With no bar at all the part never hears the answer: the core forgets
+	// a kept visitor itself and draws again.
+	$core = preview_as_check_test_source('assets/js/style_designer.src.js');
+	$ans = substr($core, (int) strpos($core, 'function _sdPvAsAnswered(setups) {'), 1600);
+	pg_assert_contains("_sdPvAsChoice().who !== 'signed_out'", $ans, 'the core forgets a visitor no bar shows');
+}

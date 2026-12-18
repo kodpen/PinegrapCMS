@@ -108,7 +108,9 @@ function test_preview_render_record_sql_picks()
 	pg_assert_contains("products_groups_xref.product_group = '3'", pg_preview_as_record_sql('product', 'default', array('group' => 3)));
 	pg_assert_false(strpos(pg_preview_as_record_sql('product', 'default', array('group' => 0)), 'products_groups_xref') !== false, 'no group: every product');
 	$sold = pg_preview_as_record_sql('product', 'sold_out', array('group' => 0));
-	pg_assert_contains("products.inventory = '1' AND products.inventory_quantity = '0' AND products.backorder = '0'", $sold);
+	// Stock goes below zero when an order takes more than is left: such a
+	// product is sold out too, as the catalog draws it (quantity <= 0).
+	pg_assert_contains("products.inventory = '1' AND products.inventory_quantity <= 0 AND products.backorder = '0'", $sold);
 	pg_assert_contains("products.enabled = '1'", $sold, 'a disabled product is never drawn');
 
 	$ev = pg_preview_as_record_sql('event', 'default', array('calendar_ids' => array(2, '5', 0, -1, 2), 'now' => '2026-11-25 10:00:00'));
@@ -346,7 +348,7 @@ function test_preview_render_renderers_read_the_case()
 {
 	$reads = array(
 		'includes/fn/widgets.php'                     => array('pg_preview_as_empty_where()', "pg_preview_as_order('long'", "pg_preview_as_flag('empty')", 'pg_preview_as_custom_form_error(', "pg_preview_as_form_error(\$lf, 'login')", "pg_preview_as_form_error(\$lf, 'register')", "pg_preview_as_form_error(\$lf, 'forgot_password')", 'pg_preview_as_rows($events)'),
-		'includes/fn/widgets_catalog.php'             => array('pg_preview_as_empty_where()', "pg_preview_as_order('long'", "pg_preview_as_order('sold_out'"),
+		'includes/fn/widgets_catalog.php'             => array('pg_preview_as_empty_where()', "pg_preview_as_order('long'", "pg_preview_as_order('sold_out', \"products.inventory = 1 AND products.inventory_quantity <= 0 AND products.backorder = 0\")"),
 		'includes/fn/widgets_cart.php'                => array("pg_preview_as_flag('empty')", 'pg_preview_as_rows($rows', 'pg_preview_as_rows($items', '!pg_seo_rendering()'),
 		'includes/fn/widgets_photo_gallery.php'       => array('pg_preview_as_rows($rows)'),
 		'includes/fn/widgets_folder_view.php'         => array('pg_preview_as_rows($top)'),

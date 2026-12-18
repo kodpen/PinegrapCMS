@@ -92822,7 +92822,15 @@ const StyleDesigner = (function () {
         if (!offers && setups && _sdPvAsAudience()) offers = true;
         var check = _sdPvAs.check && !!setups;
         if (setups) _sdPvAs.check = false;
-        if (!offers && !_sdPartLoaded('previewas')) return;
+        if (!offers && !_sdPartLoaded('previewas')) {
+            // No bar to show or reset a visitor kept from an earlier visit of
+            // the page: the server drew it, so it is forgotten and the page
+            // drawn again signed out.
+            if (setups && _sdPvAsChoice().who !== 'signed_out') {
+                _sdPvAsChoose({ case: 'typical', who: 'signed_out', visit: 'first_visit', records: {}, labels: {} });
+            }
+            return;
+        }
         _sdPartCall('previewas', 'answer', [_sdPreviewWin, setups || null, _sdPvAsAudience()]).then(function () {
             if (check) _sdPartApis.previewas.check();
         }).catch(_sdPartFailed);

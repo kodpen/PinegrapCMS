@@ -1989,7 +1989,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // The Preview's cases "Long" (the most text first) and "Sold out" (the
     // products that cannot be bought first).
     $order_by_sql  = pg_preview_as_order('long', "CHAR_LENGTH(COALESCE(products.name, '')) + CHAR_LENGTH(COALESCE(products.full_description, ''))")
-                   . pg_preview_as_order('sold_out', "products.inventory = 1 AND products.inventory_quantity = 0 AND products.backorder = 0")
+                   . pg_preview_as_order('sold_out', "products.inventory = 1 AND products.inventory_quantity <= 0 AND products.backorder = 0")
                    . $order_by_sql;
 
     // ── Build the unified WHERE conditions array ─────────────────────────

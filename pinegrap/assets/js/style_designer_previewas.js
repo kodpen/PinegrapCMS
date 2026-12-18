@@ -156,16 +156,36 @@ StyleDesigner.definePart('previewas', function (K) {
         return c.case === 'typical' && c.who === 'signed_out' && c.visit === 'first_visit' && !Object.keys(c.records).length;
     }
 
-    // "Long" and "Empty" choose the record themselves; "Sold out" does for
-    // a widget that has the case (a product), and a widget without it (a
-    // form item view) draws its chosen record under it. `sid`: one widget,
-    // else any record widget of the page.
+    // "Long" and "Sold out" choose the record themselves for a widget that
+    // has the case (every record widget has "Long", a product "Sold out"),
+    // as pg_preview_as_setup() does; a widget without it (a form item view
+    // under "Sold out", every record widget under "Empty") draws its chosen
+    // record. `sid`: one widget, else any record widget of the page.
     function recordSet(c, sid) {
-        if (c.case === 'long' || c.case === 'empty') return true;
-        if (c.case !== 'sold_out') return false;
+        if (c.case !== 'long' && c.case !== 'sold_out') return false;
         return (sid ? [String(sid)] : recordSids()).some(function (s) {
-            return ((S.setups[s] || {}).cases || []).indexOf('sold_out') !== -1;
+            return ((S.setups[s] || {}).cases || []).indexOf(c.case) !== -1;
         });
+    }
+
+    // Forgets from kept choice `c` what the page no longer offers: a visitor
+    // with no "Visitor" menu (`o`: offer()) and a case not in `cases`
+    // (pageCases()). The server draws "Signed in" on any page, so a
+    // forgotten visitor needs a new draw (`redraw`); a case the page lacks
+    // was drawn as typical already.
+    function stale(c, o, cases) {
+        var out = { redraw: false, changed: false };
+        if (!o.visitor && (c.who !== 'signed_out' || c.visit !== 'first_visit')) {
+            out.redraw = c.who !== 'signed_out';
+            c.who = 'signed_out';
+            c.visit = 'first_visit';
+            out.changed = true;
+        }
+        if (cases.indexOf(c.case) === -1) {
+            c.case = 'typical';
+            out.changed = true;
+        }
+        return out;
     }
 
     // ── Icons (the Preview's page may have no icon font) ──
@@ -865,7 +885,11 @@ StyleDesigner.definePart('previewas', function (K) {
         Object.keys(c.records).forEach(function (sid) {
             if (!S.setups[sid] || !S.setups[sid].source) { delete c.records[sid]; delete c.labels[sid]; changed = true; }
         });
-        if (changed) K._sdPvAsChoose(c, true);
+        // A visitor or case kept from before that the bar no longer shows
+        // could not be seen or left.
+        var old = stale(c, offer(), pageCases());
+        if (old.redraw) { S.drawing = true; K._sdPvAsChoose(c); }
+        else if (changed || old.changed) K._sdPvAsChoose(c, true);
         if (gone) S.line = { tone: 'warn', text: _sdT('“{var:1}” is no longer there. The default record is shown.', [gone]), act: 'close' };
         else if (S.line && S.line.act === 'retry') S.line = null;
         // The label of the default record, for the chooser's value.
