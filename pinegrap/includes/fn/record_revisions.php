@@ -27,7 +27,10 @@
  * last `keep` revisions of an item are kept, and so is every revision
  * younger than `days` days. pg_record_revisions_trim() applies them after
  * each write; the general job (job.php) sweeps daily, removing the rows of
- * deleted items and forms as well, since no delete path knows this table.
+ * deleted items and forms as well: pg_submitted_form_delete() forgets its
+ * record's rows, the other delete paths (a deleted form) leave them. Rows
+ * go through pg_record_revisions_delete_where(), which takes the uploads
+ * only they named (includes/fn/record_files.php).
  *
  * Recording never stops the save that caused it: the item is already
  * written when it runs, and a failed or oversized write is noted in the
@@ -93,11 +96,8 @@ function pg_record_revisions_forget($form_id)
         return 0;
     }
 
-    if (!db_q("DELETE FROM record_revisions WHERE form_id = ?", array((string) $form_id))) {
-        return 0;
-    }
-
-    return max(0, (int) mysqli_affected_rows(db::$con));
+    // The uploads only these rows named go with them (record_files.php).
+    return pg_record_revisions_delete_where("form_id = '" . $form_id . "'");
 }
 
 /**
@@ -528,9 +528,9 @@ function pg_record_revisions_trim($form_id)
         return 0;
     }
 
-    db("DELETE FROM record_revisions WHERE revision_id IN (" . implode(',', $expired) . ")");
-
-    return count($expired);
+    // The uploads only the expired rows named go with them, else nobody
+    // could reach them again (record_files.php).
+    return pg_record_revisions_delete_where("revision_id IN (" . implode(',', array_map('intval', $expired)) . ")");
 }
 
 /**
@@ -595,19 +595,15 @@ function pg_record_revisions_sweep()
         return $out;
     }
 
-    // An item's rows outlive it on every delete path (the edit screen, the
-    // list's bulk delete, the API, a deleted form); this is where they go.
-    db("DELETE FROM record_revisions
-        WHERE NOT EXISTS (SELECT 1 FROM forms WHERE forms.id = record_revisions.form_id)
-        LIMIT 5000");
+    // pg_submitted_form_delete() forgets its record's rows; an item's rows
+    // outlive it on the other delete paths (a deleted form), and this is
+    // where they go. The uploads only these rows named go with them
+    // (record_files.php).
+    $out['orphans'] += pg_record_revisions_delete_where(
+        "NOT EXISTS (SELECT 1 FROM forms WHERE forms.id = record_revisions.form_id)", 5000);
 
-    $out['orphans'] += max(0, (int) mysqli_affected_rows(db::$con));
-
-    db("DELETE FROM record_revisions
-        WHERE NOT EXISTS (SELECT 1 FROM custom_form_pages WHERE custom_form_pages.page_id = record_revisions.page_id)
-        LIMIT 5000");
-
-    $out['orphans'] += max(0, (int) mysqli_affected_rows(db::$con));
+    $out['orphans'] += pg_record_revisions_delete_where(
+        "NOT EXISTS (SELECT 1 FROM custom_form_pages WHERE custom_form_pages.page_id = record_revisions.page_id)", 5000);
 
     $retention = pg_page_revisions_retention();
 

@@ -309,25 +309,19 @@ if ($selected_fields) {
             // submitted form data without the custom form field.
             if ($form_type == 'custom') {
 
-                // Get uploaded files for this field, in order to delete them.
-                $files = db_items(
-                    "SELECT
-                        files.id,
-                        files.name
-                    FROM form_data
-                    LEFT JOIN files ON form_data.file_id = files.id
-                    WHERE
-                        (form_data.form_field_id = '" . e($field_id) . "')
-                        AND (form_data.file_id != 0)
-                        AND (files.id IS NOT NULL)");
+                // The uploads the records own go with the field: a library picture
+                // chosen in the Preview, or an upload something else names, stays
+                // (pg_record_files_owned()).
+                $field_file_condition = "form_field_id = '" . (int) $field_id . "'";
 
-                // Loop through files in order to delete record in DB and on file system.
-                foreach ($files as $file) {
-                    db("DELETE FROM files WHERE id = '" . $file['id'] . "'");
-                    @unlink(FILE_DIRECTORY_PATH . '/' . $file['name']);
-                    log_activity(lang(array('string'=>'file ({var:1}) from a submitted form was deleted because a custom form field was deleted','vars'=>$file['name'])) );
+                $owned_files = pg_record_files_owned(
+                    db_values("SELECT file_id FROM form_data WHERE (" . $field_file_condition . ") AND (file_id > 0)"),
+                    $field_file_condition);
+
+                foreach (pg_record_files_delete($owned_files) as $file_name) {
+                    log_activity(lang(array('string'=>'file ({var:1}) from a submitted form was deleted because a custom form field was deleted','vars'=>$file_name)));
                 }
-                
+
                 // Delete all submitted form data for this field.
                 db("DELETE FROM form_data WHERE form_field_id = '" . e($field_id) . "'");
 

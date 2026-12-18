@@ -1,6 +1,7 @@
 ---
 name: record-file-ownership
 description: Which files a collection item or submitted form owns (its uploads, never a chosen library picture), what a door that lets a file go must do, and the uploads only its History names
+module: record_files
 ---
 
 ## Which files does a record own?
@@ -9,14 +10,16 @@ description: Which files a collection item or submitted form owns (its uploads, 
 - An upload is filed for one record and field: the API refuses an attachment another record or field names, and the pickers never offer one (`pg_rec_edit_picture_file_ok()`). A file two records show is a library file and belongs to neither.
 
 ## What must a door that lets a file go do?
-- Delete the `files` row and the file on disk only when the record owns the file; otherwise remove only the `form_data` row.
-- The doors: `pg_submitted_form_remove_upload()` (Edit Submitted Form's replace and removal; the API's update through `pg_submitted_form_set_upload()`), `pg_submitted_form_delete()`, `delete_fields.php`, `edit_field.php` and the erasure scope's `file_ids` (`includes/fn/privacy.php`).
-- Not in the code on 2026-12-18: each door deleted whatever `form_data` named, so a library picture chosen for a record left the library with the record, on a replace, with its field and on an erasure. Read in the code, not run. The fix's PR removes this line.
+- Ask `pg_record_files_owned($file_ids, $leaving)` (`includes/fn/record_files.php`; `$leaving` is the SQL condition of the `form_data` rows that go) and delete the `files` row and the file on disk only for what it gives back (`pg_record_files_delete()`); the other `form_data` rows just go.
+- It gives back the uploads that no `form_data` row outside `$leaving` names and that no other column holding a file id names (`pg_record_file_id_uses()`: signatures, comments, contacts, chat, volunteer documents, Workspace...).
+- The doors: `pg_submitted_form_remove_upload()` (Edit Submitted Form's replace and removal; the API's update through `pg_submitted_form_set_upload()`), `pg_submitted_form_delete()`, `delete_fields.php`, `edit_field.php` and the erasure scope's `file_ids` (`pg_privacy_erase_scope()`). `tests/record_file_ownership_test.php` pins each.
+- Before the fix (#PR), each door deleted whatever `form_data` named: a library picture chosen for a record left the library on a replace, with its record, its field or an erasure.
 
 ## And an upload only the History names?
-- A restore (`pg_record_revision_restore_files()`) and the Preview's picture change keep the file they replace, so History can bring it back; Edit Submitted Form and the API delete a replaced upload. Both stay as they are.
-- Such a file is still the record's. The record's delete and an erasure take, besides what `form_data` names, the files its revisions name (`{"file_id": n}` in `values_json`) that are uploads and that nothing names any more: no `form_data` row and no other use.
-- Retention does the same: an upload only the trimmed revisions named goes with them (`pg_record_revisions_trim()` and the sweep), else nobody could reach it again.
+- A restore (`pg_record_revision_restore_files()`) and the Preview's picture change keep the file they replace, so History can bring it back; Edit Submitted Form and the API delete a replaced upload the record owns.
+- Every delete of `record_revisions` rows goes through `pg_record_revisions_delete_where()`: it reads the `{"file_id":n}` values of the rows, deletes them, then deletes the uploads that nothing names any more (`pg_record_revision_files_unnamed()`: owned as above, and no other revision row names it).
+- Callers: `pg_record_revisions_forget()` (now also called by `pg_submitted_form_delete()`, so a deleted record's History goes with it), `pg_record_revisions_trim()` and the daily sweep's orphan rows.
+- An erasure adds those uploads of the erased revisions (`revision_form_ids`) to `file_ids`.
 
 ## Why "nothing names it any more"?
 - A `files` id can be given out again after a server restart, as a record's id can (`page-revisions-reused-id.md`). An id read from an old revision may today be another feature's file: a comment's attachment, a chat attachment, a volunteer document.

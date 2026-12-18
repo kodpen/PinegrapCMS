@@ -274,6 +274,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_schedule.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_base_version.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/collections.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_revisions.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_content.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_new.php');

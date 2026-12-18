@@ -258,42 +258,39 @@ function pg_submitted_form_given_file_id($files, $field)
 
 /**
  * Removes the file a record names for an upload field, as the Edit Submitted
- * Form screen does when a file is replaced or removed: the files row, the
- * file on the disk and the field's form_data rows.
+ * Form screen does when a file is replaced or removed: the field's form_data
+ * rows, and the files row and the file on the disk when the record owns the
+ * file (pg_record_files_owned()). A library picture chosen in the Preview,
+ * or an upload something else names, stays.
  *
  * @param int|string $form_id
  * @param int|string $field_id
- * @return string  The name of the file deleted, '' when there was none
+ * @return string  The name of the file deleted, '' when none was
  */
 function pg_submitted_form_remove_upload($form_id, $field_id)
 {
-    $file = db_item(
-        "SELECT
-            files.id,
-            files.name
-        FROM form_data
-        LEFT JOIN files on form_data.file_id = files.id
+    $form_id = (int) $form_id;
+    $field_id = (int) $field_id;
+
+    $file_ids = db_values(
+        "SELECT file_id FROM form_data
         WHERE
-            (form_data.form_id = '" . (int) $form_id . "')
-            AND (form_data.form_field_id = '" . (int) $field_id . "')");
+            (form_id = '" . $form_id . "')
+            AND (form_field_id = '" . $field_id . "')
+            AND (file_id > 0)");
 
-    $removed = '';
-
-    // A submission without a row for the field gives null here.
-    if ($file && ($file['id'] != '')) {
-        db("DELETE FROM files WHERE id = '" . (int) $file['id'] . "'");
-        @unlink(FILE_DIRECTORY_PATH . '/' . $file['name']);
-        $removed = (string) $file['name'];
-    }
+    $owned = ($form_id > 0) ? pg_record_files_owned($file_ids, "(form_id = '" . $form_id . "') AND (form_field_id = '" . $field_id . "')") : array();
 
     db(
         "DELETE FROM form_data
         WHERE
-            (form_id = '" . (int) $form_id . "')
+            (form_id = '" . $form_id . "')
             AND (form_id != '0')
-            AND (form_field_id = '" . (int) $field_id . "')");
+            AND (form_field_id = '" . $field_id . "')");
 
-    return $removed;
+    $removed = pg_record_files_delete($owned);
+
+    return $removed ? $removed[0] : '';
 }
 
 /**
@@ -327,8 +324,9 @@ function pg_submitted_form_set_upload($form_id, $field, $file_id)
 }
 
 /**
- * Deletes a submitted form with everything that names it: its uploaded
- * files, the forms and form_data rows, its signatures, its view rows, its
+ * Deletes a submitted form with everything that names it: the uploaded
+ * files it owns (pg_record_files_owned()), the forms and form_data rows,
+ * its revisions with the uploads only they named, its signatures, its view rows, its
  * comment thread (data/submitted-form-delete-thread.md) and its SEO audit
  * rows (pg_seo_record_delete()), then announces
  * form.submission.deleted. The rows its Record rows fields list go with it,
@@ -357,43 +355,33 @@ function pg_submitted_form_delete($form_id)
         return false;
     }
 
-    $result = db_q(
-        "SELECT
-            files.id,
-            files.name
-         FROM form_data
-         LEFT JOIN files ON form_data.file_id = files.id
-         WHERE (form_data.form_id = ?) AND (form_data.file_id > 0)",
-        array((string) $form_id));
+    // Only the files the record owns go: an upload nothing else names. A
+    // library picture chosen in the Preview stays (record_files.php).
+    $result = db_q("SELECT file_id FROM form_data WHERE (form_id = ?) AND (file_id > 0)", array((string) $form_id));
 
     if (!$result) {
         return false;
     }
 
-    $files = array();
+    $file_ids = array();
 
     while ($row = mysqli_fetch_assoc($result)) {
-        $files[] = $row;
+        $file_ids[] = (int) $row['file_id'];
     }
 
-    $deleted_files = array();
-
-    foreach ($files as $file) {
-        // A file deleted on its own before has no row left to join.
-        if ($file['id']) {
-            db_q("DELETE FROM files WHERE id = ?", array((string) $file['id']));
-
-            @unlink(FILE_DIRECTORY_PATH . '/' . $file['name']);
-
-            $deleted_files[] = (string) $file['name'];
-        }
-    }
+    $owned = pg_record_files_owned($file_ids, "form_id = '" . $form_id . "'");
 
     if (!db_q("DELETE FROM forms WHERE id = ?", array((string) $form_id))) {
         return false;
     }
 
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
+
+    $deleted_files = pg_record_files_delete($owned);
+
+    // Its History, with the uploads only the History named (a restore and
+    // the Preview's picture change keep the file they replace).
+    pg_record_revisions_forget($form_id);
 
     pg_signature_delete($form_id);
 

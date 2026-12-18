@@ -15,7 +15,7 @@ module: record_revisions
 
 ## What does a row hold?
 - `form_id` (= `forms.id`), `page_id` (its form), `revision_no` (per item, `COALESCE(MAX)+1` in the INSERT, unique `(form_id, revision_no)`; retries by `pg_page_revision_retry_delay()`), `values_json` MEDIUMTEXT, `record_json` TEXT (`address_name`, `complete`), `values_hash`, `user_id`, `source` (edit/restore/api/workspace/designer, anything else becomes `edit`), `created_at`. No foreign keys.
-- A new record drops rows left under its id (`pg_record_revisions_forget()`, `collection-revisions-hunt.md`).
+- A new or deleted record drops rows left under its id (`pg_record_revisions_forget()`, `collection-revisions-hunt.md`).
 - `values_json` (`pg_record_revision_values()`, pure): field id => list in `form_data.id` order; a file as `{"file_id": n}` only (never copied: a file gone since is not restored); empty values and blank rows dropped, so a blank row written or removed is no change.
 - A non-UTF-8 byte is written as `?` (`pg_record_revision_json()`, #12846); before, the item was stored as `{}` and a restore emptied every field.
 - A row above its column (`pg_record_revision_fits()`) or a failed write is skipped and logged ("Item revisions: …"). The save is never stopped.
