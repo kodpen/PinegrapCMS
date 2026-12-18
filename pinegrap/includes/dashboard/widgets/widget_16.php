@@ -17,6 +17,9 @@ if (!defined('PG_DASHBOARD_WIDGETS')) {
     exit;
 }
 
+// pg_currency_list_inverse_decimals(): the decimals of one unit in the base.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/currency_list_edit.php');
+
 function pg_dashboard_widget_16($request, $user)
 {
     $output_rows = '';
@@ -34,7 +37,8 @@ function pg_dashboard_widget_16($request, $user)
                 // draws this card.
                 $output_link_url = 'edit_currency.php?id=' . (int) $currency['id'];
                 if ($currency['base'] != 1) {
-                    $rate_display = ((float) $currency['exchange_rate'] > 0) ? pg_format_number((1 / $currency['exchange_rate']), 5) : '-';
+                    $inverse = ((float) $currency['exchange_rate'] > 0) ? 1 / (float) $currency['exchange_rate'] : 0.0;
+                    $rate_display = ($inverse > 0) ? pg_format_number($inverse, pg_currency_list_inverse_decimals($inverse)) : '-';
                     $output_rows .= pg_widget_row(array(
                         'href'  => $output_link_url,
                         'badge' => $currency['symbol'],
