@@ -15,6 +15,8 @@ description: add_erp_account.php and edit_erp_account.php share their cards, fie
 
 ## How do add and edit differ in the row?
 - Only the fallback: add passes `erp_default_country_code()`, so an empty choice saves the store's country; edit passes `''`, so an empty choice stays empty. The Turkish "no state" rule reads the saved code (empty: the store's country), as both screens did before.
+- The Country select (`erp_account_form_country_options($rows, $value)`) has the empty choice "—" first whenever the form holds no country (PR #16175). Before, it had one only when the store had no country either, so the browser picked the first country listed and Save wrote it (a card without a country became "US Minor Outlying Islands"). The select's `data-erp-store-country` lets its script read "—" as the store's country for the Turkish-only fields.
+- The opening Amount and the Credit limit boxes hold `erp_account_amount_box_width()` characters: the largest figure the save takes (`ERP_MAX_LINE_AMOUNT`), signed, with separators. At 15 the opening box stopped "1.000.000.000,00".
 
 ## What stays in the screens?
 - Add: base-currency choice, opening balance and its rate, the contact "already linked" refusal, the GET prefill.

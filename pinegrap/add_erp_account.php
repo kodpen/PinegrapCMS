@@ -188,6 +188,12 @@ if (!$_POST) {
     $opening_date_sql = ($opening_date !== '') ? prepare_form_data_for_input($opening_date, 'date') : date('Y-m-d');
     $opening_rate = array('rate' => 1.0, 'rate_date' => $opening_date_sql, 'source' => 'base');
 
+    // A figure past the integer bound was cast to a random number on the
+    // ledger row; checked again below at the opening rate.
+    if (($opening !== 0) && !$liveform->check_field_error('opening_amount') && (($refusal = erp_account_opening_refusal($opening)) !== '')) {
+        $liveform->mark_error('opening_amount', $refusal);
+    }
+
     // The opening entry is refused in a locked period. Asked before the card
     // is saved: refused after it, the account stayed without its opening
     // balance and the edit screen has no opening card to enter it again.
@@ -202,6 +208,8 @@ if (!$_POST) {
                 'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates or enter the rate.',
                 'vars' => array($currency, prepare_form_data_for_output($opening_date_sql, 'date')),
             )));
+        } elseif (($refusal = erp_account_opening_refusal($opening, (float) $opening_rate['rate'])) !== '') {
+            $liveform->mark_error('opening_amount', $refusal);
         }
     }
 

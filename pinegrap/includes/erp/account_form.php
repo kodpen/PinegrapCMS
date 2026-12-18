@@ -73,33 +73,9 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
         && !(defined('USER_ERP_READONLY') && USER_ERP_READONLY);
     $lookup_account_id = is_array($account) ? (int) ($account['id'] ?? 0) : 0;
 
-    $country_options = array();
-    if ($country === '') {
-        $country_options['—'] = '';
-    }
-    // Named and ordered in the panel language (pg_geo_country_label()); two
-    // rows that share a label keep both options by adding the code. A code
-    // the table holds twice (an old and a new name of one country) is one
-    // option, the older row's: two options with one value made the edit
-    // screen mark both selected.
-    $country_rows = array();
-    foreach ((array) db_items("SELECT code, name FROM countries WHERE code <> '' ORDER BY id") as $country_row) {
-        $code = strtoupper((string) $country_row['code']);
-        if (isset($country_rows[$code])) {
-            continue;
-        }
-        $country_rows[$code] = array(
-            'code' => $code,
-            'label' => pg_geo_country_label((string) $country_row['name'], (string) $country_row['code']));
-    }
-    $country_rows = array_values($country_rows);
-    foreach (pg_geo_sort_by_label($country_rows) as $country_row) {
-        $label = h($country_row['label']);
-        if (isset($country_options[$label])) {
-            $label .= ' (' . h($country_row['code']) . ')';
-        }
-        $country_options[$label] = $country_row['code'];
-    }
+    $country_options = erp_account_form_country_options(
+        (array) db_items("SELECT code, name FROM countries WHERE code <> '' ORDER BY id"),
+        (string) $liveform->get_field_value('country_code'));
 
     $output = '
     <div class="card my-7">
@@ -192,7 +168,7 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
                     <label for="credit_limit" class="form-label">' . h(lang(array('string' => 'Credit limit ({var:1})', 'vars' => erp_base_currency()))) . '</label>
                     ' . $liveform->output_field(array(
                         'type' => 'text', 'id' => 'credit_limit', 'name' => 'credit_limit',
-                        'class' => 'form-control', 'maxlength' => '20', 'inputmode' => 'decimal',
+                        'class' => 'form-control', 'maxlength' => (string) erp_account_amount_box_width(), 'inputmode' => 'decimal',
                         'autocomplete' => 'off', 'placeholder' => lang('No limit'))) . '
                     <div class="form-text">' . h((erp_credit_mode() === 'block')
                         ? lang('The most this customer may owe, in the base currency. An invoice typed in the ERP that would take the balance past it is refused until a payment comes in. Empty is no limit; order invoices are never held back.')
@@ -297,7 +273,8 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
                     <label for="country_code" class="form-label">' . lang('Country') . '</label>
                     ' . $liveform->output_field(array(
                         'type' => 'select', 'id' => 'country_code', 'name' => 'country_code',
-                        'class' => 'form-control', 'options' => $country_options)) . '
+                        'class' => 'form-control', 'options' => $country_options,
+                        'data-erp-store-country' => erp_default_country_code())) . '
                 </div>
             </div>
         </div>
@@ -307,12 +284,13 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
     (function () {
         // Follows a change of country: the Turkish-only fields and words
         // show for Turkey alone; the rules themselves are checked on save.
+        // The empty choice is the store\'s country, as the save reads it.
         var select = document.getElementById("country_code");
         if (!select) {
             return;
         }
         select.addEventListener("change", function () {
-            var tr = (select.value === "TR");
+            var tr = ((select.value || select.getAttribute("data-erp-store-country") || "") === "TR");
             document.querySelectorAll("[data-erp-tr-only]").forEach(function (element) {
                 element.classList.toggle("d-none", !tr);
             });
@@ -443,7 +421,7 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
                         <span class="form-adorn-text" aria-hidden="true">' . (erp_fx_enabled() ? lang('in the account currency') : BASE_CURRENCY_SYMBOL) . '</span>
                         ' . $liveform->output_field(array(
                             'type' => 'text', 'id' => 'opening_amount', 'name' => 'opening_amount',
-                            'class' => 'form-ghost text-end', 'maxlength' => '15',
+                            'class' => 'form-ghost text-end', 'maxlength' => (string) erp_account_amount_box_width(),
                             'inputmode' => 'decimal', 'autocomplete' => 'off')) . '
                     </label>
                     <div class="form-text">' . lang('Positive when they owe you, negative when you owe them.') . (erp_fx_enabled() ? ' ' . lang('A foreign-currency opening figure is converted at the recorded rate of its date.') : '') . '</div>
@@ -470,6 +448,51 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
     }
 
     return $output;
+}
+
+/**
+ * The country select's options, named and ordered in the panel language
+ * (pg_geo_country_label()); two rows that share a label keep both options
+ * by adding the code. A code the table holds twice (an old and a new name
+ * of one country) is one option, the older row's: two options with one
+ * value made the edit screen mark both selected.
+ *
+ * A card that holds no country gets an empty choice first, which the save
+ * keeps empty (the store's country applies). Without it the browser chose
+ * the first country listed and Save wrote that onto the card.
+ *
+ * @param array  $rows   countries rows (code, name) in id order
+ * @param string $value  The country the form holds
+ * @return array  label => code
+ */
+function erp_account_form_country_options(array $rows, $value)
+{
+    $options = array();
+
+    if (trim((string) $value) === '') {
+        $options['—'] = '';
+    }
+
+    $country_rows = array();
+    foreach ($rows as $country_row) {
+        $code = strtoupper((string) $country_row['code']);
+        if (($code === '') || isset($country_rows[$code])) {
+            continue;
+        }
+        $country_rows[$code] = array(
+            'code' => $code,
+            'label' => pg_geo_country_label((string) $country_row['name'], $code));
+    }
+
+    foreach (pg_geo_sort_by_label(array_values($country_rows)) as $country_row) {
+        $label = h($country_row['label']);
+        if (isset($options[$label])) {
+            $label .= ' (' . h($country_row['code']) . ')';
+        }
+        $options[$label] = $country_row['code'];
+    }
+
+    return $options;
 }
 
 /**
@@ -895,6 +918,10 @@ function erp_account_form_check_formats($liveform, $country_code = '')
 
     if (($credit_limit !== '') && (!erp_credit_limit_text_valid($credit_limit) || (erp_kurus($credit_limit) < 0))) {
         $liveform->mark_error('credit_limit', lang('Enter the credit limit as an amount, or leave it empty for none.'));
+    } elseif (($credit_limit !== '') && !erp_account_amount_fits(erp_kurus($credit_limit))) {
+        // Twenty digits read as a float, which the save cast to a random
+        // integer (a warning from PHP 8.5).
+        $liveform->mark_error('credit_limit', lang('The amount is too large.'));
     }
 
     // Checked like the invoice address: the invoice mail falls back to it,
@@ -917,6 +944,56 @@ function erp_account_form_check_formats($liveform, $country_code = '')
         && function_exists('erp_edoc_person_name') && (erp_edoc_person_name((string) $liveform->get_field_value('title')) === null)) {
         $liveform->mark_error('title', lang('A person needs a first name and a surname. If this is a company, choose company as the taxpayer type.'));
     }
+}
+
+/**
+ * Whether a figure typed on the account form fits the card: a true integer
+ * of kurus no larger than the line cap (ERP_MAX_LINE_AMOUNT, ten trillion
+ * in the main unit) either way. erp_kurus() reads more than sixteen whole
+ * digits as a float, and an (int) cast of it stored a random number. Pure.
+ *
+ * @param int|float $kurus
+ * @return bool
+ */
+function erp_account_amount_fits($kurus)
+{
+    return is_int($kurus) && ($kurus <= ERP_MAX_LINE_AMOUNT) && ($kurus >= -ERP_MAX_LINE_AMOUNT);
+}
+
+/**
+ * How many characters the opening amount and the credit limit boxes hold:
+ * the largest figure erp_account_amount_fits() takes, with a sign, both
+ * decimals and a thousands mark every three digits. Fifteen cut one
+ * billion with kurus short in the opening box. Pure.
+ *
+ * @return int
+ */
+function erp_account_amount_box_width()
+{
+    return strlen('-' . number_format(ERP_MAX_LINE_AMOUNT / 100, 2, ',', '.'));
+}
+
+/**
+ * Why an opening figure cannot be booked, or '': one that does not fit the
+ * card (erp_account_amount_fits()), or whose base figure at the opening
+ * rate would pass ERP_MAX_BASE_AMOUNT, where erp_to_base() no longer
+ * returns a true integer and the ledger row got a random base amount. Pure.
+ *
+ * @param int|float $kurus          The opening figure in the account currency
+ * @param float     $exchange_rate  Base units per unit; 1 in the base currency
+ * @return string
+ */
+function erp_account_opening_refusal($kurus, $exchange_rate = 1.0)
+{
+    if (!erp_account_amount_fits($kurus)) {
+        return lang('The amount is too large.');
+    }
+
+    if (!erp_base_amount_fits($kurus, $exchange_rate)) {
+        return lang('The amount is too large in the home currency.');
+    }
+
+    return '';
 }
 
 /**
@@ -1113,10 +1190,16 @@ function erp_account_form_save_fields($liveform, $country_code, $currency, $cont
 {
     $country_code = ($country_code !== '') ? $country_code : (string) $fallback_country;
 
-    // A Turkish address has no state: the province is the city.
+    // A Turkish address has no state: the province is the city. A state
+    // typed there, or held by an older card whose state box the form hides,
+    // fills an empty city rather than being dropped (erp_api_account_state_rule()).
     $state = (string) $liveform->get_field_value('state');
+    $city = (string) $liveform->get_field_value('city');
 
     if (($state !== '') && (erp_account_country($country_code) === 'TR')) {
+        if (trim($city) === '') {
+            $city = $state;
+        }
         $state = '';
     }
 
@@ -1142,7 +1225,7 @@ function erp_account_form_save_fields($liveform, $country_code, $currency, $cont
         'phone' => $liveform->get_field_value('phone'),
         'address' => $liveform->get_field_value('address'),
         'district' => $liveform->get_field_value('district'),
-        'city' => $liveform->get_field_value('city'),
+        'city' => $city,
         'state' => $state,
         'postcode' => $liveform->get_field_value('postcode'),
         'country_code' => $country_code,
