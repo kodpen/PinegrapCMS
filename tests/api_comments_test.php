@@ -127,6 +127,6 @@ function test_api_comments_delete_takes_answers()
 
 	$helper = api_comments_test_function_source('pg_product_question_delete_answers');
 
-	pg_assert_contains('DELETE FROM notifications WHERE comment_id IN', $helper, 'the answers\' notifications go too');
+	pg_assert_contains("pg_notification_delete_for_record('comment_id'", $helper, 'the answers\' notifications go too');
 	pg_assert_contains("DELETE FROM comments WHERE (answer_of = ?) AND (kind = 'answer')", $helper, 'only answers of that question');
 }

@@ -164,7 +164,7 @@ function test_comment_own_the_delete_takes_the_likes_the_file_and_the_counters()
 
 	pg_assert_same(substr_count($module, 'DELETE FROM comments WHERE'), substr_count($module, 'pg_comment_likes_forget_ids('), 'the likes go with the comment');
 	pg_assert_contains('DELETE FROM files WHERE', $module, 'its file, when no other comment shares it');
-	pg_assert_contains('DELETE FROM notifications WHERE comment_id', $module, 'its notification');
+	pg_assert_contains("pg_notification_delete_for_record('comment_id'", $module, 'its notification');
 	pg_assert_contains('pg_comment_refresh_record_info(', $module, "the record's counters");
 	pg_assert_contains('AND (created_user_id = ?)', $module, 'only the writer\'s own row is written');
 }

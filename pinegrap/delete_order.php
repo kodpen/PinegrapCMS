@@ -31,6 +31,11 @@ function delete_order($request) {
     db("DELETE FROM orders WHERE id = '" . e($order['id']) . "'");
 
     pg_audit_record('delete', 'orders', (int) $order['id'], $audit_before);
+
+    // Its bell rows (new order, sold beyond stock, its returns) and their
+    // read marks.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_for_record('order_id', (int) $order['id']);
     db("DELETE FROM order_items WHERE order_id = '" . e($order['id']) . "'");
     pg_site_push_order_drop((int) $order['id']);
     db("DELETE FROM ship_tos WHERE order_id = '" . e($order['id']) . "'");

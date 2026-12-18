@@ -377,9 +377,10 @@ function pg_submitted_form_delete($form_id)
 
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
 
-    // The main menu's Forms count may have held it.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
-    pg_form_unread_forget();
+    // Its "A custom form was submitted" bell rows and their read marks; the
+    // main menu's Forms count, which may have held it, is read afresh.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_for_record('form_id', $form_id);
 
     $deleted_files = pg_record_files_delete($owned);
 

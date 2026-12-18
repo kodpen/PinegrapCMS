@@ -702,6 +702,8 @@ function pg_import_unwrite_record($form_id)
 
     db_q("DELETE FROM forms WHERE id = ?", array((string) $form_id));
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_for_record('form_id', $form_id);
     pg_signature_delete($form_id);
     if (function_exists('pg_record_old_address_delete')) {
         pg_record_old_address_delete($form_id);

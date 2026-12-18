@@ -155,7 +155,8 @@ function pg_import_unwrite_comment($comment_id)
 
     db_q("DELETE FROM comments WHERE id = ?", array((string) $comment_id));
     pg_comment_likes_forget_ids(array($comment_id));
-    db_q("DELETE FROM notifications WHERE comment_id = ?", array((string) $comment_id));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_for_record('comment_id', $comment_id);
     pg_comment_refresh_record_info($row['page_id'], $row['item_type'], $row['item_id']);
 
     if (function_exists('pg_page_cache_mark_dirty')) {

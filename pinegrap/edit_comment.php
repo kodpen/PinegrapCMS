@@ -596,9 +596,9 @@ if (!$_POST) {
         $query = "DELETE FROM comments WHERE id = ?";
         $result = db_q($query, array((string) ($liveform->get_field_value('id')))) or output_error('Query failed.');
         
-        // also delete notification created for this comment.
-        $query = "DELETE FROM notifications WHERE comment_id = ?";
-        $result = db_q($query, array((string) ($liveform->get_field_value('id')))) or output_error('Query failed.');
+        // Its bell rows and their read marks go with it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+        pg_notification_delete_for_record('comment_id', (int) $liveform->get_field_value('id'));
 
         // A question goes with its answer.
         if ($comment_kind === 'question') {

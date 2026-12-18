@@ -216,6 +216,11 @@ function pg_local_order_discard($order_id)
 
     db("DELETE FROM order_items WHERE order_id = '" . $order_id . "'");
     db("DELETE FROM orders WHERE id = '" . $order_id . "' AND status = 'incomplete'");
+
+    // An incomplete order has no bell row yet; asked all the same, as every
+    // path that deletes an order.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_for_record('order_id', $order_id);
 }
 
 /**

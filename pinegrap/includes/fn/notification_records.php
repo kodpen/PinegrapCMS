@@ -1,0 +1,159 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The bell rows (notifications) bound to a record, deleted with the record.
+ * A notifications column names a record only together with the row's
+ * action: form_id is a submitted form for form_submited but the return of
+ * an order_return row and a goal's span for goal_reached, so every delete
+ * asks both. A record moved to the Recycle Bin is not deleted and keeps its
+ * rows; the path that deletes it for good calls
+ * pg_notification_delete_for_record().
+ *
+ * Loaded where it is needed (require_once), not by functions.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The record columns of notifications and the actions whose rows a column
+ * binds to a record, with the table that holds the record. Pure.
+ *
+ * @return array column => array('table' => string, 'actions' => string[])
+ */
+function pg_notification_record_kinds()
+{
+    return array(
+        'form_id'    => array('table' => 'forms', 'actions' => array('form_submited')),
+        'order_id'   => array('table' => 'orders', 'actions' => array('new_order', 'oversold', 'order_return')),
+        'comment_id' => array('table' => 'comments', 'actions' => array('new_comment')),
+        'product_id' => array('table' => 'products', 'actions' => array('out_stock')),
+    );
+}
+
+/**
+ * Positive whole ids, each once, from one id or a list. Pure.
+ *
+ * @param mixed $ids
+ * @return int[]
+ */
+function pg_notification_record_ids($ids)
+{
+    if (!is_array($ids)) {
+        $ids = array($ids);
+    }
+
+    $clean = array();
+
+    foreach ($ids as $id) {
+        if (is_int($id) || (is_string($id) && ctype_digit($id))) {
+            $id = (int) $id;
+
+            if ($id > 0) {
+                $clean[$id] = $id;
+            }
+        }
+    }
+
+    return array_values($clean);
+}
+
+/**
+ * The condition on notifications that keeps the rows bound to the records
+ * given: '' for an unknown column or no id. The column is varchar, so the
+ * ids are compared as the strings create_notification() writes. Pure.
+ *
+ * @param string $column a key of pg_notification_record_kinds()
+ * @param mixed  $ids
+ * @return string
+ */
+function pg_notification_record_where($column, $ids)
+{
+    $kinds = pg_notification_record_kinds();
+    $ids = pg_notification_record_ids($ids);
+
+    if (!is_string($column) || !isset($kinds[$column]) || !$ids) {
+        return '';
+    }
+
+    $actions = "'" . implode("', '", $kinds[$column]['actions']) . "'";
+    $values = "'" . implode("', '", $ids) . "'";
+
+    return "(action IN (" . $actions . ")) AND (" . $column . " IN (" . $values . "))";
+}
+
+/**
+ * Deletes the bell rows bound to records whose rows are deleted, with every
+ * person's read marks of them (pg_notification_delete()), and drops the
+ * counts kept in the session so the main menu reads them afresh; the bell's
+ * own count is read on its next poll. Called by every path that deletes
+ * such a record for good, before or after its row goes: the rows are found
+ * by their own columns, not through the record.
+ *
+ * @param string $column a key of pg_notification_record_kinds()
+ * @param mixed  $ids    one record id or a list
+ * @return bool false for an unknown column, no id or no database
+ */
+function pg_notification_delete_for_record($column, $ids)
+{
+    $ids = pg_notification_record_ids($ids);
+
+    if ((pg_notification_record_where($column, $ids) === '') || !class_exists('db') || !isset(db::$con) || !db::$con) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    foreach (array_chunk($ids, 500) as $chunk) {
+        $notification_ids = db_values("SELECT id FROM notifications WHERE " . pg_notification_record_where($column, $chunk));
+
+        if ($notification_ids) {
+            pg_notification_delete($notification_ids);
+        }
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
+    pg_form_unread_forget();
+
+    return true;
+}
+
+/**
+ * The statements that delete the bell rows whose record no longer exists,
+ * then the read marks of rows that no longer exist. A row with no record id
+ * (empty or 0) is left: it never named a record. Only for the tables in
+ * $tables, the ones the database has. Pure.
+ *
+ * @param string[] $tables the record tables that exist
+ * @param bool     $reads  whether notification_reads exists
+ * @return string[]
+ */
+function pg_notification_record_orphan_sql($tables, $reads)
+{
+    $statements = array();
+
+    foreach (pg_notification_record_kinds() as $column => $kind) {
+        if (!in_array($kind['table'], (array) $tables, true)) {
+            continue;
+        }
+
+        $statements[] = "DELETE FROM notifications
+            WHERE (action IN ('" . implode("', '", $kind['actions']) . "'))
+            AND (" . $column . " <> '') AND (" . $column . " <> '0')
+            AND NOT EXISTS (SELECT 1 FROM " . $kind['table'] . " WHERE " . $kind['table'] . ".id = notifications." . $column . ")";
+    }
+
+    if ($reads) {
+        $statements[] = "DELETE FROM notification_reads
+            WHERE NOT EXISTS (SELECT 1 FROM notifications WHERE notifications.id = notification_reads.notification_id)";
+    }
+
+    return $statements;
+}
