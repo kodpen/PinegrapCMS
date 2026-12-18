@@ -606,6 +606,7 @@ function pg_maintenance_tools_row_html($tools)
         $a = $tool['action'];
         $button = '';
         $result = '';
+        $slot = '';
         $facts = '';
         $attrs = '';
 
@@ -631,10 +632,12 @@ function pg_maintenance_tools_row_html($tools)
         } elseif (is_array($a) && ($a['kind'] === 'link')) {
             $button = '<a href="' . h($a['href']) . '" class="pg-button pg-button-ghost pg-button-sm">' . h($a['label']) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></a>';
         } elseif (is_array($a) && ($a['kind'] === 'list')) {
-            // Clean Up: the list opens in the box under the line.
+            // Clean Up: the list opens in the box under the line, on a line
+            // of its own across the row: beside the button column it was
+            // squeezed to half a phone's width.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/clean_up_tool.php');
             $button = pg_clean_up_open_button('pgset_clean_up_box');
-            $result = pg_clean_up_box_html('pgset_clean_up_box');
+            $slot = pg_clean_up_box_html('pgset_clean_up_box');
         } elseif (is_array($a) && ($a['kind'] === 'push')) {
             // Hidden until the panel's script knows what this browser says.
             $attrs = ' class="d-none pg-push-row"';
@@ -647,13 +650,13 @@ function pg_maintenance_tools_row_html($tools)
 
         $items .= '
                 <li' . (($attrs !== '') ? $attrs : '') . ' data-pg-tool-line="' . h($tool['key']) . '">
-                    <div class="d-flex align-items-start gap-3 py-3 border-bottom">
+                    <div class="d-flex' . (($slot !== '') ? ' flex-wrap' : '') . ' align-items-start gap-3 py-3 border-bottom">
                         <i class="bi ' . h($tool['icon']) . ' fg-secondary flex-shrink-0 mt-1" aria-hidden="true"></i>
                         <div class="flex-grow-1 min-w-0">
                             <div class="d-flex flex-wrap align-items-baseline column-gap-3"><span class="pg-field-label">' . h($tool['name']) . '</span>' . $note . '</div>
                             <div class="pg-text-2 fg-secondary">' . h($tool['hint']) . '</div>' . $facts . $result . '
                         </div>' . (($button !== '') ? '
-                        <div class="flex-shrink-0">' . $button . '</div>' : '') . '
+                        <div class="flex-shrink-0">' . $button . '</div>' : '') . $slot . '
                     </div>
                 </li>';
     }

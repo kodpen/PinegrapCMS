@@ -9219,6 +9219,60 @@ button.pg-job-open {
   align-items: flex-start;
   padding: 4px 0;
 }
+/* A folder's row (pg_clean_up_folder_row()): the path, then its state
+   ("folder, 14 files") in the second ink. With files, the folded sub-row
+   loses its edge and its field height, so it reads as one more row of the
+   list with a chevron after the state, and opens on the paths inside, one
+   a line without bullets, indented under the path. */
+/* In the Tools row the list's box is the row's last flex item and takes a
+   line of its own across it (pg_maintenance_tools_row_html()). Hidden, it
+   is no item, so the closed row keeps its height. */
+#pgset_tools_list [data-pg-clean-up-box] {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.pg-clean-up-state {
+  margin-inline-start: 8px;
+  color: var(--pg-fg-2);
+}
+.pg-clean-up-box .pg-sub-fold {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--pg-radius-sm);
+  background: none;
+}
+.pg-clean-up-box .pg-sub-fold-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-height: 0;
+  padding: 0;
+}
+.pg-clean-up-box .pg-sub-fold[open] > .pg-sub-fold-head {
+  border-bottom: 0;
+}
+.pg-clean-up-box .pg-sub-fold-name {
+  font-size: inherit;
+  font-weight: inherit;
+}
+.pg-clean-up-box .pg-sub-fold-state {
+  flex: 0 1 auto;
+  font-size: inherit;
+  white-space: normal;
+}
+.pg-clean-up-box .pg-sub-fold-chevron {
+  margin-inline-start: 0;
+}
+.pg-clean-up-box .pg-sub-fold-body {
+  padding: 4px 0 4px 16px;
+}
+.pg-clean-up-inside {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 /* Whatever opens takes the whole width and lands on the next line of the same
    row. flex-basis 100% rather than a block outside the row, so the panel
    belongs to its line and cannot drift away from it. */
