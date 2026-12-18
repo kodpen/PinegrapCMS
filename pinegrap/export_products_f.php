@@ -566,6 +566,17 @@ function pg_products_export_sheet($table, $path)
         $letters[$index] = pg_products_export_column_letter($index);
     }
 
+    // The HS code column carries the Text format (style 2): in a General
+    // column Excel reads a code typed or edited there as a number, so 0901.21
+    // came back through the import as 901.21 and 6109.10 as 6109.1, codes
+    // nobody wrote. The column's own style covers the cells left empty.
+    $text_columns = array_flip(array_keys($table['headings'], 'hs_code', true));
+    $cols = '';
+
+    foreach (array_keys($text_columns) as $index) {
+        $cols .= '<col min="' . ($index + 1) . '" max="' . ($index + 1) . '" width="9.140625" style="2"/>';
+    }
+
     // Excel works the used range out for itself, but a reader that trusts the
     // declared one reports an empty sheet without it.
     $last_cell = ($width > 0)
@@ -578,7 +589,7 @@ function pg_products_export_sheet($table, $path)
         '<dimension ref="A1:' . $last_cell . '"/>' .
         '<sheetViews><sheetView workbookViewId="0">' .
         '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' .
-        '</sheetView></sheetViews><sheetData>');
+        '</sheetView></sheetViews>' . (($cols !== '') ? '<cols>' . $cols . '</cols>' : '') . '<sheetData>');
 
     // The heading row carries style 1, which is the bold font in styles.xml.
     $line = '<row r="1">';
@@ -609,7 +620,7 @@ function pg_products_export_sheet($table, $path)
                 $letters[$index] = pg_products_export_column_letter($index);
             }
 
-            $line .= '<c r="' . $letters[$index] . $row_number . '" t="inlineStr"><is><t xml:space="preserve">' .
+            $line .= '<c r="' . $letters[$index] . $row_number . '"' . (isset($text_columns[$index]) ? ' s="2"' : '') . ' t="inlineStr"><is><t xml:space="preserve">' .
                 pg_products_export_xml(pg_products_export_cell_cut($value)) . '</t></is></c>';
         }
 
@@ -656,8 +667,8 @@ function pg_products_export_parts($sheet_title)
             '<Relationship Id="rId2" Type="' . $ns . 'officeDocument/2006/relationships/styles" Target="styles.xml"/>' .
             '</Relationships>',
 
-        // Two cell formats: 0 is the plain one every value uses, 1 is the bold
-        // heading row. The fills and borders are not optional decoration --
+        // Three cell formats: 0 is the plain one every value uses, 1 is the
+        // bold heading row, 2 the Text format (@) of the HS code column. The fills and borders are not optional decoration --
         // a styleSheet without them is rejected by Excel.
         'xl/styles.xml' => $head .
             '<styleSheet xmlns="' . $ns . 'spreadsheetml/2006/main">' .
@@ -668,9 +679,10 @@ function pg_products_export_parts($sheet_title)
             '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' .
             '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' .
             '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' .
-            '<cellXfs count="2">' .
+            '<cellXfs count="3">' .
             '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' .
             '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' .
+            '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' .
             '</cellXfs>' .
             '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' .
             '</styleSheet>');
