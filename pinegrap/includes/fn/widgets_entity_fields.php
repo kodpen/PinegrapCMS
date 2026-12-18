@@ -527,11 +527,10 @@ function pg_sw_entity_order_read($id)
     $row = db_item("SELECT " . implode(', ', $select) . " FROM orders WHERE id = '" . $id . "' LIMIT 1");
     if (!is_array($row)) return null;
 
-    // Tax exemption shows only where the checkout offers it, as on the
-    // classic receipt.
-    if (!(defined('ECOMMERCE_TAX') && ECOMMERCE_TAX && defined('ECOMMERCE_TAX_EXEMPT') && ECOMMERCE_TAX_EXEMPT)) {
-        $row['tax_exempt'] = 0;
-    }
+    // Tax-exempt as the classic receipt reads it: the box, where the
+    // checkout offers it, or a reverse charge VIES confirmed.
+    $row['tax_exempt'] = pg_sw_entity_order_tax_exempt($row['tax_exempt'], pg_vat_order_columns($id),
+        defined('ECOMMERCE_TAX') && ECOMMERCE_TAX && defined('ECOMMERCE_TAX_EXEMPT') && ECOMMERCE_TAX_EXEMPT);
 
     $row['custom_field_1_label'] = '';
     $row['custom_field_2_label'] = '';
@@ -556,6 +555,18 @@ function pg_sw_entity_order_read($id)
     }
 
     return $row;
+}
+
+// Whether an order is tax-exempt, as the classic receipt reads it
+// (pg_vat_customer_billing()): its box ticked where the store offers one
+// ($exempt_offered), or a reverse charge of a VAT id VIES confirmed, unless
+// every line was delivered in the seller's country. $vat_columns are
+// pg_vat_order_columns()'s. '1' or ''. Pure.
+function pg_sw_entity_order_tax_exempt($tax_exempt, $vat_columns, $exempt_offered)
+{
+    $billing = pg_vat_customer_billing(array('tax_exempt' => (string)$tax_exempt) + (array)$vat_columns, (bool)$exempt_offered);
+
+    return $billing['tax_exempt'] ? '1' : '';
 }
 
 // $row (an order_items row) with the name and the date range of the event
@@ -589,9 +600,10 @@ function pg_sw_entity_order_line_event($row)
 // The account $user_id's allow-listed columns, as pg_sw_entity_fields(
 // 'account') reads them; null when there is no such account. One query
 // (user and contact; tax columns came with an upgrade), one more for the
-// country's name. Reward points only while the reward program runs, the
-// affiliate code only while the affiliate program does; the time zone is
-// the member's own, else the site's, by its pick-list label. The caller
+// country names (pg_geo_country_label_site()). Reward points only while
+// the reward program runs, the affiliate code only while the affiliate
+// program does; the time zone is the member's own, else the site's, by its
+// pick-list label. The caller
 // decides that the visitor may see this account.
 function pg_sw_entity_account_read($user_id)
 {
@@ -620,11 +632,9 @@ function pg_sw_entity_account_read($user_id)
     if (!(defined('ECOMMERCE_REWARD_PROGRAM') && ECOMMERCE_REWARD_PROGRAM)) $row['user_reward_points'] = null;
     if (!(defined('AFFILIATE_PROGRAM') && AFFILIATE_PROGRAM)) $row['affiliate_approved'] = 0;
 
-    $country = trim((string)$row['business_country']);
-    if ($country !== '') {
-        $name = (string)db_value("SELECT name FROM countries WHERE code = '" . e($country) . "' LIMIT 1");
-        if ($name !== '') $row['business_country'] = $name;
-    }
+    // The country in the page's language, as the classic my account page
+    // names it.
+    $row['business_country'] = pg_geo_country_label_site($row['business_country']);
 
     $zone = trim((string)$row['timezone']);
     if ($zone === '') $zone = (defined('TIMEZONE') && TIMEZONE != '') ? (string)TIMEZONE : (defined('SERVER_TIMEZONE') ? (string)SERVER_TIMEZONE : '');
