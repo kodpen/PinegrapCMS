@@ -21,8 +21,9 @@
  * design with the theme's answers. Nothing is kept on the server.
  *
  * check() is the twin of pg_site_brief_check() (includes/fn/site_brief.php):
- * tests/site_brief_test.php runs both on the same briefs. address() and
- * cost() are the twins of pg_site_plan_address() and pg_site_plan_cost()
+ * tests/site_brief_test.php runs both on the same briefs. address(),
+ * unique() and cost() are the twins of pg_site_plan_address(),
+ * pg_site_plan_unique() and pg_site_plan_cost()
  * (includes/fn/site_plan.php): tests/site_plan_screen_test.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -178,6 +179,19 @@
         return t === '' ? 'page' : t;
     }
 
+    // pg_site_plan_unique(): `base`, or with -2, -3 when it is taken, the
+    // base cut so the ending stays within `max` characters. Pure.
+    function unique(base, taken, max) {
+        var at = String(base);
+
+        for (var n = 2; Object.prototype.hasOwnProperty.call(taken, at); n++) {
+            var end = '-' + n;
+            var cut = String(base).slice(0, Math.max(1, max - end.length)).replace(/-+$/, '');
+            at = (cut === '' ? 'page' : cut) + end;
+        }
+        return at;
+    }
+
     // pg_site_plan_cost(): one draft a page and one a section; a page with
     // no section in words (added here) counts `guess` sections. Pure.
     function cost(pages, guess) {
@@ -200,14 +214,10 @@
         (Array.isArray(rows) ? rows : []).forEach(function (p, i) {
             p = (p && typeof p === 'object') ? p : {};
             var name = text(p.name);
-            var base = address((p.auto || !p.address) ? name : p.address, limits.address);
-            var at = base;
+            var at = unique(address((p.auto || !p.address) ? name : p.address, limits.address), taken, limits.address || 60);
 
             if (name === '') {
                 bad[i] = 'name';
-            }
-            for (var n = 2; taken.hasOwnProperty(at); n++) {
-                at = base + '-' + n;
             }
             taken[at] = true;
             pages.push({
@@ -714,10 +724,7 @@
                 var p = s.plan.pages[i];
                 p.name = t.value;
                 p.auto = true;
-                var where = sp.querySelector('#sd-sp-row-' + i + '-address');
-                if (where) {
-                    where.textContent = '/' + address(text(t.value), s.PL.address);
-                }
+                paintAddresses(s);
                 if (text(t.value) !== '') {
                     markRow(s, i, '');
                 }
@@ -775,7 +782,7 @@
             + themeRow(steps.room, 'sd-sp-room', '<select class="pg-input" id="sd-sp-room" data-sp-theme="room">' + options(Q.rooms, t.room, P.unset) + '</select>');
     }
 
-    function drawRow(s, p, i, last) {
+    function drawRow(s, p, i, last, at) {
         var P = s.P;
         var id = 'sd-sp-row-' + i;
         var n = p.sections.length;
@@ -793,7 +800,7 @@
             + '<input type="text" class="pg-input sd-sp-name" value="' + esc(p.name) + '" maxlength="' + s.PL.name + '" data-sp-name="' + i + '"'
             + ' aria-label="' + esc(P.name + ' ' + (i + 1)) + '" aria-describedby="' + id + '-error ' + id + '-line">'
             + '<div class="pg-field-help pg-field-error" id="' + id + '-error" hidden></div>'
-            + '<div class="pg-text-meta sd-sp-line" id="' + id + '-line"><span id="' + id + '-address">/' + esc(p.auto ? address(text(p.name), s.PL.address) : p.address) + '</span>'
+            + '<div class="pg-text-meta sd-sp-line" id="' + id + '-line"><span id="' + id + '-address">/' + esc(at) + '</span>'
             + ' · <span' + (n ? ' title="' + esc(p.sections.join('\n')) + '"' : '') + '>' + esc(n ? (n === 1 ? P.section1 : fill(P.sections, [n])) : P.added) + '</span>'
             + (p.purpose ? '<span class="sd-sp-purpose">' + esc(p.purpose) + '</span>' : '') + '</div>'
             + '</div>'
@@ -808,10 +815,11 @@
     function drawPlan(s, focus) {
         var P = s.P;
         var pages = s.plan.pages;
+        var made = checkPlan(pages, s.PL).pages;
 
         s.sp.innerHTML = '<div class="sd-sp-head"><h3 class="sd-sp-title" id="sd-sp-title" tabindex="-1">' + esc(P.heading) + '</h3>'
             + '<p class="pg-text-meta mb-0">' + esc(P.lead) + '</p></div>'
-            + '<ol class="pg-card sd-sp-pages">' + pages.map(function (p, i) { return drawRow(s, p, i, pages.length - 1); }).join('') + '</ol>'
+            + '<ol class="pg-card sd-sp-pages">' + pages.map(function (p, i) { return drawRow(s, p, i, pages.length - 1, made[i].address); }).join('') + '</ol>'
             + '<div class="pg-field-help pg-field-error" id="sd-sp-pages-error" hidden></div>'
             + '<button type="button" class="pg-button pg-button-quiet sd-sp-add" data-sp-act="add"' + (pages.length >= s.PL.pages ? ' disabled' : '') + '>'
             + '<i class="bi bi-plus-lg" aria-hidden="true"></i>' + esc(P.add) + '</button>'
@@ -835,6 +843,17 @@
 
         say(s, fill(fits ? s.P.drafts : s.P.tooMany, [run, left]), '', !fits);
         return fits;
+    }
+
+    // Each row's line shows the address "Make my site" makes it with: a
+    // repeated one with its -2, -3, as checkPlan() gives it.
+    function paintAddresses(s) {
+        checkPlan(s.plan.pages, s.PL).pages.forEach(function (p, i) {
+            var where = s.sp.querySelector('#sd-sp-row-' + i + '-address');
+            if (where) {
+                where.textContent = '/' + p.address;
+            }
+        });
     }
 
     function markRow(s, i, code) {
@@ -976,6 +995,7 @@
         text: text,
         colour: colour,
         address: address,
+        unique: unique,
         cost: cost,
         checkPlan: checkPlan,
         sketchOf: sketchOf,
