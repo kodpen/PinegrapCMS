@@ -376,15 +376,16 @@ function pg_markdown_inline($text)
             return $html[(int) $m[1]];
         }, $s);
     };
-    // A mark may span the lines of its paragraph.
+    // A mark may span the lines of its paragraph; it ends at its first
+    // closing mark, so "**a** and **b**" is two marks (the lazy "??").
     $marks = function ($s) {
-        $s = preg_replace('/\*\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])?)\*\*/u', '<strong>$1</strong>', $s);
+        $s = preg_replace('/\*\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])??)\*\*/u', '<strong>$1</strong>', $s);
         // An underscore between letters or digits of any language stays.
-        $s = preg_replace('/(^|[^\p{L}\p{N}_])__([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)__(?![\p{L}\p{N}_])/u', '$1<strong>$2</strong>', $s);
-        $s = preg_replace('/~~([^ \t\n~](?:[\s\S]*?[^ \t\n~])?)~~/u', '<del>$1</del>', $s);
-        $s = preg_replace('/\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])?)\*/u', '<em>$1</em>', $s);
+        $s = preg_replace('/(^|[^\p{L}\p{N}_])__([^ \t\n_](?:[\s\S]*?[^ \t\n_])??)__(?![\p{L}\p{N}_])/u', '$1<strong>$2</strong>', $s);
+        $s = preg_replace('/~~([^ \t\n~](?:[\s\S]*?[^ \t\n~])??)~~/u', '<del>$1</del>', $s);
+        $s = preg_replace('/\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])??)\*/u', '<em>$1</em>', $s);
 
-        $s = preg_replace('/(^|[^\p{L}\p{N}_])_([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)_(?![\p{L}\p{N}_])/u', '$1<em>$2</em>', $s);
+        $s = preg_replace('/(^|[^\p{L}\p{N}_])_([^ \t\n_](?:[\s\S]*?[^ \t\n_])??)_(?![\p{L}\p{N}_])/u', '$1<em>$2</em>', $s);
 
         return pg_markdown_nest($s);
     };

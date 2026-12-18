@@ -123,14 +123,15 @@
     var RX_IMAGE = new RegExp('!\\[([^\\]\\n]*)\\]\\(' + URL + '\\)', 'g');
     var RX_LINK = new RegExp('\\[([^\\]\\n]+)\\]\\(' + URL + '\\)', 'g');
 
-    // A mark may span the lines of its paragraph.
+    // A mark may span the lines of its paragraph; it ends at its first
+    // closing mark, so "**a** and **b**" is two marks (the lazy "??").
     function marks(s) {
-        s = s.replace(/\*\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])?)\*\*/g, '<strong>$1</strong>');
+        s = s.replace(/\*\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])??)\*\*/g, '<strong>$1</strong>');
         // An underscore between letters or digits of any language stays.
-        s = s.replace(/(^|[^\p{L}\p{N}_])__([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)__(?![\p{L}\p{N}_])/gu, '$1<strong>$2</strong>');
-        s = s.replace(/~~([^ \t\n~](?:[\s\S]*?[^ \t\n~])?)~~/g, '<del>$1</del>');
-        s = s.replace(/\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])?)\*/g, '<em>$1</em>');
-        s = s.replace(/(^|[^\p{L}\p{N}_])_([^ \t\n_](?:[\s\S]*?[^ \t\n_])?)_(?![\p{L}\p{N}_])/gu, '$1<em>$2</em>');
+        s = s.replace(/(^|[^\p{L}\p{N}_])__([^ \t\n_](?:[\s\S]*?[^ \t\n_])??)__(?![\p{L}\p{N}_])/gu, '$1<strong>$2</strong>');
+        s = s.replace(/~~([^ \t\n~](?:[\s\S]*?[^ \t\n~])??)~~/g, '<del>$1</del>');
+        s = s.replace(/\*([^ \t\n*](?:[\s\S]*?[^ \t\n*])??)\*/g, '<em>$1</em>');
+        s = s.replace(/(^|[^\p{L}\p{N}_])_([^ \t\n_](?:[\s\S]*?[^ \t\n_])??)_(?![\p{L}\p{N}_])/gu, '$1<em>$2</em>');
         return nest(s);
     }
 

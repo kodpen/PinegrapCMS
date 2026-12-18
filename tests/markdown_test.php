@@ -73,6 +73,7 @@ function markdown_test_samples()
 		"- a\n- b\n\n* * *\n\n- c\n- - -\n1. d\n\n- - -",
 		"[a](<https://x.com/a>) ![p](</img/p.png> \"P\") [b](<javascript:alert(1)>) [c](<>)",
 		"~~a *b~~ c* and **x _y** z_ and [*l ~~k*~~](/p)",
+		"**1** and **2**, *a* or *b*, __x__ and __y__, _c_ and _d_, ~~e~~ and ~~f~~, **😀** and **g**",
 	);
 }
 
@@ -203,6 +204,19 @@ function test_markdown_overlapping_marks_nest()
 
 	pg_assert_same('<p><del>a <em>b</em></del><em> c</em> and <strong>x <em>y</em></strong><em> z</em> and <a href="/p"><em>l <del>k</del></em></a></p>',
 		pg_markdown_html(markdown_test_samples()[37]), 'overlapping marks close and open again instead of crossing');
+}
+
+// A mark around one character ends at its own closing mark, not at the
+// next mark's.
+function test_markdown_one_character_marks()
+{
+	if (!markdown_test_loaded()) {
+		return;
+	}
+
+	pg_assert_same('<p><strong>1</strong> and <strong>2</strong>, <em>a</em> or <em>b</em>, <strong>x</strong> and <strong>y</strong>, '
+		. '<em>c</em> and <em>d</em>, <del>e</del> and <del>f</del>, <strong>😀</strong> and <strong>g</strong></p>',
+		pg_markdown_html(markdown_test_samples()[38]), 'each one-character mark closes at its own mark');
 }
 
 // The browser twin answers the same markup for every sample.
