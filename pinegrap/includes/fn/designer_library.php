@@ -266,15 +266,22 @@ function _pg_library_node_classes($node)
 
 /**
  * A node made portable: the editor's own state (_id, _expanded,
- * _sharedDirty) and the team's notes go; a shared_ref placing a row of
+ * _sharedDirty) and the team's notes go, but for the _id of a node a
+ * component's variant or option names ($named, pg_co_named_node_ids());
+ * a shared_ref placing a row of
  * $rows points at the item's own entry for it (props.libraryWidget or
  * props.libraryShared); one placing a row that is not given is left out and
  * counted in $dropped. Returns the node, or null when it is left out.
  */
-function _pg_library_portable($node, $rows, &$item, &$dropped, $seen, $depth = 0)
+function _pg_library_portable($node, $rows, &$item, &$dropped, $seen, $depth = 0, $named = array())
 {
     if (!is_array($node) || $depth > 80) return null;
-    unset($node['_id'], $node['_expanded'], $node['_sharedDirty']);
+    // A shared component's root names the nodes its variants and options
+    // change by their ids: those keep them (pg_co_named_node_ids()).
+    $mine = pg_co_named_node_ids($node);
+    if ($mine) $named = $mine;
+    if (!isset($node['_id']) || !is_scalar($node['_id']) || empty($named[(string)$node['_id']])) unset($node['_id']);
+    unset($node['_expanded'], $node['_sharedDirty']);
 
     if (isset($node['type']) && $node['type'] === 'shared_ref') {
         $sid = isset($node['props']['sharedId']) ? (int)$node['props']['sharedId'] : 0;
@@ -306,6 +313,13 @@ function _pg_library_portable($node, $rows, &$item, &$dropped, $seen, $depth = 0
         }
         $props = array($is_widget ? 'libraryWidget' : 'libraryShared' => $key);
         if (isset($node['props']['sharedName'])) $props['sharedName'] = (string)$node['props']['sharedName'];
+        // What the place sets on a component (its own values, variant and
+        // option choices) stays with it.
+        if (!$is_widget) {
+            foreach (pg_co_place_prop_keys() as $pk) {
+                if (isset($node['props'][$pk]) && $node['props'][$pk] !== '' && $node['props'][$pk] !== array()) $props[$pk] = $node['props'][$pk];
+            }
+        }
         $node['props'] = $props;
         $node['children'] = array();
         return $node;
@@ -317,7 +331,7 @@ function _pg_library_portable($node, $rows, &$item, &$dropped, $seen, $depth = 0
     if (isset($node['children']) && is_array($node['children'])) {
         $children = array();
         foreach ($node['children'] as $child) {
-            $child = _pg_library_portable($child, $rows, $item, $dropped, $seen, $depth + 1);
+            $child = _pg_library_portable($child, $rows, $item, $dropped, $seen, $depth + 1, $named);
             if ($child !== null) $children[] = $child;
         }
         $node['children'] = $children;
