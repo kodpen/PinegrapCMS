@@ -698,3 +698,39 @@ function test_office_docx_table_header_rows()
 	$rows = pg_office_docx_table_children($probe->documentElement, 'tr');
 	pg_assert_same(array(false, true, false), array_map('pg_office_docx_table_row_header', $rows), 'a mark turned off is no header row');
 }
+
+// A grid column or a cell whose width is not written keeps it unwritten
+// when a column is put in beside it or deleted next to it: a width of 0
+// would draw the column with nothing in sight in a fixed-layout table.
+function test_office_docx_table_width_unwritten()
+{
+	$w = office_docx_table_test_w();
+	$document = new DOMDocument();
+	$document->loadXML('<w:tblGrid xmlns:w="' . $w . '"><w:gridCol/><w:gridCol w:w="3000"/></w:tblGrid>');
+	$columns = pg_office_docx_table_children($document->documentElement, 'gridCol');
+
+	pg_assert_same(0, pg_office_docx_table_width($columns[0]), 'no width to halve');
+	pg_assert_same(0, pg_office_docx_table_width($columns[0], 1500), 'no width to set');
+	pg_assert_same(false, $columns[0]->hasAttributeNS($w, 'w'), 'none written');
+	pg_assert_same(3000, pg_office_docx_table_width($columns[1]), 'a written width halved');
+	pg_assert_same('1500', $columns[1]->getAttributeNS($w, 'w'), 'to half');
+
+	if (!pg_office_ready()) {
+		return;
+	}
+
+	$cell = function ($text) {
+		return '<w:tc><w:tcPr><w:tcW w:type="dxa"/></w:tcPr><w:p><w:r><w:t>' . $text . '</w:t></w:r></w:p></w:tc>';
+	};
+	$table = '<w:tbl><w:tblPr><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol/><w:gridCol/></w:tblGrid>'
+		. '<w:tr>' . $cell('a') . $cell('b') . '</w:tr></w:tbl>';
+
+	foreach (array('column_after', 'column_delete') as $action) {
+		list($path) = office_docx_table_test_file(array('<w:p/>', $table, '<w:p/>'));
+		$read = pg_office_read($path, 'tablo.docx', true);
+		$saved = pg_office_docx_save($path, array(array('cell' => 1, 'table' => $action)), $read['version'], sys_get_temp_dir());
+		pg_assert_true($saved['ok'], $action . ': ' . $saved['error']);
+		pg_assert_same(false, strpos(office_docx_table_test_part($path, 'word/document.xml'), 'w:w="0"'), $action . ': no column made 0 wide');
+		office_docx_table_test_done($path);
+	}
+}

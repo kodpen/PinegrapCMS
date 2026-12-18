@@ -809,11 +809,13 @@ function pg_office_docx_table_row_header_follow($row)
  *
  * @param DOMElement|null $setting tcW or gridCol
  * @param int|null        $set     the new width; null to halve it
- * @return int the width it had (0 when not in twips)
+ * @return int the width it had (0 when not written or not in twips: then left as it is)
  */
 function pg_office_docx_table_width($setting, $set = null)
 {
-    if (($setting === null) || !in_array(pg_office_attr($setting, 'type'), array('', 'dxa'), true)) {
+    // A width not written stays unwritten: 0 would draw the column with
+    // nothing in sight in a fixed-layout table.
+    if (($setting === null) || !in_array(pg_office_attr($setting, 'type'), array('', 'dxa'), true) || (pg_office_attr($setting, 'w') === '')) {
         return 0;
     }
 
