@@ -300,6 +300,7 @@
 - office-docx-add-delete.md: Adding a paragraph after another (Enter) and deleting one (Delete the paragraph) in a .docx (office_docx_paragraphs.php, OD3, PR #11811): the save entries, the kind a new paragraph takes, the refusals
 - office-docx-bar-look.md: The document bar's Size, Text color, Highlight color and four alignments (DA2, PR #12084): controls, shown state, a character's look, page and preview drawing
 - office-docx-controls-numbering.md: Word preview: table rows and cells inside content controls and custom XML, and numId 0 taking a paragraph's (or its style's) numbering off (PR #1119), run properties turned off by w:val
+- office-docx-format-hunt.md: Bug hunt of Word text formatting (office_docx_format.php, 2026-12-18): a colour with a line end let through, distributed and kashida paragraphs read as left; what read clean, what was left
 - office-docx-format-look.md: Text colour, highlight and font size on selected .docx text and a paragraph's alignment (office_docx_format.php, DA1): save entry, reader marks and aligns, how each is written
 - office-docx-format.md: Bold, italic and underline on selected text of a .docx paragraph (office_docx_format.php, OD1, PR #11152): the bar, the save's format stretch shared by colour, size and link, runs split and joined
 - office-docx-links.md: A link on selected .docx text added, changed or taken off (office_docx_link.php, DA3): the bar's Link button and window, the save's link stretch, hyperlink and relationship written, the marks' address
@@ -324,7 +325,7 @@
 - office-empty-sheet-document.md: An empty sheet (<sheetData/>) and a .docx with no paragraph in the file window (#15036): the sheet drawn as the New Spreadsheet grid, the document offered a first paragraph before w:sectPr [decision: here]
 - office-files-scope.md: How far the own Word and Excel code goes: what is edited (simple formulas too), only shown, never built (charts, pivots, layout, other formulas), the rules every edit keeps [decision: decisions-made-product-115.md, decisions-made-product-120.md, decisions-made-product-79.md]
 - office-files.md: Word and Excel previews (includes/fn/office.php, pg_office_view.js): read on the server without a library, drawn in the file manager and the Workspace; limits, security, what is not read [decision: decisions-made-workspace-45.md]
-- office-format-hunt.md: Bug hunt of the server's Excel cell format writer (office_format.php, 2026-12-18): the reserved fills fixed; styles, sheet splice, LibreOffice and Google Sheets files read clean; merges left
+- office-format-hunt.md: Bug hunt of the server's Excel cell format writer (office_format.php, 2026-12-18): the reserved fills fixed; styles, sheet splice, LibreOffice and Google Sheets files read clean; merges fixed after it
 - office-formula-conditions.md: Order of operations, ^ and percent, comparisons, truth values and IF, IFERROR, AND, OR, NOT in the simple formula engine and its twin (SC2), and where Excel is not followed
 - office-formula-engine.md: The simple formula reader and calculator (includes/fn/office_formula.php): what is simple, order of operations, the tree, stored text, Turkish names, values as Excel's, rounding, what is not followed
 - office-formula-functions.md: The sheet's formula function registry (pg_office_formula_functions()), the status line's formula hint and the format bar's Functions list drawn from it, the twin's names
@@ -353,6 +354,7 @@
 - office-sheet-format-borders.md: The border of a format entry (office_format.php): none, all sides, outline or bottom of the range turned into each cell's sides, how a side is written
 - office-sheet-format-controls.md: The sheet editor's format bar (OE3b) for the selected cells, its colour swatches, ranges waiting with the typed cells, and how each cell's look and number format is drawn [decision: here]
 - office-sheet-format-merges.md: A format range of an .xlsx is widened to every merged area it touches before it is written, as Excel's own selection does; why, the limits, what stays out [decision: here]
+- office-sheet-format-styles.md: How the format of selected cells of an .xlsx writes its styles (office_format.php): copies beside the old ones, reuse, reserved fills, font order, number format ids
 - office-sheet-format.md: Format of selected cells of an .xlsx (office_format.php, OE3a): the save entry, how new styles are written beside the old ones, the number formats, what is refused and why [decision: decisions-made-product-115.md]
 - office-sheet-formula-save.md: Simple formulas in a workbook save (office_edit.php, SF2): typed "=" formulas, open formula cells, the changed sheet worked out in dependency order, circles, what loses its result
 - office-sheet-formula-view.md: Simple formulas in the workbook grid: typed with "=", the editor shows the formula, the hint, the Functions list, the decimal comma, values drawn by the twin pg_office_formula.js, refusals
@@ -448,10 +450,11 @@
 - sheet-import-upload.md: How the CSV-only importers take .xlsx, .ods and .xls (pg_sheet_import_upload(), OS2a #10523); the sheet question, also on Products > Import and the bank import (OS2c)
 - sheet-read-dates-numbers.md: How the sheet reader counts dates (1904 workbooks, Excel's days before 1900-03-01), writes an .xls number, and how the import CSV survives the importers' backslash escape (#13545)
 - sheet-reader-differences.md: The sheet reader's .xls fixes to excel_reader2.php (SST, memory), .xlsx parts found through the relationships, its deliberate differences from PHPExcel, its tests
-- sheet-reader-html-table.md: The importers' sheet reader takes a workbook-named file that is an HTML table (a bank's ".xls" statement): when, rows and cells, character set, safety and limits, what stays out [decision: here]
+- sheet-reader-html-table.md: Why the importers read a workbook-named file that is an HTML table (a bank's ".xls" statement), the architect's line, what stays out [decision: here]
+- sheet-reader-html.md: The sheet reader's HTML table (pg_sheet_html_rows()): a bank's "export to Excel" that is HTML under .xls/.xlsx/.ods, read by its content; rows, cells, charset, safety and ceilings
 - sheet-reader-hunt.md: Bug hunt of the importers' sheet row reader (pg_sheet_rows(), .xlsx/.ods/.xls, 2026-12-18): what was fixed (17-digit numbers, a workbook read by its content), what read clean, what was left and why
 - sheet-reader-leading-zeros.md: Spreadsheet import keeps the leading zeros a number format shows (phone, post code, tax ID under 00000000000): which .xlsx, .ods, .xls formats count, what stays (#10622)
-- sheet-reader.md: The importers' own sheet reader (pg_sheet_rows(), includes/fn/sheet_read.php, #10466): .xlsx, .ods and .xls rows one at a time as typed cells, its limits, how it differs from PHPExcel [decision: here]
+- sheet-reader.md: The importers' own sheet reader (pg_sheet_rows(), includes/fn/sheet_read.php, #10466): .xlsx, .ods, .xls and a bank's HTML table rows one at a time as typed cells, its limits [decision: here]
 - short-link-api.md: The short-link API routes cover the Short Links screen and its redirects (checked 2026-12-10): list, read, add, change, delete, answer code, patterns, the bin; restore stays in the File Manager
 - short-link-csv.md: Short links as a CSV file (2026.11.0): the list's export (from,to,code), import_short_links.php and its line rules, the reader's encodings, separators and heading, the formula guard.
 - short-link-gone-destination.md: A short link whose page or file was deleted answers its address as no link had it (404 or a pattern), not with the home page; pg_short_link_destination_gone() in router.php

@@ -489,7 +489,7 @@
 - image-editor-modal.md: The Artifact Canvas core (window.PgImageEditor): files, loader, bundles, the pure model, labels via lang(), options, full screen, the phone layout, recording a change
 - image-editor-motion.md: The Artifact Canvas's Animate tool: anim and doc.motion, M.motionAt() and its spans, the play bar, the playhead and previews, the Motion popover, the empty panel [decision: decisions-made-product-67.md]
 - image-editor-new-presentation.md: The "Presentation (16:9)" size and the "New presentation" doors (CP2): the open option presentation, the dialog's title, size and name, the strip open [decision: here]
-- image-editor-openverse.md: Free photos (Openverse) in the Artifact Canvas's Import (AC13): keyless CC0 and public domain search, pixels via its proxy, a picture layer saved as a file with its credit
+- image-editor-openverse.md: Free photos (Openverse) in the Artifact Canvas's Import (AC13): keyless CC0 and public domain search, pixels via its proxy, a picture layer saved as a file with its credit [decision: decisions-made-product-254.md]
 - image-editor-outline.md: The Artifact Canvas's text to outlines: the model's own OpenType reader, where the font file comes from (action font, data/fonts), the path it makes, what is refused
 - image-editor-overview.md: The Artifact Canvas (code name image editor) as a whole: what it is, the decisions that bind it, browser or server, the document in rotated space, which file holds each part [decision: decisions-made-product-14.md, decisions-made-product-24.md, decisions-made-product-27.md, decisions-made-product-80.md]
 - image-editor-panel-adjust-select.md: Artifact Canvas Adjust panel and Select's selection panel built of the panel's parts (CP2): slider rows, Details fold, icon rows, Reset's place, a type's own controls
@@ -507,7 +507,7 @@
 - image-editor-present.md: Present (AN8): scenes full screen, keys, swipes, transitions, reduced motion, the bar and doc.present; the PDF (M.pdfFile()); "All scenes as a PDF…" and the still note (CP3)
 - image-editor-presentation-save.md: An Artifact Canvas presentation saved as a .pptx, a slide per scene (CP3b, #12794): what counts as one, kinds, reopening, the Save arrow's rows, the .png canvas notice [decision: decisions-made-product-131.md]
 - image-editor-puppet.md: The Artifact Canvas's free deformation (puppet): pins on a path, shape or outlined text, rigid moving least squares, kept as l.puppet, drawn after the warp; Expand bakes it
-- image-editor-rail.md: The Artifact Canvas rail's group items Photo (Fotoğraf) and Vector (Vektör): which tools they hold, the mode switch, the mode reopened, letters and hints, M.railItems() [decision: decisions-made-product-24.md]
+- image-editor-rail.md: The Artifact Canvas rail's group items Photo (Fotoğraf) and Vector (Vektör): which tools they hold, the mode switch, the mode reopened, letters and hints, M.railItems() [decision: decisions-made-product-24.md, decisions-made-product-254.md]
 - image-editor-record.md: The Animate tool's recorded move (AN12): Record beside Play, the clock at 0.5x-2x while a layer is dragged, M.recordThin()/recordApply() into linear keyframes, the phone's pill [decision: decisions-made-product-31.md]
 - image-editor-redact.md: The Artifact Canvas's redaction (E10): layer fields, box and brush areas, the preview filters, the masks a save sends, the server's step 4 under Imagick and GD, metadata, versions [decision: decisions-made-product-15.md, decisions-made-schema-7.md]
 - image-editor-remove-background.md: The Artifact Canvas's Remove background (E28c, #6948): the subject a layer of its own over the picture erased whole; the erased part's fills (colour, blur, a picture from Files) in the mask step
@@ -906,6 +906,7 @@
 - picture-tiles-menu.md: A picture's menu on the Pictures card (PT3): facts printed with each tile, entries by state, View, Replace, Show in File Manager (?file=), Address and File is gone marks, phone sheet
 - picture-tiles-upload-undo.md: The Pictures card's uploads as tiles with their own bars, refused tiles with Close and Try again, the line under the tiles, Remove and Delete with Undo, Home on the grip (PT2, #12968)
 - picture-tiles-variant-strip.md: A variant row's picture strip on Add Product (PT6): imageChip() small tiles, drag and keys within a strip, the plus's sheet "Pictures of <variant>", a picture brought there joining the variant only
+- popover-orphaned-control.md: A hover popover or tooltip whose control is redrawn or removed while it shows is disposed at once by pgDropOrphanedTitlePopovers() in backend.src.js
 - print-order-product-links.md: The order print view's product name and image are real links to edit_product.php, reachable from the keyboard
 - print-views-light-paper.md: The order print view and packing slip force the light theme, carry their own title and the store icon; the packing slip's address lines; the campaign popups' title and icon
 - product-attribute-shared-form.md: The product attribute create and edit screens share includes/forms/product_attribute_form.php: what it holds, what stays in the screens
