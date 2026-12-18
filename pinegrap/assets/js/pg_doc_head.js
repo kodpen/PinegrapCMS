@@ -71,12 +71,13 @@
 
     /**
      * A typed name made clean: spaces trimmed and runs of white space made
-     * one. An empty name keeps the one before it.
+     * one. An empty name keeps the one before it, unless the name is
+     * `optional` (a block's title): then it stays empty.
      */
-    DH.cleanName = function (typed, before) {
+    DH.cleanName = function (typed, before, optional) {
         var name = String(typed === null || typed === undefined ? '' : typed).replace(/\s+/g, ' ').replace(/^ | $/g, '');
 
-        return name === '' ? String(before || '') : name;
+        return (name === '' && !optional) ? String(before || '') : name;
     };
 
     /**
@@ -311,7 +312,8 @@
      *   name     string; rename: function (name) saves a new name (a
      *            returned promise that rejects puts the old name back);
      *            without it the name is text only; nameMax: the most
-     *            characters the field takes
+     *            characters the field takes; placeholder: the name may
+     *            be emptied, and this is shown while it is empty
      *   meta     string                 size, row count, "W × H px"
      *   state    'saving'|'saved'|'unsaved'|'failed'; stateInfo {time, ago, reason}
      *   undo     {onUndo, onRedo, canUndo, canRedo}
@@ -340,7 +342,8 @@
         var history = el('div', 'pg-doc-head-history');
         var acts = el('div', 'pg-doc-head-acts');
         var api = { root: root };
-        var current = { name: DH.cleanName(o.name, ''), state: null, info: null, dirty: false };
+        var optional = typeof o.placeholder === 'string' && o.placeholder !== '';
+        var current = { name: DH.cleanName(o.name, '', optional), state: null, info: null, dirty: false };
         var timer = null;
         var nameNode, nameInput, stateNode, stateText, metaNode, undoButton, redoButton, mainButton, moreWrap, menuNode, moreButton;
 
@@ -680,9 +683,11 @@
         // ------------------------------------------------------ the name
 
         function drawName() {
-            nameNode.textContent = current.name;
-            nameNode.title = current.name;
-            root.setAttribute('aria-label', current.name);
+            var shown = current.name || (optional ? o.placeholder : '');
+
+            nameNode.textContent = shown;
+            nameNode.title = shown;
+            root.setAttribute('aria-label', shown);
         }
 
         function startRename() {
@@ -696,6 +701,10 @@
             nameInput = el('input', 'pg-doc-head-name pg-doc-head-name-input');
             nameInput.type = 'text';
             nameInput.value = before;
+
+            if (optional) {
+                nameInput.placeholder = o.placeholder;
+            }
 
             // The window's own limit (a Data table's 120 characters): a
             // longer name was refused only once it was sent.
@@ -719,7 +728,7 @@
 
                 done = true;
 
-                var name = save ? DH.cleanName(nameInput.value, before) : before;
+                var name = save ? DH.cleanName(nameInput.value, before, optional) : before;
 
                 nameInput.remove();
                 nameInput = null;
@@ -771,7 +780,7 @@
         // ------------------------------------------------------ setters
 
         api.setName = function (name) {
-            current.name = DH.cleanName(name, current.name);
+            current.name = DH.cleanName(name, current.name, optional);
             drawName();
         };
 

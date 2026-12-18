@@ -6653,7 +6653,7 @@
     }
 
     // A block window. With `head` ({kind, name, meta, main}, and rename,
-    // nameMax and undo where the window has them) and the document head's
+    // nameMax, placeholder and undo where the window has them) and the document head's
     // script loaded, the head (pgDocHead.build()) is the dialog's first
     // child and the body its second: no title bar, no foot, no Cancel; it
     // closes by its Close. Without them it keeps the title bar and the foot
@@ -6675,6 +6675,7 @@
                 name: head.name,
                 rename: head.rename,
                 nameMax: head.nameMax,
+                placeholder: head.placeholder,
                 meta: head.meta,
                 undo: head.undo,
                 main: {
@@ -6911,12 +6912,160 @@
         return t(columns === 1 ? 'table_size_one_column' : 'table_size', columns, rows);
     }
 
+    // The table window's history: record() keeps the state before a change
+    // and drops what could be redone; undo(now) and redo(now) answer the
+    // state to go to and keep `now` for the other way, or null at an end.
+    // The oldest steps past `limit` are dropped.
+    function tableHistory(limit) {
+        var back = [];
+        var ahead = [];
+
+        return {
+            record: function (state) {
+                back.push(state);
+
+                if (back.length > limit) {
+                    back.shift();
+                }
+
+                ahead = [];
+            },
+            undo: function (now) {
+                if (!back.length) {
+                    return null;
+                }
+
+                ahead.push(now);
+
+                return back.pop();
+            },
+            redo: function (now) {
+                if (!ahead.length) {
+                    return null;
+                }
+
+                back.push(now);
+
+                return ahead.pop();
+            },
+            canUndo: function () {
+                return back.length > 0;
+            },
+            canRedo: function () {
+                return ahead.length > 0;
+            }
+        };
+    }
+
+    // What a key asks of the table window's history: Ctrl+Z (Cmd on a Mac)
+    // undo, Ctrl+Y and Ctrl+Shift+Z redo; '' for any other key.
+    function tableHistoryKey(event) {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+            return '';
+        }
+
+        var key = String(event.key).toLowerCase();
+
+        if (key === 'z') {
+            return event.shiftKey ? 'redo' : 'undo';
+        }
+
+        return (key === 'y') ? 'redo' : '';
+    }
+
+    // A column (with its header and alignment) or a body row of the table's
+    // model swapped with its neighbour `by` (-1 or 1). The header row does
+    // not move; false when the move would pass an end. Formulas keep their
+    // text, as when a row or column is added or removed.
+    function tableMove(model, axis, from, by) {
+        var to = from + by;
+        var swap = function (list) {
+            var held = list[from];
+
+            list[from] = list[to];
+            list[to] = held;
+        };
+
+        if (axis === 'column') {
+            if (from < 0 || to < 0 || from >= model.head.length || to >= model.head.length) {
+                return false;
+            }
+
+            swap(model.head);
+            swap(model.align);
+            model.rows.forEach(swap);
+
+            return true;
+        }
+
+        if (from < 0 || to < 0 || from >= model.rows.length || to >= model.rows.length) {
+            return false;
+        }
+
+        swap(model.rows);
+
+        return true;
+    }
+
+    // Cells copied in a sheet (rows of tab-separated cells) written into the
+    // table's model from the cell at `row` (-1 the header row) and `column`,
+    // right and down. Columns are added up to `maxColumns` (named by
+    // `label(number)`), body rows up to `maxRows`; what does not fit is left
+    // out. Answers {changed, cut}.
+    function tablePaste(model, text, row, column, maxColumns, maxRows, label) {
+        var lines = String(text || '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+        var cut = false;
+        var changed = false;
+
+        if (lines === '') {
+            return { changed: false, cut: false };
+        }
+
+        lines.split('\n').forEach(function (line, down) {
+            var at = row + down;
+
+            if (at >= maxRows) {
+                cut = true;
+                return;
+            }
+
+            line.split('\t').forEach(function (value, right) {
+                var to = column + right;
+
+                if (to >= maxColumns) {
+                    cut = true;
+                    return;
+                }
+
+                while (model.head.length <= to) {
+                    model.head.push(label(model.head.length + 1));
+                    model.align.push('');
+                    model.rows.forEach(function (cells) { cells.push(''); });
+                }
+
+                while (model.rows.length <= at) {
+                    model.rows.push(model.head.map(function () { return ''; }));
+                }
+
+                var cells = (at < 0) ? model.head : model.rows[at];
+
+                cells[to] = value.trim();
+                changed = true;
+            });
+        });
+
+        return { changed: changed, cut: cut };
+    }
+
     // The table window: under the document head the Excel editor's parts,
     // a bar (rows, columns, the column's alignment, ready formulas), the
     // formula line, the grid and one status line. A cell is chosen first and
     // written in once typed into or double-clicked; Enter keeps what was
     // written, Escape puts the old text back, Tab goes on. A column's letter
-    // and a row's number open their insert, align and delete menu.
+    // and a row's number open their insert, move, align and delete menu.
+    // Every change is a step of the window's history (Undo and Redo in the
+    // head, Ctrl+Z and Ctrl+Y); cells copied in a sheet paste into the grid
+    // from the chosen cell.
     function openTable(markup, done, options) {
         options = options || {};
 
@@ -6964,18 +7113,30 @@
         }
 
         var untitled = t('table_untitled');
+        // The window's history: the grid as JSON before each change and the
+        // cell chosen then; `last` is the grid as the last step left it.
+        var history = tableHistory(100);
+        var last = null;
+        var restoring = false;
         // Head: the table's tile, its title as the name (renamed in place,
         // "Untitled table" while it has none), the size as meta.
         var win = modal(t('designer_table'), 'dialog-xl', {
             kind: { icon: 'bi-table', tone: 'teal', label: t('tool_table') },
-            name: titling.title || untitled,
+            name: titling.title,
             nameMax: 160,
+            placeholder: untitled,
             rename: function (name) {
                 titling.set(name === untitled ? '' : name);
                 nameTip();
                 win.changed();
             },
             meta: tableMeta(width, model.rows.length + 1),
+            undo: {
+                onUndo: function () { walk('undo'); },
+                onRedo: function () { walk('redo'); },
+                canUndo: false,
+                canRedo: false
+            },
             main: windowMain(fresh, options.insertLabel)
         });
 
@@ -7012,6 +7173,10 @@
         var editing = null;
         var results = {};
         var headMenuNode = null;
+        var statusLine = el('div', 'office-note office-status', t('table_status', MAX_COLUMNS, MAX_ROWS));
+        // The formula line's text when it took the focus: Ctrl+Z is its own
+        // while what it holds differs.
+        var formulaStart = '';
 
         tools.setAttribute('role', 'toolbar');
         tools.setAttribute('aria-label', t('table_tools'));
@@ -7028,7 +7193,7 @@
         book.appendChild(tools);
         book.appendChild(sheetBar);
         book.appendChild(pane);
-        book.appendChild(el('div', 'office-note office-status', t('table_status', MAX_COLUMNS, MAX_ROWS)));
+        book.appendChild(statusLine);
         view.appendChild(book);
         win.body.appendChild(view);
 
@@ -7112,6 +7277,12 @@
             later();
         });
 
+        formulaInput.addEventListener('focus', function () {
+            formulaStart = formulaInput.value;
+        });
+
+        formulaInput.addEventListener('change', remember);
+
         formulaInput.addEventListener('keydown', function (event) {
             if (event.key === 'Enter' && !event.isComposing) {
                 event.preventDefault();
@@ -7178,6 +7349,101 @@
             });
         }
 
+        // Before a change of rows, columns or cells: what is being written
+        // is kept first, as a step of its own.
+        function change() {
+            if (editing) {
+                stopEdit(true);
+            }
+
+            read();
+        }
+
+        // ── History ──
+
+        function gridState() {
+            return JSON.stringify({ head: model.head, rows: model.rows, align: model.align });
+        }
+
+        function showSteps() {
+            if (win.head) {
+                win.head.setUndo(history.canUndo(), history.canRedo());
+            }
+        }
+
+        // After a change: the grid before it is a step back, with the cell
+        // chosen when it was made.
+        function remember() {
+            if (restoring) {
+                return;
+            }
+
+            read();
+
+            var now = gridState();
+
+            if (last !== null && now !== last) {
+                history.record({ grid: last, row: current.row, column: current.column });
+            }
+
+            last = now;
+            showSteps();
+        }
+
+        // Undo or Redo: what is being written is kept first, so that is the
+        // change taken back; the grid is drawn again and its cell chosen.
+        function walk(which) {
+            change();
+            remember();
+            closeHeadMenu(false);
+            closeMenu();
+
+            var state = history[which]({ grid: gridState(), row: current.row, column: current.column });
+
+            if (!state) {
+                return;
+            }
+
+            var saved = JSON.parse(state.grid);
+
+            model.head = saved.head;
+            model.rows = saved.rows;
+            model.align = saved.align;
+            restoring = true;
+            draw();
+            restoring = false;
+            last = state.grid;
+            showSteps();
+            select(state.row, state.column);
+        }
+
+        // Ctrl+Z and Ctrl+Y anywhere in the window. A cell being written in
+        // and the formula line keep them while their text differs from the
+        // one they started with; the head's name field keeps its own.
+        win.node.addEventListener('keydown', function (event) {
+            var which = tableHistoryKey(event);
+            var target = event.target;
+
+            if (!which || event.defaultPrevented || event.isComposing) {
+                return;
+            }
+
+            if (editing && editing.cell.contains(target)) {
+                if (serialize(editing.cell.firstChild, true) !== editing.before) {
+                    return;
+                }
+            } else if (target === formulaInput) {
+                if (formulaInput.value !== formulaStart) {
+                    return;
+                }
+            } else if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
+                return;
+            }
+
+            event.preventDefault();
+            walk(which);
+        });
+
         // ── Choosing and writing ──
 
         function caretAtEnd(node) {
@@ -7198,6 +7464,8 @@
             if (editing) {
                 stopEdit(true);
             }
+
+            remember();
 
             Array.prototype.forEach.call(table.querySelectorAll('.office-selected'), function (old) {
                 old.classList.remove('office-selected');
@@ -7275,6 +7543,7 @@
             showValue(cell);
             showCurrent();
             later();
+            remember();
             win.changed();
         }
 
@@ -7435,7 +7704,7 @@
         // ── Rows and columns ──
 
         function addRow(at) {
-            read();
+            change();
 
             if (model.rows.length >= MAX_ROWS) {
                 return;
@@ -7447,7 +7716,7 @@
         }
 
         function addColumn(at) {
-            read();
+            change();
 
             if (model.head.length >= MAX_COLUMNS) {
                 return;
@@ -7461,7 +7730,7 @@
         }
 
         function removeRow(at) {
-            read();
+            change();
 
             if (model.rows.length <= 1 || at < 0) {
                 return;
@@ -7473,7 +7742,7 @@
         }
 
         function removeColumn(at) {
-            read();
+            change();
 
             if (model.head.length <= 1) {
                 return;
@@ -7487,17 +7756,71 @@
         }
 
         function setAlign(column, side) {
-            read();
+            change();
             model.align[column] = side;
             draw();
             select(current.row, column);
         }
 
+        // A column or a row moved by one place; the chosen cell goes with it.
+        function move(axis, at, by) {
+            change();
+
+            if (!tableMove(model, axis, at, by)) {
+                return;
+            }
+
+            draw();
+
+            if (axis === 'column') {
+                select(current.row, at + by);
+            } else {
+                select(at + by, current.column);
+            }
+        }
+
+        // Cells copied in a sheet, pasted on the chosen cell (not one being
+        // written in, which takes the text itself): the grid is filled from
+        // it right and down, and the status line tells what did not fit.
+        function pasteCells(event) {
+            var active = document.activeElement;
+
+            if (editing || !event.clipboardData || !active || !table.contains(active) || !active.closest('[data-column]')) {
+                return;
+            }
+
+            var text = String(event.clipboardData.getData('text/plain') || '');
+
+            event.preventDefault();
+            change();
+
+            var answer = tablePaste(model, text, current.row, current.column, MAX_COLUMNS, MAX_ROWS, function (number) {
+                return t('table_column', number);
+            });
+
+            if (!answer.changed) {
+                return;
+            }
+
+            draw();
+
+            if (answer.cut) {
+                statusLine.textContent = t('table_paste_cut', MAX_COLUMNS, MAX_ROWS);
+            }
+
+            select(current.row, current.column);
+        }
+
+        document.addEventListener('paste', pasteCells);
+        pgUI.dialog.on(win.node, 'hidden', function () {
+            document.removeEventListener('paste', pasteCells);
+        });
+
         // ── Formula patterns ──
 
         // A formula into a cell, which then shows it for a last change.
         function setFormula(row, column, formula) {
-            read();
+            change();
 
             if (row < 0) {
                 model.head[column] = formula;
@@ -7545,7 +7868,7 @@
         // A last row that adds up every column holding figures; the first
         // column names it when it holds words.
         function addTotalRow() {
-            read();
+            change();
 
             if (model.rows.length >= MAX_ROWS) {
                 return;
@@ -7581,7 +7904,7 @@
         }
 
         function fillDown() {
-            read();
+            change();
 
             var row = current.row;
             var column = current.column;
@@ -7736,6 +8059,8 @@
             headMenu(anchor, [
                 { icon: 'bi-plus-lg', label: t('col_left'), run: full ? null : function () { addColumn(column); } },
                 { icon: 'bi-plus-lg', label: t('col_right'), run: full ? null : function () { addColumn(column + 1); } },
+                { icon: 'bi-arrow-left', label: t('move_left'), run: column < 1 ? null : function () { move('column', column, -1); } },
+                { icon: 'bi-arrow-right', label: t('move_right'), run: column >= model.head.length - 1 ? null : function () { move('column', column, 1); } },
                 '-',
                 align('left'),
                 align('center'),
@@ -7752,6 +8077,8 @@
             headMenu(anchor, [
                 { icon: 'bi-plus-lg', label: t('row_above'), run: (full || row < 0) ? null : function () { addRow(row); } },
                 { icon: 'bi-plus-lg', label: t('row_below'), run: full ? null : function () { addRow(row + 1); } },
+                { icon: 'bi-arrow-up', label: t('move_up'), run: row < 1 ? null : function () { move('row', row, -1); } },
+                { icon: 'bi-arrow-down', label: t('move_down'), run: (row < 0 || row >= model.rows.length - 1) ? null : function () { move('row', row, 1); } },
                 '-',
                 { icon: 'bi-trash', label: t('table_delete_row_named', row + 2), run: (row < 0 || model.rows.length <= 1) ? null : function () { removeRow(row); } }
             ], (row < 0) ? t('table_head_row') : t('table_row_menu', row + 2));
@@ -7818,6 +8145,7 @@
             closeHeadMenu(false);
             editing = null;
             table.innerHTML = '';
+            statusLine.textContent = t('table_status', MAX_COLUMNS, MAX_ROWS);
 
             var thead = el('thead');
             var letters = el('tr');
@@ -7865,6 +8193,7 @@
                 win.head.setMeta(tableMeta(model.head.length, model.rows.length + 1));
             }
 
+            remember();
             win.changed();
         }
 
@@ -8383,8 +8712,9 @@
         // Undo and Redo of the writing area.
         var win = modal(t('designer_calc'), 'dialog-lg', {
             kind: { icon: 'bi-calculator', tone: 'violet', label: t('tool_calc') },
-            name: titling.title || untitled,
+            name: titling.title,
             nameMax: 160,
+            placeholder: untitled,
             rename: function (name) {
                 titling.set(name === untitled ? '' : name);
                 win.changed();

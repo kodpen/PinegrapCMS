@@ -4,7 +4,8 @@ description: The table window on the block frame (BW3): head with title and size
 ---
 
 ## What does the table window's head show?
-- Tile `bi-table`, `pg-tone-teal`; the block's title as the name, renamed in place (at most 160 characters), "Untitled table" while it has none, the title field's old help as the name's tooltip; the size as meta ("{var:1} columns × {var:2} rows", the header row counted; "{var:1} column × …" for one column); the state; the main button from `windowMain()`; Close. No Undo and Redo yet (BW4).
+- Tile `bi-table`, `pg-tone-teal`; the block's title as the name, renamed in place (at most 160 characters), "Untitled table" while it has none, the title field's old help as the name's tooltip; the size as meta ("{var:1} columns × {var:2} rows", the header row counted; "{var:1} column × …" for one column); the state; Undo and Redo (`block-windows-table-history.md`); the main button from `windowMain()`; Close.
+- The title can be emptied: no `::: ` line is stored and the name shows "Untitled table" (`placeholder`).
 - The "Title" field is gone, as in Calculation (`block-windows-calc.md`): `titled()` keeps the title. Without `pgDocHead` the old frame and the field stay; the body is the new one either way.
 
 ## What is in the body?
@@ -18,7 +19,7 @@ description: The table window on the block frame (BW3): head with title and size
 - Enter and Tab past the last row add a row, as before. The formula line writes into the chosen cell as before.
 
 ## What do a letter and a number open?
-- `button.office-head` opens `div.menu.show.office-head-menu` in the book: a column's "Insert a column on the left / right", the three alignments (the column's checked), "Delete column C"; a row's "Insert a row above / below", "Delete row 3". Shut rows: delete on the last column or row, insert at the limit, the header row's "Insert a row above" and delete. The menu takes the focus: Escape closes it, not the window.
+- `button.office-head` opens `div.menu.show.office-head-menu` in the book: a column's "Insert a column on the left / right", "Move left / right", the three alignments (the column's checked), "Delete column C"; a row's "Insert a row above / below", "Move up / down", "Delete row 3". Shut rows: delete on the last column or row, insert at the limit, a move at an end, the header row's "Insert a row above", moves and delete. The menu takes the focus: Escape closes it, not the window.
 - The right-click menu on a cell keeps its rows.
 
 ## What does it do on a phone?
