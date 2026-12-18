@@ -2437,8 +2437,9 @@ function pg_data_site_api_problem_field($problem)
 
 /**
  * The fixed values their column cannot hold, as 'fixed:<column id>': a
- * value (not the moment or the seconds) goes through the store's own cell
- * check, as every row added from the site carries it. Without this a
+ * value (not the moment or the seconds) goes through the row store's own
+ * input check (ws_wtable_row_cells_input()), as every row added from the
+ * site carries it. Without this a
  * number column fixed to "abc", or a status to a word that is none of its
  * choices, was saved, and every add from the site was then refused on a
  * column the visitor never sees. Pure.
@@ -2449,27 +2450,23 @@ function pg_data_site_api_problem_field($problem)
  */
 function pg_data_site_fixed_cells_check($fixed, $columns)
 {
-    $problems = array();
-
-    if (!is_array($fixed) || !function_exists('ws_wtable_cell_check')) {
-        return $problems;
+    if (!is_array($fixed) || !function_exists('ws_wtable_row_cells_input')) {
+        return array();
     }
+
+    $cells = array();
 
     foreach ($fixed as $id => $value) {
-        $column = $columns[(string) (int) $id] ?? ($columns[(int) $id] ?? null);
-
-        if (!is_array($column) || in_array($value, array('now', 'elapsed'), true)) {
-            continue;
-        }
-
-        $check = ws_wtable_cell_check($column, $value);
-
-        if (empty($check['ok'])) {
-            $problems[] = 'fixed:' . $id;
+        if (isset($columns[(string) (int) $id]) && !in_array($value, array('now', 'elapsed'), true)) {
+            $cells[(string) (int) $id] = $value;
         }
     }
 
-    return $problems;
+    $check = $cells ? ws_wtable_row_cells_input($columns, $cells) : array('ok' => true);
+
+    return empty($check['ok']) ? array_map(function ($id) {
+        return 'fixed:' . $id;
+    }, array_keys((array) ($check['errors'] ?? array()))) : array();
 }
 
 /**
