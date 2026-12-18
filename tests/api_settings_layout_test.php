@@ -101,6 +101,9 @@ function test_api_settings_drawer_advanced_fields_are_form_fields()
 	pg_assert_contains('<label class="form-label pg-field-label" for="d_rate">', $advanced, 'the rate label names its box');
 	pg_assert_true(substr_count($advanced, '<div class="col-12 sm:col-6 form-field">') === 2, 'the expiry and the rate stack on a phone and pair from sm');
 	pg_assert_true(strpos($advanced, '<div class="col-6">') === false, 'no fixed half column is left');
+	// A stretched column shares its extra height between the .form-field rows,
+	// so the expiry's label and date box grew beside the taller rate column.
+	pg_assert_contains('<div class="row g-5 align-items-start">', $advanced, 'the expiry and rate columns keep their own height');
 }
 
 function api_settings_new_dialog_source()

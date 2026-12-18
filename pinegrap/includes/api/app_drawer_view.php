@@ -504,7 +504,7 @@ function api_app_drawer_advanced_html($fields_script) {
 								. lang('Leave empty to let this application connect from anywhere. Once an address is added, requests from anywhere else are refused.')
 								. '<br>' . lang('Wildcards and CIDR ranges are supported. For example: 192.168.0.1, 192.168.1.*, 10.0.0.0/8, 2001:db8::/32') . '</div>
 						</div>
-						<div class="row g-5">
+						<div class="row g-5 align-items-start">
 							<div class="col-12 sm:col-6 form-field">
 								<label class="form-label pg-field-label" for="d_expires">' . lang('Expires on') . '</label>
 								<input type="date" data-pg-date class="form-control form-control-sm" name="expires_at" id="d_expires">
