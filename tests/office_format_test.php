@@ -409,3 +409,63 @@ function test_office_format_fill_reserved_places()
 	pg_assert_contains('<fills count="3"><fill><patternFill patternType="none"/></fill>' . $solid . $solid . '</fills>', $xml, 'the colour in the second place is not reused: a copy goes third');
 	pg_assert_contains('fillId="2"', $xml, 'the cell format points to the copy');
 }
+
+// A format range grows to cover every merged area it touches, wholly, and
+// again while the grown range touches another: Excel draws a merge's right
+// and bottom edge from its edge cells, so an outline asked of a merge's
+// first cell alone showed only its left and top.
+function test_office_format_merged_cells()
+{
+	$sheet = function ($merges) {
+		return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+			. '<sheetData><row r="2"><c r="B2" t="inlineStr"><is><t>Başlık</t></is></c></row></sheetData>'
+			. '<mergeCells count="' . count($merges) . '">' . implode('', array_map(function ($ref) {
+				return '<mergeCell ref="' . $ref . '"/>';
+			}, $merges)) . '</mergeCells><pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>';
+	};
+
+	$grow = function ($merges, $range) use ($sheet) {
+		return pg_office_format_merge_range($sheet($merges), pg_office_xlsx_range($range));
+	};
+
+	pg_assert_same(array('range' => array(2, 1, 3, 3), 'error' => ''), $grow(array('B2:D3'), 'B2'), 'the first cell of a merge grows to the whole merge');
+	pg_assert_same(array('range' => array(2, 1, 3, 3), 'error' => ''), $grow(array('B2:D3'), 'C3'), 'a hidden cell of a merge too');
+	pg_assert_same(array('range' => array(1, 0, 3, 3), 'error' => ''), $grow(array('B2:D3'), 'A1:B2'), 'a range overlapping a merge takes both');
+	pg_assert_same(array('range' => array(5, 0, 5, 1), 'error' => ''), $grow(array('B2:D3'), 'A5:B5'), 'a range away from every merge stays');
+	pg_assert_same(array('range' => array(1, 0, 2, 2), 'error' => ''), $grow(array('A2:B2', 'B1:C1'), 'C1:C2'), 'the grown range touching another merge grows again');
+	pg_assert_same(array('range' => array(1, 0, 1, 0), 'error' => ''), $grow(array(), 'A1'), 'a sheet without merges');
+	pg_assert_same('many', $grow(array('A1:A6000'), 'A1')['error'], 'a merge that cannot be covered inside the cell limit is refused');
+
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$parts = office_format_test_parts($sheet(array('B2:D3')));
+	$path = office_format_test_save($parts, office_format_test_change('B2', array('border' => 'outline', 'bold' => true)), $saved);
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+	pg_assert_same(6, $saved['changed'], 'the six cells of the merge');
+
+	$book = pg_office_xlsx_read($path, true);
+	pg_assert_true($book['ok'], 'read back: ' . $book['error']);
+	// Rows come back as the sheet holds them: rows 2 and 3 at 0 and 1.
+	$rows = $book['sheets'][0]['rows'];
+	$look = function ($row, $column) use ($rows, $book) {
+		return $book['looks'][$rows[$row]['s'][$column]];
+	};
+
+	pg_assert_same(array('b' => 1, 'bd' => 'lt'), $look(0, 1), 'B2: left and top');
+	pg_assert_same(array('b' => 1, 'bd' => 't'), $look(0, 2), 'C2: top');
+	pg_assert_same(array('b' => 1, 'bd' => 'rt'), $look(0, 3), 'D2: right and top');
+	pg_assert_same(array('b' => 1, 'bd' => 'lb'), $look(1, 1), 'B3: left and bottom');
+	pg_assert_same(array('b' => 1, 'bd' => 'b'), $look(1, 2), 'C3: bottom');
+	pg_assert_same(array('b' => 1, 'bd' => 'rb'), $look(1, 3), 'D3: right and bottom');
+	unlink($path);
+
+	$path = office_format_test_save(office_format_test_parts($sheet(array('A1:A6000'))), office_format_test_change('A1', array('border' => 'outline')), $saved);
+	pg_assert_same('many', $saved['code'], 'a merge over the cell limit refuses the save');
+	pg_assert_true($saved['error'] !== '', 'with its message');
+	pg_assert_same($sheet(array('A1:A6000')), office_format_test_part($path, 'xl/worksheets/sheet1.xml'), 'the file stays as it was');
+	unlink($path);
+	@array_map('unlink', (array) glob(sys_get_temp_dir() . '/office_edit_*.part'));
+}
