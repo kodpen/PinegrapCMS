@@ -18,7 +18,7 @@ module: commerce_settings_fold
 - Escaping of row lines, pills and names (`h()` in `pg_settings_fold_row()`), the pane's field values; the pane's strings all translated (`check_lang.php`).
 
 ## What was left, and why?
-- Shipping does not ask for a UPS or FedEx switched on whose API keys are gone: `pg_carrier_api_connected()` only drops it from the line. Whether the row should ask is the same rule as payments, but the carrier switch and its keys live on two screens; left for a later hunt.
+- Shipping did not ask for a UPS or FedEx switched on whose API keys were gone (`pg_carrier_api_connected()` only dropped it from the line): fixed after the hunt in #16398, see `settings-ecommerce-row-lines.md`.
 - Cards on with no payment gateway lists "Cards" as working: an old store may take card numbers for manual charging, so it is no fault without a decision.
 - Referral programme on before its upgrade step shows pill On; the card says it gives no reward yet.
 
