@@ -7,7 +7,7 @@ module: image_editor
 ## What does a person see?
 - In the Sticker tool's Elements, a last set "Picture frames" (own key, Turkish "Çerçeveler": the shared "Frames" is the photo template's "Kareler", #16443): circle, rounded square, arch, blob (own shapes), then the element set's filled badges but its circle. A press puts an empty frame (a grey dashed shape saying "Your picture") mid-stage, 45 % of the visible board, selected; one undo step.
 - A picture dropped on a frame fills it instead of becoming a layer. Its panel (Select's, Sticker's after Elements) has "Choose a picture": the Image panel with the note "Pick a picture to fill the frame." and Picture from Files open (`image-editor-image-panel.md`, #16383); a picture from Files or this computer fills it. A double press on an empty frame does the same.
-- Filled: "Move the photo" (or a double press) moves it: the rest of the photo shows faint round the frame (stage only, `frameStage`; an SVG save keeps it out since the 2026-12-08 hunt), a drag inside it moves the photo (one undo step a drag), Escape, "Done", a press outside the frame or another tool ends it. Zoom 100-400 %, "Replace picture", "Remove picture".
+- Filled: "Move the photo" (or a double press) moves it: the rest of the photo shows faint round the frame (stage only, `frameStage`; an SVG save keeps it out since the 2026-12-08 hunt), a drag inside it moves the photo (one undo step a drag), Escape, "Done", a press outside the frame or another tool ends it. Zoom 100-800 % (`FRAME_ZOOM`), "Replace picture", "Remove picture".
 - Picking for a frame ends a picking for a "Your picture" box, and back (that hunt). Any tool but Image and Sticker ends the picking.
 
 ## What is a frame layer?
