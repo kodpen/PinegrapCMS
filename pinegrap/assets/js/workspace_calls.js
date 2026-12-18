@@ -3240,6 +3240,21 @@
             if (event.key === 'Escape') {
                 event.stopPropagation();
                 close();
+                return;
+            }
+
+            // A modal dialog: Tab and Shift+Tab go round its own buttons
+            // and link, never to the page under the scrim.
+            if (event.key === 'Tab') {
+                var stops = Array.prototype.slice.call(box.querySelectorAll('button, a[href]'));
+                var at = stops.indexOf(document.activeElement);
+
+                if (!stops.length) {
+                    return;
+                }
+
+                event.preventDefault();
+                stops[(at < 0) ? 0 : ((at + (event.shiftKey ? stops.length - 1 : 1)) % stops.length)].focus();
             }
         };
 

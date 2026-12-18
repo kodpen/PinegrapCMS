@@ -43,3 +43,11 @@ function test_workspace_calls_comforts_hunt_the_muted_notice_unmute_is_remembere
 	pg_assert_contains('mute(false)', $notice, 'the notice\'s Unmute unmutes');
 	pg_assert_contains('choicesSave({ muted: false })', $notice, 'and is remembered as the Mute button is, so the next call does not start muted again');
 }
+
+function test_workspace_calls_comforts_hunt_the_call_dialog_keeps_the_keyboard_inside()
+{
+	$dialog = workspace_calls_comforts_hunt_test_js('askDraw');
+
+	pg_assert_contains("'aria-modal', 'true'", $dialog, 'the dialog says it is modal');
+	pg_assert_contains("event.key === 'Tab'", $dialog, 'so Tab and Shift+Tab go round its own buttons and link, never to the page under the scrim');
+}
