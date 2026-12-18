@@ -244,3 +244,22 @@ function test_customer_rhythm_tell_brake_runs_per_contact()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/customer_rhythm_tell.php');
 	pg_assert_contains('MAX(reminded_at)', $source, 'the contact\'s last reminder under any key');
 }
+
+// A reminder and a return are counted in the month of the site's own time,
+// as the Customers Report's months: a pass at 01:00 on 1 December in
+// Istanbul (22:00 UTC on 30 November) counts in December.
+function test_customer_rhythm_months_in_site_time()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Istanbul');
+	$at = mktime(1, 0, 0, 12, 1, 2026);
+
+	$months = array();
+	pg_customer_rhythm_reminder_count($months, $at, false);
+	$returns = array();
+	pg_customer_rhythm_return_count($returns, $at, false, 500);
+	date_default_timezone_set($zone);
+
+	pg_assert_same(array('2026-12' => array(1, 0)), $months);
+	pg_assert_same(array('2026-12' => array(1, 500, 0, 0)), $returns);
+}

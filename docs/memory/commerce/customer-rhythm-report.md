@@ -19,7 +19,7 @@ module: customer_rhythm_report
 
 ## How is "came back" counted? (H13)
 - The nightly pass: an existing row with `reminded_at` and no `came_back_order_id` gets the first own (not marketplace) order placed after the reminder and within 14 days (`pg_customer_rhythm_came_back()`). Written by `pg_customer_rhythm_came_back_query()` (only where still 0) before the tell step, so a new reminder in the same pass clears it afterwards.
-- Counted in the reminder's month (UTC 'YYYY-MM', as `reminders`) into the summary's `returns`: [came back, value, held back came back, held back value], 24 months (`pg_customer_rhythm_returns_merge()`). The last two weeks' reminders are still open.
+- Counted in the reminder's month (site time 'YYYY-MM', as `reminders` and the Customers Report's months; UTC before, so a pass in the first hours of a month in Istanbul counted in the month before) into the summary's `returns`: [came back, value, held back came back, held back value], 24 months (`pg_customer_rhythm_returns_merge()`). The last two weeks' reminders are still open.
 
 ## What does the contact card show? (H15)
 - `edit_contact.php`, card "Order rhythm" under Journey (`pg_customer_rhythm_contact_card()`): for role < 3 or a commerce or commerce reports right, after the first pass. The row is the contact's e-mail key, else its contact key, else the latest row naming the contact.

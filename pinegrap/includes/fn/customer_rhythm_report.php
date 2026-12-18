@@ -70,7 +70,8 @@ function pg_customer_rhythm_came_back($orders, $reminded_at, $came_back_order_id
 }
 
 /**
- * Counts a customer who came back into the month of the reminder: came
+ * Counts a customer who came back into the month of the reminder (site
+ * time, as pg_customer_rhythm_reminder_count()): came
  * back and their order's value, told and held back apart. Pure.
  *
  * @param array $months  'YYYY-MM' => array(back told, value told, back held, value held)
@@ -81,7 +82,7 @@ function pg_customer_rhythm_came_back($orders, $reminded_at, $came_back_order_id
  */
 function pg_customer_rhythm_return_count(&$months, $reminded_at, $held, $amount)
 {
-    $month = gmdate('Y-m', (int) $reminded_at);
+    $month = date('Y-m', (int) $reminded_at);
 
     if (!isset($months[$month])) {
         $months[$month] = array(0, 0, 0, 0);
