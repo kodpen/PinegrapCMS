@@ -371,3 +371,41 @@ function test_office_format_looks_more()
 	pg_assert_false(isset($looks[2]), 'wrap off and the default size look like nothing');
 	pg_assert_same(array('b' => 1), $looks[3], 'a font without a size keeps the default');
 }
+
+// Excel draws fill 0 as none and fill 1 as the gray125 pattern whatever the
+// list holds there: a fill asked of a workbook whose list has fewer than two
+// entries, or one whose second entry is a colour, must land from the third.
+function test_office_format_fill_reserved_places()
+{
+	$ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+	$solid = '<fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/><bgColor indexed="64"/></patternFill></fill>';
+
+	$document = new DOMDocument();
+	$document->loadXML('<styleSheet xmlns="' . $ns . '"><fonts count="1"><font><sz val="11"/></font></fonts>'
+		. '<fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders>'
+		. '<cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs></styleSheet>');
+	$writer = pg_office_format_styles($document);
+
+	pg_assert_same(1, $writer['restyle'](0, array('fill' => 'FFFFFF00')), 'a new cell format');
+	pg_assert_contains('<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' . $solid . '</fills>', $document->saveXML(), 'the reserved gray125 put in its place, the colour third');
+	pg_assert_contains('fillId="2"', $document->saveXML(), 'the cell format points to the third fill');
+	pg_assert_same(0, $writer['restyle'](0, array('fill' => '')), 'no fill: the style itself');
+
+	$document = new DOMDocument();
+	$document->loadXML('<styleSheet xmlns="' . $ns . '"><fonts count="1"><font><sz val="11"/></font></fonts>'
+		. '<fills count="0"/><borders count="1"><border/></borders>'
+		. '<cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs></styleSheet>');
+	$writer = pg_office_format_styles($document);
+	$writer['restyle'](0, array('fill' => 'FFFFFF00'));
+	pg_assert_contains('<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' . $solid . '</fills>', $document->saveXML(), 'an empty list gets both reserved fills first');
+
+	$document = new DOMDocument();
+	$document->loadXML('<styleSheet xmlns="' . $ns . '"><fonts count="1"><font><sz val="11"/></font></fonts>'
+		. '<fills count="2"><fill><patternFill patternType="none"/></fill>' . $solid . '</fills><borders count="1"><border/></borders>'
+		. '<cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs></styleSheet>');
+	$writer = pg_office_format_styles($document);
+	$writer['restyle'](0, array('fill' => 'FFFFFF00'));
+	$xml = $document->saveXML();
+	pg_assert_contains('<fills count="3"><fill><patternFill patternType="none"/></fill>' . $solid . $solid . '</fills>', $xml, 'the colour in the second place is not reused: a copy goes third');
+	pg_assert_contains('fillId="2"', $xml, 'the cell format points to the copy');
+}
