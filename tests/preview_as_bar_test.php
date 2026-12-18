@@ -85,8 +85,9 @@ function test_preview_as_bar_core_hooks()
 	pg_assert_contains('new Blob([_sdPvAsInject(html)]', $show, 'the bar is in the markup');
 	pg_assert_contains('_sdPreviewSent = html;', $show, 'the unchanged page is still not reloaded');
 
-	$ans = substr($core, (int) strpos($core, 'function _sdPvAsAnswered(setups) {'), 1200);
-	pg_assert_contains("if (!offers && !_sdPartLoaded('previewas')) return;", $ans, 'no choice, no part');
+	$ans = substr($core, (int) strpos($core, 'function _sdPvAsAnswered(setups) {'), 1600);
+	pg_assert_contains("if (!offers && !_sdPartLoaded('previewas')) {", $ans, 'no choice, no part');
+	pg_assert_false(strpos($ans, "_sdPartLoad('previewas'") !== false, 'the part is not loaded to forget a choice');
 
 	$apply = substr($core, (int) strpos($core, 'function _sdPvAsApply(payload, given) {'), 900);
 	pg_assert_contains('access_rules: false', $apply, 'the editor knows no access rule yet');
