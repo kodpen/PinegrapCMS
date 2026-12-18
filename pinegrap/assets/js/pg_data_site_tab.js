@@ -6,9 +6,12 @@
  * reach scale turns its row at once: the knob and the fill move, the
  * sentence of the level shows (or the warning while "Named people" names
  * nobody), the people picker shows at "Named people", the captcha switch at
- * Everyone on Add, and the tab's first line says open or closed. Left and
- * Right move a scale's stop, Home and End go to its ends. A fixed value is
- * typed only when "This value" is chosen.
+ * Everyone on Add. The summary card says in one sentence who may do what,
+ * counts what is missing and marks the ready set-up the four levels are; a
+ * set-up pressed sets the four scales at once. Left and Right move a
+ * scale's stop, Home and End go to its ends. A fixed value is typed only
+ * when "This value" is chosen. summary() and presetOf() are the twins of
+ * pg_data_site_summary() and pg_data_site_preset_of().
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,6 +21,135 @@
 
 (function () {
     'use strict';
+
+    var ACTIONS = ['view', 'add', 'update', 'delete'];
+    var LETTERS = { view: 'v', add: 'a', update: 'u', delete: 'd' };
+
+    // A word list's template with its values put in ({var:1}, {var:2}).
+    function fill(template, values) {
+        values.forEach(function (value, index) {
+            template = template.split('{var:' + (index + 1) + '}').join(String(value));
+        });
+        return template;
+    }
+
+    // Which ready set-up four levels are: the card whose levels they equal,
+    // else "custom". Twin of pg_data_site_preset_of().
+    function presetOf(levels, presets) {
+        var keys = Object.keys(presets);
+        for (var i = 0; i < keys.length; i++) {
+            var set = presets[keys[i]];
+            if (!set || typeof set !== 'object') { continue; }
+            var same = Object.keys(set).every(function (action) {
+                return (parseInt(levels[action], 10) || 0) === parseInt(set[action], 10);
+            });
+            if (same) { return keys[i]; }
+        }
+        return 'custom';
+    }
+
+    // The summary from what is chosen: sentence, state, pill and missing
+    // lines. Twin of pg_data_site_summary(); the same words come from the
+    // page (pg_data_site_summary_words()).
+    function summary(levels, named, sees, fills, words) {
+        var audience = {};
+        var any = false;
+        ACTIONS.forEach(function (action) {
+            var level = parseInt(levels[action], 10) || 0;
+            var ids = [];
+            ((named && named[action]) || []).forEach(function (id) {
+                id = parseInt(id, 10) || 0;
+                if (ids.indexOf(id) === -1) { ids.push(id); }
+            });
+            ids.sort(function (a, b) { return a - b; });
+            any = any || (level !== 0);
+            if (level === 3) {
+                audience[action] = 'everyone';
+            } else if (level === 2) {
+                audience[action] = 'members';
+            } else if (level === 1 && ids.length) {
+                audience[action] = 'named:' + ids.join(',');
+            } else {
+                audience[action] = '';
+            }
+        });
+
+        function join(items) {
+            items = items.slice();
+            var text = String(items.shift());
+            var last = items.length ? items.pop() : null;
+            items.forEach(function (item) { text = fill(words.comma, [text, item]); });
+            return (last === null) ? text : fill(words.and, [text, last]);
+        }
+
+        var sentences = [];
+        var closed = [];
+        var runs = [];
+        var previous = null;
+        ACTIONS.forEach(function (action) {
+            if (audience[action] === '') {
+                closed.push(words['closed_' + action]);
+                previous = null;
+                return;
+            }
+            if (previous !== null && audience[previous] === audience[action]) {
+                runs[runs.length - 1].push(action);
+            } else {
+                runs.push([action]);
+            }
+            previous = action;
+        });
+
+        runs.forEach(function (run) {
+            var who = audience[run[0]];
+            var code = run.map(function (action) { return LETTERS[action]; }).join('');
+            if (who === 'members' && /[ud]/.test(code)) { code += '_own'; }
+            var subject;
+            if (who.indexOf('named:') === 0) {
+                var count = who.slice(6).split(',').length;
+                subject = (count === 1) ? words.person : fill(words.people, [count]);
+            } else {
+                subject = words[who];
+            }
+            sentences.push(fill(words[code], [subject]));
+        });
+
+        if (!sentences.length) {
+            sentences.push(words.all_closed);
+        } else if (closed.length) {
+            var list = join(closed);
+            var chars = Array.from(list);
+            list = chars.length ? chars[0].toUpperCase() + chars.slice(1).join('') : list;
+            sentences.push(fill(words[closed.length === 1 ? 'closed_one' : 'closed_many'], [list]));
+        }
+
+        var missing = [];
+        ACTIONS.forEach(function (action) {
+            if ((parseInt(levels[action], 10) || 0) === 1 && audience[action] === '') {
+                missing.push({ key: 'people:' + action, text: fill(words.no_people, [words['label_' + action]]) });
+            }
+        });
+        if ((parseInt(levels.view, 10) || 0) !== 0 && (parseInt(sees, 10) || 0) === 0) {
+            missing.push({ key: 'sees', text: words.no_sees });
+        }
+        var add = (parseInt(levels.add, 10) || 0) !== 0;
+        var update = (parseInt(levels.update, 10) || 0) !== 0;
+        if ((add || update) && (parseInt(fills, 10) || 0) === 0) {
+            missing.push({ key: 'fills', text: words[add ? (update ? 'no_fills_both' : 'no_fills_add') : 'no_fills_update'] });
+        }
+
+        var state = missing.length ? 'missing' : (any ? 'open' : 'closed');
+        return {
+            state: state,
+            icon: (state === 'closed') ? 'bi-lock' : 'bi-globe2',
+            tone: { closed: 'pg-tone-gray', open: 'pg-tone-teal', missing: 'pg-tone-amber' }[state],
+            pill: (state === 'missing') ? fill(words.pill_missing, [missing.length]) : words['pill_' + state],
+            sentence: sentences.join(' '),
+            missing: missing
+        };
+    }
+
+    window.PGDataSiteTab = { summary: summary, presetOf: presetOf };
 
     // The scale's look from its checked radio: the stop index, the passed
     // stops and the closed end.

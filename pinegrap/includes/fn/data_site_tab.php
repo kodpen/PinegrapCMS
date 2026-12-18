@@ -67,6 +67,262 @@ function pg_data_site_action_icons()
 }
 
 /**
+ * The ready set-ups of the Site access tab: the four levels each sets at
+ * once, in the order the cards stand. "custom" has none: it is what levels
+ * that fit no other card read as. Pure.
+ *
+ * @return array key => array(action => level) or null
+ */
+function pg_data_site_preset_levels()
+{
+    return array(
+        'closed'  => array('view' => PG_DATA_SITE_NOBODY, 'add' => PG_DATA_SITE_NOBODY, 'update' => PG_DATA_SITE_NOBODY, 'delete' => PG_DATA_SITE_NOBODY),
+        'list'    => array('view' => PG_DATA_SITE_EVERYONE, 'add' => PG_DATA_SITE_NOBODY, 'update' => PG_DATA_SITE_NOBODY, 'delete' => PG_DATA_SITE_NOBODY),
+        'signups' => array('view' => PG_DATA_SITE_NOBODY, 'add' => PG_DATA_SITE_EVERYONE, 'update' => PG_DATA_SITE_NOBODY, 'delete' => PG_DATA_SITE_NOBODY),
+        'members' => array('view' => PG_DATA_SITE_MEMBERS, 'add' => PG_DATA_SITE_MEMBERS, 'update' => PG_DATA_SITE_MEMBERS, 'delete' => PG_DATA_SITE_MEMBERS),
+        'board'   => array('view' => PG_DATA_SITE_EVERYONE, 'add' => PG_DATA_SITE_MEMBERS, 'update' => PG_DATA_SITE_MEMBERS, 'delete' => PG_DATA_SITE_MEMBERS),
+        'custom'  => null,
+    );
+}
+
+/**
+ * Which ready set-up four levels are: the card whose levels they equal,
+ * else "custom". Nothing of it is stored; the tab reads it from the
+ * levels. Pure; twin of presetOf() in pg_data_site_tab.js.
+ *
+ * @param array $levels action => level
+ * @param array $presets pg_data_site_preset_levels()
+ * @return string
+ */
+function pg_data_site_preset_of($levels, $presets)
+{
+    foreach ($presets as $key => $set) {
+        if (!is_array($set)) {
+            continue;
+        }
+
+        $same = true;
+
+        foreach ($set as $action => $level) {
+            if ((int) ($levels[$action] ?? 0) !== (int) $level) {
+                $same = false;
+            }
+        }
+
+        if ($same) {
+            return (string) $key;
+        }
+    }
+
+    return 'custom';
+}
+
+/**
+ * The words the summary card is built of, the same for the page and the
+ * tab's script: subjects, a sentence for each run of permissions one
+ * audience holds ("{var:1}" the subject), the closed permissions' names,
+ * the list's joins, the missing lines and the pill.
+ *
+ * @return array key => text
+ */
+function pg_data_site_summary_words()
+{
+    return array(
+        'everyone'     => lang('Everyone'),
+        'members'      => lang('Members'),
+        'person'       => lang('1 person'),
+        'people'       => lang('{var:1} people'),
+        'v'            => lang('{var:1} can see.'),
+        'a'            => lang('{var:1} can add rows.'),
+        'u'            => lang('{var:1} can update every row.'),
+        'u_own'        => lang('{var:1} can update their own rows.'),
+        'd'            => lang('{var:1} can delete every row.'),
+        'd_own'        => lang('{var:1} can delete their own rows.'),
+        'va'           => lang('{var:1} can see and add rows.'),
+        'au'           => lang('{var:1} can add rows and update every row.'),
+        'au_own'       => lang('{var:1} can add rows and update their own rows.'),
+        'ud'           => lang('{var:1} can update and delete every row.'),
+        'ud_own'       => lang('{var:1} can update and delete their own rows.'),
+        'vau'          => lang('{var:1} can see, add rows and update every row.'),
+        'vau_own'      => lang('{var:1} can see, add rows and update their own rows.'),
+        'aud'          => lang('{var:1} can add rows, update and delete every row.'),
+        'aud_own'      => lang('{var:1} can add rows, update and delete their own rows.'),
+        'vaud'         => lang('{var:1} can see, add rows, update and delete every row.'),
+        'vaud_own'     => lang('{var:1} can see, add rows, update and delete their own rows.'),
+        'closed_view'   => lang('seeing'),
+        'closed_add'    => lang('adding'),
+        'closed_update' => lang('updating'),
+        'closed_delete' => lang('deleting'),
+        'closed_one'   => lang('{var:1} is closed.'),
+        'closed_many'  => lang('{var:1} are closed.'),
+        'comma'        => lang('{var:1}, {var:2}'),
+        'and'          => lang('{var:1} and {var:2}'),
+        'all_closed'   => lang('No page can use this table.'),
+        'label_view'   => lang('View'),
+        'label_add'    => lang('Add'),
+        'label_update' => lang('Update'),
+        'label_delete' => lang('Delete'),
+        'no_people'    => lang('{var:1}: no one is named'),
+        'no_sees'      => lang('View is open, no column to show is chosen'),
+        'no_fills_add'    => lang('Add is open, no column to fill in is chosen'),
+        'no_fills_update' => lang('Update is open, no column to fill in is chosen'),
+        'no_fills_both'   => lang('Add and Update are open, no column to fill in is chosen'),
+        'pill_closed'  => lang('Closed'),
+        'pill_open'    => lang('Open'),
+        'pill_missing' => lang('{var:1} missing'),
+    );
+}
+
+/**
+ * A word list's template with its values put in ({var:1}, {var:2}). Pure.
+ *
+ * @param string $template
+ * @param array  $values
+ * @return string
+ */
+function pg_data_site_words_fill($template, $values)
+{
+    foreach (array_values($values) as $index => $value) {
+        $template = str_replace('{var:' . ($index + 1) . '}', (string) $value, $template);
+    }
+
+    return $template;
+}
+
+/**
+ * The summary of the Site access tab from what is chosen, before any save:
+ * one sentence of who may do what, the state (closed, open, or something
+ * missing), the pill, and the missing lines. A run of permissions one
+ * audience holds is one sentence; "Named people" with nobody named counts
+ * as closed and as missing; the closed permissions are named last, in one
+ * sentence. Pure; twin of summary() in pg_data_site_tab.js.
+ *
+ * @param array $levels action => level
+ * @param array $named  action => user ids named on it
+ * @param int   $sees   columns ticked for the site to see
+ * @param int   $fills  columns ticked for the site to fill in
+ * @param array $words  pg_data_site_summary_words()
+ * @return array state (closed, open, missing), icon, tone, pill, sentence,
+ *               missing: list of array(key, text); key people:<action>,
+ *               sees or fills
+ */
+function pg_data_site_summary($levels, $named, $sees, $fills, $words)
+{
+    $actions = array('view' => 'v', 'add' => 'a', 'update' => 'u', 'delete' => 'd');
+    $audience = array();
+    $any = false;
+
+    foreach (array_keys($actions) as $action) {
+        $level = (int) ($levels[$action] ?? 0);
+        $ids = array_values(array_unique(array_map('intval', (array) ($named[$action] ?? array()))));
+        sort($ids);
+        $any = $any || ($level !== PG_DATA_SITE_NOBODY);
+
+        if ($level === PG_DATA_SITE_EVERYONE) {
+            $audience[$action] = 'everyone';
+        } elseif ($level === PG_DATA_SITE_MEMBERS) {
+            $audience[$action] = 'members';
+        } elseif (($level === PG_DATA_SITE_NAMED) && $ids) {
+            $audience[$action] = 'named:' . implode(',', $ids);
+        } else {
+            $audience[$action] = '';
+        }
+    }
+
+    $join = function ($items) use ($words) {
+        $text = (string) array_shift($items);
+        $last = array_pop($items);
+
+        foreach ($items as $item) {
+            $text = pg_data_site_words_fill($words['comma'], array($text, $item));
+        }
+
+        return ($last === null) ? $text : pg_data_site_words_fill($words['and'], array($text, $last));
+    };
+
+    $sentences = array();
+    $closed = array();
+    $run = array();
+    $runs = array();
+
+    foreach ($actions as $action => $letter) {
+        if ($audience[$action] === '') {
+            $closed[] = $words['closed_' . $action];
+            $run = array();
+            continue;
+        }
+
+        if ($run && ($audience[$run[0]] === $audience[$action])) {
+            $runs[count($runs) - 1][] = $action;
+        } else {
+            $runs[] = array($action);
+        }
+
+        $run = array($action);
+    }
+
+    foreach ($runs as $actions_run) {
+        $who = $audience[$actions_run[0]];
+        $code = '';
+
+        foreach ($actions_run as $action) {
+            $code .= $actions[$action];
+        }
+
+        if (($who === 'members') && preg_match('/[ud]/', $code)) {
+            $code .= '_own';
+        }
+
+        if (strpos($who, 'named:') === 0) {
+            $count = count(explode(',', substr($who, 6)));
+            $subject = ($count === 1) ? $words['person'] : pg_data_site_words_fill($words['people'], array($count));
+        } else {
+            $subject = $words[$who];
+        }
+
+        $sentences[] = pg_data_site_words_fill($words[$code], array($subject));
+    }
+
+    if (!$sentences) {
+        $sentences[] = $words['all_closed'];
+    } elseif ($closed) {
+        $list = $join($closed);
+        $first = function_exists('mb_substr') ? mb_strtoupper(mb_substr($list, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($list, 1, null, 'UTF-8') : ucfirst($list);
+        $sentences[] = pg_data_site_words_fill($words[(count($closed) === 1) ? 'closed_one' : 'closed_many'], array($first));
+    }
+
+    $missing = array();
+
+    foreach (array_keys($actions) as $action) {
+        if (((int) ($levels[$action] ?? 0) === PG_DATA_SITE_NAMED) && ($audience[$action] === '')) {
+            $missing[] = array('key' => 'people:' . $action, 'text' => pg_data_site_words_fill($words['no_people'], array($words['label_' . $action])));
+        }
+    }
+
+    if (((int) ($levels['view'] ?? 0) !== PG_DATA_SITE_NOBODY) && ((int) $sees === 0)) {
+        $missing[] = array('key' => 'sees', 'text' => $words['no_sees']);
+    }
+
+    $add = ((int) ($levels['add'] ?? 0) !== PG_DATA_SITE_NOBODY);
+    $update = ((int) ($levels['update'] ?? 0) !== PG_DATA_SITE_NOBODY);
+
+    if (($add || $update) && ((int) $fills === 0)) {
+        $missing[] = array('key' => 'fills', 'text' => $words[$add ? ($update ? 'no_fills_both' : 'no_fills_add') : 'no_fills_update']);
+    }
+
+    $state = $missing ? 'missing' : ($any ? 'open' : 'closed');
+
+    return array(
+        'state'    => $state,
+        'icon'     => ($state === 'closed') ? 'bi-lock' : 'bi-globe2',
+        'tone'     => array('closed' => 'pg-tone-gray', 'open' => 'pg-tone-teal', 'missing' => 'pg-tone-amber')[$state],
+        'pill'     => ($state === 'missing') ? pg_data_site_words_fill($words['pill_missing'], array(count($missing))) : $words['pill_' . $state],
+        'sentence' => implode(' ', $sentences),
+        'missing'  => $missing,
+    );
+}
+
+/**
  * The reach scale: a radio group drawn as a rail, one stop a value, the
  * chosen stop a knob wearing its icon and the rail filled up to it. Stop 0
  * is the closed end: no fill, a grey knob. Each stop's full name is its
