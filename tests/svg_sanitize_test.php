@@ -336,3 +336,72 @@ function test_svg_sanitize_long_root_id_fits()
 	pg_assert_contains('href="#' . $id . '"', $out, 'a reference follows it');
 	pg_assert_same($out, pg_svg_sanitize($out), 'a sanitized file comes through unchanged');
 }
+
+// Illustrator's "Preserve Illustrator Editing" files wrap the whole drawing
+// in <switch>: the drawing must stay, the foreignObject beside it must not.
+function test_svg_sanitize_keeps_a_switch_drawing()
+{
+	$in = svg_sanitize_doc('<switch><foreignObject requiredExtensions="http://ns.adobe.com/AdobeIllustrator/10.0/" width="1" height="1"><p xmlns="http://www.w3.org/1999/xhtml" onclick="alert(1)">x</p></foreignObject>'
+		. '<g><path d="M0 0L10 10" fill="#f00"/></g></switch>');
+	$out = pg_svg_sanitize($in);
+
+	svg_sanitize_assert_clean($out, 'a switch');
+	pg_assert_contains('<switch><g><path d="M0 0L10 10" fill="#f00"/></g></switch>', $out, 'the drawing inside the switch stays');
+}
+
+// A link around shapes or text keeps what it draws, without the link.
+function test_svg_sanitize_keeps_what_a_link_draws()
+{
+	$in = svg_sanitize_doc('<a href="javascript:alert(1)" xlink:href="https://evil.example/" target="_blank" transform="translate(1 2)" onclick="alert(1)"><rect width="5" height="5"/><text>Go</text></a>');
+	$out = pg_svg_sanitize($in);
+
+	svg_sanitize_assert_clean($out, 'a link');
+	pg_assert_contains('<g transform="translate(1 2)"><rect width="5" height="5"/><text>Go</text></g>', $out, 'the link becomes a group');
+}
+
+// Text on a path keeps its words and its path, by an id of the file only.
+function test_svg_sanitize_keeps_text_on_a_path()
+{
+	$in = svg_sanitize_doc('<defs><path id="curve" d="M0 50Q50 0 100 50"/></defs><text><textPath href="#curve" startOffset="10%">Round logo</textPath>'
+		. '<textPath xlink:href="https://evil.example/a.svg#p">Out</textPath></text>');
+	$out = pg_svg_sanitize($in);
+
+	svg_sanitize_assert_clean($out, 'a textPath');
+	pg_assert_contains('<textPath href="#curve" startOffset="10%">Round logo</textPath>', $out, 'the text on the path stays');
+	pg_assert_contains('<textPath>Out</textPath>', $out, 'an outside path is not kept');
+}
+
+// Filter primitives that only compute pixels stay; feImage, which fetches,
+// does not.
+function test_svg_sanitize_keeps_pixel_filter_primitives()
+{
+	$in = svg_sanitize_doc('<filter id="f"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="3" stitchTiles="stitch" result="n"/>'
+		. '<feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/>'
+		. '<feMorphology operator="dilate" radius="1"/><feComponentTransfer><feFuncA type="table" tableValues="0 1"/></feComponentTransfer>'
+		. '<feConvolveMatrix order="3" kernelMatrix="0 -1 0 -1 5 -1 0 -1 0"/><feTile/>'
+		. '<feDiffuseLighting surfaceScale="2" diffuseConstant="1" lighting-color="#fff"><feDistantLight azimuth="45" elevation="30"/></feDiffuseLighting>'
+		. '<feSpecularLighting specularExponent="20"><fePointLight x="1" y="2" z="3"/></feSpecularLighting>'
+		. '<feImage href="https://evil.example/x.png"/></filter><rect filter="url(#f)" width="9" height="9"/>');
+	$out = pg_svg_sanitize($in);
+
+	svg_sanitize_assert_clean($out, 'filter primitives');
+	foreach (array('<feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="3" stitchTiles="stitch" result="n"/>',
+		'<feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/>',
+		'<feMorphology operator="dilate" radius="1"/>', '<feComponentTransfer><feFuncA type="table" tableValues="0 1"/></feComponentTransfer>',
+		'<feConvolveMatrix order="3" kernelMatrix="0 -1 0 -1 5 -1 0 -1 0"/>', '<feTile/>',
+		'<feDiffuseLighting surfaceScale="2" diffuseConstant="1" lighting-color="#fff"><feDistantLight azimuth="45" elevation="30"/></feDiffuseLighting>',
+		'<feSpecularLighting specularExponent="20"><fePointLight x="1" y="2" z="3"/></feSpecularLighting>') as $kept) {
+		pg_assert_contains($kept, $out, 'kept: ' . $kept);
+	}
+	pg_assert_false(stripos($out, 'feImage') !== false, 'feImage goes');
+}
+
+// An inner <svg> (a placed viewport) keeps its drawing.
+function test_svg_sanitize_keeps_an_inner_svg()
+{
+	$in = svg_sanitize_doc('<svg x="10" y="10" width="20" height="20" viewBox="0 0 2 2" onload="alert(1)" version="1.1"><circle cx="1" cy="1" r="1"/></svg>');
+	$out = pg_svg_sanitize($in);
+
+	svg_sanitize_assert_clean($out, 'an inner svg');
+	pg_assert_contains('<svg x="10" y="10" width="20" height="20" viewBox="0 0 2 2" version="1.1"><circle cx="1" cy="1" r="1"/></svg>', $out, 'the inner drawing stays');
+}
