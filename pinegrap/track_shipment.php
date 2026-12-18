@@ -61,7 +61,7 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST') {
     // Counted once the request is known to come from this page.
     } elseif (pg_shipment_lookup_throttled()) {
         http_response_code(429);
-        header('Retry-After: ' . PG_SHIPMENT_LOOKUP_WINDOW);
+        header('Retry-After: ' . pg_shipment_lookup_retry_after(time()));
         $answer = '<p class="pg-track-note pg-track-error">' . h(lang('Too many requests from your address. Please wait a moment and try again.')) . '</p>';
 
     } else {
