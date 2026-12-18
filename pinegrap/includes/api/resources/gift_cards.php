@@ -318,7 +318,7 @@ function api_gift_cards_create($params) {
 
 	log_activity(lang(array(
 		'string' => 'Gift card ({var:1}) was created through the API by the application {var:2} (key {var:3}).',
-		'vars'   => array(output_gift_card_code($code), $app['name'], $app['api_key'])
+		'vars'   => array(pg_gift_card_log_code($code), $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
 	api_gift_card_answer($id, 201);
@@ -445,7 +445,7 @@ function api_gift_cards_update($params) {
 
 	log_activity(lang(array(
 		'string' => 'Gift card ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
-		'vars'   => array(output_gift_card_code($row['code']), $app['name'], $app['api_key'])
+		'vars'   => array(pg_gift_card_log_code($row['code']), $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
 	api_gift_card_answer($id);
@@ -477,7 +477,7 @@ function api_gift_cards_delete($params) {
 
 	log_activity(lang(array(
 		'string' => 'Gift card ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',
-		'vars'   => array(output_gift_card_code($row['code']), $app['name'], $app['api_key'])
+		'vars'   => array(pg_gift_card_log_code($row['code']), $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
 	api_ok(array('id' => $id, 'deleted' => true));

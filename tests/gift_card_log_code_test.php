@@ -48,3 +48,13 @@ function test_gift_card_log_code_order_completion_masks_the_code()
 	pg_assert_same(0, preg_match('/log_activity\([^;]*output_gift_card_code\(/', $source), 'a Site Log line of order completion prints the whole gift card code');
 	pg_assert_same(2, preg_match_all('/log_activity\([^;]*pg_gift_card_log_code\(\$code\)/', $source), 'both order completion log lines name the card by its last four characters');
 }
+
+// The API's create, change and delete lines name the card as the screens'
+// lines do: the site_log:read scope reads them without the gift card scope.
+function test_gift_card_log_code_api_masks_the_code()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/api/resources/gift_cards.php');
+
+	pg_assert_same(0, preg_match('/log_activity\([^;]*output_gift_card_code\(/', $source), 'an API Site Log line prints the whole gift card code');
+	pg_assert_same(3, preg_match_all('/log_activity\([^;]*pg_gift_card_log_code\(/', $source), 'the API create, change and delete lines name the card by its last four characters');
+}
