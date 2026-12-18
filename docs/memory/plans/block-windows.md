@@ -22,7 +22,7 @@ A `free` line that names a condition is given out once it holds. Issue #16180 (a
 
 - BW1 (M) `free` after issue #16180 is closed: the frame, on Checklist and Code block. Tests of the main button's word and gate, red first. Boards 2 (lines 1, 2, 4) and 4.
 - BW2 (M) `free` after BW1: the Calculation window. Board 5, lines 13 to 15.
-- BW3 (L) `free` after BW2: the table window in its new parts, with today's functions only. Boards 2, 3 and 7: lines 1, 2, 4 to 10 and 19 to 21, but Undo, moving and pasting into the grid.
+- BW3 (L) `free` after BW2: the table window in its new parts, with today's functions only. Boards 2, 3 and 7: lines 1, 2, 4 to 10 and 19 to 21, but Undo, moving and pasting into the grid. The two faults #16192 named at 390 px go with today's row and grid (the grid past the window's edge, two dividers side by side): the "Screen check" says so.
 - BW4 (M) `free` after BW3: Undo and Redo, moving a row or a column, pasting cells into the grid. Tests of the three, red first. Lines 3, 7 and 9.
 - BW5 (M) `free` after issue #16180 is closed: the channel's "Write a note" window. Board 6, lines 16 to 18. Another file than BW1 to BW4: it runs beside them.
 - BW6 (S) after all: close-out. `workspace/workspace-block-windows.md` written from the steps' memory files, the memory files that tell today's windows corrected, the drawing's folder deleted and its commit named in `workspace/block-windows-drawing.md`, the `[NEW]` line named, this plan's three files deleted.
