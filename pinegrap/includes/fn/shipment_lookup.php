@@ -194,6 +194,19 @@ function pg_shipment_lookup_over_limit($hits)
 }
 
 /**
+ * Seconds until the per-address window ends, for Retry-After. The counter
+ * is a fixed window that starts on a multiple of PG_SHIPMENT_LOOKUP_WINDOW
+ * (waf_rate_record()), so a refusal near its end lifts in seconds.
+ *
+ * @param  int $now
+ * @return int at least 1
+ */
+function pg_shipment_lookup_retry_after($now)
+{
+    return max(1, PG_SHIPMENT_LOOKUP_WINDOW - ((int) $now % PG_SHIPMENT_LOOKUP_WINDOW));
+}
+
+/**
  * Whether a visitor address gets a counter of its own: a public address
  * that is not one of the Trusted Proxies, nor a public proxy the firewall
  * has found Trusted Proxies does not list. Behind a proxy that is not listed
