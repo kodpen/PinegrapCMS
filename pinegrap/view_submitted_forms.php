@@ -139,7 +139,8 @@ if (($_GET['summary'] ?? '') === 'cards') {
     echo pg_form_summary_cards_html(
         pg_form_summary($user, $summary_page_ids, array('filter' => $list_filter)),
         pg_list_period_heading($summary_state),
-        'view_submitted_forms.php'
+        'view_submitted_forms.php',
+        pg_form_summary_incomplete_only($summary_state)
     );
     exit;
 }

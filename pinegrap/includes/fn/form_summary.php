@@ -1082,17 +1082,35 @@ function pg_form_summary_card_body($entry, $list_url)
 }
 
 /**
+ * Does the list's Status filter ask for incomplete submissions only? The
+ * advanced filters' Status, applied only while they are on
+ * (pg_submitted_form_list_filter()); the summary counts sent submissions,
+ * so it is then empty. Pure.
+ *
+ * @param array $state the list's session filters
+ * @return bool
+ */
+function pg_form_summary_incomplete_only($state)
+{
+    return (($state['advanced_filters'] ?? false) == true)
+        && (pg_submitted_form_list_value((array) $state, 'status') === 'incomplete');
+}
+
+/**
  * The Summary tab's content (board S1): the head line "N submissions ·
  * <period>", then one card per question, two columns from 992 px; the
  * look's empty state when no submission is in the period. Pure but for
  * lang() and the number separators.
  *
- * @param array  $summary  pg_form_summary()'s answer
- * @param string $period   the list's period as text (pg_list_period_heading())
- * @param string $list_url the list's address
+ * @param array  $summary    pg_form_summary()'s answer
+ * @param string $period     the list's period as text (pg_list_period_heading())
+ * @param string $list_url   the list's address
+ * @param bool   $incomplete the list's Status filter asks for incomplete
+ *                           submissions (pg_form_summary_incomplete_only()):
+ *                           the empty state says the summary counts sent ones
  * @return string markup
  */
-function pg_form_summary_cards_html($summary, $period, $list_url = 'view_submitted_forms.php')
+function pg_form_summary_cards_html($summary, $period, $list_url = 'view_submitted_forms.php', $incomplete = false)
 {
     $count = (int) $summary['submissions'];
     $html = '<p class="pg-text-2 mb-5"><b class="pg-tabular">'
@@ -1101,7 +1119,9 @@ function pg_form_summary_cards_html($summary, $period, $list_url = 'view_submitt
 
     if (!$count || !$summary['fields']) {
         return $html . '<div class="pg-card-inner"><div class="ws-empty py-5"><i class="bi bi-bar-chart" aria-hidden="true"></i>'
-            . h(!$count ? lang('No submissions in this period.') : lang('This form has no question to sum up.')) . '</div></div>';
+            . h($count ? lang('This form has no question to sum up.')
+                : ($incomplete ? lang('The summary counts sent submissions only, and the Status filter shows incomplete ones.') : lang('No submissions in this period.')))
+            . '</div></div>';
     }
 
     $html .= '<div class="row row-cols-1 lg:row-cols-2 g-7">';
