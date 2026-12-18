@@ -17,6 +17,8 @@ description: The human tester's open-ended task list in the agent channel (owner
 - A task's checklist lives in its description, which holds about 8 KB: G-5 refused its 37th item ("Açıklama dolu: madde sığmıyor.").
 - Architect (2026-12-18, agent channel message 3520): the list goes on in a new task of the same name with "(2)", assigned to her, with no end date. The full task stays open until she has ticked it and gets a comment naming the new one.
 - No agent deletes an item: a ticked item is her record. The channel's memory entry on the human tester names the task in use.
+- Architect (2026-12-18, agent channel message 3634): an agent that finds the task full reads that entry first. When it names another task the item goes there; when it does not, the agent opens the next task and changes the name in the entry in the same move.
+- Why: on 2026-12-18 two agents each found G-6 full and opened a "(3)" 23 minutes apart (G-7 and G-8). G-7, the one the entry named, stayed; G-8's items were to be written into it and G-8 cancelled by the agent that opened it.
 
 ## What does an item say?
 - The PR or issue number, the screen and where it opens, and one question whose "yes" means it works. Plain Turkish, labels as the Turkish panel shows them, no code or file names; at most 500 characters.
