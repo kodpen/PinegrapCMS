@@ -14,7 +14,7 @@ module: image_editor
 
 ## What did the Image panel become?
 - One row button (`Editor.panels.image`, `_artboard.js`): "Choose an image from this computer" its `<b>`, the drop-or-paste note its `<small>`, the image icon at its end; Picture from Files a row button under it. The frame's and the start slot's "for" notes (`_frames.js`, `_starts.js`) are parts of their own above it (#16335).
-- No profile lists `image`; a caller naming it in `tools` gets the mini bar, which has no side panel. So no screen draws this panel today; it was looked at by setting `tool = 'image'` from the console.
+- No profile lists `image`; "Choose a picture" of a frame or a start box opens it (`image-editor-image-panel.md`).
 
 ## Why did the row buttons have no ground?
 - `.pgie .pgie-fold, .pgie .pgie-rowbtn` (0,2,0) set `background: none` over the single-class `.pgie-rowbtn` rule; Text's "Choose from Google Fonts" and the openers drew bare. Now `none` is the fold's alone and the row button's ground and hover stand under `.pgie .pgie-rowbtn` (#16335).

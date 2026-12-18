@@ -215,7 +215,7 @@ function test_image_editor_frames_editor()
 		. 'var out = {};' . "\n"
 		. 'e.addFrame(M.frameShapes([])[0]); var l = e.doc.layers[0];' . "\n"
 		. 'out.add = { steps: e.steps, sel: e.sel, type: l.type, name: l.name, empty: !l.src };' . "\n"
-		. 'e.framePick(l.id); out.pick = [e.tool, e.frameTarget];' . "\n"
+		. 'e.sheetOpen = false; e.layersOpen = true; e.framePick(l.id); out.pick = [e.tool, e.frameTarget, e.sheetOpen, e.layersOpen];' . "\n"
 		. 'e.addFilePicture({ id: 5, url: "/f.jpg", name: "f.jpg" });' . "\n"
 		. 'setTimeout(function () {' . "\n"
 		. '  l = e.doc.layers[0]; out.fill = { steps: e.steps, src: l.src, fileId: l.fileId, pw: l.pw, count: e.doc.layers.length, target: e.frameTarget };' . "\n"
@@ -239,7 +239,7 @@ function test_image_editor_frames_editor()
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
 	pg_assert_same(array('steps' => 1, 'sel' => array('l0'), 'type' => 'frame', 'name' => '[frameCircle]', 'empty' => true), $r['add'], 'an empty frame, named, selected, one step');
-	pg_assert_same(array('image', 'l0'), $r['pick'], 'Choose a picture opens the Image panel with Picture from Files, though the rail has no Image');
+	pg_assert_same(array('image', 'l0', true, false), $r['pick'], 'Choose a picture opens the Image panel with Picture from Files, though the rail has no Image, and shows it on a phone');
 	pg_assert_same(array('steps' => 2, 'src' => '/f.jpg', 'fileId' => 5, 'pw' => 800, 'count' => 1, 'target' => null), $r['fill'], 'the file fills the frame in one step');
 	pg_assert_true($r['edit'], 'a double press on a filled frame moves its photo');
 	pg_assert_same(1, $r['move']['steps'], 'a drag is one step');

@@ -193,6 +193,10 @@
         this.frameEditEnd();
         this.stickerFiles.open = true;
         this.tool = M.pictureTool(this.tools);
+        // The panel shows it: the phone's sheet opens, the layers list
+        // closes (a double press on the frame reaches here with either).
+        this.sheetOpen = true;
+        this.layersOpen = false;
         this.render();
     };
 

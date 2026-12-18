@@ -6,9 +6,9 @@ module: image_editor
 
 ## What does a person see?
 - In the Sticker tool's Elements, a last set "Frames": circle, rounded square, arch, blob (own shapes), then the element set's filled badges but its circle. A press puts an empty frame (a grey dashed shape saying "Your picture") in the stage's middle, 45 % of the visible board, selected; one undo step.
-- A picture dropped on a frame fills it instead of becoming a layer. Its panel (Select's, and the Sticker tool's after Elements) has "Choose a picture", which opens the Image tool with Picture from Files and the note "Pick a picture to fill the frame."; a picture from Files or from this computer then fills it. A double press on an empty frame does the same.
-- Filled: "Move the photo" (or a double press) starts the moving: the rest of the photo shows faint round the frame (stage only, `frameStage`; an SVG save keeps it out since the 2026-12-08 hunt), a drag inside it moves the photo (one undo step a drag), Escape, "Done", a press outside the frame or another tool ends it. Zoom 100-400 %, "Replace picture", "Remove picture".
-- Picking for a frame ends a picking for a "Your picture" box, and back (that hunt).
+- A picture dropped on a frame fills it instead of becoming a layer. Its panel (Select's, Sticker's after Elements) has "Choose a picture": the Image panel with the note "Pick a picture to fill the frame." and Picture from Files open (`image-editor-image-panel.md`, #16383); a picture from Files or this computer fills it. A double press on an empty frame does the same.
+- Filled: "Move the photo" (or a double press) moves it: the rest of the photo shows faint round the frame (stage only, `frameStage`; an SVG save keeps it out since the 2026-12-08 hunt), a drag inside it moves the photo (one undo step a drag), Escape, "Done", a press outside the frame or another tool ends it. Zoom 100-400 %, "Replace picture", "Remove picture".
+- Picking for a frame ends a picking for a "Your picture" box, and back (that hunt). Any tool but Image and Sticker ends the picking.
 
 ## What is a frame layer?
 - The one layer type the content plan adds: `{ type: 'frame', shape, d, vw, vh, x, y, w, h, rot, opacity, name }`; the shape's path `d` in its own `vw` x `vh` box is kept in the layer, so the document needs no shapes file.

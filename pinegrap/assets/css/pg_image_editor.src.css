@@ -1417,6 +1417,13 @@
   flex: 1 0 auto;
 }
 
+/* A body taller than the panel scrolls it; the title row or mode bar
+   above keeps its height instead of shrinking onto its h2. */
+.pgie-panel-parts > .pgie-headrow,
+.pgie-panel-parts > .pgie-modehead {
+  flex-shrink: 0;
+}
+
 .pgie-pb.pgie-parts > .pgie-bar {
   margin-top: auto;
 }
