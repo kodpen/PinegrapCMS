@@ -374,12 +374,14 @@ function pg_mail_parse_leaf($fields, $body, $type, $params, $path, &$state)
     if (!$is_attachment && (($type === 'text/plain') || ($type === 'text/html'))) {
         $charset = isset($params['charset']) ? $params['charset'] : '';
 
-        // A UTF-8 byte order mark (an editor's saved file pasted as the
-        // body) names the encoding whatever the label says, as browsers
-        // read it (WHATWG Encoding), and is not part of the text.
-        if (strncmp($data, "\xEF\xBB\xBF", 3) === 0) {
-            $data = (string) substr($data, 3);
-            $charset = 'utf-8';
+        // A byte order mark (an editor's or Windows "Unicode" saved file
+        // pasted as the body) names the encoding whatever the label says, as
+        // browsers read it (WHATWG Encoding), and is not part of the text.
+        $bom = pg_mail_byte_order_mark($data);
+
+        if ($bom) {
+            $data = (string) substr($data, $bom[1]);
+            $charset = $bom[0];
         }
 
         // HTML sent without a charset parameter may name it in its own meta
@@ -395,7 +397,8 @@ function pg_mail_parse_leaf($fields, $body, $type, $params, $path, &$state)
 
         $text = pg_mail_charset_to_utf8($data, $charset);
 
-        // A UTF-16 or UTF-32 part's mark, which the conversion keeps as U+FEFF.
+        // A mark written in the label's own encoding (UTF-7's "+/v8"), which
+        // the conversion keeps as U+FEFF.
         if (strncmp($text, "\xEF\xBB\xBF", 3) === 0) {
             $text = (string) substr($text, 3);
         }
@@ -438,6 +441,34 @@ function pg_mail_parse_leaf($fields, $body, $type, $params, $path, &$state)
     }
 
     $state['attachments'][] = $attachment;
+}
+
+/**
+ * The encoding a leading byte order mark names and the mark's length in
+ * bytes; an empty array when the text starts with none. UTF-32 is looked for
+ * before UTF-16, whose little-endian mark begins UTF-32LE's.
+ *
+ * @param string $data
+ *
+ * @return array array(charset, length) or array()
+ */
+function pg_mail_byte_order_mark($data)
+{
+    $marks = array(
+        array('utf-8', "\xEF\xBB\xBF"),
+        array('utf-32le', "\xFF\xFE\x00\x00"),
+        array('utf-32be', "\x00\x00\xFE\xFF"),
+        array('utf-16le', "\xFF\xFE"),
+        array('utf-16be', "\xFE\xFF"),
+    );
+
+    foreach ($marks as $mark) {
+        if (strncmp((string) $data, $mark[1], strlen($mark[1])) === 0) {
+            return array($mark[0], strlen($mark[1]));
+        }
+    }
+
+    return array();
 }
 
 /**
