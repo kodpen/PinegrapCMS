@@ -10,7 +10,7 @@ module: designer_fx
 - The canvas (`_sdFxCanvas()`) appends each address once, in order (`async = false`, first one `#pg-fx-js`). The Preview's `_SD_PAGE_SCRIPTS` row for `data-pg-fx` answers `_sdFxScriptUrls()` through `files`, called when the Preview is drawn; `_sdPageScriptFiles()` takes a `files` row's addresses as they are (already versioned), a `file` row gets the editor's `?v=` stamp.
 
 ## Why?
-- Before #16251 the canvas and Preview named `pg_fx.min.js` themselves in every mode: in development mode they played the old bundle while the page played the source, and with the `.min.js` missing they lost interactions while the page kept them.
+- Before #16267 (issue #16251) the canvas and Preview named `pg_fx.min.js` themselves in every mode: in development mode they played the old bundle while the page played the source, and with the `.min.js` missing they lost interactions while the page kept them.
 - `tests/designer_fx_test.php` pins it: the Preview row, `pg_fx_script_urls()` in `pg_fx_inject()` and `designer_screen.php`, no bundle name in the editor, `_sdFxScriptUrls()` under Node.
 
 Related: docs/memory/designer/designer-interactions.md, docs/memory/designer/designer-preview-page-scripts.md, docs/memory/platform/development-mode.md
