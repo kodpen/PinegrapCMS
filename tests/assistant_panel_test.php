@@ -510,7 +510,7 @@ function test_assistant_panel_about_line_shown_whole()
 	// leaves room for it under the message ceiling.
 	pg_assert_contains('name.title = name.textContent;', $talk, 'the whole line on hover');
 	pg_assert_true((bool) preg_match('/\.pg-assistant-about-name\s*\{[^}]*white-space:\s*normal;/', $css), 'the line wraps');
-	pg_assert_contains('field.maxLength = Math.max(1, (data.max || 4000) - ((aboutOn && about.view && viewLine) ? viewLine.length + 3 : 0));', $talk, 'room for the list\'s line');
+	pg_assert_contains('field.maxLength = Math.max(1, (data.max || 4000) - (line ? line.length + 3 : 0));', $talk, 'room for the list\'s line');
 }
 
 function test_assistant_panel_answer_said_as_text()

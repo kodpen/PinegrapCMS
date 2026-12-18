@@ -39,6 +39,33 @@
 (function () {
     "use strict";
 
+    // A list's sort and rows shown as parts of the line the screen named
+    // itself with ("Sort: Product Name ↑, Price ↓", "Rows shown: 1–50 /
+    // 312"): the server reads them by the shape of their values
+    // (ws_talk_screen_order()), since the labels are the person's language.
+    // At most three levels; a heading loses the commas, brackets and dots
+    // that would break the line. levels: [{sort, order}], headings: key =>
+    // heading, shown: the rows loaded, total: the rows of the list.
+    function listParts(levels, headings, shown, total, words) {
+        var parts = [];
+        var named = (levels || []).slice(0, 3).map(function (level) {
+            var heading = String(headings[level.sort] || "").replace(/[,()\u00B7:]+/g, " ").replace(/\s+/g, " ").trim();
+
+            return heading ? heading + " " + ((level.order === "desc") ? "\u2193" : "\u2191") : "";
+        }).filter(Boolean);
+
+        if (named.length) {
+            parts.push(words.sort + ": " + named.join(", "));
+        }
+        if (shown > 0) {
+            parts.push(words.rows + ": 1\u2013" + shown + " / " + Math.max(shown, total));
+        }
+
+        return parts;
+    }
+
+    window.pgAssistantListParts = listParts;
+
     function init() {
         var column = document.getElementById("assistant_panel");
         var toggle = document.querySelector("[data-pg-assistant-toggle]");
@@ -120,9 +147,38 @@
             return request;
         }
 
-        // The line the server built of the screen's list or report.
+        // The line the server built of the screen's list or report, with
+        // the list's sort and rows shown as they are now: a heading click
+        // sorts and a scroll loads rows without a reload.
         function viewLine() {
-            return toggle ? (toggle.getAttribute("data-pg-assistant-view") || "") : "";
+            var line = toggle ? (toggle.getAttribute("data-pg-assistant-view") || "") : "";
+            var source = toggle ? (toggle.getAttribute("data-pg-assistant-source") || "") : "";
+            var root = (line && source && (source.indexOf("report:") !== 0)) ? document.querySelector(".pg-list-table[data-pg-list-table]") : null;
+            var list = root ? root.pgListTable : null;
+            var words = null;
+
+            try {
+                words = JSON.parse(column.getAttribute("data-pg-assistant-list-words") || "null");
+            } catch (e) {
+                words = null;
+            }
+
+            if (!list || !words) {
+                return line;
+            }
+
+            var headings = {};
+
+            (list.model || []).forEach(function (item) {
+                headings[item.key] = item.heading;
+            });
+
+            var shown = Array.prototype.filter.call(list.tbody.querySelectorAll("tr[data-pg-id]"), function (row) {
+                return !row.hidden;
+            }).length;
+            var parts = listParts(list.levels, headings, shown, list.total || 0, words);
+
+            return parts.length ? line + " \u00B7 " + parts.join(" \u00B7 ") : line;
         }
 
         function load() {
@@ -152,7 +208,9 @@
                 talk = pgAssistantTalk.mount(column, data, {
                     id: "pg_assistant",
                     screen: column.getAttribute("data-pg-assistant-screen") || "",
-                    view: viewLine(),
+                    // Read again when the line goes: the list may have
+                    // been sorted or scrolled since.
+                    view: viewLine,
                     // The list's or report's source, for the Context's
                     // This screen.
                     source: (request.view || ""),

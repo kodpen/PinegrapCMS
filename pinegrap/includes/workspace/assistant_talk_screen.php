@@ -5,9 +5,9 @@
  * Workspace: what an assistant is told of the screen a line of a talk was
  * asked on, as the brief's `screen` data block. In the panel: the screen's
  * name, the record it shows (its tag, kind and label, read with the
- * asker's rights) or the list or report it shows with the filters its line
- * carried; in the Studio: the page's address and language; in the canvas:
- * its file. Built only from the line's place tag (ws_talk_place_for(),
+ * asker's rights) or the list or report it shows with the filters, sort
+ * and rows shown its line carried; in the Studio: the page's address and
+ * language; in the canvas: its file. Built only from the line's place tag (ws_talk_place_for(),
  * never a text the browser sends as the place) and the list's line the
  * person's words end with; never a screen's HTML or an unsaved value. With
  * the about line closed the tag names the screen only, and so does the
@@ -24,37 +24,130 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The filters of a list's line at the end of a request: while its about
- * line is open the column sends the line the screen named itself with
- * ("Orders · Status: Unpaid · Period: This month") in brackets after the
- * person's words. Its first part is the screen's name and is left out;
- * every other part must read "Label: Value", so a person's own brackets
- * are never taken for one. Pure.
+ * The parts of a list's line at the end of a request: while its about line
+ * is open the column sends the line the screen named itself with
+ * ("Orders · Status: Unpaid · Sort: Date ↓ · Rows shown: 1–50 / 312") in
+ * brackets after the person's words. Its first part is the screen's name
+ * and is left out; every other part must read "Label: Value", so a
+ * person's own brackets are never taken for one. Pure.
  *
  * @param string $body the request's words
- * @return string "Status: Unpaid · Period: This month", '' for none
+ * @return string[] "Label: Value" parts, none when there is no line
  */
-function ws_talk_screen_filters($body)
+function ws_talk_screen_line_parts($body)
 {
     if (!preg_match('/\(([^()\n]*)\)\s*$/u', (string) $body, $match)) {
-        return '';
+        return array();
     }
 
     $parts = explode(" \u{00B7} ", trim($match[1]));
 
     if (count($parts) < 2) {
-        return '';
+        return array();
     }
 
     array_shift($parts);
 
     foreach ($parts as $part) {
         if (!preg_match('/^[^:]+: \S/u', $part)) {
-            return '';
+            return array();
         }
     }
 
-    return implode(" \u{00B7} ", $parts);
+    return $parts;
+}
+
+/**
+ * What a part of a list's line holds by the shape of its value, since its
+ * label is in the person's language: 'sort' for the column's sort levels
+ * (pgAssistantListParts(): "Name ↑, Price ↓"), 'rows' for the rows shown
+ * ("1–50 / 312"), else 'filter'. Pure.
+ *
+ * @param string $part "Label: Value"
+ * @return array kind, value
+ */
+function ws_talk_screen_line_part($part)
+{
+    $value = (string) substr((string) $part, strpos((string) $part, ': ') + 2);
+
+    if (preg_match('/^[^,]+ [\x{2191}\x{2193}](?:, [^,]+ [\x{2191}\x{2193}])*$/u', $value)) {
+        return array('kind' => 'sort', 'value' => $value);
+    }
+
+    if (preg_match('/^([0-9]+)\x{2013}([0-9]+) \/ ([0-9]+)$/u', $value)) {
+        return array('kind' => 'rows', 'value' => $value);
+    }
+
+    return array('kind' => 'filter', 'value' => $value);
+}
+
+/**
+ * The filters of a list's line at the end of a request, without its sort
+ * and rows shown (ws_talk_screen_order()). Pure.
+ *
+ * @param string $body the request's words
+ * @return string "Status: Unpaid · Period: This month", '' for none
+ */
+function ws_talk_screen_filters($body)
+{
+    $filters = array();
+
+    foreach (ws_talk_screen_line_parts($body) as $part) {
+        if (ws_talk_screen_line_part($part)['kind'] === 'filter') {
+            $filters[] = $part;
+        }
+    }
+
+    return implode(" \u{00B7} ", $filters);
+}
+
+/**
+ * The order a list's line says its rows are in, in words: its sort levels
+ * ("Product Name ascending, Price descending") and the rows shown, from
+ * the first ("1–50 of 312, in this order"). A list scrolls rather than
+ * pages, so the rows shown are the ones loaded. Pure.
+ *
+ * @param string $body the request's words
+ * @return array sort, rows ('' each when the line has none)
+ */
+function ws_talk_screen_order($body)
+{
+    $order = array('sort' => '', 'rows' => '');
+
+    foreach (ws_talk_screen_line_parts($body) as $part) {
+        $read = ws_talk_screen_line_part($part);
+
+        if (($read['kind'] === 'sort') && ($order['sort'] === '')) {
+            $order['sort'] = str_replace(array(" \u{2191}", " \u{2193}"), array(' ascending', ' descending'), $read['value']);
+        } elseif (($read['kind'] === 'rows') && ($order['rows'] === '')) {
+            $order['rows'] = str_replace(' / ', ' of ', $read['value']) . ', in this order';
+        }
+    }
+
+    return $order;
+}
+
+/**
+ * The sentence after the block for a list shown in an order: read its
+ * records in the Sort line's order, and where the reading tool cannot,
+ * say which order was read. '' for no sort. Pure.
+ *
+ * @param array|null $facts ws_talk_screen_facts()
+ * @param bool       $claude
+ * @return string
+ */
+function ws_talk_screen_order_line($facts, $claude)
+{
+    if (!is_array($facts) || ((string) ($facts['sort'] ?? '') === '')) {
+        return '';
+    }
+
+    $tools = $claude
+        ? 'The Site API\'s list reads (GET /products and the like) take only their own sort'
+        : 'search_records takes no sort';
+
+    return 'The person sees the list in the Sort line\'s order, the rows in Rows shown. ' . $tools
+        . ': when what you read is in another order, say which order you read in the answer, and never call those records the ones on the screen.';
 }
 
 /**
@@ -105,6 +198,8 @@ function ws_talk_screen_text($facts)
     $names = array(
         'reads'    => 'Shows',
         'filters'  => 'Filters',
+        'sort'     => 'Sort',
+        'rows'     => 'Rows shown',
         'page'     => 'Page',
         'address'  => 'Address',
         'language' => 'Language',
@@ -163,7 +258,7 @@ function ws_talk_screen_page($viewer, $id)
  * @param bool   $named  the page is named elsewhere in the brief (a Studio
  *                       request's own line), so only its address and
  *                       language are added
- * @return array|null screen, kind, id, kind_name, label, reads, filters, page, address, language
+ * @return array|null screen, kind, id, kind_name, label, reads, filters, sort, rows, page, address, language
  */
 function ws_talk_screen_facts($viewer, $tag, $body, $named = false)
 {
@@ -173,7 +268,7 @@ function ws_talk_screen_facts($viewer, $tag, $body, $named = false)
         return null;
     }
 
-    $facts = array('screen' => '', 'kind' => '', 'id' => 0, 'kind_name' => '', 'label' => '', 'reads' => '', 'filters' => '', 'page' => '', 'address' => '', 'language' => '');
+    $facts = array('screen' => '', 'kind' => '', 'id' => 0, 'kind_name' => '', 'label' => '', 'reads' => '', 'filters' => '', 'sort' => '', 'rows' => '', 'page' => '', 'address' => '', 'language' => '');
     $record = function ($kind, $id) use ($viewer, &$facts) {
         $facts['kind_name'] = (string) (ws_ref_types($viewer)[$kind]['label'] ?? '');
 
@@ -228,13 +323,16 @@ function ws_talk_screen_facts($viewer, $tag, $body, $named = false)
 
     $facts['screen'] = ($english !== '') ? $english : (($facts['kind_name'] !== '') ? $facts['kind_name'] : 'Panel');
 
-    // A list or report screen: what it shows, and the filters of the line
-    // its about line sent, read in the asker's words.
+    // A list or report screen: what it shows, and the filters, sort and
+    // rows shown of the line its about line sent, read in the asker's words.
     $source = (string) (pg_assistant_panel_view_screens()[$place['screen']] ?? '');
 
     if (($source !== '') && ($facts['kind'] === '')) {
         $facts['reads'] = ws_talk_screen_reads($source);
         $facts['filters'] = ws_talk_screen_filters($body);
+        $order = ws_talk_screen_order($body);
+        $facts['sort'] = $order['sort'];
+        $facts['rows'] = $order['rows'];
     }
 
     return $facts;
@@ -294,6 +392,12 @@ function ws_talk_screen_parts($asker, $message, $row, $claude)
 
     if ($line !== '') {
         $parts[] = $line;
+    }
+
+    $order = ws_talk_screen_order_line($facts, $claude);
+
+    if ($order !== '') {
+        $parts[] = $order;
     }
 
     return $parts;
