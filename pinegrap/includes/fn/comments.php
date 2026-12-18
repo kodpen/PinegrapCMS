@@ -853,11 +853,15 @@ function pg_comment_delete_page_notifications($page_id)
 
     mysqli_free_result($result);
 
-    // The rows and every person's read marks of them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+
+    // The rows and every person's read marks of them: the comments' rows and
+    // the page's own "content change waiting" rows.
     if ($ids) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
         pg_notification_delete_for_record('comment_id', $ids);
     }
+
+    pg_notification_delete_for_record('page', $pid);
 
     return true;
 }
