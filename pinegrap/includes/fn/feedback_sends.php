@@ -53,6 +53,9 @@ define('PG_FEEDBACK_WAIT_STEP', 21600);
 /** Rows sent, and reminders, per pass. */
 define('PG_FEEDBACK_PASS_ROWS', 200);
 
+/** The cron_runs lock one pass of the sends and reminders holds. */
+define('PG_FEEDBACK_SEND_LOCK', 'job_feedback_send');
+
 /** Contacts queued per periodic survey and pass. */
 define('PG_FEEDBACK_PERIODIC_PAGE', 500);
 
@@ -639,6 +642,19 @@ function pg_feedback_job_run($now)
         return;
     }
 
+    // One pass of the sends at a time: the general job is not locked against
+    // itself, and two ticks side by side read the same due rows, so two rows
+    // of one person both passed the 30-day check before either was claimed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cron.php');
+
+    if (!pg_cron_claim(PG_FEEDBACK_SEND_LOCK, 600)) {
+        return;
+    }
+
+    // Given back at the end; the shutdown handler covers a run that ends or
+    // throws inside the pass. A second release changes nothing.
+    register_shutdown_function('pg_cron_release', PG_FEEDBACK_SEND_LOCK);
+
     // A queued row whose link has run out can no longer be answered: a
     // WhatsApp survey's rows wait for its template and may wait that long.
     db("UPDATE feedback_responses SET status = " . PG_FEEDBACK_CANCELLED . "
@@ -697,6 +713,8 @@ function pg_feedback_job_run($now)
 
         call_user_func($sender, $row, $survey, true);
     }
+
+    pg_cron_release(PG_FEEDBACK_SEND_LOCK);
 }
 
 /**

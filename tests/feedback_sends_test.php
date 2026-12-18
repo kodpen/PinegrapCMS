@@ -290,3 +290,19 @@ function test_feedback_sends_course_member_by_number()
 	pg_assert_same(null, pg_feedback_course_member(array()), 'nothing given');
 	pg_assert_contains('contacts.mobile_phone AS phone', pg_test_function_source('pg_feedback_record_facts'), 'the member\'s number is read');
 }
+
+// Two general job ticks side by side (a tick running past the next minute,
+// a second cron entry) both read the same due rows: two rows of one person
+// both passed the 30-day check before either was claimed, and the person
+// got two surveys. The sends run under one lock of their own.
+function test_feedback_sends_pass_locked()
+{
+	$source = pg_test_function_source('pg_feedback_job_run');
+	$claim = strpos($source, 'pg_cron_claim(PG_FEEDBACK_SEND_LOCK');
+	$due = strpos($source, 'SELECT * FROM feedback_responses');
+	$release = strrpos($source, 'pg_cron_release(PG_FEEDBACK_SEND_LOCK)');
+	$remind = strpos($source, 'call_user_func($sender, $row, $survey, true);');
+	pg_assert_true(($claim !== false) && ($due !== false) && ($claim < $due), 'claimed before the due rows are read');
+	pg_assert_true(($release !== false) && ($remind !== false) && ($release > $remind), 'given back after the reminders');
+	pg_assert_contains("register_shutdown_function('pg_cron_release', PG_FEEDBACK_SEND_LOCK)", $source, 'given back when the run ends inside the pass');
+}
