@@ -76,6 +76,7 @@ $bw_error = '';
 $bw_values = array('name' => '', 'email' => '', 'phone' => '', 'notes' => '');
 $bw_errors = array();
 $bw_day = '';
+$bw_hold_changed = false;
 
 if ($bw_post) {
     $bw_action = (isset($_POST['action']) && is_string($_POST['action'])) ? $_POST['action'] : '';
@@ -127,6 +128,12 @@ if ($bw_post) {
 
         if ($bw_hold === null) {
             $bw_error = pg_booking_link_answer_text('expired');
+        } elseif (!pg_booking_link_form_matches($bw_hold, $_POST)) {
+            // Another window held a time since this form was drawn: its form
+            // is shown with the details kept, nothing is booked.
+            $bw_service = $bw_hold['service'];
+            $bw_hold_changed = true;
+            $bw_error = lang('A time was picked in another window. Please check the time and confirm again.');
         } elseif (!$bw_errors) {
             $bw_service = $bw_hold['service'];
             $bw_status = !empty($bw_policy['auto_confirm']) ? 'confirmed' : 'requested';
@@ -235,7 +242,7 @@ $bw_content .= '<p class="mb-7"><span class="fw-semibold">' . h($bw_service['nam
 
 // The details form, for the time this session holds.
 $bw_hold = pg_booking_link_held($_SESSION['software']['booking_hold'] ?? 0, $_SESSION['software']['booking_hold_slot'] ?? null, $bw_member, array($bw_service));
-$bw_show_form = ($bw_hold !== null) && (($bw_post && ($bw_errors || ($bw_error === ''))) || (!$bw_post && !empty($_GET['details'])));
+$bw_show_form = ($bw_hold !== null) && (($bw_post && ($bw_errors || ($bw_error === '') || $bw_hold_changed)) || (!$bw_post && !empty($_GET['details'])));
 
 if ($bw_show_form) {
     if (!$bw_post) {
@@ -269,6 +276,7 @@ if ($bw_show_form) {
         . '<input type="hidden" name="c" value="' . h($bw_code) . '">'
         . '<input type="hidden" name="s" value="' . (int) $bw_service['id'] . '">'
         . '<input type="hidden" name="action" value="confirm">'
+        . '<input type="hidden" name="start" value="' . (int) $bw_hold['start'] . '">'
         . $bw_field('name', lang('Name'), 'text', 'name', true)
         . $bw_field('email', lang('E-mail'), 'email', 'email', true)
         . $bw_field('phone', lang('Phone'), 'tel', 'tel', false)

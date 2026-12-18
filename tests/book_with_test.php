@@ -240,3 +240,21 @@ function test_book_with_times_name_the_zone()
 	$source = _book_with_test_source();
 	pg_assert_same(3, substr_count($source, 'pg_booking_link_zone_note('), 'under the times, with the held time and on the done card');
 }
+
+// A form sent from a window whose time was replaced by a time held in
+// another window books nothing: the page shows the form of the time the
+// session holds now, so the visitor never books a time they did not see.
+function test_book_with_form_names_its_time()
+{
+	$hold = array('id' => 55, 'service' => array('id' => 2), 'start' => 1800000000);
+
+	pg_assert_true(pg_booking_link_form_matches($hold, array('start' => '1800000000')), 'the time the form showed');
+	pg_assert_same(false, pg_booking_link_form_matches($hold, array('start' => '1800003600')), 'a time held in another window since');
+	pg_assert_same(false, pg_booking_link_form_matches($hold, array()), 'a form without its time');
+	pg_assert_same(false, pg_booking_link_form_matches($hold, array('start' => array('1800000000'))));
+	pg_assert_same(false, pg_booking_link_form_matches(null, array('start' => '1800000000')), 'no hold');
+
+	$source = _book_with_test_source();
+	pg_assert_contains('<input type="hidden" name="start" value="\' . (int) $bw_hold[\'start\'] . \'">', $source, 'the form carries its time');
+	pg_assert_contains('pg_booking_link_form_matches($bw_hold, $_POST)', $source, 'checked before the confirmation');
+}
