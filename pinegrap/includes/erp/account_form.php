@@ -1154,10 +1154,16 @@ function erp_account_form_save_fields($liveform, $country_code, $currency, $cont
 {
     $country_code = ($country_code !== '') ? $country_code : (string) $fallback_country;
 
-    // A Turkish address has no state: the province is the city.
+    // A Turkish address has no state: the province is the city. A state
+    // typed there, or held by an older card whose state box the form hides,
+    // fills an empty city rather than being dropped (erp_api_account_state_rule()).
     $state = (string) $liveform->get_field_value('state');
+    $city = (string) $liveform->get_field_value('city');
 
     if (($state !== '') && (erp_account_country($country_code) === 'TR')) {
+        if (trim($city) === '') {
+            $city = $state;
+        }
         $state = '';
     }
 
@@ -1183,7 +1189,7 @@ function erp_account_form_save_fields($liveform, $country_code, $currency, $cont
         'phone' => $liveform->get_field_value('phone'),
         'address' => $liveform->get_field_value('address'),
         'district' => $liveform->get_field_value('district'),
-        'city' => $liveform->get_field_value('city'),
+        'city' => $city,
         'state' => $state,
         'postcode' => $liveform->get_field_value('postcode'),
         'country_code' => $country_code,

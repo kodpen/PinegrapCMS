@@ -61,3 +61,20 @@ function test_erp_account_opening_refusal()
 	pg_assert_same('', erp_account_opening_refusal(erp_kurus('1.000.000,00'), 150.0));
 }
 
+// A Turkish card keeps no state, but one typed there (or held by a card
+// from before 4.71, whose state box the form hides) fills an empty
+// province instead of being dropped, as the API and the CSV import do.
+function test_erp_account_form_turkish_state_fills_city()
+{
+	$saved = erp_account_form_save_fields(new pg_test_account_hunt_post(array('city' => '', 'state' => 'İstanbul')), 'TR', 'TRY', 0, '', '', '');
+	pg_assert_same('İstanbul', $saved['city']);
+	pg_assert_same('', $saved['state']);
+
+	$saved = erp_account_form_save_fields(new pg_test_account_hunt_post(array('city' => 'Ankara', 'state' => 'İstanbul')), 'TR', 'TRY', 0, '', '', '');
+	pg_assert_same('Ankara', $saved['city']);
+	pg_assert_same('', $saved['state']);
+
+	$saved = erp_account_form_save_fields(new pg_test_account_hunt_post(array('city' => 'Austin', 'state' => 'TX')), 'US', 'USD', 0, '', '', '');
+	pg_assert_same('Austin', $saved['city']);
+	pg_assert_same('TX', $saved['state']);
+}
