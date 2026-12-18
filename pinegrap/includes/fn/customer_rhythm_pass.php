@@ -344,7 +344,9 @@ function pg_customer_rhythm_pass_row($key, $orders, $lines, $stored, $store, $av
     // From no stage (no interval yet) to one is the store's figures, not a move.
     $moved = ($before !== null) && ($before['stage'] !== '') && $step['moved'];
 
-    if ($moved && ($customer['last'] <= $before['last']) && ((int) $stored['updated_at'] > $customer['last'])) {
+    // Only with the same last order: when it was refunded or cancelled since,
+    // the stored stage was that order's and the move is a real one.
+    if ($moved && ($customer['last'] === $before['last']) && ((int) $stored['updated_at'] > $customer['last'])) {
         $earlier = $customer;
         $earlier['days'] = (int) floor(((int) $stored['updated_at'] - $customer['last']) / 86400);
         $then = pg_customer_rhythm_step($before, $earlier, $store['curve']);

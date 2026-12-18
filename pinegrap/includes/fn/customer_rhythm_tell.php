@@ -208,7 +208,8 @@ function pg_customer_rhythm_reorder_payload($row, $order_number, $products, $nam
 }
 
 /**
- * Counts reminders into the month they were made in: told, held back.
+ * Counts reminders into the month they were made in, in the site's time as
+ * the Customers Report's months: told, held back.
  * Pure.
  *
  * @param array $months  'YYYY-MM' => array(told, held back)
@@ -219,7 +220,7 @@ function pg_customer_rhythm_reorder_payload($row, $order_number, $products, $nam
  */
 function pg_customer_rhythm_reminder_count(&$months, $time, $held, $count = 1)
 {
-    $month = gmdate('Y-m', (int) $time);
+    $month = date('Y-m', (int) $time);
 
     if (!isset($months[$month])) {
         $months[$month] = array(0, 0);

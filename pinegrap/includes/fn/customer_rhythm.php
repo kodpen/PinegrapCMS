@@ -278,8 +278,10 @@ function pg_customer_rhythm_from_pairs($pairs, $from)
         return null;
     }
 
+    // Four places: a product bought by the thousand lasts a few thousandths
+    // of a day a unit, which two places would round to 0.01 or to nothing.
     return array(
-        'days_per_unit' => round(pg_customer_rhythm_median($pairs['v']), 2),
+        'days_per_unit' => round(pg_customer_rhythm_median($pairs['v']), 4),
         'pairs' => count($pairs['v']),
         'customers' => count($pairs['c']),
         'from' => $from,
@@ -686,8 +688,11 @@ function pg_customer_rhythm_step($stored, $customer, $curve)
  * The products due for a reorder for one customer (H8): for each product
  * with a rhythm, its last purchase's day plus days per unit x units; due
  * once the window has opened, 3 days before. A product bought again since
- * is judged by the new purchase. Marketplace purchases, products off sale
- * or out of stock (false in $available) are left out. Pure.
+ * is judged by the new purchase. A marketplace purchase is never due, but
+ * one made since the last web purchase of the product means the customer
+ * has it, so that product is not due either.
+ * Products off sale or out of stock (false in $available) are left out.
+ * Pure.
  *
  * @param array      $lines      customer, product_id, quantity, time, type
  * @param array      $rhythms    pg_customer_rhythm_products()
@@ -699,9 +704,12 @@ function pg_customer_rhythm_step($stored, $customer, $curve)
 function pg_customer_rhythm_due_products($lines, $rhythms, $now, $available = null, $lead_days = PG_CUSTOMER_RHYTHM_LEAD_DAYS)
 {
     $own = array();
+    $market = array();
 
     foreach ($lines as $line) {
         if (isset($line['type']) && ((string) $line['type'] === 'marketplace')) {
+            $product = (int) $line['product_id'];
+            $market[$product] = max(isset($market[$product]) ? $market[$product] : 0, (int) $line['time']);
             continue;
         }
 
@@ -712,13 +720,15 @@ function pg_customer_rhythm_due_products($lines, $rhythms, $now, $available = nu
     $due = array();
 
     foreach (pg_customer_rhythm_purchases($own) as $product => $customers) {
-        if (!isset($rhythms[$product]) || (is_array($available) && isset($available[$product]) && !$available[$product])) {
+        if (!isset($rhythms[$product]) || ((float) $rhythms[$product]['days_per_unit'] <= 0) || (is_array($available) && isset($available[$product]) && !$available[$product])) {
             continue;
         }
 
         $last = $customers['self'][count($customers['self']) - 1];
 
-        if ($last[1] <= 0) {
+        // Bought again on a marketplace since the last web purchase: not
+        // due from the web purchase.
+        if (($last[1] <= 0) || (isset($market[$product]) && ($market[$product] >= $last[0]))) {
             continue;
         }
 

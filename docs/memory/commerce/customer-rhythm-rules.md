@@ -14,7 +14,7 @@ module: customer_rhythm
 - Purchases or orders less than a day apart are one visit: their quantities add up and they make no gap. An order with `order_date` 0 is skipped.
 
 ## How is a product's rhythm worked out?
-- A pair is two purchases of one product by one customer whose first is within 730 days (24 months); its value is days between / units of the first. Median of at least 10 pairs from 5 customers, rounded to 2 places.
+- A pair is two purchases of one product by one customer whose first is within 730 days (24 months); its value is days between / units of the first. Median of at least 10 pairs from 5 customers, rounded to 4 places (2 places turned a product bought by the thousand into 0.01 or 0 days a unit, due at once); a rhythm of 0 names no product.
 - Fewer: the median of its group's pooled pairs (same minimum; with several groups the one with most pairs); `from` says `product` or `group`. A subscription product gets no rhythm and adds no pairs to its groups.
 
 ## How is a customer's interval and chance worked out?
@@ -28,3 +28,4 @@ module: customer_rhythm
 
 ## When is a product due?
 - Due day: last purchase + days per unit × its units; due from 3 days before (the lead). The window has no end here: when a product is named and the brake are in `customer-rhythm-events.md`.
+- A marketplace purchase is never due, but one made since the last web purchase of the product (same second or later) keeps that product from being due: the customer has it. Before, a customer whose marketplace order shared their e-mail key was reminded of a product they had just bought there.
