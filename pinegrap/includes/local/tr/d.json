@@ -1995,6 +1995,7 @@
     "deleted the design {var:1}": "{var:1} tasarımını sildi",
     "deleted the shared component {var:1}": "{var:1} ortak bileşenini sildi",
     "deleted {var:1} for good": "{var:1} sayfasını kalıcı olarak sildi",
+    "deleting": "silme",
     "deletion, price, order status": "silme, fiyat, sipariş durumu",
     "delivered on {var:1}": "{var:1} tarihinde teslim edildi",
     "delivery": "teslimat",

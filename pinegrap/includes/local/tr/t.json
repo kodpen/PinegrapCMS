@@ -8499,6 +8499,7 @@
     "The site as an account of the fediverse": "Site, fediverse'te bir hesap olarak",
     "The site as an organization": "Kuruluş olarak site",
     "The site cannot read authenticator keys right now; use one of your recovery codes, or ask the site owner.": "Site doğrulama uygulaması anahtarlarını şu anda okuyamıyor; kurtarma kodlarınızdan birini kullanın ya da site sahibine başvurun.",
+    "The site cannot use it": "Site kullanamaz",
     "The site cleared, the foundations and drains laid.": "Arsa temizlendi, temeller ve drenaj atıldı.",
     "The site could not be added to Search Console: {var:1}": "Site Search Console'a eklenemedi: {var:1}",
     "The site could not be reached at its public address. A Fediverse server cannot find it either.": "Siteye herkese açık adresinden ulaşılamadı. Bir Fediverse sunucusu da onu bulamaz.",

@@ -507,8 +507,84 @@ function pg_data_site_captcha_field($on, $level, $provider)
 }
 
 /**
+ * The ready set-ups' cards: their icons, names and lines, in the order of
+ * pg_data_site_preset_levels().
+ *
+ * @return array key => array(icon, name, line)
+ */
+function pg_data_site_presets()
+{
+    return array(
+        'closed'  => array('bi-lock', lang('Closed'), lang('The site cannot use it')),
+        'list'    => array('bi-card-list', lang('List'), lang('Everyone sees')),
+        'signups' => array('bi-inbox', lang('Sign-ups'), lang('Everyone adds, nobody sees')),
+        'members' => array('bi-person-badge', lang('Members\' area'), lang('Members see and add')),
+        'board'   => array('bi-megaphone', lang('Notice board'), lang('Everyone sees, members add')),
+        'custom'  => array('bi-sliders', lang('Custom'), lang('Set by hand')),
+    );
+}
+
+/**
+ * The top of the Site access tab: the summary card (a tile, the sentence of
+ * who may do what, its scope, the pill, then a line for each thing
+ * missing, a link to its place) and the six ready set-ups as choice cards.
+ * The script turns both with every choice; nothing of them is posted (they
+ * stand outside the form).
+ *
+ * @param array $levels  action => level
+ * @param array $named   pg_data_site_people_named()
+ * @param int   $sees    columns ticked for the site to see
+ * @param int   $fills   columns ticked for the site to fill in
+ * @param array $targets missing key => the id its line leads to
+ * @return string HTML
+ */
+function pg_data_site_summary_card($levels, $named, $sees, $fills, $targets)
+{
+    $words = pg_data_site_summary_words();
+    $presets = pg_data_site_preset_levels();
+    $ids = array();
+
+    foreach ($named as $action => $people) {
+        $ids[$action] = array_map('intval', array_keys((array) $people));
+    }
+
+    $sum = pg_data_site_summary($levels, $ids, $sees, $fills, $words);
+    $issues = '';
+
+    foreach ($sum['missing'] as $missing) {
+        $issues .= '<li><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><a href="#' . h($targets[$missing['key']] ?? 'ws-wt-site-access') . '" data-ws-site-goto="' . h($missing['key']) . '">' . h($missing['text']) . '</a></li>';
+    }
+
+    $chosen = pg_data_site_preset_of($levels, $presets);
+    $cards = '';
+
+    foreach (pg_data_site_presets() as $key => $card) {
+        $id = 'ws_wt_site_preset_' . $key;
+        $cards .= '<div class="form-field form-field-card">'
+            . '<input class="radio" type="radio" name="ws_site_preset" value="' . h($key) . '" id="' . $id . '" aria-describedby="' . $id . '_help"' . (($key === $chosen) ? ' checked' : '') . '>'
+            . '<label class="pg-start-head" for="' . $id . '"><i class="bi ' . h($card[0]) . '" aria-hidden="true"></i><strong>' . h($card[1]) . '</strong><span class="pg-start-mark" aria-hidden="true"><i class="bi bi-check"></i></span></label>'
+            . '<div class="form-text" id="' . $id . '_help">' . h($card[2]) . '</div></div>';
+    }
+
+    return '<div class="pg-card-inner pg-site-sum mb-5" data-ws-site-summary data-ws-site-words="' . h(json_encode($words, JSON_UNESCAPED_UNICODE)) . '">
+                        <div class="pg-card-inner-row align-items-start">
+                            <span class="pg-icon-tile pg-icon-tile-lg ' . $sum['tone'] . '" aria-hidden="true" data-ws-site-sum-tile><i class="bi ' . $sum['icon'] . '"></i></span>
+                            <div class="flex-grow-1 min-w-0">
+                                <div class="pg-site-sum-text" data-ws-site-sum-text aria-live="polite">' . h($sum['sentence']) . '</div>
+                                <div class="pg-text-meta mt-1">' . h(lang('It affects only the pages of the site; the table in the panel and its team sharing stay as they are.')) . '</div>
+                            </div>
+                            <span class="pg-pill ' . $sum['tone'] . '" data-ws-site-sum-pill>' . h($sum['pill']) . '</span>
+                        </div>
+                        <div class="pg-card-inner-row pg-site-sum-issues" data-ws-site-sum-issues' . ($issues === '' ? ' hidden' : '') . '><ul class="list-unstyled mb-0 flex-grow-1">' . $issues . '</ul></div>
+                    </div>
+                    <div class="pg-group-label" id="ws_wt_site_preset_label">' . h(lang('Ready set-up')) . '</div>
+                    <div class="pg-start pg-start-choice pg-preset mb-5" role="radiogroup" aria-labelledby="ws_wt_site_preset_label" data-ws-site-presets="' . h(json_encode($presets)) . '">' . $cards . '</div>';
+}
+
+/**
  * The Site access tab of a table's Share window, for whoever manages it:
- * the closed line, the access grid (pg_data_site_access_grid()), the
+ * the summary card and ready set-ups (pg_data_site_summary_card()), the
+ * access grid (pg_data_site_access_grid()), the
  * columns the site sees and writes, then Fixed values, Checks and Limits
  * folded. The form is posted by the Save of the window's foot
  * (its form attribute names this form).
@@ -630,12 +706,6 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
 
     $limits .= '</div><div class="pg-field-help">' . h(lang(array('string' => 'Empty or 0 is no limit of its own; a table holds at most {var:1} rows.', 'vars' => PG_DATA_SITE_ROWS_MAX))) . '</div>';
 
-    // The first line says whether the site reaches the table now; the
-    // screen's script turns it as the levels are chosen.
-    $state = '<p class="pg-text-2 mb-5" data-ws-site-state>'
-        . '<span data-ws-site-state-closed' . (pg_data_site_is_open($table) ? ' hidden' : '') . '><i class="bi bi-lock me-1" aria-hidden="true"></i>' . h(lang('The table is closed to the site until a permission below is opened.')) . '</span>'
-        . '<span data-ws-site-state-open' . (pg_data_site_is_open($table) ? '' : ' hidden') . '><i class="bi bi-unlock me-1" aria-hidden="true"></i>' . h(lang('The table is open to the site as set below.')) . '</span></p>';
-
     $folds = '';
 
     if (function_exists('pg_settings_fold_row')) {
@@ -671,13 +741,39 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
             . '</div>';
     }
 
+    // The summary card and the ready set-ups stand before the form: the
+    // set-ups' radios are not posted. A missing line leads to the field
+    // that cures it: the picker, or the first box of its column list.
+    $levels = array();
+    $targets = array();
+
+    foreach (array_keys(pg_data_site_action_labels()) as $action) {
+        $levels[$action] = pg_data_site_level($table, $action);
+        $targets['people:' . $action] = 'ws_wt_site_' . $action . '_people';
+    }
+
+    foreach (array('sees' => array('columns', $open_read), 'fills' => array('write', $open_write)) as $key => $list_of) {
+        foreach ($columns as $id => $column) {
+            if (in_array((string) $column['type'], $list_of[1], true)) {
+                $targets[$key] = 'ws_wt_site_' . $list_of[0] . '_' . (int) $id;
+                break;
+            }
+        }
+    }
+
+    $named_ids = array();
+
+    foreach ((array) $named as $action => $people) {
+        $named_ids[$action] = (array) $people;
+    }
+
     return '
+                    ' . pg_data_site_summary_card($levels, $named_ids, count($rules['columns']), count($rules['write']), $targets) . '
                     <form method="post" action="' . h($action_url) . '" id="ws_wt_site_form" class="disable_shortcut">
                         ' . get_token_field() . '
                         <input type="hidden" name="wt_action" value="site_save">
                         <input type="hidden" name="wt_table" value="' . (int) $table['id'] . '">
                         <input type="hidden" name="revision" value="' . (int) $table['revision'] . '">
-                        ' . $state . '
                         ' . pg_data_site_access_grid($table, $named, $search_url, $rules, $provider) . '
                         <div class="pg-text-meta mb-2">' . h(lang('Columns the site sees')) . '</div>
                         ' . $list('columns', $open_read, $rules['columns']) . '

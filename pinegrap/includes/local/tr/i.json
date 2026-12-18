@@ -1510,6 +1510,7 @@
     "Istanbul's new coastal tram line opens next month": "İstanbul'un yeni sahil tramvay hattı gelecek ay açılıyor",
     "Istanbul, usually in a café": "İstanbul, genelde bir kafede",
     "Istanbul, working with clients everywhere": "İstanbul'dan, her yerdeki müşterilerle çalışıyorum",
+    "It affects only the pages of the site; the table in the panel and its team sharing stay as they are.": "Yalnızca sitedeki sayfaları etkiler; paneldeki tabloyu ve ekip paylaşımını değiştirmez.",
     "It answers every message here that mentions nobody, without its name being written.": "Burada kimseyi anmayan her mesaja, adı yazılmadan yanıt verir.",
     "It appears that a site may already be installed here.  If you want to reinstall please remove all content from the config.php file and then refresh this page.": "Görünüşe göre burada bir site zaten kurulmuş olabilir. Yeniden yüklemek istiyorsanız, lütfen config.php dosyasındaki tüm içeriği kaldırın ve ardından bu sayfayı yenileyin.",
     "It appears that the software is already installed, however the version is less than 4.5.0. The upgrade feature only supports version 4.5.0 and greater. Alternatively, if you want to replace the existing site with a new site, you may complete the install form below.": "Yazılımın zaten kurulu olduğu görülüyor, ancak sürümünüz 4.5.0'dan daha az. Yükseltme özelliği yalnızca 4.5.0 ve sonraki sürümlerini destekler. Alternatif olarak mevcut siteyi yeni bir site ile değiştirmek isterseniz aşağıdaki kurulum formunu doldurabilirsiniz.",

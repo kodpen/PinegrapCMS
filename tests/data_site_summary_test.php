@@ -206,3 +206,24 @@ function test_data_site_summary_php_and_script_answer_the_same()
 	$answers = data_site_summary_test_node(array('cases' => array(array('levels' => array('view' => 0, 'add' => 0, 'update' => 2, 'delete' => 2), 'named' => array(), 'sees' => 0, 'fills' => 0)), 'words' => $tr, 'presets' => $presets));
 	pg_assert_same(pg_data_site_summary(array('view' => 0, 'add' => 0, 'update' => 2, 'delete' => 2), array(), 0, 0, $tr)['sentence'], $answers[0]['summary']['sentence'], 'Görüntüleme ve ekleme: the same first letter');
 }
+
+function test_data_site_summary_card_stands_before_the_form_and_posts_nothing()
+{
+	$table = array('id' => '4', 'revision' => '2', 'site_view' => '3', 'site_add' => '2', 'site_update' => '2', 'site_delete' => '1', 'site_rules' => null);
+	$columns = array(11 => array('name' => 'Title', 'type' => 'text'), 12 => array('name' => 'Owner', 'type' => 'person'));
+	$html = pg_data_site_access_pane($table, $columns, array('view' => array(), 'add' => array(), 'update' => array(), 'delete' => array()), 'workspace_wtables.php?id=4', 'user_search_action.php');
+	$form = strpos($html, '<form');
+
+	pg_assert_true($form !== false, 'the form is drawn');
+	pg_assert_true(strpos($html, 'data-ws-site-summary') < $form, 'the summary card stands before the form');
+	pg_assert_true(strpos($html, 'name="ws_site_preset"') < $form, 'the set-ups too: their radios are not posted');
+	pg_assert_true(strpos(substr($html, $form), 'ws_site_preset') === false, 'nothing of them inside the form');
+	pg_assert_true(strpos($html, 'data-ws-site-state') === false, 'the old state line is gone');
+	pg_assert_same(6, substr_count($html, 'name="ws_site_preset"'), 'six cards');
+	pg_assert_same(1, substr_count($html, 'name="ws_site_preset" value="custom" id="ws_wt_site_preset_custom" aria-describedby="ws_wt_site_preset_custom_help" checked'), 'levels that fit no card choose Custom');
+	pg_assert_contains('pg-icon-tile pg-icon-tile-lg pg-tone-amber', $html, 'amber while something is missing');
+	pg_assert_contains('href="#ws_wt_site_delete_people" data-ws-site-goto="people:delete"', $html, 'the missing line leads to the picker');
+	pg_assert_contains('href="#ws_wt_site_columns_11" data-ws-site-goto="sees"', $html, 'and to the first box of its list');
+	pg_assert_contains('>3 missing</span>', $html, 'the pill counts them');
+	pg_assert_contains(h(json_encode(pg_data_site_preset_levels())), $html, 'the script reads the set-ups\' levels from the page');
+}

@@ -200,12 +200,181 @@
         row.querySelector('[data-ws-site-people]').hidden = (level.value !== '1');
         var captcha = row.querySelector('[data-ws-site-captcha]');
         if (captcha) { captcha.hidden = (level.value !== '3'); }
-        var form = row.closest('form');
-        var state = form ? form.querySelector('[data-ws-site-state]') : null;
-        if (state) {
-            var open = Array.prototype.some.call(form.querySelectorAll('[data-ws-site-level]:checked'), function (each) { return each.value !== '0'; });
-            state.querySelector('[data-ws-site-state-closed]').hidden = open;
-            state.querySelector('[data-ws-site-state-open]').hidden = !open;
+        drawSummary(row.closest('form'));
+    }
+
+    // The tab's summary card and set-ups stand just before its form.
+    function cardOf(form) {
+        var card = form ? form.previousElementSibling : null;
+        while (card && !card.matches('[data-ws-site-summary]')) { card = card.previousElementSibling; }
+        return card;
+    }
+
+    function presetsOf(form) {
+        var presets = form ? form.previousElementSibling : null;
+        return (presets && presets.matches('[data-ws-site-presets]')) ? presets : null;
+    }
+
+    // What the form holds now: the four levels, who is named, how many
+    // columns are ticked to see and to fill in.
+    function readForm(form) {
+        var levels = {};
+        var named = {};
+        ACTIONS.forEach(function (action) {
+            var level = form.querySelector('input[name="site_level[' + action + ']"]:checked');
+            var picker = form.querySelector('select[name="site_people[' + action + '][]"]');
+            levels[action] = level ? parseInt(level.value, 10) : 0;
+            named[action] = picker ? Array.prototype.map.call(picker.selectedOptions, function (option) { return option.value; }) : [];
+        });
+        return {
+            levels: levels,
+            named: named,
+            sees: form.querySelectorAll('input[name="site_columns[]"]:checked').length,
+            fills: form.querySelectorAll('input[name="site_write[]"]:checked').length
+        };
+    }
+
+    // Sentence, tile, pill, the missing lines and the chosen set-up follow
+    // every choice, before any save.
+    function drawSummary(form) {
+        var card = cardOf(form);
+        if (!card) { return; }
+        var words = JSON.parse(card.dataset.wsSiteWords || '{}');
+        var now = readForm(form);
+        var sum = summary(now.levels, now.named, now.sees, now.fills, words);
+        var tile = card.querySelector('[data-ws-site-sum-tile]');
+        var pill = card.querySelector('[data-ws-site-sum-pill]');
+        ['pg-tone-gray', 'pg-tone-teal', 'pg-tone-amber'].forEach(function (tone) {
+            tile.classList.toggle(tone, tone === sum.tone);
+            pill.classList.toggle(tone, tone === sum.tone);
+        });
+        tile.querySelector('i').className = 'bi ' + sum.icon;
+        pill.textContent = sum.pill;
+        card.querySelector('[data-ws-site-sum-text]').textContent = sum.sentence;
+        var issues = card.querySelector('[data-ws-site-sum-issues]');
+        var list = issues.querySelector('ul');
+        list.textContent = '';
+        sum.missing.forEach(function (item) {
+            var li = document.createElement('li');
+            var icon = document.createElement('i');
+            var link = document.createElement('a');
+            icon.className = 'bi bi-exclamation-triangle';
+            icon.setAttribute('aria-hidden', 'true');
+            link.href = '#';
+            link.dataset.wsSiteGoto = item.key;
+            link.textContent = item.text;
+            li.appendChild(icon);
+            li.appendChild(link);
+            list.appendChild(li);
+        });
+        issues.hidden = !sum.missing.length;
+        var presets = presetsOf(form);
+        if (presets) {
+            var key = presetOf(now.levels, JSON.parse(presets.dataset.wsSitePresets || '{}'));
+            var radio = presets.querySelector('input[value="' + key + '"]');
+            if (radio && !radio.checked) {
+                radio.checked = true;
+                showChosen(presets);
+            }
+        }
+    }
+
+    // On a phone the set-ups slide in one row: the chosen one is brought
+    // into view, without moving the drawer.
+    function showChosen(presets) {
+        var card = presets.querySelector('input:checked');
+        card = card ? card.closest('.form-field-card') : null;
+        if (!card || presets.scrollWidth <= presets.clientWidth) { return; }
+        var left = card.offsetLeft - presets.offsetLeft;
+        if (left < presets.scrollLeft || left + card.offsetWidth > presets.scrollLeft + presets.clientWidth) {
+            presets.scrollLeft = left - 4;
+        }
+    }
+
+    // A set-up pressed sets the four scales at once. An empty column list
+    // is filled with every column the site may read (when View opens) or
+    // write (when Add or Update opens; a column with a fixed value stays
+    // out); a list with something ticked is left. "Custom" changes nothing.
+    function applyPreset(radio) {
+        var presets = radio.closest('[data-ws-site-presets]');
+        var form = presets.nextElementSibling;
+        while (form && form.tagName !== 'FORM') { form = form.nextElementSibling; }
+        var set = JSON.parse(presets.dataset.wsSitePresets || '{}')[radio.value];
+        if (!form || !set) {
+            drawSummary(form);
+            return;
+        }
+        ACTIONS.forEach(function (action) {
+            var stop = form.querySelector('input[name="site_level[' + action + ']"][value="' + set[action] + '"]');
+            if (stop && !stop.checked) {
+                stop.checked = true;
+                stop.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+        if (set.view && !form.querySelector('input[name="site_columns[]"]:checked')) {
+            Array.prototype.forEach.call(form.querySelectorAll('input[name="site_columns[]"]'), function (box) { box.checked = true; });
+        }
+        if ((set.add || set.update) && !form.querySelector('input[name="site_write[]"]:checked')) {
+            Array.prototype.forEach.call(form.querySelectorAll('input[name="site_write[]"]'), function (box) {
+                var fixed = form.querySelector('select[name="site_fixed[' + box.value + ']"]');
+                box.checked = !(fixed && fixed.value !== '');
+            });
+        }
+        drawSummary(form);
+    }
+
+    // A missing line scrolls to its place and gives it the focus.
+    document.addEventListener('click', function (e) {
+        var link = e.target.closest ? e.target.closest('[data-ws-site-goto]') : null;
+        if (!link) { return; }
+        var card = link.closest('[data-ws-site-summary]');
+        var form = card ? card.nextElementSibling : null;
+        while (form && form.tagName !== 'FORM') { form = form.nextElementSibling; }
+        if (!form) { return; }
+        e.preventDefault();
+        var key = link.dataset.wsSiteGoto;
+        var place = null;
+        if (key.indexOf('people:') === 0) {
+            var row = form.querySelector('[data-ws-site-action="' + key.slice(7) + '"]');
+            place = row ? row.querySelector('[data-ws-site-people]') : null;
+            var field = place ? (place.querySelector('input:not([type=hidden]), .select2-selection, select')) : null;
+            if (place) { place.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+            if (field) { field.focus({ preventScroll: true }); }
+            return;
+        }
+        place = form.querySelector('input[name="' + (key === 'sees' ? 'site_columns[]' : 'site_write[]') + '"]');
+        if (place) {
+            place.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            place.focus({ preventScroll: true });
+        }
+    });
+
+    document.addEventListener('change', function (e) {
+        var target = e.target;
+        if (!target.closest) { return; }
+        if (target.matches('[data-ws-site-presets] input[type=radio]')) {
+            applyPreset(target);
+            return;
+        }
+        if (target.matches('#ws_wt_site_form input[type=checkbox]') || target.matches('#ws_wt_site_form [data-ws-site-fixed] select')) {
+            drawSummary(target.closest('form'));
+        }
+    });
+
+    // The set-ups' row is hidden till the tab opens: bring the chosen card
+    // into view once it shows.
+    if (typeof IntersectionObserver === 'function') {
+        var watch = function () {
+            Array.prototype.forEach.call(document.querySelectorAll('[data-ws-site-presets]'), function (presets) {
+                new IntersectionObserver(function (entries) {
+                    if (entries.some(function (entry) { return entry.isIntersecting; })) { showChosen(presets); }
+                }).observe(presets);
+            });
+        };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', watch);
+        } else {
+            watch();
         }
     }
 
