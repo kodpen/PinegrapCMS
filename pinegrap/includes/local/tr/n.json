@@ -3343,6 +3343,7 @@
     "Not enough balance in the till.": "Kasada yeterli bakiye yok.",
     "Not enough data": "Yeterli veri yok",
     "Not enough history": "Yeterli geçmiş yok",
+    "Not enough of {var:1} in stock for this bundle; lower the quantity.": "Bu paket için {var:1} stokta yeterli değil; miktarı azaltın.",
     "Not enough parcels yet": "Henüz yeterli gönderi yok",
     "Not enough room here. Close a side panel or use a wider window.": "Burada yeterli yer yok. Bir yan paneli kapatın ya da daha geniş bir pencere kullanın.",
     "Not enough stock. Available: {var:1}": "Yeterli stok yok. Mevcut: {var:1}",

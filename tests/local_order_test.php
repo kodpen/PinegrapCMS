@@ -71,6 +71,50 @@ function test_local_order_line_errors_units_counted_together()
 	pg_assert_contains('out of stock', $sold_out[7]);
 }
 
+// A bundle line takes its components' units: a component on a line of its
+// own and inside a bundle is counted once against its stock, so the till
+// cannot sell more of it than the shelf holds. Product 10 (stock 3, no back
+// orders) is 2 per bundle 50; bundle 50 caches a stock of 1.
+function test_local_order_line_errors_bundle_shares_component_stock()
+{
+	$contents = array(50 => array(
+		array('product_id' => 10, 'quantity' => 2, 'name' => 'A-1', 'short_description' => 'Cup', 'inventory' => 1, 'inventory_quantity' => 3, 'backorder' => 0),
+		array('product_id' => 11, 'quantity' => 1, 'name' => 'B-1', 'short_description' => 'Saucer', 'inventory' => 0, 'inventory_quantity' => 0, 'backorder' => 0),
+	));
+	$bundle = array('inventory' => 1, 'inventory_quantity' => 1, 'backorder' => 0);
+	$cup = array('inventory' => 1, 'inventory_quantity' => 3, 'backorder' => 0);
+
+	pg_assert_same(array(), pg_local_order_line_errors(array(
+		local_order_test_line(1, 50, 1, $bundle),
+		local_order_test_line(2, 10, 1, $cup),
+	), $contents), 'one bundle (2 cups) and one cup alone fit a stock of 3');
+
+	$errors = pg_local_order_line_errors(array(
+		local_order_test_line(1, 50, 1, $bundle),
+		local_order_test_line(2, 10, 2, $cup),
+	), $contents);
+	pg_assert_same(array(1, 2), array_keys($errors), 'both lines of the cup are named');
+	pg_assert_contains('Cup', $errors[1], 'the bundle line names the component it lacks');
+
+	// The bundle alone past its components' stock is refused too.
+	$alone = pg_local_order_line_errors(array(local_order_test_line(1, 50, 2, $bundle)), $contents);
+	pg_assert_same(array(1), array_keys($alone), 'two bundles need 4 cups');
+
+	// A bundle that takes back orders (its cache: the choice and every tracked
+	// component taking them) is not limited; the cup's own line still is.
+	$contents_bo = $contents;
+	$contents_bo[50][0]['backorder'] = 1;
+	$backorder = pg_local_order_line_errors(array(
+		local_order_test_line(1, 50, 2, array('backorder' => 1) + $bundle),
+		local_order_test_line(2, 10, 1, $cup),
+	), $contents_bo);
+	pg_assert_same(array(2), array_keys($backorder), 'only the line without back orders');
+
+	// A bundle with no contents cannot be sold.
+	$empty = pg_local_order_line_errors(array(local_order_test_line(1, 50, 1, $bundle)), array(50 => array()));
+	pg_assert_same(array(1), array_keys($empty), 'an empty bundle');
+}
+
 function test_local_order_pay_method()
 {
 	foreach (array('cash', 'card', 'transfer', 'cheque', 'other', 'later', 'split') as $method) {

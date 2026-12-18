@@ -225,30 +225,70 @@ function pg_local_order_discard($order_id)
  * units of a product on several lines are counted together, and every one of
  * those lines is named.
  *
- * @param array $lines  from local_sale_lines(): id, product_id, quantity,
- *                      enabled, inventory, inventory_quantity, gift_card
+ * A bundle line counts its components' units, as completion takes them
+ * (pg_bundle_take_stock()): a component on a line of its own and inside a
+ * bundle is counted once. Unless the bundle takes back orders (its cached
+ * backorder), every tracked component limits it, as the site's cart does
+ * (pg_bundle_cart_allowance()); a bundle with no contents cannot be sold.
+ *
+ * @param array      $lines    from local_sale_lines(): id, product_id, quantity,
+ *                             enabled, inventory, inventory_quantity, backorder,
+ *                             gift_card
+ * @param array|null $contents bundle id => its components (pg_bundle_items()
+ *                             rows); null reads them for the lines' products
  * @return array  line id => message
  */
-function pg_local_order_line_errors($lines)
+function pg_local_order_line_errors($lines, $contents = null)
 {
+    if ($contents === null) {
+        $contents = pg_local_order_bundle_contents($lines);
+    }
+
     $line_errors = array();
     $wanted = array();
+    $stock_rows = array();
 
     foreach ($lines as $line) {
         $refusal = local_sale_product_refusal($line);
+        $product_id = (int) $line['product_id'];
 
         if ((int) $line['enabled'] !== 1) {
             $line_errors[(int) $line['id']] = lang('This product has been switched off; remove it from the cart.');
         } elseif ($refusal !== '') {
             $line_errors[(int) $line['id']] = $refusal;
+        } elseif (isset($contents[$product_id])) {
+            foreach ($contents[$product_id] as $component) {
+                if ((int) $component['inventory'] === 1) {
+                    $component_id = (int) $component['product_id'];
+                    $wanted[$component_id] = ($wanted[$component_id] ?? 0) + max(1, (int) $component['quantity']) * (int) $line['quantity'];
+                    $stock_rows[$component_id] = $component;
+                }
+            }
         } elseif ((int) $line['inventory'] === 1) {
-            $wanted[(int) $line['product_id']] = ($wanted[(int) $line['product_id']] ?? 0) + (int) $line['quantity'];
+            $wanted[$product_id] = ($wanted[$product_id] ?? 0) + (int) $line['quantity'];
         }
     }
 
     foreach ($lines as $line) {
         $product_id = (int) $line['product_id'];
-        if (isset($wanted[$product_id]) && !isset($line_errors[(int) $line['id']])) {
+
+        if (isset($line_errors[(int) $line['id']])) {
+            continue;
+        }
+
+        if (isset($contents[$product_id])) {
+            $bundle_error = pg_local_order_bundle_line_error($line, $contents[$product_id], $wanted);
+
+            if ($bundle_error !== '') {
+                $line_errors[(int) $line['id']] = $bundle_error;
+            }
+
+            continue;
+        }
+
+        if (isset($wanted[$product_id])) {
+            // A product that is a component too is read with its own back
+            // order choice; its units are those the bundles took as well.
             $stock_error = local_sale_stock_error($line, $wanted[$product_id], true);
             if ($stock_error !== '') {
                 $line_errors[(int) $line['id']] = $stock_error;
@@ -257,6 +297,75 @@ function pg_local_order_line_errors($lines)
     }
 
     return $line_errors;
+}
+
+/**
+ * Why a bundle line cannot be sold, '' when it can: no contents, or a
+ * tracked component whose units on every line (the bundles' and its own)
+ * are more than its stock at the till's location. A bundle that takes back
+ * orders is not limited.
+ *
+ * @param array $line       the bundle line with backorder (its cache)
+ * @param array $components the bundle's contents
+ * @param array $wanted     product id => units every line asks of it
+ * @return string
+ */
+function pg_local_order_bundle_line_error($line, $components, $wanted)
+{
+    if (!$components) {
+        return lang('This product is out of stock.');
+    }
+
+    if ((int) ($line['backorder'] ?? 0) === 1) {
+        return '';
+    }
+
+    foreach ($components as $component) {
+        $component_id = (int) $component['product_id'];
+
+        if (((int) $component['inventory'] !== 1) || !isset($wanted[$component_id])) {
+            continue;
+        }
+
+        // Every tracked component limits a bundle without back orders, even
+        // one that takes them on its own.
+        $limit = array(
+            'product_id' => $component_id,
+            'inventory' => 1,
+            'inventory_quantity' => (int) $component['inventory_quantity'],
+            'backorder' => 0,
+        );
+
+        if (local_sale_stock_error($limit, $wanted[$component_id], true) !== '') {
+            return lang(array(
+                'string' => 'Not enough of {var:1} in stock for this bundle; lower the quantity.',
+                'vars' => array(pg_bundle_item_label($component))));
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The contents of the bundles among the lines' products, by bundle id;
+ * empty before the bundle schema exists.
+ *
+ * @param array $lines
+ * @return array bundle id => pg_bundle_items() rows
+ */
+function pg_local_order_bundle_contents($lines)
+{
+    if (!function_exists('pg_bundles_ready') || !pg_bundles_ready()) {
+        return array();
+    }
+
+    $contents = array();
+
+    foreach (array_keys(pg_bundle_ids_among(array_column((array) $lines, 'product_id'))) as $bundle_id) {
+        $contents[$bundle_id] = pg_bundle_items($bundle_id);
+    }
+
+    return $contents;
 }
 
 /**
