@@ -105191,11 +105191,13 @@ const StyleDesigner = (function () {
                 if (node.type === 'content' && (node.props.contentType === 'link' || node.props.contentType === 'button')) txt = node.props.text || '';
                 else if (node.type === 'semantic' && node.props.tag === 'a') txt = node.props.text || '';
                 else return false;
-                // Dotted and dotless i made one letter before lowering, as
+                // Edge characters stripped ("Devamını oku →"; the list of
+                // pg_seo_anchor_edge_chars()), then the dotted and dotless i
+                // made one letter before lowering, as
                 // pg_seo_fold_anchor_text() does: toLowerCase() turns I into
                 // i, so "TIKLA" never met "tıkla", and a Turkish-only fold
                 // would break "CLICK HERE".
-                var fold = function(s) { return s.replace(/[Iİı]/g, 'i').replace(/\s+/g, ' ').trim().toLowerCase(); };
+                var fold = function(s) { return s.replace(/^[\s.…:»›>→]+|[\s.…:»›>→]+$/g, '').replace(/[Iİı]/g, 'i').replace(/\s+/g, ' ').toLowerCase(); };
                 txt = fold(txt.replace(/<[^>]+>/g, ''));
                 if (!txt) return false;
                 // The words of pg_seo_generic_anchor_texts(), so the canvas

@@ -76,17 +76,38 @@ function pg_seo_generic_anchor_texts()
     );
 }
 
-// Fold a link text for the generic-text match: the dotted and dotless i (I,
-// İ, ı) are made one letter before lowering. mb_strtolower() turns I into i
-// and İ into i plus a combining dot, so "TIKLA" never met "tıkla"; folding I
-// to ı alone would break English capitals ("CLICK HERE"). The visual editor's
-// link check (link_generic in style_designer.src.js) folds the same way.
+// Characters a button style puts around a link text ("Devamını oku →",
+// "Daha fazla…", "» Detaylar"): decoration, not words, so they are stripped
+// from both ends before the generic-text match. The visual editor's
+// link_generic rule (style_designer.src.js) carries a copy of this list.
+function pg_seo_anchor_edge_chars()
+{
+    return '.…:»›>→';
+}
+
+// A link text without the whitespace and pg_seo_anchor_edge_chars() at its
+// ends. A regex rather than trim(): trim() takes a byte list, and the
+// multibyte characters would cut the last byte off other letters.
+function pg_seo_trim_anchor_text($text)
+{
+    $edge = '[\s' . preg_quote(pg_seo_anchor_edge_chars(), '/') . ']+';
+    $trimmed = preg_replace('/^' . $edge . '|' . $edge . '$/u', '', (string) $text);
+
+    return is_string($trimmed) ? $trimmed : trim((string) $text);
+}
+
+// Fold a link text for the generic-text match: the edge characters are
+// stripped, then the dotted and dotless i (I, İ, ı) are made one letter
+// before lowering. mb_strtolower() turns I into i and İ into i plus a
+// combining dot, so "TIKLA" never met "tıkla"; folding I to ı alone would
+// break English capitals ("CLICK HERE"). The visual editor's link check
+// (link_generic in style_designer.src.js) folds the same way.
 function pg_seo_fold_anchor_text($text)
 {
-    $text = str_replace(array('I', 'İ', 'ı'), 'i', (string) $text);
+    $text = str_replace(array('I', 'İ', 'ı'), 'i', pg_seo_trim_anchor_text($text));
     $text = preg_replace('/\s+/u', ' ', $text);
 
-    return mb_strtolower(trim((string) $text), 'UTF-8');
+    return mb_strtolower((string) $text, 'UTF-8');
 }
 
 // Whether a link text is one of pg_seo_generic_anchor_texts(), whatever its

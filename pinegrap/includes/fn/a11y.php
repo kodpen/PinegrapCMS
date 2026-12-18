@@ -637,7 +637,9 @@ function pg_a11y_rule_link_generic($xpath)
 
     foreach ($xpath->query('//a[@href]') as $link) {
 
-        $text = trim(pg_a11y_name($xpath, $link), " \t\n.…:»›>→");
+        // The edge characters ("Devamını oku →") are the SEO check's, so
+        // both reports read a link text the same way.
+        $text = pg_seo_trim_anchor_text(pg_a11y_name($xpath, $link));
         $name = mb_strtolower($text);
 
         if (($name !== '') && pg_seo_is_generic_anchor($text) && !pg_a11y_hidden($link)) {
