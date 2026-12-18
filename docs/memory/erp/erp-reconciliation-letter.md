@@ -21,7 +21,7 @@ Files: `includes/erp/reconciliation.php`, `includes/erp/templates/reconciliation
 - Sending calls `log_activity` and keeps the letter that went (4.65, `erp_archive_reconciliation()`): a row in `erp_reconciliation_log` (reference, dates, reply days, balance, recipient) and the PDF (erp-document-archive.md). Nothing is stamped on the account (reconciliation ends with the other side's reply).
 
 ## What is the screen pattern?
-- Options are GET (preview iframe `&html=1` with the same options); sending is POST + token + `data-confirm-content`; PDF/İndir are plain links.
+- Options are GET (preview iframe `&html=1` with the same options, at least 182mm wide in an `overflow-x-auto` card body so a phone scrolls it as it prints); sending is POST + token + `data-confirm-content`; PDF/İndir are plain links.
 - Date fields are `<input type="date">` (Y-m-d) like `erp_aging.php`; the PDF endpoint also accepts the site format (`validate_date` + `prepare_form_data_for_input`).
 
 ## How is the screen laid out?
