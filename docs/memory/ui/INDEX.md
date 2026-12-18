@@ -50,6 +50,7 @@
 - bell-head.md: The bell drawer's head (BR1, BR3): N new pill, Search, More actions and Close at the right edge, the menu always standing with disabled items, the search in the head's place [decision: decisions-made-panel-16.md]
 - bell-read-rule.md: When a bell row is read: not on opening the bell; its button, title or Mark as read reads it, a fold head its runs; Mark all as read reads only rows the caller sees [decision: decisions-made-panel-4.md]
 - bell-refusals.md: What the bell panel shows when loading, marking read or unread or Delete All Notifications is refused or fails (the failed state with Try again, refused rows put back)
+- bell-row-deleted-record.md: A deleted record takes its bell rows and their read marks with it, on every path that deletes it; a record in the Recycle Bin keeps them; orphans cleared by one upgrade step [decision: here]
 - bell-row-time-and-tint.md: A bell row's short time (pg_notification_short_time(), BR2 #11134), the full time as its title, the unread tint, the phone's head order with the 32 px menu button, sticky day headings
 - bell-row.md: A bell row in look A (#8897): tone tile, one-line title and time, two lines of text, a button only when asked, the unread dot, quick actions on hover; a fold in notifications-one-inbox.md [decision: decisions-made-panel-16.md, decisions-made-panel-4.md]
 - bell-states-and-foot.md: The bell drawer's list states (BR3 #11154): skeleton rows, failed, empty, all read, no match, each with its button; the foot as a switch row and its refused line [decision: decisions-made-panel-16.md]
@@ -404,6 +405,7 @@
 - form-summary-hunt.md: Bug hunt of Submitted Forms' Summary tab (2026-12-18): the Incomplete status message fixed; counts, filters, folder rule, escaping, language, phone and dark read clean
 - form-summary-tab.md: The "Summary" tab of Submitted Forms (Forms list narrowed to one form): when the tabs show, ?view=summary, the cards loaded on their own request, each card by field kind, the empty period
 - form-time-24-hour.md: Form time values: validate_time() and prepare_form_data_for_input() read 12- and 24-hour time (PR #1698); prepare_form_data_for_output() and the time help follow the site clock
+- form-unread-hunt.md: Bug hunt of the unread form submissions (2026-12-18): the menu's Unread entry clears Not answered / Last 24 hours, the bell and deletes drop the kept count; what read clean and what was left
 - form-view-newest-comment-cut.md: ^^newest_comment^^ in classic form item / list views and content variables is cut to 100 characters before escaping, never after
 - forms-list-by-name.md: Submitted Forms by form name: one chooser entry per name, a link naming one page, the Page column and filter, field filters and export columns matched by field name
 - forms-screen-create-menu.md: The Forms screen's Create menu (New form, Add a submission), the list's "No form yet." place, and why Add a submission never offers or takes a form whose page is in the Recycle Bin

@@ -80,6 +80,7 @@
 - api-discovery-document.md: The credential-free discovery document (.well-known/pinegrap.json and GET integration.php/discovery): its fields and sources, where it is wired, which gates apply, device_signin and pairing
 - api-docs-conventions.md: The Conventions section and the heading outline of the API reference (api_docs.php and integration.php/docs): one renderer, what each topic states, how to keep it true when a rule changes
 - api-docs-webhook-events.md: The Webhook events section of the API reference (api_docs.php and integration.php/docs): the catalogue table linking to one block per event with the fields of data and the sample's delivered body
+- api-drawer-refused-save.md: Application Access's edit drawer after a refused Save: opened again on the tab of the fault with what was typed, the focus on the faulty field, the permission counts and the Send e-mail line right
 - api-dry-run.md: Making an external API write rehearsable (X-Dry-Run or ?dry_run=true): the route flag, where api_dry_run_stop() goes, batch endpoints, the *_check() split, side effects a rehearsal skips
 - api-endpoint-rules.md: Writing an external API endpoint: one route row, one presenter, list paging and batch reads, body checks, nullable fields, error codes, formats, partial updates, mirroring panel changes [decision: decisions-made-schema-9.md]
 - api-erp-order-profit-routes.md: GET /erp/orders/{id}/profit and GET /erp/profitability (#10736): erp:read, what each answers, the period, channel and product filters, the break-even on a product row, the MCP tools [decision: here]
