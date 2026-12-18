@@ -169,6 +169,7 @@
 - calls-leave-page.md: Leaving the Workspace during a call (CN3, #11386): links that leave the page open in a new tab, a reload or a close asks first [decision: here]
 - calls-lines.md: A Workspace call's channel lines (CL7, #11125): started, ended with length and who took part, missed or declined in a conversation of two; system lines, never to an agent
 - calls-marks.md: The muted and camera-off marks on every Workspace call tile and the camera turned on in a voice call (#15982): mute/unmute and camoff/camon signal kinds, the call part's lists, the camera line
+- calls-no-media.md: A call whose pair connects but carries no sound or picture (#16143): the window's line "No sound or picture is coming through.", the tile's lost mark, and what a real phone must still show
 - calls-notification.md: A Workspace call's notification (#15825): the `call` inbox line for the person a call rings, sent to their devices at once, its words while it rings and once missed, read on Accept or Decline [decision: here]
 - calls-overview.md: Start here for Workspace voice and video calls (three rounds, the last closed 2026-12-17): what is built, the rules every change keeps, what is left out, which file answers what [decision: decisions-made-workspace-40.md, decisions-made-workspace-50.md]
 - calls-popout.md: The Workspace call's Pop out (CN5, #11455): the call window moved into a Document Picture-in-Picture window above other windows and tabs, what it keeps, how it comes back

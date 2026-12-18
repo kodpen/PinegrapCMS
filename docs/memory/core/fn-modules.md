@@ -259,7 +259,7 @@ description: Generated from the module field of the memory files: each includes/
 - `figma_start`: [[figma-start-import]], [[start-abandoned-cleanup]]
 - `file_copy_gate`: [[file-copy-chat-attachments]]
 - `file_picker_search`: [[file-picker-search]], [[file-picker-search-hunt]]
-- `file_storage`: [[file-object-storage]], [[file-object-storage-readers]], [[object-storage-active-types]], [[object-storage-migration]], [[object-storage-move-lock]], [[workspace-files-object-storage]]
+- `file_storage`: [[file-object-storage]], [[file-object-storage-readers]], [[object-storage-active-types]], [[object-storage-hunt]], [[object-storage-migration]], [[object-storage-move-lock]], [[workspace-files-object-storage]]
 - `files`: [[code-editor-files-hunt]], [[create-file-hunt]], [[design-files-modify-dialog]], [[design-files-screens]], [[edit-design-file-retired]], [[edit-file-retired]], [[editor-edit-file-save-guards]], [[explorer-file-window-stale-save]], [[file-name-unchanged-kept]], [[import-my-site-scans]], [[name-length-refusal]], [[object-storage-unmovable-come-home]], [[panel-upload-door]], [[settings-public-image-pickers]], [[site-picture-rename]], [[stored-file-name-upload-rule]], [[theme-screens-names-and-returns]], [[upload-base64-decode]]
 - `firewall_settings_fold`: [[firewall-settings-fold-hunt]], [[settings-firewall]], [[settings-firewall-https-logs]], [[settings-firewall-limits]]
 - `form_mails`: [[custom-form-mails]]
