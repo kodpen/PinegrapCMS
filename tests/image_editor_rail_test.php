@@ -48,15 +48,16 @@ function image_editor_rail_node($script)
 }
 
 // The photo rail: Select, Photo, Canvas, Draw, Text, Sticker, Vector,
-// Animate; the canvas rail has one photo tool, so Frame stays its own item.
+// Animate; a canvas draws the Photo item in the same place, with the modes
+// Photos and Frame.
 function test_image_editor_rail_profiles()
 {
 	$r = image_editor_rail_node(
 		'function ids(p) { return M.railItems(M.resolveTools(p).list).map(function (i) { return i.id; }); }' . "\n"
-		. 'var photo = M.railItems(M.resolveTools("photo").list);' . "\n"
+		. 'var photo = M.railItems(M.resolveTools("photo").list), canvas = M.railItems(M.resolveTools("canvas").list);' . "\n"
 		. 'console.log(JSON.stringify({ photo: ids("photo"), canvas: ids("canvas"),'
-		. ' photoModes: photo[1].modes, vectorModes: photo[6].modes,'
-		. ' frame: M.railItems(["select", "frame", "text"]) }));'
+		. ' photoModes: photo[1].modes, canvasModes: canvas[1].modes, vectorModes: photo[6].modes,'
+		. ' frame: M.railItems(["select", "frame", "text"]), named: M.resolveTools("photo", ["photos", "text"]).list }));'
 	);
 
 	if ($r === null) {
@@ -65,10 +66,12 @@ function test_image_editor_rail_profiles()
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
 	pg_assert_same(array('select', 'photo', 'artboard', 'draw', 'text', 'sticker', 'vectors', 'motion'), $r['photo'], 'the photo rail has one item per group');
-	pg_assert_same(array('select', 'artboard', 'draw', 'text', 'sticker', 'vectors', 'frame', 'motion'), $r['canvas'], 'a group with one tool of the list is that tool');
-	pg_assert_same(array('crop', 'adjust', 'redact', 'area', 'frame'), $r['photoModes'], 'Photo opens the crop, adjust, redact, area and frame modes');
+	pg_assert_same(array('select', 'photo', 'artboard', 'draw', 'text', 'sticker', 'vectors', 'motion'), $r['canvas'], 'a canvas draws the Photo item where the photo rail does');
+	pg_assert_same(array('photos', 'crop', 'adjust', 'redact', 'area', 'frame'), $r['photoModes'], 'Photo opens the photos, crop, adjust, redact, area and frame modes');
+	pg_assert_same(array('photos', 'frame'), $r['canvasModes'], 'a canvas\'s Photo opens Photos and Frame');
 	pg_assert_same(array('vector', 'scissors', 'builder', 'warp', 'puppet'), $r['vectorModes'], 'Vector opens the pen, scissors, shape builder, warp and free deformation in the group order');
 	pg_assert_same(array(array('id' => 'select', 'modes' => array('select')), array('id' => 'frame', 'modes' => array('frame')), array('id' => 'text', 'modes' => array('text'))), $r['frame'], 'a single photo tool is its own item');
+	pg_assert_same(array('photos', 'text'), $r['named'], 'a caller may name Photos');
 }
 
 // "Choose a picture" (a frame, a start box) opens the Image panel wherever
@@ -90,14 +93,16 @@ function test_image_editor_rail_picture_tool()
 	pg_assert_same(array('image', 'image', 'sticker', 'image', -1), $r, 'the panel opens Image, the mini bar as named, the rail has no Image');
 }
 
-// A group opens its first mode the first time and the mode used last after;
-// every tool finds its item, and the modes keep their letters.
+// Photo opens Crop the first time on an opened photo and Photos on a
+// canvas, a group the mode used last after; every tool finds its item, and
+// the modes keep their letters.
 function test_image_editor_rail_open_and_keys()
 {
 	$r = image_editor_rail_node(
 		'var list = M.resolveTools("photo").list, items = M.railItems(list);' . "\n"
 		. 'var photo = M.railItemOf(items, "adjust");' . "\n"
-		. 'console.log(JSON.stringify({ first: M.railOpen(photo, {}), last: M.railOpen(photo, { photo: "redact" }),'
+		. 'var canvas = M.railItemOf(M.railItems(M.resolveTools("canvas").list), "frame");' . "\n"
+		. 'console.log(JSON.stringify({ first: M.railOpen(photo, {}), canvasFirst: M.railOpen(canvas, {}), canvasLast: M.railOpen(canvas, { photo: "frame" }), last: M.railOpen(photo, { photo: "redact" }),'
 		. ' foreign: M.railOpen(photo, { photo: "warp" }), item: photo.id, none: M.railItemOf(items, "export"),'
 		. ' group: M.railGroup("scissors"), single: M.railGroup("text"),'
 		. ' crop: M.toolKey("crop", list), adjust: M.toolKey("adjust", list), keyCrop: M.toolForKey("c", list) }));'
@@ -108,7 +113,9 @@ function test_image_editor_rail_open_and_keys()
 	}
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
-	pg_assert_same('crop', $r['first'], 'Photo opens Crop the first time');
+	pg_assert_same('crop', $r['first'], 'Photo opens Crop the first time on an opened photo');
+	pg_assert_same('photos', $r['canvasFirst'], 'Photo opens Photos the first time on a canvas');
+	pg_assert_same('frame', $r['canvasLast'], 'a canvas\'s Photo opens the mode used last');
 	pg_assert_same('redact', $r['last'], 'a group opens the mode used last');
 	pg_assert_same('crop', $r['foreign'], 'a remembered tool the group lacks is not opened');
 	pg_assert_same('photo', $r['item'], 'a mode finds its group item');

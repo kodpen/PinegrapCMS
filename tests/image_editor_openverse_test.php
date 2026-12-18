@@ -68,6 +68,60 @@ function test_image_editor_openverse_list_url()
 	), $r);
 }
 
+// The Photos mode's examples: the first topic's first page, asked as a
+// search is, the topics asked in English; eight shown.
+function test_image_editor_openverse_examples_url()
+{
+	$r = image_editor_openverse_node(
+		'console.log(JSON.stringify({ url: M.openverseExamplesUrl(), topics: M.OPENVERSE_TOPICS, count: M.OPENVERSE_EXAMPLES }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), (string) ($r['error'] ?? ''));
+	pg_assert_same('https://api.openverse.org/v1/images/?q=Nature&license=cc0,pdm&category=photograph&page_size=20&page=1', $r['url']);
+	pg_assert_same(array('Nature', 'Office', 'Food', 'City'), $r['topics']);
+	pg_assert_same(8, $r['count']);
+}
+
+// An answer is kept for the session by word and page, so opening the mode
+// again asks nothing: read back it gives the same records; a record changed
+// in the store is rebuilt from its id or dropped, and a store that throws
+// keeps nothing.
+function test_image_editor_openverse_kept_answer()
+{
+	$r = image_editor_openverse_node(
+		'var data = {}, store = { getItem: function (k) { return data.hasOwnProperty(k) ? data[k] : null; }, setItem: function (k, v) { data[k] = String(v); } };'
+		. 'var broken = { getItem: function () { throw new Error("x"); }, setItem: function () { throw new Error("x"); } };'
+		. 'var list = M.openverseList({ page: 1, page_count: 4, results: [{ id: "4bc43a04-ef46-4544-a0c1-63c63f56e276", title: "Fern", creator: "Ada", license: "cc0", width: 800, height: 600 }] });'
+		. 'var before = M.openverseKept(store, "Nature", 1);'
+		. 'M.openverseKeep(store, " Nature ", 1, list);'
+		. 'var keys = Object.keys(data), same = M.openverseKept(store, "nature", 1), other = M.openverseKept(store, "nature", 2);'
+		. 'var raw = JSON.parse(data[keys[0]]); raw.photos[0].thumb = "https://evil.test/t.jpg"; raw.photos.push({ id: "../x", license: "cc0" }, { id: "11111111-2222-3333-4444-555555555555", license: "by" }); data[keys[0]] = JSON.stringify(raw);'
+		. 'var tampered = M.openverseKept(store, "Nature", 1);'
+		. 'data[keys[0]] = "{"; var junk = M.openverseKept(store, "Nature", 1);'
+		. 'M.openverseKeep(broken, "Nature", 1, list);'
+		. 'console.log(JSON.stringify({ before: before, keys: keys, same: same, list: list, other: other, tampered: tampered, junk: junk, broken: M.openverseKept(broken, "Nature", 1) }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), (string) ($r['error'] ?? ''));
+	pg_assert_same(null, $r['before'], 'nothing is kept before an answer');
+	pg_assert_same(array('pgie-openverse:nature:1'), $r['keys'], 'kept by word and page');
+	pg_assert_same($r['list'], $r['same'], 'the kept answer reads back as asked');
+	pg_assert_same(null, $r['other'], 'another page is asked');
+	pg_assert_same(1, count($r['tampered']['photos']), 'a record that is no longer one is dropped');
+	pg_assert_same('https://api.openverse.org/v1/images/4bc43a04-ef46-4544-a0c1-63c63f56e276/thumb/', $r['tampered']['photos'][0]['thumb'], 'the address is built from the id again');
+	pg_assert_same(true, $r['tampered']['more']);
+	pg_assert_same(null, $r['junk']);
+	pg_assert_same(null, $r['broken']);
+}
+
 // An answer becomes records: the picture addresses are built from the id on
 // Openverse's own host, links are kept only over https, and a record under
 // another licence, or without a proper id, is left out.
