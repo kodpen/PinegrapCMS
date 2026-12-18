@@ -114,6 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go($ap_self . '?id=' . $ap_new_id);
     }
 
+    $ap_missing_words = array('period' => lang('Period'), 'criteria' => lang('Rounds and criteria'), 'ended' => lang('Period'));
     $ap_back = $ap_self . '?id=' . $ap_id . (($ap_view !== 'setup') ? '&view=' . $ap_view : '') . (($ap_category !== null) ? '&category=' . rawurlencode($ap_category) : '') . (($ap_view === 'decisions') ? '&filter=' . $ap_filter : '');
 
     // Decisions: a button for the ticked rows, or each row's own choice.
@@ -296,12 +297,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             go($ap_back);
         }
 
-        $ap_missing_words = array('period' => lang('Period'), 'criteria' => lang('Rounds and criteria'));
+        $ap_open_missing = pg_application_program_open_missing($ap_program, time());
         $ap_missing = array_map(function ($code) use ($ap_missing_words) {
             return $ap_missing_words[$code];
-        }, pg_application_program_missing($ap_program));
+        }, $ap_open_missing);
 
-        if ($ap_missing) {
+        if ($ap_open_missing === array('ended')) {
+            $liveform->add_error(h(lang('The closing time has passed. Set a later one first.')));
+        } elseif ($ap_missing) {
             $liveform->add_error(h(lang(array('string' => 'Set these first: {var:1}.', 'vars' => array(implode(', ', $ap_missing))))));
         } elseif (pg_application_program_form_taken($ap_program)) {
             $liveform->add_error(h(lang('Another programme on this form is open. Close it first.')));
@@ -325,6 +328,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $ap_input = pg_application_program_input($_POST, $ap_field_types, $ap_program['rounds']);
+
+    // An open programme keeps its closing time and its weights of 100.
+    $ap_save_missing = pg_application_program_save_missing($ap_input['program'], $ap_program['status']);
+
+    if ($ap_save_missing) {
+        $ap_input['errors'][] = lang(array('string' => 'An open programme needs these: {var:1}.', 'vars' => array(implode(', ', array_map(function ($code) use ($ap_missing_words) {
+            return $ap_missing_words[$code];
+        }, $ap_save_missing)))));
+    }
 
     if (!$ap_input['errors']) {
         pg_application_program_save($ap_program, $ap_input['program'], $ap_fields);

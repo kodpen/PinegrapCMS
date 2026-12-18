@@ -250,3 +250,37 @@ function test_application_entry_override_counts_only_a_changed_row()
 	pg_assert_contains('mysqli_affected_rows(db::$con) < 1', $source, 'a second press changes nothing');
 	pg_assert_true(strpos($source, 'mysqli_affected_rows(db::$con) < 1') < strpos($source, "pg_audit('update', 'application_entry'"), 'checked before the audit line');
 }
+
+function test_application_programs_open_refuses_a_period_that_has_ended()
+{
+	$ready = array(
+		'status' => 0,
+		'closes_at' => 2000,
+		'rounds' => array(array('criteria' => array(array('id' => 'c1', 'name' => 'Idea', 'weight' => 100)))),
+	);
+
+	pg_assert_same(array(), pg_application_program_open_missing($ready, 1999));
+	// A closing time already passed: "Open" would take no entry at all.
+	pg_assert_same(array('ended'), pg_application_program_open_missing($ready, 2000));
+	pg_assert_same(array('period', 'criteria'), pg_application_program_open_missing(array('closes_at' => 0, 'rounds' => array()), 2000));
+}
+
+function test_application_programs_save_keeps_an_open_programme_ready()
+{
+	$fields = array('age' => 'number');
+	$post = array(
+		'name' => 'Grant',
+		'opens' => '2027-01-01 09:00',
+		'closes' => '2027-02-01 09:00',
+		'rounds' => array(array('cname' => array('Idea'), 'cweight' => array('100'))),
+	);
+
+	// A draft keeps what is not set yet; it only cannot open.
+	pg_assert_same(array(), pg_application_program_save_missing(pg_application_program_input(array('closes' => '') + $post, $fields)['program'], 0));
+	pg_assert_same(array(), pg_application_program_save_missing(pg_application_program_input($post, $fields)['program'], 1));
+	// An open programme may not lose its closing time or its 100 weights.
+	pg_assert_same(array('period'), pg_application_program_save_missing(pg_application_program_input(array('closes' => '') + $post, $fields)['program'], 1));
+	$post['rounds'][0]['cweight'] = array('90');
+	pg_assert_same(array('criteria'), pg_application_program_save_missing(pg_application_program_input($post, $fields)['program'], 1));
+	pg_assert_same(array(), pg_application_program_save_missing(pg_application_program_input($post, $fields)['program'], 2));
+}
