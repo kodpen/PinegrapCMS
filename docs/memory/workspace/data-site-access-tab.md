@@ -22,7 +22,7 @@ module: data_site, data_site_tab
 
 ## How is it saved?
 - `wt_action=site_save` → `pg_data_site_form_read()` (pure: `site_level[]`, `site_people[action][]`, `site_columns[]`, `site_write[]`, `site_fixed[id]` with `site_fixed_value[id]`, `site_check[id][…]`, `site_limit[…]`, `site_captcha`, counted only with Add at Everyone) → `ws_wtable_site_save()`. Events are not on the tab nor in the API: no screen turns them on.
-- `ws_wtable_site_save_check()`: the manager only (404/403), the posted `revision` equal to the table's (`revision_missing`, 409), then the levels, people and rules checks (`data-site-access.md`); the first problem is said by `pg_data_site_problem_text()`. A number typed wrong is kept as text so the check refuses it.
+- `ws_wtable_site_save_check()`: the manager only (404/403), the posted `revision` equal to the table's (`revision_missing`, 409), then the levels, people and rules checks (`data-site-access.md`), fixed values (`data-site-access-tab-hunt.md`); the first problem is said by `pg_data_site_problem_text()`. A number typed wrong is kept as text so the check refuses it.
 - It writes the four levels, `site_rules` (NULL while nothing is open, `pg_data_site_rules_text()`), the named people of each action at Named people (ids without an account dropped) and a Site Log line. The revision does not move. `site_save` is in `ws_wtable_actions_without_workspace()`.
 - Tests: `tests/data_site_test.php` (the form's reading, the prices, the stored text, the field names).
 
