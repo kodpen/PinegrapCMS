@@ -169,3 +169,31 @@ function test_image_editor_panel_tile_shape()
 	pg_assert_same(array('w' => 18, 'h' => 22), $r['r45'], '4:5 is 18 x 22');
 	pg_assert_same(array('w' => 12, 'h' => 22), $r['tall'], '9:16 is 12 x 22');
 }
+
+// The colour control's head: a typed code is six or three hex digits, with
+// or without the hash; the head shows a hex colour's six digits in
+// capitals and nothing for none or another kind of colour.
+function test_image_editor_panel_hex_code()
+{
+	$r = image_editor_panel_node(
+		'console.log(JSON.stringify({ six: M.hexParse("3E5C76"), hash: M.hexParse(" #3e5c76 "), three: M.hexParse("#FA0"), bad: M.hexParse("12345"),'
+		. ' word: M.hexParse("red"), empty: M.hexParse(""), text: M.hexText("#3e5c76"), none: M.hexText("transparent"), rgba: M.hexText("rgba(0,0,0,0.5)"),'
+		. ' blank: M.hexText(null) }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same('#3e5c76', $r['six'], 'six digits without the hash are a colour');
+	pg_assert_same('#3e5c76', $r['hash'], 'the hash and spaces are allowed');
+	pg_assert_same('#ffaa00', $r['three'], 'three digits are doubled');
+	pg_assert_same(null, $r['bad'], 'five digits are not a colour');
+	pg_assert_same(null, $r['word'], 'a colour name is not a code');
+	pg_assert_same(null, $r['empty'], 'nothing typed is no colour');
+	pg_assert_same('3E5C76', $r['text'], 'the head shows the digits in capitals');
+	pg_assert_same('', $r['none'], 'none shows an empty field');
+	pg_assert_same('', $r['rgba'], 'a colour that is not a hex code shows an empty field');
+	pg_assert_same('', $r['blank'], 'no colour shows an empty field');
+}

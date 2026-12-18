@@ -2,18 +2,18 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Image editor: text styles and font pairs at the top of the Text panel.
- * Three full-width buttons, each written in its own style ("Add a heading",
+ * Three rows of one card, each written in its own size ("Add a heading",
  * "Add a subheading", "Add body text"), put a text layer sized to the board
- * in its middle. Under them the section "Font pairs": twelve tiles, each a
- * heading and a line in the pair's two Google faces; a press puts both as
- * one group.
+ * in its middle. Under them the part "Font pairs": tiles in two columns,
+ * the first four and "Show all" for the rest, each a heading and a line in
+ * the pair's two Google faces; a press puts both as one group.
  *
  * The pairs are a file (assets/canvas/font-pairs.json, config fontPairs)
  * read when the Text panel first opens and checked by the model's
  * M.fontPairs(); the sizes and the stack in the board's middle are
  * M.textPreset(), M.fontPairStyles() and M.textStack(). A part of
  * window.PgImageEditor bundled after the Text tool and the Google Fonts
- * sheet; it puts its rows before the Text tool's own panel
+ * sheet; it puts its card and pairs at the top of the Text tool's own panel
  * (docs/memory/ui/image-editor-parts.md).
  *
  * @author      Erdal Güral (Kodpen)
@@ -25,9 +25,11 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, section = X.section;
+    var Editor = X.Editor, M = X.M, t = X.t, el = X.el;
 
     var PRESETS = [['heading', 'textAddHeading'], ['subheading', 'textAddSubheading'], ['body', 'textAddBody']];
+    // The pairs shown before "Show all".
+    var PAIRS_SHOWN = 4;
 
     // The checked pairs: null until read, then a list (empty when the file
     // could not be read); one read a page.
@@ -109,18 +111,25 @@
         }));
     }
 
-    Editor.prototype.fontPairTiles = function (holder) {
-        var self = this;
+    // The pairs as two columns of tiles: the first four, and all of them
+    // once "Show all" in the part's head is pressed (this.pairsAll).
+    Editor.prototype.fontPairTiles = function (holder, more) {
+        var self = this, shown;
 
         holder.textContent = '';
 
         if (!pairs.length) {
             holder.appendChild(el('p', { class: 'pgie-note', text: t('fontPairsError') }));
-
+            more.hidden = true;
             return;
         }
 
-        pairs.forEach(function (pair) {
+        shown = this.pairsAll ? pairs : pairs.slice(0, PAIRS_SHOWN);
+        more.hidden = (pairs.length <= PAIRS_SHOWN);
+        more.textContent = this.pairsAll ? t('showLess') : t('showAll').replace('{var:1}', String(pairs.length));
+        more.setAttribute('aria-expanded', this.pairsAll ? 'true' : 'false');
+
+        shown.forEach(function (pair) {
             var head = el('b', { text: t(pair.head.text) }), line = el('span', { text: t(pair.line.text) });
 
             head.style.fontFamily = M.textFamily('g:' + pair.head.family);
@@ -128,8 +137,7 @@
             line.style.fontFamily = M.textFamily('g:' + pair.line.family);
             line.style.fontWeight = String(pair.line.weight);
             pairFaces(self, pair);
-
-            holder.appendChild(el('button', { type: 'button', class: 'pgie-tpair', title: pair.head.family + ' + ' + pair.line.family,
+            holder.appendChild(el('button', { type: 'button', class: 'pgie-pair', title: pair.head.family + ' + ' + pair.line.family,
                 'aria-label': t(pair.head.text) + ', ' + t(pair.line.text) + ' (' + pair.head.family + ', ' + pair.line.family + ')',
                 onclick: function () {
                     self.addStyledTexts(M.fontPairStyles(pair, self.viewRect(), self.textStyle), [t(pair.head.text), t(pair.line.text)]);
@@ -137,28 +145,36 @@
         });
     };
 
-    // The rows before the Text tool's own panel.
+    // The parts before the Text tool's own: the three ready styles as one
+    // card at the top of its first part (each row in its own size), then
+    // the font pairs.
     Editor.prototype.textStylesPanel = function (body) {
-        var self = this, board = this.viewRect(), list = el('div', { class: 'pgie-tpresets' }), tiles = el('div', { class: 'pgie-tpairs', role: 'group', 'aria-label': t('fontPairs') });
+        var self = this, board = this.viewRect(), list = el('div', { class: 'pgie-addlist' });
+        var tiles = X.arrowKeys(el('div', { class: 'pgie-pairs', role: 'group', 'aria-label': t('fontPairs') }));
+        var more = el('button', { type: 'button', class: 'pgie-link', hidden: true, onclick: function () {
+            self.pairsAll = !self.pairsAll;
+            self.fontPairTiles(tiles, more);
+        } });
+        var first = body.querySelector('.pgie-textadd');
 
-        PRESETS.forEach(function (p) {
-            var s = M.textPreset(p[0], board, self.textStyle), b = el('button', { type: 'button', class: 'pgie-tpreset pgie-tpreset-' + p[0], onclick: function () {
+        PRESETS.forEach(function (p, n) {
+            var s = M.textPreset(p[0], board, self.textStyle), b = el('button', { type: 'button', class: 'pgie-add-' + (n + 1), onclick: function () {
                 self.addStyledTexts([M.textPreset(p[0], self.viewRect(), self.textStyle)], [t(p[1])]);
-            } }, [el('span', { text: t(p[1]) })]);
+            } }, [el('span', { text: t(p[1]) }), X.icon('plus')]);
 
             b.style.fontFamily = M.textFamily(s.font);
             list.appendChild(b);
         });
 
-        body.appendChild(list);
-        body.appendChild(section(t('fontPairs'), tiles));
+        first.insertBefore(list, first.firstChild);
+        first.parentNode.insertBefore(X.part(t('fontPairs'), [tiles], more), first.nextSibling);
 
         if (pairs) {
-            this.fontPairTiles(tiles);
+            this.fontPairTiles(tiles, more);
         } else {
             readPairs().then(function () {
                 if (tiles.isConnected) {
-                    self.fontPairTiles(tiles);
+                    self.fontPairTiles(tiles, more);
                 }
             });
         }
@@ -168,10 +184,10 @@
 
     // Not on a caller's mini bar, which marks a screenshot.
     Editor.panels.text = function (body) {
+        textPanel.call(this, body);
+
         if (!this.tools.mini) {
             this.textStylesPanel(body);
         }
-
-        textPanel.call(this, body);
     };
 }(window.PgImageEditor.parts));

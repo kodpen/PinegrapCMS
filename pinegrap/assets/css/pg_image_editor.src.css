@@ -1569,6 +1569,13 @@
   border-top: 1px solid var(--pgie-line);
 }
 
+/* A part in a body not yet built of parts (a colour control there) sits
+   in its padded column like a section. */
+.pgie-pb:not(.pgie-parts) > .pgie-part {
+  padding: 0;
+  border-top: 0;
+}
+
 .pgie-part.pgie-flush {
   border-top: 0;
   padding-top: 4px;
@@ -2048,6 +2055,25 @@
   color: var(--pgie-muted);
 }
 
+.pgie-fold[aria-expanded="true"] .pgie-ic {
+  transform: rotate(180deg);
+}
+
+/* A choice of five or more (a text's weight) is the editor's select, in
+   the slider row's place for the track and its value. */
+.pgie .pgie-slide > select {
+  grid-column: 2 / -1;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pgie-field);
+}
+
+.pgie .pgie-slide > select:focus-visible {
+  outline: 2px solid var(--pgie-sel);
+  outline-offset: 0;
+}
+
 
 /* The text panel's parts. */
 .pgie-addlist {
@@ -2181,6 +2207,31 @@
 
 .pgie-dot.pgie-checker {
   background-size: 8px 8px;
+}
+
+/* The last dot is the colour input: its own swatch stays unseen. */
+.pgie .pgie-dot.pgie-any {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.pgie .pgie-dot.pgie-any::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.pgie .pgie-dot.pgie-any::-webkit-color-swatch {
+  border: 0;
+  opacity: 0;
+}
+
+.pgie .pgie-dot.pgie-any::-moz-color-swatch {
+  border: 0;
+  opacity: 0;
+}
+
+.pgie .pgie-dot:focus-visible {
+  outline: 2px solid var(--pgie-sel);
+  outline-offset: 2px;
 }
 
 .pgie-fonts {

@@ -5,8 +5,8 @@ module: image_editor
 ---
 
 ## What does a person see?
-- Every colour control (`X.swatches`) starts with a row labelled "Site colours" above the eight core swatches: at most twelve swatches, each titled with its name. A site whose designs set no palette and no variables shows no row.
-- A press picks the colour as a core swatch does (`pick(color, false)`); the chosen one is marked `on`.
+- Every colour control (`X.swatches`, `image-editor-panel-parts.md`) starts with a row of dots above the core's row, at the same spacing, named "Site colours" by a small word after its dots: at most twelve dots, each titled with its name. A site whose designs set no palette and no variables shows no row.
+- A press picks the colour as a core dot does (`pick(color, false)`); the chosen one is ringed (`on`).
 
 ## Which colours, in which order?
 - From every visual design (`style_type = 'system'`, newest `style_timestamp` first, 50 at most, Bootstrap designs only when the framework column exists).

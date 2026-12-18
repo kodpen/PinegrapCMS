@@ -2,9 +2,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Image editor: the site colours. Every colour control (X.swatches) starts
- * with a row labelled "Site colours": the palette colours of the site's
- * visual designs, then their colour variables, at most twelve, each swatch
- * titled with its name. The list is asked once a page (action site_colors)
+ * with a row of dots named "Site colours": the palette colours of the
+ * site's visual designs, then their colour variables, at most twelve, each
+ * dot titled with its name. The list is asked once a page (action site_colors)
  * when an editor opens; a site whose designs set no colour shows no row.
  *
  * A part of window.PgImageEditor, bundled before the selection bar and the
@@ -27,21 +27,20 @@
     // Rows drawn before it wait in `waiting` and are filled when it comes.
     var list = null, asked = false, waiting = [];
 
-    // The swatches of one row, `now` the control's chosen colour.
+    // The dots of the site's row, `now` the control's chosen colour; its
+    // name stands beside them.
     function fill(holder, now, pick) {
-        var row = el('div', { class: 'pgie-swatches pgie-site-swatches', role: 'group', 'aria-label': t('siteColors') });
+        holder.textContent = '';
 
         list.forEach(function (c) {
             var on = (c.color === now);
 
-            row.appendChild(el('button', { type: 'button', class: 'pgie-swatch' + (on ? ' on' : ''), style: 'background: ' + c.color,
+            holder.appendChild(el('button', { type: 'button', class: 'pgie-dot' + (on ? ' on' : ''), style: 'background: ' + c.color,
                 'aria-pressed': on ? 'true' : 'false', 'aria-label': c.name, title: c.name,
                 onclick: function () { pick(c.color, false); } }));
         });
 
-        holder.textContent = '';
-        holder.appendChild(el('div', { class: 'pgie-site-lbl', text: t('siteColors') }));
-        holder.appendChild(row);
+        holder.appendChild(el('small', { text: t('siteColors'), 'aria-hidden': 'true' }));
         holder.hidden = false;
     }
 
@@ -92,7 +91,7 @@
             return null;
         }
 
-        holder = el('div', { class: 'pgie-site-colors' });
+        holder = el('div', { class: 'pgie-colors-row', role: 'group', 'aria-label': t('siteColors') });
 
         if (list) {
             fill(holder, now, pick);

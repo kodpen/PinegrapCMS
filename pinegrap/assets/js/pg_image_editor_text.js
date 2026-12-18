@@ -21,7 +21,8 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, icon = X.icon, section = X.section, button = X.button;
+    var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, icon = X.icon, button = X.button;
+    var part = X.part, iconRow = X.iconRow, slideRow = X.slideRow;
 
     var SHADOWS = {
         soft: { color: 'rgba(0,0,0,0.55)', blur: 0.12, dx: 0.03, dy: 0.05 },
@@ -80,10 +81,6 @@
     Editor.prototype.textLayout = function (l) {
         return layout(l);
     };
-
-    function same(a, b) {
-        return String(a || '').replace(/\s/g, '').toLowerCase() === String(b || '').replace(/\s/g, '').toLowerCase();
-    }
 
     // ---- fonts ----
 
@@ -590,62 +587,44 @@
         }
     };
 
-    // A slider: now the value, shown(n) its label, to(n) the change.
-    Editor.prototype.textSlider = function (label, range, now, shown, to, key) {
-        var self = this, out = el('span', { class: 'pgie-val', text: shown(now) });
-        var slider = el('input', { type: 'range', class: 'pgie-range', min: String(range[0]), max: String(range[1]), step: String(range[2] || 1), value: String(now), 'aria-label': label });
+    // A slider row (X.slideRow()): range [min, max, step], now the value,
+    // unit beside the typed value, to(n) the change. It moves the texts as
+    // one undo step; letting go or a typed value ends it.
+    Editor.prototype.textSlider = function (label, range, now, unit, to, key) {
+        var self = this;
 
-        slider.addEventListener('input', function () {
-            var n = Number(slider.value);
-
-            out.textContent = shown(n);
-            self.setTextStyle(to(n), key, true);
-        });
-        // Letting go ends the undo step.
-        slider.addEventListener('change', function () { self.history.key = null; });
-
-        return section(label, slider, out);
+        return slideRow({ label: label, min: range[0], max: range[1], step: range[2] || 1, value: now, unit: unit,
+            input: function (n) { self.setTextStyle(to(n), key, true); },
+            change: function () { self.history.key = null; } });
     };
 
-    // A row of choices [[value, label key]].
-    function choices(list, now, pick) {
-        var seg = el('div', { class: 'pgie-seg', role: 'group' });
-
-        list.forEach(function (c) {
-            var on = same(c[0], now);
-
-            seg.appendChild(el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', text: t(c[1]), onclick: function () { pick(c[0]); } }));
-        });
-
-        return seg;
-    }
-
     // A colour of the core's palette (X.swatches()); its transparent
-    // swatch is none ('' or null by the field).
+    // dot is none ('' or null by the field).
     function colorOrNone(c) {
         return (c === 'transparent') ? '' : c;
     }
 
-    function px(size) {
-        return function (n) { return Math.round(n * size / 100) + ' px'; };
+    // A length kept in parts of the text's size, shown and moved in px.
+    function pxOf(v, size) {
+        return Math.round((Number(v) || 0) * size);
     }
 
     // The text controls: for the selected texts, else for the next new one.
+    // Each is a part (image-editor-panel-parts.md): colour, font with its
+    // size, format and alignment, background, then Details folded.
     Editor.prototype.textControls = function (body, layers) {
         var self = this, l = (layers && layers[0]) || this.textStyle, size = Number(l.size) || this.textSize(), weight = Number(l.weight) || 400;
         var set = function (patch, key, viewOnly) { self.setTextStyle(patch, key, viewOnly); };
-        var fonts = el('div', { class: 'pgie-tfonts', role: 'group', 'aria-label': t('textFont') });
-        var style = el('div', { class: 'pgie-seg', role: 'group', 'aria-label': t('textStyle') });
-        var toggle = function (on, label, iconName, patch) {
-            return el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', title: label, 'aria-label': label, onclick: function () { set(patch); } }, [icon(iconName)]);
-        };
+        var fonts = el('div', { class: 'pgie-fonts', role: 'group', 'aria-label': t('textFont') }), chosen = '';
+        var align = l.align || 'left';
 
         body.appendChild(X.swatches(t('textColor'), l.color, function (c, live) { set({ color: c }, live ? 'text-color' : null, live); }));
 
         var site = this.siteFonts();
 
         // The site's fonts, then the Google families chosen last
-        // (pg_image_editor_fonts.js) that are not among them.
+        // (pg_image_editor_fonts.js) that are not among them. A tile shows
+        // the face; its name is the tooltip and the head's value when chosen.
         FONTS.map(function (f) {
             return { value: f[0], label: t(f[1]) };
         }).concat(site.concat((this.recentFonts ? this.recentFonts() : []).filter(function (name) {
@@ -653,7 +632,7 @@
         })).map(function (name) {
             return { value: 'g:' + name, label: name, site: true };
         })).forEach(function (f) {
-            var on = (l.font === f.value), sample = el('b', { text: 'Aa' });
+            var on = (l.font === f.value), sample = el('b', { text: 'Aa', 'aria-hidden': 'true' });
 
             sample.style.fontFamily = M.textFamily(f.value);
 
@@ -661,87 +640,109 @@
                 self.loadTextFont({ font: f.value, size: 20, weight: 400, text: 'Aa' });
             }
 
-            fonts.appendChild(el('button', { type: 'button', class: 'pgie-tfont' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', title: f.label, onclick: function () {
-                set({ font: f.value });
-            } }, [sample, el('span', { text: f.label })]));
+            if (on) {
+                chosen = f.label;
+            }
+
+            fonts.appendChild(el('button', { type: 'button', class: 'pgie-font' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', title: f.label, 'aria-label': f.label,
+                onclick: function () { set({ font: f.value }); } }, [sample]));
         });
-        body.appendChild(section(t('textFont'), fonts));
 
-        if (this.fontSheetButton) {
-            fonts.appendChild(this.fontSheetButton(l.font));
-        }
+        body.appendChild(part(t('textFont'), [
+            X.arrowKeys(fonts),
+            this.fontSheetButton ? this.fontSheetButton(l.font) : null,
+            this.textSlider(t('textSize'), [4, Math.max(200, Math.round(Math.max(this.viewRect().h * 0.6, size)))], Math.round(size), 'px', function (n) { return { size: n }; }, 'text-size')
+        ], chosen || (/^g:/.test(String(l.font || '')) ? String(l.font).slice(2) : '')));
 
-        body.appendChild(this.textSlider(t('textSize'), [4, Math.max(200, Math.round(Math.max(this.viewRect().h * 0.6, size)))], Math.round(size), function (n) { return n + ' px'; }, function (n) { return { size: n }; }, 'text-size'));
-
-        style.appendChild(toggle(weight >= 600, t('textBold'), 'textBold', { weight: (weight >= 600) ? 400 : 700 }));
-        style.appendChild(toggle(!!l.italic, t('textItalic'), 'textItalic', { italic: !l.italic }));
-        style.appendChild(toggle((l.align || 'left') === 'left', t('textAlignLeft'), 'textLeft', { align: 'left' }));
-        style.appendChild(toggle(l.align === 'center', t('textAlignCenter'), 'textCenter', { align: 'center' }));
-        style.appendChild(toggle(l.align === 'right', t('textAlignRight'), 'textRight', { align: 'right' }));
-        body.appendChild(section(t('textStyle'), style));
+        body.appendChild(part(t('textStyle'), [el('div', { class: 'pgie-two' }, [
+            iconRow(t('textStyle'), [
+                { icon: 'textBold', label: t('textBold'), on: weight >= 600, onClick: function () { set({ weight: (weight >= 600) ? 400 : 700 }); } },
+                { icon: 'textItalic', label: t('textItalic'), on: !!l.italic, onClick: function () { set({ italic: !l.italic }); } }
+            ]),
+            iconRow(t('textStyle'), [['left', 'textAlignLeft', 'textLeft'], ['center', 'textAlignCenter', 'textCenter'], ['right', 'textAlignRight', 'textRight']].map(function (a) {
+                return { icon: a[2], label: t(a[1]), on: align === a[0], onClick: function () { set({ align: a[0] }); } };
+            }))
+        ])]));
 
         body.appendChild(X.swatches(t('textBackground'), l.bg || 'transparent', function (c, live) {
             set({ bg: colorOrNone(c) }, live ? 'text-bg' : null, live);
         }, { transparent: true }));
 
-        body.appendChild(el('button', { type: 'button', class: 'pgie-more' + (this.textMore ? ' on' : ''), 'aria-expanded': this.textMore ? 'true' : 'false', onclick: function () {
+        body.appendChild(part(null, [el('button', { type: 'button', class: 'pgie-fold' + (this.textMore ? ' on' : ''), 'aria-expanded': this.textMore ? 'true' : 'false', onclick: function () {
             self.textMore = !self.textMore;
             self.renderPanel();
-        } }, [el('span', { text: t('details') }), icon('chev')]));
+        } }, [el('span', { text: t('details') }), icon('chev')])].concat(this.textMore ? this.textDetails(l, set) : [])));
 
         if (this.textMore) {
-            this.textDetails(body, l, set);
+            this.textEffects(body, l, set);
         }
     };
 
-    // Under Details: weight, line height, letter spacing, the background's
-    // colour, padding and corners, outline, shadow.
-    Editor.prototype.textDetails = function (body, l, set) {
-        var size = Number(l.size) || this.textSize(), outline = l.outline || null, shadow = '';
+    // Under Details, in its part: weight, line height, letter spacing, the
+    // background's padding and corners. Lengths are kept in parts of the
+    // size and shown in px.
+    Editor.prototype.textDetails = function (l, set) {
+        var size = Number(l.size) || this.textSize(), rows = [];
         var weights = el('select', { class: 'pgie-input pgie-textweight', 'aria-label': t('textWeight') });
+        var inSize = function (field) { return function (n) { var o = {}; o[field] = n / size; return o; }; };
 
         M.TEXT_WEIGHTS.forEach(function (w) {
             weights.appendChild(el('option', { value: String(w), text: t('textWeight' + w), selected: (Number(l.weight) || 400) === w }));
         });
         weights.addEventListener('change', function () { set({ weight: Number(weights.value) }); });
-        body.appendChild(section(t('textWeight'), weights));
+        rows.push(el('div', { class: 'pgie-slide' }, [el('span', { text: t('textWeight') }), weights]));
 
-        body.appendChild(this.textSlider(t('textLineHeight'), [80, 300, 5], Math.round((Number(l.lineHeight) || 1.25) * 100), function (n) { return (n / 100).toFixed(2).replace('.', (X.config().decimal || '.')); }, function (n) { return { lineHeight: n / 100 }; }, 'text-line'));
-        body.appendChild(this.textSlider(t('textSpacing'), [-10, 50], Math.round((Number(l.spacing) || 0) * 100), px(size), function (n) { return { spacing: n / 100 }; }, 'text-spacing'));
+        rows.push(this.textSlider(t('textLineHeight'), [80, 300, 5], Math.round((Number(l.lineHeight) || 1.25) * 100), '%', function (n) { return { lineHeight: n / 100 }; }, 'text-line'));
+        rows.push(this.textSlider(t('textSpacing'), [Math.round(-0.1 * size), Math.max(1, Math.round(0.5 * size))], pxOf(l.spacing, size), 'px', inSize('spacing'), 'text-spacing'));
 
         if (l.bg) {
-            body.appendChild(this.textSlider(t('textPadding'), [0, 100], Math.round((Number(l.pad) || 0) * 100), px(size), function (n) { return { pad: n / 100 }; }, 'text-pad'));
-            body.appendChild(this.textSlider(t('textRadius'), [0, 100], Math.round((Number(l.radius) || 0) * 100), px(size), function (n) { return { radius: n / 100 }; }, 'text-radius'));
+            rows.push(this.textSlider(t('textPadding'), [0, Math.max(1, Math.round(size))], pxOf(l.pad, size), 'px', inSize('pad'), 'text-pad'));
+            rows.push(this.textSlider(t('textRadius'), [0, Math.max(1, Math.round(size))], pxOf(l.radius, size), 'px', inSize('radius'), 'text-radius'));
         }
 
-        body.appendChild(X.swatches(t('textOutline'), outline ? outline.color : 'transparent', function (c, live) {
+        return rows;
+    };
+
+    // The rest of Details, each a part: outline with its width, shadow.
+    Editor.prototype.textEffects = function (body, l, set) {
+        var size = Number(l.size) || this.textSize(), outline = l.outline || null, shadow = '';
+        var outlinePart = X.swatches(t('textOutline'), outline ? outline.color : 'transparent', function (c, live) {
             c = colorOrNone(c);
             set({ outline: c ? { color: c, width: outline ? outline.width : 0.04 } : null }, live ? 'text-outline-color' : null, live);
-        }, { transparent: true }));
+        }, { transparent: true });
 
         if (outline) {
-            body.appendChild(this.textSlider(t('textOutlineWidth'), [1, 20], Math.round((Number(outline.width) || 0.04) * 100), px(size), function (n) {
-                return { outline: { color: outline.color, width: n / 100 } };
+            outlinePart.appendChild(this.textSlider(t('textOutlineWidth'), [Math.max(1, Math.round(0.01 * size)), Math.max(2, Math.round(0.2 * size))], Math.max(1, pxOf(outline.width || 0.04, size)), 'px', function (n) {
+                return { outline: { color: outline.color, width: n / size } };
             }, 'text-outline'));
         }
+
+        body.appendChild(outlinePart);
 
         Object.keys(SHADOWS).forEach(function (name) {
             if (l.shadow && M.sameDocument(l.shadow, SHADOWS[name])) {
                 shadow = name;
             }
         });
-        body.appendChild(section(t('textShadow'), choices([['', 'textNone'], ['soft', 'textSoft'], ['hard', 'textShadowHard'], ['glow', 'textShadowGlow']], shadow, function (v) {
-            set({ shadow: v ? M.clone(SHADOWS[v]) : null });
-        })));
+        body.appendChild(part(t('textShadow'), [iconRow(t('textShadow'), [['', 'textNone'], ['soft', 'textSoft'], ['hard', 'textShadowHard'], ['glow', 'textShadowGlow']].map(function (c) {
+            return { label: t(c[1]), on: c[0] === shadow, onClick: function () { set({ shadow: c[0] ? M.clone(SHADOWS[c[0]]) : null }); } };
+        }))]));
     };
 
-    // The Text tool's panel: a note, Add text, then the controls.
+    // The Text tool's panel, built of parts: Add text in the title row
+    // (Editor.headers.text), the note in the first part, then the controls.
     Editor.prototype.textPanel = function (body) {
-        var self = this, texts = this.selectedTexts();
+        var texts = this.selectedTexts();
 
-        body.appendChild(el('p', { class: 'pgie-note', text: t(texts.length ? 'textNoteEdit' : 'textNoteAdd') }));
-        body.appendChild(button('pgie-btn', t('textAdd'), 'plus', function () { self.addTextMiddle(); }, true));
+        body.classList.add('pgie-parts');
+        body.appendChild(el('div', { class: 'pgie-part pgie-flush pgie-textadd' }, [el('p', { class: 'pgie-note', text: t(texts.length ? 'textNoteEdit' : 'textNoteAdd') })]));
         this.textControls(body, texts.length ? texts : null);
+    };
+
+    Editor.headers.text = function () {
+        var self = this;
+
+        return button('pgie-btn pgie-soft pgie-sm', t('textAdd'), 'plus', function () { self.addTextMiddle(); }, true);
     };
 
     // Enter on one selected text types into it.

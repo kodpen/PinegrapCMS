@@ -101,6 +101,7 @@
         fliph: 'M12 3v18M8.5 7L4 12l4.5 5zM15.5 7l4.5 5-4.5 5z',
         flipv: 'M3 12h18M7 8.5L12 4l5 4.5zM7 15.5l5 4.5 5-4.5z',
         chev: 'M6.5 9.5l5.5 5.5 5.5-5.5',
+        chevRight: 'M9 6l6 6-6 6',
         eye: 'M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
         eyeoff: 'M3.5 3.5l17 17M10.4 5.7A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.9 3.7M6.6 6.6C4 8.3 2.5 12 2.5 12s3.5 6.5 9.5 6.5a8.8 8.8 0 0 0 4.1-1',
         lock: 'M6.5 11h11v9h-11zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
@@ -280,13 +281,29 @@
     // pick, and answers an element or null.
     var swatchRows = [];
 
-    // A panel section of colour swatches; value is the chosen colour.
+    // The colour control, a part: the site's colours (swatchRows) and the
+    // shared palette as two rows of dots at the same spacing, the chosen
+    // one ringed, the last dot the colour input; the colour's code can be
+    // typed in the head. value is the chosen colour.
     // pick(color, live): live is true while the colour input moves (one undo
-    // step), false for a swatch or the input's change. opts.custom (default
-    // true) adds the colour input; opts.transparent puts a transparent
-    // swatch first.
+    // step), false for a dot, the input's change or a typed code.
+    // opts.custom (default true) adds the colour input; opts.transparent
+    // puts a transparent dot (none) first.
     function swatches(label, value, pick, opts) {
-        var row = el('div', { class: 'pgie-swatches' }), now = String(value || '').toLowerCase(), list = COLORS.slice();
+        var now = String(value || '').toLowerCase(), list = COLORS.slice(), known = false;
+        var row = el('div', { class: 'pgie-colors-row', role: 'group', 'aria-label': label });
+        var colors = el('div', { class: 'pgie-colors' }, [row]);
+        var code = el('input', { type: 'text', value: M.hexText(now), 'aria-label': label, autocomplete: 'off', spellcheck: 'false', maxlength: '7' });
+        var hex = el('label', { class: 'pgie-num pgie-num-sm pgie-hex' }, [el('i', { text: '#', 'aria-hidden': 'true' }), code]);
+        var typed = function () {
+            var c = M.hexParse(code.value);
+
+            if (!c) {
+                code.value = M.hexText(now);
+            } else if (c !== now) {
+                pick(c, false);
+            }
+        };
 
         opts = opts || {};
 
@@ -295,32 +312,40 @@
         }
 
         list.forEach(function (c) {
-            var on = (c[0] === now);
+            var on = (c[0] === now), none = (c[0] === 'transparent');
 
-            row.appendChild(el('button', { type: 'button', class: 'pgie-swatch' + ((c[0] === 'transparent') ? ' pgie-checker' : '') + (on ? ' on' : ''),
-                style: (c[0] === 'transparent') ? null : 'background: ' + c[0], 'aria-pressed': on ? 'true' : 'false', 'aria-label': t(c[1]), title: t(c[1]),
+            known = known || on;
+            row.appendChild(el('button', { type: 'button', class: 'pgie-dot' + (none ? ' pgie-checker' : '') + (on ? ' on' : ''),
+                style: none ? null : 'background: ' + c[0], 'aria-pressed': on ? 'true' : 'false', 'aria-label': t(c[1]), title: t(c[1]),
                 onclick: function () { pick(c[0], false); } }));
         });
 
+        swatchRows.forEach(function (make) {
+            var extra = make(now, pick);
+
+            if (extra) {
+                colors.insertBefore(extra, row);
+            }
+        });
+
         if (opts.custom !== false) {
-            var input = el('input', { type: 'color', class: 'pgie-colorin', value: /^#[0-9a-f]{6}$/.test(now) ? now : '#000000', 'aria-label': t('customColor'), title: t('customColor') });
+            var input = el('input', { type: 'color', class: 'pgie-dot pgie-any' + ((!known && M.hexParse(now)) ? ' on' : ''), value: M.hexParse(now) || '#000000',
+                'aria-label': t('customColor'), title: t('customColor') });
 
             input.addEventListener('input', function () { pick(input.value, true); });
             input.addEventListener('change', function () { pick(input.value, false); });
             row.appendChild(input);
         }
 
-        var sec = section(label, row);
-
-        swatchRows.forEach(function (make) {
-            var extra = make(now, pick);
-
-            if (extra) {
-                sec.insertBefore(extra, row);
+        code.addEventListener('change', typed);
+        code.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                typed();
             }
         });
 
-        return sec;
+        return part(label, [arrowKeys(colors)], hex);
     }
 
     // ---- the panel's parts (docs/memory/ui/image-editor-panel-parts.md) ----
@@ -397,10 +422,12 @@
     }
 
     // A joined row of icon buttons: items [{ icon, label, onClick, on }];
-    // on true or false makes the button an on-off one (aria-pressed).
+    // on true or false makes the button an on-off one (aria-pressed). An
+    // item without an icon shows its label: a choice of two to four short
+    // words, each as wide as the others.
     function iconRow(label, items) {
         return arrowKeys(el('div', { class: 'pgie-iconrow', role: 'group', 'aria-label': label }, items.map(function (item) {
-            var b = button((item.on === true) ? 'on' : '', item.label, item.icon, item.onClick);
+            var b = button((item.on === true) ? 'on' : '', item.label, item.icon, item.onClick, !item.icon);
 
             if ((item.on === true) || (item.on === false)) {
                 b.setAttribute('aria-pressed', item.on ? 'true' : 'false');
