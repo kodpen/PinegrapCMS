@@ -525,6 +525,312 @@ function pg_data_site_presets()
 }
 
 /**
+ * The words of the tab's column list, its Advanced rows' sub-lines and its
+ * foot, the same for the page and the tab's script.
+ *
+ * @return array key => text
+ */
+function pg_data_site_more_words()
+{
+    $separators = function_exists('pg_number_separators') ? pg_number_separators() : array('thousands' => ',');
+
+    return array(
+        'note_closed'        => lang('Columns are chosen once a permission opens; a ready set-up fills an empty list itself.'),
+        'note_view_closed'   => lang('"View" is closed: no column is shown, ticked or not.'),
+        'note_write_closed'  => lang('"Add" and "Update" are closed: no column is filled in, ticked or not.'),
+        'sees_missing'       => lang('"View" is open but no column is shown.'),
+        'fills_missing_add'    => lang('"Add" is open but no column is filled in.'),
+        'fills_missing_update' => lang('"Update" is open but no column is filled in.'),
+        'fills_missing_both'   => lang('"Add" and "Update" are open but no column is filled in.'),
+        'cure_sees'          => lang('Tick every column the site may read'),
+        'cure_fills'         => lang('Tick every column the site may write'),
+        'column'             => lang('{var:1} column: {var:2}'),
+        'columns'            => lang('{var:1} columns: {var:2}'),
+        'list'               => lang('{var:1}, {var:2}'),
+        'nothing_set'        => lang('Nothing set'),
+        'no_limits'          => lang('No limits set'),
+        'per_member'         => lang('{var:1} rows a member'),
+        'per_day'            => lang('{var:1} rows a day'),
+        'rows'               => lang('at most {var:1} in the table'),
+        'thousands'          => (string) $separators['thousands'],
+        'fixed_value'        => lang('Fixed value: {var:1}'),
+        'fixed_now'          => lang('Fixed value: the moment it is added'),
+        'fixed_elapsed'      => lang('Fixed value: seconds since the page opened'),
+        'unsaved'            => lang('Unsaved changes'),
+        'close_title'        => lang('Close without saving?'),
+        'close_text'         => lang('What you changed in this window is lost.'),
+        'close_discard'      => lang('Discard the changes'),
+        'cancel'             => lang('Cancel'),
+    );
+}
+
+/**
+ * How the column list stands with the levels chosen: a box column is dim
+ * while its permission is closed (View for "Sees", Add and Update for
+ * "Fills in"), its head amber while its permission is open and nothing is
+ * ticked; and the notes under the list, in order. Pure; twin of
+ * colsState() in pg_data_site_tab.js.
+ *
+ * @param array $levels action => level
+ * @param int   $sees   columns ticked for the site to see
+ * @param int   $fills  columns ticked for the site to fill in
+ * @return array sees_dim, fills_dim, sees_missing, fills_missing (bool),
+ *               notes: list of pg_data_site_more_words() keys
+ */
+function pg_data_site_cols_state($levels, $sees, $fills)
+{
+    $open = array();
+
+    foreach (array('view', 'add', 'update', 'delete') as $action) {
+        $open[$action] = ((int) ($levels[$action] ?? 0) !== PG_DATA_SITE_NOBODY);
+    }
+
+    $state = array(
+        'sees_dim'      => !$open['view'],
+        'fills_dim'     => !$open['add'] && !$open['update'],
+        'sees_missing'  => $open['view'] && ((int) $sees === 0),
+        'fills_missing' => ($open['add'] || $open['update']) && ((int) $fills === 0),
+        'notes'         => array(),
+    );
+
+    if (!in_array(true, $open, true)) {
+        $state['notes'][] = 'note_closed';
+
+        return $state;
+    }
+
+    if ($state['sees_missing']) {
+        $state['notes'][] = 'sees_missing';
+    }
+
+    if ($state['fills_missing']) {
+        $state['notes'][] = 'fills_missing_' . ($open['add'] ? ($open['update'] ? 'both' : 'add') : 'update');
+    }
+
+    if ($state['sees_dim']) {
+        $state['notes'][] = 'note_view_closed';
+    }
+
+    if ($state['fills_dim']) {
+        $state['notes'][] = 'note_write_closed';
+    }
+
+    return $state;
+}
+
+/**
+ * The sub-lines of the tab's Advanced rows: what is set ("1 column: Price",
+ * "5 rows a member, 50 rows a day"), else "Nothing set" / "No limits set".
+ * Pure; twin of advancedLines() in pg_data_site_tab.js.
+ *
+ * @param string[] $fixed  names of the columns with a fixed value
+ * @param string[] $checks names of the columns with a check
+ * @param array    $limits rows_per_member, adds_per_day, rows (0: none)
+ * @param array    $words  pg_data_site_more_words()
+ * @return array fixed, checks, limits => text
+ */
+function pg_data_site_advanced_lines($fixed, $checks, $limits, $words)
+{
+    $names = function ($list) use ($words) {
+        $list = array_values(array_map('strval', (array) $list));
+
+        if (!$list) {
+            return $words['nothing_set'];
+        }
+
+        $text = $list[0];
+
+        foreach (array_slice($list, 1) as $name) {
+            $text = pg_data_site_words_fill($words['list'], array($text, $name));
+        }
+
+        return pg_data_site_words_fill($words[(count($list) === 1) ? 'column' : 'columns'], array(count($list), $text));
+    };
+
+    $parts = array();
+
+    foreach (array('rows_per_member' => 'per_member', 'adds_per_day' => 'per_day', 'rows' => 'rows') as $key => $word) {
+        $count = max(0, (int) ($limits[$key] ?? 0));
+
+        if ($count > 0) {
+            $parts[] = pg_data_site_words_fill($words[$word], array(pg_data_site_group_digits($count, $words['thousands'])));
+        }
+    }
+
+    $limit = $words['no_limits'];
+
+    if ($parts) {
+        $limit = $parts[0];
+
+        foreach (array_slice($parts, 1) as $part) {
+            $limit = pg_data_site_words_fill($words['list'], array($limit, $part));
+        }
+
+        $limit = function_exists('mb_substr') ? mb_strtoupper(mb_substr($limit, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($limit, 1, null, 'UTF-8') : ucfirst($limit);
+    }
+
+    return array('fixed' => $names($fixed), 'checks' => $names($checks), 'limits' => $limit);
+}
+
+/**
+ * A whole number with its thousands grouped ("2.000" in Turkish). Pure.
+ *
+ * @param int    $number
+ * @param string $separator
+ * @return string
+ */
+function pg_data_site_group_digits($number, $separator)
+{
+    return number_format((int) $number, 0, '', (string) $separator);
+}
+
+/**
+ * Whether a column's check rule sets anything. Pure.
+ *
+ * @param mixed $check site_rules checks[id], or the posted site_check[id]
+ * @return bool
+ */
+function pg_data_site_check_set($check)
+{
+    foreach ((array) $check as $value) {
+        if (is_array($value) ? (count(array_filter(array_map('trim', array_map('strval', $value)), 'strlen')) > 0) : (trim((string) $value) !== '')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The one column list of the Site access tab: a column a row, its name and
+ * kind, a box for what the site sees (site_columns[]) and one for what it
+ * fills in (site_write[]). A column with a fixed value wears a pin that
+ * opens "Fixed values" in place of its "Fills in" box (the box stays,
+ * hidden and clear, for the script to bring back); a formula a dash; a
+ * kind closed to the site stays in the list, dim and locked. The heads
+ * tick or clear their column; a box column is dim while its permission is
+ * closed, its head amber while open with nothing ticked, the cure and the
+ * notes under the list.
+ *
+ * @param array  $columns ws_wtable_columns()
+ * @param array  $rules   pg_data_site_rules_read()
+ * @param array  $levels  action => level
+ * @param array  $kinds   column type => its name
+ * @return string HTML
+ */
+function pg_data_site_columns_list($columns, $rules, $levels, $kinds)
+{
+    $words = pg_data_site_more_words();
+    $read = pg_data_site_open_kinds(false);
+    $write = pg_data_site_open_kinds(true);
+    $state = pg_data_site_cols_state($levels, count($rules['columns']), count($rules['write']));
+    $fixed_words = array('now' => $words['fixed_now'], 'elapsed' => $words['fixed_elapsed']);
+    $rows = '';
+
+    foreach ($columns as $id => $column) {
+        $id = (int) $id;
+        $type = (string) $column['type'];
+        $name = (string) $column['name'];
+        $label = '<span class="pg-cols-name"><span class="text-truncate">' . h($name) . '</span><span class="pg-text-meta">' . h((string) ($kinds[$type] ?? $type)) . '</span></span>';
+
+        if (!in_array($type, $read, true)) {
+            $rows .= '<div class="pg-cols-row is-locked">' . $label . '<span class="pg-cols-locked"><i class="bi bi-lock" aria-hidden="true"></i>' . h(lang('Closed to the site')) . '</span></div>';
+            continue;
+        }
+
+        $sees = '<span class="pg-cols-cell' . ($state['sees_dim'] ? ' is-dim' : '') . '" data-ws-site-cell="sees"><input type="checkbox" class="pg-checkbox" name="site_columns[]" value="' . $id . '" id="ws_wt_site_columns_' . $id . '"'
+            . ' aria-label="' . h(lang(array('string' => '{var:1}: a visitor sees', 'vars' => $name))) . '"' . (in_array($id, $rules['columns'], true) ? ' checked' : '') . '></span>';
+
+        if (in_array($type, $write, true)) {
+            $stored = array_key_exists($id, $rules['fixed']) ? $rules['fixed'][$id] : null;
+            $tip = ($stored === null) ? '' : ($fixed_words[(string) $stored] ?? pg_data_site_words_fill($words['fixed_value'], array((string) $stored)));
+            $fills = '<span class="pg-cols-cell' . ($state['fills_dim'] ? ' is-dim' : '') . '" data-ws-site-cell="fills">'
+                . '<input type="checkbox" class="pg-checkbox" name="site_write[]" value="' . $id . '" id="ws_wt_site_write_' . $id . '"'
+                . ' aria-label="' . h(lang(array('string' => '{var:1}: a visitor fills in', 'vars' => $name))) . '"' . ((($stored === null) && in_array($id, $rules['write'], true)) ? ' checked' : '') . (($stored === null) ? '' : ' hidden') . '>'
+                . '<button type="button" class="pg-icon-button pg-icon-button-sm pg-cols-fixed" data-ws-site-fixed-pin="' . $id . '" title="' . h($tip) . '" aria-label="' . h($tip) . '"' . (($stored === null) ? ' hidden' : '') . '><i class="bi bi-pin-angle-fill" aria-hidden="true"></i></button></span>';
+        } else {
+            $fills = '<span class="pg-cols-cell' . ($state['fills_dim'] ? ' is-dim' : '') . '" data-ws-site-cell="fills"><span class="pg-cols-none" title="' . h(lang('A formula is worked out, not filled in')) . '">–</span></span>';
+        }
+
+        $rows .= '<div class="pg-cols-row">' . $label . $sees . $fills . '</div>';
+    }
+
+    $head = function ($key, $icon, $text) use ($state) {
+        return '<button type="button" class="pg-cols-all' . ($state[$key . '_dim'] ? ' is-dim' : '') . ($state[$key . '_missing'] ? ' is-missing' : '') . '" data-ws-site-all="' . $key . '" title="' . h(lang('Tick all or clear them')) . '">'
+            . '<i class="bi ' . $icon . '" aria-hidden="true"></i>' . h($text) . '</button>';
+    };
+
+    return '<div class="pg-group-label mb-2" id="ws_wt_site_cols_label">' . h(lang('Table columns')) . '</div>
+                        <div class="pg-card-inner pg-cols" data-ws-site-columns aria-labelledby="ws_wt_site_cols_label" role="group">
+                            <div class="pg-cols-head"><span>' . h(lang('Column')) . '</span>' . $head('sees', 'bi-eye', lang('Sees')) . $head('fills', 'bi-pencil', lang('Fills in')) . '</div>'
+        . (($rows !== '') ? $rows : '<div class="pg-cols-row"><span class="pg-text-meta">' . h(lang('No column of a kind that opens to the site.')) . '</span></div>') . '
+                        </div>
+                        <div class="mb-5" data-ws-site-cols-notes>' . pg_data_site_cols_notes($state['notes'], $words) . '</div>';
+}
+
+/**
+ * The notes under the column list: a missing case amber with its cure in
+ * one press, the others plain. The script draws the same.
+ *
+ * @param string[] $notes pg_data_site_cols_state() notes
+ * @param array    $words pg_data_site_more_words()
+ * @return string HTML
+ */
+function pg_data_site_cols_notes($notes, $words)
+{
+    $html = '';
+
+    foreach ($notes as $key) {
+        if (strpos($key, 'note_') === 0) {
+            $html .= '<p class="pg-text-meta mt-2 mb-0">' . h($words[$key]) . '</p>';
+            continue;
+        }
+
+        $cure = (strpos($key, 'sees') === 0) ? 'sees' : 'fills';
+        $html .= '<p class="pg-text-meta mt-2 mb-0 pg-site-missing"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . h($words[$key])
+            . ' <a href="#" data-ws-site-cure="' . $cure . '">' . h($words['cure_' . $cure]) . '</a></p>';
+    }
+
+    return $html;
+}
+
+/**
+ * "To use on the site", shown while the table is open: the Data system
+ * widget shows it; a page that adds, updates or deletes is a developer's.
+ *
+ * @param bool $open
+ * @return string HTML
+ */
+function pg_data_site_use_card($open)
+{
+    $widget = '%%PG_WIDGET%%';
+    $show = str_replace(h($widget), '<strong>' . h(lang('Data')) . '</strong>', h(lang(array('string' => 'To show it, add the {var:1} system widget to a page.', 'vars' => $widget))));
+    $write = str_replace(h($widget), '<code>pg_data.js</code>', h(lang(array('string' => 'A page that adds, updates and deletes rows is written by a developer ({var:1}).', 'vars' => $widget))));
+
+    return '<div data-ws-site-use' . ($open ? '' : ' hidden') . '>
+                        <div class="pg-group-label mb-2">' . h(lang('To use on the site')) . '</div>
+                        <div class="pg-card-inner pg-site-use">
+                            <div class="pg-card-inner-row"><span class="pg-icon-tile pg-tone-gray" aria-hidden="true"><i class="bi bi-bar-chart"></i></span><span class="pg-text-2">' . $show . '</span></div>
+                            <div class="pg-card-inner-row"><span class="pg-icon-tile pg-tone-gray" aria-hidden="true"><i class="bi bi-code-slash"></i></span><span class="pg-text-2">' . $write . '</span></div>
+                        </div>
+                    </div>';
+}
+
+/**
+ * The foot of the Share window while Site access is shown: "Unsaved
+ * changes" with its amber dot at the left once something changed, and
+ * Save, which the tab's script shuts till then.
+ *
+ * @return string HTML
+ */
+function pg_data_site_foot_html()
+{
+    return '<div class="drawer-footer" data-ws-share-foot data-ws-site-foot hidden>'
+        . '<span class="pg-site-unsaved flex-grow-1" role="status" data-ws-site-unsaved></span>'
+        . '<button type="submit" form="ws_wt_site_form" class="pg-button pg-button-fill" data-ws-site-save>' . h(lang('Save')) . '</button></div>';
+}
+
+/**
  * The top of the Site access tab: the summary card (a tile, the sentence of
  * who may do what, its scope, the pill, then a line for each thing
  * missing, a link to its place) and the six ready set-ups as choice cards.
@@ -604,29 +910,6 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
     $open_read = pg_data_site_open_kinds(false);
     $open_write = pg_data_site_open_kinds(true);
     $types = function_exists('ws_wtable_column_types') ? ws_wtable_column_types() : array();
-    $kind_label = function ($column) use ($types) {
-        return (string) ($types[(string) $column['type']] ?? $column['type']);
-    };
-
-    $list = function ($name, $open, $chosen) use ($columns, $kind_label) {
-        $items = '';
-
-        foreach ($columns as $id => $column) {
-            if (!in_array((string) $column['type'], $open, true)) {
-                continue;
-            }
-
-            $field_id = 'ws_wt_site_' . $name . '_' . (int) $id;
-            $items .= '<div class="pg-card-inner-row">'
-                . '<input type="checkbox" class="pg-checkbox" name="site_' . $name . '[]" value="' . (int) $id . '" id="' . $field_id . '"' . (in_array((int) $id, $chosen, true) ? ' checked' : '') . '>'
-                . '<label class="pg-text-2 flex-grow-1 min-w-0 text-truncate" for="' . $field_id . '">' . h($column['name']) . '</label>'
-                . '<span class="pg-text-meta">' . h($kind_label($column)) . '</span></div>';
-        }
-
-        return ($items !== '') ? '<div class="pg-card-inner mb-5">' . $items . '</div>'
-            : '<p class="pg-text-meta mb-5">' . h(lang('No column of a kind that opens to the site.')) . '</p>';
-    };
-
     // Fixed values: a column the site does not write may be set by the
     // server, to a value, the moment of the add or the seconds since the
     // page opened.
@@ -706,17 +989,32 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
 
     $limits .= '</div><div class="pg-field-help">' . h(lang(array('string' => 'Empty or 0 is no limit of its own; a table holds at most {var:1} rows.', 'vars' => PG_DATA_SITE_ROWS_MAX))) . '</div>';
 
+    // Each Advanced row's sub-line says what is set; the script turns it
+    // as its fields change.
+    $fixed_names = array();
+    $check_names = array();
+
+    foreach ($columns as $id => $column) {
+        if (array_key_exists((int) $id, $rules['fixed'])) {
+            $fixed_names[] = (string) $column['name'];
+        }
+
+        if (pg_data_site_check_set($rules['checks'][(int) $id] ?? array())) {
+            $check_names[] = (string) $column['name'];
+        }
+    }
+
+    $lines = pg_data_site_advanced_lines($fixed_names, $check_names, $rules['limits'], pg_data_site_more_words());
     $folds = '';
 
     if (function_exists('pg_settings_fold_row')) {
-        $folds = '<div class="pg-card-inner mb-5">'
+        $folds = '<div class="pg-group-label mb-2">' . h(lang('Advanced')) . '</div><div class="pg-card-inner mb-5">'
             . pg_settings_fold_row(array(
                 'key'  => 'ws-wt-site-fixed',
                 'name' => lang('Fixed values'),
                 'icon' => 'bi-pin-angle',
                 'tone' => 'pg-tone-gray',
-                'line' => lang('Values the server sets on a row added from the site'),
-                'pill' => empty($rules['fixed']) ? null : array((string) count($rules['fixed']), 'pg-tone-blue'),
+                'line' => $lines['fixed'],
                 'html' => ($fixed !== '') ? $fixed : '<p class="pg-text-meta mb-0">' . h(lang('No column of a kind that opens to the site.')) . '</p>',
             ), false)
             . pg_settings_fold_row(array(
@@ -724,8 +1022,7 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
                 'name' => lang('Checks on values'),
                 'icon' => 'bi-check2-square',
                 'tone' => 'pg-tone-gray',
-                'line' => lang('What a value written from the site must meet'),
-                'pill' => empty($rules['checks']) ? null : array((string) count($rules['checks']), 'pg-tone-blue'),
+                'line' => $lines['checks'],
                 'html' => (($checks !== '') ? $checks : '<p class="pg-text-meta mb-0">' . h(lang('No text or number column.')) . '</p>')
                     . '<div class="pg-field-help">' . h(lang('A check holds only on a column the site writes.')) . '</div>',
             ), false)
@@ -734,8 +1031,7 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
                 'name' => lang('Limits'),
                 'icon' => 'bi-speedometer2',
                 'tone' => 'pg-tone-gray',
-                'line' => lang('How many rows the site may add'),
-                'pill' => empty(array_filter($rules['limits'])) ? null : array((string) count(array_filter($rules['limits'])), 'pg-tone-blue'),
+                'line' => $lines['limits'],
                 'html' => $limits,
             ), false)
             . '</div>';
@@ -769,18 +1065,15 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
 
     return '
                     ' . pg_data_site_summary_card($levels, $named_ids, count($rules['columns']), count($rules['write']), $targets) . '
-                    <form method="post" action="' . h($action_url) . '" id="ws_wt_site_form" class="disable_shortcut">
+                    <form method="post" action="' . h($action_url) . '" id="ws_wt_site_form" class="disable_shortcut" data-ws-site-more-words="' . h(json_encode(pg_data_site_more_words(), JSON_UNESCAPED_UNICODE)) . '">
                         ' . get_token_field() . '
                         <input type="hidden" name="wt_action" value="site_save">
                         <input type="hidden" name="wt_table" value="' . (int) $table['id'] . '">
                         <input type="hidden" name="revision" value="' . (int) $table['revision'] . '">
                         ' . pg_data_site_access_grid($table, $named, $search_url, $rules, $provider) . '
-                        <div class="pg-text-meta mb-2">' . h(lang('Columns the site sees')) . '</div>
-                        ' . $list('columns', $open_read, $rules['columns']) . '
-                        <div class="pg-text-meta mb-2">' . h(lang('Columns the site writes')) . '</div>
-                        ' . $list('write', $open_write, $rules['write']) . '
-                        <p class="pg-text-meta mb-5">' . h(lang('A person, a row link, a record link, a lookup and a rollup column stay closed to the site.')) . '</p>
+                        ' . pg_data_site_columns_list($columns, $rules, $levels, $types) . '
                         ' . $folds . '
+                        ' . pg_data_site_use_card(in_array(true, array_map(function ($level) { return $level !== PG_DATA_SITE_NOBODY; }, $levels), true)) . '
                     </form>';
 }
 

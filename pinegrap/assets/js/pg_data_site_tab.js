@@ -149,7 +149,72 @@
         };
     }
 
-    window.PGDataSiteTab = { summary: summary, presetOf: presetOf };
+    // A whole number with its thousands grouped. Twin of
+    // pg_data_site_group_digits().
+    function groupDigits(number, separator) {
+        var digits = String(Math.max(0, Math.floor(Math.abs(number))));
+        var out = '';
+        while (digits.length > 3) {
+            out = separator + digits.slice(-3) + out;
+            digits = digits.slice(0, -3);
+        }
+        return (number < 0 ? '-' : '') + digits + out;
+    }
+
+    // How the column list stands with the levels: dim box columns, amber
+    // heads, the notes under the list. Twin of pg_data_site_cols_state().
+    function colsState(levels, sees, fills) {
+        var open = {};
+        var any = false;
+        ACTIONS.forEach(function (action) {
+            open[action] = (parseInt(levels[action], 10) || 0) !== 0;
+            any = any || open[action];
+        });
+        var state = {
+            sees_dim: !open.view,
+            fills_dim: !open.add && !open.update,
+            sees_missing: open.view && (parseInt(sees, 10) || 0) === 0,
+            fills_missing: (open.add || open.update) && (parseInt(fills, 10) || 0) === 0,
+            notes: []
+        };
+        if (!any) {
+            state.notes.push('note_closed');
+            return state;
+        }
+        if (state.sees_missing) { state.notes.push('sees_missing'); }
+        if (state.fills_missing) { state.notes.push('fills_missing_' + (open.add ? (open.update ? 'both' : 'add') : 'update')); }
+        if (state.sees_dim) { state.notes.push('note_view_closed'); }
+        if (state.fills_dim) { state.notes.push('note_write_closed'); }
+        return state;
+    }
+
+    // The Advanced rows' sub-lines: what is set, else "Nothing set" / "No
+    // limits set". Twin of pg_data_site_advanced_lines().
+    function advancedLines(fixed, checks, limits, words) {
+        function joined(list) {
+            var text = String(list[0]);
+            list.slice(1).forEach(function (item) { text = fill(words.list, [text, item]); });
+            return text;
+        }
+        function names(list) {
+            list = (list || []).map(String);
+            if (!list.length) { return words.nothing_set; }
+            return fill(words[list.length === 1 ? 'column' : 'columns'], [list.length, joined(list)]);
+        }
+        var parts = [];
+        [['rows_per_member', 'per_member'], ['adds_per_day', 'per_day'], ['rows', 'rows']].forEach(function (pair) {
+            var count = Math.max(0, parseInt((limits || {})[pair[0]], 10) || 0);
+            if (count > 0) { parts.push(fill(words[pair[1]], [groupDigits(count, words.thousands)])); }
+        });
+        var limit = words.no_limits;
+        if (parts.length) {
+            var chars = Array.from(joined(parts));
+            limit = chars[0].toUpperCase() + chars.slice(1).join('');
+        }
+        return { fixed: names(fixed), checks: names(checks), limits: limit };
+    }
+
+    window.PGDataSiteTab = { summary: summary, presetOf: presetOf, colsState: colsState, advancedLines: advancedLines };
 
     // The scale's look from its checked radio: the stop index, the passed
     // stops and the closed end.
@@ -200,7 +265,7 @@
         row.querySelector('[data-ws-site-people]').hidden = (level.value !== '1');
         var captcha = row.querySelector('[data-ws-site-captcha]');
         if (captcha) { captcha.hidden = (level.value !== '3'); }
-        drawSummary(row.closest('form'));
+        drawAll(row.closest('form'));
     }
 
     // The tab's summary card and set-ups stand just before its form.
@@ -279,6 +344,250 @@
         }
     }
 
+    function moreWords(form) {
+        try { return JSON.parse(form.dataset.wsSiteMoreWords || '{}'); } catch (err) { return {}; }
+    }
+
+    // The "Fills in" boxes a press may tick: not those of a column with a
+    // fixed value, which wears its pin in their place.
+    function writable(form) {
+        return Array.prototype.filter.call(form.querySelectorAll('input[name="site_write[]"]'), function (box) { return !box.hidden; });
+    }
+
+    function boxesOf(form, key) {
+        return (key === 'sees') ? Array.prototype.slice.call(form.querySelectorAll('input[name="site_columns[]"]')) : writable(form);
+    }
+
+    // The column list follows the levels: a box column dim while its
+    // permission is closed, its head amber while open with nothing ticked,
+    // the notes and the cure under the list.
+    function drawCols(form, now) {
+        var list = form.querySelector('[data-ws-site-columns]');
+        var notes = form.querySelector('[data-ws-site-cols-notes]');
+        if (!list || !notes) { return; }
+        var words = moreWords(form);
+        var state = colsState(now.levels, now.sees, now.fills);
+        ['sees', 'fills'].forEach(function (key) {
+            Array.prototype.forEach.call(list.querySelectorAll('[data-ws-site-cell="' + key + '"]'), function (cell) {
+                cell.classList.toggle('is-dim', state[key + '_dim']);
+            });
+            var head = list.querySelector('[data-ws-site-all="' + key + '"]');
+            if (head) {
+                head.classList.toggle('is-dim', state[key + '_dim']);
+                head.classList.toggle('is-missing', state[key + '_missing']);
+            }
+        });
+        notes.textContent = '';
+        state.notes.forEach(function (key) {
+            var p = document.createElement('p');
+            p.className = 'pg-text-meta mt-2 mb-0';
+            if (key.indexOf('note_') === 0) {
+                p.textContent = words[key] || '';
+            } else {
+                var cure = (key.indexOf('sees') === 0) ? 'sees' : 'fills';
+                var icon = document.createElement('i');
+                var link = document.createElement('a');
+                p.classList.add('pg-site-missing');
+                icon.className = 'bi bi-exclamation-triangle me-1';
+                icon.setAttribute('aria-hidden', 'true');
+                link.href = '#';
+                link.dataset.wsSiteCure = cure;
+                link.textContent = words['cure_' + cure] || '';
+                p.appendChild(icon);
+                p.appendChild(document.createTextNode((words[key] || '') + ' '));
+                p.appendChild(link);
+            }
+            notes.appendChild(p);
+        });
+    }
+
+    // A column's pin stands in place of its "Fills in" box while it has a
+    // fixed value: the box is cleared, as the save refuses a column both
+    // fixed and written; its tooltip says the value.
+    function drawFixed(form) {
+        var words = moreWords(form);
+        Array.prototype.forEach.call(form.querySelectorAll('[data-ws-site-fixed-pin]'), function (pin) {
+            var id = pin.dataset.wsSiteFixedPin;
+            var mode = form.querySelector('select[name="site_fixed[' + id + ']"]');
+            var value = form.querySelector('input[name="site_fixed_value[' + id + ']"]');
+            var box = form.querySelector('input[name="site_write[]"][value="' + id + '"]');
+            var fixed = !!(mode && mode.value !== '');
+            var tip = !fixed ? '' : (mode.value === 'now' ? words.fixed_now : (mode.value === 'elapsed' ? words.fixed_elapsed : fill(words.fixed_value || '', [value ? value.value : ''])));
+            pin.hidden = !fixed;
+            pin.title = tip || '';
+            pin.setAttribute('aria-label', tip || '');
+            if (box) {
+                if (fixed && !box.hidden) {
+                    // The tick is kept to come back with the box.
+                    box.dataset.wsSiteWas = box.checked ? '1' : '';
+                    box.checked = false;
+                } else if (!fixed && box.hidden && box.dataset.wsSiteWas !== undefined) {
+                    box.checked = (box.dataset.wsSiteWas === '1');
+                }
+                box.hidden = fixed;
+            }
+        });
+    }
+
+    // The Advanced rows' sub-lines from what their fields hold now.
+    function drawAdvanced(form) {
+        var fixed = [];
+        var checks = [];
+        var limits = {};
+        Array.prototype.forEach.call(form.querySelectorAll('[data-ws-site-fixed]'), function (place) {
+            var mode = place.querySelector('select');
+            var label = place.querySelector('label');
+            if (mode && mode.value !== '' && label) { fixed.push(label.textContent.trim()); }
+        });
+        Array.prototype.forEach.call(form.querySelectorAll('[data-ws-site-check]'), function (place) {
+            var set = Array.prototype.some.call(place.querySelectorAll('input, textarea'), function (field) { return field.value.trim() !== ''; });
+            var name = place.querySelector('.pg-text-meta');
+            if (set && name) { checks.push(name.textContent.trim()); }
+        });
+        Array.prototype.forEach.call(form.querySelectorAll('input[name^="site_limit["]'), function (field) {
+            limits[field.name.slice(11, -1)] = field.value;
+        });
+        var lines = advancedLines(fixed, checks, limits, moreWords(form));
+        [['fixed', 'ws-wt-site-fixed'], ['checks', 'ws-wt-site-checks'], ['limits', 'ws-wt-site-limits']].forEach(function (pair) {
+            var line = form.querySelector('[data-pg-fold="' + pair[1] + '"] .pg-set-fold-line');
+            if (line) { line.textContent = lines[pair[0]]; }
+        });
+    }
+
+    // What the form would post, to tell a change from the page as it came.
+    function formState(form) {
+        return new URLSearchParams(new FormData(form)).toString();
+    }
+
+    function footOf(form) {
+        var drawer = form.closest('dialog');
+        return drawer ? drawer.querySelector('[data-ws-site-foot]') : null;
+    }
+
+    function changed(form) {
+        return form.dataset.wsSiteStart !== undefined && formState(form) !== form.dataset.wsSiteStart;
+    }
+
+    // Save is shut till something changed; then "Unsaved changes" stands at
+    // its left.
+    function drawFoot(form) {
+        var foot = footOf(form);
+        if (!foot) { return; }
+        var now = changed(form);
+        var save = foot.querySelector('[data-ws-site-save]');
+        var status = foot.querySelector('[data-ws-site-unsaved]');
+        if (save) { save.disabled = !now; }
+        if (status && (status.childNodes.length > 0) !== now) {
+            status.textContent = '';
+            if (now) {
+                var dot = document.createElement('i');
+                dot.className = 'pg-site-unsaved-dot';
+                dot.setAttribute('aria-hidden', 'true');
+                status.appendChild(dot);
+                status.appendChild(document.createTextNode(moreWords(form).unsaved || ''));
+            }
+        }
+    }
+
+    function drawAll(form) {
+        if (!form) { return; }
+        drawFixed(form);
+        drawSummary(form);
+        if (form.querySelector('[data-ws-site-columns]')) {
+            var now = readForm(form);
+            drawCols(form, now);
+            var use = form.querySelector('[data-ws-site-use]');
+            if (use) {
+                use.hidden = !ACTIONS.some(function (action) { return now.levels[action] !== 0; });
+            }
+            drawAdvanced(form);
+            drawFoot(form);
+        }
+    }
+
+    // A head ticks every box of its column, or clears them when all are
+    // ticked; a cure ticks them all.
+    document.addEventListener('click', function (e) {
+        var button = e.target.closest ? e.target.closest('[data-ws-site-all], [data-ws-site-cure], [data-ws-site-fixed-pin]') : null;
+        var form = button ? button.closest('form') : null;
+        if (!form) { return; }
+        e.preventDefault();
+        if (button.dataset.wsSiteFixedPin) {
+            // The pin opens "Fixed values" at its column.
+            var fold = form.querySelector('[data-pg-fold="ws-wt-site-fixed"]');
+            var mode = form.querySelector('select[name="site_fixed[' + button.dataset.wsSiteFixedPin + ']"]');
+            if (fold && !fold.classList.contains('is-open')) {
+                if (typeof window.pgSettingsFoldOpen === 'function') {
+                    window.pgSettingsFoldOpen(fold);
+                } else {
+                    fold.querySelector('.pg-set-fold-head').click();
+                }
+            }
+            if (mode) {
+                mode.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                mode.focus({ preventScroll: true });
+            }
+            return;
+        }
+        var key = button.dataset.wsSiteAll || button.dataset.wsSiteCure;
+        var boxes = boxesOf(form, key);
+        var tick = !!button.dataset.wsSiteCure || !boxes.every(function (box) { return box.checked; });
+        boxes.forEach(function (box) { box.checked = tick; });
+        drawAll(form);
+        if (button.dataset.wsSiteCure && boxes.length) { boxes[0].focus(); }
+    });
+
+    document.addEventListener('input', function (e) {
+        var form = (e.target.closest && e.target.closest('#ws_wt_site_form')) || null;
+        if (form && e.target.matches('input[type=text], input[type=number], textarea')) { drawAll(form); }
+    });
+
+    // Closing the window with changes asks first, in the Workspace's words;
+    // "Discard the changes" puts the form back as the page brought it.
+    function guard(form) {
+        var drawer = form.closest('dialog');
+        var leaving = false;
+        if (!drawer || !window.pgUI) { return; }
+        window.pgUI.drawer.on(drawer, 'hide', function (event) {
+            if (leaving || !changed(form) || typeof window.pgConfirm !== 'function') { return; }
+            event.preventDefault();
+            var words = moreWords(form);
+            window.pgConfirm({ title: words.close_title, message: words.close_text, confirmText: words.close_discard, cancelText: words.cancel, variant: 'danger', look: 'a', afterClose: true }).then(function (yes) {
+                if (!yes) { return; }
+                leaving = true;
+                form.reset();
+                Array.prototype.forEach.call(form.querySelectorAll('input[name="site_write[]"]'), function (box) { delete box.dataset.wsSiteWas; });
+                Array.prototype.forEach.call(form.querySelectorAll('[data-ws-site-action]'), function (row) {
+                    var people = row.querySelector('[data-ws-site-people] select');
+                    if (people && window.jQuery) { window.jQuery(people).trigger('change.select2'); }
+                    drawRow(row);
+                });
+                Array.prototype.forEach.call(form.querySelectorAll('[data-ws-site-fixed]'), function (place) {
+                    var mode = place.querySelector('select');
+                    place.querySelector('input').hidden = !mode || mode.value !== 'value';
+                });
+                drawAll(form);
+                window.pgUI.drawer.hide(drawer);
+            });
+        });
+        window.pgUI.drawer.on(drawer, 'hidden', function () { leaving = false; });
+    }
+
+    function start() {
+        Array.prototype.forEach.call(document.querySelectorAll('form[data-ws-site-more-words]'), function (form) {
+            if (form.dataset.wsSiteStart !== undefined) { return; }
+            form.dataset.wsSiteStart = formState(form);
+            drawFoot(form);
+            if (window.pgUI && window.pgUI.ready) { window.pgUI.ready(function () { guard(form); }); } else { guard(form); }
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start);
+    } else {
+        start();
+    }
+
     // On a phone the set-ups slide in one row: the chosen one is brought
     // into view, without moving the drawer.
     function showChosen(presets) {
@@ -301,7 +610,7 @@
         while (form && form.tagName !== 'FORM') { form = form.nextElementSibling; }
         var set = JSON.parse(presets.dataset.wsSitePresets || '{}')[radio.value];
         if (!form || !set) {
-            drawSummary(form);
+            drawAll(form);
             return;
         }
         ACTIONS.forEach(function (action) {
@@ -317,10 +626,10 @@
         if ((set.add || set.update) && !form.querySelector('input[name="site_write[]"]:checked')) {
             Array.prototype.forEach.call(form.querySelectorAll('input[name="site_write[]"]'), function (box) {
                 var fixed = form.querySelector('select[name="site_fixed[' + box.value + ']"]');
-                box.checked = !(fixed && fixed.value !== '');
+                box.checked = !box.hidden && !(fixed && fixed.value !== '');
             });
         }
-        drawSummary(form);
+        drawAll(form);
     }
 
     // A missing line scrolls to its place and gives it the focus.
@@ -342,7 +651,7 @@
             if (field) { field.focus({ preventScroll: true }); }
             return;
         }
-        place = form.querySelector('input[name="' + (key === 'sees' ? 'site_columns[]' : 'site_write[]') + '"]');
+        place = boxesOf(form, key === 'sees' ? 'sees' : 'fills')[0] || null;
         if (place) {
             place.scrollIntoView({ block: 'center', behavior: 'smooth' });
             place.focus({ preventScroll: true });
@@ -357,7 +666,7 @@
             return;
         }
         if (target.matches('#ws_wt_site_form input[type=checkbox]') || target.matches('#ws_wt_site_form [data-ws-site-fixed] select')) {
-            drawSummary(target.closest('form'));
+            drawAll(target.closest('form'));
         }
     });
 
