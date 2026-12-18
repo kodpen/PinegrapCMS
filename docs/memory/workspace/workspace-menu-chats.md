@@ -14,7 +14,7 @@ description: The Workspace list's "Chats" (people, assistants, AI Chat), its fol
 - Shut, the heading carries the unread direct messages' count, else a dot while an assistant's answer waits (`sideChatsSum()`); the open row stays shown.
 
 ## What does Unread count?
-- `sideUnreadCount()`: channels and discussions (`sideUnread()`), people with unread messages and assistants with a waiting answer; before WL2 the assistants were left out. Unread keeps those rows and the open one.
+- `sideUnreadCount()`: channels and discussions (`sideUnread()`), people with unread messages and assistants with a waiting answer; until #16237 the assistants were left out. Unread keeps those rows and the open one.
 
 ## When is "Site visitors" drawn?
 - Only while the person has a conversation with a visitor (`direct-messages-site-visitors.md`).
@@ -27,6 +27,6 @@ description: The Workspace list's "Chats" (people, assistants, AI Chat), its fol
 - The "New group" row of the list is gone; the head's "+" and the foot's "New channel" stay.
 
 ## Why?
-- Owner (2026-12-18, `workflow/decisions-made-workspace-80.md`): the list had piled up. Plan: `plans/workspace-list-branches.md`, step WL2.
+- Owner (2026-12-18, `workflow/decisions-made-workspace-80.md`): the list had piled up (#16237; the redraw: `workspace-list-branches-drawing.md`).
 
 Tests: `tests/workspace_side_chats_test.php`. Related: docs/memory/workspace/workspace-menu-list.md, docs/memory/workspace/workspace-menu-branch.md, docs/memory/workspace/workspace-menu-unread.md

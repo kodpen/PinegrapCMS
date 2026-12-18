@@ -1,10 +1,10 @@
 ---
 name: workspace-menu-unread
-description: The Workspace list's All / Unread filter (#11141, board L2): which rows Unread keeps, ws-side-filter, Mark all as read (ws_read_all), "Everything is read", the keys Alt+Up/Down and Alt+Shift+Up/Down
+description: The Workspace list's All / Unread filter (#11141): which rows Unread keeps, ws-side-filter, Mark all as read (ws_read_all), "Everything is read", the keys Alt+Up/Down and Alt+Shift+Up/Down
 ---
 
 ## What does the filter draw?
-- `.ws-side-filter`, the look's `pg-seg` across the list under the search field: "All" and "Unread", the chosen one `aria-pressed="true"`. Unread carries `.pg-seg-count`, the number of rows holding something new (not of messages), assistants included (`sideUnreadCount()`, `workspace-menu-chats.md`); its title names the keys (`side_keys`).
+- `.ws-side-filter`, the look's `pg-seg` across the list under the search field: "All" and "Unread", the chosen one `aria-pressed="true"`. Unread carries `.pg-seg-count`, the number of rows holding something new (not of messages), assistants included (`sideUnreadCount()`, `workspace-menu-chats.md`).
 - The choice is the person's on every page: localStorage `ws-side-filter`, `unread` or `all` (`readFilter()` / `writeFilter()` in `assets/js/workspace_side.js`).
 
 ## Which rows does Unread keep?
@@ -14,16 +14,16 @@ description: The Workspace list's All / Unread filter (#11141, board L2): which 
 - Nothing unread: one line "Everything is read" (`.ws-side-all-read`, `role="status"`) under the Channels heading.
 
 ## What does Mark all as read do?
-- A ghost `pg-button-sm` at the Channels heading's right, only while Unread is chosen and something is new. `pgConfirm()` asks "Mark N channels as read?", N the rows holding something unread or a notice (Mark as read / Cancel); then the panel action `ws_read_all`, then the list is asked again: on the channel screen through `hooks.reload` (`reloadChannels()`, threads too), elsewhere `ws_side` again with the old rows kept until the answer.
-- After it the focus goes to the Unread segment. The dialog closes a widened rail or the phone's drawer; answered, the list opens again (`menu().openPanel()`) when hidden.
-- `ws_read_all($viewer)` (`includes/workspace/channels.php`): every membership row with a message past its mark, and every channel holding an unread `ws_inbox` line of the reader, joined or not (#12562); archived channels and mailbox rooms left out. Each through `ws_can_read_channel()` and `ws_channel_mark_read()` up to its newest message, so its lines are read as on opening. Muted channels too.
-- No read receipt or other write; pure part `ws_read_all_marks()` (`tests/workspace_read_all_test.php`); API: `workspace-api-own-marks.md`.
+- A ghost `pg-button-sm` at the Channels heading's right, only while Unread is chosen and something is new. `pgConfirm()` asks "Mark N channels as read?", N the Unread count, people and assistants included (Mark as read / Cancel); then the panel action `ws_read_all`, then the list is asked again: on the channel screen through `hooks.reload` (`reloadChannels()`, threads too), elsewhere `ws_side` again with the old rows kept until the answer.
+- After it the focus goes to the Unread segment. The dialog closes a widened rail or the phone's drawer; answered, `menu().openPanel()` opens the list again.
+- `ws_read_all($viewer)` (`includes/workspace/channels.php`): every membership row with a message past its mark, and every channel holding an unread `ws_inbox` line of the reader, joined or not (#12562); archived channels, mailbox rooms, direct messages and assistant talks left out. Each through `ws_can_read_channel()` and `ws_channel_mark_read()` up to its newest message, as on opening. Muted channels too.
+- No other write; pure part `ws_read_all_marks()` (`tests/workspace_read_all_test.php`); API: `workspace-api-own-marks.md`.
 
 ## How do the keys move?
 - One `keydown` listener in workspace_side.js: Alt+Up / Alt+Down the row before / after the open one; with Shift the next holding something new (`sideStep()`, `tests/workspace_side_unread_test.php`). Nothing past the first or last row; with nothing open they start from the top.
-- The rows walked are those the last draw listed (`state.order`): each channel in drawn order (closed groups skipped; one not joined only with a notice), then its branch (a shut one passed). With Unread, only what is listed.
-- On the channel screen in place (`hooks.openChannel`, `hooks.openThread`), elsewhere by the row's address. Before the list's data has come the key asks for it (`ws_side`) and steps after.
-- Not taken while `pgUI.anyOpen('dialog'|'drawer')` or the Flows editor (`.wsf-app` shown), from a select or a date/time/number field, or while a writing box holds a selection; Ctrl or Cmd with it leave it to the page.
+- The rows walked are those the last draw listed (`state.order`): each channel in drawn order (closed groups skipped; one not joined only with a notice), then its branch (a shut one passed), then the people of "Chats" while it is open; assistants are not walked. With Unread, only what is listed.
+- On the channel screen in place (`hooks.openChannel`, `hooks.openThread`), elsewhere by the row's address. Before the data has come the key asks `ws_side`, then steps.
+- Not taken while `pgUI.anyOpen('dialog'|'drawer')` or the Flows editor (`.wsf-app` shown), from a select or a date/time/number field, or while a writing box holds a selection; Ctrl or Cmd leave it to the page.
 
 ## Why?
 - Owner (2026-11-22, `workflow/decisions-made-workspace-48.md`): unread was told by bold text and a grey count alone; nothing listed only what is new or read it all at once.
