@@ -29,7 +29,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, section = X.section, button = X.button;
+    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, icon = X.icon, section = X.section, button = X.button;
     var SVGNS = X.SVGNS;
 
     var HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -488,30 +488,146 @@
         }
     };
 
-    // Pictures dropped on the stage become layers, with any tool.
-    Editor.prototype.bindDrop = function () {
-        var self = this, files = function (e) {
-            var types = (e.dataTransfer && e.dataTransfer.types) || [];
+    // ---- a file dropped anywhere on the window ----
 
-            return self.ready && !self.saving && !self.board.dialog && (Array.prototype.indexOf.call(types, 'Files') >= 0);
+    X.icons.drop = 'M12 3v12M7 10l5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2';
+
+    // Whether the canvas may take a drop now: open, not saving, no box open,
+    // not the Languages view.
+    Editor.prototype.dropOpen = function () {
+        return !!(this.ready && !this.saving && !this.failed && !this.finished && !this.board.dialog && !this.confirmBox && !this.lv);
+    };
+
+    // The photo frame a drop at a point of the page would fill (frames part).
+    Editor.prototype.dropFrameUnder = function () {
+        return null;
+    };
+
+    // The sign over the window's body while a file is dragged over it: the
+    // stage stays in sight, a photo frame under the pointer is outlined.
+    Editor.prototype.dropSign = function (on, frame) {
+        var d = this.dropEls, k = this.view.k, v = this.view, vr = this.viewRect();
+
+        if (!d) {
+            d = this.dropEls = {
+                text: el('b', { text: t('dropLayer') }),
+                say: el('span', { class: 'pgie-dropsay', role: 'status' }),
+                frame: el('div', { class: 'pgie-dropframe', hidden: true })
+            };
+            d.sign = el('div', { class: 'pgie-dropsign', hidden: true }, [
+                el('div', { class: 'pgie-dropcard' }, [icon('drop'), d.text, el('span', { text: t('dropKinds') })])
+            ]);
+            this.stage.parentNode.appendChild(d.sign);
+            this.stage.parentNode.appendChild(d.say);
+            this.stage.appendChild(d.frame);
+        }
+
+        if (on && d.sign.hidden) {
+            d.say.textContent = t('dropLayer');
+        } else if (!on) {
+            d.say.textContent = '';
+        }
+
+        d.sign.hidden = !on;
+        d.frame.hidden = !(on && frame);
+        d.text.textContent = (on && frame) ? t('dropFrame') : t('dropLayer');
+
+        if (on && frame) {
+            d.frame.style.left = (v.x + (frame.x - vr.x) * k) + 'px';
+            d.frame.style.top = (v.y + (frame.y - vr.y) * k) + 'px';
+            d.frame.style.width = (frame.w * k) + 'px';
+            d.frame.style.height = (frame.h * k) + 'px';
+            d.frame.style.transform = frame.rot ? 'rotate(' + frame.rot + 'deg)' : '';
+        }
+    };
+
+    // The point of the document a drag is at, null off the stage.
+    Editor.prototype.dropPoint = function (e) {
+        var r = this.stage.getBoundingClientRect();
+
+        if ((e.clientX < r.left) || (e.clientX > r.right) || (e.clientY < r.top) || (e.clientY > r.bottom)) {
+            return null;
+        }
+
+        return this.toDoc(e.clientX, e.clientY);
+    };
+
+    // What of the document the stage shows, in the document's units.
+    Editor.prototype.dropSeen = function () {
+        var r = this.stage.getBoundingClientRect(), st = this.stageSize(), a = this.toDoc(r.left, r.top), b = this.toDoc(r.left + st.w, r.top + st.h);
+
+        return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] };
+    };
+
+    // The editor's whole window takes a file. Every file drag over it has
+    // its default prevented, so the browser never opens the file in place of
+    // the page; while the canvas cannot take it the drop is refused
+    // (dropEffect none). Enters and leaves are counted: the sign shows from
+    // the first enter until the drag leaves, is dropped or ends.
+    Editor.prototype.bindDrop = function () {
+        var self = this, win = this.dialog || this.root, depth = 0;
+        var takes = function (e) {
+            return M.dropTakes(e.dataTransfer && e.dataTransfer.types);
+        };
+        var over = function (e) {
+            var open = self.dropOpen();
+
+            e.preventDefault();
+            e.dataTransfer.dropEffect = open ? 'copy' : 'none';
+            self.dropSign(open, open ? self.dropFrameUnder(e) : null);
         };
 
-        this.stage.addEventListener('dragover', function (e) {
-            if (files(e)) {
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'copy';
+        win.addEventListener('dragenter', function (e) {
+            if (takes(e)) {
+                depth++;
+                over(e);
             }
         });
-        this.stage.addEventListener('drop', function (e) {
-            if (!files(e)) {
+        win.addEventListener('dragover', function (e) {
+            if (takes(e)) {
+                over(e);
+            }
+        });
+        win.addEventListener('dragleave', function (e) {
+            if (takes(e)) {
+                depth = Math.max(0, depth - 1);
+
+                if (!depth) {
+                    self.dropSign(false);
+                }
+            }
+        });
+        win.addEventListener('drop', function (e) {
+            if (!takes(e)) {
                 return;
             }
 
             e.preventDefault();
-            Array.prototype.forEach.call(e.dataTransfer.files || [], function (f) {
-                self.importFile(f);
-            });
+            depth = 0;
+            self.dropSign(false);
+
+            if (self.dropOpen()) {
+                self.dropFiles(Array.prototype.slice.call(e.dataTransfer.files || []), self.dropPoint(e));
+            }
         });
+    };
+
+    // Each dropped file through importFile(), in order; a picture lands at
+    // the point it is dropped at (dropSpot, read by addPicture()), each next
+    // one 24 px further right and down.
+    Editor.prototype.dropFiles = function (files, at) {
+        var self = this, n = 0;
+
+        files.forEach(function (f) {
+            self.dropSpot = (M.importKind(f) === 'picture') ? { at: at, n: n++ } : null;
+            self.importFile(f);
+            self.dropSpot = null;
+        });
+    };
+
+    // Where a dropped picture of w x h goes: { x, y } (M.dropPlace()).
+    Editor.prototype.dropPlace = function (spot, w, h) {
+        return M.dropPlace({ box: this.viewRect(), seen: this.dropSeen(), w: w, h: h, at: spot.at, n: spot.n, step: 24 / (this.view.k || 1) });
     };
 
     // ---- Import in the top bar ----

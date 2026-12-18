@@ -3331,6 +3331,10 @@ function pg_image_editor_strings_artboard()
         'importError'       => lang('This file cannot be imported.'),
         'importRefused'     => lang('{name} cannot be imported: Import takes pictures, SVG drawings, MP4 or WebM videos and sounds.'),
         'importBroken'      => lang('{name} cannot be opened as a picture.'),
+        // The sign over the window while a file is dragged over it.
+        'dropLayer'         => lang('Drop to add as a layer'),
+        'dropFrame'         => lang('Drop to fill the frame'),
+        'dropKinds'         => lang('Pictures, SVG, video or sound'),
         // Import's design file (pg_image_editor_design.js, loaded on use).
         'designImport'      => lang('A design file (.pptx)'),
         'designReading'     => lang('Reading the design file...'),

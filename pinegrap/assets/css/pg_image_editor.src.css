@@ -678,9 +678,87 @@
 /* Rail, stage, panel */
 
 .pgie-body {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
+}
+
+/* The drop sign: the window's body while a file is dragged over it. The
+   stage stays in sight: where the item lands (a photo frame under it is
+   filled) matters. The window itself takes the drop. */
+.pgie-dropsign {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--pgie-sel) 7%, transparent);
+}
+
+.pgie-dropsign::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 2px dashed var(--pgie-sel);
+  border-radius: 12px;
+}
+
+.pgie-dropcard {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 10px 12px;
+  border-radius: 12px;
+  background: var(--pgie-surface);
+  color: var(--pgie-tx);
+  box-shadow: 0 0 0 1px var(--pgie-pline), var(--pgie-shadow);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.pgie-dropcard .pgie-ic {
+  width: 20px;
+  height: 20px;
+  color: var(--pgie-sel);
+}
+
+.pgie-dropcard b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pgie-dropcard span {
+  padding-left: 10px;
+  border-left: 1px solid var(--pgie-line);
+  font-size: 13px;
+  color: var(--pgie-muted);
+}
+
+/* The photo frame a drop would fill. */
+.pgie-dropframe {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 2px solid var(--pgie-sel);
+  transform-origin: 50% 50%;
+}
+
+.pgie-dropframe[hidden] {
+  display: none;
+}
+
+/* The drop sign's sentence for a screen reader, said once a drag. */
+.pgie-dropsay {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .pgie-rail {
