@@ -4238,6 +4238,7 @@
     "The document as a PDF (loop_area)": "Belgenin PDF'i (loop_area)",
     "The document as it was issued, and the lines it was built from.": "Belgenin kesildiği hâli ve dayandığı kalemler.",
     "The document at {var:1}": "{var:1} belgesi",
+    "The document carries a document type declaration, which an e-invoice never has.": "Belge bir belge türü bildirimi (DOCTYPE) taşıyor; e-faturada bu hiç bulunmaz.",
     "The document could not be found.": "Belge bulunamadı.",
     "The document could not be read: {var:1}": "Belge okunamadı: {var:1}",
     "The document could not be saved. Please try again.": "Belge kaydedilemedi. Lütfen yeniden deneyin.",

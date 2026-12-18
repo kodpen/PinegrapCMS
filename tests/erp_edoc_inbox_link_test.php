@@ -88,3 +88,24 @@ function test_erp_edoc_inbox_link_reads_the_state_under_the_row_lock()
 	pg_assert_true(($read !== false) && ($lock < $read), 'the row is read after the lock');
 	pg_assert_true(($check !== false) && ($read < $check), 'the refusal is asked of the locked row');
 }
+
+// Set aside and bring back read the state under the row's lock too: a press
+// that met a document being taken in at that moment wrote 'ignored' and
+// invoice 0 over the draft just written for it.
+function test_erp_edoc_inbox_set_aside_reads_the_state_under_the_row_lock()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/edoc/inbox.php');
+	$start = strpos($source, 'function erp_edoc_inbox_set_aside(');
+	$end = strpos($source, "\n}\n", $start);
+	$body = substr($source, $start, $end - $start);
+
+	$begin = strpos($body, 'erp_tx_begin()');
+	$lock = strpos($body, 'FOR UPDATE');
+	$read = strpos($body, 'erp_edoc_inbox_row($id)');
+	$check = strpos($body, 'erp_edoc_inbox_state($row)');
+	$write = strpos($body, 'UPDATE erp_edoc_inbox');
+
+	pg_assert_true(($begin !== false) && ($lock !== false) && ($begin < $lock), 'the row is locked inside a transaction');
+	pg_assert_true(($read !== false) && ($lock < $read), 'the row is read after the lock');
+	pg_assert_true(($check !== false) && ($read < $check) && ($check < $write), 'the state is asked of the locked row before the write');
+}

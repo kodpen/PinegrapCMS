@@ -14,8 +14,8 @@
  * Elements are found by namespace, never by prefix: a signer is free to call
  * the namespaces what it likes, and the schema (UBL 2.1, TR1.2 customisation)
  * is what fixes their meaning. The document is parsed without network access
- * and without entity substitution, so a hostile file can neither fetch
- * anything nor expand itself.
+ * and a document type declaration is refused, so a hostile file can neither
+ * fetch anything nor expand itself.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -59,9 +59,15 @@ function erp_ubl_unpack($content)
     if (strncmp($content, 'PK', 2) !== 0) {
         $head = ltrim(substr($content, 0, 64), "\xEF\xBB\xBF \t\r\n");
 
-        return (strncmp($head, '<', 1) === 0)
-            ? array('success' => true, 'xml' => $content, 'error' => '')
-            : $fail(lang('The document is neither XML nor a zip archive.'));
+        if (strncmp($head, '<', 1) !== 0) {
+            return $fail(lang('The document is neither XML nor a zip archive.'));
+        }
+
+        // The same limit as an archive's entry: the parser's tree is many
+        // times the size of the text.
+        return (strlen($content) > ERP_UBL_MAX_BYTES)
+            ? $fail(lang('The document is too large to read.'))
+            : array('success' => true, 'xml' => $content, 'error' => '');
     }
 
     // The end-of-central-directory record: 22 bytes plus a comment of up to
@@ -83,7 +89,10 @@ function erp_ubl_unpack($content)
             return $fail(lang('The zip archive is damaged.'));
         }
 
-        $entry = unpack('vmethod/Vcrc/Vcompressed/Vsize/vname_length/vextra_length/vcomment_length', substr($content, $position + 10, 24));
+        // A central directory entry: the method at 10, the modification time
+        // and date, the CRC, then the sizes at 20 and 24 and the three
+        // lengths at 28; the local header's offset at 42 and the name at 46.
+        $entry = unpack('vmethod/vtime/vdate/Vcrc/Vcompressed/Vsize/vname_length/vextra_length/vcomment_length', substr($content, $position + 10, 24));
         $local = unpack('Voffset', substr($content, $position + 42, 4));
         $name = substr($content, $position + 46, (int) $entry['name_length']);
         $position += 46 + (int) $entry['name_length'] + (int) $entry['extra_length'] + (int) $entry['comment_length'];
@@ -188,6 +197,14 @@ function erp_ubl_read($xml)
 
     if (!$loaded || !$dom->documentElement || ($dom->documentElement->localName !== 'Invoice')) {
         return $fail(lang('The document is not a UBL invoice.'));
+    }
+
+    // Entities are not substituted while parsing, but the text of an
+    // element still reads through an entity reference into the entity's
+    // value. A UBL-TR invoice never declares a document type, so one that
+    // does is refused before anything is read from it.
+    if ($dom->doctype !== null) {
+        return $fail(lang('The document carries a document type declaration, which an e-invoice never has.'));
     }
 
     $xp = new DOMXPath($dom);
