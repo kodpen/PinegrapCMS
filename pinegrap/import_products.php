@@ -84,8 +84,8 @@ if (!$_POST) {
                             <div class="card-body pt-0">
                                 <div class="my-3">
                                     <label for="file" class="form-label">' . lang('Select the file to upload') . '</label>
-                                    ' . $liveform->output_field(array('type'=>'file', 'id'=>'file', 'name'=>'file', 'class'=>'form-control', 'accept'=>'.csv,.xlsx,.ods', 'required'=>'required')) . '
-                                    <div class="form-text">' . lang('A .csv, .xlsx or .ods file. The first row holds the column names.') . '</div>
+                                    ' . $liveform->output_field(array('type'=>'file', 'id'=>'file', 'name'=>'file', 'class'=>'form-control', 'accept'=>'.csv,text/csv,' . PG_SHEET_IMPORT_ACCEPT, 'required'=>'required')) . '
+                                    <div class="form-text">' . lang('A .csv, .xlsx, .ods or .xls file. The first row holds the column names.') . '</div>
                                     ' . pg_upload_limit_hint() . '
                                 </div>
                                 <div class="my-3">

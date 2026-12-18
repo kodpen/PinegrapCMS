@@ -1364,8 +1364,9 @@ function pg_sheet_head_is_html($head)
  * (LIBXML_NONET), and only its text is taken. It is held to the preview's
  * DOM ceiling (PG_OFFICE_MAX_DOM) and its cells to the .ods ceilings
  * (PG_SHEET_ODS_MAX_CELLS, PG_SHEET_ODS_MAX_RANGE); past them $error is
- * large. Its charset is the byte order mark's, then the meta tag's, else
- * UTF-8 when the bytes are valid UTF-8 and Windows-1254 otherwise.
+ * large. Its charset is the byte order mark's, then UTF-8 when 8-bit bytes
+ * are valid UTF-8, then the meta tag's, else Windows-1254
+ * (pg_sheet_html_charset()).
  *
  * @param string $path
  * @param int    $sheet only 0: a page is one sheet
@@ -1492,10 +1493,14 @@ function pg_sheet_html_document($bytes)
 }
 
 /**
- * An HTML file's charset and the length of its byte order mark: the mark's
- * (UTF-8, UTF-16) first, then a meta tag's in the first 8 KB (charset= in
- * either form), else '' (pg_mail_charset_to_utf8() then keeps valid UTF-8
- * and reads anything else as Windows-1254).
+ * An HTML file's charset and the length of its byte order mark, in the
+ * incoming mail's order: the mark's (UTF-8, UTF-16) first; then UTF-8 when
+ * the file holds an 8-bit byte and is wholly valid UTF-8; then a meta tag's
+ * in the first 8 KB (charset= in either form; UTF-16/UTF-32 without a mark
+ * read as UTF-8); else '' (pg_mail_charset_to_utf8() then keeps valid UTF-8
+ * and reads anything else as Windows-1254). Only a 7-bit file follows its
+ * meta whatever it says: Windows-1254 Turkish is in practice never valid
+ * UTF-8, while a file converted to UTF-8 often keeps its template's old meta.
  *
  * @param string $bytes
  * @return array charset, mark length
@@ -1516,8 +1521,20 @@ function pg_sheet_html_charset($bytes)
         return array('utf-16be', 2);
     }
 
+    if (preg_match('~[\x80-\xFF]~', $bytes) && pg_mail_is_utf8($bytes)) {
+        return array('utf-8', 0);
+    }
+
     if (preg_match('~<meta\b[^>]*?\bcharset\s*=\s*["\']?\s*([a-z0-9_.:-]{1,40})~i', substr($bytes, 0, 8192), $match)) {
-        return array(strtolower($match[1]), 0);
+        $charset = strtolower($match[1]);
+
+        // The meta was read as ASCII, so the bytes are not UTF-16 or UTF-32
+        // (a browser reads such a meta as UTF-8 too, WHATWG Encoding).
+        if (preg_match('~^(?:utf-?(?:16|32)|ucs-?[24]|unicode)~', $charset)) {
+            return array('utf-8', 0);
+        }
+
+        return array($charset, 0);
     }
 
     return array('', 0);

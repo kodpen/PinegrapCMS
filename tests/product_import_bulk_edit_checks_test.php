@@ -80,7 +80,8 @@ function test_product_list_days_empty()
 function test_import_and_mass_edit_screens_check_before_sending()
 {
 	$import = file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
-	pg_assert_contains("'accept'=>'.csv,.xlsx,.ods'", $import, 'the picker offers the read types');
+	pg_assert_contains("'accept'=>'.csv,text/csv,' . PG_SHEET_IMPORT_ACCEPT", $import, 'the picker offers the read types, .xls too');
+	pg_assert_contains('.xls', PG_SHEET_IMPORT_ACCEPT, 'the shared list names .xls');
 	pg_assert_contains('reportValidity()', $import, 'the form is checked before the warning');
 	pg_assert_contains("empty(\$_FILES['file']['name'])", $import, 'no warning without a file field');
 

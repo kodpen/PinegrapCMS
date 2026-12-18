@@ -1,6 +1,6 @@
 {
     "A \"{var}\" widget is on this page. Without the region the widget alone draws the page; the layout file stays.": "Bu sayfada bir \"{var}\" bileşeni var. Bölge kaldırılınca sayfayı yalnızca bileşen çizer; yerleşim dosyası kalır.",
-    "A .csv, .xlsx or .ods file. The first row holds the column names.": ".csv, .xlsx veya .ods dosyası. İlk satır sütun adlarını taşır.",
+    "A .csv, .xlsx, .ods or .xls file. The first row holds the column names.": ".csv, .xlsx, .ods veya .xls dosyası. İlk satır sütun adlarını taşır.",
     "A .pptx file: in Canva, Share, Download, then PPTX. A Canva design of the Website kind has no download.": "Bir .pptx dosyası: Canva'da Paylaş, İndir, ardından PPTX. Canva'da Web sitesi türündeki bir tasarımın indirmesi yoktur.",
     "A 0% line on an e-document has to say why it carries no VAT. A line takes its product's code when the product has one, otherwise this one; empty leaves the line without a code. Which code fits your sales is for your accountant to say.": "e-Belgedeki %0 KDV'li satır neden KDV taşımadığını söylemek zorundadır. Satır, ürününün kodu varsa onu, yoksa bunu alır; boş bırakılırsa satır kodsuz gider. Satışlarınıza hangi kodun uyduğunu mali müşaviriniz söyler.",
     "A 10-inch screen for reading, films and video calls, light enough to carry everywhere.": "Okumak, film izlemek ve görüntülü görüşme için 10 inç ekran; her yere taşıyacak kadar hafif.",
