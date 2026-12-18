@@ -2420,20 +2420,37 @@ function pg_shipping_report_sort_products(array $products)
 
 /**
  * A day of the shipping report as its column heading and chart name show
- * it: the weekday, then the day and month in the site's order ("13 Nov", or
- * "Nov 13" on a month-day site), as the period text beside the table.
+ * it, from the site's date pattern without the year (pg_date_pattern()), so
+ * the order and the language's punctuation match the period text beside the
+ * table: "Fri" / "13 Nov" (month-day "Nov 13"), German "Fr." / "18. Dez.".
  *
- * @param string $date      YYYY-MM-DD
- * @param bool   $month_day the site writes the month before the day
- * @return string[] array(weekday, day and month), plain text
+ * @param string      $date      YYYY-MM-DD
+ * @param bool        $month_day the site writes the month before the day
+ * @param string|null $language  a software language code; the active one when null
+ * @return string[] array(weekday, day and month, both as one name), plain text
  */
-function pg_shipping_report_day_name($date, $month_day)
+function pg_shipping_report_day_name($date, $month_day, $language = null)
 {
     $time = strtotime($date . ' 12:00:00');
-    $day = date('j', $time);
-    $month = lang(date('M', $time));
+    $date_format = $month_day ? 'month_day' : 'day_month';
+    $full_pattern = pg_date_pattern('short', $date_format, false, $language);
+    $day_pattern = pg_date_pattern('plain', $date_format, false, $language);
 
-    return array(lang(date('D', $time)), $month_day ? $month . ' ' . $day : $day . ' ' . $month);
+    // The weekday is what the short pattern writes before the day and
+    // month, without the comma that joins them ("D., " gives "D.").
+    $weekday_pattern = rtrim(substr($full_pattern, 0, strlen($full_pattern) - strlen($day_pattern)), ', ');
+
+    $names = array(
+        'D' => lang(date('D', $time)),
+        'M' => pg_short_month_names()[date('M', $time)],
+        'j' => date('j', $time),
+    );
+
+    return array(
+        strtr($weekday_pattern, $names),
+        strtr($day_pattern, $names),
+        strtr($full_pattern, $names),
+    );
 }
 
 /**
