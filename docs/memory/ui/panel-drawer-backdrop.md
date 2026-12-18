@@ -20,5 +20,7 @@ description: A drawer's backdrop only dims the page with --pg-scrim and never bl
 
 ## Why?
 - Owner (2026-12-18, the decisions list's entry of #16341): the Workspace's task drawer was reported as lagging; Bootstrap 6's 8 px blur, animated over 0.3 s on every open, is the strongest suspect. Bootstrap's own 25 % body colour no longer separates the page once the blur is gone, so the look's scrim replaces it. Built by #16350.
+- Owner (2026-12-18, agent channel message 3654): after #16350 he sees no lag on dev.pinegrap.com; kodpen.com is tried after its next beta, and he writes only if it lags there.
+- If it does: the acrylic look (`.advanced-visuals`) still blurs 100 px in the dark theme and 20 px in the light one behind menus and popovers (`.menu.backdrop`, `.popover.backdrop`) and the Settings window's side column (`.pg-sm-side`). Looked at next, not changed without the owner's word.
 
 Related: docs/memory/ui/panel-drawer-default.md, docs/memory/ui/look-sheet-dialogs.md, docs/memory/ui/look-settings-screens.md
