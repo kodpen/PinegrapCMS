@@ -674,6 +674,53 @@ function ws_mail_auto_reply_due($box, $auth, $recent)
 }
 
 /**
+ * Whether a mail may get an automatic answer at all (the box's, or a
+ * holder's away text), from its own headers, as RFC 3834 section 2 asks of
+ * a responder: never to a list's mail (List-*), to another automatic answer
+ * that carries no Auto-Submitted (X-Autoreply, X-Autorespond, Precedence
+ * auto_reply, Exchange's X-Auto-Response-Suppress asking for none), to a
+ * null return path, or to an address nobody reads (mailer-daemon, noreply,
+ * a list's -request or owner- address). The mail itself still comes in;
+ * the loop gate (ws_mail_loop_reason()) has stopped the rest before. Pure.
+ *
+ * @param array $parsed pg_mail_parse()
+ * @return bool
+ */
+function ws_mail_auto_reply_allowed($parsed)
+{
+    $headers = (array) ($parsed['headers'] ?? array());
+    $first = function ($name) use ($headers) {
+        return isset($headers[$name][0]) ? strtolower(trim((string) $headers[$name][0])) : null;
+    };
+
+    foreach (array('list-id', 'list-post', 'list-unsubscribe', 'list-subscribe', 'list-help', 'list-owner', 'list-archive',
+        'x-autoreply', 'x-autorespond', 'x-autoresponder') as $name) {
+        if ($first($name) !== null) {
+            return false;
+        }
+    }
+
+    if ($first('precedence') === 'auto_reply') {
+        return false;
+    }
+
+    $suppress = preg_split('/[\s,]+/', (string) $first('x-auto-response-suppress'), -1, PREG_SPLIT_NO_EMPTY);
+
+    if (array_intersect($suppress, array('all', 'oof', 'autoreply'))) {
+        return false;
+    }
+
+    if (($first('return-path') !== null) && (trim((string) $first('return-path'), " \t<>") === '')) {
+        return false;
+    }
+
+    $from = strtolower(trim((string) ($parsed['from']['email'] ?? '')));
+    $local = (string) strtok((string) strstr($from, '@', true), '+');
+
+    return !preg_match('/^(mailer-daemon|postmaster|no-?reply|do-?not-?reply|listserv|majordomo|owner-.+|.+-(request|bounces?|owner))$/', $local);
+}
+
+/**
  * Sends the box's automatic answer to the customer of a new conversation,
  * through the box's own route, with Auto-Submitted (RFC 3834) so the
  * customer's own automatic answers stay quiet, and through the mail queue

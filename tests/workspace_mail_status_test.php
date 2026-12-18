@@ -168,6 +168,37 @@ function test_workspace_mail_auto_reply_daily_count_is_automatic_answers_only()
 	pg_assert_false(strpos($body, "AND user_id = 0") !== false, 'no count of its own');
 }
 
+function test_workspace_mail_auto_reply_allowed_rfc3834()
+{
+	$mail = function ($headers) {
+		return pg_mail_parse(implode("\r\n", $headers) . "\r\n\r\nHello");
+	};
+
+	pg_assert_true(ws_mail_auto_reply_allowed($mail(array('From: Ayse <ayse@example.com>', 'Subject: Order'))), 'a person is answered');
+	pg_assert_true(ws_mail_auto_reply_allowed($mail(array('From: ayse@example.com', 'Return-Path: <ayse@example.com>'))), 'a return path of a person');
+	pg_assert_true(ws_mail_auto_reply_allowed($mail(array('From: replyhub@example.com'))), 'a name merely holding reply');
+	pg_assert_true(ws_mail_auto_reply_allowed($mail(array('From: ayse@example.com', 'X-Auto-Response-Suppress: DR, RN'))), 'only receipts suppressed');
+
+	// A list (RFC 2369, RFC 2919): the answer would reach its owner or every member.
+	pg_assert_false(ws_mail_auto_reply_allowed($mail(array('From: ayse@example.com', 'List-Id: <news.example.com>'))), 'List-Id');
+	pg_assert_false(ws_mail_auto_reply_allowed($mail(array('From: ayse@example.com', 'List-Unsubscribe: <mailto:leave@example.com>'))), 'List-Unsubscribe');
+	pg_assert_false(ws_mail_auto_reply_allowed($mail(array('From: ayse@example.com', 'List-Post: <mailto:all@example.com>'))), 'List-Post');
+
+	// Other automatic answers that carry no Auto-Submitted.
+	pg_assert_false(ws_mail_auto_reply_allowed($mail(array('From: ayse@example.com', 'X-Autoreply: yes'))), 'X-Autoreply');
+	pg_assert_false(ws_mail_auto_reply_allowed($mail(array('From: ayse@example.com', 'X-Autorespond: Out of office'))), 'X-Autorespond');
+	pg_assert_false(ws_mail_auto_reply_allowed($mail(array('From: ayse@example.com', 'Precedence: auto_reply'))), 'Precedence: auto_reply');
+	pg_assert_false(ws_mail_auto_reply_allowed($mail(array('From: ayse@example.com', 'X-Auto-Response-Suppress: All'))), 'Exchange asks for none');
+	pg_assert_false(ws_mail_auto_reply_allowed($mail(array('From: ayse@example.com', 'X-Auto-Response-Suppress: DR, OOF, AutoReply'))), 'Exchange asks for no out-of-office');
+	pg_assert_false(ws_mail_auto_reply_allowed($mail(array('From: ayse@example.com', 'Return-Path: <>'))), 'a null return path (RFC 3834 section 2)');
+
+	// Addresses nobody reads.
+	foreach (array('MAILER-DAEMON@example.com', 'postmaster@example.com', 'noreply@example.com', 'no-reply+orders@example.com', 'do-not-reply@example.com',
+		'donotreply@example.com', 'news-request@example.com', 'news-bounces@example.com', 'owner-news@example.com', 'listserv@example.com') as $address) {
+		pg_assert_false(ws_mail_auto_reply_allowed($mail(array('From: ' . $address))), $address);
+	}
+}
+
 function test_workspace_mail_status_wiring()
 {
 	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
@@ -181,7 +212,9 @@ function test_workspace_mail_status_wiring()
 	pg_assert_contains("\$mail->addCustomHeader('Auto-Submitted', 'auto-replied');", $mail, 'email() marks an automatic answer');
 	pg_assert_contains("'auto_submitted'     => true,", $status);
 	pg_assert_contains("'queue'              => true,", $status, 'a reader never waits on a server');
-	pg_assert_contains("if (\$opened && (\$ruled !== 'close') && function_exists('ws_mail_auto_reply'))", $ingest, 'only a new conversation, not one a rule closed');
+	pg_assert_contains("if (\$opened && (\$ruled !== 'close') && \$answer_ok && function_exists('ws_mail_auto_reply'))", $ingest, 'only a new conversation, not one a rule closed');
+	pg_assert_contains("} elseif (!\$opened && \$answer_ok && function_exists('ws_mail_away_reply')) {", $ingest, 'the away text asks the same');
+	pg_assert_contains("\$answer_ok = ws_mail_auto_reply_allowed(\$parsed);", $ingest, 'from the mail\'s own headers');
 	pg_assert_contains("status = 'waiting', closed_at = 0,", $reply, 'an answer waits for the customer');
 	pg_assert_contains("case 'ws_mail_conversation':", $actions);
 	pg_assert_contains("'mail_state'  => (\$mail && !\$deleted && function_exists('ws_mail_state_offer'))", $messages);
