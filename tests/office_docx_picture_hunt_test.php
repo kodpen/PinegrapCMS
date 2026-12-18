@@ -30,15 +30,16 @@ function office_docx_picture_hunt_test_jpeg($orientation)
 	return "\xFF\xD8" . "\xFF\xE1" . pack('n', strlen($app1) + 2) . $app1 . substr($jpeg, 2);
 }
 
-function office_docx_picture_hunt_test_save($body, $bytes)
+function office_docx_picture_hunt_test_save($body, $bytes, $extra = array())
 {
-	list($path) = office_docx_picture_test_file($body);
+	list($path) = office_docx_picture_test_file($body, '', '', $extra);
 	$read = pg_office_read($path, 'hunt.docx', true);
 	$saved = pg_office_docx_save($path, array(array('after' => 0, 'picture' => array('data' => base64_encode($bytes)))), $read['version'], sys_get_temp_dir());
 	$xml = office_docx_picture_test_part($path, 'word/document.xml');
+	$settings = isset($extra['word/settings.xml']) ? office_docx_picture_test_part($path, 'word/settings.xml') : '';
 	office_docx_picture_test_done($path);
 
-	return array($saved, $xml);
+	return array($saved, $xml, $settings);
 }
 
 function test_office_docx_picture_hunt_tall_extent()
@@ -97,10 +98,11 @@ function test_office_docx_picture_hunt_orientation_saved()
 
 	$body = array('<w:p><w:r><w:t>Fotoğraf</w:t></w:r></w:p>');
 
-	// Stored 4 by 3, shown 3 by 4: the frame takes 3 by 4 on the page.
+	// Stored 4 by 3, shown 3 by 4: the frame keeps the stored size, the
+	// turn gives the line the shown one, with no effect extent.
 	list($saved, $xml) = office_docx_picture_hunt_test_save($body, office_docx_picture_hunt_test_jpeg(6));
 	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
-	pg_assert_contains('<wp:extent cx="38100" cy="28575"/><wp:effectExtent l="-4762" t="4762" r="-4763" b="4763"/>', $xml, 'the stored size, the page taking the shown one');
+	pg_assert_contains('<wp:extent cx="38100" cy="28575"/><wp:effectExtent l="0" t="0" r="0" b="0"/>', $xml, 'the stored size, nothing added for the turn');
 	pg_assert_contains('<a:xfrm rot="5400000"><a:off x="0" y="0"/><a:ext cx="38100" cy="28575"/></a:xfrm>', $xml, 'turned a quarter right');
 
 	list($saved, $xml) = office_docx_picture_hunt_test_save($body, office_docx_picture_hunt_test_jpeg(3));
@@ -118,4 +120,32 @@ function test_office_docx_picture_hunt_orientation_saved()
 
 	list($saved, $xml) = office_docx_picture_hunt_test_save($body, office_docx_picture_test_jpeg());
 	pg_assert_contains('<a:xfrm><a:off', $xml, 'an upright photo not turned');
+}
+
+// A Word 2010 or later document (compatibility mode 14 or 15) reads the
+// effect extent on top of the turned frame: a quarter-turned photo must
+// add none, or its line is made taller than the page and it is lost.
+function test_office_docx_picture_hunt_orientation_word2010()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$body = array('<w:p><w:r><w:t>Fotoğraf</w:t></w:r></w:p>');
+	$rot = array(5 => '16200000', 6 => '5400000', 7 => '5400000', 8 => '16200000');
+
+	foreach (array(14, 15) as $mode) {
+		$extra = array('word/settings.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
+			. '<w:settings xmlns:w="' . office_docx_picture_test_w() . '"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="' . $mode . '"/></w:compat></w:settings>');
+
+		foreach ($rot as $turn => $angle) {
+			list($saved, $xml, $settings) = office_docx_picture_hunt_test_save($body, office_docx_picture_hunt_test_jpeg($turn), $extra);
+			pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+			pg_assert_contains('<wp:extent cx="38100" cy="28575"/><wp:effectExtent l="0" t="0" r="0" b="0"/>', $xml, 'mode ' . $mode . ', orientation ' . $turn . ': the stored size, no effect extent');
+			pg_assert_contains('<a:xfrm rot="' . $angle . '"', $xml, 'mode ' . $mode . ', orientation ' . $turn . ': turned');
+			pg_assert_contains('<a:ext cx="38100" cy="28575"/>', $xml, 'mode ' . $mode . ', orientation ' . $turn . ': the drawing at its stored size');
+			pg_assert_contains('w:val="' . $mode . '"', $settings, 'the compatibility mode kept');
+		}
+	}
 }

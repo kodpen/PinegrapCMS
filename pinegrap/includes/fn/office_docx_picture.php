@@ -464,14 +464,14 @@ function pg_office_docx_picture_paragraph($near, $align, $rel_id, $id, $extent, 
     };
     $title = 'Picture ' . (int) $id;
     $alt = ($name !== '') ? ' descr="' . $text($name) . '"' : '';
-    // A drawing turned a quarter keeps its own (stored) size and gives the
-    // line the shown one through its effect extent, as Word writes a
-    // turned picture.
+    // A drawing turned a quarter keeps its own (stored) size in the extent
+    // and the frame; the turn alone gives the line the shown size. The
+    // effect extent stays 0: a Word 2010+ document (compatibility mode 14,
+    // 15) adds it on top of the turned frame, so a side and top offset
+    // made the line taller than the page and the picture was not drawn.
     list($rot, $flip_h, $flip_v) = pg_office_docx_picture_turn_xfrm($turn);
     $own = ($turn >= 5) ? array((int) $extent[1], (int) $extent[0]) : array((int) $extent[0], (int) $extent[1]);
-    $side = intdiv((int) $extent[0] - $own[0], 2);
-    $top = intdiv((int) $extent[1] - $own[1], 2);
-    $effect = 'l="' . $side . '" t="' . $top . '" r="' . ((int) $extent[0] - $own[0] - $side) . '" b="' . ((int) $extent[1] - $own[1] - $top) . '"';
+    $effect = 'l="0" t="0" r="0" b="0"';
     $size = 'cx="' . $own[0] . '" cy="' . $own[1] . '"';
     $xfrm = (($rot !== 0) ? ' rot="' . $rot . '"' : '') . ($flip_h ? ' flipH="1"' : '') . ($flip_v ? ' flipV="1"' : '');
 
