@@ -6,11 +6,12 @@ module: order_ship_mark
 
 ## What does "Mark as shipped" write?
 - Owner (2026-11-28): poll 264 (`workflow/decisions-made-product-123.md`). A quiet button under a shipment card's Tracking Numbers; help "Saves today as the ship date with the tracking numbers and stays on this order."
-- It posts `submit_mark_shipped` = the address id. `view_order.php` reads the address again (`pg_order_ship_mark_read()`) and sends `update_order()` one recipient: what "Mark Shipped Selected" sends (`pg_shipping_bulk_mark_recipient()`: today's ship date, every line shipped in full, `shipped` true) plus the numbers typed in that card (`pg_order_ship_mark_request()`). Nothing else typed on the screen is written; Save is unchanged.
+- It posts `submit_mark_shipped` = the address id. `view_order.php` reads the address again (`pg_order_ship_mark_read()`) and sends `update_order()` one recipient: what "Mark Shipped Selected" sends (`pg_shipping_bulk_mark_recipient()`: today's ship date, every line shipped in full, `shipped` true) plus the numbers typed in that card (`pg_order_ship_mark_request()`).
+- The numbers go once each; one already on the card goes with the carrier chosen in its select, as Save sends it (`pg_order_ship_mark_entries()`). Nothing else typed on the screen is written; Save is unchanged.
 - The order opens again with "The shipment has been marked shipped." and the saved values (`remove_form()` before the notice).
 
 ## Where is it drawn?
-- Only where the bulk action would not skip the order (not cancelled, not incomplete, no tracking number on the order) and the address still has a line to ship (`pg_order_ship_mark_offered()`).
+- Not on a cancelled or incomplete order, not on an address whose customer was told of a number already, and only while the address has a line to ship (`pg_order_ship_mark_offered()`). Told is `pg_order_ship_mark_has_told()`: a numbered parcel whose `source` is not `carrier`; a label is bought silently (#16440, `order-ship-mark-hunt.md`). Marking one address leaves the others offered.
 - While one is drawn, a hidden unnamed submit button opens the form: Return in a field presses the form's first submit button, which would otherwise be the first card's mark. Unnamed, it posts as Save and Ctrl+S still finds the real Save.
 
 ## What says whether the customer is told?
