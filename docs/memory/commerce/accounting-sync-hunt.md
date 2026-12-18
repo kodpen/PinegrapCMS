@@ -16,3 +16,6 @@ description: Bug hunt of the accounting sync (2026-11-29): the queue, the Events
 
 ## What was not tried?
 - No call to Xero or QuickBooks (no test keys) and no database run: unit tests of the pure parts only.
+
+## What did the second hunt (2026-12-18) cover?
+- QuickBooks' and Xero's drivers, the queue, the log and the settings fold, read again for a record sent twice, lost or with a wrong amount or tax.
