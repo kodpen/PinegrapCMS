@@ -108,7 +108,9 @@ function test_tree_search_list_of_nodes()
 function test_tree_search_like_safe()
 {
 	pg_assert_true(pg_tree_search_like_safe('Kodpen news', false), 'a plain term pre-selects with LIKE');
-	pg_assert_true(pg_tree_search_like_safe('çay & ğ/ı', false), 'letters, slashes and entities are stored as typed');
+	pg_assert_true(pg_tree_search_like_safe('çay ğ/ı', false), 'letters and slashes are stored as typed');
+	pg_assert_true(!pg_tree_search_like_safe('R&D', false), 'an ampersand is an entity in an inline text');
+	pg_assert_true(!pg_tree_search_like_safe('a < b', false), 'an angle bracket is an entity in an inline text');
 	pg_assert_true(!pg_tree_search_like_safe('say "hi"', false), 'a double quote is escaped in JSON');
 	pg_assert_true(!pg_tree_search_like_safe('a\\b', false), 'a backslash is escaped in JSON');
 	pg_assert_true(!pg_tree_search_like_safe("two\nlines", false), 'a line break is escaped in JSON');
@@ -210,4 +212,25 @@ function test_tree_search_inline_markup_is_not_replaced()
 
 	$far = file_get_contents(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
 	pg_assert_true(strpos($far, "foreach (\$text['runs'] as \$run)") !== false, 'Find & Replace lists and counts the pieces a replace changes');
+}
+
+// The words of an inline text are read as the page shows them: an entity
+// is its character, and a replaced piece is written back escaped.
+function test_tree_search_inline_entities_are_read_as_shown()
+{
+	$tree = array('type' => 'content', 'props' => array('contentType' => 'paragraph',
+		'text' => 'R&amp;D&nbsp;team <b>R&amp;D</b> &lt;b&gt; and Tom'), 'children' => array());
+
+	pg_assert_same(array("R&D\u{00A0}team ", 'R&D', ' <b> and Tom'), pg_tree_search_texts($tree)[0]['runs'],
+		'entities are read as the characters the page shows');
+
+	list($new, $count) = pg_tree_search_replace($tree, function ($text) {
+		$n = 0;
+		$out = str_replace(array('R&D', 'Tom'), array('Research & <i>Development</i>', 'Tom & Jerry'), $text, $n);
+		return array($out, $n);
+	});
+
+	pg_assert_same(3, $count, 'the words with an entity are replaced');
+	pg_assert_same('Research &amp; &lt;i&gt;Development&lt;/i&gt;&nbsp;team <b>Research &amp; &lt;i&gt;Development&lt;/i&gt;</b> &lt;b&gt; and Tom &amp; Jerry',
+		$new['props']['text'], 'a replaced piece is escaped again, a no-break space kept as &nbsp;');
 }

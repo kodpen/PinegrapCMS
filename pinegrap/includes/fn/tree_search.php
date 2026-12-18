@@ -67,7 +67,8 @@ function pg_tree_search_node_formats($type, $props)
  * The pieces of a text that Find & Replace reads: a plain text whole; an
  * inline HTML text as the words between its tags, then the values of the
  * worded attributes its tags carry (pg_tr_worded_attrs(): a title, an alt),
- * never a tag name, a class or an address.
+ * never a tag name, a class or an address. Entities are read as the
+ * characters the page shows ("R&amp;D" is "R&D").
  *
  * @param string $value
  * @param string $format 'inline' or 'text'
@@ -77,7 +78,7 @@ function pg_tree_search_runs($value, $format)
 {
     $value = (string) $value;
 
-    if (($format !== 'inline') || (strpos($value, '<') === false)) {
+    if ($format !== 'inline') {
         return array($value);
     }
 
@@ -85,7 +86,7 @@ function pg_tree_search_runs($value, $format)
 
     foreach (pg_tree_search_inline_split($value) as $i => $part) {
         if (($i % 2 === 0) && ($part !== '')) {
-            $runs[] = $part;
+            $runs[] = html_entity_decode($part, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
     }
 
@@ -143,14 +144,13 @@ function pg_tree_search_replace_runs($value, $format, $replace)
 {
     $value = (string) $value;
 
-    if (($format !== 'inline') || (strpos($value, '<') === false)) {
+    if ($format !== 'inline') {
         list($new, $count) = call_user_func($replace, $value);
         return ((int) $count > 0) ? array((string) $new, (int) $count) : array($value, 0);
     }
 
     $total = 0;
-    // The attributes first: a replacement written into the words may hold
-    // markup of its own, which is not read again.
+    // The attributes first, then the words: each piece is replaced once.
     $value = pg_tree_search_inline_attrs($value, function ($text) use ($replace, &$total) {
         list($new, $count) = call_user_func($replace, $text);
         if ((int) $count <= 0) {
@@ -166,9 +166,11 @@ function pg_tree_search_replace_runs($value, $format, $replace)
         if (($i % 2 === 1) || ($part === '')) {
             continue;
         }
-        list($new, $count) = call_user_func($replace, $part);
+        list($new, $count) = call_user_func($replace, html_entity_decode($part, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         if ((int) $count > 0) {
-            $parts[$i] = (string) $new;
+            // A changed piece is written back as words: what the
+            // replacement holds is escaped, a no-break space stays &nbsp;.
+            $parts[$i] = str_replace("\xC2\xA0", '&nbsp;', htmlspecialchars((string) $new, ENT_NOQUOTES, 'UTF-8'));
             $total += (int) $count;
         }
     }
@@ -397,7 +399,8 @@ function pg_tree_search_walk(&$node, $visit)
 /**
  * Whether a plain search term may pre-select tree rows with a LIKE over the
  * stored JSON: the JSON writes a text as typed but for a double quote, a
- * backslash and control characters, which it escapes. A regular expression
+ * backslash and control characters, which it escapes, and an inline text
+ * holds an ampersand, an angle bracket and a no-break space as entities. A regular expression
  * or such a term reads every tree and lets the PHP count decide.
  *
  * @param string $find
@@ -406,7 +409,7 @@ function pg_tree_search_walk(&$node, $visit)
  */
 function pg_tree_search_like_safe($find, $is_regex)
 {
-    return !$is_regex && !preg_match('/["\\\\\x00-\x1F]/', (string) $find);
+    return !$is_regex && !preg_match('/["\\\\\x00-\x1F&<>]|\xC2\xA0/', (string) $find);
 }
 
 /**
