@@ -42,6 +42,7 @@
   --pg-radius: var(--bs-radius-4);
   --pg-shadow-lg: var(--bs-box-shadow-lg);
   --pg-scrim: light-dark(rgba(22, 27, 38, 0.3), rgba(3, 4, 7, 0.6));
+  --pg-scrollbar-thumb: light-dark(#939393, #5e5e5e);
   /* A mark laid over a picture, the same in both themes (backend.src.css). */
   --pg-media-mark-bg: rgba(17, 19, 24, 0.94);
   --pg-media-mark-fg: #ffffff;
@@ -606,6 +607,29 @@ html[data-bs-theme="dark"] .pg-guest-body .ws-hl {
   max-width: 100%;
   margin: .15rem 0 .3rem;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* The sideways bar is always drawn, thin, as in the panel: an overlay bar
+   shown only while scrolling hid a clipped last column. Firefox takes the
+   standard pair only where ::-webkit-scrollbar is unknown, as the pair would
+   switch Chromium off its own rules. */
+.ws-table-wrap::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+  background-color: transparent;
+}
+
+.ws-table-wrap::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background-color: var(--pg-scrollbar-thumb);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .ws-table-wrap {
+    scrollbar-width: thin;
+    scrollbar-color: var(--pg-scrollbar-thumb) transparent;
+  }
 }
 
 .ws-table-wrap .table.ws-table {
