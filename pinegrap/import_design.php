@@ -496,6 +496,13 @@ if ($action != 'import') {
     // ('name' refused or 'download' failed), for the summary at the end.
     $skipped_items = array();
 
+    // The files this import wrote, by id. With a tag, two addresses that end
+    // in one name (/images/logo.png, /blog/images/logo.png) want the same
+    // tagged name: the second must not take the first for an old file and
+    // rename it to a backup, or the first one's references end on the second
+    // one's bytes.
+    $imported_file_ids = array();
+
     // Loop through the scanned items in order to create them.
     foreach ($scanned_items as $item) {
 
@@ -688,6 +695,12 @@ if ($action != 'import') {
                         design
                     FROM files WHERE name = '" . e($name) . "'");
 
+                // A file this import wrote is no old file: the new one takes a
+                // name of its own below.
+                if ($old_file && isset($imported_file_ids[(int) $old_file['id']])) {
+                    $old_file = false;
+                }
+
                 // If an old file was found, then rename it.
                 if ($old_file) {
 
@@ -783,6 +796,7 @@ if ($action != 'import') {
                     UNIX_TIMESTAMP())");
 
             $file_id = mysqli_insert_id(db::$con);
+            $imported_file_ids[(int) $file_id] = true;
 
             $imported_items[$url] = array(
                 'url' => $url,
