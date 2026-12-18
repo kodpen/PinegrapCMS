@@ -869,9 +869,11 @@
     /**
      * A cell drawn from an answer: its content, classes, the value its
      * field opens with. A cell in the mode keeps its field; what it shows
-     * when the mode ends is the new content.
+     * when the mode ends is the new content. With keepTyped (another cell
+     * of the row was saved), a field holding a value not yet saved keeps
+     * it: it is saved against the new stored value when it is left.
      */
-    D.paintCell = function (cell, view) {
+    D.paintCell = function (cell, view, keepTyped) {
         var key = cell.getAttribute('data-pg-col');
         var align = '';
 
@@ -882,6 +884,9 @@
         });
 
         if ((view.value !== undefined) && (view.value !== null) && cell.hasAttribute('data-pg-edit')) {
+            var typed = !!keepTyped && !!cell.pgQuick
+                && quickChanged(cell.pgQuick.def.type, cell.pgQuick.control.value, cell.getAttribute('data-pg-edit-value') || '');
+
             cell.setAttribute('data-pg-edit-value', String(view.value));
 
             // A searching field's choice comes with its name.
@@ -889,9 +894,10 @@
                 cell.setAttribute('data-pg-edit-text', view.text);
             }
 
-            if (cell.pgQuick && (cell.pgQuick.def.type === 'search')) {
+            // The person's unsaved value stays in the field.
+            if (!typed && cell.pgQuick && (cell.pgQuick.def.type === 'search')) {
                 this.showSearch(cell, String(view.value));
-            } else if (cell.pgQuick) {
+            } else if (!typed && cell.pgQuick) {
                 cell.pgQuick.control.value = String(view.value);
 
                 if (cell.pgQuick.control.tagName === 'SELECT') {
@@ -933,7 +939,7 @@
                 var other = row.querySelector('[data-pg-cell="' + quote(name) + '"], td[data-pg-col="' + quote(name) + '"], td[data-pg-edit="' + quote(name) + '"]');
 
                 if (other && (other !== skip)) {
-                    this.paintCell(other, cells[name]);
+                    this.paintCell(other, cells[name], true);
                 }
             }
         }

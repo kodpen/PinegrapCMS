@@ -58,8 +58,10 @@ function pg_list_table_record_row(array $source, $id)
 /**
  * The drawing part of a quick edit's answer (pg_list_edit_reply()) from a
  * row read again: the edited cell's 'html' and 'class', and 'cells' for the
- * other cells of the row that change with it. Nothing for a cell the row
- * does not have.
+ * other cells of the row that change with it. An other cell that is a field
+ * gets its stored 'value' (and a searching field's 'text'), so its field
+ * opens on what the save left: a page type change turns the site map off.
+ * Nothing for a cell the row does not have.
  *
  * @param array|null $row   pg_list_table_record_row()
  * @param string     $key   the edited cell's column
@@ -85,10 +87,33 @@ function pg_list_table_edit_answer($row, $key, array $also = array())
                 'html' => (string) $row['cells'][$other]['html'],
                 'class' => (string) $row['cells'][$other]['class'],
             );
+            $attrs = $row['cells'][$other]['attrs'] ?? array();
+
+            if (isset($attrs['data-pg-edit-value'])) {
+                $answer['cells'][$other]['value'] = (string) $attrs['data-pg-edit-value'];
+            }
+
+            if (isset($attrs['data-pg-edit-text'])) {
+                $answer['cells'][$other]['text'] = (string) $attrs['data-pg-edit-text'];
+            }
         }
     }
 
     return $answer;
+}
+
+/**
+ * The Pages list's cells a quick edit's answer draws again beside the
+ * edited one: what any edit can change. A rename changes the actions'
+ * links, a folder move the style a page inherits ("Default: <the folder's
+ * style>"), a type change the site map and the form's cells, and every
+ * write the SEO score and the last change.
+ *
+ * @return array column keys
+ */
+function pg_page_quick_redrawn_columns()
+{
+    return array('name', 'seo', 'style', 'sitemap', 'form_name', 'form_enabled', 'actions', 'last_modified');
 }
 
 /**
@@ -672,7 +697,7 @@ function pg_page_quick_update($user, $page_id, $field, $value, $filter = '')
     $source = pg_page_list_source($user, array('filter' => (string) $filter));
     $row = $source ? pg_list_table_record_row($source, $page['page_id']) : null;
     $answer = array('ok' => true, 'value' => $now)
-        + pg_list_table_edit_answer($row, $field, array('name', 'seo', 'sitemap', 'form_name', 'form_enabled', 'actions', 'last_modified'));
+        + pg_list_table_edit_answer($row, $field, pg_page_quick_redrawn_columns());
 
     // Out of the view now (another folder, say): the cell still says what
     // was stored.
