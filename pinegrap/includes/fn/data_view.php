@@ -292,10 +292,35 @@ function pg_data_view_rows($table, $cfg, $user_id, $reader = null, $designing = 
 
     $all = (array) $reader['columns']((int) $table['id']);
     $open = pg_data_view_open_ids($table, $all);
+    // A column deleted since the view was described asks for the columns
+    // again; one that is there but not open names Site access.
+    $lost = function ($ids) use ($all) {
+        return $ids && !array_intersect(array_map('strval', $ids), array_map('strval', array_keys($all)));
+    };
+
+    if ($d['show'] !== 'table') {
+        // A chart needs its label column, and a value column unless it
+        // counts rows: without them it drew nameless bars or a series of
+        // zeros. A value column that is gone is left out of the series.
+        $values = array_values(array_filter($d['values'], function ($id) use ($open) {
+            return in_array((string) $id, $open, true);
+        }));
+
+        if (!in_array((string) $d['label'], $open, true)) {
+            return $state($lost(array($d['label'])) ? 'description' : 'closed');
+        }
+
+        if (!$values && ($d['group'] !== 'count')) {
+            return $state($lost($d['values']) ? 'description' : 'closed');
+        }
+
+        $d['values'] = $values;
+    }
+
     $shown = array_values(array_intersect(pg_data_view_shown($d), $open));
 
     if (!$shown) {
-        return $state('closed');
+        return $state($lost(pg_data_view_shown($d)) ? 'description' : 'closed');
     }
 
     $columns = array();
