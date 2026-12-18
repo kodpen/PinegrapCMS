@@ -11,7 +11,7 @@ module: image_editor
 ## Which parts are there, by the label a person sees?
 - "Site colours": the first row of every colour control (`image-editor-site-colors.md`, #11854).
 - "Add a heading", "Add a subheading", "Add body text" and "Font pairs" at the top of the Text panel (`image-editor-text-styles.md`, #11881).
-- "Elements" with its chips in the Sticker tool (`image-editor-elements.md`, #11897); its "Frames" chip puts a photo frame (`image-editor-frames.md`, #12012).
+- "Elements" with its chips in the Sticker tool (`image-editor-elements.md`, #11897); its "Picture frames" chip puts a photo frame (`image-editor-frames.md`, #12012).
 - "Start from a design" in the New image dialog, the "Your picture" box (`image-editor-starts.md`, #11932); the thirty designs and their files (`image-editor-starts-designs.md`, #11955).
 - "Resize to other sizes" in the Canvas tool (`image-editor-resize.md`, #11975).
 - "From Unsplash" and "Free photos (Openverse)" in Import (`image-editor-unsplash.md`, #12033; `image-editor-openverse.md`, #12108).

@@ -9050,7 +9050,7 @@ function pg_image_editor_strings_resize()
 // -- Photo frames (pg_image_editor_frames.js) --
 
 /**
- * The photo frames: the Frames chip among the elements, the shapes' names,
+ * The photo frames: the Picture frames chip among the elements, the shapes' names,
  * an empty frame's words, a frame's panel and the photo's moving inside it.
  *
  * @return array key => translated text
@@ -9058,7 +9058,7 @@ function pg_image_editor_strings_resize()
 function pg_image_editor_strings_frames()
 {
     return array(
-        'elementSet_frames' => lang('Frames'),
+        'elementSet_frames' => lang('Picture frames'),
         'frameCircle'       => lang('Circle'),
         'frameRounded'      => lang('Rounded square'),
         'frameArch'         => lang('Arch'),

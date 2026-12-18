@@ -2,7 +2,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Image editor: photo frames. In the Sticker tool's Elements a chip
- * "Frames" lists the shapes (circle, rounded square, arch, blob and the
+ * "Picture frames" lists the shapes (circle, rounded square, arch, blob and the
  * element set's filled badges); a press puts an empty frame, a shape saying
  * "Your picture". A picture dropped on it, or picked through its panel from
  * Files or this computer, fills it, cut to the shape. A double press on a
@@ -470,7 +470,7 @@
         return n;
     }
 
-    // The chip "Frames" after the element sets', its shapes as the tiles.
+    // The chip "Picture frames" after the element sets', its shapes as the tiles.
     var elementTiles = Editor.prototype.elementTiles;
 
     Editor.prototype.elementTiles = function (holder) {
@@ -490,7 +490,7 @@
         });
     };
 
-    // "Frames" after the element sets.
+    // "Picture frames" after the element sets.
     var elementSets = Editor.prototype.elementSets;
 
     Editor.prototype.elementSets = function () {
