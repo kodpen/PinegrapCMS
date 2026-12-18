@@ -234,3 +234,15 @@ function test_tree_search_inline_entities_are_read_as_shown()
 	pg_assert_same('Research &amp; &lt;i&gt;Development&lt;/i&gt;&nbsp;team <b>Research &amp; &lt;i&gt;Development&lt;/i&gt;</b> &lt;b&gt; and Tom &amp; Jerry',
 		$new['props']['text'], 'a replaced piece is escaped again, a no-break space kept as &nbsp;');
 }
+
+// The widget's LIKE pre-selection also looks for the term as an inline text
+// stores it: "R&D" as "R&amp;D".
+function test_tree_search_like_terms()
+{
+	pg_assert_same(array('Kodpen news'), pg_tree_search_like_terms('Kodpen news'), 'a plain term once');
+	pg_assert_same(array('R&D', 'R&amp;D'), pg_tree_search_like_terms('R&D'), 'with & as an entity');
+	pg_assert_same(array('a < b', 'a &lt; b'), pg_tree_search_like_terms('a < b'), 'with < as an entity');
+
+	$widgets = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
+	pg_assert_true(strpos($widgets, 'pg_tree_search_like_terms($query)') !== false, 'the Search Results widget pre-selects with both forms');
+}

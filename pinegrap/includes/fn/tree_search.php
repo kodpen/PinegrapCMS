@@ -413,6 +413,22 @@ function pg_tree_search_like_safe($find, $is_regex)
 }
 
 /**
+ * The forms of a site search term a LIKE over stored trees looks for: the
+ * term as typed, and as an inline text stores it when it holds & < or >
+ * ("R&D" is stored "R&amp;D").
+ *
+ * @param string $query
+ * @return string[]
+ */
+function pg_tree_search_like_terms($query)
+{
+    $query = (string) $query;
+    $stored = htmlspecialchars($query, ENT_NOQUOTES, 'UTF-8');
+
+    return ($stored !== $query) ? array($query, $stored) : array($query);
+}
+
+/**
  * Writes a page tree a replace changed, as a designer save without other
  * changes would: the tree, the body drawn again, the modified time and
  * author, a stale SEO score, a revision (the state before seeded when the
