@@ -391,6 +391,7 @@
 - place-map-hunt.md: Bug hunt of the place map (architect 2026-11-20, agent channel message 10779): three faults fixed in #10770, two issues opened (#10779, #10780), both fixed in #10838, what was read clean [decision: here]
 - place-provider-terms.md: Place map providers: why coordinates come only from Photon (Google, Mapbox terms), what OpenStreetMap tiles require, what was left out; read 2026-11-16
 - post-quantum-key-exchange-check.md: System Status tile "Post-Quantum Key Exchange": whether the site's own HTTPS takes the hybrid X25519MLKEM768 group, measured once a day beside the certificate
+- pptx-design-reader-hunt.md: Bug hunt of the design file reader pg_pptx_design_read() (a .pptx opened as canvas layers, the Slides tab): hidden shapes drawn, a file-wide element total, the layout cache's room; what read clean
 - pptx-slides-narrow-changed.md: The .pptx Slides tab in a narrow view, a file saved over while open (stamp, changed), pictures it cannot show told, and the wrap's speed on very long text (bug hunt 2026-12-04)
 - problem-report-host-names.md: The problem report's folding rule for host names: <host> in both choices, how a host is told from a file, version or code name, the shared pattern
 - problem-report-js-errors.md: The problem report's js_errors section: panel JavaScript error signatures of the period from js_errors.json, cap and more, every field folded again, its card row

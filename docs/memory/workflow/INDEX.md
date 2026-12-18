@@ -65,6 +65,7 @@
 - decisions-made-panel-21.md: Decisions list, panel part 21 (2026-12-12): every drawer floats off the screen's edge as Bootstrap 6 builds one; the gap, the corner and what stays out are the architect's settlement
 - decisions-made-panel-22.md: Decisions list, panel part 22 (2026-12-18): the Artifact Canvas takes a dropped or pasted picture, video or sound as a layer, within the person's rights; no outside address fetched (architect)
 - decisions-made-panel-23.md: Decisions list, panel part 23 (2026-12-18): the Artifact Canvas's side panel is redrawn as the drawing shows; the drop sign of the same drawing
+- decisions-made-panel-24.md: Decisions list, panel part 24 (2026-12-18): a drawer's backdrop only dims the page, it no longer blurs it; the dim is the look's scrim by the architect's settlement (poll 307)
 - decisions-made-panel-3.md: Decisions list, panel part 3: Bootstrap 6 choices of 2026-10-25 (multiselect kept, liked screens, Stepper, Avatar, password meter, old browser notice); the Site Settings dialog's drawer (2026-11-11)
 - decisions-made-panel-4.md: Decisions list, panel part 4: the bell (owner 2026-11-11): a right drawer, rows as the dashboard's Next up rows, module chips, unread only, asked of me, search, in-place actions, read when opened
 - decisions-made-panel-5.md: Decisions list, panel part 5 (2026-11-11 on): the dashboard's notes card as a My Notes shortcut, last online times, the world map without city names (#8672); the report screens' renewal (#8673)

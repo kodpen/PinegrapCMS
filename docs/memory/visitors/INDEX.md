@@ -55,6 +55,7 @@
 - seo-record-pass.md: SEO pass over public records (blog posts, collections): which records, the order in the budget, the stale mark on save, the four-group score, the clean-up
 - seo-record-screen-forms.md: Which forms' records show their SEO audit on Edit Submitted Form and Submitted Forms: content forms and every form whose records the site map lists (#15055) [decision: here]
 - seo-record-screens.md: Where a record's SEO audit shows in the panel: the Edit Submitted Form SEO card, the Submitted Forms score column, the dashboard SEO health card, Visitors "Pages and Google", seo_score in the API
+- seo-structure-hunt.md: Bug hunt of the SEO structure analysis (seo_structure.php, 2026-12-18): words of neighbouring blocks, stacked breaks, noreferrer, AggregateOffer price; what read clean
 - seo-structure-non-html-output.md: Pages may output JSON/XML/CSV, so SEO/structure rules must not assume an HTML document; what the structure check does with such output and the robots splice risk.
 - site-search-rollup.md: site_search_daily (11.0.147), the per-day search rollup: who counts (no staff), once per visit, the signed result click through page_view.php, the 400-day sweep. [decision: decisions-made-product-170.md, decisions-made-product-19.md]
 - site-search-stats-hunt.md: Bug hunt of the site search statistics (2026-12-05, #13799): click-only terms left out of the term list and count; the Turkish capital I fold sent to #13804; what read clean [decision: decisions-made-product-170.md]

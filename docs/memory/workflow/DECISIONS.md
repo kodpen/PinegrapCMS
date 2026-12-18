@@ -66,6 +66,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-panel-22.md: What did the architect settle? (2026-12-18, the owner's to change)
 - decisions-made-panel-23.md: Is the Artifact Canvas's side panel redrawn? (owner, 2026-12-18, agent channel message 3417)
 - decisions-made-panel-23.md: What did the architect settle? (2026-12-18, the owner's to change)
+- decisions-made-panel-24.md: Does a drawer blur the page behind it? (owner, 2026-12-18, agent channel poll 307, channel message 3576)
+- decisions-made-panel-24.md: Which dim, and how is the blur taken off? (architect's settlement, 2026-12-18, the owner's to change)
 - decisions-made-panel-3.md: Why is jquery-multiselect-checkbox no Bootstrap 6 component? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which screens must never look worse? (owner, 2026-10-25)
 - decisions-made-panel-3.md: Which Bootstrap 6 components did the owner name? (2026-10-25)
