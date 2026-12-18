@@ -5,8 +5,8 @@ module: image_editor
 ---
 
 ## What holds for every drop and paste?
-- Owner (2026-12-18): a dragged or pasted picture, video or sound becomes a layer within the person's rights (`workflow/decisions-made-panel-22.md`). CD1 #16231 a file, CD2 #16247 an address (`image-editor-drop-address.md`); what was never tried is there.
-- One way in: a file goes through `importFile()`, so Import's kinds, checks, uploads and refusals hold. No schema, no new kind of layer.
+- Owner (2026-12-18): a dragged or pasted picture, video or sound becomes a layer within the person's rights (`workflow/decisions-made-panel-22.md`). CD1 #16231 a file, CD2 #16247 an address (`image-editor-drop-address.md`); untried: there.
+- One way in: a file goes through `importFile()` (Import's kinds, checks, uploads, refusals). No schema, no new layer kind.
 - Only where the person may change the canvas (`dropOpen()` below); a site item through the gates of Import's own lists; a video or a sound needs Files as an Import does.
 - No sign on a touch screen, where nothing is dragged in: Import and paste stay.
 - The sign follows the side panel's drawing (`image-editor-panel-drawing.md`, lines 26 to 28); where the two differ the drawing wins.
@@ -19,15 +19,15 @@ module: image_editor
 
 ## What shows while a file is dragged over it?
 - `div.pgie-dropsign`, last child of `div.pgie-body` (now `position: relative`): a 7 % `--pgie-sel` veil, a 2 px dashed frame 6 px inside, `pointer-events: none`; the stage stays in sight.
-- Its card `div.pgie-dropcard`, 24 px from the top, centred: the drop icon, "Drop to add as a layer", a rule, "Pictures, SVG, video or sound". Under 600 px the kinds are left out so the sentence stays whole.
+- Its card `div.pgie-dropcard`, 24 px from the top, centred: the drop icon, "Drop to add as a layer", a rule, "Pictures, SVG, video or sound". Under 600 px the kinds are left out.
 - Over a photo frame (`dropFrameUnder()` in `pg_image_editor_frames.js`) the frame gets a 2 px `--pgie-sel` line (`div.pgie-dropframe` in the stage) and the sentence reads "Drop to fill the frame".
 - Shown from the first `dragenter` until the drag leaves (enters and leaves counted, no timer) or is dropped. The sentence is said once a drag through `span.pgie-dropsay` (`role="status"`, visually hidden).
-- The sentence's weight is 650, not the drawing's 600: `tools/check_look.php` takes only 400, 500, 550 and 650.
+- Architect (2026-12-18): the sentence's weight is 650, not the drawing's 600 (the look has no 600), and under 600 px the kinds stay hidden (the card ran over); both are the rule.
 - The dashed frame runs round the stage and the panel, clear of the rail (`dropFrameRoom()`, CD3 #16269); before, it ran through the rail's labels ("Fotoğraf", "Animasyon").
 
 ## Where does a dropped file land?
 - Each file goes through `importFile()` in its order (`dropFiles()`), so kinds, checks, uploads and refusals stay Import's (`ui/image-editor-import.md`); one undo step a file.
-- A picture: `dropFiles()` hands `addPicture()` a spot (`dropSpot`, read at its start), and `M.dropPlace()` puts it centred on the pointer, each next picture of the drop 24 screen px right and down, moved back inside what the stage shows of the document; one larger than that is centred on it. Size as Import: at most 60 % of the canvas.
+- A picture: `dropFiles()` hands `addPicture()` a spot (`dropSpot`, read at its start), and `M.dropPlace()` puts it centred on the pointer, each next picture of the drop 24 screen px right and down, moved back inside what the stage shows of the document; one larger than that is centred on it. Size as Import (at most 60 %).
 - Dropped off the stage (rail, panel, top bar): the middle of what the stage shows, the same steps.
 - On a photo frame: `frameDropAt()` notes the frame before the files and the first picture fills it, as before; the others are layers.
 - An SVG, a video and a sound land as Import places them (a sound at the playhead).
