@@ -70,6 +70,18 @@ function test_speculation_path_leaves_out_query_offsite_and_acting_links()
 	pg_assert_same('', pg_speculation_path('/other/about', array('example.com'), '/site/', 'pinegrap'), 'outside the site path');
 }
 
+// A page name may end in a dot and digits (a version, a year and month): no
+// file extension is only digits, so such a page is kept while a file's
+// extension still leaves its address out.
+function test_speculation_path_keeps_page_names_ending_in_digits()
+{
+	pg_assert_same('/kampanya-2.0', speculation_test_path('/kampanya-2.0'));
+	pg_assert_same('/arsiv-2026.12', speculation_test_path('/arsiv-2026.12'));
+	pg_assert_same('/surum-1.25', speculation_test_path('https://example.com/surum-1.25'));
+	pg_assert_same('', speculation_test_path('/song.mp3'));
+	pg_assert_same('', speculation_test_path('/backup.7z'));
+}
+
 // Only public content pages are kept; sign-in, cart, checkout and account
 // pages are not, nor a type nobody named.
 function test_speculation_page_types()
