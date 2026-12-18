@@ -8940,6 +8940,7 @@
     "The summary could not be loaded.": "Özet yüklenemedi.",
     "The summary could not be loaded. Please reload the page.": "Özet yüklenemedi. Lütfen sayfayı yeniden yükleyin.",
     "The summary could not be made in this browser.": "Özet bu tarayıcıda hazırlanamadı.",
+    "The summary counts sent submissions only, and the Status filter shows incomplete ones.": "Özet yalnızca gönderilmiş formları sayar; Durum filtresi tamamlanmamış olanları gösteriyor.",
     "The summary is written": "Özet yazılmış",
     "The summary under the title in search results and in shared links; 150 to 160 characters read best. Left empty, the description of the site is used.": "Arama sonuçlarında ve paylaşılan bağlantılarda başlığın altındaki özet; en iyisi 150-160 karakter. Boş bırakılırsa sitenin açıklaması kullanılır.",
     "The summary was saved.": "Özet kaydedildi.",

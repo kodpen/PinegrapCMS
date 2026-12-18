@@ -532,6 +532,32 @@ function test_form_summary_cards()
 	pg_assert_contains('&lt;b&gt;x&lt;/b&gt;', $xss);
 }
 
+// The Status filter "Incomplete" leaves the summary empty (it counts sent
+// submissions only): the empty state says so instead of "No submissions in
+// this period.", which the list's rows on the other tab contradict.
+function test_form_summary_cards_incomplete_filter_says_why_empty()
+{
+	$empty = pg_form_summary_cards_html(array('submissions' => 0, 'fields' => array(array('id' => 2))), 'Last 30 days', 'view_submitted_forms.php', true);
+	pg_assert_contains('ws-empty', $empty);
+	pg_assert_contains('The summary counts sent submissions only, and the Status filter shows incomplete ones.', $empty);
+	pg_assert_true(strpos($empty, 'No submissions in this period.') === false, 'not the empty period text');
+
+	$plain = pg_form_summary_cards_html(array('submissions' => 0, 'fields' => array(array('id' => 2))), 'Last 30 days', 'view_submitted_forms.php', false);
+	pg_assert_contains('No submissions in this period.', $plain);
+}
+
+/**
+ * The summary's status filter: true only with the advanced filters on and
+ * their Status set to Incomplete.
+ */
+function test_form_summary_incomplete_only()
+{
+	pg_assert_true(pg_form_summary_incomplete_only(array('advanced_filters' => true, 'status' => 'incomplete')));
+	pg_assert_true(!pg_form_summary_incomplete_only(array('advanced_filters' => false, 'status' => 'incomplete')), 'the simple view applies no status');
+	pg_assert_true(!pg_form_summary_incomplete_only(array('advanced_filters' => true, 'status' => 'complete')));
+	pg_assert_true(!pg_form_summary_incomplete_only(array()));
+}
+
 function test_form_summary_rich_text_answer_is_plain()
 {
 	// A rich-text text area stores its answer as HTML (form_data.type
