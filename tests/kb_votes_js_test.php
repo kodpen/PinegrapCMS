@@ -20,9 +20,11 @@ if (!defined('PG_TEST_RUNNER')) {
 
 // Runs the script on a page with a Yes and a No button of record 7 (tag
 // 'button' or 'a'), the given cookie, then $steps: 'click:yes',
-// 'key:yes: ' (a key on a button) or 'reply:<status>' (the server's
-// answer to the request sent). A hidden element loses the focus, as in a
-// browser. Returns the buttons' state, the note's
+// 'key:yes: ' (a key on a button), 'elsewhere' (the user moves the focus
+// to another element) or 'reply:<status>' (the server's answer to the
+// request sent). A hidden element loses the focus, as in a
+// browser, and so does a real button when it is disabled (Chrome blurs it at
+// once; a link's disabled is only a property). Returns the buttons' state, the note's
 // text and attributes, the focused element's name, the requests sent;
 // null when Node cannot run.
 function kb_votes_js_test_run($tag, $cookie, $steps)
@@ -52,6 +54,7 @@ function kb_votes_js_test_run($tag, $cookie, $steps)
 		. '            (this.listeners[t] || []).forEach(function (fn) { fn.call(node, ev); }); return ev; },' . "\n"
 		. '        focus: function () { focused = this; },' . "\n"
 		. '        blur: function () { if (focused === this) focused = null; } };' . "\n"
+		. '    if (tag === "button") { var off = false; Object.defineProperty(node, "disabled", { get: function () { return off; }, set: function (v) { off = !!v; if (off && focused === node) focused = null; } }); }' . "\n"
 		. '    node.classList = { add: function (c) { node.classes[c] = true; if (c === "d-none" && focused === node) focused = null; }, remove: function (c) { delete node.classes[c]; }, contains: function (c) { return !!node.classes[c]; } };' . "\n"
 		. '    return node;' . "\n"
 		. '}' . "\n"
@@ -81,6 +84,7 @@ function kb_votes_js_test_run($tag, $cookie, $steps)
 		. '    var p = step.split(":"), target = p[1] === "no" ? no : yes;' . "\n"
 		. '    if (p[0] === "click") { target.focus(); target.fire("click"); }' . "\n"
 		. '    else if (p[0] === "key") { target.focus(); var ev = target.fire("keydown", { key: p[2] }); pressed.push(ev.defaultPrevented); }' . "\n"
+		. '    else if (p[0] === "elsewhere") { focused = { name: "other" }; }' . "\n"
 		. '    else if (p[0] === "reply") { var r = requests[requests.length - 1]; r.readyState = 4; r.status = +p[1]; r.onreadystatechange(); }' . "\n"
 		. '});' . "\n"
 		. 'var note = box.querySelector("[data-pg-kb-thanks]");' . "\n"
@@ -203,4 +207,40 @@ function test_kb_votes_js_answered_record_thanks_on_load()
 	pg_assert_same(true, $result['yes']['hidden'], 'Yes hidden');
 	pg_assert_same(null, $result['focused'], 'no focus taken on load');
 	pg_assert_same(array(), $result['requests'], 'nothing sent');
+}
+
+// A link bound to a vote keeps the focus while disabled; the line takes it
+// after the answer, and after a failed save the link has it again.
+function test_kb_votes_js_link_focus()
+{
+	$result = kb_votes_js_test_run('a', '', array('click:yes', 'reply:200'));
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('note', $result['focused'], '200: focus on the thank-you line');
+
+	$result = kb_votes_js_test_run('a', '', array('click:yes', 'reply:404'));
+	pg_assert_same('note', $result['focused'], '404: focus on the line');
+
+	$result = kb_votes_js_test_run('a', '', array('click:yes', 'reply:500'));
+	pg_assert_same('yes', $result['focused'], '500: focus back on the link pressed');
+}
+
+// The user moved on while the answer was on its way: the line does not take
+// the focus back from where they went.
+function test_kb_votes_js_focus_moved_away_is_left_alone()
+{
+	foreach (array('button', 'a') as $tag) {
+		foreach (array(200, 404, 500) as $status) {
+			$result = kb_votes_js_test_run($tag, '', array('click:yes', 'elsewhere', 'reply:' . $status));
+
+			if ($result === null) {
+				return;
+			}
+
+			pg_assert_same('other', $result['focused'], $tag . ' ' . $status . ': focus left where the user put it');
+		}
+	}
 }

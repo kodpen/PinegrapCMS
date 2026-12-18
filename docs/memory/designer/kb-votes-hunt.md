@@ -1,6 +1,6 @@
 ---
 name: kb-votes-hunt
-description: Bug hunts of "Was this helpful?" on a help article (#16101 2026-12-17, #16420 2026-12-18): what was fixed in the buttons' script, what read clean, what was left
+description: Bug hunts of "Was this helpful?" on a help article (#16101 2026-12-17, #16420 2026-12-18, #16458): what was fixed in the buttons' script, what read clean, what was left
 module: kb_votes
 ---
 
@@ -16,6 +16,10 @@ module: kb_votes
 - A link bound to a vote is drawn `role="button"` but did not answer Space; the script now presses it on Space (a real button gets its click from the browser).
 - Test: `tests/kb_votes_js_test.php` runs the script in Node against a stand-in page.
 
+## Why is the focus read before the buttons are disabled (#16458)?
+- Chrome takes the focus off a `<button>` the moment it is disabled, so it fell to the body and the line never took it after 200, 404 or 500. `send()` now notes whether a vote button held the focus before disabling them; on the answer the line takes it when the focus is still on a button or on the body, never from an element the user moved to meanwhile. A link keeps the focus while disabled.
+- The Node stand-in blurs a disabled `button` as Chrome does; tests cover the link and the moved-away case.
+
 ## What read clean?
 - Endpoint order: method, header and values, cookie (409), rate limit, record complete and of a collection (404), store, cookie.
 - Cookie: necessary in the cookie window, so refusing cookies leaves voting working; 100 ids at most (about 1.1 KB); read in the browser, so a cached page asks once.
@@ -27,6 +31,6 @@ module: kb_votes
 ## What was left?
 - The answer cannot be changed and a browser past 100 answered records may answer the oldest again: as designed (one row per answer, no IP).
 - The record's own view access is not checked by `kb_vote.php` (the endpoint does not know the page), as `kb-votes-helpful.md` says.
-- Not run in a browser or against a database: the Node test stands in for the page.
+- The Node test stands in for the page; #16458 was checked in Chromium on a sandbox.
 
 Related: docs/memory/designer/kb-votes-helpful.md
