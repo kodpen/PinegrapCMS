@@ -21916,6 +21916,11 @@ a.ws-chip-message:hover,
 .ws-block-title-field + .ws-table-tools {
   margin-top: 0;
 }
+/* A narrow window cuts the field's help with an ellipsis, not mid-word;
+   the tooltip holds it whole. */
+.ws-block-title-field > .pg-input {
+  text-overflow: ellipsis;
+}
 .ws-table-tools-gap {
   align-self: stretch;
   width: 1px;
@@ -21978,6 +21983,11 @@ a.ws-chip-message:hover,
 .ws-check-edit-row > .ws-cell-edit {
   flex: 1 1 auto;
   min-width: 0;
+}
+/* The row's ground marks the item being written: the text's own focus
+   ring drew a box inside it. */
+.ws-check-edit-row > .ws-cell-edit:focus-visible {
+  outline: 0;
 }
 .ws-check-edit-row > .pg-icon-button {
   opacity: .45;
@@ -32008,6 +32018,43 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .ws-calc-name:hover {
   color: var(--ws-accent);
+}
+/* Under the document head the calculation's body is a column without
+   padding: its parts keep the dialog's side space, the tool row stays one
+   line (it wraps on a phone) and the hint is the status line at the foot,
+   held there while the body scrolls. */
+.ws-calc-window > .dialog-body {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.ws-calc-window .ws-calc-tools,
+.ws-calc-window .ws-calc-settings,
+.ws-calc-window .ws-calc-edit,
+.ws-calc-window .ws-calc-names,
+.ws-calc-window .ws-calc-preview {
+  margin-inline: var(--bs-dialog-padding, 1rem);
+}
+.ws-calc-window .ws-calc-tools {
+  flex-wrap: nowrap;
+  margin-top: 1rem;
+}
+.ws-calc-window .ws-calc-edit {
+  width: auto;
+}
+.ws-calc-window .ws-calc-preview {
+  margin-bottom: 1rem;
+}
+.ws-calc-window .ws-calc-hint {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  background: var(--bs-dialog-bg, var(--pg-bg-body));
+}
+@media (max-width: 639.98px) {
+  .ws-calc-window .ws-calc-tools {
+    flex-wrap: wrap;
+  }
 }
 /* A note's earlier versions */
 .ws-nb-versions-grid {

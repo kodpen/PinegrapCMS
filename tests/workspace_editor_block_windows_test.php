@@ -124,3 +124,74 @@ function test_workspace_editor_block_window_frame_wiring()
 		pg_assert_same(false, strpos($part, 'undo:'), $name . ' has no Undo in the head');
 	}
 }
+
+// The calculation's meta counts its written lines; blank ones do not count.
+function test_workspace_editor_calc_meta()
+{
+	$words = array('calc_lines_one' => '{1} line', 'calc_lines' => '{1} lines');
+	$answer = workspace_editor_block_windows_test_run(
+		array('t', 'calcMeta'),
+		$words,
+		"[calcMeta('Rent = 1'), calcMeta('Rent = 1\\n\\n  \\nDues = 2\\nTotal = Rent + Dues\\n'), calcMeta('')]"
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('1 line', '3 lines', '0 lines'), $answer, 'The line count as the head\'s meta');
+}
+
+// A window whose head carries the title keeps it without a field: the
+// title read from the block, renamed with set(), put back above the block;
+// an emptied title leaves the block bare.
+function test_workspace_editor_titled_without_field()
+{
+	$answer = workspace_editor_block_windows_test_run(
+		array('titleSplit', 'titled'),
+		array(),
+		"(function () { globalThis.TITLE = /^\\s*:::\\s+(\\S.*)$/; var out = []; var one = titled('::: Costs\\n```hesap\\na = 1\\n```', function (r) { out.push(r); });"
+		. " out.push(one.title, one.markup, one.value()); one.set('  Monthly   costs '); out.push(one.value()); one.done('B');"
+		. " one.set(''); one.done('B'); one.set('Kept'); one.done(''); return out; })()"
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same('Costs', $answer[0], 'The title is read from the block');
+	pg_assert_same("```hesap\na = 1\n```", $answer[1], 'The block without its title line');
+	pg_assert_same('Costs', $answer[2], 'The title before a rename');
+	pg_assert_same('  Monthly   costs ', $answer[3], 'set() keeps the name as given');
+	pg_assert_same("::: Monthly costs\nB", $answer[4], 'The renamed title goes back above the block, its spaces made one');
+	pg_assert_same('B', $answer[5], 'An emptied title leaves the block bare');
+	pg_assert_same('', $answer[6], 'An empty block stays empty, title or not');
+}
+
+// The Calculation window on the frame: its tile, the title as the head's
+// name, Undo and Redo of the writing area, the main button in the head and
+// no foot; Group, Hide, Blank line and Remark as icon buttons; the hint as
+// the status line at the foot; the dialog opens on the writing area.
+function test_workspace_editor_calc_window_wiring()
+{
+	$part = workspace_editor_lists_test_function('openCalc');
+
+	pg_assert_contains("kind: { icon: 'bi-calculator', tone: 'violet'", $part, 'The calculation\'s tile');
+	pg_assert_contains('name: titling.title || untitled,', $part, 'The title is the head\'s name, "Untitled calculation" without one');
+	pg_assert_contains("titling.set(name === untitled ? '' : name);", $part, 'A rename in the head is the block\'s title');
+	pg_assert_contains('undo: {', $part, 'Undo and Redo in the head');
+	pg_assert_contains('command(which);', $part, 'They walk the writing area\'s own history');
+	pg_assert_contains('main: windowMain(!markup, options.insertLabel)', $part, 'The main button from windowMain()');
+	pg_assert_contains('win.onMain(function () {', $part, 'The main button in the head');
+	pg_assert_same(false, strpos($part, 'footerButtons('), 'No foot');
+	pg_assert_contains('titling.attach(win);', $part, 'Without the head\'s script the title field stays');
+
+	foreach (array('calc_group', 'calc_hide', 'calc_gap', 'calc_remark') as $key) {
+		pg_assert_contains("iconTool('", $part, 'Icon buttons are drawn');
+		pg_assert_true((bool) preg_match("/iconTool\\('bi-[a-z-]+', t\\('" . $key . "'\\), t\\('" . $key . "_help'\\)/", $part), $key . ' is an icon button named by its word');
+	}
+
+	pg_assert_contains("el('div', 'office-note office-status ws-calc-hint', t('calc_hint'))", $part, 'The hint is the status line');
+	pg_assert_same(false, strpos($part, "'form-text mt-0 mb-3', t('calc_hint')"), 'The hint is no longer above the area');
+	pg_assert_contains('area.autofocus = true;', $part, 'The dialog opens on the writing area, not on the head\'s name');
+}

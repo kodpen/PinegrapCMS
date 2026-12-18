@@ -378,13 +378,15 @@
     }
 
     // The title field at the head of a block's window, and the answer that
-    // puts the title back above the block.
+    // puts the title back above the block. A window whose head carries the
+    // title as its name keeps it with set() and draws no field.
     function titled(markup, done) {
         var parts = (typeof markup === 'string') ? titleSplit(markup) : { title: '', markup: markup };
         var field = null;
 
         return {
             markup: parts.markup,
+            title: parts.title,
             attach: function (win) {
                 var wrap = el('div', 'ws-block-title-field mb-3');
                 var label = el('label', 'pg-field-label', t('block_title'));
@@ -393,6 +395,8 @@
                 field.maxLength = 160;
                 field.value = parts.title;
                 field.placeholder = t('block_title_help');
+                // A narrow window cuts the help: the tooltip holds it whole.
+                field.title = t('block_title_help');
                 field.id = 'ws-block-title-' + Date.now();
                 label.htmlFor = field.id;
                 wrap.appendChild(label);
@@ -400,8 +404,14 @@
                 win.body.insertBefore(wrap, win.body.firstChild);
                 win.titleField = field;
             },
+            set: function (title) {
+                parts.title = String(title || '').slice(0, 160);
+            },
+            value: function () {
+                return field ? field.value : parts.title;
+            },
             done: function (result) {
-                var title = field ? field.value.replace(/\s+/g, ' ').trim() : parts.title;
+                var title = (field ? field.value : parts.title).replace(/\s+/g, ' ').trim();
 
                 done((result === '' || !title) ? result : '::: ' + title + '\n' + result);
             }
@@ -6642,11 +6652,12 @@
         return t(count === 1 ? 'checklist_count_one' : 'checklist_count', count);
     }
 
-    // A block window. With `head` ({kind, name, meta, main}) and the
-    // document head's script loaded, the head (pgDocHead.build()) is the
-    // dialog's first child and the body its second: no title bar, no foot,
-    // no Cancel; it closes by its Close. Without them it keeps the title
-    // bar and the foot with Cancel and the main button.
+    // A block window. With `head` ({kind, name, meta, main}, and rename,
+    // nameMax and undo where the window has them) and the document head's
+    // script loaded, the head (pgDocHead.build()) is the dialog's first
+    // child and the body its second: no title bar, no foot, no Cancel; it
+    // closes by its Close. Without them it keeps the title bar and the foot
+    // with Cancel and the main button.
     function modal(title, size, head) {
         var headed = !!(head && window.pgDocHead);
         var node = el('dialog', 'dialog ws-designer sm-down:dialog-fullscreen ' + (size || 'dialog-lg'));
@@ -6662,7 +6673,10 @@
             head = window.pgDocHead.build({
                 kind: head.kind,
                 name: head.name,
+                rename: head.rename,
+                nameMax: head.nameMax,
                 meta: head.meta,
+                undo: head.undo,
                 main: {
                     label: head.main.label,
                     icon: head.main.icon,
@@ -6769,6 +6783,10 @@
             // Runs after each change in the body (the head's meta).
             watch: function (watcher) {
                 watchers.push(watcher);
+            },
+            // A change made outside the body (a name renamed in the head).
+            changed: function () {
+                refresh();
             },
             // The main button: the head's, or without a head the foot's,
             // beside Cancel, with the head's word.
@@ -7945,6 +7963,13 @@
         return parts.join(' ');
     }
 
+    // The calculation head's meta: its written lines.
+    function calcMeta(text) {
+        var count = String(text || '').split('\n').filter(function (line) { return line.trim() !== ''; }).length;
+
+        return t(count === 1 ? 'calc_lines_one' : 'calc_lines', count);
+    }
+
     function openCalc(markup, done, options) {
         options = options || {};
 
@@ -7962,9 +7987,36 @@
         }
 
         var settings = calcOptions(info);
-        var win = modal(t('designer_calc'), 'dialog-lg');
+        var untitled = t('calc_untitled');
+        // Steps the writing area's own history holds back and ahead, for
+        // the head's Undo and Redo (the browser keeps the steps).
+        var steps = { back: 0, ahead: 0 };
+        // Head: the calculation's tile, its title as the name (renamed in
+        // place, "Untitled calculation" while it has none), the line count,
+        // Undo and Redo of the writing area.
+        var win = modal(t('designer_calc'), 'dialog-lg', {
+            kind: { icon: 'bi-calculator', tone: 'violet', label: t('tool_calc') },
+            name: titling.title || untitled,
+            nameMax: 160,
+            rename: function (name) {
+                titling.set(name === untitled ? '' : name);
+                win.changed();
+            },
+            meta: calcMeta(code || options.sample || ''),
+            undo: {
+                onUndo: function () { walk('undo'); },
+                onRedo: function () { walk('redo'); },
+                canUndo: false,
+                canRedo: false
+            },
+            main: windowMain(!markup, options.insertLabel)
+        });
 
-        titling.attach(win);
+        if (win.head) {
+            win.node.classList.add('ws-calc-window');
+        } else {
+            titling.attach(win);
+        }
 
         var tools = el('div', 'ws-calc-tools');
         var area = el('textarea', 'pg-input ws-code-edit ws-calc-edit');
@@ -7975,6 +8027,9 @@
 
         area.rows = 10;
         area.spellcheck = false;
+        // The dialog opens on the area: its first control is now the head's
+        // name, and a key typed before 'shown' would start a rename.
+        area.autofocus = true;
         area.value = code || (options.sample || '');
         area.placeholder = t('calc_placeholder');
         area.setAttribute('aria-label', t('designer_calc'));
@@ -8013,6 +8068,42 @@
 
             return value.slice(from, to);
         }
+
+        // The head's Undo and Redo walk the area's history, the one Ctrl+Z
+        // walks. Typing a word may be one step for the browser and several
+        // inputs here: a walk that changes nothing finds the end.
+        function walk(which) {
+            var before = area.value;
+
+            area.focus();
+            command(which);
+
+            if (area.value === before) {
+                steps[(which === 'undo') ? 'back' : 'ahead'] = 0;
+                drawSteps();
+            }
+        }
+
+        function drawSteps() {
+            if (win.head) {
+                win.head.setUndo(steps.back > 0, steps.ahead > 0);
+            }
+        }
+
+        area.addEventListener('input', function (event) {
+            if (event.inputType === 'historyUndo') {
+                steps.back = Math.max(0, steps.back - 1);
+                steps.ahead++;
+            } else if (event.inputType === 'historyRedo') {
+                steps.ahead = Math.max(0, steps.ahead - 1);
+                steps.back++;
+            } else {
+                steps.back++;
+                steps.ahead = 0;
+            }
+
+            drawSteps();
+        });
 
         function tool(iconName, label, title, action, extra) {
             var node = button((label ? 'pg-button pg-button-ghost pg-button-sm' : 'pg-icon-button pg-icon-button-sm') + (extra ? ' ' + extra : ''), label, iconName, title);
@@ -8087,7 +8178,17 @@
 
         // A group around the selected lines, or a heading above the caret's
         // line; its name is selected to be typed over.
-        tool('bi-collection', t('calc_group'), t('calc_group_help'), function (node) {
+        // Group, Hide, Blank line and Remark are icon buttons: the name is
+        // their label and tooltip, the help the tooltip's second line.
+        function iconTool(iconName, name, help, action) {
+            var node = tool(iconName, '', name, action);
+
+            node.title = name + '\n' + help;
+
+            return node;
+        }
+
+        iconTool('bi-collection', t('calc_group'), t('calc_group_help'), function (node) {
             var at = below(node);
 
             menu(at.x, at.y, (CALC.groups || [{ name: '', label: t('calc_group') }]).map(function (entry, index) {
@@ -8106,7 +8207,7 @@
             }), win.node);
         });
 
-        tool('bi-eye-slash', t('calc_hide'), t('calc_hide_help'), function () {
+        iconTool('bi-eye-slash', t('calc_hide'), t('calc_hide_help'), function () {
             var text = selectLines();
             var all = text.split('\n').filter(function (line) { return line.trim() !== ''; });
             var hidden = all.length && all.every(function (line) { return /^\s*_/.test(line); });
@@ -8120,13 +8221,13 @@
             }).join('\n'));
         });
 
-        tool('bi-arrows-vertical', t('calc_gap'), t('calc_gap_help'), function () {
+        iconTool('bi-arrows-vertical', t('calc_gap'), t('calc_gap_help'), function () {
             selectLines();
             area.selectionStart = area.selectionEnd;
             put('\n');
         });
 
-        tool('bi-chat-left-text', t('calc_remark'), t('calc_remark_help'), function () {
+        iconTool('bi-chat-left-text', t('calc_remark'), t('calc_remark_help'), function () {
             var text = selectLines();
 
             if (text.trim() === '') {
@@ -8168,10 +8269,11 @@
 
         win.body.appendChild(tools);
         win.body.appendChild(settingsRow);
-        win.body.appendChild(el('div', 'form-text mt-0 mb-3', t('calc_hint')));
         win.body.appendChild(area);
         win.body.appendChild(namesRow);
         win.body.appendChild(shown);
+        // How a calculation is written: the status line at the foot.
+        win.body.appendChild(el('div', 'office-note office-status ws-calc-hint', t('calc_hint')));
 
         // The names of this block and of the rest of the text, a click
         // away.
@@ -8251,13 +8353,18 @@
         decimals.addEventListener('change', later);
         unit.addEventListener('input', later);
 
-        footerButtons(win, function () {
+        win.onMain(function () {
             var body = area.value.replace(/\r\n?/g, '\n').replace(/\s+$/, '');
             var result = (body.trim() === '') ? '' : fence() + '\n' + body.replace(/^(\s*)```/gm, '$1​```') + '\n```';
 
             win.finish(function () { done(result); });
-        }, windowMain(!markup, options.insertLabel).label);
-        win.guard(function () { return fence() + '\n' + area.value; });
+        });
+        // The title renamed in the head counts as a change too.
+        win.guard(function () { return (win.head ? titling.value() : '') + '\u0000' + fence() + '\n' + area.value; });
+
+        if (win.head) {
+            win.watch(function () { win.head.setMeta(calcMeta(area.value)); });
+        }
 
         pgUI.dialog.on(win.node, 'shown', function () { area.focus(); });
         win.show();
