@@ -21,7 +21,8 @@ module: product_customs
 ## What is the known gap?
 - For a new product, an undotted code of 8, 10 or 12 digits that lost its leading zero (7, 9 or 11 digits) passes: Japan's codes have 9 digits, so an odd count cannot be refused.
 
-## Where does it stand?
-- Not in the code on 2026-12-18; given out as the fix of issue #16416, red test first. Its PR corrects the Import line of `product-customs-fields.md` and removes this section.
+## Where is it built?
+- The fix of issue #16416 (#16494): `pg_product_hs_code_import_cell()`, pure, with `pg_product_hs_code_number()`, in `includes/fn/product_customs.php`. `import_products.php` reads the stored `hs_code` with the product lookup and applies the rules in the update branch and the new-product branch, after the contact-group check, so a row left alone because Update Existing Products is off is not named.
+- Tests: `tests/product_hs_code_import_test.php`.
 
 Related: docs/memory/commerce/product-customs-fields.md, docs/memory/commerce/products-file-round-trip.md, docs/memory/commerce/carrier-label-customs.md
