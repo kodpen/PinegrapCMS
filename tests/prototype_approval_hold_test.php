@@ -112,6 +112,21 @@ function test_prototype_approval_hold_text_names_the_page_the_approver_and_the_l
 	}
 }
 
+// A save naming another page as publish_from_draft still reads the hold of
+// its own draft going live: the name never stands in for it.
+function test_prototype_approval_hold_ids_read_the_saved_draft_and_the_named_one()
+{
+	pg_assert_same(array(9), pg_proto_approval_hold_ids(9, true, 0), 'a draft going live');
+	pg_assert_same(array(9, 4), pg_proto_approval_hold_ids(9, true, 4), 'a named page does not replace the draft');
+	pg_assert_same(array(9, 4), pg_proto_approval_hold_ids(9, true, '4'), 'named as a string');
+	pg_assert_same(array(4), pg_proto_approval_hold_ids(9, false, 4), 'a live page a draft is copied into');
+	pg_assert_same(array(9), pg_proto_approval_hold_ids(9, true, 9), 'named itself');
+	pg_assert_same(array(), pg_proto_approval_hold_ids(9, false, 0), 'nothing goes live');
+	pg_assert_same(array(9), pg_proto_approval_hold_ids(9, true, array(4)), 'an odd value names nothing');
+	pg_assert_same(array(9), pg_proto_approval_hold_ids(9, true, '-4'), 'a negative id names nothing');
+	pg_assert_same(array(), pg_proto_approval_hold_ids(0, true, 0), 'a new page has no draft');
+}
+
 function test_prototype_approval_override_reason_is_role_0_with_a_reason()
 {
 	pg_assert_same('Client agreed by phone', pg_proto_approval_override_reason(array('approval_override' => "  Client agreed\n by phone "), array('role' => 0)));

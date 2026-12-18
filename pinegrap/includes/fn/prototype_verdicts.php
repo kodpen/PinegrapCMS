@@ -528,20 +528,38 @@ function pg_proto_link_review_states($link, $page_ids)
 }
 
 /**
- * Every verdict of a design (idx_style), oldest first.
+ * The statement that reads a design's verdicts: the newest 5000 by id
+ * (idx_style), so a design with more keeps the verdicts that stand rather
+ * than the oldest ones; '' for no design. Pure.
+ *
+ * @param int $style_id
+ * @return string
+ */
+function pg_proto_verdicts_of_style_sql($style_id)
+{
+    return ((int) $style_id > 0)
+        ? "SELECT * FROM prototype_verdicts WHERE style_id = '" . (int) $style_id . "' ORDER BY id DESC LIMIT 5000"
+        : '';
+}
+
+/**
+ * Every verdict of a design (idx_style), oldest first; past 5000 the newest
+ * 5000 (pg_proto_verdicts_of_style_sql()).
  *
  * @param int $style_id
  * @return array[]
  */
 function pg_proto_verdicts_of_style($style_id)
 {
-    if (((int) $style_id <= 0) || !pg_proto_approval_ready()) {
+    $sql = pg_proto_verdicts_of_style_sql($style_id);
+
+    if (($sql === '') || !pg_proto_approval_ready()) {
         return array();
     }
 
-    $rows = db_items("SELECT * FROM prototype_verdicts WHERE style_id = '" . (int) $style_id . "' ORDER BY id LIMIT 5000");
+    $rows = db_items($sql);
 
-    return is_array($rows) ? $rows : array();
+    return is_array($rows) ? array_reverse($rows) : array();
 }
 
 /**
@@ -931,6 +949,34 @@ function pg_proto_approval_hold_pick($links, $verdicts, $fingerprint, $access, $
     }
 
     return null;
+}
+
+/**
+ * The drafts whose approval hold a page save reads: the saved page itself
+ * when it is a draft going live, and the draft a writer copying a draft into
+ * a live page names (publish_from_draft). Both are read, so a named draft
+ * never stands in for the page's own. Pure.
+ *
+ * @param int   $page_id      the page saved
+ * @param bool  $goes_live    the saved page is a stored draft going live
+ * @param mixed $publish_from the save's publish_from_draft
+ * @return int[]
+ */
+function pg_proto_approval_hold_ids($page_id, $goes_live, $publish_from)
+{
+    $ids = array();
+
+    if ($goes_live && ((int) $page_id > 0)) {
+        $ids[(int) $page_id] = (int) $page_id;
+    }
+
+    $from = (is_int($publish_from) || (is_string($publish_from) && ctype_digit($publish_from))) ? (int) $publish_from : 0;
+
+    if ($from > 0) {
+        $ids[$from] = $from;
+    }
+
+    return array_values($ids);
 }
 
 /**
