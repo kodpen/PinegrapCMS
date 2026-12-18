@@ -290,3 +290,25 @@ function test_accounting_sync_tax_label()
 	pg_assert_same('5.5%', pg_accounting_sync_tax_label(5500), 'trailing zeros dropped');
 	pg_assert_same('0%', pg_accounting_sync_tax_label(0), 'zero');
 }
+
+function test_accounting_sync_tax_rates_merge()
+{
+	pg_assert_same(array(0, 1000, 10000, 20000), pg_accounting_sync_tax_rates_merge(array(0, 20000), array('10.000', 10, '10.00', 1, 20)),
+		'a waiting line\'s 10% and 1% join the site\'s rates once each; 10.000, 10 and 10.00 are one rate; 20% already listed');
+	pg_assert_same(array(0, 8875, 20000), pg_accounting_sync_tax_rates_merge(array(20000, 0), array(null, '', 'x', 150, -1, '8.875')),
+		'empty, non-numbers and rates outside 0..100 are left out; smallest first');
+	pg_assert_same(array(0, 18000), pg_accounting_sync_tax_rates_merge(array(18000), array()), 'no waiting line: the site\'s rates, 0 always');
+}
+
+function test_accounting_sync_order_line_rates()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
+
+	$rates = pg_accounting_sync_order_line_rates(array(
+		array('tax_rate' => '8.000', 'price' => 1000, 'quantity' => 1, 'tax_total' => 80, 'product_tax_rate' => '20.000'),
+		array('tax_rate' => null, 'price' => 1000, 'quantity' => 2, 'tax_total' => 200, 'product_tax_rate' => null),
+		array('tax_rate' => null, 'price' => 500, 'quantity' => 1, 'tax_total' => 0, 'product_tax_rate' => '18.000'),
+	));
+
+	pg_assert_same(array(8.0, 10.0, 0), $rates, 'the stored rate first; a line without one worked back from its amounts, as its invoice line is');
+}

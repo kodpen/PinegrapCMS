@@ -189,6 +189,35 @@ function pg_geo_db_refresh_lock($dir)
 }
 
 /**
+ * Removes what a refresh stopped mid-way left in $dir: its download, its
+ * temporary meta file and a pair of database files the current meta.json does
+ * not name. A host's time limit or a killed job ends a refresh before it
+ * cleans up, and on a host that cuts every attempt those megabytes piled up
+ * twice a day. Called under the refresh lock, so no other refresh is writing
+ * them; a request still reading an older pair on Windows keeps it (the
+ * delete fails) until the next sweep.
+ *
+ * @param string     $dir
+ * @param array|null $meta the current database (pg_geo_db_meta())
+ */
+function pg_geo_db_sweep($dir, $meta)
+{
+    $current = is_array($meta)
+        ? array(basename((string) ($meta['file4'] ?? '')), basename((string) ($meta['file6'] ?? '')))
+        : array();
+
+    foreach (array('download-*.csv.gz', 'meta-*.json', 'country-*.dat') as $pattern) {
+        $found = glob($dir . '/' . $pattern);
+
+        foreach (is_array($found) ? $found : array() as $file) {
+            if (!in_array(basename($file), $current, true)) {
+                @unlink($file);
+            }
+        }
+    }
+}
+
+/**
  * Fetches the newest list and builds the database from it.
  *
  * @param bool $force true from the settings screen's button: no twelve-hour
@@ -217,6 +246,8 @@ function pg_geo_db_refresh($force = false)
     $lock = $locked['handle'];
 
     @file_put_contents($dir . '/attempt.txt', (string) time());
+
+    pg_geo_db_sweep($dir, pg_geo_db_meta());
 
     if (function_exists('set_time_limit')) {
         @set_time_limit(300);

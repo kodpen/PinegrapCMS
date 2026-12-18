@@ -12,7 +12,7 @@ module: a11y
 - In `seo_issue`, `entity_type = 'page'`, codes starting `a11y_`; no column or table of its own. `pg_seo_store_issues(..., 'a11y')` replaces only those rows, never those measured in the editor (`designer/editor-a11y-measurements.md`); other scopes never do.
 - Not SEO findings: `pg_seo_load_issues()` (category `seo`), `seo.php`'s flag map and `GET /seo/issues` leave them out; category `a11y` reads them.
 - A deleted page loses them with its other `seo_issue` rows; a page the structure pass finds unrenderable too (`pg_seo_forget_findings()`).
-- The checklist, findings, cut note, PDF and statement read only pages the report covers now (`pg_a11y_page_scope_sql()` over `pg_a11y_covered_page_ids()`): a page binned, made private or archived was listed until the next full pass ended. `GET /seo/issues?category=a11y` (type page or none) keeps to them too (`api_seo_issues_a11y_scope_sql()`, #13219).
+- The checklist, findings, cut note, PDF, statement and dashboard tile (`pg_a11y_figure_sql()`, #16242) read only pages the report covers now (`pg_a11y_page_scope_sql()` over `pg_a11y_covered_page_ids()`): a binned, private or archived page was listed until the next full pass ended. `GET /seo/issues?category=a11y` (type page or none) keeps to them too (`api_seo_issues_a11y_scope_sql()`, #13219).
 
 ## How does the pass run?
 - `seo_a11y_job.php`, dispatcher job `seo_a11y_job` (heavy lane, daily), opt-in like every dispatched job. Pages: `pg_render_pass_scope('a11y')` (`background-render.md`); classic pages are read, never changed. Rendered by `pg_seo_render_page()`.
@@ -24,7 +24,7 @@ module: a11y
 - `view_accessibility.php` (managers and up), linked from the main menu's Pages panel (beside the 404 Log), the Pages list's SEO buttons and the panel search.
 - A checklist row per check in criterion number order (`pg_a11y_rules_by_criterion()`, the filter and the PDF too, #5857; the registry keeps its own order), the findings worst first (1,000 rows, filter by check; a cut list reads "first N of M" under the table and in the PDF, #5858).
 - Check Pages Now (`audit_run.php`: the same pass, anonymous, `SEO_ANALYZE_BUTTON_BUDGET`, resumes at the job's place, takes the job's lock: a run already going gives the notice "Another run of this pass is going"), and the PDF.
-- Download PDF: `pg_a11y_report_html()` (checklist then up to 2,000 findings) rendered by `pg_privacy_export_pdf()` (dompdf); fixed column widths and breaking words keep a long page name or address inside the page. Screen and PDF say an automatic check covers only part of each criterion.
+- Download PDF: `pg_a11y_report_html()` (checklist then up to 2,000 findings) rendered by `pg_privacy_export_pdf()` (dompdf); fixed column widths and word breaks keep a long page name inside the page. Screen and PDF say an automatic check covers only part of each criterion.
 - Until a full pass has finished (`pg_a11y_result_state()`), a check with no findings reads "Not checked yet" on the screen and in the PDF, never "No problem found" (#2041).
 - The checklist's check column and the filter say "Automatic check" ("Denetim"), not "Check", whose Turkish is the button verb "Denetle" (#5860).
 

@@ -21,12 +21,7 @@ module: tree_search
 - A candidate page is pre-selected with LIKE over its tree, or by placing a component whose words match (`pg_tree_search_matching_components()`, then `pg_tree_search_shared_ref_sql()`: `"sharedId":N` as a number or a string).
 
 ## What does Find & Replace do with trees?
-- Two scope types: Designer Pages (`page_tree_json` not empty, Recycle Bin left out, link to the page) and Shared Components (`system_region_config IS NULL`, link `edit_system_style.php?component=`). Each matching piece of a text is one row.
-- Candidate rows: LIKE over the JSON for a plain term (`pg_tree_search_like_safe()`, its limits in `tree-search-text-pieces.md`); else every tree is read and the PHP count decides.
-- Replace: `pg_tree_search_replace()` changes only those texts, piece by piece; the tree is written whole. A page: `pg_tree_search_save_page()` draws the body again (`generate_style_code_from_tree()`, session messages set aside as in the rebuild), sets modified time and user, a stale SEO score, a revision (`publish`, seeded first when the page has none), `pg_tr_owner_saved()`.
-- A page someone holds in the designer (`pg_collab_may_edit_page('', id)`) is not written and is named in a notice. A component: `tree_json`, `updated_at`, `pg_tr_owner_saved('shared')`.
-- A link's address in a tree, a node's or one inside an inline text, is not replaced (it is not a text); edit it in the designer.
-- A visual design's own tree (`style.style_tree_json`, drawn on its pages without a tree) is read by no scope: issue #16227.
+- Its three tree scopes (Designer Pages, Visual Designs, Shared Components) and their writers: `tree-search-find-replace.md`.
 
 ## Tests?
-- `tests/tree_search_test.php`: texts, replace keeps wiring, placed ids, plain text with components, matching components and their SQL, LIKE safety, source pins (the widget's too); the pieces of a text. The two writers need a database and were not run in a browser.
+- `tests/tree_search_test.php`: texts, replace keeps wiring, placed ids, plain text with components, matching components and their SQL, LIKE safety, source pins (the widget's too); the pieces of a text. The design writer: `tree-search-find-replace.md`.

@@ -5,6 +5,7 @@
 - abandoned-carts-hunt.md: Bug hunt of abandoned carts and orders (2026-12-02, #12950): the abandoned-order pass and mail, carts on the Orders list, View Order and dashboard; five fixes, what read clean, what is left
 - accessibility-compliance.md: Why Pinegrap has accessibility and consent tools (Circular 2025/10, EU Accessibility Act, KVKK cookie guide), which piece covers what, and what is left for later
 - accessibility-report-check-rules.md: What each server-side accessibility check reads and leaves alone: alt, link text, pop-up templates, noscript, hidden markup, contrast and target size sizes
+- accessibility-report-hunt.md: Bug hunt in the accessibility report checks (includes/fn/a11y.php) and the readers of their findings: what was fixed, what read clean, what was left
 - accessibility-report.md: Accessibility report (seo_a11y_job.php, includes/fn/a11y.php, view_accessibility.php): server-side WCAG 2.2 checks, a11y_ codes in seo_issue, the resumable pass, screen, PDF, API filter
 - accessibility-statement.md: Accessibility statement (system widget accessibility_statement, view_accessibility.php?statement=1): settings card, conformance verdict from the nightly report, known limitations, W3C structure
 - activitypub-actor.md: The Fediverse actor: settings and keys in config_text, the addresses router.php hands to activitypub.php, the documents, HTTP Signatures (window, key cache, rotation). [decision: decisions-made-product-19.md]
@@ -48,6 +49,8 @@
 - certificate-chain-key-check.md: Certificate chain key check: a certificate authority on P-256 told once a certificate by the Certificate alert, and the System Status tile "Certificate Chain"
 - chat-attachment-access.md: Panel team chat attachments open only for the conversation's sides or a role-0 administrator, served private, no-store, whatever their folder allows (#5973)
 - clean-up-tool-file-list.md: The Cleanup tool's list (pg_clean_up_file_list()) and data/temp sweep: never list a live file name, how to verify before adding, and $temp_keep for non-regenerable temp files. [decision: decisions-made-product-205.md, decisions-made.md]
+- clean-up-tool-hunt.md: Bug hunt of the Clean Up tool's deletions (2026-12-18, #16241): a running job's files, fresh orphans, the list that changed after it was shown; what read clean, what was left
+- clean-up-tool-recent-kept.md: What Clean Up never deletes whatever its name: a data/temp entry or data/files file touched in the last day, a folder in data/files, a file a row names in another case (#16241)
 - cloud-file-picker-download.md: How the cloud picker's server side reads a picked Google, OneDrive or Dropbox file: the address per provider, the size limit, the streamed download and the store
 - cloud-file-picker-hunt.md: Bug hunt of the cloud file picker (2026-12-17): files read, the five faults fixed, what read clean, what was left
 - cloud-file-picker-onedrive.md: OneDrive in the Upload window's cloud picker (#3261): the v8 picker with OneDrive/SharePoint tokens per resource, the Graph download through its pre-authenticated address, the Entra setup

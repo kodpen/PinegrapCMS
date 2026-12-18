@@ -363,10 +363,12 @@ function pg_a11y_name($xpath, $element)
 
 // ---- Rules: one per code, each returns one example per occurrence ---------
 
-// 2.4.2: the page has a title.
+// 2.4.2: the page has a title. An inline svg's <title> names the icon, not
+// the page: the HTML parser gives svg elements no namespace, so they are told
+// apart by their svg ancestor.
 function pg_a11y_rule_page_title($xpath)
 {
-    $title = $xpath->query('//title')->item(0);
+    $title = $xpath->query('//title[not(ancestor::*[local-name()="svg"])]')->item(0);
 
     return ($title && (trim($title->textContent) !== '')) ? array() : array('');
 }
@@ -408,7 +410,15 @@ function pg_a11y_rule_heading_order($xpath)
             continue;
         }
 
-        $level = ($heading->getAttribute('role') === 'heading') ? (int) $heading->getAttribute('aria-level') : (int) substr($heading->nodeName, 1);
+        // A heading element given another role (presentation, tab) is no
+        // heading to a screen reader; the designer's reader leaves it too.
+        $role = strtolower((string) strtok(trim($heading->getAttribute('role')), " \t\n"));
+
+        if (($role !== '') && ($role !== 'heading')) {
+            continue;
+        }
+
+        $level = ($role === 'heading') ? (int) $heading->getAttribute('aria-level') : (int) substr($heading->nodeName, 1);
 
         if (($level < 1) || ($level > 6)) {
             continue;
@@ -469,10 +479,14 @@ function pg_a11y_rule_img_alt($xpath)
 // is gone as soon as the visitor types.
 function pg_a11y_rule_form_label($xpath)
 {
+    // A label names its field only when it holds something to read: an empty
+    // label, pointed at the field or wrapped round it, names nothing.
     $labelled = array();
 
     foreach ($xpath->query('//label[@for]') as $label) {
-        $labelled[$label->getAttribute('for')] = true;
+        if (pg_a11y_label_text($label) !== '') {
+            $labelled[$label->getAttribute('for')] = true;
+        }
     }
 
     $examples = array();
@@ -491,7 +505,9 @@ function pg_a11y_rule_form_label($xpath)
             continue;
         }
 
-        if (($xpath->query('ancestor::label', $control)->length > 0) || (pg_a11y_name($xpath, $control) !== '')) {
+        $wrapping = $xpath->query('ancestor::label[1]', $control)->item(0);
+
+        if (($wrapping && (pg_a11y_label_text($wrapping) !== '')) || (pg_a11y_name($xpath, $control) !== '')) {
             continue;
         }
 
@@ -499,6 +515,45 @@ function pg_a11y_rule_form_label($xpath)
     }
 
     return $examples;
+}
+
+// What a label gives the field it names: its text as read, with a child's
+// aria-label, an image's alt and an svg's title, leaving out the fields inside
+// it, whose value or options are no label. The designer's reader takes the
+// same (contentText() in assets/js/pg_a11y_reader.js).
+function pg_a11y_label_text($label)
+{
+    $text = '';
+
+    foreach ($label->childNodes as $child) {
+        if ($child->nodeType === XML_TEXT_NODE) {
+            $text .= $child->nodeValue;
+        } elseif (($child->nodeType === XML_ELEMENT_NODE) && !in_array($child->nodeName, array('script', 'style', 'template', 'noscript', 'input', 'select', 'textarea'), true)
+            && !pg_a11y_hidden($child)) {
+            if (trim($child->getAttribute('aria-label')) !== '') {
+                $part = $child->getAttribute('aria-label');
+            } elseif (in_array($child->nodeName, array('img', 'area'), true)) {
+                $part = $child->getAttribute('alt');
+            } elseif ($child->nodeName === 'svg') {
+                $title = null;
+
+                foreach ($child->childNodes as $inner) {
+                    if (($inner->nodeType === XML_ELEMENT_NODE) && ($inner->nodeName === 'title')) {
+                        $title = $inner;
+                        break;
+                    }
+                }
+
+                $part = $title ? $title->textContent : '';
+            } else {
+                $part = pg_a11y_label_text($child);
+            }
+
+            $text .= ' ' . $part . ' ';
+        }
+    }
+
+    return trim(preg_replace('/\s+/u', ' ', $text));
 }
 
 // 1.3.1: a label or description that points at an id nobody has ties
@@ -641,13 +696,13 @@ function pg_a11y_rule_frame_title($xpath)
     return $examples;
 }
 
-// 1.4.2: sound that starts by itself drowns out the screen reader. A muted
-// video is fine.
+// 1.4.2: sound that starts by itself drowns out the screen reader. Muted
+// audio or video makes no sound and is fine.
 function pg_a11y_rule_media_autoplay($xpath)
 {
     $examples = array();
 
-    foreach ($xpath->query('//audio[@autoplay]|//video[@autoplay][not(@muted)]') as $media) {
+    foreach ($xpath->query('//audio[@autoplay][not(@muted)]|//video[@autoplay][not(@muted)]') as $media) {
         $source = $media->getAttribute('src');
 
         if ($source === '') {
@@ -715,52 +770,77 @@ function pg_a11y_rule_contrast($xpath)
         $size = '';
         $weight = '';
 
+        $unsure = false;
+
+        // Up from the text: the colours stop at the first ones written; the
+        // size and weight that make text large may sit higher still.
         for ($n = $element; $n && ($n->nodeType === XML_ELEMENT_NODE); $n = $n->parentNode) {
 
-            if (!$n->hasAttribute('style')) {
-                continue;
-            }
+            $measured = ($foreground !== null) && ($background !== null);
 
-            if (($foreground === null) && (($value = pg_a11y_style_value($n, 'color')) !== '')) {
-                $foreground = pg_a11y_color($value);
+            if ($n->hasAttribute('style')) {
 
-                if ($foreground === null) {
-                    break;
-                }
-            }
+                if (($foreground === null) && (($value = pg_a11y_style_value($n, 'color')) !== '')) {
+                    $foreground = pg_a11y_color($value);
 
-            if ($background === null) {
-                $value = pg_a11y_style_value($n, 'background-color');
-
-                if ($value === '') {
-                    $value = pg_a11y_style_value($n, 'background');
-                }
-
-                if ($value !== '') {
-                    $background = pg_a11y_color($value);
-
-                    // A background image or gradient under the text: no
-                    // single colour to measure against.
-                    if ($background === null) {
+                    if ($foreground === null) {
+                        $unsure = true;
                         break;
                     }
                 }
+
+                if ($background === null) {
+                    // A background image between the text and a colour below
+                    // it: no single colour under the text.
+                    $image = pg_a11y_style_value($n, 'background-image');
+
+                    if (($image !== '') && ($image !== 'none')) {
+                        $unsure = true;
+                        break;
+                    }
+
+                    $value = pg_a11y_style_value($n, 'background-color');
+
+                    if ($value === '') {
+                        $value = pg_a11y_style_value($n, 'background');
+                    }
+
+                    if ($value !== '') {
+                        $background = pg_a11y_color($value);
+
+                        // A background image or gradient under the text: no
+                        // single colour to measure against.
+                        if ($background === null) {
+                            $unsure = true;
+                            break;
+                        }
+                    }
+                }
+
+                if ($size === '') {
+                    $size = pg_a11y_style_value($n, 'font-size');
+                }
+
+                if ($weight === '') {
+                    $weight = pg_a11y_style_value($n, 'font-weight');
+                }
             }
 
-            if ($size === '') {
-                $size = pg_a11y_style_value($n, 'font-size');
+            if ($measured && ($size !== '') && ($weight !== '')) {
+                break;
             }
 
-            if ($weight === '') {
-                $weight = pg_a11y_style_value($n, 'font-weight');
-            }
-
-            if (($foreground !== null) && ($background !== null)) {
+            // A link, button or field takes its colour from the style sheets
+            // (the browser's link colour at least), not from an ancestor's
+            // inline colour: with none written on it or inside it, its text
+            // colour is unknown here.
+            if (($foreground === null) && ((($n->nodeName === 'a') && $n->hasAttribute('href')) || in_array($n->nodeName, array('button', 'input', 'select', 'textarea'), true))) {
+                $unsure = true;
                 break;
             }
         }
 
-        if (($foreground === null) || ($background === null)) {
+        if ($unsure || ($foreground === null) || ($background === null)) {
             continue;
         }
 
@@ -838,7 +918,11 @@ function pg_a11y_state_path()
  */
 function pg_a11y_pages()
 {
+    // The scope's page types come from the structure pass: without it loaded
+    // no page would be covered (a reader outside the report, the dashboard).
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/background_render.php');
+    require_once(PG_FUNCTIONS_DIR . '/seo.php');
+    require_once(PG_FUNCTIONS_DIR . '/seo_structure.php');
 
     $scope = pg_render_pass_scope('a11y');
     $pages = array();
@@ -1185,6 +1269,22 @@ function pg_a11y_report_summary()
     }
 
     return $summary;
+}
+
+/**
+ * The dashboard's Accessibility issues figure (includes/dashboard/v2/figures.php):
+ * occurrences and pages over the pages the report covers now, as the report
+ * counts them; a page binned, made private or archived kept counting until
+ * the next full pass ended. Pure.
+ *
+ * @param array $ids page ids, pg_a11y_covered_page_ids()
+ * @return string
+ */
+function pg_a11y_figure_sql($ids)
+{
+    return "SELECT COALESCE(SUM(occurrences), 0) AS issues, COUNT(DISTINCT entity_id) AS pages
+        FROM seo_issue
+        WHERE (entity_type = 'page') AND (LEFT(code, 5) = 'a11y_') AND " . pg_a11y_page_scope_sql('entity_id', $ids);
 }
 
 /**

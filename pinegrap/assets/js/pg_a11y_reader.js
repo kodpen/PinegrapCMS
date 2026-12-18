@@ -198,8 +198,10 @@
     }
 
     // Text of an element as a screen reader reads its content: text, an
-    // image's alt, a named child; what it does not read is left out.
-    function contentText(doc, item) {
+    // image's alt, a named child; what it does not read is left out. A
+    // label's text (fields false) leaves out the fields inside it, whose
+    // value or options are no label (pg_a11y_label_text()).
+    function contentText(doc, item, fields) {
         var parts = [];
 
         function walk(el, unread) {
@@ -217,7 +219,7 @@
                 var hidden = unread || !!kid.hidden || hasAttr(kid, 'hidden') || has(SKIPPED, tag)
                     || (attrLower(kid, 'aria-hidden') === 'true') || styleSays(kid, 'display', 'none');
 
-                if (hidden) {
+                if (hidden || (fields === false && (tag === 'input' || tag === 'select' || tag === 'textarea'))) {
                     continue;
                 }
 
@@ -276,13 +278,13 @@
 
         if (id !== null && id !== '' && has(doc.labelsFor, id)) {
             doc.labelsFor[id].forEach(function (label) {
-                parts.push(contentText(doc, label));
+                parts.push(contentText(doc, label, false));
             });
         }
 
         for (var up = item.parent; up; up = up.parent) {
             if (up.tag === 'label') {
-                parts.push(contentText(doc, up));
+                parts.push(contentText(doc, up, false));
                 break;
             }
         }
@@ -715,12 +717,10 @@
             var name = nameOf(doc, item);
             var named = name !== '';
 
-            // The audit's own tests where they differ from the name: a field
-            // inside a label or tied to one is labelled, even by an empty
-            // one; a frame is named only by a label or a title.
-            if (kind === 'field' && !named) {
-                named = item.inLabel || (str(attr(el, 'id')) !== '' && has(doc.labelsFor, attr(el, 'id')));
-            } else if (kind === 'frame') {
+            // The audit's own test where it differs from the name: a frame is
+            // named only by a label or a title. A field's empty label names
+            // nothing, as in the audit.
+            if (kind === 'frame') {
                 name = labelledBy(doc, item) || squash(attr(el, 'aria-label')) || squash(attr(el, 'title'));
                 named = name !== '' || hasAttr(el, 'aria-labelledby');
             }

@@ -3335,6 +3335,9 @@ function pg_image_editor_strings_artboard()
         'dropLayer'         => lang('Drop to add as a layer'),
         'dropFrame'         => lang('Drop to fill the frame'),
         'dropKinds'         => lang('Pictures, SVG, video or sound'),
+        // An item dropped or pasted by its address (site_file).
+        'dropOutside'       => lang('This item is on another site: copy it and paste it here, or save it and drop the file.'),
+        'dropMissing'       => lang('Sorry, we could not find the file.'),
         // Import's design file (pg_image_editor_design.js, loaded on use).
         'designImport'      => lang('A design file (.pptx)'),
         'designReading'     => lang('Reading the design file...'),

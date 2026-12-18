@@ -25,6 +25,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// What a running job touched in the last day is never listed: the backup
+// module drops its own leftovers after a day too (pg_backup_run_zip()).
+if (!defined('PG_CLEAN_UP_KEEP_SECONDS')) {
+    define('PG_CLEAN_UP_KEEP_SECONDS', 86400);
+}
+
 /**
  * Everything the tool would delete now. Paths are relative to the software
  * folder: the retired places that exist, every name in data/temp but the
@@ -44,19 +50,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_clean_up_read()
 {
     $root = rtrim(PG_FUNCTIONS_DIR, '/\\') . '/';
+    $since = time() - PG_CLEAN_UP_KEEP_SECONDS;
     $items = array();
 
     // Orphans first, as the old screen listed them. A failed query ends the
     // request (pg_db_run()), so an unread files table never makes every
     // file of the library an orphan.
-    $known = db_values("SELECT name FROM files");
-    $on_disk = array();
-
-    foreach ((array) glob(FILE_DIRECTORY_PATH . '/*.*') as $directory_file) {
-        $on_disk[] = basename($directory_file);
-    }
-
-    foreach (array_diff($on_disk, $known) as $orphan) {
+    foreach (pg_clean_up_orphans(db_values("SELECT name FROM files"), FILE_DIRECTORY_PATH, $since) as $orphan) {
         $items[] = array('path' => 'data/files/' . $orphan, 'folder' => false, 'orphan' => true);
     }
 
@@ -66,13 +66,7 @@ function pg_clean_up_read()
         }
     }
 
-    $temp = 'data/temp';
-
-    if (is_dir($root . $temp)) {
-        foreach (array_diff((array) @scandir($root . $temp), pg_clean_up_temp_keep()) as $name) {
-            $items[] = array('path' => $temp . '/' . $name, 'folder' => is_dir($root . $temp . '/' . $name), 'orphan' => false);
-        }
-    }
+    $items = array_merge($items, pg_clean_up_temp_items($root, $since));
 
     $records = null;
 
@@ -81,6 +75,130 @@ function pg_clean_up_read()
     }
 
     return array('items' => $items, 'records' => $records);
+}
+
+/**
+ * Whether a path, or for a folder anything in it, was written at or after
+ * $since: a job still running (a restore extracting, a backup writing its
+ * dump, an import, a staged update, a file written whole through its .tmp)
+ * keeps touching its files, while a folder's own time changes only when an
+ * entry is added or removed directly in it. A link is judged by itself and
+ * never followed.
+ *
+ * @param string $path
+ * @param int    $since a Unix time
+ * @return bool
+ */
+function pg_clean_up_touched_since($path, $since)
+{
+    $stat = @lstat($path);
+
+    if (($stat === false) || ((int) $stat['mtime'] >= (int) $since)) {
+        // A path that cannot be read is kept as well.
+        return true;
+    }
+
+    if (is_link($path) || !is_dir($path)) {
+        return false;
+    }
+
+    $entries = @scandir($path);
+
+    if ($entries === false) {
+        return true;
+    }
+
+    foreach (array_diff($entries, array('.', '..')) as $entry) {
+        if (pg_clean_up_touched_since($path . '/' . $entry, $since)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The files in the file library's folder that no files row names, left by
+ * FTP or an unpacked archive. Only files: a folder there is no library file.
+ * A row names a file in any case, since a case-insensitive disk (Windows,
+ * macOS) serves the row's name from it. A file written since $since is
+ * kept: an upload whose row is not written yet, or the .tmp work file of an
+ * image save or a picture translation still running.
+ *
+ * @param string[] $known the names of the files rows
+ * @param string   $directory the file library's folder
+ * @param int      $since a Unix time
+ * @return string[] names
+ */
+function pg_clean_up_orphans(array $known, $directory, $since)
+{
+    $lower = function ($name) {
+        return function_exists('mb_strtolower') ? mb_strtolower((string) $name, 'UTF-8') : strtolower((string) $name);
+    };
+    $named = array_flip(array_map($lower, $known));
+    $orphans = array();
+
+    foreach ((array) glob(rtrim((string) $directory, '/\\') . '/*.*') as $path) {
+        $name = basename($path);
+
+        if (is_dir($path) || isset($named[$lower($name)]) || pg_clean_up_touched_since($path, $since)) {
+            continue;
+        }
+
+        $orphans[] = $name;
+    }
+
+    return $orphans;
+}
+
+/**
+ * The names in data/temp the sweep lists: everything but
+ * pg_clean_up_temp_keep() and what a running job touched since $since
+ * (pg_clean_up_touched_since()).
+ *
+ * @param string $root  the software folder, with its trailing slash
+ * @param int    $since a Unix time
+ * @return array[] items (path, folder, orphan)
+ */
+function pg_clean_up_temp_items($root, $since)
+{
+    $temp = 'data/temp';
+    $items = array();
+
+    if (!is_dir($root . $temp)) {
+        return $items;
+    }
+
+    foreach (array_diff((array) @scandir($root . $temp), pg_clean_up_temp_keep()) as $name) {
+        $path = $root . $temp . '/' . $name;
+
+        if (!pg_clean_up_touched_since($path, $since)) {
+            $items[] = array('path' => $temp . '/' . $name, 'folder' => is_dir($path) && !is_link($path), 'orphan' => false);
+        }
+    }
+
+    return $items;
+}
+
+/**
+ * The key of a list: the paths it names, in any order. The list's button
+ * carries the key of what the person saw, and the delete runs only while
+ * the list read again has the same key.
+ *
+ * @param array[] $items pg_clean_up_read() items
+ * @return string
+ */
+function pg_clean_up_list_key(array $items)
+{
+    $paths = array();
+
+    foreach ($items as $item) {
+        $paths[] = (string) $item['path'];
+    }
+
+    sort($paths, SORT_STRING);
+
+    return sha1(implode("\n", $paths));
 }
 
 /**
@@ -180,7 +298,7 @@ function pg_clean_up_list_html(array $items, array $counts)
                     </div>
                     <div class="pg-card-inner-row flex-wrap justify-content-between">
                         <span class="pg-text-meta">' . h(implode(', ', $parts) . ' · ' . lang('cannot be undone')) . '</span>
-                        <button type="button" class="pg-button pg-button-danger pg-button-sm no-submit" data-pg-clean-up-run data-confirm-content="' . h($confirm) . '"><i class="bi bi-trash3" aria-hidden="true"></i><span class="pg-btn-label">' . h($label) . '</span></button>
+                        <button type="button" class="pg-button pg-button-danger pg-button-sm no-submit" data-pg-clean-up-run data-pg-clean-up-key="' . h(pg_clean_up_list_key($items)) . '" data-confirm-content="' . h($confirm) . '"><i class="bi bi-trash3" aria-hidden="true"></i><span class="pg-btn-label">' . h($label) . '</span></button>
                     </div>
                     <div class="pg-card-inner-row d-block pg-text-2" data-pg-clean-up-said role="status" hidden></div>
                 </div>';
@@ -215,20 +333,31 @@ function pg_clean_up_box_html($box)
 }
 
 /**
- * Delete what pg_clean_up_read() lists. A path still there afterwards (no
- * right, held open) is named in failed and never counted or logged as
- * deleted. A Figma import's work file left in data/temp is stopped first,
+ * Delete what pg_clean_up_read() lists. With $key (the list's button sends
+ * the key of the list the person saw) nothing is deleted when the list read
+ * now differs: changed is set and the caller shows the new list. A path
+ * still there afterwards (no right, held open) is named in failed and never
+ * counted or logged as deleted; so is a failed delete of the expired payment
+ * records. A Figma import's work file left in data/temp is stopped first,
  * as "Stop" in the New design window stops it: the pictures it fetched and
  * the shared rows it made go with it.
  *
+ * @param string|null $key pg_clean_up_list_key() of the list shown, null
+ *                         for Fix the selected, which shows none
  * @return array folders, files (payment records counted with the files),
- *               deleted (names), failed (names)
+ *               deleted (names), failed (names), changed (bool)
  */
-function pg_clean_up_delete()
+function pg_clean_up_delete($key = null)
 {
     $read = pg_clean_up_read();
     $root = rtrim(PG_FUNCTIONS_DIR, '/\\') . '/';
-    $result = array('folders' => 0, 'files' => 0, 'deleted' => array(), 'failed' => array());
+    $result = array('folders' => 0, 'files' => 0, 'deleted' => array(), 'failed' => array(), 'changed' => false);
+
+    if (($key !== null) && !hash_equals(pg_clean_up_list_key($read['items']), (string) $key)) {
+        $result['changed'] = true;
+
+        return $result;
+    }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/figma_start.php');
 
@@ -259,10 +388,11 @@ function pg_clean_up_delete()
     }
 
     if ($read['records'] !== null) {
-        db_q("DELETE FROM iyzipay_3ds_state WHERE created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)");
-        $records = (int) mysqli_affected_rows(db::$con);
+        $records = (db_q("DELETE FROM iyzipay_3ds_state WHERE created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)") === false) ? -1 : (int) mysqli_affected_rows(db::$con);
 
-        if ($records > 0) {
+        if ($records < 0) {
+            $result['failed'][] = 'iyzipay_3ds_state';
+        } elseif ($records > 0) {
             $result['files'] += $records;
             $result['deleted'][] = 'iyzipay_3ds_state (' . lang(array('string' => '{var:1} expired payment records', 'vars' => $records)) . ')';
         }
@@ -282,13 +412,17 @@ function pg_clean_up_delete()
 /**
  * What a delete says: the counts sentence, or "Nothing to clean up." when
  * the list had emptied (a second tab, another run); and a warning naming
- * each path that stays.
+ * each path that stays. A list that changed since it was shown says so.
  *
  * @param array $result pg_clean_up_delete()
  * @return array ok (nothing stays), message, warning ('' for none)
  */
 function pg_clean_up_run_answer(array $result)
 {
+    if (!empty($result['changed'])) {
+        return array('ok' => false, 'message' => lang('The list changed since it was shown, so nothing was deleted. Check the list below and delete again.'), 'warning' => '');
+    }
+
     $message = pg_clean_up_count_text('{var:1}{suffix:1}{var:2}{var:3}{suffix:2} that deleted.', $result['folders'], $result['files']);
     $warning = '';
 

@@ -151,3 +151,32 @@ function test_waf_country_keeps_to_panel_fails_open()
 {
 	pg_assert_false(waf_country_keeps_to_panel());
 }
+
+// "Also refuse a request whose country is not known" covers an internet
+// address no source can place, not one that is on no internet at all: a
+// loopback or private peer (the server itself, a LAN, a proxy left off
+// Trusted Proxies) was refused, the whole site at once behind such a proxy.
+function test_waf_country_unknown_refused_only_for_public_addresses()
+{
+	pg_assert_true(waf_country_unknown_refused(true, '8.8.8.8'), 'public address, switch on');
+	pg_assert_false(waf_country_unknown_refused(false, '8.8.8.8'), 'switch off');
+	pg_assert_false(waf_country_unknown_refused(true, '127.0.0.1'), 'loopback');
+	pg_assert_false(waf_country_unknown_refused(true, '::1'), 'IPv6 loopback');
+	pg_assert_false(waf_country_unknown_refused(true, '10.1.2.3'), 'private');
+	pg_assert_false(waf_country_unknown_refused(true, '172.17.0.1'), 'container bridge');
+	pg_assert_false(waf_country_unknown_refused(true, 'fd00::5'), 'unique local');
+	pg_assert_false(waf_country_unknown_refused(true, 'fe80::1%eth0'), 'link-local with a zone id');
+	pg_assert_true(waf_country_unknown_refused(true, '2a00:1450:4001::1'), 'public IPv6');
+	pg_assert_true(waf_country_unknown_refused(true, ''), 'no address: as before');
+
+	$config = array(
+		'waf_country_mode' => 'allow',
+		'waf_country_list' => 'TR',
+		'waf_country_exempt_panel' => 1,
+		'waf_country_unknown' => 1,
+	);
+
+	pg_assert_true(waf_country_keeps_to_panel_decision('block', $config, '', false, '8.8.8.8'), 'public, unknown: refused');
+	pg_assert_false(waf_country_keeps_to_panel_decision('block', $config, '', false, '192.168.1.20'), 'private, unknown: let in');
+	pg_assert_true(waf_country_keeps_to_panel_decision('block', $config, 'DE', false, '192.168.1.20'), 'a known country still decides');
+}

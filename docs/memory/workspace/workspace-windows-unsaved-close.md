@@ -16,10 +16,11 @@ description: The Workspace windows that make something (block windows, "Add a ta
 ## How does each window know it changed?
 - A block window calls `win.guard(reader)` once drawn: the reader returns what the window would hand over, and `modal()` adds the block title (`win.titleField`, set by `titled()`). The state is read when the window opens and again on each close; it asks only while they differ, so text typed and then removed is not a change.
 - The table's reader is `tableOut()`, the same text its main button writes (rows, columns, order, alignment, formulas). The checklist's counts every item, empty ones too, so an added, moved or ticked empty item is a change.
-- "Add a table": the choice, Name, "Start with" and the samples box, read after `pick()`. "Write a note": a title or a text written.
+- "Add a table": the choice, Name, "Start with" and the samples box, read after `pick()`.
+- "Write a note" under the document head: the Edit window's rule, unsaved from the first change on (a key in the box, a tool's block, a rename), asked with `cn_close_unsaved` (`write-note-window.md`). Without the head's script: a title or a text written, asked with `window_close_unsaved`.
 
 ## Which sentence, and where?
-- `window_close_unsaved` and `window_close_discard` in `ws_editor_js_strings()` (`includes/workspace/screen.php`), one for all these windows; the note's own `cn_close_unsaved` stays with the Edit window.
+- `window_close_unsaved` and `window_close_discard` in `ws_editor_js_strings()` (`includes/workspace/screen.php`), one for all these windows; the note's own `cn_close_unsaved` stays with the Edit window and Write a note's head window.
 
 ## What keeps Escape from reaching the window?
 - The editor's capturing `keydown` takes Escape while its cell menu or format bar is open (`modal()`'s neighbours in `workspace_editor.js`). A table cell or the formula field takes no Escape of its own, so there Escape asks like a press outside.

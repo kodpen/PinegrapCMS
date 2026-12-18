@@ -456,6 +456,7 @@
 - image-editor-design-pictures-folder.md: A .pptx opened as a design keeps its pictures in a folder named after the file inside the folder it opens into; found or made, access, refusals, the canvases stay beside the file [decision: here]
 - image-editor-detach-sound.md: Artifact Canvas Detach sound where the hand is: the bar over a clip, a clip row's menu on the tracks, Detach from a video under Add sound; the reasons it is refused [decision: here]
 - image-editor-draw.md: The Artifact Canvas's Draw tool: nine kinds and the eraser's size, drawn layers as boxes with their drawing inside, line ends, corner radius, style fields, turns and flips
+- image-editor-drop-address.md: A site item dropped or pasted on the Artifact Canvas by its address (CD2): M.dropAddress(), the action site_file and its gates, the layer by its kind, no outside fetch
 - image-editor-drop.md: A file dropped anywhere on the Artifact Canvas window (CD1): listeners on the dialog, dropEffect none when it cannot take one, the sign, a picture under the pointer, a frame filled
 - image-editor-edit-label.md: Every button that opens the Artifact Canvas on an existing picture reads "Edit in Artifact Canvas" (owner 2026-11-24): the places, the tooltip on icon buttons, what keeps its own words [decision: decisions-made-panel-18.md]
 - image-editor-elements.md: The Artifact Canvas's element sets in the Sticker tool (AC6): the Elements section and its seven chips, the forty shapes file, the svg path layer a press puts, its colour and width, the elements part

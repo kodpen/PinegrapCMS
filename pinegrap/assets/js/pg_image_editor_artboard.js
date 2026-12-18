@@ -565,10 +565,22 @@
     // (dropEffect none). Enters and leaves are counted: the sign shows from
     // the first enter until the drag leaves, is dropped or ends.
     Editor.prototype.bindDrop = function () {
-        var self = this, win = this.dialog || this.root, depth = 0;
+        var self = this, win = this.dialog || this.root, depth = 0, inside = false;
+        // A drag started inside the window (a picture of the panel) is not
+        // taken, and a text field keeps an address dropped on it.
         var takes = function (e) {
-            return M.dropTakes(e.dataTransfer && e.dataTransfer.types);
+            var types = e.dataTransfer && e.dataTransfer.types, t = e.target || {};
+
+            return !inside && M.dropTakes(types) && ((Array.prototype.indexOf.call(types, 'Files') >= 0)
+                || !(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable));
         };
+
+        win.addEventListener('dragstart', function () {
+            inside = true;
+        });
+        win.addEventListener('dragend', function () {
+            inside = false;
+        });
         var over = function (e) {
             var open = self.dropOpen();
 
@@ -607,9 +619,137 @@
             self.dropSign(false);
 
             if (self.dropOpen()) {
-                self.dropFiles(Array.prototype.slice.call(e.dataTransfer.files || []), self.dropPoint(e));
+                var files = Array.prototype.slice.call(e.dataTransfer.files || []), at = self.dropPoint(e);
+
+                if (files.length) {
+                    self.dropFiles(files, at);
+                } else {
+                    self.dropAddress(M.dropAddress(dropData(e.dataTransfer), location.origin), at);
+                }
             }
         });
+    };
+
+    // What a drag or a clipboard carries as text: { uri, html, text }.
+    function dropData(dt) {
+        var get = function (type) {
+            try {
+                return dt.getData(type) || '';
+            } catch (e) {
+                return '';
+            }
+        };
+
+        return dt ? { uri: get('text/uri-list'), html: get('text/html'), text: get('text/plain') } : {};
+    }
+
+    Editor.dropData = dropData;
+
+    // An item that came by its address (M.dropAddress()), dropped at a
+    // point of the document (null off the stage) or pasted. Another site's
+    // address is never fetched: the notice tells the cure. With the
+    // editor's API the action site_file reads the file through the gates of
+    // Import's lists and it becomes a layer by its kind, nothing uploaded
+    // again; with a callback save a picture is read with the person's own
+    // session and goes through importFile(), a video or a sound is refused
+    // as Import refuses them there. Answers whether the address was taken.
+    Editor.prototype.dropAddress = function (addr, at) {
+        var self = this;
+
+        if (!addr) {
+            return false;
+        }
+
+        if (!addr.same) {
+            this.showMessage(t('dropOutside'), true);
+            return true;
+        }
+
+        var missing = function () {
+            if (!self.finished) {
+                self.showMessage(t('dropMissing'), true);
+            }
+        };
+
+        if (this.importApi()) {
+            this.request({ action: 'site_file', path: addr.path }).then(function (r) {
+                if (self.finished) {
+                    return;
+                }
+
+                if (!r || (r.status !== 'success') || !r.file) {
+                    self.showMessage((r && r.message) || t('dropMissing'), true);
+                    return;
+                }
+
+                self.dropSiteFile(r.file, at);
+            }, missing);
+
+            return true;
+        }
+
+        // M.importKind() tells a picture by its type, which an address has
+        // not: its name's extension does.
+        var name = decodeURIComponent(addr.path.split('/').pop() || ''), kind = M.importKind({ name: name, type: '' });
+
+        kind = (!kind && /\.(jpe?g|png|gif|webp)$/i.test(name)) ? 'picture' : kind;
+
+        if (kind === 'video') {
+            this.showMessage(t('clipNeedsFiles'), true);
+        } else if (kind === 'sound') {
+            this.showMessage(t('soundNeedsFiles'), true);
+        } else if ((kind === 'picture') || (kind === 'svg')) {
+            fetch(addr.url, { credentials: 'same-origin' }).then(function (res) {
+                if (!res.ok) {
+                    throw new Error('missing');
+                }
+
+                return res.blob();
+            }).then(function (blob) {
+                var f;
+
+                if (self.finished) {
+                    return;
+                }
+
+                try {
+                    f = new File([blob], name, { type: blob.type || '' });
+                } catch (e) {
+                    f = blob;
+                    f.name = name;
+                }
+
+                self.dropFiles([f], at);
+            }).catch(missing);
+        } else {
+            missing();
+        }
+
+        return true;
+    };
+
+    // A file of the site the action site_file answered, as a layer by its
+    // kind: a picture through addFilePicture() under the point (it keeps the
+    // file's address and id; a photo frame under it is filled), an SVG
+    // through the sanitizer by its id, a video and a sound as their site
+    // lists make them.
+    Editor.prototype.dropSiteFile = function (f, at) {
+        if ((f.kind === 'video') && this.clipPicked) {
+            this.clipPicked(f, null);
+        } else if ((f.kind === 'sound') && this.addSound) {
+            this.addSound(f);
+        } else if ((f.kind === 'picture') || (f.kind === 'svg')) {
+            if (at && this.frameDropAt && (f.kind === 'picture')) {
+                this.frameDropAt(at[0], at[1]);
+            }
+
+            this.dropSpot = { at: at, n: 0 };
+            this.importPicked(f);
+            this.dropSpot = null;
+            this.frameDrop = null;
+        } else {
+            this.showMessage(t('dropMissing'), true);
+        }
     };
 
     // Each dropped file through importFile(), in order; a picture lands at

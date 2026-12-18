@@ -430,13 +430,16 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
     // Development mode: written only when its card was drawn and config.php
     // does not set it (its box is disabled then and posts nothing). A change
-    // is audited; System Status forgets its tile that reads the mode.
+    // is audited and has its own Site Log line; System Status forgets its
+    // tile that reads the mode.
     if (post_value('development_mode_card') && !pg_development_mode_config()) {
         $development_before = pg_development_mode();
 
         pg_development_mode_save((bool) post_value('development_mode'));
 
         if (pg_development_mode() !== $development_before) {
+            log_activity(pg_development_mode_log_line(!$development_before), $_SESSION['sessionusername']);
+
             pg_system_status_forget();
         }
     }

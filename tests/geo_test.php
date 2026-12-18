@@ -338,3 +338,40 @@ function test_geo_search_refuses_a_cut_file()
 
 	rmdir($dir);
 }
+
+// A refresh stopped mid-way (a host's time limit, a killed job) leaves its
+// download and its half-built pair in data/geo; nothing removed them, so a
+// host that cuts every attempt filled the disk by megabytes twice a day. The
+// next refresh, holding the lock, sweeps what the current meta.json does not
+// name.
+function test_geo_db_sweep_removes_leftovers_of_a_stopped_refresh()
+{
+	$dir = sys_get_temp_dir() . '/pg_geo_sweep_' . bin2hex(random_bytes(4));
+	mkdir($dir);
+
+	$keep = array('country-20261201000000-aaaaaa-4.dat', 'country-20261201000000-aaaaaa-6.dat', 'meta.json', 'attempt.txt', 'refresh.lock');
+	$gone = array('download-0123456789ab.csv.gz', 'country-20261202000000-bbbbbb-4.dat', 'country-20261202000000-bbbbbb-6.dat', 'meta-20261202000000-bbbbbb.json');
+
+	foreach (array_merge($keep, $gone) as $name) {
+		file_put_contents($dir . '/' . $name, 'x');
+	}
+
+	pg_geo_db_sweep($dir, array('file4' => $keep[0], 'file6' => $keep[1]));
+
+	$left = array_map('basename', glob($dir . '/*'));
+	sort($left);
+	$expected = $keep;
+	sort($expected);
+	pg_assert_same($expected, $left, 'only the current pair and the bookkeeping stay');
+
+	// With no database yet every pair is a leftover.
+	file_put_contents($dir . '/' . $gone[1], 'x');
+	pg_geo_db_sweep($dir, null);
+	pg_assert_false(is_file($dir . '/' . $gone[1]), 'a pair with no meta.json');
+
+	foreach (glob($dir . '/*') as $file) {
+		unlink($file);
+	}
+
+	rmdir($dir);
+}

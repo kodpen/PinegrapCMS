@@ -18,7 +18,7 @@ module: markdown
 - The rules now: `tree-search-text-pieces.md`.
 
 ## What was left, and why?
-- A visual design's own tree is read by no Find & Replace scope: issue #16227 (needs a writer for a design tree).
+- A visual design's own tree was read by no Find & Replace scope: issue #16227, fixed by PR #16248 (Visual Designs scope, `tree-search.md`).
 - Markdown: a long paragraph full of unclosed marks (`*a ` 20,000 times) takes seconds to draw (the marks' patterns are quadratic); only an editor can write it, and the body is drawn when the page is saved.
 - Markdown: a list item's second paragraph after a blank line joins the first ("lists are tight"); setext headings (`Title` over `===`) and double-tick code spans are not read. Not faults of the rules in `markdown-component.md`.
 - `pg_tr_field_set()` writes every attribute of a repeated name; translation owns it.

@@ -15,7 +15,8 @@ module: clean_up_tool
 - What it lists is `pg_clean_up_read()`: files in `data/files` with no `files` row, the retired places of `pg_clean_up_file_list()` that exist, everything in `data/temp` but `pg_clean_up_temp_keep()`, and the expired `iyzipay_3ds_state` rows with e-commerce on (one item).
 
 ## What does the delete do?
-- `api.php` `clean_up_run` (POST, Manager and above, token; `includes/panel/security.php`) holds the scan's lock (`pg_maintenance_scan`), runs `pg_clean_up_delete()` and answers `pg_clean_up_run_answer()`: the counts sentence, or "Nothing to clean up."; a path still there is named in a rose warning under the list, not counted, not logged as deleted.
+- `api.php` `clean_up_run` (POST, Manager and above, token; `includes/panel/security.php`) holds the scan's lock (`pg_maintenance_scan`), runs `pg_clean_up_delete($key)` and answers `pg_clean_up_run_answer()`: the counts sentence, or "Nothing to clean up."; a path still there is named in a rose warning under the list, not counted, not logged as deleted.
+- The danger button carries `data-pg-clean-up-key`, `pg_clean_up_list_key()` of the paths shown; the script sends it as `key`. A list read again with another key deletes nothing: "The list changed since it was shown, so nothing was deleted. Check the list below and delete again." under the new list (#16241). Fix the selected shows no list and passes no key.
 - A Figma work file in `data/temp` is stopped first (`pg_figma_import_stop_path()`), as before.
 - With no retired place left, `tool:clean_up` leaves the stored scan (`pg_maintenance_scan_fix_state_after()`). The answer redraws the list, the head, the Problems row and the Tools row's closed face.
 

@@ -502,7 +502,6 @@ function test_data_site_the_tab_says_closed_only_while_nothing_is_open()
 	pg_assert_true(pg_data_site_is_open(array('site_delete' => '2') + $closed), 'members on delete');
 
 	$module = data_site_test_source('includes/fn/data_site_tab.php');
-	pg_assert_contains("lang('The table is open to the site as set below.')", $module, 'the line of an open table');
-	pg_assert_contains('data-ws-site-state', $module, 'the line follows the levels as they are chosen');
-	pg_assert_contains("[data-ws-site-state]", data_site_test_source('assets/js/pg_data_site_tab.js'), 'the tab\'s script turns it');
+	pg_assert_contains('pg_data_site_summary_card(', $module, 'the summary card says closed or open in place of the state line');
+	pg_assert_contains('drawSummary(', data_site_test_source('assets/js/pg_data_site_tab.js'), 'the tab\'s script turns it as the levels are chosen');
 }
