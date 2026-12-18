@@ -90,3 +90,18 @@ function test_form_mails_wiring()
 	$ecommerce = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains('pg_form_payment_mark_paid($order_id);', $ecommerce, 'an offline order recorded as paid marks its record');
 }
+
+// The mail of a record paid later carries the confirmation link of a group
+// the form held back for double opt-in, made again in the payment's request.
+function test_form_mails_paid_record_confirm_group()
+{
+	pg_assert_same(12, pg_cf_paid_mail_confirm_group(array('contact_group_id' => '12', 'double_opt_in' => '1'), false), 'held: the link for the form group');
+	pg_assert_same(0, pg_cf_paid_mail_confirm_group(array('contact_group_id' => '12', 'double_opt_in' => '1'), true), 'confirmed meanwhile: no link');
+	pg_assert_same(0, pg_cf_paid_mail_confirm_group(array('contact_group_id' => '12', 'double_opt_in' => '0'), false), 'single opt-in: no link');
+	pg_assert_same(0, pg_cf_paid_mail_confirm_group(array('contact_group_id' => '0', 'double_opt_in' => '1'), false), 'no group: no link');
+	pg_assert_same(0, pg_cf_paid_mail_confirm_group(array(), false), 'before the column: no link');
+
+	$mails = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_mails.php');
+	$link = strpos($mails, 'pg_cf_form_mails_confirm_link($form_id, $page_id, (int) ($record[\'contact_id\'] ?? 0));');
+	pg_assert_true(($link !== false) && ($link < strpos($mails, "'fee_owed'                      => false,")), 'the link is made before the held mail goes');
+}
