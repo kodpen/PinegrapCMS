@@ -787,6 +787,7 @@
     "{var:1} (its folder is gone)": "{var:1} (klasörü artık yok)",
     "{var:1} (its folder {var:2} is in the recycle bin)": "{var:1} ({var:2} klasörü geri dönüşüm kutusunda)",
     "{var:1} (last finished {var:2})": "{var:1} (son bitiş {var:2})",
+    "{var:1} (no longer has access)": "{var:1} (artık erişimi yok)",
     "{var:1} (not offered)": "{var:1} (sunulmuyor)",
     "{var:1} (not private)": "{var:1} (özel değil)",
     "{var:1} (not sent yet)": "{var:1} (henüz gönderilmedi)",

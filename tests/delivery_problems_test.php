@@ -244,3 +244,45 @@ function test_delivery_problems_drawers_fit_a_phone()
 	$module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php');
 	pg_assert_same(2, substr_count($module, 'array(\'form\' => $form, \'fit\' => true)'), 'so do Assign to… and Close…');
 }
+
+function test_delivery_problems_assignees_skip_disabled_accounts()
+{
+	// A disabled account cannot sign in, yet it was offered in Assignee and
+	// Assign to…: a problem given to it was worked by nobody.
+	$module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/delivery_problems.php');
+	$start = strpos($module, 'function pg_delivery_problem_assignees()');
+	$body = substr($module, $start, strpos($module, "\n}\n", $start) - $start);
+	pg_assert_contains("(user_manage_ecommerce = 'yes'))\" . pg_user_enabled_sql() . \"", $body, 'only enabled accounts with the orders right are offered');
+}
+
+function test_delivery_problems_assignee_who_lost_the_right_is_kept()
+{
+	// The list named the assignee, the drawer said "Nobody yet", and saving
+	// only a note took the problem away from them without anyone choosing it.
+	$people = array(3 => 'ayse', 5 => 'mehmet');
+	$problem = _delivery_problems_test_problem(array('assigned_to' => 8, 'note' => ''));
+
+	$out = pg_delivery_problem_changes($problem, array('assigned_to' => 8, 'note' => 'Called'), $people, 2000, 3);
+	pg_assert_same(array('note' => 'Called', 'updated_at' => 2000), $out['changes'], 'the assignee posted back unchanged is kept');
+
+	$out = pg_delivery_problem_changes($problem, array('assigned_to' => 0, 'note' => ''), $people, 2000, 3);
+	pg_assert_same(array('assigned_to' => 0, 'updated_at' => 2000), $out['changes'], '"Nobody yet" chosen takes it away');
+
+	$out = pg_delivery_problem_changes(_delivery_problems_test_problem(), array('assigned_to' => 8), $people, 2000, 3);
+	pg_assert_same(array(), $out['changes'], 'nobody new is given a problem without the orders right');
+
+	$html = pg_delivery_problem_assignee_select('x', $people, 8, '', 'pat');
+	pg_assert_contains('<option value="8" selected>pat (no longer has access)</option>', $html, 'the drawer shows who holds it');
+	pg_assert_false(strpos(pg_delivery_problem_assignee_select('x', $people, 3, '', 'ayse'), 'no longer') !== false, 'a person with the right is listed once');
+	pg_assert_false(strpos(pg_delivery_problem_assignee_select('x', $people, 8), 'value="8"') !== false, 'a deleted account is not drawn');
+}
+
+function test_delivery_problems_closing_note_is_kept_whole()
+{
+	// A note near 500 characters cut the closing note off: the reason typed
+	// at the close was lost.
+	$kept = pg_delivery_problem_note_clean(str_repeat('a', 495), 'Sent with Aras');
+	pg_assert_same(PG_DELIVERY_PROBLEMS_NOTE, mb_strlen($kept), 'held to the column');
+	pg_assert_same('… · Sent with Aras', mb_substr($kept, -18), 'the closing note stays whole; the earlier note gives way');
+	pg_assert_same(PG_DELIVERY_PROBLEMS_NOTE, mb_strlen(pg_delivery_problem_note_clean('Called', str_repeat('b', 600))), 'a closing note longer than the column is cut');
+}
