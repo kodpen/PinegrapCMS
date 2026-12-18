@@ -1069,7 +1069,7 @@ function ws_model_channel_allowed($agent, $channel)
 function ws_model_response_problem($agent, $response)
 {
     if (($response['http'] === 200) && isset($response['json']['choices'][0]['message']) && is_array($response['json']['choices'][0]['message'])) {
-        if ((int) $agent['door_failures'] > 0) {
+        if (ws_model_error_clears($agent)) {
             db("UPDATE ws_agents SET door_failures = 0, door_error = '' WHERE id = '" . (int) $agent['id'] . "'");
         }
 
@@ -1085,6 +1085,20 @@ function ws_model_response_problem($agent, $response)
     ws_model_hold($agent, ws_model_http_error($agent, $response));
 
     return 'error';
+}
+
+/**
+ * Does an answer have anything to clear on the assistant's row: failures
+ * counted, or an error the card shows. The card's Try writes its error
+ * without counting a failure (ws_model_agent_test()), so the count alone
+ * would leave that error under an assistant that answers again. Pure.
+ *
+ * @param array $agent the raw row: door_failures, door_error
+ * @return bool
+ */
+function ws_model_error_clears($agent)
+{
+    return ((int) ($agent['door_failures'] ?? 0) > 0) || ((string) ($agent['door_error'] ?? '') !== '');
 }
 
 /**

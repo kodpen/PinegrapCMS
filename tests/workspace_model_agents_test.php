@@ -636,3 +636,15 @@ function test_workspace_model_http_error_reads_a_listed_error()
 
 	pg_assert_true(strpos(ws_model_http_error($agent, $listed), 'API key not valid') !== false, 'the reason is told');
 }
+
+// An answer clears the error the card shows, also one the card's Try left
+// without counting a failure: it stayed under the assistant after its
+// requests were answered again.
+function test_workspace_model_answer_clears_a_try_error()
+{
+	pg_assert_true(ws_model_error_clears(array('door_failures' => 2, 'door_error' => 'x')), 'failures counted');
+	pg_assert_true(ws_model_error_clears(array('door_failures' => 0, 'door_error' => 'OpenAI refused the key (HTTP 401).')), 'the Try\'s error alone');
+	pg_assert_false(ws_model_error_clears(array('door_failures' => 0, 'door_error' => '')), 'nothing to clear');
+	pg_assert_false(ws_model_error_clears(array()), 'a row without the columns');
+	pg_assert_contains('ws_model_error_clears($agent)', workspace_model_agents_test_source('ws_model_response_problem'), 'an answer asks it');
+}
