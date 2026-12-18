@@ -28,3 +28,4 @@ module: customer_rhythm
 
 ## When is a product due?
 - Due day: last purchase + days per unit × its units; due from 3 days before (the lead). The window has no end here: when a product is named and the brake are in `customer-rhythm-events.md`.
+- A marketplace purchase is never due, but one made since the last web purchase of the product (same second or later) keeps that product from being due: the customer has it. Before, a customer whose marketplace order shared their e-mail key was reminded of a product they had just bought there.
