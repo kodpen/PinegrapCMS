@@ -245,13 +245,7 @@ if (!$_POST) {
         $where_offer = '';
 
         if ($existing && isset($values['offer_code'])) {
-            $same_offer = array();
-
-            foreach ($existing as $current) {
-                if ((string) $current['offer_code'] === (string) $values['offer_code']) {
-                    $same_offer[] = $current;
-                }
-            }
+            $same_offer = pg_key_code_import_offer_rows($existing, $values['offer_code']);
 
             if ($same_offer) {
                 $existing = $same_offer;
@@ -285,17 +279,8 @@ if (!$_POST) {
         // 0) stays used unless the file's enabled column opens it again.
         $sets = array();
 
-        foreach ($values as $column => $value) {
-            if ($column === 'code') {
-                continue;
-            }
-
-            foreach ($existing as $current) {
-                if ((string) $current[$column] !== (string) $value) {
-                    $sets[$column] = $column . " = '" . e((string) $value) . "'";
-                    break;
-                }
-            }
+        foreach (pg_key_code_import_changes($values, $existing) as $column => $value) {
+            $sets[$column] = $column . " = '" . e((string) $value) . "'";
         }
 
         if (!$sets) {

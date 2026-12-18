@@ -13102,6 +13102,67 @@ function pg_key_code_import_row($row, $columns, $date_format)
 }
 
 /**
+ * The rows of a code already there that belong to the offer code a file
+ * line names (import_key_codes.php): the code has one row per offer in the
+ * affiliate flows, and each line of an export updates its own. Offer codes
+ * compare as the database compares them (pg_offer_codes_same()), so "group2"
+ * is the row of GROUP2; compared by PHP's case, the line found none and
+ * stamped its offer code on every row of the code. Pure.
+ *
+ * @param array  $existing   key_codes rows of the code, with offer_code
+ * @param string $offer_code the file's offer code
+ * @return array the matching rows, empty for none
+ */
+function pg_key_code_import_offer_rows(array $existing, $offer_code)
+{
+    $rows = array();
+
+    foreach ($existing as $current) {
+        if (pg_offer_codes_same($current['offer_code'] ?? '', $offer_code)) {
+            $rows[] = $current;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * The columns an imported line changes on the rows of its code: each column
+ * the line gives (but the code) whose value differs on one of the rows. The
+ * offer code differs only when it names another offer (pg_offer_codes_same()):
+ * a case change alone is the same code to checkout, and was counted and
+ * stamped as a change. Pure.
+ *
+ * @param array $values   pg_key_code_import_row()'s values
+ * @param array $existing the rows the line updates
+ * @return array column => value
+ */
+function pg_key_code_import_changes(array $values, array $existing)
+{
+    $changes = array();
+
+    foreach ($values as $column => $value) {
+        if ($column === 'code') {
+            continue;
+        }
+
+        foreach ($existing as $current) {
+            $stored = $current[$column] ?? '';
+            $same = ($column === 'offer_code')
+                ? pg_offer_codes_same($stored, $value)
+                : ((string) $stored === (string) $value);
+
+            if (!$same) {
+                $changes[$column] = $value;
+                break;
+            }
+        }
+    }
+
+    return $changes;
+}
+
+/**
  * One line of the key code export: the columns import_key_codes.php reads
  * back, every cell quoted. The text cells (code, offer code, notes, user
  * name) carry the formula guard: a code or note starting with = + - @ ran as
