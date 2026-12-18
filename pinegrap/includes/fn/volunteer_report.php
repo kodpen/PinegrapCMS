@@ -202,7 +202,13 @@ function pg_volunteer_report_sheets(array $report, array $people, array $period,
             $cells = array();
 
             foreach (array_values($row) as $value) {
-                $cells[] = (is_int($value) || is_float($value)) ? array('t' => 'n', 'v' => (string) $value) : ((((string) $value) === '') ? null : array('t' => 's', 'v' => (string) $value));
+                if (is_array($value)) {
+                    // A day ('Y-m-d') as a date cell, so the sheet sorts it as one.
+                    $serial = pg_xlsx_date_serial($value['date'] ?? '');
+                    $cells[] = ($serial === null) ? null : array('t' => 'd', 'v' => (string) $serial);
+                } else {
+                    $cells[] = (is_int($value) || is_float($value)) ? array('t' => 'n', 'v' => (string) $value) : ((((string) $value) === '') ? null : array('t' => 's', 'v' => (string) $value));
+                }
             }
 
             $sheet[$index + 1] = $cells;
@@ -214,7 +220,7 @@ function pg_volunteer_report_sheets(array $report, array $people, array $period,
     $weeks = array(array(lang('Week'), lang('Places needed'), lang('Places filled'), lang('Did not come'), lang('Late cancels'), lang('Approved hours')));
 
     foreach ($report['weeks'] as $monday => $w) {
-        $weeks[] = array($monday, $w['needed'], $w['filled'], $w['no_show'], $w['late'], pg_volunteer_report_hours($w['minutes']));
+        $weeks[] = array(array('date' => (string) $monday), $w['needed'], $w['filled'], $w['no_show'], $w['late'], pg_volunteer_report_hours($w['minutes']));
     }
 
     $roles = array(array(lang('Role'), lang('Approved hours')));
