@@ -456,6 +456,17 @@ if ($_POST) {
 
 		db("DELETE FROM marketplace_product_map WHERE account_id = '" . e($account_id) . "'");
 
+		// Its category matches and its last read of the marketplace's
+		// catalogue belong to no other account; left behind, the catalogue
+		// read's rows (thousands for a large shop) stayed for good.
+		db("DELETE FROM marketplace_category_map WHERE account_id = '" . e($account_id) . "'");
+
+		if (pg_schema_has('marketplace_remote_products', 'account_id')) {
+
+			db("DELETE FROM marketplace_remote_products WHERE account_id = '" . e($account_id) . "'");
+
+		}
+
 		mp_pricing_account_forget($account_id);
 
 		db("DELETE FROM marketplace_accounts WHERE id = '" . e($account_id) . "'");
@@ -2081,7 +2092,7 @@ function mp_settings_pricing_pane($account, $rules, $errors) {
 	return '
 			<div class="mp-pr" id="mp_pane_pricing" data-mp-pane="pricing" role="tabpanel" aria-labelledby="mp_tab_pricing" hidden>'
 			. (empty($account['push_price']) ? '
-			<p class="pg-text-2">' . h(lang('This account sends no prices. Switch on Send prices on the Connection tab for these to go out.')) . '</p>' : '') . '
+			<p class="pg-text-2">' . h(lang('This account sends no prices. Switch on Send prices on the Account tab for these to go out.')) . '</p>' : '') . '
 			<fieldset class="mb-7">
 				<legend class="pg-title-status mb-2">' . h(lang('Channel price')) . '</legend>
 				<p class="pg-field-help mb-4">' . h(lang('The site price with VAT, changed by these.')) . '</p>
@@ -2168,11 +2179,8 @@ if ($mp_refused === 'update') {
 
 }
 
-if (!$selected_id && $accounts) {
-
-	$selected_id = (int) $accounts[0]['id'];
-
-}
+// A link to an account removed since shows the first one instead.
+$selected_id = pg_marketplace_selected_id($selected_id, array_column((array) $accounts, 'id'));
 
 $selected = $selected_id ? mp_account($selected_id) : null;
 
@@ -2466,7 +2474,7 @@ if ($selected) {
 		<div class="card mb-5" id="mp-account">
 			<div class="card-header bg-reset border-0 d-flex align-items-center flex-wrap gap-3">
 				<h2 class="pg-title-status mp-name mb-0">' . h($selected['name']) . '</h2>'
-				. ((isset($selected['credentials']['environment']) && $selected['credentials']['environment'] === 'stage')
+				. (pg_marketplace_test_environment($selected['credentials'])
 					? ' <span class="pg-pill pg-tone-gray">' . lang('Test environment') . '</span>' : '') . '
 				<div class="pg-text-2 w-100">' . h(mp_provider_name($selected['provider'])) . '</div>
 			</div>
