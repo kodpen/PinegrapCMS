@@ -46,7 +46,7 @@ if (!defined('PG_INIT_LOADED')) {
 		
 		?>
 	<button type="submit" name="save_button" class="btn btn-default btn-secondary">
-	Save for Later
+	<?=h(lang('Save for Later'))?>
 	</button>
 	<?php endif ?>
 	<button type="submit" name="submit_button" class="btn btn-primary">
