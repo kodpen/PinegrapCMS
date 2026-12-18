@@ -23,7 +23,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, section = X.section, pct = X.pct;
+    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, pct = X.pct;
 
     var LABELS = { jpeg: 'JPEG', png: 'PNG', webp: 'WebP', avif: 'AVIF' };
 
@@ -139,19 +139,6 @@
         });
     };
 
-    // A row of chips, one pressed.
-    function chips(label, items, value, pick) {
-        var row = el('div', { class: 'pgie-chips', role: 'group', 'aria-label': label });
-
-        items.forEach(function (item) {
-            var on = (item[0] === value);
-
-            row.appendChild(el('button', { type: 'button', class: 'pgie-chip' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', text: item[1], onclick: function () { pick(item[0]); } }));
-        });
-
-        return row;
-    }
-
     function check(label, on, change) {
         var input = el('input', { type: 'checkbox' });
 
@@ -183,21 +170,18 @@
             }
         });
 
-        body.appendChild(section(t('exFormat'), chips(t('exFormat'), formats, ex.format, function (f) { self.setExport({ format: f }); })));
+        body.classList.add('pgie-parts');
+        body.appendChild(X.part(t('exFormat'), [X.choice(t('exFormat'), formats, ex.format, function (f) { self.setExport({ format: f }); })]));
 
         // Quality is a lossy format's; PNG and a kept GIF have none.
         if ((format === 'jpeg') || (format === 'webp') || (format === 'avif')) {
-            var value = el('span', { class: 'pgie-val', text: String(ex.quality) });
-            var slider = el('input', { type: 'range', class: 'pgie-range', min: '40', max: '100', step: '1', value: String(ex.quality), 'aria-label': t('exQuality') });
-
-            slider.addEventListener('input', function () { value.textContent = slider.value; });
-            slider.addEventListener('change', function () { self.setExport({ quality: Number(slider.value) }); });
-            body.appendChild(section(t('exQuality'), slider, value));
+            body.appendChild(X.part(null, [X.slideRow({ label: t('exQuality'), min: 40, max: 100, step: 1, value: ex.quality,
+                change: function (v) { self.setExport({ quality: v }); } })]));
         }
 
-        body.appendChild(section(t('exEdge'), chips(t('exEdge'), M.EXPORT_EDGES.map(function (edge) {
+        body.appendChild(X.part(t('exEdge'), [X.choice(t('exEdge'), M.EXPORT_EDGES.map(function (edge) {
             return [edge, edge ? String(edge) : t('exOriginal')];
-        }), ex.edge, function (edge) { self.setExport({ edge: edge }); })));
+        }), ex.edge, function (edge) { self.setExport({ edge: edge }); })]));
 
         var options = [];
 
@@ -210,7 +194,7 @@
         }
 
         if (options.length) {
-            body.appendChild(section(t('exOptions'), el('div', {}, options)));
+            body.appendChild(X.part(t('exOptions'), options));
         }
 
         // The location always goes; camera details only from a JPEG into a
@@ -227,22 +211,28 @@
             meta.push(check(t('exSrgb'), ex.srgb, function (on) { self.setExport({ srgb: on }); }));
         }
 
-        body.appendChild(section(t('exMeta'), el('div', {}, meta)));
+        body.appendChild(X.part(t('exMeta'), meta));
 
         this.exportCard = el('div', { class: 'pgie-excard', 'aria-live': 'polite' });
-        body.appendChild(section(t('exResult'), this.exportCard));
+
+        var result = [this.exportCard];
+
         this.renderExportCard();
 
         if (M.exportMode('replace', ex.format, own) === 'copy') {
-            body.appendChild(el('p', { class: 'pgie-note', text: t('exCopyNote') }));
+            result.push(el('p', { class: 'pgie-note', text: t('exCopyNote') }));
         }
 
         // The saved picture of a document with data layers is a still.
         if (this.dataStillLine && this.dataStillLine()) {
-            body.appendChild(this.dataStillLine());
+            result.push(this.dataStillLine());
         }
 
-        body.appendChild(el('button', { type: 'button', class: 'pgie-btn pgie-primary pgie-wide', text: t('exSaveWith'), onclick: function () { self.save(); } }));
+        body.appendChild(X.part(t('exResult'), result));
+        body.appendChild(el('div', { class: 'pgie-bar' }, [
+            el('span', { class: 'pgie-grow' }),
+            el('button', { type: 'button', class: 'pgie-btn pgie-primary', text: t('exSaveWith'), onclick: function () { self.save(); } })
+        ]));
     };
 
     // Before and after: the sizes, the dimensions, a bar and the change.

@@ -77,7 +77,7 @@ function test_image_editor_panel_num_parse_and_text()
 {
 	$r = image_editor_panel_node(
 		'console.log(JSON.stringify({ comma: M.numParse("\u22127,5", ","), dot: M.numParse("-7.5", "."), plus: M.numParse("+12", "."),'
-		. ' unit: M.numParse("350 px", "."), deg: M.numParse("3,5°", ","), word: isNaN(M.numParse("abc", ".")), empty: isNaN(M.numParse("", ".")),'
+		. ' unit: M.numParse("350 px", "."), deg: M.numParse("3,5°", ","), secs: [M.numParse("2,5 sn", ","), M.numParse("1.5s", ".")], word: isNaN(M.numParse("abc", ".")), empty: isNaN(M.numParse("", ".")),'
 		. ' textMinus: M.numText(-7.5, ","), textPlus: M.numText(12, ".", true), textZero: M.numText(0, ".", true), textPlain: M.numText(350, ".") }));'
 	);
 
@@ -91,6 +91,7 @@ function test_image_editor_panel_num_parse_and_text()
 	pg_assert_same(12, $r['plus'], 'a plus sign is read');
 	pg_assert_same(350, $r['unit'], 'the unit after the number is read past');
 	pg_assert_same(3.5, $r['deg'], 'a degree sign is read past');
+	pg_assert_same(array(2.5, 1.5), $r['secs'], 'a time slider\'s seconds unit is read past');
 	pg_assert_true($r['word'] && $r['empty'], 'a word or nothing is no number');
 	pg_assert_same("\u{2212}7,5", $r['textMinus'], 'a minus value shows the typographic minus and the panel separator');
 	pg_assert_same('+12', $r['textPlus'], 'a signed field shows a plus above 0');
@@ -168,4 +169,20 @@ function test_image_editor_panel_tile_shape()
 	pg_assert_same(array('w' => 26, 'h' => 15), $r['wide'], '16:9 is 26 x 15');
 	pg_assert_same(array('w' => 18, 'h' => 22), $r['r45'], '4:5 is 18 x 22');
 	pg_assert_same(array('w' => 12, 'h' => 22), $r['tall'], '9:16 is 12 x 22');
+}
+
+// A slider row's name longer than its column (more than ten letters) takes a
+// line of its own above the track; a short one stays beside it.
+function test_image_editor_panel_slide_headed()
+{
+	$r = image_editor_panel_node(
+		'console.log(JSON.stringify([M.slideHeaded("Delay"), M.slideHeaded("Saturation"), M.slideHeaded("Kaynak sonu"), M.slideHeaded("Start on the timeline"), M.slideHeaded("Dosyada başlangıç"), M.slideHeaded("")]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(false, false, true, true, true, false), $r, 'short names beside the track, long ones above it');
 }

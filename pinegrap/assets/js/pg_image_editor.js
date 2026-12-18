@@ -363,14 +363,15 @@
     }
 
     // The tab line: words on a hairline, the open one underlined. tabs:
-    // [{ id, label }]; sub draws a tool's own tabs, lower.
+    // [{ id, label, cls }] (cls adds to the tab's classes); sub draws a
+    // tool's own tabs, lower.
     function tabLine(label, tabs, open, pick, sub) {
         var line = el('div', { class: 'pgie-tabline' + (sub ? ' pgie-subtabs' : ''), role: 'tablist', 'aria-label': label });
 
         tabs.forEach(function (tab) {
             var on = (tab.id === open);
 
-            line.appendChild(el('button', { type: 'button', role: 'tab', class: on ? 'on' : '', 'aria-selected': on ? 'true' : 'false', 'data-tab': tab.id, text: tab.label,
+            line.appendChild(el('button', { type: 'button', role: 'tab', class: (on ? 'on' : '') + (tab.cls ? ' ' + tab.cls : ''), 'aria-selected': on ? 'true' : 'false', 'data-tab': tab.id, text: tab.label,
                 onclick: function () { pick(tab.id); } }));
         });
 
@@ -396,30 +397,66 @@
         return arrowKeys(el('div', { class: 'pgie-ratios' + (three ? ' pgie-three' : ''), role: 'group', 'aria-label': label }, list));
     }
 
-    // A joined row of icon buttons: items [{ icon, label, onClick, on }];
-    // on true or false makes the button an on-off one (aria-pressed).
+    // A joined row of icon buttons: items [{ icon, label, onClick, on, off,
+    // title }]; on true or false makes the button an on-off one
+    // (aria-pressed), off disables it, title replaces its tooltip; an item
+    // without an icon shows its label, a choice among short words.
     function iconRow(label, items) {
         return arrowKeys(el('div', { class: 'pgie-iconrow', role: 'group', 'aria-label': label }, items.map(function (item) {
-            var b = button((item.on === true) ? 'on' : '', item.label, item.icon, item.onClick);
+            var b = button((item.on === true) ? 'on' : '', item.label, item.icon, item.onClick, !item.icon);
 
             if ((item.on === true) || (item.on === false)) {
                 b.setAttribute('aria-pressed', item.on ? 'true' : 'false');
+            }
+
+            b.disabled = !!item.off;
+
+            if (item.title) {
+                b.title = item.title;
             }
 
             return b;
         })));
     }
 
+    // A choice among words: two to four short ones as an icon row of words,
+    // one pressed; five or more, or a long one, as the editor's select.
+    // items: [[value, label]]; pick(value) on a choice; off disables it.
+    function choice(label, items, value, pick, off) {
+        var long = items.some(function (item) { return String(item[1]).length > 9; });
+
+        if ((items.length <= 4) && !long) {
+            return iconRow(label, items.map(function (item) {
+                return { label: String(item[1]), on: (item[0] === value), off: off, onClick: function () { pick(item[0]); } };
+            }));
+        }
+
+        var select = el('select', { class: 'pgie-select', 'aria-label': label, disabled: !!off });
+
+        items.forEach(function (item) {
+            var o = el('option', { value: String(item[0]), text: String(item[1]) });
+
+            o.selected = (item[0] === value);
+            select.appendChild(o);
+        });
+        select.addEventListener('change', function () {
+            pick(items[select.selectedIndex][0]);
+        });
+
+        return select;
+    }
+
     // The number field: its letter and unit inside, no frame. o: value,
     // label (the screen reader's name), letter, unit, min, max, step (1),
     // signed (a plus above 0), small (28 px, beside a slider or a ruler),
+    // off (disabled, beside a slider that is),
     // change(v) once a value is set (typed, an arrow key, the letter
     // let go), live(v) while the letter is dragged.
     // The arrows step by one, by ten with Shift; dragging the letter steps
     // a value a pixel.
     function numField(o) {
         var sep = config().decimal || '.', step = o.step || 1, now = Number(o.value) || 0;
-        var input = el('input', { type: 'text', inputmode: 'decimal', value: M.numText(now, sep, o.signed), 'aria-label': o.label, autocomplete: 'off', spellcheck: 'false' });
+        var input = el('input', { type: 'text', inputmode: 'decimal', value: M.numText(now, sep, o.signed), 'aria-label': o.label, autocomplete: 'off', spellcheck: 'false', disabled: !!o.off });
         var letter = o.letter ? el('i', { text: o.letter, 'aria-hidden': 'true' }) : null;
         var box = el('label', { class: 'pgie-num' + (o.small ? ' pgie-num-sm' : '') }, [letter, input, o.unit ? el('u', { text: o.unit, 'aria-hidden': 'true' }) : null]);
         var show = function (v) {
@@ -529,12 +566,12 @@
     // The slider row: name, track and value on one line. The range input
     // stays (the keys, the screen reader, one undo step a drag) over the
     // track it draws: the fill runs from 0, a notch marks 0 in a plus and
-    // minus range. o: label, min, max, step, value, signed, input(v) while
-    // it moves, change(v) when let go or typed; a double click sets 0 (or
-    // o.zero).
+    // minus range. o: label, min, max, step, value, signed, unit, off (it
+    // cannot be moved now), input(v) while it moves, change(v) when let go
+    // or typed; a double click sets 0 (or o.zero).
     function slideRow(o) {
         var fill = el('i'), knob = el('b'), notch = el('s');
-        var range = el('input', { type: 'range', class: 'pgie-trackin', min: String(o.min), max: String(o.max), step: String(o.step || 1), value: String(o.value || 0), 'aria-label': o.label });
+        var range = el('input', { type: 'range', class: 'pgie-trackin', min: String(o.min), max: String(o.max), step: String(o.step || 1), value: String(o.value || 0), 'aria-label': o.label, disabled: !!o.off });
         var track = el('div', { class: 'pgie-track' }, [notch, fill, knob, range]);
         var num, paint = function (v) {
             var f = M.slideFill(v, o.min, o.max);
@@ -558,7 +595,7 @@
             }
         };
 
-        num = numField({ value: o.value || 0, label: o.label, min: o.min, max: o.max, step: o.step || 1, signed: o.signed, small: true, unit: o.unit,
+        num = numField({ value: o.value || 0, label: o.label, min: o.min, max: o.max, step: o.step || 1, signed: o.signed, small: true, unit: o.unit, off: o.off,
             change: function (v) { range.value = String(v); moved(v, true); } });
         range.addEventListener('input', function () { moved(Number(range.value), false); });
         range.addEventListener('change', function () {
@@ -576,7 +613,9 @@
         range.addEventListener('blur', function () { track.classList.remove('is-focus'); });
         paint(Number(o.value) || 0);
 
-        return el('div', { class: 'pgie-slide' }, [el('span', { text: o.label, title: o.label }), track, num]);
+        // A name longer than its column holds stands on a line of its own
+        // above the track (M.slideHeaded()).
+        return el('div', { class: 'pgie-slide' + (M.slideHeaded(o.label) ? ' pgie-headed' : '') + (o.off ? ' pgie-off' : '') }, [el('span', { text: o.label, title: o.label }), track, num]);
     }
 
     // The straightening ruler: dragged under a needle that stays at the
@@ -3076,7 +3115,7 @@
         parts: {
             Editor: Editor, M: M, SVGNS: SVGNS, icons: ICONS, config: config, find: find, t: t, el: el, icon: icon,
             section: section, tile: tile, decimal: decimal, pct: pct, shapeRadius: shapeRadius, button: button, colors: COLORS, swatches: swatches, swatchRows: swatchRows,
-            arrowKeys: arrowKeys, part: part, tabLine: tabLine, ratioTile: ratioTile, ratioTiles: ratioTiles, iconRow: iconRow, numField: numField, slideRow: slideRow, ruler: ruler, footBar: footBar
+            arrowKeys: arrowKeys, part: part, tabLine: tabLine, ratioTile: ratioTile, ratioTiles: ratioTiles, iconRow: iconRow, choice: choice, numField: numField, slideRow: slideRow, ruler: ruler, footBar: footBar
         }
     };
 }());

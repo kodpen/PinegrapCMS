@@ -157,25 +157,29 @@
 
         var custom = tick(t('resizeCustom'), s.custom.on, function (on) { s.custom.on = on; });
         var side = function (key, label) {
-            var input = el('input', { type: 'number', class: 'pgie-input', min: '16', max: '8000', step: '1', value: String(s.custom[key]), 'aria-label': label });
+            var f = X.numField({ value: s.custom[key], label: label, letter: String(label || '').charAt(0).toLocaleUpperCase(), unit: 'px', min: 16, max: 8000, step: 1,
+                change: function (v) {
+                    s.custom[key] = String(v);
 
-            input.addEventListener('input', function () {
-                s.custom[key] = input.value;
+                    // Typing a side ticks the custom size.
+                    if (!s.custom.on) {
+                        s.custom.on = true;
+                        custom.input.checked = true;
+                    }
 
-                // Typing a side ticks the custom size.
-                if (!s.custom.on && (input.value !== '')) {
-                    s.custom.on = true;
-                    custom.input.checked = true;
-                }
+                    refresh();
+                } });
 
-                refresh();
-            });
+            // A side not typed yet stays empty.
+            if (s.custom[key] === '') {
+                f.numInput.value = '';
+            }
 
-            return input;
+            return f;
         };
 
         list.appendChild(custom.row);
-        list.appendChild(el('div', { class: 'pgie-wh pgie-resize-custom' }, [side('w', t('width')), el('span', { text: '×' }), side('h', t('height')), el('span', { text: 'px' })]));
+        list.appendChild(el('div', { class: 'pgie-size pgie-resize-custom' }, [side('w', t('width')), el('span', { text: '\u00d7', 'aria-hidden': 'true' }), side('h', t('height'))]));
         go.addEventListener('click', function () { self.resizeMake(); });
 
         box.appendChild(list);
@@ -264,7 +268,7 @@
         }, Promise.resolve()).then(function () { done(null); }, done);
     };
 
-    // Under the canvas size of the Canvas tool on a canvas (a picture's
+    // In the canvas size's part of the Canvas tool on a canvas (a picture's
     // canvas has one size: its own).
     var artboardPanel = Editor.panels.artboard;
 
@@ -274,7 +278,7 @@
         artboardPanel.call(this, body);
 
         if (this.doc.artboard && (body.children.length > before)) {
-            body.insertBefore(this.resizeSection(), body.children[before + 1] || null);
+            body.children[before].appendChild(this.resizeSection());
         }
     };
 

@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## Where are the parts?
-- Makers in the core (`assets/js/pg_image_editor.js`) on `PgImageEditor.parts`: `part`, `tabLine`, `ratioTile`, `ratioTiles`, `iconRow`, `numField`, `slideRow`, `ruler`, `footBar`, `arrowKeys`; the mode bar is `modeSwitch()`. Pure maths in the model's `PANEL` section, tests `tests/image_editor_panel_test.php`.
+- Makers in the core (`assets/js/pg_image_editor.js`) on `PgImageEditor.parts`: `part`, `tabLine`, `ratioTile`, `ratioTiles`, `iconRow`, `choice`, `numField`, `slideRow`, `ruler`, `footBar`, `arrowKeys`; the mode bar is `modeSwitch()`. Variants CP5 added: `image-editor-panel-turned.md`. Pure maths in the model's `PANEL` section, tests `tests/image_editor_panel_test.php`.
 - Rules under "The panel's parts" in the stylesheet's Panel controls, copied from the drawing's `board.css` (`ui/image-editor-panel-drawing.md`, board 7); tokens `--pgie-field`, `--pgie-field-h`, `--pgie-knob` in both themes' blocks. Plan: `plans/canvas-panel-redraw.md`; CP1 (#16233) built them with Crop.
 
 ## What is the panel's frame?
@@ -14,7 +14,7 @@ module: image_editor
 - With the Assistant offered, the tab line Layers | Assistant is above both (`pg_image_editor_assistant.js`).
 
 ## How does a panel use them?
-- It adds `pgie-parts` to its body: the parts then span the panel and draw their own hairlines, and the panel (`.pgie-panel-parts`) runs the body to its foot, where `footBar()` stays (sticky) however long or short the panel is. A body without it keeps the old padded column.
+- It adds `pgie-parts` to its body: the parts span the panel and draw their own hairlines; the panel (`.pgie-panel-parts`) runs the body to its foot, where `footBar()` stays. A body without it keeps the old padded column.
 - No look of its own: a part the kit lacks is asked of the architect.
 
 ## How do the parts behave?
