@@ -22,7 +22,9 @@
  * out. No block while the Settings > Features switch is off
  * (SPECULATION_PREFETCH), for a visitor who is signed in, in edit mode or in
  * an e-mail. A followed prefetch makes no second request, so the prefetch is
- * counted once as the page view, as any request is.
+ * counted once as the page view, as any request is; a page experiment's view
+ * and page goal are left to a beacon the shown page posts
+ * (pg_experiment_counts_deferred()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -36,6 +38,26 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /** At most this many addresses go into one block. */
 define('PG_SPECULATION_MAX_URLS', 20);
+
+/**
+ * True when the browser only fetched the address ahead of a click it may
+ * never make: speculation rules, link rel=prefetch (Sec-Purpose, Purpose,
+ * X-Purpose or X-Moz naming "prefetch"). Shared by the 404 log and the page
+ * experiments, which count nothing for such a request. Pure.
+ *
+ * @param array $server $_SERVER
+ * @return bool
+ */
+function pg_request_is_prefetch($server)
+{
+    foreach (array('HTTP_SEC_PURPOSE', 'HTTP_PURPOSE', 'HTTP_X_PURPOSE', 'HTTP_X_MOZ') as $header) {
+        if (isset($server[$header]) && is_string($server[$header]) && (stripos($server[$header], 'prefetch') !== false)) {
+            return true;
+        }
+    }
+
+    return false;
+}
 
 /**
  * The addresses noted by the menus drawn since the last take.

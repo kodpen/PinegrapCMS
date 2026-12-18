@@ -174,24 +174,6 @@ function pg_not_found_log_referrer($referrer)
 }
 
 /**
- * True when the browser only fetched the address ahead of a click it may
- * never make (link prefetch, speculation rules).
- *
- * @param array $server $_SERVER
- * @return bool
- */
-function pg_not_found_log_is_prefetch($server)
-{
-    foreach (array('HTTP_SEC_PURPOSE', 'HTTP_PURPOSE', 'HTTP_X_PURPOSE', 'HTTP_X_MOZ') as $header) {
-        if (isset($server[$header]) && is_string($server[$header]) && (stripos($server[$header], 'prefetch') !== false)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-/**
  * Whether a request that answers 404 is logged, and as whom: 'visitor',
  * 'crawler' (a search engine crawler the firewall verified) or '' (not
  * logged). Checked in this order:
@@ -216,7 +198,7 @@ function pg_not_found_log_is_prefetch($server)
  *   token      the name is the token of a one-time short link (a link whose
  *              page or file was deleted, or which sits in the Recycle Bin,
  *              answers 404): the address is the link's secret
- *   prefetch   pg_not_found_log_is_prefetch()
+ *   prefetch   pg_request_is_prefetch() (includes/fn/speculation.php)
  *   waf_rule   the firewall logged this request (a signature, a rate, a bot)
  *   automated  pg_request_is_automated(); logged only as a verified crawler
  *
@@ -563,7 +545,7 @@ function pg_not_found_log_mark()
         'live_page'        => $live_page,
         'reshaped'         => $reshaped,
         'page_answers'     => pg_not_found_log_asks_named($name, $reshaped, $live_page) && pg_not_found_log_page_named($name),
-        'prefetch'         => pg_not_found_log_is_prefetch($_SERVER),
+        'prefetch'         => pg_request_is_prefetch($_SERVER),
         'waf_rule'         => function_exists('waf_last_rule') ? waf_last_rule() : '',
         'automated'        => $automated,
         'verified_crawler' => $automated && function_exists('waf_bot_verified') && waf_bot_verified() && !pg_not_found_log_ai_fetcher($user_agent),

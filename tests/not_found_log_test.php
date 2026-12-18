@@ -116,13 +116,17 @@ function test_not_found_log_referrer_refuses_what_is_no_web_address()
 	pg_assert_same('', pg_not_found_log_referrer(array('https://example.com/')), 'not a string');
 }
 
+// The shared check of includes/fn/speculation.php.
 function test_not_found_log_prefetch()
 {
-	pg_assert_true(pg_not_found_log_is_prefetch(array('HTTP_SEC_PURPOSE' => 'prefetch;prerender')), 'speculation rules');
-	pg_assert_true(pg_not_found_log_is_prefetch(array('HTTP_PURPOSE' => 'Prefetch')), 'the older header, any case');
-	pg_assert_true(pg_not_found_log_is_prefetch(array('HTTP_X_MOZ' => 'prefetch')), 'Firefox');
-	pg_assert_true(!pg_not_found_log_is_prefetch(array('HTTP_SEC_FETCH_MODE' => 'navigate')), 'a click');
-	pg_assert_true(!pg_not_found_log_is_prefetch(array('HTTP_PURPOSE' => array('prefetch'))), 'a list is no header');
+	pg_assert_true(pg_request_is_prefetch(array('HTTP_SEC_PURPOSE' => 'prefetch;prerender')), 'speculation rules');
+	pg_assert_true(pg_request_is_prefetch(array('HTTP_PURPOSE' => 'Prefetch')), 'the older header, any case');
+	pg_assert_true(pg_request_is_prefetch(array('HTTP_X_PURPOSE' => 'preview, prefetch')), 'X-Purpose');
+	pg_assert_true(pg_request_is_prefetch(array('HTTP_X_MOZ' => 'prefetch')), 'Firefox');
+	pg_assert_true(!pg_request_is_prefetch(array('HTTP_SEC_FETCH_MODE' => 'navigate')), 'a click');
+	pg_assert_true(!pg_request_is_prefetch(array()), 'no header');
+	pg_assert_true(!pg_request_is_prefetch(array('HTTP_PURPOSE' => array('prefetch'))), 'a list is no header');
+	pg_assert_false(function_exists('pg_not_found_log_is_prefetch'), 'one check, not two');
 }
 
 function test_not_found_log_decides_who_is_logged()

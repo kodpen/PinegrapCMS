@@ -141,6 +141,54 @@ function test_experiment_beacon_variant()
 	pg_assert_same(null, pg_experiment_beacon_view(null, 3, 12), 'the experiment ended');
 }
 
+// A prefetch leaves its counts to a beacon only when it has something to count and a key to sign with.
+function test_experiment_counts_deferred()
+{
+	pg_assert_true(pg_experiment_counts_deferred(true, true, false, 'k'), 'a prefetch that joined the page\'s experiment');
+	pg_assert_true(pg_experiment_counts_deferred(true, false, true, 'k'), 'a prefetch by a visitor with a bucket');
+	pg_assert_false(pg_experiment_counts_deferred(true, false, false, 'k'), 'nothing to count');
+	pg_assert_false(pg_experiment_counts_deferred(false, true, true, 'k'), 'a page opened is counted while drawn');
+	pg_assert_false(pg_experiment_counts_deferred(true, true, true, ''), 'no key: counted while drawn, as before');
+}
+
+// The prefetch's beacon names the page, the variant when one was drawn, and that it counts the experiment only.
+function test_experiment_prefetch_beacon_payload()
+{
+	$served = array('experiment_id' => 3, 'variant_id' => 12, 'page_id' => 7);
+	$read = pg_page_cache_beacon_read(pg_page_cache_beacon_payload(pg_experiment_prefetch_beacon_view(7, $served)));
+
+	pg_assert_same(7, $read['page_id']);
+	pg_assert_same(3, $read['exp_id']);
+	pg_assert_same(12, $read['variant_id']);
+	pg_assert_true($read['exp_only'], 'experiment only');
+	pg_assert_same('', $read['page_name'], 'no visitor tracking data');
+
+	$goal = pg_page_cache_beacon_read(pg_page_cache_beacon_payload(pg_experiment_prefetch_beacon_view(8, null)));
+	pg_assert_same(8, $goal['page_id']);
+	pg_assert_same(0, $goal['exp_id'], 'a goal page of another experiment names none');
+	pg_assert_true($goal['exp_only']);
+
+	pg_assert_false(pg_page_cache_beacon_read('{"page_id":7}')['exp_only'], 'a page cache copy counts everything');
+	pg_assert_false(pg_page_cache_beacon_read(pg_page_cache_beacon_payload(array('page_id' => 7)))['exp_only']);
+}
+
+// The experiment-only beacon ends before visitor tracking and the record view.
+function test_experiment_only_beacon_branch()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/page_view.php');
+	$goal = strpos($source, "pg_experiment_goal('page'");
+	$only = strpos($source, "if (\$page_view['exp_only'])");
+	$tracking = strpos($source, 'init_tracking();');
+
+	pg_assert_true(($goal !== false) && ($only !== false) && ($goal < $only) && ($only < $tracking), 'counted, then ended');
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+	$store = strpos($page, 'pg_page_cache_store_page($content');
+	$beacon = strpos($page, 'pg_experiment_prefetch_beacon_view(');
+	pg_assert_true(($store !== false) && ($beacon !== false) && ($store < $beacon), 'the cache copy is written before the experiment beacon is added');
+	pg_assert_contains('pg_request_is_prefetch($_SERVER)', $page);
+}
+
 // The hourly row's key is one per day, hour, experiment and variant.
 function test_experiment_hourly_key()
 {

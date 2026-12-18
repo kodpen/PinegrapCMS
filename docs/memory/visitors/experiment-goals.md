@@ -24,6 +24,8 @@ module: experiments
   - click: an element (or one inside it) marked `data-pg-goal="<name>"`, set in the designer's Attributes panel; `goal_target` is the name, empty for any marked element. `get_page.php` puts `pg_experiment_click_inject()`'s script into the served experiment page before the page cache, so the copy has it; it posts `xg` (experiment id) and `xn` (name) to `page_view.php`, once per name and page load. The variant comes from the cookie, so the post carries nothing to sign.
   - page: the page `goal_target` names, viewed with a bucket: `get_page.php` on a GET (not edit, Preview or an e-mail body), and `page_view.php` for a cached copy with a beacon.
 
+- A prefetch of the goal page counts nothing while drawing; its beacon counts the goal once shown ([[page-experiments-prefetch]]).
+
 ## What is not counted?
 - A goal page answered from the page cache without a beacon (visitor tracking off and no experiment of its own): the router does not count goals.
 - A visitor without JavaScript clicking a click goal.

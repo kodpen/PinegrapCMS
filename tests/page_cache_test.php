@@ -478,6 +478,8 @@ function test_page_cache_beacon_inject()
 	pg_assert_true(($script !== false) && ($script < $at) && ($script > strpos($out, 'var s')), 'before the last </body>');
 	pg_assert_contains('navigator.sendBeacon', $out);
 	pg_assert_contains('keepalive', $out);
+	pg_assert_contains('document.prerendering', $out, 'a prerendered page posts once it is shown');
+	pg_assert_contains('"prerenderingchange"', $out);
 	pg_assert_true(substr($out, -14) === '</body></html>', 'the end of the page stays');
 
 	pg_assert_same('<p>no body</p>', pg_page_cache_beacon_inject('<p>no body</p>', '{"page_id":5}', 'abc', '/x'), 'no </body>');

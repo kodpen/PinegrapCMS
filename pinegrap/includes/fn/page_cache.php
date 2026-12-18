@@ -1536,10 +1536,12 @@ function pg_page_cache_store_targets($key, array $vary, array $values, $served, 
  * What a stored page tells page_view.php about the view it stands for, as
  * JSON: the page, the address the visitor used (PRETTY_URL_PATH), the
  * catalogue item (pg_track_content()), the record a record page showed and
- * the experiment variant the copy is.
+ * the experiment variant the copy is. exp_only marks the beacon of a drawn
+ * page that was only prefetched (pg_experiment_prefetch_beacon_view()):
+ * page_view.php counts its experiment view and page goal and nothing else.
  *
  * @param array $view page_id, page_name, pretty, item_type, item_id, form_id, record_page_id,
- *                    exp_id, variant_id
+ *                    exp_id, variant_id, exp_only
  * @return string '' when it cannot be written
  */
 function pg_page_cache_beacon_payload(array $view)
@@ -1554,6 +1556,7 @@ function pg_page_cache_beacon_payload(array $view)
         'record_page_id' => (int) ($view['record_page_id'] ?? 0),
         'exp_id' => (int) ($view['exp_id'] ?? 0),
         'variant_id' => (int) ($view['variant_id'] ?? 0),
+        'exp_only' => empty($view['exp_only']) ? 0 : 1,
     ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
     return is_string($json) ? $json : '';
@@ -1622,6 +1625,7 @@ function pg_page_cache_beacon_read($payload)
         'record_page_id' => (int) ($data['record_page_id'] ?? 0),
         'exp_id' => (int) ($data['exp_id'] ?? 0),
         'variant_id' => (int) ($data['variant_id'] ?? 0),
+        'exp_only' => !empty($data['exp_only']),
     );
 }
 
@@ -1629,7 +1633,9 @@ function pg_page_cache_beacon_read($payload)
  * Puts the beacon into a page, just before its last </body>: one inline
  * script that posts the payload, its signature and document.referrer to
  * page_view.php with navigator.sendBeacon, or fetch with keepalive where
- * that is missing. Nothing without a signature or a </body>.
+ * that is missing. A page the browser prerenders posts once it is shown
+ * (document.prerendering, prerenderingchange). Nothing without a signature
+ * or a </body>.
  *
  * @param string $html
  * @param string $payload
@@ -1657,11 +1663,13 @@ function pg_page_cache_beacon_inject($html, $payload, $signature, $url)
         return $html;
     }
 
-    $script = '<script>(function(){try{var u=' . $url_js . ',d=new FormData();'
+    $script = '<script>(function(){function g(){try{var u=' . $url_js . ',d=new FormData();'
         . 'd.append("p",' . $payload_js . ');d.append("s",' . $signature_js . ');d.append("r",document.referrer||"");'
         . 'if(navigator.sendBeacon&&navigator.sendBeacon(u,d)){return;}'
         . 'if(window.fetch){fetch(u,{method:"POST",body:d,keepalive:true,credentials:"same-origin"});}'
-        . '}catch(e){}})();</script>';
+        . '}catch(e){}}'
+        . 'if(document.prerendering){document.addEventListener("prerenderingchange",g,{once:true});}else{g();}'
+        . '})();</script>';
 
     return substr($html, 0, $at) . $script . substr($html, $at);
 }
