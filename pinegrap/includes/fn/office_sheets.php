@@ -1104,7 +1104,7 @@ function pg_office_sheets_message($code, $sheet)
         case 'sheets_last':
             return lang(array('string' => 'Sheet {var:1} is the last visible sheet, and a workbook keeps at least one.', 'vars' => $vars));
         case 'sheets_named':
-            return lang(array('string' => 'A formula, a defined name, a chart or a pivot table points to sheet {var:1}, so it is not deleted here.', 'vars' => $vars));
+            return lang(array('string' => 'A formula, a defined name, a link, a chart or a pivot table points to sheet {var:1}, so it is not deleted here.', 'vars' => $vars));
         case 'sheets_parts':
             return lang(array('string' => 'Sheet {var:1} has pictures, charts, comments, a table or other parts, so it is deleted in a spreadsheet program.', 'vars' => $vars));
         case 'sheets_span':
