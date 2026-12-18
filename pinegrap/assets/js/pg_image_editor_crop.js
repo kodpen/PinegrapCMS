@@ -17,7 +17,7 @@
 (function (X) {
     'use strict';
 
-    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, section = X.section, tile = X.tile, decimal = X.decimal, shapeRadius = X.shapeRadius, button = X.button;
+    var Editor = X.Editor, M = X.M, t = X.t, el = X.el, shapeRadius = X.shapeRadius;
 
     Editor.prototype.renderCrop = function () {
         var on = this.cropping();
@@ -47,6 +47,11 @@
 
         return this.cropRatio || 0;
     };
+
+    // A word's first letter, the number field's letter (W and H, G and Y).
+    function initial(word) {
+        return String(word || '').charAt(0).toLocaleUpperCase();
+    }
 
     // The longest output side a save accepts (pg_image_edit_validate()).
     var OUTPUT_MAX = 8000;
@@ -233,73 +238,79 @@
         this.replaceDoc(next);
     };
 
+    // The Crop panel, of the panel's parts: ratio tiles (each draws its own
+    // shape, the chosen one named in the head), turns and flips as an icon
+    // row, the straightening ruler, the crop shape's tiles, the output size's
+    // number fields, and the foot bar.
     Editor.prototype.cropPanel = function (body) {
-        var self = this, g = this.doc.geometry, out = M.outputSize(this.doc);
-        var ratios = el('div', { class: 'pgie-chips', role: 'group', 'aria-label': t('cropRatio') });
-        var shapes = el('div', { class: 'pgie-chips', role: 'group', 'aria-label': t('cropShape') });
+        var self = this, g = this.doc.geometry, out = M.outputSize(this.doc), chosen = '';
+        var ratios = [], shapes = [];
 
         M.cropRatios(this.opts.ratio).forEach(function (r) {
             var on = ((self.cropRatio || 0) === r[1]);
             var label = (r[0] === 'free') ? t('cropFree') : (r[0] === 'original') ? t('cropOriginal') : r[0];
-            var attrs = { type: 'button', class: 'pgie-chip' + (on ? ' on' : '') + (r[2] ? ' pgie-chip-given' : ''), 'aria-pressed': on ? 'true' : 'false', text: label, onclick: function () { self.setRatio(r[1]); } };
+            var value = (r[1] === -1) ? self.turns().rw / self.turns().rh : r[1];
+            var shape = M.tileShape(value), attrs = null;
 
+            shape.free = !value;
+
+            // The caller's ratio, the shape the page shows the picture in.
             if (r[2]) {
-                attrs.title = t('cropGiven');
-                attrs['aria-label'] = label + ', ' + t('cropGiven');
+                attrs = { class: 'pgie-ratio-given', title: t('cropGiven'), 'aria-label': label + ', ' + t('cropGiven') };
             }
 
-            ratios.appendChild(el('button', attrs));
+            if (on) {
+                chosen = label;
+            }
+
+            ratios.push(X.ratioTile(shape, label, on, function () { self.setRatio(r[1]); }, attrs));
         });
 
-        [['rect', t('shapeRect')], ['rounded', t('shapeRounded')], ['circle', t('shapeCircle')]].forEach(function (sh) {
+        [['rect', t('shapeRect'), { w: 26, h: 20, radius: '1px' }], ['rounded', t('shapeRounded'), { w: 26, h: 20, radius: '7px' }], ['circle', t('shapeCircle'), { w: 22, h: 22, radius: '50%' }]].forEach(function (sh) {
             var on = ((g.cropShape || 'rect') === sh[0]);
 
-            shapes.appendChild(el('button', { type: 'button', class: 'pgie-chip' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', text: sh[1], onclick: function () { self.setShape(sh[0]); } }));
+            shapes.push(X.ratioTile(sh[2], sh[1], on, function () { self.setShape(sh[0]); }));
         });
 
-        var deg = function (v) { return ((v > 0) ? '+' : '') + decimal(v || 0) + '°'; };
-        var value = el('span', { class: 'pgie-val', text: deg(g.straighten) });
-        var slider = el('input', { type: 'range', class: 'pgie-range', min: '-45', max: '45', step: '0.5', value: String(g.straighten || 0), 'aria-label': t('straighten') });
+        var straighten = X.ruler({ label: t('straighten'), min: -45, max: 45, step: 0.5, value: g.straighten || 0,
+            input: function (v) { self.change(function (d) { d.geometry.straighten = v; }, 'straighten', true); },
+            // One drag or one typed angle is one undo step.
+            change: function () { self.history.key = null; } });
 
-        slider.addEventListener('input', function () {
-            var v = Number(slider.value);
+        var size = function (axis, letter, label, value) {
+            return X.numField({ value: value, label: label, letter: letter, unit: 'px', min: 1, max: OUTPUT_MAX, step: 1,
+                change: function (v) { self.setOutput(axis, v); } });
+        };
 
-            value.textContent = deg(v);
-            self.change(function (d) { d.geometry.straighten = v; }, 'straighten', true);
-        });
-
-        var w = el('input', { type: 'number', class: 'pgie-input', min: '1', max: String(OUTPUT_MAX), value: String(out.w), 'aria-label': t('width') });
-        var h = el('input', { type: 'number', class: 'pgie-input', min: '1', max: String(OUTPUT_MAX), value: String(out.h), 'aria-label': t('height') });
-
-        w.addEventListener('change', function () { self.setOutput('w', Number(w.value)); });
-        h.addEventListener('change', function () { self.setOutput('h', Number(h.value)); });
-
-        body.appendChild(section(t('cropRatio'), ratios));
-        body.appendChild(section(t('rotateFlip'), el('div', { class: 'pgie-tiles' }, [
-            tile('rotl', t('rotateLeft'), function () { self.replaceDoc(M.turnDocument(self.doc, -1)); }),
-            tile('rotr', t('rotateRight'), function () { self.replaceDoc(M.turnDocument(self.doc, 1)); }),
-            tile('fliph', t('flipH'), function () { self.replaceDoc(M.flipDocument(self.doc, 'x')); }),
-            tile('flipv', t('flipV'), function () { self.replaceDoc(M.flipDocument(self.doc, 'y')); })
-        ])));
-        body.appendChild(section(t('straighten'), slider, value));
-        body.appendChild(section(t('cropShape'), shapes));
-        body.appendChild(section(t('outputSize'), el('div', { class: 'pgie-wh' }, [w, el('span', { text: '×' }), h, el('span', { text: 'px' })])));
-        body.appendChild(el('div', { class: 'pgie-actions' }, [
-            el('button', { type: 'button', class: 'pgie-btn', text: t('cancel'), onclick: function () { self.cancelCrop(); } }),
-            el('button', { type: 'button', class: 'pgie-btn pgie-primary', text: t('apply'), onclick: function () { self.applyCrop(); } })
+        body.classList.add('pgie-parts');
+        body.appendChild(X.part(t('cropRatio'), [X.ratioTiles(t('cropRatio'), ratios)], chosen));
+        body.appendChild(X.part(t('rotateFlip'), [
+            X.iconRow(t('rotateFlip'), [
+                { icon: 'rotl', label: t('rotateLeft'), onClick: function () { self.replaceDoc(M.turnDocument(self.doc, -1)); } },
+                { icon: 'rotr', label: t('rotateRight'), onClick: function () { self.replaceDoc(M.turnDocument(self.doc, 1)); } },
+                { icon: 'fliph', label: t('flipH'), onClick: function () { self.replaceDoc(M.flipDocument(self.doc, 'x')); } },
+                { icon: 'flipv', label: t('flipV'), onClick: function () { self.replaceDoc(M.flipDocument(self.doc, 'y')); } }
+            ]),
+            el('div', { class: 'pgie-part-head' }, [el('span', { text: t('straighten') })]),
+            straighten
         ]));
+        body.appendChild(X.part(t('cropShape'), [X.ratioTiles(t('cropShape'), shapes, true)]));
+        body.appendChild(X.part(t('outputSize'), [el('div', { class: 'pgie-size' }, [
+            size('w', initial(t('width')), t('width'), out.w),
+            el('span', { text: '\u00d7', 'aria-hidden': 'true' }),
+            size('h', initial(t('height')), t('height'), out.h)
+        ])]));
+        body.appendChild(X.footBar({
+            reset: function () { self.resetGeometry(); },
+            cancel: function () { self.cancelCrop(); },
+            apply: function () { self.applyCrop(); }
+        }));
     };
 
     Editor.panels.crop = function (body) {
         if (this.cropping()) {
             this.cropPanel(body);
         }
-    };
-
-    Editor.headers.crop = function () {
-        var self = this;
-
-        return this.cropping() ? el('button', { type: 'button', class: 'pgie-link', text: t('reset'), onclick: function () { self.resetGeometry(); } }) : null;
     };
 
     Editor.views.push(Editor.prototype.renderCrop);

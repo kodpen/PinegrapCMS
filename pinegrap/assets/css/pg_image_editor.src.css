@@ -63,6 +63,11 @@
   /* The document head's tile of the canvas kind. */
   --pgie-rose: var(--pg-tone-rose, #e11d48);
   --pgie-shadow: 0 10px 30px rgba(16, 24, 40, 0.16);
+  /* The panel's parts: a field's ground, its hover, a slider's knob. */
+  --pgie-field: #eef1f4;
+  --pgie-field-h: #e4e8ec;
+  --pgie-knob: #ffffff;
+  --pgie-knob-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -93,6 +98,9 @@
   --pgie-sel: #64b5f6;
   --pgie-danger: #ef5350;
   --pgie-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+  --pgie-field: #1f2228;
+  --pgie-field-h: #292d35;
+  --pgie-knob: #f2f4f6;
 }
 
 .pgie *,
@@ -1080,20 +1088,6 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
 }
 
-/* A rail group's mode switch: as many modes on a row as their labels
-   allow and the rest on the next, each button at least its label's width,
-   so the five photo modes fit the panel in a longer language too. */
-.pgie-seg.pgie-modes {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.pgie-seg.pgie-modes button {
-  flex: 1 1 auto;
-  padding: 0 10px;
-  white-space: nowrap;
-}
-
 .pgie-more {
   display: inline-flex;
   align-items: center;
@@ -1304,6 +1298,608 @@
 .pgie .pgie-tile:hover {
   background: var(--pgie-hover);
   color: var(--pgie-tx);
+}
+
+/* The panel's parts (docs/memory/ui/image-editor-panel-parts.md), each
+   made by its maker in pg_image_editor.js: tab line, mode bar, part, tile,
+   icon row, number field, slider row, ruler, foot bar. */
+
+/* A body built of parts: they span the panel and draw their own lines; it
+   runs to the panel's foot, where the foot bar stays. */
+.pgie-pb.pgie-parts {
+  gap: 0;
+  padding: 0;
+}
+
+.pgie-panel.pgie-panel-parts {
+  display: flex;
+  flex-direction: column;
+}
+
+.pgie-panel-parts > .pgie-pb {
+  flex: 1 0 auto;
+}
+
+.pgie-pb.pgie-parts > .pgie-bar {
+  margin-top: auto;
+}
+
+/* The tab line: words on a hairline, the open one underlined. */
+.pgie-tabline {
+  display: flex;
+  align-items: stretch;
+  gap: 20px;
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--pgie-line);
+}
+
+.pgie-tabline [role=tab] {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--pgie-muted);
+  cursor: pointer;
+}
+
+.pgie-tabline [role=tab]:hover,
+.pgie-tabline [role=tab].on {
+  color: var(--pgie-tx);
+}
+
+.pgie-tabline [role=tab].on::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--pgie-sel);
+}
+
+.pgie-tabline.pgie-subtabs {
+  height: 36px;
+}
+
+/* A tool of its own: its title, its one action and the sheet's close. */
+.pgie-headrow {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  padding: 0 16px;
+}
+
+.pgie-headrow .pgie-grow {
+  flex: 1;
+}
+
+.pgie-btn.pgie-sm {
+  height: 30px;
+  gap: 6px;
+  padding: 0 10px 0 8px;
+  font-size: 13px;
+}
+
+.pgie-btn.pgie-sm .pgie-ic {
+  width: 16px;
+  height: 16px;
+}
+
+/* The mode switch: one row that never wraps; the open mode shows its name.
+   More than five modes scroll sideways. */
+.pgie-modebar {
+  display: flex;
+  gap: 4px;
+  padding: 12px 16px;
+}
+
+.pgie-modebar button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pgie-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.pgie-modebar button:hover {
+  background: var(--pgie-hover);
+  color: var(--pgie-tx);
+}
+
+.pgie-modebar button.on {
+  flex: 1;
+  width: auto;
+  background: var(--pgie-pw);
+  color: var(--pgie-ink);
+  font-weight: 650;
+}
+
+.pgie-modebar button:not(.on) span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.pgie-modebar .pgie-ic {
+  width: 18px;
+  height: 18px;
+}
+
+/* The bar's row: the bar takes the width; the panel's one action and the
+   sheet's close (a small screen) stand at its end. */
+.pgie-modehead {
+  display: flex;
+  align-items: center;
+}
+
+.pgie-modehead > .pgie-modebar {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pgie-modehead > .pgie-modebar::-webkit-scrollbar {
+  display: none;
+}
+
+.pgie-modebar button.on span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pgie-modehead > .pgie-sheet-close {
+  flex: none;
+  margin-right: 12px;
+}
+
+/* A part of the panel: a hairline above, its name with a value or a small
+   action at the right. */
+.pgie-part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--pgie-line);
+}
+
+.pgie-part.pgie-flush {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.pgie-part-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--pgie-muted);
+}
+
+.pgie-part-head .pgie-val {
+  font-weight: 500;
+}
+
+.pgie-part-head .pgie-link {
+  font-size: 12px;
+}
+
+/* The one action of a panel with a mode bar (Reset), over its body. */
+.pgie-pb > .pgie-headact {
+  margin-bottom: -8px;
+}
+
+.pgie-pb.pgie-parts > .pgie-headact {
+  margin-bottom: 0;
+  padding: 0 16px 4px;
+}
+
+/* Choice tiles: a ratio draws its own shape. */
+.pgie-ratios {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pgie-ratios.pgie-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* The editor gives every button "font: inherit" with a class and a tag: a
+   button of the panel's own is named with the editor's class before it. */
+.pgie .pgie-ratio {
+  height: 58px;
+  display: grid;
+  grid-template-rows: 28px auto;
+  justify-items: center;
+  align-items: center;
+  padding: 6px 2px 7px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--pgie-field);
+  color: var(--pgie-muted);
+  font-size: 11.5px;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.pgie-ratio:hover {
+  background: var(--pgie-field-h);
+  color: var(--pgie-tx);
+}
+
+.pgie-ratio-shape {
+  display: grid;
+  place-items: center;
+}
+
+.pgie-ratio-shape i {
+  display: block;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+
+.pgie-ratio-shape i.pgie-free {
+  border-style: dashed;
+}
+
+.pgie-ratio.on {
+  background: var(--pgie-pw);
+  color: var(--pgie-ink);
+  box-shadow: inset 0 0 0 1.5px var(--pgie-pline);
+}
+
+/* The caller's ratio (the shape the page shows the picture in): a dashed
+   line inside the tile. */
+.pgie-ratio.pgie-ratio-given {
+  outline: 1.5px dashed var(--pgie-pline);
+  outline-offset: -1.5px;
+}
+
+/* A joined row of icon buttons. */
+.pgie-iconrow {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-radius: 10px;
+  background: var(--pgie-field);
+  overflow: hidden;
+}
+
+.pgie-iconrow button {
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pgie-tx);
+  cursor: pointer;
+}
+
+.pgie-iconrow button + button {
+  box-shadow: -1px 0 0 var(--pgie-line);
+}
+
+.pgie-iconrow button:hover {
+  background: var(--pgie-field-h);
+}
+
+.pgie-iconrow button.on {
+  background: var(--pgie-pw);
+  color: var(--pgie-ink);
+}
+
+.pgie-iconrow .pgie-ic {
+  width: 18px;
+  height: 18px;
+}
+
+.pgie-two {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 8px;
+}
+
+/* The number field: no frame, its letter and its unit inside. */
+.pgie-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--pgie-field);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pgie-num > i {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--pgie-muted);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pgie-num > input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--pgie-tx);
+  font: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pgie-num > u {
+  text-decoration: none;
+  font-size: 12px;
+  color: var(--pgie-muted);
+}
+
+.pgie-num:hover {
+  background: var(--pgie-field-h);
+}
+
+.pgie-num:focus-within,
+.pgie-num.is-focus {
+  box-shadow: 0 0 0 2px var(--pgie-sel);
+}
+
+.pgie-num.is-scrub {
+  background: var(--pgie-pw);
+}
+
+.pgie-num.is-scrub > i {
+  color: var(--pgie-ink);
+}
+
+.pgie-num.pgie-num-sm {
+  height: 28px;
+  padding: 0 6px;
+  gap: 3px;
+}
+
+.pgie-num.pgie-num-sm > input {
+  text-align: right;
+}
+
+.pgie-num.pgie-hex {
+  width: 84px;
+}
+
+.pgie-num.pgie-hex > input {
+  text-align: left;
+}
+
+.pgie-size {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+  align-items: center;
+  color: var(--pgie-muted);
+}
+
+/* The slider: a row of name, track and value; the fill runs from zero. The
+   range input lies over the track, unseen, and keeps the keys. */
+.pgie-slide {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) 52px;
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+  font-size: 13px;
+}
+
+.pgie-slide > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pgie-track {
+  position: relative;
+  height: 20px;
+  cursor: pointer;
+}
+
+.pgie-track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--pgie-field-h);
+}
+
+.pgie-track > s {
+  position: absolute;
+  top: 5px;
+  width: 2px;
+  height: 10px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--pgie-line);
+}
+
+.pgie-track > s[hidden] {
+  display: none;
+}
+
+.pgie-track > i {
+  position: absolute;
+  top: 8px;
+  left: var(--from);
+  width: var(--len);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--pgie-sel);
+}
+
+.pgie-track > b {
+  position: absolute;
+  top: 3px;
+  left: var(--at);
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: var(--pgie-knob);
+  box-shadow: 0 0 0 1.5px var(--pgie-sel), var(--pgie-knob-shadow);
+}
+
+.pgie-track.is-focus > b {
+  box-shadow: 0 0 0 1.5px var(--pgie-sel), 0 0 0 5px var(--pgie-pline);
+}
+
+/* The knob's centre runs 7 px inside each end: the input's own thumb does
+   the same at 14 px, so a press lands where the knob is drawn. */
+.pgie .pgie-trackin {
+  position: absolute;
+  inset: 0 -7px;
+  width: calc(100% + 14px);
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pgie-trackin::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.pgie-trackin::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+}
+
+/* The straighten ruler: it is dragged under a needle that stays at the
+   middle. */
+.pgie-ruler-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px;
+  gap: 10px;
+  align-items: center;
+}
+
+.pgie-ruler {
+  position: relative;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--pgie-field);
+  overflow: hidden;
+  cursor: ew-resize;
+  touch-action: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, var(--pgie-tx) 16%, var(--pgie-tx) 84%, transparent);
+  mask-image: linear-gradient(90deg, transparent, var(--pgie-tx) 16%, var(--pgie-tx) 84%, transparent);
+}
+
+.pgie-ruler::before {
+  content: "";
+  position: absolute;
+  inset: 13px 0;
+  background: repeating-linear-gradient(90deg, var(--pgie-muted) 0 1px, transparent 1px 8px);
+  background-position-x: calc(50% + var(--pgie-ruler-at, 0px));
+  opacity: 0.5;
+}
+
+.pgie-ruler::after {
+  content: "";
+  position: absolute;
+  inset: 9px 0;
+  background: repeating-linear-gradient(90deg, var(--pgie-muted) 0 1px, transparent 1px 40px);
+  background-position-x: calc(50% + var(--pgie-ruler-at, 0px));
+  opacity: 0.8;
+}
+
+.pgie-ruler > em {
+  position: absolute;
+  top: 5px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--pgie-muted);
+}
+
+.pgie-ruler > b {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--pgie-sel);
+}
+
+/* The ruler shows its focus as the slider it replaces did. */
+.pgie .pgie-ruler:focus-visible {
+  outline: 2px solid var(--pgie-sel);
+  outline-offset: 2px;
+}
+
+/* The bar of a tool that is applied: at the panel's foot, whatever is
+   scrolled. */
+.pgie-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--pgie-line);
+  background: var(--pgie-surface);
+}
+
+.pgie-bar .pgie-grow {
+  flex: 1;
+}
+
+.pgie-btn.pgie-quiet {
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--pgie-muted);
+  font-weight: 500;
+}
+
+.pgie-btn.pgie-soft {
+  border-color: transparent;
+  background: var(--pgie-field);
 }
 
 /* The shared colour palette (swatches() in pg_image_editor.js). */
@@ -6483,18 +7079,19 @@ button.pgie-sndfile:hover {
 
 /* -- The Assistant tab (pg_image_editor_assistant.js) -- */
 
-/* The tab holder at the panel's top: the look's segment at the panel's
-   full width, More and (on a small screen) the sheet's close beside it. */
+/* The tab holder at the panel's top: the tab line at the panel's full
+   width, More and (on a small screen) the sheet's close beside it. */
 .pgie-tabrow {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 12px 12px 0 16px;
+  padding-right: 12px;
+  border-bottom: 1px solid var(--pgie-line);
 }
 
 .pgie-tabrow .pgie-tabs {
   flex: 1;
-  margin: 0;
+  border-bottom: 0;
 }
 
 .pgie-tabrow .pg-assistant-more:empty,

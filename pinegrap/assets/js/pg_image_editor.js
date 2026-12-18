@@ -323,6 +323,363 @@
         return sec;
     }
 
+    // ---- the panel's parts (docs/memory/ui/image-editor-panel-parts.md) ----
+
+    // The arrows move the focus along a row of buttons (tiles, an icon row,
+    // the mode bar, a tab line): left and up back, right and down on. The
+    // editor's own arrow keys (moving layers) stay out of it.
+    function arrowKeys(group) {
+        group.addEventListener('keydown', function (e) {
+            var dir = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+
+            if (!dir || e.ctrlKey || e.metaKey || e.altKey || (e.target.tagName !== 'BUTTON')) {
+                return;
+            }
+
+            var list = Array.prototype.filter.call(group.querySelectorAll('button'), function (b) { return !b.disabled; });
+            var next = list[list.indexOf(e.target) + dir];
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            if (next) {
+                next.focus();
+            }
+        });
+
+        return group;
+    }
+
+    // A part of the panel: a hairline above, its head (the label and, on
+    // its right, the chosen value as text or one small action), then its
+    // controls. A null label leaves the head out.
+    function part(label, controls, value) {
+        var head = (label === null) ? null : el('div', { class: 'pgie-part-head' }, [
+            el('span', { text: label }),
+            (typeof value === 'string') ? el('span', { class: 'pgie-val', text: value }) : (value || null)
+        ]);
+
+        return el('div', { class: 'pgie-part' }, [head].concat(controls));
+    }
+
+    // The tab line: words on a hairline, the open one underlined. tabs:
+    // [{ id, label }]; sub draws a tool's own tabs, lower.
+    function tabLine(label, tabs, open, pick, sub) {
+        var line = el('div', { class: 'pgie-tabline' + (sub ? ' pgie-subtabs' : ''), role: 'tablist', 'aria-label': label });
+
+        tabs.forEach(function (tab) {
+            var on = (tab.id === open);
+
+            line.appendChild(el('button', { type: 'button', role: 'tab', class: on ? 'on' : '', 'aria-selected': on ? 'true' : 'false', 'data-tab': tab.id, text: tab.label,
+                onclick: function () { pick(tab.id); } }));
+        });
+
+        return arrowKeys(line);
+    }
+
+    // A choice tile: the option's own shape over its name. shape is
+    // { w, h, radius, free } in px (M.tileShape() for a ratio); attrs adds
+    // to the button's attributes.
+    function ratioTile(shape, label, on, onClick, attrs) {
+        var i = el('i', { class: shape.free ? 'pgie-free' : null, style: 'width:' + shape.w + 'px;height:' + shape.h + 'px' + (shape.radius ? ';border-radius:' + shape.radius : '') });
+        var a = { type: 'button', class: 'pgie-ratio' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', onclick: onClick };
+
+        Object.keys(attrs || {}).forEach(function (k) {
+            a[k] = (k === 'class') ? a[k] + ' ' + attrs[k] : attrs[k];
+        });
+
+        return el('button', a, [el('span', { class: 'pgie-ratio-shape' }, [i]), el('span', { text: label })]);
+    }
+
+    // The tiles' grid: four columns, three with three.
+    function ratioTiles(label, list, three) {
+        return arrowKeys(el('div', { class: 'pgie-ratios' + (three ? ' pgie-three' : ''), role: 'group', 'aria-label': label }, list));
+    }
+
+    // A joined row of icon buttons: items [{ icon, label, onClick, on }];
+    // on true or false makes the button an on-off one (aria-pressed).
+    function iconRow(label, items) {
+        return arrowKeys(el('div', { class: 'pgie-iconrow', role: 'group', 'aria-label': label }, items.map(function (item) {
+            var b = button((item.on === true) ? 'on' : '', item.label, item.icon, item.onClick);
+
+            if ((item.on === true) || (item.on === false)) {
+                b.setAttribute('aria-pressed', item.on ? 'true' : 'false');
+            }
+
+            return b;
+        })));
+    }
+
+    // The number field: its letter and unit inside, no frame. o: value,
+    // label (the screen reader's name), letter, unit, min, max, step (1),
+    // signed (a plus above 0), small (28 px, beside a slider or a ruler),
+    // change(v) once a value is set (typed, an arrow key, the letter
+    // let go), live(v) while the letter is dragged.
+    // The arrows step by one, by ten with Shift; dragging the letter steps
+    // a value a pixel.
+    function numField(o) {
+        var sep = config().decimal || '.', step = o.step || 1, now = Number(o.value) || 0;
+        var input = el('input', { type: 'text', inputmode: 'decimal', value: M.numText(now, sep, o.signed), 'aria-label': o.label, autocomplete: 'off', spellcheck: 'false' });
+        var letter = o.letter ? el('i', { text: o.letter, 'aria-hidden': 'true' }) : null;
+        var box = el('label', { class: 'pgie-num' + (o.small ? ' pgie-num-sm' : '') }, [letter, input, o.unit ? el('u', { text: o.unit, 'aria-hidden': 'true' }) : null]);
+        var show = function (v) {
+            now = v;
+            input.value = M.numText(v, sep, o.signed);
+        };
+        var set = function (v) {
+            show(v);
+
+            if (o.change) {
+                o.change(v);
+            }
+        };
+        var commit = function () {
+            var v = M.numParse(input.value, sep);
+
+            if (isNaN(v)) {
+                show(now);
+                return;
+            }
+
+            v = M.clamp(M.stepRound(v, Math.min(step, 0.1)), (o.min === undefined) ? -Infinity : o.min, (o.max === undefined) ? Infinity : o.max);
+
+            if (v !== now) {
+                set(v);
+            } else {
+                show(v);
+            }
+        };
+
+        input.addEventListener('change', commit);
+        input.addEventListener('keydown', function (e) {
+            if ((e.key === 'ArrowUp') || (e.key === 'ArrowDown')) {
+                var base = M.numParse(input.value, sep);
+
+                e.preventDefault();
+                set(M.numStep(isNaN(base) ? now : base, (e.key === 'ArrowUp') ? 1 : -1, e.shiftKey, step, o.min, o.max));
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                commit();
+            }
+        });
+
+        if (letter) {
+            var drag = null;
+
+            letter.addEventListener('pointerdown', function (e) {
+                if (e.button > 0) {
+                    return;
+                }
+
+                e.preventDefault();
+                drag = { id: e.pointerId, x: e.clientX, from: now, moved: false };
+                box.classList.add('is-scrub');
+
+                try {
+                    letter.setPointerCapture(e.pointerId);
+                } catch (err) {
+                    // The pointer is already gone.
+                }
+            });
+            letter.addEventListener('pointermove', function (e) {
+                if (!drag || (e.pointerId !== drag.id)) {
+                    return;
+                }
+
+                var v = M.numScrub(drag.from, e.clientX - drag.x, e.shiftKey, step, o.min, o.max);
+
+                if (v !== now) {
+                    drag.moved = true;
+                    show(v);
+
+                    if (o.live) {
+                        o.live(v);
+                    }
+                }
+            });
+
+            var end = function (e) {
+                if (!drag || (e.pointerId !== drag.id)) {
+                    return;
+                }
+
+                var moved = drag.moved;
+
+                drag = null;
+                box.classList.remove('is-scrub');
+
+                if (moved && o.change) {
+                    o.change(now);
+                } else if (!moved) {
+                    input.focus();
+                    input.select();
+                }
+            };
+
+            letter.addEventListener('pointerup', end);
+            letter.addEventListener('pointercancel', end);
+        }
+
+        box.numInput = input;
+        box.setValue = show;
+
+        return box;
+    }
+
+    // The slider row: name, track and value on one line. The range input
+    // stays (the keys, the screen reader, one undo step a drag) over the
+    // track it draws: the fill runs from 0, a notch marks 0 in a plus and
+    // minus range. o: label, min, max, step, value, signed, input(v) while
+    // it moves, change(v) when let go or typed; a double click sets 0 (or
+    // o.zero).
+    function slideRow(o) {
+        var fill = el('i'), knob = el('b'), notch = el('s');
+        var range = el('input', { type: 'range', class: 'pgie-trackin', min: String(o.min), max: String(o.max), step: String(o.step || 1), value: String(o.value || 0), 'aria-label': o.label });
+        var track = el('div', { class: 'pgie-track' }, [notch, fill, knob, range]);
+        var num, paint = function (v) {
+            var f = M.slideFill(v, o.min, o.max);
+
+            track.style.setProperty('--from', f.from + '%');
+            track.style.setProperty('--len', f.len + '%');
+            track.style.setProperty('--at', f.at + '%');
+            notch.style.left = f.zero + '%';
+            notch.hidden = !f.notch;
+        };
+        var moved = function (v, done) {
+            paint(v);
+            num.setValue(v);
+
+            if (o.input) {
+                o.input(v);
+            }
+
+            if (done && o.change) {
+                o.change(v);
+            }
+        };
+
+        num = numField({ value: o.value || 0, label: o.label, min: o.min, max: o.max, step: o.step || 1, signed: o.signed, small: true, unit: o.unit,
+            change: function (v) { range.value = String(v); moved(v, true); } });
+        range.addEventListener('input', function () { moved(Number(range.value), false); });
+        range.addEventListener('change', function () {
+            if (o.change) {
+                o.change(Number(range.value));
+            }
+        });
+        range.addEventListener('dblclick', function () {
+            var z = (o.zero === undefined) ? 0 : o.zero;
+
+            range.value = String(z);
+            moved(Number(range.value), true);
+        });
+        range.addEventListener('focus', function () { track.classList.add('is-focus'); });
+        range.addEventListener('blur', function () { track.classList.remove('is-focus'); });
+        paint(Number(o.value) || 0);
+
+        return el('div', { class: 'pgie-slide' }, [el('span', { text: o.label, title: o.label }), track, num]);
+    }
+
+    // The straightening ruler: dragged under a needle that stays at the
+    // middle, a tick every 2 degrees, a long one every 10; the angle can be
+    // typed beside it. The arrows, Home, End and the page keys move it as
+    // the range input it replaces did. o: label, min, max, step, value,
+    // input(v) while it moves (one undo step a drag), change(v) once set.
+    function ruler(o) {
+        var sep = config().decimal || '.', step = o.step || 0.5, now = Number(o.value) || 0;
+        var zero = el('em'), num;
+        var bar = el('div', { class: 'pgie-ruler', role: 'slider', tabindex: '0', 'aria-label': o.label, 'aria-valuemin': String(o.min), 'aria-valuemax': String(o.max) }, [zero, el('b')]);
+        var paint = function (v) {
+            var off = M.rulerOffset(v);
+
+            now = v;
+            bar.style.setProperty('--pgie-ruler-at', off + 'px');
+            zero.style.left = 'calc(50% + ' + off + 'px)';
+            bar.setAttribute('aria-valuenow', String(v));
+            bar.setAttribute('aria-valuetext', M.numText(v, sep, true) + '°');
+        };
+        var moved = function (v, done) {
+            if (v === now) {
+                return;
+            }
+
+            paint(v);
+            num.setValue(v);
+
+            if (o.input) {
+                o.input(v);
+            }
+
+            if (done && o.change) {
+                o.change(v);
+            }
+        };
+        var drag = null;
+
+        num = numField({ value: now, label: o.label, min: o.min, max: o.max, step: step, signed: true, small: true, unit: '°',
+            change: function (v) { paint(v); if (o.input) { o.input(v); } if (o.change) { o.change(v); } } });
+
+        bar.addEventListener('keydown', function (e) {
+            var page = (o.max - o.min) / 10;
+            var to = { ArrowLeft: now - step, ArrowDown: now - step, ArrowRight: now + step, ArrowUp: now + step, PageDown: now - page, PageUp: now + page, Home: o.min, End: o.max }[e.key];
+
+            if ((to === undefined) || e.ctrlKey || e.metaKey || e.altKey) {
+                return;
+            }
+
+            e.preventDefault();
+            moved(M.clamp(M.stepRound(to, step), o.min, o.max), true);
+        });
+        bar.addEventListener('pointerdown', function (e) {
+            if (e.button > 0) {
+                return;
+            }
+
+            e.preventDefault();
+            bar.focus({ preventScroll: true });
+            drag = { id: e.pointerId, x: e.clientX, from: now };
+
+            try {
+                bar.setPointerCapture(e.pointerId);
+            } catch (err) {
+                // The pointer is already gone.
+            }
+        });
+        bar.addEventListener('pointermove', function (e) {
+            if (drag && (e.pointerId === drag.id)) {
+                moved(M.rulerAngle(drag.from, e.clientX - drag.x, o.min, o.max, step), false);
+            }
+        });
+
+        var end = function (e) {
+            if (drag && (e.pointerId === drag.id)) {
+                drag = null;
+
+                if (o.change) {
+                    o.change(now);
+                }
+            }
+        };
+
+        bar.addEventListener('pointerup', end);
+        bar.addEventListener('pointercancel', end);
+        bar.addEventListener('dblclick', function () { moved(0, true); });
+        paint(now);
+
+        return el('div', { class: 'pgie-ruler-row' }, [bar, num]);
+    }
+
+    // The bar of a tool that is applied, at the panel's foot whatever is
+    // scrolled: Reset quiet on the left, Cancel and Apply on the right. o:
+    // reset, cancel, apply (functions; a missing one leaves its button out).
+    function footBar(o) {
+        return el('div', { class: 'pgie-bar' }, [
+            o.reset ? el('button', { type: 'button', class: 'pgie-btn pgie-quiet', text: t('reset'), onclick: o.reset }) : null,
+            el('span', { class: 'pgie-grow' }),
+            o.cancel ? el('button', { type: 'button', class: 'pgie-btn pgie-soft', text: t('cancel'), onclick: o.cancel }) : null,
+            o.apply ? el('button', { type: 'button', class: 'pgie-btn pgie-primary', text: t('apply'), onclick: o.apply }) : null
+        ]);
+    }
+
     function panelTheme() {
         var a = document.documentElement.getAttribute('data-bs-theme');
 
@@ -1282,8 +1639,11 @@
         this.pickTool((item.modes.indexOf(this.tool) >= 0) ? this.tool : M.railOpen(item, this.railLast));
     };
 
-    // The switch at the top of a rail group's panel: a button per mode,
-    // the one shown pressed. Null for a tool that is an item of its own.
+    // The mode bar at the top of a rail group's panel: one row that never
+    // wraps (more than five modes scroll sideways); the open mode shows its
+    // icon and name and takes the width left, the others their icon, their
+    // name in the tooltip and for a screen reader. Null for a tool that is
+    // an item of its own.
     Editor.prototype.modeSwitch = function () {
         var self = this, item = M.railItemOf(this.railItems, this.tool);
 
@@ -1292,15 +1652,15 @@
         }
 
         var strings = config().strings || {};
-        var seg = el('div', { class: 'pgie-seg pgie-modes', role: 'group', 'aria-label': t('railMode') });
+        var bar = el('div', { class: 'pgie-modebar', role: 'group', 'aria-label': t('railMode') });
 
         item.modes.forEach(function (m) {
             var on = (m === self.tool), label = t((strings['mode_' + m] !== undefined) ? 'mode_' + m : 'tool_' + m), key = M.toolKey(m, self.tools.list);
-            var b = el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', text: label, onclick: function () {
+            var b = el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', title: label, onclick: function () {
                 if (m !== self.tool) {
                     self.pickTool(m);
                 }
-            } });
+            } }, [ICONS[m] ? icon(m) : null, el('span', { text: label })]);
 
             // The mode's letter, as a tool button carries its own.
             if (key) {
@@ -1308,10 +1668,10 @@
                 b.setAttribute('aria-keyshortcuts', key);
             }
 
-            seg.appendChild(b);
+            bar.appendChild(b);
         });
 
-        return seg;
+        return arrowKeys(bar);
     };
 
     Editor.prototype.pickTool = function (id) {
@@ -1372,12 +1732,12 @@
         var strings = config().strings || {}, title = t((strings[key] !== undefined) ? key : 'layers');
         var body = el('div', { class: 'pgie-pb' });
         var header = (!this.layersOpen && Editor.headers[this.tool]) ? Editor.headers[this.tool].call(this) : null;
-
         var modes = this.layersOpen ? null : this.modeSwitch();
-
-        if (modes) {
-            body.appendChild(modes);
-        }
+        var self = this;
+        var close = button('pgie-ibtn sm pgie-sheet-close', t('closePanel'), 'close', function () {
+            self.sheetOpen = false;
+            self.render();
+        });
 
         if (this.layersOpen) {
             this.layerList(body);
@@ -1387,17 +1747,29 @@
 
         this.panel.textContent = '';
         this.panel.setAttribute('aria-label', title);
-        var self = this;
+        // A body built of the panel's parts runs to the panel's foot, where
+        // its foot bar stays.
+        this.panel.classList.toggle('pgie-panel-parts', body.classList.contains('pgie-parts'));
 
-        this.panel.appendChild(el('div', { class: 'pgie-ph' }, [
-            el('h2', { text: title }),
-            el('div', { class: 'pgie-grow' }),
-            header,
-            button('pgie-ibtn sm pgie-sheet-close', t('closePanel'), 'close', function () {
-                self.sheetOpen = false;
-                self.render();
-            })
-        ]));
+        // A rail group's panel starts with its mode bar, which names the
+        // open mode: no title row. The sheet's close stands at the bar's
+        // end, the panel's one action (Reset) at the right of a part head
+        // over the body. A tool of its own keeps its title row.
+        if (modes) {
+            this.panel.appendChild(el('div', { class: 'pgie-modehead' }, [modes, close]));
+
+            if (header) {
+                body.insertBefore(el('div', { class: 'pgie-part-head pgie-headact' }, [el('span'), header]), body.firstChild);
+            }
+        } else {
+            this.panel.appendChild(el('div', { class: 'pgie-ph pgie-headrow' }, [
+                el('h2', { text: title }),
+                el('div', { class: 'pgie-grow' }),
+                header,
+                close
+            ]));
+        }
+
         this.panel.appendChild(body);
     };
 
@@ -2703,7 +3075,8 @@
         // For the tool files: the editor and the helpers they build with.
         parts: {
             Editor: Editor, M: M, SVGNS: SVGNS, icons: ICONS, config: config, find: find, t: t, el: el, icon: icon,
-            section: section, tile: tile, decimal: decimal, pct: pct, shapeRadius: shapeRadius, button: button, colors: COLORS, swatches: swatches, swatchRows: swatchRows
+            section: section, tile: tile, decimal: decimal, pct: pct, shapeRadius: shapeRadius, button: button, colors: COLORS, swatches: swatches, swatchRows: swatchRows,
+            arrowKeys: arrowKeys, part: part, tabLine: tabLine, ratioTile: ratioTile, ratioTiles: ratioTiles, iconRow: iconRow, numField: numField, slideRow: slideRow, ruler: ruler, footBar: footBar
         }
     };
 }());
