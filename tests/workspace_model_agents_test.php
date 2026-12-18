@@ -648,3 +648,20 @@ function test_workspace_model_answer_clears_a_try_error()
 	pg_assert_false(ws_model_error_clears(array()), 'a row without the columns');
 	pg_assert_contains('ws_model_error_clears($agent)', workspace_model_agents_test_source('ws_model_response_problem'), 'an answer asks it');
 }
+
+// A model assistant's request cancelled by the day's expiry or because the
+// assistant was removed is closed the way an app agent's is: the line under
+// the asking message is redrawn and a flow's agent box waiting on it goes
+// on. Before, the row alone was cancelled and both kept waiting.
+function test_workspace_model_cancelled_requests_are_closed()
+{
+	pg_assert_same("agent LIKE 'model:%' AND status = 'queued' AND created_at < '" . (100000 - WS_AI_QUEUE_TTL) . "'", ws_model_queue_expired_where(100000), 'a day queued');
+
+	$cancel = workspace_model_agents_test_source('ws_model_requests_cancel');
+	pg_assert_contains('ws_agent_request_cancel(', $cancel, 'closed with the agents\' cancel, which lets a flow box go on');
+	pg_assert_contains('ws_message_touch(', $cancel, 'the asking message is stamped');
+
+	pg_assert_contains('ws_model_requests_cancel(ws_model_queue_expired_where(', workspace_model_agents_test_source('ws_model_watchdog'), 'the day\'s expiry');
+	pg_assert_contains('ws_model_requests_cancel(', workspace_model_agents_test_source('ws_model_kick'), 'a removed assistant');
+	pg_assert_false(strpos(workspace_model_agents_test_source('ws_model_watchdog') . workspace_model_agents_test_source('ws_model_kick'), "SET status = 'cancelled'") !== false, 'no bare cancel left');
+}

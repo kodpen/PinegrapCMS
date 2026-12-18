@@ -1202,8 +1202,44 @@ function ws_model_watchdog()
         ws_model_running(null);
     }
 
-    db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(lang('The assistant did not take it within a day.')) . "', ai_state = NULL
-        WHERE agent LIKE 'model:%' AND status = 'queued' AND created_at < '" . ($now - WS_AI_QUEUE_TTL) . "'");
+    ws_model_requests_cancel(ws_model_queue_expired_where($now), lang('The assistant did not take it within a day.'));
+}
+
+/**
+ * The model assistants' requests left queued for a day. Pure.
+ *
+ * @param int $now
+ * @return string SQL condition on ws_ai_requests
+ */
+function ws_model_queue_expired_where($now)
+{
+    return "agent LIKE 'model:%' AND status = 'queued' AND created_at < '" . ((int) $now - WS_AI_QUEUE_TTL) . "'";
+}
+
+/**
+ * Cancels the model assistants' open requests under a condition, each closed
+ * as an app agent's expired request is (ws_agent_queue_expire()): the asking
+ * message stamped, so the open screens redraw the line under it, and a
+ * flow's agent box waiting on it goes on (ws_agent_request_cancel()).
+ *
+ * @param string $where  SQL condition on ws_ai_requests
+ * @param string $reason
+ */
+function ws_model_requests_cancel($where, $reason)
+{
+    if (!function_exists('ws_agent_request_cancel')) {
+        return;
+    }
+
+    foreach ((array) db_items("SELECT id, message_id FROM ws_ai_requests WHERE " . $where . " LIMIT 200") as $row) {
+        if (!ws_agent_request_cancel((int) $row['id'], $reason)) {
+            continue;
+        }
+
+        if ((int) $row['message_id'] > 0) {
+            ws_message_touch((int) $row['message_id']);
+        }
+    }
 }
 
 /**
@@ -1235,8 +1271,7 @@ function ws_model_kick($budget = WS_AI_BUDGET)
         $agent = ws_model_agent_row(ws_model_agent_id_of($value));
 
         if (!$agent) {
-            db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(lang('The assistant was removed.')) . "', ai_state = NULL
-                WHERE agent = '" . e($value) . "' AND status IN ('queued', 'sent', 'running')");
+            ws_model_requests_cancel("agent = '" . e($value) . "' AND status IN ('queued', 'sent', 'running')", lang('The assistant was removed.'));
             continue;
         }
 
