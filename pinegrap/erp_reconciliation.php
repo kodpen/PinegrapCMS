@@ -201,8 +201,9 @@ pg_page_shell([
                     <span>' . lang('Preview') . '</span>
                     <a class="btn btn-sm btn-link ms-auto" href="' . $pdf_url . '&amp;html=1" target="_blank" rel="noopener">' . lang('Open in a new tab') . '</a>
                 </div>
-                <div class="card-body p-0">
-                    <iframe src="' . $pdf_url . '&amp;html=1" title="' . h(lang('Reconciliation Letter')) . '" class="w-100 border-0 bg-white" style="min-height: 1100px;" loading="lazy"></iframe>
+                <!-- At least the printed text\'s width (A4 less its margins): on a phone the letter scrolls sideways as it prints instead of squeezing its columns out of view. -->
+                <div class="card-body p-0 overflow-x-auto">
+                    <iframe src="' . $pdf_url . '&amp;html=1" title="' . h(lang('Reconciliation Letter')) . '" class="w-100 border-0 bg-white" style="min-width: 182mm; min-height: 1100px;" loading="lazy"></iframe>
                 </div>
             </div>
         </div>
