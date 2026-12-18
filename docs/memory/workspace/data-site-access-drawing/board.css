@@ -1,0 +1,82 @@
+/* Laid over the product's stylesheets; every value is a token of the look or a keyword. */
+
+/* A board shows the drawer alone on the page's ground. */
+html, body { margin: 0; min-height: 100%; background: var(--pg-bg-body); }
+
+/* ---- The tab's new rules: what the step adds to backend.src.css ---- */
+
+/* Summary: the state in one sentence, its pill, then what is missing. */
+.pg-site-sum-text { font-weight: var(--pg-weight-strong); line-height: var(--pg-leading); }
+.pg-site-sum-issues { padding-block: 10px; }
+.pg-site-sum-issues ul { display: grid; gap: 4px; }
+.pg-site-sum-issues li { display: flex; align-items: baseline; gap: 8px; font-size: var(--pg-text-2); color: var(--pg-warning-ink); }
+.pg-site-sum-issues a, .pg-site-missing, .pg-site-missing a { color: var(--pg-warning-ink); }
+.pg-site-sum-issues a, .pg-site-missing a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Ready set-ups: the look's choice cards, three a row and compact. */
+.ws-wt-drawer .pg-start.pg-start-choice.pg-preset { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pg-preset .form-field-card { gap: 4px; padding: 10px 12px; border-radius: 12px; }
+.pg-preset .pg-start-head { gap: 6px; font-size: var(--pg-text-2); }
+.pg-preset .pg-start-head > .bi { color: var(--pg-fg-2); }
+.pg-preset .form-text { font-size: var(--pg-text-meta); }
+
+/* The access grid: an action a row, the stops' names once on top. */
+.pg-access-head, .pg-access-row { display: grid; grid-template-columns: minmax(0, 1fr) 232px; column-gap: 12px; align-items: center; padding-inline: 16px; }
+.pg-access-head { padding-block: 10px 0; }
+.pg-access-stops { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font-size: var(--pg-text-meta); font-weight: var(--pg-weight-strong); line-height: var(--pg-leading); color: var(--pg-fg-3); }
+.pg-access-row { row-gap: 6px; padding-block: 10px; }
+.pg-access-row + .pg-access-row { border-top: 1px solid var(--pg-border-color-translucent); }
+.pg-access-what { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pg-access-name { font-weight: var(--pg-weight-strong); }
+.pg-access-line, .pg-access-more { grid-column: 1 / -1; margin: 0; padding-left: 38px; }
+.pg-access-line { font-size: var(--pg-text-meta); line-height: var(--pg-leading); color: var(--pg-fg-2); }
+.pg-access-line.is-missing { color: var(--pg-warning-ink); }
+.pg-access-more { padding-bottom: 2px; }
+
+/* The reach scale: a radio group drawn as a track; the chosen stop is the
+   knob, the track is filled up to it. Three stops take three quarters. */
+.pg-reach { position: relative; display: grid; grid-template-columns: repeat(var(--pg-reach-stops), 1fr); justify-self: start; width: calc(100% * var(--pg-reach-stops) / 4); height: 30px; border-radius: 15px; background: var(--pg-surface-inset); box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent); }
+.pg-reach::before { content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc(100% * (var(--pg-reach-at) + 1) / var(--pg-reach-stops) - 6px); border-radius: inherit; background: color-mix(in srgb, var(--pg-accent) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-accent) 34%, transparent); }
+.pg-reach.is-closed::before { content: none; }
+.pg-reach-stop { position: relative; display: grid; place-items: center; margin: 0; cursor: pointer; }
+.pg-reach-stop > input { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.pg-reach-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--pg-fg-3); }
+.pg-reach-stop.is-passed .pg-reach-dot { background: var(--pg-accent); }
+.pg-reach-stop:hover .pg-reach-dot, .pg-reach-stop.is-hover .pg-reach-dot { width: 10px; height: 10px; background: var(--pg-fg-2); }
+.pg-reach-knob { position: relative; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(180deg, var(--pg-accent-1), var(--pg-accent-2)); color: var(--pg-on-accent-fill); font-size: 12px; line-height: 1; }
+.pg-reach.is-closed .pg-reach-knob { background: var(--pg-surface-2); box-shadow: inset 0 0 0 1px var(--pg-border-color); color: var(--pg-fg-2); }
+.pg-reach-stop:has(:focus-visible) .pg-reach-knob, .pg-reach-stop.is-focus .pg-reach-knob { outline: 2px solid var(--pg-accent); outline-offset: 2px; }
+
+/* One column list: a column a row, a tick for what the visitor sees and one for what they fill. */
+.pg-cols-head, .pg-cols-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 72px; column-gap: 8px; align-items: center; padding-inline: 16px; }
+.pg-cols-head { padding-block: 10px 8px; font-size: var(--pg-text-meta); font-weight: var(--pg-weight-strong); line-height: var(--pg-leading); color: var(--pg-fg-3); }
+.pg-cols-all { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+.pg-cols-all.is-dim, .pg-cols-cell.is-dim { opacity: .45; }
+.pg-cols-all.is-missing { color: var(--pg-warning-ink); }
+.pg-cols-row { min-height: 40px; border-top: 1px solid var(--pg-border-color-translucent); }
+.pg-cols-name { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: var(--pg-text-2); }
+.pg-cols-cell { display: grid; place-items: center; }
+.pg-cols-none, .pg-cols-row.is-locked .pg-cols-name { color: var(--pg-fg-3); }
+.pg-cols-fixed { color: var(--pg-accent); }
+.pg-cols-locked { grid-column: 2 / -1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: var(--pg-text-meta); color: var(--pg-fg-3); }
+
+/* The foot: the unsaved state before Save. */
+.pg-site-unsaved { display: inline-flex; align-items: center; gap: 8px; font-size: var(--pg-text-2); color: var(--pg-fg-2); }
+.pg-site-unsaved-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--pg-tone-amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pg-tone-amber) 18%, transparent); }
+
+/* On a phone: the set-ups in one row that slides, the scale's stops 46 px. */
+@media (max-width: 575.98px) {
+    .ws-wt-drawer .pg-start.pg-start-choice.pg-preset { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 148px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; }
+    .pg-preset .form-field-card { scroll-snap-align: start; }
+    .pg-access-head, .pg-access-row { grid-template-columns: minmax(0, 1fr) 184px; padding-inline: 12px; }
+    .pg-access-line, .pg-access-more { padding-left: 0; }
+    .pg-cols-head, .pg-cols-row { grid-template-columns: minmax(0, 1fr) 56px 76px; column-gap: 4px; padding-inline: 12px; }
+}
+
+/* ---- Only for the drawing: the enlarged part's board ---- */
+.part-page { padding: 28px 32px; }
+.part { display: grid; gap: 34px; }
+.part-cap { margin-bottom: 8px; font-size: var(--pg-text-2); color: var(--pg-fg-2); }
+.part-zoom { zoom: 3; }
+.part-box { width: 232px; }
+.pg-reach-tip { position: absolute; bottom: calc(100% + 4px); left: 50%; translate: -50% 0; padding: 2px 6px; border-radius: 5px; background: var(--pg-fg-emphasis); color: var(--pg-bg-body); font-size: 9px; line-height: 1.3; white-space: nowrap; }
