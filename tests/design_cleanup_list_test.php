@@ -275,3 +275,52 @@ function test_design_cleanup_list_reads_the_ad_caption()
 	pg_assert_true(is_array($ads), 'ads are read');
 	pg_assert_same(array('content', 'caption'), $ads[2], 'content and caption');
 }
+
+function test_design_cleanup_list_files_leave_out_classic_themes()
+{
+	$files = array(
+		array('id' => 1, 'name' => 'site-theme.css', 'size' => 9000, 'timestamp' => 1, 'theme' => 1),
+		array('id' => 2, 'name' => 'old-hero.jpg', 'size' => 100, 'timestamp' => 1, 'theme' => 0),
+	);
+	$list = pg_cleanup_file_list($files, array('files' => array(), 'vars' => array()));
+	pg_assert_same(array(2), array_map(function ($r) {
+		return $r['id'];
+	}, $list['rows']), 'a classic theme is found by its switch, never by a name');
+	pg_assert_same(100, $list['bytes']);
+}
+
+function test_design_cleanup_list_style_row_reads_its_body_classes()
+{
+	$state = pg_cleanup_state();
+	$refs = array('files' => array(), 'vars' => array());
+	pg_cleanup_add_style_row($state, $refs, array('row_id' => 3, 'style_name' => 'Main', 'style_code' => '', 'style_head' => '',
+		'style_tree_json' => '', 'style_custom_css' => '', 'style_custom_js' => '', 'additional_body_classes' => 'dark-site  wide'), 0);
+	pg_assert_true(pg_cleanup_class_used($state, 'dark-site'), 'the additional body classes are used');
+	pg_assert_true(pg_cleanup_class_used($state, 'wide'));
+}
+
+function test_design_cleanup_list_page_row_reads_its_own_assets()
+{
+	$state = pg_cleanup_state();
+	$refs = array('files' => array(), 'vars' => array());
+	pg_cleanup_add_page_row($state, $refs, array('page_name' => 'Old', 'page_tree_json' => '', 'page_tree_code' => '',
+		'page_custom_css' => '[{"type":"css","content":".x{background:url(/paper.png);color:var(--pg-var-c-ink)}"}]',
+		'page_custom_js' => '[{"type":"js","content":"el.classList.add(\'js-ready\')"}]'));
+	pg_assert_true(isset($refs['files']['paper.png']), 'a picture in the page\'s own stylesheet');
+	pg_assert_true(isset($refs['vars']['--pg-var-c-ink']), 'a variable in the page\'s own stylesheet');
+	pg_assert_true(pg_cleanup_class_used($state, 'js-ready'), 'a class the page\'s own script sets');
+}
+
+function test_design_cleanup_list_text_sources_read_classic_layouts_and_mail_bodies()
+{
+	$seen = array();
+	foreach (pg_cleanup_text_sources() as $src) {
+		foreach ($src[2] as $col) {
+			$seen[$src[0] . '.' . $col] = $src[3];
+		}
+	}
+	foreach (array('form_list_view_pages.layout', 'form_list_view_pages.search_advanced_layout', 'form_item_view_pages.layout',
+		'email_campaign_profiles.body', 'custom_form_pages.submitter_email_body', 'custom_form_pages.administrator_email_body') as $col) {
+		pg_assert_same('markup', isset($seen[$col]) ? $seen[$col] : '', $col . ' is read as markup');
+	}
+}

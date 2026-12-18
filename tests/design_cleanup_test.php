@@ -238,3 +238,39 @@ function test_design_cleanup_event_attribute_counts_as_a_script()
 	pg_cleanup_add_tree($state, $tree, 'Page');
 	pg_assert_true(pg_cleanup_class_used($state, 'step-2'), 'a name built in an event attribute of a node');
 }
+
+function test_design_cleanup_class_with_a_caret_token_gives_a_prefix()
+{
+	$state = pg_cleanup_state();
+	pg_cleanup_add_markup($state, '<li class="status-^^status^^ row-item">^^title^^</li>', 'Orders list');
+	pg_assert_true(pg_cleanup_class_used($state, 'row-item'), 'the plain class');
+	pg_assert_true(pg_cleanup_class_used($state, 'status-open'), 'a class the ^^token^^ may make');
+	pg_assert_true(!pg_cleanup_class_used($state, 'statuses'), 'another name is not covered');
+	pg_assert_same('', $state['blocked'], 'a token after plain text does not block');
+	$state2 = pg_cleanup_state();
+	pg_cleanup_add_tree($state2, array('type' => 'semantic', 'props' => array('cssClass' => '^^kind^^')), 'Widget');
+	pg_assert_same('dynamic_class', $state2['blocked'], 'a class that is all a ^^token^^ blocks');
+}
+
+function test_design_cleanup_php_built_names_give_a_start_and_an_end()
+{
+	$php = "echo '<span class=\"tone-' . \$tone . ' x\">';\n"
+		. "echo \"<b class=\\\"size-\$size\\\">\";\n"
+		. "echo \"<i class=\\\"lvl-{\$lvl}\\\">\";\n"
+		. "echo '<p class=\"' . \$kind . '-note\">';\n";
+	$state = pg_cleanup_state();
+	pg_cleanup_add_script($state, $php, 'dregion');
+	pg_assert_true(pg_cleanup_class_used($state, 'tone-warm'), "a start joined with . \$var");
+	pg_assert_true(pg_cleanup_class_used($state, 'size-lg'), 'a start before a PHP variable in a string');
+	pg_assert_true(pg_cleanup_class_used($state, 'lvl-2'), 'a start before {$var} in a string');
+	pg_assert_true(pg_cleanup_class_used($state, 'info-note'), 'an end joined after a value with .');
+	pg_assert_true(!pg_cleanup_class_used($state, 'margin-top'), 'an unrelated name is not covered');
+}
+
+function test_design_cleanup_script_words_keep_letters_beyond_ascii()
+{
+	$state = pg_cleanup_state();
+	pg_cleanup_add_script($state, "el.classList.add('kutu-başlık');", 'site.js');
+	$found = pg_cleanup_unused_rules(".kutu-başlık { a: b; }\n.yalnız { a: b; }", $state);
+	pg_assert_same(array('.yalnız'), _dc_test_selectors($found['rows']), 'a class with Turkish letters named in a script is used');
+}
