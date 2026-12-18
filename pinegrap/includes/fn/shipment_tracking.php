@@ -122,9 +122,9 @@ function pg_shipment_tracking_open($driver, $after, $limit, $now)
 
 /**
  * What a track() answer changes on a parcel. A failure changes nothing; an
- * arrival is recorded by pg_shipment_delivered(); any other status, and a
- * carrier or a tracking page the row does not have yet, by
- * pg_shipment_record(). The number stays the label's: a carrier's own number
+ * arrival is recorded by pg_shipment_delivered(); any other status (but
+ * created over a parcel in transit or out for delivery), and a carrier or a
+ * tracking page the row does not have yet, by pg_shipment_record(). The number stays the label's: a carrier's own number
  * given later would renumber the parcel away from its label. Pure.
  *
  * @param array $row    pg_shipment_tracking_open() row (status, carrier,
@@ -163,9 +163,15 @@ function pg_shipment_tracking_decide($row, $answer, $now)
 
     $status = isset($answer['status']) ? (string) $answer['status'] : '';
 
+    // Created never replaces a parcel on its way: it is a service's answer
+    // for a shipment not scanned yet (pg_label_track_not_scanned()), or a
+    // webhook message without a time that came late or was sent again.
+    $on_its_way = in_array((string) $row['status'], array('in_transit', 'out_for_delivery'), true);
+
     if ($status === 'delivered') {
         $out['delivered'] = true;
-    } elseif ((pg_shipment_status_reported($status) !== '') && ($status !== (string) $row['status'])) {
+    } elseif ((pg_shipment_status_reported($status) !== '') && ($status !== (string) $row['status'])
+        && !(($status === 'created') && $on_its_way)) {
         $out['status'] = $status;
     }
 
