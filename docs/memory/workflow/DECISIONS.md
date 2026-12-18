@@ -1873,6 +1873,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/dialog-tall-content.md: Every non-full-screen dialog's .dialog-body scrolls by one CSS rule, so every dialog needs one (tested); pg-dialog-scrolls, pg-dialog-overflow, no dialog-scrollable (#12602, #15869)
 - ui/document-head-back.md: When the document head draws Back: only where the screen gives no other way back (My Notes under 1024 px, a window's Close on the phone); never beside the shell's back arrow, as on a Data table's page
 - ui/document-head.md: The document head rule: one head for a note, a Data table, the Artifact Canvas, the file window and the view windows; its order, state, main button, ⋯ menu, phone, each window's file
+- ui/drawer-refusal-shown-inside.md: A refused save of a form in a drawer or dialog shows its sentence inside it, on the field at fault with the field error part; Application Access's edit drawer as the first case
 - ui/edit-design-file-retired.md: Edit Design File (edit_design_file.php) is retired; the Design Files list, widget 7 and the code editors open the file window (view_folders.php?file=N&window=1)
 - ui/edit-file-retired.md: Edit File (edit_file.php) is retired; every link to it opens the File Manager's file window at view_folders.php?file=N&window=1; what moved, what the Cleanup tool deletes, which tests went
 - ui/editor-save-keeps-window.md: Save in the Word, Excel and image editors (file window, a channel's Preview, Artifact Canvas) only saves: the window stays open, the unsaved mark clears, a notice says so (#12607)
@@ -1910,6 +1911,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/image-editor-layers.md: The Artifact Canvas's layers and the Select tool: the layer box model, selection and handles, snapping, align, distribute, order, the layers list, keys, pasting a picture, and the overlay a save draws
 - ui/image-editor-menu.md: The Artifact Canvas's context menu: where it opens (right click, long press, Shift+F10, menu key), which items M.menuList() gives, the keys and focus, the long-press traps it fixes
 - ui/image-editor-new-presentation.md: The "Presentation (16:9)" size and the "New presentation" doors (CP2): the open option presentation, the dialog's title, size and name, the strip open
+- ui/image-editor-openverse.md: Free photos (Openverse) in the Artifact Canvas's Photos mode: keyless CC0 and public domain search, pixels via its proxy, a picture layer saved as a file with its credit
 - ui/image-editor-overview.md: The Artifact Canvas (code name image editor) as a whole: what it is, the decisions that bind it, browser or server, the document in rotated space, which file holds each part
 - ui/image-editor-panel-drawing.md: The drawing of the Artifact Canvas's side panel and drop sign, in git at e07f4c79: its eight boards, which step built which line, what was not drawn
 - ui/image-editor-panel-use.md: Building an Artifact Canvas panel of the parts: which part a control becomes, iconTile/wordRow/slide, the wrapping slider label, the button reset trap, who still uses .pgie-seg
@@ -2041,6 +2043,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/visitors-clicks-section.md: The Clicks and scrolling section of the Visitors overview (includes/visitors/clicks.php, CM3): the switch-off empty state, the pages list, a page's own view, the device filter, labels as text
 - ui/visitors-screen-look.md: How the Visitors overview is drawn: reference pictures, frames and blocks, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's section links, the traps
 - visitors/experiment-goals.md: Page experiment goals (PX3, #6230): form, order, click, page; counted for the variant the pg_exp cookie holds, once a day per experiment by a mark in the cookie, into experiment_hourly.goals
+- visitors/lead-earlier-act-own.md: An act that cannot make a lead is no earlier lead act: a booking staff opened in the panel or by the API does not stop the person's later form from making one; the fix and the repair step
 - visitors/lead-hot-contacts-followed-by.md: The Hot Contacts view's "Followed by" column (LJ4c, #11301): the people holding an open follow-up task of the contact, read in one batch; no assignee column on contacts
 - visitors/lead-journey-rules.md: The visitor journey's pure rules (lead_journey.php, LJ1a): browser key verdict, tie and move on a shared browser, tying back in the keep period, interest score half-life
 - visitors/lead-journey.md: Visitor journey start file (visits tied to a contact with the marketing yes, Journey card, Interest score, Hot contacts, Lead sources, API): what binds it, file map, J1-J15 with PRs, what is not built

@@ -179,6 +179,7 @@
 - contact-user-role-groups.md: A User (role 3) keeps every contact in one of their groups on the contact card, the list's groups cell and Organize Selected; a rule-filled group of theirs counts
 - contacts-list-hunt.md: Bug hunt of the Contacts list (2026-12-17, #16125): Organize Selected's Select All ids, Organize into a deleted group, merge of contacts without an address; what read clean
 - contacts-organize-dialog.md: Organize Selected on the Contacts list is an in-page pgUI dialog (no popup), offers only groups filled by hand, counts only contacts whose groups changed
+- contacts-quick-edit-hunt.md: Bug hunt of the Contacts list's quick edit (2026-12-18): the groups cell merging with changes made elsewhere, its drawing after the row leaves the view, the group opt-in written as 0; what read clean
 - container-form-units.md: The shipping containers' form, list and quick edit show and take weight and sizes in the site's Units choice (kg/cm or lb/in), stored in pounds and inches; the limits in metric units
 - container-shared-form.md: add_container.php and edit_container.php draw and check the container form through includes/forms/container_form.php; wide layout, limits, the site's units, required boxes, the list's figures
 - copy-buttons.md: Hand-written panel Copy buttons: label kept, icon swapped, polite status beside the button, clipboard API only in a secure context, execCommand decides; which screens follow it
@@ -294,6 +295,7 @@
 - document-head-notes-hunt.md: Hunt screen-document-head-notes (#12404): My Notes' card, a channel note's Edit window, a Data table's page against the document head drawing; fixed and read clean
 - document-head-part.md: The shared document head (assets/js/pg_doc_head.js, pgDocHead.build(), #12284): its options in order, setters, the more menu's groups, the phone shape, its words, styles and example [decision: decisions-made-product-121.md]
 - document-head.md: The document head rule: one head for a note, a Data table, the Artifact Canvas, the file window and the view windows; its order, state, main button, ⋯ menu, phone, each window's file [decision: decisions-made-product-120.md]
+- drawer-refusal-shown-inside.md: A refused save of a form in a drawer or dialog shows its sentence inside it, on the field at fault with the field error part; Application Access's edit drawer as the first case [decision: here]
 - duplicate-calendar-event-hunt.md: Bug hunt of Duplicate Calendar Event (duplicate_calendar_event.php, PR #14026): two faults fixed, what read clean
 - duplicate-folder-hunt.md: Bug hunt of the Duplicate Folder screen (duplicate_folder.php, duplicate_folder_f.php, 2026-12-06, PR #14002): the bin refused, folder and page names after Find & Replace fixed, what read clean
 - duplicate-page-hunt.md: Bug hunt of Duplicate Page (duplicate_page_f.php, 2026-12-18): binned page refused, item comment switches and record comment counters copied; what read clean
@@ -491,7 +493,7 @@
 - image-editor-modal.md: The Artifact Canvas core (window.PgImageEditor): files, loader, bundles, the pure model, labels via lang(), options, full screen, the phone layout, recording a change
 - image-editor-motion.md: The Artifact Canvas's Animate tool: anim and doc.motion, M.motionAt() and its spans, the play bar, the playhead and previews, the Motion popover, the empty panel [decision: decisions-made-product-67.md]
 - image-editor-new-presentation.md: The "Presentation (16:9)" size and the "New presentation" doors (CP2): the open option presentation, the dialog's title, size and name, the strip open [decision: here]
-- image-editor-openverse.md: Free photos (Openverse) in the Artifact Canvas's Import (AC13): keyless CC0 and public domain search, pixels via its proxy, a picture layer saved as a file with its credit [decision: decisions-made-product-254.md]
+- image-editor-openverse.md: Free photos (Openverse) in the Artifact Canvas's Photos mode: keyless CC0 and public domain search, pixels via its proxy, a picture layer saved as a file with its credit [decision: decisions-made-product-254.md]
 - image-editor-outline.md: The Artifact Canvas's text to outlines: the model's own OpenType reader, where the font file comes from (action font, data/fonts), the path it makes, what is refused
 - image-editor-overview.md: The Artifact Canvas (code name image editor) as a whole: what it is, the decisions that bind it, browser or server, the document in rotated space, which file holds each part [decision: decisions-made-product-14.md, decisions-made-product-24.md, decisions-made-product-27.md, decisions-made-product-80.md]
 - image-editor-panel-adjust-select.md: Artifact Canvas Adjust panel and Select's selection panel built of the panel's parts (CP2): slider rows, Details fold, icon rows, Reset's place, a type's own controls
@@ -503,6 +505,7 @@
 - image-editor-parts.md: The Artifact Canvas in parts: core, model, one file per tool; the hooks a tool hangs on the editor (panels, pointers, layer types), its model section, labels, API actions, styles and tests
 - image-editor-paste.md: Ctrl+V on the Artifact Canvas (#12721): pasted files through importFile() in order, a same-site item's address taken (CD2), refusals said, text fields kept [decision: decisions-made-panel-22.md]
 - image-editor-phone-rows.md: The Animate tool on a phone with a video (V10): the rows in the sheet under the play bar, names above lanes, tall clip row with finger-size grips, folded sounds, Split in the selection bar [decision: decisions-made-product-49.md]
+- image-editor-photos-mode.md: The Artifact Canvas Photo item's Photos mode (PP1): Free photos with topics and eight examples kept for the session, Your pictures, the states, a tile's press
 - image-editor-picture-layer.md: A photo's picture as the bottom layer (E30, #6470): doc.canvas.picture, unlocking, move, resize and delete like a layer, the extend step's pw and ph [decision: decisions-made-product-24.md, decisions-made-product-49.md]
 - image-editor-picture-to-layer.md: Convert to a layer in the Artifact Canvas (#9198): the photo as a picture layer at the bottom of a canvas, so layers can go under it; what goes into its pixels, where offered, saving [decision: decisions-made-product-49.md]
 - image-editor-present-bar.md: Present's bar (Previous, "{n} / {total}", Next, Play or Pause, Options, Close), when it hides, P, and the play options kept in the canvas as doc.present (auto, stay, loop), validated on save (CP4)
@@ -756,6 +759,7 @@
 - mass-edit-hunt.md: Bug hunt of Mass Edit (mass_edit.php, 2026-12-18): renames retried after the save loop, stable grid order, a question before leaving with typed changes; what read clean [decision: here]
 - mass-edit-live-pages-and-input-vars.md: Pages › Mass Edit reads only live pages and posts only changed fields, with a max_input_vars marker
 - menu-item-shared-form.md: The menu item create and edit screens share includes/forms/menu_item_form.php
+- menu-items-hunt.md: Bug hunt of the menu items screens (2026-12-18): Delete stays inside the item's menu, its log names the stored item; what read clean after the site menus hunt, what was left
 - menu-items-sort-order.md: The menu screen's Save Order (sort_menu_items): the posted tree is checked against the menu as it is now before any row is written; stale or looping trees are refused
 - menu-list-items-arrow-keys.md: Arrow keys, Home and End in panel menus whose items sit in <li> rows: Bootstrap 6 finds only direct .menu-item children, pgUI widens the lookup (pg_ui.js); the Home/End crash on a toggle
 - menu-panel-head-ring.md: The sticky head of an open main-menu panel (the Workspace list's "← Workspace" bar) and its 6px ring in the menu colour: why the ring stops short of the rail's border hairline on the right [decision: here]
