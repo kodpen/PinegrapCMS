@@ -121,3 +121,20 @@ function test_audiences_joined_event_flow_outputs()
 
 	pg_assert_same(array('contact_id', 'group_id', 'group_name'), $keys, 'outputs');
 }
+
+// A recompute pass announces every contact it added at once: the first pass
+// of a rule over a large site gives a list of a hundred thousand ids, which
+// the event must take in well under a second (it was read once per id).
+function test_audiences_joined_event_takes_a_large_pass_at_once()
+{
+	$ids = range(1, 100000);
+	$ids[] = 5;
+	$started = microtime(true);
+	$event = pg_contact_group_members_event(7, 'VIP', $ids, array(100001, 100001));
+	$elapsed = microtime(true) - $started;
+
+	pg_assert_same(100000, count($event['added']), 'each added contact once');
+	pg_assert_same(range(1, 100000), $event['added'], 'in the order given');
+	pg_assert_same(array(100001), $event['removed'], 'each removed contact once');
+	pg_assert_true($elapsed < 1.0, 'a hundred thousand ids within a second, took ' . round($elapsed, 2) . ' s');
+}
