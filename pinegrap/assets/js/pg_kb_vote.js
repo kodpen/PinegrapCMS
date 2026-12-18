@@ -57,19 +57,33 @@
         }
     }
 
+    function holds(buttons) {
+        for (var i = 0; i < buttons.length; i++) {
+            if (document.activeElement === buttons[i]) return true;
+        }
+        return false;
+    }
+
+    // Where the focus may be when the answer comes and the vote still owns
+    // it: on one of the buttons (a link keeps the focus while disabled), or
+    // on the page itself (Chrome takes the focus off a <button> the moment
+    // it is disabled, and it falls to the body).
+    function stillHeld(buttons) {
+        var active = document.activeElement;
+        return !active || active === document.body || holds(buttons);
+    }
+
     // The thank-you line, once per record, after the last of its buttons.
-    // When the focus was on one of the buttons, which are hidden now, it
-    // moves to the line (tabindex -1: reached by the script only), so a
-    // keyboard or screen reader user is not sent back to the top of the
-    // page and hears the line.
-    function thank(record, text) {
+    // When the vote was given with the focus on one of the buttons, which
+    // are hidden now, the focus moves to the line (tabindex -1: reached by
+    // the script only), so a keyboard or screen reader user is not sent back
+    // to the top of the page and hears the line. It is not taken from an
+    // element the user moved to while the answer was on its way.
+    function thank(record, text, hadFocus) {
         var buttons = buttonsOf(record);
         if (!buttons.length) return null;
-        var had = false;
-        for (var i = 0; i < buttons.length; i++) {
-            if (document.activeElement === buttons[i]) had = true;
-            show(buttons[i], false);
-        }
+        var had = !!hadFocus && stillHeld(buttons);
+        for (var i = 0; i < buttons.length; i++) show(buttons[i], false);
         var last = buttons[buttons.length - 1];
         var note = last.parentNode.querySelector('[data-pg-kb-thanks]');
         if (!note) {
@@ -88,6 +102,9 @@
     function send(button) {
         var record = button.getAttribute('data-pg-kb-record');
         var buttons = buttonsOf(record);
+        // Read before the buttons are disabled: disabling a focused <button>
+        // takes the focus off it, a link keeps it.
+        var hadFocus = holds(buttons);
         for (var i = 0; i < buttons.length; i++) buttons[i].disabled = true;
         var body = 'record=' + encodeURIComponent(record) + '&answer=' + encodeURIComponent(button.getAttribute('data-pg-kb-vote'));
         var request = new XMLHttpRequest();
@@ -98,17 +115,17 @@
             if (request.readyState !== 4) return;
             // 409: this browser answered already, from another tab.
             if (request.status === 200 || request.status === 409) {
-                thank(record, String(config.thanks || ''));
+                thank(record, String(config.thanks || ''), hadFocus);
                 return;
             }
             // 404: the record was deleted, unpublished or taken off its
             // collection after the page was opened; 400: the request can
             // never be taken. Asking again would fail the same way.
             if (request.status === 404 || request.status === 400) {
-                thank(record, String(config.gone || config.failed || ''));
+                thank(record, String(config.gone || config.failed || ''), hadFocus);
                 return;
             }
-            var note = thank(record, String(config.failed || ''));
+            var note = thank(record, String(config.failed || ''), hadFocus);
             for (var k = 0; k < buttons.length; k++) {
                 buttons[k].disabled = false;
                 show(buttons[k], true);
@@ -128,7 +145,7 @@
             // No record shown (not found, or no access): the buttons stay hidden.
             if (!/^[1-9][0-9]*$/.test(record || '')) continue;
             if (answered(record)) {
-                thank(record, String(config.thanks || ''));
+                thank(record, String(config.thanks || ''), false);
                 continue;
             }
             show(button, true);
