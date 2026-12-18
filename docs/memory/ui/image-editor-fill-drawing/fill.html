@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Artifact Canvas: the Fill part with a gradient bar, ready gradients and colour blobs</title>
+<link rel="stylesheet" href="../look-sheet/sheet.css">
+<link rel="stylesheet" href="../look-sheet/boards.css">
+<style>
+/* The sheet's own frame: captions, pins and lists on the look sheet's tokens.
+   Each board is the panel itself, drawn by the editor's stylesheet in a page
+   of its own (today-draw.html, new-*.html, parts.html, stage.html). */
+.boards { grid-auto-columns: 420px; gap: 30px; align-items: start; }
+.boards.second { grid-auto-flow: row; grid-template-columns: 830px 830px; margin-top: 44px; }
+.shot { position: relative; padding-left: 34px; }
+.frame { position: relative; width: 304px; overflow: hidden; border-radius: 16px; box-shadow: var(--shadow); }
+.frame iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 100%; border: 0; }
+.part .frame { width: 768px; }
+.pin { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; font: 600 13px/1 Inter, sans-serif; font-style: normal; color: var(--on-accent); background: linear-gradient(180deg, var(--a1), var(--a2)); }
+.pin.was { color: var(--fg); background: var(--thumb); box-shadow: inset 0 0 0 1px var(--field-line); }
+.cap small { display: block; margin-top: 2px; }
+.chg { margin: 16px 0 0 34px; padding: 0; list-style: none; display: grid; gap: 10px; font-size: 13px; color: var(--fg2); }
+.chg li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; }
+.chg li > i { position: static; }
+.chg b { color: var(--fg); font-weight: 600; }
+.chg em, .sheet-sub em { font-style: normal; color: var(--teal); font-weight: 600; }
+.chg code, .rules code { font: 500 12px/1.4 ui-monospace, Consolas, monospace; color: var(--fg); background: var(--quiet); padding: 1px 5px; border-radius: 5px; }
+.chg .stp { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; font: 600 11px/18px ui-monospace, Consolas, monospace; color: var(--fg); background: var(--quiet); white-space: nowrap; }
+.rules { width: 1250px; margin-top: 44px; border-collapse: collapse; font-size: 13px; color: var(--fg2); }
+.rules caption { text-align: left; margin: 0 4px 10px; font: 650 16px/1.3 Inter, sans-serif; color: var(--fg); caption-side: top; }
+.rules th { text-align: left; padding: 8px 12px; font-weight: 600; color: var(--fg3); border-bottom: 1px solid var(--line); }
+.rules td { padding: 9px 12px; vertical-align: top; border-bottom: 1px solid var(--line); }
+.rules td:first-child { color: var(--fg); font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="stage">
+<h1 class="sheet-title">Yapıt Tuvali › Dolgu bölümü ve geçiş çubuğu</h1>
+<p class="sheet-sub">Bugün tuvaldeki her dolgu tek düz renktir. Çağdaş içerik planının ilk iki adımı (ML1, ML2) şekle, boş tuvalin zeminine ve yazının arka planına geçişli renk getirir. Bunun için <em>tek yeni parça</em> gerekir: geçiş çubuğu. Gerisi panel planının parçalarıdır: karo, simge satırı, sayı alanı, kaydırıcı, renk denetimi. Harfler bugünü, numaralar yeniyi gösterir; her satırın sonundaki etiket onu kuran adımdır.</p>
+
+<div class="boards">
+<div class="board">
+<p class="cap"><b>1 · Bugün: Çiz › Kutu</b><small>Bugünkü panel; bir kutu seçili.</small></p>
+<div class="shot">
+<i class="pin was" data-at="[data-mark=t-color]" style="top:0px">A</i>
+<i class="pin was" data-at="[data-mark=t-fill]" style="top:0px">B</i>
+<div class="frame" style="height:901px"><iframe data-src="today-draw.html" title="Bugün: Çiz › Kutu"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin was">A</i><span><b>Tek renk.</b> Çizgi de dolgu da bu renkten gelir.</span></li>
+<li><i class="pin was">B</i><span><b>Dolgu üç söz:</b> Yok, Renk, Yarı saydam. Geçişli renk seçilemez; tuvaldeki her şekil, her zemin düz renktir.</span></li>
+</ol>
+</div>
+<div class="board">
+<p class="cap"><b>2 · Yeni: Dolgu, Gradyan seçili</b><small>Çiz paneli panel planının parçalarıyla; yeni olan Dolgu bölümü.</small></p>
+<div class="shot">
+<i class="pin" data-at="[data-mark=kinds]" style="top:0px">1</i>
+<i class="pin" data-at="[data-mark=bar]" style="top:0px">2</i>
+<i class="pin" data-at="[data-mark=way]" style="top:0px">3</i>
+<i class="pin" data-at="[data-mark=stop]" style="top:0px">4</i>
+<i class="pin" data-at="[data-mark=ready]" style="top:0px">5</i>
+<div class="frame" style="height:721px"><iframe data-src="new-fill.html" title="Yeni: Dolgu, Gradyan seçili"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">1</i><span><b>Dolgu türü karolarda.</b> Yok, Renk ve Yarı saydam bugünkü gibi çizgi renginden gelir; dördüncü karo Gradyan (<em>yeni</em>). Her karo kendi dolgusunu çizer, seçili tür başlığın sağında yazar. <span class="stp">ML1</span></span></li>
+<li><i class="pin">2</i><span><b>Geçiş çubuğu</b> (<em>yeni</em> parça). Çubuk geçişin kendisidir; üstündeki her topuz bir duraktır ve kendi rengindedir. Seçili durak vurgu halkası alır. <span class="stp">ML1</span></span></li>
+<li><i class="pin">3</i><span><b>Yön satırı.</b> Doğrusal ya da Radyal; açı yazılır ya da adından sürüklenir; sağdaki düğme durakları ters çevirir. <span class="stp">ML1</span></span></li>
+<li><i class="pin">4</i><span><b>Durak rengi.</b> Seçili durağın rengi, ürünün renk denetimiyle: Site renkleri, palet, başka renk, renk kodu. <span class="stp">ML1</span></span></li>
+<li><i class="pin">5</i><span><b>Hazır gradyanlar.</b> İlk sıra sitenin renklerinden üretilir, ikinci sıra sabittir. Bir dokunuş çubuğu doldurur; duraklar sonra değiştirilebilir. <span class="stp">ML2</span></span></li>
+</ol>
+</div>
+<div class="board">
+<p class="cap"><b>3 · Yeni: Dolgu, Renk seçili</b><small>Gradyan seçili değilken.</small></p>
+<div class="shot">
+<i class="pin" data-at="[data-mark=solid]" style="top:0px">6</i>
+<div class="frame" style="height:394px"><iframe data-src="new-solid.html" title="Yeni: Dolgu, Renk seçili"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">6</i><span><b>Bölüm kısadır.</b> Karoların altında bir şey açılmaz. Bugünkü çizimler ve kayıtlı belgeler olduğu gibi kalır. <span class="stp">ML1</span></span></li>
+</ol>
+</div>
+<div class="board">
+<p class="cap"><b>4 · Yeni: boş tuvalin zemini, Lekeler seçili</b><small>Tuval aracı › Arka plan.</small></p>
+<div class="shot">
+<i class="pin" data-at="[data-mark=g-kinds]" style="top:0px">7</i>
+<i class="pin" data-at="[data-mark=g-colors]" style="top:0px">8</i>
+<i class="pin" data-at="[data-mark=g-soft]" style="top:0px">9</i>
+<div class="frame" style="height:422px"><iframe data-src="new-ground.html" title="Yeni: boş tuvalin zemini, Lekeler seçili"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">7</i><span><b>Zeminde dört tür:</b> Saydam, Renk, Gradyan, Lekeler (<em>yeni</em>). Gradyan aynı çubuğu ve yön satırını açar. Bir yazının arka planında Yok, Renk, Gradyan sunulur. <span class="stp">ML2</span></span></li>
+<li><i class="pin">8</i><span><b>Lekeler üç ila beş renktir.</b> Seçili rengin altında renk denetimi durur; "+" renk ekler, "−" seçili rengi çıkarır (beşte "+", üçte "−" kalkar). <span class="stp">ML2</span></span></li>
+<li><i class="pin">9</i><span><b>Yumuşaklık</b> lekelerin birbirine ne kadar karıştığını ayarlar. <b>Karıştır</b> aynı renkleri yeniden dağıtır. <span class="stp">ML2</span></span></li>
+</ol>
+</div>
+</div>
+
+<div class="boards second">
+<div class="board part">
+<p class="cap"><b>5 · Yeni parçalar, iki kat büyütülmüş</b><small>Her parça durumlarıyla.</small></p>
+<div class="shot">
+<i class="pin" data-at="[data-mark=p-bar]" style="top:0px">10</i>
+<i class="pin" data-at="[data-mark=p-add]" style="top:0px">11</i>
+<i class="pin" data-at="[data-mark=p-off]" style="top:0px">12</i>
+<i class="pin" data-at="[data-mark=p-keys]" style="top:0px">13</i>
+<i class="pin" data-at="[data-mark=p-kinds]" style="top:0px">14</i>
+<i class="pin" data-at="[data-mark=p-way]" style="top:0px">15</i>
+<i class="pin" data-at="[data-mark=p-ready]" style="top:0px">16</i>
+<div class="frame" style="height:1393px"><iframe data-src="parts.html" title="Yeni parçalar, iki kat büyütülmüş"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">10</i><span><b>Geçiş çubuğu.</b> 28 piksel yüksek, köşe 8. Duraklar iki uçtan 14 piksel içeride durur, uçtaki topuz taşmaz. Topuz 16 piksel, beyaz halkalı; seçilide <code>--pgie-sel</code> halkası. <span class="stp">ML1</span></span></li>
+<li><i class="pin">11</i><span><b>Durak ekleme.</b> Çubuğun boş yerine basınca o noktada, o noktanın rengiyle bir durak açılır ve seçilir. İmleç üstündeyken artılı hayalet topuz yeri gösterir. En çok beş durak; beşincide hayalet belirmez. <span class="stp">ML1</span></span></li>
+<li><i class="pin">12</i><span><b>Durak çıkarma.</b> Topuz çubuktan 24 pikselden uzağa sürüklenince solar, çubuk onsuz boyanır; bırakınca çıkar, geri getirilirse kalır. İki durak her zaman kalır. <span class="stp">ML1</span></span></li>
+<li><i class="pin">13</i><span><b>Klavye.</b> Her topuz bir kaydırıcıdır: Tab ile gezilir, ok tuşları %1, Shift ile %10 kaydırır, Delete çıkarır. Ekran okuyucu yerini ve rengini söyler. <span class="stp">ML1</span></span></li>
+<li><i class="pin">14</i><span><b>Tür karoları.</b> Panel planının karosu; içindeki örnek 26 × 20 piksel, türün kendisini çizer. Uzun ad iki satıra iner, karo 68 piksel. <span class="stp">ML1</span></span></li>
+<li><i class="pin">15</i><span><b>Yön satırı.</b> Simge satırı (Doğrusal, Radyal), sayı alanı (Açı, 0-359°), ters çevir düğmesi. Radyalde açı alanı gizlenir. <span class="stp">ML1</span></span></li>
+<li><i class="pin">16</i><span><b>Hazır gradyan.</b> 28 piksel yüksek, köşe 8, satırda altı tane. Üzerinde hafif büyür; seçili olan vurgu halkası alır. <span class="stp">ML2</span></span></li>
+</ol>
+</div>
+<div class="board part">
+<p class="cap"><b>6 · Tuvalde: bu sayılar ne çizer</b><small>Sahnede ve kaydedilen dosyada aynı görünür.</small></p>
+<div class="shot">
+<i class="pin" data-at="[data-mark=s-linear]" style="top:0px">17</i>
+<i class="pin" data-at="[data-mark=s-radial]" style="top:0px">18</i>
+<i class="pin" data-at="[data-mark=s-blobs]" style="top:0px">19</i>
+<div class="frame" style="height:367px"><iframe data-src="stage.html" title="Tuvalde: bu sayılar ne çizer"></iframe></div>
+</div>
+<ol class="chg">
+<li><i class="pin">17</i><span><b>Doğrusal.</b> Açı şeklin kendi kutusuna göredir; şekil döndürülünce geçiş de döner. Çizgi kendi rengini korur. <span class="stp">ML1</span></span></li>
+<li><i class="pin">18</i><span><b>Radyal.</b> Merkez şeklin ortası; geçiş en uzak köşede biter. <span class="stp">ML1</span></span></li>
+<li><i class="pin">19</i><span><b>Lekeler.</b> Renkler tohumdan dağılan yumuşak daireler olarak üst üste boyanır. Aynı tohum her yerde aynı resmi verir: sahne, kayıt, animasyon karesi. <span class="stp">ML2</span></span></li>
+</ol>
+</div>
+</div>
+
+<table class="rules">
+<caption>Parçalar ve değişmeyenler</caption>
+<tr><th>Parça</th><th>Yapısı</th><th>Kural</th></tr>
+<tr><td>Dolgu bölümü</td><td><code>div.pgie-part.pgie-fill</code>: başlık, <code>div.pgie-ratios</code> içinde <code>button.pgie-ratio</code> karoları</td><td>Tür seçilince altı açılır: Gradyan'da çubuk, yön satırı, durak rengi, hazır gradyanlar; Lekeler'de renkler, yumuşaklık, karıştır; ötekilerde hiçbir şey. Şekilde, zeminde ve yazının arka planında aynı bölümdür.</td></tr>
+<tr><td>Geçiş çubuğu</td><td><code>div.pgie-gbar[role=group]</code>: <code>div.pgie-gbar-track</code> ve her durak için <code>button.pgie-gstop[role=slider]</code></td><td>Çubuk hangi açı seçili olursa olsun soldan sağa boyanır. Bir topuzun sürüklenişi tek geri alma adımıdır. Dokunmatik ekranda topuzun dokunma alanı 44 pikseldir (görünen 16).</td></tr>
+<tr><td>Yön satırı</td><td><code>div.pgie-gway</code>: <code>div.pgie-iconrow</code>, <code>label.pgie-num</code>, ters çevir düğmesi</td><td>Açı 0-359°; ok tuşları 1°, Shift ile 15°.</td></tr>
+<tr><td>Hazır gradyanlar</td><td><code>div.pgie-grads</code> içinde <code>button.pgie-grad</code></td><td>İlk altısı Site renklerinden üretilir, sonraki altısı sabittir. Sitede renk tanımlı değilse yalnız sabit sıra görünür.</td></tr>
+<tr><td>Lekeler</td><td>renk satırı (<code>button.pgie-dot</code>), <code>div.pgie-slide</code>, <code>button.pgie-rowbtn</code></td><td>Belge yalnız renkleri, yumuşaklığı ve tohumu tutar; resim her çizimde bunlardan üretilir.</td></tr>
+<tr><td>Değişmeyenler</td><td colspan="2">Çizgi rengi, kalınlık, çizgi biçimi, köşe ve saydamlığın yaptığı iş; Yok, Renk ve Yarı saydam dolguların görünüşü; kayıtlı belgeler (geçiş seçilmemiş bir belge bugünkü gibi çizilir). Bir fotoğrafın tuval dolgusu düz renk kalır: onu sunucu boyar. Veritabanı değişikliği yok.</td></tr>
+<tr><td>Çizilmeyenler</td><td colspan="2">Yazının arka planı (ML2) ve yazının kendi dolgusu (ML9): aynı bölüm, aynı çubuk. Cam karosu (ML17). Çiz panelinin öbür bölümleri panel planının CP4 adımında çevrilir; pano 2 ve 3'te yalnız Dolgu'nun yerini göstermek için durur. Telefonda bölüm alttan açılan sayfada aynı sırayla durur.</td></tr>
+<tr><td>Adımlar</td><td colspan="2"><code>ML1</code>: şekilde geçiş, Dolgu bölümü, çubuk, yön satırı, durak rengi (1-4, 6, 10-15, 17-18). <code>ML2</code>: hazır gradyanlar, zemin ve yazı arka planı, Lekeler (5, 7-9, 16, 19). Çubuk ve bölüm kendi parça dosyasındadır (<code>pg_image_editor_fill.js</code>); panelin öbür parçaları panel planının CP1 adımından gelir.</td></tr>
+</table>
+</div>
+<script>
+// The sheet's theme, from its address (?theme=light, else dark), handed on to
+// each board; then every pin is put in the gutter beside the part of the
+// board it names (data-at), where the sheet may read its boards. The places
+// written in the markup are the ones measured at the last rendering.
+(function () {
+    var theme = /theme=light/.test(location.search) ? 'light' : 'dark';
+
+    function place(frame) {
+        var shot = frame.closest('.shot');
+        var doc;
+        var last = -100;
+
+        try { doc = frame.contentDocument; } catch (error) { return; }
+
+        if (!doc || !shot) {
+            return;
+        }
+
+        Array.prototype.forEach.call(shot.querySelectorAll('.pin[data-at]'), function (pin) {
+            var node = doc.querySelector(pin.getAttribute('data-at'));
+
+            if (!node) {
+                return;
+            }
+
+            var box = node.getBoundingClientRect();
+            var top = Math.round(frame.offsetTop + box.top + Math.min(box.height, 44) / 2 - 12);
+
+            top = Math.max(top, last + 28, 2);
+            last = top;
+            pin.style.top = top + 'px';
+        });
+    }
+
+    document.documentElement.setAttribute('data-theme', theme);
+    Array.prototype.forEach.call(document.querySelectorAll('iframe[data-src]'), function (frame) {
+        frame.addEventListener('load', function () { window.setTimeout(function () { place(frame); }, 600); });
+        frame.src = frame.getAttribute('data-src') + '?theme=' + theme;
+    });
+})();
+</script>
+</body>
+</html>
