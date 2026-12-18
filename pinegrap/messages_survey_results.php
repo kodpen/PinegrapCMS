@@ -109,7 +109,7 @@ if (($_GET['export'] ?? '') === 'xlsx') {
     $notes = array();
 
     foreach ($comments as $comment) {
-        $notes[] = array(date('Y-m-d H:i', (int) $comment['answered_at']), (string) $comment['survey'], (int) $comment['score'], (string) $comment['comment']);
+        $notes[] = array(array('date' => date('Y-m-d H:i', (int) $comment['answered_at'])), (string) $comment['survey'], (int) $comment['score'], (string) $comment['comment']);
     }
 
     $sheets = array(

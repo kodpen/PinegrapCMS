@@ -427,6 +427,20 @@ function pg_feedback_report_sheet(array $head, array $lines)
             return array('t' => 'n', 'v' => (string) $value);
         }
 
+        // A date ('Y-m-d') or date and time ('Y-m-d H:i') as a date cell, so
+        // the sheet sorts and filters it as one.
+        if (is_array($value)) {
+            $serial = pg_xlsx_date_serial($value['date'] ?? '');
+
+            if ($serial === null) {
+                return null;
+            }
+
+            return (strlen((string) $value['date']) > 10)
+                ? array('t' => 'd', 'v' => pg_xlsx_number_text($serial), 'f' => 'datetime')
+                : array('t' => 'd', 'v' => (string) $serial);
+        }
+
         return array('t' => 's', 'v' => (string) $value);
     };
     $rows = array(1 => array_map($cell, array_values($head)));

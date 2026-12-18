@@ -47,17 +47,58 @@ function pg_xlsx_column_letter($index)
 }
 
 /**
- * One value as XML text. Control characters are dropped: legal in a CSV,
- * fatal to a workbook.
+ * Text as UTF-8 an XML part takes: bytes that are no UTF-8 (a value cut
+ * inside a letter, an old Latin-1 row) become U+FFFD, and the characters
+ * XML 1.0 has no place for are dropped - the control characters but tab,
+ * line feed and carriage return, and the non-characters U+FFFE and U+FFFF.
+ * Any of them made the part not well formed and Excel refuse the workbook.
+ *
+ * @param string $value
+ * @return string
+ */
+function pg_xlsx_clean_text($value)
+{
+    $value = (string) $value;
+
+    if (preg_match('//u', $value) !== 1) {
+        $substitute = mb_substitute_character();
+        mb_substitute_character(0xFFFD);
+        $value = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
+        mb_substitute_character($substitute);
+    }
+
+    return preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]|\x{FFFE}|\x{FFFF}/u', '', $value);
+}
+
+/**
+ * One value as XML text (pg_xlsx_clean_text()). Control characters are
+ * dropped: legal in a CSV, fatal to a workbook.
  *
  * @param string $value
  * @return string
  */
 function pg_xlsx_xml($value)
 {
-    $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', (string) $value);
+    return str_replace(array('&', '<', '>', '"'), array('&amp;', '&lt;', '&gt;', '&quot;'), pg_xlsx_clean_text($value));
+}
 
-    return str_replace(array('&', '<', '>', '"'), array('&amp;', '&lt;', '&gt;', '&quot;'), $value);
+/**
+ * A text cell's value as XML text: at most the 32,767 characters Excel holds
+ * in a cell, counted before escaping. A longer text made Excel repair the
+ * workbook and drop the cell.
+ *
+ * @param string $value
+ * @return string
+ */
+function pg_xlsx_cell_xml($value)
+{
+    $value = pg_xlsx_clean_text($value);
+
+    if (mb_strlen($value, 'UTF-8') > 32767) {
+        $value = mb_substr($value, 0, 32767, 'UTF-8');
+    }
+
+    return pg_xlsx_xml($value);
 }
 
 /**
@@ -94,6 +135,22 @@ function pg_xlsx_date_serial($value)
 }
 
 /**
+ * NAN, INF or -INF as text, spelled out: PHP 8.5 warns when it casts NAN to a
+ * string.
+ *
+ * @param float $value
+ * @return string
+ */
+function pg_xlsx_not_finite_text($value)
+{
+    if (is_nan($value)) {
+        return 'NAN';
+    }
+
+    return ($value > 0) ? 'INF' : '-INF';
+}
+
+/**
  * The <row> elements for a block of rows: numbers as numeric cells, dates
  * (array('date' => …)) as dated numeric cells, money (array('money' => …))
  * as numeric cells with two decimals, everything else as inline text. Empty
@@ -121,6 +178,14 @@ function pg_xlsx_sheet_rows($rows, $first_row, $style = 0)
 
             $reference = pg_xlsx_column_letter($index) . $number;
 
+            // NAN or INF has no number form: <v>nan</v> made Excel repair
+            // the workbook. It is written as the text PHP gives it.
+            if (is_array($value) && isset($value['money']) && is_float($value['money']) && !is_finite($value['money'])) {
+                $value = pg_xlsx_not_finite_text($value['money']);
+            } elseif (is_float($value) && !is_finite($value)) {
+                $value = pg_xlsx_not_finite_text($value);
+            }
+
             if (is_array($value) && isset($value['money']) && is_numeric($value['money'])) {
                 // Style 4 is the money format (pg_xlsx_write_plain()).
                 $xml .= '<c r="' . $reference . '" s="4"><v>' . rtrim(rtrim(number_format((float) $value['money'], 6, '.', ''), '0'), '.') . '</v></c>';
@@ -146,7 +211,7 @@ function pg_xlsx_sheet_rows($rows, $first_row, $style = 0)
             if (is_int($value) || is_float($value)) {
                 $xml .= '<c r="' . $reference . '"' . $style_attribute . '><v>' . pg_xlsx_xml(is_float($value) ? rtrim(rtrim(number_format($value, 6, '.', ''), '0'), '.') : (string) $value) . '</v></c>';
             } else {
-                $xml .= '<c r="' . $reference . '"' . $style_attribute . ' t="inlineStr"><is><t xml:space="preserve">' . pg_xlsx_xml($value) . '</t></is></c>';
+                $xml .= '<c r="' . $reference . '"' . $style_attribute . ' t="inlineStr"><is><t xml:space="preserve">' . pg_xlsx_cell_xml($value) . '</t></is></c>';
             }
         }
 
@@ -167,7 +232,7 @@ function pg_xlsx_sheet_rows($rows, $first_row, $style = 0)
  */
 function pg_xlsx_sheet_title($title)
 {
-    $title = trim(preg_replace('/[\[\]\*\?\/\\\\:\x00-\x1F\x7F]/', ' ', (string) $title), " '");
+    $title = trim(preg_replace('/[\[\]\*\?\/\\\\:\x00-\x1F\x7F]/', ' ', pg_xlsx_clean_text($title)), " '");
     $title = trim(mb_substr($title, 0, 31), " '");
 
     if (strtolower($title) === 'history') {
@@ -242,7 +307,7 @@ function pg_xlsx_typed_cell($reference, $cell, $bold = false)
         return '';
     }
 
-    return '<c' . $at . ($bold ? ' s="5"' : '') . ' t="inlineStr"><is><t xml:space="preserve">' . pg_xlsx_xml($value) . '</t></is></c>';
+    return '<c' . $at . ($bold ? ' s="5"' : '') . ' t="inlineStr"><is><t xml:space="preserve">' . pg_xlsx_cell_xml($value) . '</t></is></c>';
 }
 
 /**
@@ -616,7 +681,7 @@ function pg_xlsx_write_layout($layout, $rows, $path)
         $cells = isset($row['cells']) ? (array) $row['cells'] : array();
         ksort($cells);
         foreach ($cells as $index => $text) {
-            $data .= '<c r="' . pg_xlsx_column_letter((int) $index) . $number . '" s="' . $s . '" t="inlineStr"><is><t xml:space="preserve">' . pg_xlsx_xml($text) . '</t></is></c>';
+            $data .= '<c r="' . pg_xlsx_column_letter((int) $index) . $number . '" s="' . $s . '" t="inlineStr"><is><t xml:space="preserve">' . pg_xlsx_cell_xml($text) . '</t></is></c>';
         }
         $data .= '</row>';
     }
@@ -650,7 +715,8 @@ function pg_xlsx_write_layout($layout, $rows, $path)
             } elseif (is_int($value) || (is_float($value) && is_finite($value))) {
                 $data .= '<c r="' . $reference . '" s="' . $s . '"><v>' . pg_xlsx_number_text($value) . '</v></c>';
             } else {
-                $data .= '<c r="' . $reference . '" s="' . $s . '" t="inlineStr"><is><t xml:space="preserve">' . pg_xlsx_xml($value) . '</t></is></c>';
+                $value = is_float($value) ? pg_xlsx_not_finite_text($value) : $value;
+                $data .= '<c r="' . $reference . '" s="' . $s . '" t="inlineStr"><is><t xml:space="preserve">' . pg_xlsx_cell_xml($value) . '</t></is></c>';
             }
         }
 
