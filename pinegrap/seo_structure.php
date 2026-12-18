@@ -113,10 +113,11 @@ function pg_seo_html_xpath($html)
 // Visible text of a node with script, style and noscript removed. Used for
 // word counts and for deciding whether an element is empty.
 //
-// The fast path matters: this is called once per heading, link, paragraph
-// and button on the page. Almost none of them contain a script, so the
-// expensive branch - clone the subtree into a scratch document, strip, read
-// back - only runs for the handful that do.
+// textContent alone runs the text of neighbouring blocks together: rendered
+// menus and lists are written </li><li> with no whitespace between them, so
+// "Home" and "About" read as one word "HomeAbout". The walk below puts a space
+// at the edge of every block element and none at an inline one, so
+// <b>bold</b>ly stays one word.
 function pg_seo_visible_text($xpath, $node = NULL)
 {
     $context = $node ? $node : $xpath->document->documentElement;
@@ -125,21 +126,63 @@ function pg_seo_visible_text($xpath, $node = NULL)
         return '';
     }
 
-    if ($xpath->query('.//script|.//style|.//noscript', $context)->length === 0) {
-        return trim(preg_replace('/\s+/u', ' ', $context->textContent));
+    $parts = array();
+    pg_seo_collect_text($context, $parts);
+
+    return trim(preg_replace('/\s+/u', ' ', implode('', $parts)));
+}
+
+// Element names whose edges separate words when the text is read.
+function pg_seo_block_elements()
+{
+    static $blocks = NULL;
+
+    if ($blocks === NULL) {
+        $blocks = array_flip(array(
+            'address', 'article', 'aside', 'blockquote', 'body', 'br', 'caption', 'dd', 'details',
+            'dialog', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form',
+            'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'li', 'main', 'nav', 'ol', 'option',
+            'p', 'pre', 'section', 'summary', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
+        ));
     }
 
-    $scratch = new DOMDocument();
-    $scratch->appendChild($scratch->importNode($context->cloneNode(TRUE), TRUE));
-    $scratch_xpath = new DOMXPath($scratch);
+    return $blocks;
+}
 
-    foreach ($scratch_xpath->query('//script|//style|//noscript') as $removable) {
-        if ($removable->parentNode) {
-            $removable->parentNode->removeChild($removable);
+// Appends the visible text under $node to $parts. Recursive on purpose: the
+// depth is the markup's nesting depth, which libxml already caps.
+function pg_seo_collect_text($node, &$parts)
+{
+    $blocks = pg_seo_block_elements();
+
+    foreach ($node->childNodes as $child) {
+        if (($child->nodeType === XML_TEXT_NODE) || ($child->nodeType === XML_CDATA_SECTION_NODE)) {
+            $parts[] = $child->nodeValue;
+            continue;
+        }
+
+        if ($child->nodeType !== XML_ELEMENT_NODE) {
+            continue;
+        }
+
+        $name = strtolower($child->nodeName);
+
+        if (($name === 'script') || ($name === 'style') || ($name === 'noscript') || ($name === 'template')) {
+            continue;
+        }
+
+        $is_block = isset($blocks[$name]);
+
+        if ($is_block) {
+            $parts[] = ' ';
+        }
+
+        pg_seo_collect_text($child, $parts);
+
+        if ($is_block) {
+            $parts[] = ' ';
         }
     }
-
-    return trim(preg_replace('/\s+/u', ' ', $scratch->textContent));
 }
 
 // Word count of a text string. Turkish is space separated like English, so

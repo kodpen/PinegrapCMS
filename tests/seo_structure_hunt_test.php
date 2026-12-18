@@ -54,7 +54,7 @@ function test_seo_structure_visible_text_separates_blocks()
 	$text = pg_seo_visible_text($xpath, $xpath->query('//div[@id="t"]')->item(0));
 
 	pg_assert_same('Home About One Two boldly three a b', $text, 'blocks split words, inline elements do not, scripts are left out');
-	pg_assert_same(9, pg_seo_count_words($text), 'nine words');
+	pg_assert_same(8, pg_seo_count_words($text), 'eight words');
 
 	$xpath = pg_seo_html_xpath('<h2><span>Spring</span> <span>sale</span></h2>');
 	pg_assert_same('Spring sale', pg_seo_visible_text($xpath, $xpath->query('//h2')->item(0)), 'inline text is read as written');
