@@ -23,8 +23,9 @@ module: feedback_answer
 - "Don't ask me again" at the foot of both states and in every e-mail: the stop page asks, its POST sets `stopped` on the row and cancels that person's queued rows (`pg_feedback_stop()`); the fatigue rule reads `stopped` for good.
 
 ## What follows a written answer?
-- `pg_feedback_answered()`: `feedback.received`, and a low score's follow-up ([[feedback-followup]]). "Send me a test" still sends unlinked buttons (no row, no token).
+- `pg_feedback_answered()`: `feedback.received`, and a low score's follow-up ([[feedback-followup]]).
+- "Send me a test" links to the page's test mode, which saves nothing: [[feedback-answer-test]].
 
 Test: `tests/feedback_answer_test.php`.
 
-Related: docs/memory/platform/feedback-send-pass.md, docs/memory/platform/feedback-rules.md, docs/memory/ui/messages-area-survey-edit.md, docs/memory/platform/feedback-loop.md
+Related: docs/memory/platform/feedback-send-pass.md, docs/memory/platform/feedback-rules.md, docs/memory/platform/feedback-loop.md

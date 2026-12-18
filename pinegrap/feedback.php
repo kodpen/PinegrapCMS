@@ -127,7 +127,7 @@ if ($fb_stop_token !== '') {
             . ($fb_test ? '<input type="hidden" name="p" value="' . h($fb_test_token) . '"><input type="hidden" name="stop" value="1">'
                 : '<input type="hidden" name="x" value="' . h($fb_stop_token) . '">')
             . '<button type="submit" name="action" value="stop" class="pg-button pg-button-fill">' . h(lang('Don\'t ask me again')) . '</button></form>'
-        : '<p role="status">' . h(lang('Done. You will not be asked for your opinion again.')) . '</p>');
+        : '<p role="status">' . h($fb_test ? lang('Done. A real link would stop the surveys now; this test changed nothing.') : lang('Done. You will not be asked for your opinion again.')) . '</p>');
 
     print output_header_secure(array('title' => $fb_title))
         . pg_secure_card('bi-bell-slash', lang('Don\'t ask me again'), $fb_content)
@@ -225,7 +225,7 @@ if ($fb_form) {
         . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/feedback_answer.js?v=' . filemtime(PG_FUNCTIONS_DIR . '/assets/js/feedback_answer.js') . '"></script>';
 } else {
     $fb_review = pg_feedback_review_url_of($fb_survey, $fb_row);
-    $fb_content .= '<p role="status">' . h(lang('Thank you. Your answer has been saved.')) . '</p>';
+    $fb_content .= '<p role="status">' . h($fb_test ? lang('Thank you. A real answer would be saved now; this test saved nothing.') : lang('Thank you. Your answer has been saved.')) . '</p>';
 
     if ($fb_review !== '') {
         $fb_content .= '<p class="mb-7">' . h(lang('Would you share your experience with others too?')) . '</p>'
