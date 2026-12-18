@@ -559,7 +559,9 @@
                 Array.prototype.forEach.call(form.querySelectorAll('input[name="site_write[]"]'), function (box) { delete box.dataset.wsSiteWas; });
                 Array.prototype.forEach.call(form.querySelectorAll('[data-ws-site-action]'), function (row) {
                     var people = row.querySelector('[data-ws-site-people] select');
-                    if (people && window.jQuery) { window.jQuery(people).trigger('change.select2'); }
+                    // The panel's combobox reads its items only when drawn:
+                    // a person named since the page came would stay shown.
+                    if (people && window.pgCombobox) { window.pgCombobox.refresh(people); }
                     drawRow(row);
                 });
                 Array.prototype.forEach.call(form.querySelectorAll('[data-ws-site-fixed]'), function (place) {

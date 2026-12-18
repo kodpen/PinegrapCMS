@@ -24,10 +24,10 @@ module: data_site_tab
 
 ## How does the foot work?
 - `pg_data_site_foot_html()`: `span.pg-site-unsaved[role=status]` and Save. The script keeps what the form would post as it came (`data-ws-site-start`); Save is shut until it differs, then "Unsaved changes" with an amber dot stands at its left. Typed back to the start, Save shuts again.
-- Closing the drawer (X, Escape, a press outside) while changed asks with `pgConfirm()`: "Close without saving?" / "What you changed in this window is lost." / "Discard the changes" (the Workspace's words, `workspace-windows-unsaved-close.md`). A discard resets the form and closes; Cancel keeps it.
+- Closing the drawer (X, Escape, a press outside) while changed asks with `pgConfirm()`: "Close without saving?" / "What you changed in this window is lost." / "Discard the changes" (the Workspace's words, `workspace-windows-unsaved-close.md`). A discard resets the form, redraws each people picker (`pgCombobox.refresh()`) and closes; Cancel keeps it. Before, a person named since the page came stayed shown in the picker after a discard, though not posted.
 
 ## Where does the focus start?
-- A drawer opened from the address on a whole tab (after a save) puts the focus on the chosen tab, not on the first set-up card (DSA2 left it there, with the ring on "Closed" whatever card was chosen).
+- A drawer opened from the address on a whole tab (after a save) puts the focus on the window itself (`openFromHash()` in `workspace_wtables.php`), as its menu item does: no field is marked and Tab starts at the top. DSA2 left it on the first set-up card, the ring on "Closed" whatever card was chosen.
 
 ## What pins it?
 - `tests/data_site_cols_test.php`: the fields, pin, dash, lock, dim and missing markup, the sub-lines' words, the foot; PHP and script compared in Node over every mix of levels and tick counts.
