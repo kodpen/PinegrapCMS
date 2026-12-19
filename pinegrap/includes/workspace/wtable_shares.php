@@ -168,6 +168,23 @@ function ws_wtable_flow_gate($facts)
     return (ws_wtable_access_rank((string) ($facts['access'] ?? '')) >= ws_wtable_access_rank($need)) ? '' : 'refused';
 }
 
+/**
+ * Whether a share just written tells its person in their bell: only a new
+ * share with a person, and never one made with oneself (a channel's table
+ * may be shared by its manager with themselves; a line of their own doing
+ * would tell them nothing). Pure.
+ *
+ * @param bool   $created   the share is new, not a level change
+ * @param string $type      user | channel
+ * @param int    $target_id the person shared with
+ * @param int    $actor_id  who shared it
+ * @return bool
+ */
+function ws_wtable_share_tells($created, $type, $target_id, $actor_id)
+{
+    return $created && ($type === 'user') && ((int) $target_id > 0) && ((int) $target_id !== (int) $actor_id);
+}
+
 /* ---------------------------------------------------------------------------
    Reading the shares
    --------------------------------------------------------------------------- */
@@ -534,7 +551,7 @@ function ws_wtable_share_set($viewer, $table, $data)
         : lang(array('string' => 'workspace table ({var:1}): the share with {var:2} was changed to {var:3}', 'vars' => array($table['name'], $name, $label))),
         (string) ($_SESSION['sessionusername'] ?? ''));
 
-    if ($created && ($type === 'user')) {
+    if (ws_wtable_share_tells($created, $type, $target_id, (int) $viewer['id'])) {
         ws_wtable_share_tell($viewer, $table, $target_id, $level);
     }
 
