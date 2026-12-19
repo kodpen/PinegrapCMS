@@ -82,3 +82,20 @@ function test_launch_summary_hunt_failed_kind_change_reverts()
 	pg_assert_true((bool) preg_match('/function call\(request, button, undo\) \{[\s\S]*?if \(undo\) \{\s*undo\(\);\s*\}\s*failed\(text\);/', $js), 'a failed call can undo what the field shows');
 	pg_assert_contains('call({op: "kind", id: line.id, kind: chosen}, kind, function () {', $js, 'the kind change passes its undo');
 }
+
+// A file line whose files were all deleted in the file manager still read
+// "Answered {date}" in the drawer, drawn as an unanswered row with no file
+// under it, while the customer's page showed it unanswered. Whether a line
+// is answered follows its kind: a text line its answered time, a file line
+// the files it still holds.
+function test_launch_summary_hunt_file_line_answered_follows_files()
+{
+	pg_assert_same(1764000000, pg_launch_summary_answered_at(PG_LAUNCH_SUMMARY_KIND_TEXT, 1764000000, 0), 'a text line answered');
+	pg_assert_same(0, pg_launch_summary_answered_at(PG_LAUNCH_SUMMARY_KIND_TEXT, 0, 0), 'a text line not answered');
+	pg_assert_same(1764000000, pg_launch_summary_answered_at(PG_LAUNCH_SUMMARY_KIND_ONE, 1764000000, 1), 'a file line holding its file');
+	pg_assert_same(0, pg_launch_summary_answered_at(PG_LAUNCH_SUMMARY_KIND_SEVERAL, 1764000000, 0), 'a file line whose files were deleted');
+	pg_assert_same(0, pg_launch_summary_answered_at('x', -5, 0), 'nothing for a bad time');
+
+	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/launch_summary.php');
+	pg_assert_contains('$answered_at = pg_launch_summary_answered_at($kind, $row[\'answered_at\'], count($files));', $fn, 'the drawer reads it');
+}

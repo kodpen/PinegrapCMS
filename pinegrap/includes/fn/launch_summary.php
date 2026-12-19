@@ -427,6 +427,27 @@ function pg_launch_summary_steps($rows)
 }
 
 /**
+ * When a line was answered, 0 for not answered: a text line by its answered
+ * time, a file line only while it still holds a file, since a file deleted
+ * in the file manager leaves the line's time behind. Pure.
+ *
+ * @param int $kind        the line's answer_kind
+ * @param int $answered_at the line's answered_at
+ * @param int $files       files the line holds now
+ * @return int
+ */
+function pg_launch_summary_answered_at($kind, $answered_at, $files)
+{
+    $answered_at = max(0, (int) $answered_at);
+
+    if (pg_launch_summary_kind_files_max($kind) === 0) {
+        return $answered_at;
+    }
+
+    return ((int) $files > 0) ? $answered_at : 0;
+}
+
+/**
  * The drawer's words about the link. Pure.
  *
  * @param array $link
@@ -954,13 +975,15 @@ function pg_launch_summary_drawer_data()
             }
         }
 
+        $answered_at = pg_launch_summary_answered_at($kind, $row['answered_at'], count($files));
+
         $lines[] = array(
             'id'       => (int) $row['id'],
             'text'     => (string) $row['line_text'],
             'kind'     => $kind,
             'answer'   => ($kind === PG_LAUNCH_SUMMARY_KIND_TEXT) ? (string) $row['answer'] : '',
             'files'    => $files,
-            'answered' => ((int) $row['answered_at'] > 0) ? lang(array('string' => 'Answered {var:1}', 'vars' => array(pg_launch_summary_date($row['answered_at'])))) : lang('Not answered yet'),
+            'answered' => ($answered_at > 0) ? lang(array('string' => 'Answered {var:1}', 'vars' => array(pg_launch_summary_date($answered_at)))) : lang('Not answered yet'),
         );
     }
 
