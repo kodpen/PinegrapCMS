@@ -105,8 +105,26 @@ function test_courses_enrolment_day_from_first_counting_order()
 		array('status' => 'complete', 'order_date' => mktime(9, 0, 0, 11, 9, 2026)),
 	);
 
-	pg_assert_same('2026-11-03', pg_course_enrolment_day($orders, 0), 'the first counting order');
-	pg_assert_same('2026-11-03', pg_course_enrolment_day($orders, mktime(8, 0, 0, 11, 1, 2026)), 'an order wins over a first open');
+	pg_assert_same('2026-11-03', pg_course_enrolment_day($orders, 0), 'only orders: the earliest counting one');
+	pg_assert_same('2026-11-03', pg_course_enrolment_day($orders, mktime(8, 0, 0, 11, 4, 2026)), 'an order before the first open: the order day');
+}
+
+function test_courses_enrolment_day_first_open_before_order()
+{
+	// A member who studied before buying keeps the lessons already open.
+	$orders = array(array('status' => 'complete', 'order_date' => mktime(10, 0, 0, 11, 9, 2026)));
+
+	pg_assert_same('2026-11-01', pg_course_enrolment_day($orders, mktime(8, 0, 0, 11, 1, 2026)), 'a first open before the order: the open day');
+}
+
+function test_courses_enrolment_day_cancelled_order_before_open()
+{
+	$orders = array(
+		array('status' => 'cancelled', 'order_date' => mktime(10, 0, 0, 10, 1, 2026)),
+		array('status' => 'complete', 'order_date' => mktime(10, 0, 0, 11, 9, 2026)),
+	);
+
+	pg_assert_same('2026-11-02', pg_course_enrolment_day($orders, mktime(15, 0, 0, 11, 2, 2026)), 'a cancelled order earlier than the open does not count');
 }
 
 function test_courses_enrolment_day_cancelled_order_does_not_count()

@@ -13,7 +13,7 @@ module: courses
 - A right-to-left name or course on the certificate and the public check is drawn with `dir="auto"`, so a trailing full stop or bracket stays at its end. Test: `tests/course_certificate_test.php`.
 
 ## What was left as a question?
-- The enrolment day takes the first counting order over an earlier first-open row (`pg_course_enrolment_day()`, pinned by the test "an order wins over a first open"). A member given the folder by hand, by a form or a trial, who buys later gets a later day: timed lessons already open and not done close again. Taking the earlier of the two would keep them open; asked in the PR as a decision question, not changed.
+- The enrolment day took the first counting order over an earlier first-open row, so a member given the folder by hand, by a form or a trial, who bought later lost timed lessons already open. Asked as a decision question; the owner (2026-12-19) chose the earlier of the two (`course-enrolment-day.md`).
 
 ## What was read clean?
 - The open-lesson rule: noon of the enrolment day plus calendar days in the site's zone; day 0 opens at once; a negative day count is 0; a bad day counts from today; "Lessons in order" with a done lesson moved, inserted before or deleted.
