@@ -2852,38 +2852,36 @@ function pg_name_too_long($name, $limit = null)
     return mb_strlen((string) $name, 'UTF-8') > (int) $limit;
 }
 
-// True when one of the sibling names is the folder name, compared without
-// case and surrounding spaces: two folders of one parent that differ only so
-// cannot be told apart in the tree or a folder picker. Compared as text, so
-// "10" is not "010". Pure.
-function pg_folder_name_taken($name, $sibling_names)
+// The query that asks whether a child folder of $parent_id other than
+// $except_id already has $name: it answers a folder id, or no row. The name
+// is compared by the database under folder_name's collation
+// (utf8mb4_unicode_ci), so case, accents and the Turkish dotted capital do not
+// tell two names apart ("İzmir" is "izmir", "Café" is "Cafe"), and trailing
+// spaces are ignored. File Manager Rename and Move and the Site API's folder
+// create and update all ask this one query, so they refuse the same names;
+// a comparison in PHP (mb_strtolower) disagreed with the collation. $except_id
+// keeps a renamed folder's own row out, so it may change only its own case.
+// A binned sibling is parked under a "pgbin_<id>_" name nobody types, so it
+// never matches. The caller runs it with its own reader (db_value() in the
+// panel, api_value() in the Site API), which keeps each one's failure answer.
+function pg_folder_name_in_use_sql($parent_id, $name, $except_id = 0)
 {
-    $name = mb_strtolower(trim((string) $name), 'UTF-8');
-
-    foreach ((array) $sibling_names as $sibling_name) {
-        if (mb_strtolower(trim((string) $sibling_name), 'UTF-8') === $name) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-// The names of a folder's child folders, leaving out one folder (the one
-// being renamed or moved).
-function pg_folder_sibling_names($parent_id, $except_id = 0)
-{
-    $names = array();
-
-    foreach ((array) db_items(
-        "SELECT folder_name FROM folder
+    return
+        "SELECT folder_id FROM folder
         WHERE
             (folder_parent = '" . e((int) $parent_id) . "')
-            AND (folder_id != '" . e((int) $except_id) . "')") as $row) {
-        $names[] = (string) $row['folder_name'];
-    }
+            AND (folder_name = '" . e(trim((string) $name)) . "')
+            AND (folder_id != '" . e((int) $except_id) . "')
+        LIMIT 1";
+}
 
-    return $names;
+// True when a child folder of $parent_id other than $except_id already has
+// $name, compared as pg_folder_name_in_use_sql() says. Two folders of one name
+// side by side cannot be told apart in the tree or a folder picker. A failed
+// query ends the request through the db helpers' error answer.
+function pg_folder_name_in_use($parent_id, $name, $except_id = 0)
+{
+    return db_value(pg_folder_name_in_use_sql($parent_id, $name, $except_id)) !== null;
 }
 
 // "600 × 600 px", the way the File Manager writes an image's size; '' when

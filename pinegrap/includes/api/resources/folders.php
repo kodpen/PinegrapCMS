@@ -822,9 +822,9 @@ function api_folders_create($params) {
 
 	api_folder_destination_or_fail($parent_id, 'parent_id');
 
-	// A folder has no sibling of its name, compared without case, as the
-	// File Manager's Rename and Move keep it.
-	if (pg_folder_name_taken($name, pg_folder_sibling_names($parent_id))) {
+	// A folder has no sibling of its name, compared by the column's
+	// collation, the one query the File Manager's Rename and Move ask.
+	if (api_value(pg_folder_name_in_use_sql($parent_id, $name)) !== null) {
 
 		api_fail_validation(lang('That name is already in use. Please choose a different name.'), 'name');
 
@@ -1000,12 +1000,14 @@ function api_folders_update($params) {
 	}
 
 	// Renamed, moved or both, the folder may not end up beside a sibling of
-	// its name, compared without case, as the File Manager keeps it.
+	// its name, compared by the column's collation as the File Manager's
+	// Rename and Move compare. Its own row is left out, so a rename may
+	// change only the name's case.
 	$new_name = array_key_exists('name', $params) ? trim((string)$params['name']) : (string)$row['folder_name'];
 
 	if (
 		(($new_parent !== $parent) || array_key_exists('name', $params))
-		&& pg_folder_name_taken($new_name, pg_folder_sibling_names($new_parent, $id))
+		&& (api_value(pg_folder_name_in_use_sql($new_parent, $new_name, $id)) !== null)
 	) {
 
 		api_fail_validation(lang('That name is already in use. Please choose a different name.'), array_key_exists('name', $params) ? 'name' : 'parent_id');
