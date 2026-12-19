@@ -726,6 +726,35 @@ function ws_notice_thread_rows(array $found, array $channels, array $threads, $s
 }
 
 /**
+ * The parent channel of each discussion read for the lines that may be a
+ * place of its own: open (not concluded, so not archived) and one the reader
+ * is in, or staff may join. A discussion left out is no place at all: its
+ * lines are not counted on the parent's row, which opening never reads them
+ * from. Pure.
+ *
+ * @param array[] $found discussions as ws_notice_thread_rows() takes them
+ * @param bool    $staff the reader is staff (may join a discussion)
+ * @return int[] discussion id => parent channel id
+ */
+function ws_notice_thread_parents(array $found, $staff = false)
+{
+    $out = array();
+
+    foreach ($found as $row) {
+        $id = (int) ($row['channel_id'] ?? 0);
+        $parent = (int) ($row['parent_channel_id'] ?? 0);
+
+        if (($id <= 0) || ($parent <= 0) || ((int) ($row['archived_at'] ?? 0) > 0) || (empty($row['joined']) && !$staff)) {
+            continue;
+        }
+
+        $out[$id] = $parent;
+    }
+
+    return $out;
+}
+
+/**
  * Discussion rows newest first, as ws_threads_for() orders them (the last
  * message, then the id). Pure.
  *
@@ -793,11 +822,9 @@ function ws_notice_apply($viewer, array $channels, array $threads, $tools = null
                 LEFT JOIN ws_channel_members m ON m.channel_id = t.channel_id AND m.user_id = '" . (int) ($viewer['id'] ?? 0) . "'
                 WHERE t.channel_id IN (" . implode(',', $missing) . ")");
 
-            foreach ($found as $row) {
-                $parents[(int) $row['channel_id']] = (int) $row['parent_channel_id'];
-            }
-
-            $added = ws_notice_thread_rows($found, $channels, $threads, ((int) ($viewer['role'] ?? 3) < 3));
+            $staff = ((int) ($viewer['role'] ?? 3) < 3);
+            $parents = ws_notice_thread_parents($found, $staff);
+            $added = ws_notice_thread_rows($found, $channels, $threads, $staff);
 
             if (!empty($added)) {
                 $threads = ws_notice_thread_order(array_merge($threads, $added));
@@ -875,13 +902,6 @@ function ws_notice_count($user_id, $viewer = null)
         return $cache[$user_id] = 0;
     }
 
-    // Without discussions every line's channel is its own place.
-    $place = ws_threads_ready()
-        ? "INNER JOIN ws_channels c ON c.id = i.channel_id
-        LEFT JOIN ws_threads t ON c.kind = 'thread' AND t.channel_id = c.id
-        INNER JOIN ws_channels p ON p.id = IF(c.kind = 'thread', t.parent_channel_id, c.id)"
-        : "INNER JOIN ws_channels p ON p.id = i.channel_id";
-
     if (!is_array($viewer)) {
         $viewer = function_exists('ws_rights_for_id') ? ws_rights_for_id($user_id) : array('id' => $user_id, 'member' => false);
     }
@@ -893,12 +913,43 @@ function ws_notice_count($user_id, $viewer = null)
         $tools = ws_notice_tool_count_sql($user_id, $cells, ws_notice_tool_kinds(ws_notice_scheduled_on_flows($viewer, $cells)), ws_notice_joins());
     }
 
-    $cache[$user_id] = (int) db_value("SELECT (SELECT COUNT(*) FROM ws_inbox i
-        " . $place . "
+    $cache[$user_id] = (int) db_value("SELECT (" . ws_notice_channel_count_sql($user_id, ws_threads_ready(), ((int) ($viewer['role'] ?? 3) < 3)) . ")"
+        . (($tools !== '') ? " + (" . $tools . ")" : ''));
+
+    return $cache[$user_id];
+}
+
+/**
+ * The count of the reader's unread lines of a channel that the list places:
+ * the channel, or for a discussion the channel it is about, is not archived,
+ * is not a mailbox room, and is public or has the reader as a member - the
+ * channels ws_channels_for() gives; a discussion is open and one the reader
+ * is in, or staff may join (ws_notice_thread_parents()). Pure.
+ *
+ * @param int  $user_id
+ * @param bool $threads discussions are there (ws_threads_ready())
+ * @param bool $staff   the reader is staff
+ * @return string
+ */
+function ws_notice_channel_count_sql($user_id, $threads, $staff = false)
+{
+    $user_id = (int) $user_id;
+
+    // A discussion the reader is not in counts for staff alone.
+    $mt = ($threads && !$staff) ? "
+        LEFT JOIN ws_channel_members mt ON mt.channel_id = c.id AND mt.user_id = '" . $user_id . "'" : '';
+    $thread = $threads ? " AND c.archived_at = 0" . ($staff ? '' : " AND (c.kind <> 'thread' OR mt.user_id IS NOT NULL)") : '';
+
+    // Without discussions every line's channel is its own place.
+    $parent = $threads ? "
+        LEFT JOIN ws_threads t ON c.kind = 'thread' AND t.channel_id = c.id" : '';
+    $parent_id = $threads ? "IF(c.kind = 'thread', t.parent_channel_id, c.id)" : 'c.id';
+
+    return "SELECT COUNT(*) FROM ws_inbox i
+        INNER JOIN ws_channels c ON c.id = i.channel_id" . $parent . "
+        INNER JOIN ws_channels p ON p.id = " . $parent_id . $mt . "
         LEFT JOIN ws_channel_members m ON m.channel_id = p.id AND m.user_id = '" . $user_id . "'
         WHERE i.user_id = '" . $user_id . "' AND i.read_at = 0 AND i.channel_id > 0
         AND p.archived_at = 0 AND p.kind NOT IN ('thread', 'mailbox', 'direct', 'assistant')
-        AND (p.kind = 'public' OR m.user_id IS NOT NULL))" . (($tools !== '') ? " + (" . $tools . ")" : ''));
-
-    return $cache[$user_id];
+        AND (p.kind = 'public' OR m.user_id IS NOT NULL)" . $thread;
 }
