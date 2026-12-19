@@ -4724,12 +4724,20 @@ function pg_push_message($text) {
 //::::::::::::::::::FAVICON::::::::::::::::::
 // The panel's favicon (includes/fn/panel_favicon.php) is the open row's tile
 // as an SVG data address, one colour set for a light and a dark tab strip. It
-// gets the red dot while anything unread is counted (the bell, chat, any count
-// on the main menu, the Workspace's rows included) and loses it when all reach
-// zero. The server printed the starting state.
+// gets the red dot while the screen's own menu row has a count or the bell has
+// unread notifications, and loses it when both are clear. Counts on other rows
+// (orders to ship, overdue ERP records, unread forms) are standing counts and
+// never light it. The server printed the starting state.
 var pgFaviconBellUnread = 0;
 var pgFaviconBase = null;
 var pgFaviconFrame = 0;
+
+// Whether the screen's own main menu row (the one output_menu() marks active)
+// carries a count; pg_panel_favicon_own_row_count() reads the server's markup
+// the same way. A screen with no row of its own has none.
+function pgFaviconOwnRowCount() {
+    return !!document.querySelector('#menu .pg-menu-main a.list-group-item.active[id^="menu_item_"] .pg-menu-badge');
+}
 
 window.pgFaviconRefresh = function () {
     var link = document.querySelector('link[rel="icon"][data-pg-favicon]');
@@ -4750,7 +4758,7 @@ window.pgFaviconRefresh = function () {
         }
     }
 
-    var unread = (pgFaviconBellUnread > 0) || !!document.querySelector('#menu .pg-menu-badge');
+    var unread = (pgFaviconBellUnread > 0) || pgFaviconOwnRowCount();
     var svg = pgFaviconBase;
 
     if (unread && (dot !== '')) {
@@ -4764,9 +4772,9 @@ window.pgFaviconRefresh = function () {
     }
 };
 
-// A count added, changed or removed anywhere in the main menu (the forms,
-// orders, ERP and e-mail counts, chat, the Workspace list's rows) is seen
-// here, so no screen's script has to call in.
+// A count added, changed or removed in the main menu (chat's row, the
+// Workspace list's rows) is seen here, so no screen's script has to call in;
+// pgFaviconOwnRowCount() keeps only the screen's own row.
 function pg_favicon_init() {
     var menu = document.getElementById('menu');
     var schedule = function () {

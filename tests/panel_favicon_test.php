@@ -194,6 +194,52 @@ function test_panel_favicon_dot_sits_top_right_with_a_white_ring()
 	pg_assert_true(($cx + $r + ($ring / 2) <= 24) && ($cy - $r - ($ring / 2) >= 0), 'the ring stays inside the tile');
 }
 
+/**
+ * A main menu as output_menu() draws it: rows a#menu_item_N, the open one
+ * with the active class, a pg-menu-badge in a row with a count.
+ *
+ * @param string $active the row id marked active, '' for none
+ * @param array  $counts row ids carrying a count
+ * @return string
+ */
+function pg_test_favicon_menu($active, $counts)
+{
+	$html = '<div class="pg-menu-main list-group">';
+	foreach (array('0', '5', '10', '22', '2') as $id) {
+		$html .= '<a id="menu_item_' . $id . '" data-pg-menu-panel="menu_panel_' . $id . '" class="list-group-item list-group-item-action border-0 no-popover pg-menu-parent' . (($id === $active) ? ' active' : '') . '" title="Row" href="/pinegrap/x.php">'
+			. '<span class="pg-mi-tile"><svg viewBox="0 0 24 24"><path d="M1 1h2"/></svg></span><span class="list-group-text">Row</span>'
+			. (in_array($id, $counts, true) ? '<span class="pg-menu-badge badge rounded-pill theme-danger">3</span>' : '')
+			. '</a>';
+	}
+	// A panel entry carries the same pill as its row.
+	$html .= '</div><div class="pg-menu-panels"><div id="menu_panel_10"><a class="active" href="#">Orders<span class="pg-menu-badge badge">3</span></a></div></div>';
+
+	return $html;
+}
+
+function test_panel_favicon_dot_follows_only_the_own_row()
+{
+	pg_assert_true(pg_panel_favicon_own_row_count(pg_test_favicon_menu('10', array('10'))), 'own row with a count: dot');
+	pg_assert_false(pg_panel_favicon_own_row_count(pg_test_favicon_menu('2', array('10', '22', '5'))), 'other rows\' counts: no dot');
+	pg_assert_false(pg_panel_favicon_own_row_count(pg_test_favicon_menu('0', array('5', '10', '22'))), 'Dashboard with menu counts: no dot from the menu');
+	pg_assert_false(pg_panel_favicon_own_row_count(pg_test_favicon_menu('', array('5', '10'))), 'no row of its own: no dot from the menu');
+	pg_assert_false(pg_panel_favicon_own_row_count(''), 'no menu');
+
+	// The server prints the starting state from the own row only.
+	$header = pg_test_function_source('output_header');
+	pg_assert_true(strpos($header, 'pg_panel_favicon_own_row_count($output_menu)') !== false, 'output_header() asks for the own row');
+	pg_assert_false(strpos($header, "strpos(\$output_menu, 'pg-menu-badge')") !== false, 'no longer any count in the menu');
+}
+
+function test_panel_favicon_script_follows_the_own_row_and_the_bell()
+{
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	pg_assert_true(strpos($js, "var unread = (pgFaviconBellUnread > 0) || pgFaviconOwnRowCount();") !== false, 'the bell or the own row');
+	pg_assert_true(strpos($js, "'#menu .pg-menu-main a.list-group-item.active[id^=\"menu_item_\"] .pg-menu-badge'") !== false, 'the own row is the active main row');
+	pg_assert_false(strpos($js, "document.querySelector('#menu .pg-menu-badge')") !== false, 'no longer any count in the menu');
+	pg_assert_false(strpos($js, 'data-pg-favicon-media') !== false, 'no colour-scheme rewrite');
+}
+
 function test_panel_favicon_links()
 {
 	$links = pg_panel_favicon_links(array('icon' => 'orders', 'tone' => 'ecommerce'), false, '/pinegrap');

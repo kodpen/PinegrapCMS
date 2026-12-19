@@ -7,9 +7,10 @@
  * the row's category, the same on a light and a dark tab strip.
  * output_menu() records the row its file switch marks
  * (pg_panel_favicon_row()); a screen with no row takes the Dashboard row's
- * tile. A red dot is added while anything unread is counted; the server
- * prints the starting state, backend.src.js (pgFaviconRefresh()) follows the
- * counts afterwards.
+ * tile. A red dot is added while the screen's own menu row has a count or
+ * the bell has unread notifications; the server prints the starting state
+ * from the row, backend.src.js (pgFaviconRefresh()) follows the row and the
+ * bell afterwards.
  *
  * Screens a visitor also sees (sign-in, set password, OAuth consent, kiosk
  * and the like, all printed by output_header_secure()) carry the site's own
@@ -79,7 +80,8 @@ function pg_panel_favicon_drawing($name)
 }
 
 /**
- * The notification dot, added before </svg> while anything unread counts:
+ * The notification dot, added before </svg> while the screen's own menu row
+ * has a count or the bell has unread notifications:
  * top right, small, with a white ring so it reads on a red or pink tile too.
  *
  * @return string
@@ -118,6 +120,39 @@ function pg_panel_favicon_svg($name, $tone, $dot = false)
         . '<g class="i" transform="translate(2 2) scale(.833)" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">' . $drawing . '</g>'
         . ($dot ? pg_panel_favicon_dot() : '')
         . '</svg>';
+}
+
+/**
+ * Whether the screen's own main menu row, as drawn, carries a count: the
+ * row output_menu() marks active (an a#menu_item_N with the active class)
+ * holds a pg-menu-badge. Counts on other rows (orders to ship, overdue ERP
+ * records, unread forms) are standing counts and never light the tab's dot;
+ * a screen with no row of its own (the Dashboard tile) has none here and
+ * leaves the dot to the bell. backend.src.js (pgFaviconOwnRowCount()) reads
+ * the live menu the same way.
+ *
+ * @param string $menu_html output_menu()'s markup
+ * @return bool
+ */
+function pg_panel_favicon_own_row_count($menu_html)
+{
+    if (!preg_match_all('~<a id="menu_item_[^"]*"[^>]*>.*?</a>~s', (string) $menu_html, $rows)) {
+        return false;
+    }
+
+    foreach ($rows[0] as $row) {
+        $tag = substr($row, 0, strpos($row, '>') + 1);
+
+        if (!preg_match('~\sclass="([^"]*)"~', $tag, $class)) {
+            continue;
+        }
+
+        if (in_array('active', preg_split('~\s+~', trim($class[1])), true)) {
+            return strpos($row, 'pg-menu-badge') !== false;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -186,7 +221,8 @@ function pg_panel_favicon_app_links($base)
  * adds and removes (data-pg-favicon-dot).
  *
  * @param array  $row  pg_panel_favicon_row()
- * @param bool   $dot  something unread is counted on the page as drawn
+ * @param bool   $dot  the screen's own row has a count as drawn
+ *                     (pg_panel_favicon_own_row_count())
  * @param string $base OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY
  * @return string
  */
