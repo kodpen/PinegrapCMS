@@ -437,3 +437,67 @@ console.log(JSON.stringify({ ran: ran, mineB: b.assistMine(item), noAsked: a.ass
 	pg_assert_same(false, $got['mineB'] ?? null);
 	pg_assert_same(false, $got['noAsked'] ?? null, 'an answer naming no asked line runs nowhere');
 }
+
+// With the Assistant tab open, pressing what the Layers tab shows (another
+// tool, Versions, the layers list, a panel asked by Options) brings the
+// Layers tab back; choosing layers on the stage or a redraw alone keeps the
+// Assistant.
+function test_assistant_canvas_leaves_for_layers_tab()
+{
+	if (!function_exists('exec')) {
+		pg_assert_true(true, 'exec is not available');
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgieleave');
+
+	if ($file === false) {
+		pg_assert_true(true, 'no temporary file');
+		return;
+	}
+
+	file_put_contents($file, 'var window = global.window = {};
+function Editor() {}
+Editor.inits = [];
+Editor.prototype.renderPanel = function () {};
+window.PgImageEditor = { parts: { Editor: Editor, M: {}, t: function (k) { return k; }, el: function () { return { appendChild: function () {} }; }, config: function () { return {}; } } };
+require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_assistant.js') . ');
+var L = Editor.assistLeaves, base = { tool: "select", versionsOpen: false, layersOpen: false, sheetOpen: false };
+var w = function (o) { var k = {}; Object.keys(base).forEach(function (n) { k[n] = o.hasOwnProperty(n) ? o[n] : base[n]; }); return k; };
+var rule = {
+ first: L(null, base), same: L(base, w({})), tool: L(base, w({ tool: "text" })), versions: L(base, w({ versionsOpen: true })),
+ layers: L(base, w({ layersOpen: true })), sheet: L(base, w({ sheetOpen: true })),
+ closed: L(w({ sheetOpen: true, versionsOpen: true, layersOpen: true }), w({}))
+};
+var e = new Editor();
+Editor.inits.forEach(function (f) { f.call(e); });
+e.tool = "select"; e.versionsOpen = false; e.layersOpen = false; e.sheetOpen = false; e.sel = [];
+e.assistTab = "assistant"; e.assistFollow();
+e.sel = ["l1"]; e.assistFollow(); var kept = e.assistTab;
+e.versionsOpen = true; e.assistFollow(); var after = e.assistTab;
+e.assistTab = "assistant"; e.assistFollow(); e.tool = "photos"; e.assistFollow();
+console.log(JSON.stringify({ rule: rule, kept: kept, versions: after, tool: e.assistTab }));
+');
+
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	$got = ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+
+	pg_assert_false(isset($got['error']), isset($got['error']) ? $got['error'] : 'ran');
+	pg_assert_same(array('first' => false, 'same' => false, 'tool' => true, 'versions' => true, 'layers' => true, 'sheet' => true, 'closed' => false),
+		$got['rule'] ?? null, 'another tool, Versions, the layers list or a panel asked leaves; nothing changed or something closed stays');
+	pg_assert_same('assistant', $got['kept'] ?? null, 'layers chosen on the stage keep the Assistant');
+	pg_assert_same('layers', $got['versions'] ?? null, 'Versions pressed shows the Layers tab');
+	pg_assert_same('layers', $got['tool'] ?? null, 'another tool pressed shows the Layers tab');
+}
