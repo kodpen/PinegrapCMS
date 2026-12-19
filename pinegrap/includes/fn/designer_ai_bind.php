@@ -133,14 +133,26 @@ function pg_design_ai_bind_field($collection, $standard, $which)
     $which = trim((string) $which);
     $low = mb_strtolower($which);
 
-    foreach ($collection['fields'] as $f) {
-        if (($f['name'] === $which) || (mb_strtolower($f['name']) === $low) || (mb_strtolower(trim($f['label'])) === $low)) {
-            return array('name' => $f['name'], 'label' => ($f['label'] !== '') ? $f['label'] : $f['name'], 'kind' => $f['kind']);
+    // The exact name first, then the name in any case, then the label: one
+    // field's label never takes the place of another field's own name.
+    $tests = array(
+        function ($f) use ($which) { return $f['name'] === $which; },
+        function ($f) use ($low) { return mb_strtolower($f['name']) === $low; },
+        function ($f) use ($low) { return mb_strtolower(trim($f['label'])) === $low; },
+    );
+
+    foreach ($tests as $test) {
+        foreach ($collection['fields'] as $f) {
+            if ($test($f)) {
+                return array('name' => $f['name'], 'label' => ($f['label'] !== '') ? $f['label'] : $f['name'], 'kind' => $f['kind'], 'own' => false);
+            }
         }
     }
 
-    if (isset($standard[$which])) {
-        return array('name' => $which, 'label' => $standard[$which], 'kind' => '');
+    foreach ($standard as $name => $label) {
+        if (((string) $name === $which) || (strtolower((string) $name) === $low)) {
+            return array('name' => (string) $name, 'label' => (string) $label, 'kind' => '', 'own' => true);
+        }
     }
 
     return null;
