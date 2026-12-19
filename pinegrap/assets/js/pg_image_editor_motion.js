@@ -941,7 +941,9 @@
 
         // A typed text or a drawn stroke: the node again, cut.
         if ((g.pgCut || '') !== cut) {
-            var copy = (st.chars !== null) ? Object.assign({}, l, { text: Array.from(String(l.text || '')).slice(0, st.chars).join('') }) : l;
+            // The whole text with its typed count (M.textTyped()): the
+            // letters keep the finished line's place, as in a download.
+            var copy = (st.chars !== null) ? Object.assign({}, l, { typed: st.chars }) : l;
             var n = this.layerNode(M.groupLook(copy));
 
             g.textContent = '';

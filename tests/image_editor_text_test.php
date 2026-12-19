@@ -306,3 +306,69 @@ function test_image_editor_text_paint_fits_the_stored_box()
 	pg_assert_same(100.0, (float) $result[0]['fit'], 'a left text keeps its x');
 	pg_assert_true($result[2]['fit'] > $result[1]['fit'] && $result[1]['fit'] > 100, 'centred and right texts keep their middle and right side');
 }
+
+// A typing text's letters sit where the finished, aligned line has them:
+// the cut keeps the full layout's box and each line's x (stage and
+// painter both draw from textLayout() with `typed`).
+function test_image_editor_text_typed_letters_keep_their_final_place()
+{
+	$result = image_editor_text_node(image_editor_text_measure() . '
+		var out = {};
+		["left", "center", "right"].forEach(function (a) {
+			var l = { text: "YENI URUN", size: 20, align: a, x: 100, y: 0, w: 120 };
+			var full = M.textLayout(l, measure), fx = M.textFit(l, full).x + full.lines[0].x;
+			out[a] = { full: fx };
+			[3, 6].forEach(function (n) {
+				var t = Object.assign({}, l, { typed: n }), lay = M.textLayout(t, measure);
+				out[a][n] = { x: M.textFit(t, lay).x + lay.lines[0].x, text: lay.lines[0].text, w: lay.w, back: lay.back };
+			});
+		});
+		var two = { text: "AB\nCDEF", size: 20, align: "center", bg: "#000", pad: 0.5 };
+		out.lines = M.textLayout(Object.assign({}, two, { typed: 4 }), measure);
+		out.none = M.textLayout(Object.assign({}, two, { typed: 0 }), measure).back;
+		console.log(JSON.stringify(out));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the layout runs: ' . (isset($result['error']) ? $result['error'] : ''));
+	// The stored box is 120 wide, the text 90: the fitted box starts at 100,
+	// 115 or 130; the typed letters start there too, whatever the count.
+	pg_assert_same(array(100, 115, 130), array($result['left']['full'], $result['center']['full'], $result['right']['full']), 'the finished line starts at its aligned place');
+
+	foreach (array('left', 'center', 'right') as $a) {
+		foreach (array('3', '6') as $n) {
+			pg_assert_same($result[$a]['full'], $result[$a][$n]['x'], $a . ', ' . $n . ' of 9 letters: the first letter is where the finished line has it');
+			pg_assert_same(90, $result[$a][$n]['w'], $a . ', ' . $n . ': the box keeps the finished line\'s width');
+		}
+	}
+
+	pg_assert_same('YEN', $result['center']['3']['text'], 'three letters shown');
+	pg_assert_same(array('x' => 0, 'y' => 0, 'w' => 60, 'h' => 25), $result['left']['6']['back'], 'left: the background covers the letters typed so far');
+	// The box is fitted to the one line, so its letters start at the box's
+	// left for every alignment; the box itself sits at 100, 115 or 130.
+	pg_assert_same(array('x' => 0, 'y' => 0, 'w' => 60, 'h' => 25), $result['right']['6']['back'], 'right: the background covers the typed letters from the line\'s start');
+
+	// "AB\nCDEF" centred, four characters typed ("AB", new line, "C"):
+	// AB stays in the middle of the finished box, C starts the second line.
+	$lines = $result['lines']['lines'];
+	pg_assert_same(array('AB', 'C'), array($lines[0]['text'], $lines[1]['text']), 'multi-line: the lines typed so far');
+	pg_assert_same(array(20, 10), array($lines[0]['x'], $lines[1]['x']), 'multi-line: each line keeps the finished line\'s x');
+	pg_assert_same(60, $result['lines']['w'], 'multi-line: the box keeps the finished width');
+	// Padding 10: AB from 20 to 40, C from 10 to 20, padded on both sides.
+	pg_assert_same(array('x' => 0, 'y' => 0, 'w' => 50, 'h' => 70), $result['lines']['back'], 'multi-line: the background spans the typed lines');
+	pg_assert_same(array('x' => 0, 'y' => 0, 'w' => 0, 'h' => 0), $result['none'], 'no letter typed: no background');
+}
+
+// The stage and the painter cut a typing text the same way: the full text
+// with `typed`, never a shorter text fitted on its own.
+function test_image_editor_text_typed_shared_by_stage_and_painter()
+{
+	$motion = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_motion.js');
+	$render = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
+
+	pg_assert_true(strpos($motion, '{ typed: st.chars }') !== false, 'the stage cuts with typed');
+	pg_assert_true(strpos($render, '{ typed: st.chars }') !== false, 'the painter cuts with typed');
+	pg_assert_true(strpos($motion . $render, '.slice(0, st.chars)') === false, 'neither cuts the text itself');
+}
