@@ -552,6 +552,28 @@ function pg_vitals_p75($metric, $good, $needs, $poor, $sum)
 }
 
 /**
+ * A part of the samples as a share to four places; null without samples.
+ * Only all is 1 and only none is 0: one poor view among more than twenty
+ * thousand would otherwise round to a good share of 1 and a poor share of 0.
+ * Pure.
+ *
+ * @param int $part
+ * @param int $samples
+ * @return float|null
+ */
+function pg_vitals_share($part, $samples)
+{
+    $part = (int) $part;
+    $samples = (int) $samples;
+
+    if ($samples <= 0) {
+        return null;
+    }
+
+    return max(($part > 0) ? 0.0001 : 0.0, min(($part < $samples) ? 0.9999 : 1.0, round($part / $samples, 4)));
+}
+
+/**
  * The figures of one summed row: beacons, and per figure its samples, p75,
  * mean and the share of good samples (0-1, null without samples). Pure.
  *
@@ -573,9 +595,9 @@ function pg_vitals_figures(array $row)
             'samples' => $samples,
             'p75' => pg_vitals_p75($metric, $good, $needs, $poor, $sum),
             'mean' => $samples ? (int) round($sum / $samples) : null,
-            'good_share' => $samples ? round($good / $samples, 4) : null,
-            'needs_share' => $samples ? round($needs / $samples, 4) : null,
-            'poor_share' => $samples ? round($poor / $samples, 4) : null,
+            'good_share' => pg_vitals_share($good, $samples),
+            'needs_share' => pg_vitals_share($needs, $samples),
+            'poor_share' => pg_vitals_share($poor, $samples),
         );
     }
 
