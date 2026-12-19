@@ -258,19 +258,22 @@ function ws_mail_block_sweep($limit = 500)
 }
 
 /**
- * Block sender as posted: what to block and where. Pure.
+ * Block sender as posted: what to block and where, and whether the person
+ * confirmed a domain that holds team addresses. Pure.
  *
- * @param array $input kind (address | domain), scope (box | all)
- * @return array kind, scope
+ * @param array $input kind (address | domain), scope (box | all), force
+ * @return array kind, scope, force
  */
 function ws_mail_block_input($input)
 {
     $kind = is_scalar($input['kind'] ?? null) ? (string) $input['kind'] : '';
     $scope = is_scalar($input['scope'] ?? null) ? (string) $input['scope'] : '';
+    $force = $input['force'] ?? null;
 
     return array(
         'kind'  => ($kind === 'domain') ? 'domain' : 'address',
         'scope' => ($scope === 'all') ? 'all' : 'box',
+        'force' => ($force === true) || (is_scalar($force) && in_array(strtolower((string) $force), array('1', 'true'), true)),
     );
 }
 
@@ -291,10 +294,25 @@ function ws_mail_box_addresses()
 }
 
 /**
- * Whether a block would hold one of the site's own mailboxes: the address
- * of one, or a domain one of them is at (shop.test holds info@shop.test and
- * sales@mail.shop.test). Such a block would stop the boxes' mail to each
- * other and every colleague's mail. Pure.
+ * The account e-mail addresses of the team (ws_team_condition()): the
+ * addresses the ingest recognises a colleague's mail by.
+ *
+ * @return string[]
+ */
+function ws_mail_team_addresses()
+{
+    if (!function_exists('ws_team_condition')) {
+        return array();
+    }
+
+    return (array) db_values("SELECT u.user_email FROM user u LEFT JOIN ws_profiles p ON p.user_id = u.user_id
+        WHERE " . ws_team_condition() . " AND u.user_email <> ''");
+}
+
+/**
+ * Whether an address block would hold one of the site's own mailboxes: its
+ * very address. A domain one is at is not refused but confirmed
+ * (ws_mail_block_team_held()). Pure.
  *
  * @param string   $kind      address | domain
  * @param string   $value     ws_mail_block_value()
@@ -303,19 +321,77 @@ function ws_mail_box_addresses()
  */
 function ws_mail_block_holds_own($kind, $value, $addresses)
 {
+    if ($kind !== 'address') {
+        return false;
+    }
+
     foreach ((array) $addresses as $address) {
-        $own = ws_mail_block_value((string) $address, 'address');
-
-        if ($own === '') {
-            continue;
-        }
-
-        if ((($kind === 'address') && ($own === $value)) || (($kind === 'domain') && in_array($value, ws_mail_block_domains($own), true))) {
+        if (ws_mail_block_value((string) $address, 'address') === $value) {
             return true;
         }
     }
 
     return false;
+}
+
+/**
+ * The team addresses a domain block would stop: the site's mailbox addresses
+ * and the colleagues' account addresses at the domain or under it
+ * (shop.test holds info@shop.test and sales@mail.shop.test), each once,
+ * sorted. An address block holds none. Pure.
+ *
+ * @param string   $kind      address | domain
+ * @param string   $value     ws_mail_block_value()
+ * @param string[] $addresses ws_mail_box_addresses() and ws_mail_team_addresses()
+ * @return string[]
+ */
+function ws_mail_block_team_held($kind, $value, $addresses)
+{
+    $held = array();
+
+    if ($kind !== 'domain') {
+        return $held;
+    }
+
+    foreach ((array) $addresses as $address) {
+        $own = ws_mail_block_value((string) $address, 'address');
+
+        if (($own !== '') && in_array($value, ws_mail_block_domains($own), true)) {
+            $held[$own] = $own;
+        }
+    }
+
+    sort($held);
+
+    return array_values($held);
+}
+
+/**
+ * The question a domain block holding team addresses asks before it is
+ * stored: the panel's confirm and the API's 409 say the same count and the
+ * first five addresses. Pure but for the words.
+ *
+ * @param string   $domain
+ * @param string[] $held   ws_mail_block_team_held()
+ * @param bool     $api    the API's sentence, which names force=true
+ * @return array title, message, button, count, addresses
+ */
+function ws_mail_block_team_question($domain, $held, $api = false)
+{
+    $count = count($held);
+    $list = implode(', ', array_slice($held, 0, 5)) . (($count > 5) ? ', …' : '');
+    $vars = array('string' => $api
+            ? 'Everyone at {var:1} includes {var:2} team address{suffix:1}: {var:3}. Send force=true to block them too.'
+            : 'Everyone at {var:1} includes {var:2} team address{suffix:1}: {var:3}. Their e-mail will open no conversation and tell nobody either.',
+        'vars' => array($domain, $count, $list), 'suffix' => ($count === 1) ? '' : 'es');
+
+    return array(
+        'title'     => lang(array('string' => 'Block everyone at {var:1}?', 'vars' => $domain)),
+        'message'   => lang($vars),
+        'button'    => lang('Block everyone'),
+        'count'     => $count,
+        'addresses' => $held,
+    );
 }
 
 /**
@@ -328,14 +404,19 @@ function ws_mail_block_holds_own($kind, $value, $addresses)
  * @param array|null $box       ws_mail_boxes row
  * @param bool       $can_answer
  * @param bool       $settings  the Workspace settings right
+ * A domain that holds team addresses (ws_mail_block_team_held()) is
+ * answered 409 with the question until the input carries force.
+ *
  * @param array      $input     ws_mail_block_input()
  * @param string[]   $own       the site's mailbox addresses (ws_mail_box_addresses())
- * @return array ok, error, status (403 rights, 422 the mail), box_id, kind, value
+ * @param string[]   $team      the colleagues' addresses (ws_mail_team_addresses())
+ * @return array ok, error, status (403 rights, 409 to confirm, 422 the mail), box_id, kind, value,
+ *               confirm (null, or ws_mail_block_team_question() on a 409)
  */
-function ws_mail_block_decide($item, $box, $can_answer, $settings, $input, $own = array())
+function ws_mail_block_decide($item, $box, $can_answer, $settings, $input, $own = array(), $team = array())
 {
     $refuse = function ($error, $status = 422) {
-        return array('ok' => false, 'error' => $error, 'status' => $status, 'box_id' => 0, 'kind' => '', 'value' => '');
+        return array('ok' => false, 'error' => $error, 'status' => $status, 'box_id' => 0, 'kind' => '', 'value' => '', 'confirm' => null);
     };
 
     if (!is_array($item) || !is_array($box) || ((string) $item['direction'] !== 'in') || ws_mail_box_is_phone($box)
@@ -358,17 +439,26 @@ function ws_mail_block_decide($item, $box, $can_answer, $settings, $input, $own 
     }
 
     if (ws_mail_block_holds_own($input['kind'], $value, $own)) {
-        return $refuse(lang('A mailbox of this site, or the domain it is at, cannot be blocked.'));
+        return $refuse(lang('A mailbox of this site cannot be blocked.'));
     }
 
-    return array(
-        'ok'     => true,
-        'error'  => '',
-        'status' => 200,
-        'box_id' => ($input['scope'] === 'all') ? 0 : (int) $box['id'],
-        'kind'   => $input['kind'],
-        'value'  => $value,
+    $decided = array(
+        'ok'      => true,
+        'error'   => '',
+        'status'  => 200,
+        'box_id'  => ($input['scope'] === 'all') ? 0 : (int) $box['id'],
+        'kind'    => $input['kind'],
+        'value'   => $value,
+        'confirm' => null,
     );
+    $held = ws_mail_block_team_held($input['kind'], $value, array_merge((array) $own, (array) $team));
+
+    if ($held && empty($input['force'])) {
+        $question = ws_mail_block_team_question($value, $held);
+        $decided = array_merge($decided, array('ok' => false, 'error' => $question['message'], 'status' => 409, 'confirm' => $question));
+    }
+
+    return $decided;
 }
 
 /**
@@ -431,10 +521,13 @@ function ws_mail_block_add_check($viewer, $item_id, $input)
     }
 
     $decided = ws_mail_block_decide($item, $box, ws_mail_can_answer($viewer, $channel), !empty($viewer['settings']), ws_mail_block_input($input),
-        ws_mail_box_addresses());
+        ws_mail_box_addresses(), ws_mail_team_addresses());
 
     if (!$decided['ok']) {
-        return $refuse($decided['error'], (int) $decided['status']);
+        // A 409 keeps what was decided, so its question reaches the caller.
+        return ($decided['status'] === 409)
+            ? array('ok' => false, 'error' => $decided['error'], 'status' => 409, 'decided' => $decided, 'box' => $box, 'exists' => 0)
+            : $refuse($decided['error'], (int) $decided['status']);
     }
 
     $exists = (int) db_value("SELECT id FROM ws_mail_blocks WHERE box_id = '" . $decided['box_id'] . "' AND kind = '" . e($decided['kind']) . "'
@@ -450,14 +543,17 @@ function ws_mail_block_add_check($viewer, $item_id, $input)
  * @param int   $item_id
  * @param array $input  kind, scope
  * @param string $username for the Site Log line
- * @return array ok, error, text (what happened, for the screen), block_id
+ * @return array ok, error, text (what happened, for the screen), block_id,
+ *               confirm (the question when a domain holds team addresses and
+ *               the input carries no force; null otherwise)
  */
 function ws_mail_block_add($viewer, $item_id, $input, $username)
 {
     $checked = ws_mail_block_add_check($viewer, $item_id, $input);
 
     if (!$checked['ok']) {
-        return array('ok' => false, 'error' => $checked['error'], 'text' => '', 'block_id' => 0);
+        return array('ok' => false, 'error' => $checked['error'], 'text' => '', 'block_id' => 0,
+            'confirm' => ((int) $checked['status'] === 409) ? $checked['decided']['confirm'] : null);
     }
 
     $decided = $checked['decided'];

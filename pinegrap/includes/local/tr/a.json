@@ -1897,6 +1897,7 @@
     "A mailbox has at most {var:1} routes.": "Bir e-posta kutusunun en çok {var:1} yönlendirmesi olabilir.",
     "A mailbox is waiting for its last step": "Bir posta kutusu son adımını bekliyor",
     "A mailbox keeps at most {var:1} rules.": "Bir e-posta kutusu en fazla {var:1} kural tutar.",
+    "A mailbox of this site cannot be blocked.": "Bu sitenin bir posta kutusu engellenemez.",
     "A mailbox of this site, or the domain it is at, cannot be blocked.": "Bu sitenin bir posta kutusu ya da bulunduğu alan adı engellenemez.",
     "A mailbox read through a connected account sends its answers through that account or the site's mail settings.": "Bağlı bir hesapla okunan posta kutusu yanıtlarını o hesap ya da sitenin e-posta ayarları üzerinden gönderir.",
     "A mailbox that was deleted": "Silinmiş bir e-posta kutusu",

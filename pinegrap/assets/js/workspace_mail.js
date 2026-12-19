@@ -2305,18 +2305,42 @@
                 data[group.getAttribute('data-ws-mail-block-choice')] = chosen ? chosen.getAttribute('data-value') : '';
             });
 
-            send.disabled = true;
+            function post() {
+                send.disabled = true;
 
-            h.api('ws_mail_block', data).then(function (result) {
-                h.toast(result.text, 'success');
+                h.api('ws_mail_block', data).then(function (result) {
+                    // A domain that holds team addresses: the server's
+                    // question in the look's confirm, then the same post
+                    // with force.
+                    if (result.confirm && !data.force) {
+                        send.disabled = false;
 
-                if (current > 0) {
-                    open(current);
-                }
-            }).catch(function (error) {
-                send.disabled = false;
-                h.fail(error);
-            });
+                        var asked = (typeof window.pgConfirm === 'function')
+                            ? window.pgConfirm({ title: result.confirm.title, message: result.confirm.message, confirmText: result.confirm.button, variant: 'warning', look: 'a' })
+                            : Promise.resolve(window.confirm(result.confirm.message));
+
+                        asked.then(function (agreed) {
+                            if (agreed) {
+                                data.force = 1;
+                                post();
+                            }
+                        });
+
+                        return;
+                    }
+
+                    h.toast(result.text, 'success');
+
+                    if (current > 0) {
+                        open(current);
+                    }
+                }).catch(function (error) {
+                    send.disabled = false;
+                    h.fail(error);
+                });
+            }
+
+            post();
         });
 
         // Send now and Cancel under a mail that waits for its time

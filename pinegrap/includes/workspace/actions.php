@@ -4129,6 +4129,13 @@ function ws_handle_action($action, $request)
 
             $result = ws_mail_block_add($viewer, (int) ($request['item_id'] ?? 0), $request, (string) ($_SESSION['sessionusername'] ?? ''));
 
+            // A domain holding team addresses is asked first: the script
+            // shows the question and posts again with force.
+            if (!$result['ok'] && !empty($result['confirm'])) {
+                return ws_action_ok(array('confirm' => array('title' => $result['confirm']['title'], 'message' => $result['confirm']['message'],
+                    'button' => $result['confirm']['button'], 'count' => $result['confirm']['count'])));
+            }
+
             return $result['ok'] ? ws_action_ok(array('text' => $result['text'])) : ws_action_error($result['error']);
 
         // Move to the inbox: a blocked mail brought in as a conversation, its
