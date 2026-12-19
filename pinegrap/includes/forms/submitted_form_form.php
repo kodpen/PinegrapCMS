@@ -935,6 +935,20 @@ function pg_submitted_form_mark_chosen_files($liveform, $fields, $files)
 }
 
 /**
+ * What a refusal calls a field: its label, or its name when it has no label,
+ * so a message never names nothing. Pure.
+ *
+ * @param array $field  form_fields row: label, name
+ * @return string  Plain text
+ */
+function pg_submitted_form_field_caption($field)
+{
+    $label = trim((string) ($field['label'] ?? ''));
+
+    return ($label !== '') ? $label : trim((string) ($field['name'] ?? ''));
+}
+
+/**
  * Marks the type errors of one posted field: a blocked upload name, an
  * invalid date, date and time, e-mail address or time, a title whose
  * address name another submitted form of the same custom form already uses,
@@ -980,22 +994,22 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
 
     // if field has date type and there is not already an error for this field and user entered value for field and submitted date is invalid, prepare error
     if (($field['type'] == 'date') && ($liveform->check_field_error($field['id']) == false) && ($liveform->get_field_value($field['id']) != '') && (validate_date($liveform->get_field_value($field['id'])) == false)) {
-        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid date for {var:1}','vars'=>h($field['label']))) );
+        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid date for {var:1}','vars'=>h(pg_submitted_form_field_caption($field)))) );
     }
 
     // if field has date & time type and there is not already an error for this field and user entered value for field and submitted date & time is invalid, prepare error
     if (($field['type'] == 'date and time') && ($liveform->check_field_error($field['id']) == false) && ($liveform->get_field_value($field['id']) != '') && (validate_date_and_time($liveform->get_field_value($field['id'])) == false)) {
-        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid date & time for {var:1}','vars'=>h($field['label']))) );
+        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid date & time for {var:1}','vars'=>h(pg_submitted_form_field_caption($field)))) );
     }
 
     // if field has email address type and there is not already an error for this field and user entered value for field and submitted e-mail address is invalid, prepare error
     if (($field['type'] == 'email address') && ($liveform->check_field_error($field['id']) == false) && ($liveform->get_field_value($field['id']) != '') && (validate_email_address($liveform->get_field_value($field['id'])) == false)) {
-        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid e-mail address for {var:1}','vars'=>h($field['label']))) );
+        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid e-mail address for {var:1}','vars'=>h(pg_submitted_form_field_caption($field)))) );
     }
 
     // if field has time type and there is not already an error for this field and user entered value for field and submitted time is invalid, prepare error
     if (($field['type'] == 'time') && ($liveform->check_field_error($field['id']) == false) && ($liveform->get_field_value($field['id']) != '') && (validate_time($liveform->get_field_value($field['id'])) == false)) {
-        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid time for {var:1}','vars'=>h($field['label']))) );
+        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid time for {var:1}','vars'=>h(pg_submitted_form_field_caption($field)))) );
     }
 
     $kinds = pg_coll_field_kinds((int) $page_id);
@@ -1022,7 +1036,7 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
 
         // If that address name is already in use, then output error.
         if (db_value("SELECT COUNT(*) FROM forms WHERE (page_id = '" . escape($page_id) . "')" . $sql_other_forms . " AND (address_name = '" . escape($address_name) . "')") > 0) {
-            $liveform->mark_error($field['id'], lang(array('string'=>'That {var:1} is already in use. Please enter a different one.','vars'=>h($field['label']))) );
+            $liveform->mark_error($field['id'], lang(array('string'=>'That {var:1} is already in use. Please enter a different one.','vars'=>h(pg_submitted_form_field_caption($field)))) );
         }
     }
 
@@ -1302,6 +1316,27 @@ function pg_submitted_form_edit_writes_field($field)
 }
 
 /**
+ * A rich text answer as it is stored: someone who is not staff (a visitor
+ * editing a record from a form item view page) is filtered with the visitor
+ * profile, as the site's form filters them (custom_form.php); staff keep what
+ * they wrote. The site's own addresses become {path}.
+ *
+ * @param string $html
+ * @param bool $visitor
+ * @return string
+ */
+function pg_submitted_form_rich_text_in($html, $visitor)
+{
+    $html = (string) $html;
+
+    if ($visitor) {
+        $html = pg_sanitize_rich_text($html);
+    }
+
+    return prepare_rich_text_editor_content_for_input($html);
+}
+
+/**
  * Writes the posted value of one field (not a file upload or signature) as
  * form_data rows: one row per value of a check box group or multiple pick
  * list. Date, date and time and time values keep their type; a rich-text
@@ -1310,8 +1345,9 @@ function pg_submitted_form_edit_writes_field($field)
  * @param liveform $liveform
  * @param int|string $form_id
  * @param array $field  form_fields row: id, name, type, wysiwyg
+ * @param bool $visitor  The writer is not staff: rich text is filtered
  */
-function pg_submitted_form_save_value($liveform, $form_id, $field)
+function pg_submitted_form_save_value($liveform, $form_id, $field, $visitor = false)
 {
     // assume that the form data type is standard until we find out otherwise
     $form_data_type = 'standard';
@@ -1328,7 +1364,7 @@ function pg_submitted_form_save_value($liveform, $form_id, $field)
     } elseif (($field['type'] == 'text area') && ($field['wysiwyg'] == 1)) {
         $form_data_type = 'html';
 
-        $liveform->assign_field_value($field['id'], prepare_rich_text_editor_content_for_input($liveform->get_field_value($field['id'])));
+        $liveform->assign_field_value($field['id'], pg_submitted_form_rich_text_in($liveform->get_field_value($field['id']), $visitor));
     }
 
     $values = $liveform->get_field_value($field['id']);
