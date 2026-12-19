@@ -162,6 +162,38 @@ function ws_canvas_box_apply($layer, $op)
 }
 
 /**
+ * The box operation of a new picture layer with one side only completed
+ * from the picture's own ratio (the layer's default box), rounded to a
+ * whole pixel as the open canvas does; with both sides, neither, or a side
+ * that is no number above 0, the operation is returned as given and
+ * ws_canvas_box_apply() checks it. Pure.
+ *
+ * @param array $layer the new layer with its default box
+ * @param array $op
+ * @return array the operation
+ */
+function ws_canvas_box_keep_ratio($layer, $op)
+{
+    if ((($layer['type'] ?? '') !== 'image') || (array_key_exists('w', $op) === array_key_exists('h', $op))) {
+        return $op;
+    }
+
+    $lw = (float) ($layer['w'] ?? 0);
+    $lh = (float) ($layer['h'] ?? 0);
+    $given = array_key_exists('w', $op) ? 'w' : 'h';
+    $value = $op[$given];
+
+    if (($lw <= 0) || ($lh <= 0) || (!is_int($value) && !is_float($value)) || ($value <= 0) || ($value > 100000)) {
+        return $op;
+    }
+
+    $other = ($given === 'w') ? $value * $lh / $lw : $value * $lw / $lh;
+    $op[($given === 'w') ? 'h' : 'w'] = (int) max(1, min(100000, round($other)));
+
+    return $op;
+}
+
+/**
  * The box a new svg layer takes when the operation gives none: its own size,
  * made smaller to fit the artboard, centred. Pure.
  *
@@ -446,7 +478,7 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
                 return $fail($layer, $i);
             }
 
-            $layer = ws_canvas_box_apply($layer, ($layer['type'] === 'line') ? array_intersect_key($op, array('rot' => 0)) : $op);
+            $layer = ws_canvas_box_apply($layer, ($layer['type'] === 'line') ? array_intersect_key($op, array('rot' => 0)) : ws_canvas_box_keep_ratio($layer, $op));
 
             if ($layer === null) {
                 return $fail('box', $i);
