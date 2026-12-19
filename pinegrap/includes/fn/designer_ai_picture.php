@@ -511,15 +511,24 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
 }
 
 /**
- * The file of an address the page shows, by its name. Pure.
+ * The file of an address the page shows, by its name: an address of this
+ * site only. Pure.
  *
  * @param string $url
  * @return string the stored name, '' for none
  */
 function pg_design_ai_picture_file_name($url)
 {
-    $path = (string) parse_url(trim((string) $url), PHP_URL_PATH);
+    $url = trim((string) $url);
+    $path = (string) parse_url($url, PHP_URL_PATH);
+    $host = parse_url($url, PHP_URL_HOST);
     $base = defined('PATH') ? (string) PATH : '/';
+
+    // An address on another host is never a file of this site, whatever its
+    // name.
+    if (is_string($host) && ($host !== '') && (!defined('HOSTNAME') || (strcasecmp($host, (string) parse_url('//' . HOSTNAME, PHP_URL_HOST)) !== 0))) {
+        return '';
+    }
 
     if (($path === '') || (strpos($path, $base) !== 0)) {
         return '';

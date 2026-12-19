@@ -94,3 +94,19 @@ function test_designer_ai_picture_hunt_reads_an_img_tags_own_size()
 	pg_assert_same('640', pg_design_ai_picture_own(array('width' => '640', '_attrs' => array(array('name' => 'width', 'value' => '10'))), 'width'), 'a content image\'s own prop first');
 	pg_assert_same(null, pg_design_ai_picture_own(array('_attrs' => 'broken'), 'width'), 'none');
 }
+
+function test_designer_ai_picture_hunt_outside_address_is_no_file_of_the_site()
+{
+	// An outside picture of the same name read as the site's canvas file:
+	// the card offered to edit the site's file while Place put the outside
+	// one in.
+	$base = defined('PATH') ? PATH : '/';
+
+	pg_assert_same('', pg_design_ai_picture_file_name('https://cdn.example.org' . $base . 'hero.png'), 'another host');
+	pg_assert_same('', pg_design_ai_picture_file_name('//cdn.example.org' . $base . 'hero.png'), 'another host without a scheme');
+	pg_assert_same('hero.png', pg_design_ai_picture_file_name($base . 'hero.png'), 'the site\'s own address');
+
+	if (defined('HOSTNAME')) {
+		pg_assert_same('hero.png', pg_design_ai_picture_file_name('https://' . strtoupper(HOSTNAME) . $base . 'hero.png'), 'the site\'s host');
+	}
+}
