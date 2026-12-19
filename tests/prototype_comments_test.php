@@ -127,6 +127,30 @@ function test_prototype_comments_text_kept_plain()
 	pg_assert_same("<script>alert(1)</script>\nline two x", $check['row']['body'], 'line break kept, controls out');
 }
 
+// A name or comment of nothing but spaces the browser does not trim on the
+// way (no-break, ideographic) or invisible characters (zero width, the byte
+// order mark) is empty: before, it was kept and listed as a blank comment
+// under a blank name.
+function test_prototype_comments_invisible_only_is_empty()
+{
+	foreach (array("\u{00A0}\u{00A0}", "\u{3000}", "\u{200B}\u{200B}", "\u{FEFF}", " \u{2060}\u{200D} ") as $blank) {
+		$name = pg_proto_comment_check(prototype_comments_test_input(array('name' => $blank)), prototype_comments_test_link());
+		$text = pg_proto_comment_check(prototype_comments_test_input(array('text' => $blank . "\n" . $blank)), prototype_comments_test_link());
+
+		pg_assert_same('name', $name['error'], 'a blank name refused: ' . bin2hex($blank));
+		pg_assert_same('text', $text['error'], 'a blank comment refused: ' . bin2hex($blank));
+	}
+
+	$check = pg_proto_comment_check(prototype_comments_test_input(array(
+		'name' => "\u{00A0}Ayşe Çelik\u{200B}",
+		'text' => "\u{3000}Logo büyüsün 👍🏽 👨\u{200D}👩\u{200D}👧\u{FEFF}",
+	)), prototype_comments_test_link());
+
+	pg_assert_true($check['ok']);
+	pg_assert_same('Ayşe Çelik', $check['row']['author_name'], 'the ends trimmed, Turkish letters kept');
+	pg_assert_same("Logo büyüsün 👍🏽 👨\u{200D}👩\u{200D}👧", $check['row']['body'], 'emoji and their joiners inside kept');
+}
+
 function test_prototype_comments_place_out_of_bounds_refused()
 {
 	$link = prototype_comments_test_link();
