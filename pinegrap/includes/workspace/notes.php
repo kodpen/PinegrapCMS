@@ -2695,6 +2695,14 @@ function ws_note_card_word_check($viewer, $channel, $note_id, $options = array()
         return array('ok' => false, 'error' => lang('That note could not be found.'), 'name' => '', 'bytes' => '');
     }
 
+    // A locked note, or one in its owner's locked group, is never sent to a
+    // channel, even while the owner's lock stands open.
+    $locked = function_exists('ws_note_lock_share_refusal') ? ws_note_lock_share_refusal($note) : '';
+
+    if ($locked !== '') {
+        return array('ok' => false, 'error' => $locked, 'name' => '', 'bytes' => '');
+    }
+
     // Empty for a note behind the person's closed notes lock too.
     return ws_note_word_post_check($viewer, $channel, ws_note_word_send_name(ws_note_title($viewer, $note), (int) $note['id']), pg_note_docx_bytes($viewer, $note), $options);
 }
