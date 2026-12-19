@@ -163,6 +163,43 @@ function test_ap_comments_delete_of_the_note_removes_its_comment()
 	pg_assert_contains("activitypub_comments.php", file_get_contents(PG_FUNCTIONS_DIR . '/ap_inbox.php'), 'the inbox loads the module');
 }
 
+function test_ap_comments_an_edited_note_changes_only_the_text()
+{
+	$row = array('id' => '7', 'page_id' => '3', 'item_type' => '', 'item_id' => '0', 'published' => '1', 'created_user_id' => '0',
+		'message' => 'Great post, thanks!');
+
+	// The same text, or no text: nothing is done, nothing goes back to moderation.
+	pg_assert_same(null, pg_ap_reply_edit($row, 'Great post, thanks!', array('auto_publish' => false)), 'same text');
+	pg_assert_same(null, pg_ap_reply_edit($row, '', array('auto_publish' => false)), 'no text');
+
+	// A page that publishes comments automatically keeps it published.
+	$edit = pg_ap_reply_edit($row, 'Great post, thanks! Typo fixed.', array('auto_publish' => true));
+	pg_assert_same(false, $edit['held']);
+	pg_assert_same(0, $edit['user_id'], 'a remote comment has no account');
+	pg_assert_same($row, $edit['comment']);
+
+	// A page that holds comments for approval holds the edit too.
+	$edit = pg_ap_reply_edit($row, 'Buy now', array('auto_publish' => false));
+	pg_assert_same(true, $edit['held']);
+
+	// Only a comment that came from the Fediverse (no account) is changed.
+	$row['created_user_id'] = '12';
+	pg_assert_same(null, pg_ap_reply_edit($row, 'Buy now', array('auto_publish' => true)), 'a member\'s comment');
+}
+
+function test_ap_comments_an_edited_note_goes_the_writers_own_edit_way()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_comments.php');
+
+	// Found by the note and its sender, never by the note alone; no new row.
+	pg_assert_contains('WHERE remote_id = ? AND remote_actor = ? LIMIT 1", array($note_id, $actor));', $source);
+	pg_assert_contains('pg_comment_own_save($edit, $text)', $source);
+
+	// The save writes the message only, never the name, parent or page.
+	$own = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/comment_own.php');
+	pg_assert_contains('$set = "message = ?, last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP()";', $own);
+}
+
 function test_ap_comments_a_site_reply_is_sent_only_when_published()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/add_comment.php');

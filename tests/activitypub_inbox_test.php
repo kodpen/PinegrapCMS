@@ -290,8 +290,57 @@ function test_ap_inbox_note_that_answers_none_of_ours_is_ignored()
 	pg_assert_same('ignore', pg_ap_inbox_plan($create, ap_inbox_test_site())[0]['do']);
 }
 
+function ap_inbox_test_update_note()
+{
+	$update = ap_inbox_test_fixture('create_note.json');
+	$update['type'] = 'Update';
+	$update['id'] = 'https://mastodon.example/users/alice/statuses/113000000000000001#updates/1';
+	$update['object']['content'] = '<p>Great post, thanks! Fixed a typo.</p>';
+
+	return $update;
+}
+
+function test_ap_inbox_edited_reply_is_handed_on()
+{
+	$update = ap_inbox_test_update_note();
+	$plan = pg_ap_inbox_plan($update, ap_inbox_test_site());
+
+	pg_assert_same('reply_updated', $plan[0]['do']);
+	pg_assert_same('https://mastodon.example/users/alice', $plan[0]['actor']);
+	pg_assert_same($update['object']['id'], $plan[0]['note']['id']);
+
+	$inbox = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_inbox.php');
+	pg_assert_contains('pg_ap_reply_updated($action[\'note\'], $action[\'actor\'], $site)', $inbox);
+}
+
+function test_ap_inbox_edited_reply_passes_the_checks_of_a_new_one()
+{
+	// Another writer's note, passed on by the sender.
+	$update = ap_inbox_test_update_note();
+	$update['object']['attributedTo'] = 'https://mastodon.example/users/bob';
+	pg_assert_same('ignore', pg_ap_inbox_plan($update, ap_inbox_test_site())[0]['do'], 'another writer');
+
+	$update = ap_inbox_test_update_note();
+	$update['object']['id'] = 'https://other.example/notes/1';
+	pg_assert_same('ignore', pg_ap_inbox_plan($update, ap_inbox_test_site())[0]['do'], 'another server');
+
+	$update = ap_inbox_test_update_note();
+	$update['object']['to'] = array('https://blog.example/@news');
+	$update['object']['cc'] = array();
+	pg_assert_same('ignore', pg_ap_inbox_plan($update, ap_inbox_test_site())[0]['do'], 'not public');
+
+	$update = ap_inbox_test_update_note();
+	$update['object']['inReplyTo'] = 'https://mastodon.example/users/bob/statuses/1';
+	pg_assert_same('ignore', pg_ap_inbox_plan($update, ap_inbox_test_site())[0]['do'], 'answers none of ours');
+
+	$update = ap_inbox_test_update_note();
+	$update['object']['type'] = 'Question';
+	pg_assert_same('ignore', pg_ap_inbox_plan($update, ap_inbox_test_site())[0]['do'], 'not a note');
+}
+
 function test_ap_inbox_other_types_are_ignored()
 {
+	// A profile change is no edit of a reply.
 	$update = array('id' => 'https://mastodon.example/users/alice#updates/1', 'type' => 'Update', 'actor' => 'https://mastodon.example/users/alice', 'object' => array('id' => 'https://mastodon.example/users/alice', 'type' => 'Person'));
 	pg_assert_same('ignore', pg_ap_inbox_plan($update, ap_inbox_test_site())[0]['do']);
 

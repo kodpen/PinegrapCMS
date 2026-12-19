@@ -16,6 +16,8 @@
  *   Delete of the actor     its follower row, reactions and comments removed
  *   Create(Note) replying   handed to pg_ap_reply_receive() when it exists,
  *     to one of our objects  only a public or unlisted note
+ *   Update(Note) of a reply handed to pg_ap_reply_updated(): the same checks,
+ *                           only the comment's text changes
  *   Delete of a note        handed to pg_ap_reply_deleted() when it exists
  *
  * Anything else is answered 202 and written to the inbox log. Every action
@@ -305,6 +307,7 @@ function pg_ap_accept_activity($follow, $site)
  *               react (kind, actor, object, activity),
  *               unreact (kind, actor, object, activity),
  *               actor_gone (actor), reply (actor, note),
+ *               reply_updated (actor, note),
  *               note_deleted (actor, object), ignore (reason)
  */
 function pg_ap_inbox_plan($activity, $site)
@@ -408,26 +411,50 @@ function pg_ap_inbox_plan($activity, $site)
             return $ignore('a Delete of another server\'s object');
 
         case 'Create':
-            $reply_to = is_array($object) ? pg_ap_id(isset($object['inReplyTo']) ? $object['inReplyTo'] : '') : '';
+        case 'Update':
+            // An edit passes the checks of a new reply; it only ever changes
+            // the comment its own note became (pg_ap_reply_updated()).
+            $refusal = pg_ap_inbox_reply_refusal($object, $actor, $site);
 
-            // The note must live on its sender's server: a Delete is taken
-            // only from there, so any other address could never be removed.
-            if (is_array($object) && isset($object['type']) && ($object['type'] === 'Note') && pg_ap_is_ours($reply_to, $site)
-                && (pg_ap_id(isset($object['attributedTo']) ? $object['attributedTo'] : $actor) === $actor)
-                && ($object_id !== '') && (pg_ap_host($object_id) === pg_ap_host($actor))) {
-                // A comment is shown on the page: a direct or followers-only
-                // note was not written for everyone to read.
-                if (!pg_ap_addressed_to_public($object)) {
-                    return $ignore('a reply not addressed to the public');
-                }
-
-                return array(array('do' => 'reply', 'actor' => $actor, 'note' => $object));
+            if ($refusal !== '') {
+                return $ignore(($refusal === 'not public') ? 'a reply not addressed to the public' : 'a ' . $type . ' that answers none of ours');
             }
 
-            return $ignore('a Create that answers none of ours');
+            return array(array('do' => ($type === 'Create') ? 'reply' : 'reply_updated', 'actor' => $actor, 'note' => $object));
     }
 
     return $ignore('type ' . ($type !== '' ? $type : 'missing'));
+}
+
+/**
+ * Why a delivered note is no reply the site keeps, for a Create and an
+ * Update alike. Pure. The note must be a Note answering one of our objects,
+ * written by the sender and living on the sender's server (a Delete is
+ * taken only from there, so any other address could never be removed), and
+ * addressed to the public: a comment is shown on the page, and a direct or
+ * followers-only note was not written for everyone to read.
+ *
+ * @param mixed  $object the activity's object
+ * @param string $actor  the sender's address
+ * @param array  $site   pg_ap_site()
+ * @return string '' for a reply, 'not ours' or 'not public'
+ */
+function pg_ap_inbox_reply_refusal($object, $actor, $site)
+{
+    if (!is_array($object) || !isset($object['type']) || ($object['type'] !== 'Note')) {
+        return 'not ours';
+    }
+
+    $object_id = pg_ap_id($object);
+    $reply_to = pg_ap_id(isset($object['inReplyTo']) ? $object['inReplyTo'] : '');
+
+    if (!pg_ap_is_ours($reply_to, $site)
+        || (pg_ap_id(isset($object['attributedTo']) ? $object['attributedTo'] : $actor) !== $actor)
+        || ($object_id === '') || (pg_ap_host($object_id) !== pg_ap_host($actor))) {
+        return 'not ours';
+    }
+
+    return pg_ap_addressed_to_public($object) ? '' : 'not public';
 }
 
 /**
@@ -512,6 +539,14 @@ function pg_ap_inbox_apply($actions, $site)
                     $done[] = pg_ap_reply_receive($action['note'], $action['actor'], $site);
                 } else {
                     $done[] = 'reply not stored: comments from the Fediverse are not handled yet';
+                }
+                break;
+
+            case 'reply_updated':
+                if (function_exists('pg_ap_reply_updated')) {
+                    $done[] = pg_ap_reply_updated($action['note'], $action['actor'], $site);
+                } else {
+                    $done[] = 'reply not updated: comments from the Fediverse are not handled yet';
                 }
                 break;
 
