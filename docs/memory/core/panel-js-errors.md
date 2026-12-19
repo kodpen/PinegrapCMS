@@ -6,6 +6,7 @@ module: js_errors
 
 ## What records a panel script error?
 - `assets/js/backend.src.js`, at its top: listeners for `error` and `unhandledrejection` post `{token, kind, message, file, line, column, stack, screen}` to `js_error_report.php` with `fetch` (`keepalive`). Only where `software_backend_user` is true.
+- A body that would pass 4,000 bytes (a message in a script of three-byte letters, repeated at the top of Chrome's stack) keeps the stack's frame lines only, then no stack, then 120 characters of the message: the collector's 413 would lose it.
 - Not sent: "Script error." with no file (a script of another origin), a browser extension's script, the same message, file and line twice on one page, more than ten a browser session (`sessionStorage` key `pg_js_error_sends`).
 
 ## What does the collector refuse?
@@ -15,13 +16,14 @@ module: js_errors
 
 ## What is kept, and what never is?
 - `pg_js_error_record()` (`includes/fn/js_errors.php`): kind, folded message, script, function of the first stack frame, line:column, the screen's script name.
-- The fold (`pg_js_error_fold_message()`): drops "Uncaught "; URLs, query strings, e-mail addresses, IPv4 and IPv6 addresses (holding a digit) become `<url>`, `?<query>`, `<email>`, `<ip>`; quoted values `'?'`; server paths `<path>`; licence keys `<key>`; hex runs of 12+ and letter-digit runs of 16+ `X`; numbers `N`; one line, 300 characters.
+- The fold (`pg_js_error_fold_message()`): drops "Uncaught "; URLs, query strings, e-mail addresses, IPv4 and IPv6 addresses (holding a digit) become `<url>`, `?<query>`, `<email>`, `<ip>`; quoted values `'?'`; server paths `<path>`; licence keys `<key>`; hex runs of 12+, letter-digit runs of 16+ and runs of 20+ joined by `_` or `-` holding four digits (API keys, JWT parts, UUIDs) `X`; `name=value` outside a query string `name=?`; numbers `N`; one line, 300 characters.
 - The script (`pg_js_error_source()`): a path under the software directory without query (`assets/js/backend.min.js`, `view_log.php` for an inline script); another host as its host; elsewhere on the site `(site)`.
 - Never: a query string, a user, an IP address, a full path, the stack itself.
 
 ## How is it counted?
 - Signature `sha1(kind|message|script|function)` (`pg_js_error_signature()`); the line and screen are kept beside it as the latest seen, so a rebuilt bundle counts the same fault once.
-- `data/temp/js_errors.json` under a lock, like `csp_reports.json`: 200 signatures, 30 days, the least seen go first (`pg_js_error_merge()`). No table. The Cleanup tool keeps the file (`pg_clean_up_temp_keep()`).
+- `data/temp/js_errors.json` under a lock, like `csp_reports.json`: 200 signatures, 30 days, the least seen go first but never the signature just counted (`pg_js_error_merge()`). `pg_js_error_read()` reads under a shared lock, so a write in progress never reads as no reports.
+- The script's host is compared without the port: on a site served on one (`localhost:8080`, HTTP_HOST keeps it) its own scripts keep their path. No table. The Cleanup tool keeps the file (`pg_clean_up_temp_keep()`).
 
 ## Where is it shown?
 - Site Log (`view_log.php`), administrators only (role 0), under the list whatever the range: card "Panel JavaScript Errors" with Message, Script (function below), Screen, Count, Last seen; the first 50. Its Clear button deletes the file and writes a Site Log line; it leaves the "Show Error Logs" switch as it is.
