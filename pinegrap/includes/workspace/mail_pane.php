@@ -600,6 +600,9 @@ function ws_mail_pane_tools($pane, $viewer)
             $members[] = array('id' => (int) $person['id'], 'name' => (string) $person['name']);
         }
 
+        // A disabled account cannot be given the conversation.
+        $members = ws_mail_holder_choices($members, ws_disabled_ids($ids));
+
         $box = ws_mail_box((int) $conversation['box_id']);
 
         if ($box) {

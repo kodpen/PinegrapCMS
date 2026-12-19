@@ -172,9 +172,17 @@ function ws_channel_detail($viewer, $channel)
     $brief['repository_linked'] = function_exists('ws_channel_activity_link_name') && (ws_channel_activity_link_name($viewer, $channel) !== '');
     $seen = ws_channel_member_seen($brief['can_manage'], $member_ids, time());
 
+    // A disabled account stays in the channel but is given nothing new
+    // (the e-mail card's holder select leaves it out).
+    $disabled = array_flip(ws_disabled_ids($member_ids));
+
     foreach ($brief['members'] as $index => $member) {
         if (isset($seen[(int) $member['id']])) {
             $brief['members'][$index]['seen'] = $seen[(int) $member['id']];
+        }
+
+        if (isset($disabled[(int) $member['id']])) {
+            $brief['members'][$index]['disabled'] = true;
         }
     }
 

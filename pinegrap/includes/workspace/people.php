@@ -360,6 +360,31 @@ function ws_team_ids()
 }
 
 /**
+ * The disabled accounts among these ids (user.user_disabled_at); none
+ * before the column is there.
+ *
+ * @param int[] $user_ids
+ * @return int[]
+ */
+function ws_disabled_ids($user_ids)
+{
+    $ids = array();
+
+    foreach ((array) $user_ids as $user_id) {
+        if ((int) $user_id > 0) {
+            $ids[(int) $user_id] = (int) $user_id;
+        }
+    }
+
+    if (!$ids || !function_exists('pg_user_has_disabled_at') || !pg_user_has_disabled_at()) {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values("SELECT user_id FROM user
+        WHERE user_id IN (" . implode(',', $ids) . ") AND user_disabled_at > 0"));
+}
+
+/**
  * Is this account part of the team?
  *
  * @param int $user_id
