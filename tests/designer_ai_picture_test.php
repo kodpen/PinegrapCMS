@@ -118,3 +118,55 @@ function test_designer_ai_picture_file_name_of_an_address()
 	pg_assert_same('', pg_design_ai_picture_file_name('https://example.com/elsewhere/hero.png'), 'another place');
 	pg_assert_same('', pg_design_ai_picture_file_name(''), 'none');
 }
+
+function test_designer_ai_picture_op_is_the_place_update()
+{
+	pg_assert_same(array('op' => 'update', 'node' => 'n4', 'attrs' => array('src' => '/a.png', 'alt' => 'Team')),
+		pg_design_ai_picture_op(array('node' => ' n4 ', 'alt' => 'Team'), '/a.png'), 'src and alt');
+	pg_assert_same(array('op' => 'update', 'node' => 'n4', 'attrs' => array('src' => '/a.png')),
+		pg_design_ai_picture_op(array('node' => 'n4', 'alt' => ''), '/a.png'), 'no alt');
+	pg_assert_same(250, mb_strlen(pg_design_ai_picture_op(array('node' => 'n4', 'alt' => str_repeat('é', 300)), '/a.png')['attrs']['alt']), 'alt cut at 250');
+}
+
+function test_designer_ai_picture_checked_before_it_is_drawn()
+{
+	// The place an earlier call of the proposal removed refuses the call
+	// before any file is written.
+	$tree = array('_id' => 'r', 'type' => 'root', 'props' => array(), 'children' => array(
+		array('_id' => 'n1', 'type' => 'content', 'props' => array('contentType' => 'image', 'src' => '/old.png'), 'children' => array()),
+	));
+	$removed = array(array('op' => 'remove', 'node' => 'n1'));
+
+	pg_assert_same('', pg_design_ai_picture_precheck($tree, array(), array('node' => 'n1')), 'a place still there');
+	pg_assert_true(pg_design_ai_picture_precheck($tree, $removed, array('node' => 'n1')) !== '', 'a removed place');
+}
+
+function test_designer_ai_pictures_present_every_place()
+{
+	$base = defined('PATH') ? PATH : '/';
+	$ops = array(
+		array('op' => 'update', 'node' => 'n1', 'attrs' => array('src' => $base . 'one.png')),
+		array('op' => 'update', 'node' => 'n2', 'attrs' => array('src' => $base . 'two.png')),
+		array('op' => 'update', 'node' => 'n3', 'attrs' => array('src' => $base . 'photo.jpg')),
+	);
+	$doc = array('artboard' => array('width' => 800, 'height' => 400), 'picture' => 'pending', 'layers' => array(array('type' => 'text')));
+	$files = array(
+		'one.png'   => array('id' => 11, 'timestamp' => 5, 'folder_name' => 'Design', 'source' => 'agent', 'version_no' => 1, 'doc_json' => json_encode($doc)),
+		'two.png'   => array('id' => 12, 'timestamp' => 6, 'folder_name' => 'Design', 'source' => 'agent', 'version_no' => 2, 'doc_json' => json_encode(array('artboard' => array('width' => 300, 'height' => 300), 'layers' => array()))),
+		'photo.jpg' => array('id' => 13, 'timestamp' => 7, 'folder_name' => 'Design', 'source' => 'upload', 'version_no' => 1, 'doc_json' => ''),
+	);
+	$find = function ($name) use ($files) {
+		return $files[$name] ?? null;
+	};
+
+	$pictures = pg_design_ai_pictures_present($ops, $find);
+
+	pg_assert_same(2, count($pictures), 'both drawn pictures, not the uploaded photo');
+	pg_assert_same(array(12, 11), array_column($pictures, 'file_id'), 'newest place first');
+	pg_assert_same(array('n2', 'n1'), array_column($pictures, 'node'), 'their places');
+	pg_assert_false($pictures[0]['pending'], 'the second drawn');
+	pg_assert_true($pictures[1]['pending'], 'the first still pending');
+	pg_assert_true(is_object($pictures[1]['doc']), 'a pending picture carries its document for the browser');
+	pg_assert_same($base . 'one.png?v=5', $pictures[1]['url'], 'its address with the cache key');
+	pg_assert_same(array(), pg_design_ai_pictures_present(array(array('op' => 'remove', 'node' => 'n1')), $find), 'none');
+}
