@@ -92,8 +92,8 @@ function test_connections_registry_hunt_a_product_name_is_never_translated()
 	pg_assert_false(pg_connections_screen_name_translated('sage'), 'Sage is a product, never the herb');
 	pg_assert_false(pg_connections_screen_name_translated('mcp_linear'), 'Linear is a product, never "linear"');
 
-	// Every name the Turkish file translates is one of the descriptive
-	// names: a product's name that meets a common word stays as it is.
+	// Every descriptive name has its Turkish; any other name is drawn as
+	// it is, whatever word the language files hold for it.
 	$turkish = array();
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $file) {
@@ -102,8 +102,10 @@ function test_connections_registry_hunt_a_product_name_is_never_translated()
 	}
 
 	foreach (pg_connections_registry() as $id => $row) {
-		if (isset($turkish[$row['name']]) && ($turkish[$row['name']] !== $row['name'])) {
-			pg_assert_true(pg_connections_screen_name_translated($id), $id . ': "' . $row['name'] . '" would read "' . $turkish[$row['name']] . '"');
+		if (pg_connections_screen_name_translated($id)) {
+			pg_assert_true(isset($turkish[$row['name']]), $id . ': "' . $row['name'] . '" has its Turkish');
+		} else {
+			pg_assert_same($row['name'], pg_connections_screen_name($id, $row), $id . ': drawn as it is');
 		}
 	}
 }

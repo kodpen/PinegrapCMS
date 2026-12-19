@@ -712,6 +712,37 @@ function pg_connections_screen_page_url($id)
 }
 
 /**
+ * Whether a service's name is descriptive source text, translated where it
+ * is drawn ("Sign in with Google"), rather than a product's own name, which
+ * stays as it is: lang() would turn Sage into the herb and Linear into the
+ * word for a straight line. Pure.
+ *
+ * @param string $id the service's registry key
+ * @return bool
+ */
+function pg_connections_screen_name_translated($id)
+{
+    return in_array((string) $id, array(
+        'stripe_classic', 'openai_feed', 'microsoft_mail', 'signin_google', 'signin_microsoft', 'signin_apple',
+        'google_calendar', 'outlook_calendar', 'google_reviews', 'pinegrap',
+    ), true);
+}
+
+/**
+ * A service's name as the screen draws it (pg_connections_screen_name_translated()).
+ *
+ * @param string $id   the service's registry key
+ * @param array  $row  its registry row
+ * @return string
+ */
+function pg_connections_screen_name($id, $row)
+{
+    $name = (string) $row['name'];
+
+    return pg_connections_screen_name_translated($id) ? lang($name) : $name;
+}
+
+/**
  * The list's own query: its search and its state filter, each left out when
  * empty, an unknown filter dropped. Pure.
  *
