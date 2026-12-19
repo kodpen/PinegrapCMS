@@ -263,3 +263,35 @@ function test_ai_connections_agent_key_never_follows_a_provider_change()
 	pg_assert_same(null, pg_ai_connection_agent_key(null, 'anthropic', null), 'a new assistant has no key to drop');
 	pg_assert_same(null, pg_ai_connection_agent_key(array('kind' => 'model', 'provider' => 'openai', 'key_set' => false), 'anthropic', null), 'nothing stored, nothing to drop');
 }
+
+function test_ai_connections_try_path_needs_the_key()
+{
+	// OpenRouter lists its models to anyone, so a wrong key read as accepted.
+	pg_assert_same('/key', pg_ai_connection_try_path('openrouter'), 'OpenRouter is asked about the key itself');
+
+	foreach (array('openai', 'anthropic', 'gemini', 'mistral', 'deepseek') as $provider) {
+		pg_assert_same('/models', pg_ai_connection_try_path($provider), $provider . ' refuses its model list without a valid key');
+	}
+}
+
+function test_ai_connections_key_clean_drops_invisible_edges()
+{
+	$nbsp = "\xC2\xA0";
+	$zwsp = "\xE2\x80\x8B";
+	$bom = "\xEF\xBB\xBF";
+
+	pg_assert_same('sk-proj-abcdef123', pg_ai_connection_key_clean(" sk-proj-abcdef123\n"), 'plain spaces and a line break');
+	pg_assert_same('sk-proj-abcdef123', pg_ai_connection_key_clean($nbsp . 'sk-proj-abcdef123' . $nbsp), 'a non-breaking space copied from a page');
+	pg_assert_same('sk-proj-abcdef123', pg_ai_connection_key_clean($bom . $zwsp . 'sk-proj-abcdef123' . $zwsp), 'zero-width characters and a byte order mark');
+	pg_assert_true(pg_ai_connection_key_shape_ok(pg_ai_connection_key_clean($zwsp . 'sk-proj-abcdef123' . $nbsp)), 'the cleaned key has the shape of a key');
+	pg_assert_same('sk with spaces', pg_ai_connection_key_clean('sk with spaces'), 'a space inside stays, for the shape check to refuse');
+	pg_assert_same("\xFF\xFEsk-abc", pg_ai_connection_key_clean(" \xFF\xFEsk-abc "), 'bytes that are not UTF-8 are only trimmed');
+}
+
+function test_ai_connections_page_saves_the_cleaned_key_and_warns_every_feature()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
+
+	pg_assert_contains('pg_ai_connection_key_clean($_POST[\'ai_key\'])', $source, 'the posted key is cleaned before its shape is checked');
+	pg_assert_contains('the assistants and features without a key of their own stop', $source, 'Disconnect warns of every feature on the connection, voice transcripts included');
+}
