@@ -238,11 +238,14 @@ function pg_sw_cond_holds_required($node)
 // (pg_sw_cond_names()) is words a site translation should carry: an
 // operator that compares text, and a value that is not a number or an
 // amount (pg_sw_cond_is_number()). Numbers read the same in every
-// language, and so do the codes of pg_sw_cond_code_tokens().
+// language, and so do the codes of pg_sw_cond_code_tokens() and of the
+// audience tokens (pg_audience_token_kind(): device, country, campaign,
+// experiment version), which a visitor's value never carries translated.
 function pg_sw_cond_operand_is_words($props, $name = 'show_if')
 {
     if (!is_array($props) || empty($props['_bindings'][$name]) || !is_string($props['_bindings'][$name])) return false;
     if (in_array(strtolower($props['_bindings'][$name]), pg_sw_cond_code_tokens(), true)) return false;
+    if (function_exists('pg_audience_token_kind') && pg_audience_token_kind($props['_bindings'][$name]) !== '') return false;
     $params = (isset($props['_bindParams'][$name]) && is_array($props['_bindParams'][$name]))
         ? $props['_bindParams'][$name] : array();
     $op = isset($params['op']) ? (string)$params['op'] : '';
