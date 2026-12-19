@@ -266,3 +266,75 @@ function test_office_edit_formula_save_and_read_back()
 	@rmdir($directory);
 	@unlink($path);
 }
+
+/**
+ * Formulas for pg_office_xlsx_formula_results(), keyed by their cell.
+ *
+ * @param array $texts ref => formula text
+ * @return array ref => [row, column, tree]
+ */
+function office_edit_formula_test_formulas($texts)
+{
+	$formulas = array();
+
+	foreach ($texts as $ref => $text) {
+		$cell = pg_office_formula_parse('=' . $ref);
+		$formulas[$ref] = array($cell['row'], $cell['column'], pg_office_formula_parse('=' . $text));
+	}
+
+	return $formulas;
+}
+
+function test_office_edit_formula_results_by_area()
+{
+	$a1 = pg_office_formula_parse('=A1');
+	$base = array($a1['row'], $a1['column']);
+	$values = array();
+
+	for ($row = 1; $row <= 3; $row++) {
+		$values[$base[0] + $row - 1][$base[1] + 1] = (float) $row;
+		$values[$base[0] + $row - 1][$base[1] + 2] = (float) ($row * 10);
+	}
+
+	// Row sums, a running total, a sum over a large area and an unknown cell.
+	$formulas = office_edit_formula_test_formulas(array(
+		'D1' => 'SUM(B1:C1)', 'D2' => 'SUM(B2:C2)', 'D3' => 'SUM(B3:C3)',
+		'E1' => 'D1', 'E2' => 'E1+D2', 'E3' => 'E2+D3',
+		'F1' => 'SUM(D1:E1048576)', 'G1' => 'SUM(A1:XFD3)',
+		'H1' => 'B1+Z9', 'H2' => 'COUNT(Y1:Z20)', 'H3' => 'H2+1',
+	));
+	$unknown = array($base[0] + 8 => array($base[1] + 25 => true));
+	$results = pg_office_xlsx_formula_results($formulas, $values, $unknown);
+
+	pg_assert_same(array(11.0, 22.0, 33.0), array($results['D1'], $results['D2'], $results['D3']), 'row sums');
+	pg_assert_same(array(11.0, 33.0, 66.0), array($results['E1'], $results['E2'], $results['E3']), 'a running total, in order');
+	pg_assert_same(176.0, $results['F1'], 'a large area reads the formulas inside it');
+	pg_assert_same(array('error' => '#REF!'), $results['G1'], 'an area holding its own cell is a circle');
+	pg_assert_same(null, $results['H1'], 'a cell read whose value is unknown');
+	pg_assert_same(null, $results['H2'], 'an area holding an unknown cell');
+	pg_assert_same(null, $results['H3'], 'and a formula reading it');
+
+	// 5000 row sums, each reading only its own row's formulas.
+	$texts = array();
+
+	for ($row = 1; $row <= 5000; $row++) {
+		$texts['D' . $row] = 'SUM(B' . $row . ':C' . $row . ')';
+	}
+
+	$texts['E1'] = 'SUM(D1:D5000)';
+
+	$formulas = office_edit_formula_test_formulas($texts);
+	$values = array();
+
+	for ($row = 1; $row <= 5000; $row++) {
+		$values[$base[0] + $row - 1][$base[1] + 1] = 1.0;
+		$values[$base[0] + $row - 1][$base[1] + 2] = 2.0;
+	}
+
+	$started = microtime(true);
+	$results = pg_office_xlsx_formula_results($formulas, $values, array());
+	$seconds = microtime(true) - $started;
+
+	pg_assert_same(15000.0, $results['E1'], 'their total');
+	pg_assert_true($seconds < 0.3, '5000 formulas worked out in ' . round($seconds, 2) . ' s');
+}

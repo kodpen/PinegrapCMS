@@ -16,6 +16,7 @@ module: office_edit
 
 ## How are the results worked out on a save?
 - `pg_office_xlsx_work_formulas()` replaces the plain strip on every sheet the step changed: cells read once with a reader (`pg_office_xlsx_formula_cells()`), shared strings read only if a cell holds one (preview limits), results by `pg_office_xlsx_formula_results()`, written into the text cell by cell (`pg_office_xlsx_write_formula_results()`), the rest byte for byte.
+- Which formula and unknown cells an area holds is found by `pg_office_formula_area_keys()`: only the area's rows and columns are visited when they are fewer than the sheet's formula rows (before #16987 every formula row was walked for each area, 5000 row sums 0.37–0.88 s, now 0.02 s).
 - Order: Tarjan's strongly connected parts over "reads a formula cell", dependencies first. A part of two or more formulas, or one reading its own cell, is a circle: `#REF!` (t="e"). A formula reading a circle gets the error through arithmetic; COUNT counts past it.
 - A result is written as Excel writes it: number (15 digits, 17 when needed to read back the same), `t="str"` text, `t="b"`, `t="e"`.
 
@@ -25,4 +26,4 @@ module: office_edit
 - Past 5000 simple formulas (`PG_OFFICE_EDIT_MAX_FORMULAS`) or 200000 value cells (`PG_OFFICE_EDIT_MAX_FORMULA_CELLS`) a sheet is only stripped.
 
 ## What was checked?
-- `tests/office_edit_formula_test.php`: typed formulas (Turkish names, text cell, not simple), the scan's locks, a formula cell changed, a chain of three, a circle, a mixed sheet (shared strings, text, logical, error, not-simple dependency, linked, shared formula), a save read back by `pg_office_read()`. Not opened in Excel or LibreOffice in this step.
+- `tests/office_edit_formula_test.php`: results by area (row sums, running total, large area, unknown cells, 5000 formulas under 0.3 s), typed formulas (Turkish names, text cell, not simple), the scan's locks, a formula cell changed, a chain of three, a circle, a mixed sheet (shared strings, text, logical, error, not-simple dependency, linked, shared formula), a save read back by `pg_office_read()`. Not opened in Excel or LibreOffice in this step.

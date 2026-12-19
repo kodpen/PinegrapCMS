@@ -2204,29 +2204,24 @@ function pg_office_xlsx_formula_results($formulas, $values, $unknown)
         $reads = array();
         $blind = false;
 
+        // Only the rows and columns inside the area are visited when they
+        // are fewer than the list's, so a row sum does not walk every
+        // formula row of the sheet.
         foreach (pg_office_formula_cells($formula[2]) as $area) {
-            foreach ($by_row as $row => $columns) {
-                if (($row < $area[0]) || ($row > $area[2])) {
-                    continue;
-                }
-
-                foreach ($columns as $column => $other) {
-                    if (($column >= $area[1]) && ($column <= $area[3])) {
-                        $reads[$other] = true;
-                    }
+            foreach (pg_office_formula_area_keys($by_row, $area[0], $area[2]) as $row) {
+                foreach (pg_office_formula_area_keys($by_row[$row], $area[1], $area[3]) as $column) {
+                    $reads[$by_row[$row][$column]] = true;
                 }
             }
 
-            foreach ($unknown as $row => $columns) {
-                if ($blind || ($row < $area[0]) || ($row > $area[2])) {
-                    continue;
-                }
+            if ($blind) {
+                continue;
+            }
 
-                foreach ($columns as $column => $true) {
-                    if (($column >= $area[1]) && ($column <= $area[3])) {
-                        $blind = true;
-                        break;
-                    }
+            foreach (pg_office_formula_area_keys($unknown, $area[0], $area[2]) as $row) {
+                if (pg_office_formula_area_keys($unknown[$row], $area[1], $area[3])) {
+                    $blind = true;
+                    break;
                 }
             }
         }
