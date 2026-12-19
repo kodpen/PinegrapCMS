@@ -448,9 +448,14 @@ function ws_canvas_ai_photo_resolver($pictures, $resolver)
  */
 function ws_canvas_ai_photo_search_args($args)
 {
-    $source = (string) ($args['source'] ?? '');
-    $source = ($source === '') ? 'openverse' : $source;
-    $q = trim(mb_substr((string) ($args['q'] ?? ''), 0, 200));
+    // A value that is not text (a list the model sent) is none: cast, it
+    // read as the word "Array" with a PHP warning.
+    $text = function ($value) {
+        return (is_string($value) || is_int($value) || is_float($value)) ? (string) $value : (($value === null) ? '' : null);
+    };
+    $source = $text($args['source'] ?? null);
+    $source = ($source === '') ? 'openverse' : (string) $source;
+    $q = trim(mb_substr((string) $text($args['q'] ?? null), 0, 200));
     $page = (int) ($args['page'] ?? 1);
     $error = '';
 
