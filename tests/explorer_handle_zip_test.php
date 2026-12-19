@@ -91,3 +91,18 @@ function test_explorer_rotatable()
 		pg_assert_false(pg_explorer_rotatable($name), $name);
 	}
 }
+
+// The file window's Rotate answers a refused turn with the turn's own
+// sentences (pg_image_rotate_failure_message()), never Optimize's: an animated
+// picture is "Turning it would leave only the first frame".
+function test_explorer_rotate_refusal_uses_the_turn_sentences()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_files_media.php'));
+	$start = strpos($source, 'function pg_explorer_handle_rotate(');
+	pg_assert_true($start !== false, 'the rotate handler is found');
+	$end = strpos($source, "\nfunction ", (int) $start + 1);
+	$body = ($end === false) ? (string) substr($source, (int) $start) : (string) substr($source, (int) $start, $end - (int) $start);
+
+	pg_assert_contains("pg_image_rotate_failure_message(\$report['reason'], \$file['name'])", $body);
+	pg_assert_true(strpos($body, 'Optimizing it') === false, 'the rotate handler does not say Optimizing');
+}
