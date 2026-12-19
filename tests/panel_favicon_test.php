@@ -189,3 +189,35 @@ function test_panel_favicon_old_icons_on_clean_up_list()
 	pg_assert_true(in_array('assets/icons', pg_clean_up_file_list(), true), 'assets/icons is on the Cleanup list');
 	pg_assert_false(file_exists(PG_FUNCTIONS_DIR . '/assets/icons'), 'and gone from the tree');
 }
+
+function test_panel_favicon_secure_title_names_the_site_on_visitor_screens()
+{
+	$software = 'Pinegrap 2026.11 | ';
+
+	// A visitor screen: the site's name, no software and no version.
+	pg_assert_same('Login - Kodpen Shop', pg_panel_secure_title('Login', true, '  Kodpen Shop ', 'example.com', $software), 'the organization name, trimmed');
+	pg_assert_same('Login - example.com', pg_panel_secure_title('Login', true, '   ', 'example.com', $software), 'the host when the name is empty');
+	pg_assert_same('Login - example.com', pg_panel_secure_title('Login', true, null, 'example.com', $software), 'the host when the name is missing');
+	pg_assert_same('Kodpen Shop', pg_panel_secure_title('', true, 'Kodpen Shop', 'example.com', $software), 'no screen name');
+	pg_assert_same('Connect &lt;/title&gt; - A &amp; B &lt;x&gt;', pg_panel_secure_title('Connect </title>', true, 'A &amp; B <x>', 'example.com', $software), 'escaped as the screen name is');
+
+	// A staff screen keeps the title it had.
+	pg_assert_same('System Information - Pinegrap 2026.11 | example.com', pg_panel_secure_title('System Information', false, 'Kodpen Shop', 'example.com', $software), 'staff: software and host');
+	pg_assert_same('System Information -  | example.com', pg_panel_secure_title('System Information', false, 'Kodpen Shop', 'example.com', ' | '), 'staff, private label');
+
+	pg_assert_same('Kodpen Shop', pg_panel_secure_site_name('Kodpen Shop', 'example.com'), 'site name');
+	pg_assert_same('example.com', pg_panel_secure_site_name('', 'example.com'), 'site name falls back to the host');
+}
+
+function test_panel_favicon_secure_visitor_follows_the_icon_rule()
+{
+	pg_assert_true(pg_panel_secure_visitor('/pinegrap/get_login.php', true), 'sign-in, staff');
+	pg_assert_true(pg_panel_secure_visitor('/pinegrap/print_order.php', false), 'other screen, signed out');
+	pg_assert_false(pg_panel_secure_visitor('/pinegrap/print_order.php', true), 'other screen, staff');
+	pg_assert_false(pg_panel_secure_visitor('/pinegrap/install/index.php', false), 'installing');
+	pg_assert_false(pg_panel_secure_visitor('C:\\www\\pinegrap\\install\\index.php', false), 'installing, Windows path');
+
+	$header = pg_test_function_source('output_header_secure');
+	pg_assert_true(strpos($header, 'pg_panel_secure_title(') !== false, 'the secure header writes the title through the helper');
+	pg_assert_false(strpos($header, 'content="Pinegrap CMS"') !== false, 'the application name is not fixed to the software');
+}

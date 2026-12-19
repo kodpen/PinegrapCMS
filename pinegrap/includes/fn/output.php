@@ -2597,8 +2597,6 @@ function output_header_secure($properties = false)
         define('PG_PANEL_OUTPUT', true);
     }
 
-    $software_page_title = pg_output_page_title(is_array($properties) && isset($properties['title']) ? $properties['title'] : '');
-
     $software_title = '';
     if (!defined('PRIVATE_LABEL') or !PRIVATE_LABEL) {
         $software_title = trim('Pinegrap ' . get_short_version()) . ' | ';
@@ -2618,13 +2616,21 @@ function output_header_secure($properties = false)
     // only missing for an error printed before init.php got that far.
     $output_host = defined('HOSTNAME') ? HOSTNAME : ($_SERVER['HTTP_HOST'] ?? '');
 
+    // A screen a visitor sees (sign-in, password, MFA, OAuth consent, kiosk
+    // and the like) carries the site's name and icon, so the tab names
+    // neither the software nor its version; a staff screen keeps both.
+    $output_visitor = pg_panel_secure_visitor(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', pg_panel_favicon_staff());
+    $output_organization = defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '';
+    $output_title = pg_panel_secure_title(is_array($properties) && isset($properties['title']) ? $properties['title'] : '', $output_visitor, $output_organization, $output_host, $software_title);
+    $output_application = $output_visitor ? pg_panel_secure_site_name($output_organization, $output_host) : 'Pinegrap CMS';
+
     $output = '<!DOCTYPE html>
 <html lang="' . h(lang(array('info' => ''))) . '">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,minimum-scale=1,user-scalable=no">
-    <title>' . $software_page_title . $software_title . h($output_host) . '</title>
-    <meta name="application-name" content="Pinegrap CMS">
+    <title>' . $output_title . '</title>
+    <meta name="application-name" content="' . $output_application . '">
     <meta name="color-scheme" content="light dark">
     ' . pg_panel_favicon_secure_links(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', pg_panel_favicon_staff(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY) . '
     <meta name="theme-color" content="#111111" media="(prefers-color-scheme: light)">

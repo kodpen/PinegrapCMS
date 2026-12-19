@@ -34,4 +34,4 @@ module: panel_favicon
 - `assets/icons/` (16 names of .ico/.png, many screens naming one that did not exist) was removed and is on `pg_clean_up_file_list()`. The `icon` header property is still accepted by `output_header()`/`output_header_secure()` (about 400 calls) but no longer read.
 
 ## How is it tested?
-- `tests/panel_favicon_test.php`: every switch row has a drawing, each tile is well-formed XML with both sets, the dot is the only difference, the visitor screens, the Premium screen, the Cleanup list.
+- `tests/panel_favicon_test.php`: every switch row has a drawing, each tile is well-formed XML with both sets, the dot is the only difference, the visitor screens (their title: `visitor-screen-title.md`), the Premium screen, the Cleanup list.
