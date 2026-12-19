@@ -333,7 +333,9 @@ function pg_design_ai_check_findings($found, $known)
 
         $item = pg_link_split_language($parsed['item'], $languages)['item'];
 
-        return pg_link_seo_verdict(pg_link_resolve_item($item, $maps), $item, $maps);
+        // The records of submitted forms a form list view page shows by
+        // name (pg_link_maps_for_items() reads them with the slugs).
+        return pg_link_seo_verdict(pg_link_resolve_item($item, $maps, (array) ($maps['form_names'] ?? array())), $item, $maps);
     };
 
     foreach ($found['links'] as $one) {

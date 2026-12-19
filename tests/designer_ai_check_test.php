@@ -167,3 +167,19 @@ function test_designer_ai_check_findings_hold_the_recycle_bin_gone()
 
 	pg_assert_same(array('links:no_page:/about', 'links:no_page:/missing', 'files:missing_file:/team.jpg', 'data:page_gone:7', 'components:place_left:Footer'), _designer_ai_check_codes($findings), 'binned page, file and bound page');
 }
+
+// A link to a submitted form's record under a form list view page
+// (/blog/first-post) reaches the page, as get_page.php answers it; a name
+// no record has leads nowhere.
+function test_designer_ai_check_findings_reach_a_form_record()
+{
+	$tree = array('type' => 'root', '_id' => 'sd_1', 'props' => array(), 'children' => array(
+		array('type' => 'content', '_id' => 'sd_2', 'props' => array('contentType' => 'link', 'href' => '/blog/first-post', 'text' => 'Post'), 'children' => array()),
+		array('type' => 'content', '_id' => 'sd_3', 'props' => array('contentType' => 'link', 'href' => '/blog/no-post', 'text' => 'Gone'), 'children' => array()),
+	));
+	$known = _designer_ai_check_known();
+	$known['maps']['pages']['blog'] = array('id' => 5, 'type' => 'form list view', 'layout_type' => 'custom', 'folder' => 1);
+	$known['maps']['form_names'] = array('first-post' => true);
+
+	pg_assert_same(array('links:no_page:/blog/no-post'), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), $known)), 'the record is reached');
+}
