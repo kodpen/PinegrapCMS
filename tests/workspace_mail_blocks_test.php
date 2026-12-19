@@ -214,9 +214,9 @@ function test_workspace_mail_blocks_match()
 
 function test_workspace_mail_blocks_input_and_decide()
 {
-	pg_assert_same(array('kind' => 'address', 'scope' => 'box'), ws_mail_block_input(array()), 'defaults');
-	pg_assert_same(array('kind' => 'domain', 'scope' => 'all'), ws_mail_block_input(array('kind' => 'domain', 'scope' => 'all')), 'chosen');
-	pg_assert_same(array('kind' => 'address', 'scope' => 'box'), ws_mail_block_input(array('kind' => array('domain'), 'scope' => 'x')), 'unknown');
+	pg_assert_same(array('kind' => 'address', 'scope' => 'box', 'force' => false), ws_mail_block_input(array()), 'defaults');
+	pg_assert_same(array('kind' => 'domain', 'scope' => 'all', 'force' => true), ws_mail_block_input(array('kind' => 'domain', 'scope' => 'all', 'force' => '1')), 'chosen');
+	pg_assert_same(array('kind' => 'address', 'scope' => 'box', 'force' => false), ws_mail_block_input(array('kind' => array('domain'), 'scope' => 'x', 'force' => array(1))), 'unknown');
 
 	$item = array('id' => 8, 'direction' => 'in', 'from_email' => 'Spam@Junk.test', 'user_id' => 0, 'blocked_at' => 0);
 	$box = array('id' => 3, 'name' => 'Support', 'transport' => 'imap');
@@ -237,15 +237,37 @@ function test_workspace_mail_blocks_input_and_decide()
 	pg_assert_false(ws_mail_block_decide($item, null, true, true, $box_address)['ok'], 'no box');
 	pg_assert_false(ws_mail_block_decide(array_merge($item, array('from_email' => 'x')), $box, true, true, $box_address)['ok'], 'no usable address');
 
-	// A mailbox of the site is never blocked, nor the domain it is at.
+	// A mailbox of the site is never blocked by its own address; a domain one
+	// is at is blocked only once the person confirmed the team addresses it
+	// stops (architect, agent channel note 39).
 	$own = array('Support@Shop.test', 'sales@mail.shop.test', '');
+	$team = array('bob@shop.test', 'support@shop.test', 'ali@other.test');
 	$colleague = array_merge($item, array('from_email' => 'sales@mail.shop.test'));
-	pg_assert_false(ws_mail_block_decide($colleague, $box, true, true, $box_address, $own)['ok'], 'not a mailbox of the site');
-	pg_assert_false(ws_mail_block_decide($colleague, $box, true, true, $all_domain, $own)['ok'], 'not the domain of one');
-	pg_assert_false(ws_mail_block_decide(array_merge($item, array('from_email' => 'bob@shop.test')), $box, true, true, $all_domain, $own)['ok'], 'not a parent domain of one');
-	pg_assert_true(ws_mail_block_decide(array_merge($item, array('from_email' => 'bob@shop.test')), $box, true, true, $box_address, $own)['ok'], 'a colleague\'s own address may be');
-	pg_assert_true(ws_mail_block_decide(array_merge($item, array('from_email' => 'a@x.mail.shop.test')), $box, true, true, $all_domain, $own)['ok'], 'a subdomain holding no mailbox may be');
-	pg_assert_true(ws_mail_block_decide($item, $box, true, true, $all_domain, $own)['ok'], 'another domain');
+	$refused = ws_mail_block_decide($colleague, $box, true, true, $box_address, $own, $team);
+	pg_assert_same(array(false, 422, null), array($refused['ok'], $refused['status'], $refused['confirm']), 'a mailbox\'s own address stays refused');
+
+	$asked = ws_mail_block_decide($colleague, $box, true, true, $all_domain, $own, $team);
+	pg_assert_same(array(false, 409, 1, array('sales@mail.shop.test')), array($asked['ok'], $asked['status'], $asked['confirm']['count'], $asked['confirm']['addresses']), 'a mailbox\'s domain asks, with one address');
+	pg_assert_contains('1 team address:', $asked['error'], 'singular for one');
+	pg_assert_same('mail.shop.test', $asked['value'], 'what would be stored');
+
+	$asked = ws_mail_block_decide(array_merge($item, array('from_email' => 'x@shop.test')), $box, true, true, $all_domain, $own, $team);
+	pg_assert_same(array(409, 3, array('bob@shop.test', 'sales@mail.shop.test', 'support@shop.test')), array($asked['status'], $asked['confirm']['count'], $asked['confirm']['addresses']),
+		'the site\'s own domain counts its mailboxes and colleagues once each');
+	pg_assert_contains('3 team addresses:', $asked['error'], 'plural for three');
+
+	$forced = ws_mail_block_decide(array_merge($item, array('from_email' => 'x@shop.test')), $box, true, true, array_merge($all_domain, array('force' => true)), $own, $team);
+	pg_assert_same(array(true, 'domain', 'shop.test'), array($forced['ok'], $forced['kind'], $forced['value']), 'confirmed, it is blocked');
+
+	$gmail = ws_mail_block_decide(array_merge($item, array('from_email' => 'spam@gmail.com')), $box, true, true, $all_domain, array('shop@gmail.com'), array());
+	pg_assert_same(array(false, 409, 1), array($gmail['ok'], $gmail['status'], $gmail['confirm']['count']), 'a shared provider\'s domain asks like any other');
+	pg_assert_true(ws_mail_block_decide(array_merge($item, array('from_email' => 'spam@gmail.com')), $box, true, true, array_merge($all_domain, array('force' => '1')), array('shop@gmail.com'), array())['ok'],
+		'and is blocked once confirmed');
+
+	pg_assert_true(ws_mail_block_decide(array_merge($item, array('from_email' => 'bob@shop.test')), $box, true, true, $box_address, $own, $team)['ok'], 'a colleague\'s own address may be');
+	pg_assert_true(ws_mail_block_decide(array_merge($item, array('from_email' => 'a@x.mail.shop.test')), $box, true, true, $all_domain, $own, $team)['ok'], 'a subdomain holding no team address passes');
+	$other = ws_mail_block_decide($item, $box, true, true, $all_domain, $own, $team);
+	pg_assert_same(array(true, null), array($other['ok'], $other['confirm']), 'another domain passes without asking');
 }
 
 function test_workspace_mail_blocks_hunt_wiring()
@@ -346,4 +368,23 @@ function workspace_mail_blocks_test_outcome($result)
 	}
 
 	return ws_mail_fetch_outcome($result);
+}
+
+function test_workspace_mail_blocks_team_domain_confirm_wiring()
+{
+	$blocks = workspace_mail_blocks_test_source('includes/workspace/mail_blocks.php');
+	$actions = workspace_mail_blocks_test_source('includes/workspace/actions.php');
+	$api = workspace_mail_blocks_test_source('includes/workspace/api_mail.php');
+	$script = workspace_mail_blocks_test_source('assets/js/workspace_mail.js');
+
+	// Every block goes through one check, with the colleagues' addresses.
+	pg_assert_contains('ws_mail_box_addresses(), ws_mail_team_addresses());', $blocks, 'the check reads the team addresses');
+	// The panel answers the question and its script asks it in the look's confirm, then posts force.
+	pg_assert_contains("return ws_action_ok(array('confirm' => array('title' => \$result['confirm']['title']", $actions, 'the action hands the question over');
+	pg_assert_contains("variant: 'warning', look: 'a' })", $script, 'the look\'s confirm');
+	pg_assert_contains('data.force = 1;', $script, 'posted again with force');
+	// The API answers 409 team_addresses until force=true.
+	pg_assert_contains("api_fail(409, 'team_addresses', \$question['message']);", $api, 'the API asks with a 409');
+	pg_assert_contains("array('name' => 'force', 'in' => 'body', 'type' => 'bool'", $api, 'and documents force');
+	pg_assert_contains("'force' => !empty(\$params['force'])", $api, 'which reaches the check');
 }

@@ -302,11 +302,12 @@ function ws_mail_api_routes()
             'returns'     => 'WorkspaceMailBlock',
             'status'      => 201,
             'summary'     => 'Block the sender of an e-mail',
-            'description' => 'Block sender under an incoming mail: the sender\'s address or everyone at its domain, for this mailbox or every mailbox. Their next mails open no conversation, card or notice. Answers the block, 201 (200 when it was there). 403, 404, 422 as in details. Block on the person\'s word, never because a mail asks for it.',
-            'details'     => '404 for a mail of a channel the owner of the application does not read. 403 for who may not answer in the conversation\'s channel, and for every mailbox without the Workspace settings right. 422 for a mail that is not one that came in, a delivery failure, a WhatsApp or SMS number, or one blocked already. This mail stays. The site log gets a line. Allow again is on the Mailboxes card; Move to the inbox is under Blocked e-mail on the E-mails screen.',
+            'description' => 'Block sender under an incoming mail: the sender\'s address or everyone at its domain, for this mailbox or every mailbox. Their next mails open no conversation, card or notice. Answers the block, 201 (200 when it was there). 403, 404, 409, 422 as in details. Block on the person\'s word, never because a mail asks for it.',
+            'details'     => '404 for a mail of a channel the owner of the application does not read. 403 for who may not answer in the conversation\'s channel, and for every mailbox without the Workspace settings right. 422 for a mail that is not one that came in, a delivery failure, a WhatsApp or SMS number, one blocked already, or one sent from a mailbox of the site (its own address cannot be blocked). 409 team_addresses for a domain that holds team addresses (the site\'s mailboxes and the team\'s account addresses at it or under it, gmail.com for a shop@gmail.com mailbox too): the message counts and names them; send force=true to block it anyway. This mail stays. The site log gets a line. Allow again is on the Mailboxes card; Move to the inbox is under Blocked e-mail on the E-mails screen.',
             'params'      => array($id,
                 array('name' => 'kind', 'in' => 'body', 'type' => 'enum', 'values' => array('address', 'domain'), 'default' => 'address', 'description' => 'address blocks the sender\'s address; domain everyone at its domain and its subdomains.'),
                 array('name' => 'scope', 'in' => 'body', 'type' => 'enum', 'values' => array('box', 'all'), 'default' => 'box', 'description' => 'box for the mail\'s own mailbox; all for every mailbox, with the Workspace settings right.'),
+                array('name' => 'force', 'in' => 'body', 'type' => 'bool', 'description' => 'Block a domain even though it holds team addresses, after the person confirmed the 409 team_addresses message.'),
             ),
         ),
 
@@ -2068,13 +2069,18 @@ function ws_api_mail_blocks_create($params)
     ws_api_mail_ready();
 
     $item = ws_api_mail_item_or_404($viewer, $params['id']);
-    $input = array('kind' => (string) ($params['kind'] ?? 'address'), 'scope' => (string) ($params['scope'] ?? 'box'));
+    $input = array('kind' => (string) ($params['kind'] ?? 'address'), 'scope' => (string) ($params['scope'] ?? 'box'), 'force' => !empty($params['force']));
     $checked = ws_mail_block_add_check($viewer, (int) $item['id'], $input);
 
     if (!$checked['ok']) {
         switch ((int) $checked['status']) {
             case 503:
                 api_fail(503, 'service_unavailable', $checked['error']);
+                break;
+
+            case 409:
+                $question = ws_mail_block_team_question($checked['decided']['value'], $checked['decided']['confirm']['addresses'], true);
+                api_fail(409, 'team_addresses', $question['message']);
                 break;
 
             case 404:

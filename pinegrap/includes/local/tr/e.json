@@ -2393,6 +2393,8 @@
     "Everyone adds, nobody sees": "Herkes ekler, kimse görmez",
     "Everyone approves": "Hepsi onaylasın",
     "Everyone at {var:1}": "{var:1} adresindeki herkes",
+    "Everyone at {var:1} includes {var:2} team address{suffix:1}: {var:3}. Send force=true to block them too.": "{var:1} alan adındaki herkes, {var:2} ekip adresini de kapsıyor: {var:3}. Bunları da engellemek için force=true gönderin.",
+    "Everyone at {var:1} includes {var:2} team address{suffix:1}: {var:3}. Their e-mail will open no conversation and tell nobody either.": "{var:1} alan adındaki herkes, {var:2} ekip adresini de kapsıyor: {var:3}. Bu adreslerden gelen e-postalar da konuşma açmaz ve kimseye haber vermez.",
     "Everyone chosen is responsible for the task.": "Seçilen herkes görevden sorumludur.",
     "Everyone during staffed hours": "Görevli saatlerinde herkes",
     "Everyone else signed in to this site is listed here, and you can write to them without leaving the screen you are on. Files can be attached to a message, and staff find an AI assistant in the same list.": "Bu siteye giriş yapmış diğer herkes burada listelenir; bulunduğunuz ekrandan çıkmadan onlara yazabilirsiniz. Mesaja dosya eklenebilir, yetkili kullanıcılar aynı listede bir de yapay zekâ asistanı bulur.",

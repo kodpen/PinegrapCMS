@@ -788,6 +788,8 @@
     "Block a crawler": "Engellenecek bot ekle",
     "Block an address": "Engellenecek adres ekle",
     "Block data folder": "data klasörünü engelle",
+    "Block everyone": "Herkesi engelle",
+    "Block everyone at {var:1}?": "{var:1} alan adındaki herkes engellensin mi?",
     "Block includes folder": "includes klasörünü engelle",
     "Block it? Its followers, reactions and comments are removed and do not come back when the block is lifted.": "Engellensin mi? Takipçileri, tepkileri ve yorumları silinir; engel kaldırıldığında geri gelmez.",
     "Block penetration testing tools": "Sızma testi araçlarını engelle",

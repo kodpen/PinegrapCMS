@@ -4,7 +4,7 @@ description: A mailbox's block list (IB4, IB4b): Block sender under a mail, who 
 ---
 
 ## What is blocked?
-- An address, or a whole domain with its subdomains (`ws_mail_block_domains()`: a.mail.x.com, mail.x.com, x.com), for one box or, with `box_id` 0, for every box. Values are lower case, a dot at either end of the domain dropped (`ws_mail_block_value()`). A site mailbox's address or its domain is refused (`mail-blocks-hunt.md`). Phone numbers (WhatsApp, SMS boxes) stay out: no offer, and `ws_mail_block_decide()` refuses a phone box.
+- An address, or a whole domain with its subdomains (`ws_mail_block_domains()`: a.mail.x.com, mail.x.com, x.com), for one box or, with `box_id` 0, for every box. Values are lower case, a dot at either end of the domain dropped (`ws_mail_block_value()`). A site mailbox's address is refused, its domain confirmed (`mail-blocks-own-domain.md`). Phone numbers (WhatsApp, SMS boxes) stay out: no offer, and `ws_mail_block_decide()` refuses a phone box.
 - Owner (2026-11-14, `workflow/decisions-made-workspace-27.md`): the list belongs to a box or to every box, not to a person, because a box is shared.
 
 ## What happens to a blocked sender's mail?
