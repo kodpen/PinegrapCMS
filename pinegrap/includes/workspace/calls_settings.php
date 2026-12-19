@@ -30,6 +30,9 @@ define('WS_CALL_DEFAULT_STUN', 'stun:stun.l.google.com:19302');
 /** Seconds a member's TURN credentials stay valid. */
 define('WS_CALL_TURN_LIFE', 21600);
 
+/** Seconds before their expiry a live member's TURN credentials are renewed. */
+define('WS_CALL_TURN_RENEW', 3600);
+
 /** The most STUN or TURN addresses the card keeps. */
 define('WS_CALL_ICE_MAX', 5);
 
@@ -249,9 +252,28 @@ function ws_calls_turn_secret()
 }
 
 /**
+ * Are a live member's TURN credentials due for renewal? The browser holds
+ * them for the whole call, so a call longer than WS_CALL_TURN_LIFE would
+ * reach the relay with expired ones; the read of the live call renews them
+ * in their last WS_CALL_TURN_RENEW seconds. Pure.
+ *
+ * @param int $held_until the expiry of the credentials the browser holds, 0 when it holds none
+ * @param int $now
+ * @return bool
+ */
+function ws_call_ice_renew_due($held_until, $now)
+{
+    $held_until = (int) $held_until;
+
+    return ($held_until > 0) && (($held_until - (int) $now) <= WS_CALL_TURN_RENEW);
+}
+
+/**
  * The ICE servers of a call's member: STUN and, with a relay, fresh TURN
  * credentials. Called only after a start or join was granted (the panel's
- * ws_call_start / ws_call_join, the guest page's call_join).
+ * ws_call_start / ws_call_join, the guest page's call_join), or for a live
+ * member whose credentials are due (ws_call_ice_renew_due()) in the read of
+ * the call (ws_call_sync, the guest page's call_sync).
  *
  * @return array[]
  */

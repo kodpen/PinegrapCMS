@@ -6700,7 +6700,17 @@ function ws_handle_action($action, $request)
             // the signals sent to it, whichever channel is open on the
             // screen; nothing of the channel's own look.
             if ($action === 'ws_call_sync') {
-                return ws_action_ok(array('call' => ws_call_live_part($party, (int) $channel['id'], (int) ($request['call_after'] ?? 0))));
+                $part = ws_call_live_part($party, (int) $channel['id'], (int) ($request['call_after'] ?? 0));
+                $answer = array('call' => $part);
+
+                // A live member's relay credentials, renewed before they
+                // expire: a call may outlast them (ice_until: the expiry of
+                // the ones its browser holds).
+                if ($part && !empty($part['member_id']) && ws_call_ice_renew_due((int) ($request['ice_until'] ?? 0), time())) {
+                    $answer['ice'] = ws_call_member_ice();
+                }
+
+                return ws_action_ok($answer);
             }
 
             if ($action === 'ws_call_decline') {
