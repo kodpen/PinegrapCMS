@@ -237,8 +237,11 @@
 
                 self.showMessage(t('resizeMaking').replace('{done}', made.length).replace('{n}', sizes.length));
 
-                return self.withDoc(copy, function () { return self.layersReady(); }).then(function () {
+                // A blend over a photo premixes against that size's base.
+                return self.withDoc(copy, function () { return Promise.all([self.layersReady(), self.premixReady()]); }).then(function () {
                     var body = self.withDoc(copy, function () { return self.sendBody(where.mode, (where.mode === 'new') ? { folder: { id: where.folder } } : null); });
+
+                    self.premixBase = null;
 
                     if (!body) {
                         throw new Error(t('saveError'));

@@ -450,35 +450,22 @@
             return;
         }
 
-        var canvas = document.createElement('canvas'), g, a = this.doc.artboard, box, out;
+        var canvas = document.createElement('canvas'), g, a = this.doc.artboard;
 
-        if (a) {
-            box = { x: 0, y: 0, w: a.width, h: a.height };
-            out = { w: a.width, h: a.height };
-        } else {
-            box = M.saveBox(this.doc);
-            out = M.saveSize(this.doc);
+        // A picture's overlay with the frame over its layers, premixed as
+        // the layers' own (drawOverlay()).
+        if (!a) {
+            body.overlay = this.drawOverlay(this.paintFrame);
+            return;
         }
 
-        canvas.width = out.w;
-        canvas.height = out.h;
+        canvas.width = a.width;
+        canvas.height = a.height;
         g = canvas.getContext('2d');
-
-        if (a) {
-            g.save();
-            g.scale(out.w / a.width, out.h / a.height);
-            this.paintGroundOn(g, a);
-            g.restore();
-        }
-
-        this.paintLayers(g, box, out.w, out.h);
-        this.paintFrame(g, box, out.w, out.h);
-
-        if (a) {
-            body.picture = canvas.toDataURL('image/png');
-        } else {
-            body.overlay = canvas.toDataURL('image/png');
-        }
+        this.paintGroundOn(g, a);
+        this.paintLayers(g, { x: 0, y: 0, w: a.width, h: a.height }, a.width, a.height);
+        this.paintFrame(g, { x: 0, y: 0, w: a.width, h: a.height }, a.width, a.height);
+        body.picture = canvas.toDataURL('image/png');
     }
 
     Editor.prototype.setFrame = function (patch, key) {

@@ -13566,7 +13566,89 @@
         return (list || []).every(function (l) { return blendOf(l) === first; }) ? first : null;
     }
 
-    var BLEND = { BLEND_MODES: BLEND_MODES, blendOf: blendOf, blendTree: blendTree, blendShared: blendShared };
+    // Whether a photo's save must premix its overlay: a visible layer, or a
+    // group one is in, reads what lies under it (a blend mode). A blank
+    // canvas never does: the browser paints its whole picture.
+    function premixNeeded(doc) {
+        if (!doc || doc.artboard) {
+            return false;
+        }
+
+        return (doc.layers || []).some(function (l) {
+            return !l.hidden && (!!blendOf(l) || groupPath(l).some(function (g) { return !!blendOf(fxOf(l, g)); }));
+        });
+    }
+
+    // One pixel of a premixed overlay at index i of the flat RGBA arrays:
+    // b the base the server draws, n the layers with every blend taken as
+    // normal, f the base with the layers as the stage shows them. The
+    // overlay keeps n's alpha a and takes the colour (f - (1 - a) b) / a, so
+    // laid on b with plain alpha it gives f again. A clear n stays clear;
+    // where the base is see-through n is kept (a blend over nothing is
+    // plain). Written into out at i.
+    function premixAt(b, n, f, i, out) {
+        var a = n[i + 3], k, c, v;
+
+        if (!a) {
+            out[i] = out[i + 1] = out[i + 2] = out[i + 3] = 0;
+            return;
+        }
+
+        if (b[i + 3] < 255) {
+            for (c = 0; c < 4; c++) {
+                out[i + c] = n[i + c];
+            }
+
+            return;
+        }
+
+        k = a / 255;
+
+        for (c = 0; c < 3; c++) {
+            v = Math.round((f[i + c] - (1 - k) * b[i + c]) / k);
+            out[i + c] = (v < 0) ? 0 : ((v > 255) ? 255 : v);
+        }
+
+        out[i + 3] = a;
+    }
+
+    // premixAt() for one pixel given as [r, g, b, a] each; answers the
+    // overlay's pixel.
+    function premixPixel(base, plain, full) {
+        var out = [0, 0, 0, 0];
+
+        premixAt(base, plain, full, 0, out);
+
+        return out;
+    }
+
+    // The overlay premixed in strips of rows, so a large photo never holds
+    // its three pictures as whole pixel arrays: read(y0, y1) answers
+    // { base, plain, full } flat RGBA arrays of rows y0 to y1 (not
+    // included), plain is premixed in place and handed to write(y0, y1,
+    // plain). h the height, rows a strip's.
+    function premixRows(read, write, h, rows) {
+        var y0, y1, d, i, len;
+
+        rows = Math.max(1, Math.floor(rows) || 1);
+
+        for (y0 = 0; y0 < h; y0 = y1) {
+            y1 = Math.min(h, y0 + rows);
+            d = read(y0, y1);
+            len = d.plain.length;
+
+            for (i = 0; i < len; i += 4) {
+                premixAt(d.base, d.plain, d.full, i, d.plain);
+            }
+
+            write(y0, y1, d.plain);
+        }
+    }
+
+    var BLEND = {
+        BLEND_MODES: BLEND_MODES, blendOf: blendOf, blendTree: blendTree, blendShared: blendShared,
+        premixNeeded: premixNeeded, premixPixel: premixPixel, premixRows: premixRows
+    };
 
     // ---- CLIPMASK (pg_image_editor_layers.js, the bars, the menu) ----
 
