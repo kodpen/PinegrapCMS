@@ -1187,6 +1187,47 @@ function ws_parse_date_word_lower($word, $today)
 }
 
 /**
+ * A range of days written as one word ("25.09-27.09", "30.12-2.1"), as
+ * /task and /away read it. A first day without a year that already went by
+ * is moved to next year on its own; when that puts it past the last day,
+ * the range has begun: its first day is the latest one on or before the
+ * last ("15.12-18.12" typed on the 16th). Pure.
+ *
+ * @param string $word
+ * @param string $today Y-m-d
+ * @return string[]|null first and last day as Y-m-d, null when the word is
+ *                       no range
+ */
+function ws_parse_date_range_word($word, $today)
+{
+    if (!preg_match('/^([0-9]{1,2}[.\/][0-9]{1,2}(?:[.\/][0-9]{2,4})?)-([0-9]{1,2}[.\/][0-9]{1,2}(?:[.\/][0-9]{2,4})?)$/', rtrim((string) $word, '.,;'), $match)) {
+        return null;
+    }
+
+    $from = ws_parse_date_word($match[1], $today);
+    $to = ws_parse_date_word($match[2], $today);
+
+    if (($from === '') || ($to === '')) {
+        return null;
+    }
+
+    if (($from > $to) && (substr_count(strtr($match[1], '/', '.'), '.') === 1)) {
+        $separator = (strpos($match[1], '/') !== false) ? '/' : '.';
+
+        foreach (array((int) substr($to, 0, 4), (int) substr($to, 0, 4) - 1) as $year) {
+            $earlier = ws_parse_date_word($match[1] . $separator . $year, $today);
+
+            if (($earlier !== '') && ($earlier <= $to)) {
+                $from = $earlier;
+                break;
+            }
+        }
+    }
+
+    return array($from, $to);
+}
+
+/**
  * An estimate written after ~ ("~90dk", "~2sa", "~1.5h", "~1g"), in minutes.
  *
  * @param string $word
@@ -1408,32 +1449,12 @@ function ws_command_parse_task($text, $today = null)
         }
 
         // A range written as one word: 25.09-27.09
-        if (preg_match('/^([0-9]{1,2}[.\/][0-9]{1,2}(?:[.\/][0-9]{2,4})?)-([0-9]{1,2}[.\/][0-9]{1,2}(?:[.\/][0-9]{2,4})?)$/', $word, $match)) {
-            $from = ws_parse_date_word($match[1], $today);
-            $to = ws_parse_date_word($match[2], $today);
+        $range = ws_parse_date_range_word($word, $today);
 
-            // A first day without a year that already went by is moved to
-            // next year on its own; when that puts it past the last day,
-            // the range has begun: its first day is the latest one on or
-            // before the last ("15.12-18.12" typed on the 16th).
-            if (($from !== '') && ($to !== '') && ($from > $to) && (substr_count(strtr($match[1], '/', '.'), '.') === 1)) {
-                $separator = (strpos($match[1], '/') !== false) ? '/' : '.';
-
-                foreach (array((int) substr($to, 0, 4), (int) substr($to, 0, 4) - 1) as $year) {
-                    $earlier = ws_parse_date_word($match[1] . $separator . $year, $today);
-
-                    if (($earlier !== '') && ($earlier <= $to)) {
-                        $from = $earlier;
-                        break;
-                    }
-                }
-            }
-
-            if (($from !== '') && ($to !== '')) {
-                $dates[] = $from;
-                $dates[] = $to;
-                continue;
-            }
+        if ($range !== null) {
+            $dates[] = $range[0];
+            $dates[] = $range[1];
+            continue;
         }
 
         $date = ws_parse_date_word($word, $today);
@@ -2500,6 +2521,12 @@ function ws_command_suggest($viewer, $channel, $body)
         return $out;
     }
 
+    // Where Enter refuses the command (a discussion for a channel-only
+    // command, a direct message, a gate), the line says nothing it would do.
+    if (!ws_command_offered($viewer, $split['command'], $channel)) {
+        return $out;
+    }
+
     return call_user_func($entry['live'], $viewer, $channel, $split['rest']);
 }
 
@@ -2648,7 +2675,8 @@ function ws_command_live_remind($viewer, $channel, $rest, $options = array(), $n
  * The words of /remind: a day word and a time ("yarın 10:00", "10:00",
  * "cuma saat 14:30"), in either order, at the start of the line, read as
  * /task reads them (ws_parse_date_word(), ws_parse_time_word()); the rest
- * is what to remind, as written. A time with no day is today's. Pure.
+ * is what to remind, as written. A time with no day is today's, or
+ * tomorrow's once it has gone by. Pure.
  *
  * @param string   $text the line after the command's name
  * @param int|null $now  for tests
@@ -2693,8 +2721,14 @@ function ws_command_remind_data($text, $now = null)
     $rest = ($taken > 0) ? preg_split('/\s+/u', $text, $taken + 1) : array($text);
     $title = trim((string) (($taken > 0) ? ($rest[$taken] ?? '') : $text));
 
+    // A time alone is today's, tomorrow's once it has gone by, as
+    // /schedule reads it (ws_command_parse_schedule()).
     if (($clock !== '') && ($date === '')) {
         $date = $today;
+
+        if (strtotime($date . ' ' . $clock . ':00') <= $now) {
+            $date = date('Y-m-d', strtotime('+1 day', strtotime($today . ' 12:00:00')));
+        }
     }
 
     return array('date' => $date, 'time' => $clock, 'title' => $title);
@@ -4224,9 +4258,18 @@ function ws_command_away_data($text, $today = null)
 {
     $today = ($today === null) ? date('Y-m-d') : $today;
     $words = preg_split('/\s+/u', trim((string) $text));
-    $start = ws_parse_date_word($words[0] ?? '', $today);
-    $end = ($start !== '') ? ws_parse_date_word($words[1] ?? '', $start) : '';
-    $taken = ($start === '') ? 0 : (($end === '') ? 1 : 2);
+
+    // A range written as one word ("22.12-26.12"), as /task reads it.
+    $range = ws_parse_date_range_word($words[0] ?? '', $today);
+
+    if ($range !== null) {
+        list($start, $end) = $range;
+        $taken = 1;
+    } else {
+        $start = ws_parse_date_word($words[0] ?? '', $today);
+        $end = ($start !== '') ? ws_parse_date_word($words[1] ?? '', $start) : '';
+        $taken = ($start === '') ? 0 : (($end === '') ? 1 : 2);
+    }
 
     return array(
         'kind'  => 'leave',

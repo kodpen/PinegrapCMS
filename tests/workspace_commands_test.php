@@ -835,6 +835,38 @@ function test_workspace_command_away_reads_its_last_day_from_its_first()
 	pg_assert_same($away('2026-12-28', '2027-01-04', ''), ws_command_away_data('28.12 4.1', '2026-10-27'), 'a date without a year before the first day is in the next year');
 }
 
+// /away reads a range written as one word, as /task reads it
+// ("/izin 22.12-26.12 Tatil" had been refused for want of a first day).
+function test_workspace_command_away_reads_a_range_in_one_word()
+{
+	$away = function ($start, $end, $title) {
+		return array('kind' => 'leave', 'scope' => 'people', 'start' => $start, 'end' => $end, 'title' => $title);
+	};
+
+	pg_assert_same($away('2026-12-22', '2026-12-26', 'Tatil'), ws_command_away_data('22.12-26.12 Tatil', '2026-12-19'), 'a range and a note');
+	pg_assert_same($away('2026-12-30', '2027-01-02', ''), ws_command_away_data('30.12-2.1', '2026-12-19'), 'over the new year');
+	pg_assert_same($away('2026-12-18', '2026-12-20', ''), ws_command_away_data('18.12-20.12', '2026-12-19'), 'a range begun');
+	pg_assert_same(array('2026-12-22', '2026-12-26'), ws_parse_date_range_word('22.12-26.12', '2026-12-19'), 'the range reader');
+	pg_assert_same(null, ws_parse_date_range_word('22.12', '2026-12-19'), 'one day is no range');
+}
+
+// The live line answers only for a command that runs where it is typed:
+// /leave in a discussion and /task in a direct message are refused on
+// Enter, so nothing says what Enter would do.
+function test_workspace_command_live_line_only_where_the_command_runs()
+{
+	$empty = array('line' => '', 'warnings' => array());
+
+	pg_assert_same($empty, ws_command_suggest(null, array('id' => 9, 'kind' => 'thread', 'name' => 'x'), '/leave'), '/leave in a discussion');
+	pg_assert_same($empty, ws_command_suggest(null, array('id' => 9, 'kind' => 'thread', 'name' => 'x'), '/konu Yeni'), '/topic in a discussion');
+
+	if (function_exists('ws_direct_commands')) {
+		pg_assert_same($empty, ws_command_suggest(null, array('id' => 9, 'kind' => 'direct', 'name' => 'x'), '/izin yarın'), '/away in a direct message');
+	}
+
+	pg_assert_true(ws_command_suggest(null, array('id' => 9, 'kind' => 'public', 'name' => 'x'), '/leave')['line'] !== '', '/leave in the channel');
+}
+
 // /meeting (/toplantı) reads when it starts as /schedule does, then an end
 // or a length (an hour by default), the people tagged and the title.
 function test_workspace_command_meeting_reads_its_parts()

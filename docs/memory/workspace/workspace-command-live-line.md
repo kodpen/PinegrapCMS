@@ -8,6 +8,7 @@ description: The live line under a /task and a /status (ws_command_suggest: "Wil
 - Warnings under it: a typed `@name` no team member has or several share, a missing title, people the writer may not give tasks to (`ws_can_assign_to()`).
 - /status has one too (PR #1896, `ws_command_status_suggest()`): "Will move: G-42 “title” · To do → Waiting", or the task and its status alone before a word. Warnings: task not found, a word that is no status, `ws_task_set_status_check()` refusing.
 - /schedule, /timer, /away, /meeting, /remind, /mystatus, /approval, /update, /checkin, /notify, /invite, /leave, /topic, /search, /memory have one too (workspace-command-schedule.md, workspace-command-plan-items.md, workspace-command-remind-recap.md, person-status-command.md, workspace-command-approval-update-checkin.md, workspace-command-notify-invite-leave.md, workspace-command-topic-search-memory.md).
+- Where Enter refuses the command (a direct message, an assistant talk, a channel-only command in a discussion, a gate), `ws_command_suggest()` answers an empty line: it asks `ws_command_offered()` first (slash-commands hunt).
 - The composer asks for a line only for registry entries with `live` (task, status, timer, schedule, away, meeting, remind, mystatus, approval, update, checkin, notify, invite, leave, topic, search, memory); other commands answer an empty one. The row reuses `.ws-cmd-strip` with Bootstrap utilities (`ws-cmd-live` is only a hook, no CSS).
 
 ## Where does it come from?
