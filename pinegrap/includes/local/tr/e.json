@@ -2256,6 +2256,7 @@
     "Every support request, newest first: answer, arrange the repair and set the status under each.": "Tüm destek talepleri, en yenisi önce: yanıtlayın, onarımı ayarlayın ve her birinin durumunu belirleyin.",
     "Every support request, newest first: set the status and answer under each.": "Tüm destek talepleri, en yenisi önce: durumu belirleyin ve her birinin altında yanıtlayın.",
     "Every table and the terrace, the kitchen cooking only for you and your guests.": "Bütün masalar ve teras, mutfak yalnızca sizin ve konuklarınız için pişirir.",
+    "Every table is read in full; while a MyISAM or Aria table is read, writes to it wait, API calls among them.": "Her tablo baştan sona okunur; MyISAM veya Aria tablosu okunurken ona yapılan yazmalar, API çağrıları da dahil, bekler.",
     "Every tailor-made enquiry, newest first: send the route and the price, set the status and answer under each.": "Tüm size özel seyahat talepleri, en yenisi önce: rotayı ve fiyatı gönderin, durumu belirleyin ve her birinin altından yanıtlayın.",
     "Every tailor-made trip enquiry, newest first. Send the proposal and keep its status up to date.": "Tüm size özel seyahat talepleri, en yenisi önce. Teklifi gönderin ve durumunu güncel tutun.",
     "Every talk in the halls is recorded; attendees get the recordings by e-mail within two weeks.": "Salonlardaki her konuşma kaydedilir; katılımcılar kayıtları iki hafta içinde e-postayla alır.",

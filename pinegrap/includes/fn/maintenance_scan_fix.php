@@ -409,9 +409,10 @@ function pg_maintenance_job_ca_bundle()
 }
 
 /**
- * The full CHECK TABLE sweep, repairing what it can. It reads every row of
- * every table, so the execution limit is lifted: a sweep killed halfway
- * leaves its report unwritten.
+ * The full CHECK TABLE sweep of the Tools row's table scan, repairing what it
+ * can. It reads every row of every table, so the execution limit is lifted:
+ * a sweep killed halfway leaves its report unwritten. A ticked Database
+ * Health line runs pg_maintenance_job_database_fix() instead.
  *
  * @return array status (success, error), message, summary
  */
@@ -421,12 +422,108 @@ function pg_maintenance_job_database_deep()
         @set_time_limit(0);
     }
 
-    $report = check_and_repair_database_tables(true);
+    return pg_maintenance_database_job_result(check_and_repair_database_tables(true));
+}
+
+/**
+ * The tables the Database Health fix checks again and repairs: those the
+ * report marks broken ('error', or 'check_failed' where the check could not
+ * run). A healthy or repaired table is never in the list, because CHECK TABLE
+ * on a MyISAM or Aria table holds every write to it (an API call's log line
+ * among them) for the whole read. With no report the light sweep runs first
+ * and marks them. No database access but through $sweep.
+ *
+ * @param array|null $report table => list of states; null when there is none
+ * @param callable   $sweep  the light sweep, called only without a report
+ * @return string[] table names, sorted
+ */
+function pg_maintenance_database_fix_tables($report, $sweep)
+{
+    if (!is_array($report)) {
+        $report = call_user_func($sweep);
+    }
+
+    $tables = array();
+
+    foreach ((array) $report as $table => $states) {
+        if (array_intersect((array) $states, array('error', 'check_failed'))) {
+            $tables[] = (string) $table;
+        }
+    }
+
+    sort($tables, SORT_STRING);
+
+    return $tables;
+}
+
+/**
+ * The report the Database Health line rests on: the last table sweep, read
+ * from its cache whatever its age, without running one.
+ *
+ * @return array|null table => list of states; null when none was written
+ */
+function pg_maintenance_database_cached_report()
+{
+    $cache_file = PG_FUNCTIONS_DIR . '/data/temp/db_health_cache.json';
+
+    if (!is_file($cache_file)) {
+        return null;
+    }
+
+    $cache = json_decode((string) @file_get_contents($cache_file), true);
+
+    return (is_array($cache) && isset($cache['report']) && is_array($cache['report'])) ? $cache['report'] : null;
+}
+
+/**
+ * The Database Health fix of a ticked Maintenance scan line: the full CHECK
+ * TABLE, and REPAIR where the engine has one, on the tables found broken
+ * only. A healthy table stays unlocked; a broken one is locked while it is
+ * repaired. The Tools row's table scan is pg_maintenance_job_database_deep().
+ *
+ * @return array status (success, error), message, summary
+ */
+function pg_maintenance_job_database_fix()
+{
+    $tables = pg_maintenance_database_fix_tables(pg_maintenance_database_cached_report(), function () {
+        return check_and_repair_database_tables();
+    });
+
+    if (count($tables) === 0) {
+        pg_system_status_forget();
+
+        return array(
+            'status'  => 'success',
+            'message' => lang('No table was found broken.'),
+            'summary' => lang(array('string' => '{var:1} issue(s)', 'vars' => array(pg_format_number(0, 0)))),
+        );
+    }
+
+    if (function_exists('set_time_limit')) { // disable_functions on some hosts
+        @set_time_limit(0);
+    }
+
+    // A sweep already running answers with the cached report: only the
+    // listed tables count.
+    $report = array_intersect_key(check_and_repair_database_tables(true, $tables), array_flip($tables));
+
+    return pg_maintenance_database_job_result($report);
+}
+
+/**
+ * The answer of a table sweep's job: a table left broken is an issue, a
+ * repaired one is not.
+ *
+ * @param array $report table => list of states
+ * @return array status (success, error), message, summary
+ */
+function pg_maintenance_database_job_result(array $report)
+{
     $issues = 0;
     $repairs = 0;
 
     foreach ($report as $messages) {
-        foreach ($messages as $message) {
+        foreach ((array) $messages as $message) {
             $issues += ($message === 'error') ? 1 : 0;
             $repairs += ($message === 'repaired') ? 1 : 0;
         }
@@ -435,7 +532,6 @@ function pg_maintenance_job_database_deep()
     pg_system_status_forget();
 
     return array(
-        // A table left broken is an issue; a repaired one is not.
         'status'  => ($issues === 0) ? 'success' : 'error',
         'message' => lang(array(
             'string' => '{var:1} table(s) checked, {var:2} issue(s) found, {var:3} repaired.',
@@ -460,7 +556,7 @@ function pg_maintenance_scan_fix_one(array $line, $note, $user_id)
         'server_config_repair'     => 'pg_maintenance_job_server_config',
         'write_permissions_repair' => 'pg_maintenance_job_write_permissions',
         'ca_bundle_update'         => 'pg_maintenance_job_ca_bundle',
-        'database_deep_check'      => 'pg_maintenance_job_database_deep',
+        'database_deep_check'      => 'pg_maintenance_job_database_fix',
     );
     $action = $line['fix']['action'];
 

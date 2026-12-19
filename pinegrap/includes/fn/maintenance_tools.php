@@ -62,8 +62,17 @@ function pg_maintenance_tools_facts($status = null)
         }
     }
 
+    // The table scan's CHECK TABLE holds every write to a MyISAM or Aria table
+    // while it reads it, so its confirm says so where such a table exists.
+    $myisam_tables = db_value(
+        "SELECT COUNT(*) FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'
+         AND UPPER(ENGINE) IN ('MYISAM', 'ARIA', 'MRG_MYISAM', 'ISAM')"
+    );
+
     return array(
         'checks'         => $checks,
+        'myisam_tables'  => (int) $myisam_tables,
         'server_rules'   => array(
             'todo'  => count($scan['missing']) + ($scan['stale_path'] ? 1 : 0),
             'valid' => (bool) $scan['valid'],
@@ -210,7 +219,10 @@ function pg_maintenance_tools_list($facts, $role)
         'note'   => lang('All tables'),
         'hint'   => lang('A full scan of every table. This can take several minutes on a large database.'),
         'detail' => array(),
-        'action' => pg_maintenance_tool_job('database_deep_check', 'bi-arrow-repeat', lang('Run'), lang('Running'), lang('The deep check could not be completed.')),
+        'action' => pg_maintenance_tool_job('database_deep_check', 'bi-arrow-repeat', lang('Run'), lang('Running'), lang('The deep check could not be completed.'),
+            (isset($facts['myisam_tables']) && ((int) $facts['myisam_tables'] > 0))
+                ? lang('Every table is read in full; while a MyISAM or Aria table is read, writes to it wait, API calls among them.')
+                : ''),
     );
 
     $lines[] = array(

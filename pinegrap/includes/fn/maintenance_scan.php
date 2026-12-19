@@ -174,7 +174,7 @@ function pg_maintenance_scan_fix_sentence($action)
         case 'ca_bundle_update':
             return lang('If ticked the current root certificate list is downloaded and replaces the old one.');
         case 'database_deep_check':
-            return lang('If ticked every table is checked and a broken one is repaired.');
+            return lang('If ticked the tables found broken are checked again and repaired.');
         case 'clean_up':
             return lang('If ticked the files of earlier versions are deleted; this cannot be undone.');
         case 'visitor_cleanup':
