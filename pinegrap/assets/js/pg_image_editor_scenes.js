@@ -214,8 +214,10 @@
 
         this.sceneShown = other ? index : null;
 
+        // A closed scene's ground as the save draws it (M.sceneView()):
+        // its own colour and grad, never the open board's grad left over.
         if (live.artboard) {
-            this.paintGround(other ? Object.assign({}, live.artboard, M.sceneList(live)[index]) : live.artboard);
+            this.paintGround(other ? M.sceneView(live, index).artboard : live.artboard);
         }
 
         if (this.selEl) {

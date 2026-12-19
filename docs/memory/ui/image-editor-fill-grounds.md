@@ -20,9 +20,7 @@ module: image_editor
 - A text: `node()` fills its rect with `X.gradNode()` and `paint()` with `X.gradPaint()` (ML1's, from `pg_image_editor_draw.js`), in the text's box.
 
 ## How do scenes carry it?
-- `grad` goes with its scene like `background`: `M.sceneList()` answers it, `sceneOpen()` puts it away and brings it back (deletes it when the scene has none), `sceneAdd()` copies it, `sceneView()` draws a scene with its own.
-- A .pptx scene with a ground `grad` stays one picture (`slideBoxes()`); a text with `bgGrad` already did.
-- The assistant's flat `fill` or `background` deletes the shape's `grad`, the text's `bgGrad` or the ground's `grad` (`assistApply()`).
+- Each scene keeps its own ground `grad`; how it travels, and what the stage shows while a scene plays: `image-editor-scene-ground.md`.
 
 ## How is the panel put together?
 - `fillPart(label, shown, set, opts)`: `opts.kinds` gives the tiles (a ground: Transparent, Color, Gradient, Color blobs; a text: No fill, Color, Gradient), `opts.solid` the colour's part shown under Color.
@@ -36,4 +34,4 @@ module: image_editor
 ## Where did it come from?
 - Plan `plans/canvas-modern-looks.md`, step ML2, PR #16676, drawn in `ui/image-editor-fill-drawing.md`.
 
-Related: docs/memory/ui/image-editor-fill.md, docs/memory/ui/image-editor-scenes.md, docs/memory/platform/image-server-draw.md
+Related: docs/memory/ui/image-editor-scene-ground.md, docs/memory/ui/image-editor-fill.md, docs/memory/ui/image-editor-scenes.md, docs/memory/platform/image-server-draw.md
