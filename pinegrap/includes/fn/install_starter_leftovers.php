@@ -265,7 +265,7 @@ function pg_idt_page_row_columns()
 function pg_idt_page_setting_columns()
 {
     return array(
-        'config'                  => array('ecommerce_retrieve_order_next_page_id', 'membership_expiration_warning_email_page_id', 'ecommerce_reward_program_email_page_id'),
+        'config'                  => array('ecommerce_retrieve_order_next_page_id', 'membership_expiration_warning_email_page_id', 'ecommerce_reward_program_email_page_id', 'ecommerce_kvkk_page_id'),
         'products'                => array('send_to_page', 'email_page', 'recurring_profile_disabled_email_page_id', 'submit_form_custom_form_page_id', 'add_comment_page_id', 'gift_card_email_page_id'),
         'offers'                  => array('upsell_action_page_id'),
         'email_campaign_profiles' => array('page_id'),
