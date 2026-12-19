@@ -33,6 +33,7 @@ function canvas_inline_gaps_sem($tag, $text = '', $children = array())
 function canvas_inline_gaps_cases()
 {
 	$s = function ($t) { return canvas_inline_gaps_sem('span', $t); };
+	$c = function ($t) { return array('type' => 'content', 'props' => array('contentType' => 'span', 'text' => $t, 'cssClass' => ''), 'children' => array()); };
 	return array(
 		'words and a bracket keep their space, a label its own' => array(
 			array($s('a word before a bracket'), $s('(kept)'), $s('Label: '), $s('value')),
@@ -50,6 +51,18 @@ function canvas_inline_gaps_cases()
 			array(canvas_inline_gaps_sem('strong', 'Order'), $s(': Order Number'), canvas_inline_gaps_sem('em', 'note'),
 				canvas_inline_gaps_sem('a', 'link'), canvas_inline_gaps_sem('label', 'Label'), $s('after label')),
 			array(false, false, true, true, true, true),
+		),
+		'a leading space joins' => array(
+			array($c('Order'), $c(' Number')),
+			array(false, false),
+		),
+		'span content elements' => array(
+			array($c('a word before a bracket'), $c('(kept)'), $c('Label: '), $c('value')),
+			array(false, true, true, false),
+		),
+		'a run starts again after a block' => array(
+			array($c('See'), canvas_inline_gaps_sem('ul', '', array(canvas_inline_gaps_sem('li', 'Item'))), $c('more'), canvas_inline_gaps_sem('strong', 'this')),
+			array(false, false, false, true),
 		),
 		'a block ends the run' => array(
 			array($s('before'), canvas_inline_gaps_sem('div', 'Block'), $s('after')),
@@ -90,7 +103,8 @@ function test_designer_canvas_inline_gaps()
 		. "function _sdNodeExtraAttrs() { return ''; } function _sdNodeStyle() { return ''; } function _sdMailInline() { return ''; }\n"
 		. "function _sdIsSentence() { return false; } function _sdCodeBoundProps(n) { return n.props; }\n"
 		. "function _sdContentProps(n, P) { return P; } function addGlobalAttrs(h) { return h; }\n"
-		. "var _sdPicMarkers = false, _sdRecEdit = { emit: false }, COMPONENTS = {}, CONTENT = {};\n"
+		. "var _sdPicMarkers = false, _sdRecEdit = { emit: false }, COMPONENTS = {};\n"
+		. "var CONTENT = { span: { toHTML: function (p, pad) { return pad + '<span>' + (p.text || '') + '</span>\\n'; } } };\n"
 		. $cut
 		. 'var kids = ' . json_encode(array_values(array_map(function ($c) { return $c[0]; }, $cases))) . ";\n"
 		. "console.log(JSON.stringify(kids.map(_sdCanvasRunGaps)));\n";
