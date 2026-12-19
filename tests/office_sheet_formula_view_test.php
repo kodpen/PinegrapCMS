@@ -119,3 +119,31 @@ JS
 	pg_assert_same(array('unknown', 'unknown', 'unknown'), array_slice($result, 6, 3), 'a time shown as a time is not known, not read as the text 12:30');
 	pg_assert_same(array(1500, 'note', '12:30'), array_slice($result, 9, 3), 'a number or a text of another format, and a text 12:30 of no format, as before');
 }
+
+// A formula whose result is a text reading like a number ("2.5" from a text
+// cell, a version number) draws it as it is, as a text cell draws it; only a
+// number result takes the panel's decimal mark (#16988).
+function test_office_sheet_formula_text_result_keeps_its_point()
+{
+	$result = office_sheet_formula_view_test_node(<<<'JS'
+var R = window.pgOfficeView.sheetNumber.result;
+var F = { numberText: function (value) { return String(value); } };
+var turkish = { decimal: ',', thousands: '.' };
+console.log(JSON.stringify({
+    text: R('2.5', F, null, turkish),
+    textFormatted: R('2.5', F, { n: 'number', d: 2 }, turkish),
+    number: R(2.5, F, null, turkish),
+    numberFormatted: R(2.5, F, { n: 'number', d: 2 }, turkish)
+}));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('2.5', $result['text'], 'a text result keeps its point');
+	pg_assert_same('2.5', $result['textFormatted'], 'a text result under a Number format keeps its point too');
+	pg_assert_same('2,5', $result['number'], 'a number result takes the panel decimal mark');
+	pg_assert_same('2,50', $result['numberFormatted'], 'a number result under a Number format is drawn in it');
+}

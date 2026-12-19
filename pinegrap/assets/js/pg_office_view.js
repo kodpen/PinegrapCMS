@@ -1093,18 +1093,18 @@
 
     // A worked-out value as a formula cell draws it: a number under the
     // cell's Number, Money or Percent format as that format shows it
-    // (shownNumber()), as the file shows the result after the save; any
-    // other value as resultText() writes it, with the panel's decimal mark.
+    // (shownNumber()), as the file shows the result after the save; a
+    // number with no such format with the panel's decimal mark; any other
+    // value as resultText() writes it: a text result reading like a number
+    // ("2.5") is drawn as it is, as a text cell draws it.
     function resultDrawn(value, formula, look, separators) {
-        if (typeof value === 'number') {
-            var shown = shownNumber(String(value), look, separators);
-
-            if (shown !== '') {
-                return shown;
-            }
+        if (typeof value !== 'number') {
+            return resultText(value, formula);
         }
 
-        return decimalText(resultText(value, formula), separators.decimal);
+        var shown = shownNumber(String(value), look, separators);
+
+        return (shown !== '') ? shown : decimalText(resultText(value, formula), separators.decimal);
     }
 
     // A formula cell's value as Ctrl+C copies it, the way a value cell is
