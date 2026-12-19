@@ -6,7 +6,8 @@
  * variables into, on the server. A PHP twin of the panel's helpers in
  * assets/js/style_designer.js (_findRuleBlock(), _themeSelectorRe(),
  * _themeFindBlock(), _themeCanonicalSelector(), _themeDarkOwnVars(),
- * _parseThemeDecls(), _themeSetDecl(), _themeUpgradeLightSelector() and the
+ * _parseThemeDecls(), _themeSetDecl(), _themeUpgradeLightSelector(), the
+ * comment and string scan _themeMask() and the
  * stylesheet _sdThemeCssFromUserStyles() saves as a theme file), so the
  * upgrade can split the old combined light block
  * (`:root, [data-bs-theme="light"]`) of designs nobody opens in the editor.
@@ -50,12 +51,139 @@ function pg_theme_vars_rtrim($text)
     return (string) preg_replace('/[' . pg_theme_vars_ws() . ']+\z/u', '', (string) $text);
 }
 
-// Whether the text holds anything but whitespace and `;` once its comments
-// are taken out: /[^\s;]/.test(text.replace(/\/\*[\s\S]*?\*\//g, '')).
+// Where the quoted string that opens at byte $i ends: after its closing
+// quote, at a line end (CSS ends an unclosed string there) or at the end of
+// the text. A backslash escapes the character after it. _themeStringEnd().
+function pg_theme_vars_string_end($text, $i)
+{
+    $text = (string) $text;
+    $length = strlen($text);
+    $quote = $text[$i];
+    $i++;
+
+    while ($i < $length) {
+        if ($text[$i] === '\\') {
+            $i += 2;
+            continue;
+        }
+
+        if ($text[$i] === $quote) {
+            return $i + 1;
+        }
+
+        if ($text[$i] === "\n") {
+            return $i;
+        }
+
+        $i++;
+    }
+
+    return $length;
+}
+
+// The text at the same length in bytes with every comment blanked to spaces
+// and every quoted string after its opening quote to `_`, line ends kept: a
+// brace, `;`, `/*` or variable name in a comment or string is no CSS to the
+// panel's scans, and a comment parts what it stands between as whitespace
+// does. _themeMask().
+function pg_theme_vars_mask($text)
+{
+    // The scans ask for the same text many times in a row.
+    static $last_text = null, $last_out = '';
+    $text = (string) $text;
+
+    if ($text === $last_text) {
+        return $last_out;
+    }
+
+    $length = strlen($text);
+    $out = '';
+    $i = 0;
+
+    while ($i < $length) {
+        if ($text[$i] === '/' && isset($text[$i + 1]) && $text[$i + 1] === '*') {
+            $end = strpos($text, '*/', $i + 2);
+            $end = ($end === false) ? $length : $end + 2;
+            $out .= (string) preg_replace('/[^\n]/', ' ', substr($text, $i, $end - $i));
+            $i = $end;
+        } elseif ($text[$i] === '"' || $text[$i] === "'") {
+            $end = pg_theme_vars_string_end($text, $i);
+            $out .= $text[$i] . (string) preg_replace('/[^\n]/', '_', (string) substr($text, $i + 1, $end - $i - 1));
+            $i = $end;
+        } else {
+            // A run without `/` or a quote is copied in one piece.
+            $run = 1 + (($i + 1 < $length) ? strcspn($text, "/\"'", $i + 1) : 0);
+            $out .= substr($text, $i, $run);
+            $i += $run;
+        }
+    }
+
+    $last_text = $text;
+    $last_out = $out;
+
+    return $out;
+}
+
+// The text without its comments; strings stay as they are.
+// _themeStripComments().
+function pg_theme_vars_strip_comments($text)
+{
+    $text = (string) $text;
+    $mask = pg_theme_vars_mask($text);
+    $length = strlen($text);
+    $out = '';
+    $i = 0;
+
+    while ($i < $length) {
+        if ($text[$i] === '/' && isset($text[$i + 1]) && $text[$i + 1] === '*' && $mask[$i] === ' ') {
+            $end = strpos($text, '*/', $i + 2);
+            $i = ($end === false) ? $length : $end + 2;
+        } else {
+            $out .= $text[$i];
+            $i++;
+        }
+    }
+
+    return $out;
+}
+
+// A rule body cut at each `;` outside comments and strings.
+// _themeSplitDecls().
+function pg_theme_vars_split_decls($body)
+{
+    $body = (string) $body;
+    $mask = pg_theme_vars_mask($body);
+    $out = array();
+    $start = 0;
+    $length = strlen($mask);
+
+    for ($i = 0; $i < $length; $i++) {
+        if ($mask[$i] === ';') {
+            $out[] = (string) substr($body, $start, $i - $start);
+            $start = $i + 1;
+        }
+    }
+
+    $out[] = (string) substr($body, $start);
+
+    return $out;
+}
+
+// Whether byte $pos starts a rule's selector: nothing but whitespace and
+// comments since the start of the text or the last `{`, `}` or `;`.
+// `.hero[data-bs-theme="dark"]` only ends in the dark selector and is a
+// section's rule, not the page's block. _themeStartsRule().
+function pg_theme_vars_starts_rule($content, $pos)
+{
+    $before = pg_theme_vars_rtrim((string) substr(pg_theme_vars_mask($content), 0, $pos));
+    return ($before === '') || (strpbrk(substr($before, -1), '{};') !== false);
+}
+
+// Whether a rule body holds anything but whitespace, `;` and comments.
+// _themeHasDecls().
 function pg_theme_vars_has_decls($text)
 {
-    $text = (string) preg_replace('~/\*[\s\S]*?\*/~u', '', (string) $text);
-    return (bool) preg_match('/[^' . pg_theme_vars_ws() . ';]/u', $text);
+    return (bool) preg_match('/[^' . pg_theme_vars_ws() . ';]/u', pg_theme_vars_mask($text));
 }
 
 // A text with a rule block cut out, tidied as the panel tidies it: no run of
@@ -91,8 +219,9 @@ function pg_theme_vars_dark_own()
 }
 
 // The first rule block at or after byte $from whose selector $pattern
-// matches, brace-matched: array(sel_start, open, body_start, body_end, body,
-// full), or null. _findRuleBlock() in the editor.
+// matches, brace-matched (braces in comments and quoted strings are not
+// counted): array(sel_start, open, body_start, body_end, body, full), or
+// null. _findRuleBlock() in the editor.
 function pg_theme_vars_find_rule_block($source, $pattern, $from = 0)
 {
     $source = (string) $source;
@@ -103,7 +232,8 @@ function pg_theme_vars_find_rule_block($source, $pattern, $from = 0)
     }
 
     $sel_start = $m[0][1];
-    $open = strpos($source, '{', $sel_start + strlen($m[0][0]) - 1);
+    $mask = pg_theme_vars_mask($source);
+    $open = strpos($mask, '{', $sel_start + strlen($m[0][0]) - 1);
 
     if ($open === false) {
         return null;
@@ -114,7 +244,7 @@ function pg_theme_vars_find_rule_block($source, $pattern, $from = 0)
     $length = strlen($source);
 
     while ($i < $length && $depth > 0) {
-        $ch = $source[$i];
+        $ch = $mask[$i];
 
         if ($ch === '{') {
             $depth++;
@@ -158,35 +288,43 @@ function pg_theme_vars_selector_re($mode)
 }
 
 // Where the `/* */` comment around byte $pos ends, or -1 when $pos is
-// outside comments. An unclosed comment runs to the end. _themeCommentEnd().
+// outside comments. An unclosed comment runs to the end; a `/*` inside a
+// quoted string opens none. _themeCommentEnd().
 function pg_theme_vars_comment_end($content, $pos)
 {
     $content = (string) $content;
     $i = 0;
 
-    while (true) {
-        $open = strpos($content, '/*', $i);
+    while ($i < $pos) {
+        if ($content[$i] === '/' && isset($content[$i + 1]) && $content[$i + 1] === '*') {
+            $close = strpos($content, '*/', $i + 2);
 
-        if ($open === false || $open >= $pos) {
-            return -1;
+            if ($close === false) {
+                return strlen($content);
+            }
+
+            if ($close + 2 > $pos) {
+                return $close + 2;
+            }
+
+            $i = $close + 2;
+            continue;
         }
 
-        $close = strpos($content, '*/', $open + 2);
-
-        if ($close === false) {
-            return strlen($content);
+        if ($content[$i] === '"' || $content[$i] === "'") {
+            $i = pg_theme_vars_string_end($content, $i);
+            continue;
         }
 
-        if ($close + 2 > $pos) {
-            return $close + 2;
-        }
-
-        $i = $close + 2;
+        $i++;
     }
+
+    return -1;
 }
 
 // How many blocks (`@media`, `@supports`, a nesting rule) are open at byte
-// $pos, comments left out. The panel's blocks are at 0. _themeDepthAt().
+// $pos, comments and quoted strings left out. The panel's blocks are at 0.
+// _themeDepthAt().
 function pg_theme_vars_depth_at($content, $pos)
 {
     $content = (string) $content;
@@ -202,6 +340,11 @@ function pg_theme_vars_depth_at($content, $pos)
             }
 
             $i = $close + 2;
+            continue;
+        }
+
+        if ($content[$i] === '"' || $content[$i] === "'") {
+            $i = pg_theme_vars_string_end($content, $i);
             continue;
         }
 
@@ -235,7 +378,7 @@ function pg_theme_vars_find_block($content, $kind)
             continue;
         }
 
-        if (pg_theme_vars_depth_at($content, $block['sel_start']) === 0) {
+        if (pg_theme_vars_depth_at($content, $block['sel_start']) === 0 && pg_theme_vars_starts_rule($content, $block['sel_start'])) {
             $block_kind = preg_match('/^:root:not\(/', $block['full']) ? 'light' : 'shared';
 
             if ($kind === 'dark' || $block_kind === $kind) {
@@ -275,10 +418,9 @@ function pg_theme_vars_parse_decls($body)
     }
 
     // Comments out first: one between two declarations, or a `;` inside
-    // one, would hide the variable after it.
-    $body = (string) preg_replace('~/\*[\s\S]*?\*/~u', '', $body);
-
-    foreach (explode(';', $body) as $line) {
+    // one, would hide the variable after it. A `;` in a quoted string is
+    // part of the value.
+    foreach (pg_theme_vars_split_decls(pg_theme_vars_strip_comments($body)) as $line) {
         $colon = strpos($line, ':');
 
         if ($colon === false) {
@@ -322,18 +464,37 @@ function pg_theme_vars_set_decl($content, $kind, $name, $value)
         return (($content !== '') ? pg_theme_vars_rtrim($content) . "\n\n" : '') . $new_block;
     }
 
+    // Matched in the masked body, so a variable named in a comment or a
+    // string is never taken for the declaration; the text around a match
+    // (line breaks, comments) is copied as it is.
     $ws = pg_theme_vars_ws();
-    $pattern = '/(^|[' . $ws . ']|;)[' . $ws . ']*(' . preg_quote($name, '/') . ')[' . $ws . ']*:[' . $ws . ']*([^;}\n]*)[' . $ws . ']*(;?)/u';
+    $pattern = '/(^|[' . $ws . ']|;)([' . $ws . ']*)(' . preg_quote($name, '/') . ')[' . $ws . ']*:[' . $ws . ']*([^;}\n]*)([' . $ws . ']*)(;?)/u';
+    $body = $block['body'];
     $has_decl = false;
-    $new_body = (string) preg_replace_callback($pattern, function ($m) use (&$has_decl, $value, $ws) {
+    $new_body = '';
+    $last = 0;
+    preg_match_all($pattern, pg_theme_vars_mask($body), $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+    foreach ($matches as $m) {
         $has_decl = true;
+        $end = $m[0][1] + strlen($m[0][0]);
+        $gap_at = $m[0][1] + strlen($m[1][0]);
+        $name_at = $gap_at + strlen($m[2][0]);
+        $semi = $m[6][0];
+        $space = (string) substr($body, $end - strlen($semi) - strlen($m[5][0]), strlen($m[5][0]));
 
         if ($value === '') {
-            return (string) preg_replace('/[^' . $ws . ';]/u', '', $m[1]);
+            // The declaration goes; the comments before it and the line
+            // break before a closing `}` stay.
+            $new_body .= substr($body, $last, $gap_at - $last) . pg_theme_vars_rtrim((string) substr($body, $gap_at, $name_at - $gap_at)) . (($semi !== '') ? '' : $space);
+        } else {
+            $new_body .= substr($body, $last, $name_at - $last) . $m[3][0] . ': ' . $value . ';' . (($semi !== '') ? '' : $space);
         }
 
-        return $m[1] . $m[2] . ': ' . $value . (($m[4] !== '') ? $m[4] : ';');
-    }, $block['body']);
+        $last = $end;
+    }
+
+    $new_body .= (string) substr($body, $last);
 
     if (!$has_decl && $value === '') {
         return $content;
@@ -343,9 +504,9 @@ function pg_theme_vars_set_decl($content, $kind, $name, $value)
         $trimmed = pg_theme_vars_rtrim($new_body);
         // A hand-written last declaration without `;` would take the new
         // one into its value and both would be lost.
-        $last = substr(pg_theme_vars_rtrim((string) preg_replace('~/\*[\s\S]*?\*/~u', '', $trimmed)), -1);
+        $last_char = substr(pg_theme_vars_rtrim(pg_theme_vars_mask($trimmed)), -1);
 
-        if ($last !== false && $last !== '' && $last !== ';' && $last !== '}') {
+        if ($last_char !== false && $last_char !== '' && $last_char !== ';' && $last_char !== '}') {
             $trimmed .= ';';
         }
 
@@ -391,7 +552,7 @@ function pg_theme_vars_upgrade_light_selector($content)
 
         $from = $block['body_end'] + 1;
 
-        if (!preg_match('/^:root[' . $ws . ']*,/u', $block['full'])) {
+        if (!preg_match('/^:root[' . $ws . ']*,/u', $block['full']) || !pg_theme_vars_starts_rule($content, $block['sel_start'])) {
             continue;
         }
 
@@ -403,7 +564,7 @@ function pg_theme_vars_upgrade_light_selector($content)
         $kept = array();
         $taken = array();
 
-        foreach (explode(';', $block['body']) as $segment) {
+        foreach (pg_theme_vars_split_decls($block['body']) as $segment) {
             if (preg_match('~^[' . $ws . ']*(?:/\*[\s\S]*?\*/[' . $ws . ']*)*(--[A-Za-z0-9_-]+)[' . $ws . ']*:([\s\S]*)\z~u', $segment, $m)
                 && isset($dark_own[$m[1]])) {
                 $taken[] = array('name' => $m[1], 'value' => pg_theme_vars_trim($m[2]), 'text' => pg_theme_vars_trim($segment));
