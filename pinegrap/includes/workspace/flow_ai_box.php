@@ -102,7 +102,8 @@ function ws_step_ai_outcome_class($outcome)
  * The place of a class name among the box's classes, in any case: by the
  * general rule or the Turkish one (ws_label_names_same()), so a model
  * answering "İade" or "IŞIK" names iade and Işık; mb_strtolower() alone
- * turns İ into i and a combining dot, and I into i. Pure.
+ * turns İ into i and a combining dot, and I into i. A slot without a name,
+ * or named other, is never matched. Pure.
  *
  * @param string[] $classes
  * @param string   $name
@@ -111,12 +112,30 @@ function ws_step_ai_outcome_class($outcome)
 function ws_step_ai_class_index($classes, $name)
 {
     foreach (array_values((array) $classes) as $index => $class) {
+        // A slot left without a name, or named other, names no outcome.
+        if ((trim((string) $class) === '') || ws_label_names_same($class, 'other')) {
+            continue;
+        }
+
         if (ws_label_names_same($class, $name)) {
             return $index;
         }
     }
 
     return -1;
+}
+
+/**
+ * The outcomes a box names, without a slot left blank. Pure.
+ *
+ * @param string[] $classes
+ * @return string[]
+ */
+function ws_step_ai_named($classes)
+{
+    return array_values(array_filter(array_map('strval', (array) $classes), function ($class) {
+        return trim($class) !== '';
+    }));
 }
 
 /**
@@ -130,17 +149,17 @@ function ws_step_ai_normalize($config)
     $mode = (string) ($config['mode'] ?? '');
     $classes = array();
 
-    // Once each in any case, by the Turkish rule too (ws_label_names_same():
-    // İade is iade, IŞIK is Işık), and never "other", the outcome of its own.
+    // Every outcome keeps its place, a blank or repeated name too: the
+    // arrows are tied to the place (class_N), so dropping one would move
+    // every later arrow onto the wrong outcome. A blank, a repeated name
+    // (in any case, by the Turkish rule too) or "other" is refused at
+    // publishing instead (ws_step_ai_problems()).
     foreach ((is_array($config['classes'] ?? null) ? $config['classes'] : array()) as $name) {
-        $name = ws_flow_line($name, WS_STEP_AI_CLASS_CHARS);
-
-        if (($name === '') || ws_step_ai_class_index(array_merge(array('other'), $classes), $name) >= 0
-            || (count($classes) >= WS_STEP_AI_CLASSES_MAX)) {
-            continue;
+        if (count($classes) >= WS_STEP_AI_CLASSES_MAX) {
+            break;
         }
 
-        $classes[] = $name;
+        $classes[] = (is_string($name) || is_int($name) || is_float($name)) ? ws_flow_line($name, WS_STEP_AI_CLASS_CHARS) : '';
     }
 
     $closes_in = $config['closes_in'] ?? '';
@@ -157,7 +176,8 @@ function ws_step_ai_normalize($config)
 /**
  * What the box still lacks, in sentences. Write asks for its prompt,
  * summarize and classify for the text they read, extract for both (what to
- * find, and where), classify for its outcomes. Pure.
+ * find, and where), classify for its outcomes, each with a name of its own
+ * that is not other. Pure.
  *
  * @param array  $config ws_step_ai_normalize()
  * @param string $name   the box's name in the sentences
@@ -179,6 +199,18 @@ function ws_step_ai_problems($config, $name)
 
     if (($config['mode'] === 'classify') && empty($config['classes'])) {
         $problems[] = lang(array('string' => 'The box {var:1} needs the outcomes it chooses from.', 'vars' => $name));
+    }
+
+    if ($config['mode'] === 'classify') {
+        foreach (array_values($config['classes']) as $index => $class) {
+            if ($class === '') {
+                $problems[] = lang(array('string' => 'The box {var:1} needs a name for outcome {var:2}.', 'vars' => array($name, $index + 1)));
+            } elseif (ws_label_names_same($class, 'other')) {
+                $problems[] = lang(array('string' => 'The box {var:1} cannot name an outcome “other”: it is the outcome taken when none fits.', 'vars' => $name));
+            } elseif (ws_step_ai_class_index(array_slice($config['classes'], 0, $index), $class) >= 0) {
+                $problems[] = lang(array('string' => 'The box {var:1} names the outcome “{var:2}” twice.', 'vars' => array($name, $class)));
+            }
+        }
     }
 
     return $problems;
@@ -266,7 +298,7 @@ function ws_step_ai_text($action)
             return lang('Asks Pinegrap AI to find a value in the text.');
 
         case 'classify':
-            return lang(array('string' => 'Asks Pinegrap AI which of these the text is: {var:1}, else other.', 'vars' => implode(', ', (array) ($action['classes'] ?? array()))));
+            return lang(array('string' => 'Asks Pinegrap AI which of these the text is: {var:1}, else other.', 'vars' => implode(', ', ws_step_ai_named((array) ($action['classes'] ?? array())))));
     }
 
     return lang('Asks Pinegrap AI to write a text.');
@@ -299,7 +331,7 @@ function ws_step_ai_messages($config, $prompt, $text, $language)
             break;
 
         case 'classify':
-            $task = 'Decide which one of these outcomes the text belongs to: ' . json_encode(array_values($config['classes']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+            $task = 'Decide which one of these outcomes the text belongs to: ' . json_encode(ws_step_ai_named($config['classes']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
                 . ', or "other" when none fits. Follow the instruction above the text when there is one. ' . $data
                 . ' Answer with one JSON object and nothing else: {"class": "the outcome, written exactly as listed, or other"}.';
             break;
@@ -345,6 +377,8 @@ function ws_step_ai_parse($config, $content)
     }
 
     if ($config['mode'] === 'classify') {
+        // A bare name in a code fence with a language (```text) is the name.
+        $content = trim((string) preg_replace('/^```[A-Za-z0-9_-]*[ \t]*\n(.*)\n?```$/s', '$1', $content));
         $json = ws_step_ai_json($content);
         $said = is_array($json) && is_string($json['class'] ?? null) ? $json['class'] : $content;
         $index = ws_step_ai_class_index($config['classes'], trim($said, " \t\n\"'.!`*"));
@@ -366,7 +400,7 @@ function ws_step_ai_parse($config, $content)
         }
 
         $value = is_scalar($json['value'] ?? null) && !is_bool($json['value']) ? ws_flow_line($json['value'], 1000) : '';
-        $found = !empty($json['found']) && ($value !== '');
+        $found = ws_step_ai_true($json['found'] ?? null) && ($value !== '');
         $number = '';
 
         if ($found) {
@@ -393,21 +427,57 @@ function ws_step_ai_parse($config, $content)
  */
 function ws_step_ai_json($content)
 {
-    $start = strpos((string) $content, '{');
-    $end = strrpos((string) $content, '}');
+    $content = (string) $content;
+    $start = strpos($content, '{');
 
-    if (($start === false) || ($end === false) || ($end <= $start)) {
+    if ($start === false) {
         return null;
     }
 
-    $json = json_decode(substr((string) $content, $start, $end - $start + 1), true);
+    // From the last closing brace back, so a brace in words after the
+    // object ("... {name}") does not hide it.
+    $end = strlen($content);
 
-    return is_array($json) ? $json : null;
+    for ($tries = 0; $tries < 20; $tries++) {
+        $end = strrpos(substr($content, 0, $end), '}');
+
+        if (($end === false) || ($end <= $start)) {
+            return null;
+        }
+
+        $json = json_decode(substr($content, $start, $end - $start + 1), true);
+
+        if (is_array($json)) {
+            return $json;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Whether the model said yes: true, a number other than 0, or "true",
+ * "yes", "1" written as text; "false", "no", 0 and null are no. Pure.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function ws_step_ai_true($value)
+{
+    if (is_bool($value)) {
+        return $value;
+    }
+
+    if (is_int($value) || is_float($value)) {
+        return $value != 0;
+    }
+
+    return is_string($value) && in_array(strtolower(trim($value)), array('true', 'yes', '1'), true);
 }
 
 /**
  * The first figure of a value as a plain number ("PG-1042" 1042, "-3,25 kg"
- * -3.25, "1.350,75 ₺" 1350.75), '' for none. A minus counts only where it
+ * -3.25, "1.350,75 ₺" 1350.75, "1 234,56" 1234.56), '' for none. A minus counts only where it
  * starts a word. Pure.
  *
  * @param string $value
@@ -415,11 +485,14 @@ function ws_step_ai_json($content)
  */
 function ws_step_ai_number_in($value)
 {
-    if (!preg_match('/(?<![\p{L}\p{N}])[-+]?\p{N}[0-9.,]*|[0-9][0-9.,]*/u', (string) $value, $match)) {
+    // Thousands set apart by spaces ("1 234,56") come first, so the figure
+    // is not cut at its first space.
+    if (!preg_match('/(?<![\p{L}\p{N}])[-+]?[0-9]{1,3}(?:[ \x{00A0}\x{202F}][0-9]{3})+(?:[.,][0-9]+)?(?![0-9])|(?<![\p{L}\p{N}])[-+]?\p{N}[0-9.,]*|[0-9][0-9.,]*/u', (string) $value, $match)) {
         return '';
     }
 
-    $number = function_exists('ws_calc_number') ? ws_calc_number(rtrim($match[0], '.,')) : null;
+    $figure = str_replace(array(' ', "\u{00A0}", "\u{202F}"), '', $match[0]);
+    $number = function_exists('ws_calc_number') ? ws_calc_number(rtrim($figure, '.,')) : null;
 
     return ($number === null) ? '' : ws_step_ai_number_text((float) $number);
 }
@@ -496,6 +569,41 @@ function ws_step_ai_timeout_settlement($failed_routed)
 }
 
 /**
+ * The filled prompt and text as the step keeps them for the call: each cut
+ * to its limit, then the text cut on a letter until both fit the step's
+ * result with room for the sentence beside them. A run's value may fill
+ * far more than the box was typed with; a text too long for the result
+ * would be left out of it (ws_flow_result_pack()) and the model asked
+ * about an empty text. Pure.
+ *
+ * @param string $prompt filled
+ * @param string $text   filled
+ * @return array prompt, text
+ */
+function ws_step_ai_kept($prompt, $text)
+{
+    $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR;
+    $budget = (defined('WS_FLOW_RESULT_BYTES') ? WS_FLOW_RESULT_BYTES : 65535) - 2048;
+    $kept = array(
+        'prompt' => mb_substr((string) $prompt, 0, WS_STEP_AI_PROMPT_MAX, 'UTF-8'),
+        'text'   => mb_substr((string) $text, 0, WS_STEP_AI_TEXT_MAX, 'UTF-8'),
+    );
+
+    for ($tries = 0; $tries < 10; $tries++) {
+        $over = strlen((string) json_encode($kept, $flags)) - $budget;
+
+        if ($over <= 0) {
+            break;
+        }
+
+        // Escapes take up to six bytes for one; cut a little more each time.
+        $kept['text'] = mb_strcut($kept['text'], 0, max(0, strlen($kept['text']) - $over * ($tries + 1)), 'UTF-8');
+    }
+
+    return $kept;
+}
+
+/**
  * A box this request claimed starts to wait for its answer: in one
  * conditional write it waits on its own step, its next look within the
  * hour, the filled prompt and text kept in its result for the call. The
@@ -515,7 +623,7 @@ function ws_step_ai_wait($step, $config, $prompt, $text)
 
     db("UPDATE ws_flow_run_steps SET effect = '" . e($key) . "', status = 'waiting',
             wait_event = '', wait_key = '" . e($key) . "', wake_at = '" . (int) $look . "',
-            result = '" . e(ws_flow_result_pack($said, array('prompt' => $prompt, 'text' => $text))) . "'
+            result = '" . e(ws_flow_result_pack($said, ws_step_ai_kept($prompt, $text))) . "'
         WHERE id = '" . (int) $step['id'] . "' AND status = 'running'");
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
@@ -625,7 +733,7 @@ function ws_step_ai_call($step_id)
     $read = !empty($reply['ok']) ? ws_step_ai_parse($config, (string) $reply['text']) : array('ok' => false);
 
     if (empty($read['ok'])) {
-        $why = !empty($reply['ok']) ? lang('Pinegrap AI gave an answer the box could not read.') : (string) $reply['error'];
+        $why = !empty($reply['ok']) ? lang('Pinegrap AI gave an answer the box could not read.') : mb_substr((string) ($reply['error'] ?? ''), 0, 500, 'UTF-8');
         $said = lang(array('string' => 'No answer yet: {var:1} The box asks again within the hour.', 'vars' => $why));
 
         db("UPDATE ws_flow_run_steps SET result = '" . e(ws_flow_result_pack($said, $kept)) . "'

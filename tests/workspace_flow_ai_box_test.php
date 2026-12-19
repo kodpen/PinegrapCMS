@@ -72,7 +72,7 @@ function test_workspace_flow_ai_box_normalize()
 
 	pg_assert_same('classify', $config['mode']);
 	pg_assert_same(WS_STEP_AI_CLASSES_MAX, count($config['classes']), 'at most ' . WS_STEP_AI_CLASSES_MAX . ' outcomes');
-	pg_assert_same(array('Complaint', 'Question', str_repeat('x', 60), '5', 'A', 'B', 'C', 'D'), $config['classes'], 'trimmed, cut, once each whatever the case, never other');
+	pg_assert_same(array('Complaint', 'Question', 'complaint', '', 'other', str_repeat('x', 60), '5', 'A'), $config['classes'], 'trimmed, cut, each in its place (a repeat, a blank and other are refused at publishing)');
 	pg_assert_same(WS_STEP_AI_CLOSES_MAX, $config['closes_in']);
 	pg_assert_same(1, ws_step_config_normalize('ai', array('closes_in' => 0))['closes_in']);
 	pg_assert_same(WS_STEP_AI_CLOSES_DEFAULT, ws_step_config_normalize('ai', array('closes_in' => ''))['closes_in']);
@@ -114,7 +114,8 @@ function test_workspace_flow_ai_box_turkish_case()
 
 	$twice = ws_step_config_normalize('ai', array('mode' => 'classify', 'classes' => array('İade', 'iade', 'IŞIK', 'ışık')));
 
-	pg_assert_same(array('İade', 'IŞIK'), $twice['classes'], 'a name already given in another case is dropped');
+	pg_assert_same(array('İade', 'iade', 'IŞIK', 'ışık'), $twice['classes'], 'each keeps its place');
+	pg_assert_same(2, count(ws_step_config_problems('ai', array('text' => 'x') + $twice, '“AI”')), 'a name already given in another case is refused');
 }
 
 // The arrows one box may leave on: its mode's, a classifying box's named
