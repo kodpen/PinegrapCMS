@@ -337,6 +337,7 @@
 - marketplace-sync-queue-lease.md: How a stock and price batch claims its queue rows (lease token in remote_task_id), why a change during a push gets a row of its own, and how a product is sent once per batch.
 - marketplace-tiktok.md: TikTok Shop marketplace (Connections › TikTok Shop, Marketplace Products): its lasting rules, what the base gained, which tiktok-shop-*.md holds what, what registering as a partner asks [decision: here]
 - marketplace-variant-attributes.md: Listed products' variant attributes (Trendyol varianter and slicer, n11 isVariant): own option first, the article's value as fallback, duplicate refusal, mapping screen field.
+- marketplace-webhook-receiver-hunt.md: Bug hunt of marketplace_webhook.php and the job's acceptance pass (2026-12-19): what was fixed, what read clean, what was left.
 - marketplace-webhook-receiver.md: marketplace_webhook.php: what calls it and what it imports, its checks and status codes, why it never calls out, the job's acceptance pass, the firewall entry.
 - marketplace-webhook-registration.md: How a marketplace order webhook is registered and removed from the account screen, which saves are refused while one exists, what account delete does with it, and Trendyol's webhook facts.
 - markets-overview.md: Markets and an order's charged currency, the map: Markets screen, prices, cart, payments, invoice and feed in the buyer's currency; the binding rules and what is not built [decision: decisions-made-schema-54.md]
