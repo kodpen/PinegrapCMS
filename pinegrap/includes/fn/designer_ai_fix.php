@@ -151,8 +151,8 @@ function pg_design_ai_fix_number($list)
 /**
  * What the site finds on a page itself: the check of links, files, bound
  * data and unfinished components on the tree as it is (SA7), the design's
- * contrast pairs under 4.5:1, and the browser check of the page's newest
- * checked proposal (SA8).
+ * contrast pairs under 4.5:1, and the browser check of the proposal the page
+ * is now (SA8, pg_design_ai_fix_browser_of()).
  *
  * @param array $tree the tab's tree
  * @param array $page pg_design_ai_page()
@@ -172,16 +172,40 @@ function pg_design_ai_fix_site_findings($tree, $page)
 
     $out = array_merge($out, pg_design_ai_fix_contrast((int) ($page['style_id'] ?? 0)));
 
-    $row = db_item("SELECT steps FROM design_proposals WHERE page_id = '" . (int) $page['page_id'] . "' AND steps LIKE '%\"browser\"%' ORDER BY id DESC LIMIT 1");
-    $steps = is_array($row) ? json_decode((string) $row['steps'], true) : null;
+    $browser = pg_design_ai_fix_browser_of(db_items(
+        "SELECT status, steps FROM design_proposals WHERE page_id = '" . (int) $page['page_id'] . "' AND status = 'applied' ORDER BY decided_at DESC, id DESC LIMIT 1"));
 
-    if (is_array($steps) && is_array($steps['browser'] ?? null)) {
-        foreach (pg_design_ai_browser_problems($steps['browser']) as $text) {
+    if ($browser !== null) {
+        foreach (pg_design_ai_browser_problems($browser) as $text) {
             $out[] = array('source' => 'browser', 'code' => 'browser', 'text' => (string) $text, 'node' => '');
         }
     }
 
     return pg_design_ai_fix_clean($out);
+}
+
+/**
+ * The browser check of the page as it is: the result kept on the newest
+ * applied proposal, null when that one was never checked. A dismissed, open,
+ * stale or taken back proposal was checked on a page that is not there, and
+ * an older applied one on the page before the newest change. Pure.
+ *
+ * @param array[] $rows design_proposals (status, steps), newest decided first
+ * @return array|null pg_design_ai_browser_clean()
+ */
+function pg_design_ai_fix_browser_of($rows)
+{
+    foreach ((array) $rows as $row) {
+        if (!is_array($row) || (($row['status'] ?? '') !== 'applied')) {
+            continue;
+        }
+
+        $steps = json_decode((string) ($row['steps'] ?? ''), true);
+
+        return (is_array($steps) && is_array($steps['browser'] ?? null)) ? $steps['browser'] : null;
+    }
+
+    return null;
 }
 
 /**
