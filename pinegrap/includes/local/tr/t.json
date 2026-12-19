@@ -9917,6 +9917,7 @@
     "The {var:1} is not turned on in your Google Cloud project.": "Google Cloud projenizde {var:1} açık değil.",
     "The {var:1} key code(s) of the saved code will follow the new code when you save.": "Kayıtlı koda bağlı {var:1} anahtar kod, kaydettiğinizde yeni koda taşınacak.",
     "The {var:1} key every assistant of this provider uses, unless it keeps one of its own.": "Kendi anahtarı olmayan her asistanın kullandığı {var:1} anahtarı.",
+    "The {var:1} key is removed: the assistants and features without a key of their own stop until it is typed again.": "{var:1} anahtarı kaldırılır: kendi anahtarı olmayan asistanlar ve özellikler, anahtar yeniden girilene kadar durur.",
     "The {var:1} key is removed: the assistants without a key of their own stop until it is typed again.": "{var:1} anahtarı kaldırılır: kendi anahtarı olmayan asistanlar, anahtar yeniden girilene kadar durur.",
     "The {var:1} key was saved.": "{var:1} anahtarı kaydedildi.",
     "The {var:1} keys are incomplete or cannot be read with this site's encryption key, so forms show the built-in question. Enter them again on its page of Connections.": "{var:1} anahtarları eksik ya da bu sitenin şifreleme anahtarıyla okunamıyor, bu yüzden formlar yerleşik soruyu gösteriyor. Anahtarları Bağlantılar'daki kendi sayfasında yeniden girin.",
