@@ -41,6 +41,12 @@ define('PG_DESIGN_AI_CONSOLE_ROWS', 60);
 /** The most characters of one row's message. */
 define('PG_DESIGN_AI_CONSOLE_TEXT', 300);
 
+/** The most entries of the Studio's list read, newest first: the rest are never looked at. */
+define('PG_DESIGN_AI_CONSOLE_READ', 240);
+
+/** What stands for a masked secret in a row. */
+define('PG_DESIGN_AI_CONSOLE_HIDDEN', '[hidden]');
+
 /** The most characters of a line the assistant asks to run. */
 define('PG_DESIGN_AI_CONSOLE_LINE', 2000);
 
@@ -59,12 +65,17 @@ function pg_design_ai_console_tool_names()
 
 /**
  * The Console's rows as the Studio sent them, cut to what is kept: known
- * levels only, the message and its place bounded, the newest rows. Pure.
+ * levels only, the message and its place bounded and their secrets masked
+ * (pg_design_ai_console_mask()), the newest rows. Only the newest
+ * PG_DESIGN_AI_CONSOLE_READ entries are read, so a list of thousands costs
+ * no more than the Studio's own. Pure.
  *
- * @param mixed $raw the decoded list
+ * @param mixed    $raw   the decoded list
+ * @param string[] $known values to mask wherever they stand (the asker's
+ *                        cookies, pg_design_ai_console_known_secrets())
  * @return array[] level, text, place, n
  */
-function pg_design_ai_console_clean($raw)
+function pg_design_ai_console_clean($raw, $known = array())
 {
     if (!is_array($raw)) {
         return array();
@@ -73,34 +84,133 @@ function pg_design_ai_console_clean($raw)
     $levels = array('error', 'warn', 'info', 'log', 'input', 'result', 'reload');
     $out = array();
 
-    foreach (array_values($raw) as $row) {
-        if (!is_array($row)) {
+    foreach (array_slice(array_values($raw), -PG_DESIGN_AI_CONSOLE_READ) as $row) {
+        if (!is_array($row) || !is_string($row['level'] ?? null)) {
             continue;
         }
 
-        $level = (string) ($row['level'] ?? '');
+        $level = $row['level'];
 
         if (!in_array($level, $levels, true)) {
             continue;
         }
 
-        $text = trim(str_replace("\0", '', is_scalar($row['text'] ?? null) ? (string) $row['text'] : ''));
+        $text = trim(str_replace("\0", '', pg_design_ai_console_head($row['text'] ?? null)));
+        $text = pg_design_ai_console_mask($text, $known);
 
         if (mb_strlen($text) > PG_DESIGN_AI_CONSOLE_TEXT) {
             $text = mb_substr($text, 0, PG_DESIGN_AI_CONSOLE_TEXT) . '…';
         }
 
-        $place = is_scalar($row['place'] ?? null) ? mb_substr(trim((string) $row['place']), 0, 80) : '';
+        $place = trim((string) preg_replace('/[\s\x00]+/', ' ', pg_design_ai_console_head($row['place'] ?? null)));
+        $place = mb_substr(pg_design_ai_console_mask($place, $known), 0, 80);
 
         $out[] = array(
             'level' => $level,
             'text'  => $text,
             'place' => $place,
-            'n'     => max(1, min(9999, (int) ($row['n'] ?? 1))),
+            'n'     => max(1, min(9999, is_scalar($row['n'] ?? null) ? (int) $row['n'] : 1)),
         );
     }
 
     return array_slice($out, -PG_DESIGN_AI_CONSOLE_ROWS);
+}
+
+/**
+ * The head of a row's field as text: a value that is no scalar is empty,
+ * and a huge one is cut before it is masked or measured (eight times what
+ * is kept, so a secret across the kept end is still whole when masked).
+ * Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_design_ai_console_head($value)
+{
+    if (!is_scalar($value)) {
+        return '';
+    }
+
+    $value = (string) $value;
+    $max = PG_DESIGN_AI_CONSOLE_TEXT * 8 * 4;
+
+    return (strlen($value) > $max) ? mb_strcut($value, 0, $max, 'UTF-8') : $value;
+}
+
+/**
+ * A Console row's text with its secrets masked before it is kept or reaches
+ * the model: the known values (the asker's cookies), credentials after
+ * Bearer, Basic or Token, an Authorization header's value, the value of a
+ * key named like a password, token, secret, key, session or cookie, a JSON
+ * Web Token and the common API key shapes. A line such as document.cookie
+ * or a logged request header would otherwise hand the person's session to
+ * the model's provider. Pure.
+ *
+ * @param string   $text
+ * @param string[] $known
+ * @return string
+ */
+function pg_design_ai_console_mask($text, $known = array())
+{
+    $text = (string) $text;
+    $hidden = PG_DESIGN_AI_CONSOLE_HIDDEN;
+
+    foreach ((array) $known as $value) {
+        if (!is_string($value) || (strlen($value) < 8)) {
+            continue;
+        }
+
+        $text = str_replace(array($value, rawurlencode($value)), $hidden, $text);
+    }
+
+    $patterns = array(
+        // A JSON Web Token.
+        '/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/' => $hidden,
+        // API keys by their shape: sk-..., GitHub, AWS access keys, Slack.
+        '/\b(?:sk|rk)-[A-Za-z0-9_-]{16,}/' => $hidden,
+        '/\bgh[opsur]_[A-Za-z0-9]{20,}/' => $hidden,
+        '/\bAKIA[0-9A-Z]{16}\b/' => $hidden,
+        '/\bxox[abpr]-[A-Za-z0-9-]{10,}/' => $hidden,
+        // The credentials of an Authorization header's scheme.
+        '/\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+\/=-]{6,}/i' => '$1 ' . $hidden,
+        // An Authorization header's value with no scheme.
+        '/(\bauthorization["\']?\s*[:=]\s*["\']?)(?!(?:Bearer|Basic|Token)\b)(?!\[hidden\])[^\s"\',;}&]{6,}/i' => '$1' . $hidden,
+        // key=value, key: value and "key": "value" with a secret's name.
+        '/(\b[A-Za-z0-9_.-]*(?:passw(?:or)?d|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|sessid|session(?:[_-]?id)?|\bsid|auth(?:orization)?(?=[_.\-"\'\s:=])|csrf|xsrf|cookie|jwt)[A-Za-z0-9_.-]*["\']?\s*[:=]\s*["\']?)(?!\[hidden\]|(?:Bearer|Basic|Token)\s)[^\s"\',;}&\[]{4,}/i' => '$1' . $hidden,
+    );
+
+    foreach ($patterns as $pattern => $with) {
+        $masked = preg_replace($pattern, $with, $text);
+
+        if (is_string($masked)) {
+            $text = $masked;
+        }
+    }
+
+    return $text;
+}
+
+/**
+ * The values a Console row must never carry to the model: the cookies of
+ * the person whose browser sent the rows, as this request carries them.
+ *
+ * @return string[]
+ */
+function pg_design_ai_console_known_secrets()
+{
+    $known = array();
+
+    foreach ((array) ($_COOKIE ?? array()) as $value) {
+        if (is_string($value) && (strlen($value) >= 8)) {
+            $known[] = $value;
+        }
+    }
+
+    if (function_exists('session_id') && (session_id() !== '')) {
+        $known[] = session_id();
+    }
+
+    return array_values(array_unique($known));
 }
 
 /**
@@ -205,7 +315,7 @@ function pg_design_ai_console_tools()
  */
 function pg_design_ai_console_keep($request_id, $json)
 {
-    $rows = pg_design_ai_console_clean(json_decode((string) $json, true));
+    $rows = pg_design_ai_console_clean(json_decode((string) $json, true), pg_design_ai_console_known_secrets());
 
     pg_design_ai_work_change((int) $request_id, function ($work) use ($rows) {
         $work['console'] = $rows;
@@ -276,8 +386,8 @@ function pg_design_ai_console_run_call($row, $args, $state)
 }
 
 /**
- * The browser wait of a request's state: id (the tool call), kind, line,
- * why, until; null when none waits. Pure.
+ * The browser wait of a request's state: id (the wait's own), call (the
+ * tool call), kind, line, why, until; null when none waits. Pure.
  *
  * @param mixed $state ai_state
  * @return array|null
@@ -290,7 +400,10 @@ function pg_design_ai_wait_of($state)
 }
 
 /**
- * A state with a browser wait begun for a call. Pure.
+ * A state with a browser wait begun for a call. The wait gets an id of its
+ * own: a model that gives no call id gets call_<step>_<index> (ws_ai_step()),
+ * the same in two requests, and the Studio answers each wait id once. Pure
+ * but for the id's random part.
  *
  * @param array  $state
  * @param string $call_id
@@ -301,7 +414,8 @@ function pg_design_ai_wait_of($state)
 function pg_design_ai_wait_start($state, $call_id, $wait, $now)
 {
     $state['browser_wait'] = array(
-        'id'    => (string) $call_id,
+        'id'    => (string) $call_id . '~' . bin2hex(random_bytes(6)),
+        'call'  => (string) $call_id,
         'kind'  => (string) ($wait['kind'] ?? 'console'),
         'line'  => (string) ($wait['line'] ?? ''),
         'why'   => (string) ($wait['why'] ?? ''),
@@ -309,6 +423,18 @@ function pg_design_ai_wait_start($state, $call_id, $wait, $now)
     );
 
     return $state;
+}
+
+/**
+ * The tool call a wait answers: its call, or for a wait begun before waits
+ * had their own id, its id. Pure.
+ *
+ * @param array $wait
+ * @return string
+ */
+function pg_design_ai_wait_call($wait)
+{
+    return (string) (isset($wait['call']) ? $wait['call'] : ($wait['id'] ?? ''));
 }
 
 /**
@@ -330,20 +456,20 @@ function pg_design_ai_wait_due($state, $now)
 }
 
 /**
- * A state whose wait for this call is answered: the tool message joins the
- * conversation and the wait ends. Null when no wait of that call is open
+ * A state whose wait of this id is answered: the tool message joins the
+ * conversation and the wait ends. Null when no wait of that id is open
  * (answered already, or the request started over). Pure.
  *
  * @param mixed  $state
- * @param string $call_id
+ * @param string $wait_id the wait's own id
  * @param array  $message the tool message (ws_ai_tool_message())
  * @return array|null
  */
-function pg_design_ai_wait_answer($state, $call_id, $message)
+function pg_design_ai_wait_answer($state, $wait_id, $message)
 {
     $wait = pg_design_ai_wait_of($state);
 
-    if (!$wait || ((string) $call_id === '') || ((string) $wait['id'] !== (string) $call_id)) {
+    if (!$wait || ((string) $wait_id === '') || ((string) $wait['id'] !== (string) $wait_id)) {
         return null;
     }
 
@@ -439,7 +565,7 @@ function pg_design_ai_wait_step($row, &$state)
 
     if ($due === 'expired') {
         $wait = pg_design_ai_wait_of($state);
-        $state = pg_design_ai_wait_answer($state, $wait['id'], ws_ai_tool_message($wait['id'], pg_design_ai_console_result_tool('timeout')));
+        $state = pg_design_ai_wait_answer($state, $wait['id'], ws_ai_tool_message(pg_design_ai_wait_call($wait), pg_design_ai_console_result_tool('timeout')));
         pg_design_ai_work_console($row, $wait, 'timeout', array());
     }
 
@@ -499,7 +625,7 @@ function pg_design_ai_work_console($row, $wait, $outcome, $rows)
  *
  * @param array|null $row   the request
  * @param array      $user
- * @param string     $call_id
+ * @param string     $call_id the wait's own id, as the Studio was given it
  * @param int        $now
  * @return string '' when taken, else why not (gone | not_yours | not_waiting)
  */
@@ -532,7 +658,7 @@ function pg_design_ai_console_answer_check($row, $user, $call_id, $now)
  *
  * @param array  $user
  * @param int    $request_id
- * @param string $call_id
+ * @param string $call_id the wait's own id, as the Studio was given it
  * @param string $outcome ran | no | closed
  * @param string $rows_json
  * @return array ok, error
@@ -549,27 +675,40 @@ function pg_design_ai_console_answer($user, $request_id, $call_id, $outcome, $ro
     $now = time();
     $why = pg_design_ai_console_answer_check($row, $user, (string) $call_id, $now);
 
+    $outcome = in_array($outcome, array('ran', 'no', 'closed'), true) ? $outcome : 'no';
+
     if ($why !== '') {
-        return array('ok' => false, 'error' => ($why === 'not_waiting')
-            ? lang('The assistant is no longer waiting for this line. Nothing was run for it.')
-            : lang('The request was not found.'));
+        return array('ok' => false, 'error' => ($why === 'not_waiting') ? pg_design_ai_console_late_text($outcome) : lang('The request was not found.'));
     }
 
-    $outcome = in_array($outcome, array('ran', 'no', 'closed'), true) ? $outcome : 'no';
-    $rows = ($outcome === 'ran') ? pg_design_ai_console_clean(json_decode((string) $rows_json, true)) : array();
+    $rows = ($outcome === 'ran') ? pg_design_ai_console_clean(json_decode((string) $rows_json, true), pg_design_ai_console_known_secrets()) : array();
     $state = json_decode((string) $row['ai_state'], true);
     $wait = pg_design_ai_wait_of($state);
-    $state = pg_design_ai_wait_answer($state, (string) $call_id, ws_ai_tool_message((string) $call_id, pg_design_ai_console_result_tool($outcome, $rows)));
+    $state = pg_design_ai_wait_answer($state, (string) $call_id, ws_ai_tool_message((string) pg_design_ai_wait_call($wait), pg_design_ai_console_result_tool($outcome, $rows)));
     $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
 
     db("UPDATE ws_ai_requests SET ai_state = '" . e((string) json_encode($state, $flags)) . "', held_until = 0, claimed_at = '" . $now . "'
         WHERE id = '" . (int) $row['id'] . "' AND status = 'running' AND ai_state = '" . e((string) $row['ai_state']) . "'");
 
     if (mysqli_affected_rows(db::$con) < 1) {
-        return array('ok' => false, 'error' => lang('The assistant is no longer waiting for this line. Nothing was run for it.'));
+        return array('ok' => false, 'error' => pg_design_ai_console_late_text($outcome));
     }
 
     pg_design_ai_work_console($row, $wait, $outcome, $rows);
 
     return array('ok' => true, 'error' => '');
+}
+
+/**
+ * What the Studio is told when its answer came too late: a line that ran
+ * in the browser is never said to have not run.
+ *
+ * @param string $outcome ran | no | closed
+ * @return string
+ */
+function pg_design_ai_console_late_text($outcome)
+{
+    return ($outcome === 'ran')
+        ? lang('The assistant is no longer waiting for this line. Its result was not sent.')
+        : lang('The assistant is no longer waiting for this line. Nothing was run for it.');
 }

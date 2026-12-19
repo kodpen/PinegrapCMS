@@ -2686,6 +2686,7 @@
     "The assistant did not take it within a day.": "Asistan bunu bir gün içinde almadı.",
     "The assistant is already working on it.": "Asistan zaten üzerinde çalışıyor.",
     "The assistant is at work on the job.": "Asistan iş üzerinde çalışıyor.",
+    "The assistant is no longer waiting for this line. Its result was not sent.": "Asistan artık bu satırı beklemiyor. Sonucu gönderilmedi.",
     "The assistant is no longer waiting for this line. Nothing was run for it.": "Asistan artık bu satırı beklemiyor. Onun için hiçbir şey çalıştırılmadı.",
     "The assistant is working on the trial…": "Asistan deneme üzerinde çalışıyor…",
     "The assistant looks through every page and proposes its changes. Nothing changes until you apply them.": "Asistan her sayfaya bakar ve değişikliklerini önerir. Siz uygulayana kadar hiçbir şey değişmez.",
