@@ -129,7 +129,7 @@ function test_workspace_flow_trigger_value_escaping()
 	$values = array(WS_STEP_TRIGGER => ws_step_trigger_values($context, true));
 
 	$post = ws_step_fill_action('post', array('type' => 'post', 'channel_id' => 4, 'body' => '{{trigger.guest}}: {{trigger.text}}'), $values);
-	pg_assert_same("Bob <{$j}@user:1>: <{$j}b>hi<{$j}/b> & {{$j}{{$j}customer}}", $post['body']);
+	pg_assert_same("Bob <{$j}@{$j}user:1>: <{$j}b>hi<{$j}/b> & {{$j}{{$j}customer}}", $post['body']);
 
 	$mail = ws_step_fill_action('email', array('type' => 'email', 'to' => array('{{trigger.guest}}'), 'subject' => "From\n{{trigger.guest}}", 'body' => '{{trigger.text}}'), $values);
 	pg_assert_same(array('{{trigger.guest}}'), $mail['to'], 'an address is never filled');

@@ -3998,13 +3998,61 @@ function ws_ai_system_prompt($row, $asker, $readable)
  */
 function ws_ai_language_name()
 {
+    return ws_ai_language_name_of((string) lang(array('info' => '')));
+}
+
+/**
+ * A language code ('tr', 'de-DE') by name, for the model; English for one
+ * it does not know. Pure.
+ *
+ * @param string $code
+ * @return string
+ */
+function ws_ai_language_name_of($code)
+{
     $names = array(
         'tr' => 'Turkish', 'en' => 'English', 'de' => 'German', 'fr' => 'French', 'es' => 'Spanish', 'it' => 'Italian',
         'nl' => 'Dutch', 'pt' => 'Portuguese', 'ru' => 'Russian', 'ar' => 'Arabic', 'az' => 'Azerbaijani',
     );
-    $code = strtolower(substr((string) lang(array('info' => '')), 0, 2));
 
-    return $names[$code] ?? 'English';
+    return $names[strtolower(substr((string) $code, 0, 2))] ?? 'English';
+}
+
+/**
+ * The site's language code: the language its pages are written in, else
+ * the enforced software language, else the configured default, else en.
+ * Pure.
+ *
+ * @param string $source   TRANSLATION_SOURCE_LANGUAGE
+ * @param string $enforced ENFORCEMENT_SOFTWARE_LANGUAGE
+ * @param string $default  DEFAULT_SOFTWARE_LANGUAGE
+ * @return string
+ */
+function ws_ai_site_language_code($source, $enforced, $default)
+{
+    foreach (array($source, $enforced, $default) as $code) {
+        if (((string) $code !== '') && ((string) $code !== 'undefined')) {
+            return (string) $code;
+        }
+    }
+
+    return 'en';
+}
+
+/**
+ * The site's language by name, for a model writing for the site rather
+ * than for the person whose request ran it (a flow's Pinegrap AI box): read
+ * from the site's settings, never from the request's language.
+ *
+ * @return string
+ */
+function ws_ai_site_language_name()
+{
+    return ws_ai_language_name_of(ws_ai_site_language_code(
+        defined('TRANSLATION_SOURCE_LANGUAGE') ? (string) TRANSLATION_SOURCE_LANGUAGE : '',
+        defined('ENFORCEMENT_SOFTWARE_LANGUAGE') ? (string) ENFORCEMENT_SOFTWARE_LANGUAGE : '',
+        defined('DEFAULT_SOFTWARE_LANGUAGE') ? (string) DEFAULT_SOFTWARE_LANGUAGE : ''
+    ));
 }
 
 /**

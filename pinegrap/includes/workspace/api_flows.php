@@ -1614,6 +1614,8 @@ function ws_api_flows_box_try($params)
         api_fail(403, 'forbidden', lang('An assistant does not try the boxes of a flow; the person does.'));
     }
 
+    ws_api_flow_agent_stopped_gate();
+
     $viewer = ws_api_viewer();
 
     ws_api_flows_ready();
@@ -1729,6 +1731,8 @@ function ws_api_flows_trial($params)
     if (ws_api_is_assistant()) {
         api_fail(403, 'forbidden', lang('An assistant does not try a flow; the person does.'));
     }
+
+    ws_api_flow_agent_stopped_gate();
 
     $viewer = ws_api_viewer();
 
@@ -2184,6 +2188,24 @@ function ws_api_flow_runs_get($params)
     api_ok(ws_api_flow_run_answer($viewer, $params['id']));
 }
 
+/**
+ * Refuses, 403, the key of an application agent that is paused or switched
+ * off on the Agents card: it is no assistant any more (ws_assistants() lists
+ * active agents), so the assistant refusals of the flow routes miss it, and
+ * it must not act on flows as an ordinary application's key would. Every
+ * flow route such a key can reach calls this before its dry run stop.
+ *
+ * @return void
+ */
+function ws_api_flow_agent_stopped_gate()
+{
+    $stopped = ws_flow_start_agent_stopped(ws_api_app_id());
+
+    if ($stopped !== '') {
+        api_fail(403, 'forbidden', ws_flow_agent_stopped_refusal($stopped));
+    }
+}
+
 // A run opens tasks in the flow owner's name; an AI app is to ask the person
 // before it starts one, which the MCP server cannot do yet, so this route is
 // offered to no MCP client as a tool, and the application an assistant works
@@ -2202,10 +2224,8 @@ function ws_api_flow_runs_start($params)
 
     // A paused or switched-off agent's key is no assistant any more: it is
     // refused, not taken as an ordinary application's key with no tier.
-    $stopped = $agent ? '' : ws_flow_start_agent_stopped(ws_api_app_id());
-
-    if ($stopped !== '') {
-        api_fail(403, 'forbidden', ws_flow_agent_stopped_refusal($stopped));
+    if (!$agent) {
+        ws_api_flow_agent_stopped_gate();
     }
 
     ws_api_flows_ready();
@@ -2277,6 +2297,7 @@ function ws_api_flow_runs_start($params)
 // session, as a publish; no MCP tool.
 function ws_api_flow_runs_now($params)
 {
+    ws_api_flow_agent_stopped_gate();
     ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can run a flow now; an application key or an OAuth connection cannot do it for them.'));
 
     $viewer = ws_api_viewer();
@@ -2415,6 +2436,7 @@ function ws_api_flow_runs_cancel($params)
         api_fail(403, 'forbidden', lang('An assistant does not start or cancel the runs of a flow; the person does.'));
     }
 
+    ws_api_flow_agent_stopped_gate();
     ws_api_flows_ready();
 
     $run = ws_api_flow_run_or_404($viewer, $params['id']);
@@ -2449,6 +2471,8 @@ function ws_api_flow_runs_mend($params, $how)
     if (ws_api_is_assistant()) {
         api_fail(403, 'forbidden', lang('An assistant does not try again or skip the boxes of a flow\'s run; the person does.'));
     }
+
+    ws_api_flow_agent_stopped_gate();
 
     $viewer = ws_api_viewer();
 
@@ -2657,6 +2681,7 @@ function ws_api_flow_shares_list($params)
 // refused as well.
 function ws_api_flow_shares_set($params)
 {
+    ws_api_flow_agent_stopped_gate();
     ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can share a flow or take a share back; an application key or an OAuth connection cannot do it for them.'));
 
     $viewer = ws_api_viewer();
@@ -2703,6 +2728,7 @@ function ws_api_flow_shares_set($params)
 // assistant's application.
 function ws_api_flow_shares_delete($params)
 {
+    ws_api_flow_agent_stopped_gate();
     ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can share a flow or take a share back; an application key or an OAuth connection cannot do it for them.'));
 
     $viewer = ws_api_viewer();

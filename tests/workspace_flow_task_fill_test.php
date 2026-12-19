@@ -44,8 +44,8 @@ function test_workspace_flow_task_fill_values()
 	);
 	$texts = ws_flow_task_texts(array('title' => 'Fix {{trigger.title}}: {{node.say.text}}', 'description' => "Task {{trigger.record_id}}\n{{node.say.text}} {{node.later.text}}"), $values);
 
-	pg_assert_same("Fix Broken printer: Ask <\u{2060}@user:5> about {\u{2060}{\u{2060}record}}", $texts['title']);
-	pg_assert_same("Task 12\nAsk <\u{2060}@user:5>\nabout {\u{2060}{\u{2060}record}} ", $texts['description']);
+	pg_assert_same("Fix Broken printer: Ask <\u{2060}@\u{2060}user:5> about {\u{2060}{\u{2060}record}}", $texts['title']);
+	pg_assert_same("Task 12\nAsk <\u{2060}@\u{2060}user:5>\nabout {\u{2060}{\u{2060}record}} ", $texts['description']);
 	pg_assert_same(array('{{node.later.text}}'), $texts['empty'], 'a value the run does not give is named');
 	pg_assert_same(array(array('key' => 'title', 'text' => $texts['title']), array('key' => 'description', 'text' => $texts['description'])), $texts['texts']);
 }

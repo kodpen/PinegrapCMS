@@ -81,12 +81,13 @@ function test_workspace_flow_fill_message_value_tags_are_text()
 	$values = ws_flow_fill_test_value();
 	$action = ws_step_fill_action('post', array('type' => 'post', 'channel_id' => 4, 'body' => '<@user:2> said: {{node.form.text}}'), $values);
 
-	pg_assert_same("<@user:2> said: a<{$j}b & \"c\" 'd'\nnext\x07end <{$j}@user:5> <{$j}#order:7> <{$j}!channel> @everyone", $action['body']);
+	// The value's typed @names stay text too: only the builder's words mention.
+	pg_assert_same("<@user:2> said: a<{$j}b & \"c\" 'd'\nnext\x07end <{$j}@{$j}user:5> <{$j}#order:7> <{$j}!channel> @{$j}everyone", $action['body']);
 	pg_assert_same(array(array('sigil' => '@', 'type' => 'user', 'id' => 2)), ws_tokens($action['body']), 'only the tag the builder wrote');
 
 	$action = ws_step_fill_action('task_open', array('type' => 'task', 'title' => 'T {{node.form.text}}', 'description' => '{{node.form.text}}'), $values);
 
-	pg_assert_same("T a<{$j}b & \"c\" 'd' next end <{$j}@user:5> <{$j}#order:7> <{$j}!channel> @everyone", $action['title'], 'a title on one line');
+	pg_assert_same("T a<{$j}b & \"c\" 'd' next end <{$j}@{$j}user:5> <{$j}#order:7> <{$j}!channel> @{$j}everyone", $action['title'], 'a title on one line');
 	pg_assert_same(array(), ws_tokens($action['description']));
 
 	foreach (array('report' => array('title'), 'checkin' => array('question'), 'approval' => array('title', 'text')) as $kind => $keys) {

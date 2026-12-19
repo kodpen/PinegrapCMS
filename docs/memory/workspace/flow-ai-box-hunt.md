@@ -20,6 +20,8 @@ description: Bug hunt of the flow's Pinegrap AI box (kind ai, flow_ai_box.php), 
 - Comma and dot decimals, currency, percent, PG-1042; classify with quotes, a trailing period, any case (Turkish too), a prefix of another class (exact match only).
 - The wait: one conditional UPDATE running → waiting; the call settles only from waiting with its own key; the hourly look claims the step by moving wake_at (`ws_flow_steps_recheck()`), so two looks do not both call; wake_at never past `claimed_at + closes_in`; deadline from claimed_at; times are Unix seconds. `ws_step_result_shown()` lines go through lang().
 
+## Which language does the box answer in?
+- Architect (2026-12-19, agent channel note 39): always the site's, never the language of the request or person that ran the flow, as the flow belongs to the site. `ws_step_ai_call()` passes `ws_ai_site_language_name()` (ai.php: `TRANSLATION_SOURCE_LANGUAGE`, else the enforced, else the default software language, else English); the other callers of `ws_ai_language_name()` are unchanged. A per-box language choice is a separate feature, not built.
+
 ## What was left?
-- `ws_ai_language_name()` (ai.php, not this box's file) reads the language of the request that makes the call: a call made in a panel user's request may follow that user's language rather than the site's.
 - The filled prompt is sent outside the data block (decided: the user message is the filled prompt); a run value put into the prompt is not quoted.

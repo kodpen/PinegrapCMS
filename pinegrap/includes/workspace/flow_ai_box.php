@@ -312,7 +312,7 @@ function ws_step_ai_text($action)
  * @param array  $config   ws_step_ai_normalize()
  * @param string $prompt   the prompt, filled with the run's values
  * @param string $text     the text, filled with the run's values
- * @param string $language the site's language name (ws_ai_language_name())
+ * @param string $language the site's language name (ws_ai_site_language_name())
  * @return array chat messages
  */
 function ws_step_ai_messages($config, $prompt, $text, $language)
@@ -729,7 +729,7 @@ function ws_step_ai_call($step_id)
     $prompt = (string) ($kept['prompt'] ?? '');
     $text = (string) ($kept['text'] ?? '');
 
-    $reply = pg_ai_chat(ws_step_ai_messages($config, $prompt, $text, function_exists('ws_ai_language_name') ? ws_ai_language_name() : 'English'), array(
+    $reply = pg_ai_chat(ws_step_ai_messages($config, $prompt, $text, function_exists('ws_ai_site_language_name') ? ws_ai_site_language_name() : 'English'), array(
         'temperature' => ($config['mode'] === 'write') ? 0.5 : 0.1,
         'max_tokens'  => 2000,
     ));

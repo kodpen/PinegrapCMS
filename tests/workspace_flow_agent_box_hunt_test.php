@@ -70,8 +70,8 @@ function test_workspace_flow_agent_box_hunt_stopped_agent()
 
 	$start = workspace_flow_agent_box_hunt_test_source('ws_api_flow_runs_start');
 
-	pg_assert_contains('ws_flow_start_agent_stopped(ws_api_app_id())', $start);
-	pg_assert_true(strpos($start, 'ws_flow_start_agent_stopped(') < strpos($start, 'api_dry_run_stop('), 'a dry run meets the refusal');
+	pg_assert_contains('ws_api_flow_agent_stopped_gate()', $start);
+	pg_assert_true(strpos($start, 'ws_api_flow_agent_stopped_gate(') < strpos($start, 'api_dry_run_stop('), 'a dry run meets the refusal');
 
 	$stopped = workspace_flow_agent_box_hunt_test_source('ws_flow_start_agent_stopped');
 
