@@ -8485,8 +8485,7 @@ const StyleDesigner = (function () {
         // inline: at the edges of an inline-block the space of a
         // "Statement: " label or a " (" separator collapsed, and the canvas
         // read "Statement:Our Organization" where the page has the space.
-        // An element a display class makes a block keeps the inline-block.
-        _SD_BX + '.sd-wrap.sd-wrap-inline.sd-wrap-run:not(:has(> .d-block, > .d-flex, > .d-grid, > .d-table)) { display:inline; }',
+        _SD_BX + '.sd-wrap.sd-wrap-inline.sd-wrap-run { display:inline; }',
         // An inline element told to fill its line (a .btn.w-100 sign-in
         // button) took the percentage of its shrink-wrapped wrapper and came
         // out as narrow as its label; the wrapper takes the line, so the
@@ -17637,8 +17636,11 @@ const StyleDesigner = (function () {
         if (_inlineTagCheck && _inlineTags.indexOf(_inlineTagCheck.toLowerCase()) !== -1) {
             wrapper.classList.add('sd-wrap-inline');
             // Inline text only: the wrapper is drawn inline, so its edge
-            // spaces stay (see the .sd-wrap-run rule).
-            if (_sdIsPhrasing(node)) wrapper.classList.add('sd-wrap-run');
+            // spaces stay (see the .sd-wrap-run rule). An element a class
+            // makes a block keeps the inline-block wrapper.
+            if (_sdIsPhrasing(node) && !/(^|\s)(d-block|d-flex|d-grid|d-table|w-100)(\s|$)/.test(node.props.cssClass || '')) {
+                wrapper.classList.add('sd-wrap-run');
+            }
         }
 
         // Persistent note indicator — visible whenever a node has a saved note,
