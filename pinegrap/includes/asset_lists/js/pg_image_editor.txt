@@ -12,6 +12,7 @@ assets/js/pg_image_editor_adjust.js
 assets/js/pg_image_editor_layers.js
 assets/js/pg_image_editor_draw.js
 assets/js/pg_image_editor_fill.js
+assets/js/pg_image_editor_texture.js
 assets/js/pg_image_editor_text.js
 assets/js/pg_image_editor_sticker.js
 assets/js/pg_image_editor_redact.js

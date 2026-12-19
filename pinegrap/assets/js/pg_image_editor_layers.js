@@ -121,13 +121,25 @@
 
         // A layer is drawn with its groups' opacity on its own (M.groupLook()).
         // Its blend goes on that <g>, outside the motion's fade; none where a
-        // save could not keep it (blendHere()).
+        // save could not keep it (blendHere()). A texture (the texture part)
+        // lies in the same <g> over the layer, cut to its shape; the
+        // ground's lies under every layer.
+        var textured = !!this.textureNode && this.textureHere(), ground = textured ? this.groundTexture(this.doc.artboard) : null;
+
+        if (ground) {
+            svg.appendChild(this.textureNode(null, ground));
+        }
+
         this.blendNodes(this.doc.layers, function (l) {
-            var n = l.hidden ? null : self.layerNode(M.groupLook(l)), g = null;
+            var n = l.hidden ? null : self.layerNode(M.groupLook(l)), g = null, tx = textured ? M.textureNorm(l.texture) : null;
 
             if (n) {
                 g = document.createElementNS(SVGNS, 'g');
                 g.appendChild(n);
+
+                if (tx) {
+                    g.appendChild(self.textureNode(n, tx));
+                }
                 self.layerGroups[l.id] = g;
             }
 
@@ -1289,6 +1301,10 @@
                 input: function (n) { self.setOpacity(picked, n / 100); },
                 // Letting go ends the undo step: the next drag is one of its own.
                 change: function () { self.history.key = null; } })].concat(this.blendHere() ? [this.blendRow(picked, gid)] : [])));
+
+            if (this.layersTexturePart && this.textureHere()) {
+                body.appendChild(this.layersTexturePart(picked));
+            }
             body.appendChild(X.part(null, [row(t('duplicate') + ', ' + t('delete'), [
                 ['duplicate', t('duplicate'), function () { self.addLayers(self.selected(), 10); }],
                 ['trash', t('delete'), function () { self.removeLayers(); }, !free.length]
@@ -1699,15 +1715,18 @@
     // every layer normal (a premixed overlay's alpha, a photo whose save
     // cannot keep a blend: blendHere()).
     Editor.prototype.paintLayers = function (g, box, w, h, time, plain) {
-        var self = this, sx = w / box.w, sy = h / box.h, timed = (time !== undefined) && (time !== null) && !!this.paintMoving;
+        var self = this, sx = w / box.w, sy = h / box.h, timed = (time !== undefined) && (time !== null) && !!this.paintMoving, textured;
 
         plain = !!plain || !this.blendHere();
+        textured = !plain && !!this.texturedPaint && this.textureHere();
 
         // Each with its groups' opacity on its own (M.groupLook()).
         // A clipping mask is not painted; the layers it clips are painted
-        // inside it (clipPaint()).
+        // inside it (clipPaint()). A textured layer is painted on a canvas
+        // of its own whose pixels cut its texture (texturedPaint()); plain,
+        // the texture is left out as a blend is.
         var one = function (to, o) {
-            var type = kind(o), l = M.groupLook(o), masks, paint;
+            var type = kind(o), l = M.groupLook(o), masks, paint, draw, tx;
 
             if (l.hidden || !type.paint || M.clipIsMask(o)) {
                 return;
@@ -1724,11 +1743,19 @@
             to.save();
             to.setTransform(sx, 0, 0, sy, -box.x * sx, -box.y * sy);
             to.globalAlpha = (l.opacity === undefined) ? 1 : l.opacity;
+            draw = function (c) {
+                if (masks.length) {
+                    self.clipPaint(c, masks, paint);
+                } else {
+                    paint(c);
+                }
+            };
+            tx = textured ? M.textureNorm(o.texture) : null;
 
-            if (masks.length) {
-                self.clipPaint(to, masks, paint);
+            if (tx) {
+                self.texturedPaint(to, tx, box, draw);
             } else {
-                paint(to);
+                draw(to);
             }
 
             to.restore();

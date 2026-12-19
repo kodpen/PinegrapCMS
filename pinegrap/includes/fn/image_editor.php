@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'texture', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'menu');
 }
 
 /**
@@ -1997,6 +1997,26 @@ function pg_image_editor_strings_fill()
         'shuffle'        => lang('Shuffle'),
         'addColor'       => lang('Add a color'),
         'removeColor'    => lang('Remove the selected color'),
+    );
+}
+
+// -- Texture (pg_image_editor_texture.js) --
+
+/**
+ * The Texture part of a layer's and a blank canvas's ground panel: labels.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_texture()
+{
+    return array(
+        'texture'         => lang('Texture'),
+        'textureNone'     => lang('No texture'),
+        'textureGrain'    => lang('Grain'),
+        'texturePaper'    => lang('Paper'),
+        'textureDots'     => lang('Dots'),
+        'textureStrength' => lang('Strength'),
+        'textureSize'     => lang('Size'),
     );
 }
 

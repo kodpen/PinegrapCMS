@@ -4526,6 +4526,15 @@ a.pgie-langthumb:focus-visible {
   border: 0;
 }
 
+/* -- Texture (pg_image_editor_texture.js) -- */
+
+/* A texture's tile shows its own grey tile, at a quarter so the grain
+   reads in 26 px. */
+.pgie-ratio-shape i.pgie-fk-tx {
+  border: 0;
+  background-size: 64px 64px;
+}
+
 /* A head's note on the right, quieter than a value. */
 .pgie-part-head .pgie-aside {
   color: var(--pgie-muted);

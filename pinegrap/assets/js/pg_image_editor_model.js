@@ -13602,14 +13602,15 @@
     }
 
     // Whether a photo's save must premix its overlay: a visible layer, or a
-    // group one is in, reads what lies under it (a blend mode). A blank
+    // group one is in, reads what lies under it (a blend mode, a texture's
+    // soft light: TEXTURE below). A blank
     // canvas never does: the browser paints its whole picture.
     function premixNeeded(doc) {
         if (!doc || doc.artboard) {
             return false;
         }
 
-        return (doc.layers || []).some(function (l) {
+        return textureAny(doc) || (doc.layers || []).some(function (l) {
             return !l.hidden && (!!blendOf(l) || groupPath(l).some(function (g) { return !!blendOf(fxOf(l, g)); }));
         });
     }
@@ -17421,6 +17422,143 @@
         blobsNorm: blobsNorm, blobsShuffle: blobsShuffle, gradBlobs: gradBlobs, hexAlpha: hexAlpha, blobsCss: blobsCss, groundGrad: groundGrad, groundCss: groundCss
     };
 
+    // ---- TEXTURE (pg_image_editor_texture.js, the layers and fill parts) ----
+
+    // A texture laid over a layer (l.texture) or a blank canvas's ground
+    // (doc.artboard.texture): a grey tile made from a seed, never stored,
+    // repeated over the board and mixed in soft light at its amount, cut
+    // to the layer's own shape. Grey 128 leaves a colour as it is.
+    var TEXTURE_KINDS = ['grain', 'paper', 'dots'];
+
+    // A tile's side in pixels; it repeats without a seam.
+    var TEXTURE_TILE = 256;
+
+    // A texture as drawn: { kind, amount 1-100, size 1-4, seed 1+ }, or
+    // null for none (an unknown kind, an amount of 0).
+    function textureNorm(tx) {
+        var amount, size, seed;
+
+        if (!tx || (typeof tx !== 'object') || (TEXTURE_KINDS.indexOf(tx.kind) < 0)) {
+            return null;
+        }
+
+        amount = Number((tx.amount === undefined) ? 40 : tx.amount);
+        size = Number((tx.size === undefined) ? 2 : tx.size);
+        seed = Number((tx.seed === undefined) ? 1 : tx.seed);
+        amount = isFinite(amount) ? Math.round(clamp(amount, 0, 100)) : 40;
+
+        if (!amount) {
+            return null;
+        }
+
+        return {
+            kind: tx.kind, amount: amount, size: isFinite(size) ? Math.round(clamp(size, 1, 4)) : 2,
+            seed: (isFinite(seed) && (seed >= 1)) ? Math.floor(seed) : 1
+        };
+    }
+
+    // Value noise of period p (a power of two dividing the tile): a seeded
+    // lattice, smoothly mixed between its points, wrapping at the tile's
+    // edge. Answers a function of x, y giving 0-1.
+    function textureNoise(p, rand) {
+        var n = TEXTURE_TILE / p, grid = [], i;
+
+        for (i = 0; i < n * n; i++) {
+            grid.push(rand());
+        }
+
+        var at = function (gx, gy) { return grid[((gy + n) % n) * n + ((gx + n) % n)]; };
+        var ease = function (f) { return f * f * (3 - 2 * f); };
+
+        return function (x, y) {
+            var gx = Math.floor(x / p), gy = Math.floor(y / p), fx = ease(x / p - gx), fy = ease(y / p - gy);
+            var top = at(gx, gy) + (at(gx + 1, gy) - at(gx, gy)) * fx, bottom = at(gx, gy + 1) + (at(gx + 1, gy + 1) - at(gx, gy + 1)) * fx;
+
+            return top + (bottom - top) * fy;
+        };
+    }
+
+    // A texture's tile: TEXTURE_TILE x TEXTURE_TILE grey bytes, row by row,
+    // around 128 so the mix keeps a colour's tone on average. The same
+    // kind, size and seed give the same bytes. Grain: noise in blocks of
+    // 1, 2, 4 or 8 px; paper: soft fibres of two scales with a fine grain;
+    // dots: a dark dot every 8, 16, 32 or 64 px, the grid shifted by the
+    // seed. null for an unknown kind.
+    function textureTile(kind, size, seed) {
+        var n = TEXTURE_TILE, out, rand, x, y, v, b, i;
+
+        if (TEXTURE_KINDS.indexOf(kind) < 0) {
+            return null;
+        }
+
+        size = Math.round(clamp(Number(size) || 2, 1, 4));
+        rand = seeded((Math.floor(Number(seed) || 1) * 2654435761 + TEXTURE_KINDS.indexOf(kind) * 97 + size) >>> 0);
+        out = new Uint8Array(n * n);
+
+        if (kind === 'grain') {
+            b = 1 << (size - 1);
+            var blocks = [];
+
+            for (i = 0; i < (n / b) * (n / b); i++) {
+                blocks.push(Math.round(128 + (rand() + rand() + rand() - 1.5) * 150));
+            }
+
+            for (y = 0; y < n; y++) {
+                for (x = 0; x < n; x++) {
+                    out[y * n + x] = clamp(blocks[Math.floor(y / b) * (n / b) + Math.floor(x / b)], 0, 255);
+                }
+            }
+
+            return out;
+        }
+
+        if (kind === 'paper') {
+            var p = 1 << (size + 3), wide = textureNoise(p, rand), fine = textureNoise(p / 4, rand);
+
+            for (y = 0; y < n; y++) {
+                for (x = 0; x < n; x++) {
+                    v = 128 + (wide(x, y) * 0.65 + fine(x, y) * 0.35 - 0.5) * 150 + (rand() - 0.5) * 36;
+                    out[y * n + x] = Math.round(clamp(v, 0, 255));
+                }
+            }
+
+            return out;
+        }
+
+        // Dots: the light ground and the dark dot weighted by their areas,
+        // so the tile's mean stays near 128.
+        var s = 1 << (size + 2), r = s * 0.3, area = Math.PI * 0.09, light = 128 + 90 * area, dark = 128 - 90 * (1 - area);
+        var ox = Math.floor(rand() * s), oy = Math.floor(rand() * s), dx, dy, edge;
+
+        for (y = 0; y < n; y++) {
+            for (x = 0; x < n; x++) {
+                dx = ((x + ox) % s) + 0.5 - s / 2;
+                dy = ((y + oy) % s) + 0.5 - s / 2;
+                edge = clamp(r + 0.5 - Math.sqrt(dx * dx + dy * dy), 0, 1);
+                out[y * n + x] = Math.round(light + (dark - light) * edge);
+            }
+        }
+
+        return out;
+    }
+
+    // The board's length one tile covers: a quarter of the shorter side of
+    // box ({ w, h }), so a texture looks the same at any output size.
+    function textureCell(box) {
+        return Math.max(16, Math.min((box && box.w) || 0, (box && box.h) || 0) / 4) || 16;
+    }
+
+    // Whether a visible layer of the document is textured (the save over a
+    // photo premixes it, M.premixNeeded()).
+    function textureAny(doc) {
+        return ((doc && doc.layers) || []).some(function (l) { return !l.hidden && !!textureNorm(l.texture); });
+    }
+
+    var TEXTURE = {
+        TEXTURE_KINDS: TEXTURE_KINDS, TEXTURE_TILE: TEXTURE_TILE, textureNorm: textureNorm, textureTile: textureTile,
+        textureCell: textureCell, textureAny: textureAny
+    };
+
     var api = {
         mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp,
         flipRot: flipRot, coverScale: coverScale, fitZoom: fitZoom, centred: centred, fitView: fitView, zoomAt: zoomAt,
@@ -17438,7 +17576,7 @@
 
     // A name taken twice would hide a function: the model refuses to load,
     // so the tests stop it.
-    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL].forEach(function (part) {
+    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE].forEach(function (part) {
         Object.keys(part).forEach(function (name) {
             if (api.hasOwnProperty(name)) {
                 throw new Error('PgImageEditorModel: ' + name + ' is named twice');

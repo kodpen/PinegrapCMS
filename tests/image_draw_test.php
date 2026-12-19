@@ -324,6 +324,11 @@ function test_image_draw_plan_refusals()
 	pg_assert_same('board', $error($ground), 'a gradient ground is left to a browser');
 	$ground['artboard']['grad'] = array('kind' => 'blobs', 'seed' => 9, 'colors' => array('#ff0000', '#00ff00', '#0000ff'), 'soft' => 70);
 	pg_assert_same('board', $error($ground), 'a ground of blobs is left to a browser');
+	unset($ground['artboard']['grad']);
+	$ground['artboard']['texture'] = array('kind' => 'grain', 'amount' => 40, 'size' => 2, 'seed' => 1);
+	pg_assert_same('board', $error($ground), 'a textured ground is left to a browser');
+	pg_assert_same('kind', $error(image_draw_test_doc(array('texture' => array('kind' => 'paper', 'amount' => 30, 'size' => 1, 'seed' => 4)) + $rect)), 'a textured shape is left to a browser');
+	pg_assert_same('text', $error(image_draw_test_doc(array('texture' => array('kind' => 'dots', 'amount' => 30, 'size' => 1, 'seed' => 4)) + $text)), 'a textured text is left to a browser');
 	pg_assert_same('text', $error(image_draw_test_doc(array('bg' => '#ffffff', 'bgGrad' => $grad) + $text)), 'a text\'s gradient background is left to a browser');
 	pg_assert_same('', $error(image_draw_test_doc(array('fill' => 'none') + $rect)), 'no fill is drawn');
 	pg_assert_same('kind', $error(image_draw_test_doc(array('x' => 'a') + $rect)), 'a position that is no number');
