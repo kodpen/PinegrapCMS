@@ -15,6 +15,7 @@ module: mail_bounces
 - A plain-text notice's code must stand alone: inside a dotted number such as qmail's `203.4.5.6 does not like recipient` it is no code (#12735; before, `4.5.6` made a refused address soft).
 - It returns the tokens found anywhere in the raw mail (`pg_mail_bounce_tokens_in()`) and the candidate addresses: the reported recipient, the returned message's To, every address in the text, without the return path and MAILER-DAEMON/postmaster/abuse.
 - `pg_mail_bounce_dsn_match()` keeps the first candidate a token signs; none means nothing is recorded (anyone can send a mailbox a report). A report that names its failed recipient (`Final-Recipient`/`Original-Recipient`, ARF `Original-Rcpt-To`) is matched against that address only: a bcc copy (campaign bcc, order receipt bcc) leaves with the return path signed for the `to`, and its report's returned headers say `To:` that recipient, so before the fix the bcc's bounce suppressed the `to`. Only a plain-text notice, which names no recipient, still falls back to the candidates. `pg_mail_bounce_record_dsn()` records it, source `dsn`, the returned Message-ID and the campaign id for a `c` ref (`core/mail-bounces.md`).
+- A campaign's BCC no longer rides on the customer's message: since #16907 it is a message of its own with no bounce reference (`campaign-bcc-copy.md`).
 
 ## Where is it read?
 - Mailbox form: "Reads bounces" (`settings.reads_bounces` in `ws_mail_boxes.settings`, no column). The first enabled box with it (lowest id) is the return path.

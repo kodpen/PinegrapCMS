@@ -20,11 +20,11 @@ description: Bug hunt of a flow e-mail box sent as a campaign (2026-12-19): whol
 - Fields in an HTML page are escaped (`prepare_form_data_for_output()`), plain bodies stay plain; one pass, so a filled value holding `^^x^^` is not read again.
 - The record for a page is read with the owner's rights at send time; a received e-mail gives none.
 - Opt-out is checked when the box runs, not when the run started: all-mail opt-out (`contacts.opt_in` of any contact with the address, which an unsubscribe turns off for all of them), İYS, bounces, the joined group's opt-out.
+- A marketing mail's BCC gets a message of its own, without the person's preferences link and List-Unsubscribe headers, as a campaign's does (#16907, `core/campaign-bcc-copy.md`).
 - Each address gets its own mail and its own signed preferences link; a group goes as one campaign, each contact apart; the group refuses BCC at save and publish; Try mails only the trier.
 - The digest escapes every text and takes only http(s) pictures and links.
 
 ## What was left open?
-- A marketing mail to the record's person with a BCC: the BCC copy carries the person's signed preferences link and the List-Unsubscribe headers, so a one-click Unsubscribe in the BCC inbox unsubscribes the customer. Campaigns send their BCC the same way (`pg_email_campaign_mail_properties()`); a change is a product question for the architect.
 - A `<head>` with attributes gets no base tag (`pg_mail_page_absolute_links()` matches `<head>` only); the absolute links still go in.
 
 ## What is not verified?
