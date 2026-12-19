@@ -6,6 +6,7 @@ description: The Memory tab's New entry / Edit form as a form drawer beside the 
 ## What does the drawer hold?
 - New entry and a row's Edit open the look's form drawer (`ws-memory-form`, from the right, `min(46rem, 100vw)`) built in MF1; the list, its search words and its folds stay behind it. Owner (2026-11-28): the form in the list's place made the memory look reset.
 - Head: New entry or Edit entry, under it where it is kept (This channel's memory, or "General memory, shared by every agent channel."). Body from the kit's form parts (`h.form`), in order: Title, Project (a datalist of the projects already listed), Text (8 rows, grows with what is typed), Tags, Expires on, the Pinned switch. Foot: on Edit Delete (`part.remove()`, the row's confirm) left, Cancel quiet and Save right.
+- Expires on holds a day, saved as its 23:59:59. Left as the drawer opened it, Save sends `expires_kept=1` and `ws_memory_panel_expiry()` keeps the stored moment (#16631: an expiry an agent set to 10:00 moved to the day's end on every edit, and an expired entry could not be saved without clearing the day).
 - A refusal with a `field` is said under that field, any other under the fields; the drawer stays open. Esc, the cross or Cancel with changed fields asks (Changes not saved / Discard the changes).
 - After Save the drawer closes, the list is read again, the saved row (`data-ws-memory-id`) is scrolled into view and lit (`.ws-memory-row-saved`, 2.4 s).
 - A general record is written with `general=1`. In the General memory drawer the form drawer opens over it.

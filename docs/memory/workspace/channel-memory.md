@@ -14,7 +14,7 @@ description: A channel's memory (ws_channel_memory) and the decision mark by a p
 - A memory of more than `WS_MEMORY_DIGEST_LINES` (40) live records is told by its projects: `channel-memory-brief-projects.md`.
 - Then "Decisions in this channel": the newest `WS_MEMORY_BRIEF_DECISIONS` (10) and a count of the older ones; `ws_memory_brief()` reads ten and counts the rest (#8756). An agent channel's are every agent channel's (`agent-channel-decisions.md`).
 - The brief's read-more line names `?limit=<n>` (`agent_queue.php`; `$more` in `ws_ai_briefing()`).
-- All within `WS_MEMORY_DIGEST_MAX`, the closing count too (#11790): a line that does not fit is left out with the lines after it. One closing count ("(N more not shown: …)") holds them and older decisions.
+- All within `WS_MEMORY_DIGEST_MAX`, the closing count too (#11790): the pinned lines of both memories take their room first, then the rest in order; a line that does not fit is left out with the lines after it, and a pinned line left out holds back every unpinned one (#16631: the general memory's unpinned lines, laid out first, had pushed the channel's pinned records out). One closing count ("(N more not shown: …)") holds them and older decisions.
 - `ws_ai_memory_parts()` puts it in a `channel memory` data block of Claude's brief (`ws_ai_briefing()`), the app agent's brief and the preamble (`GET /workspace/messages/{id}/preamble`): one digest for all. Pinegrap AI gets none (no tool reads an entry).
 
 ## Who marked a message?
