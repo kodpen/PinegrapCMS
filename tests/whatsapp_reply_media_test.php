@@ -119,6 +119,16 @@ function test_whatsapp_reply_template_fill()
 	$filled = pg_whatsapp_reply_template_fill($named, array('body:first_name' => 'Ali'));
 	pg_assert_same(array(array('type' => 'body', 'parameters' => array(array('type' => 'text', 'parameter_name' => 'first_name', 'text' => 'Ali')))), $filled['components'], 'a named variable');
 	pg_assert_same('Merhaba Ali!', $filled['text'], 'its text');
+
+	// A header value longer than a header takes is refused, not cut short
+	// behind the preview the operator saw.
+	$header = array('status' => 'APPROVED', 'parameter_format' => 'POSITIONAL', 'offer' => '',
+		'components' => array(array('type' => 'HEADER', 'format' => 'TEXT', 'text' => '{{1}}'), array('type' => 'BODY', 'text' => 'Merhaba.')));
+	$long = pg_whatsapp_reply_template_fill($header, array('header:1' => str_repeat('ş', 61)));
+	pg_assert_true(!$long['ok'], 'a header value over 60 characters is refused');
+	pg_assert_same('header:1', $long['slot'], 'its field is named');
+	pg_assert_true(pg_whatsapp_reply_template_fill($header, array('header:1' => str_repeat('ş', 60)))['ok'], '60 characters go');
+	pg_assert_true(!pg_whatsapp_reply_template_fill($named, array('body:first_name' => str_repeat('a', 1001)))['ok'], 'a body value over 1000 characters is refused');
 }
 
 function test_whatsapp_reply_template_list()
