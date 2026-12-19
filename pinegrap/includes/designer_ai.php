@@ -4212,7 +4212,7 @@ function pg_design_ai_site_fault($thrown)
     pg_error_write(pg_error_entry('error', get_class($thrown), $thrown->getMessage(), $thrown->getFile(), $thrown->getLine(),
         pg_error_trace_short($thrown->getTrace())));
 
-    db_value("SELECT RELEASE_LOCK('pg_ws_ai_run')");
+    db_value("SELECT RELEASE_LOCK(CONCAT('pg_ws_ai_run_', MD5(DATABASE())))");
 
     $request_id = function_exists('ws_ai_usage_request') ? (int) ws_ai_usage_request() : 0;
 

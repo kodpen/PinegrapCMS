@@ -142,7 +142,7 @@ function test_workspace_wtable_keys_wiring()
 		pg_assert_contains('finally', $source, $writer . ' gives it back on every path');
 	}
 
-	pg_assert_contains("GET_LOCK('pg_wtable_key_", ws_wtable_keys_test_source('ws_wtable_key_lock'));
+	pg_assert_contains("GET_LOCK(CONCAT('pg_wtable_key_', MD5(CONCAT(DATABASE(), ", ws_wtable_keys_test_source('ws_wtable_key_lock'));
 	pg_assert_contains('ws_wtable_row_keyed(', ws_wtable_keys_test_source('ws_step_row_find'));
 	pg_assert_contains('ws_wtable_row_keyed(', ws_wtable_keys_test_source('ws_api_wtable_rows_list'));
 	pg_assert_contains('ws_wtable_row_update(', ws_wtable_keys_test_source('ws_wtable_import_rows'), 'a file row with a held key changes that row');

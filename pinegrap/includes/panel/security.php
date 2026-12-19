@@ -258,7 +258,7 @@ function pg_panel_clean_up_run($request, $action)
 
     // Never while a scan writes its state or a Fix the selected runs: wait
     // as long as one of their rounds, then say so.
-    if ((int) db_value("SELECT GET_LOCK('pg_maintenance_scan', " . (PG_MAINTENANCE_SCAN_FIX_SECONDS + 2) . ")") !== 1) {
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_maintenance_scan_', MD5(DATABASE())), " . (PG_MAINTENANCE_SCAN_FIX_SECONDS + 2) . ")") !== 1) {
         return array('status' => 'success', 'busy' => true, 'ok' => false, 'message' => lang('A scan is running. Try again in a moment.'), 'warning' => '');
     }
 
@@ -272,7 +272,7 @@ function pg_panel_clean_up_run($request, $action)
         pg_config_text_save(PG_MAINTENANCE_SCAN_STATE, json_encode(pg_maintenance_scan_fix_state_after($state, array('tool:clean_up'))));
     }
 
-    db_value("SELECT RELEASE_LOCK('pg_maintenance_scan')");
+    db_value("SELECT RELEASE_LOCK(CONCAT('pg_maintenance_scan_', MD5(DATABASE())))");
 
     pg_system_status_forget();
 

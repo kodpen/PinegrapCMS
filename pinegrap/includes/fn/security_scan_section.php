@@ -473,7 +473,7 @@ function pg_security_scan_run($budget)
         return $result;
     }
 
-    if ((int) db_value("SELECT GET_LOCK('pg_security_scan', 0)") !== 1) {
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_security_scan_', MD5(DATABASE())), 0)") !== 1) {
         $result['busy'] = true;
         $result['state'] = pg_security_scan_stored_state();
 
@@ -530,7 +530,7 @@ function pg_security_scan_run($budget)
     }
 
     pg_config_text_save(PG_SECURITY_SCAN_STATE, json_encode($state));
-    db_value("SELECT RELEASE_LOCK('pg_security_scan')");
+    db_value("SELECT RELEASE_LOCK(CONCAT('pg_security_scan_', MD5(DATABASE())))");
 
     $result['state'] = $state;
 

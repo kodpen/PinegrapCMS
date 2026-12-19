@@ -1347,7 +1347,7 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
 
     // One call at a time, site-wide. The lock goes with the database
     // connection, so a request the web server cuts off lets it go too.
-    if ((int) db_value("SELECT GET_LOCK('pg_ws_ai_run', 0)") !== 1) {
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_ws_ai_run_', MD5(DATABASE())), 0)") !== 1) {
         return array('status' => 'busy');
     }
 
@@ -1367,7 +1367,7 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
 
     if (($license === 'invalid') || ($license === 'expired')) {
         ws_ai_fail_waiting(ws_ai_premium_sentence());
-        db_value("SELECT RELEASE_LOCK('pg_ws_ai_run')");
+        db_value("SELECT RELEASE_LOCK(CONCAT('pg_ws_ai_run_', MD5(DATABASE())))");
 
         return array('status' => 'failed');
     }
@@ -1405,7 +1405,7 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
         }
     } while (((time() - $started) < $budget) && (++$guard < 20));
 
-    db_value("SELECT RELEASE_LOCK('pg_ws_ai_run')");
+    db_value("SELECT RELEASE_LOCK(CONCAT('pg_ws_ai_run_', MD5(DATABASE())))");
 
     return array('status' => $status);
 }

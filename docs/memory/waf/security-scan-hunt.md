@@ -12,7 +12,7 @@ module: security_scan_files, security_scan_section
 ## What read clean?
 - Cursor order (`pg_security_place_compare()` agrees with `sort(SORT_STRING)`), skipping of done folders, symbolic links never followed, quarantine and backup folders skipped.
 - Pass restart on a reference key change and the clearing of listed files (`security-scan-build-reference.md`); closing unseen rows only after a full pass and never under an unread folder.
-- `security_scan_job.php` only requires `maintenance_scan_job.php`, whose claim and lock cover it; one run at a time by `GET_LOCK('pg_security_scan')`.
+- `security_scan_job.php` only requires `maintenance_scan_job.php`, whose claim and lock cover it; one run at a time by `GET_LOCK('pg_security_scan_<md5 of DATABASE()>')`.
 - Staff gate (role 2 and above) and token on `security_scan_step` and `security_scan_act`; the content pass's cursor and close; the accounts and settings texts all go through `lang()`.
 
 ## What is left?

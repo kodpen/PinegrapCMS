@@ -749,7 +749,7 @@ function pg_subscription_checkout_create($order_id, $driver, $answer, $lines)
     // here for one order: one at a time, so the second finds the rows the
     // first made instead of making a second subscription for a line (the
     // table has no unique key on the line).
-    if ((int) db_value("SELECT GET_LOCK('pg_subscription_checkout_" . (int) $order_id . "', 10)") !== 1) {
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_subscription_checkout_', MD5(CONCAT(DATABASE(), ':', " . (int) $order_id . "))), 10)") !== 1) {
         return array();
     }
 
@@ -761,7 +761,7 @@ function pg_subscription_checkout_create($order_id, $driver, $answer, $lines)
                 pg_subscription_order_currency($order), $card_ref, (string) ($answer['card_last4'] ?? ''));
         }
     } finally {
-        db_value("SELECT RELEASE_LOCK('pg_subscription_checkout_" . (int) $order_id . "')");
+        db_value("SELECT RELEASE_LOCK(CONCAT('pg_subscription_checkout_', MD5(CONCAT(DATABASE(), ':', " . (int) $order_id . "))))");
     }
 
     return $made;

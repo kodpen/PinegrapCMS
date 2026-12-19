@@ -21,7 +21,7 @@ module: legacy_bootstrap_move
 - `pg_lbs_move_refusal()`: no kept tree (back), its Legacy design gone or no longer `legacy` (back), an open experiment uses it, it is held in the Page Design Studio (`pg_collab_may_edit_page()`). Checked again per page as the run reaches it; skipped with its reason.
 
 ## How does the run go?
-- As the bulk move (`legacy-to-designer-run.md`): cursor `data/temp/legacy_to_bootstrap.json`, one page per step, `GET_LOCK('pg_lbs_move', 0)`, the screen's `ajax=1` requests (the same progress card `#ltd-run`, "N of M pages done") and the general job (`pg_lbs_move_job_tick()`, loaded only while the cursor exists). Works as the designer who started it; a demoted designer or a deleted trial ends it.
+- As the bulk move (`legacy-to-designer-run.md`): cursor `data/temp/legacy_to_bootstrap.json`, one page per step, `GET_LOCK('pg_lbs_move_<md5 of DATABASE()>', 0)`, the screen's `ajax=1` requests (the same progress card `#ltd-run`, "N of M pages done") and the general job (`pg_lbs_move_job_tick()`, loaded only while the cursor exists). Works as the designer who started it; a demoted designer or a deleted trial ends it.
 - Kept runs: `data/legacy_to_bootstrap/runs/<run id>.json` with lines (moved, skipped, failed, note) and `origins` (page => Legacy id). One log line at start and end.
 
 ## One move at a time?

@@ -22,7 +22,7 @@ module: maintenance_scan
 - A person whose role is below the fix's (`pg_maintenance_scan_for_role()`) gets `none` and "An administrator can fix this." / "A manager can fix this." in `where`.
 
 ## How does the run work?
-- `pg_maintenance_scan_run($budget)`: `GET_LOCK('pg_maintenance_scan', 0)`, a second caller answers busy. Phases `checks` (`pg_system_status_forget()`, then `get_system_status_checks()`), `tools` (`pg_maintenance_tools_facts()` built from the same checks, kept in the state's `work`), `security` (`pg_security_scan_run()` with what is left of the budget; its own lock and cursor), `done`.
+- `pg_maintenance_scan_run($budget)`: `GET_LOCK('pg_maintenance_scan_<md5 of DATABASE()>', 0)`, a second caller answers busy. Phases `checks` (`pg_system_status_forget()`, then `get_system_status_checks()`), `tools` (`pg_maintenance_tools_facts()` built from the same checks, kept in the state's `work`), `security` (`pg_security_scan_run()` with what is left of the budget; its own lock and cursor), `done`.
 - A call cut short keeps its phase (`pg_maintenance_scan_begin()`); the next goes on there.
 - At done: the lines that are not findings, the counts (lines after the merge, by severity, checks read, checks clean), `finished`, and `found_at` kept per id from the run before (an id not seen again is dropped). Findings are read live by `pg_maintenance_scan_list($role)`, never copied into the row.
 - It calls no fix and deletes nothing. A scheduled run may send the alert `maintenance_scan` (`settings-maintenance-scan-schedule.md`).

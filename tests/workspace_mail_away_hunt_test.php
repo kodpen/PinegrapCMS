@@ -73,3 +73,33 @@ function test_workspace_mail_away_hunt_one_save_at_a_time()
 	pg_assert_true(strpos($body, 'GET_LOCK(') < (int) strpos($body, 'ws_mail_away_write_locked('), 'the kept range is read under the lock');
 	pg_assert_contains('$old = ws_mail_away($user_id);', workspace_mail_away_hunt_test_function('ws_mail_away_write_locked'), 'read there');
 }
+
+function test_workspace_mail_away_hunt_lock_is_per_site()
+{
+	// GET_LOCK names belong to the whole database server: without the
+	// database in the name, user 1 of two sites on one server would wait on
+	// each other and then save without the lock.
+	$body = workspace_mail_away_hunt_test_function('ws_mail_away_write');
+	pg_assert_contains("\$lock = \"CONCAT('pg_ws_mail_away_', MD5(CONCAT(DATABASE(), ':', \" . \$user_id . \")))\";", $body, 'the database is part of the name');
+	pg_assert_contains('GET_LOCK(" . $lock . ", 5)', $body, 'taken by that name');
+	pg_assert_contains('RELEASE_LOCK(" . $lock . ")', $body, 'and let go by the same name');
+}
+
+function test_workspace_mail_away_hunt_no_server_wide_lock_names()
+{
+	// Every named lock under includes/ carries the database, so two sites on
+	// one MySQL server never share one.
+	$found = array();
+	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes', FilesystemIterator::SKIP_DOTS));
+	foreach ($files as $file) {
+		if (substr((string) $file, -4) !== '.php') {
+			continue;
+		}
+		foreach (explode("\n", (string) file_get_contents((string) $file)) as $number => $line) {
+			if (preg_match('/(GET|RELEASE)_LOCK\([\'"]pg_/', $line)) {
+				$found[] = substr((string) $file, strlen(PG_FUNCTIONS_DIR) + 1) . ':' . ($number + 1);
+			}
+		}
+	}
+	pg_assert_same(array(), $found, 'a lock name without the database');
+}

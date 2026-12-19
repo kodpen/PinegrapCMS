@@ -539,7 +539,7 @@ function ws_mail_away_write($viewer, $away, $today)
     // Two saves at once (the drawer pressed twice, the drawer and the API)
     // would both read no plan and both make one: one save at a time, the
     // kept range read under the lock.
-    $lock = "'pg_ws_mail_away_" . $user_id . "'";
+    $lock = "CONCAT('pg_ws_mail_away_', MD5(CONCAT(DATABASE(), ':', " . $user_id . ")))";
     $locked = ((int) db_value("SELECT GET_LOCK(" . $lock . ", 5)") === 1);
 
     ws_mail_away_write_locked($viewer, $away, $today);

@@ -9,7 +9,7 @@ module: security_scan_section
 - Since #15403 drawn by Site Settings › Maintenance scan (`ui/settings-maintenance-scan-pane.md`): open findings as Problems lines (`pgset-scan`), quarantined and ignored ones in "Quarantine and ignored" (`pgset-scan-kept`, the list keeps `pg_scan_list` / `pg_scan_list_rows`). Firewall and HTTPS keeps a row saying it moved, with "Open Maintenance scan".
 
 ## How does one run go?
-- `pg_security_scan_run($budget)`: files (`pg_security_files_run()`), then stored content (`pg_security_content_pass()` with the cursor kept in the state), then accounts and settings (`pg_security_accounts_scan()`, unseen ones closed to gone). One run at a time by `GET_LOCK('pg_security_scan')`; a second caller answers busy.
+- `pg_security_scan_run($budget)`: files (`pg_security_files_run()`), then stored content (`pg_security_content_pass()` with the cursor kept in the state), then accounts and settings (`pg_security_accounts_scan()`, unseen ones closed to gone). One run at a time by `GET_LOCK('pg_security_scan_<md5 of DATABASE()>')`; a second caller answers busy.
 - State: `config_text` row `security_scan` (`pg_security_scan_state()`); the file scan's row `security_scan_files`, the accounts step's `security_scan_staff_roles` (`security-scan-accounts-settings.md`).
 - Called inside the maintenance scan's run (`maintenance_scan_job.php` on the scan's schedule, `ui/settings-maintenance-scan-schedule.md`, and its Scan now `maintenance_scan_step`) and by the dashboard card's Scan now (`api.php` `security_scan_step`): 8 s a request, asked again until done, every 3 s while busy. It has no scheduled job of its own.
 

@@ -46,8 +46,8 @@
  * wrote, so starting again is safe). The starter layouts posted with
  * Convert are kept beside it (pg_ltd_starters_path()) until the run ends. The report screen's short requests and
  * the general job's tick (pg_ltd_job_tick()) work the same pass, one at a
- * time under GET_LOCK('pg_ltd', 0). A finished run is kept as one JSON
- * file in data/legacy_to_designer/.
+ * time under a named lock of this database (pg_ltd_<md5 of DATABASE()>).
+ * A finished run is kept as one JSON file in data/legacy_to_designer/.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -623,13 +623,13 @@ function pg_ltd_starters_keep($starters)
 function pg_ltd_run($budget)
 {
     $answer = array('status' => 'none', 'progress' => null, 'counts' => array());
-    if ((int)db_value("SELECT GET_LOCK('pg_ltd', 0)") !== 1) {
+    if ((int)db_value("SELECT GET_LOCK(CONCAT('pg_ltd_', MD5(DATABASE())), 0)") !== 1) {
         $answer['status'] = 'busy';
         return $answer;
     }
     $state = pg_ltd_state_read();
     if ($state === null) {
-        db("SELECT RELEASE_LOCK('pg_ltd')");
+        db("SELECT RELEASE_LOCK(CONCAT('pg_ltd_', MD5(DATABASE())))");
         return $answer;
     }
 
@@ -687,7 +687,7 @@ function pg_ltd_run($budget)
     } else {
         $answer['status'] = 'running';
     }
-    db("SELECT RELEASE_LOCK('pg_ltd')");
+    db("SELECT RELEASE_LOCK(CONCAT('pg_ltd_', MD5(DATABASE())))");
     $answer['progress'] = pg_ltd_state_progress($state);
     $answer['counts'] = $state['counts'];
     return $answer;

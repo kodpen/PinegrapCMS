@@ -869,13 +869,13 @@ function ws_claude_dispatch()
     // and start two runs. The second one finds the call under way and leaves
     // it; what it queued goes with that run, which reads the queue again
     // before it stops.
-    if ((int) db_value("SELECT GET_LOCK('pg_ws_claude_fire', 0)") !== 1) {
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_ws_claude_fire_', MD5(DATABASE())), 0)") !== 1) {
         return array('ok' => true, 'status' => 'busy', 'error' => '');
     }
 
     $out = ws_claude_fire();
 
-    db_value("SELECT RELEASE_LOCK('pg_ws_claude_fire')");
+    db_value("SELECT RELEASE_LOCK(CONCAT('pg_ws_claude_fire_', MD5(DATABASE())))");
 
     return $out;
 }
