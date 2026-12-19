@@ -4,15 +4,8 @@ description: A mailbox's block list (IB4, IB4b): Block sender under a mail, who 
 ---
 
 ## What is blocked?
-- An address, or a whole domain with its subdomains (`ws_mail_block_domains()`: a.mail.x.com, mail.x.com, x.com), for one box or, with `box_id` 0, for every box. Values are lower case, a dot at either end of the domain dropped (`ws_mail_block_value()`). A site mailbox's own address is refused; a domain holding team addresses is confirmed first (below). Phone numbers (WhatsApp, SMS boxes) stay out: no offer, and `ws_mail_block_decide()` refuses a phone box.
+- An address, or a whole domain with its subdomains (`ws_mail_block_domains()`: a.mail.x.com, mail.x.com, x.com), for one box or, with `box_id` 0, for every box. Values are lower case, a dot at either end of the domain dropped (`ws_mail_block_value()`). A site mailbox's address is refused, its domain confirmed (`mail-blocks-own-domain.md`). Phone numbers (WhatsApp, SMS boxes) stay out: no offer, and `ws_mail_block_decide()` refuses a phone box.
 - Owner (2026-11-14, `workflow/decisions-made-workspace-27.md`): the list belongs to a box or to every box, not to a person, because a box is shared.
-
-## What does a block on the site's own addresses do? (#PRNUM)
-- Architect (2026-12-19, agent channel note 39): a block on one of the site's mailboxes' own address stays refused ("A mailbox of this site cannot be blocked."). A domain block ("Everyone at <domain>") that covers the site's own domain or a mailbox's domain is not refused: it is stored after a confirmation that counts the team addresses it stops. No list of shared provider domains: gmail.com is blocked like any domain (a shop@gmail.com box only makes it ask).
-- Team addresses are what the code knows as the team's own: the site's mailbox addresses (`ws_mail_box_addresses()`) and the team's account e-mails, `user.user_email` under `ws_team_condition()` (`ws_mail_team_addresses()`), the address the ingest recognises a colleague's mail by. The site's own domain is covered through them: a domain with no mailbox or team address at it asks nothing.
-- `ws_mail_block_team_held()` (pure) gives the held addresses at the domain or under it, each once, sorted; `ws_mail_block_decide()` answers status 409 with `confirm` (`ws_mail_block_team_question()`: "Block everyone at <domain>?", "Everyone at <domain> includes N team address(es): …", first five named, singular for 1, button "Block everyone") until the input carries `force`.
-- Block sender: the action `ws_mail_block` answers `confirm` instead of an error; workspace_mail.js asks in `pgConfirm` (look A, warning) and posts again with `force`. API: 409 `team_addresses` until `force=true` (`mail-api-later-blocks-signature.md`). The Mailboxes card's list only allows again; it adds no block.
-- A colleague's own address (not a mailbox) is blocked without asking, as before.
 
 ## What happens to a blocked sender's mail?
 - `ws_mail_ingest()` asks `ws_mail_block_find()` after the loop gate and before the hourly hold and the conversation: a match goes to `ws_mail_block_store()`, status `blocked`. The item keeps its head (sender, To, Cc, subject, times) with `blocked_at`, `conversation_id` 0, no text, files or HTML, and its `.eml`. No card, notice, flow, customer line or automatic answer; `ws_mail_fetch_outcome()` takes it as done.
@@ -39,4 +32,4 @@ description: A mailbox's block list (IB4, IB4b): Block sender under a mail, who 
 - Step `upgrade_2026_11_0_ws_mail_blocks()` (11.0.202): table `ws_mail_blocks` (id, box_id, kind address|domain, value VARCHAR(255), created_by, created_at, UNIQUE (box_id, kind, value(191))), `ws_mail_items.blocked_at` INT UNSIGNED. Owner-approved (channel 25, 2955). Readiness: `ws_mail_blocks_ready()`.
 
 ## Tests?
-- `tests/workspace_mail_blocks_test.php`: the step run twice, value, domains, match, decide (own address refused, own domain and gmail.com with a shop@gmail.com box confirmed with the count, another domain passes), log lines, form, list, wiring.
+- `tests/workspace_mail_blocks_test.php`: the step run twice, value, domains, match, decide, log lines, form, list, wiring.
