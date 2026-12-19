@@ -296,3 +296,18 @@ function test_quiet_hours_push_held_at_send_time()
 	pg_assert_contains('ws_quiet_hours_delay($user_id, $now)', $push, 'the queue asks the range once per person');
 	pg_assert_contains('pg_quiet_hours_push_held($row[\'source\'], $quiet)', $push, 'and holds the Workspace rows');
 }
+
+// The clock changes are looked up from the local midnight through ten days
+// later, two days past the last day's range end, so a change on that end
+// second is never the moment quiet ends: the window's end leaves nothing out.
+// Havana moves its clocks forward on 2026-03-08 at 00:00 local (05:00 UTC),
+// exactly ten days after the midnight of 26 February.
+function test_quiet_hours_change_on_the_lookup_windows_last_second()
+{
+	$zone = 'America/Havana';
+	$now = quiet_hours_test_at('2026-02-26 23:00', $zone);
+
+	pg_assert_same(quiet_hours_test_at('2026-02-26 00:00', $zone) + 10 * 86400, gmmktime(5, 0, 0, 3, 8, 2026), 'the window ends on the change');
+	pg_assert_same(8 * 3600, pg_quiet_hours_left('{"start":"22:00","end":"07:00"}', $zone, 31, $now), 'the range ends at 07:00');
+	pg_assert_same(56 * 3600, pg_quiet_hours_left('{"start":"22:00","end":"07:00","off_days":1}', $zone, 31, quiet_hours_test_at('2026-02-27 23:00', $zone)), 'Friday night waits until Monday 07:00');
+}

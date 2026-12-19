@@ -236,6 +236,28 @@ function test_api_reports_sales_days_follow_an_autumn_clock_change()
 	pg_assert_same('2026-11', api_reports_test_sales_period(gmmktime(23, 30, 0, 10, 31, 2026), $stretches, 'month'), 'half past midnight on 1 November');
 }
 
+// The report's window is inclusive (order_date <= to), but getTransitions()
+// leaves out a change on its end second. Santiago moves its clocks back on
+// 2026-04-05 at 03:00 UTC (Sunday 00:00 to Saturday 23:00): an order placed
+// on that very second, with the window ending there, was put on Sunday by the
+// summer offset instead of Saturday 23:00.
+function test_api_reports_sales_change_on_the_windows_last_second()
+{
+	$from = gmmktime(0, 0, 0, 3, 1, 2026);
+	$change = gmmktime(3, 0, 0, 4, 5, 2026);
+
+	$stretches = api_reports_sales_zone_offsets($from, $change, 'America/Santiago');
+
+	pg_assert_same(array(array($from, -10800), array($change, -14400)), $stretches, 'the change on the last second is kept');
+	pg_assert_same('2026-04-04', api_reports_test_sales_period($change, $stretches, 'day'), 'the order on that second is Saturday 23:00');
+
+	// A second earlier the change is outside the window and left out.
+	pg_assert_same(array(array($from, -10800)), api_reports_sales_zone_offsets($from, $change - 1, 'America/Santiago'), 'a second before');
+
+	// A window that starts on the change is one stretch, in the new offset.
+	pg_assert_same(array(array($change, -14400)), api_reports_sales_zone_offsets($change, $change + 86400, 'America/Santiago'), 'starting on it');
+}
+
 // A zone without clock changes is one stretch, and an unknown name falls back
 // to the zone PHP runs in rather than failing the report.
 function test_api_reports_sales_zone_without_changes_is_one_stretch()

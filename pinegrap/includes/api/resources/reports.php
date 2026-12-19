@@ -233,7 +233,11 @@ function api_reports_sales_zone_offsets($from, $to, $zone_name) {
 
 	$stretches = array();
 
-	$transitions = $zone->getTransitions($from, $to);
+	// The window is inclusive (order_date <= $to), but getTransitions() leaves
+	// out a change on its end second: an order on that very second kept the
+	// old offset. Ask one second further; the check below drops that extra
+	// second on a PHP that counts the end.
+	$transitions = $zone->getTransitions($from, $to + 1);
 
 	if (!is_array($transitions) || !$transitions) {
 
@@ -244,6 +248,12 @@ function api_reports_sales_zone_offsets($from, $to, $zone_name) {
 	}
 
 	foreach ($transitions as $transition) {
+
+		if ((int)$transition['ts'] > $to) {
+
+			continue;
+
+		}
 
 		$start = max($from, (int)$transition['ts']);
 
