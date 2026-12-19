@@ -2281,6 +2281,7 @@
     "Every time": "Her seferinde",
     "Every title has its own place on the shelf": "Her eserin rafta kendi yeri var",
     "Every title on the list can be reserved from the catalogue and collected at the branch of your choice; the club welcomes new readers at any meeting.": "Listedeki her eser katalogdan ayırtılıp seçtiğiniz şubeden teslim alınabilir; kulüp her buluşmada yeni okurları ağırlar.",
+    "Every toast comes from pgToast(): a danger or warning one stays until it is closed, the others hide after a few seconds. Close stays at the end edge, whatever the text.": "Her bildirim pgToast() ile çizilir: hata ve uyarı bildirimi kapatılana kadar kalır, diğerleri birkaç saniye sonra kaybolur. Kapat düğmesi, metin ne olursa olsun sağ kenarda durur.",
     "Every tool modern design needs": "Modern tasarım için tüm araçlar",
     "Every tool that reads only": "Yalnızca okuyan tüm araçlar",
     "Every topic": "Tüm konular",

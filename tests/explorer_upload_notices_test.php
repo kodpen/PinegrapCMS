@@ -60,20 +60,20 @@ function test_explorer_upload_empty_read_is_not_sent()
 	pg_assert_contains("'upload_read_failed' => lang('The browser could not read the file, so it was not sent.'),", $screen);
 }
 
-// A long name without a break wraps inside the notice: the row fills the
-// toast and the text breaks inside a word (#8979).
+// A long name without a break wraps inside the notice (#8979): the notice
+// is pgToast()'s, whose text takes what is left of the row and breaks inside
+// a word, while the action and Close keep their size.
 function test_explorer_toast_wraps_a_long_name()
 {
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
 	$start = strpos($screen, "\n    function toast(");
 	$toast = substr($screen, $start, strpos($screen, "\n    function ", $start + 1) - $start);
 
-	pg_assert_contains('<div class="d-flex w-100"><div class="toast-body flex-grow-1 min-w-0 text-break"></div>', $toast);
-	pg_assert_contains('flex-shrink-0" data-bs-dismiss="toast"', $toast, 'the close button keeps its size');
+	pg_assert_contains('window.pgToast.make({', $toast);
+	pg_assert_contains("action: action ? { label: action.label, onClick: action.run } : null,", $toast, 'the action button stays');
 
-	$bootstrap = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/lib/bootstrap-6/css/bootstrap.css');
-
-	foreach (array('.min-w-0 {', '.text-break {', '.w-100 {') as $utility) {
-		pg_assert_contains($utility, $bootstrap, $utility . ' exists in Bootstrap 6');
-	}
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	pg_assert_true((bool) preg_match('/\.pg-toast-text \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere;/', $css), 'the text breaks inside the toast');
+	pg_assert_true((bool) preg_match('/\.pg-toast-action \{[^}]*flex: none;[^}]*white-space: nowrap;/', $css), 'the action keeps its size');
+	pg_assert_true((bool) preg_match('/\.pg-toast-close \{[^}]*flex: none;/', $css), 'the close button keeps its size');
 }

@@ -217,6 +217,8 @@ function pg_look_examples($prefix = 'light')
             . '</div><p class="pg-text-meta">' . h(lang('A row\'s "more" menu sits last in its actions, after the quiet buttons; a danger item is last, under a divider, and asks a confirm.')) . '</p>',
     );
 
+    $sections[] = pg_look_examples_toast_section();
+
     $sections[] = pg_look_examples_round_section($p);
 
     return $sections;
@@ -2935,5 +2937,36 @@ function pg_look_examples_ws_screen_patterns($p)
                 . $empty('gray', 'bi-funnel', lang('Nothing found'), lang('No task matches the filters or the search.'), '<i class="bi bi-x-lg" aria-hidden="true"></i>' . h(lang('Clear')))
                 . '<p class="pg-text-meta">' . h(lang('In the content\'s card: a tile in the screen\'s tone, a title that says what is missing, the sentence, the main action; a list its filters narrowed to nothing offers Clear.')) . '</p></div>',
         ),
+    );
+}
+
+/**
+ * The panel's toast as pgToast() draws it (ui/panel-toasts.md): the
+ * variant's icon tile, the text, an optional link or action, and Close at the
+ * end edge, vertically centred, whatever the text's length. Drawn shown and
+ * in place here; on a screen it stands in its corner's stack.
+ *
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_toast_section()
+{
+    $close = '<button type="button" class="pg-icon-button pg-icon-button-sm pg-toast-close" aria-label="' . h(lang('Close')) . '"><span class="bi bi-x-lg" aria-hidden="true"></span></button>';
+    $toast = function ($variant, $tone, $glyph, $text, $extra = '') use ($close) {
+        return '<div class="toast toast-instant show pg-toast pg-toast-' . $variant . '" role="status">'
+            . '<span class="pg-icon-tile pg-tone-' . $tone . '" aria-hidden="true"><span class="bi ' . $glyph . '"></span></span>'
+            . '<div class="pg-toast-text">' . $text . '</div>' . $extra . $close . '</div>';
+    };
+
+    return array(
+        'id'      => 'toasts',
+        'title'   => lang('Toasts'),
+        'classes' => array('pgToast()', '.pg-toast', '.pg-toast-success', '.pg-toast-danger', '.pg-toast-warning', '.pg-toast-info', '.pg-toast-neutral', '.pg-icon-tile', '.pg-toast-text', '.pg-toast-link', '.pg-toast-action', '.pg-toast-close'),
+        'html'    => '<div class="pg-look-stack">'
+            . $toast('success', 'teal', 'bi-check-lg', h(lang('Saved.')))
+            . $toast('info', 'blue', 'bi-info-lg', h(lang('The order was sent.')) . ' <a class="pg-toast-link" href="#">' . h(lang('Open the order')) . '</a>')
+            . $toast('neutral', 'gray', 'bi-bell', h(lang('The task moved to Done.')), '<button type="button" class="pg-button pg-button-quiet pg-button-sm pg-toast-action">' . h(lang('Undo')) . '</button>')
+            . $toast('warning', 'amber', 'bi-exclamation-triangle', h(lang('Autosave is not working: save to keep your changes.')))
+            . $toast('danger', 'rose', 'bi-exclamation-octagon', h(lang('The file could not be saved:')) . ' /files/uploads/2026/12/product-image-final-version-02.png')
+            . '</div><p class="pg-text-meta">' . h(lang('Every toast comes from pgToast(): a danger or warning one stays until it is closed, the others hide after a few seconds. Close stays at the end edge, whatever the text.')) . '</p>',
     );
 }

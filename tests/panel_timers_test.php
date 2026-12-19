@@ -34,7 +34,7 @@ function panel_timers_slice($js, $start, $end, $length = 6000)
 
 function test_panel_toast_errors_stay_until_closed()
 {
-	$toast = panel_timers_slice(panel_timers_backend(), 'window.pgToast = function', 'window.pgConfirm = function');
+	$toast = panel_timers_slice(panel_timers_backend(), 'function pgToastMake(', 'window.pgConfirm = function');
 
 	pg_assert_contains("var sticky = variant === 'danger' || variant === 'warning';", $toast, 'danger and warning are sticky');
 	pg_assert_contains('autohide: !sticky', $toast, 'sticky toasts do not hide on a timer');

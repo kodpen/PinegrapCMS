@@ -1407,68 +1407,37 @@
         return toastRoot;
     }
 
+    // A notice in the corner, drawn by the panel's pgToast() (one look for
+    // every toast). action.href adds a way to what was just done (the note
+    // kept, the channel made); action.onClick a button that acts on it
+    // (Undo), and the notice closes once pressed; action.delay how long it
+    // stays (five seconds otherwise). A notice here always hides on its
+    // timer: hovering or focusing it pauses the timer.
     function toast(message, kind, action) {
-        toastHost();
+        var variant = (!kind || kind === 'dark') ? 'neutral' : kind;
+        var opts = {
+            message: message,
+            variant: variant,
+            delay: (action && action.delay) ? action.delay : 5000,
+            sticky: false,
+            container: toastHost()
+        };
 
-        // Bootstrap 6 has no text-bg-*: the fill and its ink are two
-        // classes, and the dark notice is the inverse surface.
-        var tone = (!kind || kind === 'dark') ? 'inverse' : kind;
-        var box = el('div', 'toast align-items-center border-0 bg-' + tone + ' fg-contrast-' + tone);
-        box.setAttribute('role', 'status');
-
-        var row = el('div', 'd-flex');
-        var text = el('div', 'toast-body flex-grow-1', message);
-
-        // A way to what was just done: the note kept, the channel made.
         if (action && action.href) {
-            var go = el('a', 'ms-3 fw-semibold fg-reset', action.label);
-            go.href = action.href;
-            text.appendChild(go);
+            opts.link = { url: action.href, label: action.label };
         }
 
-        row.appendChild(text);
-
-        // Or a button that acts on it (Undo); the notice closes once pressed.
         if (action && action.onClick) {
-            var act = button('pg-button pg-button-ghost pg-button-sm fg-reset flex-shrink-0 my-auto', action.label, '');
-            act.addEventListener('click', function () {
-                act.disabled = true;
-                action.onClick();
-                hide();
-            });
-            row.appendChild(act);
+            opts.action = { label: action.label, onClick: action.onClick };
         }
 
-        var close = button('btn-close ms-2 me-3 my-auto flex-shrink-0', '', '', t('close'));
-        close.setAttribute('data-bs-dismiss', 'toast');
-        row.appendChild(close);
-        box.appendChild(row);
-        toastRoot.appendChild(box);
+        var made = window.pgToast.make(opts);
 
-        // Bootstrap's Toast: hides after five seconds (action.delay when
-        // given), pauses while hovered or focused, and the close button
-        // dismisses it.
-        var delay = (action && action.delay) ? action.delay : 5000;
-        var instance = window.pgUI ? pgUI.toast.get(box, { delay: delay }) : null;
+        // A Workspace notice is a status line, also when it says a failure.
+        made.element.setAttribute('role', 'status');
+        made.element.setAttribute('aria-live', 'polite');
 
-        function hide() {
-            if (instance) {
-                instance.hide();
-            } else {
-                box.remove();
-            }
-        }
-
-        if (instance) {
-            pgUI.toast.on(box, 'hidden', function () { box.remove(); });
-            instance.show();
-        } else {
-            box.classList.add('show');
-            close.addEventListener('click', function () { box.remove(); });
-            setTimeout(function () { box.remove(); }, delay);
-        }
-
-        return { hide: hide };
+        return { hide: made.hide };
     }
 
     function fail(error) {
@@ -1520,8 +1489,9 @@
     function uploadCard(label, name, onCancel) {
         toastHost();
 
-        var box = el('div', 'toast show border-0 bg-inverse fg-contrast-inverse');
-        var inner = el('div', 'toast-body');
+        // The look of the notices beside it (pgToast(), "Look A: toasts").
+        var box = el('div', 'toast show pg-toast');
+        var inner = el('div', 'pg-toast-text');
         var title = el('div', 'fw-semibold', label);
         var file = el('div', 'small text-truncate', name);
         var bar = progressBar({ percent: 0 }, true, label);

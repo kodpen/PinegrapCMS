@@ -35,8 +35,9 @@ function test_panel_toast_opens_below_the_top_bar()
 	pg_assert_contains("'var(--pg-navbar-h)'", $place, 'the container starts under the bar');
 	pg_assert_contains("'1025'", $place, 'under the bar (1030), above sticky bars (1020)');
 
-	$toast = panel_toast_place_slice('window.pgToast = function', 'window.pgConfirm = function');
+	$toast = panel_toast_place_slice('function pgToastMake(', 'window.pgConfirm = function');
 	pg_assert_true(strpos($toast, 'pgUI.hostLayer(container);') < strpos($toast, 'placeToastContainer(container);'), 'placed after hostLayer() picks the host');
+	pg_assert_contains("if (!opts.container) {\n                placeToastContainer(container);", $toast, 'a screen\'s own stack keeps its corner');
 
 	$ensure = panel_toast_place_slice('function ensureToastContainer(', 'window.pgToast = function');
 	pg_assert_false(strpos($ensure, "c.style.zIndex = '1090';\n            c.setAttribute") !== false, 'the container no longer always sits above the bar');
