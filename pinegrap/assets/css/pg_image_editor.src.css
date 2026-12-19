@@ -4547,7 +4547,7 @@ a.pgie-langthumb:focus-visible {
 /* -- Text effects (pg_image_editor_text.js) -- */
 
 /* An effect's tile: "Aa" drawn in its effect (set on the tile). */
-.pgie-ratio-shape b.pgie-fx {
+.pgie-ratio-shape b.pgie-fxtile {
   font-size: 17px;
   font-weight: 700;
   line-height: 1;

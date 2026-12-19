@@ -1065,7 +1065,7 @@
         hard: 'text-shadow: 2px 2px 0 color-mix(in srgb, currentColor 45%, transparent)',
         glow: 'text-shadow: 0 0 4px color-mix(in srgb, currentColor 70%, transparent)',
         echo: 'text-shadow: 2px 2px 0 color-mix(in srgb, currentColor 60%, transparent), 4px 4px 0 color-mix(in srgb, currentColor 35%, transparent), 6px 6px 0 color-mix(in srgb, currentColor 15%, transparent)',
-        splice: 'color: transparent; -webkit-text-stroke: 1px currentColor; text-shadow: 2px 2px 0 color-mix(in srgb, currentColor 45%, transparent)'
+        splice: '-webkit-text-fill-color: transparent; -webkit-text-stroke: 1px currentColor; text-shadow: 2px 2px 0 color-mix(in srgb, currentColor 45%, transparent)'
     };
 
     // The Effects part: one effect at a time, as tiles None, Soft, Hard,
@@ -1102,7 +1102,7 @@
                         pick(k[0]);
                     }
                 } }, [
-                el('span', { class: 'pgie-ratio-shape' }, [el('b', { class: 'pgie-fx', text: 'Aa', style: EFFECT_LOOKS[k[0]] || null, 'aria-hidden': 'true' })]),
+                el('span', { class: 'pgie-ratio-shape' }, [el('b', { class: 'pgie-fxtile', text: 'Aa', style: EFFECT_LOOKS[k[0]] || null, 'aria-hidden': 'true' })]),
                 el('span', { text: k[1] })
             ]);
         }), true);
