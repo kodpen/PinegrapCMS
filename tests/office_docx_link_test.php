@@ -374,3 +374,49 @@ function test_office_docx_link_remove_localized_style()
 	pg_assert_same('<w:p><w:r><w:t xml:space="preserve">bir </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">iki </w:t></w:r>'
 		. '<w:r><w:rPr><w:rStyle w:val="Vurgu"/></w:rPr><w:t>üç</w:t></w:r></w:p>', office_docx_link_test_xml($paragraph), 'Kpr and zlenenKpr taken off, Vurgu kept');
 }
+
+// The preview draws an external link's anchor (the section of the page it
+// points to) after the address, escaped; an address that already holds one
+// keeps it; a link to a bookmark of the document stays plain text.
+function test_office_docx_link_preview_keeps_anchor()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the preview is not read');
+		return;
+	}
+
+	$w = office_docx_link_test_w();
+	$r = office_docx_link_test_r();
+	$parts = array(
+		'[Content_Types].xml' => '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+		'word/_rels/document.xml.rels' => '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+			. '<Relationship Id="rId4" Type="' . $r . '/hyperlink" Target="https://example.com/guide" TargetMode="External"/>'
+			. '<Relationship Id="rId5" Type="' . $r . '/hyperlink" Target="https://example.com/faq#top" TargetMode="External"/></Relationships>',
+		'word/document.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="' . $w . '" xmlns:r="' . $r . '"><w:body>'
+			. '<w:p><w:hyperlink r:id="rId4" w:anchor="install"><w:r><w:t>Kurulum</w:t></w:r></w:hyperlink></w:p>'
+			. '<w:p><w:hyperlink r:id="rId4" w:anchor="a&quot;b&amp;c&lt;d"><w:r><w:t>Tuhaf</w:t></w:r></w:hyperlink></w:p>'
+			. '<w:p><w:hyperlink r:id="rId5" w:anchor="other"><w:r><w:t>SSS</w:t></w:r></w:hyperlink></w:p>'
+			. '<w:p><w:hyperlink r:id="rId4"><w:r><w:t>Rehber</w:t></w:r></w:hyperlink></w:p>'
+			. '<w:p><w:hyperlink w:anchor="Bolum_2"><w:r><w:t>İç</w:t></w:r></w:hyperlink></w:p>'
+			. '<w:sectPr/></w:body></w:document>',
+	);
+	$path = tempnam(sys_get_temp_dir(), 'pg_office_docx_link_preview_test_');
+	$zip = new ZipArchive();
+	$zip->open($path, ZipArchive::OVERWRITE);
+
+	foreach ($parts as $name => $xml) {
+		$zip->addFromString($name, $xml);
+	}
+
+	$zip->close();
+	$read = pg_office_read($path, 'rehber.docx');
+	unlink($path);
+
+	pg_assert_true($read['ok'], 'read: ' . $read['error']);
+	pg_assert_contains('<a href="https://example.com/guide#install" target="_blank"', $read['html'], 'the anchor after the address');
+	pg_assert_contains('<a href="https://example.com/guide#a&quot;b&amp;c&lt;d" target="_blank"', $read['html'], 'the anchor escaped');
+	pg_assert_contains('<a href="https://example.com/faq#top" target="_blank"', $read['html'], 'an address with its own anchor kept as it is');
+	pg_assert_contains('<a href="https://example.com/guide" target="_blank"', $read['html'], 'a link without an anchor');
+	pg_assert_true(strpos($read['html'], 'Bolum_2') === false, 'a link to a bookmark of the document drawn as text');
+	pg_assert_contains('İç', $read['html'], 'its text kept');
+}
