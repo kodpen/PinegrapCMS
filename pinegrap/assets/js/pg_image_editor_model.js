@@ -16304,7 +16304,7 @@
         }
 
         // A text's fill is its background; a closed shape's is its colour,
-        // filled; "none" takes either away.
+        // filled; "none" takes either away. A flat fill keeps no gradient.
         if ((text || (drawn && isClosed(l))) && ((v = assistColor(op.fill)) !== null || (op.fill === 'none'))) {
             if (text) {
                 if (v) {
@@ -16312,12 +16312,19 @@
                 } else {
                     delete l.bg;
                 }
+
+                delete l.bgGrad;
             } else if (v) {
                 l.color = v;
                 l.fill = (l.fill === 'soft') ? 'soft' : 'solid';
             } else {
                 l.fill = 'none';
             }
+
+            if (!text) {
+                delete l.grad;
+            }
+
             n++;
         }
 
@@ -16495,6 +16502,7 @@
                 }
 
                 doc.artboard.background = v;
+                delete doc.artboard.grad;
 
                 return res(true, '', op.op, '');
             }

@@ -278,3 +278,34 @@ function test_image_editor_fill_ground()
 	pg_assert_same(null, $r['other'], 'a scene without a gradient draws its colour');
 	pg_assert_same(null, $r['slide'], 'a gradient ground keeps the slide one picture');
 }
+
+// The assistant's flat colour or none takes a gradient away: a shape's
+// grad, a text's bgGrad, the ground's grad (a gradient only under a
+// gradient fill).
+function test_image_editor_fill_assistant_flat()
+{
+	$r = image_editor_fill_node(
+		'var g = { kind: "linear", angle: 90, stops: [{ at: 0, color: "#000000" }, { at: 1, color: "#ffffff" }] };'
+		. 'var doc = M.newDocument({ blank: { width: 100, height: 100, background: "#ffffff" } }); doc.artboard.grad = g;'
+		. 'doc.layers = [{ id: "r", type: "rect", x: 0, y: 0, w: 10, h: 10, rot: 0, color: "#000000", fill: "gradient", grad: g },'
+		. ' { id: "s", type: "rect", x: 0, y: 0, w: 10, h: 10, rot: 0, color: "#000000", fill: "gradient", grad: g },'
+		. ' { id: "t", type: "text", text: "A", x: 0, y: 0, w: 10, h: 10, rot: 0, color: "#000000", font: "sans", size: 20, bg: "#ffffff", bgGrad: g }];'
+		. 'var req = { scope: "canvas", sel: [] }, make = { name: function (l) { return l.type; } };'
+		. 'M.assistApply(doc, { op: "style", layer: "r", fill: "#ff0000" }, req, make);'
+		. 'M.assistApply(doc, { op: "style", layer: "s", fill: "none" }, req, make);'
+		. 'M.assistApply(doc, { op: "style", layer: "t", fill: "#00ff00" }, req, make);'
+		. 'M.assistApply(doc, { op: "background", color: "#112233" }, req, make);'
+		. 'console.log(JSON.stringify({ r: [doc.layers[0].fill, "grad" in doc.layers[0]], s: [doc.layers[1].fill, "grad" in doc.layers[1]],'
+		. ' t: [doc.layers[2].bg, "bgGrad" in doc.layers[2]], ground: [doc.artboard.background, "grad" in doc.artboard] }));'
+	);
+
+	if ($r === null) {
+		pg_test_skip('Node is not available');
+		return;
+	}
+
+	pg_assert_same(array('solid', false), $r['r'], 'a colour makes the shape solid, its gradient gone');
+	pg_assert_same(array('none', false), $r['s'], 'no fill leaves no gradient');
+	pg_assert_same(array('#00ff00', false), $r['t'], 'a text\'s flat background drops its gradient');
+	pg_assert_same(array('#112233', false), $r['ground'], 'a flat ground drops its gradient');
+}
