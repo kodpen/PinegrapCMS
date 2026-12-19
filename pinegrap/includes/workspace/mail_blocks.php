@@ -57,13 +57,17 @@ function ws_mail_block_value($email, $kind)
         return '';
     }
 
+    // A dot at either end of the domain names the same host (a@x.com. is
+    // a@x.com), so the address is rebuilt from the trimmed domain: a sender
+    // does not slip past an address block by that spelling.
     $domain = trim(substr($email, $at + 1), '.');
 
-    if (($domain === '') || (strpos($domain, '.') === false) || (substr_count($email, '@') !== 1) || preg_match('/[\s<>,;"]/', $email)) {
+    if (($domain === '') || (strpos($domain, '.') === false) || (strpos($domain, '..') !== false) || (substr_count($email, '@') !== 1)
+        || preg_match('/[\s<>,;"]/', $email)) {
         return '';
     }
 
-    return ($kind === 'domain') ? $domain : $email;
+    return ($kind === 'domain') ? $domain : substr($email, 0, $at) . '@' . $domain;
 }
 
 /**
@@ -237,7 +241,13 @@ function ws_mail_block_sweep($limit = 500)
         $relative = (string) $row['raw_path'];
 
         if ((strpos($relative, 'mail/') === 0) && (strpos($relative, '..') === false)) {
-            @unlink(PG_FUNCTIONS_DIR . '/data/' . $relative);
+            $file = PG_FUNCTIONS_DIR . '/data/' . $relative;
+
+            // Without its row nothing would ever remove the .eml again, so
+            // the row waits for the next run.
+            if (is_file($file) && !@unlink($file)) {
+                continue;
+            }
         }
 
         db("DELETE FROM ws_mail_items WHERE id = '" . (int) $row['id'] . "' AND blocked_at > 0");
@@ -265,6 +275,50 @@ function ws_mail_block_input($input)
 }
 
 /**
+ * The addresses of the site's own mailboxes, which no block may hold.
+ *
+ * @return string[]
+ */
+function ws_mail_box_addresses()
+{
+    $out = array();
+
+    foreach ((array) db_items("SELECT address FROM ws_mail_boxes") as $row) {
+        $out[] = (string) $row['address'];
+    }
+
+    return $out;
+}
+
+/**
+ * Whether a block would hold one of the site's own mailboxes: the address
+ * of one, or a domain one of them is at (shop.test holds info@shop.test and
+ * sales@mail.shop.test). Such a block would stop the boxes' mail to each
+ * other and every colleague's mail. Pure.
+ *
+ * @param string   $kind      address | domain
+ * @param string   $value     ws_mail_block_value()
+ * @param string[] $addresses ws_mail_box_addresses()
+ * @return bool
+ */
+function ws_mail_block_holds_own($kind, $value, $addresses)
+{
+    foreach ((array) $addresses as $address) {
+        $own = ws_mail_block_value((string) $address, 'address');
+
+        if ($own === '') {
+            continue;
+        }
+
+        if ((($kind === 'address') && ($own === $value)) || (($kind === 'domain') && in_array($value, ws_mail_block_domains($own), true))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Whether a person may block a mail's sender, and what would be stored.
  * This box asks who may answer in the conversation's place
  * (ws_mail_can_answer()); every box asks the Workspace settings right. Pure
@@ -275,9 +329,10 @@ function ws_mail_block_input($input)
  * @param bool       $can_answer
  * @param bool       $settings  the Workspace settings right
  * @param array      $input     ws_mail_block_input()
+ * @param string[]   $own       the site's mailbox addresses (ws_mail_box_addresses())
  * @return array ok, error, status (403 rights, 422 the mail), box_id, kind, value
  */
-function ws_mail_block_decide($item, $box, $can_answer, $settings, $input)
+function ws_mail_block_decide($item, $box, $can_answer, $settings, $input, $own = array())
 {
     $refuse = function ($error, $status = 422) {
         return array('ok' => false, 'error' => $error, 'status' => $status, 'box_id' => 0, 'kind' => '', 'value' => '');
@@ -300,6 +355,10 @@ function ws_mail_block_decide($item, $box, $can_answer, $settings, $input)
 
     if ($value === '') {
         return $refuse(lang('This sender cannot be blocked.'));
+    }
+
+    if (ws_mail_block_holds_own($input['kind'], $value, $own)) {
+        return $refuse(lang('A mailbox of this site, or the domain it is at, cannot be blocked.'));
     }
 
     return array(
@@ -371,7 +430,8 @@ function ws_mail_block_add_check($viewer, $item_id, $input)
         return $refuse($item ? lang('Only someone who may answer in this mailbox can block a sender.') : lang('This sender cannot be blocked.'), 404);
     }
 
-    $decided = ws_mail_block_decide($item, $box, ws_mail_can_answer($viewer, $channel), !empty($viewer['settings']), ws_mail_block_input($input));
+    $decided = ws_mail_block_decide($item, $box, ws_mail_can_answer($viewer, $channel), !empty($viewer['settings']), ws_mail_block_input($input),
+        ws_mail_box_addresses());
 
     if (!$decided['ok']) {
         return $refuse($decided['error'], (int) $decided['status']);
@@ -404,9 +464,21 @@ function ws_mail_block_add($viewer, $item_id, $input, $username)
     $block_id = $checked['exists'];
 
     if ($block_id === 0) {
-        db_q("INSERT INTO ws_mail_blocks (box_id, kind, value, created_by, created_at) VALUES (?, ?, ?, ?, ?)",
+        $written = db_q("INSERT INTO ws_mail_blocks (box_id, kind, value, created_by, created_at) VALUES (?, ?, ?, ?, ?)",
             array($decided['box_id'], $decided['kind'], $decided['value'], (int) $viewer['id'], time()));
-        $block_id = (int) mysqli_insert_id(db::$con);
+        $block_id = $written ? (int) mysqli_insert_id(db::$con) : 0;
+
+        // The unique key refused it: a second person's same block a moment
+        // earlier, read back, or a value whose first 191 characters another
+        // block holds, which blocks nothing.
+        if ($block_id <= 0) {
+            $block_id = (int) db_value("SELECT id FROM ws_mail_blocks WHERE box_id = '" . $decided['box_id'] . "' AND kind = '" . e($decided['kind']) . "'
+                AND value = '" . e($decided['value']) . "'");
+
+            return ($block_id > 0)
+                ? array('ok' => true, 'error' => '', 'text' => lang('The sender is blocked. Their next e-mails open no conversation and tell nobody.'), 'block_id' => $block_id)
+                : array('ok' => false, 'error' => lang('This sender could not be blocked.'), 'text' => '', 'block_id' => 0);
+        }
 
         log_activity(ws_mail_block_log_line(true, $decided['kind'], $decided['value'], ($decided['box_id'] > 0) ? (string) $checked['box']['name'] : ''), $username);
     }

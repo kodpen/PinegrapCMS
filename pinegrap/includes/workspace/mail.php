@@ -993,10 +993,11 @@ function ws_mail_ingest($raw, $box, $options = array())
         return ws_mail_block_store($raw, $box, $parsed, $hash, $from_email, $now);
     }
 
-    // Blocked mail kept for the sender does not count toward the hold.
-    if ((int) db_value("SELECT COUNT(*) FROM ws_mail_items
+    // Blocked mail kept for the sender does not count toward the hold, and a
+    // mail a person brings in from the blocked ones is never held.
+    if (empty($options['past_block']) && ((int) db_value("SELECT COUNT(*) FROM ws_mail_items
         WHERE box_id = '" . $box_id . "' AND from_email = '" . e($from_email) . "' AND created_at > '" . ($now - 3600) . "'"
-        . ($blocks ? ' AND blocked_at = 0' : '')) >= WS_MAIL_SENDER_HOURLY) {
+        . ($blocks ? ' AND blocked_at = 0' : '')) >= WS_MAIL_SENDER_HOURLY)) {
         return array_merge($result, array('status' => 'held'));
     }
 

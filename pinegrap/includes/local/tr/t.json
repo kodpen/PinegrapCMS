@@ -11790,6 +11790,7 @@
     "This section has no texts to write.": "Bu bölümde yazılacak metin yok.",
     "This selection could not be found, or it is not yours to see.": "Bu seçim bulunamadı ya da görmeniz için size ait değil.",
     "This sender cannot be blocked.": "Bu gönderen engellenemez.",
+    "This sender could not be blocked.": "Bu gönderen engellenemedi.",
     "This sender has sent more than {var:1} e-mails in the last hour; try again later.": "Bu gönderen son bir saatte {var:1} e-postadan fazlasını gönderdi; daha sonra yeniden deneyin.",
     "This sender is blocked: the e-mail was kept for 30 days and opened no conversation.": "Bu gönderen engellenmiş: e-posta 30 gün saklandı ve konuşma açmadı.",
     "This sends the message to @{var:2} through {var:1}, with your own account, and its agent acts on it there.": "Bu, mesajı sizin hesabınızla {var:1} aracı üzerinden @{var:2} hizmetine gönderir; oradaki ajan onun üzerine iş yapar.",
