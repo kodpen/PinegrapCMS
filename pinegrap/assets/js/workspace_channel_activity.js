@@ -740,10 +740,17 @@
         box.appendChild(row);
     }
 
+    // Whether the Requests block is drawn: only where the channel has an
+    // agent. A channel with only a repository link has no queue, and its
+    // counts are always zero. Pure.
+    function activityRequestsShown(data) {
+        return !!(data && data.requests) && ((data.agents || []).length > 0);
+    }
+
     function drawRequests(h, pane, channel, data) {
         var requests = data.requests;
 
-        if (!requests) {
+        if (!activityRequestsShown(data)) {
             return;
         }
 
