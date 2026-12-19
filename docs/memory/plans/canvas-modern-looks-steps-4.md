@@ -4,7 +4,7 @@ description: Steps ML18-ML21 of plans/canvas-modern-looks.md, content: fourteen 
 ---
 
 ## Which steps are there? (claim as `[plan:canvas-modern-looks] ML18 — …`)
-After ML17.
+After both lanes of the plan (ML14 and ML15), one step at a time.
 
 - ML18 (M): seven designs in "Start from a design", by the rules of `ui/image-editor-starts-designs.md` (own drawings, words through the strings, Site colours where a design names a role): a grainy gradient poster, a bento product board, a duotone quote, a big-type announcement, a curved badge, a glass card over a photo, a story on colour blobs.
 - ML19 (M): seven more: a device mockup for a launch, a collage mood board, a highlighted headline post, an echo title cover, a sale tag, an invitation on paper texture, a story whose title appears word by word.

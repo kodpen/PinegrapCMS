@@ -4,7 +4,7 @@ description: Steps ML8-ML12 of plans/canvas-modern-looks.md, text: curved text, 
 ---
 
 ## Which steps are there? (claim as `[plan:canvas-modern-looks] ML8 — …`)
-After ML7. All in the text tool's files (`pg_image_editor_text.js`, the model's text section, `tests/image_editor_text_test.php`) unless a line names another; the one line layout (`textLayout()`) stays the source of every letter's place (`ui/image-editor-text.md`).
+Lane 2 of the plan: ML8 and ML9 need nothing of ML5 to ML7 and go beside them; ML10 after ML6 and ML9. All in the text tool's files (`pg_image_editor_text.js`, the model's text section, `tests/image_editor_text_test.php`) unless a line names another; the one line layout (`textLayout()`) stays the source of every letter's place (`ui/image-editor-text.md`).
 
 - ML8 (M): curved text. `arc`: the degrees the baseline bends through, -360 to 360; absent or 0 is straight, 360 a full circle, a minus bends downward.
   - Pure `textCurve(layout, arc)`: each letter's x, y and angle on the circle whose arc is the line's width; several lines lie on circles one inside the other. The box is the curve's bounds.

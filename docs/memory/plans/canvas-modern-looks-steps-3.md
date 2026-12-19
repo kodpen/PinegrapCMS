@@ -4,7 +4,7 @@ description: Steps ML13-ML17 of plans/canvas-modern-looks.md, layout and speed: 
 ---
 
 ## Which steps are there? (claim as `[plan:canvas-modern-looks] ML13 — …`)
-After ML12.
+ML13 and ML14 close lane 2, after ML12 (ML14 after ML6 too). ML17, ML16 and ML15 close lane 1, in that order, after ML7 (ML15 after ML10 too).
 
 - ML13 (M): layout grids. Elements gains a Layouts chip: twelve grids (six bento, six collage) kept as fractions of a box in a data file beside the shapes file (`ui/image-editor-elements.md`).
   - A press lays a group of photo frames (`ui/image-editor-frames.md`) over the canvas inside a margin. The group keeps `layout`: `id`, `gap`, `radius`, `margin`.
