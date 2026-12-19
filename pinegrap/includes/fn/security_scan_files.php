@@ -851,8 +851,174 @@ function pg_security_files_reference()
         $read('hash_reference_github.json'),
         defined('VERSION') ? (string) VERSION : '',
         pg_integrity_host(),
-        pg_integrity_build_ref()
+        pg_integrity_build_ref(),
+        pg_security_checkout_places()
     );
+}
+
+/**
+ * Where git's index of the checkout the software runs from is, when it runs
+ * from one: a .git folder (or a .git file naming one, as a worktree has) in
+ * the software folder or the folder above it.
+ *
+ * @param string $software_dir PG_FUNCTIONS_DIR
+ * @return array|null index (path), prefix (the software folder inside the
+ *                    checkout, '' or 'pinegrap/'), hash_size (20, or 32 in a
+ *                    SHA-256 repository); null when it is no checkout
+ */
+function pg_security_checkout_find($software_dir)
+{
+    $software_dir = rtrim(str_replace('\\', '/', (string) $software_dir), '/');
+
+    foreach (array('' => $software_dir, basename($software_dir) . '/' => dirname($software_dir)) as $prefix => $top) {
+        $dot = $top . '/.git';
+        $git = '';
+
+        if (is_dir($dot)) {
+            $git = $dot;
+        } elseif (is_file($dot) && preg_match('/^gitdir:\s*(.+?)\s*$/m', (string) @file_get_contents($dot, false, null, 0, 4096), $match)) {
+            $git = preg_match('#^(?:/|[A-Za-z]:)#', $match[1]) ? $match[1] : $top . '/' . $match[1];
+        }
+
+        if ($git === '') {
+            continue;
+        }
+
+        // A worktree keeps its own index but shares the repository's config.
+        $common = is_file($git . '/commondir') ? trim((string) @file_get_contents($git . '/commondir')) : '';
+        $config_dir = ($common === '') ? $git : (preg_match('#^(?:/|[A-Za-z]:)#', $common) ? $common : $git . '/' . $common);
+        $config = is_file($config_dir . '/config') ? (string) @file_get_contents($config_dir . '/config') : '';
+
+        return array(
+            'index' => $git . '/index',
+            'prefix' => $prefix,
+            'hash_size' => preg_match('/^\s*objectformat\s*=\s*sha256\s*$/mi', $config) ? 32 : 20,
+        );
+    }
+
+    return null;
+}
+
+/**
+ * The places git's index tracks under the software folder, read from the
+ * index file's bytes (formats 2, 3 and 4). These are the software's own
+ * files at the commit the checkout stands on.
+ *
+ * @param string $index The index file's content
+ * @param string $prefix The software folder inside the checkout ('' or 'pinegrap/')
+ * @param int $hash_size 20, or 32 in a SHA-256 repository
+ * @return array|null place => true; null when the bytes are no index this can read
+ */
+function pg_security_checkout_index_places($index, $prefix, $hash_size = 20)
+{
+    $index = (string) $index;
+    $prefix = (string) $prefix;
+    $length = strlen($index);
+
+    if (($length < 12) || (substr($index, 0, 4) !== 'DIRC')) {
+        return null;
+    }
+
+    $head = unpack('Nversion/Ncount', substr($index, 4, 8));
+    $version = (int) $head['version'];
+    $count = (int) $head['count'];
+
+    if (!in_array($version, array(2, 3, 4), true) || ($count < 0) || ($count > 1000000)) {
+        return null;
+    }
+
+    // ctime, mtime, dev, ino, mode, uid, gid, size: 40 bytes; the object
+    // hash; 2 bytes of flags.
+    $fixed = 40 + (int) $hash_size + 2;
+    $offset = 12;
+    $previous = '';
+    $places = array();
+
+    for ($entry = 0; $entry < $count; $entry++) {
+        if ($offset + $fixed > $length) {
+            return null;
+        }
+
+        $flags = unpack('n', substr($index, $offset + $fixed - 2, 2))[1];
+        $name = $offset + $fixed + ((($version >= 3) && ($flags & 0x4000)) ? 2 : 0);
+
+        if ($version === 4) {
+            // How many bytes of the previous path to drop: git's offset varint.
+            if ($name >= $length) {
+                return null;
+            }
+
+            $byte = ord($index[$name++]);
+            $strip = $byte & 127;
+
+            while ($byte & 128) {
+                if (($name >= $length) || ($strip > 0xFFFFFF)) {
+                    return null;
+                }
+
+                $byte = ord($index[$name++]);
+                $strip = (($strip + 1) << 7) | ($byte & 127);
+            }
+
+            $end = strpos($index, "\0", $name);
+
+            if (($end === false) || ($strip > strlen($previous))) {
+                return null;
+            }
+
+            $path = substr($previous, 0, strlen($previous) - $strip) . substr($index, $name, $end - $name);
+            $offset = $end + 1;
+        } else {
+            $end = strpos($index, "\0", $name);
+
+            if ($end === false) {
+                return null;
+            }
+
+            $path = substr($index, $name, $end - $name);
+            // The entry is padded with 1 to 8 NULs to a multiple of 8 bytes.
+            $offset += ($end - $offset + 8) & ~7;
+        }
+
+        $previous = $path;
+
+        // A sparse index lists a folder it left out as one entry ending in /.
+        if (($path !== '') && (substr($path, -1) !== '/') && (($prefix === '') || (strpos($path, $prefix) === 0))) {
+            $places[substr($path, strlen($prefix))] = true;
+        }
+    }
+
+    return ($offset <= $length) ? $places : null;
+}
+
+/**
+ * The places git tracks when the software runs from a checkout
+ * (pg_security_checkout_find()), read once a request.
+ *
+ * @return array|false|null place => true; false when it is a checkout whose
+ *                          index cannot be read; null when it is none
+ */
+function pg_security_checkout_places()
+{
+    static $places = 0;
+
+    if ($places !== 0) {
+        return $places;
+    }
+
+    $found = pg_security_checkout_find(PG_FUNCTIONS_DIR);
+
+    if ($found === null) {
+        $places = null;
+
+        return $places;
+    }
+
+    $bytes = is_file($found['index']) ? @file_get_contents($found['index']) : false;
+    $read = is_string($bytes) ? pg_security_checkout_index_places($bytes, $found['prefix'], $found['hash_size']) : null;
+    $places = is_array($read) ? $read : false;
+
+    return $places;
 }
 
 /**
@@ -867,11 +1033,13 @@ function pg_security_files_reference()
  * @param string $version
  * @param string $host pg_integrity_host()
  * @param string $git_ref pg_integrity_build_ref()
+ * @param array|false|null $checkout pg_security_checkout_places(): the files git tracks when
+ *               the software runs from a checkout, false when its index cannot be read
  * @return array source ('local', 'github' or ''), key (the build judged by), places (place => true),
  *               build_places (place => true: listed only by another build of the version, for the
  *               Quarantine guard; the scan judges by places alone)
  */
-function pg_security_files_reference_pick($local, $github, $version, $host, $git_ref)
+function pg_security_files_reference_pick($local, $github, $version, $host, $git_ref, $checkout = null)
 {
     $version = (string) $version;
     $none = array('source' => '', 'key' => '', 'places' => array());
@@ -893,12 +1061,30 @@ function pg_security_files_reference_pick($local, $github, $version, $host, $git
     }
 
     if (pg_integrity_reference_current($github, $version, $git_ref)) {
+        // A checkout runs the commit it stands on, which is ahead of the tag
+        // the tree is of (dev.pinegrap.com, a site deployed with git pull):
+        // a module added since then is the software's own, and moving it
+        // breaks every request that loads it. The files git tracks join the
+        // tree; a file git does not track is judged as before. When the
+        // index cannot be read the tag cannot tell the software's files from
+        // foreign ones, so there is no reference.
+        if ($checkout === false) {
+            return $none;
+        }
+
         $others = (isset($github['other_builds']) && is_array($github['other_builds'])) ? array_filter($github['other_builds'], 'is_string') : array();
+        $places = array_fill_keys(array_keys($github['files']), true);
+        $key = pg_integrity_reference_key($version, $git_ref);
+
+        if (is_array($checkout)) {
+            $places += $checkout;
+            $key .= '+checkout';
+        }
 
         return array(
             'source' => 'github',
-            'key' => pg_integrity_reference_key($version, $git_ref),
-            'places' => array_fill_keys(array_keys($github['files']), true),
+            'key' => $key,
+            'places' => $places,
             'build_places' => array_fill_keys($others, true),
         );
     }

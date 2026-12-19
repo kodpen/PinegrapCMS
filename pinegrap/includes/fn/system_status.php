@@ -5418,6 +5418,52 @@ function pg_changelog_tag_class($tag)
 }
 
 /**
+ * The tables a request writes on its way through: the Site API's log, its
+ * application, rate and idempotency rows, the device sign-ins, the Site Log
+ * and the firewall's counters. On an engine whose CHECK TABLE takes a read
+ * lock (MyISAM, Aria) every request that writes one waits for the whole check.
+ *
+ * @return string[]
+ */
+function pg_db_health_busy_tables()
+{
+    return array(
+        'api_request_log', 'api_apps', 'api_rate_bucket', 'api_idempotency', 'api_devices', 'api_device_rate', 'oauth_clients',
+        'log',
+        'waf_log', 'waf_rate', 'waf_ip_reputation', 'banned_ip_addresses',
+    );
+}
+
+/**
+ * What follows CHECK TABLE `x` for one table, or null when the sweep leaves
+ * it out.
+ *
+ * The routine sweep checks only engines REPAIR TABLE can repair, with FAST
+ * QUICK: a table the server did not close cleanly is checked, its index
+ * without reading the rows. The deep sweep checks every table in full
+ * (MEDIUM, '') but a busy table (pg_db_health_busy_tables()) on such an
+ * engine: MEDIUM reads every row under a read lock, 5.7 s for 8 million rows
+ * of api_request_log, and every API call waited for it. FAST QUICK still
+ * finds the crashed table REPAIR TABLE is for. InnoDB checks take no lock
+ * that holds a write, so a busy InnoDB table keeps the full check.
+ *
+ * @param string $table
+ * @param string $engine Upper-case engine name
+ * @param bool $deep
+ * @return string|null
+ */
+function pg_db_health_check_clause($table, $engine, $deep)
+{
+    $locking = in_array((string) $engine, array('MYISAM', 'ARIA', 'MRG_MYISAM', 'ISAM'), true);
+
+    if (!$locking) {
+        return $deep ? '' : null;
+    }
+
+    return ($deep && !in_array((string) $table, pg_db_health_busy_tables(), true)) ? '' : ' FAST QUICK';
+}
+
+/**
  * Function: check_database_tables
  * ------------------------------------------
  * This function checks the health of database tables without repairing them.
@@ -5550,8 +5596,9 @@ function check_and_repair_database_tables($deep = false)
         }
 
         $supports_repair = in_array($engine, $repairable_engines, true);
+        $clause = pg_db_health_check_clause($table, $engine, $deep);
 
-        if (!$deep && !$supports_repair) {
+        if ($clause === null) {
             continue;
         }
 
@@ -5559,8 +5606,11 @@ function check_and_repair_database_tables($deep = false)
         // without reading the data file behind it. Together they turn a
         // multi-gigabyte MyISAM table from a full read into little more than a
         // header check, and they still catch the crash-and-corrupt case that
-        // REPAIR TABLE exists for. The full MEDIUM scan is what $deep asks for.
-        $check = db("CHECK TABLE `$table`" . ($deep ? '' : ' FAST QUICK'));
+        // REPAIR TABLE exists for. The full MEDIUM scan is what $deep asks
+        // for, except on a table every request writes
+        // (pg_db_health_check_clause()). REPAIR TABLE, which takes a write
+        // lock, runs only on a table the check found broken.
+        $check = db("CHECK TABLE `$table`" . $clause);
 
         if ($check && is_array($check)) {
 
