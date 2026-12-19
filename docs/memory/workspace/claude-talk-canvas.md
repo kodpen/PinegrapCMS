@@ -27,6 +27,6 @@ description: Claude and the Artifact Canvas in a talk, tried on the dev site: wh
 ## What is left?
 - Free photos for both assistants (plan `canvas-photo-panel.md`, "What do the assistants get?"): an add step by source + id checked with `ws_canvas_photo_find()`, Pinegrap AI's photo search tool over `ws_canvas_photo_search_read()`, and Claude's search through its route. Not in this step; `canvas_photos.php` is only called, never edited.
 - The screen block's `Sort:` and page are their own step (`assistant-screen-block.md`). A picture put on an existing product stays AR5 (plan assistant-reach).
-- After these land the three trials are run again on the dev site.
+- The third run of the trials: `claude-talk-canvas-third-run.md`.
 
 Related: docs/memory/workspace/assistant-claude-canvas-routes.md, docs/memory/workspace/assistant-talk-canvas.md, docs/memory/workspace/assistant-screen-block.md, docs/memory/ui/image-editor-assistant-steps.md
