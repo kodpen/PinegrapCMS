@@ -987,6 +987,50 @@ function pg_booking_agenda_status_write($booking, $status, $customer, $now)
 }
 
 /**
+ * Whether a posted booking form was drawn from an older state of the row
+ * (pure): the form carries the updated_at it was drawn from. A second press
+ * of Save, or a form drawn before another screen or the API changed the
+ * booking, would otherwise write its old notes over what was written since,
+ * such as the cancel reason the first save kept. A form drawn without the
+ * field (no value) is not refused.
+ *
+ * @param mixed $posted  the posted updated_at
+ * @param array $booking the bookings row read now
+ * @return bool
+ */
+function pg_booking_agenda_form_stale($posted, $booking)
+{
+    if (($posted === null) || ($posted === '')) {
+        return false;
+    }
+
+    if (!is_string($posted) && !is_int($posted)) {
+        return true;
+    }
+
+    return !ctype_digit((string) $posted) || ((int) $posted !== (int) ($booking['updated_at'] ?? 0));
+}
+
+/**
+ * The message of a refused status write (pure): another booking on the start
+ * (1062, a request without its slot confirmed), a failed query (any other
+ * error number), or no row matched because the booking was changed meanwhile.
+ *
+ * @param int $errno mysqli_errno() after the write
+ * @return string
+ */
+function pg_booking_agenda_write_error($errno)
+{
+    $errno = (int) $errno;
+
+    if ($errno === 1062) {
+        return lang('Another booking has this time. Move or cancel it before confirming this one.');
+    }
+
+    return ($errno !== 0) ? lang('The booking could not be saved.') : lang('The booking was changed meanwhile. Check it and save again.');
+}
+
+/**
  * The statuses a booking may move to now: pg_booking_agenda_moves(), but a
  * visitor's hold that has run out can only be cancelled (its slot is no
  * longer held for anyone).
