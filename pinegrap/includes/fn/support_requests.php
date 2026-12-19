@@ -334,17 +334,28 @@ function pg_support_request_number($conversation_id)
 }
 
 /**
- * The WHERE of the member's requests (pure): their conversations of boxes
- * answered by e-mail, so WhatsApp and SMS talks, which a member may hold
- * many of, are not among the rows read and cannot push requests out of
- * them. pg_support_request_box_shown() still decides each row.
+ * The WHERE of the member's requests (pure): their conversations of support
+ * boxes answered by e-mail, so WhatsApp and SMS talks and the mails of plain
+ * boxes, which a member may hold many of, are not among the rows read and
+ * cannot push requests out of them. pg_support_request_box_shown() still
+ * decides each row.
  *
- * @param int $user_id
+ * @param int   $user_id
+ * @param int[] $plain_box_ids ws_mail_plain_box_ids()
  * @return string
  */
-function pg_support_request_account_where($user_id)
+function pg_support_request_account_where($user_id, array $plain_box_ids = array())
 {
-    return "c.user_id = '" . (int) $user_id . "' AND b.transport NOT IN ('whatsapp', 'sms')";
+    $plain = array();
+
+    foreach ($plain_box_ids as $box_id) {
+        if ((int) $box_id > 0) {
+            $plain[] = "'" . (int) $box_id . "'";
+        }
+    }
+
+    return "c.user_id = '" . (int) $user_id . "' AND b.transport NOT IN ('whatsapp', 'sms')"
+        . ($plain ? ' AND c.box_id NOT IN (' . implode(', ', $plain) . ')' : '');
 }
 
 /**
@@ -368,7 +379,7 @@ function pg_support_request_account_rows($user_id)
     $rows = (array) db_items("SELECT c.id, c.box_id, c.subject, c.status, c.created_at, c.last_in_at, c.last_out_at, b.transport, b.settings
         FROM ws_mail_conversations AS c
         JOIN ws_mail_boxes AS b ON b.id = c.box_id
-        WHERE " . pg_support_request_account_where($user_id) . "
+        WHERE " . pg_support_request_account_where($user_id, ws_mail_plain_box_ids()) . "
         ORDER BY GREATEST(c.last_in_at, c.last_out_at, c.created_at) DESC, c.id DESC
         LIMIT " . (PG_SUPPORT_REQUEST_ACCOUNT_LIMIT * 2));
 
@@ -426,7 +437,12 @@ function pg_support_request_reply_check($text)
         return array('text' => '', 'error' => lang('Write your answer.'));
     }
 
-    $text = trim(str_replace("\r\n", "\n", $text));
+    // Unicode spaces (no-break, ideographic, zero-width, BOM) count as the
+    // ASCII ones do: an answer of them alone is empty, not a blank mail.
+    $text = str_replace("\r\n", "\n", $text);
+    $cut = preg_replace('/^[\s\p{Z}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+|[\s\p{Z}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+$/u', '', $text);
+    // Not valid UTF-8: the ASCII trim; the intake scrubs the rest.
+    $text = is_string($cut) ? $cut : trim($text);
 
     if ($text === '') {
         return array('text' => '', 'error' => lang('Write your answer.'));
@@ -467,6 +483,36 @@ function pg_support_request_reply_raw($conversation, $box, $text, $message_id, $
 }
 
 /**
+ * The Message-ID of the customer's answer (pure): the same for the same
+ * words to the same request within ten minutes, so a double click or a
+ * second post of the form is a duplicate the intake does not take in twice.
+ *
+ * @param int    $conversation_id
+ * @param string $text checked by pg_support_request_reply_check()
+ * @param int    $now
+ * @param string $host
+ * @return string
+ */
+function pg_support_request_reply_message_id($conversation_id, $text, $now, $host)
+{
+    $hash = hash('sha256', (int) $conversation_id . "\n" . intdiv((int) $now, 600) . "\n" . (string) $text);
+
+    return 'pg-request-' . (int) $conversation_id . '-' . substr($hash, 0, 16) . '@' . (string) $host;
+}
+
+/**
+ * Whether the intake took the answer in (pure): stored now, or already
+ * stored by the first of two posts of it.
+ *
+ * @param mixed $result ws_mail_ingest()
+ * @return bool
+ */
+function pg_support_request_reply_taken($result)
+{
+    return is_array($result) && in_array((string) ($result['status'] ?? ''), array('stored', 'duplicate'), true);
+}
+
+/**
  * Hands the customer's answer to the box's intake, as a mail of theirs.
  *
  * @param array  $conversation
@@ -482,7 +528,7 @@ function pg_support_request_reply($conversation, $box, $text)
         $host = (string) substr(strrchr((string) $box['address'], '@'), 1);
     }
 
-    $raw = pg_support_request_reply_raw($conversation, $box, $text, 'pg-request-' . (int) $conversation['id'] . '-' . bin2hex(random_bytes(8)) . '@' . $host, time());
+    $raw = pg_support_request_reply_raw($conversation, $box, $text, pg_support_request_reply_message_id((int) $conversation['id'], (string) $text, time(), $host), time());
 
     try {
         // An answer joins its request by the tag; one that opens a new
@@ -492,7 +538,7 @@ function pg_support_request_reply($conversation, $box, $text)
         $result = array('status' => 'refused', 'reason' => 'error');
     }
 
-    if (($result['status'] ?? '') !== 'stored') {
+    if (!pg_support_request_reply_taken($result)) {
         log_activity(pg_log_lang(array('string' => 'support request ({var:1}) answer on its page not taken in: {var:2}',
             'vars' => array(pg_support_request_number((int) $conversation['id']), trim(($result['status'] ?? '') . ' ' . ($result['reason'] ?? ''))))));
 
