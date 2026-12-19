@@ -219,3 +219,39 @@ function test_encryption_key_config_content_refuses_a_key_changed_meanwhile()
 	pg_assert_contains('GET_LOCK', $save);
 	pg_assert_contains('pg_encryption_key_config_key(', $save);
 }
+
+// eBay's account deletion verification token is an HMAC of the key
+// (pg_ebay_deletion_token()), entered once in eBay's developer program. A
+// reset changes it; eBay's next check of the address then fails and the
+// production keyset can be held back. The card names it with the losses.
+function test_encryption_key_reset_counts_the_ebay_deletion_token_as_lost()
+{
+	$counts = pg_encryption_key_reset_counts(array('ebay_apps' => 1, 'devices' => 2));
+
+	pg_assert_same(array('ebay_deletion' => 1, 'devices' => 2), $counts);
+	pg_assert_same($counts, pg_encryption_key_reset_split($counts, pg_encryption_key_reset_carried_areas(pg_reseal_registry()))['lost']);
+	pg_assert_true(isset(pg_encryption_key_reset_labels()['ebay_deletion']), 'label');
+
+	// One production application at most; a sandbox one is not asked for it.
+	pg_assert_same(array('ebay_deletion' => 1), pg_encryption_key_reset_counts(array('ebay_apps' => 3)));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
+	$reader = substr($source, (int) strpos($source, 'function pg_encryption_key_reset_source('));
+	pg_assert_contains("provider = 'ebay'", $reader);
+}
+
+// A person's calendar address (ws_holiday_feeds.url with a user_id) is sealed
+// with the key and left out of the re-seal on purpose: after a reset it reads
+// empty and is added again. The card names it with the losses.
+function test_encryption_key_reset_counts_personal_calendars_as_lost()
+{
+	$counts = pg_encryption_key_reset_counts(array('personal_calendars' => 4, 'mfa_keys' => 1));
+
+	pg_assert_same(array('mfa' => 1, 'personal_calendars' => 4), $counts);
+	pg_assert_same(array('personal_calendars' => 4), pg_encryption_key_reset_split($counts, pg_encryption_key_reset_carried_areas(pg_reseal_registry()))['lost']);
+	pg_assert_true(isset(pg_encryption_key_reset_labels()['personal_calendars']), 'label');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
+	$reader = substr($source, (int) strpos($source, 'function pg_encryption_key_reset_source('));
+	pg_assert_contains('ws_holiday_feeds', $reader);
+}

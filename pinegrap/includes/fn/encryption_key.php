@@ -49,8 +49,8 @@ function pg_encryption_key_reset_feed_tokens($json)
  * The sealed values per area, from the raw counts the database gave.
  *
  * Pure: $source holds the row counts (connect_accounts, connect_apps,
- * marketplace_accounts, edoc_providers, mfa_keys, api_apps, oauth_clients,
- * devices) and the config row's
+ * marketplace_accounts, edoc_providers, mfa_keys, personal_calendars,
+ * api_apps, oauth_clients, ebay_apps, devices) and the config row's
  * sealed columns (config). Areas with nothing sealed are left out; the
  * order is the order the card lists them in.
  *
@@ -78,8 +78,10 @@ function pg_encryption_key_reset_counts(array $source)
         'product_feeds' => pg_encryption_key_reset_feed_tokens(isset($config['product_feeds']) && is_string($config['product_feeds']) ? $config['product_feeds'] : ''),
         'google'        => $filled('oauth_google_client_secret'),
         'mfa'           => $rows('mfa_keys'),
+        'personal_calendars' => $rows('personal_calendars'),
         'api_apps'      => $rows('api_apps'),
         'oauth_clients' => $rows('oauth_clients'),
+        'ebay_deletion' => min(1, $rows('ebay_apps')),
         'devices'       => $rows('devices'),
     );
 
@@ -104,8 +106,10 @@ function pg_encryption_key_reset_labels()
         'product_feeds' => lang('Product feed tokens'),
         'google'        => lang('Google sign-in client secret'),
         'mfa'           => lang('Two-step verification keys'),
+        'personal_calendars' => lang('Personal calendar addresses'),
         'api_apps'      => lang('API application secrets'),
         'oauth_clients' => lang('OAuth client secrets'),
+        'ebay_deletion' => lang('eBay account deletion verification token'),
         'devices'       => lang('Signed-in devices'),
         'cards'         => lang('Card numbers kept with orders'),
         'gateway'       => lang('Payment gateway secrets'),
@@ -313,6 +317,12 @@ function pg_encryption_key_reset_source()
         $source['mfa_keys'] = (int) db_value("SELECT COUNT(*) FROM user_mfa WHERE enabled_at > 0 AND totp_secret <> ''");
     }
 
+    // A person's calendar address is sealed with the key and not carried
+    // over (ws_personal_ical_open()): it is added again after a reset.
+    if (pg_schema_has('ws_holiday_feeds', 'user_id')) {
+        $source['personal_calendars'] = (int) db_value("SELECT COUNT(*) FROM ws_holiday_feeds WHERE user_id > 0 AND url <> ''");
+    }
+
     // API applications and OAuth clients holding a secret: only its HMAC
     // keyed with the key is stored (api_secret_hash()), so after a reset the
     // secret no longer matches and each needs a new one issued.
@@ -322,6 +332,13 @@ function pg_encryption_key_reset_source()
 
     if (pg_schema_has('oauth_clients', 'secret_hash')) {
         $source['oauth_clients'] = (int) db_value("SELECT COUNT(*) FROM oauth_clients WHERE secret_hash <> '' AND status = 'active'");
+    }
+
+    // eBay's production application: its account deletion verification
+    // token is an HMAC of the key (pg_ebay_deletion_token()), entered in
+    // eBay's developer program, and has to be entered there again.
+    if (pg_schema_has('connect_apps', 'client_id')) {
+        $source['ebay_apps'] = (int) db_value("SELECT COUNT(*) FROM connect_apps WHERE provider = 'ebay' AND client_id <> ''");
     }
 
     // Devices whose refresh token still runs; their tokens are HMACs keyed
