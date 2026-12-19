@@ -17,7 +17,7 @@ module: document_sort
 ## Which "<" is taken out of the words sent?
 - Only HTML tags (`pg_document_sort_untag()`, called by `pg_document_sort_plain()`), never with `strip_tags()`. The words are plain text (a .docx run's text, the paste box, a .md/.txt file) and the page escapes them, so markup is only what someone typed.
 - A tag is a known name (a, b, p, br, span, td…) followed by ">", "/>" or attributes that each have a value (`<a href=…>`). An opening tag right after a letter or digit counts only when its closing tag comes later; `<br>`/`<hr>` always count. Entities are read after.
-- Kept: "Kids <6", "x<y", "<3", "<=", "<info@example.com>", "a<b and c>d", "x <a and b> y", "i<j>k", "a<b>c", "&lt;b&gt;" (sent as "<b>"). Before PR for issue #16588, "a<b and c>d" was sent as "a d".
+- Kept: "Kids <6", "x<y", "<3", "<=", "<info@example.com>", "a<b and c>d", "x <a and b> y", "i<j>k", "a<b>c", "&lt;b&gt;" (sent as "<b>"). Before PR #16598 (issue #16588), "a<b and c>d" was sent as "a d".
 
 ## How are the proposals shown and taken?
 - While it works the button reads "Sorting…" and the rows stay usable; a row whose kind or words changed since the press (`sig()`) gets no proposal (`takeProposals()`).
