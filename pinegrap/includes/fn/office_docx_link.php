@@ -472,8 +472,12 @@ function pg_office_docx_paragraph_link($paragraph, $start, $end, $address, &$con
     $prefix = ((string) $paragraph->prefix !== '') ? $paragraph->prefix . ':' : '';
     $link = $document->createElementNS($namespace, $prefix . 'hyperlink');
 
+    // Placed first, so the prefix its attributes take is looked up in the
+    // part (pg_office_attr_set()).
+    $paragraph->insertBefore($link, $first);
+
     if ($address[0] === '#') {
-        $link->setAttributeNS($namespace, $prefix . 'anchor', substr($address, 1));
+        pg_office_attr_set($link, 'anchor', substr($address, 1));
     } else {
         if ($context === null) {
             $context = pg_office_docx_link_context(null, $namespace === 'http://purl.oclc.org/ooxml/wordprocessingml/main');
@@ -483,10 +487,8 @@ function pg_office_docx_paragraph_link($paragraph, $start, $end, $address, &$con
         $root = $document->documentElement;
         $bound = $root->lookupPrefix($relationships);
         $link->setAttributeNS($relationships, (($bound !== null) && ($bound !== '') ? $bound : 'r') . ':id', pg_office_docx_link_rel($context, $address));
-        $link->setAttributeNS($namespace, $prefix . 'history', '1');
+        pg_office_attr_set($link, 'history', '1');
     }
-
-    $paragraph->insertBefore($link, $first);
 
     // The runs and marks from the first run to the last go into the link;
     // a link between them holding no text gives up what it holds.
