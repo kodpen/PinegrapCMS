@@ -61,7 +61,7 @@ function test_campaign_profiles_import_names_row_without_name()
 	$source = campaign_profiles_import_hunt_test_source();
 	$blank = strpos($source, "if (!pg_csv_row_blank(\$row)) {");
 	$problem = strpos($source, "\$problems[] = array(\$line, lang(array('string' => '{var:1} is required', 'vars' => lang('Name'))));");
-	$lookup = strpos($source, '$existing_profile = db_item(');
+	$lookup = strpos($source, 'pg_email_campaign_profile_import_match(db_items(');
 
 	pg_assert_true($blank !== false, 'blank rows told apart');
 	pg_assert_true(($problem !== false) && ($blank < $problem) && ($problem < $lookup), 'a row without a name recorded before the lookup');
@@ -81,4 +81,43 @@ function test_campaign_profiles_import_keeps_cells_the_export_blanks()
 	pg_assert_same(array('page_id'), pg_email_campaign_profile_import_blanked_cells('plain_text', array('body' => 'Hi', 'page_id' => '')));
 	pg_assert_same(array(), pg_email_campaign_profile_import_blanked_cells('html', array('body' => 'Old text', 'page_id' => '7')));
 	pg_assert_same(array(), pg_email_campaign_profile_import_blanked_cells('plain_text', array('subject' => 'Hello')));
+}
+
+// Two rows of one file with one name (case and accents as the column's
+// collation compares them): the second wrote over the profile the first had
+// just made or updated, and the summary counted one import and one update
+// for one profile. The second row is now named in the result instead.
+function test_campaign_profiles_import_refuses_second_row_with_one_name()
+{
+	$stored = array('id' => '7', 'name' => 'Welcome');
+
+	$match = pg_email_campaign_profile_import_match(array($stored), array());
+	pg_assert_same($stored, $match['profile'], 'the first row updates the stored profile');
+	pg_assert_same('', $match['reason']);
+
+	$match = pg_email_campaign_profile_import_match(array($stored), array(7 => 4));
+	pg_assert_same(null, $match['profile'], 'a later row with that name writes nothing');
+	pg_assert_contains('line 4', $match['reason'], 'the reason names the first row');
+
+	$match = pg_email_campaign_profile_import_match(array(), array(7 => 4));
+	pg_assert_same(null, $match['profile'], 'no match: a new profile');
+	pg_assert_same('', $match['reason']);
+
+	$source = campaign_profiles_import_hunt_test_source();
+	$match_call = strpos($source, 'pg_email_campaign_profile_import_match(');
+	$insert = strpos($source, 'INSERT INTO email_campaign_profiles');
+	pg_assert_true(($match_call !== false) && ($match_call < $insert), 'the screen matches the row before it writes');
+	pg_assert_true(strpos($source, '$written[$id] = $line;') !== false, 'each profile written is kept with its line');
+}
+
+// Two stored profiles with one name (made before the form refused a taken
+// name): the row wrote over whichever the database returned first, and a
+// basic user's row was skipped as another user's though one was theirs.
+function test_campaign_profiles_import_refuses_name_two_profiles_share()
+{
+	$match = pg_email_campaign_profile_import_match(array(array('id' => '3'), array('id' => '9')), array());
+
+	pg_assert_same(null, $match['profile']);
+	pg_assert_same('Two or more campaign profiles have this name; rename one of them first.', $match['reason']);
+	pg_assert_true(strpos(campaign_profiles_import_hunt_test_source(), 'LIMIT 2') !== false, 'the screen reads up to two matches');
 }

@@ -534,6 +534,39 @@ function pg_email_campaign_profile_import_blanked_cells($format, $write)
 }
 
 /**
+ * Which stored profile an import row writes over, from the profiles whose
+ * name matches the row's (the column's collation, read with LIMIT 2). A
+ * name two stored profiles share is refused, as is a profile an earlier row
+ * of the same file already wrote: it would be written over again and counted
+ * twice. Pure.
+ *
+ * @param array $matches  The matching rows, each with 'id'
+ * @param array $written  Profile id => the file line that wrote it
+ * @return array  'profile' => the row to update or null, 'reason' => '' or
+ *                why the row is not written
+ */
+function pg_email_campaign_profile_import_match($matches, $written)
+{
+    $matches = array_values((array) $matches);
+
+    if (count($matches) > 1) {
+        return array('profile' => null, 'reason' => lang('Two or more campaign profiles have this name; rename one of them first.'));
+    }
+
+    if (!$matches) {
+        return array('profile' => null, 'reason' => '');
+    }
+
+    $id = (int) $matches[0]['id'];
+
+    if (isset($written[$id])) {
+        return array('profile' => null, 'reason' => lang(array('string' => 'The same name is on line {var:1}; only that row was used.', 'vars' => array($written[$id]))));
+    }
+
+    return array('profile' => $matches[0], 'reason' => '');
+}
+
+/**
  * The access problem with a profile's trigger item and body page, checked
  * as the form checks them: the calendar event, the custom form (edit
  * access), the followed profile (a basic user's own only) and the HTML
