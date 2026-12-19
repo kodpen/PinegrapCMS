@@ -116,6 +116,10 @@
         return paint;
     }
 
+    // A text's background and a ground paint with the same two.
+    X.gradNode = gradNode;
+    X.gradPaint = gradPaint;
+
     // The eraser's mask over a drawn layer (M.eraseStrokes()) in its box's
     // frame before the mirror: white where the drawing shows, the eraser's
     // strokes black. Its area reaches well past the box, where a line, a

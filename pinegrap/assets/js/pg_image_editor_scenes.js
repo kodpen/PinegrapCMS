@@ -215,10 +215,7 @@
         this.sceneShown = other ? index : null;
 
         if (live.artboard) {
-            var bg = other ? M.sceneList(live)[index].background : live.artboard.background;
-
-            this.frame.style.background = (bg === 'transparent') ? '' : bg;
-            this.frame.classList.toggle('pgie-checker', bg === 'transparent');
+            this.paintGround(other ? Object.assign({}, live.artboard, M.sceneList(live)[index]) : live.artboard);
         }
 
         if (this.selEl) {
@@ -349,7 +346,7 @@
     Editor.prototype.sceneThumb = function (s) {
         var a = this.doc.artboard, kept = !s.open && this.sceneThumbs.get(s.layers);
 
-        if (kept && (kept.bg === s.background)) {
+        if (kept && (kept.bg === s.background) && (kept.grad === s.grad)) {
             return kept.svg.cloneNode(true);
         }
 
@@ -360,12 +357,9 @@
         svg.setAttribute('class', 'pgie-sthumb');
         svg.setAttribute('aria-hidden', 'true');
 
-        if (s.background && (s.background !== 'transparent')) {
-            var bg = document.createElementNS(SVGNS, 'rect');
+        var bg = X.groundSvg({ width: a.width, height: a.height, background: s.background, grad: s.grad });
 
-            bg.setAttribute('width', String(a.width));
-            bg.setAttribute('height', String(a.height));
-            bg.setAttribute('fill', s.background);
+        if (bg) {
             svg.appendChild(bg);
         }
 
@@ -378,7 +372,7 @@
         });
 
         if (!s.open) {
-            this.sceneThumbs.set(s.layers, { bg: s.background, svg: svg.cloneNode(true) });
+            this.sceneThumbs.set(s.layers, { bg: s.background, grad: s.grad, svg: svg.cloneNode(true) });
         }
 
         return svg;

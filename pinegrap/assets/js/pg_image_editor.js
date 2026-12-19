@@ -1163,8 +1163,7 @@
         var self = this;
 
         if (this.doc.artboard) {
-            this.frame.style.background = this.doc.artboard.background === 'transparent' ? '' : this.doc.artboard.background;
-            this.frame.classList.toggle('pgie-checker', this.doc.artboard.background === 'transparent');
+            this.paintGround(this.doc.artboard);
             this.setReady();
 
             // A plain video from Files opens as a canvas holding it.
@@ -2733,11 +2732,7 @@
         canvas.height = a.height;
         g = canvas.getContext('2d');
 
-        if (a.background && (a.background !== 'transparent')) {
-            g.fillStyle = a.background;
-            g.fillRect(0, 0, a.width, a.height);
-        }
-
+        this.paintGroundOn(g, a);
         this.paintLayers(g, { x: 0, y: 0, w: a.width, h: a.height }, a.width, a.height);
 
         return canvas.toDataURL('image/png');

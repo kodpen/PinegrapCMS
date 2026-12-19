@@ -738,7 +738,9 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
         return array('error' => $why) + $plan;
     };
 
-    if (!is_int($width) || !is_int($height) || ($width < 1) || ($height < 1) || ($width * $height > $limits['pixels']) || (($fill !== '') && !pg_image_draw_color($fill))) {
+    // A gradient or blobs on the ground (grad) are a browser's to draw.
+    if (!is_int($width) || !is_int($height) || ($width < 1) || ($height < 1) || ($width * $height > $limits['pixels']) || (($fill !== '') && !pg_image_draw_color($fill))
+        || !empty($board['grad'])) {
         return $fail('board');
     }
 
@@ -1816,6 +1818,14 @@ function pg_image_draw_film($doc, $can, $until = 0.0, $clips = null)
 
     if (!is_array($doc) || empty($doc['artboard']) || (pg_picture_motion_held($doc, $clips !== null) !== '')) {
         return $fail(is_array($doc) && !empty($doc['artboard']) ? 'motion' : 'board');
+    }
+
+    // A scene put away with a gradient ground leaves the film to a browser,
+    // as the open one does through its plan.
+    foreach ((is_array($doc['scenes'] ?? null) ? $doc['scenes'] : array()) as $stored) {
+        if (is_array($stored) && !empty($stored['grad'])) {
+            return $fail('board');
+        }
     }
 
     foreach (pg_picture_motion_scenes($doc) as $index => $scene) {

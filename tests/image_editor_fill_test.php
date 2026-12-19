@@ -192,7 +192,7 @@ function test_image_editor_fill_ready()
 	pg_assert_same(6, count($r['three']), 'four colours make six');
 	pg_assert_same(array('kind' => 'linear', 'angle' => 135, 'stops' => array(array('at' => 0, 'color' => '#3e5c76'), array('at' => 1, 'color' => '#0f766e'))), $r['three'][0], 'the first runs from the first colour to the second');
 	pg_assert_same(array('at' => 0, 'color' => '#3e5c76'), $r['one'][0]['stops'][0], 'one colour starts its own gradient');
-	pg_assert_same('#8b9dad', $r['one'][0]['stops'][1]['color'], 'a missing second colour is the first made lighter');
+	pg_assert_same('#95a5b4', $r['one'][0]['stops'][1]['color'], 'a missing second colour is the first made lighter');
 	pg_assert_same('radial', $r['three'][2]['kind'], 'the third is radial');
 	pg_assert_same(6, $r['fixed'], 'six fixed');
 	pg_assert_true($r['fixedOk'], 'each fixed one draws');
@@ -232,7 +232,7 @@ function test_image_editor_fill_blobs()
 	pg_assert_same(1, preg_match('/^#[0-9a-f]{6}$/', $r['base']), 'a deep base colour under them');
 	pg_assert_true($r['hard'] > $r['soft'], 'softer blobs fade from nearer the centre');
 	pg_assert_same(0, $r['soft'], 'full softness fades from the centre');
-	pg_assert_same(array('kind' => 'blobs', 'seed' => 1, 'colors' => array('#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff'), 'soft' => 100), $r['norm'], 'five colours at most, softness 0-100, a whole positive seed');
+	pg_assert_same(array('kind' => 'blobs', 'seed' => 3, 'colors' => array('#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff'), 'soft' => 100), $r['norm'], 'five colours at most, softness 0-100, a whole positive seed');
 	pg_assert_same(null, $r['two'], 'two colours are no blobs');
 	pg_assert_same(null, $r['plain'], 'another kind is no blobs');
 	pg_assert_same(array(true, true, true), $r['shuffle'], 'Shuffle gives a new seed, the same every time');

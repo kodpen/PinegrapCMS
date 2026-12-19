@@ -242,11 +242,7 @@
         g.setTransform(sx, 0, 0, sy, 0, 0);
 
         if (a) {
-            if (a.background && (a.background !== 'transparent')) {
-                g.fillStyle = a.background;
-                g.fillRect(0, 0, a.width, a.height);
-            }
-
+            this.paintGroundOn(g, a);
             g.restore();
             return;
         }

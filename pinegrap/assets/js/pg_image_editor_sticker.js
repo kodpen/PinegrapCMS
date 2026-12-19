@@ -410,8 +410,7 @@
         var a = this.doc.artboard, vr = this.viewRect();
 
         if (a) {
-            this.frame.style.background = (a.background === 'transparent') ? '' : a.background;
-            this.frame.classList.toggle('pgie-checker', a.background === 'transparent');
+            this.paintGround(a);
         }
 
         if (!this.frameSvg) {
@@ -464,9 +463,11 @@
         canvas.height = out.h;
         g = canvas.getContext('2d');
 
-        if (a && a.background && (a.background !== 'transparent')) {
-            g.fillStyle = a.background;
-            g.fillRect(0, 0, out.w, out.h);
+        if (a) {
+            g.save();
+            g.scale(out.w / a.width, out.h / a.height);
+            this.paintGroundOn(g, a);
+            g.restore();
         }
 
         this.paintLayers(g, box, out.w, out.h);

@@ -712,7 +712,10 @@
                 img.setAttribute('href', data);
             });
         })).then(function () {
-            return M.svgFile(a.width, a.height, a.background, self.doc.svgDefs || '', nodes.map(serialize), self.doc.svgRootId || '');
+            // A gradient ground goes in as the file's first drawing.
+            var ground = M.groundGrad(a) ? X.groundSvg(a) : null;
+
+            return M.svgFile(a.width, a.height, ground ? 'transparent' : a.background, self.doc.svgDefs || '', (ground ? [ground] : []).concat(nodes).map(serialize), self.doc.svgRootId || '');
         });
     };
 

@@ -28,6 +28,8 @@
     // A knob dragged this far (px) above or below the bar goes when let go.
     var OFF_PX = 24;
 
+    var SVGNS = X.SVGNS, blobIds = 0;
+
     // A number cut to four decimals, as the model keeps a stop's place.
     function place(v) {
         return Math.round(M.clamp(v, 0, 1) * 10000) / 10000;
@@ -345,5 +347,83 @@
 
             setGrad(recolor(c), false);
         });
+    };
+
+    // ---- a ground: a blank canvas's background, a scene's ----
+
+    // Ground a ({ width, height, background, grad }) painted on g in board
+    // units: its colour, its gradient (M.gradLine() over the board) or its
+    // blobs (M.gradBlobs(): the base, then each circle as a radial
+    // gradient, one over the other). Transparent paints nothing.
+    Editor.prototype.paintGroundOn = function (g, a) {
+        var grad = M.groundGrad(a), box = { w: a.width, h: a.height }, b;
+
+        if (grad && (grad.kind === 'blobs')) {
+            b = M.gradBlobs(box, grad);
+            g.fillStyle = b.base;
+            g.fillRect(0, 0, box.w, box.h);
+            b.circles.forEach(function (o) {
+                var paint = g.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r);
+
+                paint.addColorStop(0, M.hexAlpha(o.color, 1));
+                paint.addColorStop(b.hold, M.hexAlpha(o.color, 1));
+                paint.addColorStop(1, M.hexAlpha(o.color, 0));
+                g.fillStyle = paint;
+                g.fillRect(0, 0, box.w, box.h);
+            });
+        } else if (grad) {
+            g.fillStyle = X.gradPaint(g, box, grad);
+            g.fillRect(0, 0, box.w, box.h);
+        } else if (a.background && (a.background !== 'transparent')) {
+            g.fillStyle = a.background;
+            g.fillRect(0, 0, box.w, box.h);
+        }
+    };
+
+    // The same ground as SVG (a scene's thumbnail, the SVG file): a group of
+    // its paint servers and rectangles, or null for transparent.
+    X.groundSvg = function (a) {
+        var grad = M.groundGrad(a), box = { w: a.width, h: a.height }, g = document.createElementNS(SVGNS, 'g'), b;
+        var rect = function (fill) {
+            var r = document.createElementNS(SVGNS, 'rect');
+
+            r.setAttribute('width', String(box.w));
+            r.setAttribute('height', String(box.h));
+            r.setAttribute('fill', fill);
+            g.appendChild(r);
+        };
+        var server = function (n) {
+            g.appendChild(n);
+            rect('url(#' + n.getAttribute('id') + ')');
+        };
+
+        if (grad && (grad.kind === 'blobs')) {
+            b = M.gradBlobs(box, grad);
+            rect(b.base);
+            b.circles.forEach(function (o) {
+                var n = document.createElementNS(SVGNS, 'radialGradient');
+
+                n.setAttribute('id', 'pgie-gb-' + (++blobIds));
+                n.setAttribute('gradientUnits', 'userSpaceOnUse');
+                [['cx', o.x], ['cy', o.y], ['r', o.r]].forEach(function (p) { n.setAttribute(p[0], String(p[1])); });
+                [[0, 1], [b.hold, 1], [1, 0]].forEach(function (p) {
+                    var stop = document.createElementNS(SVGNS, 'stop');
+
+                    stop.setAttribute('offset', String(p[0]));
+                    stop.setAttribute('stop-color', o.color);
+                    stop.setAttribute('stop-opacity', String(p[1]));
+                    n.appendChild(stop);
+                });
+                server(n);
+            });
+        } else if (grad) {
+            server(X.gradNode(box, grad));
+        } else if (a.background && (a.background !== 'transparent')) {
+            rect(a.background);
+        } else {
+            return null;
+        }
+
+        return g;
     };
 }(window.PgImageEditor.parts));

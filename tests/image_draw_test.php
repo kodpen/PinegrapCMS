@@ -319,6 +319,12 @@ function test_image_draw_plan_refusals()
 	$grad = array('kind' => 'linear', 'angle' => 90, 'stops' => array(array('at' => 0, 'color' => '#000000'), array('at' => 1, 'color' => '#ffffff')));
 	pg_assert_same('kind', $error(image_draw_test_doc(array('fill' => 'gradient', 'grad' => $grad) + $rect)), 'a gradient fill is left to a browser');
 	pg_assert_same('kind', $error(image_draw_test_doc(array('fill' => 'gradient') + $rect)), 'a fill value it does not know, without its gradient');
+	$ground = image_draw_test_doc($rect);
+	$ground['artboard']['grad'] = $grad;
+	pg_assert_same('board', $error($ground), 'a gradient ground is left to a browser');
+	$ground['artboard']['grad'] = array('kind' => 'blobs', 'seed' => 9, 'colors' => array('#ff0000', '#00ff00', '#0000ff'), 'soft' => 70);
+	pg_assert_same('board', $error($ground), 'a ground of blobs is left to a browser');
+	pg_assert_same('text', $error(image_draw_test_doc(array('bg' => '#ffffff', 'bgGrad' => $grad) + $text)), 'a text\'s gradient background is left to a browser');
 	pg_assert_same('', $error(image_draw_test_doc(array('fill' => 'none') + $rect)), 'no fill is drawn');
 	pg_assert_same('kind', $error(image_draw_test_doc(array('x' => 'a') + $rect)), 'a position that is no number');
 	pg_assert_same('kind', $error(image_draw_test_doc(array('color' => 'red') + $rect)), 'a colour by name');
