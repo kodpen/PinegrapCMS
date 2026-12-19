@@ -19,7 +19,7 @@ priority: 6
 - The file format: `designer/design-templates-file-format.md`.
 
 ## Which steps are there? (claim as `[plan:template-guards] TG1 — …`)
-- TG1 (M), in #16978: the likeness test, `tests/design_template_likeness_test.php`: every pair of templates by the runs of three sections and the sentences of their home and signature pages (the `signature_pages` key).
+- TG1 (done, #16978): the likeness test, `designer/design-template-likeness.md`.
 
 - TG2 (done, #16971): the widget map, `designer/design-template-widget-map.md`, its standard pages file and the census `designer/design-template-widget-census.md` (`tools/template_widget_census.php`).
 
@@ -27,9 +27,11 @@ priority: 6
 
 - TG4 (done, #16972): `designer/design-template-brief.md` and `designer/design-template-skeleton.md`.
 
-- TG6 (M) after TG1: `signature_pages` in every shipped template, from its `designer/design-template-<name>*.md` (the sector's own pages, never standard, account or request pages). The likeness list is taken again in this PR, the one time it may grow.
+- TG6 (M), in #17006: `signature_pages` in every shipped template.
 
-- TG5 (M) after TG3 and TG6: the trial. Bike Shop's steps 9 and 10, one at a time; the worker opens no other template's folder. Step 10's PR passes both tests with Bike Shop on neither list, changing its home and signature pages where they fail.
+- TG7 (S) after TG6: the likeness test measures three profiles, the home page alone, the signature pages alone and both together; a pair alike in any one is alike. The joined profile thinned a copied home out (courses and realestate fell from 0.43 to 0.23). The list is taken again in this PR, the one time it may grow.
+
+- TG5 (M): the trial. Bike Shop's step 9 after TG3 and TG6, step 10 after TG7; the worker opens no other template's folder. Step 10's PR passes both tests with Bike Shop on neither list, changing its home and signature pages where they fail.
   - The architect then opens the template on the local dev site in its palettes and looks and writes the owner what it sees; his word opens the rest or not.
 
 ## What comes after?
