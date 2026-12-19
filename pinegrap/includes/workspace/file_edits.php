@@ -136,6 +136,85 @@ function ws_file_text_read($file_id, $text_only = false)
 }
 
 /**
+ * The encoding a text file in the file manager is written in
+ * (ws_file_text_encoding()), so a save writes it back the same way.
+ *
+ * @param int $file_id
+ * @return string utf-8 when the file cannot be read
+ */
+function ws_file_text_source_encoding($file_id)
+{
+    $name = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'");
+    $path = ($name !== '') ? pg_file_reader_path($name) : '';
+    $bytes = ($path !== '') ? @file_get_contents($path) : false;
+
+    return is_string($bytes) ? ws_file_text_encoding($bytes) : 'utf-8';
+}
+
+/**
+ * The encoding ws_file_text_decode() reads a text file's bytes in: a UTF-16
+ * byte order mark (little or big endian), a UTF-8 one, valid UTF-8 without
+ * one, else Windows-1254. Pure.
+ *
+ * @param string $bytes
+ * @return string utf-16le | utf-16be | utf-8-bom | utf-8 | windows-1254
+ */
+function ws_file_text_encoding($bytes)
+{
+    $bytes = (string) $bytes;
+    $bom = substr($bytes, 0, 2);
+
+    if ($bom === "\xFF\xFE") {
+        return 'utf-16le';
+    }
+
+    if ($bom === "\xFE\xFF") {
+        return 'utf-16be';
+    }
+
+    if (substr($bytes, 0, 3) === "\xEF\xBB\xBF") {
+        return 'utf-8-bom';
+    }
+
+    return mb_check_encoding($bytes, 'UTF-8') ? 'utf-8' : 'windows-1254';
+}
+
+/**
+ * Edited words (UTF-8) as the bytes of a file in the encoding it was read
+ * in, its byte order mark kept, and none added to a file that had none, so
+ * the program the file came from opens it as before. Pure.
+ *
+ * @param string $text
+ * @param string $encoding ws_file_text_encoding()
+ * @return string|null null when a character cannot be written in it
+ */
+function ws_file_text_encode($text, $encoding)
+{
+    $text = (string) $text;
+
+    if (!mb_check_encoding($text, 'UTF-8')) {
+        return null;
+    }
+
+    $marks = array('utf-16le' => "\xFF\xFE", 'utf-16be' => "\xFE\xFF", 'utf-8-bom' => "\xEF\xBB\xBF");
+    $charsets = array('utf-16le' => 'UTF-16LE', 'utf-16be' => 'UTF-16BE', 'windows-1254' => 'Windows-1254');
+
+    if (!isset($charsets[$encoding])) {
+        return ($marks[$encoding] ?? '') . $text;
+    }
+
+    $bytes = @mb_convert_encoding($text, $charsets[$encoding], 'UTF-8');
+
+    // A character the encoding has no place for comes out as "?": read
+    // back, the words differ.
+    if (!is_string($bytes) || (@mb_convert_encoding($bytes, 'UTF-8', $charsets[$encoding]) !== $text)) {
+        return null;
+    }
+
+    return ($marks[$encoding] ?? '') . $bytes;
+}
+
+/**
  * The bytes of a text file as UTF-8. A byte order mark is not part of the
  * text; one of UTF-16 (Notepad's and Excel's "Unicode text") says what the
  * rest is written in; a file written by an older Windows program in Turkish
