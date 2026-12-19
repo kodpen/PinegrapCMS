@@ -803,7 +803,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'ProductAttribute',
 			'summary' => 'Change a product attribute',
-			'description' => 'Only what is sent is changed. options changes the options named by id and adds the ones without an id at the end; options left out stay as they are, so adding XL to a size attribute is options=[{"label":"XL"}]. An option goes only when its id is in remove_option_ids, and the products that came in it lose that option, as on the attribute screen. A taken name is 409 name_taken. The attribute keeps at least one option, and no two options may read the same (case ignored, KIRMIZI is Kırmızı).',
+			'description' => 'Only what is sent is changed. options changes the options named by id and adds the ones without an id at the end; options left out stay as they are, so adding XL to a size attribute is options=[{"label":"XL"}]. An option goes only when its id is in remove_option_ids, and the products that came in it lose that option, as on the attribute screen. A taken name is 409 name_taken. The attribute keeps at least one option, and an option added or renamed may not read like another (case ignored, KIRMIZI is Kırmızı).',
 			'details' => 'Reordering options stays on the attribute screen. PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
 			'params'  => array(
 				array('name' => 'id',                'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),

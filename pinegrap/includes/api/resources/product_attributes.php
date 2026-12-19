@@ -378,7 +378,8 @@ function api_product_attribute_options_or_fail($raw, $with_ids) {
 // request; $remove the option ids to take away. Answers array('update' =>
 // rows to rewrite, 'insert' => rows to add at the end, 'remove' => ids,
 // 'problem' => null) or the first problem: array('kind' => foreign|removed|
-// twice|empty, 'id' => option id, 'label' => label).
+// twice|taken|empty, 'id' => option id (for taken, the option the label
+// meets), 'label' => label).
 function api_product_attribute_option_plan($current, $sent, $remove) {
 
 	$plan = array('update' => array(), 'insert' => array(), 'remove' => array(), 'problem' => null);
@@ -412,14 +413,17 @@ function api_product_attribute_option_plan($current, $sent, $remove) {
 	}
 
 	// The labels the attribute ends up with, to keep two options from
-	// reading the same in the variant picker.
+	// reading the same in the variant picker. Only a label the call adds or
+	// changes is held against the others: two options stored before the
+	// Turkish fold (both read the same now) stand until one is renamed or
+	// removed, and do not block a call that leaves them alone.
 	$labels = array();
 
 	foreach ($by_id as $id => $option) {
 
 		if (!in_array($id, $plan['remove'], true)) {
 
-			$labels[$id] = trim((string)$option['label']);
+			$labels['o' . $id] = array('id' => $id, 'label' => trim((string)$option['label']), 'touched' => false);
 
 		}
 
@@ -447,7 +451,11 @@ function api_product_attribute_option_plan($current, $sent, $remove) {
 
 			}
 
-			$labels[$id] = $option['label'];
+			$labels['o' . $id] = array(
+				'id'      => $id,
+				'label'   => $option['label'],
+				'touched' => ($option['label'] !== trim((string)$by_id[$id]['label']))
+			);
 
 			$plan['update'][] = array(
 				'id'       => $id,
@@ -457,18 +465,14 @@ function api_product_attribute_option_plan($current, $sent, $remove) {
 
 		} else {
 
+			$labels['n' . count($plan['insert'])] = array('id' => 0, 'label' => $option['label'], 'touched' => true);
+
 			$plan['insert'][] = array(
 				'label'    => $option['label'],
 				'no_value' => !empty($option['no_value'])
 			);
 
 		}
-
-	}
-
-	foreach ($plan['insert'] as $option) {
-
-		$labels[] = $option['label'];
 
 	}
 
@@ -480,13 +484,27 @@ function api_product_attribute_option_plan($current, $sent, $remove) {
 
 	}
 
-	$seen = array();
+	foreach ($labels as $key => $entry) {
 
-	foreach ($labels as $label) {
+		if (!$entry['touched']) {
 
-		if (api_product_attribute_label_seen($label, $seen)) {
+			continue;
 
-			$plan['problem'] = array('kind' => 'twice', 'id' => 0, 'label' => $label);
+		}
+
+		foreach ($labels as $other_key => $other) {
+
+			if (($other_key === $key) || !pg_product_attribute_form_label_taken($entry['label'], array($other['label']))) {
+
+				continue;
+
+			}
+
+			// Two labels of the call meeting each other were sent twice;
+			// one meeting an option the call leaves alone is taken by it.
+			$plan['problem'] = $other['touched']
+				? array('kind' => 'twice', 'id' => 0, 'label' => $entry['label'])
+				: array('kind' => 'taken', 'id' => $other['id'], 'label' => $entry['label']);
 
 			return $plan;
 
@@ -658,6 +676,18 @@ function api_product_attributes_update($params) {
 
 			case 'empty':
 				api_fail_validation(lang('Please add an option.'), 'remove_option_ids');
+
+			case 'taken':
+				$taken_label = '';
+				foreach ($current as $option) {
+					if ((int)$option['id'] === (int)$problem['id']) {
+						$taken_label = $option['label'];
+					}
+				}
+				api_fail_validation(lang(array(
+					'string' => 'The option {var:1} reads the same as option {var:2} ({var:3}) that the attribute already has.',
+					'vars'   => array($problem['label'], $problem['id'], $taken_label)
+				)), 'options');
 
 		}
 
