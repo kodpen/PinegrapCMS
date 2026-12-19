@@ -90,17 +90,7 @@ function pg_theme_file_form_validate($liveform)
  */
 function pg_theme_file_folder_options($options_html, $folder_id, $name, array $bin_folder_ids)
 {
-    $folder_id = (int) $folder_id;
-
-    if (
-        ($folder_id <= 0)
-        || !in_array($folder_id, array_map('intval', $bin_folder_ids), true)
-        || (strpos($options_html, '<option value="' . $folder_id . '"') !== false)
-    ) {
-        return $options_html;
-    }
-
-    return $options_html . '<option value="' . $folder_id . '" selected>' . h(trim($name . ' ' . lang('(in the Recycle Bin)'))) . '</option>';
+    return pg_folder_options_keep_binned($options_html, $folder_id, $name, $bin_folder_ids);
 }
 
 /**
