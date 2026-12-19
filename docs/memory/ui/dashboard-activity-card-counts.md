@@ -13,7 +13,8 @@ description: Dashboard Activity card (widget_7.php): each tile's "N today" count
 - Null means nothing is granted: an empty list and `array_fill(0, 8, 0)`, no query.
 
 ## How are comments on binned pages left out?
-- The series takes `comments LEFT JOIN page ON comments.page_id = page.page_id` as its table and `pg_comment_live_page_sql(pg_recycle_bin_folder_ids())` as `$extra`; the list appends the same fragment after `WHERE 1 = 1` ([[comment-moderation-recycle-bin]]).
+- The series takes `comments LEFT JOIN page ON comments.page_id = page.page_id` as its table and `' AND ' . pg_form_reply_out_sql() . pg_comment_live_page_sql(pg_recycle_bin_folder_ids())` as `$extra`; the list appends the same fragment after `WHERE 1 = 1` ([[comment-moderation-recycle-bin]]). Replies to form submissions are out of both (they were counted but not listed before the Activity hunt, [[dashboard-activity-card-hunt]]).
+- Campaigns: count and list both read `email_campaigns.last_modified_timestamp`.
 
 ## What symptom did this fix?
 - #3734: both role-3 series were site-wide, so a tile could read '7 today' over one row or none; comments on binned pages were counted and listed as 'Awaiting approval'.
