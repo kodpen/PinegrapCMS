@@ -6,7 +6,8 @@ module: content_proposals
 
 ## What does Apply do when the page is deleted?
 - The page row is gone (deleted, or the Recycle Bin emptied): `pg_content_proposals_apply()` marks the change `stale` with error `page gone`, writes the editor's "Change can no longer be applied" bell line and takes back the Workspace request, as for a missing node. The row is kept, not dropped; it can only be dismissed.
-- Answer: "The page of this change was deleted, so it cannot be applied."
+- Answer: "The page of this change was deleted, so it cannot be applied." The editor's bell line says the page was deleted (`content-proposals-bell.md`).
+- Take back of an applied change whose page is deleted or binned: `content-proposals-dismiss-take-back.md`.
 
 ## And when the page is in the Recycle Bin?
 - It can be restored, so the change keeps waiting and is still counted. Apply refuses: "The page is in the Recycle Bin. Restore it to apply this change." Nobody is told.
