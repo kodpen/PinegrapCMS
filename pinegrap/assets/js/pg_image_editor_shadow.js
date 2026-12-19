@@ -189,7 +189,8 @@
         out.push(X.part(null, [
             slide(t('shadowBlur'), now.blur, max, function (v) { return Object.assign({}, now, { blur: v }); }),
             slide(t('shadowDistance'), polar.distance, max, function (v) { return M.shadowAt(now, v, polar.angle); }),
-            el('div', { class: 'pgie-slide' }, [el('span', { text: t('shadowAngle'), title: t('shadowAngle') }), X.numField({ value: polar.angle, label: t('shadowAngle'), unit: '°', min: 0, max: 359, small: true,
+            // The angle in the value column, under the sliders' values.
+            el('div', { class: 'pgie-slide' }, [el('span', { text: t('shadowAngle'), title: t('shadowAngle') }), el('span', { 'aria-hidden': 'true' }), X.numField({ value: polar.angle, label: t('shadowAngle'), unit: '°', min: 0, max: 359, small: true,
                 live: function (v) {
                     scrubbed = true;
                     set(M.shadowAt(now, polar.distance, v), true);
