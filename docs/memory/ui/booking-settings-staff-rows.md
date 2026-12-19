@@ -9,7 +9,7 @@ module: booking_settings
 - A member whose panel user was deleted is named "Deleted user #<id>" (`pg_booking_settings_staff_person()`); a deleted or switched-off account reads so in the line and can be removed (`ui/booking-settings-gone-staff.md`).
 - Edit opens `pgset-booking-member-<id>` (`pg_booking_settings_member_drawer()`): Takes bookings, Bookable services, Weekly hours with "Copy the first day to every day", Days off and special hours with "Add a row", the time zone line and "Holidays are kept in Team and working hours" (link `#settings/workspace_team/pgset-ws-calendar`). Every box carries `form=` and posts under its old name. Before #11089 every member was an open fieldset in the pane.
 - Copy the first day and Add a row (it clones the drawer's `<template>` row and calls `pgFields.init(row)`) are one delegated listener bound once (`window.pgBookingSettingsBound`).
-- Under 576 px both tables (`.pg-booking-hours`) become blocks: the day across, the four boxes two by two under their labels; nothing scrolls sideways.
+- Under 576 px both tables (`.pg-booking-hours`) become blocks: the day across, the four boxes two by two under their labels; from 576 px they are `table-layout: fixed`, as in an automatic layout the boxes' natural width made them 1151 px in the 670 px drawer, scrolling sideways (fixed with the 2026-12-19 decision).
 
 ## How is a staff member added, and with which hours?
 - "Add a staff member" in the Staff row's head (only while a panel user can be added) opens `pgset-booking-member-new`: the picker `booking_staff_add` (Panel user) and the weekly grid `booking_staff[new][h…]`. Save adds the member with every enabled service and the hours shown.
