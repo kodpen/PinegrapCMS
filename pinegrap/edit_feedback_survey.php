@@ -49,6 +49,9 @@ $fs_choices = pg_feedback_survey_choices();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 $fs_wa_offered = pg_whatsapp_message_templates();
 $fs_known = array('users' => array_keys($fs_choices['users']), 'channels' => array_keys($fs_choices['channels']), 'languages' => $fs_codes,
+    'fields' => array_map(function ($field) {
+        return $field['form'];
+    }, $fs_choices['fields']),
     'wa_offered' => $fs_wa_offered, 'wa_before' => ($fs_survey !== null) ? $fs_survey['whatsapp'] : null,
     'kind' => (($fs_survey !== null) && pg_feedback_survey_used($fs_id)) ? (int) $fs_survey['kind'] : 0);
 

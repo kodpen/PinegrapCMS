@@ -256,7 +256,8 @@ function pg_feedback_delay_split($minutes)
  *                          the site's first one first); wa_offered
  *                          (pg_whatsapp_message_offered()) and wa_before
  *                          (the stored WhatsApp choice), both optional;
- *                          kind, the stored kind of a survey already sent
+ *                          kind, the stored kind of a survey already sent;
+ *                          fields (field id => its form's id), optional
  * @param string $touchpoint the survey's touchpoint (fixed once made)
  * @return array survey, errors (list of sentences)
  */
@@ -319,6 +320,22 @@ function pg_feedback_survey_input(array $post, array $known, $touchpoint)
 
         if (($amount < 0) || ($survey['delay_minutes'] > 90 * 1440)) {
             $errors[] = lang('The survey goes at most 90 days after.');
+        }
+    }
+
+    // A choice field belongs to one form: the verdict reads its value on the
+    // submission, so a submission of any other form waits 90 days and is
+    // cancelled. "Any form" takes the field's form; another form is refused.
+    if (($touchpoint === 'form') && ($survey['filter']['field'] > 0) && isset($known['fields']) && is_array($known['fields'])) {
+        $field_form = (int) ($known['fields'][$survey['filter']['field']] ?? 0);
+
+        if ($field_form <= 0) {
+            $survey['filter']['field'] = 0;
+            $survey['filter']['value'] = '';
+        } elseif ($survey['filter']['form'] === 0) {
+            $survey['filter']['form'] = $field_form;
+        } elseif ($survey['filter']['form'] !== $field_form) {
+            $errors[] = lang('The choice field belongs to another form. Choose a field of the chosen form.');
         }
     }
 
