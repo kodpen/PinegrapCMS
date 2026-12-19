@@ -9,13 +9,11 @@ description: A support request's priority and source on its mail conversation (h
 
 ## Where is the priority set and shown?
 - Communication › Incoming e-mail only. The reading pane's Priority select sits after the status and holder selects (`state.priority` from `ws_mail_pane_tools()`, drawn by `state()` in workspace_mail.js); a channel's card has no select.
-- Saved by the panel action `ws_mail_conversation` with `priority` 1..4 through `ws_mail_conversation_changes()` (`ws_mail_priority_change()`); error `priority` "That priority is not known.". The API reads it on `WorkspaceMailConversation`, changes it and filters by it (`mail-api-triage.md`).
+- Saved by the panel action `ws_mail_conversation` with `priority` 1..4 through `ws_mail_conversation_changes()` (`ws_mail_priority_change()`); error `priority` "That priority is not known.". The API reads it on `WorkspaceMailConversation`, changes it (only in a support box, `ws_mail_priority_settable()`) and filters by it (`mail-api-triage.md`).
 - The list row shows a badge for Low, High and Urgent (Normal none) beside the state, only for a support box's conversation. Toolbar filter "Priority" (`priority=1..4`, "Any priority") beside Status and Held by, shown with them; it keeps to support boxes (`box_id NOT IN` the plain ones).
 
-## What are the first-answer hours per priority?
-- Box form, Answers tab, under "Support box", after "Resolve within (hours)": "First answer within (hours) by priority" with Low, High and Urgent fields (placeholder "As Normal"). Normal's is "First answer within (hours)" itself.
-- Settings JSON key `priority_hours` `{"1":h,"3":h,"4":h}` (no column), at most `WS_MAIL_FIRST_REPLY_MAX`; empty or 0 follows the box's own target. Read by `ws_mail_priority_hours($box, $kept)` (a plain box answers none; `$kept` for its form), checked by `ws_mail_priority_hours_input()`, kept while the box is plain.
-- `ws_mail_priority_reply_hours()` picks the target; used by the list (row time in red, "First answer overdue" filter), the channel card (`mail.php`) and the API's `first_reply_due_at` and `overdue` (`ws_mail_conversation_reply_hours()`). The resolve-by time stays one per box.
+## Where are the first-answer hours per priority?
+- In the box form, ordered Low ≥ Normal ≥ High ≥ Urgent: `mail-priority-hours.md`.
 
 ## Where is the source written and shown?
 - `ws_mail_ingest()` option `source` / `source_id`, written only for a conversation the mail opened (`ws_mail_source_set()`): a support form passes form and the record id, the chat window's request chat and the chat id, My Account's Reply account (only when the answer did not thread back). WhatsApp and SMS write their transport in `ws_mail_phone_ingest()`.
@@ -25,4 +23,4 @@ description: A support request's priority and source on its mail conversation (h
 ## Tests?
 - `tests/workspace_mail_priority_test.php`; the box form's names in `tests/workspace_mail_drawer_test.php`. The step, the save, the list and the pane against a database and in a browser were not run in the cloud session (PR #12218).
 
-Related: docs/memory/workspace/mail-list.md, docs/memory/workspace/mail-status.md, docs/memory/workspace/mail-resolve-by.md, docs/memory/workspace/support-form-request.md
+Related: docs/memory/workspace/mail-priority-hours.md, docs/memory/workspace/mail-list.md, docs/memory/workspace/mail-status.md, docs/memory/workspace/mail-resolve-by.md, docs/memory/workspace/support-form-request.md

@@ -185,6 +185,9 @@ function test_ws_api_mail_conversation_changes()
 	pg_assert_same(array('status' => '', 'assign' => 'none'), ws_api_mail_conversation_changes(array('assignee_id' => 0), 7));
 	pg_assert_same(array('status' => '', 'assign' => '', 'priority' => '4'), ws_api_mail_conversation_changes(array('priority' => 4), 7), 'the reading pane\'s Priority');
 	pg_assert_false(array_key_exists('priority', ws_api_mail_conversation_changes(array('status' => 'open'), 7)), 'not sent, not changed');
+	pg_assert_true(ws_api_mail_priority_refused(array('priority' => '4'), array('settings' => json_encode(array('support' => false)))), 'a plain box\'s conversation has no priority');
+	pg_assert_false(ws_api_mail_priority_refused(array('priority' => '4'), array('settings' => json_encode(array('support' => true)))));
+	pg_assert_false(ws_api_mail_priority_refused(array('status' => 'open'), array('settings' => json_encode(array('support' => false)))), 'no priority sent: the rest goes on');
 }
 
 // The panel's own checks before the rehearsal, the person's own gates.
