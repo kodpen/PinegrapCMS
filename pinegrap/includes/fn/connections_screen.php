@@ -194,6 +194,24 @@ function pg_connections_screen_reader_key($state)
 }
 
 /**
+ * The module a state reader lives in when functions.php does not load it,
+ * relative to PG_FUNCTIONS_DIR; '' for every other reader. Without it the
+ * reader is undefined on the list and its row reads Not connected however
+ * the service is set. Pure.
+ *
+ * @param string $function a reader's function name
+ * @return string
+ */
+function pg_connections_screen_reader_file($function)
+{
+    $files = array(
+        'pg_ap_enabled' => 'includes/fn/activitypub.php',
+    );
+
+    return isset($files[$function]) ? $files[$function] : '';
+}
+
+/**
  * The state of an account provider's row: its own accounts (the site's) and
  * its application. An account in reauth, or one whose last error says the
  * provider refused the application (pg_connect_app_rejected()), needs
@@ -1316,6 +1334,12 @@ function pg_connections_screen_facts()
 
             case 'reader':
                 $function = (string) $state['function'];
+                $file = pg_connections_screen_reader_file($function);
+
+                if (($file !== '') && !function_exists($function) && is_file(PG_FUNCTIONS_DIR . '/' . $file)) {
+                    require_once(PG_FUNCTIONS_DIR . '/' . $file);
+                }
+
                 $facts['readers'][pg_connections_screen_reader_key($state)] = function_exists($function)
                     && (bool) call_user_func_array($function, isset($state['args']) ? (array) $state['args'] : array());
                 break;
