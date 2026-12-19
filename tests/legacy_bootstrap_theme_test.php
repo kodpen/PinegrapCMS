@@ -184,3 +184,28 @@ function test_lbs_theme_make_reuses_its_files()
 	$reuse = strpos($module, 'pg_lbs_theme_made_files(', $make);
 	pg_assert_true($reuse !== false && $reuse < strpos($module, "pg_design_theme_save_file('palette'", $make), 'a second Make finds the files made before it writes');
 }
+
+function test_lbs_theme_read_later_rule_wins()
+{
+	// Within one sheet the later rule wins, as in the browser: a theme that
+	// copies Bootstrap's link colour and sets its own further down.
+	$read = pg_lbs_theme_read(array("a { color: #337ab7 }\n.x { color: #000 }\na { color: #e31d3b }"));
+	pg_assert_same('#e31d3b', $read['primary'], 'the later link colour');
+	pg_assert_same('#47b475', pg_lbs_theme_read(array('.btn-primary { background-color: #47b475 !important } .btn-primary { background-color: #e31d3b }'))['primary'], 'an !important one beats a later plain one');
+	pg_assert_same('#47b475', pg_lbs_theme_read(array('.bg-primary { background: #47b475 !important; background: #e31d3b }'))['primary'], 'also inside one rule');
+	pg_assert_same('#e31d3b', pg_lbs_theme_read(array('.bg-primary { background: #47b475; background-color: #e31d3b }'))['primary'], 'the later property of a rule');
+	pg_assert_same('"Lato", sans-serif', pg_lbs_theme_read(array('body { font-family: Arial } body { color: #222 } body { font-family: "Lato", sans-serif }'))['body']);
+	pg_assert_same('#47b475', pg_lbs_theme_read(array('.btn-primary { background: #47b475 } @media (max-width: 767px) { .btn-primary { background: #e31d3b } }'))['primary'], 'a later @media rule still does not win');
+}
+
+function test_lbs_theme_make_takes_the_trial_lock()
+{
+	// trials.json is read and written back: a trial made or deleted at the
+	// same moment would lose its record (Make and Delete take this lock).
+	$module = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_theme.php');
+	$make = strpos($module, 'function pg_lbs_theme_make(');
+	$body = substr($module, $make, strpos($module, "\n}\n", $make) - $make);
+	pg_assert_contains('pg_lbs_trial_lock()', $body);
+	pg_assert_contains('pg_lbs_trial_unlock()', $body);
+	pg_assert_true(strpos($body, 'pg_lbs_trial_lock()') < strpos($body, 'pg_lbs_trials_read()') || strpos($body, 'pg_lbs_trials_read()') === false, 'the record is read under the lock');
+}
