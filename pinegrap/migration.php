@@ -868,7 +868,9 @@ if (!$_POST) {
                 continue;
             }
 
-            $result = pg_migration_import_design($entry, $user);
+            // The classic copy above has run: a link to a page it carried
+            // gets this site's number, any other source number is dropped.
+            $result = pg_migration_import_design($entry, $user, isset($page_ids) ? $page_ids : array(), isset($folder_ids) ? $folder_ids : array());
 
             if (empty($result['ok'])) {
                 $liveform->add_notice(h(lang(array('string' => 'The design "{var:1}" was not migrated.', 'vars' => $entry['name'])) . ' ' . $result['error']));
@@ -880,6 +882,10 @@ if (!$_POST) {
 
             if ($result['files']['kept']) {
                 $line .= ' ' . lang(array('string' => 'These design files were not copied because this site already uses their names: {var:1}.', 'vars' => implode(', ', $result['files']['kept'])));
+            }
+
+            if ($result['links_dropped'] > 0) {
+                $line .= ' ' . lang(array('string' => '{var:1} links pointed to a page that was not carried.', 'vars' => number_format($result['links_dropped'])));
             }
 
             foreach ($result['warnings'] as $warning) {

@@ -22,8 +22,11 @@ module: site_migration
 
 - A classic page's page type properties: `ui/migration-page-type-properties.md`.
 
+## Which source numbers does a carried design keep?
+- None outside its own placeholders: `migration-design-source-ids.md`.
+
 ## What is not carried?
 - Only what the template shape holds: a page's meta tags, custom JSON-LD, canonical, schedule and search keywords stay behind; shared components no page places stay behind; shop pages and widgets are dropped on a target without the shop (`requires`).
 
 ## Tests?
-- `tests/site_migration_test.php`: folder subtrees, managed file names, the entry check, classic rows and design-only folders left out, the shared builder and gates (source scan).
+- `tests/site_migration_test.php`: folder subtrees, managed file names, the entry check, classic rows and design-only folders left out, source page and folder numbers mapped or dropped (`…design_source_ids`), the shared builder and gates (source scan).

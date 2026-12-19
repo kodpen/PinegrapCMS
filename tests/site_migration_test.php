@@ -332,3 +332,72 @@ function test_site_migration_managed_json_left_to_the_install()
 	$write = substr($mig, $from, strpos($mig, 'function pg_migration_mark_design_files(') - $from);
 	pg_assert_contains('file_exists(FILE_DIRECTORY_PATH', $write, 'a file on disk without a row is not overwritten');
 }
+
+// A carried design never keeps a source page or folder number that is not
+// one of its own placeholders: a page the classic copy carried in the same
+// run gets this site's number, any other is dropped (0) and the dropped
+// links are counted.
+function test_site_migration_design_source_ids()
+{
+	$link = function ($page_id) {
+		return array('type' => 'link', 'props' => array(
+			'href' => '/about',
+			'_bindings' => array('href' => 'page_link'),
+			'_bindParams' => array('href' => array('page_id' => $page_id, 'params' => array())),
+		));
+	};
+	$tpl = array(
+		'pages' => array(
+			array('key' => 'home', 'tree' => array('type' => 'body', 'props' => array(), 'children' => array(
+				$link(12),
+				$link('40'),
+				$link('{{tab:contact}}'),
+				$link(0),
+				array('type' => 'input', 'props' => array('_cf' => array('ref' => 12, 'upload_folder_id' => 7))),
+				array('type' => 'input', 'props' => array('_cf' => array('ref' => '{{tab:contact}}', 'upload_folder_id' => '{{folder:blog}}'))),
+			)),
+				'form' => array('notify_page_id' => 40, 'confirm_page_id' => 12, 'confirmation_page_id' => '{{tab:thanks}}'),
+				'comments' => array('email_page' => 12)),
+		),
+		'widgets' => array(
+			'list' => array('config' => array('regionType' => 'form_list_view', 'form_id' => 12, 'detail_page_id' => 99, 'folder_id' => 8), 'tree' => array('type' => 'div', 'props' => array(), 'children' => array($link(99)))),
+			'menu' => array('config' => array(), 'tree' => 'starter'),
+		),
+		'shared' => array(
+			'footer' => array('name' => 'Footer', 'tree' => array('type' => 'shared_ref', 'props' => array('templateShared' => 'x', '_place' => array('l' => $link(12)['props'])), 'children' => array())),
+		),
+	);
+	$out = pg_migration_design_source_ids($tpl, array(12 => 512), array(7 => 707));
+	$kids = $out['template']['pages'][0]['tree']['children'];
+	pg_assert_same(512, $kids[0]['props']['_bindParams']['href']['page_id'], 'a page carried by the classic copy gets this site\'s number');
+	pg_assert_same(0, $kids[1]['props']['_bindParams']['href']['page_id'], 'a page not carried is dropped');
+	pg_assert_same('/about', $kids[1]['props']['href'], 'the link keeps its fallback address');
+	pg_assert_same('{{tab:contact}}', $kids[2]['props']['_bindParams']['href']['page_id'], 'a placeholder is left untouched');
+	pg_assert_same(0, $kids[3]['props']['_bindParams']['href']['page_id'], 'no page stays no page');
+	pg_assert_same(512, $kids[4]['props']['_cf']['ref'], 'a reference field\'s form');
+	pg_assert_same(707, $kids[4]['props']['_cf']['upload_folder_id'], 'an upload folder carried by the classic copy');
+	pg_assert_same('{{tab:contact}}', $kids[5]['props']['_cf']['ref']);
+	pg_assert_same('{{folder:blog}}', $kids[5]['props']['_cf']['upload_folder_id']);
+	$page = $out['template']['pages'][0];
+	pg_assert_same(array('notify_page_id' => 0, 'confirm_page_id' => 512, 'confirmation_page_id' => '{{tab:thanks}}'), $page['form'], 'a form\'s pages');
+	pg_assert_same(512, $page['comments']['email_page'], 'the comments e-mail page');
+	$w = $out['template']['widgets'];
+	pg_assert_same(array('regionType' => 'form_list_view', 'form_id' => 512, 'detail_page_id' => 0, 'folder_id' => 0), $w['list']['config'], 'a widget\'s settings');
+	pg_assert_same(0, $w['list']['tree']['children'][0]['props']['_bindParams']['href']['page_id'], 'a link inside a widget');
+	pg_assert_same('starter', $w['menu']['tree']);
+	pg_assert_same(512, $out['template']['shared']['footer']['tree']['props']['_place']['l']['_bindParams']['href']['page_id'], 'a component\'s per-place link');
+	pg_assert_same(2, $out['links_dropped'], 'the dropped links are counted');
+
+	$same = pg_migration_design_source_ids($tpl, array(), array());
+	pg_assert_same(4, $same['links_dropped'], 'with no classic copy every outside link is dropped');
+}
+
+// The Migration's install call gives the classic copy's maps; the classic
+// copy runs before the designs, so the maps are complete by then.
+function test_site_migration_design_install_gets_the_maps()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/migration.php');
+	$copy = strpos($screen, '$page_ids[$page[\'id\']] = $new_page_id;');
+	$install = strpos($screen, 'pg_migration_import_design($entry, $user, ');
+	pg_assert_true($copy !== false && $install !== false && $copy < $install, 'the classic page map is filled before the designs are installed');
+}

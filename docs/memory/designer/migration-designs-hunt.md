@@ -18,4 +18,4 @@ module: site_migration
 
 ## What was left?
 - A shared component or widget placed by two designs of the source comes once per design (each design is its own template): two rows on the target. Follows the one-serializer rule of `migration-carries-designs.md`.
-- A link's `_bindParams.page_id` to a page outside the design keeps the source's id (`_pg_dtc_tokenize_props()`), which names another page, or none, on the target. A fix needs the classic copy's page id map passed into the install.
+- A link's `_bindParams.page_id` to a page outside the design kept the source's id (`_pg_dtc_tokenize_props()`), opening another page on the target. Architect (2026-12-19), agent channel message 3849: fixed on the target, see `migration-design-source-ids.md`.
