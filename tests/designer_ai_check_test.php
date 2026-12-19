@@ -183,3 +183,25 @@ function test_designer_ai_check_findings_reach_a_form_record()
 
 	pg_assert_same(array('links:no_page:/blog/no-post'), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), $known)), 'the record is reached');
 }
+
+// A name nothing answers is redirected at the 404 by a short link pattern
+// (old-blog/*) the router tries: such a link reaches the short link.
+function test_designer_ai_check_patterns_redirect_a_link()
+{
+	$rows = array(
+		array('name' => 'old-blog/*', 'is_pattern' => 1, 'destination_type' => 'url', 'recycled' => 0),
+		array('name' => 'gone/*', 'is_pattern' => 1, 'destination_type' => 'url', 'recycled' => 1),
+		array('name' => 'guest/*', 'is_pattern' => 1, 'destination_type' => 'workspace_guest', 'recycled' => 0),
+		array('name' => 'plain', 'is_pattern' => 0, 'destination_type' => 'url', 'recycled' => 0),
+	);
+	pg_assert_same(array('old-blog/*'), pg_design_ai_check_patterns($rows, 1000), 'only the patterns the router tries');
+
+	$tree = array('type' => 'root', '_id' => 'sd_1', 'props' => array(), 'children' => array(
+		array('type' => 'content', '_id' => 'sd_2', 'props' => array('contentType' => 'link', 'href' => '/old-blog/2019/hello', 'text' => 'Old'), 'children' => array()),
+		array('type' => 'content', '_id' => 'sd_3', 'props' => array('contentType' => 'link', 'href' => '/gone/x', 'text' => 'Gone'), 'children' => array()),
+	));
+	$known = _designer_ai_check_known();
+	$known['maps']['short_link_patterns'] = pg_design_ai_check_patterns($rows, 1000);
+
+	pg_assert_same(array('links:no_page:/gone/x'), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), $known)), 'the pattern redirects');
+}

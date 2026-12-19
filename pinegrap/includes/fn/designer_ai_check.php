@@ -298,6 +298,28 @@ function pg_design_ai_check_items($found, $env)
 }
 
 /**
+ * The short link patterns the router tries at a 404, in its order, from
+ * the stored rows (pg_link_short_link_answers()): a link to a name one of
+ * them matches is redirected, not broken. Pure.
+ *
+ * @param array $rows short_links.* with page_name and file_name joined
+ * @param int   $now
+ * @return string[]
+ */
+function pg_design_ai_check_patterns($rows, $now)
+{
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        if (is_array($row) && (pg_link_short_link_answers($row, $now) === 'pattern')) {
+            $out[] = (string) $row['name'];
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The verdicts on what a tree holds, read against what the site has.
  *
  * @param array $found pg_design_ai_check_collect()
@@ -574,6 +596,17 @@ function pg_design_ai_check($before, $after)
             }
         }
     }
+
+    // Only a link no name answers can be redirected by a pattern; a pattern
+    // holds a *, as many as the router tries (PG_SHORT_LINK_PATTERN_LIMIT).
+    $known['maps']['short_link_patterns'] = $items ? pg_design_ai_check_patterns(db_items(
+        "SELECT short_links.*, page.page_name, files.name AS file_name
+        FROM short_links
+        LEFT JOIN page ON short_links.page_id = page.page_id
+        LEFT JOIN files ON short_links.file_id = files.id
+        WHERE short_links.name LIKE '%*%'
+        ORDER BY short_links.id
+        LIMIT 5000"), time()) : array();
 
     $file_ids = array_map('intval', array_values((array) ($known['maps']['files'] ?? array())));
 
