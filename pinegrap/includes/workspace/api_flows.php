@@ -677,7 +677,11 @@ function ws_api_flows_create($params)
     // A template's boxes, with the answers to its settings written in;
     // somebody who may not build flows meets ws_flow_save_check()'s 403.
     if (array_key_exists('template', $params) && ws_can_schedule($viewer)) {
-        $made = ws_api_flow_from_template(ws_flow_templates_for($viewer), $params, $data);
+        $made = ws_api_flow_from_template(ws_flow_templates_for($viewer), $params, $data, function ($table_id) use ($viewer) {
+            $table = function_exists('ws_wtable') ? ws_wtable($table_id) : null;
+
+            return $table ? ws_wtable_access($viewer, $table) : '';
+        });
 
         if (!$made['ok']) {
             ws_api_flow_refused($made);
@@ -1094,15 +1098,20 @@ function ws_api_flow_variables_update($params)
  * template's own values (as Close on the canvas's setup panel leaves them);
  * with them every setting must be answered, as the panel requires. Boxes
  * sent beside a template are refused: one or the other draws the flow.
- * Pure.
+ * A table answered must be one the person reaches as far as the template's
+ * boxes need (ws_flow_template_table_refusal()), as the panel's setup
+ * refuses it; a template kept without answers keeps its own table. Pure
+ * apart from $reach.
  *
- * @param array[] $templates ws_flow_templates_for() of the owner of the
- *                           application
- * @param array   $params    the call's input: template, answers
- * @param array   $data      ws_api_flow_input() of the same call
+ * @param array[]       $templates ws_flow_templates_for() of the owner of
+ *                                 the application
+ * @param array         $params    the call's input: template, answers
+ * @param array         $data      ws_api_flow_input() of the same call
+ * @param callable|null $reach     table id => the person's access to it
+ *                                 (ws_wtable_access()), '' for none
  * @return array ok, error, status, field, data
  */
-function ws_api_flow_from_template($templates, $params, $data)
+function ws_api_flow_from_template($templates, $params, $data, $reach = null)
 {
     $refused = function ($error, $status, $field) {
         return array('ok' => false, 'error' => $error, 'status' => $status, 'field' => $field, 'data' => array());
@@ -1134,6 +1143,14 @@ function ws_api_flow_from_template($templates, $params, $data)
         }
 
         $values = $check['values'];
+
+        if (isset($values['table'])) {
+            $refusal = ws_flow_template_table_refusal($template, is_callable($reach) ? (string) $reach((int) $values['table']) : '');
+
+            if ($refusal !== '') {
+                return $refused($refusal, 403, 'answers.table');
+            }
+        }
     }
 
     $data['graph'] = ws_flow_template_apply($template, $template['graph'], $values);

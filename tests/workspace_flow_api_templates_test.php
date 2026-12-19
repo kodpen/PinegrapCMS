@@ -108,6 +108,49 @@ function test_ws_flow_api_from_template_refusals()
 	pg_assert_same(array(false, 'template'), array($both['ok'], $both['field']));
 }
 
+// A saved template whose boxes add and change rows of its own table.
+function ws_flow_api_templates_test_rows()
+{
+	$graph = ws_flow_graph_normalize(array('v' => 1, 'nodes' => array(
+		array('id' => 'start', 'kind' => 'manual', 'x' => 0, 'y' => 0, 'config' => array()),
+		array('id' => 'add', 'kind' => 'row_add', 'x' => 256, 'y' => 0, 'config' => array('table_id' => 7, 'cells' => '{"31":"x"}')),
+	), 'edges' => array(array('from' => 'start', 'to' => 'add', 'on' => 'next')), 'notes' => array()));
+
+	return array('key' => 'saved_rows', 'title' => 'Rows', 'graph' => $graph, 'settings' => ws_flow_template_settings_of($graph));
+}
+
+// A table answered must be one the person reaches as far as the boxes need,
+// as the panel's setup refuses it; without answers the template keeps its
+// own table and the reach is not asked.
+function test_ws_flow_api_from_template_table_reach()
+{
+	$list = array(ws_flow_api_templates_test_rows());
+	$asked = array();
+	$reach = function ($access) use (&$asked) {
+		return function ($table_id) use ($access, &$asked) {
+			$asked[] = $table_id;
+
+			return $access;
+		};
+	};
+
+	$read = ws_api_flow_from_template($list, array('template' => 'saved_rows', 'answers' => array('table' => 8)), array(), $reach('view'));
+	pg_assert_same(array(false, 403, 'answers.table'), array($read['ok'], $read['status'], $read['field']));
+	pg_assert_same(ws_flow_template_table_refusal($list[0], 'view'), $read['error']);
+	pg_assert_same(array(8), $asked, 'the answered table is the one asked');
+
+	$none = ws_api_flow_from_template($list, array('template' => 'saved_rows', 'answers' => array('table' => 8)), array(), $reach(''));
+	pg_assert_same(false, $none['ok'], 'a table out of reach');
+
+	$edit = ws_api_flow_from_template($list, array('template' => 'saved_rows', 'answers' => array('table' => 8)), array(), $reach('edit'));
+	pg_assert_true($edit['ok'], 'change is enough');
+
+	$asked = array();
+	$own = ws_api_flow_from_template($list, array('template' => 'saved_rows'), array(), $reach(''));
+	pg_assert_true($own['ok'], 'without answers the template keeps its own table');
+	pg_assert_same(array(), $asked, 'no reach asked without answers');
+}
+
 // The listing hands out what its schema names, with the setting types only.
 function test_ws_flow_api_template_present()
 {
