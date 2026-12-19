@@ -17,7 +17,8 @@
 - geo-db-leftover-sweep.md: A location database refresh first sweeps data/geo of what a stopped refresh left: downloads, temporary meta files, pairs meta.json does not name (#16243)
 - geo-list-hunt.md: Second bug hunt of the IP to country list (2026-12-18, #16243): two faults fixed, the issue opened (#16244), what read clean, what was left
 - rate-limits-ip-lists-hunt.md: Firewall rate limits and IP lists hunt (#15932): script names compared without case, wildcard parts past 255 refused at save, what read clean, issue #15933
-- security-scan-accounts-settings.md: Security Scan rules on accounts and settings: new staff account or key, world-writable core folder, risky PHP settings, PHP security fixes, public System Info page; places, severities [decision: decisions-made-product-205.md, decisions-made-product-256.md]
+- security-scan-accounts-hunt.md: Security Scan account and settings rules bug hunt (2026-12-19) - what was fixed, what read clean, what is left
+- security-scan-accounts-settings.md: Security Scan rules on accounts and settings: new staff account or key, world-writable core folder, public System Info page; places, severities, the staff role map [decision: decisions-made-product-205.md, decisions-made-product-256.md]
 - security-scan-api.md: GET /security-scan and its MCP tool security_scan_read: is the site at risk, the findings and the last run of the Security Scan, read only under system:read
 - security-scan-build-reference.md: Security Scan reference - a tree counts only if it is the build on disk (no working copy, at most 10 files off); Quarantine guard; stale findings closed (#15868, #15883, #16601) [decision: here]
 - security-scan-card.md: Security Scan part of the new dashboard Firewall card (last scan, open findings by severity, Scan now) and the ops alert security_finding, told once for a new critical or high finding [decision: decisions-made-product-231.md]
@@ -29,6 +30,7 @@
 - security-scan-known-php-files.md: Security Scan - PHP files outside the integrity reference that raise no file_php_unknown, and generated data files checked by content (#13025)
 - security-scan-no-reference.md: Security Scan file pass without the release reference: which findings it still closes (file gone from disk), the run line's note, why Clean Up keeps hash_reference_github.json (#14216)
 - security-scan-overview.md: Security Scan as a whole: rule-based self-scan in Site Settings › Maintenance scan and the Firewall card; binding rules, parts, which file holds what, how to add a rule [decision: decisions-made-product-102.md, decisions-made-product-205.md, decisions-made-product-228.md, decisions-made-schema-51.md]
+- security-scan-php-settings.md: Security Scan PHP rules: allow_url_include, display_errors and PHP2Shell fixes; how ini values are read and why a command-line run judges the web server's kept PHP
 - security-scan-retired-files.md: Security Scan retired release files - file_php_retired from the Cleanup tool's shared list, the list completed from the release tags, the check_pr.php rule [decision: here]
 - security-scan-section.md: Security Scan findings in Site Settings › Maintenance scan: the run and its state row, the findings list, Quarantine and Restore (data/quarantine), Ignore with a note, Scan now
 - security-scan-stored-content.md: Security Scan stored content: script, hidden frame or redirect from an unknown host in pages, regions, styles, settings; known hosts; the resumable pass

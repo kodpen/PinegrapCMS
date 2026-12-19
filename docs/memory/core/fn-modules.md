@@ -539,7 +539,7 @@ description: Generated from the module field of the memory files: each includes/
 - `search_audits`: [[search-and-audits-screen]], [[search-audits-run-hunt]]
 - `search_console`: [[search-console-download]], [[search-console-screen-messages]]
 - `security_scan`: [[security-scan-findings]], [[security-scan-overview]]
-- `security_scan_accounts`: [[security-scan-accounts-settings]], [[security-scan-overview]]
+- `security_scan_accounts`: [[security-scan-accounts-hunt]], [[security-scan-accounts-settings]], [[security-scan-overview]], [[security-scan-php-settings]]
 - `security_scan_content`: [[security-scan-content-hunt]], [[security-scan-content-reading]], [[security-scan-overview]], [[security-scan-stored-content]]
 - `security_scan_files`: [[security-scan-build-reference]], [[security-scan-file-scan]], [[security-scan-hunt]], [[security-scan-known-php-files]], [[security-scan-no-reference]], [[security-scan-overview]], [[security-scan-retired-files]], [[security-scan-test-round]]
 - `security_scan_section`: [[security-scan-build-reference]], [[security-scan-card]], [[security-scan-hunt]], [[security-scan-overview]], [[security-scan-section]]
