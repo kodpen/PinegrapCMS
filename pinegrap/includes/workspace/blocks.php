@@ -112,7 +112,7 @@ function ws_blocks_extract($body)
             $kind = (function_exists('ws_calc_block_language') && ws_calc_block_language($language)) ? 'calc' : 'code';
             $end = $start + 1;
 
-            while (($end < $count) && !ws_code_fence_close($lines[$end])) {
+            while (($end < $count) && !ws_code_fence_close($lines[$end], $line)) {
                 $end++;
             }
         } elseif (preg_match('/^\s*\|.*\|\s*$/', $line)) {

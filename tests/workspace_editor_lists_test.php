@@ -101,7 +101,7 @@ function workspace_editor_lists_test_run($steps)
 		$script .= $part;
 	}
 
-	foreach (array('fenceOpen', 'fenceInfo', 'fenceClose', 'tableRow', 'tableAlignments', 'tableCells', 'startsBlock', 'listLine', 'textBlocks', 'parseBlocks', 'listMarkup') as $name) {
+	foreach (array('fenceParts', 'fenceOpen', 'fenceInfo', 'fenceClose', 'tableRow', 'tableAlignments', 'tableCells', 'startsBlock', 'listLine', 'textBlocks', 'parseBlocks', 'listMarkup') as $name) {
 		$part = workspace_editor_lists_test_function($name);
 		pg_assert_true($part !== '', $name . ' is found');
 		$script .= $part;

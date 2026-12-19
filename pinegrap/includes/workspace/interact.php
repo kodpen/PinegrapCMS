@@ -270,12 +270,12 @@ function ws_checklist_items($body)
     foreach (preg_split('/\r\n|\r|\n/', (string) $body) as $line) {
         // Lines inside a block of code are code, whatever they look like.
         if ($code) {
-            $code = !ws_code_fence_close($line);
+            $code = ws_code_fence_close($line, $code) ? false : $code;
             continue;
         }
 
         if (ws_code_fence_open($line) !== null) {
-            $code = true;
+            $code = $line;
             continue;
         }
 

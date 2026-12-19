@@ -61,7 +61,7 @@ function test_workspace_editor_headings_autoformat()
 // as on the server; a message's text keeps them as words.
 function test_workspace_editor_headings_parse_blocks()
 {
-	$names = array('fenceOpen', 'fenceInfo', 'fenceClose', 'tableRow', 'tableAlignments', 'tableCells', 'startsBlock', 'listLine', 'textBlocks', 'parseBlocks', 'headingLine', 'ruleLine');
+	$names = array('fenceParts', 'fenceOpen', 'fenceInfo', 'fenceClose', 'tableRow', 'tableAlignments', 'tableCells', 'startsBlock', 'listLine', 'textBlocks', 'parseBlocks', 'headingLine', 'ruleLine');
 	$text = "Intro\n# One\n- a\n- b\n---\n```\n# code\n```\n## Two";
 	$vars = '';
 
@@ -87,6 +87,31 @@ function test_workspace_editor_headings_parse_blocks()
 
 	pg_assert_same(array('text', '# One', 0), $answer[1][1], 'a message keeps "# " as words');
 	pg_assert_same(array('text', '---', 0), $answer[1][4], 'and "---"');
+}
+
+// The writing box reads a fence as the server does (ws_code_fence_parts()):
+// words after the language, tildes and longer runs open a block, kept as
+// written.
+function test_workspace_editor_headings_fences()
+{
+	$names = array('fenceParts', 'fenceOpen', 'fenceInfo', 'fenceClose', 'tableRow', 'tableAlignments', 'tableCells', 'startsBlock', 'listLine', 'textBlocks', 'parseBlocks', 'headingLine', 'ruleLine');
+	$vars = '';
+
+	foreach (array('CALC_LANGUAGES', 'CHECK', 'TITLE', 'LISTS') as $name) {
+		$vars .= workspace_editor_lists_test_var($name);
+	}
+
+	$texts = array("```python title=x\n# c\n```\nafter", "~~~\n# t\n~~~", "````md\n```js\nx\n```\n````", "```js\nx");
+	$answer = workspace_editor_link_keys_test_run($names, '(function () { (0, eval)(' . json_encode($vars) . '); return cases.map(function (one) { return parseBlocks(one, true).map(function (block) { return [block.kind, block.markup]; }); }); })()', $texts);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('code', "```python title=x\n# c\n```"), array('text', 'after')), $answer[0], 'words after the language');
+	pg_assert_same(array(array('code', "~~~\n# t\n~~~")), $answer[1], 'tildes');
+	pg_assert_same(array(array('code', "````md\n```js\nx\n```\n````")), $answer[2], 'four backticks hold three');
+	pg_assert_same(array(array('code', "```js\nx\n```")), $answer[3], 'a block never closed gets its fence');
 }
 
 // The note's box alone reads headings; the tools, keys and labels are wired.

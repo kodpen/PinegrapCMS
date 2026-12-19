@@ -634,13 +634,13 @@ function ws_template_split_checklist($description)
         // (ws_code_fence_open()), so the items are the ones the task counts
         // (ws_checklist_items()).
         if ($code) {
-            $code = !ws_code_fence_close($line);
+            $code = ws_code_fence_close($line, $code) ? false : $code;
             $text[] = $line;
             continue;
         }
 
         if (ws_code_fence_open($line) !== null) {
-            $code = true;
+            $code = $line;
             $text[] = $line;
             continue;
         }

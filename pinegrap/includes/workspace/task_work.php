@@ -1016,12 +1016,12 @@ function ws_task_item_add_check($viewer, $task, $text)
 
     foreach ($lines as $index => $line) {
         if ($code) {
-            $code = !ws_code_fence_close($line);
+            $code = ws_code_fence_close($line, $code) ? false : $code;
             continue;
         }
 
         if (ws_code_fence_open($line) !== null) {
-            $code = true;
+            $code = $line;
             continue;
         }
 

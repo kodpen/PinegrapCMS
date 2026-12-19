@@ -50,6 +50,36 @@ function test_workspace_file_edits_text_decode()
 	pg_assert_same('', ws_file_text_decode(''), 'an empty file is empty text');
 }
 
+// The encoding a text file was read in, so its save writes it back so.
+function test_workspace_file_edits_text_encoding()
+{
+	pg_assert_same('utf-16le', ws_file_text_encoding("\xFF\xFEH\0i\0"), 'UTF-16 LE byte order mark');
+	pg_assert_same('utf-16be', ws_file_text_encoding("\xFE\xFF\0H\0i"), 'UTF-16 BE byte order mark');
+	pg_assert_same('utf-8-bom', ws_file_text_encoding("\xEF\xBB\xBFHi"), 'UTF-8 with its byte order mark');
+	pg_assert_same('utf-8', ws_file_text_encoding("Hi \xC5\x9F"), 'UTF-8 without one');
+	pg_assert_same('utf-8', ws_file_text_encoding(''), 'an empty file is UTF-8');
+	pg_assert_same('windows-1254', ws_file_text_encoding("\xFE\xF0"), 'Windows-1254 Turkish');
+}
+
+// The edited words written back in the file's own encoding, its byte order
+// mark kept, or null when a character cannot be written in it.
+function test_workspace_file_edits_text_encode()
+{
+	pg_assert_same("\xFF\xFEH\0i\0 \0\x5F\x01", ws_file_text_encode('Hi ş', 'utf-16le'), 'UTF-16 LE with its byte order mark');
+	pg_assert_same("\xFE\xFF\0H\0i\0 \x01\x5F", ws_file_text_encode('Hi ş', 'utf-16be'), 'UTF-16 BE with its byte order mark');
+	pg_assert_same("\xEF\xBB\xBFHi \xC5\x9F", ws_file_text_encode('Hi ş', 'utf-8-bom'), 'UTF-8 keeps its byte order mark');
+	pg_assert_same("Hi \xC5\x9F", ws_file_text_encode('Hi ş', 'utf-8'), 'UTF-8 without one gets none');
+	pg_assert_same("\xFE\xF0", ws_file_text_encode('şğ', 'windows-1254'), 'Windows-1254 stays Windows-1254');
+	pg_assert_same(null, ws_file_text_encode('ş 😀', 'windows-1254'), 'an emoji cannot be written in Windows-1254');
+	pg_assert_same(null, ws_file_text_encode("Hi \xC5", 'utf-8'), 'nor broken UTF-8 anywhere');
+	pg_assert_same(null, ws_file_text_encode("Hi \xC5", 'utf-16le'), 'nor in UTF-16');
+	pg_assert_same("\xFF\xFE\x3D\xD8\x00\xDE", ws_file_text_encode('😀', 'utf-16le'), 'UTF-16 holds an emoji as a pair');
+
+	foreach (array("\xFF\xFEH\0i\0 \0\x5F\x01", "\xFE\xFF\0H\0i\0 \x01\x5F", "\xEF\xBB\xBFHi \xC5\x9F", "Hi \xC5\x9F", "\xFE\xF0") as $bytes) {
+		pg_assert_same($bytes, ws_file_text_encode(ws_file_text_decode($bytes), ws_file_text_encoding($bytes)), 'read and written back unchanged: ' . bin2hex($bytes));
+	}
+}
+
 // A save made on a version the message no longer carries is refused.
 function test_workspace_file_edits_stale()
 {
@@ -67,10 +97,12 @@ function test_workspace_file_edits_save_wiring()
 {
 	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$start = strpos($actions, "case 'ws_file_text_save':");
-	$save = substr($actions, (int) $start, 2000);
+	$save = substr($actions, (int) $start, 3200);
 
 	pg_assert_true(strpos($save, "ws_file_edit_stale(\$message, (int) (\$request['file_id'] ?? 0))") !== false, 'the text save checks the version opened');
 	pg_assert_true(strpos(substr($actions, (int) strpos($actions, "case 'ws_file_text':"), 1200), "'file_id'") !== false, 'the text read names it');
+	pg_assert_true(strpos($save, "ws_file_text_encode(\$text, ws_file_text_source_encoding((int) \$message['file_id']))") !== false, 'the text save keeps the encoding it was read in');
+	pg_assert_same(2, substr_count($save, 'base64_encode($bytes)'), 'both the replace and the copy write those bytes');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_true(strpos($js, "api('ws_file_text_save', { message_id: message.id, file_id: data.file_id,") !== false, 'the window sends it');

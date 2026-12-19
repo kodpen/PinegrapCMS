@@ -281,28 +281,43 @@
         return parent;
     }
 
-    // The opening line of a fenced block: its language. Only a calculation
-    // takes settings after its language (```hesap ondalık=2).
+    // The opening line of a fenced block, read as CommonMark reads a fence
+    // (the twin of ws_code_fence_parts(), includes/workspace/render.php):
+    // three or more backticks or tildes, then an info string whose first
+    // word is the language; a backtick fence's info string holds no backtick.
     var CALC_LANGUAGES = ['hesap', 'calc', 'math'];
 
-    function fenceOpen(line) {
-        var match = /^\s*```\s*([A-Za-z0-9_+#.-]{0,20})(?:[ \t]+([^`\r\n]{1,80}?))?\s*$/.exec(line || '');
+    function fenceParts(line) {
+        var match = /^\s*(`{3,}|~{3,})[ \t]*([^\r\n]*?)\s*$/.exec(line || '');
 
-        if (!match || (match[2] && CALC_LANGUAGES.indexOf(match[1].toLowerCase()) === -1)) {
+        if (!match || (match[1].charAt(0) === '`' && match[2].indexOf('`') !== -1)) {
             return null;
         }
 
-        return match[1];
+        return { mark: match[1], words: match[2].split(/[ \t]+/) };
     }
 
+    // Its language ('' for none), or null when the line opens nothing.
+    function fenceOpen(line) {
+        var parts = fenceParts(line);
+
+        return parts ? parts.words[0].slice(0, 40) : null;
+    }
+
+    // The settings after the language (```hesap ondalık=2).
     function fenceInfo(line) {
-        var match = /^\s*```\s*[A-Za-z0-9_+#.-]{1,20}[ \t]+([^`\r\n]{1,80}?)\s*$/.exec(line || '');
+        var parts = fenceParts(line);
 
-        return match ? match[1] : '';
+        return parts ? parts.words.slice(1).join(' ').slice(0, 80) : '';
     }
 
-    function fenceClose(line) {
-        return /^\s*```\s*$/.test(line);
+    // Does this line close the block opened by its opening line: the same
+    // sign alone, at least as long?
+    function fenceClose(line, open) {
+        var parts = fenceParts(open || '```');
+        var mark = parts ? parts.mark : '```';
+
+        return new RegExp('^\\s*\\' + mark.charAt(0) + '{' + mark.length + ',}\\s*$').test(line || '');
     }
 
     // A table cell is a formula when it starts with =, unless it starts with
@@ -770,12 +785,14 @@
                 var code = [];
                 var j = i + 1;
 
-                while (j < lines.length && !fenceClose(lines[j])) {
+                while (j < lines.length && !fenceClose(lines[j], line)) {
                     code.push(lines[j]);
                     j++;
                 }
 
-                out.push({ kind: 'code', markup: heading + '```' + language + '\n' + code.join('\n') + '\n```' });
+                // Kept as written, so a ~~~ or ```` block, and the words
+                // after its language, come back the same.
+                out.push({ kind: 'code', markup: heading + line.trim() + '\n' + code.join('\n') + '\n' + ((j < lines.length) ? lines[j].trim() : fenceParts(line).mark) });
                 i = j;
                 continue;
             }
@@ -1438,13 +1455,13 @@
         pasteFlush(out);
 
         var lines = [];
-        var fence = false;
+        var fence = '';
 
         out.lines.forEach(function (line) {
             var last = lines.length ? lines[lines.length - 1] : null;
 
             if (fence || (fenceOpen(line) !== null)) {
-                fence = !(fence && fenceClose(line));
+                fence = !fence ? line : (fenceClose(line, fence) ? '' : fence);
                 lines.push(line);
                 return;
             }
@@ -8575,7 +8592,7 @@
         if (markup) {
             var lines = markup.split('\n');
             language = fenceOpen(lines[0]) || '';
-            code = lines.slice(1, fenceClose(lines[lines.length - 1]) ? -1 : undefined).join('\n');
+            code = lines.slice(1, (lines.length > 1 && fenceClose(lines[lines.length - 1], lines[0])) ? -1 : undefined).join('\n');
         }
 
         // Head: the code block's tile and its name as text.
@@ -8782,7 +8799,7 @@
         if (markup) {
             var lines = markup.split('\n');
             info = fenceInfo(lines[0]);
-            code = lines.slice(1, fenceClose(lines[lines.length - 1]) ? -1 : undefined).join('\n');
+            code = lines.slice(1, (lines.length > 1 && fenceClose(lines[lines.length - 1], lines[0])) ? -1 : undefined).join('\n');
         }
 
         var settings = calcOptions(info);
