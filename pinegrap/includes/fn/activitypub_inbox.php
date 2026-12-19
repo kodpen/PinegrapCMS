@@ -69,6 +69,36 @@ function pg_ap_id($value)
 }
 
 /**
+ * An activity's or object's type when it is one name; '' when it is
+ * missing or given as a list, which none of the types read here is.
+ *
+ * @param mixed $value the activity or object
+ * @return string
+ */
+function pg_ap_inbox_type($value)
+{
+    return (is_array($value) && isset($value['type']) && is_string($value['type'])) ? $value['type'] : '';
+}
+
+/**
+ * The inbox log's line for a delivery, cut to a bounded length: the actor's
+ * address comes from the sender and may be as long as the body.
+ *
+ * @param int    $status
+ * @param array  $activity
+ * @param string $actor
+ * @param array  $done     pg_ap_inbox_apply()
+ * @return string
+ */
+function pg_ap_inbox_log_line($status, $activity, $actor, $done)
+{
+    $type = pg_ap_inbox_type($activity);
+    $line = (int) $status . ' ' . (($type !== '') ? $type : '?') . ' ' . (string) $actor . ': ' . implode(', ', array_map('strval', (array) $done));
+
+    return (strlen($line) > 1000) ? substr($line, 0, 997) . '...' : $line;
+}
+
+/**
  * The host of an address, lower-case, without the root's trailing dot:
  * `spam.example.` resolves to the same server as `spam.example`, so a
  * domain block must cover both.
@@ -250,7 +280,7 @@ function pg_ap_accept_activity($follow, $site)
 function pg_ap_inbox_plan($activity, $site)
 {
     $urls = pg_ap_urls($site);
-    $type = isset($activity['type']) && is_string($activity['type']) ? $activity['type'] : '';
+    $type = pg_ap_inbox_type($activity);
     $actor = pg_ap_id(isset($activity['actor']) ? $activity['actor'] : '');
     $object = isset($activity['object']) ? $activity['object'] : null;
     $object_id = pg_ap_id($object);
@@ -280,7 +310,12 @@ function pg_ap_inbox_plan($activity, $site)
             return array(array('do' => 'react', 'kind' => strtolower($type), 'actor' => $actor, 'object' => $object_id, 'activity' => $activity_id));
 
         case 'Undo':
-            $inner_type = (is_array($object) && isset($object['type'])) ? $object['type'] : '';
+            $inner_type = pg_ap_inbox_type($object);
+
+            // A type given as a list names no one activity to undo.
+            if (($inner_type === '') && is_array($object) && isset($object['type'])) {
+                return $ignore('an Undo of an object whose type is not one name');
+            }
             $inner_actor = is_array($object) ? pg_ap_id(isset($object['actor']) ? $object['actor'] : $actor) : $actor;
 
             if ($inner_actor !== $actor) {
@@ -819,6 +854,6 @@ function pg_ap_inbox_receive()
 
     $done = pg_ap_inbox_apply(pg_ap_inbox_plan($activity, $site), $site);
 
-    pg_ap_inbox_log('202 ' . $activity['type'] . ' ' . $actor . ': ' . implode(', ', $done));
+    pg_ap_inbox_log(pg_ap_inbox_log_line(202, $activity, $actor, $done));
     pg_ap_inbox_answer(202);
 }
