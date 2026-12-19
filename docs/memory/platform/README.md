@@ -34,7 +34,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `install-baseline-*`: 9 files.
 - `messages-area-*`: 8 files.
 - `object-storage-*`: 8 files.
-- `office-docx-*`: 25 files; start at `office-docx-overview.md`.
+- `office-docx-*`: 26 files; start at `office-docx-overview.md`.
 - `office-formula-*`: 6 files.
 - `office-pptx-*`: 9 files.
 - `office-sheet-*`: 26 files; start at `office-sheets.md`.
