@@ -1079,6 +1079,12 @@ function ws_flow_anchor_start($viewer, $row, $fill)
         return $fail(lang('Only a published flow that is live can be run.'));
     }
 
+    // A disabled owner's flow starts on no box of its own; the anchor stays
+    // active, so enabling the account starts it again.
+    if (ws_flow_owner_disabled($flow['owner_id'])) {
+        return $fail(lang('The owner of this flow is no longer on the staff, so it cannot run.'));
+    }
+
     $version = ws_flow_version($flow['version_id']);
     $graph = is_array($version) ? ws_flow_graph_of($version) : null;
     $trigger = $graph ? ws_flow_trigger_node($graph) : null;

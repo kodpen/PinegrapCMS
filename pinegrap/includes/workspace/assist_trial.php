@@ -547,7 +547,7 @@ function ws_assist_trial_box($viewer, $flow, $node_id)
 
     $owner = ws_change_viewer_for_id((int) $flow['owner_id']);
 
-    if (!is_array($owner) || !ws_flow_builder($owner)) {
+    if (!is_array($owner) || !ws_flow_builder($owner) || ws_flow_owner_disabled($flow['owner_id'])) {
         return $fail(lang('The owner of the flow is no longer on the staff, so the box did not run.'));
     }
 
