@@ -822,6 +822,14 @@ function api_folders_create($params) {
 
 	api_folder_destination_or_fail($parent_id, 'parent_id');
 
+	// A folder has no sibling of its name, compared without case, as the
+	// File Manager's Rename and Move keep it.
+	if (pg_folder_name_taken($name, pg_folder_sibling_names($parent_id))) {
+
+		api_fail_validation(lang('That name is already in use. Please choose a different name.'), 'name');
+
+	}
+
 	$access = isset($params['access']) ? api_folder_access_in($params['access']) : '';
 
 	$level = (int)api_value("SELECT folder_level FROM folder WHERE folder_id = '" . $parent_id . "'") + 1;
@@ -988,6 +996,19 @@ function api_folders_update($params) {
 			api_fail_validation(lang('A folder cannot be moved into itself or into a folder inside it.'), 'parent_id');
 
 		}
+
+	}
+
+	// Renamed, moved or both, the folder may not end up beside a sibling of
+	// its name, compared without case, as the File Manager keeps it.
+	$new_name = array_key_exists('name', $params) ? trim((string)$params['name']) : (string)$row['folder_name'];
+
+	if (
+		(($new_parent !== $parent) || array_key_exists('name', $params))
+		&& pg_folder_name_taken($new_name, pg_folder_sibling_names($new_parent, $id))
+	) {
+
+		api_fail_validation(lang('That name is already in use. Please choose a different name.'), array_key_exists('name', $params) ? 'name' : 'parent_id');
 
 	}
 

@@ -922,6 +922,18 @@ function pg_explorer_handle_move($type, $request, $user)
                     break;
                 }
 
+                // Two folders of one name side by side cannot be told apart,
+                // so a folder whose name a child of the target already has
+                // stays where it is, as Rename refuses the name. Asked per
+                // folder, so of two moved together the second is refused.
+                if (
+                    ((int) $folder['folder_parent'] != $target_id)
+                    && pg_folder_name_taken($folder['folder_name'], pg_folder_sibling_names($target_id, $item_id))
+                ) {
+                    $errors[] = lang('That name is already in use. Please choose a different name.');
+                    break;
+                }
+
                 if ((int) $folder['folder_parent'] != $target_id) {
 
                     $target_level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . e($target_id) . "'");
