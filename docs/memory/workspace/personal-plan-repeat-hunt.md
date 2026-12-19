@@ -7,7 +7,7 @@ description: Bug hunt of repeating plans on My calendar (2026-12-19): skipped ti
 - A series moved to another first day (drag or "Move to…" with "This and the following" on its first time, or the drawer's start day changed) kept its skipped days on the old dates: a time deleted or changed alone came back, the changed one drawn twice.
 - The same on "This and the following" from a later time moved to another day: the days handed to the new series were the old dates.
 - Now `ws_personal_plan_skips_carried()` (pure) carries each skipped day to the same time of the moved series (the k-th time stays the k-th, counted from the cut); the save and `ws_personal_plan_series_cut()` write them, and the new series' reminder is set again.
-- A rule changed to another frequency or step keeps the days as they were (not decided otherwise).
+- Architect (2026-12-19, agent channel note 39): a rule given another frequency or step (every week to every two weeks) drops the days changed or deleted with "This one"; the series starts clean with the new rule (`ws_personal_plan_rule_changed()`), on the drawer's save, "This and the following" and the Site API/MCP update. The times changed alone stay as plans of their own (`repeat_of` = 0). The whole series moved to another first day still carries its days (`ws_personal_plan_skips_carried()`).
 
 ## What read clean?
 - 31st of a month and 29 February (last day of the short month, back on the day after), every N.
