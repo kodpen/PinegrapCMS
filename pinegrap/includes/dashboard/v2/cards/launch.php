@@ -37,7 +37,10 @@ if (!defined('PG_DASHBOARD_V2')) {
  */
 function pg_dashboard_v2_launch_labels()
 {
-    return array(
+    // The agency summary's drawer opens from the card's menu with the card's
+    // texts; Close, Cancel and the failed save are the drawer's
+    // (pg_launch_summary_labels(), includes/fn/launch_summary.php).
+    return pg_launch_summary_labels() + array(
         'do_it'    => lang('Do it'),
         'done'     => lang('Done'),
         'not_here' => lang('Not for this site'),
@@ -50,8 +53,6 @@ function pg_dashboard_v2_launch_labels()
         'choose'   => lang('Choose'),
         'later'    => lang('Later'),
         'pick'     => lang('Pick what the site is for first.'),
-        'close'    => lang('Close'),
-        'failed'   => lang('The change could not be saved.'),
         'blocker'  => lang('Must be fixed'),
         'ready'    => lang('Ready to go live?'),
         'check'    => lang('Go-live check'),
@@ -60,36 +61,11 @@ function pg_dashboard_v2_launch_labels()
         'nothing'  => lang('Nothing to fix'),
         'fix'      => lang('Fix'),
         'go_live'  => lang('Go live'),
-        'cancel'   => lang('Cancel'),
         'changes'  => lang('Go live changes this itself:'),
         'left'     => lang('These are not fixed yet:'),
         'anyway'   => lang('I know, go live anyway'),
         'confirm'  => lang('Some things must still be fixed. Confirm to go live anyway.'),
         'live'     => lang('Live since {var:1}'),
-        // The agency summary's drawer.
-        'summary'      => lang('Agency summary'),
-        'summary_line' => lang('What the customer sees on their link, and what they answered.'),
-        'need'         => lang('What we need from you'),
-        'no_lines'     => lang('No lines yet. Add what the customer should send: a logo, texts, domain access.'),
-        'add'          => lang('Add a line'),
-        'add_hint'     => lang('For example: your logo as SVG or PNG'),
-        'remove'       => lang('Remove'),
-        'remove_ask'   => lang('The customer\'s answer to this line is removed with it. Files already sent stay in the From the customer folder.'),
-        'answer_kind'  => lang('Answer'),
-        'kind_text'    => lang('Text'),
-        'kind_one'     => lang('One file'),
-        'kind_several' => lang('Several files'),
-        'kind_ask'     => lang('What the customer sent for this line is cleared from it. Files already sent stay in the From the customer folder.'),
-        'kind_change'  => lang('Change'),
-        'link'         => lang('Link for the customer'),
-        'copy'         => lang('Copy'),
-        'withdraw'     => lang('Withdraw link'),
-        'withdraw_ask' => lang('The customer\'s link stops working at once. Their answers are kept.'),
-        'expiry'       => lang('The link works for'),
-        'days'         => lang('{var:1} days'),
-        'make'         => lang('Make a new link'),
-        'loading'      => lang('Loading…'),
-        'no_key'       => lang('The agency summary needs the site\'s encryption key and the latest upgrade.'),
     );
 }
 
