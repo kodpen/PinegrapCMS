@@ -131,6 +131,7 @@
 - assistant-reach-page.md: A page's address, folder, nofollow, canonical address, noarchive, snippet length and styles as fields of the page proposal kind (change_page.php): checks, tiers, the redirect, the access rule
 - assistant-result-cards.md: The video's and the document's cards in a talk (AC7): write_document, what the work file keeps, Open, Send to channel, Draw again, Save as note
 - assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button [decision: here]
+- assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so [decision: here]
 - assistant-talk-ask.md: Asking in a person's talk with an assistant: the talk's own assistant asked with no name, refusals, the answer as the next line through its person, one question at a time, the place tag and its words
 - assistant-talk-canvas.md: The canvas outline a talk line from the Artifact Canvas's Assistant tab carries, and change_canvas, the operations Pinegrap AI answers with
 - assistant-talk-channel-consent.md: A channel's first naming of Pinegrap AI or Claude: the card only the writer sees, the held request, the choice kept, Channel info's group, what a channel request is told and reads [decision: here]
@@ -272,9 +273,10 @@
 - data-site-access.md: A Data table's site access (11.0.331): the five ws_wtables columns, ws_wtable_site_people, pg_data_site_may() and the row scope, the rules' check, what goes with an account or a table [decision: decisions-made-schema-75.md]
 - data-site-add-key.md: An add from a site page sent again after a lost answer is the same add (#16057, issue #16036): the key, the store it is kept in and how long, the repeat's answer, pg_data.js's one resend [decision: here]
 - data-site-captcha.md: The captcha of a Data table's add from the site (#16078): when the Site access tab and the API may turn it on, the provider it needs, what start tells a page, pg_data.js captcha(element)
+- data-site-fixed-stale.md: A Data table's stored fixed site value its column can no longer hold after the column's kind changed (#16560): the site skips it, the Site access tab names it as missing, Save clears it
 - data-site-list-no-open-column.md: data_rows.php list with View open and no column open answers no rows, not one empty object per row: the row count of a table with no open column is closed data [decision: here]
 - data-site-overview.md: Start file of Data on a site page: a table's Site access, the Data widget, data_rows.php, pg_data.js, Data with the Workspace off; decisions, rules, files, what was left out [decision: decisions-made-product-246.md, decisions-made-schema-75.md, decisions-made-workspace-76.md]
-- data-site-rows.md: data_rows.php's read side (#15956): the endpoint's order of checks, the table token and its binding, start, list and mine, which columns a site page reads, the limits by address
+- data-site-rows.md: data_rows.php's read side (#15956): the endpoint's order of checks, the table token and its binding, start, list and mine, which columns a site page reads, the limits by address [decision: here]
 - data-site-script-hunt.md: Bug hunt (2026-12-17) of pg_data.js on a site page against data_rows.php on a sandbox: the scenarios run, what was fixed, what read clean
 - data-site-script.md: pg_data.js (#15998), a site page's script for data_rows.php: PGData.table(id) and its calls, the token kept and started again, an add's key and its one resend, how refusals reach the page
 - data-site-writes-hunt.md: Bug hunt of data_rows.php's writes (add, update, delete): one_of on a list, an add's limits raced, a delete whose bin copy failed; what read clean

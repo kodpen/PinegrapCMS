@@ -1609,6 +1609,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/legacy-to-designer-report.md: The "Move to the Page Design Studio" readiness report (LD1, #6219): what it lists per classic style, its sets (LG4), its state, the "What stays classic" card (#6488), the rules the whole move keeps
 - designer/member-widgets-tokens-and-fields.md: Membership widget tokens/sections, Google rules, core vs contacts-column fields, login-screen redirect, register-link tri-state, reset screens, page-name box.
 - designer/migration-design-outside-page-links.md: Migration screen Designs switch: a carried design's link to a page outside the design never keeps the source site's page id; mapped when the page was copied in the same run, else dropped and counted
+- designer/migration-design-source-ids.md: Migration screen Designs switch: a carried design's page and folder numbers outside the design are mapped through the classic copy or dropped, never kept
+- designer/migration-designs-hunt.md: Bug hunt of the Migration screen's Designs switch (2026-12-18): what was fixed, what read clean, what was left
 - designer/my-library-hunt.md: Bug hunt of the designer's My library (2026-11-26): an item saved, inserted as a copy, managed, exported and imported as a file; what was fixed, what read clean, what was left
 - designer/options-panel-census-bss.md: Options panel census, part 4, as built: what Bootstrap Studio has beside the Page Design Studio, all of it now in ours, with where each lives (DO19 to DO26, Check for issues, component options)
 - designer/options-panel-census.md: Start file of the Options panel census (DO1, 2026-11-24) and what was built from it (DO2 to DO26, done 2026-11-26): which file holds each row or component now
@@ -1701,6 +1703,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-parasut-devhub-application.md: Paraşüt's partner application (2026-11-26): what was entered, the two fixed redirect addresses, the staging client and company, a partner client on a self-hosted site
 - erp/erp-parasut-overview.md: Paraşüt as a whole: connection card, the ERP's e-document driver, the order screen's legacy Create Invoice and E-Shipment, inbox, export; its decisions and which erp-parasut-* file holds each part
 - erp/erp-period-lock-hunt.md: The bug hunt of the ERP period lock and the accountant pack (architect, 2026-11-26, request 3141): what it fixed, what was read clean, what was left
+- erp/erp-price-account-change.md: The ERP line editor reprices the lines a pick priced when the account of a Sales invoice or Quote changes: the per-line mark, what stays, the note's two counts
 - erp/erp-price-terms-hunt.md: Bug hunt of ERP account prices (erp_account_prices.php and the line editor's use of them, 2026-12-18): what was fixed, what read clean, what was left
 - erp/erp-quote-template-fill.md: What "Fill the lines" of a quote template does with a product deleted since it was kept, with prices kept in another currency (#13176), and that it does not apply the account's own prices.
 - erp/erp-quote-templates.md: Sales quote templates (#3717, step 11.0.63; API #3921): table, who sees and writes one, what it keeps, shared checks, events, the panel box; the API routes are in erp-quote-templates-api.md.
@@ -1788,6 +1791,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/search-and-audits-screen.md: Search and audits screen (search_audits.php): engine cards, state, progress and failure sources, the job switch, Run now, where it is linked
 - platform/secure-mode-lockout-way-out.md: The loop guard's 500 page of a site locked out by Secure Mode behind an untrusted proxy points at test_secure_mode.php as the way out and never names a file constant
 - platform/secure-mode-proxy-offer.md: Turning Secure Mode on through a proxy not yet trusted: the Add this proxy to Trusted Proxies box, what the save lists and checks, the log line, what test_secure_mode.php reports.
+- platform/secure-mode-test-hunt.md: Bug hunt of test_secure_mode.php and the HTTPS decision (2026-12-18): joined headers, the header named, its language, the lockout release over plain HTTP; the loop guard page links the test page.
 - platform/send-feedback.md: Send feedback (SR6, #15363): the Feedback row opens a panel drawer; the /feedback body, headers by the check, each answer, its own installation id
 - platform/share-card.md: The share card (og:image drawn from the title, logo and site name for a page with no share picture): what it is, each feature with the PR that built it, the decisions, what was left out
 - platform/sheet-reader-html-table.md: Why the importers read a workbook-named file that is an HTML table (a bank's ".xls" statement), the order its character set is chosen in, what stays out
@@ -2218,6 +2222,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-prompt-cache-overview.md: Start file of the assistant prompt cache (Context caching): why, what was found, which PR built what, the rules a change keeps, the share read from the cache on the test site
 - workspace/assistant-reach-census.md: Start file of census AR2: what the product, page, order, contact and file edit screens change beyond their ws_change_types() kinds, and how each screen saves
 - workspace/assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button
+- workspace/assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so
 - workspace/assistant-talk-channel-consent.md: A channel's first naming of Pinegrap AI or Claude: the card only the writer sees, the held request, the choice kept, Channel info's group, what a channel request is told and reads
 - workspace/assistant-talk-line-bar.md: A talk line's bar and menu (reaction, Reply, Copy, Edit), the reply's box hooked to the bubble, "Replying to" over the field, and what the assistant is told of a reply
 - workspace/assistant-talk-overview.md: Start file of the assistant talk: one private talk between a person and an assistant in every place that has one; the decisions, which file holds each part, what was left out
@@ -2275,6 +2280,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/data-site-add-key.md: An add from a site page sent again after a lost answer is the same add (#16057, issue #16036): the key, the store it is kept in and how long, the repeat's answer, pg_data.js's one resend
 - workspace/data-site-list-no-open-column.md: data_rows.php list with View open and no column open answers no rows, not one empty object per row: the row count of a table with no open column is closed data
 - workspace/data-site-overview.md: Start file of Data on a site page: a table's Site access, the Data widget, data_rows.php, pg_data.js, Data with the Workspace off; decisions, rules, files, what was left out
+- workspace/data-site-rows.md: data_rows.php's read side (#15956): the endpoint's order of checks, the table token and its binding, start, list and mine, which columns a site page reads, the limits by address
 - workspace/data-tables-api.md: Data tables in the API and MCP with the Workspace off: the data module, what it merges (34 routes, row events, objects), the channel parts refused (403), its scope row and ceiling
 - workspace/data-tables-gate.md: The one gate of Data tables, pg_data_enabled(), and pg_data_user_may(): Data on at every site whose four ws_wtable tables are there, with the Workspace off too; who asks it
 - workspace/direct-messages-chat-move.md: The team's old chat talks moved into direct messages by step 11.0.297: which talks, a line's mapping, read cursors, files, the separator line, and the chat refusing two people of the team

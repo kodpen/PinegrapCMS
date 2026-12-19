@@ -56,9 +56,12 @@
 - bell-row.md: A bell row in look A (#8897): tone tile, one-line title and time, two lines of text, a button only when asked, the unread dot, quick actions on hover; a fold in notifications-one-inbox.md [decision: decisions-made-panel-16.md, decisions-made-panel-4.md]
 - bell-states-and-foot.md: The bell drawer's list states (BR3 #11154): skeleton rows, failed, empty, all read, no match, each with its button; the foot as a switch row and its refused line [decision: decisions-made-panel-16.md]
 - bell-titles.md: A bell row's short title says what happened and with what ("New order #SP-1044"), the brief text under it; a Workspace title's name and verb; the push banner keeps the sentence (#8897) [decision: decisions-made-panel-4.md]
+- binned-folder-kept-on-edit.md: Edit Page and Edit Theme keep a page or theme in a binned folder when another field changes; the Folder select marks it "(in the Recycle Bin)"
+- booking-agenda-hunt.md: Bug hunt of the bookings staff agenda (2026-12-19): a stale or second save refused, a failed save's message; what read clean, what was left
 - booking-agenda.md: Booking agenda (view_bookings.php, edit_booking.php, #6231): views, who sees what, staff-made bookings, status moves, cancel reason, audit, search
 - booking-edit-form-fields.md: The booking screen (edit_booking.php, new and existing) draws every field as a labelled form-field box; the help texts are form-text the fields name (step B11)
 - booking-edit-unknown-id.md: The booking screen (edit_booking.php) opens an existing booking for any id but 0; a negative or unknown id ends on Record not found (404), 0 or no id is a new booking
+- booking-settings-hunt.md: The bug hunt of Settings › Bookings (2026-12-19): what it fixed (stored step, past exception row, lead time past horizon, failed writes), what read clean, what was left
 - booking-settings-messages.md: Settings › Bookings, the Messages row: value rows Mails and Text messages saying which booking events send, Change to campaign profiles or SMS Messages, the Reminders warning; writes nothing
 - booking-settings-rows.md: Settings › Bookings as folded rows with lines of state; services as list rows edited in drawers, Move up and Move down, the drawer a refused save opens
 - booking-settings-rule-boxes.md: Settings › Bookings, Booking rules number boxes (Lead time, Booking horizon, Hold, Cancellation window): an empty box keeps its value, a bad one is refused with its bounds
@@ -448,7 +451,7 @@
 - image-editor-builder.md: The Artifact Canvas's Shape builder: pathfinder buttons, the drag that merges or removes overlap regions, and the model's own path booleans (flatten, Martinez-Rueda, refit)
 - image-editor-callers.md: Who opens the Artifact Canvas and how (#4609): the openImageEditor alias, data-pg-image-edit buttons, the live site's copy into content, Workspace's save.url, the redirect [decision: decisions-made-product-15.md]
 - image-editor-canvas-adjust.md: Adjust on an Artifact Canvas (PP3): the selected picture layer or filled frame coloured through its fields adjust and filter, stage and save from one matrix; tests
-- image-editor-canvas-crop-keys.md: Crop on an Artifact Canvas: the stage takes the focus so Enter applies; Ctrl+Z / Ctrl+Y step through the crop's own changes and stop at its first state; no selection bar
+- image-editor-canvas-crop-keys.md: Crop on an Artifact Canvas: the stage takes the focus so Enter applies (also after a second Crop press); Ctrl+Z / Ctrl+Y step through the crop's own changes; no selection bar or outline, Ctrl held too
 - image-editor-canvas-crop.md: Crop on an Artifact Canvas (PP2): the Photo item's Crop mode cuts the one selected picture layer; Apply makes it a rectangle photo frame; the line when nothing is cropped; the zoom limit; tests
 - image-editor-canvas-save-conflict.md: The Artifact Canvas's Save over a canvas someone (an agent, a colleague) saved since it was opened: the version sent as after, the 409 conflict, the dialog's three buttons (#16055) [decision: here]
 - image-editor-canvas-save.md: How a photo's grown or trimmed canvas and an outward frame are saved (extend step), pictures from the computer as files rows, a canvas file keeping and reopening its document

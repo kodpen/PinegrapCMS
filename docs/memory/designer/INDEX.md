@@ -228,7 +228,7 @@
 - data-binding-hunt.md: The bug hunt in the designer's data binding (2026-12-17): address checks in list rows and finished values, the Turkish A to Z list order, what read clean
 - data-binding-to-content.md: Bind data to content elements (span, h1-h6, p, a, img), never structural table tags; tooling, the text slot a binding fills inside markup, and the characters a bound field name keeps.
 - data-view-widget-canvas.md: The Data widget on the canvas: drawn for the person designing when they read the table, the line saying who sees it on the site, the sample, when the answer is asked again
-- data-view-widget-hunt.md: The bug hunt of the Data widget on a site page (2026-12-18): a chart whose label or value column was deleted, date labels by the page's language, the empty donut, and what read clean
+- data-view-widget-hunt.md: The Data widget bug hunt (2026-12-18): a chart's deleted label or value column, date labels by page language, the empty donut, the all-zero axis, what read clean
 - data-view-widget-look.md: The Data widget's chart colours taken from the design's Bootstrap tokens (dark page, dark section, dark mode), what "Colours" keeps, and the number and date form taken from the page's language
 - data-view-widget-panel.md: The Data widget's panel (#16003): the tables it offers (those the person reads, closed ones shown closed), its controls, how each write is held to the table's open columns
 - data-view-widget.md: The Data system widget (kind data_view, #15984): where it is registered, its layout's bound part, who it reads for and its staff line, the page cache
@@ -250,7 +250,7 @@
 - design-template-architecture-booking.md: Architecture & Interiors Studio 2.1.0 (TR21): a free first meeting booked at a free time on book_online beside the consultation request, features, sample first meetings and hours
 - design-template-architecture-pages.md: Architecture template 2.0.0: home, projects and the project page on the Architecture blocks: the builders, each page's composition, motion, what left, the test
 - design-template-architecture.md: Architecture & Interiors Studio template (pinegrap-architecture): projects by type and location, enquiries, consultations and careers followed from the account, no shop, pai- look, tests.
-- design-template-asset-free-names.md: Opening a design template gives an inline CSS/JS asset whose name the site already uses a free name (<base>-<n>); the designer save never renames (#14277)
+- design-template-asset-free-names.md: A template install or the New design window gives an inline asset or managed JSON file with a taken name a free one (<base>-<n>); the designer save never renames (#14277, #16587)
 - design-template-bakery-home.md: Bakery template's home and celebration cakes on the Bakery blocks (1.1.0, #8715): sections, the oven data, motion, what the editor cannot do yet, tests
 - design-template-bakery-ratings-workshops.md: Bakery template 1.2.0 (TR22): reviews with stars under every product, the Workshop Calendar page (upcoming dates of the site's calendars) with a page per date, its links and motion, its features
 - design-template-bakery.md: Bakery template (pinegrap-bakery): daily bake and cakes as page content, cake orders and wholesale enquiries as requests, baking classes collection, pickup shop, pbk- look, tests.
@@ -1108,7 +1108,8 @@
 - migration-carries-designs.md: Migration screen Designs switch (LD4): get_designs via the template export, managed files, install with target ids, skipped bin/drafts/Workspace folders, what stays behind [decision: decisions-made-product-21.md]
 - migration-design-files.md: Migration screen Designs switch: which managed design files travel, where the target writes them, refused and taken names, inline assets renamed before the install
 - migration-design-outside-page-links.md: Migration screen Designs switch: a carried design's link to a page outside the design never keeps the source site's page id; mapped when the page was copied in the same run, else dropped and counted [decision: here]
-- migration-designs-hunt.md: Bug hunt of the Migration screen's Designs switch (2026-12-18): what was fixed, what read clean, what was left
+- migration-design-source-ids.md: Migration screen Designs switch: a carried design's page and folder numbers outside the design are mapped through the classic copy or dropped, never kept [decision: here]
+- migration-designs-hunt.md: Bug hunt of the Migration screen's Designs switch (2026-12-18): what was fixed, what read clean, what was left [decision: here]
 - multi-page-design-model.md: Data model of multi-page visual designer designs (style + page_style, page_tree_json), tree-reading helpers, design-page detection, start screen, recycle bin rules.
 - multi-page-designer-editor.md: Editor screen code, save flow, JSON api.php body, the dirty check and unchanged pages, tab switching/menu/rename DOM rules, toolbar overflow, palette order and designer texts.
 - my-library-hunt.md: Bug hunt of the designer's My library (2026-11-26): an item saved, inserted as a copy, managed, exported and imported as a file; what was fixed, what read clean, what was left [decision: here]

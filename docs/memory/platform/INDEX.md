@@ -8,6 +8,7 @@
 - accessibility-report-hunt.md: Bug hunt in the accessibility report checks (includes/fn/a11y.php) and the readers of their findings: what was fixed, what read clean, what was left
 - accessibility-report.md: Accessibility report (seo_a11y_job.php, includes/fn/a11y.php, view_accessibility.php): server-side WCAG 2.2 checks, a11y_ codes in seo_issue, the resumable pass, screen, PDF, API filter
 - accessibility-statement-hunt.md: Bug hunt of the accessibility statement (2026-12-18): widget claimed no limitations before the first check, missing Assessment section, ISO dates, lost line breaks; what read clean
+- accessibility-statement-page-count.md: Accessibility statement widget's known-limitation row: __limit_pages_text says "1 page" / "3 sayfa", __limit_pages stays the bare number for older saved trees
 - accessibility-statement.md: Accessibility statement (system widget accessibility_statement, view_accessibility.php?statement=1): settings card, conformance verdict from the nightly report, known limitations, W3C structure
 - activitypub-actor.md: The Fediverse actor: settings and keys in config_text, the addresses router.php hands to activitypub.php, the documents, HTTP Signatures (window, key cache, rotation). [decision: decisions-made-product-19.md]
 - activitypub-comments.md: Fediverse replies as comments: which inReplyTo addresses find a thread, how a note becomes a comments row, moderation and mails, a Delete of the note, a site reply sent back as a Note.
@@ -441,7 +442,7 @@
 - search-audits-run-hunt.md: Bug hunt of the Search and audits screen and its Run now endpoint (search_audits.php, search_audits_run.php, includes/fn/search_audits.php), 2026-12-09: faults fixed, what read clean, what was left
 - secure-mode-lockout-way-out.md: The loop guard's 500 page of a site locked out by Secure Mode behind an untrusted proxy points at test_secure_mode.php as the way out and never names a file constant [decision: here]
 - secure-mode-proxy-offer.md: Turning Secure Mode on through a proxy not yet trusted: the Add this proxy to Trusted Proxies box, what the save lists and checks, the log line, what test_secure_mode.php reports. [decision: decisions-made-product-19.md]
-- secure-mode-test-hunt.md: Bug hunt of test_secure_mode.php and the HTTPS decision (2026-12-18): joined single-value headers, the header the page names, its language, the lockout release over plain HTTP; what read clean.
+- secure-mode-test-hunt.md: Bug hunt of test_secure_mode.php and the HTTPS decision (2026-12-18): joined headers, the header named, its language, the lockout release over plain HTTP; the loop guard page links the test page. [decision: here]
 - send-feedback.md: Send feedback (SR6, #15363): the Feedback row opens a panel drawer; the /feedback body, headers by the check, each answer, its own installation id [decision: decisions-made-product-224.md, decisions-made-product-232.md, decisions-made-product-235.md]
 - seo-meta-output-hunt.md: Bug hunt of what a page puts in its head (area 47, 2026-11-24): six faults fixed in the hunt's PR (#11459), what was read clean, what is left as it is
 - server-config-compression-cache.md: Web-root server rules for compression and browser caching (PR #2848): static files only, a week, IIS clientCache inside the one staticContent, nginx static location after the deny rules
@@ -560,7 +561,7 @@
 - whatsapp-connection.md: WhatsApp account (WA1, #9067): its six steps on WhatsApp's page of Connections (CX11d), connect_apps storage, the save check with Meta, the test message, whatsapp_webhook.php verify and signature
 - whatsapp-form-messages.md: A custom form's WhatsApp message to its sender (WA6, #9374): number field, template, a field per variable, connect_apps whatsapp_forms, sent with the e-mails, off by default
 - whatsapp-hunt.md: Bug hunt of WhatsApp (2026-12-17): a reinstated template, a stop word tapped as a button, untranslated not-queued log lines; what read clean, what was left [decision: decisions-made-workspace-23.md]
-- whatsapp-offer-codes-hunt.md: Bug hunt of WhatsApp template offer codes (2026-12-18): ended offer sent, renamed offer code, long shared code in a copy-code button, deleted queued row's key; read clean, left
+- whatsapp-offer-codes-hunt.md: Bug hunt of WhatsApp template offer codes (2026-12-18): ended offer sent, renamed offer code, long shared code in a copy-code button (also after a rename), deleted queued row's key; read clean, left
 - whatsapp-offer-codes.md: WhatsApp offer codes (WA10, #9414): the offer column, shared code or a key per recipient made at enqueue, copy-code button, consent gate at queue and send, SMS box naming WhatsApp [decision: decisions-made-product-48.md]
 - whatsapp-order-messages.md: WhatsApp order moments (WA5, #9347): the WhatsApp Messages card, one approved template per event and a value per variable, connect_apps whatsapp_messages, where each is queued, off by default
 - whatsapp-outbox-queue.md: WhatsApp queue (whatsapp_outbox, step 11.0.196, WA2): pg_whatsapp_enqueue() and its refusals, the general job's pass on the SMS queue's rules, consent asked again at the send, erasure [decision: decisions-made-product-48.md]
