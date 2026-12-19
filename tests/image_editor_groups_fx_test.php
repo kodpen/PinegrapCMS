@@ -112,9 +112,9 @@ function test_image_editor_groups_fx_store()
 	}
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
-	pg_assert_same(array('opacity' => 1, 'keys' => array()), $r['none'], 'a group without a look of its own');
+	pg_assert_same(array('opacity' => 1, 'keys' => array(), 'blend' => ''), $r['none'], 'a group without a look of its own');
 	pg_assert_same(array(null, array('g1' => array('opacity' => 0.5), 'g2' => array('opacity' => 0.4)), array('g1' => array('opacity' => 0.5), 'g2' => array('opacity' => 0.4)), array('g2' => array('opacity' => 0.4)), null), $r['gfx'], 'every member carries its groups');
-	pg_assert_same(array('opacity' => 0.5, 'keys' => array()), $r['fx'], 'the group read back');
+	pg_assert_same(array('opacity' => 0.5, 'keys' => array(), 'blend' => ''), $r['fx'], 'the group read back');
 	pg_assert_same(array(1, 0.2, 0.2, 0.4, 1), $r['alpha'], 'nested groups multiply');
 	pg_assert_same(array(0.2, true, 1), $r['look'], 'the drawn copy fades; the layer keeps its own opacity');
 	pg_assert_same(array(null, array('g2' => array('opacity' => 0.4)), array('g2' => array('opacity' => 0.4)), array('g2' => array('opacity' => 0.4)), null), $r['back'], 'an opacity of 1 leaves nothing');

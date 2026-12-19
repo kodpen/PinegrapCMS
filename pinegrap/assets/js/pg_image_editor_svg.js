@@ -700,6 +700,13 @@
             nodes[m.n] = g;
         });
 
+        // Blend modes on the outermost node of each layer, a blended
+        // group's in one group of its own (blendNodes()).
+        var byId = {};
+
+        saved.forEach(function (l, i) { byId[l.id] = nodes[i]; });
+        nodes = this.blendNodes(this.doc.layers, function (l) { return byId[l.id] || null; });
+
         var links = [];
 
         nodes.forEach(function (n) {

@@ -120,16 +120,69 @@
         this.layerGroups = {};
 
         // A layer is drawn with its groups' opacity on its own (M.groupLook()).
-        this.doc.layers.forEach(function (l) {
-            var n = l.hidden ? null : self.layerNode(M.groupLook(l)), g;
+        // Its blend goes on that <g>, outside the motion's fade; over a photo
+        // none, as the server lays the layers on with plain alpha.
+        this.blendNodes(this.doc.layers, function (l) {
+            var n = l.hidden ? null : self.layerNode(M.groupLook(l)), g = null;
 
             if (n) {
                 g = document.createElementNS(SVGNS, 'g');
                 g.appendChild(n);
-                svg.appendChild(g);
                 self.layerGroups[l.id] = g;
             }
-        });
+
+            return g;
+        }, !this.doc.artboard).forEach(function (n) { svg.appendChild(n); });
+    };
+
+    // A drawn node's blend mode, and for a group drawn as one its own
+    // stacking: the blends inside it mix only with each other.
+    function blendStyle(n, mode, group) {
+        if (mode) {
+            n.style.mixBlendMode = mode;
+        }
+
+        if (group) {
+            n.style.isolation = 'isolate';
+        }
+    }
+
+    // The nodes of layers in stack order, make(l) giving a layer's node or
+    // null: a blended layer's node carries its mode, a blended group's
+    // members sit in one <g> with the group's (M.blendTree()); plain, every
+    // node as it is. The stage, the SVG file and the thumbnails draw
+    // through it.
+    Editor.prototype.blendNodes = function (layers, make, plain) {
+        var walk = function (items) {
+            var out = [];
+
+            items.forEach(function (it) {
+                var n;
+
+                if (it.layer) {
+                    n = make(it.layer);
+
+                    if (n) {
+                        blendStyle(n, plain ? '' : M.blendOf(it.layer), false);
+                        out.push(n);
+                    }
+
+                    return;
+                }
+
+                n = document.createElementNS(SVGNS, 'g');
+                walk(it.kids).forEach(function (k) { n.appendChild(k); });
+
+                if (n.firstChild) {
+                    blendStyle(n, it.blend, true);
+                    out.push(n);
+                }
+            });
+
+            return out;
+        };
+
+        return walk(plain ? (layers || []).map(function (l) { return { layer: l }; }) : M.blendTree(layers));
     };
 
     // One layer as SVG in the rotated space, drawn by its type
@@ -436,6 +489,53 @@
                 picked.forEach(function (o) { find(doc, o.id).opacity = n; });
             }
         }, 'opacity', true);
+    };
+
+    // The blend mode of the picked layers ('' for normal): a picked
+    // group's own (M.groupFxSet(), its members keep theirs), else each
+    // layer's. One undo step a choice.
+    Editor.prototype.setBlend = function (picked, mode) {
+        var gid = M.groupPicked(this.doc.layers, picked.map(function (l) { return l.id; }));
+
+        mode = M.blendOf({ blend: mode });
+        this.change(function (doc) {
+            if (gid) {
+                doc.layers = M.groupFxSet(doc.layers, gid, { blend: mode });
+                return;
+            }
+
+            picked.forEach(function (o) {
+                var l = find(doc, o.id);
+
+                if (mode) {
+                    l.blend = mode;
+                } else {
+                    delete l.blend;
+                }
+            });
+        });
+    };
+
+    // Select's Blend row: the label and the editor's select, the picked
+    // group's mode or the layers' one mode, a dash when they differ. Only
+    // on a blank canvas: over a photo the server lays the layers on with
+    // plain alpha.
+    Editor.prototype.blendRow = function (picked, gid) {
+        var self = this, now = gid ? M.groupFx(this.doc.layers, gid).blend : M.blendShared(picked);
+        var select = el('select', { class: 'pgie-select', 'aria-label': t('blendMode') });
+        var modes = [['', t('blendNormal')], ['multiply', t('blendMultiply')], ['screen', t('blendScreen')], ['overlay', t('blendOverlay')], ['soft-light', t('blendSoftLight')]];
+
+        if (now === null) {
+            select.appendChild(el('option', { value: '-', text: '\u2014', disabled: true }));
+        }
+
+        modes.forEach(function (m) {
+            select.appendChild(el('option', { value: m[0], text: m[1] }));
+        });
+        select.value = (now === null) ? '-' : now;
+        select.addEventListener('change', function () { self.setBlend(picked, select.value); });
+
+        return el('div', { class: 'pgie-slide' }, [el('span', { text: t('blendMode'), title: t('blendMode') }), select]);
     };
 
     // A press with the Select tool: a handle of the one selected layer
@@ -1160,7 +1260,7 @@
             body.appendChild(X.part(null, [X.slideRow({ label: label, min: 0, max: 100, step: 1, value: opacity, unit: '%',
                 input: function (n) { self.setOpacity(picked, n / 100); },
                 // Letting go ends the undo step: the next drag is one of its own.
-                change: function () { self.history.key = null; } })]));
+                change: function () { self.history.key = null; } })].concat(this.doc.artboard ? [this.blendRow(picked, gid)] : [])));
             body.appendChild(X.part(null, [row(t('duplicate') + ', ' + t('delete'), [
                 ['duplicate', t('duplicate'), function () { self.addLayers(self.selected(), 10); }],
                 ['trash', t('delete'), function () { self.removeLayers(); }, !free.length]
@@ -1480,14 +1580,18 @@
     // Each visible layer onto g, the box of the rotated space drawn at w x h:
     // its type paints it in rotated-space units, its opacity set. With a
     // time (ms) each layer is painted as it moves then (paintMoving(), the
-    // render part); without one, at rest.
+    // render part); without one, at rest. On a blank canvas a blended
+    // layer or group is painted on a canvas of its own and put on g in its
+    // mode (M.blendTree()), as the stage's mix-blend-mode mixes it; over a
+    // photo every layer is plain (renderLayers()).
     Editor.prototype.paintLayers = function (g, box, w, h, time) {
         var self = this, sx = w / box.w, sy = h / box.h, timed = (time !== undefined) && (time !== null) && !!this.paintMoving;
+        var plain = !this.doc.artboard;
 
         // Each with its groups' opacity on its own (M.groupLook()).
         // A clipping mask is not painted; the layers it clips are painted
         // inside it (clipPaint()).
-        this.doc.layers.forEach(function (o) {
+        var one = function (to, o) {
             var type = kind(o), l = M.groupLook(o), masks, paint;
 
             if (l.hidden || !type.paint || M.clipIsMask(o)) {
@@ -1495,26 +1599,62 @@
             }
 
             masks = M.clipMasks(self.doc.layers, o);
-            paint = function (to) {
+            paint = function (c) {
                 if (timed) {
-                    self.paintMoving(to, l, time, type);
+                    self.paintMoving(c, l, time, type);
                 } else {
-                    type.paint.call(self, to, l);
+                    type.paint.call(self, c, l);
                 }
             };
-            g.save();
-            g.setTransform(sx, 0, 0, sy, -box.x * sx, -box.y * sy);
-            g.globalAlpha = (l.opacity === undefined) ? 1 : l.opacity;
+            to.save();
+            to.setTransform(sx, 0, 0, sy, -box.x * sx, -box.y * sy);
+            to.globalAlpha = (l.opacity === undefined) ? 1 : l.opacity;
 
             if (masks.length) {
-                self.clipPaint(g, masks, paint);
+                self.clipPaint(to, masks, paint);
             } else {
-                paint(g);
+                paint(to);
             }
 
-            g.restore();
-        });
+            to.restore();
+        };
+        var walk = function (to, items) {
+            items.forEach(function (it) {
+                var mode = plain ? '' : (it.layer ? M.blendOf(it.layer) : it.blend);
+
+                if (!mode) {
+                    one(to, it.layer);
+                    return;
+                }
+
+                blendPaint(to, mode, function (c) {
+                    if (it.layer) {
+                        one(c, it.layer);
+                    } else {
+                        walk(c, it.kids);
+                    }
+                });
+            });
+        };
+
+        walk(g, plain ? this.doc.layers.map(function (l) { return { layer: l }; }) : M.blendTree(this.doc.layers));
     };
+
+    // draw(c) painted on a clear canvas the size of g's, then put on g in
+    // mode: the layer or group mixes with what lies under it as one.
+    function blendPaint(g, mode, draw) {
+        var c = document.createElement('canvas');
+
+        c.width = g.canvas.width;
+        c.height = g.canvas.height;
+        draw(c.getContext('2d'));
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = mode;
+        g.drawImage(c, 0, 0);
+        g.restore();
+    }
 
     // What the visible layers need for painting (pictures, fonts), loaded.
     Editor.prototype.layersReady = function () {

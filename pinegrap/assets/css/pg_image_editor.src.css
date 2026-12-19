@@ -911,6 +911,9 @@
   top: 0;
   overflow: hidden;
   box-shadow: 0 2px 16px rgba(0, 0, 0, 0.18);
+  /* A layer's blend mode mixes with the board's ground and the layers
+     under it, never with the stage behind the board. */
+  isolation: isolate;
 }
 
 .pgie-img,

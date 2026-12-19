@@ -687,6 +687,14 @@ function pg_image_draw_known($layer, $own)
         }
     }
 
+    // A group's blend mode (gfx[group]['blend']) mixes with what lies
+    // under it, which this renderer does not draw.
+    foreach ((is_array($layer['gfx'] ?? null) ? $layer['gfx'] : array()) as $fx) {
+        if (is_array($fx) && !empty($fx['blend'])) {
+            return false;
+        }
+    }
+
     return true;
 }
 
