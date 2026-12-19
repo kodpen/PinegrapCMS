@@ -729,7 +729,9 @@ function ws_flow_templates($fill)
 /**
  * What a template's boxes need of the site and the person, read from its
  * graph: the event its start waits for (event:<key>), each count a
- * condition reads (metric:<key>), a start on somebody joining a channel
+ * condition reads or a text writes as {{count:<key>}} (metric:<key>; a
+ * text's count is read with its flow owner's rights like a condition's),
+ * a start on somebody joining a channel
  * (join), a Pinegrap AI box (ai), a box that reads a list page's records
  * or sends to a contact group (records), a box that needs the Workspace
  * (workspace). Pure.
@@ -760,6 +762,15 @@ function ws_flow_template_needs($graph)
         } elseif (($kind === 'condition') && ((string) ($config['rule']['type'] ?? '') === 'metric')) {
             $out[] = 'metric:' . (string) ($config['rule']['metric'] ?? '');
         }
+
+        // The counts its texts write, in the form ws_scheduled_fill() reads.
+        array_walk_recursive($config, function ($value) use (&$out) {
+            if (is_string($value) && preg_match_all('/\{\{count:([a-z_]+)(?::\d+)?\}\}/', $value, $counts)) {
+                foreach ($counts[1] as $key) {
+                    $out[] = 'metric:' . $key;
+                }
+            }
+        });
     }
 
     return array_values(array_unique($out));

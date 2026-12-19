@@ -178,6 +178,11 @@ set_error_handler(function ($severity, $message, $file, $line) use ($vendored_di
 $files = is_dir($tests_directory) ? glob($tests_directory . '/*_test.php') : array();
 sort($files);
 
+// Every user function already filed under the file that declares it, and
+// the test functions of each file by its real path.
+$filed = get_defined_functions()['user'];
+$tests_by_file = array();
+
 $passed = 0;
 $failed = 0;
 $errors = 0;
@@ -187,17 +192,28 @@ foreach ($files as $file) {
 	$file_name = basename($file);
 	$file_matches = ($filter === '') || (strpos($file_name, $filter) !== false);
 
-	$before = get_defined_functions()['user'];
 	require_once($file);
-	$declared = array_diff(get_defined_functions()['user'], $before);
+
+	// A test belongs to the file that declares it, not to the file whose
+	// require happened to load it: a test file may require another one, at
+	// its top or inside a test, and that file's tests must still run under
+	// its own name when its turn comes. A diff of the functions declared
+	// around this file's require would miss every test of a file loaded
+	// earlier that way, so each new test function is filed under its own
+	// file once, in the order it was declared.
+	foreach (array_diff(get_defined_functions()['user'], $filed) as $function) {
+		$filed[] = $function;
+
+		if (strpos($function, 'test_') === 0) {
+			$reflection = new ReflectionFunction($function);
+			$tests_by_file[(string) $reflection->getFileName()][] = $function;
+		}
+	}
 
 	$tests = array();
+	$real_file = (string) realpath($file);
 
-	foreach ($declared as $function) {
-
-		if (strpos($function, 'test_') !== 0) {
-			continue;
-		}
+	foreach ((isset($tests_by_file[$real_file]) ? $tests_by_file[$real_file] : array()) as $function) {
 
 		if ($file_matches || (strpos($function, $filter) !== false)) {
 			$tests[] = $function;

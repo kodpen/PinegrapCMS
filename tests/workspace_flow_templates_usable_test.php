@@ -46,7 +46,7 @@ function ws_flow_templates_usable_test_fill($overrides = array())
 		'order.delivered', 'order.return.requested', 'booking.cancelled', 'order.cancelled', 'booking.confirmed', 'workspace.flow.run.failed',
 		'erp.invoice.overdue', 'product.review.created', 'subscription.failed', 'cart_quote.created', 'content.review_due');
 	$metrics = array('tasks_open', 'tasks_overdue', 'tasks_due_today', 'orders_today', 'sales_today', 'forms_new',
-		'comments_pending', 'visitors_yesterday', 'stock_low', 'invoices_overdue', 'orders_new');
+		'comments_pending', 'visitors_yesterday', 'stock_low', 'invoices_overdue', 'invoices_overdue_amount', 'orders_new');
 
 	return $overrides + array(
 		'me' => 5, 'channel' => 0, 'site' => 'https://example.com/', 'email' => 'owner@example.com', 'today' => '2026-10-27',
@@ -87,6 +87,14 @@ function test_workspace_flow_template_needs_read_from_the_graph()
 		array('id' => 'start', 'kind' => 'manual', 'config' => array()),
 		array('id' => 'mail', 'kind' => 'email', 'config' => array('to' => 'a@example.com')),
 	))), 'a plain e-mail needs nothing');
+
+	// A count a text writes is read with the owner's rights, as a
+	// condition's is: the template needs it too.
+	pg_assert_same(array('metric:orders_new', 'metric:sales_today', 'metric:stock_low'), ws_flow_template_needs(ws_flow_templates_usable_test_graph(array(
+		array('id' => 'start', 'kind' => 'manual', 'config' => array()),
+		array('id' => 'any', 'kind' => 'condition', 'config' => array('rule' => array('type' => 'metric', 'metric' => 'orders_new'))),
+		array('id' => 'tell', 'kind' => 'webhook', 'config' => array('url' => '', 'text' => '{{count:orders_new}} orders, {{count:sales_today}} in sales, {{count:stock_low:5}} low')),
+	))), 'the counts of a text, each once');
 }
 
 // Everything there: every template is usable, none carries a reason.

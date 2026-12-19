@@ -41,7 +41,7 @@ function ws_flow_api_templates_test_list()
 		'email'    => 'owner@example.com',
 		'today'    => '2026-10-27',
 		'metrics'  => array('tasks_open', 'tasks_overdue', 'tasks_due_today', 'orders_today', 'sales_today', 'forms_new',
-			'comments_pending', 'visitors_yesterday', 'stock_low', 'invoices_overdue', 'orders_new'),
+			'comments_pending', 'visitors_yesterday', 'stock_low', 'invoices_overdue', 'invoices_overdue_amount', 'orders_new'),
 		'recap_ai' => false,
 	));
 }
