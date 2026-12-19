@@ -12840,7 +12840,9 @@
 
             // A discussion asked for in the address opens beside its channel.
             if (target && query.thread) {
-                self.pendingThread = { id: parseInt(query.thread, 10), message: 0 };
+                // join=1: a bell line of a discussion the reader is not in
+                // but may join (ws_inbox_join_url()); joined on opening.
+                self.pendingThread = { id: parseInt(query.thread, 10), message: 0, join: query.join === '1' };
             }
 
             // The top bar's button: the talk with an assistant, opened here.
@@ -15668,6 +15670,16 @@
                     var listed = (BOOT.threads || []).filter(function (item) {
                         return (item.id === asked.id) && (item.mine === false) && item.can_join;
                     })[0];
+                    var joined = (BOOT.threads || []).some(function (item) {
+                        return (item.id === asked.id) && (item.mine !== false);
+                    });
+
+                    // The bell read its line before the page opened, so the
+                    // list holds no row for it: joined the same way, and the
+                    // server's ws_thread_join refuses whoever may not join.
+                    if (!listed && asked.join && !joined) {
+                        listed = { id: asked.id, channel_id: channelId, mine: false, can_join: true };
+                    }
 
                     self.pendingThread = null;
 

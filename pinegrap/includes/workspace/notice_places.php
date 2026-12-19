@@ -665,6 +665,112 @@ function ws_notice_places(array $lines, array $channels, array $threads, array $
 }
 
 /**
+ * Is a discussion a place of its own for its notification lines: open (not
+ * concluded, so not archived), with a parent channel, and one the reader is
+ * in or, as staff, may join? The one condition the list's discussion rows
+ * (ws_notice_thread_rows()), their parents (ws_notice_thread_parents()) and
+ * the bell's line of a discussion the reader is not in
+ * (ws_notice_thread_join_line()) read. Pure.
+ *
+ * @param array $thread channel_id, parent_channel_id, archived_at, joined
+ * @param bool  $staff  the reader is staff (may join a discussion)
+ * @return bool
+ */
+function ws_notice_thread_is_place(array $thread, $staff)
+{
+    return ((int) ($thread['channel_id'] ?? 0) > 0) && ((int) ($thread['parent_channel_id'] ?? 0) > 0)
+        && ((int) ($thread['archived_at'] ?? 0) === 0) && (!empty($thread['joined']) || $staff);
+}
+
+/**
+ * Is a channel a row of the list, as ws_channels_for() reads them: not
+ * archived, not a discussion, mailbox room, direct message or talk with an
+ * assistant, and public or with the reader in it? Pure.
+ *
+ * @param array $channel ws_channels row (kind, archived_at)
+ * @param bool  $member  the reader is in it
+ * @return bool
+ */
+function ws_notice_parent_is_row(array $channel, $member)
+{
+    $kind = (string) ($channel['kind'] ?? '');
+
+    return ((int) ($channel['archived_at'] ?? 0) === 0)
+        && !in_array($kind, array('thread', 'mailbox', 'direct', 'assistant'), true)
+        && (($kind === 'public') || $member);
+}
+
+/**
+ * Does the bell show a line of a discussion the reader is not in? Only when
+ * the list draws the discussion's own row for it (ws_notice_thread_rows()):
+ * the reader is staff, the discussion is open and its parent is a channel
+ * row. Opening the line joins the discussion first, as the row does. Pure.
+ *
+ * @param array      $viewer        ws_viewer() / ws_rights(): member, role
+ * @param array      $channel       the discussion's ws_channels row
+ * @param array|null $parent        the channel it is about
+ * @param bool       $joined        the reader is in the discussion
+ * @param bool       $parent_joined the reader is in the parent channel
+ * @return bool
+ */
+function ws_notice_thread_join_line($viewer, array $channel, $parent, $joined, $parent_joined)
+{
+    if (empty($viewer['member']) || ((string) ($channel['kind'] ?? '') !== 'thread') || !is_array($parent) || $joined) {
+        return false;
+    }
+
+    return ws_notice_parent_is_row($parent, (bool) $parent_joined)
+        && ws_notice_thread_is_place(array(
+            'channel_id'        => (int) ($channel['id'] ?? 0),
+            'parent_channel_id' => (int) ($parent['id'] ?? 0),
+            'archived_at'       => (int) ($channel['archived_at'] ?? 0),
+            'joined'            => false,
+        ), ((int) ($viewer['role'] ?? 3) < 3));
+}
+
+/**
+ * ws_notice_thread_join_line() for a discussion as it is now: its parent and
+ * the reader's memberships are read. A parent the reader may not read stops
+ * it as well.
+ *
+ * @param array      $viewer
+ * @param array|null $channel the discussion's ws_channels row
+ * @return bool
+ */
+function ws_notice_thread_joinable($viewer, $channel)
+{
+    if (empty($viewer['member']) || !is_array($channel) || ((string) ($channel['kind'] ?? '') !== 'thread')) {
+        return false;
+    }
+
+    $parent = ws_thread_parent_channel($channel);
+
+    return is_array($parent) && ws_can_read_channel($viewer, $parent)
+        && ws_notice_thread_join_line(
+            $viewer,
+            $channel,
+            $parent,
+            (bool) ws_channel_membership($channel['id'], $viewer['id']),
+            (bool) ws_channel_membership($parent['id'], $viewer['id'])
+        );
+}
+
+/**
+ * The address a joinable discussion's line opens: its parent channel with
+ * the discussion beside it, joined first (join=1, workspace.js threadGo()).
+ * Pure.
+ *
+ * @param string $base   the panel's address with its trailing slash
+ * @param int    $parent the parent channel's id
+ * @param int    $thread the discussion's id
+ * @return string
+ */
+function ws_notice_thread_join_url($base, $parent, $thread)
+{
+    return (string) $base . 'workspace.php?channel=' . (int) $parent . '&thread=' . (int) $thread . '&join=1';
+}
+
+/**
  * The rows of "My discussions" for discussions the list does not hold but a
  * notification line of the reader names, in ws_threads_for()'s format: only
  * those whose parent channel is a row of the list (so the reader may read
@@ -703,8 +809,7 @@ function ws_notice_thread_rows(array $found, array $channels, array $threads, $s
 
         $mine = !empty($row['joined']);
 
-        if (($id <= 0) || ($parent <= 0) || isset($listed[$id]) || !isset($parents[$parent])
-            || ((int) ($row['archived_at'] ?? 0) > 0) || (!$mine && !$staff)) {
+        if (isset($listed[$id]) || !isset($parents[$parent]) || !ws_notice_thread_is_place($row, $staff)) {
             continue;
         }
 
@@ -744,7 +849,7 @@ function ws_notice_thread_parents(array $found, $staff = false)
         $id = (int) ($row['channel_id'] ?? 0);
         $parent = (int) ($row['parent_channel_id'] ?? 0);
 
-        if (($id <= 0) || ($parent <= 0) || ((int) ($row['archived_at'] ?? 0) > 0) || (empty($row['joined']) && !$staff)) {
+        if (!ws_notice_thread_is_place($row, $staff)) {
             continue;
         }
 
