@@ -225,3 +225,22 @@ function test_license_v1_site_warning_follows_site_host()
 	pg_assert_same('', pg_license_site_warning('172.32.0.3', true), 'outside 172.16/12');
 	pg_assert_same('', pg_license_site_warning("b\xC3\xBCcher.example", false), 'non-ASCII without intl: no text');
 }
+
+// Check License carries the moment it was drawn, and forces one check: a
+// reload of that address, or another screen's link that copies its query,
+// comes after the forced check and is not forced again. With a bare 1 every
+// reload asked the licence server and counted against its hourly limit.
+function test_license_v1_check_license_forces_one_check()
+{
+	pg_assert_same('?id=42&check_license_again=1000', pg_license_check_again_url(array('id' => '42'), 1000), 'the moment it was drawn');
+	pg_assert_same('?check_license_again=1000', pg_license_check_again_url(array('check_license_again' => '900'), 1000), 'drawn again: one value');
+
+	pg_assert_true(pg_license_force_requested('1000', 900), 'pressed after the last check');
+	pg_assert_true(pg_license_force_requested('1000', 1000), 'the same second');
+	pg_assert_true(pg_license_force_requested('1000', 0), 'no check in this session');
+	pg_assert_false(pg_license_force_requested('1000', 1005), 'reloaded after the forced check');
+	pg_assert_false(pg_license_force_requested('1', 1005), 'an address from before: no force');
+	pg_assert_false(pg_license_force_requested('abc', 0), 'not a moment');
+	pg_assert_false(pg_license_force_requested(array('1000'), 0), 'not a value');
+	pg_assert_false(pg_license_force_requested('0', 0), 'zero');
+}
