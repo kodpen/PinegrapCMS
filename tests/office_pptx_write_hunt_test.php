@@ -80,3 +80,24 @@ function test_office_pptx_write_hunt_long_thin_board_boxes_stay_picture()
 	pg_assert_true($picture !== false, 'a slide whose shape could not be kept is its picture, stretched to it');
 	pg_assert_true(strpos($slide, 'txBox="1"') === false, 'no text box placed at the wrong height');
 }
+
+function test_office_pptx_write_hunt_letter_spacing_in_range()
+{
+	// spc is ST_TextPoint, -400000 to 400000 hundredths of a point; the
+	// canvas allows letter spacing from -1 to 2 times a size of up to
+	// 4000 px (sz 300000).
+	foreach (array(array(4000, 2), array(4000, -1), array(3000, 1.5)) as $case) {
+		$boxes = pg_pptx_write_boxes_clean(office_pptx_write_hunt_test_text($case[0], $case[1]), 8000, 8000);
+		$xml = pg_pptx_write_boxes_xml($boxes, PG_PPTX_WRITE_EMU_PX, 1);
+
+		preg_match_all('/ spc="(-?\d+)"/', $xml['tree'], $found);
+		pg_assert_true(count($found[1]) > 0, 'the spacing is written');
+
+		foreach ($found[1] as $spc) {
+			pg_assert_true(abs((int) $spc) <= 400000, 'letter spacing ' . $case[1] . ' at ' . $case[0] . ' px stays in ST_TextPoint (' . $spc . ')');
+		}
+	}
+
+	$xml = pg_pptx_write_boxes_xml(pg_pptx_write_boxes_clean(office_pptx_write_hunt_test_text(40, 0.1), 1920, 1080), PG_PPTX_WRITE_EMU_PX, 1);
+	pg_assert_true(strpos($xml['tree'], ' spc="300"') !== false, 'an ordinary spacing is unchanged (0.1 x 30 pt)');
+}

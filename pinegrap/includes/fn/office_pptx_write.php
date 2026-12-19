@@ -31,6 +31,8 @@ define('PG_PPTX_WRITE_SIDE_MAX', 51206400);
 // The most boxes a plain slide takes, and the most letters a text box.
 define('PG_PPTX_WRITE_MAX_BOXES', 500);
 define('PG_PPTX_WRITE_MAX_TEXT', 20000);
+// A run's letter spacing in hundredths of a point (ST_TextPoint).
+define('PG_PPTX_WRITE_SPC_MAX', 400000);
 
 /**
  * A slide's size in EMU for a picture of width x height pixels: a pixel is
@@ -503,8 +505,11 @@ function pg_pptx_write_boxes_xml($boxes, $emu, $n)
             // Points from px (96 a inch, 72 points), in hundredths.
             $sz = (int) min(400000, max(100, round($item['size'] * $emu / 12700 * 100)));
             $face = pg_pptx_write_xml($item['font']);
+            // Letter spacing in em times the size, held in ST_TextPoint: a
+            // wide spacing on a very large text would pass it.
+            $spc = (int) max(-PG_PPTX_WRITE_SPC_MAX, min(PG_PPTX_WRITE_SPC_MAX, round($item['spacing'] * $sz)));
             $run = '<a:rPr lang="en-US" sz="' . $sz . '" b="' . ($item['bold'] ? 1 : 0) . '" i="' . ($item['italic'] ? 1 : 0) . '"'
-                . (round($item['spacing'] * $sz) ? ' spc="' . (int) round($item['spacing'] * $sz) . '"' : '') . ' dirty="0">'
+                . ($spc ? ' spc="' . $spc . '"' : '') . ' dirty="0">'
                 . pg_pptx_write_fill($item['color'], $item['opacity'])
                 . '<a:latin typeface="' . $face . '"/><a:ea typeface="' . $face . '"/><a:cs typeface="' . $face . '"/></a:rPr>';
             // PowerPoint's single spacing is 1.2 times the size.
