@@ -1302,6 +1302,27 @@ function pg_submitted_form_edit_writes_field($field)
 }
 
 /**
+ * A rich text answer as it is stored: someone who is not staff (a visitor
+ * editing a record from a form item view page) is filtered with the visitor
+ * profile, as the site's form filters them (custom_form.php); staff keep what
+ * they wrote. The site's own addresses become {path}.
+ *
+ * @param string $html
+ * @param bool $visitor
+ * @return string
+ */
+function pg_submitted_form_rich_text_in($html, $visitor)
+{
+    $html = (string) $html;
+
+    if ($visitor) {
+        $html = pg_sanitize_rich_text($html);
+    }
+
+    return prepare_rich_text_editor_content_for_input($html);
+}
+
+/**
  * Writes the posted value of one field (not a file upload or signature) as
  * form_data rows: one row per value of a check box group or multiple pick
  * list. Date, date and time and time values keep their type; a rich-text
@@ -1310,8 +1331,9 @@ function pg_submitted_form_edit_writes_field($field)
  * @param liveform $liveform
  * @param int|string $form_id
  * @param array $field  form_fields row: id, name, type, wysiwyg
+ * @param bool $visitor  The writer is not staff: rich text is filtered
  */
-function pg_submitted_form_save_value($liveform, $form_id, $field)
+function pg_submitted_form_save_value($liveform, $form_id, $field, $visitor = false)
 {
     // assume that the form data type is standard until we find out otherwise
     $form_data_type = 'standard';
@@ -1328,7 +1350,7 @@ function pg_submitted_form_save_value($liveform, $form_id, $field)
     } elseif (($field['type'] == 'text area') && ($field['wysiwyg'] == 1)) {
         $form_data_type = 'html';
 
-        $liveform->assign_field_value($field['id'], prepare_rich_text_editor_content_for_input($liveform->get_field_value($field['id'])));
+        $liveform->assign_field_value($field['id'], pg_submitted_form_rich_text_in($liveform->get_field_value($field['id']), $visitor));
     }
 
     $values = $liveform->get_field_value($field['id']);

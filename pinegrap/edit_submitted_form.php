@@ -1037,7 +1037,9 @@ if (!$_POST) {
                                      WHERE (form_id = ?) AND (form_id != '0') AND (form_field_id = ?)";
                             $result = db_q($query, array((string) $id, (string) $field['id'])) or output_error('Query failed.');
                             
-                            pg_submitted_form_save_value($liveform, $id, $field);
+                            // A visitor's rich text is filtered as the site's
+                            // form filters it; a forms manager's is kept.
+                            pg_submitted_form_save_value($liveform, $id, $field, !$submitted_forms_manager);
                         }
                     }
                 }

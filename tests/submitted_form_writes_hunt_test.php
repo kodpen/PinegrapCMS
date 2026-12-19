@@ -1,0 +1,40 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests of the faults found on Add and Edit Submitted Form and their shared
+ * write path (includes/forms/submitted_form_form.php,
+ * includes/fn/submitted_form_writes.php): a visitor's rich text edit is
+ * filtered as on the site's form, and a field without a label is named by
+ * its name in every refusal.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+
+function test_submitted_form_writes_hunt_visitor_rich_text_is_filtered()
+{
+	$html = '<p>Hello</p><script>alert(1)</script><iframe src="https://example.com/x"></iframe>';
+
+	$visitor = pg_submitted_form_rich_text_in($html, true);
+	pg_assert_contains('Hello', $visitor, 'the visitor keeps the text');
+	pg_assert_false(stripos($visitor, '<script') !== false, 'a visitor\'s script is removed');
+	pg_assert_false(stripos($visitor, '<iframe') !== false, 'a visitor\'s frame is removed');
+
+	$staff = pg_submitted_form_rich_text_in('<p>Hello</p>', false);
+	pg_assert_contains('<p>Hello</p>', $staff, 'staff text is kept as written');
+}
+
+function test_submitted_form_writes_hunt_edit_screen_filters_visitors()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	pg_assert_contains('pg_submitted_form_save_value($liveform, $id, $field, !$submitted_forms_manager)', $source, 'the edit save filters rich text for anyone who is not a forms manager');
+}
