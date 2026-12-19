@@ -132,7 +132,7 @@ function test_connections_accounting_keys_left_the_card()
 
 	$screen = connections_accounting_test_source('connections.php');
 	pg_assert_contains("array('edoc_save', 'edoc_remove', 'parasut_save', 'parasut_remove')", $screen);
-	pg_assert_contains("pg_settings_may_open('accounting', \$user)", $screen, 'the Accounting gate');
+	pg_assert_contains("pg_settings_may_open('accounting', \$user)", connections_accounting_test_source('includes/fn/connections_screen.php'), 'the Accounting gate');
 	pg_assert_contains('pg-edoc-test" data-pg-fields="parasut_"', connections_accounting_test_source('includes/fn/parasut.php'), 'Paraşüt\'s Connect button tries the code');
 	pg_assert_contains('.connections-app-form', connections_accounting_test_source('assets/js/backend.src.js'), 'the Connect button works on the page');
 }

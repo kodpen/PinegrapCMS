@@ -440,17 +440,27 @@ function pg_connections_screen_may_see($place, $categories, $tools, $manager)
 /**
  * The place whose gate an account provider keeps: a marketplace's seller
  * account (Amazon, eBay, eBay sandbox, Etsy, TikTok Shop) is set up for
- * System tools › Marketplaces, so it follows that screen's gate; '' for a
- * provider open to every manager. Pure.
+ * System tools › Marketplaces, and an accounting service's (Xero,
+ * QuickBooks, Paraşüt) for Site Settings › Accounting, so each follows that
+ * place's gate; '' for a provider open to every manager. Pure.
  *
  * @param string $provider_key
  * @return string a place as the registry writes it, or ''
  */
 function pg_connections_provider_place($provider_key)
 {
-    return in_array((string) $provider_key, array('amazon', 'ebay', 'ebay_sandbox', 'etsy', 'tiktok_shop'), true)
-        ? 'marketplace_settings.php'
-        : '';
+    $places = array(
+        'amazon'       => 'marketplace_settings.php',
+        'ebay'         => 'marketplace_settings.php',
+        'ebay_sandbox' => 'marketplace_settings.php',
+        'etsy'         => 'marketplace_settings.php',
+        'tiktok_shop'  => 'marketplace_settings.php',
+        'xero'         => '#settings/accounting/pgset-erp',
+        'quickbooks'   => '#settings/accounting/pgset-erp',
+        'parasut'      => '#settings/accounting/pgset-invoice',
+    );
+
+    return isset($places[(string) $provider_key]) ? $places[(string) $provider_key] : '';
 }
 
 /**
@@ -459,36 +469,94 @@ function pg_connections_provider_place($provider_key)
  * rows of its place (pg_connections_screen_may_see()). Pure.
  *
  * @param string $provider_key
- * @param array  $tools   script => label, the System tools screens the user sees
- * @param bool   $manager the user is a manager or above
+ * @param array  $tools      script => label, the System tools screens the user sees
+ * @param bool   $manager    the user is a manager or above
+ * @param array  $categories category key => bool, the Site Settings gates the
+ *                           providers ask (pg_connections_provider_categories())
  * @return bool
  */
-function pg_connections_provider_may_use($provider_key, $tools, $manager)
+function pg_connections_provider_may_use($provider_key, $tools, $manager, $categories = array())
 {
     $place = pg_connections_provider_place($provider_key);
 
-    return ($place === '') || pg_connections_screen_may_see($place, array(), $tools, $manager);
+    return ($place === '') || pg_connections_screen_may_see($place, $categories, $tools, $manager);
+}
+
+/**
+ * Whether a user may see a registry service read from an account
+ * provider's accounts: that provider's gate (pg_connections_provider_may_use());
+ * true for any other service. Pure.
+ *
+ * @param array $service    an entry of pg_connections_registry()
+ * @param array $tools      script => label, the System tools screens the user sees
+ * @param bool  $manager    the user is a manager or above
+ * @param array $categories category key => bool (pg_connections_provider_categories())
+ * @return bool
+ */
+function pg_connections_screen_service_may_use($service, $tools, $manager, $categories = array())
+{
+    $state = (isset($service['state']) && is_array($service['state'])) ? $service['state'] : array();
+
+    if (!isset($state['kind'], $state['provider']) || ($state['kind'] !== 'account')) {
+        return true;
+    }
+
+    return pg_connections_provider_may_use((string) $state['provider'], $tools, $manager, $categories);
 }
 
 /**
  * The account providers a user may use, in their order. Pure.
  *
- * @param array $providers key => definition
- * @param array $tools     script => label, the System tools screens the user sees
- * @param bool  $manager   the user is a manager or above
+ * @param array $providers  key => definition
+ * @param array $tools      script => label, the System tools screens the user sees
+ * @param bool  $manager    the user is a manager or above
+ * @param array $categories category key => bool (pg_connections_provider_categories())
  * @return array key => definition
  */
-function pg_connections_screen_providers_for($providers, $tools, $manager)
+function pg_connections_screen_providers_for($providers, $tools, $manager, $categories = array())
 {
     $kept = array();
 
     foreach ($providers as $key => $provider) {
-        if (pg_connections_provider_may_use($key, $tools, $manager)) {
+        if (pg_connections_provider_may_use($key, $tools, $manager, $categories)) {
             $kept[$key] = $provider;
         }
     }
 
     return $kept;
+}
+
+/**
+ * May the user change an accounting service's connection (Xero,
+ * QuickBooks, Paraşüt, Logo İşbaşı)? Its settings came from Site Settings ›
+ * Accounting, so it keeps that category's gate. Connections' service pages
+ * and connect.php ask the same question.
+ *
+ * @param array $user the row validate_user() returned
+ * @return bool
+ */
+function connections_accounting_may_manage($user)
+{
+    if (!defined('PG_SETTINGS_MENU')) {
+        define('PG_SETTINGS_MENU', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+
+    return pg_settings_may_open('accounting', $user);
+}
+
+/**
+ * The Site Settings gates the account providers ask
+ * (pg_connections_provider_place()), category key => whether the user
+ * passes it.
+ *
+ * @param array $user the row validate_user() returned
+ * @return array
+ */
+function pg_connections_provider_categories($user)
+{
+    return array('accounting' => connections_accounting_may_manage($user));
 }
 
 /**
@@ -530,11 +598,15 @@ function pg_connections_user_tools($user)
  */
 function pg_connections_provider_gate($provider_key, $user)
 {
-    if (pg_connections_provider_may_use($provider_key, pg_connections_user_tools($user), ((int) $user['role'] <= 2))) {
+    if (pg_connections_provider_may_use($provider_key, pg_connections_user_tools($user), ((int) $user['role'] <= 2), pg_connections_provider_categories($user))) {
         return;
     }
 
-    log_activity(lang('access denied to commerce'), $_SESSION['sessionusername']);
+    // A refusal is logged as one of its place: the books' (Accounting) or
+    // commerce's (Marketplaces).
+    $books = (strpos(pg_connections_provider_place($provider_key), '#settings/accounting/') === 0);
+
+    log_activity($books ? lang('access denied to erp') : lang('access denied to commerce'), $_SESSION['sessionusername']);
     output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     exit();
 }
