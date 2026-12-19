@@ -40,6 +40,48 @@ function test_mail_bounce_hunt_address_key_invalid_utf8()
 	pg_assert_same("a\xff@example.com", pg_mail_bounce_address("A\xff@Example.com"));
 }
 
+// mb_strtolower('İ') gives "i" + U+0307 (combining dot above), which
+// unicode_ci ignores: SQL found the stored "şirket" row, the gate keyed it
+// back to "şirket", the split looked up "şi̇rket" and the mail was sent.
+function test_mail_bounce_hunt_address_key_dotted_capital_i()
+{
+	if (!function_exists('mb_strtolower')) {
+		return;
+	}
+
+	pg_assert_same('ali@şirket.com.tr', pg_mail_bounce_address('ali@ŞİRKET.com.tr'));
+	pg_assert_same('ali@şirket.com.tr', pg_mail_bounce_address(' ALİ@ŞİRKET.COM.TR '));
+	pg_assert_same(pg_mail_bounce_address('ali@şirket.com.tr'), pg_mail_bounce_address('ali@ŞIRKET.com.tr'));
+
+	$split = pg_mail_bounce_split(array('ali@ŞİRKET.com.tr', 'ann@example.com'), array(pg_mail_bounce_address('ali@şirket.com.tr') => true));
+	pg_assert_same(array('ali@ŞİRKET.com.tr'), $split['blocked']);
+	pg_assert_same(array('ann@example.com'), $split['keep']);
+}
+
+// The dotless ı is its own letter under unicode_ci, so its key keeps it; a
+// combining dot typed after another letter is not touched.
+function test_mail_bounce_hunt_address_key_dotless_i_and_others()
+{
+	if (!function_exists('mb_strtolower')) {
+		return;
+	}
+
+	pg_assert_same('ıdil@example.com', pg_mail_bounce_address('ıdil@example.com'));
+	pg_assert_same('idil@example.com', pg_mail_bounce_address('IDIL@example.com'));
+	pg_assert_same("e\u{0307}@example.com", pg_mail_bounce_address("E\u{0307}@example.com"));
+	pg_assert_same('mixed.case+tag@example.com', pg_mail_bounce_address(' Mixed.Case+TAG@Example.COM '));
+	// Final sigma: PHP 8.3 lower-cases a word-final Σ to ς, older PHP to σ;
+	// unicode_ci holds them equal, so the key uses σ on every version.
+	pg_assert_same('σοφιασ@example.gr', pg_mail_bounce_address('ΣΟΦΙΑΣ@example.gr'));
+	pg_assert_same('σοφιασ@example.gr', pg_mail_bounce_address('σοφιας@example.gr'));
+}
+
+// Invalid UTF-8 keeps the byte-wise fallback: no dot is dropped from it.
+function test_mail_bounce_hunt_address_key_invalid_utf8_with_dotted_i_bytes()
+{
+	pg_assert_same("i\xcc\x87\xff@example.com", pg_mail_bounce_address("I\xcc\x87\xff@Example.com"));
+}
+
 // The gate keys the stored rows again, as the split keys the recipients.
 function test_mail_bounce_hunt_blocked_among_rekeys_rows()
 {
