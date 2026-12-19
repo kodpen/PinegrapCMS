@@ -657,7 +657,7 @@ function pg_messages_sends_delete_question(array $record)
         return lang('The automatic campaign send will be deleted.');
     }
 
-    return pg_mail_queue_list_delete_question($record['state'] === 'sent' ? 'sent' : 'queued');
+    return pg_mail_queue_list_delete_question((string) $record['state']);
 }
 
 /**

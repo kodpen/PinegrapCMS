@@ -134,13 +134,19 @@ function pg_mail_queue_list_wrap($html)
 
 /**
  * The delete button's question: a message not yet sent will not be sent;
- * one already sent only leaves the list.
+ * one already sent only leaves the list; one whose outcome is unknown (the
+ * provider may have taken it) may already be on the recipient's phone, so
+ * deleting it does not stop it.
  *
  * @param string $status the row's status
  * @return string
  */
 function pg_mail_queue_list_delete_question($status)
 {
+    if ((string) $status === 'uncertain') {
+        return lang('The message will be deleted from the queue.') . ' ' . lang('It may already have reached the recipient.');
+    }
+
     return ((string) $status === 'sent')
         ? lang('The message will be deleted from the queue.')
         : lang('The message will be deleted from the queue and not sent.');

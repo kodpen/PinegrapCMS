@@ -169,3 +169,19 @@ function test_mail_queue_list_sources_gate()
 	pg_assert_same(null, pg_sms_queue_list_source(array('role' => 3), array()));
 	pg_assert_same(null, pg_mail_queue_list_source(array(), array()));
 }
+
+function test_mail_queue_list_delete_question_unknown_outcome()
+{
+	// A text whose outcome is unknown may already be on the phone: its
+	// delete question must not promise that it will not be sent.
+	$unknown = pg_mail_queue_list_delete_question('uncertain');
+	pg_assert_true($unknown !== lang('The message will be deleted from the queue and not sent.'), 'an unknown outcome is not called unsent');
+	pg_assert_contains(lang('It may already have reached the recipient.'), $unknown);
+	pg_assert_same(lang('The message will be deleted from the queue and not sent.'), pg_mail_queue_list_delete_question('failed'));
+	pg_assert_same(lang('The message will be deleted from the queue.'), pg_mail_queue_list_delete_question('sent'));
+
+	// The Sends screen asks the same question with the row's own state.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_sends.php');
+	$sms = pg_messages_sends_delete_question(array('sid' => pg_messages_sends_sid(9, 2), 'row_kind' => 'message', 'state' => 'uncertain'));
+	pg_assert_same($unknown, $sms, 'the Sends screen keeps the unknown outcome');
+}
