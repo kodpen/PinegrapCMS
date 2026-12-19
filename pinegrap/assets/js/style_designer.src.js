@@ -41270,10 +41270,11 @@ const StyleDesigner = (function () {
             if (typeof p[keys[i]] === 'string' && p[keys[i]].trim() !== '') return true;
         }
         // A value condition's compared text with words in it (the server
-        // decides exactly: pg_sw_cond_operand_is_words()).
+        // decides exactly: pg_sw_cond_operand_is_words()). An audience
+        // condition compares a code, the same in every language.
         if (SD_COND_NAMES.some(function (name) {
             var cp = p._bindParams && p._bindParams[name];
-            return !!(p._bindings && p._bindings[name] && cp && /^(eq|neq|contains|not_contains|starts)$/.test(String(cp.op || '')) &&
+            return !!(p._bindings && p._bindings[name] && cp && !_sdAudienceToken(p._bindings[name]) && /^(eq|neq|contains|not_contains|starts)$/.test(String(cp.op || '')) &&
                 /[A-Za-zÀ-ɏͰ-ϿЀ-ӿ]/.test(String(cp.value || '')));
         })) return true;
         if (Array.isArray(p._attrs)) {
