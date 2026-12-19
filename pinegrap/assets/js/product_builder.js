@@ -422,6 +422,7 @@
         var name = tileName($item);
         var stored = tileStoredName($item);
 
+        // A busy tile takes no second action and no quiet facts read.
         if (!stored || $item.attr('aria-busy') === 'true') {
             return;
         }
@@ -471,7 +472,11 @@
                 footSay('bad', label('request_failed'), '');
             }
         }).always(function () {
-            $item.removeAttr('aria-busy');
+            // Only the request that dimmed the tile lifts it: a quiet facts
+            // read that ends while a Rotate or Optimize runs leaves it busy.
+            if (!quiet) {
+                $item.removeAttr('aria-busy');
+            }
         });
     }
 
