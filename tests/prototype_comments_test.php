@@ -151,6 +151,23 @@ function test_prototype_comments_invisible_only_is_empty()
 	pg_assert_same("Logo büyüsün 👍🏽 👨\u{200D}👩\u{200D}👧", $check['row']['body'], 'emoji and their joiners inside kept');
 }
 
+function test_prototype_comments_blank_looking_only_is_empty()
+{
+	foreach (array("\u{00AD}", "\u{2061}", "\u{2064}", "\u{3164}", "\u{115F}", "\u{1160}", "\u{FFA0}", "\u{2800}", " \u{00AD}\u{2800}\u{3164} ") as $blank) {
+		pg_assert_same('', pg_proto_comment_plain($blank, false), 'shows nothing: ' . bin2hex($blank));
+
+		$name = pg_proto_comment_check(prototype_comments_test_input(array('name' => $blank)), prototype_comments_test_link());
+		$text = pg_proto_comment_check(prototype_comments_test_input(array('text' => $blank . "\n" . $blank)), prototype_comments_test_link());
+
+		pg_assert_same('name', $name['error'], 'a blank-looking name refused: ' . bin2hex($blank));
+		pg_assert_same('text', $text['error'], 'a blank-looking comment refused: ' . bin2hex($blank));
+	}
+
+	pg_assert_same("👨\u{200D}👩\u{200D}👧", pg_proto_comment_plain("\u{2800}👨\u{200D}👩\u{200D}👧\u{00AD}", false), 'emoji joiners kept');
+	pg_assert_same("Pro\u{00AD}totyp", pg_proto_comment_plain("\u{3164}Pro\u{00AD}totyp\u{FFA0}", false), 'a soft hyphen inside a word kept');
+	pg_assert_same('한글 ⠁', pg_proto_comment_plain('한글 ⠁', false), 'visible Hangul and Braille kept');
+}
+
 function test_prototype_comments_place_out_of_bounds_refused()
 {
 	$link = prototype_comments_test_link();

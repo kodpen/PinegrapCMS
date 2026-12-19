@@ -15,21 +15,21 @@ module: prototype_comments
 - 'parent' and 'page' refusals say why. Ping: `prototype-comments-ping.md`.
 
 ## Which limits apply?
-- `pg_proto_comment_limits()`: name 1-60, text 1-1,000 characters; 30 comments in 10 minutes per address (`waf_rate_exceeded()` scope `prototype_comment`; past it a burst offence, 429); 200 open guest comments a link (409), staff answers not counted. The burst is counted only for a post that passed the door and the field check, and only for an address `waf_ip_is_counted()` counts (a proxy's or a private network's address is everyone's).
+- `pg_proto_comment_limits()`: name 1-60, text 1-1,000 characters; 30 comments in 10 minutes per address (`waf_rate_exceeded()` scope `prototype_comment`; past it a burst offence, 429); 200 open guest comments a link (409), staff answers not counted. The burst counts only a post past the door and the field check, from an address `waf_ip_is_counted()` counts (a proxy's or a private network's address is everyone's).
 - Architect (2026-11-16, agent channel message 6207): 30, not 10: a comment a minute is a customer's normal pace and an office writes from one address; at 10 an honest reviewer got 429 and, trying on, a ban. The flood is bounded by the 200 and the hourly bell.
 
 ## How is the text kept?
-- Plain (`pg_proto_comment_plain()`): valid UTF-8 only, line breaks `\n` (the name on one line), controls and direction overrides out, ends trimmed of every space and invisible character (`prototype-comments-hunt.md`). Markup stays as the characters typed and is escaped wherever it is shown.
+- Plain (`pg_proto_comment_plain()`): valid UTF-8 only, line breaks `\n` (the name on one line), controls and direction overrides out, ends trimmed of spaces, format characters (`\p{Cf}`) and blank letters: a value showing nothing is refused (`prototype-comments-hunt.md`). Markup stays as the characters typed and is escaped wherever it is shown.
 - A place outside 0-100 or not digits with an optional decimal part is refused.
 
 ## How do answers and resolving work?
 - A guest's answer names `parent`: the first comment of an open thread of the same link and page; node and place are taken from it, never from the post.
-- Resolve and Reopen change the thread's first comment and its answers together, so the open count leaves the whole thread. Deleting a first comment deletes its answers.
+- Resolve and Reopen change the thread's first comment and its answers together: the whole thread leaves the open count. Deleting a first comment deletes its answers.
 
 ## When are comments deleted?
-- With their design: every style delete path calls `pg_proto_comments_delete_design()` (verdicts too) beside `pg_proto_links_revoke_design()` (a later design may get the id). The Recycle Bin's delete is one of them, so a restored design comes back without its links and comments. A revoked or expired link keeps its comments until the designer presses Delete comments on it in the Share prototype dialog (`prototype-comments.md`).
+- With their design: every style delete path calls `pg_proto_comments_delete_design()` (verdicts too) beside `pg_proto_links_revoke_design()` (a later design may get the id). The Recycle Bin's delete is one of them, so a restored design comes back without its links and comments. A revoked or expired link keeps its comments until Delete comments on it in the Share prototype dialog (`prototype-comments.md`).
 
 ## What does the designer's side read?
-- `pg_proto_comments_of_page()` (all links), `pg_proto_comments_of_link_page()` (the viewer: one page of one link, idx_page), `pg_proto_comments_of_link()`, and `pg_proto_comments_page_stamp()`: the newest id (`MAX(id)`, idx_page is `page_id, id`) over the open pages, for the presence heartbeat. Not the newest time: two comments in one second would not change it.
+- `pg_proto_comments_of_page()` (all links), `pg_proto_comments_of_link_page()` (the viewer: one page of one link, idx_page), `pg_proto_comments_of_link()`, and `pg_proto_comments_page_stamp()`: the newest id (`MAX(id)`, idx_page is `page_id, id`) over the open pages, for the presence heartbeat. Not the newest time: two comments in one second share it.
 
 Related: docs/memory/designer/designer-prototype-comments-rules.md, docs/memory/designer/designer-prototype-share-links.md

@@ -110,11 +110,15 @@ function pg_proto_comment_plain($value, $multiline)
     // direction overrides and isolates that can make a name read as another.
     $value = preg_replace('/[\x{0000}-\x{0008}\x{000B}-\x{001F}\x{007F}-\x{009F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $value);
 
-    // The ends lose every space PHP's trim() leaves (no-break, ideographic)
-    // and the invisible characters (zero width, word joiner, byte order
-    // mark), so a value of nothing visible is empty; inside, a joiner of an
-    // emoji sequence stays.
-    return (string) preg_replace('/^[\s\p{Z}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+|[\s\p{Z}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+$/u', '', (string) $value);
+    // The ends lose every space PHP's trim() leaves (no-break, ideographic),
+    // every format character (\p{Cf}: zero width, word joiner, byte order
+    // mark, soft hyphen, invisible operators) and the letters that draw
+    // nothing (Hangul fillers U+115F, U+1160, U+3164, U+FFA0 and the Braille
+    // blank U+2800), so a value of nothing visible is empty; inside, a joiner
+    // of an emoji sequence or a soft hyphen in a word stays.
+    $blank = '[\s\p{Z}\p{Cf}\x{115F}\x{1160}\x{2800}\x{3164}\x{FFA0}]';
+
+    return (string) preg_replace('/^' . $blank . '+|' . $blank . '+$/u', '', (string) $value);
 }
 
 /**
