@@ -25,6 +25,24 @@ function prototype_links_hunt_test_token()
 	return 'AbCdEf0123456789_-AbCdEf0123456789_-AbCdEfG';
 }
 
+// PHP reads a parameter name up to its first NUL byte: "link%00x=<token>"
+// arrives as $_GET['link'], so the logged address must not keep it.
+function test_prototype_links_hunt_redacts_a_name_php_cuts_at_nul()
+{
+	$token = prototype_links_hunt_test_token();
+
+	parse_str('link%00x=' . $token, $parsed);
+	pg_assert_same($token, isset($parsed['link']) ? $parsed['link'] : null, 'PHP reads it as link');
+
+	pg_assert_same('/p/prototype.php?link%00x=***', pg_proto_link_redact_uri('/p/prototype.php?link%00x=' . $token));
+	pg_assert_same('/p/prototype.php?page=3&LINK%00%00=***', pg_proto_link_redact_uri('/p/prototype.php?page=3&LINK%00%00=' . $token));
+	pg_assert_same('/p/prototype.php?xlink%00=abc', pg_proto_link_redact_uri('/p/prototype.php?xlink%00=abc'), 'another name');
+
+	$server = pg_proto_link_redact_server(array('REQUEST_URI' => '/p/prototype.php?link%00x=' . $token, 'QUERY_STRING' => 'link%00x=' . $token));
+	pg_assert_false(strpos($server['REQUEST_URI'], $token), 'REQUEST_URI');
+	pg_assert_false(strpos($server['QUERY_STRING'], $token), 'QUERY_STRING');
+}
+
 // "$" in a pattern also matches before a final line break: a token with one
 // is no token, never reaches the database and is counted as no guess.
 function test_prototype_links_hunt_token_shape_refuses_a_trailing_line_break()
