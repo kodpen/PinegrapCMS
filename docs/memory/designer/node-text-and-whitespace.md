@@ -24,3 +24,5 @@ description: Designer node props.text: innerHTML (content nodes) vs plain text (
 - `_pg_render_children_runs()` / `_sdEmitKidsRuns()` apply it in semantic elements, containers, rows and columns. An inline element of inline parts is written from its tag to its closing tag with no edge whitespace, a break inside only where the rule asks (`<em><b>Sale</b><span>: with</span></em>`).
 - Inline means `_pg_tree_node_is_phrasing()` / `_sdIsPhrasing()`: a semantic element of a tag in `_pg_phrasing_tags()` / `_sdPhrasingTags` holding only inline nodes, or a span, text, icon or childless link content element. A link around a card's blocks is not inline: its blocks keep their lines.
 - A page saved before the fix gets it on its next save or on Rebuild Page HTML (`page-html-rebuild.md`). Tests: `tests/designer_inline_text_runs_test.php` (both twins, code view ranges).
+
+- The canvas draws the same spaces with its own rule: `canvas-inline-spaces.md` (#16660).
