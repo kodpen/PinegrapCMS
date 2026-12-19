@@ -28,7 +28,11 @@ if (AFFILIATE_PROGRAM != true) {
 
 // if user is not logged in, send user to registration entrance screen to login or register
 if (pg_session_signed_in() == false) {
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri()));
+    // A post from a designed page whose sign-in ended comes back to that
+    // page once signed in, not to this file's classic screen.
+    $sign_in_page_id = (isset($_POST['current_page_id']) && is_scalar($_POST['current_page_id'])) ? (int) $_POST['current_page_id'] : 0;
+    $send_to = pg_aff_sign_in_send_to(PATH, ($sign_in_page_id > 0) ? get_page_name($sign_in_page_id) : '', get_request_uri());
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode($send_to));
     exit();
 }
 
@@ -43,7 +47,9 @@ if (!isset($_POST['submit'])) {
     include_once('liveform.class.php');
     $liveform = new liveform('affiliate_sign_up_form');
     
-    // get user information that we will use below in several places
+    // The signed-in account, by the session's user id: the session's
+    // username is a copy taken at sign-in, and after a rename it names no
+    // account or another account that took the old name.
     $query =
         "SELECT
             user.user_id,
@@ -53,8 +59,8 @@ if (!isset($_POST['submit'])) {
             contacts.affiliate_code
         FROM user
         LEFT JOIN contacts ON user.user_contact = contacts.id
-        WHERE user.user_username = ?";
-    $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed.');
+        WHERE user.user_id = ?";
+    $result = db_q($query, array((int) pg_session_user_id($_SESSION))) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     $user_id = $row['user_id'];
     $contact_id = $row['contact_id'];
@@ -156,9 +162,13 @@ if (!isset($_POST['submit'])) {
         $liveform->assign_field_value('email_address', '');
     }
     
+    // An approved affiliate's kept code is not checked again: one stored
+    // before these rules, or typed by staff, would refuse every later send.
+    $code_kept = pg_aff_code_is_kept($existing_affiliate_code, $existing_affiliate_approved);
+
     // At most the key code's 50 characters, and never a referral code's
     // shape (pg_aff_code_refusal()).
-    if ($liveform->check_field_error('affiliate_code') == false) {
+    if (!$code_kept && ($liveform->check_field_error('affiliate_code') == false)) {
         $code_refusal = pg_aff_code_refusal($liveform->get_field_value('affiliate_code'));
 
         if ($code_refusal === 'too_long') {
@@ -169,7 +179,7 @@ if (!isset($_POST['submit'])) {
     }
 
     // if there is not already an error for the affiliate code field, check if the affiliate code is already in use
-    if ($liveform->check_field_error('affiliate_code') == FALSE) {
+    if (!$code_kept && ($liveform->check_field_error('affiliate_code') == FALSE)) {
         $query =
             "SELECT id
             FROM contacts

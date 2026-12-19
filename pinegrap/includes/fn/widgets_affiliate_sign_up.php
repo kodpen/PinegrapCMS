@@ -153,13 +153,41 @@ function pg_aff_sign_up_mail($automatic, $was_approved)
  */
 function pg_aff_kept_code($posted, $stored, $approved)
 {
-    $stored = trim((string) $stored);
+    return pg_aff_code_is_kept($stored, $approved) ? trim((string) $stored) : (string) $posted;
+}
 
-    if (((int) $approved === 1) && ($stored !== '')) {
-        return $stored;
-    }
+/**
+ * Whether the sign-up form keeps the stored code (pg_aff_kept_code()): an
+ * approved affiliate with a code. A kept code is not checked again for its
+ * length, shape or owner: one stored before those checks, or typed by staff
+ * on the contact screen, would refuse every later send, and the affiliate
+ * could never change the address. Pure.
+ *
+ * @param mixed $stored   contacts.affiliate_code, null without a contact
+ * @param mixed $approved contacts.affiliate_approved
+ * @return bool
+ */
+function pg_aff_code_is_kept($stored, $approved)
+{
+    return ((int) $approved === 1) && (trim((string) $stored) !== '');
+}
 
-    return (string) $posted;
+/**
+ * Where the sign-in a signed-out post is sent to brings the visitor back:
+ * the page the form was posted from, else the request (the classic screen).
+ * Before, a designed page's post whose sign-in had ended came back to the
+ * classic screen instead of the page. Pure.
+ *
+ * @param string      $path      PATH
+ * @param string|null $page_name the posting page's name, '' or null for none
+ * @param string      $request   the request's address
+ * @return string
+ */
+function pg_aff_sign_in_send_to($path, $page_name, $request)
+{
+    $page_name = (string) $page_name;
+
+    return ($page_name !== '') ? (string) $path . encode_url_path($page_name) : (string) $request;
 }
 
 /**
