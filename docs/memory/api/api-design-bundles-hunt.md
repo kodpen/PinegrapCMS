@@ -22,5 +22,5 @@ module: page_bundles
 - `DELETE /pages/{id}` answers a bundled draft 409 `release_bundle_held`, an experiment's variant `experiment_variant_held`.
 
 ## What was left?
-- A page sent in `leave` that is not "changed since" is still published: the plan reads a choice only for a changed page, as the screen's dialog offers one only there. The dry run's `detail.pages` shows it as `ready`.
+- A page sent in `leave` or `replace` that is not "changed since" was published as if no choice was sent. Architect (2026-12-19, agent channel note 39): now 422 on that field, on the API and the screen alike (`api-design-bundles.md`).
 - The API's checks run before the lock, so a dead publish is finished only by the write; its dry run may list a claimed item the write then gives back. Harmless.

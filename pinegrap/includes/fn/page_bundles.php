@@ -992,13 +992,15 @@ function pg_page_bundle_remove_item_locked($bundle, $item_id)
  *                       draft_name, live_name), in the bundle's order
  * @param array $checks  item id => locked (bool), errors (list), changed (bool)
  * @param array $choices item id => 'replace' or 'leave'
- * @return array ok, write (ids), leave (ids), ask (ids), pages (item_id,
+ * @return array ok, write (ids), leave (ids), ask (ids), unchanged (ids
+ *               checked and not changed since; a locked or refused page is
+ *               not judged), pages (item_id,
  *               name, replacement, state: ready, locked, refused, changed,
  *               left_out; text: the save's answer for a refused page)
  */
 function pg_page_bundle_publish_plan($items, $checks, $choices)
 {
-    $plan = array('ok' => false, 'write' => array(), 'leave' => array(), 'ask' => array(), 'pages' => array());
+    $plan = array('ok' => false, 'write' => array(), 'leave' => array(), 'ask' => array(), 'unchanged' => array(), 'pages' => array());
     $stop = false;
 
     foreach ((array) $items as $item) {
@@ -1021,10 +1023,14 @@ function pg_page_bundle_publish_plan($items, $checks, $choices)
             $page['state'] = 'refused';
             $page['text'] = implode(' ', (array) $check['errors']);
             $stop = true;
-        } elseif (!empty($check['changed']) && ($choice === 'leave')) {
+        } elseif (empty($check['changed'])) {
+            // Checked and not changed since: it takes no choice.
+            $plan['unchanged'][] = $id;
+            $plan['write'][] = $id;
+        } elseif ($choice === 'leave') {
             $page['state'] = 'left_out';
             $plan['leave'][] = $id;
-        } elseif (!empty($check['changed']) && ($choice !== 'replace')) {
+        } elseif ($choice !== 'replace') {
             $page['state'] = 'changed';
             $plan['ask'][] = $id;
         } else {
@@ -1444,16 +1450,38 @@ function pg_page_bundle_check_item($item, $user)
  * @return array error ('' when the bundle may be published), plan
  *               (pg_page_bundle_publish_plan())
  */
+/**
+ * The first choice sent for a page that was checked and not changed since its
+ * copy: Replace anyway and Leave out are only for a page changed since, so
+ * such a choice is refused rather than passed over. Pure.
+ *
+ * @param array $choices   item id => 'replace' or 'leave', in the order sent
+ * @param array $unchanged item ids, the plan's unchanged
+ * @return array|null field ('replace' or 'leave'), id; null when none
+ */
+function pg_page_bundle_unchanged_choice($choices, $unchanged)
+{
+    $unchanged = array_map('intval', (array) $unchanged);
+
+    foreach ((array) $choices as $id => $choice) {
+        if (in_array((int) $id, $unchanged, true)) {
+            return array('field' => (string) $choice, 'id' => (int) $id);
+        }
+    }
+
+    return null;
+}
+
 function pg_page_bundle_publish_check($bundle, $user, $choices = array())
 {
-    $none = array('ok' => false, 'write' => array(), 'leave' => array(), 'ask' => array(), 'pages' => array());
+    $none = array('ok' => false, 'write' => array(), 'leave' => array(), 'ask' => array(), 'unchanged' => array(), 'pages' => array());
 
     if (!pg_page_bundle_user_may($user)) {
-        return array('error' => lang('Only administrators and designers can publish a release bundle.'), 'plan' => $none);
+        return array('error' => lang('Only administrators and designers can publish a release bundle.'), 'plan' => $none, 'choice' => null);
     }
 
     if (!pg_page_bundle_holds($bundle['status'])) {
-        return array('error' => lang('The bundle cannot make that change now.'), 'plan' => $none);
+        return array('error' => lang('The bundle cannot make that change now.'), 'plan' => $none, 'choice' => null);
     }
 
     $items = array();
@@ -1468,8 +1496,16 @@ function pg_page_bundle_publish_check($bundle, $user, $choices = array())
 
     $plan = pg_page_bundle_publish_plan($items, $checks, (array) $choices);
     $error = (!$plan['ok'] && !$items) ? lang('The bundle has no page to publish.') : '';
+    $choice = pg_page_bundle_unchanged_choice((array) $choices, $plan['unchanged']);
 
-    return array('error' => $error, 'plan' => $plan);
+    if ($choice !== null) {
+        // Nothing is written on a choice the dialog never offered.
+        $plan['ok'] = false;
+        $plan['write'] = array();
+        $error = lang('A page that has not changed on the site since it was copied into the bundle cannot be replaced anyway or left out. Reload the screen and publish again.');
+    }
+
+    return array('error' => $error, 'plan' => $plan, 'choice' => $choice);
 }
 
 /**
@@ -1795,7 +1831,7 @@ function pg_page_bundle_undo_item($item, $bundle, $user, $to)
  */
 function pg_page_bundle_publish($bundle, $user, $choices = array())
 {
-    $none = array('ok' => false, 'write' => array(), 'leave' => array(), 'ask' => array(), 'pages' => array());
+    $none = array('ok' => false, 'write' => array(), 'leave' => array(), 'ask' => array(), 'unchanged' => array(), 'pages' => array());
     $busy = pg_page_bundle_busy_answer();
     $busy += array('outcome' => '', 'check' => array('error' => $busy['error'], 'plan' => $none), 'run' => null);
 
