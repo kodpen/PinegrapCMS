@@ -316,6 +316,7 @@
 - office-docx-format-look.md: Text colour, highlight and font size on selected .docx text and a paragraph's alignment (office_docx_format.php, DA1): save entry, reader marks and aligns, how each is written
 - office-docx-format.md: Bold, italic and underline on selected text of a .docx paragraph (office_docx_format.php, OD1, PR #11152): the bar, the save's format stretch shared by colour, size and link, runs split and joined
 - office-docx-kind-hunt.md: Bug hunt of a Word paragraph's kind and of paragraphs added and deleted (office_docx_kind.php, office_docx_paragraphs.php, PR #16821): what was fixed, what read clean, what was left
+- office-docx-links-hunt.md: Bug hunt of links on Word text (office_docx_link.php, 2026-12-19): the address length counted in bytes fixed; what read clean (relationships, unwrap, namespaces, escaping); what was left as issues
 - office-docx-links.md: A link on selected .docx text added, changed or taken off (office_docx_link.php, DA3): the bar's Link button and window, the save's link stretch, hyperlink and relationship written, the marks' address
 - office-docx-list-anchor.md: A table or picture put in after a Word list item is drawn after the whole list and saved after the list's last paragraph (listSpot() in pg_office_view.js), so the list stays whole
 - office-docx-overview.md: Start file for the office-docx-* files: the Word document typed on its page in the file window and a channel's preview, by what a person sees, and which file holds each part [decision: decisions-made-product-115.md, decisions-made-product-120.md]
