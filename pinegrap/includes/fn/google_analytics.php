@@ -368,6 +368,20 @@ function pg_ga_account_gone_text()
     return lang('The Google account connected for Google Analytics is no longer there.');
 }
 
+// What a reading writes into the state. A good one: its time, no error and
+// its report. A failed one only its error: the time of the last good
+// reading stays, so the hourly job tries again on its next run rather than
+// a whole cache window later, and the cards keep that report beside the
+// error. Pure.
+function pg_ga_reading_changes($ok, $error, $report, $now)
+{
+    if (!$ok) {
+        return array('fetch_error' => (string) $error);
+    }
+
+    return array('fetched_at' => (int) $now, 'fetch_error' => '', 'report' => $report);
+}
+
 /* ---------------------------------------------------------------------------
    State
    --------------------------------------------------------------------------- */
@@ -583,7 +597,7 @@ function pg_ga_refresh($force = false)
         $error = pg_ga_account_gone_text();
 
         if ($state['fetch_error'] !== $error) {
-            pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => $error), $state['property']);
+            pg_ga_state_save(pg_ga_reading_changes(false, $error, null, time()), $state['property']);
         }
 
         return array('ok' => false, 'ran' => true, 'error' => $error);
@@ -597,12 +611,12 @@ function pg_ga_refresh($force = false)
     $call = pg_ga_call($connection['id'], 'POST', PG_GA_DATA_API . '/properties/' . $state['property'] . ':batchRunReports', array('requests' => pg_ga_report_requests($period)));
 
     if (!$call['ok']) {
-        pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => $call['error']), $state['property']);
+        pg_ga_state_save(pg_ga_reading_changes(false, $call['error'], null, time()), $state['property']);
 
         return array('ok' => false, 'ran' => true, 'error' => $call['error']);
     }
 
-    pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => '', 'report' => pg_ga_report_parse($call['data'], $period)), $state['property']);
+    pg_ga_state_save(pg_ga_reading_changes(true, '', pg_ga_report_parse($call['data'], $period), time()), $state['property']);
 
     return array('ok' => true, 'ran' => true, 'error' => '');
 }

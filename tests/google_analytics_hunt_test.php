@@ -98,3 +98,20 @@ function test_google_analytics_hunt_refresh_checks_the_account_before_the_window
 
 	pg_assert_true(strpos($refresh, 'pg_ga_connection($state)') < strpos($refresh, 'pg_ga_due('), 'the account is looked for before the window is read');
 }
+
+// A failed reading (a 503, a 429 quota answer, a timeout) leaves the time of
+// the last good one, so the hourly job tries again on its next run instead
+// of showing the error for the whole cache window.
+function test_google_analytics_hunt_failed_reading_is_tried_again_within_the_hour()
+{
+	$failed = pg_ga_reading_changes(false, 'HTTP 503: Backend Error', null, 1800000000);
+	pg_assert_same(array('fetch_error' => 'HTTP 503: Backend Error'), $failed, 'only the error is written');
+
+	// The last good reading was due at 1800000000; that run failed.
+	$state = pg_ga_state_merge(array('connection_id' => 7, 'property' => '123', 'fetched_at' => 1800000000 - PG_GA_TTL), $failed);
+	pg_assert_same(1800000000 - PG_GA_TTL, $state['fetched_at'], 'the last good reading\'s time stays');
+	pg_assert_true(pg_ga_due($state['fetched_at'], 1800000000 + 3600), 'the next hourly run reads again');
+
+	$good = pg_ga_reading_changes(true, '', array('now' => array()), 1800000000);
+	pg_assert_same(array('fetched_at' => 1800000000, 'fetch_error' => '', 'report' => array('now' => array())), $good, 'a good one writes its time and report');
+}
