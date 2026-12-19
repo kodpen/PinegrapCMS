@@ -84,7 +84,8 @@ function pg_proto_comment_is_ping($post)
 
 /**
  * A text as it is kept: a string of valid UTF-8 with its line breaks made
- * \n, every other control character taken out and the ends trimmed. It stays
+ * \n, every other control character taken out and the ends trimmed of
+ * every space and invisible character. It stays
  * plain text, written out escaped wherever it is shown: markup in it is kept
  * as the characters the guest typed and never drawn. null for a value that
  * is not a string or not UTF-8.
@@ -109,7 +110,11 @@ function pg_proto_comment_plain($value, $multiline)
     // direction overrides and isolates that can make a name read as another.
     $value = preg_replace('/[\x{0000}-\x{0008}\x{000B}-\x{001F}\x{007F}-\x{009F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $value);
 
-    return trim((string) $value);
+    // The ends lose every space PHP's trim() leaves (no-break, ideographic)
+    // and the invisible characters (zero width, word joiner, byte order
+    // mark), so a value of nothing visible is empty; inside, a joiner of an
+    // emoji sequence stays.
+    return (string) preg_replace('/^[\s\p{Z}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+|[\s\p{Z}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+$/u', '', (string) $value);
 }
 
 /**
