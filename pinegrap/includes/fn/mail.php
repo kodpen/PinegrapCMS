@@ -994,8 +994,10 @@ function pg_auto_campaign_group_opted_out($email_subscription, $opt_in)
  * An HTML mail page with a base tag and absolute addresses, as campaigns send
  * a page: links, images and background images that are relative become
  * addresses on $site. A page that has a base tag of its own is left as it
- * is, and so is a link whose address is a mail-merge field
- * (href="^^review_url^^"): the field holds a whole address. Pure.
+ * is, and so is an address that is whole already: one naming its scheme
+ * (tel:, data:, cid: and the rest), a protocol-relative //host, or a
+ * mail-merge field (href="^^review_url^^"), which holds a whole address.
+ * Pure.
  *
  * @param string $body the page's HTML
  * @param string $site scheme and host, no trailing slash (https://example.com)
@@ -1009,15 +1011,20 @@ function pg_mail_page_absolute_links($body, $site)
         return $body;
     }
 
+    // An address that is whole already: one naming its scheme (https:,
+    // mailto:, tel:, sms:, data:, cid: ...), a protocol-relative //host, or a
+    // mail-merge field.
+    $whole = '[a-z][a-z0-9+.\-]*:|\/\/|\^\^';
+
     $body = preg_replace('/<head>/i', '<head>' . "\n" . '<base href="' . $site . '/" />', $body);
     // Links.
-    $body = preg_replace('/(<\s*a\s+[^>]*href\s*=\s*["\'])(?!ftp:\/\/|https:\/\/|mailto:|http:\/\/|\^\^)(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . $site . "/$2", $body);
+    $body = preg_replace('/(<\s*a\s+[^>]*href\s*=\s*["\'])(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . $site . "/$2", $body);
     // Images.
-    $body = preg_replace('/(<\s*img\s+[^>]*src\s*=\s*["\'])(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . $site . "/$2", $body);
+    $body = preg_replace('/(<\s*img\s+[^>]*src\s*=\s*["\'])(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . $site . "/$2", $body);
     // CSS background images.
-    $body = preg_replace('/(background-image\s*:\s*url\s*\(\s*(?:"|\'|))(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?(?:"|\'|).*?\))/is', "$1" . $site . "/$2", $body);
+    $body = preg_replace('/(background-image\s*:\s*url\s*\(\s*(?:"|\'|))(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?(?:"|\'|).*?\))/is', "$1" . $site . "/$2", $body);
     // HTML background images.
-    return (string) preg_replace('/(background\s*=\s*["\'])(?!http:\/\/|https:\/\/)(?:\/|\.\.\/|\.\/|)(.*?["\'])/is', "$1" . $site . "/$2", $body);
+    return (string) preg_replace('/(background\s*=\s*["\'])(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?["\'])/is', "$1" . $site . "/$2", $body);
 }
 
 /**
