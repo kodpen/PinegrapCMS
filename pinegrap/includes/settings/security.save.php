@@ -380,6 +380,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             output_error(lang('The encryption key could not be reset, because the OpenSSL PHP extension is not enabled') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
         
+        // One reset at a time: a second one running beside it (a save sent
+        // twice) would write a third key over the first run's while that run
+        // seals values with it. The lock ends with the request.
+        if ((int) db_value("SELECT GET_LOCK('" . e(pg_encryption_key_reset_lock(DB_DATABASE)) . "', 0)") !== 1) {
+            output_error(lang('The encryption key could not be reset, because another reset is running. Reload the page when it has ended.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
+
         // get contents of config.php file in order to reset encryption key
         $config_content = @file_get_contents(CONFIG_FILE_PATH);
 
@@ -387,10 +394,18 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         if (!is_string($config_content) || (trim($config_content) === '')) {
             output_error(lang('Config file could not be opened.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
-        
+
         $old_encryption_key = (defined('ENCRYPTION_KEY') == TRUE) ? ENCRYPTION_KEY : '';
         $new_encryption_key = generate_encryption_key();
-        
+
+        // A reset that ended after this request started has a key on disk
+        // that this request does not hold; the values are sealed with it.
+        $config_key_on_disk = pg_encryption_key_config_key($config_content);
+
+        if (($config_key_on_disk !== null) && ($config_key_on_disk !== (string) $old_encryption_key)) {
+            output_error(lang('The encryption key could not be reset, because it was reset again since this page was opened. Reload the page to see the new state.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
+
         // Only the ENCRYPTION_KEY define changes; a file where it cannot be
         // found for sure is not written, so no value is sealed with a key
         // config.php does not hold.

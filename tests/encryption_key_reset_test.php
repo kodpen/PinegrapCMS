@@ -161,3 +161,61 @@ function test_encryption_key_config_content_replaces_only_the_define()
 	pg_assert_contains('pg_encryption_key_config_content(', $save);
 	pg_assert_false(strpos($save, 'str_replace($old_encryption_key') !== false);
 }
+
+// API application secrets and OAuth client secrets are stored as HMACs keyed
+// with the key (api_secret_hash()): a reset breaks every one of them, as it
+// does the signed-in devices. They were not counted, so a site with API
+// applications and no live device was reset without the confirmation box and
+// every integration stopped signing in.
+function test_encryption_key_reset_counts_api_secrets_as_lost()
+{
+	$counts = pg_encryption_key_reset_counts(array(
+		'devices'       => 3,
+		'oauth_clients' => 1,
+		'api_apps'      => 2,
+		'mfa_keys'      => 1,
+	));
+
+	pg_assert_same(array('mfa' => 1, 'api_apps' => 2, 'oauth_clients' => 1, 'devices' => 3), $counts);
+
+	$split = pg_encryption_key_reset_split($counts, pg_encryption_key_reset_carried_areas(pg_reseal_registry()));
+	pg_assert_same(array('api_apps' => 2, 'oauth_clients' => 1, 'devices' => 3), $split['lost']);
+
+	$labels = pg_encryption_key_reset_labels();
+	pg_assert_true(isset($labels['api_apps']), 'api_apps label');
+	pg_assert_true(isset($labels['oauth_clients']), 'oauth_clients label');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
+	$reader = substr($source, (int) strpos($source, 'function pg_encryption_key_reset_source('));
+	pg_assert_contains('api_apps', $reader);
+	pg_assert_contains('oauth_clients', $reader);
+}
+
+// The key config.php holds now, read from its single-quoted define; null
+// when the file does not show it in that shape once.
+function test_encryption_key_config_key()
+{
+	pg_assert_same('K1', pg_encryption_key_config_key("<?php\ndefine('ENCRYPTION_KEY', 'K1'); // DO NOT MODIFY OR SHARE\n"));
+	pg_assert_same("it's\\key", pg_encryption_key_config_key("<?php\ndefine('ENCRYPTION_KEY', " . pg_config_php_string("it's\\key") . ");\n"));
+	pg_assert_same('', pg_encryption_key_config_key("<?php\ndefine('ENCRYPTION_KEY', '');\n"));
+	pg_assert_same(null, pg_encryption_key_config_key("<?php\ndefine(\"ENCRYPTION_KEY\", \"K1\");\n"));
+	pg_assert_same(null, pg_encryption_key_config_key("<?php\ndefine('DB_HOST', 'h');\n"));
+}
+
+// Two resets at once (a save sent twice): the second request started with
+// the old key, but the first had already written its new key and sealed
+// values with it. Writing a third key over it left every value the first run
+// had reached under a key that existed nowhere. A file that holds another
+// key than the one the request runs with is not written.
+function test_encryption_key_config_content_refuses_a_key_changed_meanwhile()
+{
+	$file = "<?php\ndefine('ENCRYPTION_KEY', 'FIRSTRUN1'); // DO NOT MODIFY OR SHARE\n";
+
+	pg_assert_same('', pg_encryption_key_config_content($file, 'OLDKEY00', 'SECONDRUN', true));
+	pg_assert_contains("define('ENCRYPTION_KEY', 'SECONDRUN');", pg_encryption_key_config_content($file, 'FIRSTRUN1', 'SECONDRUN', true));
+
+	// The save runs one reset at a time and says why it stopped.
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/security.save.php');
+	pg_assert_contains('GET_LOCK', $save);
+	pg_assert_contains('pg_encryption_key_config_key(', $save);
+}

@@ -4475,6 +4475,8 @@
     "The email preferences link is not valid.": "E-posta tercihleri bağlantısı geçerli değil.",
     "The empty cell width must be a numeric value.": "Boş hücre genişliği sayısal bir değer olmalıdır.",
     "The enabled products of this group are offered, in the group's order.": "Bu grubun etkin ürünleri, grubun sırasıyla sunulur.",
+    "The encryption key could not be reset, because another reset is running. Reload the page when it has ended.": "Şifreleme anahtarı sıfırlanamadı, çünkü başka bir sıfırlama sürüyor. Bittiğinde sayfayı yeniden yükleyin.",
+    "The encryption key could not be reset, because it was reset again since this page was opened. Reload the page to see the new state.": "Şifreleme anahtarı sıfırlanamadı, çünkü bu sayfa açıldıktan sonra yeniden sıfırlandı. Yeni durumu görmek için sayfayı yeniden yükleyin.",
     "The encryption key could not be reset, because its line in the config.php file could not be found.": "Şifreleme anahtarı sıfırlanamadı, çünkü config.php dosyasındaki satırı bulunamadı.",
     "The encryption key could not be reset, because the MCrypt PHP extension is not enabled": "MCrypt PHP uzantısı etkinleştirilmediğinden şifreleme anahtarı sıfırlanamadı",
     "The encryption key could not be reset, because the OpenSSL PHP extension is not enabled": "OpenSSL PHP uzantısı etkinleştirilmediğinden şifreleme anahtarı sıfırlanamadı",
