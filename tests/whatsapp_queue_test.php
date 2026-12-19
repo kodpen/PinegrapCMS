@@ -186,3 +186,40 @@ function test_whatsapp_queue_run_sends_nothing_from_a_demo_site()
 
 	pg_assert_contains("if (!pg_whatsapp_queue_ready() || (function_exists('pg_demo') && pg_demo())) {", $run, 'the run stops on a demo site');
 }
+
+// A run that stopped mid-send leaves its row in 'sending'; the next run's
+// sweep turns it uncertain. A Workspace answer among them must learn it too,
+// or its message reads Waiting to be sent for good and Send again refuses it.
+function test_whatsapp_queue_stuck_rows_tell_their_answers()
+{
+	$now = 1800000000;
+	$rows = array(
+		array('id' => '5', 'kind' => 'reply', 'status' => 'sending', 'claimed_at' => (string) ($now - 901), 'reference' => 'wsr:41:0'),
+		array('id' => '6', 'kind' => 'order', 'status' => 'sending', 'claimed_at' => (string) ($now - 3600), 'reference' => 'order:438:received'),
+		array('id' => '7', 'kind' => 'campaign', 'status' => 'sending', 'claimed_at' => (string) ($now - 3600), 'reference' => 'campaign:3:12'),
+		array('id' => '8', 'kind' => 'flow', 'status' => 'sending', 'claimed_at' => (string) ($now - 3600), 'reference' => 'flow:9:2'),
+		array('id' => '9', 'kind' => 'reply', 'status' => 'sending', 'claimed_at' => (string) ($now - 899), 'reference' => 'wsr:42:0'),
+		array('id' => '10', 'kind' => 'reply', 'status' => 'sending', 'claimed_at' => (string) ($now - 900), 'reference' => 'wsr:43:0'),
+		array('id' => '11', 'kind' => 'reply', 'status' => 'queued', 'claimed_at' => '0', 'reference' => 'wsr:44:0'),
+		array('id' => '12', 'kind' => 'reply', 'status' => 'uncertain', 'claimed_at' => '0', 'reference' => 'wsr:45:0'),
+	);
+
+	pg_assert_same(array(
+		array('id' => 5, 'reference' => 'wsr:41:0', 'status' => 'uncertain', 'error' => 'it may have gone'),
+	), pg_whatsapp_queue_stuck_outcomes($rows, $now, 'it may have gone'),
+		'only an answer stuck more than 15 minutes is told, uncertain, with its reference and the reason');
+
+	pg_assert_same(array(), pg_whatsapp_queue_stuck_outcomes(array(), $now, 'x'), 'none stuck: none told');
+	pg_assert_same(array(), pg_whatsapp_queue_stuck_outcomes(null, $now, 'x'), 'a failed read: none told');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
+	$start = strpos($source, 'function pg_whatsapp_queue_run(');
+	$run = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
+
+	$read = strpos($run, 'pg_whatsapp_queue_stuck_outcomes(');
+	$sweep = strpos($run, "status = 'uncertain',");
+	$told = strpos($run, "pg_whatsapp_reply_outcome(\$stuck['id'], \$stuck['reference'], \$stuck['status'], \$stuck['error']);");
+
+	pg_assert_true(($read !== false) && ($sweep !== false) && ($read < $sweep), 'the stuck answers are read before the sweep');
+	pg_assert_true(($told !== false) && ($told > $sweep), 'and each is told after it');
+}
