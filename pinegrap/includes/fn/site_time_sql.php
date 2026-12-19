@@ -75,7 +75,9 @@ function pg_site_time_shifts($from, $to, $zone = null, $now = null)
     $segments = array();
     $shift = $offset_at($from) - $session_offset;
 
-    $transitions = $timezone->getTransitions($from, $to);
+    // getTransitions() leaves out a change at its end moment itself, so a
+    // row stored on the very second of a change at $to kept the old shift.
+    $transitions = $timezone->getTransitions($from, $to + 1);
 
     foreach (is_array($transitions) ? $transitions : array() as $transition) {
         // The first entry describes $from itself, not a change.
