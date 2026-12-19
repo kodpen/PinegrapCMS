@@ -19,7 +19,7 @@ module: accounting_sync_xero, accounting_sync_quickbooks
 ## Where are Xero's payment ids kept?
 - The first settlement's PaymentID goes to the row's `sync_token` as soon as it is made, and is the row's `remote_id` once all are made; a retry sends only the ones not made.
 - Each other settlement's PaymentID is a pairing: kind `payment`, local_table `erp_settlements`, local_id the settlement, `sync_token` the receipt id. A cancelled receipt's `erp_settlements` rows are deleted (`erp_txn_unsettle_all()`), so the void finds the pairings by the receipt id.
-- These pairings are rows of kind `payment`: the Events card and its daily counts show one Payment for each extra Xero payment, without a link.
+- These pairings are rows of kind `payment`, kept as sent; the Events card and its daily counts leave them out (`local_table <> 'erp_settlements'`, #16981): a receipt is one Payment line there. Until #16981 each extra Xero payment showed as one more unlinked Payment and was counted as sent.
 
 ## How is a cancelled receipt undone in Xero?
 - Every payment DELETED: the other settlements' first, the row's own last, whose answer ends the row (`pg_accounting_sync_xero_receipt_voids()`); keys `void-<settlement id>` and `void`. A deleted one's pairing loses its `remote_id`, so a retry deletes only what is left. Cancelled half sent: what was made is deleted.
