@@ -6,7 +6,8 @@ description: If-Match on an update of the external API: 412 precondition_failed 
 ## What does If-Match do on an update?
 - An update sent with `If-Match` is refused with 412 `precondition_failed` (usual error envelope, nothing written) when the record no longer answers with that tag. Without the header nothing changes: the later write stands, as before.
 - `*` matches any record that exists. Several tags may be sent comma-separated; one match is enough. `W/` is ignored on both sides, as for `If-None-Match`.
-- No record (the GET answers anything but 200): nothing matches, `*` included, so the answer is 412 (RFC 9110 13.1.1).
+- No record (the GET answers anything but 200 or 5xx): nothing matches, `*` included, so the answer is 412 (RFC 9110 13.1.1).
+- Architect (2026-12-19, agent channel note 39): when the inner read answers 5xx, the update answers that status and error object as it was, not 412; 412 only when the tag differs or there is no record. Decision: `api_if_match_status()`; `api_current_read()` gives status, body and tag.
 
 ## Which updates honour it?
 - An update is a route reached by PATCH or PUT (its own method or `also_accepts`). It honours `If-Match` only when a GET route has the same `path` (`api_update_get_twin()`). A `'binary' => true` GET (a file download) is no twin: its tag is not the JSON tag and its handler sends the file itself. Elsewhere the header is ignored.
@@ -14,7 +15,7 @@ description: If-Match on an update of the external API: 412 precondition_failed 
 - The OpenAPI document lists the `If-Match` header and a 412 answer only on the updates that honour it (`api_openapi_build()`). The MCP tools are unchanged: MCP runs its own dispatch and sends no `If-Match`.
 
 ## Which tag is compared?
-- The one the GET of the same path answers this caller in full: no query, no `fields=`. `api_current_etag()` runs the GET handler inside the update request with method GET and an empty input. `api_send_capture()` makes `api_send()` throw its answer (`ApiAnswerCaptured`) before anything is printed, sent or logged.
+- The one the GET of the same path answers this caller in full: no query, no `fields=`. `api_current_read()` (and `api_current_etag()` on it) runs the GET handler inside the update request with method GET and an empty input. `api_send_capture()` makes `api_send()` throw its answer (`ApiAnswerCaptured`) before anything is printed, sent or logged.
 - Then method, input, body keys, route, the headers the handler added (`api_extra_headers()`) and the capture as it was are put back, also when the handler throws (`api-conditional-discovery-hunt.md`). The tag is `api_etag_of_json()`, the same function `api_send()` uses for the ETag header.
 
 ## When is it checked?
@@ -22,4 +23,4 @@ description: If-Match on an update of the external API: 412 precondition_failed 
 - There is no lock. A write that lands between the read and the update is not caught. The Conventions text (topic ETag and If-Match) says so.
 
 ## Where is it tested?
-- `tests/api_if_match_test.php`: the comparison, the twin, the router decision, and the run through the real `response.php` in a process of its own (`tests/helpers/api_if_match_run.php`). Code: `includes/api/preconditions.php`.
+- `tests/api_if_match_test.php`: the comparison, the twin, the router decision, the status decision (5xx passes through), and the run through the real `response.php` in a process of its own (`tests/helpers/api_if_match_run.php`). Code: `includes/api/preconditions.php`.

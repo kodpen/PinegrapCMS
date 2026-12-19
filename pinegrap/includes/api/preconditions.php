@@ -18,7 +18,8 @@
 // route exists; elsewhere the header is ignored and the API document leaves
 // it out of that operation. The record is read right before the handler runs,
 // with no lock: a write that lands between that read and the update is not
-// caught.
+// caught. When that read fails on the server side (5xx), the update answers
+// that error rather than 412: a broken read says nothing about the record.
 //
 // The pure helpers come first; api_if_match_check() is what the router calls.
 
@@ -112,11 +113,32 @@ function api_if_match_holds($header, $current) {
 
 }
 
+// The status an update's If-Match leads to, from the inner read of the record
+// (api_current_read(): array('status', 'body', 'tag')): 0 to write, 412 when
+// the record changed or there is none, and the read's own status when it
+// failed on the server side (5xx), since that says nothing about the record.
+function api_if_match_status($header, $read) {
+
+	$status = isset($read['status']) ? (int)$read['status'] : 0;
+
+	if ($status >= 500 && $status <= 599) {
+
+		return $status;
+
+	}
+
+	$tag = ($status === 200 && isset($read['tag'])) ? $read['tag'] : null;
+
+	return api_if_match_holds($header, $tag) ? 0 : 412;
+
+}
+
 // What the router does with an update's If-Match: null to write, or the
-// refusal array(status, code, message). $read_tag($get_route) gives the
-// current tag of the record, null when there is none; it is called only when
-// the header was sent and the path has a GET route.
-function api_if_match_refusal($route, $routes, $header, $read_tag) {
+// refusal array(status, code, message), with the error body to send as it is
+// as a fourth member when the inner read failed on the server side.
+// $read($get_route) gives the inner read (api_current_read()); it is called
+// only when the header was sent and the path has a GET route.
+function api_if_match_refusal($route, $routes, $header, $read) {
 
 	if (trim((string)$header) === '') {
 
@@ -132,9 +154,27 @@ function api_if_match_refusal($route, $routes, $header, $read_tag) {
 
 	}
 
-	if (api_if_match_holds($header, call_user_func($read_tag, $get_route))) {
+	$answer = call_user_func($read, $get_route);
+
+	$status = api_if_match_status($header, $answer);
+
+	if ($status === 0) {
 
 		return null;
+
+	}
+
+	if ($status !== 412) {
+
+		$body = isset($answer['body']) ? $answer['body'] : array();
+
+		$error = (is_array($body) && isset($body['error']) && is_array($body['error'])) ? $body['error'] : array();
+
+		$code = isset($error['code']) ? (string)$error['code'] : '';
+
+		$message = isset($error['message']) ? (string)$error['message'] : '';
+
+		return array($status, $code, $message, $body);
 
 	}
 
@@ -142,15 +182,16 @@ function api_if_match_refusal($route, $routes, $header, $read_tag) {
 
 }
 
-// The tag a GET route answers this caller for the record at $path_values, or
-// null when it answers anything but 200. The GET handler runs in this request
+// What a GET route answers this caller for the record at $path_values:
+// array('status', 'body', 'tag'), the tag set only on a 200; status 0 when
+// the handler answered nothing. The GET handler runs in this request
 // with the GET's own method, an empty input and its declared defaults, and its
 // answer is caught before api_send() sends or logs it (api_send_capture()).
 // Everything the read changes is put back afterwards, also when the handler
 // throws: the headers it added (they would ride on the update's answer), and
 // the capture as it was, so an in-process caller that already captures keeps
 // doing so.
-function api_current_etag($get_route, $path_values) {
+function api_current_read($get_route, $path_values) {
 
 	$saved_method = api_request_method();
 
@@ -176,7 +217,7 @@ function api_current_etag($get_route, $path_values) {
 
 	api_send_capture(true);
 
-	$tag = null;
+	$read = array('status' => 0, 'body' => null, 'tag' => null);
 
 	try {
 
@@ -190,11 +231,15 @@ function api_current_etag($get_route, $path_values) {
 
 	} catch (ApiAnswerCaptured $answer) {
 
+		$read['status'] = $answer->status;
+
+		$read['body'] = $answer->body;
+
 		if ($answer->status === 200) {
 
 			$json = api_json_encode($answer->body);
 
-			$tag = ($json === null) ? null : api_etag_of_json($json);
+			$read['tag'] = ($json === null) ? null : api_etag_of_json($json);
 
 		}
 
@@ -218,11 +263,22 @@ function api_current_etag($get_route, $path_values) {
 
 	}
 
-	return $tag;
+	return $read;
 
 }
 
-// Refuses the update with 412 when its If-Match does not hold; $routes is
+// The tag a GET route answers this caller for the record at $path_values, or
+// null when it answers anything but 200 (api_current_read()).
+function api_current_etag($get_route, $path_values) {
+
+	$read = api_current_read($get_route, $path_values);
+
+	return $read['tag'];
+
+}
+
+// Refuses the update with 412 when its If-Match does not hold, or answers the
+// inner read's own error when that read failed on the server side; $routes is
 // api_all_routes() unless given. Called by the router right before the
 // handler, after validation and the idempotency replay, so a repeat of a
 // change that went through gets the first answer.
@@ -230,9 +286,15 @@ function api_if_match_check($route, $routes = null) {
 
 	$refusal = api_if_match_refusal($route, ($routes === null) ? api_all_routes() : $routes, api_header('If-Match'), function ($get_route) use ($route) {
 
-		return api_current_etag($get_route, isset($route['path_values']) ? $route['path_values'] : array());
+		return api_current_read($get_route, isset($route['path_values']) ? $route['path_values'] : array());
 
 	});
+
+	if ($refusal !== null && isset($refusal[3])) {
+
+		api_send($refusal[0], $refusal[3], $refusal[1]);
+
+	}
 
 	if ($refusal !== null) {
 

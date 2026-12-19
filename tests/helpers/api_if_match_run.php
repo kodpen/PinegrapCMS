@@ -4,7 +4,8 @@
  *
  * Runs If-Match through the real includes/api/response.php: a GET handler is
  * run inside an update to read the record's ETag (api_current_etag()), and
- * api_if_match_check() refuses a changed record with the 412 envelope. Prints
+ * api_if_match_check() refuses a changed record with the 412 envelope and
+ * passes an inner read's server error through. Prints
  * the outcomes as JSON after @@RESULT@@.
  *
  * Not a test file: tests/api_if_match_test.php runs it as a process of its
@@ -75,6 +76,12 @@ function api_if_match_run_get_with_header($params)
 	api_ok(array('id' => (int) $params['id']));
 }
 
+// A GET that fails on the server side, as a broken query would.
+function api_if_match_run_get_broken($params)
+{
+	api_fail(500, 'twin_broke', 'The record could not be read.');
+}
+
 $routes = array(
 	array('id' => 'things.get', 'method' => 'GET', 'path' => '/things/{id}', 'handler' => 'api_if_match_run_get', 'scope' => '',
 		'params' => array(array('name' => 'id', 'in' => 'path', 'type' => 'int', 'required' => true))),
@@ -130,6 +137,11 @@ $result['changed'] = api_if_match_run_check($routes[1], $routes, $expected);
 $missing = $routes[1];
 $missing['path_values'] = array('id' => '8');
 $result['missing'] = api_if_match_run_check($missing, $routes, '*');
+
+// A GET twin that answers 500: the update answers that error, not 412.
+$broken_routes = $routes;
+$broken_routes[0]['handler'] = 'api_if_match_run_get_broken';
+$result['inner_error'] = api_if_match_run_check($routes[1], $broken_routes, $expected);
 
 // The update's own headers stay as they were; the GET's header is dropped.
 api_extra_headers(array('X-RateLimit-Remaining' => '59'));
