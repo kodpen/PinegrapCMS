@@ -231,6 +231,106 @@ function ws_mail_draft($id)
 }
 
 /**
+ * Seconds after which a draft's Send claim counts as free again: far past
+ * any send request's run, so a living request is never raced, yet short
+ * enough that a request killed without its shutdown leaves no draft stuck.
+ *
+ * @return int
+ */
+function ws_mail_draft_claim_after()
+{
+    return 300;
+}
+
+/**
+ * Whether a draft may be claimed for Send: nobody holds it, or the claim is
+ * old enough to be a dead request's. A draft's sent_at is its claim time
+ * (0 while nobody sends it); it is a sent mail's field and unused on a
+ * draft. Pure.
+ *
+ * @param int $claimed_at the draft's sent_at
+ * @param int $now
+ * @return bool
+ */
+function ws_mail_draft_claim_free($claimed_at, $now)
+{
+    return ((int) $claimed_at <= 0) || ((int) $claimed_at <= (int) $now - ws_mail_draft_claim_after());
+}
+
+/**
+ * The conditional UPDATE that claims a draft for Send; one affected row
+ * means this request holds it. Pure.
+ *
+ * @param int $id
+ * @param int $now the claim time
+ * @return string
+ */
+function ws_mail_draft_claim_sql($id, $now)
+{
+    return "UPDATE ws_mail_items SET sent_at = '" . (int) $now . "'
+        WHERE id = '" . (int) $id . "' AND direction = 'out' AND send_state = '" . WS_MAIL_DRAFT_STATE . "'
+            AND (sent_at = 0 OR sent_at <= '" . ((int) $now - ws_mail_draft_claim_after()) . "')";
+}
+
+/**
+ * The UPDATE that gives a claim back: the draft as it was, only while it is
+ * still a draft held by this claim. Pure.
+ *
+ * @param int $id
+ * @param int $claimed_at
+ * @return string
+ */
+function ws_mail_draft_release_sql($id, $claimed_at)
+{
+    return "UPDATE ws_mail_items SET sent_at = 0
+        WHERE id = '" . (int) $id . "' AND send_state = '" . WS_MAIL_DRAFT_STATE . "' AND sent_at = '" . (int) $claimed_at . "'";
+}
+
+/**
+ * Claims a draft for Send, so that of two Sends at once only one goes on.
+ * The claim is given back when the request ends (a fatal error or a
+ * timeout included) unless the draft was deleted after its mail was stored;
+ * a request killed outright leaves it, and it counts as free after
+ * ws_mail_draft_claim_after().
+ *
+ * @param int $id
+ * @param int $now
+ * @return array|null id, at: the claim; null when another Send holds it or it is no draft
+ */
+function ws_mail_draft_claim($id, $now)
+{
+    if (((int) $id <= 0) || !db(ws_mail_draft_claim_sql((int) $id, (int) $now))) {
+        return null;
+    }
+
+    $claimed = mysqli_affected_rows(db::$con) === 1;
+
+    if (!$claimed) {
+        return null;
+    }
+
+    $claim = array('id' => (int) $id, 'at' => (int) $now);
+
+    register_shutdown_function('ws_mail_draft_release', $claim);
+
+    return $claim;
+}
+
+/**
+ * Gives a Send claim back: the draft is sendable again. Nothing happens
+ * when the draft is gone (its mail was stored) or another claim holds it.
+ *
+ * @param array|null|false $claim ws_mail_draft_claim()
+ * @return void
+ */
+function ws_mail_draft_release($claim)
+{
+    if (is_array($claim) && ((int) ($claim['id'] ?? 0) > 0)) {
+        db(ws_mail_draft_release_sql((int) $claim['id'], (int) $claim['at']));
+    }
+}
+
+/**
  * Whether a person reads a draft (or, with $write, may change or delete
  * it): a reply's by its conversation's channel, a new mail's by its writer.
  *

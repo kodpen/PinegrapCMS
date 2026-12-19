@@ -3812,9 +3812,12 @@ function ws_handle_action($action, $request)
                 return ws_action_error($later['error'], 'send_later');
             }
 
-            // Sent from a draft another form sent already, or deleted: refused,
-            // so the customer never gets it twice.
-            if (function_exists('ws_mail_draft_sent_gone') && ws_mail_draft_sent_gone($viewer, $request)) {
+            // Sent from a draft: claimed first, so that a draft another form
+            // sends or sent already, or one deleted, is refused and the
+            // customer never gets it twice.
+            $claim = ws_mail_draft_send_claim($viewer, $request);
+
+            if ($claim === false) {
                 return ws_action_error(lang('This draft was already sent or deleted.'));
             }
 
@@ -3826,6 +3829,9 @@ function ws_handle_action($action, $request)
                 'send_at' => ws_mail_undo_send_at($request, $later['at'], ws_mail_later_ready(), time())));
 
             if (!$result['ok']) {
+                // Not stored: the draft can be sent again.
+                ws_mail_draft_release($claim);
+
                 return ws_action_error(ws_mail_send_error_text($result['error'], $result['detail']), in_array($result['error'], array('empty', 'too_long'), true) ? 'text' : '')
                     + array('code' => $result['error']);
             }
@@ -4009,9 +4015,12 @@ function ws_handle_action($action, $request)
                 return ws_action_error($later['error'], 'send_later');
             }
 
-            // Sent from a draft another form sent already, or deleted: refused,
-            // so the customer never gets it twice.
-            if (function_exists('ws_mail_draft_sent_gone') && ws_mail_draft_sent_gone($viewer, $request)) {
+            // Sent from a draft: claimed first, so that a draft another form
+            // sends or sent already, or one deleted, is refused and the
+            // customer never gets it twice.
+            $claim = ws_mail_draft_send_claim($viewer, $request);
+
+            if ($claim === false) {
                 return ws_action_error(lang('This draft was already sent or deleted.'));
             }
 
@@ -4022,6 +4031,9 @@ function ws_handle_action($action, $request)
             $result = ws_mail_send($viewer, $mail + array('send_at' => ws_mail_undo_send_at($request, $later['at'], ws_mail_later_ready(), time())));
 
             if (!$result['ok']) {
+                // Not stored: the draft can be sent again.
+                ws_mail_draft_release($claim);
+
                 return ws_action_error(ws_mail_send_error_text($result['error'], $result['detail']), ws_mail_send_error_field($result['error'], $result['detail'], $mail))
                     + array('code' => $result['error']);
             }

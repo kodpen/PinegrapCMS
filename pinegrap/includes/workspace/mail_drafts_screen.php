@@ -445,21 +445,32 @@ function ws_mail_draft_send_stale($draft_id, $draft)
 }
 
 /**
- * ws_mail_draft_send_stale() for the panel's Send (the form's draft_id).
+ * The panel's Send from a form opened from a draft (the form's draft_id):
+ * the draft is claimed, so that of two Sends at once (two people with a
+ * reply's draft open, or two tabs) only one goes on. The caller gives the
+ * claim back with ws_mail_draft_release() when the send fails before the
+ * mail is stored; the request's end gives it back too.
  *
  * @param array $viewer
  * @param array $request the form's request
- * @return bool
+ * @return array|null|false the claim; null for a form not opened from a draft;
+ *                          false when the draft is gone or another Send holds it
  */
-function ws_mail_draft_sent_gone($viewer, $request)
+function ws_mail_draft_send_claim($viewer, $request)
 {
     $id = (int) ($request['draft_id'] ?? 0);
 
     if (($id <= 0) || !ws_mail_drafts_view_offered($viewer)) {
+        return null;
+    }
+
+    if (ws_mail_draft_send_stale($id, ws_mail_draft($id))) {
         return false;
     }
 
-    return ws_mail_draft_send_stale($id, ws_mail_draft($id));
+    $claim = ws_mail_draft_claim($id, time());
+
+    return ($claim === null) ? false : $claim;
 }
 
 /**
