@@ -18,7 +18,7 @@ description: The installer's Design step installs a template: the two requests, 
 
 ## Which keys and lists must stay in sync?
 - Template home page = the page with `key => 'home'` (else the first page); admin landing page = the `key => 'staff'` page. Changing these keys in a template: account for both.
-- A new page-bound table added to starter data must also go into the `pg_idt_remove_starter()` list, or a templated install leaves that table's rows orphaned.
+- A new table with a `page_id` column goes into `pg_idt_page_row_columns()` (or the test's kept list), a new page setting into `pg_idt_page_setting_columns()`; `tests/install_starter_leftovers_test.php` fails until it does (`starter-removal-hunt.md`).
 - The live preview in the design step renders without a database (`pg_design_template_preview_html()`), only from the trees in the template file. It also prints the template's `assets` fonts and CSS after the framework, look and palette sheets, User Styles last (`_pg_tpl_preview_assets()`); otherwise a template's block rules would be missing there. If a DB-needing node is added to a template, the preview page can hang the request: update `pg_design_template_preview_pages()` to exclude that page.
 - The tour's E-mails group comes from `pg_design_template_email_pages()`: forms' `notify_page_id` / `confirm_page_id`, comments' `email_page` setting, and widget-setting keys ending in `_email_page_id` (also the account e-mails `welcome_email_page_id`, `reset_email_page_id`). A new email link in a template that follows one of these names shows up in the preview automatically.
 

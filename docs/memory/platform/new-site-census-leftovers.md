@@ -9,7 +9,7 @@ description: What a template at installation leaves of the starter site since ND
 - Before ND10 the menus kept 148 items, 106 linking to removed pages: never drawn (`pg_menu_item_shown()`), but dead rows in the menu editor; and 169 unused common regions and most starter folders stayed empty.
 - The sample products (Donations, eBook, Software, Exam Fee, Leather Pen Case, Gift Cards, Membership Dues...) and their catalog folders show in the template's shop and in `sitemap.xml`.
 - `visitor_content_hourly` keeps 2,671 sample statistics rows naming removed pages (not looked at on the Visitors screens).
-- Not cleared by the removal, but 0 on the starter site: `config.ecommerce_kvkk_page_id`. Not in its list either: `course`, `course_lesson`, `application_programs`, `volunteer_programmes`, `email_campaigns`, `page_translations`, `page_revisions`, `page_drafts` page columns; none pointed at a starter page on the sandbox.
+- Not taken by the removal on purpose: `course`, `course_lesson`, `application_programs`, `volunteer_programmes`, `email_campaigns` and `page_revisions` page columns; none pointed at a starter page on the sandbox. `config.ecommerce_kvkk_page_id`, drafts and translations are taken since PR #16773 (`starter-removal-hunt.md`).
 
 ## What does a second template leave of the first?
 - Measured: hello-pinegrap at installation, then pinegrap-store written by `pg_design_template_install()` with home (the writer the panel's template start and the Migration share; nothing is removed).
