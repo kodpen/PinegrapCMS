@@ -72,10 +72,12 @@ $order_by = pg_list_order_by($sort_levels, array(
     'last_modified'    => 'short_links.last_modified_timestamp',
 ));
 
-// The named links as a CSV file (from,to,code), the form import_short_links.php
-// reads back. Links in the Recycle Bin are left out: they are restored or
-// deleted for good in the File Manager. A one-time link has no name to list;
-// pg_short_link_csv() leaves out an expired one.
+// The named links as a CSV file (from,to,code,note,mode,expiry), the form
+// import_short_links.php reads back. Links in the Recycle Bin are left out:
+// they are restored or deleted for good in the File Manager. A one-time link
+// has no name to list (its address is a token kept only as a hash);
+// pg_short_link_csv() leaves out an expired timed link and writes an open one
+// with its expiry.
 if (($_GET['export'] ?? '') === 'csv') {
     $export_links = pg_short_link_csv_links(ltrim(pg_short_link_live_filter()));
 
