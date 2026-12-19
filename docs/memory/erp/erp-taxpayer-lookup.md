@@ -13,7 +13,7 @@ description: Asking GİB about a tax number from the account form and the New ac
 - With an account id: `erp_edoc_account_check_taxpayer()` (service.php) writes `einvoice_user / einvoice_alias / einvoice_aliases (JSON) / einvoice_checked_at` only when the number asked about is the stored one (`stored`); the answer then carries the redrawn status line (`erp_account_form_einvoice_state()`, `data-erp-einvoice-state`).
 - Without one (a new account): `erp_edoc_taxpayer_lookup()`, nothing kept. It first refuses a number that is not 10/11 digits or fails its check digits (PR #1114: a mistyped VKN cost a read and was "e-Archive").
 - The name is never written by the lookup itself.
-- The sentence is `erp_edoc_taxpayer_message()` (registry.php, pure): e-Invoice user with up to three mailboxes, e-Delivery note user, the registered name in quotes.
+- A changed tax number drops the kept answer on save (`erp-taxpayer-lookup-hunt.md`).
 
 ## Where does the name come from?
 - Paraşüt: `GET e_invoice_inboxes?filter[vkn]=` → `data[].attributes.e_invoice_address` and `.name` (swagger `EInvoiceInboxAttributes`; also `inbox_type`, `registered_at`), read by `erp_edoc_parasut_inboxes_read()`. İşbaşı: `user/gibUser` `pkList[].title`, else `gbList`.
@@ -28,3 +28,4 @@ description: Asking GİB about a tax number from the account form and the New ac
 - `tests/erp_edoc_parasut_test.php`: `test_erp_edoc_parasut_inboxes_read`, `test_erp_edoc_taxpayer_message`.
 - `tests/erp_account_registered_name_test.php`: which numbers are asked about, when the name is replaced.
 - `tests/erp_edoc_service_test.php`: check digit refusal.
+- `tests/erp_taxpayer_lookup_hunt_test.php`.

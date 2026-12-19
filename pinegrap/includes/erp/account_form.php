@@ -332,10 +332,26 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
             return;
         }
         var form = button.closest("form");
+        var number = document.getElementById("tax_number");
+        // The digits of the number the answer on screen is about.
+        var asked = null;
+        var digits = function (input) {
+            return input ? String(input.value || "").replace(/\D/g, "") : "";
+        };
         var say = function (text, failed) {
             answer.textContent = text;
             answer.classList.toggle("fg-danger", !!failed);
         };
+        // A different number typed after the question: the answer and its
+        // offer of the registered name were about the old one.
+        if (number) {
+            number.addEventListener("input", function () {
+                if ((asked !== null) && (asked !== digits(number))) {
+                    asked = null;
+                    say("", false);
+                }
+            });
+        }
         var putName = function (name) {
             var field = document.getElementById("title");
             if (!field) {
@@ -346,19 +362,23 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
             field.dispatchEvent(new Event("change", {bubbles: true}));
         };
         button.addEventListener("click", function () {
-            var number = document.getElementById("tax_number");
             var token = form ? form.querySelector("input[name=token]") : null;
             var body = new FormData();
             body.append("token", token ? token.value : "");
             body.append("tax_number", number ? number.value : "");
             body.append("account_id", button.getAttribute("data-account-id") || "0");
             button.disabled = true;
+            asked = digits(number);
             say(button.getAttribute("data-busy") + "…", false);
             fetch("erp_taxpayer_lookup.php", {method: "POST", body: body, credentials: "same-origin"})
                 .then(function (response) {
                     return response.json();
                 })
                 .then(function (data) {
+                    // The number was changed while GİB was being asked.
+                    if (asked !== digits(number)) {
+                        return;
+                    }
                     if (!data || !data.ok) {
                         say((data && data.message) ? data.message : button.getAttribute("data-failed"), true);
                         return;
@@ -398,7 +418,9 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
                     }
                 })
                 .catch(function () {
-                    say(button.getAttribute("data-failed"), true);
+                    if (asked === digits(number)) {
+                        say(button.getAttribute("data-failed"), true);
+                    }
                 })
                 .then(function () {
                     button.disabled = false;
