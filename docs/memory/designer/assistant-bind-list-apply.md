@@ -6,7 +6,7 @@ module: designer_ai_bind
 
 ## How is a bound list applied?
 - The tree is left as it is: the operation answers `place` `{kind: 'list', node, item, collection, bindings, cfg}` and `bound` (what the card shows). Only the Studio applies it (`pg_design_ai_place_in_studio()`); a set's Apply all, the Workspace and the API say "This change binds a list to a collection: open the page in the Page Design Studio and apply it there."
-- `aiBridge().place()` hands a list to `_swBindList()` (`style_designer.src.js`). `_swBoundListTree()` makes the widget's layout: the list itself holding one loop area with a copy of the item, bound through `props._bindings` as the Bind Data panel binds, every id new. `_swBoundListConfig()` makes its settings.
+- `aiBridge().place()` hands a list to `_swBindList()` (`style_designer.src.js`). `_swBoundListTree()` makes the widget's layout: the list itself holding one loop area with a copy of the item, bound through `props._bindings` as the Bind Data panel binds, every id new. `_swBoundListConfig()` makes its settings, with the proposal's `detail_page_id`.
 - `_swCreateRow()` makes the form list widget and its placement takes the list's place, inside the Apply's undo step. A list it cannot build counts in "A part the proposal places could not be built here".
 
 ## Why is bind_list in a guide sub-topic of its own?

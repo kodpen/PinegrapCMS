@@ -231,6 +231,8 @@ function test_designer_ai_check_reads_odd_trees_without_warnings()
 		array('type' => 'content', '_id' => 'sd_3', 'props' => array('contentType' => 'image', 'src' => array('/a.png'), 'alt' => array('x')), 'children' => array()),
 		array('type' => 'shared_ref', '_id' => 'sd_4', 'props' => array('sharedId' => array(3), 'sharedName' => array('Footer')), 'children' => array()),
 		array('type' => 'content', '_id' => 'sd_5', 'props' => array('contentType' => 'link', 'href' => '/about', '_bindings' => array('href' => '__page_link'), '_bindParams' => 'page'), 'children' => array()),
+		array('type' => array('region'), '_id' => 'sd_6', 'props' => array(), 'children' => array()),
+		array('type' => 'content', '_id' => 'sd_7', 'props' => array('contentType' => array('heading'), 'text' => 'x'), 'children' => array()),
 		'not a node',
 	));
 	$warnings = array();

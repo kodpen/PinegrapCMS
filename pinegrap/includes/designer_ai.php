@@ -421,7 +421,7 @@ function pg_design_ai_hash($tree)
  */
 function pg_design_ai_island_kind($node)
 {
-    $type = isset($node['type']) ? (string) $node['type'] : '';
+    $type = (isset($node['type']) && is_scalar($node['type'])) ? (string) $node['type'] : '';
     $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
 
     if (in_array($type, array('region', 'shared_ref', 'loop_area', 'recipient_loop_area'), true)) {
@@ -433,7 +433,7 @@ function pg_design_ai_island_kind($node)
     }
 
     if ($type === 'content') {
-        $ct = isset($props['contentType']) ? (string) $props['contentType'] : '';
+        $ct = (isset($props['contentType']) && is_scalar($props['contentType'])) ? (string) $props['contentType'] : '';
 
         if (!in_array($ct, array('heading', 'paragraph', 'link', 'span', 'text', 'image', 'icon'), true)) {
             return ($ct !== '') ? $ct : 'content';
@@ -2352,6 +2352,15 @@ function pg_design_ai_apply_ops($tree, $ops)
                 $out['place'][] = $step['place'];
             }
         } elseif ($name === 'bind_list') {
+            $clash = pg_design_ai_bind_overlap(pg_design_ai_index($work), array_column($out['bound'], 'node'), (string) $step['place']['node']);
+
+            if ($clash !== '') {
+                $out['error'] = $clash;
+                $out['code'] = 'design_op_invalid';
+                $out['op'] = $i;
+                return $out;
+            }
+
             $out['bound'][] = $step['bound'];
             $out['place'][] = $step['place'];
         } elseif ($name === 'move_to_variables') {
@@ -6208,7 +6217,7 @@ function pg_design_ai_ops_guide()
         'page_details' => '{"op":"page_details","title":"…"}; description, address, keywords, meta_tags, search, sitemap, noindex, nofollow.',
         'design_details' => '{"op":"design_details","name":"…"}, meta_tags.',
         'place_component' => '{"op":"place_component","block":"…","after":"ID"} (or component, library; variant, fields).',
-        'bind_list' => '{"op":"bind_list","node":"ID","collection":"Blog posts","fields":{"ID":"title"},"filters":[{"field":"category","operator":"is equal to","value":"news"}],"order":{"field":"submitted_date_and_time","direction":"desc"},"max_results":6}: the list\'s first item ("item") repeated for each record (forms.list names the collections and fields); "the Studio applies it.',
+        'bind_list' => '{"op":"bind_list","node":"ID","collection":"Blog posts","fields":{"ID":"title"},"filters":[{"field":"category","operator":"is equal to","value":"news"}],"order":{"field":"submitted_date_and_time","direction":"desc"},"max_results":6}: the list\'s first item ("item") repeated for each record (forms.list names the collections and fields); the Studio applies it.',
         'move_to_variables' => '{"op":"move_to_variables","values":[{"value":"#1a73e8","variable":"brand"},{"value":"18px","name":"Card text"}]}: a colour, font size or font the inline styles repeat becomes a built-in variable (brand … danger, size_base, font_heading, font_body) or a new own colour or size; empty values lists the repeated ones; the Studio applies it.',
         'html'      => 'In html: keep data-pg="ID" on each element you keep, none on new ones, each <pg-keep data-pg="ID"></pg-keep> (one left out is removed). No <script>, event handlers, <iframe>, <form>, <style> (use css).',
     );
