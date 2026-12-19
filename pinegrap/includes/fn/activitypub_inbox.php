@@ -69,6 +69,36 @@ function pg_ap_id($value)
 }
 
 /**
+ * An activity's or object's type when it is one name; '' when it is
+ * missing or given as a list, which none of the types read here is.
+ *
+ * @param mixed $value the activity or object
+ * @return string
+ */
+function pg_ap_inbox_type($value)
+{
+    return (is_array($value) && isset($value['type']) && is_string($value['type'])) ? $value['type'] : '';
+}
+
+/**
+ * The inbox log's line for a delivery, cut to a bounded length: the actor's
+ * address comes from the sender and may be as long as the body.
+ *
+ * @param int    $status
+ * @param array  $activity
+ * @param string $actor
+ * @param array  $done     pg_ap_inbox_apply()
+ * @return string
+ */
+function pg_ap_inbox_log_line($status, $activity, $actor, $done)
+{
+    $type = pg_ap_inbox_type($activity);
+    $line = (int) $status . ' ' . (($type !== '') ? $type : '?') . ' ' . (string) $actor . ': ' . implode(', ', array_map('strval', (array) $done));
+
+    return (strlen($line) > 1000) ? substr($line, 0, 997) . '...' : $line;
+}
+
+/**
  * The host of an address, lower-case, without the root's trailing dot:
  * `spam.example.` resolves to the same server as `spam.example`, so a
  * domain block must cover both.
@@ -79,6 +109,35 @@ function pg_ap_id($value)
 function pg_ap_host($url)
 {
     return rtrim(strtolower((string) parse_url((string) $url, PHP_URL_HOST)), '.');
+}
+
+/**
+ * An actor address in the form an actor block compares: lower-case (the
+ * database compares the stored addresses without regard to case), without
+ * its fragment, the host's trailing dot or the scheme's default port. A
+ * server that writes its actor's host in capitals, with a dot or with :443
+ * names the same account.
+ *
+ * @param string $url
+ * @return string
+ */
+function pg_ap_actor_block_form($url)
+{
+    $url = strtolower(preg_replace('/#.*$/', '', trim((string) $url)));
+
+    if (!preg_match('~^(https?)://([^/?#]*)(.*)$~s', $url, $match)) {
+        return $url;
+    }
+
+    $authority = preg_replace('~^[^@]*@~', '', $match[2]);
+    $port = '';
+
+    if (preg_match('~^(.*):([0-9]+)$~', $authority, $parts)) {
+        $authority = $parts[1];
+        $port = (($match[1] === 'https') && ($parts[2] === '443')) || (($match[1] === 'http') && ($parts[2] === '80')) ? '' : ':' . (int) $parts[2];
+    }
+
+    return $match[1] . '://' . rtrim($authority, '.') . $port . $match[3];
 }
 
 /**
@@ -93,6 +152,7 @@ function pg_ap_blocked($actor_id, $blocks)
 {
     $actor_id = preg_replace('/#.*$/', '', (string) $actor_id);
     $host = pg_ap_host($actor_id);
+    $actor_form = pg_ap_actor_block_form($actor_id);
 
     foreach ((array) $blocks as $block) {
         $value = isset($block['value']) ? trim((string) $block['value']) : '';
@@ -102,7 +162,7 @@ function pg_ap_blocked($actor_id, $blocks)
         }
 
         if ($block['kind'] === 'actor') {
-            if ($value === $actor_id) {
+            if (($actor_form !== '') && (pg_ap_actor_block_form($value) === $actor_form)) {
                 return true;
             }
         } else {
@@ -250,7 +310,7 @@ function pg_ap_accept_activity($follow, $site)
 function pg_ap_inbox_plan($activity, $site)
 {
     $urls = pg_ap_urls($site);
-    $type = isset($activity['type']) && is_string($activity['type']) ? $activity['type'] : '';
+    $type = pg_ap_inbox_type($activity);
     $actor = pg_ap_id(isset($activity['actor']) ? $activity['actor'] : '');
     $object = isset($activity['object']) ? $activity['object'] : null;
     $object_id = pg_ap_id($object);
@@ -269,6 +329,12 @@ function pg_ap_inbox_plan($activity, $site)
                 return $ignore('a Follow of another actor');
             }
 
+            // ap_followers.actor_id holds 255 characters; a longer address
+            // stored cut short is never found by its Undo or Delete.
+            if (strlen($actor) > 255) {
+                return $ignore('an actor address too long to store');
+            }
+
             return array(array('do' => 'follow', 'actor' => $actor, 'accept' => pg_ap_accept_activity($activity, $site)));
 
         case 'Like':
@@ -277,10 +343,20 @@ function pg_ap_inbox_plan($activity, $site)
                 return $ignore('a ' . $type . ' of another object');
             }
 
+            // The ap_reactions columns hold 255 characters each.
+            if ((strlen($actor) > 255) || (strlen($object_id) > 255) || (strlen($activity_id) > 255)) {
+                return $ignore('a ' . $type . ' whose addresses are too long to store');
+            }
+
             return array(array('do' => 'react', 'kind' => strtolower($type), 'actor' => $actor, 'object' => $object_id, 'activity' => $activity_id));
 
         case 'Undo':
-            $inner_type = (is_array($object) && isset($object['type'])) ? $object['type'] : '';
+            $inner_type = pg_ap_inbox_type($object);
+
+            // A type given as a list names no one activity to undo.
+            if (($inner_type === '') && is_array($object) && isset($object['type'])) {
+                return $ignore('an Undo of an object whose type is not one name');
+            }
             $inner_actor = is_array($object) ? pg_ap_id(isset($object['actor']) ? $object['actor'] : $actor) : $actor;
 
             if ($inner_actor !== $actor) {
@@ -819,6 +895,6 @@ function pg_ap_inbox_receive()
 
     $done = pg_ap_inbox_apply(pg_ap_inbox_plan($activity, $site), $site);
 
-    pg_ap_inbox_log('202 ' . $activity['type'] . ' ' . $actor . ': ' . implode(', ', $done));
+    pg_ap_inbox_log(pg_ap_inbox_log_line(202, $activity, $actor, $done));
     pg_ap_inbox_answer(202);
 }

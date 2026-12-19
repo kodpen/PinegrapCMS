@@ -63,6 +63,14 @@ function pg_ap_block_normalize($kind, $value)
         $value = substr($value, strrpos($value, '@') + 1);
     }
 
+    // Servers send a host in its ASCII (punycode) form; a name typed in its
+    // own letters is stored that way, or the block never matches.
+    if (preg_match('/[\x80-\xFF]/', $value) && function_exists('idn_to_ascii')) {
+        $host = preg_replace('~[:/].*$~', '', trim($value, '.'));
+        $ascii = defined('INTL_IDNA_VARIANT_UTS46') ? @idn_to_ascii($host, defined('IDNA_DEFAULT') ? IDNA_DEFAULT : 0, INTL_IDNA_VARIANT_UTS46) : false;
+        $value = is_string($ascii) ? $ascii : '';
+    }
+
     $value = trim(strtolower($value), '.');
 
     // A port or path left from a typed address is not part of the host.

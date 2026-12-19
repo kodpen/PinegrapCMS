@@ -12,7 +12,8 @@ module: activitypub_moderation
 - A domain covers its subdomains (`eu.spam.example` under `spam.example`), never a look-alike (`notspam.example`, `spam.example.org`). Known actors are read with a `LIKE` prefilter and decided by `pg_ap_block_actors()` (pure).
 
 ## How is a value stored?
-- `pg_ap_block_normalize()`: an actor is its http(s) address without the fragment; a domain is a lowercase host with at least one dot, typed as a host, an address on it or a handle `@user@host` (port and path dropped). Anything else is '' and not saved.
+- `pg_ap_block_normalize()`: an actor is its http(s) address without the fragment; a domain is a lowercase host with at least one dot, typed as a host, an address on it or a handle `@user@host` (port and path dropped). A name typed in its own letters (`bücher.example`) is stored in its ASCII form (`xn--bcher-kva.example`) with `idn_to_ascii()`, as servers send it; without the intl extension it is refused. Anything else is '' and not saved.
+- An actor block matches the address however its host is cased, with a trailing dot or `:443` (`pg_ap_actor_block_form()`); another port is another server.
 
 ## How are a remote actor's comments removed?
 - `pg_ap_forget_comments($actor_id)` → `pg_ap_remove_comments()` (also used for a deleted note): the `comments` rows with that `remote_actor`, their `notifications`, then `pg_comment_refresh_record_info()` per thread and `pg_page_cache_mark_dirty()` (the inbox is no signed-in POST). `pg_ap_forget_actor()` calls it when loaded, so `ap_inbox.php` loads `activitypub_moderation.php` (which loads the inbox module): a Delete of the actor, the remote erasure request, removes the same things as a block.

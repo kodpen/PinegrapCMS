@@ -394,3 +394,101 @@ function test_ap_inbox_exact_actor_condition_compares_bytes()
 		pg_ap_actor_condition('actor_id', 'https://mastodon.example/users/bob', true)
 	);
 }
+
+// Collects the PHP warnings and notices a call raises.
+function ap_inbox_test_warnings($call)
+{
+	$warnings = array();
+	set_error_handler(function ($level, $message) use (&$warnings) {
+		$warnings[] = $message;
+
+		return true;
+	});
+
+	try {
+		$result = $call();
+	} finally {
+		restore_error_handler();
+	}
+
+	return array($result, $warnings);
+}
+
+function test_ap_inbox_a_type_given_as_a_list_raises_no_warning()
+{
+	// JSON-LD allows a type as a list; neither the plan nor the log line
+	// may turn it into "Array".
+	$activity = ap_inbox_test_fixture('undo_like.json');
+	$activity['object']['type'] = array('Like', 'Other');
+
+	list($plan, $warnings) = ap_inbox_test_warnings(function () use ($activity) {
+		return pg_ap_inbox_plan($activity, ap_inbox_test_site());
+	});
+	pg_assert_same(array(), $warnings, 'plan of an Undo whose object type is a list');
+	pg_assert_same('ignore', $plan[0]['do']);
+
+	$activity = ap_inbox_test_fixture('like.json');
+	$activity['type'] = array('Like');
+
+	list($line, $warnings) = ap_inbox_test_warnings(function () use ($activity) {
+		return pg_ap_inbox_log_line(202, $activity, 'https://mastodon.example/users/alice', array('ignored: type missing'));
+	});
+	pg_assert_same(array(), $warnings, 'log line of an activity whose type is a list');
+	pg_assert_same('202 ? https://mastodon.example/users/alice: ignored: type missing', $line);
+	pg_assert_same('', pg_ap_inbox_type($activity));
+	pg_assert_same('Like', pg_ap_inbox_type(ap_inbox_test_fixture('like.json')));
+}
+
+function test_ap_inbox_log_line_is_bounded()
+{
+	$actor = 'https://mastodon.example/users/' . str_repeat('a', 5000);
+	$line = pg_ap_inbox_log_line(202, ap_inbox_test_fixture('like.json'), $actor, array('like'));
+
+	pg_assert_true(strlen($line) <= 1000, 'a long actor address is cut in the log');
+	pg_assert_same(0, strpos($line, '202 Like https://mastodon.example/users/aaa'));
+}
+
+function test_ap_inbox_actor_block_matches_the_same_address_written_otherwise()
+{
+	$blocks = array(array('kind' => 'actor', 'value' => 'https://mastodon.example/users/bob'));
+
+	pg_assert_true(pg_ap_blocked('https://Mastodon.Example/users/bob', $blocks), 'host case');
+	pg_assert_true(pg_ap_blocked('https://mastodon.example./users/bob', $blocks), 'trailing dot');
+	pg_assert_true(pg_ap_blocked('https://mastodon.example:443/users/bob#main-key', $blocks), 'default port');
+	pg_assert_true(pg_ap_blocked('HTTPS://mastodon.example/users/Bob', $blocks), 'scheme and path case, as the database compares');
+	pg_assert_false(pg_ap_blocked('https://mastodon.example/users/bobby', $blocks), 'another account');
+	pg_assert_false(pg_ap_blocked('https://mastodon.example:8443/users/bob', $blocks), 'another port is another server');
+
+	// A block typed with a capital host covers the address as servers send it.
+	$typed = array(array('kind' => 'actor', 'value' => 'https://MASTODON.example:443/users/bob'));
+	pg_assert_true(pg_ap_blocked('https://mastodon.example/users/bob', $typed), 'typed with capitals and the default port');
+}
+
+function test_ap_inbox_address_too_long_to_store_is_ignored()
+{
+	// ap_followers.actor_id and the ap_reactions columns hold 255
+	// characters: a longer address was stored cut short, so its Undo and
+	// the Delete of its actor never found the row again.
+	$long = 'https://mastodon.example/users/' . str_repeat('a', 240);
+
+	$follow = ap_inbox_test_fixture('follow.json');
+	$follow['actor'] = $long;
+	pg_assert_same('ignore', pg_ap_inbox_plan($follow, ap_inbox_test_site())[0]['do'], 'Follow');
+
+	$like = ap_inbox_test_fixture('like.json');
+	$like['actor'] = $long;
+	pg_assert_same('ignore', pg_ap_inbox_plan($like, ap_inbox_test_site())[0]['do'], 'Like by a long actor');
+
+	$like = ap_inbox_test_fixture('like.json');
+	$like['id'] = 'https://mastodon.example/users/alice#likes/' . str_repeat('9', 240);
+	pg_assert_same('ignore', pg_ap_inbox_plan($like, ap_inbox_test_site())[0]['do'], 'Like with a long id');
+
+	$like = ap_inbox_test_fixture('like.json');
+	$like['object'] = 'https://blog.example/' . str_repeat('p', 250);
+	pg_assert_same('ignore', pg_ap_inbox_plan($like, ap_inbox_test_site())[0]['do'], 'Like of a long object');
+
+	// At the limit it is taken.
+	$like = ap_inbox_test_fixture('like.json');
+	$like['actor'] = substr($long, 0, 255);
+	pg_assert_same('react', pg_ap_inbox_plan($like, ap_inbox_test_site())[0]['do'], 'at 255');
+}
