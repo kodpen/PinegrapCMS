@@ -439,3 +439,68 @@ function test_workspace_wtable_where_sorted_spaces()
 	pg_assert_same(array(3, 2, 1, 5, 6, 4), array_column(ws_wtable_rows_sorted($columns, $rows, 1), 'id'));
 	pg_assert_same(array(4, 6, 5, 1, 2, 3), array_column(ws_wtable_rows_sorted($columns, $rows, 1, 'desc'), 'id'));
 }
+
+// A text condition ignores marks, both ways: "seker" finds "Şeker" and
+// "ŞEKER" finds "Seker", "cafe" finds "Café"; "is not" and "does not
+// contain" give the exact opposite. Case and the Turkish i letters fold as
+// before (İ, I, ı and i are one letter).
+function test_workspace_wtable_where_accents()
+{
+	$columns = array(
+		'1' => array('id' => 1, 'name' => 'Name', 'type' => 'text', 'options' => array()),
+		'2' => array('id' => 2, 'name' => 'Tags', 'type' => 'list', 'options' => array('of' => 'text')),
+	);
+	$rows = array(
+		array('id' => 1, 'cells' => array('1' => 'Şeker', '2' => array('Çiçek'))),
+		array('id' => 2, 'cells' => array('1' => 'Seker', '2' => array('Cicek'))),
+		array('id' => 3, 'cells' => array('1' => 'Café Gün', '2' => array('Göl'))),
+		array('id' => 4, 'cells' => array('1' => 'İSTANBUL', '2' => array('Irmak'))),
+		array('id' => 5, 'cells' => array()),
+	);
+	$ids = function ($column, $op, $value) use ($columns, $rows) {
+		return array_column(ws_wtable_rows_where($columns, $rows, array(ws_wtable_where_test_one($column, $op, $value))), 'id');
+	};
+	$all = array(1, 2, 3, 4, 5);
+
+	foreach (array('seker', 'şeker', 'SEKER', 'ŞEKER', 'Şeker') as $value) {
+		pg_assert_same(array(1, 2), $ids(1, 'eq', $value), 'is ' . $value);
+		pg_assert_same(array(3, 4, 5), $ids(1, 'neq', $value), 'is not ' . $value);
+		pg_assert_same(array(1, 2), $ids(1, 'starts', $value), 'starts with ' . $value);
+	}
+
+	foreach (array('eker', 'EKER', 'Şek', 'sek') as $value) {
+		pg_assert_same(array(1, 2), $ids(1, 'contains', $value), 'contains ' . $value);
+	}
+
+	pg_assert_same(array(3), $ids(1, 'contains', 'cafe gun'), 'é and ü');
+	pg_assert_same(array(3), $ids(1, 'eq', 'CAFÉ GÜN'));
+	pg_assert_same(array(3), $ids(1, 'starts', 'Cafe'));
+	pg_assert_same(array(1, 2, 4, 5), $ids(1, 'neq', 'cafe gün'));
+
+	// The Turkish i letters fold as they did.
+	foreach (array('istanbul', 'ıstanbul', 'Istanbul', 'İstanbul') as $value) {
+		pg_assert_same(array(4), $ids(1, 'eq', $value), 'is ' . $value);
+	}
+
+	pg_assert_same(array(4), $ids(1, 'contains', 'stanb'));
+	pg_assert_same(array(), $ids(1, 'contains', 'xyz'));
+
+	// A list of texts: an item without marks either way.
+	foreach (array('cicek', 'Çiçek', 'CİCEK', 'çıçek') as $value) {
+		pg_assert_same(array(1, 2), $ids(2, 'contains', $value), 'contains ' . $value);
+		pg_assert_same(array(3, 4, 5), $ids(2, 'not_contains', $value), 'does not contain ' . $value);
+	}
+
+	pg_assert_same(array(3), $ids(2, 'contains', 'GOL'));
+	pg_assert_same(array(4), $ids(2, 'contains', 'ırmak'));
+
+	// "Is" and "is not", "contains" and "does not contain" split the rows.
+	foreach (array(array(1, 'eq', 'neq', 'seker'), array(1, 'eq', 'neq', 'café gün'), array(2, 'contains', 'not_contains', 'GÖL')) as $pair) {
+		$both = array_merge($ids($pair[0], $pair[1], $pair[3]), $ids($pair[0], $pair[2], $pair[3]));
+		sort($both);
+		pg_assert_same($all, $both, $pair[1] . ' and ' . $pair[2] . ' ' . $pair[3]);
+	}
+
+	// The sort still keeps Şeker and Seker apart, Seker first.
+	pg_assert_same(array(3, 4, 2, 1, 5), array_column(ws_wtable_rows_sorted($columns, $rows, 1), 'id'));
+}
