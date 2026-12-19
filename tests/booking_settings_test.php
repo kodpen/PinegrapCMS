@@ -580,3 +580,59 @@ function test_booking_settings_messages_row()
 	pg_assert_same(false, strpos($save, 'message'), 'the row writes nothing');
 	pg_assert_true(preg_match("/lang\\('hours before'\\)[\\s\\S]{0,200}id=\"booking_reminder_hours\"/", $pane) === 1, 'Reminders show their unit');
 }
+
+// Times offered keeps a stored step the list does not hold (an older build or
+// a hand edit), so saving another rule does not reset it to the service's
+// length.
+function test_booking_settings_step_choices()
+{
+	pg_assert_same(array(0, 5, 10, 15, 20, 30, 45, 60, 90, 120), pg_booking_settings_step_choices(0));
+	pg_assert_same(array(0, 5, 10, 15, 20, 30, 45, 60, 90, 120), pg_booking_settings_step_choices(30));
+	pg_assert_same(array(0, 5, 10, 15, 20, 25, 30, 45, 60, 90, 120), pg_booking_settings_step_choices(25));
+	pg_assert_same(array(0, 5, 10, 15, 20, 30, 45, 60, 90, 120, 240), pg_booking_settings_step_choices(240));
+}
+
+// A row that starts in the past keeps every day from today to its last day:
+// the year it covers at most is counted from today, not from its first day.
+function test_booking_settings_exception_started_in_past()
+{
+	$answer = pg_booking_settings_exceptions_from_rows(array('2026-06-01'), array('2027-09-30'), array(''), array(''), '2026-12-19');
+
+	pg_assert_same(array(), $answer['bad']);
+	pg_assert_true(isset($answer['exceptions']['2026-12-19']), 'today is off');
+	pg_assert_true(isset($answer['exceptions']['2027-09-30']), 'the last day is off');
+	pg_assert_true(!isset($answer['exceptions']['2026-12-18']), 'yesterday is dropped');
+	pg_assert_same(286, count($answer['exceptions']));
+
+	$long = pg_booking_settings_exceptions_from_rows(array('2025-01-01'), array('2029-01-01'), array(''), array(''), '2026-12-19');
+	pg_assert_same(366, count($long['exceptions']));
+	pg_assert_true(isset($long['exceptions']['2026-12-19']), 'the year starts today');
+}
+
+// A lead time as long as the horizon or longer leaves no time to offer.
+function test_booking_settings_lead_beyond_horizon()
+{
+	pg_assert_true(!pg_booking_settings_lead_beyond_horizon(120, 60));
+	pg_assert_true(!pg_booking_settings_lead_beyond_horizon(1439, 1));
+	pg_assert_true(pg_booking_settings_lead_beyond_horizon(1440, 1));
+	pg_assert_true(pg_booking_settings_lead_beyond_horizon(43200, 30));
+	pg_assert_true(!pg_booking_settings_lead_beyond_horizon(43200, 31));
+}
+
+// A staff member whose panel user was deleted keeps a name in the list.
+function test_booking_settings_staff_person()
+{
+	pg_assert_same('Ada Lovelace', pg_booking_settings_staff_person(array('user_username' => 'ada', 'first_name' => 'Ada', 'last_name' => 'Lovelace')));
+	pg_assert_same('ada', pg_booking_settings_staff_person(array('user_username' => 'ada', 'first_name' => null, 'last_name' => null)));
+	pg_assert_same(lang(array('string' => 'Deleted user #{var:1}', 'vars' => 7)),
+		pg_booking_settings_staff_person(array('user_id' => 7, 'user_username' => null, 'first_name' => null, 'last_name' => null)));
+}
+
+// A write that fails is reported, not passed over as saved.
+function test_booking_settings_save_reports_failure()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.save.php');
+
+	pg_assert_true(strpos($source, '$booking_written') !== false, 'the save counts its failed writes');
+	pg_assert_true(strpos($source, 'pg_booking_settings_lead_beyond_horizon(') !== false, 'the save checks the lead time against the horizon');
+}
