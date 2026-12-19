@@ -53,14 +53,20 @@ function pg_stock_pickup_location_of($location_id, array $locations)
  * @param array $rows_by_product product id => (location id => quantity) (pg_stock_rows())
  * @param int   $location_id
  * @param int   $default_id
+ * @param array $held            product id => units other checkouts hold at
+ *                               the location (pg_stock_hold_held_for()):
+ *                               not free for this cart, as check_inventory()
+ *                               counts them
  * @return bool
  */
-function pg_stock_pickup_covers(array $needs, array $rows_by_product, $location_id, $default_id)
+function pg_stock_pickup_covers(array $needs, array $rows_by_product, $location_id, $default_id, array $held = array())
 {
     foreach ($needs as $product_id => $need) {
         $rows = isset($rows_by_product[$product_id]) ? (array) $rows_by_product[$product_id] : array();
+        $at_location = pg_stock_available_at($rows, $location_id, $default_id, (int) $need['total']);
+        $free = pg_stock_hold_less_held($at_location, isset($held[$product_id]) ? (int) $held[$product_id] : 0);
 
-        if (pg_stock_available_at($rows, $location_id, $default_id, (int) $need['total']) < (int) $need['quantity']) {
+        if ($free < (int) $need['quantity']) {
             return false;
         }
     }
@@ -284,6 +290,7 @@ function pg_stock_pickup_methods_filter(array $method_ids, $order_id)
         return $method_ids;
     }
 
+    $order_id = (int) $order_id;
     $locations = pg_stock_locations(true);
     $default_id = pg_stock_default_location();
     $needs = pg_stock_pickup_cart_needs($order_id);
@@ -302,9 +309,13 @@ function pg_stock_pickup_methods_filter(array $method_ids, $order_id)
             continue;
         }
 
+        // Units other checkouts hold there for their payment are not free
+        // for this cart: the cart check takes them off at the order's
+        // location, so a pickup they leave short is not offered.
         if (!isset($covers[$location_id])) {
             $covers[$location_id] = (pg_stock_pickup_location_of($location_id, $locations) !== null)
-                && pg_stock_pickup_covers($needs, $rows_by_product, $location_id, $default_id);
+                && pg_stock_pickup_covers($needs, $rows_by_product, $location_id, $default_id,
+                    pg_stock_hold_held_for(array_keys($needs), $location_id, $order_id));
         }
 
         if (!$covers[$location_id]) {
