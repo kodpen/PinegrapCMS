@@ -57,8 +57,8 @@ function pg_design_ai_check_collect($tree)
             return;
         }
 
-        $id = isset($node['_id']) ? (string) $node['_id'] : '';
-        $type = isset($node['type']) ? (string) $node['type'] : '';
+        $id = pg_design_ai_check_word($node['_id'] ?? '');
+        $type = pg_design_ai_check_word($node['type'] ?? '');
         $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
         $attrs = pg_design_ai_check_attrs($props);
         $bindings = (isset($props['_bindings']) && is_array($props['_bindings'])) ? $props['_bindings'] : array();
@@ -71,7 +71,8 @@ function pg_design_ai_check_collect($tree)
         }
 
         if ($type === 'shared_ref') {
-            $out['components'][] = array('node' => $id, 'id' => (int) ($props['sharedId'] ?? 0), 'name' => (string) ($props['sharedName'] ?? ''), 'place' => pg_co_place_values($node));
+            $shared = $props['sharedId'] ?? 0;
+            $out['components'][] = array('node' => $id, 'id' => is_scalar($shared) ? (int) $shared : 0, 'name' => pg_design_ai_check_word($props['sharedName'] ?? ''), 'place' => pg_co_place_values($node));
 
             return;
         }
@@ -111,11 +112,22 @@ function pg_design_ai_check_collect($tree)
             $out['files'][] = array('node' => $id, 'src' => $src, 'css' => false);
         }
 
-        // The links written in a text.
+        // The links written in a text, and the element ids its markup
+        // gives (<h2 id="faq">), which a #name link reaches.
         foreach (array('text', 'html') as $key) {
             if (isset($props[$key]) && is_string($props[$key]) && (stripos($props[$key], '<a') !== false)) {
                 foreach (pg_design_ai_check_text_links($props[$key]) as $one) {
                     $out['links'][] = array('node' => $id, 'href' => $one);
+                }
+            }
+
+            if (isset($props[$key]) && is_string($props[$key]) && preg_match_all('/<(?:[a-z][^>]*?[\s"\']id|a\b[^>]*?[\s"\']name)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $props[$key], $ids, PREG_SET_ORDER)) {
+                foreach ($ids as $m) {
+                    $name = trim(html_entity_decode($m[3] ?? (($m[2] ?? '') !== '' ? $m[2] : $m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+                    if ($name !== '') {
+                        $out['anchors'][$name] = true;
+                    }
                 }
             }
         }
@@ -144,6 +156,18 @@ function pg_design_ai_check_collect($tree)
     $out['anchors'] = array_keys($out['anchors']);
 
     return $out;
+}
+
+/**
+ * A value a tree gives as a word: a scalar as text, anything else (a list
+ * a model wrote where a word belongs) as ''. Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_design_ai_check_word($value)
+{
+    return is_scalar($value) ? (string) $value : '';
 }
 
 /**
@@ -199,7 +223,7 @@ function pg_design_ai_check_is_link($type, $props)
     }
 
     if ($type === 'semantic') {
-        return (strtolower((string) ($props['tag'] ?? '')) === 'a');
+        return (strtolower(pg_design_ai_check_word($props['tag'] ?? '')) === 'a');
     }
 
     return false;
@@ -219,7 +243,7 @@ function pg_design_ai_check_is_picture($type, $props)
     }
 
     if ($type === 'semantic') {
-        return (strtolower((string) ($props['tag'] ?? '')) === 'img');
+        return (strtolower(pg_design_ai_check_word($props['tag'] ?? '')) === 'img');
     }
 
     return false;
@@ -244,9 +268,13 @@ function pg_design_ai_check_text_links($html)
             continue;
         }
 
-        $out[] = preg_match('/\bhref\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $inside, $m)
-            ? html_entity_decode(isset($m[4]) ? $m[4] : (isset($m[3]) && ($m[3] !== '') ? $m[3] : $m[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8')
-            : '';
+        // The attribute href itself, never data-href and the like.
+        if (preg_match('/(?<![\w\-])href\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $inside, $m)) {
+            $out[] = html_entity_decode(isset($m[4]) ? $m[4] : (isset($m[3]) && ($m[3] !== '') ? $m[3] : $m[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        } elseif (!preg_match('/(?<![\w\-])(?:id|name)\s*=/i', $inside)) {
+            // <a id="top"> with no href is where a link lands, not a link.
+            $out[] = '';
+        }
     }
 
     return $out;
@@ -298,10 +326,33 @@ function pg_design_ai_check_items($found, $env)
 }
 
 /**
+ * The short link patterns the router tries at a 404, in its order, from
+ * the stored rows (pg_link_short_link_answers()): a link to a name one of
+ * them matches is redirected, not broken. Pure.
+ *
+ * @param array $rows short_links.* with page_name and file_name joined
+ * @param int   $now
+ * @return string[]
+ */
+function pg_design_ai_check_patterns($rows, $now)
+{
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        if (is_array($row) && (pg_link_short_link_answers($row, $now) === 'pattern')) {
+            $out[] = (string) $row['name'];
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The verdicts on what a tree holds, read against what the site has.
  *
  * @param array $found pg_design_ai_check_collect()
- * @param array $known maps (pg_link_maps_for_items()), env
+ * @param array $known maps (pg_link_maps_for_items(), with gone_pages and
+ *                     gone_files as pg_link_seo_verdict() reads them), env
  *                     (pg_link_resolve_env()), languages (prefix =>
  *                     code), pages (page id => true: the pages a link by id
  *                     may name), components (shared component id => its
@@ -315,15 +366,34 @@ function pg_design_ai_check_findings($found, $known)
     $env = (array) ($known['env'] ?? array());
     $languages = (array) ($known['languages'] ?? array());
     $anchors = array_flip((array) $found['anchors']);
+
+    // A placed shared component is drawn on the page: its element ids are
+    // the page's too.
+    foreach ($found['components'] as $one) {
+        if (isset($known['components'][$one['id']]) && is_array($known['components'][$one['id']])) {
+            $anchors += array_flip(pg_design_ai_check_collect($known['components'][$one['id']])['anchors']);
+        }
+    }
     $problems = array();
     $add = function ($kind, $code, $value, $node) use (&$problems) {
         $problems[] = array('kind' => $kind, 'code' => $code, 'value' => mb_substr((string) $value, 0, 120), 'node' => (string) $node);
     };
 
+    // Resolved as the router answers a visitor: a page in the Recycle Bin
+    // or an archived folder, or a file in the Recycle Bin, leads nowhere
+    // (pg_link_seo_verdict()).
     $resolve = function ($address) use ($maps, $env, $languages) {
         $parsed = pg_link_parse($address, $env);
 
-        return ($parsed['result'] !== null) ? $parsed['result'] : pg_link_resolve_site_item($parsed['item'], $maps, $languages);
+        if ($parsed['result'] !== null) {
+            return $parsed['result'];
+        }
+
+        $item = pg_link_split_language($parsed['item'], $languages)['item'];
+
+        // The records of submitted forms a form list view page shows by
+        // name (pg_link_maps_for_items() reads them with the slugs).
+        return pg_link_seo_verdict(pg_link_resolve_item($item, $maps, (array) ($maps['form_names'] ?? array())), $item, $maps);
     };
 
     foreach ($found['links'] as $one) {
@@ -369,7 +439,9 @@ function pg_design_ai_check_findings($found, $known)
     $pages = (array) ($known['pages'] ?? array());
 
     foreach ($found['data'] as $one) {
-        if (in_array('href', $one['keys'], true) && ((int) $one['page_id'] > 0) && empty($pages[(int) $one['page_id']])) {
+        if (in_array('href', $one['keys'], true) && ((int) $one['page_id'] > 0)
+            && (empty($pages[(int) $one['page_id']]) || isset($maps['gone_pages'][(int) $one['page_id']]))
+        ) {
             $add('data', 'page_gone', (int) $one['page_id'], $one['node']);
         }
     }
@@ -530,9 +602,55 @@ function pg_design_ai_check($before, $after)
         }
     }
 
+    $known['maps']['gone_pages'] = array();
+    $known['maps']['gone_files'] = array();
+
+    // Whether a folder is in the Recycle Bin, asked once per folder.
+    $binned = array();
+    $in_bin = function ($folder_id) use (&$binned) {
+        if (!isset($binned[$folder_id])) {
+            $binned[$folder_id] = function_exists('pg_folder_binned') && pg_folder_binned($folder_id);
+        }
+
+        return $binned[$folder_id];
+    };
+
+    foreach ((array) ($known['maps']['pages'] ?? array()) as $page) {
+        $page_ids[(int) $page['id']] = (int) $page['id'];
+    }
+
     if ($page_ids) {
-        foreach (db_items("SELECT page_id FROM page WHERE page_id IN (" . implode(',', array_map('intval', $page_ids)) . ")") as $row) {
+        foreach (db_items(
+            "SELECT page.page_id, page.page_folder, folder.folder_archived FROM page
+            LEFT JOIN folder ON page.page_folder = folder.folder_id
+            WHERE page.page_id IN (" . implode(',', array_map('intval', $page_ids)) . ")") as $row
+        ) {
             $known['pages'][(int) $row['page_id']] = true;
+
+            if ((((string) $row['folder_archived']) === '1') || $in_bin((int) $row['page_folder'])) {
+                $known['maps']['gone_pages'][(int) $row['page_id']] = true;
+            }
+        }
+    }
+
+    // Only a link no name answers can be redirected by a pattern; a pattern
+    // holds a *, as many as the router tries (PG_SHORT_LINK_PATTERN_LIMIT).
+    $known['maps']['short_link_patterns'] = $items ? pg_design_ai_check_patterns(db_items(
+        "SELECT short_links.*, page.page_name, files.name AS file_name
+        FROM short_links
+        LEFT JOIN page ON short_links.page_id = page.page_id
+        LEFT JOIN files ON short_links.file_id = files.id
+        WHERE short_links.name LIKE '%*%'
+        ORDER BY short_links.id
+        LIMIT 5000"), time()) : array();
+
+    $file_ids = array_map('intval', array_values((array) ($known['maps']['files'] ?? array())));
+
+    if ($file_ids) {
+        foreach (db_items("SELECT id, folder FROM files WHERE id IN (" . implode(',', $file_ids) . ")") as $row) {
+            if ($in_bin((int) $row['folder'])) {
+                $known['maps']['gone_files'][(int) $row['id']] = true;
+            }
         }
     }
 

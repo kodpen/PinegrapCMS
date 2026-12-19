@@ -10,7 +10,7 @@ module: designer_ai_fix
 
 ## What goes with the request?
 - On Send the Studio gathers (`_sdAiFindings()`, bridge `findings()`): the Publish check's canvas audit (`validateTree()`, source `audit`) and the Accessibility view's faults (`PGA11yReader` over the canvas as the view reads it, part `accessview` loaded on demand, source `access`). A check that cannot run gives nothing.
-- `ai_ask` gets `fix`, `findings_json` and `size` (bridge `size()`). `pg_design_ai_ask()` adds the site's own (`pg_design_ai_fix_site_findings()`): the SA7 check of the whole tab's tree (`check`, against an empty page so every problem counts), the design's contrast pairs under 4.5:1 from its variables file (`contrast`; none without one), the browser problems of the page's newest checked proposal (`browser`).
+- `ai_ask` gets `fix`, `findings_json` and `size` (bridge `size()`). `pg_design_ai_ask()` adds the site's own (`pg_design_ai_fix_site_findings()`): the SA7 check of the whole tab's tree (`check`, against an empty page so every problem counts), the design's contrast pairs under 4.5:1 from its variables file (`contrast`; none without one), the browser problems of the page's newest applied proposal (`browser`).
 - Cleaned (`pg_design_ai_fix_clean()`: known source, text up to 200 characters, each once), ordered access, audit, check, contrast, browser and numbered F1… (`pg_design_ai_fix_number()`), at most 30 (`PG_DESIGN_AI_FIX_MAX`), the rest counted. Kept in the request's work file as `fix` (findings, more, size); no column.
 
 ## What does the assistant read?

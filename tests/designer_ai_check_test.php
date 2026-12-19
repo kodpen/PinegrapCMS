@@ -154,3 +154,105 @@ function test_designer_ai_check_cut_words()
 	pg_assert_same('short', pg_design_ai_cut_words('  short ', 10), 'kept');
 	pg_assert_same('Lorem ipsum…', pg_design_ai_cut_words('Lorem ipsum dolor sit amet', 14), 'cut on a word');
 }
+
+// A page in the Recycle Bin or an archived folder answers 410 and a file in
+// the Recycle Bin asks a visitor to sign in: a link or a picture there, and
+// a link kept by the id of such a page, lead nowhere.
+function test_designer_ai_check_findings_hold_the_recycle_bin_gone()
+{
+	$known = _designer_ai_check_known();
+	$known['maps']['gone_pages'] = array(2 => true, 7 => true);
+	$known['maps']['gone_files'] = array(9 => true);
+	$findings = pg_design_ai_check_findings(pg_design_ai_check_collect(_designer_ai_check_tree()), $known);
+
+	pg_assert_same(array('links:no_page:/about', 'links:no_page:/missing', 'files:missing_file:/team.jpg', 'data:page_gone:7', 'components:place_left:Footer'), _designer_ai_check_codes($findings), 'binned page, file and bound page');
+}
+
+// A link to a submitted form's record under a form list view page
+// (/blog/first-post) reaches the page, as get_page.php answers it; a name
+// no record has leads nowhere.
+function test_designer_ai_check_findings_reach_a_form_record()
+{
+	$tree = array('type' => 'root', '_id' => 'sd_1', 'props' => array(), 'children' => array(
+		array('type' => 'content', '_id' => 'sd_2', 'props' => array('contentType' => 'link', 'href' => '/blog/first-post', 'text' => 'Post'), 'children' => array()),
+		array('type' => 'content', '_id' => 'sd_3', 'props' => array('contentType' => 'link', 'href' => '/blog/no-post', 'text' => 'Gone'), 'children' => array()),
+	));
+	$known = _designer_ai_check_known();
+	$known['maps']['pages']['blog'] = array('id' => 5, 'type' => 'form list view', 'layout_type' => 'custom', 'folder' => 1);
+	$known['maps']['form_names'] = array('first-post' => true);
+
+	pg_assert_same(array('links:no_page:/blog/no-post'), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), $known)), 'the record is reached');
+}
+
+// A name nothing answers is redirected at the 404 by a short link pattern
+// (old-blog/*) the router tries: such a link reaches the short link.
+function test_designer_ai_check_patterns_redirect_a_link()
+{
+	$rows = array(
+		array('name' => 'old-blog/*', 'is_pattern' => 1, 'destination_type' => 'url', 'recycled' => 0),
+		array('name' => 'gone/*', 'is_pattern' => 1, 'destination_type' => 'url', 'recycled' => 1),
+		array('name' => 'guest/*', 'is_pattern' => 1, 'destination_type' => 'workspace_guest', 'recycled' => 0),
+		array('name' => 'plain', 'is_pattern' => 0, 'destination_type' => 'url', 'recycled' => 0),
+	);
+	pg_assert_same(array('old-blog/*'), pg_design_ai_check_patterns($rows, 1000), 'only the patterns the router tries');
+
+	$tree = array('type' => 'root', '_id' => 'sd_1', 'props' => array(), 'children' => array(
+		array('type' => 'content', '_id' => 'sd_2', 'props' => array('contentType' => 'link', 'href' => '/old-blog/2019/hello', 'text' => 'Old'), 'children' => array()),
+		array('type' => 'content', '_id' => 'sd_3', 'props' => array('contentType' => 'link', 'href' => '/gone/x', 'text' => 'Gone'), 'children' => array()),
+	));
+	$known = _designer_ai_check_known();
+	$known['maps']['short_link_patterns'] = pg_design_ai_check_patterns($rows, 1000);
+
+	pg_assert_same(array('links:no_page:/gone/x'), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), $known)), 'the pattern redirects');
+}
+
+// An element id written in a text's markup, or one inside a placed shared
+// component, is on the drawn page: a #name link to it reaches it.
+function test_designer_ai_check_anchors_in_text_and_components()
+{
+	$tree = array('type' => 'root', '_id' => 'sd_1', 'props' => array(), 'children' => array(
+		array('type' => 'content', '_id' => 'sd_2', 'props' => array('contentType' => 'paragraph', 'text' => '<h2 id="faq">FAQ</h2><span data-id="nope">x</span>'), 'children' => array()),
+		array('type' => 'semantic', '_id' => 'sd_3', 'props' => array('tag' => 'a', 'href' => '#faq', 'text' => 'FAQ'), 'children' => array()),
+		array('type' => 'semantic', '_id' => 'sd_4', 'props' => array('tag' => 'a', 'href' => '#contact', 'text' => 'Contact'), 'children' => array()),
+		array('type' => 'semantic', '_id' => 'sd_5', 'props' => array('tag' => 'a', 'href' => '#nope', 'text' => 'No'), 'children' => array()),
+		array('type' => 'shared_ref', '_id' => 'sd_6', 'props' => array('sharedId' => 3, 'sharedName' => 'Footer'), 'children' => array()),
+	));
+	$known = _designer_ai_check_known(array(3 => array('type' => 'semantic', 'props' => array('tag' => 'footer', 'id' => 'contact'), 'children' => array())));
+
+	pg_assert_same(array('links:no_anchor:#nope'), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), $known)), 'text and component ids reached');
+}
+
+// A tree a model wrote by hand may hold a list where a word belongs: the
+// check reads it without a PHP warning, as no value.
+function test_designer_ai_check_reads_odd_trees_without_warnings()
+{
+	$tree = array('type' => 'root', '_id' => array('y'), 'props' => array(), 'children' => array(
+		array('type' => 'semantic', '_id' => 'sd_2', 'props' => array('tag' => array('a'), 'href' => array('/x'), 'text' => array('t')), 'children' => 'none'),
+		array('type' => 'content', '_id' => 'sd_3', 'props' => array('contentType' => 'image', 'src' => array('/a.png'), 'alt' => array('x')), 'children' => array()),
+		array('type' => 'shared_ref', '_id' => 'sd_4', 'props' => array('sharedId' => array(3), 'sharedName' => array('Footer')), 'children' => array()),
+		array('type' => 'content', '_id' => 'sd_5', 'props' => array('contentType' => 'link', 'href' => '/about', '_bindings' => array('href' => '__page_link'), '_bindParams' => 'page'), 'children' => array()),
+		'not a node',
+	));
+	$warnings = array();
+	set_error_handler(function ($no, $str, $f = "", $l = 0) use (&$warnings) { $warnings[] = $str . " " . basename($f) . ":" . $l; return true; });
+	$found = pg_design_ai_check_collect($tree);
+	$findings = pg_design_ai_check_findings($found, _designer_ai_check_known());
+	restore_error_handler();
+
+	pg_assert_same(array(), $warnings, 'no warning');
+	pg_assert_same(0, $found['components'][0]['id'], 'a list is no component id');
+	pg_assert_same('', $found['components'][0]['name'], 'a list is no name');
+	pg_assert_true(is_array($findings['problems']), 'read');
+}
+
+// In a text, <a id="top"> or <a name="top"> with no href is where a link
+// lands, not a link; data-href is no address.
+function test_designer_ai_check_text_links_leave_anchor_targets_out()
+{
+	pg_assert_same(array('/y', ''), pg_design_ai_check_text_links('<a id="top"></a><a name=old></a><a data-href="/x" href="/y">y</a><a class="c">none</a>'), 'targets left out, the real href read');
+
+	$tree = array('type' => 'root', '_id' => 'sd_1', 'props' => array(), 'children' => array(
+		array('type' => 'content', '_id' => 'sd_2', 'props' => array('contentType' => 'paragraph', 'text' => '<a name="old"></a>Text <a href="#old">up</a>'), 'children' => array()),
+	));
+	pg_assert_same(array(), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), _designer_ai_check_known())), 'an old named anchor is reached');
+}

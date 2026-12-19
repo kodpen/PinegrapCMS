@@ -151,3 +151,45 @@ function test_designer_ai_fix_tools_add_the_finding_field()
 	pg_assert_true(!isset($by['read_page']['finding']), 'reading changes nothing');
 	pg_assert_true(!isset(((array) pg_design_ai_tools()[1]['function']['parameters']['properties'])['finding']), 'not on a request asked otherwise');
 }
+
+// The browser findings are those of the proposal the page is now: the newest
+// applied one. A dismissed, open or taken back proposal's result is of a page
+// that is not there, and an older applied one's is of the page before the
+// newest change.
+function test_designer_ai_fix_browser_of_the_page_as_it_is()
+{
+	$browser = array('v' => 1, 'drawn' => true, 'wide' => array(array('sel' => '.hero', 'w' => 500)));
+	$steps = function ($b) { return json_encode(($b !== null) ? array('browser' => $b) : array('fixes' => array('findings' => array(array('source' => 'browser'))))); };
+
+	pg_assert_same(null, pg_design_ai_fix_browser_of(array(
+		array('status' => 'dismissed', 'steps' => $steps($browser)),
+		array('status' => 'pending', 'steps' => $steps($browser)),
+		array('status' => 'reverted', 'steps' => $steps($browser)),
+		array('status' => 'applied', 'steps' => $steps(null)),
+		array('status' => 'applied', 'steps' => $steps($browser)),
+	)), 'the newest applied proposal was not checked');
+	pg_assert_same($browser, pg_design_ai_fix_browser_of(array(
+		array('status' => 'dismissed', 'steps' => $steps(array('v' => 1, 'drawn' => false))),
+		array('status' => 'applied', 'steps' => $steps($browser)),
+	)), 'the newest applied proposal\'s result');
+	pg_assert_same(null, pg_design_ai_fix_browser_of(array()), 'none');
+}
+
+// Findings and operations sent with a list where a word belongs are read
+// without a PHP warning.
+function test_designer_ai_fix_reads_odd_input_without_warnings()
+{
+	$warnings = array();
+	set_error_handler(function ($no, $str) use (&$warnings) { $warnings[] = $str; return true; });
+	$list = pg_design_ai_fix_clean(array(
+		array('source' => array('access'), 'code' => 'a', 'text' => 'x'),
+		array('source' => 'access', 'code' => array('a'), 'text' => array('x'), 'node' => array('n')),
+		array('source' => 'access', 'code' => array('a'), 'text' => 'Kept', 'node' => array('n')),
+	));
+	$named = pg_design_ai_fix_named(array(array('finding' => array('F1')), array('finding' => 'F2')));
+	restore_error_handler();
+
+	pg_assert_same(array(), $warnings, 'no warning');
+	pg_assert_same(array(array('source' => 'access', 'code' => '', 'text' => 'Kept', 'node' => '')), $list, 'only a finding with a text');
+	pg_assert_same(array('F2'), $named, 'a list is no finding id');
+}
