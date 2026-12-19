@@ -198,6 +198,62 @@ function mp_articles_category_words($query) {
 
 }
 
+// The condition of a category search: every word in the path, matched as
+// the panel's list searches match (pg_list_search_where()). The column's
+// utf8mb4_unicode_ci keeps a dotless ı apart from i, so "kadin" or "KADIN"
+// alone found no "Kadın" path; I, İ, ı and i are also folded alike. $charset
+// is the connection's (pg_list_search_connection_charset()), $escape what
+// quotes a value. Answers '' for no word, else " AND (...)".
+function mp_articles_category_where($words, $charset, $escape = 'e') {
+
+	if (!$words) {
+
+		return '';
+
+	}
+
+	$where = pg_list_search_where(array_values((array) $words), array('path'), array(), (string) $charset);
+
+	$sql = pg_db_bind($where['sql'], $where['params'], $escape);
+
+	return ' AND ' . (($sql === null) ? '(1 = 0)' : $sql);
+
+}
+
+// The refusals of "List on the marketplace", told in one line. With more than
+// one article each reason is led by the article's title (its code when it has
+// none), or nobody can tell which ticked card was refused. $articles are
+// mp_articles_list() rows.
+function mp_articles_refusal_text($refused, $articles) {
+
+	$refused = (array) $refused;
+
+	if (count($refused) < 2) {
+
+		return implode(' ', $refused);
+
+	}
+
+	$names = array();
+
+	foreach ((array) $articles as $article) {
+
+		$names[(int) $article['id']] = ((string) $article['title'] !== '') ? (string) $article['title'] : (string) $article['name'];
+
+	}
+
+	$lines = array();
+
+	foreach ($refused as $group_id => $reason) {
+
+		$lines[] = (isset($names[(int) $group_id]) ? $names[(int) $group_id] . ': ' : '') . $reason;
+
+	}
+
+	return implode(' ', $lines);
+
+}
+
 // A category path split into its parents and its own name, so the name can be
 // shown first: "Auto > Lighting > Bulbs" is array('Auto > Lighting', 'Bulbs').
 function mp_articles_category_label($path) {
@@ -290,13 +346,7 @@ function mp_articles_category_search($provider, $query, $limit = 40) {
 
 	}
 
-	$where = '';
-
-	foreach ($words as $word) {
-
-		$where .= " AND (path LIKE '%" . e(addcslashes($word, '%_\\')) . "%')";
-
-	}
+	$where = mp_articles_category_where($words, pg_list_search_connection_charset());
 
 	return (array) db_items("SELECT remote_id, path FROM marketplace_categories
 		WHERE (provider = '" . e((string) $provider) . "') AND (is_leaf = '1')" . $where . "

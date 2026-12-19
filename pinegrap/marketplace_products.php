@@ -1223,7 +1223,7 @@ function mp_products_listing_step($account, $action, $id, $user) {
 
 		$answer['error'] = ($account['status'] !== 'active')
 			? lang('This account is paused. Nothing is sent while it is, and changes made in the meantime are not queued.')
-			: implode(' ', array_unique($done['refused']));
+			: mp_articles_refusal_text($done['refused'], $done['refused'] ? mp_articles_list($account, array_keys($done['refused'])) : array());
 
 		if ($done['queued']) {
 
