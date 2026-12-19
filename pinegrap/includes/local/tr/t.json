@@ -7169,6 +7169,7 @@
     "The person who set the time can no longer publish release bundles.": "Zamanı ayarlayan kişi artık yayın paketi yayınlayamıyor.",
     "The person who set this repeat has left the team, so the repeat now runs in the name of {var:1}.": "Bu tekrarı kuran kişi ekipten ayrıldı; tekrar artık {var:1} adına sürüyor.",
     "The person who started the run may not make this change.": "Akışı başlatan kişi bu değişikliği yapamaz.",
+    "The person who switched the digest on is no longer a member: switch it off and on again.": "Özeti açan kişi artık üye değil: özeti kapatıp yeniden açın.",
     "The person who typed the command can no longer read that channel.": "Komutu yazan kişi artık o kanalı okuyamıyor.",
     "The person who wrote it": "Yazan kişi",
     "The person's data is erased after the e-mail has gone. This cannot be undone.": "Kişinin verileri e-posta gittikten sonra silinir. Bu geri alınamaz.",

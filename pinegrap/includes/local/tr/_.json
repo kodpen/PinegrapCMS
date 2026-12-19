@@ -1897,6 +1897,7 @@
     "{var:1} match{suffix:1} found and replaced in {var:2} item{suffix:2}.": "{var:1} eşleşme bulundu ve {var:2} öğede değiştirildi.",
     "{var:1} match{suffix:1} {var:2} found and replaced in {var:3} item{suffix:2}.": "{var:2} için {var:1} eşleşme bulundu ve {var:3} öğede değiştirildi.",
     "{var:1} may hold only letters, digits, dots, dashes, underscores and colons.": "{var:1} yalnızca harf, rakam, nokta, tire, alt çizgi ve iki nokta içerebilir.",
+    "{var:1} may not be asked in #{var:2}, so no digest is written.": "{var:1} #{var:2} kanalında istenemiyor, bu yüzden özet yazılmıyor.",
     "{var:1} may not be asked in #{var:2}.": "{var:1}, #{var:2} kanalında çağrılamaz.",
     "{var:1} may not be asked in the channel of this task. Somebody who manages the channel can allow it from the channel menu.": "Bu görevin kanalında {var:1} çağrılamaz. Kanalı yöneten biri kanal menüsünden izin verebilir.",
     "{var:1} may not be asked in this channel.": "Bu kanalda {var:1} çağrılamaz.",
