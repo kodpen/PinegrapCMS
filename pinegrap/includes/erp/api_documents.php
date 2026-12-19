@@ -1575,15 +1575,33 @@ function erp_api_quotes_status($params)
     erp_api_quote_answer((int) $quote['id']);
 }
 
+/**
+ * Why a quote in this state does not become an invoice, or '' when it does.
+ * Asked before the conversion and again on the state read back after a
+ * refused one, so a quote invoiced, rejected or cancelled meanwhile gets the
+ * same 409 as one that came in that way.
+ *
+ * @param string $state  A key of erp_quote_statuses(), from erp_quote_state()
+ * @return string
+ */
+function erp_api_quote_invoice_refusal($state)
+{
+    if (in_array($state, array('open', 'expired', 'accepted'), true)) {
+        return '';
+    }
+
+    return ($state === 'invoiced')
+        ? lang('The quote has already become an invoice.')
+        : lang('A rejected or cancelled quote is not invoiced. Open it again first.');
+}
+
 function erp_api_quotes_invoice($params)
 {
     $quote = erp_api_quote_for_write((int) $params['id']);
-    $state = erp_quote_state($quote);
+    $refusal = erp_api_quote_invoice_refusal(erp_quote_state($quote));
 
-    if (!in_array($state, array('open', 'expired', 'accepted'), true)) {
-        api_fail(409, 'quote_not_invoiceable', ($state === 'invoiced')
-            ? lang('The quote has already become an invoice.')
-            : lang('A rejected or cancelled quote is not invoiced. Open it again first.'));
+    if ($refusal !== '') {
+        api_fail(409, 'quote_not_invoiceable', $refusal);
     }
 
     if (!is_array(erp_account((int) $quote['account_id']))) {
@@ -1606,9 +1624,11 @@ function erp_api_quotes_invoice($params)
     $made = erp_quote_to_invoice((int) $quote['id'], erp_api_owner()['id']);
 
     if (empty($made['success'])) {
-        // Another request turned it into an invoice meanwhile.
-        if (erp_quote_state(erp_api_quote_for_write((int) $quote['id'])) === 'invoiced') {
-            api_fail(409, 'quote_not_invoiceable', lang('The quote has already become an invoice.'));
+        // Another request invoiced, rejected or cancelled it meanwhile.
+        $refusal = erp_api_quote_invoice_refusal(erp_quote_state(erp_api_quote_for_write((int) $quote['id'])));
+
+        if ($refusal !== '') {
+            api_fail(409, 'quote_not_invoiceable', $refusal);
         }
 
         api_fail_validation((string) $made['error'], 'id');
