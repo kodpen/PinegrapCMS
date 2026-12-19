@@ -247,6 +247,7 @@
 - decisions-made-product-252.md: Decisions made, product part 252 (2026-12-18): a prototype link's "Publish only after approval" hold stays when the link expires and ends when the link is revoked (poll 306)
 - decisions-made-product-253.md: Decisions made, product part 253 (2026-12-18): the score buttons of a survey's test e-mail open a test of the answer page that saves nothing (poll 305)
 - decisions-made-product-254.md: Decisions made, product part 254 (2026-12-18): the Artifact Canvas's Photo item on every canvas with a free photos section and examples; the assistants reach the free photos
+- decisions-made-product-255.md: Decisions made, product part 255 (2026-12-19): on an ERP sales invoice or quote a price the system wrote follows a changed account; typed, template and copied prices stay
 - decisions-made-product-26.md: Decisions list, product part 26 (2026-11-04 on): the starter dumps stay deletable in the Backup Manager, with a confirmation that names the consequence
 - decisions-made-product-27.md: Decisions list, product part 27 (2026-11-04 midday on): image editor rail groups, Import, SVG layer, context menu; group-join triggers; no Delete for a store credit card on the gift card screen
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer
