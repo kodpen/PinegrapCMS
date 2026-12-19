@@ -80,6 +80,7 @@
 - carrier-label-customs.md: Customs declaration of carrier labels (2026.11.0, #3449, decided #3408): shop-defaults block in a driver's settings, carrier-neutral lines, when a route needs one, Shippo's customs_declaration [decision: decisions-made-product-7.md]
 - carrier-label-drivers.md: Carrier label driver layer (2026.11.0): pg_label_<key>_ contract, pg_label_call() answers, what reaches the shipment row, connect_apps label_<key>, Shipping card and test
 - carrier-label-fetch-format.md: The format a carrier label is asked for again (no document from create, a reprint of a label not kept): pg_label_fetch_format(), the row's, else the account's Label Format, else the driver's first
+- carrier-label-geliver-cod.md: Geliver cash on delivery (Kapıda Ödeme, productPaymentOnDelivery): a COD order's unpaid remainder collected on its first label, lira only, no label without a collecting offer
 - carrier-label-geliver.md: Geliver label driver (2026.11.0, #3096): two-step flow, offers, barcode as tracking number, PDF only, statuses, webhook in carrier-webhook-geliver.md, what is unverified
 - carrier-label-kargonomi.md: Kargonomi label driver (2026.11.0, #3286), Turkish aggregator, no test mode: draft, prices, confirmation as the charge, carrier number read after it, PDF label, cancel in 36 h, unverified points
 - carrier-label-overview.md: Start file for the carrier-label-* files: label drivers, their decisions, the Carrier Labels block of the Shipping card, Create Label, which file holds each driver, adding one [decision: decisions-made-product-2.md, decisions-made-product-3.md, decisions-made-product-4.md, decisions-made-product-7.md, decisions-made-product-8.md]
@@ -125,6 +126,7 @@
 - cart-widget-low-stock.md: Cart widget low-stock warning (define, tokens, exact condition), cart query stock columns and out_of_stock_message.
 - cart-widget-payment-plan-and-gates.md: Who writes cart recurring payment plan columns, the Messages-node-before-loop liveform snapshot rule, and the double gate for staff-only offline payment checkbox.
 - cart-widget-rows-and-groups.md: Cart widget row types (donation, offer gift, normal), pending offers own-form rule, tax/shipping notice, and recipient/recurring group heading bands with their sorting.
+- cash-on-delivery.md: Which order is cash on delivery (COD, Kapıda Ödeme): one rule, pg_order_is_cod(), read by the SMS code, the Operations Desk's To ship lane and the Geliver label [decision: here]
 - catalog-edit-hunt.md: Bug hunt of the Catalog Manager catalog pages and quick edit (catalog_pages.php, handle_catalog_edit.php), 2026-12-08, #14551: three page-list faults, what read clean
 - catalog-group-writer.md: The one product group writer pg_catalog_group_create(): who calls it, the row, SEO score, product_group.created once, the API query helpers, screens that keep their own code
 - catalog-manager-hunt.md: Bug hunt of the Catalog Manager write paths (2026-12-05, PR #13647): paste and its Undo, membership removal, Publish, restore; six faults fixed, one issue opened, what read clean
@@ -687,6 +689,7 @@
 - stock-locations-screens.md: Stock per location on the panel: product screen boxes per location, the quick stock cells refused, the two bulk edits at one location, stock:<location> import and export columns
 - stock-locations-total-writers.md: Stock locations (#10814): writers that change only the total go through pg_stock_total_write() at a location; tracking off deletes rows, on rebuilds from the total; the source pin [decision: decisions-made-product-19.md]
 - stock-moves-hunt.md: Bug hunt of the stock history, the transfer between two locations and the product screen's last moves (2026-12-18): the five faults fixed, what read clean, what was left
+- stock-pickup-hunt.md: Bug hunt of pickup at a location (2026-12-19, includes/fn/stock_pickup.php and its callers): holds, turned-off places, the list without the column, quick edit rates; what read clean and what was left
 - stock-quantity-column-bound.md: Panel stock writers refuse or skip a count past PG_INVENTORY_QUANTITY_MAX (the INT UNSIGNED top) instead of letting MySQL cut it (#4711)
 - store-credit-checkout.md: Store credit at checkout (PR #6234): open cards applied as applied_gift_cards rows before the totals, the "Use my store credit" box and per-order opt-out, the name on receipts
 - store-credit-mails.md: Store credit mails and expiry (11.0.171): credit_issued and credit_expiring actions, fields, the notice pass without a column, the job closing ended cards

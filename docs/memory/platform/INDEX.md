@@ -307,7 +307,7 @@
 - office-docx-add-delete.md: Adding a paragraph after another (Enter) and deleting one (Delete the paragraph) in a .docx (office_docx_paragraphs.php, OD3, PR #11811): the save entries, the kind a new paragraph takes, the refusals
 - office-docx-bar-look.md: The document bar's Size, Text color, Highlight color and four alignments (DA2, PR #12084): controls, shown state, a character's look, page and preview drawing
 - office-docx-controls-numbering.md: Word preview: table rows and cells inside content controls and custom XML, and numId 0 taking a paragraph's (or its style's) numbering off (PR #1119), run properties turned off by w:val
-- office-docx-default-namespace.md: What a Word save puts into a main part written in the default namespace (no w: prefix): elements and attributes under w (or w2), pg_office_docx_main_prefix(), pg_office_attr_set() (#16826, PR #16865)
+- office-docx-default-namespace.md: Word save into a main part in the default namespace (no w: prefix): elements and attributes under w or w2 via pg_office_attr_set(); tables (PR #16865), format bar and links (#16892)
 - office-docx-format-hunt.md: Bug hunt of Word text formatting (office_docx_format.php, 2026-12-18): a colour with a line end let through, distributed and kashida paragraphs read as left; what read clean, what was left
 - office-docx-format-look.md: Text colour, highlight and font size on selected .docx text and a paragraph's alignment (office_docx_format.php, DA1): save entry, reader marks and aligns, how each is written
 - office-docx-format.md: Bold, italic and underline on selected text of a .docx paragraph (office_docx_format.php, OD1, PR #11152): the bar, the save's format stretch shared by colour, size and link, runs split and joined

@@ -1116,6 +1116,7 @@
 - messages-node-settings.md: The Messages node's settings (Alert look, Dismiss button) and its sample error on the designer canvas; PHP and JS twins, placeholder form, defaults that keep a published page's output (CB5, #9723)
 - migration-carries-designs.md: Migration screen Designs switch (LD4): get_designs via the template export, managed files, install with target ids, skipped bin/drafts/Workspace folders, what stays behind [decision: decisions-made-product-21.md]
 - migration-design-files.md: Migration screen Designs switch: which managed design files travel, where the target writes them, refused and taken names, inline assets renamed before the install
+- migration-design-not-set-widgets.md: Migration Designs switch: a widget whose product group or calendars were dropped is marked not_set and shows nothing until chosen again; the notice names the page and widget [decision: here]
 - migration-design-outside-page-links.md: Migration screen Designs switch: a carried design never keeps a source site's number; pages and folders mapped or dropped, records with no map (contact groups etc.) dropped and counted [decision: here]
 - migration-design-source-ids.md: Migration screen Designs switch: a carried design's page and folder numbers outside the design are mapped through the classic copy or dropped, never kept [decision: here]
 - migration-designs-hunt.md: Bug hunt of the Migration screen's Designs switch (2026-12-18): what was fixed, what read clean, what was left [decision: here]
