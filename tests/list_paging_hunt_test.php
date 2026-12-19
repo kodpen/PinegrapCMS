@@ -78,3 +78,21 @@ function test_list_when_unknown_time_is_empty()
 	pg_assert_same(get_relative_time(array('timestamp' => $time)), pg_list_when($time, ''), 'a known time as before');
 	pg_assert_same(get_relative_time(array('timestamp' => (string) $time)), pg_list_when((string) $time, ''), 'a time read as text');
 }
+
+function test_list_search_terms_negative_phrase()
+{
+	// A !"quoted phrase" leaves out the rows holding the phrase, as
+	// pgListTurkishMatch() reads it in a list printed whole. It was split
+	// into !"draft and page", so the server left out "draft" and looked for
+	// the text page".
+	pg_assert_same(array('!draft page', 'bag'), pg_list_search_terms('!"draft page" bag'));
+	pg_assert_same(array('!draft page'), pg_list_search_terms('!“draft page”'));
+	pg_assert_same(array('!draft'), pg_list_search_terms('!"draft'), 'an open quote is dropped as before');
+	pg_assert_same(array('red shoe'), pg_list_search_terms('"red shoe"'), 'a plain phrase as before');
+	pg_assert_same(array('!'), pg_list_search_terms('!""'), 'an empty negative phrase is a lone !, which the list skips');
+
+	$source = array('search' => array('columns' => array('page.page_name'), 'labels' => array()));
+	$where = pg_list_table_search_where($source, pg_list_search_terms('!"draft page" bag'));
+	pg_assert_same('(page.page_name LIKE ?) AND NOT COALESCE((page.page_name LIKE ?), 0)', $where['sql']);
+	pg_assert_same(array('%bag%', '%draft page%'), $where['params']);
+}

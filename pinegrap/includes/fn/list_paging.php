@@ -102,8 +102,10 @@ function pg_list_page_clamp($page, $total, $per_page)
  * at spaces, with a "quoted phrase" kept as one word. A phrase may open
  * with " or “ and close with " or ” (a phone's smart punctuation); a quote
  * that closes no phrase is dropped from its word, as pgListTurkishMatch()
- * reads the same box in a list printed whole. Empty words and repeats are
- * dropped; at most ten words of the first 200 characters count.
+ * reads the same box in a list printed whole. A !"quoted phrase" is one
+ * word that keeps its ! (pg_list_table_search_where() leaves out the rows
+ * holding it). Empty words and repeats are dropped; at most ten words of
+ * the first 200 characters count.
  *
  * @param mixed $value the search box
  * @return array list of strings
@@ -120,12 +122,12 @@ function pg_list_search_terms($value)
         return array();
     }
 
-    preg_match_all('/["“]([^"“”]*)["”]|(\S+)/u', $value, $matches, PREG_SET_ORDER);
+    preg_match_all('/(!?)["“]([^"“”]*)["”]|(\S+)/u', $value, $matches, PREG_SET_ORDER);
 
     $terms = array();
 
     foreach ($matches as $match) {
-        $term = trim(isset($match[2]) ? str_replace(array('"', '“', '”'), '', $match[2]) : $match[1]);
+        $term = isset($match[3]) ? trim(str_replace(array('"', '“', '”'), '', $match[3])) : $match[1] . trim($match[2]);
 
         if (($term === '') || in_array($term, $terms, true)) {
             continue;

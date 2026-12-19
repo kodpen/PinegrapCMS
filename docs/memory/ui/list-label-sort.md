@@ -1,6 +1,6 @@
 ---
 name: list-label-sort
-description: List columns that show a label for a stored code sort by that label (pg_list_label_order(), FIELD()); the link picker sorts in PHP with pg_list_sort_items()
+description: List columns that show a label for a stored code sort by that label (pg_list_label_order(), FIELD()); pg_list_sort_items() is left without a caller
 module: list_paging
 ---
 
@@ -10,6 +10,7 @@ module: list_paging
 - Before this fix the heading link sorted by the stored code, so in Turkish the column read shuffled ("Otomatik Seçim, Onay Kutusu, Bağış, Miktar"), and in English too where code and label differ ("Auto Campaign Sent" = `email_campaign_sent`, "Recorded" = `log`). DataTables' own ordering is off, so the link is the only sort.
 
 ## Where else is `pg_list_sort_items()` used?
+- Nowhere now (2026-12-19): no screen calls it, only `tests/list_label_sort_test.php`.
 - `pg_list_sort_items($items, $levels, $keys, $numbers, $labels)` sorts in PHP: size and time as numbers, labels by their text, other text through `pg_geo_label_compare()`; ties by the first key. It replaced `array_multisort()`, which compared bytes: lowercase names and names starting with Ç/Ö/Ş/Ü came after "Z". The offer editor's product group selects (`_pg_offer_product_groups()`, `edit_offer_f.php`) sort their "Parent › Child" labels the same way, no longer with `strcasecmp`.
 
 ## Which other lists sorted in PHP use the panel language's order?
