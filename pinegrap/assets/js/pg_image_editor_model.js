@@ -1992,10 +1992,12 @@
         var pad = l.bg ? Math.max(0, Number(l.pad) || 0) * size : 0;
         var m = metrics ? metrics(font, size) : null;
         var asc = (m && m.ascent > 0) ? m.ascent : size * 0.8, desc = (m && m.descent >= 0) ? m.descent : size * 0.2;
-        var lines = String(l.text || '').split('\n'), widest = 0, arc = textArc(l.arc);
+        var lines = String(l.text || '').split('\n'), widest = 0, arc = textArc(l.arc), start = 0;
+        // A highlighted straight text measures every character's edges.
+        var marked = !arc && Array.isArray(l.marks) && (l.marks.length > 0);
 
         var out = lines.map(function (text, i) {
-            var chars = null, width;
+            var chars = null, width, stops = null, from = start;
 
             if ((spacing || arc) && text.length) {
                 var list = Array.from(text), at = '';
@@ -2014,8 +2016,20 @@
 
             width = Math.max(0, width);
             widest = Math.max(widest, width);
+            start += Array.from(text).length + 1;
 
-            return { text: text, width: width, chars: chars, base: textRound(pad + i * lh + (lh - asc - desc) / 2 + asc) };
+            if (marked) {
+                stops = textStops(text, font, measure, spacing, width);
+            }
+
+            var line = { text: text, width: width, chars: chars, base: textRound(pad + i * lh + (lh - asc - desc) / 2 + asc) };
+
+            if (stops) {
+                line.stops = stops;
+                line.start = from;
+            }
+
+            return line;
         });
 
         // An empty text keeps room for the caret.
@@ -2042,6 +2056,27 @@
         }
 
         return (typeof l.typed === 'number') ? textTyped(lay, l.typed, measure, spacing) : lay;
+    }
+
+    // The x of each character's edge on a line of text, from the line's
+    // start: stops[j] is where character j begins, the last one the line's
+    // width (measured over the line up to it, so kerning stays).
+    function textStops(text, font, measure, spacing, width) {
+        var list = Array.from(text), at = '', stops = [0];
+
+        list.forEach(function (c, j) {
+            if (j) {
+                stops.push(textRound(measure(font, at) + j * spacing));
+            }
+
+            at += c;
+        });
+
+        if (list.length) {
+            stops.push(textRound(width));
+        }
+
+        return stops;
     }
 
     // A text's bend in degrees, -360 to 360; 0 (straight) for none.
@@ -2139,7 +2174,8 @@
                 x1 = Math.max(x1, line.x + width);
             }
 
-            shown.push({ text: text, width: textRound(Math.max(0, width)), chars: line.chars ? line.chars.slice(0, k) : null, base: line.base, x: line.x });
+            shown.push(Object.assign({ text: text, width: textRound(Math.max(0, width)), chars: line.chars ? line.chars.slice(0, k) : null, base: line.base, x: line.x },
+                line.stops ? { stops: line.stops.slice(0, k + 1), start: line.start } : {}));
         });
 
         var back = (x1 > x0) ? { x: textRound(x0 - lay.pad), y: 0, w: textRound(x1 - x0 + 2 * lay.pad), h: textRound(shown.length * lay.lineHeight + 2 * lay.pad) } : { x: 0, y: 0, w: 0, h: 0 };
@@ -2365,12 +2401,205 @@
         return s ? Math.max(Math.abs(s.dx), Math.abs(s.dy)) : 0;
     }
 
+    // -- highlight: marks behind a text's characters --
+
+    // A text's marks: ranges of its characters (from, to: counted in
+    // characters, a new line one), each a kind and a colour, drawn under
+    // the letters of a straight text.
+    var TEXT_MARK_KINDS = ['marker', 'brush', 'underline'];
+    var TEXT_MARK_COLORS = { marker: '#ffe066', brush: '#ff8fab', underline: '#ff5a5f' };
+    var TEXT_MARK_MAX = 200;
+
+    // The marks as drawn: whole numbers, inside a text of n characters
+    // (no n: no end), a known kind (else marker) and '#rrggbb' (else the
+    // kind's colour); an empty or reversed range goes.
+    function textMarks(marks, n) {
+        var end = (n === undefined) ? Infinity : Math.max(0, Math.floor(Number(n) || 0));
+
+        if (!Array.isArray(marks)) {
+            return [];
+        }
+
+        return marks.map(function (m) {
+            var from, to, kind, color;
+
+            if (!m || (typeof m !== 'object')) {
+                return null;
+            }
+
+            from = Math.floor(Number(m.from));
+            to = Math.floor(Number(m.to));
+
+            if (!isFinite(from) || !isFinite(to)) {
+                return null;
+            }
+
+            from = clamp(from, 0, end);
+            to = clamp(to, 0, end);
+            kind = (TEXT_MARK_KINDS.indexOf(m.kind) >= 0) ? m.kind : 'marker';
+            color = String(m.color || '').toLowerCase();
+
+            return (to > from) ? { from: from, to: to, kind: kind, color: /^#[0-9a-f]{6}$/.test(color) ? color : TEXT_MARK_COLORS[kind] } : null;
+        }).filter(Boolean).slice(0, TEXT_MARK_MAX);
+    }
+
+    // The rectangles a layout's marks draw, in the box's frame: one per
+    // line a range touches, from the first character's left edge to the
+    // last one's right (textLayout() measures them as stops). A marker
+    // covers the letters' middle and lower part, a brush the whole line a
+    // little past the letters, an underline a band under the baseline.
+    // Each: { x, y, w, h, kind, color, seed } (seed for brushPath()). A
+    // curved text has none.
+    function marksRects(lay, marks) {
+        var out = [];
+
+        if (!lay || lay.curve || !Array.isArray(lay.lines)) {
+            return out;
+        }
+
+        textMarks(marks).forEach(function (m) {
+            lay.lines.forEach(function (line, j) {
+                if (!line.stops) {
+                    return;
+                }
+
+                var count = line.stops.length - 1, a = Math.max(0, m.from - line.start), b = Math.min(count, m.to - line.start);
+                var size = lay.size, x0, x1, reach, top, h;
+
+                if (b <= a) {
+                    return;
+                }
+
+                x0 = line.x + line.stops[a];
+                x1 = line.x + line.stops[b];
+
+                if (m.kind === 'underline') {
+                    reach = 0;
+                    top = line.base + size * 0.1;
+                    h = Math.max(1, size * 0.09);
+                } else if (m.kind === 'brush') {
+                    reach = size * 0.12;
+                    top = line.base - size * 0.82;
+                    h = size * 1.04;
+                } else {
+                    reach = size * 0.06;
+                    top = line.base - size * 0.55;
+                    h = size * 0.72;
+                }
+
+                out.push({ x: textRound(x0 - reach), y: textRound(top), w: textRound(x1 - x0 + 2 * reach), h: textRound(h), kind: m.kind, color: m.color, seed: (m.from + 1) * 97 + j + 1 });
+            });
+        });
+
+        return out;
+    }
+
+    // The marks after the text before became after: the common start and
+    // end of the two stay, so a range before the edit stays, one after it
+    // moves with it, and an edge inside the changed part goes to the end
+    // of what was put there. A range left empty goes.
+    function marksAfterEdit(before, after, marks) {
+        var a = Array.from(String(before || '')), b = Array.from(String(after || '')), p = 0, s = 0, cut, put;
+
+        while ((p < a.length) && (p < b.length) && (a[p] === b[p])) {
+            p++;
+        }
+
+        while ((s < a.length - p) && (s < b.length - p) && (a[a.length - 1 - s] === b[b.length - 1 - s])) {
+            s++;
+        }
+
+        cut = a.length - s;
+        put = b.length - s;
+
+        return textMarks(marks).map(function (m) {
+            var from = (m.from < p) ? m.from : ((m.from >= cut) ? m.from + put - cut : put);
+            var to = (m.to <= p) ? m.to : ((m.to >= cut) ? m.to + put - cut : put);
+
+            return Object.assign({}, m, { from: from, to: to });
+        }).filter(function (m) { return m.to > m.from; });
+    }
+
+    // Highlight pressed on the characters from to to: a range that meets a
+    // mark clears every mark it meets; else a new mark of kind and color.
+    // The marks answered in their order along the text.
+    function marksToggle(marks, from, to, kind, color) {
+        var list = textMarks(marks), lo = Math.min(from, to), hi = Math.max(from, to);
+        var kept = list.filter(function (m) { return (m.to <= lo) || (m.from >= hi); });
+
+        if ((kept.length === list.length) && (hi > lo)) {
+            kept = kept.concat(textMarks([{ from: lo, to: hi, kind: kind, color: color }]));
+        }
+
+        return kept.sort(function (x, y) { return x.from - y.from; });
+    }
+
+    // The word at the caret (at, in characters) of text: [from, to] of the
+    // letters round it, the word before when the caret ends one; null
+    // between words.
+    function textWordAt(text, at) {
+        var list = Array.from(String(text || '')), gap = /[\s.,;:!?"'()\[\]{}<>\u2026\u201c\u201d\u2018\u2019\u00ab\u00bb]/;
+        var word = function (i) { return (i >= 0) && (i < list.length) && !gap.test(list[i]); };
+        var i = clamp(Math.floor(Number(at) || 0), 0, list.length), from, to;
+
+        if (!word(i)) {
+            i -= 1;
+        }
+
+        if (!word(i)) {
+            return null;
+        }
+
+        from = i;
+        to = i + 1;
+
+        while (word(from - 1)) {
+            from--;
+        }
+
+        while (word(to)) {
+            to++;
+        }
+
+        return [from, to];
+    }
+
+    // A place in a text counted in UTF-16 units (a text box's caret)
+    // counted in characters, as marks count them.
+    function textCharAt(text, unit) {
+        return Array.from(String(text || '').slice(0, Math.max(0, Math.floor(Number(unit) || 0)))).length;
+    }
+
+    // A rough brush stroke over rect ({ x, y, w, h }) as an SVG path: its
+    // edges wander a little and its ends are torn, from a seeded generator,
+    // so the same seed draws the same stroke on the stage and the save.
+    function brushPath(rect, seed) {
+        var rand = seeded(Math.max(1, Math.floor(Math.abs(Number(seed) || 1)))), x = Number(rect.x) || 0, y = Number(rect.y) || 0;
+        var w = Math.max(0, Number(rect.w) || 0), h = Math.max(0, Number(rect.h) || 0), wobble = h * 0.1;
+        var steps = Math.max(3, Math.min(24, Math.round(w / Math.max(4, h * 0.6)))), top = [], bottom = [], i;
+        var n2 = function (v) { return Math.round(v * 100) / 100; };
+        var pt = function (p) { return n2(p[0]) + ' ' + n2(p[1]); };
+
+        for (i = 0; i <= steps; i++) {
+            top.push([x + w * i / steps, y + wobble + (rand() - 0.5) * 2 * wobble]);
+            bottom.push([x + w * i / steps, y + h - wobble + (rand() - 0.5) * 2 * wobble]);
+        }
+
+        var right = [x + w + wobble * (0.5 + rand()), y + h * (0.3 + 0.4 * rand())];
+        var left = [x - wobble * (0.5 + rand()), y + h * (0.3 + 0.4 * rand())];
+
+        return 'M' + pt(top[0]) + top.slice(1).map(function (p) { return 'L' + pt(p); }).join('') + 'L' + pt(right) +
+            bottom.reverse().map(function (p) { return 'L' + pt(p); }).join('') + 'L' + pt(left) + 'Z';
+    }
+
     var TEXT = {
         TEXT_FONTS: TEXT_FONTS, TEXT_WEIGHTS: TEXT_WEIGHTS, textDefaults: textDefaults, textFamilyName: textFamilyName,
         textFamily: textFamily, textFont: textFont, textFontLetters: textFontLetters, textLayout: textLayout, textTyped: textTyped, textFit: textFit, textShown: textShown, textMiddleX: textMiddleX, textResize: textResize,
         textEffects: textEffects, textArc: textArc, textCurve: textCurve, textPic: textPic, textFill: textFill, textPicCover: textPicCover,
         TEXT_ECHO_MAX: TEXT_ECHO_MAX, TEXT_EFFECT_REACH: TEXT_EFFECT_REACH, TEXT_EFFECT_READY: TEXT_EFFECT_READY, textEcho: textEcho, textSplice: textSplice,
-        textEchoCopies: textEchoCopies, textEffectKind: textEffectKind, textEffectReach: textEffectReach
+        textEchoCopies: textEchoCopies, textEffectKind: textEffectKind, textEffectReach: textEffectReach,
+        TEXT_MARK_KINDS: TEXT_MARK_KINDS, TEXT_MARK_COLORS: TEXT_MARK_COLORS, TEXT_MARK_MAX: TEXT_MARK_MAX, textMarks: textMarks, marksRects: marksRects,
+        marksAfterEdit: marksAfterEdit, marksToggle: marksToggle, textWordAt: textWordAt, textCharAt: textCharAt, brushPath: brushPath
     };
 
     // -- stickers and frames (pg_image_editor_sticker.js) --

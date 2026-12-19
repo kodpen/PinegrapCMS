@@ -2,8 +2,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Image editor: text layers: typing in place, fonts, sizes, the letters' fill
- * (a colour, a gradient, a picture or hollow), a background box, outline and
- * one effect (a shadow, an echo or a splice).
+ * (a colour, a gradient, a picture or hollow), a background box, outline,
+ * one effect (a shadow, an echo or a splice) and highlights behind words.
  *
  * A part of window.PgImageEditor, bundled after pg_image_editor.js
  * (pg_js_bundles()); it hangs its code on the editor through
@@ -32,6 +32,9 @@
     X.icons.textLeft = 'M4 6h16M4 10h10M4 14h16M4 18h10';
     X.icons.textCenter = 'M4 6h16M7 10h10M4 14h16M7 18h10';
     X.icons.textRight = 'M4 6h16M10 10h10M4 14h16M10 18h10';
+    X.icons.markMarker = 'M9 15l-4 4h5l2-2M9 15l7.5-7.5a2.1 2.1 0 0 1 3 3L12 18zM14 7l3 3';
+    X.icons.markBrush = 'M3.5 20.5c3.5 0 5.5-1.2 5.5-3.7a2.3 2.3 0 1 1 4.6 0M11.5 14.5L20 4.8a1.4 1.4 0 0 0-2-2L8.3 11.3';
+    X.icons.markUnderline = 'M7 4v7a5 5 0 0 0 10 0V4M5 20h14';
 
     var measureCtx = null, metricsCache = {}, linked = {}, serial = 0;
     // Fields a style change deletes when it sets them empty.
@@ -185,18 +188,57 @@
         return n;
     }
 
+    // A mark's rectangle (M.marksRects()) on the stage: a brush its rough
+    // stroke (M.brushPath()), a marker and an underline a rounded band.
+    function markNode(r) {
+        if (r.kind === 'brush') {
+            return svg('path', { d: M.brushPath(r, r.seed), fill: r.color });
+        }
+
+        return svg('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: markRadius(r), fill: r.color });
+    }
+
+    // The corner of a marker's or an underline's band.
+    function markRadius(r) {
+        return Math.round(Math.min(r.w / 2, (r.kind === 'underline') ? r.h / 2 : r.h * 0.18) * 100) / 100;
+    }
+
+    // The marks on a canvas in the box's frame, as markNode() draws them.
+    function drawMarks(g, lay, l) {
+        M.marksRects(lay, l.marks).forEach(function (r) {
+            g.fillStyle = r.color;
+
+            if (r.kind === 'brush') {
+                g.fill(new Path2D(M.brushPath(r, r.seed)));
+                return;
+            }
+
+            g.beginPath();
+
+            if (g.roundRect) {
+                g.roundRect(r.x, r.y, r.w, r.h, markRadius(r));
+            } else {
+                g.rect(r.x, r.y, r.w, r.h);
+            }
+
+            g.fill();
+        });
+    }
+
     // A text on the stage. Its box keeps up with the layout (a face that
     // loaded later, another computer's widths) without an undo step; the
-    // text being typed is left to the typing box.
+    // text being typed is left to the typing box, which shows its marks
+    // and background from here.
     function textNode(l) {
-        var lay = layout(l), fx = M.textEffects(l), box = M.textFit(l, lay);
+        var lay = layout(l), fx = M.textEffects(l), box = M.textFit(l, lay), typing = !!(this.textEdit && (this.textEdit.id === l.id));
+        var marks = lay.curve ? [] : M.marksRects(lay, l.marks);
 
         l.x = box.x;
         l.w = box.w;
         l.h = box.h;
         this.loadTextFont(l);
 
-        if (this.textEdit && (this.textEdit.id === l.id)) {
+        if (typing && !marks.length) {
             return null;
         }
 
@@ -205,7 +247,7 @@
 
         // The shadow falls the same way whatever the text's angle: the filter
         // sits outside the turn.
-        if (fx.shadow) {
+        if (fx.shadow && !typing) {
             var id = 'pgie-ts-' + (++serial), filter = svg('filter', { id: id, x: '-50%', y: '-50%', width: '200%', height: '200%', 'color-interpolation-filters': 'sRGB' });
 
             filter.appendChild(svg('feDropShadow', { dx: fx.shadow.dx, dy: fx.shadow.dy, stdDeviation: fx.shadow.blur / 2, 'flood-color': fx.shadow.color }));
@@ -225,6 +267,15 @@
             }
 
             g.appendChild(svg('rect', { x: back.x, y: back.y, width: back.w, height: back.h, rx: fx.radius || null, fill: paint ? 'url(#' + paint.getAttribute('id') + ')' : l.bg }));
+        }
+
+        // The marks under the letters (and under an echo's copies).
+        marks.forEach(function (r) { g.appendChild(markNode(r)); });
+
+        if (typing) {
+            outer.appendChild(g);
+
+            return outer;
         }
 
         var fill = M.textFill(l), paint = (fill.kind === 'grad') || (fill.kind === 'pic');
@@ -483,6 +534,7 @@
         var fill = M.textFill(l), m, copy, cg;
 
         drawBack(g, l, lay, fx);
+        drawMarks(g, lay, l);
 
         if (fx.echo) {
             // The copy's letters once on a canvas of g's pixels, laid on at
@@ -657,9 +709,20 @@
             this.renderPanel();
         } else {
             this.change(function (doc) {
-                var l = find(doc, ed.id);
+                var l = find(doc, ed.id), marks;
 
                 if (l) {
+                    // The marks follow the edit; an emptied one goes.
+                    if (l.marks) {
+                        marks = M.marksAfterEdit(l.text, value, l.marks);
+
+                        if (marks.length) {
+                            l.marks = marks;
+                        } else {
+                            delete l.marks;
+                        }
+                    }
+
                     l.text = value;
                 }
             }, ed.key, true);
@@ -728,7 +791,9 @@
         var fill = M.textFill(l);
 
         s.color = (fill.kind === 'hollow') ? 'transparent' : ((fill.kind === 'grad') ? fill.grad.stops[0].color : (l.color || '#000000'));
-        s.background = (l.bg && M.gradNorm(l.bgGrad)) ? M.gradCss(l.bgGrad) : (l.bg || 'transparent');
+        // A highlighted text's background and marks are drawn under the box
+        // by textNode().
+        s.background = (M.textMarks(l.marks).length && !M.textArc(l.arc)) ? 'transparent' : ((l.bg && M.gradNorm(l.bgGrad)) ? M.gradCss(l.bgGrad) : (l.bg || 'transparent'));
         s.borderRadius = (fx.radius * k) + 'px';
         s.transform = l.rot ? 'rotate(' + l.rot + 'deg)' : '';
         s.webkitTextStroke = fx.outline ? (fx.outline.width * k) + 'px ' + fx.outline.color : '';
@@ -934,6 +999,7 @@
         }).forEach(function (node) { body.appendChild(node); });
 
         this.textEffectParts(l, set).forEach(function (node) { body.appendChild(node); });
+        this.textHighlightParts(l).forEach(function (node) { body.appendChild(node); });
 
         body.appendChild(part(null, [el('button', { type: 'button', class: 'pgie-fold' + (this.textMore ? ' on' : ''), 'aria-expanded': this.textMore ? 'true' : 'false', onclick: function () {
             self.textMore = !self.textMore;
@@ -1205,6 +1271,111 @@
         return out;
     };
 
+    // The characters Highlight works on while typing: the selection, else
+    // the word at the caret; null for none.
+    Editor.prototype.textMarkRange = function () {
+        var ed = this.textEdit, a = ed && ed.area, text, from, to;
+
+        if (!a) {
+            return null;
+        }
+
+        text = a.value;
+        from = M.textCharAt(text, a.selectionStart);
+        to = M.textCharAt(text, a.selectionEnd);
+
+        return (to > from) ? [from, to] : M.textWordAt(text, from);
+    };
+
+    // New marks for the text being typed, one undo step; the caret and
+    // the selection stay where they were.
+    Editor.prototype.setTextMarks = function (marks) {
+        var ed = this.textEdit, a = ed && ed.area, start, end;
+
+        if (!ed || !ed.id) {
+            return;
+        }
+
+        start = a.selectionStart;
+        end = a.selectionEnd;
+        this.change(function (doc) {
+            var l = find(doc, ed.id);
+
+            if (!l) {
+                return;
+            }
+
+            if (marks.length) {
+                l.marks = marks;
+            } else {
+                delete l.marks;
+            }
+        });
+        ed.layer = this.layer(ed.id) || ed.layer;
+        this.placeTextEdit();
+
+        if (this.textEdit === ed) {
+            a.focus({ preventScroll: true });
+            a.setSelectionRange(start, end);
+        }
+    };
+
+    // The Highlight part: the kinds (Highlighter, Brush, Underline) as an
+    // icon row, the colour control and the Highlight button. While typing
+    // the button marks the selection or the word at the caret, and clears
+    // the marks a range meets; otherwise it is off with its hint as the
+    // tooltip. A kind or a colour chosen is kept for the next mark; a mark
+    // is restyled by clearing it and marking again. Not on a curved text.
+    Editor.prototype.textHighlightParts = function (l) {
+        var self = this, ed = this.textEdit, style = this.markStyle, colorPart;
+        var typing = !!(ed && ed.id && (ed.id === l.id));
+        var color = style.color || M.TEXT_MARK_COLORS[style.kind];
+
+        if (M.textArc(l.arc)) {
+            return [];
+        }
+
+        var kinds = iconRow(t('textHighlight'), [['marker', 'textMarkMarker', 'markMarker'], ['brush', 'textMarkBrush', 'markBrush'], ['underline', 'textMarkUnderline', 'markUnderline']].map(function (k) {
+            return { icon: k[2], label: t(k[1]), on: style.kind === k[0], onClick: function () {
+                style.kind = k[0];
+                style.color = null;
+                self.renderPanel();
+                self.textCaretBack();
+            } };
+        }));
+
+        colorPart = X.swatches(t('textMarkColor'), color, function (c, moving) {
+            style.color = c;
+
+            if (!moving) {
+                self.renderPanel();
+                self.textCaretBack();
+            }
+        });
+
+        var press = el('button', { type: 'button', class: 'pgie-btn pgie-soft', disabled: !typing, title: typing ? t('textHighlight') : t('textMarkHint'), onclick: function () {
+            var r = self.textMarkRange(), now = (self.textEdit && self.layer(self.textEdit.id)) || {};
+
+            if (!r) {
+                self.textCaretBack();
+                return;
+            }
+
+            self.setTextMarks(M.marksToggle(now.marks, r[0], r[1], style.kind, style.color || M.TEXT_MARK_COLORS[style.kind]));
+        } }, [icon('markMarker'), el('span', { text: t('textHighlight') })]);
+
+        colorPart.appendChild(press);
+
+        return [part(t('textHighlight'), [kinds], t({ marker: 'textMarkMarker', brush: 'textMarkBrush', underline: 'textMarkUnderline' }[style.kind])), colorPart];
+    };
+
+    // A panel button pressed while typing gives the caret back to the text.
+    Editor.prototype.textCaretBack = function () {
+        if (this.textEdit) {
+            this.textEdit.area.focus({ preventScroll: true });
+        }
+    };
+
     // The Text tool's panel, built of parts: Add text in the title row
     // (Editor.headers.text), the note in the first part, then the controls.
     Editor.prototype.textPanel = function (body) {
@@ -1268,6 +1439,8 @@
         this.textMore = false;
         this.textFonts = {};
         this.textStyle = M.textDefaults();
+        // The kind and colour (null: the kind's own) of the next mark.
+        this.markStyle = { kind: 'marker', color: null };
 
         // On a blank canvas a text starts dark; a caller's mini bar marks in
         // red on a white box.

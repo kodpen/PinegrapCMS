@@ -700,3 +700,133 @@ function test_image_editor_text_effect_labels()
 		pg_assert_same(array(true, true), $result, 'the ready echo and splice draw');
 	}
 }
+
+// Marks on a straight text: a rectangle a line a range touches, from the
+// first character's left edge to the last one's right; a new line counts
+// as one character; a curved text and a text without marks have none.
+function test_image_editor_text_marks_rects()
+{
+	$result = image_editor_text_node(image_editor_text_measure() . '
+		var l = { text: "ab cd\nefg", size: 20, lineHeight: 1.5, align: "left", marks: [{ from: 1, to: 8, kind: "underline", color: "#00FF00" }, { from: 3, to: 5, kind: "brush" }] };
+		var lay = M.textLayout(l, measure);
+		console.log(JSON.stringify({
+			stops: lay.lines.map(function (line) { return [line.start, line.stops]; }),
+			rects: M.marksRects(lay, l.marks),
+			centred: M.marksRects(M.textLayout(Object.assign({}, l, { align: "center", marks: [{ from: 6, to: 9 }] }), measure), [{ from: 6, to: 9 }]),
+			typed: M.marksRects(M.textLayout(Object.assign({}, l, { typed: 2 }), measure), l.marks).length,
+			curved: M.marksRects(M.textLayout(Object.assign({}, l, { arc: 90 }), measure), l.marks),
+			plain: M.textLayout({ text: "ab", size: 20 }, measure).lines[0].stops === undefined,
+			norm: M.textMarks([{ from: 4, to: 2 }, { from: 0, to: 30, kind: "glow", color: "red" }, null, { from: "x", to: 1 }], 9)
+		}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the marks run: ' . (isset($result['error']) ? $result['error'] : ''));
+	pg_assert_same(array(array(0, array(0, 10, 20, 30, 40, 50)), array(6, array(0, 10, 20, 30))), $result['stops'], 'each line\'s first character and its characters\' edges');
+	pg_assert_same(3, count($result['rects']), 'the underline over two lines, the brush on one');
+	pg_assert_same(array('x' => 10, 'y' => 23, 'w' => 40, 'h' => 1.8, 'kind' => 'underline', 'color' => '#00ff00', 'seed' => 195), $result['rects'][0], 'the underline from b to the line\'s end, under the baseline');
+	pg_assert_same(array(0, 20), array($result['rects'][1]['x'], $result['rects'][1]['w']), 'the next line up to its second letter');
+	pg_assert_same(array(27.6, 24.8, '#ff8fab'), array($result['rects'][2]['x'], $result['rects'][2]['w'], $result['rects'][2]['color']), 'a brush a little past its letters, in its own colour');
+	pg_assert_same(array(8.8, 32.4), array($result['centred'][0]['x'], $result['centred'][0]['w']), 'a centred line\'s mark moves with the line');
+	pg_assert_same(1, $result['typed'], 'a typing cut marks only the letters typed');
+	pg_assert_same(array(), $result['curved'], 'a curved text has no marks');
+	pg_assert_true($result['plain'], 'a text without marks measures no edges');
+	pg_assert_same(array(array('from' => 0, 'to' => 9, 'kind' => 'marker', 'color' => '#ffe066')), $result['norm'], 'reversed and broken ranges go; a range ends at the text\'s end');
+}
+
+// The marks follow an edit by the common start and end of the text before
+// and after it; a range left empty goes.
+function test_image_editor_text_marks_after_edit()
+{
+	$result = image_editor_text_node('
+		var marks = [{ from: 0, to: 5, kind: "marker" }, { from: 6, to: 11, kind: "brush" }];
+		var after = function (a, b) { return M.marksAfterEdit(a, b, marks).map(function (m) { return [m.from, m.to]; }); };
+		console.log(JSON.stringify({
+			before: after("hello world", "my hello world"),
+			inside: after("hello world", "helXlo world"),
+			end: after("hello world", "hello world!"),
+			wordEnd: after("hello world", "hello! world"),
+			gone: after("hello world", "world"),
+			cut: after("hello world", "heXorld"),
+			same: after("hello world", "hello world")
+		}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the edit runs: ' . (isset($result['error']) ? $result['error'] : ''));
+	pg_assert_same(array(array(3, 8), array(9, 14)), $result['before'], 'letters before a range move it');
+	pg_assert_same(array(array(0, 6), array(7, 12)), $result['inside'], 'a letter inside a range widens it');
+	pg_assert_same(array(array(0, 5), array(6, 11)), $result['end'], 'a letter after the text moves nothing');
+	pg_assert_same(array(array(0, 5), array(7, 12)), $result['wordEnd'], 'a letter typed at a range\'s end stays outside it');
+	pg_assert_same(array(array(0, 5)), $result['gone'], 'an emptied range goes; the next one moves');
+	pg_assert_same(array(array(0, 3), array(3, 7)), $result['cut'], 'a range\'s edge inside the changed part goes to the end of what was put');
+	pg_assert_same(array(array(0, 5), array(6, 11)), $result['same'], 'no edit, no change');
+}
+
+// Highlight marks the selection or the word at the caret, and pressed on
+// a marked range clears the marks it meets.
+function test_image_editor_text_marks_toggle_and_word()
+{
+	$result = image_editor_text_node('
+		console.log(JSON.stringify({
+			words: [M.textWordAt("ab cd, ef", 4), M.textWordAt("ab cd, ef", 5), M.textWordAt("ab cd, ef", 0), M.textWordAt("ab  cd", 3), M.textWordAt("", 0)],
+			add: M.marksToggle([{ from: 6, to: 8 }], 0, 2, "brush", "#123456"),
+			clear: M.marksToggle([{ from: 0, to: 2 }, { from: 3, to: 5 }, { from: 6, to: 8 }], 1, 4, "marker"),
+			empty: M.marksToggle([], 2, 2, "marker").length,
+			chars: [M.textCharAt("a\ud83d\ude00b", 3), M.textCharAt("abc", 9)]
+		}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the toggle runs: ' . (isset($result['error']) ? $result['error'] : ''));
+	pg_assert_same(array(array(3, 5), array(3, 5), array(0, 2), null, null), $result['words'], 'the word round the caret, the one it ends, none between words');
+	pg_assert_same(array(array('from' => 0, 'to' => 2, 'kind' => 'brush', 'color' => '#123456'), array('from' => 6, 'to' => 8, 'kind' => 'marker', 'color' => '#ffe066')), $result['add'], 'a new mark in order along the text');
+	pg_assert_same(array(array('from' => 6, 'to' => 8, 'kind' => 'marker', 'color' => '#ffe066')), $result['clear'], 'a range on marks clears every mark it meets');
+	pg_assert_same(0, $result['empty'], 'an empty range marks nothing');
+	pg_assert_same(array(2, 3), $result['chars'], 'a text box\'s caret counted in characters');
+}
+
+// A brush stroke comes from a seeded generator: the same seed, the same
+// path; another seed, another one; it stays round its rectangle.
+function test_image_editor_text_brush_path_is_seeded()
+{
+	$result = image_editor_text_node('
+		var r = { x: 10, y: 20, w: 120, h: 24 };
+		var a = M.brushPath(r, 7), nums = a.match(/-?[0-9.]+/g).map(Number);
+		var xs = nums.filter(function (v, i) { return i % 2 === 0; }), ys = nums.filter(function (v, i) { return i % 2 === 1; });
+		console.log(JSON.stringify({ same: a === M.brushPath(r, 7), other: a !== M.brushPath(r, 8), closed: /^M.*Z$/.test(a),
+			box: [Math.min.apply(null, xs) >= 10 - 24 * 0.15, Math.max.apply(null, xs) <= 130 + 24 * 0.15, Math.min.apply(null, ys) >= 20, Math.max.apply(null, ys) <= 44] }));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the brush runs: ' . (isset($result['error']) ? $result['error'] : ''));
+	pg_assert_true($result['same'], 'the same seed draws the same stroke');
+	pg_assert_true($result['other'], 'another seed draws another stroke');
+	pg_assert_true($result['closed'], 'a closed path');
+	pg_assert_same(array(true, true, true, true), $result['box'], 'the stroke stays round its rectangle');
+}
+
+// The server's drawing knows no marks: a highlighted text is left to a
+// browser. The Highlight part's labels are in the text tool's strings.
+function test_image_editor_text_marks_left_to_a_browser()
+{
+	$can = array('shapes' => true, 'text' => true, 'icons' => true, 'svg' => true, 'pictures' => array('png'), 'paused' => 0, 'engine' => 'test');
+	$text = array('type' => 'text', 'text' => 'Merhaba', 'font' => 'sans', 'weight' => 400, 'size' => 20, 'color' => '#000000', 'x' => 1, 'y' => 1, 'w' => 1, 'h' => 1);
+	$out = pg_image_draw_plan(array('artboard' => array('width' => 100, 'height' => 60, 'background' => '#ffffff'), 'layers' => array(array('marks' => array(array('from' => 0, 'to' => 3, 'kind' => 'marker'))) + $text)), $can);
+
+	pg_assert_same('text', isset($out['error']) ? $out['error'] : '', 'a highlighted text');
+
+	$strings = pg_image_editor_strings_text();
+
+	foreach (array('textHighlight', 'textMarkMarker', 'textMarkBrush', 'textMarkUnderline', 'textMarkColor', 'textMarkHint') as $key) {
+		pg_assert_true(isset($strings[$key]), 'the label ' . $key . ' is in pg_image_editor_strings_text()');
+	}
+}

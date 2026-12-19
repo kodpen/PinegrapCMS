@@ -2027,6 +2027,7 @@
     "Select two or more closed shapes or paths to combine them. Or drag across the regions where shapes overlap to merge or remove them.": "Birleştirmek için iki veya daha fazla kapalı şekil ya da yol seçin. Ya da şekillerin üst üste geldiği bölgelerin üzerinden sürükleyerek onları birleştirin veya kaldırın.",
     "Select unused": "Kullanılmayanları seç",
     "Select what no page uses; the rest is cleared.": "Hiçbir sayfanın kullanmadıklarını seçer; ötekilerin seçimi kalkar.",
+    "Select words to highlight": "Vurgulamak için sözcük seçin",
     "Select {var:1}": "{var:1} seç",
     "Select-Type Group Settings": "Select Tipi Grup Ayarları",
     "Select...": "Seçin...",

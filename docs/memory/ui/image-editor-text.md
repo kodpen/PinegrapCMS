@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## What is a text layer?
-- `type: 'text'` with the layer box (`x, y, w, h, rot, opacity`) and `text`, `font` (`sans`, `serif`, `hand`, `display`, `mono` or `g:<family>`), `size` (px of the rotated space), `weight` (300-900), `italic`, `align`, `lineHeight` (times the size), `color`, `bg` (a colour or `''`). `spacing`, `pad`, `radius`, `outline.width`, the `shadow`'s `blur, dx, dy` and `echo`/`splice` offsets are em (times the size), so a resize scales them with the letters. `arc`: `image-editor-text-curve.md`
+- `type: 'text'` with the layer box (`x, y, w, h, rot, opacity`) and `text`, `font` (`sans`, `serif`, `hand`, `display`, `mono` or `g:<family>`), `size` (px of the rotated space), `weight` (300-900), `italic`, `align`, `lineHeight` (times the size), `color`, `bg` (a colour or `''`). `spacing`, `pad`, `radius`, `outline.width`, the `shadow`'s `blur, dx, dy` and `echo`/`splice` offsets are em, so a resize scales them with the letters. `arc`, `marks`: `image-editor-text-curve.md`, `-highlight.md`
 - `w` and `h` follow the layout: the stage's `node()` fits them in place (no undo step) when a face loads later or another computer measures other widths; the aligned side stays (`textFit()`: left, the middle, or right; the top always).
 
 ## How do the stage and the save draw the same text?
@@ -19,7 +19,7 @@ module: image_editor
 - A new text takes the style last chosen (`editor.textStyle`); its size, until one is chosen, is a twelfth of the picture's shorter side.
 
 ## Which fonts are offered?
-- Five system stacks (no download) and the site's fonts: action `text_fonts` (`pg_image_editor_action_text_fonts()`) answers the enabled families of `style.style_custom_fonts`, cleaned to letters, digits, spaces and `- _ .`. Google Fonts is linked once a family; a save waits for the face (`ready()`).
+- Five system stacks and the site's fonts: action `text_fonts` (`pg_image_editor_action_text_fonts()`) answers the enabled families of `style.style_custom_fonts`, cleaned to letters, digits, spaces and `- _ .`. Google Fonts is linked once a family; a save waits for the face (`ready()`).
 
 ## How does a resize work?
 - `pg_image_editor_layers.js` asks a type's `resize(start, box, h)` for the fields a box handle changes. A text scales its size by the height from a corner or the top or bottom, by the width from a side, keeping the opposite corner or side in its turned frame (`textResize()`).
