@@ -11,7 +11,7 @@ description: How the agent status lines under a message drop the word of "since 
 - Once the panel's font has loaded (`document.fonts.ready`) each box is fitted again.
 
 ## Why not one observer a box?
-- Before, each box had its own observer and fitted its lines one by one (class off, read, class on): every line forced a layout of its own. In a channel where nearly every message has a status line, a width change of the discussion panel cost a forced layout per line per frame, and ~240 ms after release with 320 lines at 4x CPU.
+- Before #16561, each box had its own observer and fitted its lines one by one (class off, read, class on): every line forced a layout of its own. In a channel where nearly every message has a status line, a width change of the discussion panel cost a forced layout per line per frame, and ~240 ms after release with 320 lines at 4x CPU.
 
 ## What happens while a panel edge is dragged?
 - `claudeStatesHold(true)` at the resizer's `pointerdown` keeps the boxes resized; `claudeStatesHold(false)` at release fits those still on the page once. A line keeps its word or its cut until then (`thread-panel-width-drag.md`).

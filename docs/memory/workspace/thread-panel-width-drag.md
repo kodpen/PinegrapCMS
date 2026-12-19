@@ -26,7 +26,7 @@ description: Dragging the discussion panel edge: one width write a frame, nothin
 
 ## What did it measure?
 - #15526 setup (plain rows, 260 each): before 300 ms median between redraws, after 17 ms median, 67 ms longest.
-- Heavy setup: sandbox 1656 px, channel and discussion 200 rows each (agent status row on 4 of 5, polls, tables, code, pictures, link cards), 360 px sweep, a move every 16 ms, CPU 4x slower, four runs.
+- Heavy setup (#16561): sandbox 1656 px, channel and discussion 200 rows each (agent status row on 4 of 5, polls, tables, code, pictures, link cards), 360 px sweep, a move every 16 ms, CPU 4x slower, four runs.
 - Before: press 134–164 ms, longest gap during the drag 67–116 ms (a width frame ~60–66 ms), release frame 1,150–1,350 ms.
 - After: first press ~126 ms (marking 400 rows), later presses 26–34 ms; longest gap 58–84 ms, one outlier a run, a width frame ~45–55 ms (paint ~13, layout ~11, style ~7, prepaint ~5); release frame 35–57 ms; frames after it under 32 ms.
 - The 50 ms longest-gap target was not met at 4x: what is left is painting and laying out two full panes of heavy rows in sight. Dark and light the same; 320 and 980 px reached.
