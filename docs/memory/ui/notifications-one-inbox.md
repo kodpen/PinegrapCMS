@@ -19,7 +19,7 @@ description: The bell as the one inbox (#3817): filters in bell-filters.md, a fl
 - Its icon before the title (`--workspace-color`), "Join" for a meeting about to start (a new tab, http(s) only), the address it opens (`ws_bell_describe()`), read in either place read in both (`ws_bell_sync_read()`, `pg_notification_mark_read()`); deleted in the bell, read in the inbox (`bell-delete-reads-inbox.md`, #12521).
 
 ## What reads a Workspace line?
-- Opening its channel or discussion, member or not: `ws_channel_notices_read()` (from `ws_channel_mark_read()`) reads the reader's lines of that `channel_id` with `message_id` 0 or up to the message shown, any kind but `call`, reminders too (#12562); the bell follows (`tests/workspace_channel_read_test.php`). So a writer names a message of the same channel.
+- Opening its channel or discussion, member or not: `ws_channel_notices_read()` (from `ws_channel_mark_read()`) reads its lines up to the message shown, any kind but `call` (`workspace/workspace-notice-places-reads.md`); the bell follows. So a writer names a message of the same channel. A joinable discussion's: `workspace/workspace-notice-bell-join.md`.
 - A line with no channel: its record opened (a task, a note, a flow) or, for a line that names none, its tool's screen opened (`ws_notice_tool_read()`, `workspace/workspace-notice-places.md`). An acknowledgement reads its own.
 
 ## What opens it on Workspace?
