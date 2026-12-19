@@ -15,6 +15,7 @@ description: The API routes for files in a message (#9769): post a file of the f
 ## Who may replace a file?
 - Only the person's own team devices session (`ws_api_own_words_only()`), in a message they wrote: the panel rule `ws_file_can_replace()` needs `sender_kind = user`, so an agent's or application's message is not replaced. Somebody else's file is answered with `POST …/files` and `parent_id` (the panel's edited copy).
 - The edited file keeps the old name with its own extension (`ws_message_file_replace_name()`): same kind (`ws_file_edit_kind()`: image, office, text), a document stays a document and a workbook a workbook; else 422 on `name`.
+- Two replaces at once: the message moves only off the file it was read with; the second is refused with 422 "This file was changed meanwhile…" and its file is taken back (`workspace/workspace-file-edits-hunt.md`).
 - No `redacted` flag over the API: the earlier version of a replacement stays visible to every reader.
 
 ## What does a history entry hold?
