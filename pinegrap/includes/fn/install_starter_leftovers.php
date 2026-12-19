@@ -8,7 +8,9 @@
  * The pickers here are pure (rows in, ids out); the installer's second
  * request (includes/install_design_template.php) reads the rows and deletes.
  * Only the starter's own rows are ever picked: the rows the template wrote
- * are not in the starter's id lists.
+ * are not in the starter's id lists. The lists of the columns naming a page
+ * that pg_idt_remove_starter() clears are here too, so a test can hold them
+ * against the schema.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -199,4 +201,74 @@ function pg_idt_folders_to_remove(array $folders, array $starter_ids, array $hel
     $gone = array_values($gone);
     sort($gone);
     return $gone;
+}
+
+// The rows that hang on a page, as (table, column naming the page) pairs:
+// pg_idt_remove_starter() deletes every one whose page is gone. A table the
+// site's database lacks is skipped there.
+function pg_idt_page_row_columns()
+{
+    $pairs = array();
+    $by_page = array(
+        'forms'                                      => 'page_id',
+        'pregion'                                    => 'pregion_page',
+        'affiliate_sign_up_form_pages'               => 'page_id',
+        'billing_information_pages'                  => 'page_id',
+        'calendar_event_view_pages'                  => 'page_id',
+        'calendar_view_pages'                        => 'page_id',
+        'catalog_detail_pages'                       => 'page_id',
+        'catalog_pages'                              => 'page_id',
+        'custom_form_confirmation_pages'             => 'page_id',
+        'custom_form_pages'                          => 'page_id',
+        'email_a_friend_pages'                       => 'page_id',
+        'express_order_pages'                        => 'page_id',
+        'folder_view_pages'                          => 'page_id',
+        'form_item_view_pages'                       => 'page_id',
+        'form_list_view_pages'                       => 'page_id',
+        'form_view_directory_pages'                  => 'page_id',
+        'order_form_pages'                           => 'page_id',
+        'order_preview_pages'                        => 'page_id',
+        'order_receipt_pages'                        => 'page_id',
+        'photo_gallery_pages'                        => 'page_id',
+        'search_results_pages'                       => 'page_id',
+        'shipping_address_and_arrival_pages'         => 'page_id',
+        'shipping_method_pages'                      => 'page_id',
+        'shopping_cart_pages'                        => 'page_id',
+        'update_address_book_pages'                  => 'page_id',
+        'calendar_event_views_calendars_xref'        => 'page_id',
+        'calendar_views_calendars_xref'              => 'page_id',
+        'form_list_view_browse_fields'               => 'page_id',
+        'form_list_view_filters'                     => 'page_id',
+        'form_field_options'                         => 'page_id',
+        'form_fields'                                => 'page_id',
+        'form_signatures'                            => 'page_id',
+        'submitted_form_info'                        => 'page_id',
+        'submitted_form_views'                       => 'page_id',
+        'submitted_form_view_stats'                  => 'page_id',
+        'comments'                                   => 'page_id',
+        'allow_new_comments_for_items'               => 'page_id',
+        'watchers'                                   => 'page_id',
+        'tag_cloud_keywords_xref'                    => 'search_results_page_id',
+        'search_items'                               => 'page_id',
+        'target_options'                             => 'page_id',
+        'short_links'                                => 'page_id',
+        'preview_styles'                             => 'page_id',
+    );
+    foreach ($by_page as $table => $column) $pairs[] = array($table, $column);
+    $pairs[] = array('form_view_directories_form_list_views_xref', 'form_view_directory_page_id');
+    $pairs[] = array('form_view_directories_form_list_views_xref', 'form_list_view_page_id');
+    return $pairs;
+}
+
+// The settings that choose a page, table => columns: pg_idt_remove_starter()
+// sets the ones naming a removed page to 0 ("none chosen" for every one).
+function pg_idt_page_setting_columns()
+{
+    return array(
+        'config'                  => array('ecommerce_retrieve_order_next_page_id', 'membership_expiration_warning_email_page_id', 'ecommerce_reward_program_email_page_id'),
+        'products'                => array('send_to_page', 'email_page', 'recurring_profile_disabled_email_page_id', 'submit_form_custom_form_page_id', 'add_comment_page_id', 'gift_card_email_page_id'),
+        'offers'                  => array('upsell_action_page_id'),
+        'email_campaign_profiles' => array('page_id'),
+        'calendar_events'         => array('next_page_id'),
+    );
 }

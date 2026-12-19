@@ -71,6 +71,7 @@ function pg_idt_remove_starter($page_ids, $style_ids, $style_id, $start_page_id)
 
         // The pages' "content change waiting" bell rows and their read marks.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_starter_leftovers.php');
         pg_notification_delete_for_record('page', $page_ids);
 
         // What hangs on a page goes with it: every row below whose page is
@@ -83,71 +84,15 @@ function pg_idt_remove_starter($page_ids, $style_ids, $style_id, $start_page_id)
         if (pg_idt_has('form_data', 'form_id') && pg_idt_has('forms', 'page_id')) {
             db("DELETE form_data FROM form_data INNER JOIN forms ON form_data.form_id = forms.id WHERE forms.page_id " . sprintf($gone, 'forms.page_id'));
         }
-        $by_page = array(
-            'forms'                                      => 'page_id',
-            'pregion'                                    => 'pregion_page',
-            'affiliate_sign_up_form_pages'               => 'page_id',
-            'billing_information_pages'                  => 'page_id',
-            'calendar_event_view_pages'                  => 'page_id',
-            'calendar_view_pages'                        => 'page_id',
-            'catalog_detail_pages'                       => 'page_id',
-            'catalog_pages'                              => 'page_id',
-            'custom_form_confirmation_pages'             => 'page_id',
-            'custom_form_pages'                          => 'page_id',
-            'email_a_friend_pages'                       => 'page_id',
-            'express_order_pages'                        => 'page_id',
-            'folder_view_pages'                          => 'page_id',
-            'form_item_view_pages'                       => 'page_id',
-            'form_list_view_pages'                       => 'page_id',
-            'form_view_directory_pages'                  => 'page_id',
-            'order_form_pages'                           => 'page_id',
-            'order_preview_pages'                        => 'page_id',
-            'order_receipt_pages'                        => 'page_id',
-            'photo_gallery_pages'                        => 'page_id',
-            'search_results_pages'                       => 'page_id',
-            'shipping_address_and_arrival_pages'         => 'page_id',
-            'shipping_method_pages'                      => 'page_id',
-            'shopping_cart_pages'                        => 'page_id',
-            'update_address_book_pages'                  => 'page_id',
-            'calendar_event_views_calendars_xref'        => 'page_id',
-            'calendar_views_calendars_xref'              => 'page_id',
-            'form_list_view_browse_fields'               => 'page_id',
-            'form_list_view_filters'                     => 'page_id',
-            'form_field_options'                         => 'page_id',
-            'form_fields'                                => 'page_id',
-            'form_signatures'                            => 'page_id',
-            'submitted_form_info'                        => 'page_id',
-            'submitted_form_views'                       => 'page_id',
-            'submitted_form_view_stats'                  => 'page_id',
-            'comments'                                   => 'page_id',
-            'allow_new_comments_for_items'               => 'page_id',
-            'watchers'                                   => 'page_id',
-            'tag_cloud_keywords_xref'                    => 'search_results_page_id',
-            'search_items'                               => 'page_id',
-            'target_options'                             => 'page_id',
-            'short_links'                                => 'page_id',
-            'preview_styles'                             => 'page_id',
-        );
-        foreach ($by_page as $table => $column) {
+        foreach (pg_idt_page_row_columns() as $pair) {
+            list($table, $column) = $pair;
             if (pg_idt_has($table, $column)) db("DELETE FROM `$table` WHERE `$column` " . sprintf($gone, "`$column`"));
-        }
-        foreach (array('form_view_directory_page_id', 'form_list_view_page_id') as $column) {
-            if (pg_idt_has('form_view_directories_form_list_views_xref', $column)) {
-                db("DELETE FROM form_view_directories_form_list_views_xref WHERE `$column` " . sprintf($gone, "`$column`"));
-            }
         }
         if (pg_idt_has('seo_issue', 'entity_id')) db("DELETE FROM seo_issue WHERE entity_type = 'page' AND entity_id " . sprintf($gone, 'entity_id'));
         if (pg_idt_has('seo_link', 'from_id')) db("DELETE FROM seo_link WHERE from_type = 'page' AND from_id " . sprintf($gone, 'from_id'));
         if (pg_idt_has('recycle_bin', 'item_id')) db("DELETE FROM recycle_bin WHERE item_type = 'page' AND item_id " . sprintf($gone, 'item_id'));
 
-        $page_settings = array(
-            'config'                  => array('ecommerce_retrieve_order_next_page_id', 'membership_expiration_warning_email_page_id', 'ecommerce_reward_program_email_page_id'),
-            'products'                => array('send_to_page', 'email_page', 'recurring_profile_disabled_email_page_id', 'submit_form_custom_form_page_id', 'add_comment_page_id', 'gift_card_email_page_id'),
-            'offers'                  => array('upsell_action_page_id'),
-            'email_campaign_profiles' => array('page_id'),
-            'calendar_events'         => array('next_page_id'),
-        );
-        foreach ($page_settings as $table => $list) {
+        foreach (pg_idt_page_setting_columns() as $table => $list) {
             foreach ($list as $column) {
                 if (pg_idt_has($table, $column)) db("UPDATE `$table` SET `$column` = 0 WHERE `$column` IN ($pages)");
             }
