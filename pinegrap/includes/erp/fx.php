@@ -255,6 +255,39 @@ function erp_fx_rate_source_label($source)
 }
 
 /**
+ * Whether a typed exchange rate is one number erp_fx_rate_in() reads as it
+ * looks.
+ *
+ * erp_fx_rate_in() takes the last separator as the decimal one and drops
+ * every other character, so 1,5,0 was read as 15, 1.2.3 as 12.3 and 12% as
+ * 12. A rate is digits with at most one decimal separator (point or comma),
+ * or digits grouped by threes with the other separator and a decimal part
+ * (1.036,50, 1,036.50). Spaces group. No sign, exponent or percent. Empty is
+ * fine: the form takes the recorded rate of the document's date.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function erp_fx_rate_typed_ok($value)
+{
+    if (is_int($value) || is_float($value)) {
+        return is_finite((float) $value) && ($value >= 0);
+    }
+
+    if (!is_string($value)) {
+        return false;
+    }
+
+    $raw = preg_replace('/[\s\x{00A0}\x{202F}]+/u', '', $value);
+
+    if (($raw === null) || ($raw === '')) {
+        return true;
+    }
+
+    return (bool) preg_match('/^(?:[0-9]+(?:[.,][0-9]+)?|[0-9]{1,3}(?:\.[0-9]{3})+,[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+\.[0-9]+)$/', $raw);
+}
+
+/**
  * Read a rate typed by an operator.
  *
  * Both decimal separators are accepted; anything that is not a digit or a

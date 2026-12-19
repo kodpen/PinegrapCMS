@@ -711,9 +711,9 @@ if (!$_POST) {
 
         if ($currency !== $base) {
             // erp_fx_rate_in() keeps only digits and separators: 1e3 was read
-            // as 13, -35 as 35, and a word as no rate, so the recorded one
-            // was taken in place of what was typed.
-            if (!erp_typed_number_ok($liveform->get_field_value('exchange_rate'))) {
+            // as 13, -35 as 35, 1,5,0 as 15, and a word as no rate, so the
+            // recorded one was taken in place of what was typed.
+            if (!erp_fx_rate_typed_ok($liveform->get_field_value('exchange_rate'))) {
                 $liveform->mark_error('exchange_rate', lang('Enter the exchange rate as a number.'));
                 go($back);
             }

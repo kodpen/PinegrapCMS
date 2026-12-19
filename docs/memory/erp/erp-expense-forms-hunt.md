@@ -8,9 +8,8 @@ description: Bug hunt of the ERP expense forms and categories (2026-12-19): the 
 
 ## What was fixed?
 - The Exchange Rate box of New expense and Change the expense (foreign currencies on, a currency other than the home one) was read with `erp_fx_rate_in()`, which keeps only digits and separators: `1e3` was saved as a rate of 13, `-35` as 35, and a word as no rate, so the recorded rate was taken in place of what was typed, with no word.
-- The form now asks `erp_typed_number_ok()` (`includes/erp/money.php`) first and refuses with "Enter the exchange rate as a number." on the rate box, as it already did for the amount, the tax rate and the tax amount (erp-expense-form-checks.md).
+- The form now asks `erp_fx_rate_typed_ok()` first and refuses with "Enter the exchange rate as a number." on the rate box, as it already did for the amount, the tax rate and the tax amount (erp-expense-form-checks.md). The rule and the other rate boxes: erp-fx-rate-typed-check.md.
 - Test: `tests/erp_expense_form_test.php` (`test_erp_expense_form_refuses_a_rate_that_is_not_a_number`).
-- The invoice, quote and purchase order editors and `add_erp_receipt.php` read their rate box the same way and were not changed by this hunt.
 
 ## What read clean?
 - Money: integer minor units throughout; `erp_expense_figures()` splits the VAT with `erp_split_gross()` / `erp_apply_rate()`, a typed VAT amount only within the rounding slack; the base total and base VAT are converted once each and the net is the difference; no `(int)` cut of a computed amount.
