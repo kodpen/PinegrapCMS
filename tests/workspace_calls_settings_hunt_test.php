@@ -38,3 +38,23 @@ function test_workspace_calls_settings_hunt_stun_takes_no_transport()
 	$only_bad = array('on' => true, 'stun' => array('stun:old.example.com?transport=udp'), 'turn_url' => array('http://x'), 'turn_user' => '');
 	pg_assert_same(array(array('urls' => array(WS_CALL_DEFAULT_STUN))), ws_call_ice_servers_from($only_bad, 'secret', 1000), 'nothing valid stored: the default STUN, no relay');
 }
+
+function test_workspace_calls_settings_hunt_the_typed_secret_is_trimmed()
+{
+	// The stored secret is read back trimmed (ws_calls_turn_secret()), so a
+	// secret saved with a space around it gave credentials the relay refused,
+	// while the card's test, made from the typed value, said it worked.
+	$stored = ws_calls_settings_parse('') + array('secret_set' => false);
+	$post = array('ws_calls_turn_url' => 'turn:relay.example.com', 'ws_calls_turn_secret' => " s3cr3t \t");
+	pg_assert_same('s3cr3t', ws_calls_settings_from_post($stored, $post, true)['secret'], 'the secret is saved without its spaces');
+
+	$blank = ws_calls_settings_from_post($stored, array('ws_calls_turn_url' => 'turn:relay.example.com', 'ws_calls_turn_secret' => '   '), true);
+	pg_assert_same(array(false, 'ws_calls_turn_secret'), array($blank['ok'], $blank['field']), 'a secret of spaces alone is no secret');
+
+	$kept = ws_calls_settings_from_post(array('secret_set' => true) + $stored, array('ws_calls_turn_url' => 'turn:relay.example.com', 'ws_calls_turn_secret' => '  '), true);
+	pg_assert_same('keep', $kept['secret'], 'spaces alone keep the stored secret');
+
+	$admin = array('member' => true, 'settings' => true, 'role' => 0);
+	$test = ws_calls_test_ice($admin, array('turn_url' => 'turn:relay.example.com', 'turn_secret' => ' s3cr3t '));
+	pg_assert_same(ws_call_turn_credentials('s3cr3t', '', time())['credential'], $test['ice'][1]['credential'] ?? '', 'the test uses the secret as it is saved');
+}

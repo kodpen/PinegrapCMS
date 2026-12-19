@@ -518,7 +518,9 @@ function ws_calls_test_ice($viewer, $request)
 
         $settings['turn_url'] = $turn['list'];
         $settings['turn_user'] = trim((string) ($request['turn_user'] ?? ''));
-        $secret = (string) ($request['turn_secret'] ?? '');
+        // Trimmed as the save trims it, so the test makes the credentials
+        // the calls will get.
+        $secret = trim((string) ($request['turn_secret'] ?? ''));
         $secret = ($secret !== '') ? $secret : ws_calls_turn_secret();
     }
 
@@ -562,7 +564,10 @@ function ws_calls_settings_from_post($stored, $post, $admin)
 
         $settings['turn_url'] = $turn['list'];
         $settings['turn_user'] = preg_replace('/[^A-Za-z0-9_.@-]/', '', trim((string) ($post['ws_calls_turn_user'] ?? '')));
-        $typed = (string) ($post['ws_calls_turn_secret'] ?? '');
+        // Trimmed: the stored secret is read back trimmed
+        // (ws_calls_turn_secret()), so spaces kept here would sign the
+        // credentials with another secret than the relay's.
+        $typed = trim((string) ($post['ws_calls_turn_secret'] ?? ''));
 
         if ($typed !== '') {
             $secret = $typed;
