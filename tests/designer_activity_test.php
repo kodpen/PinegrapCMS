@@ -687,3 +687,74 @@ function test_designer_activity_fill_one_round_when_all_visible()
 	pg_assert_true($more);
 	pg_assert_same('20:audit:2', $next);
 }
+
+// A design file sent to the Recycle Bin and brought back, and a shared
+// component the design clean-up sends there, are lines of the list.
+function test_designer_activity_audit_bin_lines_of_files_and_components()
+{
+	$recycle = pg_designer_activity_from_audit(_designer_activity_test_line(array(
+		'action' => 'recycle', 'entity_type' => 'file', 'entity_id' => 30, 'label' => 'site.css',
+		'before_json' => '{"folder":"3"}', 'after_json' => '{"folder":"99"}', 'page_folder' => 0,
+	)), array('style_id' => 6));
+	pg_assert_same('file', $recycle['kind']);
+	pg_assert_same('file_recycle', $recycle['action']);
+	pg_assert_same('moved the design file site.css to the Recycle Bin', $recycle['sentence']);
+
+	$restore = pg_designer_activity_from_audit(_designer_activity_test_line(array(
+		'action' => 'restore', 'entity_type' => 'file', 'entity_id' => 30, 'label' => 'site.css', 'page_folder' => 0,
+	)), array('style_id' => 6));
+	pg_assert_same('file_restore', $restore['action']);
+	pg_assert_same('brought the design file site.css back from the Recycle Bin', $restore['sentence']);
+
+	$component = pg_designer_activity_from_audit(_designer_activity_test_line(array(
+		'action' => 'recycle', 'entity_type' => 'shared_component', 'entity_id' => 5, 'label' => 'Footer', 'page_folder' => 0,
+	)), array('style_id' => 6));
+	pg_assert_same('component', $component['kind']);
+	pg_assert_same('component_recycle', $component['action']);
+	pg_assert_same('moved the shared component Footer to the Recycle Bin', $component['sentence']);
+}
+
+// A binned page keeps its row under a parked name; the list names it as
+// the person knows it.
+function test_designer_activity_page_name_of_a_binned_page()
+{
+	pg_assert_same('Home', pg_designer_activity_page_name('pgbin_12_Home', 12));
+	pg_assert_same('pgbin_13_Home', pg_designer_activity_page_name('pgbin_13_Home', 12));
+	pg_assert_same('Prices', pg_designer_activity_page_name('Prices', 12));
+	pg_assert_same('pgbin_12_', pg_designer_activity_page_name('pgbin_12_', 12));
+
+	$event = pg_designer_activity_from_revision(array(
+		'revision_id' => 14, 'page_id' => 12, 'revision_no' => 2, 'source' => 'publish',
+		'created_at' => 1900, 'user_id' => 0, 'user_username' => null, 'page_name' => pg_designer_activity_page_name('pgbin_12_Home', 12),
+		'page_folder' => 9, 'editor' => '',
+	));
+	pg_assert_same('published Home', $event['sentence']);
+}
+
+// The trail's queries: a page deleted for good keeps the lines of its bin
+// and its moves on and off the site; every query reads only the actions the
+// list shows, so a page of lines it drops never ends the list early.
+function test_designer_activity_audit_queries()
+{
+	$queries = pg_designer_activity_audit_queries(6, '4,5', '8', true, 40);
+	$by = array();
+
+	foreach ($queries as $query) {
+		list($part, , $condition) = $query;
+		// e() may escape the quotes of a LIKE pattern.
+		$by[$part][] = stripslashes($condition);
+		pg_assert_true(strpos($condition, 'a.action') !== false, $part . ' names its actions: ' . $condition);
+	}
+
+	pg_assert_true(strpos($by['audit_page'][0], 'IN (4,5,8)') !== false, 'a deleted page keeps its bin lines');
+	pg_assert_true(strpos($by['audit_page'][2], 'IN (4,5,8)') !== false, 'a deleted page keeps its moves');
+	pg_assert_true(strpos($by['audit_page'][2], '"page_folder":"40"') !== false);
+	pg_assert_true(strpos($by['audit_file'][0], "'recycle'") !== false);
+	pg_assert_true(strpos($by['audit_component'][0], "'recycle'") !== false);
+	pg_assert_true(strpos($by['audit_style'][0], "a.entity_id = '6'") !== false);
+	pg_assert_true(strpos($by['audit_style'][1], '"copied_from":"6"') !== false);
+
+	// A content editor reads the page lines alone; no drafts folder, no moves.
+	$parts = array_map(function ($q) { return $q[0]; }, pg_designer_activity_audit_queries(6, '4', '0', false, 0));
+	pg_assert_same(array('audit_page', 'audit_page'), $parts);
+}

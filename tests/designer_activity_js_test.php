@@ -100,7 +100,7 @@ function test_designer_activity_js_marks()
 {
 	$res = designer_activity_js_test_node('out = ["publish", "restore", "import", "ai", "applied", "bundle", "page_recycle", "page_restore", "page_delete",'
 		. ' "page_publish", "page_unpublish", "link_create", "link_revoke", "approved", "changes_requested", "comment", "style_save", "style_copy",'
-		. ' "component_save", "file_update", "nothing"].map(function (a) { return A.mark({ action: a }); });');
+		. ' "component_save", "file_update", "file_recycle", "file_restore", "component_recycle", "nothing"].map(function (a) { return A.mark({ action: a }); });');
 
 	if ($res === null) {
 		return;
@@ -108,7 +108,7 @@ function test_designer_activity_js_marks()
 
 	pg_assert_same(array('cloud-arrow-up', 'arrow-counterclockwise', 'box-arrow-in-down', 'stars', 'pencil-square', 'box-seam', 'trash', 'reply',
 		'x-circle', 'eye', 'eye-slash', 'link-45deg', 'slash-circle', 'check-circle', 'arrow-repeat', 'chat-left-text', 'palette', 'copy',
-		'puzzle', 'file-earmark-code', 'dot'), $res);
+		'puzzle', 'file-earmark-code', 'file-earmark-code', 'file-earmark-code', 'puzzle', 'dot'), $res);
 }
 
 // A page's version with one before it opens Compare; its first version and
