@@ -30,6 +30,11 @@
  * wait for each other, a wait between boxes, approvals and their outcomes.
  *
  * Templates whose counts or events the person may not read are not offered.
+ * A template whose box needs what this site does not have (the Workspace,
+ * the online store, the ERP module, Pinegrap AI, a list page and a contact
+ * group, an event or count not installed yet) stays in the list with usable
+ * false and one sentence on what to turn on (ws_flow_template_usable());
+ * Use and the API refuse it with that sentence.
  * A flow counts new forms and orders over the last day, not since its last
  * run, so those templates run once a day and their texts say so.
  *
@@ -92,8 +97,11 @@ function ws_flow_template_setting_types()
  *                    records_mail (the person may send a list's records
  *                    to a contact group: the digest of new posts),
  *                    assist (the templates with the assistant box:
- *                    ws_flow_templates_assist())
- * @return array[] see the file's docblock
+ *                    ws_flow_templates_assist()); what the site has, read
+ *                    by ws_flow_template_usable(): site_events,
+ *                    site_metrics, modules, workspace
+ * @return array[] see the file's docblock, each marked usable or not
+ *                 (ws_flow_templates_marked())
  */
 function ws_flow_templates($fill)
 {
@@ -238,70 +246,60 @@ function ws_flow_templates($fill)
         ),
         'edges' => array(array('start', 'check', 'next'), array('check', 'tell', 'failed')));
 
-    if ($has('tasks_overdue')) {
-        $out[] = array('key' => 'overdue', 'category' => 'team', 'icon' => 'bi-exclamation-diamond',
-            'title' => lang('Overdue tasks every working day'),
-            'help' => lang('Every working morning says how many tasks have gone past their due date, when there are any.'),
-            'boxes' => array(
-                'start' => $start($tomorrow, '10:00', 'workdays') + array('setting' => array('time', 'time')),
-                'any'   => $count('tasks_overdue'),
-                'tell'  => $tell(lang('{{count:tasks_overdue}} tasks have gone past their due date. The list is under My Tasks.')),
-            ),
-            'edges' => array(array('start', 'any', 'next'), array('any', 'tell', 'yes')));
-    }
+    $out[] = array('key' => 'overdue', 'category' => 'team', 'icon' => 'bi-exclamation-diamond',
+        'title' => lang('Overdue tasks every working day'),
+        'help' => lang('Every working morning says how many tasks have gone past their due date, when there are any.'),
+        'boxes' => array(
+            'start' => $start($tomorrow, '10:00', 'workdays') + array('setting' => array('time', 'time')),
+            'any'   => $count('tasks_overdue'),
+            'tell'  => $tell(lang('{{count:tasks_overdue}} tasks have gone past their due date. The list is under My Tasks.')),
+        ),
+        'edges' => array(array('start', 'any', 'next'), array('any', 'tell', 'yes')));
 
-    if ($has('stock_low')) {
-        $out[] = array('key' => 'stock', 'category' => 'sales', 'icon' => 'bi-box-seam',
-            'title' => lang('Stock warning every morning'),
-            'help' => lang('Every morning tells you how many products have 5 or fewer left in stock, when there are any.'),
-            'boxes' => array(
-                'start' => $start($tomorrow, '08:30', 'daily') + array('setting' => array('time', 'time')),
-                'any'   => $count('stock_low', 5),
-                'tell'  => array('kind' => 'notify', 'config' => array('user_ids' => array($me), 'text' => lang('{{count:stock_low:5}} products have 5 or fewer left in stock.')),
-                    'setting' => array('person', 'user_ids')),
-            ),
-            'edges' => array(array('start', 'any', 'next'), array('any', 'tell', 'yes')));
-    }
+    $out[] = array('key' => 'stock', 'category' => 'sales', 'icon' => 'bi-box-seam',
+        'title' => lang('Stock warning every morning'),
+        'help' => lang('Every morning tells you how many products have 5 or fewer left in stock, when there are any.'),
+        'boxes' => array(
+            'start' => $start($tomorrow, '08:30', 'daily') + array('setting' => array('time', 'time')),
+            'any'   => $count('stock_low', 5),
+            'tell'  => array('kind' => 'notify', 'config' => array('user_ids' => array($me), 'text' => lang('{{count:stock_low:5}} products have 5 or fewer left in stock.')),
+                'setting' => array('person', 'user_ids')),
+        ),
+        'edges' => array(array('start', 'any', 'next'), array('any', 'tell', 'yes')));
 
-    if ($has('invoices_overdue')) {
-        $out[] = array('key' => 'invoices', 'category' => 'sales', 'icon' => 'bi-receipt',
-            'title' => lang('Overdue invoices every Monday'),
-            'help' => lang('Every Monday says how many sales invoices are overdue and their total, when there are any.'),
-            'boxes' => array(
-                'start' => $start($monday, '09:30', 'weekly', 1, array(1)) + array('setting' => array('time', 'time')),
-                'any'   => $count('invoices_overdue'),
-                'tell'  => $tell(lang('{{count:invoices_overdue}} sales invoices are overdue, {{count:invoices_overdue_amount}} in all.')),
-            ),
-            'edges' => array(array('start', 'any', 'next'), array('any', 'tell', 'yes')));
-    }
+    $out[] = array('key' => 'invoices', 'category' => 'sales', 'icon' => 'bi-receipt',
+        'title' => lang('Overdue invoices every Monday'),
+        'help' => lang('Every Monday says how many sales invoices are overdue and their total, when there are any.'),
+        'boxes' => array(
+            'start' => $start($monday, '09:30', 'weekly', 1, array(1)) + array('setting' => array('time', 'time')),
+            'any'   => $count('invoices_overdue'),
+            'tell'  => $tell(lang('{{count:invoices_overdue}} sales invoices are overdue, {{count:invoices_overdue_amount}} in all.')),
+        ),
+        'edges' => array(array('start', 'any', 'next'), array('any', 'tell', 'yes')));
 
     // A flow counts the last day, so the forms and orders come once a day
     // where the scheduled ones looked every hour since their last run.
-    if ($has('forms_new')) {
-        $out[] = array('key' => 'forms', 'category' => 'site', 'icon' => 'bi-ui-checks',
-            'title' => lang('New form submissions every day'),
-            'help' => lang('Every morning says how many forms were submitted in the last day, when there are any.'),
-            'boxes' => array(
-                'start' => $start($tomorrow, '09:00', 'daily') + array('setting' => array('time', 'time')),
-                'any'   => $count('forms_new'),
-                'tell'  => $tell(lang('{{count:forms_new}} new form submissions in the last day.')),
-            ),
-            'edges' => array(array('start', 'any', 'next'), array('any', 'tell', 'yes')));
-    }
+    $out[] = array('key' => 'forms', 'category' => 'site', 'icon' => 'bi-ui-checks',
+        'title' => lang('New form submissions every day'),
+        'help' => lang('Every morning says how many forms were submitted in the last day, when there are any.'),
+        'boxes' => array(
+            'start' => $start($tomorrow, '09:00', 'daily') + array('setting' => array('time', 'time')),
+            'any'   => $count('forms_new'),
+            'tell'  => $tell(lang('{{count:forms_new}} new form submissions in the last day.')),
+        ),
+        'edges' => array(array('start', 'any', 'next'), array('any', 'tell', 'yes')));
 
     // In the evening, so the day's sales are the day's.
-    if ($has('orders_new') && $has('sales_today')) {
-        $out[] = array('key' => 'orders', 'category' => 'sales', 'icon' => 'bi-bag-check',
-            'title' => lang('New orders to a chat service'),
-            'help' => lang('Every evening sends the orders of the last day and the day\'s sales to a chat service, when there are any.'),
-            'boxes' => array(
-                'start' => $start($today, '18:00', 'daily') + array('setting' => array('time', 'time')),
-                'any'   => $count('orders_new'),
-                'tell'  => array('kind' => 'webhook', 'config' => array('url' => '', 'format' => 'text',
-                    'text' => lang('{{count:orders_new}} new orders in the last day. Sales today: {{count:sales_today}}.')), 'setting' => array('url', 'url')),
-            ),
-            'edges' => array(array('start', 'any', 'next'), array('any', 'tell', 'yes')));
-    }
+    $out[] = array('key' => 'orders', 'category' => 'sales', 'icon' => 'bi-bag-check',
+        'title' => lang('New orders to a chat service'),
+        'help' => lang('Every evening sends the orders of the last day and the day\'s sales to a chat service, when there are any.'),
+        'boxes' => array(
+            'start' => $start($today, '18:00', 'daily') + array('setting' => array('time', 'time')),
+            'any'   => $count('orders_new'),
+            'tell'  => array('kind' => 'webhook', 'config' => array('url' => '', 'format' => 'text',
+                'text' => lang('{{count:orders_new}} new orders in the last day. Sales today: {{count:sales_today}}.')), 'setting' => array('url', 'url')),
+        ),
+        'edges' => array(array('start', 'any', 'next'), array('any', 'tell', 'yes')));
 
     // On the first of every month, a task to write the monthly report.
     $out[] = array('key' => 'monthly', 'category' => 'team', 'icon' => 'bi-calendar-month',
@@ -328,21 +326,19 @@ function ws_flow_templates($fill)
 
     // A channel greets the people who join it and asks who they are: any
     // public channel, the greeting posted in the one joined.
-    if (!empty($fill['join'])) {
-        $out[] = array('key' => 'welcome', 'category' => 'team', 'icon' => 'bi-person-plus',
-            'title' => lang('Welcome message'),
-            'help' => lang('Greets the people who join a channel and asks them to say a few words about themselves.'),
-            'boxes' => array(
-                'start' => array('kind' => 'join', 'config' => array('channel_id' => 0)),
-                'greet' => array('kind' => 'post', 'config' => array('channel_id' => -1,
-                    'body' => lang('Welcome to {{channel}}, {{newcomer}}! 👋 Could you tell us a little about yourself: who you are and what you work on?'))),
-            ),
-            'edges' => array(array('start', 'greet', 'next')));
-    }
+    $out[] = array('key' => 'welcome', 'category' => 'team', 'icon' => 'bi-person-plus',
+        'title' => lang('Welcome message'),
+        'help' => lang('Greets the people who join a channel and asks them to say a few words about themselves.'),
+        'boxes' => array(
+            'start' => array('kind' => 'join', 'config' => array('channel_id' => 0)),
+            'greet' => array('kind' => 'post', 'config' => array('channel_id' => -1,
+                'body' => lang('Welcome to {{channel}}, {{newcomer}}! 👋 Could you tell us a little about yourself: who you are and what you work on?'))),
+        ),
+        'edges' => array(array('start', 'greet', 'next')));
 
-    // Started by something happening on the site: only the events the
-    // person may wait for (ws_events_js_config()).
-    $events = (array) ($fill['events'] ?? array());
+    // Started by something happening on the site: a template whose event
+    // the person may not wait for is left out, one whose event the site
+    // does not have is listed as not usable (ws_flow_templates_marked()).
     $on = function ($event, $filter = array()) {
         return array('kind' => 'event', 'config' => $filter + array('event' => $event, 'page_id' => 0, 'status' => '', 'channel_id' => 0));
     };
@@ -352,283 +348,247 @@ function ws_flow_templates($fill)
     };
 
     // The tag alone: each reader sees of the order what their rights show.
-    if (in_array('order.created', $events, true)) {
-        $out[] = array('key' => 'order_event', 'category' => 'sales', 'icon' => 'bi-bag-plus',
-            'title' => lang('New order to the channel'),
-            'help' => lang('Every new order is written in the channel as it comes in.'),
-            'boxes' => array('start' => $on('order.created'), 'tell' => $tell(lang('New order {{record}}'))),
-            'edges' => array(array('start', 'tell', 'next')));
-    }
+    $out[] = array('key' => 'order_event', 'category' => 'sales', 'icon' => 'bi-bag-plus',
+        'title' => lang('New order to the channel'),
+        'help' => lang('Every new order is written in the channel as it comes in.'),
+        'boxes' => array('start' => $on('order.created'), 'tell' => $tell(lang('New order {{record}}'))),
+        'edges' => array(array('start', 'tell', 'next')));
 
     // The fields are drawn by the form's card for the readers who may open
     // the submission; the text only tags it.
-    if (in_array('form.submitted', $events, true)) {
-        $out[] = array('key' => 'form_event', 'category' => 'site', 'icon' => 'bi-ui-checks',
-            'title' => lang('Web form to the channel'),
-            'help' => lang('Every submitted form is written in the channel with its fields; “Make a task of it” on the message makes it a task.'),
-            'boxes' => array('start' => $on('form.submitted'), 'tell' => $tell('{{record}}')),
-            'edges' => array(array('start', 'tell', 'next')));
-    }
+    $out[] = array('key' => 'form_event', 'category' => 'site', 'icon' => 'bi-ui-checks',
+        'title' => lang('Web form to the channel'),
+        'help' => lang('Every submitted form is written in the channel with its fields; “Make a task of it” on the message makes it a task.'),
+        'boxes' => array('start' => $on('form.submitted'), 'tell' => $tell('{{record}}')),
+        'edges' => array(array('start', 'tell', 'next')));
 
-    if (in_array('stock.low', $events, true)) {
-        $out[] = array('key' => 'stock_event', 'category' => 'sales', 'icon' => 'bi-box-seam',
-            'title' => lang('Task when stock runs low'),
-            'help' => lang('A product that falls to the site\'s low-stock threshold becomes a task to restock it.'),
-            'boxes' => array('start' => $on('stock.low'), 'task' => $task(lang('Restock {{record_title}}'), 'high')),
-            'edges' => array(array('start', 'task', 'next')));
-    }
+    $out[] = array('key' => 'stock_event', 'category' => 'sales', 'icon' => 'bi-box-seam',
+        'title' => lang('Task when stock runs low'),
+        'help' => lang('A product that falls to the site\'s low-stock threshold becomes a task to restock it.'),
+        'boxes' => array('start' => $on('stock.low'), 'task' => $task(lang('Restock {{record_title}}'), 'high')),
+        'edges' => array(array('start', 'task', 'next')));
 
     // A line for each task that goes past its due date.
-    if (in_array('workspace.task.overdue', $events, true)) {
-        $out[] = array('key' => 'overdue_event', 'category' => 'team', 'icon' => 'bi-alarm',
-            'title' => lang('Overdue tasks to the channel'),
-            'help' => lang('A line in the channel for each of its tasks that goes past its due date.'),
-            'boxes' => array('start' => $on('workspace.task.overdue', array('channel_id' => $channel)), 'tell' => $tell(lang('Overdue: {{record}}'))),
-            'edges' => array(array('start', 'tell', 'next')));
-    }
+    $out[] = array('key' => 'overdue_event', 'category' => 'team', 'icon' => 'bi-alarm',
+        'title' => lang('Overdue tasks to the channel'),
+        'help' => lang('A line in the channel for each of its tasks that goes past its due date.'),
+        'boxes' => array('start' => $on('workspace.task.overdue', array('channel_id' => $channel)), 'tell' => $tell(lang('Overdue: {{record}}'))),
+        'edges' => array(array('start', 'tell', 'next')));
 
     // An approval request approved: the next step as a task.
-    if (in_array('workspace.approval.decided', $events, true)) {
-        $out[] = array('key' => 'approval_event', 'category' => 'team', 'icon' => 'bi-patch-check',
-            'title' => lang('Next task when approved'),
-            'help' => lang('When an approval request of the channel is approved, a task for the next step is opened for you.'),
-            'boxes' => array('start' => $on('workspace.approval.decided', array('status' => 'approved', 'channel_id' => $channel)),
-                'task' => $task(lang('Next step: {{record_title}}'), 'normal')),
-            'edges' => array(array('start', 'task', 'next')));
-    }
+    $out[] = array('key' => 'approval_event', 'category' => 'team', 'icon' => 'bi-patch-check',
+        'title' => lang('Next task when approved'),
+        'help' => lang('When an approval request of the channel is approved, a task for the next step is opened for you.'),
+        'boxes' => array('start' => $on('workspace.approval.decided', array('status' => 'approved', 'channel_id' => $channel)),
+            'task' => $task(lang('Next step: {{record_title}}'), 'normal')),
+        'edges' => array(array('start', 'task', 'next')));
 
     // A week after delivery the customer has used what came: a task to ask
     // how it went and for a review (the delay box waits at most 90 days).
-    if (in_array('order.delivered', $events, true)) {
-        $out[] = array('key' => 'review_request', 'category' => 'sales', 'icon' => 'bi-star',
-            'title' => lang('Ask for a review after delivery'),
-            'help' => lang('A week after an order is delivered, a task to ask the customer how it went and for a review.'),
-            'boxes' => array(
-                'start' => $on('order.delivered'),
-                'wait'  => array('kind' => 'delay', 'config' => array('amount' => 7, 'unit' => 'days')),
-                'ask'   => $task(lang('Ask the customer for a review of {{record_title}}'), 'normal'),
-            ),
-            'edges' => array(array('start', 'wait', 'next'), array('wait', 'ask', 'done')));
-    }
+    $out[] = array('key' => 'review_request', 'category' => 'sales', 'icon' => 'bi-star',
+        'title' => lang('Ask for a review after delivery'),
+        'help' => lang('A week after an order is delivered, a task to ask the customer how it went and for a review.'),
+        'boxes' => array(
+            'start' => $on('order.delivered'),
+            'wait'  => array('kind' => 'delay', 'config' => array('amount' => 7, 'unit' => 'days')),
+            'ask'   => $task(lang('Ask the customer for a review of {{record_title}}'), 'normal'),
+        ),
+        'edges' => array(array('start', 'wait', 'next'), array('wait', 'ask', 'done')));
 
     // Restocking asked first: an order to the supplier spends money, so
     // somebody approves it before the task to place it opens.
-    if (in_array('stock.low', $events, true)) {
-        $out[] = array('key' => 'restock_approval', 'category' => 'sales', 'icon' => 'bi-cart-check',
-            'title' => lang('Restock after approval'),
-            'help' => lang('When a product runs low, asks in a channel whether to order more; approved, a task to order it opens.'),
-            'boxes' => array(
-                'start' => $on('stock.low'),
-                'ask'   => array('kind' => 'approval', 'config' => array('channel_id' => $channel, 'title' => lang('Order more of {{record_title}}?'),
-                    'text' => lang('{{record_title}} is running low. Approve to order more, or reject to leave it as it is.'),
-                    'approvers' => array($me), 'rule' => 'any', 'closes_in' => 48),
-                    'settings' => array(array('channel', 'channel_id'), array('person', 'approvers'))),
-                'order' => $task(lang('Order more of {{record_title}}'), 'high'),
-                'left'  => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
-                    'text' => lang('Not ordering more of {{record_title}} for now.')), 'setting' => array('person', 'user_ids')),
-                'late'  => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
-                    'text' => lang('Nobody decided in time whether to order more of {{record_title}}.')), 'setting' => array('person', 'user_ids')),
-            ),
-            'edges' => array(array('start', 'ask', 'next'), array('ask', 'order', 'approved'), array('ask', 'left', 'rejected'),
-                array('ask', 'late', 'expired')));
-    }
+    $out[] = array('key' => 'restock_approval', 'category' => 'sales', 'icon' => 'bi-cart-check',
+        'title' => lang('Restock after approval'),
+        'help' => lang('When a product runs low, asks in a channel whether to order more; approved, a task to order it opens.'),
+        'boxes' => array(
+            'start' => $on('stock.low'),
+            'ask'   => array('kind' => 'approval', 'config' => array('channel_id' => $channel, 'title' => lang('Order more of {{record_title}}?'),
+                'text' => lang('{{record_title}} is running low. Approve to order more, or reject to leave it as it is.'),
+                'approvers' => array($me), 'rule' => 'any', 'closes_in' => 48),
+                'settings' => array(array('channel', 'channel_id'), array('person', 'approvers'))),
+            'order' => $task(lang('Order more of {{record_title}}'), 'high'),
+            'left'  => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('Not ordering more of {{record_title}} for now.')), 'setting' => array('person', 'user_ids')),
+            'late'  => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('Nobody decided in time whether to order more of {{record_title}}.')), 'setting' => array('person', 'user_ids')),
+        ),
+        'edges' => array(array('start', 'ask', 'next'), array('ask', 'order', 'approved'), array('ask', 'left', 'rejected'),
+            array('ask', 'late', 'expired')));
 
     // A return to handle within two days, said in the channel; the person
     // is told when the task is still open by then.
-    if (in_array('order.return.requested', $events, true)) {
-        $out[] = array('key' => 'return_task', 'category' => 'sales', 'icon' => 'bi-arrow-return-left',
-            'title' => lang('Handle a return'),
-            'help' => lang('A requested return becomes a task due in two days and a line in the channel; you are told if it is still open then.'),
-            'boxes' => array(
-                'start'  => $on('order.return.requested'),
-                'handle' => array('kind' => 'task', 'config' => array('title' => lang('Handle the return of {{record_title}}'),
-                    'description' => '{{record}}' . "\n" . '{{record_link}}', 'assignees' => array($me), 'due_in' => 2, 'priority' => 'high', 'timeout' => 48),
-                    'setting' => array('person', 'assignees')),
-                'tell'   => $tell(lang('A return was requested: {{record}}')),
-                'late'   => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
-                    'text' => lang('The return of {{record_title}} is still not handled after two days.')), 'setting' => array('person', 'user_ids')),
-            ),
-            'edges' => array(array('start', 'handle', 'next'), array('start', 'tell', 'next'), array('handle', 'late', 'timeout')));
-    }
+    $out[] = array('key' => 'return_task', 'category' => 'sales', 'icon' => 'bi-arrow-return-left',
+        'title' => lang('Handle a return'),
+        'help' => lang('A requested return becomes a task due in two days and a line in the channel; you are told if it is still open then.'),
+        'boxes' => array(
+            'start'  => $on('order.return.requested'),
+            'handle' => array('kind' => 'task', 'config' => array('title' => lang('Handle the return of {{record_title}}'),
+                'description' => '{{record}}' . "\n" . '{{record_link}}', 'assignees' => array($me), 'due_in' => 2, 'priority' => 'high', 'timeout' => 48),
+                'setting' => array('person', 'assignees')),
+            'tell'   => $tell(lang('A return was requested: {{record}}')),
+            'late'   => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('The return of {{record_title}} is still not handled after two days.')), 'setting' => array('person', 'user_ids')),
+        ),
+        'edges' => array(array('start', 'handle', 'next'), array('start', 'tell', 'next'), array('handle', 'late', 'timeout')));
 
     // A cancelled booking leaves a free slot and a guest who may still
     // come: a line in the channel and a task to offer another time.
-    if (in_array('booking.cancelled', $events, true)) {
-        $out[] = array('key' => 'booking_cancelled', 'category' => 'sales', 'icon' => 'bi-calendar-x',
-            'title' => lang('Rebook a cancelled booking'),
-            'help' => lang('When a booking is cancelled, a line in the channel and a task to offer the guest another time.'),
-            'boxes' => array(
-                'start' => $on('booking.cancelled'),
-                'tell'  => $tell(lang('A booking was cancelled: {{record}}')),
-                'offer' => $task(lang('Offer another time for {{record_title}}'), 'normal'),
-            ),
-            'edges' => array(array('start', 'tell', 'next'), array('start', 'offer', 'next')));
-    }
+    $out[] = array('key' => 'booking_cancelled', 'category' => 'sales', 'icon' => 'bi-calendar-x',
+        'title' => lang('Rebook a cancelled booking'),
+        'help' => lang('When a booking is cancelled, a line in the channel and a task to offer the guest another time.'),
+        'boxes' => array(
+            'start' => $on('booking.cancelled'),
+            'tell'  => $tell(lang('A booking was cancelled: {{record}}')),
+            'offer' => $task(lang('Offer another time for {{record_title}}'), 'normal'),
+        ),
+        'edges' => array(array('start', 'tell', 'next'), array('start', 'offer', 'next')));
 
     // A cancelled order, by the customer or the shop: a line in the
     // channel and a task to find out why and win the customer back.
-    if (in_array('order.cancelled', $events, true)) {
-        $out[] = array('key' => 'order_cancelled', 'category' => 'sales', 'icon' => 'bi-bag-x',
-            'title' => lang('Follow up a cancelled order'),
-            'help' => lang('When an order is cancelled, a line in the channel and a task to find out why and help the customer.'),
-            'boxes' => array(
-                'start' => $on('order.cancelled'),
-                'tell'  => $tell(lang('An order was cancelled: {{record}}')),
-                'ask'   => $task(lang('Follow up the cancellation of {{record_title}}'), 'normal'),
-            ),
-            'edges' => array(array('start', 'tell', 'next'), array('start', 'ask', 'next')));
-    }
+    $out[] = array('key' => 'order_cancelled', 'category' => 'sales', 'icon' => 'bi-bag-x',
+        'title' => lang('Follow up a cancelled order'),
+        'help' => lang('When an order is cancelled, a line in the channel and a task to find out why and help the customer.'),
+        'boxes' => array(
+            'start' => $on('order.cancelled'),
+            'tell'  => $tell(lang('An order was cancelled: {{record}}')),
+            'ask'   => $task(lang('Follow up the cancellation of {{record_title}}'), 'normal'),
+        ),
+        'edges' => array(array('start', 'tell', 'next'), array('start', 'ask', 'next')));
 
     // A day before a confirmed booking the host is told and the guest gets
     // a reminder. The booking is read again after the wait: one cancelled
     // or no longer confirmed meanwhile is not reminded, and the texts give
     // the start it has then.
-    if (in_array('booking.confirmed', $events, true)) {
-        $read = function () {
-            return array('kind' => 'record_get', 'config' => array('record' => 'booking', 'id' => '{{trigger.record_id}}'));
-        };
-        $out[] = array('key' => 'booking_reminder', 'category' => 'sales', 'icon' => 'bi-calendar-check',
-            'title' => lang('Booking reminder'),
-            'help' => lang('A day before a confirmed booking, the person who hosts it is told and the guest gets a reminder e-mail.'),
-            'boxes' => array(
-                'start' => $on('booking.confirmed'),
-                'read'  => $read(),
-                'wait'  => array('kind' => 'delay', 'config' => array('mode' => 'until', 'at' => '{{node.read.start}}', 'amount' => 1, 'unit' => 'days')),
-                'again' => $read(),
-                'still' => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{node.again.status}}', 'op' => 'eq', 'value' => 'confirmed'))),
-                'host'  => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
-                    'text' => lang('Tomorrow at {{node.again.start}}: {{record}}')), 'setting' => array('person', 'user_ids')),
-                'guest' => array('kind' => 'email', 'config' => array('to' => '', 'recipient' => 'record_person', 'purpose' => 'info', 'page_id' => 0,
-                    'subject' => lang('A reminder of your booking tomorrow'),
-                    'body' => lang('Hello {{node.again.name}},') . "\n\n" . lang('This is a reminder of your booking for {{node.again.service}} on {{node.again.start}}. We look forward to seeing you.'))),
-            ),
-            'edges' => array(array('start', 'read', 'next'), array('read', 'wait', 'done'), array('wait', 'again', 'done'), array('again', 'still', 'done'),
-                array('still', 'host', 'yes'), array('still', 'guest', 'yes')));
-    }
+    $read = function () {
+        return array('kind' => 'record_get', 'config' => array('record' => 'booking', 'id' => '{{trigger.record_id}}'));
+    };
+    $out[] = array('key' => 'booking_reminder', 'category' => 'sales', 'icon' => 'bi-calendar-check',
+        'title' => lang('Booking reminder'),
+        'help' => lang('A day before a confirmed booking, the person who hosts it is told and the guest gets a reminder e-mail.'),
+        'boxes' => array(
+            'start' => $on('booking.confirmed'),
+            'read'  => $read(),
+            'wait'  => array('kind' => 'delay', 'config' => array('mode' => 'until', 'at' => '{{node.read.start}}', 'amount' => 1, 'unit' => 'days')),
+            'again' => $read(),
+            'still' => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{node.again.status}}', 'op' => 'eq', 'value' => 'confirmed'))),
+            'host'  => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('Tomorrow at {{node.again.start}}: {{record}}')), 'setting' => array('person', 'user_ids')),
+            'guest' => array('kind' => 'email', 'config' => array('to' => '', 'recipient' => 'record_person', 'purpose' => 'info', 'page_id' => 0,
+                'subject' => lang('A reminder of your booking tomorrow'),
+                'body' => lang('Hello {{node.again.name}},') . "\n\n" . lang('This is a reminder of your booking for {{node.again.service}} on {{node.again.start}}. We look forward to seeing you.'))),
+        ),
+        'edges' => array(array('start', 'read', 'next'), array('read', 'wait', 'done'), array('wait', 'again', 'done'), array('again', 'still', 'done'),
+            array('still', 'host', 'yes'), array('still', 'guest', 'yes')));
 
     // A failed run of a flow of the team's channel, said in that channel
     // with the flow, the box and what went wrong. The start is narrowed to
     // the channel the line goes to, so a private channel's run is never
     // told in another.
-    if (in_array('workspace.flow.run.failed', $events, true)) {
-        $out[] = array('key' => 'failed_runs', 'category' => 'team', 'icon' => 'bi-exclamation-octagon',
-            'title' => lang('Failed runs to the team'),
-            'help' => lang('When a run of one of the channel\'s flows fails, a line in the channel names the flow, the box and what went wrong.'),
-            'boxes' => array(
-                'start' => $on('workspace.flow.run.failed', array('channel_id' => $channel)) + array('setting' => array('channel', 'channel_id')),
-                'tell'  => array('kind' => 'post', 'config' => array('channel_id' => $channel,
-                    'body' => lang('A run of the flow {{record_title}} failed (run {{trigger.run_id}}). {{message}}')), 'setting' => array('channel', 'channel_id')),
-            ),
-            'edges' => array(array('start', 'tell', 'next')));
-    }
+    $out[] = array('key' => 'failed_runs', 'category' => 'team', 'icon' => 'bi-exclamation-octagon',
+        'title' => lang('Failed runs to the team'),
+        'help' => lang('When a run of one of the channel\'s flows fails, a line in the channel names the flow, the box and what went wrong.'),
+        'boxes' => array(
+            'start' => $on('workspace.flow.run.failed', array('channel_id' => $channel)) + array('setting' => array('channel', 'channel_id')),
+            'tell'  => array('kind' => 'post', 'config' => array('channel_id' => $channel,
+                'body' => lang('A run of the flow {{record_title}} failed (run {{trigger.run_id}}). {{message}}')), 'setting' => array('channel', 'channel_id')),
+        ),
+        'edges' => array(array('start', 'tell', 'next')));
 
     // An invoice past its due date: a task to collect it that waits seven
     // days; still open by then, the person is told. No box reads an
     // invoice, so the task is the payment's mark: done once it is paid.
-    if (in_array('erp.invoice.overdue', $events, true)) {
-        $out[] = array('key' => 'invoice_overdue_follow_up', 'category' => 'sales', 'icon' => 'bi-receipt',
-            'title' => lang('Follow up an overdue invoice'),
-            'help' => lang('When an invoice becomes overdue, a task to collect it; you are told if it is still not collected seven days later.'),
-            'boxes' => array(
-                'start'   => $on('erp.invoice.overdue'),
-                'collect' => array('kind' => 'task', 'config' => array('title' => lang('Collect the overdue invoice {{record_title}}'),
-                    'description' => '{{record}}' . "\n" . lang('Due on {{trigger.due_date}}, {{trigger.days_overdue}} days overdue.') . "\n" . '{{record_link}}',
-                    'assignees' => array($me), 'due_in' => 7, 'priority' => 'high', 'timeout' => 168), 'setting' => array('person', 'assignees')),
-                'late'    => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
-                    'text' => lang('The overdue invoice {{record_title}} is still not collected after seven days.')), 'setting' => array('person', 'user_ids')),
-            ),
-            'edges' => array(array('start', 'collect', 'next'), array('collect', 'late', 'timeout')));
-    }
+    $out[] = array('key' => 'invoice_overdue_follow_up', 'category' => 'sales', 'icon' => 'bi-receipt',
+        'title' => lang('Follow up an overdue invoice'),
+        'help' => lang('When an invoice becomes overdue, a task to collect it; you are told if it is still not collected seven days later.'),
+        'boxes' => array(
+            'start'   => $on('erp.invoice.overdue'),
+            'collect' => array('kind' => 'task', 'config' => array('title' => lang('Collect the overdue invoice {{record_title}}'),
+                'description' => '{{record}}' . "\n" . lang('Due on {{trigger.due_date}}, {{trigger.days_overdue}} days overdue.') . "\n" . '{{record_link}}',
+                'assignees' => array($me), 'due_in' => 7, 'priority' => 'high', 'timeout' => 168), 'setting' => array('person', 'assignees')),
+            'late'    => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('The overdue invoice {{record_title}} is still not collected after seven days.')), 'setting' => array('person', 'user_ids')),
+        ),
+        'edges' => array(array('start', 'collect', 'next'), array('collect', 'late', 'timeout')));
 
     // A review of two stars or fewer: a task to answer it and a line in the
     // channel. A review without stars has no rating, which is never "2 or
     // less" (ws_flow_condition_value_holds()).
-    if (in_array('product.review.created', $events, true)) {
-        $out[] = array('key' => 'low_review', 'category' => 'sales', 'icon' => 'bi-star-half',
-            'title' => lang('Answer a low review'),
-            'help' => lang('When a product gets a review of two stars or fewer, a task to answer it and a line in the channel.'),
-            'boxes' => array(
-                'start'  => $on('product.review.created'),
-                'low'    => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{trigger.rating}}', 'op' => 'lte', 'value' => '2'))),
-                'answer' => $task(lang('Answer the low review of {{record_title}}'), 'high'),
-                'tell'   => $tell(lang('A review of {{trigger.rating}} stars was written: {{record}}')),
-            ),
-            'edges' => array(array('start', 'low', 'next'), array('low', 'answer', 'yes'), array('low', 'tell', 'yes')));
-    }
+    $out[] = array('key' => 'low_review', 'category' => 'sales', 'icon' => 'bi-star-half',
+        'title' => lang('Answer a low review'),
+        'help' => lang('When a product gets a review of two stars or fewer, a task to answer it and a line in the channel.'),
+        'boxes' => array(
+            'start'  => $on('product.review.created'),
+            'low'    => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{trigger.rating}}', 'op' => 'lte', 'value' => '2'))),
+            'answer' => $task(lang('Answer the low review of {{record_title}}'), 'high'),
+            'tell'   => $tell(lang('A review of {{trigger.rating}} stars was written: {{record}}')),
+        ),
+        'edges' => array(array('start', 'low', 'next'), array('low', 'answer', 'yes'), array('low', 'tell', 'yes')));
 
     // A subscription whose renewal payment failed: the person is told and a
     // task to contact the customer opens (the record is the contact).
-    if (in_array('subscription.failed', $events, true)) {
-        $out[] = array('key' => 'subscription_failed', 'category' => 'sales', 'icon' => 'bi-credit-card-2-back',
-            'title' => lang('Failed subscription payment'),
-            'help' => lang('When a subscription renewal payment fails, you are told and a task to contact the customer opens.'),
-            'boxes' => array(
-                'start'   => $on('subscription.failed'),
-                'told'    => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
-                    'text' => lang('A subscription renewal payment failed: {{record}}')), 'setting' => array('person', 'user_ids')),
-                'contact' => $task(lang('Contact {{record_title}} about the failed subscription payment'), 'high'),
-            ),
-            'edges' => array(array('start', 'told', 'next'), array('start', 'contact', 'next')));
-    }
+    $out[] = array('key' => 'subscription_failed', 'category' => 'sales', 'icon' => 'bi-credit-card-2-back',
+        'title' => lang('Failed subscription payment'),
+        'help' => lang('When a subscription renewal payment fails, you are told and a task to contact the customer opens.'),
+        'boxes' => array(
+            'start'   => $on('subscription.failed'),
+            'told'    => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('A subscription renewal payment failed: {{record}}')), 'setting' => array('person', 'user_ids')),
+            'contact' => $task(lang('Contact {{record_title}} about the failed subscription payment'), 'high'),
+        ),
+        'edges' => array(array('start', 'told', 'next'), array('start', 'contact', 'next')));
 
     // A cart quote not ordered two days after it was made: a task to call
     // the customer. The quote is read after the wait, so one ordered,
     // cancelled or past its last day meanwhile opens no task.
-    if (in_array('cart_quote.created', $events, true)) {
-        $out[] = array('key' => 'cart_quote_follow_up', 'category' => 'sales', 'icon' => 'bi-cart3',
-            'title' => lang('Follow up a cart quote'),
-            'help' => lang('Two days after a cart quote is made, a task to call the customer when it is still open and not ordered.'),
-            'boxes' => array(
-                'start' => $on('cart_quote.created'),
-                'wait'  => array('kind' => 'delay', 'config' => array('amount' => 2, 'unit' => 'days')),
-                'read'  => array('kind' => 'record_get', 'config' => array('record' => 'cart_quote', 'id' => '{{trigger.record_id}}')),
-                'open'  => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{node.read.status}}', 'op' => 'eq', 'value' => 'open'))),
-                'call'  => $task(lang('Call the customer about {{record_title}}'), 'normal'),
-            ),
-            'edges' => array(array('start', 'wait', 'next'), array('wait', 'read', 'done'), array('read', 'open', 'done'), array('open', 'call', 'yes')));
-    }
+    $out[] = array('key' => 'cart_quote_follow_up', 'category' => 'sales', 'icon' => 'bi-cart3',
+        'title' => lang('Follow up a cart quote'),
+        'help' => lang('Two days after a cart quote is made, a task to call the customer when it is still open and not ordered.'),
+        'boxes' => array(
+            'start' => $on('cart_quote.created'),
+            'wait'  => array('kind' => 'delay', 'config' => array('amount' => 2, 'unit' => 'days')),
+            'read'  => array('kind' => 'record_get', 'config' => array('record' => 'cart_quote', 'id' => '{{trigger.record_id}}')),
+            'open'  => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{node.read.status}}', 'op' => 'eq', 'value' => 'open'))),
+            'call'  => $task(lang('Call the customer about {{record_title}}'), 'normal'),
+        ),
+        'edges' => array(array('start', 'wait', 'next'), array('wait', 'read', 'done'), array('read', 'open', 'done'), array('open', 'call', 'yes')));
 
     // A page or collection record past its review date: a task for the
     // item's person, the one the event names; the person asked in the setup
     // gets it when the item has nobody on the team.
-    if (in_array('content.review_due', $events, true)) {
-        $out[] = array('key' => 'content_review_due', 'category' => 'site', 'icon' => 'bi-calendar-check',
-            'title' => lang('A page is due for review'),
-            'help' => lang('When a page or collection record passes its review date, a task to read it again opens for its person.'),
-            'boxes' => array(
-                'start'  => $on('content.review_due'),
-                'review' => array('kind' => 'task', 'config' => array('title' => lang('Review {{trigger.name}}'),
-                    'description' => lang('Read it again and mark it reviewed on the Content review screen. Its review date was {{trigger.review_on}}.') . "\n" . '{{record_link}}',
-                    'assign' => 'event_person', 'fallback' => array($me), 'due_in' => 7, 'priority' => 'normal'),
-                    'setting' => array('person', 'fallback')),
-            ),
-            'edges' => array(array('start', 'review', 'next')));
-    }
+    $out[] = array('key' => 'content_review_due', 'category' => 'site', 'icon' => 'bi-calendar-check',
+        'title' => lang('A page is due for review'),
+        'help' => lang('When a page or collection record passes its review date, a task to read it again opens for its person.'),
+        'boxes' => array(
+            'start'  => $on('content.review_due'),
+            'review' => array('kind' => 'task', 'config' => array('title' => lang('Review {{trigger.name}}'),
+                'description' => lang('Read it again and mark it reviewed on the Content review screen. Its review date was {{trigger.review_on}}.') . "\n" . '{{record_link}}',
+                'assign' => 'event_person', 'fallback' => array($me), 'due_in' => 7, 'priority' => 'normal'),
+                'setting' => array('person', 'fallback')),
+        ),
+        'edges' => array(array('start', 'review', 'next')));
 
     // Incoming forms sorted by Pinegrap AI from their answers: a task for a
     // sales question, another for a support request, spam ends, and a form
     // it cannot place is told to the person so none is lost. The AI box
-    // refuses to publish while Pinegrap AI is not set up, so the template
-    // is offered only when it is.
-    if (in_array('form.submitted', $events, true) && !empty($fill['recap_ai'])) {
-        $out[] = array('key' => 'form_sort', 'category' => 'site', 'icon' => 'bi-funnel',
-            'title' => lang('Sort incoming forms'),
-            'help' => lang('Pinegrap AI reads each submitted form and opens a task for sales or for support; spam ends there.'),
-            'boxes' => array(
-                'start'   => $on('form.submitted'),
-                'read'    => array('kind' => 'record_get', 'config' => array('record' => 'form', 'id' => '{{trigger.record_id}}')),
-                'sort'    => array('kind' => 'ai', 'config' => array('mode' => 'classify',
-                    'prompt' => lang('Sort this submitted web form. Sales: a question about buying, prices or an offer. Support: help with something already bought or in use. Spam: advertising, nonsense or anything not meant for us.'),
-                    'text' => '{{node.read.answers}}', 'classes' => array(lang('Sales'), lang('Support'), lang('Spam')), 'closes_in' => 24)),
-                'sales'   => $task(lang('Answer the sales question {{record_title}}'), 'high'),
-                'support' => $task(lang('Answer the support request {{record_title}}'), 'normal'),
-                'spam'    => array('kind' => 'end', 'config' => array()),
-                'unsure'  => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
-                    'text' => lang('Pinegrap AI could not sort a submitted form: {{record}}')), 'setting' => array('person', 'user_ids')),
-            ),
-            'edges' => array(array('start', 'read', 'next'), array('read', 'sort', 'done'), array('sort', 'sales', 'class_1'),
-                array('sort', 'support', 'class_2'), array('sort', 'spam', 'class_3'), array('sort', 'unsure', 'other')));
-    }
+    // refuses to publish while Pinegrap AI is not set up, so until it is
+    // the template is listed as not usable.
+    $out[] = array('key' => 'form_sort', 'category' => 'site', 'icon' => 'bi-funnel',
+        'title' => lang('Sort incoming forms'),
+        'help' => lang('Pinegrap AI reads each submitted form and opens a task for sales or for support; spam ends there.'),
+        'boxes' => array(
+            'start'   => $on('form.submitted'),
+            'read'    => array('kind' => 'record_get', 'config' => array('record' => 'form', 'id' => '{{trigger.record_id}}')),
+            'sort'    => array('kind' => 'ai', 'config' => array('mode' => 'classify',
+                'prompt' => lang('Sort this submitted web form. Sales: a question about buying, prices or an offer. Support: help with something already bought or in use. Spam: advertising, nonsense or anything not meant for us.'),
+                'text' => '{{node.read.answers}}', 'classes' => array(lang('Sales'), lang('Support'), lang('Spam')), 'closes_in' => 24)),
+            'sales'   => $task(lang('Answer the sales question {{record_title}}'), 'high'),
+            'support' => $task(lang('Answer the support request {{record_title}}'), 'normal'),
+            'spam'    => array('kind' => 'end', 'config' => array()),
+            'unsure'  => array('kind' => 'notify', 'config' => array('user_ids' => array($me),
+                'text' => lang('Pinegrap AI could not sort a submitted form: {{record}}')), 'setting' => array('person', 'user_ids')),
+        ),
+        'edges' => array(array('start', 'read', 'next'), array('read', 'sort', 'done'), array('sort', 'sales', 'class_1'),
+            array('sort', 'support', 'class_2'), array('sort', 'spam', 'class_3'), array('sort', 'unsure', 'other')));
 
     // The templates a scheduled action has no form for: tasks that wait for
     // each other, a wait between them, approvals and their outcomes.
@@ -742,30 +702,210 @@ function ws_flow_templates($fill)
 
     // Once a week the records a list page shows that are new since the last
     // run, sent to a contact group as one e-mail campaign; a week with no
-    // new record ends before the e-mail box, so nothing is sent. Offered
+    // new record ends before the e-mail box, so nothing is sent. Usable
     // while the person may send to a group and the site has a list page
     // open to everyone and a contact group (records_mail).
-    if (!empty($fill['records_mail'])) {
-        $out[] = array('key' => 'post_digest', 'category' => 'site', 'icon' => 'bi-newspaper',
-            'title' => lang('Digest of new posts'),
-            'help' => lang('Once a week the new posts of a list go to a contact group in one e-mail; a week with none sends nothing.'),
-            'boxes' => array(
-                'start' => $start($tomorrow, '09:00', 'weekly', 1, array(1)) + array('settings' => array(array('day', 'days'), array('time', 'time'))),
-                'read'  => array('kind' => 'list_records', 'config' => array('page_id' => 0, 'only_new' => 1), 'setting' => array('page', 'page_id')),
-                'none'  => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{node.read.count}}', 'op' => 'eq', 'value' => '0'))),
-                'stop'  => array('kind' => 'end', 'config' => array()),
-                'mail'  => array('kind' => 'email', 'config' => array('to' => '', 'subject' => lang('New on our site this week'),
-                    'body' => lang('Here is what is new on our site this week.'), 'page_id' => 0, 'recipient' => 'group', 'purpose' => 'marketing',
-                    'group_id' => 0, 'records' => 'read'),
-                    'settings' => array(array('group', 'group_id'), array('subject', 'subject'))),
-            ),
-            'edges' => array(array('start', 'read', 'next'), array('read', 'none', 'done'), array('none', 'stop', 'yes'), array('none', 'mail', 'no')));
-    }
+    $out[] = array('key' => 'post_digest', 'category' => 'site', 'icon' => 'bi-newspaper',
+        'title' => lang('Digest of new posts'),
+        'help' => lang('Once a week the new posts of a list go to a contact group in one e-mail; a week with none sends nothing.'),
+        'boxes' => array(
+            'start' => $start($tomorrow, '09:00', 'weekly', 1, array(1)) + array('settings' => array(array('day', 'days'), array('time', 'time'))),
+            'read'  => array('kind' => 'list_records', 'config' => array('page_id' => 0, 'only_new' => 1), 'setting' => array('page', 'page_id')),
+            'none'  => array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{node.read.count}}', 'op' => 'eq', 'value' => '0'))),
+            'stop'  => array('kind' => 'end', 'config' => array()),
+            'mail'  => array('kind' => 'email', 'config' => array('to' => '', 'subject' => lang('New on our site this week'),
+                'body' => lang('Here is what is new on our site this week.'), 'page_id' => 0, 'recipient' => 'group', 'purpose' => 'marketing',
+                'group_id' => 0, 'records' => 'read'),
+                'settings' => array(array('group', 'group_id'), array('subject', 'subject'))),
+        ),
+        'edges' => array(array('start', 'read', 'next'), array('read', 'none', 'done'), array('none', 'stop', 'yes'), array('none', 'mail', 'no')));
 
     // The ready flows with an assistant, in a group of their own.
     $out = array_merge($out, ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
 
-    return array_map('ws_flow_template_build', $out);
+    return ws_flow_templates_marked(array_map('ws_flow_template_build', $out), $fill);
+}
+
+/**
+ * What a template's boxes need of the site and the person, read from its
+ * graph: the event its start waits for (event:<key>), each count a
+ * condition reads (metric:<key>), a start on somebody joining a channel
+ * (join), a Pinegrap AI box (ai), a box that reads a list page's records
+ * or sends to a contact group (records), a box that needs the Workspace
+ * (workspace). Pure.
+ *
+ * @param array $graph ws_flow_graph_normalize()
+ * @return string[] in the graph's order, each once
+ */
+function ws_flow_template_needs($graph)
+{
+    $out = array();
+
+    if (function_exists('ws_flow_graph_needs_workspace') && ws_flow_graph_needs_workspace($graph)) {
+        $out[] = 'workspace';
+    }
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $config = (array) ($node['config'] ?? array());
+        $kind = (string) ($node['kind'] ?? '');
+
+        if (($kind === 'event') && ((string) ($config['event'] ?? '') !== '')) {
+            $out[] = 'event:' . $config['event'];
+        } elseif ($kind === 'join') {
+            $out[] = 'join';
+        } elseif ($kind === 'ai') {
+            $out[] = 'ai';
+        } elseif (($kind === 'list_records') || (($kind === 'email') && ((string) ($config['recipient'] ?? '') === 'group'))) {
+            $out[] = 'records';
+        } elseif (($kind === 'condition') && ((string) ($config['rule']['type'] ?? '') === 'metric')) {
+            $out[] = 'metric:' . (string) ($config['rule']['metric'] ?? '');
+        }
+    }
+
+    return array_values(array_unique($out));
+}
+
+/**
+ * The module a site event or count belongs to, '' for one every site has
+ * once it is up to date. Pure.
+ *
+ * @param string $need event:<key> | metric:<key>
+ * @return string store | erp | ''
+ */
+function ws_flow_template_need_module($need)
+{
+    $key = (string) substr((string) $need, strpos((string) $need, ':') + 1);
+
+    if (strpos($need, 'metric:') === 0) {
+        return in_array($key, array('orders_new', 'orders_today', 'sales_today', 'stock_low'), true) ? 'store'
+            : ((strpos($key, 'invoices_') === 0) ? 'erp' : '');
+    }
+
+    foreach (array('order.' => 'store', 'stock.' => 'store', 'inventory.' => 'store', 'marketplace.' => 'store', 'product.review.' => 'store',
+        'cart_quote.' => 'store', 'subscription.' => 'store', 'shipment.' => 'store', 'credit.' => 'store', 'erp.' => 'erp') as $prefix => $module) {
+        if (strpos($key, $prefix) === 0) {
+            return $module;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The one sentence a template that cannot be used on this site shows: what
+ * must be turned on, set up or made to use it.
+ *
+ * @param string $code workspace | store | erp | ai | records | update
+ * @return string
+ */
+function ws_flow_template_unusable_reason($code)
+{
+    switch ((string) $code) {
+        case 'workspace':
+            return lang('Turn on the Workspace to use this template.');
+        case 'store':
+            return lang('Turn on the online store to use this template.');
+        case 'erp':
+            return lang('Turn on the ERP module to use this template.');
+        case 'ai':
+            return lang('Set up Pinegrap AI to use this template.');
+        case 'records':
+            return lang('Make a list page open to everyone and a contact group to use this template.');
+    }
+
+    return lang('Update the site to use this template: what it needs is not installed yet.');
+}
+
+/**
+ * Whether a template can be used here: ok; hidden when it needs an event or
+ * a count the site has but the person may not read (a built-in template is
+ * left out then, as before; a saved one is kept, publish decides); off when
+ * the site lacks what one of its boxes needs, with the code of the first
+ * such need and its sentence. A fill without site_events or site_metrics
+ * counts a missing event or count as the person's (hidden). Pure.
+ *
+ * @param array $template ws_flow_template_build() entry
+ * @param array $fill     events, metrics (the person's), site_events,
+ *                        site_metrics (the site's, optional), join,
+ *                        recap_ai, records_mail, modules (store, erp: bool
+ *                        each, on when not given), workspace (on when not
+ *                        given)
+ * @return array state (ok | hidden | off), code, reason
+ */
+function ws_flow_template_usable($template, $fill)
+{
+    $saved = ((string) ($template['category'] ?? '') === 'saved') || isset($template['saved']);
+    $modules = (array) ($fill['modules'] ?? array());
+    $off = '';
+
+    foreach (ws_flow_template_needs($template['graph'] ?? array()) as $need) {
+        $code = '';
+
+        if ($need === 'workspace') {
+            $code = (!array_key_exists('workspace', $fill) || !empty($fill['workspace'])) ? '' : 'workspace';
+        } elseif ($need === 'join') {
+            $code = !empty($fill['join']) ? '' : 'update';
+        } elseif ($need === 'ai') {
+            $code = !empty($fill['recap_ai']) ? '' : 'ai';
+        } elseif ($need === 'records') {
+            $code = !empty($fill['records_mail']) ? '' : 'records';
+        } else {
+            $list = (strpos($need, 'event:') === 0) ? 'events' : 'metrics';
+            $key = (string) substr($need, strpos($need, ':') + 1);
+
+            if (in_array($key, (array) ($fill[$list] ?? array()), true)) {
+                continue;
+            }
+
+            if (!isset($fill['site_' . $list]) || in_array($key, (array) $fill['site_' . $list], true)) {
+                if (!$saved) {
+                    return array('state' => 'hidden', 'code' => '', 'reason' => '');
+                }
+
+                continue;
+            }
+
+            $module = ws_flow_template_need_module($need);
+            $code = (($module !== '') && array_key_exists($module, $modules) && empty($modules[$module])) ? $module : 'update';
+        }
+
+        if (($code !== '') && ($off === '')) {
+            $off = $code;
+        }
+    }
+
+    return ($off === '') ? array('state' => 'ok', 'code' => '', 'reason' => '')
+        : array('state' => 'off', 'code' => $off, 'reason' => ws_flow_template_unusable_reason($off));
+}
+
+/**
+ * The templates as the gallery and the API list them: those hidden from the
+ * person left out (ws_flow_template_usable()), each other one with usable,
+ * unusable_code and unusable_reason ('' while usable). Pure.
+ *
+ * @param array[] $templates ws_flow_template_build() entries
+ * @param array   $fill      see ws_flow_template_usable()
+ * @return array[]
+ */
+function ws_flow_templates_marked($templates, $fill)
+{
+    $out = array();
+
+    foreach ((array) $templates as $template) {
+        $usable = ws_flow_template_usable($template, $fill);
+
+        if ($usable['state'] === 'hidden') {
+            continue;
+        }
+
+        $out[] = array_merge($template, array(
+            'usable'          => ($usable['state'] === 'ok'),
+            'unusable_code'   => $usable['code'],
+            'unusable_reason' => $usable['reason'],
+        ));
+    }
+
+    return $out;
 }
 
 /**
@@ -921,8 +1061,9 @@ function ws_flow_template_motion($graph)
  * ", ", a table id (its reach is checked by ws_flow_template_setup()), a
  * list page id, a contact group id, a subject of at most 250 characters,
  * a day of the week as a list of one (1-7). Answers to settings the
- * template does not have are dropped. Pure
- * but for the address check (validate_email_address()).
+ * template does not have are dropped; an address whose domain has
+ * non-ASCII letters is taken where a mail rule takes it
+ * (ws_scheduled_address_ok()). Pure but for the address check.
  *
  * @param array $template ws_flow_templates() entry
  * @param array $answers  setting type => value
@@ -1183,7 +1324,7 @@ function ws_flow_templates_for($viewer, $scheduled = null)
         return array();
     }
 
-    $templates = ws_flow_templates(array(
+    $fill = array(
         'me'       => (int) $viewer['id'],
         'channel'  => 0,
         'site'     => (string) $scheduled['site'],
@@ -1198,19 +1339,38 @@ function ws_flow_templates_for($viewer, $scheduled = null)
         'records_mail' => function_exists('ws_flow_mail_groups') && function_exists('ws_flow_records_pages')
             && !empty(ws_flow_mail_groups($viewer)) && !empty(ws_flow_records_pages()),
         'assist'   => ws_flow_templates_assist_fill($viewer),
-    ));
+        // What the site has, whoever asks: an event or count it lacks lists
+        // a template as not usable, one the person may not read leaves it
+        // out (ws_flow_template_usable()).
+        'site_events'  => ws_flow_templates_site_events(),
+        'site_metrics' => function_exists('ws_scheduled_metrics') ? array_keys(ws_scheduled_metrics()) : array(),
+        'modules'  => array(
+            'store' => defined('ECOMMERCE') && (ECOMMERCE === true),
+            'erp'   => defined('ERP_ENABLED') && ERP_ENABLED,
+        ),
+        // With the Workspace off a template holding a box that needs it
+        // (ws_flow_graph_needs_workspace()) is listed as not usable.
+        'workspace' => ws_enabled(),
+    );
 
-    $templates = function_exists('ws_flow_templates_saved') ? array_merge($templates, ws_flow_templates_saved($viewer)) : $templates;
+    $templates = ws_flow_templates($fill);
 
-    // With the Workspace off a template holding a box that needs it is not
-    // offered (ws_flow_graph_needs_workspace()).
-    if (!ws_enabled()) {
-        $templates = array_values(array_filter($templates, function ($template) {
-            return !ws_flow_graph_needs_workspace($template['graph'] ?? array());
-        }));
+    return function_exists('ws_flow_templates_saved') ? array_merge($templates, ws_flow_templates_marked(ws_flow_templates_saved($viewer), $fill)) : $templates;
+}
+
+/**
+ * The keys of the events this site can start a flow on, whoever asks
+ * (ws_events_catalog()); none while its events are not set up.
+ *
+ * @return string[]
+ */
+function ws_flow_templates_site_events()
+{
+    if (!function_exists('ws_events_ready') || !ws_events_ready() || !function_exists('ws_scheduled_join_ready') || !ws_scheduled_join_ready()) {
+        return array();
     }
 
-    return $templates;
+    return array_keys(ws_events_catalog());
 }
 
 /**
@@ -1240,6 +1400,11 @@ function ws_flow_template_setup($viewer, $flow, $data)
 
     if ($template === null) {
         return ws_flow_refusal(lang('That template is not offered to you.'), 404, 'key') + $none;
+    }
+
+    // A template this site cannot run is listed, not used.
+    if (isset($template['usable']) && !$template['usable']) {
+        return ws_flow_refusal((string) $template['unusable_reason'], 422, 'key') + $none;
     }
 
     $check = ws_flow_template_answers_check($template, $data['answers'] ?? array());

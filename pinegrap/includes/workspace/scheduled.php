@@ -1566,6 +1566,39 @@ function ws_scheduled_event_switch($rule)
 }
 
 /**
+ * Whether one address may be written to: an ASCII address as
+ * validate_email_address() takes it, or one whose domain holds non-ASCII
+ * letters (ali@örnek.com.tr) where a mail rule would take that domain
+ * (ws_mail_rule_host_ok()) and its local part is one validate_email_address()
+ * takes. The mailer sends such a domain in its punycode form. Pure.
+ *
+ * @param string $address lower case, trimmed
+ * @return bool
+ */
+function ws_scheduled_address_ok($address)
+{
+    $address = (string) $address;
+
+    if (!function_exists('validate_email_address')) {
+        return false;
+    }
+
+    if (validate_email_address($address)) {
+        return true;
+    }
+
+    $at = strrpos($address, '@');
+
+    if (($at === false) || !function_exists('ws_mail_rule_host_ok') || !mb_check_encoding($address, 'UTF-8')) {
+        return false;
+    }
+
+    $domain = substr($address, $at + 1);
+
+    return preg_match('/[^\x00-\x7F]/', $domain) && validate_email_address(substr($address, 0, $at) . '@example.com') && ws_mail_rule_host_ok($domain);
+}
+
+/**
  * E-mail addresses as the form sends them: a list or a line.
  *
  * @param mixed $given
@@ -1584,7 +1617,7 @@ function ws_scheduled_addresses($given, $required = true)
             continue;
         }
 
-        if (!function_exists('validate_email_address') || !validate_email_address($address)) {
+        if (!ws_scheduled_address_ok($address)) {
             return array('ok' => false, 'error' => lang(array('string' => '{var:1} is not an e-mail address.', 'vars' => $address)), 'to' => array());
         }
 
