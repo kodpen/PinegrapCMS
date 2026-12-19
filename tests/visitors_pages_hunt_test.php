@@ -4,8 +4,8 @@
  *
  * Tests for faults found in the pages section of the Visitors overview
  * (includes/fn/visitor_pages.php): an address of the other scheme under a
- * domain property, the Google window before the first downloaded day, and
- * an unknown sort column.
+ * domain property, the Google window before the first downloaded day, a
+ * period with no Google day in it, and an unknown sort column.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -66,6 +66,33 @@ function test_visitors_pages_hunt_window_starts_on_the_first_downloaded_day()
 	$window = pg_visitor_pages_window_of('2026-12-19', 30, '', '');
 
 	pg_assert_same('2026-11-20', $window['from'], 'nothing downloaded: the period itself');
+	pg_assert_same('2026-12-19', $window['to']);
+}
+
+function test_visitors_pages_hunt_window_before_the_first_downloaded_day()
+{
+	// Figures from 2026-09-10 to 2026-12-16; November 2025 is before them.
+	$window = pg_visitor_pages_window_of('2025-11-30', 30, '2026-12-16', '2026-09-10');
+
+	pg_assert_same(false, $window['google'], 'a period before the download has no Google day');
+	pg_assert_same('2025-11-01', $window['from'], 'the period itself');
+	pg_assert_same('2025-11-30', $window['to']);
+
+	$window = pg_visitor_pages_window_of('2026-09-10', 30, '2026-12-16', '2026-09-10');
+
+	pg_assert_same(true, $window['google'], 'ending on the first downloaded day');
+	pg_assert_same('2026-09-10', $window['from'], 'one Google day');
+	pg_assert_same('2026-09-10', $window['to']);
+
+	$window = pg_visitor_pages_window_of('2026-09-20', 30, '2026-12-16', '2026-09-10');
+
+	pg_assert_same(true, $window['google'], 'a period that overlaps the download');
+	pg_assert_same('2026-09-10', $window['from'], 'still clipped to the first day');
+	pg_assert_same('2026-09-20', $window['to']);
+
+	$window = pg_visitor_pages_window_of('2026-12-19', 30, '', '');
+
+	pg_assert_same('2026-11-20', $window['from'], 'not linked: the period itself');
 	pg_assert_same('2026-12-19', $window['to']);
 }
 

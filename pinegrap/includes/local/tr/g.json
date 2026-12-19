@@ -729,6 +729,7 @@
     "Google figures for {var:1}: Google publishes them two or three days late, so they end on the latest day it has published.": "{var:1} için Google rakamları: Google bunları iki üç gün geç yayımlar, bu yüzden yayımladığı son günde biterler.",
     "Google found {var:1}: rated {var:2} from {var:3} ratings, {var:4} reviews to show.": "Google {var:1} yerini buldu: {var:3} puanlamadan {var:2} puan, gösterilecek {var:4} yorum.",
     "Google has a review of the business to show": "Google'da işletmenin gösterilecek bir yorumu var",
+    "Google has no figures for {var:1}, so the Google columns are left out.": "Google'ın {var:1} için verisi yok, bu yüzden Google sütunları gösterilmiyor.",
     "Google has no search figures for the site yet.": "Google'da sitenin arama rakamları henüz yok.",
     "Google no longer accepts the account's permission. Connect it again to keep the figures coming.": "Google hesabın iznini artık kabul etmiyor. Verilerin gelmeye devam etmesi için hesabı yeniden bağlayın.",
     "Google only": "Yalnız Google",
