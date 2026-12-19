@@ -9,11 +9,11 @@ module: maintenance_scan_fix
 
 ## Which lines have a box?
 - `pg_maintenance_scan_tickable()`: kind `safe` (drawn ticked) or `asks` (unticked) for this person. Kind `none` and a fix above the role show a dash in the box's slot (`.pg-mscan-tick`). Clean Up is `asks` (#15413): its delete runs from the box (`settings-maintenance-scan-clean-up.md`).
-- A redraw after Scan keeps ticks on lines still there (client).
+- A redraw after Scan keeps ticks on lines still there.
 - The bar (`pg_maintenance_scan_fix_bar_html()`): "4 selected", Select all / Select none (only boxed lines), "Fix the selected" ("Fix the selected one" at 1), off at 0. No bar when no line has a box.
 
 ## When does the confirm open?
-- Only when a ticked line asks. `pg_maintenance_scan_fix_confirm_html()`, in head, body and foot so the body scrolls (#15869): rose tile, "Fix 3 problems?", a red line per file moved to quarantine (root or `includes/` warns, #15868) and for Turn it off (`pg_maintenance_scan_fix_effects()`, carried on the box).
+- Only when a ticked line asks. `pg_maintenance_scan_fix_confirm_html()` (head, body, foot; the body scrolls, #15869): rose tile, "Fix 3 problems?", a red line per file moved to quarantine (root or `includes/` warns, #15868) and for Turn it off (`pg_maintenance_scan_fix_effects()`, carried on the box).
 - The first 10 red lines by name (`PG_MAINTENANCE_SCAN_FIX_CONFIRM_LINES`), then "+N more"; green "Safe fixes run as they are", blue "…put back with Restore"; Cancel quiet, danger "Fix 3 problems".
 - Any Ignore ticked adds "Why are they ignored?" (255); the button stays off until it is filled.
 
@@ -24,11 +24,11 @@ module: maintenance_scan_fix
 - Fixed lines leave the stored state now (`pg_maintenance_scan_fix_state_after()` on the row read anew: a schedule saved meanwhile stays; a fixed check counts clean), so the head, the row's pill and a second person (who gets "Already settled") follow. Then `pg_system_status_forget()` and one Site Log line with the counts.
 
 ## Which function does each fix call?
-- Web Server Rules: `pg_maintenance_job_server_config()` (`pg_server_config_repair(true)`). Write Permissions: `pg_maintenance_job_write_permissions()` (`pg_write_permission_repair()`). CA Certificate Bundle: `pg_maintenance_job_ca_bundle()` (`pg_ca_bundle_update()`). Database Health: `pg_maintenance_job_database_deep()` (`check_and_repair_database_tables(true)`, fixed only when no table stays broken). Visitor Records: `…-scan-ways.md`.
-- The System Status widget's actions (`includes/panel/system.php`) call the same jobs, so its buttons and a ticked line cannot drift.
+- Web Server Rules: `pg_maintenance_job_server_config()` (`pg_server_config_repair(true)`). Write Permissions: `pg_maintenance_job_write_permissions()` (`pg_write_permission_repair()`). CA Certificate Bundle: `pg_maintenance_job_ca_bundle()` (`pg_ca_bundle_update()`). Database Health: `pg_maintenance_job_database_deep()` (`check_and_repair_database_tables(true)`, fixed only when no table stays broken; no API call waits, #16600: `data/db-health-busy-tables.md`). Visitor Records: `…-scan-ways.md`.
+- The System Status widget's actions (`includes/panel/system.php`) call the same jobs.
 - A finding: `pg_security_finding_act()` for Quarantine, Ignore and Turn it off; a group finding by finding, one no longer open skipped.
 
 ## What does a row show?
 - While it runs: its box off, a spinner and "Fixing" in place of its sentence. Then "Repaired" (teal; "Fixed" is "Sabit" in Turkish), or "Could not be fixed" (rose) with the reason; a failed or refused line keeps its box. A fixed line leaves at the next draw. Above it `#pg_mscan_result` (`role="status"`): "3 fixed, 1 could not be fixed".
 
-Related: `settings-maintenance-scan-pane.md`, `settings-maintenance-scan.md`, `settings-maintenance-scan-problem-rule.md`, `dialog-tall-content.md`
+Related: `settings-maintenance-scan-pane.md`, `settings-maintenance-scan.md`, `dialog-tall-content.md`

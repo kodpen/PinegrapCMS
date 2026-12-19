@@ -16,6 +16,7 @@ module: security_scan_files, security_scan_section
 ## What does Quarantine refuse?
 - `pg_security_quarantine_move()` judges a `file_php_unknown` or `file_shell_mark` finding at the root or under `includes/` again at the click (`pg_security_quarantine_refusal()`), so the row's Quarantine and "Fix the selected" both pass it.
 - Refused, with a sentence (`pg_security_quarantine_refusal_text()`): no reference of this build (`no_reference`), the reference or another build of the version lists the file (`in_reference`: `places` or `build_places`, #15883), the running request loaded it (`loaded`, `pg_security_path_loaded()` on `get_included_files()`). A true unknown file there is still moved; upload findings are not affected.
+- On a git checkout the files git tracks are in the reference too (`security-scan-checkout-reference.md`, #16601).
 
 ## What happens when the reference changes build?
 - The state row keeps `reference_key` (the running pass) and `last_reference_key` (the last finished pass). `pg_security_files_begin()` starts a pass, or starts it again when the key changes on the way, so no pass finishes judged by two lists.
