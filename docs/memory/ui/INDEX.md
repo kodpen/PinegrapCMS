@@ -127,6 +127,7 @@
 - commission-list-paging.md: The commission lists searched on the server, on the list table driver since #6380; issue #2038 (search found only the page PHP printed); what the screens keep
 - common-dynamic-regions-hunt.md: Bug hunt of the common and dynamic regions (2026-12-06, PR #13918): the inline region save's refusals, status codes and repeated page region saves fixed; one issue (#13924); what read clean [decision: decisions-made-product-175.md, decisions-made-product-227.md]
 - common-region-edit-save-guards.md: Edit Common Region's Save and Delete: a region made a designer region after the screen opened is not saved, and the delete log names the stored region
+- common-region-request-fields.md: Edit Common Region reads the posted type and send_to through pure helpers, returns to the right list, and pg_send_to_url() ignores an array send_to
 - common-region-shared-form.md: The common region create and edit screens share includes/forms/common_region_form.php: what it holds, the label fixes, what stays in the screens
 - communication-settings-fold-hunt.md: Bug hunt of Site Settings › Communication's folded rows (2026-12-09): what was read, the WhatsApp and İYS rows' switched-off and unusable states fixed, what was left and why
 - confirm-button-panel-dialog.md: A control's data-confirm-content question asked in the panel's dialog via pgConfirmClick(): the three handlers, the button's label and look, the click resent after a yes, the fallback
