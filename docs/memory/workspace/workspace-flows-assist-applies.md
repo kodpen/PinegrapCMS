@@ -12,7 +12,7 @@ description: Level "Applies" of the assistant box: a job's change written at onc
 
 ## What does tier 3 do?
 - Gate line six (`ws_assist_gate_answer()`, facts `tier`, `tier3_box`, `tier3_site`): a tier 3 change is `read` unless the box's `tier3` is on, `propose` unless the site's `tier3` is on too, else what the lines before gave.
-- The tier is `ws_assist_change_tier()`: a deletion or invoice, a kind of `ws_change_tier3_types()`, a money field, an order's status or cancellation reason. Unlike `ws_change_tier()` an unknown or create-only field is not raised, so a new note or event is still proposed and applied.
+- The tier is `ws_assist_change_tier()`: a deletion or invoice, a kind of `ws_change_tier3_types()`, a money field, a field of `ws_change_tier3_fields()` (an order's status or cancellation reason, a stock count), the map `ws_change_tier()` reads too, so the two cannot drift (#16794: a job set a stock count at once with the switch off). Unlike `ws_change_tier()` an unknown or create-only field is not raised, so a new note or event is still proposed and applied.
 - With the box's `tier3` on, `ws_assist_proposable()` adds `delete` for each kind of a proposing area whose catalogue has it; `ws_assist_area_of($type, 'delete')` is the kind's area.
 
 ## How is it undone?
@@ -24,6 +24,6 @@ description: Level "Applies" of the assistant box: a job's change written at onc
 
 ## Where is it on the Permissions tab?
 - "Applies" is the fourth level of every row; the preset "Full access" reaches it, no more than the site's `ceiling`.
-- Under the rows the switch "Changes that cannot be undone" · "deletion, price, order status" with the rose pill "tier 3" (`drawTier3()`), key `tier3` in the box, default off.
+- Under the rows the switch "Changes that cannot be undone" · "deletion, price, order status, stock count" with the rose pill "tier 3" (`drawTier3()`), key `tier3` in the box, default off.
 
 Related: docs/memory/workspace/workspace-flows-assist-areas.md, docs/memory/workspace/workspace-flows-assist-card.md, docs/memory/workspace/agent-risk-tiers.md

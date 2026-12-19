@@ -4,7 +4,7 @@ description: Bug hunt of the agent risk tiers and undo (agent_tiers.php, 2026-12
 ---
 
 ## What was fixed?
-- A stock count (`stock` kind, `quantity`) was tier 2, so an agent allowed reversible changes set it at once (sold out, or oversold). Now tier 3 through `ws_change_tier3_fields()`, the map that also holds an order's `status` / `cancellation_reason`. A flow's change box of stock is tier 3 with it.
+- A stock count (`stock` kind, `quantity`) was tier 2, so an agent allowed reversible changes set it at once (sold out, or oversold). Now tier 3 through `ws_change_tier3_fields()`, the map that also holds an order's `status` / `cancellation_reason`. A flow's change box of stock is tier 3 with it, and an assistant job's change since #16794 (it had its own list of order fields).
 - Undo of an agent's new contact or calendar event deleted the record for good even after a person had edited other fields of it: the record check compares only the fields the agent wrote. `ws_agent_undo_touched()` reads the record's last-change time (`timestamp`, `last_modified_timestamp`) and refuses past `decided_at` + 10 s. Kinds with a bin (product, group, page, file) keep the edit in the bin and are not checked.
 
 ## What read clean?

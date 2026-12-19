@@ -2006,6 +2006,7 @@
     "deleted {var:1} for good": "{var:1} sayfasını kalıcı olarak sildi",
     "deleting": "silme",
     "deletion, price, order status": "silme, fiyat, sipariş durumu",
+    "deletion, price, order status, stock count": "silme, fiyat, sipariş durumu, stok adedi",
     "delivered on {var:1}": "{var:1} tarihinde teslim edildi",
     "delivery": "teslimat",
     "delivery cost, shipping, areas, postcode, same day, next day": "teslimat ücreti, gönderim, bölgeler, posta kodu, aynı gün, ertesi gün",

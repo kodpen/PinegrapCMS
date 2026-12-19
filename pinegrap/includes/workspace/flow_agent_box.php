@@ -596,7 +596,8 @@ function ws_flow_box_tiers()
 
 /**
  * The tier of one box: a start is 1, a change box its change's
- * (ws_change_tier(): a deletion, money or an order's status is 3), any
+ * (ws_change_tier(): a deletion, money, an order's status or a stock count
+ * is 3), any
  * other its kind's. Pure but for the catalogues.
  *
  * @param array      $node  kind, config
