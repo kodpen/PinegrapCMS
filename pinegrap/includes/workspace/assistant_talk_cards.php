@@ -618,10 +618,10 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $asks = (array) ($leaves[$id]['asks'] ?? array());
 
         foreach ((array) ($changes[$id] ?? array()) as $change) {
-            $card = ws_talk_change_card($change, (string) ($icons[(string) ($change['type'] ?? '')] ?? ''));
-            $card['asks'] = in_array((int) $card['id'], $asks, true) && ($card['status'] === 'pending') ? lang('This cannot be undone, so it is asked.') : '';
-            $cards[] = $card;
+            $cards[] = ws_talk_change_card($change, (string) ($icons[(string) ($change['type'] ?? '')] ?? ''));
         }
+
+        $cards = ws_talk_cards_asks($cards, $asks);
 
         $cards = array_merge($cards, (array) ($design_cards[$requests[$id] ?? 0] ?? array()));
 
@@ -716,7 +716,61 @@ function ws_talk_answer_cards($viewer, $message_id)
         $cards[] = ws_talk_change_card($change, (string) ($icons[(string) ($change['type'] ?? '')] ?? ''));
     }
 
+    // The leave's line on a card still asked, as ws_talk_extras() draws
+    // it: the screen redraws the cards a decision sends back.
+    return $cards ? ws_talk_cards_asks($cards, ws_talk_answer_asks($viewer, (int) $message_id)) : $cards;
+}
+
+/**
+ * The leave line of each change card: "This cannot be undone, so it is
+ * asked." on a card still waiting that the leave left to the person, empty
+ * on every other change card. A design proposal's card (a string id) is
+ * left as it is. The talk's first draw and every answer a decision sends
+ * back go through here. Pure but for lang().
+ *
+ * @param array[] $cards ws_talk_change_card()
+ * @param int[]   $asks  change ids the leave left to the person
+ *                       (ws_talk_leave_lines() asks)
+ * @return array[] the cards, each change card with asks
+ */
+function ws_talk_cards_asks($cards, $asks)
+{
+    $asks = array_map('intval', (array) $asks);
+
+    foreach ((array) $cards as $index => $card) {
+        if (!is_int($card['id'] ?? null)) {
+            continue;
+        }
+
+        $cards[$index]['asks'] = (in_array($card['id'], $asks, true) && ((string) ($card['status'] ?? '') === 'pending')) ? lang('This cannot be undone, so it is asked.') : '';
+    }
+
     return $cards;
+}
+
+/**
+ * The change ids of one answer that the job's leave leaves to the person
+ * (ws_talk_leave_lines() asks); none without a request or a leave.
+ *
+ * @param array $viewer     ws_viewer()
+ * @param int   $message_id the answer
+ * @return int[]
+ */
+function ws_talk_answer_asks($viewer, $message_id)
+{
+    if (((int) $message_id <= 0) || !function_exists('ws_talk_leave_lines')) {
+        return array();
+    }
+
+    $request = db_item("SELECT id, message_id, reply_message_id, channel_id, requested_by, status, page_id, note_id FROM ws_ai_requests WHERE reply_message_id = '" . (int) $message_id . "' ORDER BY id DESC LIMIT 1");
+
+    if (!is_array($request)) {
+        return array();
+    }
+
+    $leaves = ws_talk_leave_lines($viewer, array((int) $message_id => $request), array((int) $message_id => 0));
+
+    return (array) ($leaves[(int) $message_id]['asks'] ?? array());
 }
 
 /**
