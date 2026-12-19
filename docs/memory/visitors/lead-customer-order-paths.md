@@ -21,10 +21,6 @@ module: lead_touch
 - Tests, red first: a counter sale for a contact with tied visits gives `mark`, the site order after it `already`; without tied visits `no_visit`, then `not_first`; the same for a marketplace order, with the row at the order's date; a walk-in sale does not ask. The PR lists every path that writes a complete order and says which asks.
 
 ## Do the contacts passed over come back?
-- By the repair step of `lead-earlier-act-own.md`, given out after this fix has landed and covering both kinds in one step.
-- Customer side: for each contact with tied visits and no customer row, its first complete or exported order of any type or its first paid sales invoice, whichever is earlier, judged as of that act's time: not a panel user, a tied visit started at or before it. The row is written with that time. Safe to run twice, no schema change.
+- Upgrade step 11.0.336 writes the customer row at the contact's first complete or exported order or first paid sales invoice, whichever is earlier (`lead-touch-repair-step.md`).
 
-## Where does it stand?
-- Not in the code on 2026-12-18; given out after #16469 has landed (the same test file). Its PR adds the two paths to `lead-touch-save-paths.md` and removes this section.
-
-Related: docs/memory/visitors/lead-earlier-act-own.md, docs/memory/visitors/lead-sources-report.md, docs/memory/visitors/lead-touch-save-paths.md, docs/memory/visitors/lead-sources-customer-rule.md
+Related: docs/memory/visitors/lead-earlier-act-own.md, docs/memory/visitors/lead-sources-report.md, docs/memory/visitors/lead-touch-save-paths.md, docs/memory/visitors/lead-sources-customer-rule.md, docs/memory/visitors/lead-touch-repair-step.md

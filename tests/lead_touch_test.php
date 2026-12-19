@@ -604,3 +604,188 @@ function test_lead_touch_a_marketplace_order_makes_a_customer_at_its_date()
 	$later = lead_touch_test_order_steps(array(9 => 3000), array(array(200, 2000), array(201, null)));
 	pg_assert_same(array('no_visit', 'not_first'), $later['verdicts'], 'only a visit after the order\'s date: no row; the later site order is not the first');
 }
+
+// The repair of the contacts passed over reads each record as an act: which
+// records make a lead or a customer, and at which moment.
+function test_lead_touch_repair_act_reads_each_record()
+{
+	pg_assert_same(array('act' => 'form', 'id' => 4, 'kind' => PG_LEAD_JOURNEY_LEAD, 'at' => 500), pg_lead_repair_act(array('act' => 'form', 'id' => 4, 'complete' => 1, 'at' => 500)), 'a complete form at its sending');
+	pg_assert_same(null, pg_lead_repair_act(array('act' => 'form', 'id' => 4, 'complete' => 0, 'at' => 500)), 'an incomplete form is no act');
+	pg_assert_same(500, pg_lead_repair_act(array('act' => 'booking', 'id' => 5, 'status' => 'confirmed', 'source' => 'site', 'created_at' => 500, 'paid_at' => 0))['at'], 'a site booking at its making');
+	pg_assert_same(800, pg_lead_repair_act(array('act' => 'booking', 'id' => 5, 'status' => 'confirmed', 'source' => 'link', 'created_at' => 500, 'paid_at' => 800))['at'], 'a deposit booking at its paid deposit');
+	pg_assert_same(null, pg_lead_repair_act(array('act' => 'booking', 'id' => 5, 'status' => 'confirmed', 'source' => 'panel', 'created_at' => 500)), 'a booking staff made is no lead act');
+	pg_assert_same(null, pg_lead_repair_act(array('act' => 'booking', 'id' => 5, 'status' => 'held', 'source' => 'site', 'created_at' => 500)), 'a hold is no booking yet');
+	pg_assert_same(null, pg_lead_repair_act(array('act' => 'booking', 'id' => 5, 'status' => 'cancelled', 'source' => 'site', 'created_at' => 500)), 'a cancelled booking counts for nothing');
+	pg_assert_same(array('act' => 'order', 'id' => 6, 'kind' => PG_LEAD_JOURNEY_CUSTOMER, 'at' => 700), pg_lead_repair_act(array('act' => 'order', 'id' => 6, 'status' => 'exported', 'at' => 700)), 'an exported order at its date');
+	pg_assert_same(null, pg_lead_repair_act(array('act' => 'order', 'id' => 6, 'status' => 'cancelled', 'at' => 700)), 'a cancelled order is no act');
+	pg_assert_same(900, pg_lead_repair_act(array('act' => 'invoice', 'id' => 7, 'direction' => 'sales', 'doc_type' => 'invoice', 'status' => 'paid', 'settled_at' => 900, 'updated_at' => 950))['at'], 'a paid invoice at its last settlement');
+	pg_assert_same(950, pg_lead_repair_act(array('act' => 'invoice', 'id' => 7, 'direction' => 'sales', 'doc_type' => 'invoice', 'status' => 'paid', 'settled_at' => 0, 'updated_at' => 950))['at'], 'with no settlement known, its last change');
+	pg_assert_same(null, pg_lead_repair_act(array('act' => 'invoice', 'id' => 7, 'direction' => 'purchase', 'doc_type' => 'invoice', 'status' => 'paid', 'settled_at' => 900)), 'a purchase invoice is no act');
+	pg_assert_same(null, pg_lead_repair_act(array('act' => 'invoice', 'id' => 7, 'direction' => 'sales', 'doc_type' => 'invoice', 'status' => 'issued', 'settled_at' => 900)), 'an unpaid invoice is no act');
+	pg_assert_same(null, pg_lead_repair_act(array('act' => 'order', 'id' => 6, 'status' => 'complete', 'at' => 0)), 'a record without a time is no act');
+}
+
+// The contact's first act of a kind is the earliest that counts.
+function test_lead_touch_repair_first_act_of_a_kind()
+{
+	$records = array(
+		array('act' => 'form', 'id' => 9, 'complete' => 1, 'at' => 900),
+		array('act' => 'booking', 'id' => 3, 'status' => 'done', 'source' => 'panel', 'created_at' => 100),
+		array('act' => 'booking', 'id' => 4, 'status' => 'confirmed', 'source' => 'site', 'created_at' => 400, 'paid_at' => 600),
+		array('act' => 'order', 'id' => 20, 'status' => 'complete', 'at' => 1200),
+		array('act' => 'order', 'id' => 21, 'status' => 'cancelled', 'at' => 300),
+		array('act' => 'invoice', 'id' => 30, 'direction' => 'sales', 'doc_type' => 'invoice', 'status' => 'paid', 'settled_at' => 1100),
+	);
+
+	pg_assert_same(array('act' => 'booking', 'id' => 4, 'kind' => PG_LEAD_JOURNEY_LEAD, 'at' => 600), pg_lead_repair_first(PG_LEAD_JOURNEY_LEAD, $records), 'the staff booking is passed over; the deposit booking counts at its payment');
+	pg_assert_same(array('act' => 'invoice', 'id' => 30, 'kind' => PG_LEAD_JOURNEY_CUSTOMER, 'at' => 1100), pg_lead_repair_first(PG_LEAD_JOURNEY_CUSTOMER, $records), 'the paid invoice is earlier than the first counting order');
+	pg_assert_same(null, pg_lead_repair_first(PG_LEAD_JOURNEY_LEAD, array($records[1], $records[3])), 'no lead act');
+
+	$tie = array(
+		array('act' => 'booking', 'id' => 1, 'status' => 'done', 'source' => 'site', 'created_at' => 500),
+		array('act' => 'form', 'id' => 8, 'complete' => 1, 'at' => 500),
+		array('act' => 'form', 'id' => 7, 'complete' => 1, 'at' => 500),
+	);
+	pg_assert_same(7, pg_lead_repair_first(PG_LEAD_JOURNEY_LEAD, $tie)['id'], 'same second: a form before a booking, then the lower id');
+}
+
+// The repair of one contact through pg_lead_became(), with the database
+// faked in a child PHP: the row is dated at the first act, its touches are
+// the visits up to it, and a second run writes nothing.
+function lead_touch_test_repair_steps(array $visits, array $records, array $runs)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgleadrepair');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+
+$GLOBALS['journey'] = array();
+
+function pg_lead_ready() { return true; }
+function pg_schema_has($table, $column = null) { return true; }
+function e($value) { return (string) $value; }
+
+function db_values($sql)
+{
+	if (strpos($sql, 'FROM user WHERE user_contact') !== false) {
+		return array();
+	}
+
+	throw new Exception('unexpected db_values: ' . $sql);
+}
+
+function db_value($sql)
+{
+	if (strpos($sql, 'GET_LOCK') !== false || strpos($sql, 'RELEASE_LOCK') !== false) {
+		return 1;
+	}
+
+	if (preg_match("/FROM contact_journey .* kind = '(\\d+)'/", $sql, $match)) {
+		return count(array_filter($GLOBALS['journey'], function ($row) use ($match) { return $row['kind'] === (int) $match[1]; }));
+	}
+
+	throw new Exception('unexpected db_value: ' . $sql);
+}
+
+function db_items($sql)
+{
+	if (strpos($sql, 'FROM lead_visits') === false || !preg_match("/started_at <= '(\\d+)'/", $sql, $match)) {
+		throw new Exception('unexpected db_items: ' . $sql);
+	}
+
+	$rows = array();
+
+	foreach ($GLOBALS['visits'] as $id => $started) {
+		if ($started <= (int) $match[1]) {
+			$rows[] = array('id' => $id, 'started_at' => $started);
+		}
+	}
+
+	return $rows;
+}
+
+function db_q($sql, array $values)
+{
+	if (strpos($sql, 'INSERT INTO contact_journey') === false) {
+		throw new Exception('unexpected db_q: ' . $sql);
+	}
+
+	$GLOBALS['journey'][] = array('kind' => (int) $values[1], 'at' => (int) $values[2], 'ref_id' => (int) $values[3], 'act' => $values[4], 'first' => (int) $values[5], 'last' => (int) $values[6]);
+
+	return true;
+}
+
+require $pg_dir . '/includes/fn/lead_touch.php';
+
+$verdicts = array();
+
+for ($run = 0; $run < $GLOBALS['runs']; $run++) {
+	$verdicts[] = pg_lead_repair_contact(12, array(PG_LEAD_JOURNEY_LEAD => true, PG_LEAD_JOURNEY_CUSTOMER => true), $GLOBALS['records']);
+}
+
+echo json_encode(array('verdicts' => $verdicts, 'journey' => $GLOBALS['journey']));
+PHP;
+
+	file_put_contents($file, '<?php' . "\n"
+		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. '$GLOBALS[\'visits\'] = ' . var_export($visits, true) . ";\n"
+		. '$GLOBALS[\'records\'] = ' . var_export($records, true) . ";\n"
+		. '$GLOBALS[\'runs\'] = ' . var_export((int) $runs[0], true) . ";\n"
+		. $script . "\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	$result = json_decode(implode("\n", $lines), true);
+
+	if (($code !== 0) || !is_array($result) || !isset($result['verdicts'])) {
+		return array('verdicts' => array('error: ' . implode("\n", $lines)), 'journey' => array());
+	}
+
+	return $result;
+}
+
+function test_lead_touch_repair_writes_the_rows_at_the_first_acts()
+{
+	// A form refused before (a staff booking came first), a later form, a
+	// counter sale and a later site order; visits before and after.
+	$records = array(
+		array('act' => 'booking', 'id' => 3, 'status' => 'done', 'source' => 'panel', 'created_at' => 100),
+		array('act' => 'form', 'id' => 40, 'complete' => 1, 'at' => 1000),
+		array('act' => 'form', 'id' => 41, 'complete' => 1, 'at' => 3000),
+		array('act' => 'order', 'id' => 70, 'status' => 'complete', 'at' => 2000),
+		array('act' => 'order', 'id' => 71, 'status' => 'complete', 'at' => 4000),
+	);
+	$result = lead_touch_test_repair_steps(array(5 => 500, 6 => 900, 7 => 1500, 8 => 2500), $records, array(2));
+
+	if ($result === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	$lead = (string) PG_LEAD_JOURNEY_LEAD;
+	$customer = (string) PG_LEAD_JOURNEY_CUSTOMER;
+
+	pg_assert_same(array(array($lead => 'mark', $customer => 'mark'), array($lead => 'already', $customer => 'already')), $result['verdicts'], 'run 1 writes both rows, run 2 nothing');
+	pg_assert_same(array(
+		array('kind' => PG_LEAD_JOURNEY_LEAD, 'at' => 1000, 'ref_id' => 40, 'act' => 'form', 'first' => 5, 'last' => 6),
+		array('kind' => PG_LEAD_JOURNEY_CUSTOMER, 'at' => 2000, 'ref_id' => 70, 'act' => 'order', 'first' => 5, 'last' => 7),
+	), $result['journey'], 'each row at its first act, the touches the visits up to it');
+
+	$late = lead_touch_test_repair_steps(array(8 => 2500), $records, array(1));
+	pg_assert_same(array(array($lead => 'no_visit', $customer => 'no_visit')), $late['verdicts'], 'no visit started by the first act: no row, even with a visit before a later act');
+	pg_assert_same(array(), $late['journey']);
+
+	$none = lead_touch_test_repair_steps(array(5 => 500), array($records[0]), array(1));
+	pg_assert_same(array(array($lead => 'no_act', $customer => 'no_act')), $none['verdicts'], 'a staff booking alone makes nothing');
+}
