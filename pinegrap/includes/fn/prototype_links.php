@@ -166,7 +166,9 @@ function pg_proto_link_pass_ttl()
  */
 function pg_proto_link_token_shape($token)
 {
-    return is_string($token) && (preg_match('/^[A-Za-z0-9_-]{43}$/', $token) === 1);
+    // D: "$" alone also matches before a final line break, and such a
+    // token would reach the database and count as a guess.
+    return is_string($token) && (preg_match('/^[A-Za-z0-9_-]{43}$/D', $token) === 1);
 }
 
 /**
