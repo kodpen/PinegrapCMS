@@ -51,7 +51,7 @@ function ws_mail_rule_clean($rule)
     $field = (string) ($rule['field'] ?? '');
     $action = (string) ($rule['action'] ?? '');
     $user_id = (int) ($rule['user_id'] ?? 0);
-    $value = ws_mail_rule_value($field, (string) ($rule['value'] ?? ''));
+    $value = ws_mail_rule_value($field, (string) ($rule['value'] ?? ''), true);
 
     if (!preg_match('/^[a-f0-9]{8}$/', $id) || ($value === '') || !in_array($action, array('assign', 'close'), true)) {
         return null;
@@ -69,11 +69,16 @@ function ws_mail_rule_clean($rule)
  * them, words of the subject in small letters with their spaces tidied;
  * '' when it is not one. Pure.
  *
+ * A kept rule ($kept) is not refused by the host check: it is read again on
+ * every load, and a check made stricter after it was kept would otherwise
+ * drop it from the card and from the box's next settings write.
+ *
  * @param string $field address | domain | subject
- * @param string $value as typed
+ * @param string $value as typed, or as kept
+ * @param bool   $kept  true when reading a rule already in the settings
  * @return string
  */
-function ws_mail_rule_value($field, $value)
+function ws_mail_rule_value($field, $value, $kept = false)
 {
     $value = trim($value);
 
@@ -83,7 +88,7 @@ function ws_mail_rule_value($field, $value)
         $value = ($value === '') ? '' : ws_mail_rule_address_fold(ws_mail_block_value(($field === 'domain') ? 'x@' . $value : $value, $field));
         $at = strrpos($value, '@');
 
-        return ws_mail_rule_host_ok(($at === false) ? $value : substr($value, $at + 1)) ? $value : '';
+        return ($kept || ws_mail_rule_host_ok(($at === false) ? $value : substr($value, $at + 1))) ? $value : '';
     }
 
     if ($field === 'subject') {
@@ -145,16 +150,48 @@ function ws_mail_rule_address_fold($value)
 }
 
 /**
- * Whether a domain is a host name: labels of letters, digits, hyphens and
- * underscores joined by dots. A pasted link (https://shop.test/) or a port
- * is none, and a rule kept with it would never fit a sender. Pure.
+ * Whether a domain is a host name: at least two labels joined by dots, each
+ * of letters, digits, hyphens and underscores, or a label intl encodes as
+ * valid international (IDNA) with the host-name rules (STD3). The second
+ * lets through what the first misses, such as a Persian label with ZERO
+ * WIDTH NON-JOINER or a symbol label (xn--i-7iq, "i❤"), which arrive here
+ * read back to their letters. A pasted link (https://shop.test/), a path or
+ * a port is none, and a rule kept with it would never fit a sender. Without
+ * intl an xn-- label is plain ASCII and passes the first test. Pure.
  *
  * @param string $domain
  * @return bool
  */
 function ws_mail_rule_host_ok($domain)
 {
-    return (bool) preg_match('/^[\p{L}\p{M}\p{N}_-]+(\.[\p{L}\p{M}\p{N}_-]+)+$/u', (string) $domain);
+    $labels = explode('.', (string) $domain);
+
+    if (count($labels) < 2) {
+        return false;
+    }
+
+    $intl = function_exists('idn_to_ascii') && defined('INTL_IDNA_VARIANT_UTS46');
+
+    foreach ($labels as $label) {
+        if (preg_match('/^[\p{L}\p{M}\p{N}_-]+$/u', $label)) {
+            continue;
+        }
+
+        if (!$intl || ($label === '')) {
+            return false;
+        }
+
+        // Non-transitional with the joiner check: a ZWNJ is kept and allowed
+        // only where IDNA2008 allows it (after a virama or between joining
+        // letters), not anywhere.
+        $ascii = idn_to_ascii($label, IDNA_USE_STD3_RULES | IDNA_NONTRANSITIONAL_TO_ASCII | IDNA_CHECK_CONTEXTJ, INTL_IDNA_VARIANT_UTS46);
+
+        if (!is_string($ascii) || ($ascii === '') || (strpos($ascii, '.') !== false)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**
