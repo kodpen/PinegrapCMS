@@ -46,11 +46,12 @@ $user = validate_user();
 validate_area_access($user, 'user');
 
 // Where the SEO tools return: the list in the view they were started from.
-// Only a plain filter name is carried; the list checks it against its known
-// filters again before using it.
+// Only a plain filter name (letters, digits, underscores: seo_no_h1) is
+// carried; the list checks it against its known filters again before
+// using it.
 $seo_return = PATH . SOFTWARE_DIRECTORY . '/view_pages.php';
 
-if (isset($_GET['filter']) && is_string($_GET['filter']) && preg_match('/^[a-z_]+$/', $_GET['filter'])) {
+if (isset($_GET['filter']) && is_string($_GET['filter']) && preg_match('/^[a-z0-9_]+$/', $_GET['filter'])) {
     $seo_return = PATH . SOFTWARE_DIRECTORY . '/view_pages.php?filter=' . urlencode($_GET['filter']);
 }
 
