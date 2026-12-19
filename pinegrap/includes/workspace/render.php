@@ -1159,6 +1159,34 @@ function ws_plain_line($viewer, $body, $refs = null, $note = false)
 }
 
 /**
+ * Resolved tags for ws_plain_text() that keep every # tag as the tag itself,
+ * for a line stored for other readers (a poll's result): a # tag (a record,
+ * a task, a plan item, a channel, a message) resolves by its reader's rights,
+ * so the stored line keeps it and each reader's view draws it. An @ tag
+ * (a person, a department, an application) is left out, to be resolved:
+ * it reads the same to everyone, and kept as a tag it would mention again.
+ * Pure.
+ *
+ * @param array[] $tokens ws_tokens() rows
+ * @return array "type:id" => type, id, label, plain (the tag as written)
+ */
+function ws_plain_refs_kept_as_tags($tokens)
+{
+    $out = array();
+
+    foreach ((array) $tokens as $token) {
+        if ((string) ($token['sigil'] ?? '') !== '#') {
+            continue;
+        }
+
+        $tag = '<#' . $token['type'] . ':' . (int) $token['id'] . '>';
+        $out[$token['type'] . ':' . (int) $token['id']] = array('type' => (string) $token['type'], 'id' => (int) $token['id'], 'label' => $tag, 'plain' => $tag);
+    }
+
+    return $out;
+}
+
+/**
  * The plain words on one line, cut to a length.
  *
  * @param array  $viewer
