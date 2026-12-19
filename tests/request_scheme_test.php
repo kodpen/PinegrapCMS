@@ -231,3 +231,35 @@ function test_request_scheme_loop_guard_text_points_to_test_page()
 		pg_assert_true(isset($turkish[$key]), 'Turkish for: ' . $key);
 	}
 }
+
+// The loop guard's 500 page in get_file.php speaks one language from its
+// first word to its last: the title and the "Error:" label in the language
+// the message is in, chosen without the database (the config file's, else
+// the browser's), never the site's front-end language.
+function test_request_scheme_loop_guard_page_in_one_language()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
+	require_once(__DIR__ . '/helpers/language_map.php');
+
+	// The config file's language wins over the browser's; without one the
+	// browser's is taken.
+	pg_assert_same('tr', pg_software_language_without_database('tr', '', 'de-DE,de;q=0.9'), 'the config file language first');
+	pg_assert_same('tr', pg_software_language_without_database('', '', 'tr-TR,en;q=0.5'), 'else the browser language');
+
+	$turkish = pg_test_language_map('tr');
+	$translate = function ($english) use ($turkish) {
+		return isset($turkish[$english]) ? $turkish[$english] : $english;
+	};
+
+	$page = pg_secure_mode_loop_guard_page('/cms/test_secure_mode.php', 'tr', $translate);
+
+	pg_assert_true(strpos($page, '<html lang="tr">') !== false, 'the page names its language');
+	pg_assert_true(strpos($page, '<title>' . $turkish['Error'] . '</title>') !== false, 'the title is in the page language');
+	pg_assert_true(strpos($page, '>' . $turkish['Error'] . ': ') !== false, 'the label is in the page language');
+	pg_assert_true(strpos($page, pg_secure_mode_loop_guard_text('/cms/test_secure_mode.php', $translate)) !== false, 'the message is in the page language');
+	pg_assert_true(strpos($page, 'Error') === false, 'no English word is left on the page');
+
+	// An unreadable code never reaches the lang attribute.
+	$english = pg_secure_mode_loop_guard_page('/cms/test_secure_mode.php', 'x"><script>', function ($s) { return $s; });
+	pg_assert_true(strpos($english, '<html lang="en">') !== false, 'a code that is not a language tag falls back to en');
+}

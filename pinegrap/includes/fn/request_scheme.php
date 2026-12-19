@@ -426,25 +426,81 @@ function pg_secure_mode_loop_guard_text($test_page_url, $translate)
 }
 
 /**
- * The loop guard's answer in the language of a page that cannot count on its
- * settings (pg_software_language_without_database(), as the test page it
- * links to speaks): the config file's language, else the browser's.
+ * The whole 500 page of the loop guard in one language: the lang attribute,
+ * the title, the "Error:" label and the text. A $language that is not a
+ * language tag is written as "en".
+ *
+ * Pure: $translate maps an English sentence to $language.
+ *
+ * @param string   $test_page_url address of test_secure_mode.php
+ * @param string   $language      the page's language code
+ * @param callable $translate     function (string $english): string
+ * @return string HTML
+ */
+function pg_secure_mode_loop_guard_page($test_page_url, $language, $translate)
+{
+    $language = (string) $language;
+
+    if (!preg_match('/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/', $language)) {
+        $language = 'en';
+    }
+
+    $error = htmlspecialchars((string) $translate('Error'), ENT_QUOTES, 'UTF-8');
+
+    return '<!DOCTYPE html>
+<html lang="' . str_replace('_', '-', $language) . '">
+    <head>
+        <meta charset="utf-8">
+        <title>' . $error . '</title>
+    </head>
+    <body>
+        <div style="color: red">' . $error . ': ' . pg_secure_mode_loop_guard_text($test_page_url, $translate) . '</div>
+    </body>
+</html>';
+}
+
+/**
+ * The language of a page that cannot count on its settings
+ * (pg_software_language_without_database(), as the test page the loop guard
+ * links to speaks): the config file's language, else the browser's. Reads
+ * no database.
+ *
+ * @return string language code
+ */
+function pg_secure_mode_loop_guard_language()
+{
+    require_once(dirname(__FILE__) . '/software_languages.php');
+
+    return pg_software_language_without_database(
+        defined('ENFORCEMENT_SOFTWARE_LANGUAGE') ? ENFORCEMENT_SOFTWARE_LANGUAGE : '',
+        defined('DEFAULT_SOFTWARE_LANGUAGE') ? DEFAULT_SOFTWARE_LANGUAGE : '',
+        isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) ? (string) $_SERVER['HTTP_ACCEPT_LANGUAGE'] : ''
+    );
+}
+
+/**
+ * A translator into $language from its language files alone, English where
+ * a sentence has no wording there.
+ *
+ * @param string $language language code
+ * @return callable function (string $english): string
+ */
+function pg_secure_mode_loop_guard_translator($language)
+{
+    $map = function_exists('pg_lang_map') ? pg_lang_map($language) : array();
+
+    return function ($english) use ($map) {
+        return (isset($map[$english]) && is_string($map[$english]) && ($map[$english] !== '')) ? $map[$english] : $english;
+    };
+}
+
+/**
+ * The loop guard's answer in the language of pg_secure_mode_loop_guard_language().
  *
  * @param string $test_page_url address of test_secure_mode.php
  * @return string HTML
  */
 function pg_secure_mode_loop_guard_message($test_page_url)
 {
-    require_once(dirname(__FILE__) . '/software_languages.php');
-
-    $language = pg_software_language_without_database(
-        defined('ENFORCEMENT_SOFTWARE_LANGUAGE') ? ENFORCEMENT_SOFTWARE_LANGUAGE : '',
-        defined('DEFAULT_SOFTWARE_LANGUAGE') ? DEFAULT_SOFTWARE_LANGUAGE : '',
-        isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) ? (string) $_SERVER['HTTP_ACCEPT_LANGUAGE'] : ''
-    );
-    $map = function_exists('pg_lang_map') ? pg_lang_map($language) : array();
-
-    return pg_secure_mode_loop_guard_text($test_page_url, function ($english) use ($map) {
-        return (isset($map[$english]) && is_string($map[$english]) && ($map[$english] !== '')) ? $map[$english] : $english;
-    });
+    return pg_secure_mode_loop_guard_text($test_page_url, pg_secure_mode_loop_guard_translator(pg_secure_mode_loop_guard_language()));
 }
