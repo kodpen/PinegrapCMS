@@ -577,3 +577,126 @@ function test_image_editor_text_fill_left_to_a_browser()
 	pg_assert_same('text', $plan(array('pic' => array('fileId' => 4, 'src' => '/files/a.png', 'name' => 'a.png')) + $text), 'a picture fill');
 	pg_assert_same('text', $plan(array('hollow' => true) + $text), 'a hollow text');
 }
+
+// An echo: 1 to 5 copies offset in parts of the size, at most one size
+// away; a splice: the fill's offset. No offset is no effect; a colour is
+// '#rrggbb' or '' for the text's own letters.
+function test_image_editor_text_echo_and_splice_norm()
+{
+	$result = image_editor_text_node('
+		console.log(JSON.stringify({
+			echo: M.textEcho({ count: 3, dx: 0.06, dy: -0.04, color: "#F00" }),
+			many: M.textEcho({ count: 9, dx: 3, dy: 0 }), few: M.textEcho({ count: 0.2, dx: 0.1 }),
+			still: M.textEcho({ count: 3, dx: 0, dy: 0 }), notObject: M.textEcho("3"), badColor: M.textEcho({ dx: 0.1, color: "red" }).color,
+			splice: M.textSplice({ dx: -0.05, dy: 0.05, color: "#00ff00" }), spliceStill: M.textSplice({ dx: "a" }),
+			spliceFar: M.textSplice({ dx: -7, dy: 0.5 })
+		}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('count' => 3, 'dx' => 0.06, 'dy' => -0.04, 'color' => '#ff0000'), $result['echo'], 'an echo as drawn');
+	pg_assert_same(array('count' => 5, 'dx' => 1, 'dy' => 0, 'color' => ''), $result['many'], 'at most five copies, one size away');
+	pg_assert_same(1, $result['few']['count'], 'at least one copy');
+	pg_assert_same(null, $result['still'], 'no offset is no echo');
+	pg_assert_same(null, $result['notObject'], 'only an object is an echo');
+	pg_assert_same('', $result['badColor'], 'a colour not in hex is the text\'s own');
+	pg_assert_same(array('dx' => -0.05, 'dy' => 0.05, 'color' => '#00ff00'), $result['splice'], 'a splice as drawn');
+	pg_assert_same(null, $result['spliceStill'], 'no offset is no splice');
+	pg_assert_same(array('dx' => -1, 'dy' => 0.5, 'color' => ''), $result['spliceFar'], 'a splice at most one size away');
+}
+
+// The copies lie one offset apart, the farthest drawn first, each fainter
+// by an equal step.
+function test_image_editor_text_echo_copies()
+{
+	$result = image_editor_text_node('
+		console.log(JSON.stringify([
+			M.textEchoCopies({ count: 3, dx: 2, dy: -1 }),
+			M.textEchoCopies({ count: 1, dx: 4, dy: 0 }),
+			M.textEchoCopies(null)
+		]));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('dx' => 6, 'dy' => -3, 'alpha' => 0.25),
+		array('dx' => 4, 'dy' => -2, 'alpha' => 0.5),
+		array('dx' => 2, 'dy' => -1, 'alpha' => 0.75)
+	), $result[0], 'three copies, the farthest and faintest first');
+	pg_assert_same(array(array('dx' => 4, 'dy' => 0, 'alpha' => 0.5)), $result[1], 'one copy at half');
+	pg_assert_same(array(), $result[2], 'no echo, no copies');
+}
+
+// One effect at a time: echo, then splice, then the shadow. An echo or a
+// splice drops the shadow; a splice keeps an outline (0.04 em in the
+// text's colour without one); lengths in px.
+function test_image_editor_text_one_effect_at_a_time()
+{
+	$result = image_editor_text_node('
+		var shadow = { color: "rgba(0,0,0,0.5)", blur: 0.1, dx: 0.02, dy: 0.02 };
+		var base = { size: 50, color: "#112233" };
+		var fx = function (o) { return M.textEffects(Object.assign({}, base, o)); };
+		var echo = fx({ echo: { count: 2, dx: 0.1, dy: 0.04 }, splice: { dx: 0.1 }, shadow: shadow });
+		var splice = fx({ splice: { dx: 0.1, dy: -0.06, color: "#ffcc00" }, shadow: shadow });
+		console.log(JSON.stringify({
+			kinds: [M.textEffectKind(base), M.textEffectKind({ shadow: shadow }), M.textEffectKind({ shadow: shadow, splice: { dy: 0.1 } }), M.textEffectKind({ splice: { dy: 0.1 }, echo: { dx: 0.1 } }), M.textEffectKind({ echo: { dx: 0, dy: 0 }, shadow: shadow })],
+			echo: echo, splice: splice,
+			spliceOutline: fx({ splice: { dx: 0.1 }, outline: { color: "#ff0000", width: 0.1 } }).outline,
+			plain: fx({ shadow: shadow }),
+			reach: [M.textEffectReach(echo), M.textEffectReach(splice), M.textEffectReach(fx({}))]
+		}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('none', 'soft', 'splice', 'echo', 'soft'), $result['kinds'], 'echo, then splice, then the shadow\'s kind');
+	pg_assert_same(array('count' => 2, 'dx' => 5, 'dy' => 2, 'color' => ''), $result['echo']['echo'], 'an echo in px');
+	pg_assert_same(null, $result['echo']['shadow'], 'an echo drops the shadow');
+	pg_assert_same(null, $result['echo']['splice'], 'an echo drops a splice');
+	pg_assert_same(null, $result['echo']['outline'], 'an echo adds no outline');
+	pg_assert_same(array('dx' => 5, 'dy' => -3, 'color' => '#ffcc00'), $result['splice']['splice'], 'a splice in px');
+	pg_assert_same(null, $result['splice']['shadow'], 'a splice drops the shadow');
+	pg_assert_same(array('color' => '#112233', 'width' => 2), $result['splice']['outline'], 'a splice without an outline gets 0.04 em in the text\'s colour');
+	pg_assert_same(array('color' => '#ff0000', 'width' => 5), $result['spliceOutline'], 'a splice keeps its own outline');
+	pg_assert_same(null, $result['plain']['echo'], 'a shadow alone has no echo');
+	pg_assert_same(5, $result['plain']['shadow']['blur'], 'a shadow alone still draws');
+	pg_assert_same(array(10, 5, 0), $result['reach'], 'the room an echo\'s copies and a splice need');
+}
+
+// The server's drawing knows no echo or splice: such a text is left to a
+// browser.
+function test_image_editor_text_effects_left_to_a_browser()
+{
+	$can = array('shapes' => true, 'text' => true, 'icons' => true, 'svg' => true, 'pictures' => array('png'), 'paused' => 0, 'engine' => 'test');
+	$text = array('type' => 'text', 'text' => 'Merhaba', 'font' => 'sans', 'weight' => 400, 'size' => 20, 'color' => '#000000', 'x' => 1, 'y' => 1, 'w' => 1, 'h' => 1);
+	$plan = function ($layer) use ($can) {
+		$out = pg_image_draw_plan(array('artboard' => array('width' => 100, 'height' => 60, 'background' => '#ffffff'), 'layers' => array($layer)), $can);
+
+		return isset($out['error']) ? $out['error'] : '';
+	};
+
+	pg_assert_same('text', $plan(array('echo' => array('count' => 3, 'dx' => 0.06, 'dy' => 0.06)) + $text), 'an echo');
+	pg_assert_same('text', $plan(array('splice' => array('dx' => 0.06, 'dy' => 0.06)) + $text), 'a splice');
+}
+
+// The Effects part's tiles set the ready echo and splice; their labels are
+// in the text tool's strings.
+function test_image_editor_text_effect_labels()
+{
+	$strings = pg_image_editor_strings_text();
+
+	foreach (array('textEffects', 'textEffectNone', 'textEcho', 'textSplice', 'textEchoCopies') as $key) {
+		pg_assert_true(isset($strings[$key]), 'the label ' . $key . ' is in pg_image_editor_strings_text()');
+	}
+
+	$result = image_editor_text_node('console.log(JSON.stringify([M.textEcho(M.TEXT_EFFECT_READY.echo) !== null, M.textSplice(M.TEXT_EFFECT_READY.splice) !== null]));');
+
+	if ($result !== null) {
+		pg_assert_same(array(true, true), $result, 'the ready echo and splice draw');
+	}
+}

@@ -21,7 +21,7 @@ module: image_editor
 - Ready shadows are `M.SHADOW_READY` (the Text panel's three) times a unit: a text's size, another layer's shorter side at most a third of the board's (`M.shadowUnit()`).
 
 ## Where is it offered?
-- Text: under Details, after the outline (a text's em values shown in px, `M.shadowScale()`).
+- Text: as tiles of the Text panel's Effects part beside Echo and Splice, one effect at a time; its fold and rows come from `shadowParts()` (a text's em values shown in px, `M.shadowScale()`; `image-editor-text-echo-splice.md`).
 - Draw's style (`drawStyle()`, so the Draw tool and Select of drawn layers and paths): for the selection only; what is drawn next takes none.
 - Select's panel of pictures, stickers, icons, elements or frames (one type), and the Sticker tool's panel with such a selection. Several layers: the first one's shadow, set on all.
 

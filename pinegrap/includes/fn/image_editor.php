@@ -2146,6 +2146,23 @@ function pg_image_editor_strings_text()
         'textRadius'          => lang('Corner radius'),
         'textOutline'         => lang('Text outline'),
         'textOutlineWidth'    => lang('Outline width'),
+    ) + pg_image_editor_strings_text_effects();
+}
+
+/**
+ * The text tool's Effects part: labels beside the shadow's
+ * (pg_image_editor_strings_shadow()).
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_text_effects()
+{
+    return array(
+        'textEffects'    => lang('Effects'),
+        'textEffectNone' => lang('None'),
+        'textEcho'       => lang('Echo'),
+        'textSplice'     => lang('Splice'),
+        'textEchoCopies' => lang('Copies'),
     );
 }
 
