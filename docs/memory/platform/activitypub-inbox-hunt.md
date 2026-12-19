@@ -17,5 +17,5 @@ module: activitypub_inbox
 - Remote fetches: 1 MB cap, 10 s timeout, `check_address`. The log holds the key id, never the signature or a key.
 
 ## What was left?
-- An Update of a reply is ignored: an edited Fediverse reply keeps its first text on the site. Whether an edit of a published reply goes back to moderation is a product question (bug issue).
+- An Update of a reply was ignored (#16963); fixed since (`platform/activitypub-comments.md`).
 - `<script>` and `<style>` contents stay in a reply's text as words (escaped on output; `tests/activitypub_comments_test.php` pins it).

@@ -7,7 +7,8 @@
  * replies becomes a comments row on that thread: comments.remote_actor and
  * remote_id name its sender and its note, the sender's name and address are
  * the comment's name, and the page's comment settings decide whether it is
- * published at once and who is told. A Delete of the note removes it. A
+ * published at once and who is told. An Update of the note changes its
+ * text as the writer's own edit does; a Delete of the note removes it. A
  * reply written on the site to such a comment goes out as a Note to its
  * sender through the outbox queue.
  *
@@ -458,6 +459,86 @@ function pg_ap_reply_stored($comment_id, $thread, $page, $settings, $name, $text
     if (function_exists('pg_page_cache_mark_dirty')) {
         pg_page_cache_mark_dirty();
     }
+}
+
+/**
+ * What an edited note changes in the comment it became, for
+ * pg_comment_own_save(), the writer's own edit: the text only. Pure.
+ *
+ * @param array  $row      the comment's row (id, page_id, item_type, item_id,
+ *                         published, created_user_id, message)
+ * @param string $text     pg_ap_note_text() of the edited note
+ * @param array  $settings pg_comments_settings() of its page
+ * @return array|null pg_comment_own_save()'s facts (comment, user_id 0, held:
+ *                    a page that holds comments for approval holds the
+ *                    edit), or null when there is nothing to change: no
+ *                    text, the same text, or a comment written on the site
+ */
+function pg_ap_reply_edit($row, $text, $settings)
+{
+    if (!is_array($row) || ((int) $row['created_user_id'] !== 0) || ((string) $text === '')
+        || ((string) $text === (string) $row['message'])) {
+        return null;
+    }
+
+    return array('comment' => $row, 'user_id' => 0, 'held' => empty($settings['auto_publish']));
+}
+
+/**
+ * Changes the text of the comment a note became when its sender edits it
+ * (called by pg_ap_inbox_apply() for an Update of the note). The comment is
+ * found by the note and its sender; with none, nothing is stored. On a page
+ * that holds comments for approval a published comment waits again. The
+ * save, the counters and the moderators' bell line go the way of a
+ * writer's own edit (pg_comment_own_save()).
+ *
+ * @param array  $note  the edited Note, its sender already checked
+ * @param string $actor the sender's address
+ * @param array  $site  pg_ap_site()
+ * @return string what was done, for the inbox log
+ */
+function pg_ap_reply_updated($note, $actor, $site)
+{
+    $note_id = pg_ap_id($note);
+    $actor = (string) $actor;
+
+    if (($note_id === '') || ($actor === '')) {
+        return 'reply not updated: no usable note address';
+    }
+
+    $row = pg_ap_comments_row(
+        "SELECT id, page_id, item_type, item_id, published, created_user_id, message FROM comments
+         WHERE remote_id = ? AND remote_actor = ? LIMIT 1", array($note_id, $actor));
+
+    if (!$row) {
+        return 'reply not updated: no comment for that note';
+    }
+
+    $page = pg_ap_comments_row("SELECT * FROM page WHERE page_id = ?", array((string) (int) $row['page_id']));
+    $settings = pg_comments_settings($page);
+
+    // A thread that takes no comments keeps its words, as for a member.
+    if (!$page || !pg_ap_reply_settings_open($settings)
+        || !pg_comments_allow_new((int) $row['page_id'], (string) $row['item_type'], (int) $row['item_id'], $settings['allow_new'])) {
+        return 'reply not updated: comments are closed there';
+    }
+
+    $text = pg_ap_note_text(isset($note['content']) && is_string($note['content']) ? $note['content'] : '', $site);
+    $edit = pg_ap_reply_edit($row, $text, $settings);
+
+    if (!$edit) {
+        return 'reply not updated: the text did not change';
+    }
+
+    if (!pg_comment_own_save($edit, $text)) {
+        return 'reply not updated: the comment could not be written';
+    }
+
+    if (function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
+    }
+
+    return $edit['held'] ? 'reply updated, waiting for moderation' : 'reply updated';
 }
 
 /**
