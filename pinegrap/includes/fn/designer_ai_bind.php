@@ -574,7 +574,7 @@ function pg_design_ai_bind_list_op($tree, $index, $op, $catalog)
     }
 
     $others = count($items) - 1;
-    $bound = array('collection' => $collection['name'], 'fields' => $shown, 'filters' => $filter_lines, 'order' => $order, 'max' => $max, 'others' => $others);
+    $bound = array('node' => $id, 'collection' => $collection['name'], 'fields' => $shown, 'filters' => $filter_lines, 'order' => $order, 'max' => $max, 'others' => $others);
 
     // The card says which page a record link opens, or that it opens none.
     if ($links) {
@@ -588,6 +588,47 @@ function pg_design_ai_bind_list_op($tree, $index, $op, $catalog)
 
     return array('ok' => true, 'error' => '', 'code' => '', 'tree' => $tree, 'line' => $line . ' (built in the Studio when applied)', 'dropped' => array(),
         'bound' => $bound, 'place' => $place);
+}
+
+/**
+ * Why a list cannot be bound after the lists a proposal already binds: the
+ * same list, one inside it or one holding it would each become a list
+ * widget, and the second finds its list gone at Apply ('' when it can).
+ * Pure.
+ *
+ * @param array    $index pg_design_ai_index() of the page
+ * @param string[] $bound the lists bound before, by id
+ * @param string   $id    the list
+ * @return string
+ */
+function pg_design_ai_bind_overlap($index, $bound, $id)
+{
+    $id = (string) $id;
+
+    foreach ((array) $bound as $other) {
+        $other = (string) $other;
+
+        if ($other === $id) {
+            return 'node: ' . $id . ' is already bound by this proposal; bind each list once.';
+        }
+
+        if (!isset($index[$id], $index[$other])) {
+            continue;
+        }
+
+        $mine = $index[$id];
+        $theirs = $index[$other];
+
+        if (array_slice($mine, 0, count($theirs)) === $theirs) {
+            return 'node: ' . $id . ' is inside ' . $other . ', which this proposal already binds; bind each list once.';
+        }
+
+        if (array_slice($theirs, 0, count($mine)) === $mine) {
+            return 'node: ' . $id . ' holds ' . $other . ', which this proposal already binds; bind each list once.';
+        }
+    }
+
+    return '';
 }
 
 /**

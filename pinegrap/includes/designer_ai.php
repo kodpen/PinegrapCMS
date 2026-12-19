@@ -2352,6 +2352,15 @@ function pg_design_ai_apply_ops($tree, $ops)
                 $out['place'][] = $step['place'];
             }
         } elseif ($name === 'bind_list') {
+            $clash = pg_design_ai_bind_overlap(pg_design_ai_index($work), array_column($out['bound'], 'node'), (string) $step['place']['node']);
+
+            if ($clash !== '') {
+                $out['error'] = $clash;
+                $out['code'] = 'design_op_invalid';
+                $out['op'] = $i;
+                return $out;
+            }
+
             $out['bound'][] = $step['bound'];
             $out['place'][] = $step['place'];
         } elseif ($name === 'move_to_variables') {
