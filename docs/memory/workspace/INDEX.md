@@ -520,6 +520,7 @@
 - workflow-table-starters.md: Starters in the New table window (T6c, #3044): contact pipeline, sales pipeline (opens on the Board) and checklist, in code (ws_wtable_starters()), made through the store's functions; no schema
 - workflow-table-where-hunt.md: Bug hunt of wtable_where.php (conditions, sort, totals over workflow table rows): the text sort fix, what read clean, what was left open
 - workflow-tables-api.md: Workflow tables in the external API and MCP (api_wtables.php, T1d1 #2890, T1d2 #2931): routes, which are tools, dry run, errors, rows paging, Claude's reach, shares, workspace.wtable.row.* webhooks
+- workflow-tables-bin-hunt.md: The first bug hunt of the workflow table bin (wtable_bin.php): restore tags from the cells, keeps the canvas mark, the API delete for good finds old entries; what read clean and what is left open
 - workflow-tables-bin-screens.md: Where the workflow table bin shows (TB2): Deleted tables view and Deleted rows card on workspace_wtables.php, the delete confirmations, and the deleted-tables / deleted-rows API routes
 - workflow-tables-bin.md: The bin of workflow tables (11.0.178, #8412): a deleted row goes to ws_wtable_row_bin, a deleted table gets ws_wtables.deleted_at; restore, purge, privacy and contact readers [decision: decisions-made-schema-14.md, decisions-made-workspace-10.md]
 - workflow-tables-column-options-convert.md: Column options that drop a time or decimals (time of day unticked, fewer Number decimals, money decimals) run the type change and list the cells
@@ -754,6 +755,7 @@
 - workspace-field-names.md: How Workspace drawer and dialog fields get their screen-reader names: formRow(), saLabelled(), ask(), labelTarget()/hasName(), the pickers
 - workspace-file-address-gate.md: Who get_file.php serves a Workspace channel's or note's file to by its address (#11476): readers of the channel or note; staff never by rank; users left to the folder's view right
 - workspace-file-card-preview.md: A channel file's name opens it on the screen (message file card, Files tab), Preview and Download in words, Save as data for a sheet into a Data table of the channel (#11028)
+- workspace-file-edits-hunt.md: Bug hunt of editing a file posted in a Workspace conversation (file_edits.php): two saves at once, a stale text save, UTF-16 text files, Markdown headings beside code blocks
 - workspace-file-groups-agents.md: Files sent together in the API, MCP, webhook and agents (FG4 #12316): file_group, group and follow, message.files, brief lines, the head held while files follow
 - workspace-file-groups-delete.md: Files sent together: deleting a head or a member, Delete for me on a head, one file taken out (twice), forward and pin of a group
 - workspace-file-groups-guest.md: How the guest page reads a file group the newest 80 lines cut: whole, under the guest page's own filter (#12375)
@@ -940,6 +942,7 @@
 - workspace-flows-set-variable-box.md: Flow variables on the editor (#15760): the Variables group under the flow's name, the "Set a variable" box (set_variable), {{var.<name>}} filled in every box and condition, a trial writes nothing [decision: here]
 - workspace-flows-settings-tick.md: How a tick in a flow box's settings is drawn (field() in workspace_flow.js, #10274): the box before its label on one line, help under the label, .pg-checkbox
 - workspace-flows-several-boxes.md: Several flow boxes at once (FE7, #11289): chosen with the core's gestures, the floating tools, moved together, Duplicate, Copy and Paste (localStorage, other flows) with arrows and threads, Delete
+- workspace-flows-shares-hunt.md: Bug hunt of flow shares (flow_shares.php, 2026-12-19): what was read clean, the demoted owner's leftover shares fixed, what is left open
 - workspace-flows-shares.md: Flows shared with the team (F7, ws_flow_shares, 11.0.83): view/run/edit, who manages and publishes, access, runs, Claude's reach, lists, bell row, actions, API, Share dialog [decision: here]
 - workspace-flows-side-panel.md: The chosen box's panel of the Flows editor (FW3 #9196; a card over the canvas, FE3 #11165): head, tabs, foot line, Duplicate, Close, Esc, F6, a box brought out from under it, phone sheet [decision: decisions-made-workspace-22.md]
 - workspace-flows-sms-box.md: Flows' Send an SMS box (kind sms, #9290): the record's person's mobile or a typed number, info (SMS kind flow) or marketing with consent, queued by pg_sms_enqueue()
