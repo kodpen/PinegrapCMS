@@ -199,14 +199,50 @@ function pg_waf_ban_log_search($entry)
     $bits = (int) substr($entry, $slash + 1);
 
     if (strpos($address, ':') !== false) {
-        $kept = rtrim($address, ':');
-
-        return ($kept === '') ? $address : $kept . ':';
+        return pg_waf_ban_log_search_ipv6($address, $bits);
     }
 
     $octets = array_slice(explode('.', $address), 0, intdiv(max(0, min(32, $bits)), 8));
 
     return $octets ? implode('.', $octets) . '.' : $address;
+}
+
+/**
+ * The search of an IPv6 range: the beginning every address of the range is
+ * written with (inet_ntop(), as the log stores it). The prefix's groups are
+ * kept up to a zero group that an address of the range may write as part of
+ * "::": one followed by another zero group, or the last group the prefix
+ * keeps. A single zero group between others is never shortened.
+ *
+ * @param string $address the range's address
+ * @param int    $bits    the range's prefix length
+ * @return string
+ */
+function pg_waf_ban_log_search_ipv6($address, $bits)
+{
+    $binary = @inet_pton($address);
+
+    if ($binary === false || strlen($binary) !== 16) {
+        return $address;
+    }
+
+    $groups = array_values(unpack('n8', $binary));
+    $count = intdiv(max(0, min(128, (int) $bits)), 16);
+    $kept = array();
+
+    for ($i = 0; $i < $count; $i++) {
+        if ($groups[$i] === 0 && ($i === $count - 1 || $groups[$i + 1] === 0)) {
+            break;
+        }
+
+        $kept[] = dechex($groups[$i]);
+    }
+
+    if (!$kept) {
+        return $address;
+    }
+
+    return implode(':', $kept) . ((count($kept) < 8) ? ':' : '');
 }
 
 /**
