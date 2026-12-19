@@ -12,8 +12,10 @@ module: mailchimp_settings
 ## What does a save check?
 - `pg_mailchimp_settings_decide()` (pure, tested): with the sync on, a key with its data center, a list and a store are required; an empty key box keeps the stored key (`core/mailchimp-key-kept.md`).
 - Historical Sync and Limit Sync: blank is no bound; anything else must be a whole number (`pg_whole_number_in_range()`, 0–65535 and 0–4294967295), else "{var:1} must be a whole number from {var:2} to {var:3}.", with the sync off too. Before: letters or a sign read as 0, so a typo synced all history or every order in one run.
-- `pg_mailchimp_settings_check()` then asks Mailchimp: the key (`/ping`), the list, the store (`fields=id,is_syncing,list_id`); a missing store is created with the site's name; automation patches only the store's `is_syncing`.
-- A store linked to another list is refused on Store ID (`pg_mailchimp_store_list_refused()`): "The store is linked to another list. Type a new Store ID to create a store for this list." Mailchimp never changes a store's list, so before, a new List ID sent the orders to the old list and the opt-outs to the new one. A refusal is marked on its field with the reason, key masked (`pg_mail_settings_mailchimp_reason()`), and nothing is written. As before, only now on its own page.
+- With the sync on, List ID and Store ID must be one path segment (letters, digits, `.`, `_`, `-`, `:`); pasted invisible characters are dropped (`api/mailchimp-settings-hunt.md`).
+- `pg_mailchimp_settings_check()` then asks Mailchimp (`pg_mailchimp_settings_ask()`): the key (`/ping`), the list, the store (`fields=id,is_syncing,list_id`); a missing store is created with the site's name; automation patches only the store's `is_syncing`.
+- A timeout, 429, 5xx or a body that is not JSON: "Mailchimp could not be reached…", not a wrong field.
+- A store linked to another list is refused on Store ID (`pg_mailchimp_store_list_refused()`): "The store is linked to another list. Type a new Store ID to create a store for this list." Mailchimp never changes a store's list, so before, a new List ID sent the orders to the old list and the opt-outs to the new one. A refusal is marked on its field with the reason, key masked (`pg_mail_settings_mailchimp_reason()`), and nothing is written.
 - `pg_mailchimp_settings_save()` writes the seven `mailchimp*` columns of `config`; a changed List ID drops the opt-out record (`api/mailchimp-site-opt-out.md`). The Sending tab's save no longer reads or writes any of them, so it cannot blank them.
 
 ## Who may change it?
