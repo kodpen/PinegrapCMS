@@ -13,12 +13,13 @@ module: translate
 ## Who may open one?
 Only a signed-in user who may edit the form's records (owner decision 2026-11-09, `workflow/decisions-made-product-38.md`):
 - `add_submitted_form.php` (completed records) and `edit_submitted_form.php` when `$submitted_forms_manager` (a submitter or form editor editing their own record does not);
+- the Submitted Forms list's quick edit when it completes a record (#17012) and the designer's Publish;
 - `custom_form.php` on the site when `pg_tr_records_editor(role, manage_forms, check_edit_access(folder))`: a manager or above, or the forms right with edit access to the form's folder;
 - the external API with a key (`api_form_submission_create()` completed, `api_form_submission_update()` on a complete record).
 A visitor's submission never does: anybody could otherwise spend the site's engine credit by posting a form.
 
 ## What is not hooked?
-The submitted forms list's quick edit (status), CSV import, the Workspace's record changes and a revision restore: their texts are picked up by the next record save, page job or "Update translations".
+CSV import, the Workspace's record changes and a revision restore: their texts are picked up by the next record save, page job or "Update translations".
 
 ## Why?
 A record save opened no job, so with list records counting toward the verdict a new blog post kept `/en/blog` out of search until someone translated it by hand. Now a list never keeps a page out, and the job brings the record's own page into search once reviewed.

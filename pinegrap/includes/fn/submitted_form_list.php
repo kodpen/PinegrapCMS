@@ -1566,6 +1566,28 @@ function pg_submitted_form_list_rows($user, $records, array $quick_edit = array(
 }
 
 /**
+ * The Status cell's pills: Complete or Incomplete, and Answered
+ * (pg_form_answered_sql(): a reply from the panel or a staff comment in the
+ * conversation on the site). Pure but for lang().
+ *
+ * @param bool $complete
+ * @param bool $answered
+ * @return string HTML
+ */
+function pg_submitted_form_list_status_html($complete, $answered)
+{
+    $status = $complete
+        ? '<span class="pg-pill pg-tone-teal">' . h(lang('Complete')) . '</span>'
+        : '<span class="pg-pill pg-tone-amber">' . h(lang('Incomplete')) . '</span>';
+
+    if ($answered) {
+        $status .= ' <span class="pg-pill pg-tone-blue">' . h(lang('Answered')) . '</span>';
+    }
+
+    return $status;
+}
+
+/**
  * One row of the submitted forms list.
  *
  * @param array $row             a record of the list's read
@@ -1576,16 +1598,7 @@ function pg_submitted_form_list_rows($user, $records, array $quick_edit = array(
 function pg_submitted_form_list_row($row, $contacts_access)
 {
     $id = (int) $row['id'];
-
-    $status = $row['complete']
-        ? '<span class="pg-pill pg-tone-teal">' . h(lang('Complete')) . '</span>'
-        : '<span class="pg-pill pg-tone-amber">' . h(lang('Incomplete')) . '</span>';
-
-    // Answered (pg_form_answered_sql()): a reply from the panel or a staff
-    // comment in the conversation on the site.
-    if (!empty($row['answered'])) {
-        $status .= ' <span class="pg-pill pg-tone-blue">' . h(lang('Answered')) . '</span>';
-    }
+    $status = pg_submitted_form_list_status_html(!empty($row['complete']), !empty($row['answered']));
 
     $contact_name = '';
 
