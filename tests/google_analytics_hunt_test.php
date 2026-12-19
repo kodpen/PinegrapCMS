@@ -115,3 +115,14 @@ function test_google_analytics_hunt_failed_reading_is_tried_again_within_the_hou
 	$good = pg_ga_reading_changes(true, '', array('now' => array()), 1800000000);
 	pg_assert_same(array('fetched_at' => 1800000000, 'fetch_error' => '', 'report' => array('now' => array())), $good, 'a good one writes its time and report');
 }
+
+// Google's tag IDs are upper case (G-XXXXXXXXXX); one typed in lower case was
+// stored and printed as typed into the script address and gtag('config').
+function test_google_analytics_hunt_tag_id_is_kept_in_upper_case()
+{
+	$taken = pg_ga_tag_input(array('google_analytics' => '1', 'google_analytics_web_property_id' => ' g-abc123x '));
+	pg_assert_same(array(), $taken['errors'], 'a lower case ID is taken');
+	pg_assert_same('G-ABC123X', $taken['values']['google_analytics_web_property_id'], 'stored in upper case');
+
+	pg_assert_contains('strtoupper(pg_ga_tag_id(GOOGLE_ANALYTICS_WEB_PROPERTY_ID))', google_analytics_hunt_test_source('get_page_content.php'), 'an ID stored before prints in upper case');
+}

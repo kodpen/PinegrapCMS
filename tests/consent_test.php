@@ -566,7 +566,7 @@ function test_consent_ga_tag_id_takes_only_google_tag_ids()
 function test_consent_ga_tag_and_analytics_link_are_printed_escaped()
 {
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
-	pg_assert_contains('$google_analytics_tag_id = pg_ga_tag_id(GOOGLE_ANALYTICS_WEB_PROPERTY_ID);', $page);
+	pg_assert_contains('$google_analytics_tag_id = strtoupper(pg_ga_tag_id(GOOGLE_ANALYTICS_WEB_PROPERTY_ID));', $page);
 	pg_assert_false(strpos($page, "' . GOOGLE_ANALYTICS_WEB_PROPERTY_ID . '") !== false, 'the stored ID is never printed raw');
 
 	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/privacy.save.php');
@@ -665,11 +665,11 @@ function test_consent_default_lands_only_with_a_head_before_the_body_end()
 function test_consent_page_output_unholds_the_tag_only_through_the_switch()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
-	$from = strpos($source, '$google_analytics_tag_id = pg_ga_tag_id(');
+	$from = strpos($source, '$google_analytics_tag_id = strtoupper(pg_ga_tag_id(');
 	$section = substr($source, $from, strpos($source, '// if the mode is edit', $from) - $from);
 
 	pg_assert_contains("if (!pg_ga_tag_runs(\n                pg_consent_allows('analytics'),\n                pg_ga_cookieless_active(),\n                pg_consent_default_reaches(\$content, \$mode != 'edit')\n            )) {\n                \$output_google_analytics = pg_consent_hold_scripts(\$output_google_analytics, 'analytics');", $section, 'held unless pg_ga_tag_runs() says it runs');
-	pg_assert_true(strpos($section, "gtag(\\'event\\', \\'purchase\\'") < strpos($section, 'pg_ga_tag_runs('), 'the purchase event is part of the tag the switch unholds');
+	pg_assert_true(strpos($section, 'pg_ga_purchase_event(') < strpos($section, 'pg_ga_tag_runs('), 'the purchase event is part of the tag the switch unholds');
 
 	// The page with a default ahead of the unheld tag: denied comes first.
 	$page = pg_consent_insert('<html><head><script async src="https://www.googletagmanager.com/gtag/js?id=G-ABC123"></script></head><body><p>x</p></body></html>', array('analytics' => false));

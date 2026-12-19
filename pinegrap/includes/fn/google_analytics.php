@@ -718,7 +718,9 @@ function pg_ga_tag_input($input)
     return array(
         'values' => array(
             'google_analytics'                 => $enabled,
-            'google_analytics_web_property_id' => pg_ga_tag_id($tag),
+            // Google's tag IDs are upper case; one typed in lower case
+            // would name no tag in the script address and gtag('config').
+            'google_analytics_web_property_id' => strtoupper(pg_ga_tag_id($tag)),
             'stats_url'                        => $stats_url,
         ),
         'errors' => $errors,
