@@ -5,7 +5,7 @@ description: The first bug hunt of the message tag <#message:N> (message_refs.ph
 
 ## What was fixed?
 - A poll's result line (`ws_poll_close()` in interact.php) put the question through `ws_plain_line()` with the asker's right and posted it for the whole channel: a question holding `<#message:N>` of a private channel showed every reader that message's sender, channel and first words. It now reads the tag as `Message #N` (`ws_message_refs_as_numbers()`).
-- `workspace.flow.mentioned` (`ws_flow_mention_after_send()`) carried the writer's view of a message tag on to the flow; now the number alone, as the webhooks since PR #14449.
+- `workspace.flow.mentioned` (`ws_flow_mention_after_send()`) carried the writer's view of a message tag on to the flow; now the number alone, as the webhooks since PR #14449, and every other `#` tag as its kind's word (`tags-neutral-in-shared-texts.md`).
 - The `#` list's Message kind offered system lines ("… joined the channel") among the latest ten and the number hits, though Copy as reference is not offered on them. `ws_message_ref_search_rows()` leaves kind `system` out; the latest and number queries skip it in SQL, so ten real messages still come.
 - `ws_message_ref_cut()` counted code points: a flag or a family emoji at the 140th letter was cut in half on the card and in the plain words. It counts grapheme clusters (`\X`) now.
 - Tests: `tests/workspace_message_ref_hunt_test.php`.

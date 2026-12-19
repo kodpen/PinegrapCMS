@@ -10,7 +10,7 @@ description: Bug hunt of a poll's result line (ws_poll_close()): # tags in the q
 ## What does it do now?
 - `ws_poll_close()` resolves only `@` tags with the asker (a person, department or application reads the same to everyone) and keeps every `#` tag as the tag itself (`ws_plain_refs_kept_as_tags()`, render.php). Each reader's view draws it by their rights, "Private channel" or hidden where they may not see it.
 - `@` tags are not kept: kept, they would mention the people again through `ws_message_send()`.
-- The `workspace.poll.closed` webhook's `question` is unchanged: the asker's plain line with message tags as numbers, as a message webhook's `text`.
+- The `workspace.poll.closed` webhook's `question` reads as a message webhook's `text` does: `#` tags as neutral words of their kind (`tags-neutral-in-shared-texts.md`).
 - Tests: `tests/workspace_poll_result_names_test.php`.
 
 ## What read clean?
@@ -18,6 +18,5 @@ description: Bug hunt of a poll's result line (ws_poll_close()): # tags in the q
 - `agent_queue.php` and `delegation.php` resolve with the asker for the asker's own agent: the asker's view is right there.
 - `/remind` from a reply (commands.php) fills a personal plan.
 
-## What is left open?
-- A discussion's title (`threads.php`, `ws_thread_create()`) is `ws_plain_excerpt()` of the message with the starter's rights: a `#` tag of a private channel or page is named for every reader of the discussion. A title is plain text, so a fix needs a neutral label per tag kind.
-- The webhook texts (`workspace.message.created` in messages.php, `workspace.task.note_added` in task_work.php, `workspace.poll.closed`) and `workspace.flow.mentioned` (flow_mention.php) name `#` tags as the writer reads them; only message tags read as numbers.
+## What was left open, and how is it closed?
+- A discussion's title and the webhook and flow texts (`workspace.message.created`, `workspace.task.note_added`, `workspace.poll.closed`'s `question`, `workspace.flow.mentioned`) named `#` tags as the writer reads them. Since PR #16901 they read each one as a neutral word of its kind (`tags-neutral-in-shared-texts.md`).
