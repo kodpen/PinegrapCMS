@@ -248,6 +248,11 @@ return array(
 
     'pages'       => $pages,
 
+    // The sector's own pages, compared beside home by the likeness test
+    // (pg_design_template_likeness_pages()).
+    'signature_pages' => array('practice', 'area_corporate', 'area_employment', 'area_realestate',
+        'area_family', 'area_disputes', 'area_ip', 'lawyers', 'results', 'fees'),
+
     'widgets'     => $widgets,
 
     'shared'      => array(

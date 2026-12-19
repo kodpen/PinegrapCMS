@@ -2719,6 +2719,10 @@ return array(
 
     'pages'       => $pages,
 
+    // The sector's own pages, compared beside home by the likeness test
+    // (pg_design_template_likeness_pages()).
+    'signature_pages' => array('projects', 'now', 'guestbook'),
+
     // The template's own look: the blocks' rules its pages use and its pl-
     // rules in one User Styles entry.
     'assets'      => array(

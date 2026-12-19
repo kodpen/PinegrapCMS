@@ -260,6 +260,11 @@ return array(
 
     'pages'       => $pages,
 
+    // The sector's own pages, compared beside home by the likeness test
+    // (pg_design_template_likeness_pages()).
+    'signature_pages' => array('programmes', 'programme_nursery', 'programme_kindergarten',
+        'programme_primary', 'programme_clubs', 'programme_summer', 'day', 'campus', 'approach'),
+
     'widgets'     => $widgets,
 
     'shared'      => array(

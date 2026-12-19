@@ -290,6 +290,12 @@ return array(
 
     'pages'       => $pages,
 
+    // The sector's own pages, compared beside home by the likeness test
+    // (pg_design_template_likeness_pages()).
+    'signature_pages' => array('teams', 'team_first', 'team_women', 'team_veterans', 'team_u16',
+        'team_u12', 'team_u8', 'team_basketball', 'fixtures', 'results', 'match', 'squad', 'ground',
+        'academy'),
+
     'widgets'     => $widgets,
 
     'shared'      => array(

@@ -216,6 +216,12 @@ return array(
 
     'pages'       => $pages,
 
+    // The sector's own pages, compared beside home by the likeness test
+    // (pg_design_template_likeness_pages()).
+    'signature_pages' => array('jobs', 'employers', 'candidates', 'sectors', 'sector_technology',
+        'sector_finance', 'sector_engineering', 'sector_healthcare', 'sector_sales',
+        'sector_logistics'),
+
     'widgets'     => $widgets,
 
     'shared'      => array(

@@ -267,6 +267,12 @@ return array(
 
     'pages'       => $pages,
 
+    // The sector's own pages, compared beside home by the likeness test
+    // (pg_design_template_likeness_pages()).
+    'signature_pages' => array('listings', 'listing', 'buy', 'rent', 'neighbourhoods',
+        'area_seafront', 'area_oldtown', 'area_parkside', 'area_hillside', 'area_business',
+        'agents', 'guide'),
+
     'widgets'     => $widgets,
 
     'shared'      => array(
