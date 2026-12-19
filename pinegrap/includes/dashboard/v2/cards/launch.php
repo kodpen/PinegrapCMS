@@ -74,6 +74,7 @@ function pg_dashboard_v2_launch_labels()
         'add'          => lang('Add a line'),
         'add_hint'     => lang('For example: your logo as SVG or PNG'),
         'remove'       => lang('Remove'),
+        'remove_ask'   => lang('The customer\'s answer to this line is removed with it. Files already sent stay in the From the customer folder.'),
         'answer_kind'  => lang('Answer'),
         'kind_text'    => lang('Text'),
         'kind_one'     => lang('One file'),

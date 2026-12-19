@@ -145,7 +145,7 @@ foreach ($ls_all as $ls_step) {
         . ($ls_step['done']
             ? '<span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><i class="bi bi-check2"></i></span>'
             : '<span class="pg-icon-tile pg-tone-gray" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>')
-        . '<div class="pg-list-row-main"><div class="pg-list-row-head"><span class="pg-list-row-title">' . h($ls_step['name']) . '</span>'
+        . '<div class="pg-list-row-main"><div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($ls_step['name']) . '</span>'
         . ($ls_step['done']
             ? '<span class="pg-pill pg-tone-teal">' . h(lang('Done')) . '</span>'
             : '<span class="pg-pill pg-tone-gray">' . h(lang('Waiting')) . '</span>')
@@ -170,7 +170,7 @@ foreach (pg_launch_summary_lines() as $ls_row) {
         $ls_lines .= '<li class="pg-list-row" id="line-' . $ls_id . '"><div class="pg-list-row-main">'
             . '<form method="post" action="' . $ls_action . '">'
             . $ls_line_hidden
-            . '<div class="pg-list-row-head"><label class="pg-list-row-title" for="' . $ls_field . '">' . h($ls_row['line_text']) . '</label>'
+            . '<div class="pg-list-row-head pg-list-row-head-wrap"><label class="pg-list-row-title" for="' . $ls_field . '">' . h($ls_row['line_text']) . '</label>'
             . ($ls_answered ? '<span class="pg-pill pg-tone-teal">' . h(lang('Answered')) . '</span>' : '') . '</div>'
             . '<textarea class="pg-input mt-2" id="' . $ls_field . '" name="answer" rows="3" maxlength="' . PG_LAUNCH_SUMMARY_ANSWER_MAX . '" required>' . h((string) $ls_row['answer']) . '</textarea>'
             . '<div class="d-flex justify-content-end mt-2"><button type="submit" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Send')) . '</button></div>'
@@ -199,7 +199,7 @@ foreach (pg_launch_summary_lines() as $ls_row) {
     $ls_limit = pg_upload_limit_sentence();
 
     $ls_lines .= '<li class="pg-list-row" id="line-' . $ls_id . '"><div class="pg-list-row-main">'
-        . '<div class="pg-list-row-head">'
+        . '<div class="pg-list-row-head pg-list-row-head-wrap">'
         . (($ls_room > 0) ? '<label class="pg-list-row-title" for="' . $ls_field . '">' . h($ls_row['line_text']) . '</label>' : '<span class="pg-list-row-title">' . h($ls_row['line_text']) . '</span>')
         . ($ls_files ? '<span class="pg-pill pg-tone-teal">' . h(lang('Answered')) . '</span>' : '') . '</div>'
         . (($ls_sent !== '') ? '<div class="pg-gather">' . $ls_sent . '</div>' : '')

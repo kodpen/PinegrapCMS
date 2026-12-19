@@ -33,6 +33,18 @@
     var summaryOpened = false;
     var current = null;
 
+    // The bell line of a customer's answer leads to
+    // welcome.php#launch-summary; on the dashboard itself only the hash
+    // changes, so the drawer opens here as well as when the card is drawn.
+    if (window.addEventListener) {
+        window.addEventListener("hashchange", function () {
+            if (current && window.pgUI && window.location.hash === "#launch-summary") {
+                summaryOpened = true;
+                summaryDrawer(current.data);
+            }
+        });
+    }
+
     function save(request, done, failed) {
         request.action = "launch_journey_save";
         request.token = (typeof software_token !== "undefined") ? software_token : "";
@@ -399,7 +411,9 @@
             note.hidden = false;
         }
 
-        function call(request, button) {
+        // undo, when given, puts back what a field shows once the change
+        // was refused.
+        function call(request, button, undo) {
             if (button) {
                 button.disabled = true;
             }
@@ -407,6 +421,9 @@
             summaryCall(request, draw, function (text) {
                 if (button) {
                     button.disabled = false;
+                }
+                if (undo) {
+                    undo();
                 }
                 failed(text);
             });
@@ -481,7 +498,9 @@
                         }) : Promise.resolve(window.confirm(labels.kind_ask)));
                         ask.then(function (yes) {
                             if (yes) {
-                                call({op: "kind", id: line.id, kind: chosen}, kind);
+                                call({op: "kind", id: line.id, kind: chosen}, kind, function () {
+                                    kind.value = line.kind;
+                                });
                             } else {
                                 kind.value = line.kind;
                             }
@@ -500,7 +519,19 @@
                 icon.setAttribute("aria-hidden", "true");
                 remove.appendChild(icon);
                 remove.addEventListener("click", function () {
-                    call({op: "remove", id: line.id}, remove);
+                    // The customer's answer goes with the line, for good.
+                    var ask = !(line.answer || files.length) ? Promise.resolve(true) : (window.pgConfirm ? window.pgConfirm({
+                        title: labels.remove,
+                        message: labels.remove_ask,
+                        confirmText: labels.remove,
+                        cancelText: labels.cancel,
+                        variant: "danger"
+                    }) : Promise.resolve(window.confirm(labels.remove_ask)));
+                    ask.then(function (yes) {
+                        if (yes) {
+                            call({op: "remove", id: line.id}, remove);
+                        }
+                    });
                 });
                 side.appendChild(remove);
                 item.appendChild(side);
@@ -601,6 +632,11 @@
 
         pgUI.drawer.on(root, "hidden", function () {
             root.remove();
+            // The bell line's address is taken off, so the next bell line
+            // changes the hash again and opens the drawer.
+            if (window.location.hash === "#launch-summary" && window.history && window.history.replaceState) {
+                window.history.replaceState(null, "", window.location.pathname + window.location.search);
+            }
         });
 
         document.body.appendChild(root);

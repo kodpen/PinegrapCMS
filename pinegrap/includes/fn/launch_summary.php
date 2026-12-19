@@ -427,6 +427,27 @@ function pg_launch_summary_steps($rows)
 }
 
 /**
+ * When a line was answered, 0 for not answered: a text line by its answered
+ * time, a file line only while it still holds a file, since a file deleted
+ * in the file manager leaves the line's time behind. Pure.
+ *
+ * @param int $kind        the line's answer_kind
+ * @param int $answered_at the line's answered_at
+ * @param int $files       files the line holds now
+ * @return int
+ */
+function pg_launch_summary_answered_at($kind, $answered_at, $files)
+{
+    $answered_at = max(0, (int) $answered_at);
+
+    if (pg_launch_summary_kind_files_max($kind) === 0) {
+        return $answered_at;
+    }
+
+    return ((int) $files > 0) ? $answered_at : 0;
+}
+
+/**
  * The drawer's words about the link. Pure.
  *
  * @param array $link
@@ -636,8 +657,81 @@ function pg_launch_summary_folder_id()
 }
 
 /**
+ * The name of a line's lock. GET_LOCK names belong to the whole database
+ * server, so the database is part of the name; hashed, so the name stays
+ * within the 64 characters a lock name may have. Pure.
+ *
+ * @param int    $id       the line
+ * @param string $database the database and its host
+ * @return string
+ */
+function pg_launch_summary_lock_name($id, $database)
+{
+    return 'pg_launch_line_' . md5((string) $database) . '_' . (int) $id;
+}
+
+/**
+ * Takes a line's lock, waiting up to ten seconds for another request that
+ * changes the line's files: each reads the list, checks it and writes it
+ * back, and two at once would drop one's files. A server that cannot answer
+ * runs without the lock.
+ *
+ * @param int $id
+ * @return bool false when another request kept the line the whole time
+ */
+function pg_launch_summary_line_lock($id)
+{
+    $got = db_value("SELECT GET_LOCK('" . e(pg_launch_summary_lock_name($id, pg_launch_summary_lock_database())) . "', 10)");
+
+    return !(($got !== null) && ($got !== false) && ((string) $got === '0'));
+}
+
+/**
+ * Lets go of a line's lock.
+ *
+ * @param int $id
+ * @return void
+ */
+function pg_launch_summary_line_unlock($id)
+{
+    db_value("SELECT RELEASE_LOCK('" . e(pg_launch_summary_lock_name($id, pg_launch_summary_lock_database())) . "')");
+}
+
+/**
+ * The database a lock name carries.
+ *
+ * @return string
+ */
+function pg_launch_summary_lock_database()
+{
+    return defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value('SELECT DATABASE()');
+}
+
+/**
+ * Keeps the files the customer sent for a file line, holding the line while
+ * it reads, checks and writes the line's list
+ * (pg_launch_summary_files_add_held()).
+ *
+ * @param string $state   pg_launch_summary_link_state() of the request's link
+ * @param int    $id      the line
+ * @param array  $uploads pg_launch_summary_uploads()
+ * @return array see pg_launch_summary_files_add_held()
+ */
+function pg_launch_summary_files_add($state, $id, $uploads)
+{
+    if (!pg_launch_summary_line_lock($id)) {
+        return array('answer' => 'failed', 'kept' => 0, 'refused' => array());
+    }
+
+    $out = pg_launch_summary_files_add_held($state, $id, $uploads);
+    pg_launch_summary_line_unlock($id);
+
+    return $out;
+}
+
+/**
  * Keeps the files the customer sent for a file line and tells the line's
- * writer. Each file is checked on its own: the server's upload limit, its
+ * writer, with the line's lock held. Each file is checked on its own: the server's upload limit, its
  * type read from its first bytes; a refused one is named and the rest kept.
  * The link's state and the line's kind are checked here too, whatever the
  * page drew.
@@ -648,7 +742,7 @@ function pg_launch_summary_folder_id()
  * @return array answer ('' when something was kept, else link, kind, none,
  *               count, missing or failed), kept (count), refused (messages)
  */
-function pg_launch_summary_files_add($state, $id, $uploads)
+function pg_launch_summary_files_add_held($state, $id, $uploads)
 {
     $out = array('answer' => '', 'kept' => 0, 'refused' => array());
     $line = pg_launch_summary_kind_ready() ? pg_launch_summary_line($id) : null;
@@ -735,8 +829,8 @@ function pg_launch_summary_files_add($state, $id, $uploads)
 }
 
 /**
- * Deletes a file the customer sent for a line, from the line's list and from
- * the file manager. A file that is not on the line is left alone.
+ * Deletes a file the customer sent for a line, holding the line while it
+ * reads and writes the line's list (pg_launch_summary_file_remove_held()).
  *
  * @param string $state   pg_launch_summary_link_state() of the request's link
  * @param int    $id      the line
@@ -744,6 +838,32 @@ function pg_launch_summary_files_add($state, $id, $uploads)
  * @return string removed, link or missing
  */
 function pg_launch_summary_file_remove($state, $id, $file_id)
+{
+    if ($state !== 'open') {
+        return 'link';
+    }
+
+    if (!pg_launch_summary_line_lock($id)) {
+        return 'missing';
+    }
+
+    $out = pg_launch_summary_file_remove_held($state, $id, $file_id);
+    pg_launch_summary_line_unlock($id);
+
+    return $out;
+}
+
+/**
+ * Deletes a file the customer sent for a line, from the line's list and from
+ * the file manager, with the line's lock held. A file that is not on the
+ * line is left alone.
+ *
+ * @param string $state   pg_launch_summary_link_state() of the request's link
+ * @param int    $id      the line
+ * @param int    $file_id
+ * @return string removed, link or missing
+ */
+function pg_launch_summary_file_remove_held($state, $id, $file_id)
 {
     if ($state !== 'open') {
         return 'link';
@@ -954,13 +1074,15 @@ function pg_launch_summary_drawer_data()
             }
         }
 
+        $answered_at = pg_launch_summary_answered_at($kind, $row['answered_at'], count($files));
+
         $lines[] = array(
             'id'       => (int) $row['id'],
             'text'     => (string) $row['line_text'],
             'kind'     => $kind,
             'answer'   => ($kind === PG_LAUNCH_SUMMARY_KIND_TEXT) ? (string) $row['answer'] : '',
             'files'    => $files,
-            'answered' => ((int) $row['answered_at'] > 0) ? lang(array('string' => 'Answered {var:1}', 'vars' => array(pg_launch_summary_date($row['answered_at'])))) : lang('Not answered yet'),
+            'answered' => ($answered_at > 0) ? lang(array('string' => 'Answered {var:1}', 'vars' => array(pg_launch_summary_date($answered_at)))) : lang('Not answered yet'),
         );
     }
 
