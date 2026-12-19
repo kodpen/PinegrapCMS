@@ -186,8 +186,10 @@
     };
 
     // One layer as SVG in the rotated space, drawn by its type
-    // (Editor.layerTypes); null for a type no tool file knows.
-    Editor.prototype.layerNode = function (l) {
+    // (Editor.layerTypes); null for a type no tool file knows. layers is the
+    // list l is drawn from, where its masks are found (a closed scene's, a
+    // design page's); the open scene's when left out.
+    Editor.prototype.layerNode = function (l, layers) {
         var type = kind(l), n;
 
         // A clipping mask is drawn only as the shape its group shows
@@ -198,7 +200,7 @@
 
         n = type.node ? type.node.call(this, l) : null;
 
-        return n ? this.clipNode(l, n) : null;
+        return n ? this.clipNode(l, n, layers) : null;
     };
 
     // What a clipPath may hold of a mask's drawing: the shapes with an
@@ -238,11 +240,13 @@
     // Layer l's node n inside the masks clipping it (M.clipMasks()), the
     // innermost nearest: a <clipPath> of each mask's shapes beside a group
     // that holds n, so the stage and the saved SVG clip alike. n alone
-    // when nothing clips l.
-    Editor.prototype.clipNode = function (l, n) {
+    // when nothing clips l. The masks are looked for in layers, the list l
+    // is drawn from (the open scene's when left out): a closed scene's card
+    // or a design page's tile clips as the stage does.
+    Editor.prototype.clipNode = function (l, n, layers) {
         var self = this;
 
-        M.clipMasks(this.doc.layers, l).reverse().forEach(function (m) {
+        M.clipMasks(layers || this.doc.layers, l).reverse().forEach(function (m) {
             var type = kind(m), drawn = type.node ? type.node.call(self, M.clone(m)) : null, cp, outer, inner, id;
 
             if (!drawn) {

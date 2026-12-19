@@ -275,3 +275,34 @@ function test_image_editor_clip_mask_editor()
 	pg_assert_same(1, $r['steps2'], 'one undo step');
 	pg_assert_false($r['none'], 'nothing to release');
 }
+
+// A layer drawn from a list other than the open scene's (a closed scene's
+// card, a design page's tile) finds its masks in that list: the card cuts
+// as the stage does (#16830).
+function test_image_editor_clip_mask_drawn_list()
+{
+	$r = image_editor_clip_mask_node(
+		'function N(name) { return { localName: name, attrs: {}, childNodes: [], nodeType: 1, setAttribute: function (k, v) { this.attrs[k] = v; }, getAttribute: function (k) { return this.attrs[k] || ""; }, removeAttribute: function (k) { delete this.attrs[k]; }, appendChild: function (c) { this.childNodes.push(c); return c; }, cloneNode: function () { var c = N(this.localName); c.attrs = Object.assign({}, this.attrs); return c; } }; }' . "\n"
+		. 'document.createElementNS = function (ns, name) { return N(name); };' . "\n"
+		. 'function names(n) { return n ? [n.localName + (n.attrs["clip-path"] ? "[clip]" : "")].concat(n.childNodes.map(names)) : null; }' . "\n"
+		. 'Editor.layerTypes.rect = { node: function (l) { var n = N("rect"); n.attrs.id = l.id; return n; } }; Editor.layerTypes.image.node = Editor.layerTypes.rect.node;' . "\n"
+		. 'var closed = M.clipMake([L("pic", "image", 0), L("shape", "rect", 2)], ["pic", "shape"], "g1"), out = {};' . "\n"
+		. 'var e = fake([L("other", "rect", 1)]);' . "\n"
+		. 'out.card = names(e.layerNode(M.groupLook(closed[0]), closed));' . "\n"
+		. 'out.cardMask = e.layerNode(closed[1], closed);' . "\n"
+		. 'out.open = names(e.layerNode(closed[0]));' . "\n"
+		. 'e.doc.layers = closed; out.stage = names(e.layerNode(closed[0]));' . "\n"
+		. 'console.log(JSON.stringify(out));',
+		true
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('g', array('clipPath', array('rect')), array('g[clip]', array('rect'))), $r['card'], 'the closed scene\'s picture drawn inside its shape');
+	pg_assert_same(null, $r['cardMask'], 'the closed scene\'s mask not drawn');
+	pg_assert_same($r['stage'], $r['card'], 'the card cuts as the stage does');
+	pg_assert_same(array('rect'), $r['open'], 'without the list, the open scene\'s masks are read');
+}
