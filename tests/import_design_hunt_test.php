@@ -72,6 +72,7 @@ _test_idh_load(array(
 	'import_design_header_charset',
 	'import_design_page_markup',
 	'import_design_import_summary',
+	'import_design_page_name_safe',
 ));
 
 function test_import_design_take_chunk_keeps_pieces_within_limit()
@@ -145,4 +146,28 @@ function test_import_design_summary_names_too_large_item()
 	$summary = import_design_import_summary(1, array(array('url' => 'https://example.com/big.zip', 'reason' => 'size')));
 
 	pg_assert_contains('https://example.com/big.zip (' . h(lang('larger than the upload limit')) . ')', $summary['warning'], 'reason named');
+}
+
+function test_import_design_page_name_safe_replaces_address_characters()
+{
+	// A page name is the page's address: "?" starts the query string, "%"
+	// and "+" are refused by IIS, "/" and "\\" make a path of it.
+	pg_assert_same('menu-2', import_design_page_name_safe('menu?2'), 'question mark');
+	pg_assert_same('50-off', import_design_page_name_safe('50%off'), 'percent');
+	pg_assert_same('a-b', import_design_page_name_safe('a+b'), 'plus');
+	pg_assert_same('a-b-c', import_design_page_name_safe('a/b\\c'), 'slashes');
+	pg_assert_same('a-b', import_design_page_name_safe("a\x01b"), 'control character');
+	pg_assert_same('café-menü', import_design_page_name_safe('café-menü'), 'letters kept');
+	pg_assert_same('home', import_design_page_name_safe(''), 'empty is home');
+}
+
+function test_import_summary_names_disk_and_save_reasons()
+{
+	$summary = import_design_import_summary(3, array(
+		array('url' => 'https://example.com/a.png', 'reason' => 'disk'),
+		array('url' => 'https://example.com/b', 'reason' => 'save'),
+	));
+
+	pg_assert_contains('not enough free disk space', $summary['text'], 'disk');
+	pg_assert_contains('could not be saved', $summary['text'], 'save');
 }
