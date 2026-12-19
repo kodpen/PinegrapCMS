@@ -1529,8 +1529,15 @@ function ws_poll_close($viewer, $poll)
 
     $asker = ws_viewer((array) pg_load_user_row((int) $poll['created_by']));
     // The result line is posted for every reader of the channel: a message
-    // tag in the question reads as its number, not as the asker may read it.
-    $question = ws_plain_line($asker, ws_message_refs_as_numbers((string) db_value("SELECT body FROM ws_messages WHERE id = '" . (int) $poll['message_id'] . "'")));
+    // tag in the question reads as its number, and every other # tag (a
+    // private channel, a page, an order, a file) stays a tag, drawn by each
+    // reader's rights, never named as the asker may read it.
+    $question_body = ws_message_refs_as_numbers((string) db_value("SELECT body FROM ws_messages WHERE id = '" . (int) $poll['message_id'] . "'"));
+    $question_tokens = ws_tokens($question_body);
+    $question_people = array_values(array_filter($question_tokens, function ($token) {
+        return $token['sigil'] === '@';
+    }));
+    $question = ws_plain_line($asker, $question_body, ws_refs_resolve($asker, $question_people) + ws_plain_refs_kept_as_tags($question_tokens));
     $result_id = 0;
 
     if (count($winners) === 1) {
@@ -1571,7 +1578,8 @@ function ws_poll_close($viewer, $poll)
             'message_id'        => (int) $poll['message_id'],
             'channel_id'        => (int) $channel['id'],
             'channel'           => (string) $channel['name'],
-            'question'          => $question,
+            // Read as the webhooks read a message's text (ws_message_send()).
+            'question'          => ws_plain_line($asker, $question_body),
             'options'           => $options,
             'voters'            => $voters,
             'winner'            => (count($winners) === 1) ? $winners[0] : null,

@@ -57,7 +57,7 @@ function test_workspace_message_ref_hunt_poll_result_reads_tags_as_numbers()
 {
 	$source = pg_test_function_source('ws_poll_close');
 
-	pg_assert_true((bool) preg_match('/\$question = ws_plain_line\(\$asker, ws_message_refs_as_numbers\(/', $source),
+	pg_assert_true((bool) preg_match('/\$question_body = ws_message_refs_as_numbers\(/', $source),
 		'the result line is posted for every reader of the channel: a message tag in the question is its number, not the asker\'s view of it');
 }
 
