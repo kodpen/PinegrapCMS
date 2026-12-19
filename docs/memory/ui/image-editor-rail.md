@@ -8,7 +8,7 @@ module: image_editor
 - `M.RAIL_GROUPS` in `pg_image_editor_model.js`: `photo` (Photos, Crop, Adjust, Redact, Select area, Frame) and `vectors` (Pen, Scissors, Shape builder, Warp, Free deformation), owner 2026-11-03/04 (`workflow/decisions-made-product-27.md`). A new mode joins a group by adding its tool name to the group's list.
 - `M.railItems(list)` turns a call's tools into rail items `{ id, modes }`: a group stands where its first tool stands in the profile's list, its modes in the group's order; a group with one tool of the list is that tool's own item (a caller's list with Frame alone).
 - Both rail profiles list `photos` second, so the rail is Select, Photo, Canvas, Draw, Text, Sticker, Vector, Animate, Layers at the foot on an opened photo and on a canvas; it keeps its labels at 1280×800. The phone's bar is the same list.
-- Photo's modes: all six on an opened photo; Photos, Crop and Frame on a canvas (owner 2026-12-18, `workflow/decisions-made-product-254.md`; PP1, Crop by PP2: `image-editor-canvas-crop.md`). Redact and Select area stay an opened photo's. The Photos mode's panel: `image-editor-openverse.md`.
+- Photo's modes: all six on an opened photo; Photos, Crop, Adjust and Frame on a canvas (owner 2026-12-18, `workflow/decisions-made-product-254.md`; PP1, Crop by PP2: `image-editor-canvas-crop.md`, Adjust by PP3: `image-editor-canvas-adjust.md`). Redact and Select area stay an opened photo's. The Photos mode's panel: `image-editor-openverse.md`.
 - The mini bar (a caller's `tools`, annotate) keeps a button per tool.
 
 ## How does a group behave?
@@ -24,4 +24,4 @@ module: image_editor
 - On a phone's bar the Layers button is as wide as its label ("Katmanlar" was cut at 390 px) and a 14 px fade of the bar's surface covers the tool scrolled under it, so no word is cut by its line (CD3 #16269).
 
 ## Where is it tested?
-- `tests/image_editor_rail_test.php`: the profiles' items and modes (a canvas's Photos, Crop and Frame), the first mode on a photo and on a canvas, the reopened mode, the letters. The DOM part was checked in a headless browser at 1280×800 and 390×780 (#6819).
+- `tests/image_editor_rail_test.php`: the profiles' items and modes (a canvas's Photos, Crop, Adjust and Frame), the first mode on a photo and on a canvas, the reopened mode, the letters. The DOM part was checked in a headless browser at 1280×800 and 390×780 (#6819).

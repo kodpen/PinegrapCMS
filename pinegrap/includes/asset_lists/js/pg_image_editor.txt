@@ -42,6 +42,7 @@ assets/js/pg_image_editor_frames.js
 assets/js/pg_image_editor_unsplash.js
 assets/js/pg_image_editor_openverse.js
 assets/js/pg_image_editor_layercrop.js
+assets/js/pg_image_editor_layeradjust.js
 assets/js/pg_image_editor_data.js
 assets/js/pg_image_editor_warp.js
 assets/js/pg_image_editor_puppet.js

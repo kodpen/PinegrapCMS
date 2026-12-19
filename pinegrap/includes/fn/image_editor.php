@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'layercrop', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'menu');
 }
 
 /**
@@ -1799,6 +1799,22 @@ function pg_image_editor_strings_layercrop()
         'layerCropVideo'    => lang('Videos are not cropped on the canvas. Select a picture to crop it.'),
         'layerCropSvg'      => lang('SVG drawings are not cropped on the canvas. Select a picture to crop it.'),
         'layerCropUnsplash' => lang('Unsplash photos are kept by their address and are not cropped. Select another picture to crop it.'),
+    );
+}
+
+// -- Adjust on a canvas (pg_image_editor_layeradjust.js) --
+
+/**
+ * Adjust on a canvas, for the one selected picture layer or filled frame:
+ * the panel's line when nothing there can be adjusted. The sliders and the
+ * filters keep the Adjust tool's labels.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_layeradjust()
+{
+    return array(
+        'layerAdjustNone' => lang('Select a picture on the canvas to adjust it.'),
     );
 }
 

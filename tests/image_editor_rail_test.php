@@ -68,7 +68,7 @@ function test_image_editor_rail_profiles()
 	pg_assert_same(array('select', 'photo', 'artboard', 'draw', 'text', 'sticker', 'vectors', 'motion'), $r['photo'], 'the photo rail has one item per group');
 	pg_assert_same(array('select', 'photo', 'artboard', 'draw', 'text', 'sticker', 'vectors', 'motion'), $r['canvas'], 'a canvas draws the Photo item where the photo rail does');
 	pg_assert_same(array('photos', 'crop', 'adjust', 'redact', 'area', 'frame'), $r['photoModes'], 'Photo opens the photos, crop, adjust, redact, area and frame modes');
-	pg_assert_same(array('photos', 'crop', 'frame'), $r['canvasModes'], 'a canvas\'s Photo opens Photos, Crop and Frame');
+	pg_assert_same(array('photos', 'crop', 'adjust', 'frame'), $r['canvasModes'], 'a canvas\'s Photo opens Photos, Crop, Adjust and Frame');
 	pg_assert_same(array('vector', 'scissors', 'builder', 'warp', 'puppet'), $r['vectorModes'], 'Vector opens the pen, scissors, shape builder, warp and free deformation in the group order');
 	pg_assert_same(array(array('id' => 'select', 'modes' => array('select')), array('id' => 'frame', 'modes' => array('frame')), array('id' => 'text', 'modes' => array('text'))), $r['frame'], 'a single photo tool is its own item');
 	pg_assert_same(array('photos', 'text'), $r['named'], 'a caller may name Photos');
