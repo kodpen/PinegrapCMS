@@ -246,6 +246,7 @@ if (isset($page_name) && $page_name)
 {
 	$query = "SELECT
             page.page_id,
+            page.page_name AS page_stored_name,
             page.page_folder,
             page.page_type,
             page.page_title,
@@ -262,6 +263,9 @@ if (isset($page_name) && $page_name)
 	}
 	$row = mysqli_fetch_assoc($result);
 	$page_id = $row['page_id'];
+	// The name as stored, which a case variant of the address was matched to
+	// by the collation: the page cache keeps the page under it.
+	$pg_page_stored_name = (string) $row['page_stored_name'];
 	$folder_id = $row['page_folder'];
 	$page_type = $row['page_type'];
 	$page_title = $row['page_title'];
@@ -298,6 +302,7 @@ else
 	$row = mysqli_fetch_assoc($result);
 	$page_id = $row['page_id'];
 	$page_name = $row['page_name'];
+	$pg_page_stored_name = (string) $page_name;
 	$folder_id = $row['page_folder'];
 	$page_type = $row['page_type'];
 	$page_title = $row['page_title'];
@@ -3313,9 +3318,18 @@ if (VISITOR_TRACKING && !$pg_panel_preview) {
 
 // The page cache's own copy, for the router to answer the next anonymous
 // visit with: only a page the gate above found cacheable, asked for by its
-// own address (includes/fn/page_cache.php).
+// own address (includes/fn/page_cache.php). The part after the name is part
+// of that address only when the page's item lookup used it, the answer
+// get_page_content() gave on whether the segment is missing: a widget read
+// it, or a classic catalog page takes its item from it. A classic form list
+// address draws its item view page, whose stored name is not the address's,
+// so that address is kept as asked.
 if (function_exists('pg_page_cache_store_page')) {
-	pg_page_cache_store_page($content, $page_id, $pg_visitor_page_name);
+	$pg_page_cache_segment = function_exists('pg_sw_request_segment') ? pg_sw_request_segment() : '';
+	pg_page_cache_store_page($content, $page_id, $pg_visitor_page_name,
+		defined('PRETTY_URL_PATH') ? '' : $pg_page_stored_name,
+		($pg_page_cache_segment !== '') && function_exists('pg_sw_unread_segment_missing')
+			&& !pg_sw_unread_segment_missing($pg_page_cache_segment, pg_sw_segment_read(), (string) $page_type));
 }
 
 // A prefetched page whose experiment counts were left out while drawing
