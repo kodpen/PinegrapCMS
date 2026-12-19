@@ -32,7 +32,16 @@ window.pgLang = function (key) {
         } catch (e) {}
     }
 
-    function send(kind, message, file, line, column, stack) {
+    // A text's length in UTF-8 bytes, as the collector counts the body.
+    function jsonBytes(text) {
+        try {
+            return unescape(encodeURIComponent(text)).length;
+        } catch (e) {
+            return text.length * 3;
+        }
+    }
+
+        function send(kind, message, file, line, column, stack) {
         if (typeof software_backend_user === 'undefined' || !software_backend_user
             || typeof software_token === 'undefined' || !software_token || !window.fetch
             || typeof path === 'undefined' || typeof software_directory === 'undefined') {
@@ -58,21 +67,45 @@ window.pgLang = function (key) {
         countSend(count + 1);
 
         try {
+            var report = {
+                token: software_token,
+                kind: kind,
+                message: message,
+                file: file,
+                line: parseInt(line, 10) || 0,
+                column: parseInt(column, 10) || 0,
+                stack: String(stack || '').slice(0, 800),
+                screen: String(window.location.pathname || '').slice(0, 200)
+            };
+            var body = JSON.stringify(report);
+
+            // The collector refuses a body over 4,096 bytes (413). A message
+            // of letters outside ASCII, which Chrome repeats at the top of the
+            // stack, can pass it: the stack keeps its frames alone (the first
+            // is all the collector reads), then goes, then the message is cut.
+            if (jsonBytes(body) > 4000) {
+                report.stack = report.stack.split('\n').filter(function (frame) {
+                    return /^\s*at |@/.test(frame);
+                }).slice(0, 3).join('\n');
+                body = JSON.stringify(report);
+            }
+
+            if (jsonBytes(body) > 4000) {
+                report.stack = '';
+                body = JSON.stringify(report);
+            }
+
+            if (jsonBytes(body) > 4000) {
+                report.message = report.message.slice(0, 120);
+                body = JSON.stringify(report);
+            }
+
             window.fetch(path + software_directory + '/js_error_report.php', {
                 method: 'POST',
                 credentials: 'same-origin',
                 keepalive: true,
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    token: software_token,
-                    kind: kind,
-                    message: message,
-                    file: file,
-                    line: parseInt(line, 10) || 0,
-                    column: parseInt(column, 10) || 0,
-                    stack: String(stack || '').slice(0, 800),
-                    screen: String(window.location.pathname || '').slice(0, 200)
-                })
+                body: body
             }).catch(function () {});
         } catch (e) {}
     }
