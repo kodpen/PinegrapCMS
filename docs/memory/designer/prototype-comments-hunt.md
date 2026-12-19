@@ -6,6 +6,7 @@ module: prototype_comments
 
 ## What was fixed?
 - `pg_proto_comment_plain()` trimmed with `trim()`, which leaves no-break and ideographic spaces, zero width characters and the byte order mark: a guest's name or comment of only those was kept and listed blank. The ends now lose them; a joiner inside an emoji stays. The designer's answer, the approver's name and a verdict's note use the same function.
+- #16709 (bug #16707): the trim still kept a value of only a soft hyphen (U+00AD), another format character (U+2061–U+2064) or a blank letter (Hangul fillers U+115F, U+1160, U+3164, U+FFA0; Braille blank U+2800), stored and listed blank. The ends now lose all of `\p{Cf}` and those letters; a soft hyphen inside a word stays (`test_prototype_comments_blank_looking_only_is_empty`).
 - `pg_proto_comments_list_of_style()` read the oldest 2,000 rows of a design, so past them a new comment never reached the Comments list or its badge while the presence stamp moved. It now reads every open thread and then the newest resolved ones, 1,000 threads at most, with their answers (`pg_proto_comment_list_pick()`); numbers are counted over all first comments.
 - Tests: `tests/prototype_comments_test.php` (`test_prototype_comments_invisible_only_is_empty`), `tests/prototype_comments_designer_test.php` (`test_proto_comment_list_pick_keeps_the_open_and_newest_threads`, `test_proto_comment_list_of_style_reads_the_threads_picked`).
 
