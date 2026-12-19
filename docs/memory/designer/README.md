@@ -80,7 +80,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `theme-picker-*`: 10 files; start at `theme-picker.md`.
 - `widget-default-*`: 14 files; start at `widget-default-overview.md`.
 - `widget-entity-*`: 6 files.
-- `widget-lists-*`: 13 files; start at `widget-lists.md`.
+- `widget-lists-*`: 14 files; start at `widget-lists.md`.
 
 ## Files
 
