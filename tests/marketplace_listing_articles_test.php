@@ -148,3 +148,39 @@ function test_marketplace_listing_articles_category_words_and_label()
 	pg_assert_same(array('Auto > Lighting', 'Bulbs'), mp_articles_category_label('Auto > Lighting > Bulbs'));
 	pg_assert_same(array('', 'Bulbs'), mp_articles_category_label('Bulbs'));
 }
+
+// The category search matches each word under utf8mb4_unicode_ci, which
+// keeps a dotless ı apart from i: "kadin" and "KADIN" found no "Kadın"
+// path. Each word now also matches with I, İ, ı and i folded alike, and its
+// %, _ and \ stay literal.
+function test_marketplace_listing_articles_category_where_folds_turkish_i()
+{
+	$where = mp_articles_category_where(array('kadin', '50%_x'), 'utf8mb4', 'addslashes');
+
+	pg_assert_true(strpos($where, "REPLACE(REPLACE(CONVERT(path USING utf8mb4), 'İ', 'i'), 'ı', 'i') LIKE '%kadin%'") !== false,
+		'a word with an i letter is matched against the folded path');
+	pg_assert_true(strpos($where, "path LIKE '%50\\\\%\\\\_x%'") !== false, '% and _ are literal');
+	pg_assert_true(substr_count($where, ' AND ') >= 1 && strpos($where, ' AND ') === 0, 'every word must be found');
+
+	$capital = mp_articles_category_where(array('KADIN'), 'utf8mb4', 'addslashes');
+
+	pg_assert_true(strpos($capital, "LIKE '%kadin%'") !== false, 'a capital I folds to i');
+
+	pg_assert_same('', mp_articles_category_where(array(), 'utf8mb4', 'addslashes'), 'no word, no condition');
+}
+
+// "List on the marketplace" on many ticked cards: each refusal names its
+// article, so the operator can tell which card to fix.
+function test_marketplace_listing_articles_refusal_names_the_article()
+{
+	$articles = array(
+		array('id' => 7, 'name' => 'BULB-H4', 'title' => 'H4 bulb'),
+		array('id' => 9, 'name' => 'FUSE', 'title' => ''),
+	);
+
+	$refused = array(7 => 'Brand is missing.', 9 => 'Brand is missing.');
+
+	pg_assert_same('H4 bulb: Brand is missing. FUSE: Brand is missing.', mp_articles_refusal_text($refused, $articles));
+	pg_assert_same('Brand is missing.', mp_articles_refusal_text(array(7 => 'Brand is missing.'), $articles), 'one article needs no name');
+	pg_assert_same('', mp_articles_refusal_text(array(), $articles));
+}
