@@ -243,6 +243,9 @@ function test_custom_form_rules_templates()
 		array('pinegrap-podcast', 'pd-se-start'),
 		array('pinegrap-planetarium', 'plm-vr-date'),
 		array('pinegrap-zoo', 'zoo-vr-date'),
+		array('pinegrap-bikeshop', 'bikeshop-sr-dropoff'),
+		array('pinegrap-bikeshop', 'bikeshop-fr-date'),
+		array('pinegrap-bikeshop', 'bikeshop-ride-date'),
 	) as $c) {
 		$node = _test_cf_rules_template_node($c[0], $c[1]);
 		pg_assert_true($node !== null, $c[1] . ' exists');

@@ -76,7 +76,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
         $el('nav', 'navbar navbar-expand-lg py-3', lang('Navbar'), array(
             $el('div', 'container', lang('Navbar Container'), array(
                 $el('a', 'navbar-brand d-flex align-items-center gap-2', lang('Brand'), array(
-                    $el('span', 'd-inline-flex align-items-center justify-content-center bg-dark text-white p-2 lh-1', lang('Logo Mark'), array(
+                    $el('span', 'd-inline-flex align-items-center justify-content-center text-bg-secondary p-2 lh-1', lang('Logo Mark'), array(
                         $icon('bi-bicycle', 'fs-5'),
                     )),
                     $span('{{site_name}}', 'pbs-brand fs-4 text-uppercase', lang('Name')),
@@ -94,7 +94,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
                     $el('ul', 'navbar-nav ms-lg-auto me-lg-3 column-gap-lg-1 py-3 py-lg-0', lang('Nav Menu'), $items, array('smartActive' => true)),
                     $el('div', 'd-flex flex-column flex-lg-row align-items-lg-center gap-2 pb-2 pb-lg-0', lang('Header Actions'), array(
-                        $el('a', 'btn btn-primary rounded-0 d-inline-flex align-items-center justify-content-center gap-2 px-4 text-nowrap', lang('Call to Action'), array(
+                        $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 text-nowrap', lang('Call to Action'), array(
                             $icon('bi-tools'),
                             $span(lang('Request a Service'), '', lang('Link Text')),
                         ), array('href' => '{{page:service_request}}')),
@@ -111,7 +111,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // shop's pages; at the bottom the year, the site's name and where bikes
 // are collected.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $shop, $job_titles, $pace_titles, $query, $attr) {
-    $plain = 'link-light text-decoration-none';
+    $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
         foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
@@ -122,13 +122,13 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $shop, $jo
     $ride_links = array($link(lang('All Group Rides'), '{{page:rides}}', $plain));
     foreach ($pace_titles as $title) $ride_links[] = $link($title, '{{page:rides}}?' . $query(array('pace' => $title)), $plain);
     $social = function ($name, $label) use ($el, $icon, $attr) {
-        return $el('a', 'link-light fs-5', $label, array($icon($name)), array('href' => '#', '_attrs' => array($attr('aria-label', $label))));
+        return $el('a', 'link-body-emphasis fs-5', $label, array($icon($name)), array('href' => '#', '_attrs' => array($attr('aria-label', $label))));
     };
     $contact_line = function ($icon_name, $child, $name) use ($el, $icon) {
         return $el('p', 'd-flex align-items-start gap-2 small mb-2', $name, array($icon($icon_name, 'text-primary'), $child));
     };
 
-    return $el('footer', 'mt-auto pt-5 pb-4 text-bg-dark border-top border-4 border-primary', lang('Site Footer'), array(
+    return $el('footer', 'mt-auto pt-5 pb-4 bg-body text-body border-top border-4 border-primary', lang('Site Footer'), array(
         $el('div', 'container', lang('Footer Container'), array(
             $el('div', 'row g-4', lang('Footer Columns'), array(
                 $el('div', 'col-12 col-lg-4', lang('About the Shop'), array(
@@ -183,7 +183,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $shop, $jo
                 $para($shop['collect'], 'small mb-0'),
             )),
         )),
-    ));
+    ), array('_attrs' => array($attr('data-bs-theme', 'dark'))));
 };
 
 // ── The shop's cards ────────────────────────────────────────────────────
@@ -220,7 +220,7 @@ $job_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $icon
                 $span($job_price_text($key), 'pbs-price pg-bike-num d-block fw-bold mb-2', lang('Price')),
                 $para($j['summary'], 'small text-body-secondary mb-3'),
                 $check_list($j['includes'], 'list-unstyled small mb-4'),
-                $link(lang('Request this job'), '{{page:service_request}}?' . $query(array('job' => $j['title'])), 'btn btn-sm btn-outline-dark rounded-0 mt-auto align-self-start'),
+                $link(lang('Request this job'), '{{page:service_request}}?' . $query(array('job' => $j['title'])), 'btn btn-sm btn-outline-secondary mt-auto align-self-start'),
             )),
         )),
     ), '6', '4');
@@ -232,7 +232,7 @@ $bike_kind_pills = function ($class = 'd-flex flex-wrap gap-2 mb-0') use ($el, $
     $items = array();
     foreach ($bike_kinds as $b) {
         $items[] = $el('li', '', lang('List Item'), array(
-            $el('a', 'btn btn-sm btn-outline-dark rounded-0 d-inline-flex align-items-center gap-2', lang('Bike Kind'), array(
+            $el('a', 'btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-2', lang('Bike Kind'), array(
                 $icon($b['icon']),
                 $span($b['title'], '', lang('Link Text')),
             ), array('href' => '{{page:service_request}}?' . $query(array('bike' => $b['title'])))),
@@ -263,7 +263,7 @@ $fit_card = function ($key, $featured = false) use ($el, $heading, $para, $span,
             $para($f['summary'], 'small mb-3'),
             $check_list($f['includes'], 'list-unstyled small mb-4'),
             $link(lang('Ask for this fit'), '{{page:fit_request}}?' . $query(array('fit' => $f['title'])),
-                ($featured ? 'btn btn-primary' : 'btn btn-outline-dark') . ' rounded-0 mt-auto align-self-start'),
+                ($featured ? 'btn btn-primary' : 'btn btn-outline-secondary') . ' mt-auto align-self-start'),
         ))),
     ), '', '4');
 };
@@ -271,10 +271,10 @@ $fit_card = function ($key, $featured = false) use ($el, $heading, $para, $span,
 // The paces as a row of square buttons (the group rides list), each
 // opening the list at that pace (?pace=).
 $pace_pills = function ($class = 'd-flex flex-wrap gap-2 mb-0') use ($el, $link, $icon, $span, $paces, $query) {
-    $items = array($el('li', '', lang('List Item'), array($link(lang('All'), '{{page:rides}}', 'btn btn-sm btn-dark rounded-0'))));
+    $items = array($el('li', '', lang('List Item'), array($link(lang('All'), '{{page:rides}}', 'btn btn-sm btn-secondary'))));
     foreach ($paces as $p) {
         $items[] = $el('li', '', lang('List Item'), array(
-            $el('a', 'btn btn-sm btn-outline-dark rounded-0 d-inline-flex align-items-center gap-2', lang('Pace'), array(
+            $el('a', 'btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-2', lang('Pace'), array(
                 $icon($p['icon']),
                 $span($p['title'], '', lang('Link Text')),
             ), array('href' => '{{page:rides}}?' . $query(array('pace' => $p['title'])))),
@@ -308,7 +308,7 @@ $ride_card = function ($sample_key = 'saturday_social') use ($el, $para, $span, 
     return $col(array(
         $el('article', 'pbs-ride card h-100 rounded-0 border-0 shadow-sm overflow-hidden', lang('Ride Card'), array(
             $el('div', 'd-flex h-100', lang('Ride Body'), array(
-                $el('div', 'flex-shrink-0 d-flex flex-column align-items-center justify-content-center text-center text-bg-dark border-end border-4 border-primary px-3 py-4', lang('Date Block'), array(
+                $el('div', 'flex-shrink-0 d-flex flex-column align-items-center justify-content-center text-center text-bg-secondary border-end border-4 border-primary px-3 py-4', lang('Date Block'), array(
                     $span(date('D', $date), 'd-block small text-uppercase fw-semibold', lang('Weekday'), $bind_date('ride_date', 'D')),
                     $span(date('d', $date), 'pbs-display pg-bike-num d-block display-6 fw-bold lh-1', lang('Day'), $bind_date('ride_date', 'd')),
                     $span(date('m', $date), 'd-block small fw-semibold mt-1', lang('Month'), $bind_date('ride_date', 'm')),
@@ -342,7 +342,7 @@ $ride_card = function ($sample_key = 'saturday_social') use ($el, $para, $span, 
 // A request's state as a square badge (the request page and My Services):
 // a spanner and the state's words, bound to the Status field the workshop
 // sets in the panel. The colour stays: the words say the state.
-$status_badge = function ($text, $class = 'badge rounded-0 text-bg-dark text-wrap') use ($el, $span, $icon, $bind) {
+$status_badge = function ($text, $class = 'badge rounded-0 text-bg-secondary text-wrap') use ($el, $span, $icon, $bind) {
     return $el('span', $class, lang('Status'), array(
         $icon('bi-wrench-adjustable', 'me-1'),
         $span($text, '', lang('Status'), $bind('status')),
@@ -438,7 +438,7 @@ $select = function ($id, $name, $prompt, $options, $required = true, $selected =
     if ($cf) $props['_cf'] = $cf;
     return $el('select', 'form-select', lang('Field'), $children, $props);
 };
-$submit = function ($text, $class = 'btn btn-primary rounded-0 px-4') use ($el, $attr) {
+$submit = function ($text, $class = 'btn btn-primary px-4') use ($el, $attr) {
     return $el('button', $class, lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit'))));
 };
 $captcha = function () use ($el) {
@@ -482,7 +482,7 @@ $form_step = function ($n, $title) use ($el, $span, $heading) {
 // The record's Edit button, shown to whoever may edit the submissions of
 // its form; it opens the record in the control panel and comes back.
 $edit_button = function ($text = '') use ($link) {
-    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary rounded-0', array(),
+    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary', array(),
         array('_bindings' => array('href' => '__edit_url', 'eo_visible_if' => 'can_edit')));
 };
 
@@ -605,11 +605,11 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     }
     $fields[] = $el('div', 'mb-3', lang('CAPTCHA'), array(), array('_bindings' => array('section' => 'comment_captcha')));
     $fields[] = $el('div', '', lang('Send Button'), array(
-        $el('button', 'btn btn-primary rounded-0 px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
+        $el('button', 'btn btn-primary px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
-        return $el('button', 'btn btn-sm btn-outline-secondary rounded-0', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
+        return $el('button', 'btn btn-sm btn-outline-secondary', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
     };
 
     $children = array(
@@ -752,7 +752,7 @@ $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-dark rounded-0', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-secondary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-0 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -763,7 +763,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-0', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(

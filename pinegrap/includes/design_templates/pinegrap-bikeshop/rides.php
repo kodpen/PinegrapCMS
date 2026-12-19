@@ -180,8 +180,8 @@ $ride_pages[] = array(
                             $heading('h2', lang('Ready for the ride?'), 'pbs-display h5 text-uppercase mb-2'),
                             $para(lang('A safety check the same day, or a fit for a longer ride in comfort.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link($job_kinds['safety']['title'], '{{page:service_request}}?' . $query(array('job' => $job_kinds['safety']['title'])), 'btn btn-sm btn-dark rounded-0 px-3'),
-                                $link(lang('Bike Fit'), '{{page:fit}}', 'btn btn-sm btn-outline-dark rounded-0 px-3'),
+                                $link($job_kinds['safety']['title'], '{{page:service_request}}?' . $query(array('job' => $job_kinds['safety']['title'])), 'btn btn-sm btn-secondary px-3'),
+                                $link(lang('Bike Fit'), '{{page:fit}}', 'btn btn-sm btn-outline-secondary px-3'),
                             )),
                         )),
                     ), '', '4'),
@@ -218,6 +218,7 @@ $ride_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Group Rides'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The ride is published.'),
         'confirmation_page_id' => '{{tab:rides}}',
         'sample_records'       => $sample_rides,
@@ -331,7 +332,7 @@ $ride_widgets['ride_detail'] = array(
                 $icon('bi-calendar-x', 'display-5 text-body-secondary'),
                 $heading('h1', lang('Ride not found'), 'pbs-display h3 text-uppercase mt-3'),
                 $para($ride_not_found, 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('All Group Rides'), '{{page:rides}}', 'btn btn-primary rounded-0 px-4'),
+                $link(lang('All Group Rides'), '{{page:rides}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Ride'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
@@ -368,14 +369,14 @@ $ride_widgets['ride_detail'] = array(
                         $para($ride_sample['summary'], 'lead mb-4', $bind('summary')),
                         $el('div', 'pg-hide-if-empty mb-3', lang('Route Button'), array(
                             $span(lang('Route link'), 'pg-field-value d-none', lang('Value'), $bind('route_link')),
-                            $el('a', 'btn btn-outline-dark rounded-0 d-inline-flex align-items-center gap-2 px-4', lang('Link'), array(
+                            $el('a', 'btn btn-outline-secondary d-inline-flex align-items-center gap-2 px-4', lang('Link'), array(
                                 $icon('bi-map'),
                                 $span(lang('See the route'), '', lang('Link Text')),
                             ), array('href' => '#', 'target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => 'route_link'))),
                         )),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('All Group Rides'), '{{page:rides}}', 'btn btn-primary rounded-0 px-4'),
-                            $link($job_kinds['safety']['title'], '{{page:service_request}}?' . $query(array('job' => $job_kinds['safety']['title'])), 'btn btn-outline-dark rounded-0 px-4'),
+                            $link(lang('All Group Rides'), '{{page:rides}}', 'btn btn-primary px-4'),
+                            $link($job_kinds['safety']['title'], '{{page:service_request}}?' . $query(array('job' => $job_kinds['safety']['title'])), 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5 align-items-center'),

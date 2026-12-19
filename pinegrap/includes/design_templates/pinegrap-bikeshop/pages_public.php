@@ -84,7 +84,7 @@ $load_column = function ($title_tag, $title) use ($el, $heading, $para, $span, $
                 $heading('h3', lang('Next free drop-off'), 'h6 fw-bold mb-1'),
                 $para(lang('Thursday from 09:00'), 'h4 fw-bold text-primary pg-bike-num mb-3'),
                 $el('ul', 'list-unstyled d-grid gap-2 small mb-4', lang('Bring Along'), $tips),
-                $link(lang('Request a Service'), '{{page:service_request}}', 'btn btn-primary rounded-0 w-100'),
+                $link(lang('Request a Service'), '{{page:service_request}}', 'btn btn-primary w-100'),
             )),
         )),
     );
@@ -189,7 +189,7 @@ $size_chart = function ($id) use ($el, $heading, $para, $span, $image, $link, $c
                     )),
                     $el('div', 'd-flex flex-wrap align-items-center gap-3 mt-4', lang('Actions'), array(
                         $para(lang('Between two sizes? A fitting settles it.'), 'mb-0'),
-                        $link(lang('Book a Bike Fit'), '{{page:fit}}', 'btn btn-outline-primary rounded-0'),
+                        $link(lang('Book a Bike Fit'), '{{page:fit}}', 'btn btn-outline-primary'),
                     )),
                 ), '', '7'),
             ), '4', '', 'g-lg-5'),
@@ -239,7 +239,7 @@ $fit_block = function ($id, $with_sheet, $more_text, $more_href)
             )),
         ));
     }
-    $text[] = $link($more_text, $more_href, 'btn btn-primary rounded-0 px-4');
+    $text[] = $link($more_text, $more_href, 'btn btn-primary px-4');
     return $el('section', 'py-5 bg-body-tertiary', lang('Bike Fit'), array(
         $container(array(
             $row(array(
@@ -263,42 +263,25 @@ $fit_block = function ($id, $with_sheet, $more_text, $more_href)
 // newest bikes on the other, then the rides, the fit, the parts by group
 // and the news.
 
-$bike_tile = function ($key) use ($el, $heading, $para, $span, $image, $attr, $photo, $products, $product_prices, $bike_kinds, $frame_sizes, $money, $pill) {
-    $p = $products[$key];
-    return $el('li', 'd-flex gap-3 py-3 border-bottom', lang('Bike'), array(
-        $image($photo('bike-' . $key, 320, 240), $p['title'], 'flex-shrink-0 object-fit-cover',
-            array('_attrs' => array($attr('width', '160'), $attr('height', '120')))),
-        $el('div', 'flex-grow-1', lang('Bike Details'), array(
-            $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-1', lang('Bike Head'), array(
-                $heading('h3', $p['title'], 'pbs-display h5 text-uppercase mb-0'),
-                $pill($bike_kinds[$p['kind']]['icon'], $bike_kinds[$p['kind']]['title']),
-            )),
-            $para($p['summary'], 'small text-body-secondary mb-2'),
-            $el('p', 'd-flex flex-wrap align-items-baseline gap-3 small mb-0', lang('Price and Sizes'), array(
-                $span($money($product_prices[$key]), 'pbs-price pg-bike-num fw-bold fs-5', lang('Price')),
-                $span(sprintf(lang('Frame sizes %s'), implode(' · ', array_keys($frame_sizes))), 'text-body-secondary', lang('Sizes')),
-            )),
-        )),
-    ));
-};
-$new_bikes = array();
-foreach ($products as $key => $p) {
-    if ($p['group'] === 'bikes' && !empty($p['featured'])) $new_bikes[] = $bike_tile($key);
+// The newest bikes are the shop's listing (home_bikes, shop.php), left out
+// without the shop; the kinds of bike the workshop takes then stand in its
+// place.
+$new_bikes = array($widget('home_bikes'));
+if (!$shop_on) {
+    $new_bikes[] = $para(lang('Road, gravel, mountain, city and electric bikes: come and see them on the shop floor, or bring yours to the workshop.'), 'mb-3');
+    $new_bikes[] = $bike_kind_pills('d-flex flex-wrap gap-2 mb-0');
 }
-$bike_links = array($link(lang('Find Your Frame Size'), '{{page:sizes}}', 'btn btn-outline-dark rounded-0'));
-if ($shop_on) array_unshift($bike_links, $link(lang('All Bikes'), '{{page:shop}}', 'btn btn-dark rounded-0'));
+$bike_links = array($link(lang('Find Your Frame Size'), '{{page:sizes}}', 'btn btn-outline-secondary'));
+if ($shop_on) array_unshift($bike_links, $link(lang('All Bikes'), '{{page:shop}}', 'btn btn-secondary'));
 
-// The catalog's groups beside the bikes: what each holds and its lowest
-// price, said in words.
+// The catalog's groups beside the bikes: what each holds, said in words;
+// the prices stand in the shop's listings.
 $group_tiles = array();
 foreach ($product_groups as $group_key => $g) {
     if ($group_key === 'bikes') continue;
     $names = array();
-    $low = null;
     foreach ($products as $key => $p) {
-        if ($p['group'] !== $group_key) continue;
-        $names[] = $p['title'];
-        if ($low === null || $product_prices[$key]['USD'] < $product_prices[$low]['USD']) $low = $key;
+        if ($p['group'] === $group_key) $names[] = $p['title'];
     }
     $group_tiles[] = $col(array(
         $el('article', 'h-100 p-4 bg-body border-top border-4 border-dark', lang('Group Card'), array(
@@ -306,8 +289,7 @@ foreach ($product_groups as $group_key => $g) {
                 $icon_tile($g['icon']),
                 $heading('h3', $g['title'], 'pbs-display h5 text-uppercase mb-0'),
             )),
-            $para(implode(', ', $names), 'small text-body-secondary mb-2'),
-            $span(sprintf(lang('From %s'), $money($product_prices[$low])), 'pbs-price pg-bike-num d-block fw-bold', lang('Price')),
+            $para(implode(', ', $names), 'small text-body-secondary mb-0'),
         )),
     ), '6', '4');
 }
@@ -328,7 +310,7 @@ $public_pages[] = array(
                             $heading('h2', lang('Newest bikes'), 'pbs-display h2 text-uppercase mb-1'),
                             $para($shop['collect'] . '.', 'text-body-secondary mb-0'),
                         )),
-                        $rise($el('ul', 'list-unstyled mb-4', lang('Bikes'), $new_bikes)),
+                        $el('div', 'mb-4', lang('Bikes'), $new_bikes),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), $bike_links),
                     ), '', '7'),
                 ), '4', '', 'g-lg-5'),
@@ -345,7 +327,7 @@ $public_pages[] = array(
                 )),
                 $widget('home_rides'),
                 $el('div', 'd-flex flex-wrap align-items-center gap-3 mt-4', lang('Actions'), array(
-                    $link(lang('All Group Rides'), '{{page:rides}}', 'btn btn-primary rounded-0'),
+                    $link(lang('All Group Rides'), '{{page:rides}}', 'btn btn-primary'),
                 )),
             )),
         ), $searchable('bikeshop-home-rides', lang('group ride, club ride, cafe ride, pace, no-drop'))),
@@ -397,8 +379,8 @@ $public_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Workshop'), $shop['workshop'] . '.', array(
             $el('div', 'd-flex flex-wrap gap-2 mt-3', lang('Buttons'), array(
-                $link(lang('Request a Service'), '{{page:service_request}}', 'btn btn-primary rounded-0 px-4'),
-                $link(lang('My Service Requests'), '{{page:my_services}}', 'btn btn-outline-dark rounded-0 px-4'),
+                $link(lang('Request a Service'), '{{page:service_request}}', 'btn btn-primary px-4'),
+                $link(lang('My Service Requests'), '{{page:my_services}}', 'btn btn-outline-secondary px-4'),
             )),
         )),
         $el('section', 'py-5', lang('Workshop Board'), array(
@@ -510,8 +492,8 @@ $public_pages[] = array(
                         $heading('h2', lang('How a fit goes'), 'pbs-display h3 text-uppercase mb-3'),
                         $para(lang('A request is not a booking: the fitter reads it and writes back with a time.'), 'text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Ask for a Bike Fit'), '{{page:fit_request}}', 'btn btn-primary rounded-0'),
-                            $link(lang('Book a Fit Online'), '{{page:book_online}}', 'btn btn-outline-dark rounded-0'),
+                            $link(lang('Ask for a Bike Fit'), '{{page:fit_request}}', 'btn btn-primary'),
+                            $link(lang('Book a Fit Online'), '{{page:book_online}}', 'btn btn-outline-secondary'),
                         )),
                     ), '', '5'),
                     $col(array(
@@ -577,7 +559,7 @@ $public_pages[] = array(
                         $heading('h2', lang('Visit the shop'), 'pbs-display h3 text-uppercase mb-3'),
                         $para($shop['address'], 'fw-semibold mb-2'),
                         $para($shop['hours'] . '.', 'text-body-secondary mb-4'),
-                        $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-outline-dark rounded-0'),
+                        $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-outline-secondary'),
                     ), '', '5'),
                     $col(array($hours_list()), '', '7'),
                 ), '4', '', 'g-lg-5'),

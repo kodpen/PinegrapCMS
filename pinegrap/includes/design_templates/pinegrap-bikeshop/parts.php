@@ -501,7 +501,7 @@ $section_header = function ($title, $lead = '', $more_text = '', $more_href = ''
     if ($lead !== '') $text[] = $para($lead, 'text-body-secondary mb-0');
     $children = array($el('div', 'pbs-mark border-start border-4 border-primary ps-3', lang('Section Title'), $text));
     if ($more_text !== '') {
-        $children[] = $el('a', 'btn btn-sm btn-outline-dark rounded-0 d-inline-flex align-items-center gap-1 text-nowrap', lang('Link'), array(
+        $children[] = $el('a', 'btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap', lang('Link'), array(
             $span($more_text, '', lang('Link Text')),
             $icon('bi-arrow-right'),
         ), array('href' => $more_href));
@@ -512,7 +512,7 @@ $section_header = function ($title, $lead = '', $more_text = '', $more_href = ''
 // An icon in a square steel tile, the way the jobs, the bike kinds and the
 // catalog's groups are marked.
 $icon_tile = function ($name, $class = '') use ($el, $icon) {
-    return $el('span', trim('d-inline-flex align-items-center justify-content-center bg-dark text-white p-3 lh-1 ' . $class), lang('Icon Box'), array(
+    return $el('span', trim('d-inline-flex align-items-center justify-content-center text-bg-secondary p-3 lh-1 ' . $class), lang('Icon Box'), array(
         $icon($name, 'fs-4'),
     ));
 };

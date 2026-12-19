@@ -72,6 +72,12 @@ foreach ($products as $key => $p) {
         ));
     }
 }
+// The featured bikes lead their group, so a listing in the group's order
+// (the home's newest bikes, the shop's Bikes) starts with them.
+$shop_groups['bikes'] = array_merge(
+    array_values(array_filter($shop_groups['bikes'], function ($item) { return $item['featured']; })),
+    array_values(array_filter($shop_groups['bikes'], function ($item) { return !$item['featured']; }))
+);
 $shop_group_texts = array(
     'bikes'       => lang('Road, gravel, mountain and electric bikes in four frame sizes, built and checked in the workshop and collected in the shop.'),
     'parts'       => lang('Tubes, chains, brake pads and tyres for the repairs you do at home, posted to your door.'),
@@ -135,8 +141,8 @@ $shop_pages[] = array(
             lang('buy bike, road bike, gravel bike, mountain bike, e-bike, frame size, price'), '', array(
                 $el('p', 'd-flex flex-wrap align-items-center gap-3 mt-4 mb-0', lang('Size Note'), array(
                     $span(lang('Not sure of your size?'), 'text-body-secondary', lang('Text')),
-                    $link(lang('Find Your Frame Size'), '{{page:sizes}}', 'btn btn-sm btn-outline-dark rounded-0'),
-                    $link(lang('Ask for a Bike Fit'), '{{page:fit_request}}', 'btn btn-sm btn-outline-dark rounded-0'),
+                    $link(lang('Find Your Frame Size'), '{{page:sizes}}', 'btn btn-sm btn-outline-secondary'),
+                    $link(lang('Ask for a Bike Fit'), '{{page:fit_request}}', 'btn btn-sm btn-outline-secondary'),
                 )),
             )),
         $shop_section('parts', lang('The parts our mechanics fit every day.'), 'part_catalog',
@@ -156,8 +162,8 @@ $shop_pages[] = array(
                         $el('div', 'p-4 bg-body-tertiary border-top border-4 border-dark mb-4', lang('Box'), array(
                             $heading('h3', lang('Your bike needs work, not a new one?'), 'pbs-display h5 text-uppercase mb-2'),
                             $para(lang('A repair or a service is asked for, not bought: send a service request and the workshop writes back with a date and a quote.'), 'text-body-secondary mb-3'),
-                            $link(lang('Request a Service'), '{{page:service_request}}', 'btn btn-primary rounded-0 px-4 me-2 mb-2'),
-                            $link(lang('Workshop Prices'), '{{page:workshop}}', 'btn btn-outline-dark rounded-0 px-4 mb-2'),
+                            $link(lang('Request a Service'), '{{page:service_request}}', 'btn btn-primary px-4 me-2 mb-2'),
+                            $link(lang('Workshop Prices'), '{{page:workshop}}', 'btn btn-outline-secondary px-4 mb-2'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
@@ -220,7 +226,7 @@ $shop_card = function ($group_key, $title, $summary, $price, $lg) use ($el, $lin
                 $para($summary, 'small text-body-secondary mb-0'),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
                     $span($price, 'pbs-price pg-bike-num fw-bold fs-5', lang('Price'), $bind('__price_formatted')),
-                    $shop_button(lang('Add to cart'), 'primary', 'rounded-0 position-relative z-2 text-nowrap',
+                    $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
                 )),
             )),
@@ -280,6 +286,44 @@ $shop_widgets = array(
     'part_catalog'      => $shop_listing(lang('part-catalog'), 'parts', lang('No parts on sale online right now: ask at the workshop.'), '3'),
     'accessory_catalog' => $shop_listing(lang('accessory-catalog'), 'accessories', lang('No accessories on sale online right now: ask in the shop.'), '3'),
     'voucher_catalog'   => $shop_listing(lang('voucher-catalog'), 'vouchers', lang('No vouchers on sale online right now: ask in the shop.'), '4'),
+
+    // The home's newest bikes: the first three of the Bikes group (the
+    // featured ones lead it), each a row of picture, name, price and sizes
+    // beside the workshop's week. Left out without the shop.
+    'home_bikes' => array(
+        'page'     => 'home',
+        'requires' => 'ecommerce',
+        'slug'     => lang('home-bikes'),
+        'config'   => array(
+            'regionType'         => 'catalog_listing',
+            'product_group_id'   => '{{product_group:bikes}}',
+            'group_navigation'   => 'none',
+            'items_per_page'     => 3,
+            'max_results'        => 3,
+            'order_by_field'     => 'sort_order',
+            'order_by_direction' => 'ASC',
+            'detail_page_id'     => '{{tab:product}}',
+            'empty_message'      => lang('No bikes on sale online right now: come and see them in the shop.'),
+        ),
+        'tree'     => $widget_root(array(
+            $el('ul', 'list-unstyled mb-0', lang('Bikes'), array($loop(array(
+                $el('li', 'd-flex gap-3 py-3 border-bottom position-relative', lang('Bike'), array(
+                    $image($photo('bike-tarmac', 320, 240), $products['tarmac']['title'], 'flex-shrink-0 object-fit-cover',
+                        array('_attrs' => array($attr('width', '160'), $attr('height', '120')), '_bindings' => array('src' => '__image_url', 'alt' => '__short_description'))),
+                    $el('div', 'flex-grow-1', lang('Bike Details'), array(
+                        $el('h3', 'pbs-display h5 text-uppercase mb-1', lang('Product Name'), array(
+                            $link(sprintf(lang('%1$s, size %2$s'), $products['tarmac']['title'], 'M'), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                                array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
+                        )),
+                        $el('p', 'd-flex flex-wrap align-items-baseline gap-3 small mb-0', lang('Price and Sizes'), array(
+                            $span($money($product_prices['tarmac']), 'pbs-price pg-bike-num fw-bold fs-5', lang('Price'), $bind('__price_formatted')),
+                            $span(sprintf(lang('Frame sizes %s'), implode(' · ', array_keys($frame_sizes))), 'text-body-secondary', lang('Sizes')),
+                        )),
+                    )),
+                )),
+            )))),
+        )),
+    ),
 
     // The way to the cart, beside the login region; left out without the
     // shop.

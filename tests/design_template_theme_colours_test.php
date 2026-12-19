@@ -31,17 +31,12 @@ function _test_tpl_colours_fixed()
 		'text-light', 'text-bg-light', 'text-bg-dark');
 }
 
-// The fixed classes a template still uses. The Bike Shop's files have no main
-// file yet, so the installer does not offer it and no colour palette is
-// chosen for it: its ink buttons, badges and dark bands are replaced when it
-// gets one, which is why a listed template may have no main file. The list
-// only gets shorter: a class a template no longer uses has to leave it, and
-// nothing is added.
+// The fixed classes a template still uses: none. A listed template may have
+// no main file (its parts are not offered yet). The list only gets shorter:
+// a class a template no longer uses has to leave it, and nothing is added.
 function _test_tpl_colours_still_fixed()
 {
-	return array(
-		'pinegrap-bikeshop' => array('bg-dark', 'btn-dark', 'btn-outline-dark', 'link-light', 'text-bg-dark', 'text-white'),
-	);
+	return array();
 }
 
 // The template a file belongs to: the main file's name, or its folder's.

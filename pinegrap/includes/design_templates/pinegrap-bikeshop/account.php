@@ -211,7 +211,7 @@ $account_card = function ($icon_name, $title, $text, $href, $flag = '') use ($el
     if ($flag !== '') $props['_bindings']['eo_visible_if'] = $flag;
     return $el('a', 'col-sm-6 col-lg-4 link-body-emphasis text-decoration-none', lang('Account Link'), array(
         $el('div', 'h-100 p-3 border border-2 d-flex align-items-start gap-3', lang('Card'), array(
-            $el('span', 'pg-bike-key text-bg-dark flex-shrink-0', lang('Icon Box'), array($icon($icon_name))),
+            $el('span', 'pg-bike-key text-bg-secondary flex-shrink-0', lang('Icon Box'), array($icon($icon_name))),
             $el('div', '', lang('Text'), array(
                 $heading('h3', $title, 'pbs-display h6 text-uppercase mb-1'),
                 $para($text, 'small text-body-secondary mb-0'),
@@ -249,7 +249,7 @@ $staff_box = function ($icon_name, $title, $text, $button, $href) use ($el, $hea
             $icon($icon_name, 'fs-3 text-primary d-block mb-2'),
             $heading('h3', $title, 'pbs-display h5 text-uppercase mb-2'),
             $para($text, 'small text-body-secondary mb-3'),
-            $link($button, $href, 'btn btn-sm btn-outline-dark rounded-0 px-3'),
+            $link($button, $href, 'btn btn-sm btn-outline-secondary px-3'),
         )),
     ), '6', '4');
 };
@@ -356,7 +356,7 @@ $account_pages[] = array(
     'noindex' => true,
     'tree'    => $staff_page(array(
         $page_header(lang('Staff Directory'), lang('Who works in the workshop, the shop and the fitting studio, and how to reach them.'), array(
-            $link(lang('Add a Team Member'), '{{page:staff_entry}}', 'btn btn-sm btn-primary rounded-0 px-3 mt-3'),
+            $link(lang('Add a Team Member'), '{{page:staff_entry}}', 'btn btn-sm btn-primary px-3 mt-3'),
         )),
         $el('section', 'py-5', lang('Content'), array(
             $container(array($widget('staff_directory_list'))),
@@ -370,6 +370,7 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-team-member'), lang
     lang('A person of the shop for the staff directory: their role, where they work and how to reach them.'), 'staff_entry_form', array(
         'form_name'            => lang('Staff Directory'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The team member is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
         'sample_records'       => $sample_staff,
@@ -505,7 +506,7 @@ $account_widgets = array(
                     $account_card('bi-person-arms-up', lang('My Fit Requests'), lang('Your bike fit requests and what the fitter wrote.'), '{{page:my_fits}}'),
                     $account_card('bi-inbox', lang('Inbox'), lang('Your messages to the shop and our answers.'), '{{page:inbox}}'),
                 )),
-                $link(lang('Request a Service'), '{{page:service_request}}', 'btn btn-primary rounded-0 px-4 mt-4'),
+                $link(lang('Request a Service'), '{{page:service_request}}', 'btn btn-primary px-4 mt-4'),
             )),
             $el('div', 'mb-5', lang('Your Account'), array(
                 $heading('h2', lang('Your account'), 'pbs-display h4 text-uppercase mb-3'),
@@ -586,11 +587,11 @@ $account_widgets = array(
                     $icon('bi-person'),
                     $span(lang('Sign In'), '', lang('Link Text')),
                 ), array('href' => '#', '_bindings' => array('href' => '__login_url'))),
-                $link(lang('Register'), '#', 'btn btn-sm btn-primary rounded-0 px-3', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Register'), '#', 'btn btn-sm btn-primary px-3', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link link-body-emphasis text-decoration-none p-0 border-0 d-inline-flex align-items-center gap-2 dropdown-toggle', lang('Account Toggle'), array(
-                    $el('span', 'badge rounded-0 text-bg-dark pbs-display', lang('Initials'), array(), array_merge(
+                    $el('span', 'badge rounded-0 text-bg-secondary pbs-display', lang('Initials'), array(), array_merge(
                         array('text' => 'JC', '_attrs' => array($attr('aria-hidden', 'true'))), $bind('__user_initials'))),
                     $span(lang('Jane'), 'fw-semibold', lang('First Name'), $bind('__user_first_name')),
                 ), array('_attrs' => array($attr('type', 'button'), $attr('data-bs-toggle', 'dropdown'), $attr('aria-expanded', 'false')))),
@@ -644,7 +645,7 @@ $account_widgets = array(
                             $heading('h2', $people[0]['name'], 'pbs-display h5 text-uppercase mb-1', $bind('name')),
                             $para($people[0]['role'], 'small fw-semibold mb-2', $bind('role')),
                             $el('p', 'mb-3', lang('Area'), array(
-                                $el('span', 'badge rounded-0 text-bg-dark d-inline-flex align-items-center gap-1', lang('Badge'), array(
+                                $el('span', 'badge rounded-0 text-bg-secondary d-inline-flex align-items-center gap-1', lang('Badge'), array(
                                     $icon('bi-geo'),
                                     $span($staff_areas[0], '', lang('Area'), $bind('area')),
                                 )),

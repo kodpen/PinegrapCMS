@@ -148,7 +148,7 @@ function test_bikeshop_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_rides', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_bikes', 'home_rides', 'home_posts')), $widgets, 'only the home places widgets');
 }
 
 // The pages place the palette blocks: the workshop board's load scale on
@@ -215,19 +215,13 @@ function test_bikeshop_public_prices_from_the_table()
 	$apart = 0;
 	foreach (_test_bikeshopp_with_class($pages['fit']['tree'], 'border-2') as $n) if (strpos($n['props']['cssClass'], 'border-primary') !== false) $apart++;
 	pg_assert_same(1, $apart, 'one fit package set apart');
+	// The home writes no catalog price: its newest bikes are the shop's
+	// listing (home_bikes) and the parts strip names the groups' items.
 	$home = json_encode($pages['home']['tree'], JSON_UNESCAPED_UNICODE);
-	$featured = 0;
 	foreach ($d['products'] as $key => $p) {
-		if ($p['group'] !== 'bikes') continue;
-		$has = strpos($home, json_encode($p['title'], JSON_UNESCAPED_UNICODE)) !== false;
-		pg_assert_same(!empty($p['featured']), $has, "bike $key on the home only when featured");
-		if ($has) {
-			$featured++;
-			pg_assert_contains(json_encode($d['money']($d['product_prices'][$key]), JSON_UNESCAPED_UNICODE), $home, "bike $key: its price");
-		}
+		pg_assert_true(strpos($home, json_encode($d['money']($d['product_prices'][$key]), JSON_UNESCAPED_UNICODE)) === false, "product $key: no price on the home");
 	}
-	pg_assert_true($featured >= 2, 'the newest bikes');
-	pg_assert_contains(json_encode(sprintf(lang('From %s'), $d['money']($d['product_prices']['tube'])), JSON_UNESCAPED_UNICODE), $home, 'the parts from their lowest price');
+	pg_assert_contains('"templateWidget":"home_bikes"', $home, 'the newest bikes are the listing');
 }
 
 // Request links use the lists' own answers: every bike kind on the

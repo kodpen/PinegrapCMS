@@ -60,10 +60,13 @@ function test_bikeshop_shop_catalog_follows_the_data()
 		pg_assert_same($d['product_groups'][$g]['title'], $group['title'], "$g: the data's title");
 		pg_assert_true($group['description'] !== '' && $group['keywords'] !== '', "$g: description and keywords");
 		$expect = array();
+		$lead = array();
 		foreach ($d['products'] as $key => $p) {
 			if ($p['group'] !== $g) continue;
 			$code = call_user_func($d['sku'], $key);
 			if ($g === 'bikes') {
+				// The featured bikes, in the middle size, lead the group.
+				if (!empty($p['featured'])) $lead[$code . '-M'] = $d['product_prices'][$key];
 				foreach (array_keys($d['frame_sizes']) as $size) $expect[$code . '-' . $size] = $d['product_prices'][$key];
 			} else {
 				$expect[$code] = $d['product_prices'][$key];
@@ -80,7 +83,8 @@ function test_bikeshop_shop_catalog_follows_the_data()
 			pg_assert_same(in_array($g, array('parts', 'accessories'), true), $p['shippable'], $p['sku'] . ': only parts and accessories are posted');
 			pg_assert_true(empty($p['donation']), $p['sku'] . ': a voucher has its price');
 		}
-		pg_assert_same($expect, $got, "$g: a product per item (a bike per size) in the data's order, at its prices");
+		$expect = array_merge($lead, array_diff_key($expect, $lead));
+		pg_assert_same($expect, $got, "$g: a product per item (a bike per size) in the data's order, the featured bikes first, at its prices");
 	}
 	// A bike's size is in its name and its words; the newest bikes of the
 	// home are featured once, in the middle size.
@@ -125,7 +129,7 @@ function test_bikeshop_shop_widgets_point_at_each_other()
 {
 	$d = _test_bikeshops_load();
 	$w = $d['part']['widgets'];
-	pg_assert_same(array('bike_catalog', 'part_catalog', 'accessory_catalog', 'voucher_catalog', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	pg_assert_same(array('bike_catalog', 'part_catalog', 'accessory_catalog', 'voucher_catalog', 'home_bikes', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
 	$placed = array();
 	foreach ($d['pages'] as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);
@@ -133,7 +137,8 @@ function test_bikeshop_shop_widgets_point_at_each_other()
 	}
 	$slugs = array();
 	foreach ($w as $wk => $def) {
-		if ($def['page'] !== '') pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
+		// The home's newest bikes are placed by pages_public.php.
+		if ($def['page'] !== '' && $def['page'] !== 'home') pg_assert_same($def['page'], $placed[$wk] ?? '', "widget $wk sits on its page");
 		$slugs[$def['slug']][] = $wk;
 	}
 	pg_assert_same(array('order_view', 'email_order'), $slugs[lang('order')], 'only the order views share a slug');
