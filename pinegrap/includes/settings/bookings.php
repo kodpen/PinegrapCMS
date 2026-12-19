@@ -595,7 +595,7 @@ $pg_settings_scripts[] = '
 
 $booking_step_options = '';
 
-foreach (array(0, 5, 10, 15, 20, 30, 45, 60, 90, 120) as $step) {
+foreach (pg_booking_settings_step_choices($booking_policy['step_minutes']) as $step) {
     $booking_step_options .= '<option value="' . $step . '"' . (($booking_policy['step_minutes'] === $step) ? ' selected="selected"' : '') . '>' . (($step === 0) ? lang('The length of the service') : lang(array('string' => 'Every {var:1} minutes', 'vars' => $step))) . '</option>';
 }
 

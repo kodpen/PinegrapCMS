@@ -510,7 +510,7 @@ function test_booking_settings_staff_rows_and_drawers()
 
 	pg_assert_contains("pg_booking_settings_hours_from_fields(\$booking_add_grid)", $save);
 	pg_assert_contains("\$liveform->mark_error('booking_staff[new][' . \$box . ']'", $save);
-	pg_assert_contains('pg_booking_settings_save_staff($booking_staff_rows, $booking_add, $booking_enabled_services, $booking_now, $booking_add_hours);', $save);
+	pg_assert_contains('pg_booking_settings_save_staff($booking_staff_rows, $booking_add, $booking_enabled_services, $booking_now, $booking_add_hours)', $save);
 }
 
 // The Messages row: which booking mails (a switched-on campaign profile per
