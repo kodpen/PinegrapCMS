@@ -752,6 +752,15 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
         return $fail('layers');
     }
 
+    // A clipping mask (clipMask on a group's top layer, hidden or not)
+    // shows its group's other layers only inside its shape: a browser's to
+    // draw.
+    foreach ($layers as $layer) {
+        if (is_array($layer) && !empty($layer['clipMask'])) {
+            return $fail('kind');
+        }
+    }
+
     $letters = 0;
     $reads = array();
 

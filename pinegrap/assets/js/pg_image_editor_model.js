@@ -880,7 +880,8 @@
         for (var i = doc.layers.length - 1; i >= 0; i--) {
             var l = doc.layers[i], p, e, s;
 
-            if (l.hidden || l.locked) {
+            // A clipping mask is not drawn: a press goes to what it shows.
+            if (l.hidden || l.locked || clipIsMask(l)) {
                 continue;
             }
 
@@ -889,7 +890,7 @@
             s = (picked && picked.ids && (picked.ids.indexOf(l.id) >= 0)) ? Math.max(slack, Number(picked.reach) || 0) : slack;
 
             if ((p[0] >= e[0] - s) && (p[1] >= e[1] - s) && (p[0] <= e[2] + s) && (p[1] <= e[3] + s)
-                    && (!test || test(l, p, s))) {
+                    && (!test || test(l, p, s)) && clipShows(doc.layers, l, x, y)) {
                 return l;
             }
         }
@@ -6535,6 +6536,15 @@
                 add('ungroup');
             }
 
+            // Make and Release clipping mask (s.clipMake, s.clipRelease).
+            if (s.clipMake) {
+                add('clipMaskMake');
+            }
+
+            if (s.clipRelease) {
+                add('clipMaskRelease');
+            }
+
             // One clip in the Animate tool: Split at the playhead too.
             if (s.split) {
                 add('split', !s.free);
@@ -6633,6 +6643,14 @@
 
         if (s.ungroup) {
             add('ungroup');
+        }
+
+        if (s.clipMake) {
+            add('clipMaskMake');
+        }
+
+        if (s.clipRelease) {
+            add('clipMaskRelease');
         }
 
         ['duplicate', 'remove', 'lock', 'more'].forEach(add);
@@ -6761,6 +6779,11 @@
             if (s.group || s.ungroup) {
                 item('group', !s.group);
                 item('ungroup', !s.ungroup);
+            }
+
+            if (s.clipMake || s.clipRelease) {
+                item('clipMaskMake', !s.clipMake);
+                item('clipMaskRelease', !s.clipRelease);
             }
 
             // One free layer: the layers and groups it may attach to.
@@ -13011,12 +13034,18 @@
         return groupFlat(groupTree((layers || []).map(function (l) {
             var path = groupPath(l).filter(function (g) { return count[g] > 1; });
             var stale = l.gfx ? Object.keys(l.gfx).filter(function (g) { return path.indexOf(g) < 0; }) : [];
+            // A clipping mask's mark goes with its group (clipMaskTidy()).
+            var unclip = !!l.clipMask && !clipMarkOn(l, path);
 
-            if ((!l.grp || (path.length && (path.length === l.grp.length))) && !stale.length) {
+            if ((!l.grp || (path.length && (path.length === l.grp.length))) && !stale.length && !unclip) {
                 return l;
             }
 
             var c = clone(l);
+
+            if (unclip) {
+                delete c.clipMask;
+            }
 
             if (path.length) {
                 c.grp = path;
@@ -13137,6 +13166,14 @@
                 delete c.grp;
             }
 
+            // A clipping mask's mark under its group's new id; none for a
+            // group left behind.
+            delete c.clipMask;
+
+            if (o.clipMask && names[o.clipMask]) {
+                c.clipMask = names[o.clipMask];
+            }
+
             // The look of a copied group under its new id; the groups
             // left behind keep theirs.
             delete c.gfx;
@@ -13151,20 +13188,25 @@
     }
 
     // The layers list's rows, the top first: { group, depth, count, open }
-    // for a group and { id, depth } for a layer; a closed group hides its
+    // for a group (clip: true for a clipping group) and { id, depth } for a
+    // layer (mask: true for a clipping mask); a closed group hides its
     // members. open: group id => true.
     function groupRows(layers, open) {
         var rows = [];
         var walk = function (node, depth) {
             node.kids.forEach(function (k) {
                 if (k.layer) {
-                    rows.push({ id: k.layer.id, depth: depth });
+                    rows.push(clipMarkOn(k.layer, groupPath(k.layer)) ? { id: k.layer.id, depth: depth, mask: true } : { id: k.layer.id, depth: depth });
                     return;
                 }
 
-                var on = !!(open && open[k.group]);
+                var on = !!(open && open[k.group]), flat = groupFlat(k), row = { group: k.group, depth: depth, count: flat.length, open: on };
 
-                rows.push({ group: k.group, depth: depth, count: groupFlat(k).length, open: on });
+                if (flat.some(function (l) { return l.clipMask === k.group; })) {
+                    row.clip = true;
+                }
+
+                rows.push(row);
 
                 if (on) {
                     walk(k, depth + 1);
@@ -13462,6 +13504,148 @@
         groupFx: groupFx, groupFxSet: groupFxSet, groupAlpha: groupAlpha, groupLook: groupLook, groupPicked: groupPicked, groupBox: groupBox,
         groupScale: groupScale, groupTurn: groupTurn, groupMotionAt: groupMotionAt, groupKeySet: groupKeySet, groupKeyLayer: groupKeyLayer,
         groupRecordApply: groupRecordApply, groupOwnPaths: groupOwnPaths, groupDropPaths: groupDropPaths, groupTrackRows: groupTrackRows
+    };
+
+    // ---- CLIPMASK (pg_image_editor_layers.js, the bars, the menu) ----
+
+    // A clipping mask is a group (GROUP above) whose topmost member is
+    // marked l.clipMask = <its group's id>: the mask is not drawn, and every
+    // other member of the group shows only inside the mask's shape. Kept on
+    // the layers alone, so a scene, a copy and undo carry it; groupTidy()
+    // drops the mark once its group ends, groupCopy() renames it.
+
+    // Whether l may be a mask: a closed shape or path (an open one has no
+    // area to show through), or a text.
+    function clipMaskable(l) {
+        return !!l && (isClosed(l) || (l.type === 'text'));
+    }
+
+    // Whether l, whose groups are path, is the mask of its own innermost
+    // group (a mask is a direct member of the group it clips).
+    function clipMarkOn(l, path) {
+        return !!l && (typeof l.clipMask === 'string') && (l.clipMask !== '') && (path.length > 0) && (path[path.length - 1] === l.clipMask);
+    }
+
+    // Whether l is a clipping mask (drawn as no layer of its own).
+    function clipIsMask(l) {
+        return clipMarkOn(l, groupPath(l));
+    }
+
+    // The mask layer of group gid; null when gid clips nothing.
+    function clipMaskLayer(layers, gid) {
+        for (var i = 0; i < (layers || []).length; i++) {
+            if ((layers[i].clipMask === gid) && clipIsMask(layers[i])) {
+                return layers[i];
+            }
+        }
+
+        return null;
+    }
+
+    // The masks l is drawn inside, the outermost first: one per clipping
+    // group l is in, never l itself. [] for a layer nothing clips.
+    function clipMasks(layers, l) {
+        var out = [];
+
+        groupPath(l).forEach(function (g) {
+            var m = clipMaskLayer(layers, g);
+
+            if (m && (m.id !== l.id)) {
+                out.push(m);
+            }
+        });
+
+        return out;
+    }
+
+    // Whether x, y lies inside every mask clipping l (on each mask's box,
+    // its drawn extent for a warped one), so a press on a part a mask hides
+    // passes through.
+    function clipShows(layers, l, x, y) {
+        return clipMasks(layers, l).every(function (m) {
+            var p = local(m, x, y), e = drawnExtent(m);
+
+            return (p[0] >= e[0]) && (p[1] >= e[1]) && (p[0] <= e[2]) && (p[1] <= e[3]);
+        });
+    }
+
+    // The selected ids made a clipping mask under group id gid: the topmost
+    // selected layer (clipMaskable(), not inside a selected group) becomes the mask of a new group of the selection (groupMake()).
+    // Null when that cannot be: fewer than two items, another kind on top.
+    function clipMake(layers, ids, gid) {
+        var picked = pickedLayers(layers, ids), top = picked[picked.length - 1], made;
+
+        if ((picked.length < 2) || !clipMaskable(top) || (groupPath(top).length !== groupScope(layers, picked).length)) {
+            return null;
+        }
+
+        made = groupMake(layers, ids, gid);
+
+        return made ? made.map(function (l) {
+            if (l.id !== top.id) {
+                return l;
+            }
+
+            var c = clone(l);
+
+            c.clipMask = gid;
+
+            return c;
+        }) : null;
+    }
+
+    // The clipping group Release takes apart: the innermost one holding the
+    // whole selection (a picked clipping group, or a layer inside one);
+    // '' when there is none.
+    function clipOfSelection(layers, ids) {
+        var picked = pickedLayers(layers, ids), path = picked.length ? commonPath(picked.map(groupPath)) : [];
+
+        for (var i = path.length - 1; i >= 0; i--) {
+            if (clipMaskLayer(layers, path[i])) {
+                return path[i];
+            }
+        }
+
+        return '';
+    }
+
+    // The clipping group gid released: its layers stay where they are, the
+    // mask drawn again as itself (groupBreak(), groupTidy()).
+    function clipRelease(layers, gid) {
+        return groupBreak(layers, gid);
+    }
+
+    // The mask as a save's canvas cuts with it: its shape drawn solid and
+    // fully opaque, without line, gradient, shadow, eraser's strokes or
+    // motion, as an SVG <clipPath> takes only the shape's area. A text
+    // keeps its letters and its background box.
+    function clipSolid(l) {
+        var c = clone(l);
+
+        ['clipMask', 'grp', 'gfx', 'hidden', 'shadow', 'grad', 'bgGrad', 'erase', 'ink', 'outline', 'anim', 'att'].forEach(function (k) { delete c[k]; });
+        c.opacity = 1;
+        c.color = '#000000';
+
+        if (c.type === 'text') {
+            if (c.bg) {
+                c.bg = '#000000';
+            }
+        } else {
+            c.fill = 'solid';
+            c.stroke = 0;
+        }
+
+        return c;
+    }
+
+    // Whether Make clipping mask and Release clipping mask are offered.
+    function clipCan(layers, ids) {
+        return { make: !!clipMake(layers, ids, 'g0'), release: !!clipOfSelection(layers, ids) };
+    }
+
+    var CLIPMASK = {
+        clipMaskable: clipMaskable, clipIsMask: clipIsMask, clipMaskLayer: clipMaskLayer, clipMasks: clipMasks, clipShows: clipShows,
+        clipMake: clipMake, clipOfSelection: clipOfSelection, clipRelease: clipRelease, clipCan: clipCan, clipSolid: clipSolid
     };
 
     // ---- ATTACH (pg_image_editor_layers.js, the menu, the Path tab) ----
@@ -17055,7 +17239,7 @@
 
     // A name taken twice would hide a function: the model refuses to load,
     // so the tests stop it.
-    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL].forEach(function (part) {
+    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL].forEach(function (part) {
         Object.keys(part).forEach(function (name) {
             if (api.hasOwnProperty(name)) {
                 throw new Error('PgImageEditorModel: ' + name + ' is named twice');
