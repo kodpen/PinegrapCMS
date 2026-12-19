@@ -66,9 +66,26 @@
         answerLine.appendChild(document.createTextNode(' ' + modal.getAttribute('data-text-filled')));
     }
 
+    // The digits of the number the answer on screen is about.
+    var asked = null;
+
+    function digits() {
+        return String(form.elements.tax_number.value || '').replace(/\D/g, '');
+    }
+
     if (lookup && answerLine) {
+        // A different number typed after the question: the answer and its
+        // offer of the registered name were about the old one.
+        form.elements.tax_number.addEventListener('input', function () {
+            if (asked !== null && asked !== digits()) {
+                asked = null;
+                clearAnswer();
+            }
+        });
+
         lookup.addEventListener('click', function () {
-            var number = String(form.elements.tax_number.value || '').replace(/\D/g, '');
+            var number = digits();
+            asked = number;
             var body = new FormData();
             body.append('token', modal.getAttribute('data-token') || '');
             body.append('tax_number', form.elements.tax_number.value || '');
@@ -91,6 +108,10 @@
                 })
                 .then(function (data) {
                     lookup.disabled = false;
+                    // The number was changed while GİB was being asked.
+                    if (asked !== digits()) {
+                        return;
+                    }
                     if (!data || !data.ok) {
                         answerLine.textContent = (data && data.message) ? data.message : modal.getAttribute('data-text-lookup-failed');
                         answerLine.classList.add('fg-danger');
