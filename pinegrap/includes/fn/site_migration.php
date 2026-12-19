@@ -534,9 +534,22 @@ function pg_migration_mark_design_files($names)
  * out of it. Read in widget settings, a widget placement's narrowing
  * (props.placement) and a form's settings.
  *
+ * A dropped number never widens what is shown: a product group of 0 and an
+ * empty calendar list mean "every product" / "every calendar" on a site's
+ * own widget, so a widget or placement left so by a drop gets
+ * 'not_set' => array(<setting>) and draws nothing until the setting is
+ * chosen again (pg_sw_not_set_holds()). A breadcrumb root
+ * (catalog_listing_root_group_id, 0 = the whole catalog) is taken out
+ * instead, so the root comes from the catalog page's own group.
+ *
  * Returns array('template' => template, 'links_dropped' => the
  * _bindParams page numbers dropped, 'groups_dropped' => the contact group
- * numbers dropped, 'records_dropped' => the other unmapped numbers dropped).
+ * numbers dropped, 'records_dropped' => the other unmapped numbers dropped,
+ * 'places' => array('links' | 'groups' | 'records' => places), one place a
+ * page (array('kind' => 'page', 'page' => name)), widget
+ * (array('kind' => 'widget', 'type' => regionType, 'page' => name or ''))
+ * or shared component (array('kind' => 'shared', 'name' => name)) that
+ * held such a number).
  */
 function pg_migration_design_source_ids($tpl, $page_map, $folder_map)
 {
@@ -546,16 +559,25 @@ function pg_migration_design_source_ids($tpl, $page_map, $folder_map)
     );
     $links = 0;
     $drop = array('groups' => 0, 'records' => 0);
-    if (!is_array($tpl)) return array('template' => $tpl, 'links_dropped' => 0, 'groups_dropped' => 0, 'records_dropped' => 0);
+    $places = array('links' => array(), 'groups' => array(), 'records' => array());
+    if (!is_array($tpl)) return array('template' => $tpl, 'links_dropped' => 0, 'groups_dropped' => 0, 'records_dropped' => 0, 'places' => $places);
+    // A page's name by its key, for the place of a widget.
+    $page_names = array();
+    foreach ((isset($tpl['pages']) && is_array($tpl['pages'])) ? $tpl['pages'] : array() as $p) {
+        if (is_array($p) && isset($p['key']) && is_scalar($p['key'])) {
+            $page_names[(string)$p['key']] = isset($p['name']) && is_scalar($p['name']) ? (string)$p['name'] : (string)$p['key'];
+        }
+    }
     foreach (array('pages', 'widgets', 'shared') as $part) {
         if (empty($tpl[$part]) || !is_array($tpl[$part])) continue;
         foreach ($tpl[$part] as $k => $item) {
             if (!is_array($item)) continue;
+            $before = array('links' => $links, 'groups' => $drop['groups'], 'records' => $drop['records']);
             if (isset($item['tree']) && is_array($item['tree'])) {
                 $item['tree'] = _pg_migration_map_tree($item['tree'], $maps, $links, $drop);
             }
             if ($part === 'widgets' && isset($item['config']) && is_array($item['config'])) {
-                $item['config'] = _pg_migration_map_config($item['config'], $maps, $drop);
+                $item['config'] = _pg_migration_map_widget_config($item['config'], $maps, $drop);
             }
             if ($part === 'pages' && isset($item['form']) && is_array($item['form'])) {
                 foreach (array('notify_page_id', 'confirm_page_id', 'confirmation_page_id') as $f) {
@@ -572,9 +594,59 @@ function pg_migration_design_source_ids($tpl, $page_map, $folder_map)
                 $item['comments']['email_page'] = _pg_migration_map_id($item['comments']['email_page'], $maps['page']);
             }
             $tpl[$part][$k] = $item;
+
+            $now = array('links' => $links, 'groups' => $drop['groups'], 'records' => $drop['records']);
+            if ($now === $before) continue;
+            if ($part === 'pages') {
+                $place = array('kind' => 'page', 'page' => isset($item['name']) && is_scalar($item['name']) ? (string)$item['name'] : (string)$k);
+            } elseif ($part === 'widgets') {
+                $on = isset($item['page']) && is_scalar($item['page']) ? (string)$item['page'] : '';
+                $place = array(
+                    'kind' => 'widget',
+                    'type' => isset($item['config']['regionType']) && is_string($item['config']['regionType']) ? $item['config']['regionType'] : '',
+                    'page' => ($on !== '' && isset($page_names[$on])) ? $page_names[$on] : $on,
+                );
+            } else {
+                $place = array('kind' => 'shared', 'name' => isset($item['name']) && is_scalar($item['name']) ? (string)$item['name'] : (string)$k);
+            }
+            foreach ($now as $what => $n) {
+                if ($n > $before[$what]) $places[$what][] = $place;
+            }
         }
     }
-    return array('template' => $tpl, 'links_dropped' => $links, 'groups_dropped' => $drop['groups'], 'records_dropped' => $drop['records']);
+    return array('template' => $tpl, 'links_dropped' => $links, 'groups_dropped' => $drop['groups'], 'records_dropped' => $drop['records'], 'places' => $places);
+}
+
+// The settings that show every record when empty or 0 (a site's own
+// "every calendar" / "every product"): a drop that leaves one so marks it
+// not set, so it shows nothing instead (pg_sw_not_set_holds()).
+function _pg_migration_widening_keys()
+{
+    return array('product_group_id', 'calendar_ids');
+}
+
+// A widget's settings or a placement's values mapped, with the settings a
+// drop left empty marked not set. A breadcrumb root dropped to 0 (the whole
+// catalog) is taken out, so the catalog page's own group is the root.
+function _pg_migration_map_widget_config($cfg, $maps, &$drop)
+{
+    $mapped = _pg_migration_map_config($cfg, $maps, $drop);
+    if (isset($cfg['catalog_listing_root_group_id']) && _pg_dtc_id_value($cfg['catalog_listing_root_group_id']) > 0
+        && isset($mapped['catalog_listing_root_group_id']) && $mapped['catalog_listing_root_group_id'] === 0) {
+        unset($mapped['catalog_listing_root_group_id']);
+    }
+    $unset = array();
+    foreach (_pg_migration_widening_keys() as $key) {
+        if (!isset($cfg[$key]) || !array_key_exists($key, $mapped)) continue;
+        $had = is_array($cfg[$key]) ? count($cfg[$key]) > 0 : _pg_dtc_id_value($cfg[$key]) > 0;
+        $has = is_array($mapped[$key]) ? count($mapped[$key]) > 0 : !empty($mapped[$key]);
+        if ($had && !$has) $unset[] = $key;
+    }
+    if ($unset) {
+        $kept = (isset($cfg['not_set']) && is_array($cfg['not_set'])) ? $cfg['not_set'] : array();
+        $mapped['not_set'] = array_values(array_unique(array_merge($kept, $unset)));
+    }
+    return $mapped;
 }
 
 // A source number through $map: this site's number, 0 when the map does
@@ -612,7 +684,7 @@ function _pg_migration_map_props($props, $maps, &$links, &$drop, $depth = 0)
     foreach ($props as $k => $v) {
         if ($k === '_bindings') continue;
         if ($k === 'placement' && is_array($v)) {
-            $props[$k] = _pg_migration_map_config($v, $maps, $drop);
+            $props[$k] = _pg_migration_map_widget_config($v, $maps, $drop);
             continue;
         }
         if ($k === '_bindParams') {
@@ -685,19 +757,65 @@ function pg_migration_design_notice($name, $result)
     if (!empty($result['files']['kept'])) {
         $line .= ' ' . lang(array('string' => 'These design files were not copied because this site already uses their names: {var:1}.', 'vars' => implode(', ', $result['files']['kept'])));
     }
+    $places = function ($what) use ($result) {
+        return pg_migration_design_places_text(isset($result['places'][$what]) ? $result['places'][$what] : array());
+    };
     if (($n = $count('links_dropped')) > 0) {
         $line .= ' ' . lang(array('string' => '{var:1} link{suffix:1} pointed to a page that was not carried.', 'vars' => number_format($n), 'suffix' => $s($n)));
+        if (($where = $places('links')) !== '') {
+            $line .= ' ' . lang(array('string' => 'Check the links on {var:1}.', 'vars' => $where));
+        }
     }
     if (($n = $count('groups_dropped')) > 0) {
         $line .= ' ' . lang(array('string' => '{var:1} setting{suffix:1} named a contact group of the source site; set to no contact group.', 'vars' => number_format($n), 'suffix' => $s($n)));
+        if (($where = $places('groups')) !== '') {
+            $line .= ' ' . lang(array('string' => 'Choose a contact group again on {var:1}.', 'vars' => $where));
+        }
     }
     if (($n = $count('records_dropped')) > 0) {
         $line .= ' ' . lang(array('string' => '{var:1} setting{suffix:1} named a product group, calendar or product of the source site; left not set.', 'vars' => number_format($n), 'suffix' => $s($n)));
+        if (($where = $places('records')) !== '') {
+            $line .= ' ' . lang(array('string' => 'Choose them again on {var:1}; a catalog or calendar left not set shows nothing until then.', 'vars' => $where));
+        }
     }
     foreach ((array)(isset($result['warnings']) ? $result['warnings'] : array()) as $warning) {
         $line .= ' ' . (string)$warning;
     }
     return $line;
+}
+
+/**
+ * The places of pg_migration_design_source_ids() as one text: 'the page
+ * "x", the Calendar View widget on the page "y"', each once, ten at most
+ * and the rest counted. '' when there is none.
+ */
+function pg_migration_design_places_text($places)
+{
+    $labels = function_exists('pg_sw_type_labels') ? pg_sw_type_labels() : array();
+    $out = array();
+    foreach ((array)$places as $p) {
+        if (!is_array($p) || !isset($p['kind'])) continue;
+        $page = isset($p['page']) ? (string)$p['page'] : '';
+        if ($p['kind'] === 'widget') {
+            $type = isset($p['type']) ? (string)$p['type'] : '';
+            $label = isset($labels[$type]) ? $labels[$type] : lang('Widget');
+            $text = ($page !== '')
+                ? lang(array('string' => 'the {var:1} widget on the page "{var:2}"', 'vars' => array($label, $page)))
+                : lang(array('string' => 'the {var:1} widget', 'vars' => $label));
+        } elseif ($p['kind'] === 'shared') {
+            $text = lang(array('string' => 'the shared component "{var:1}"', 'vars' => isset($p['name']) ? (string)$p['name'] : ''));
+        } else {
+            $text = lang(array('string' => 'the page "{var:1}"', 'vars' => $page));
+        }
+        $out[$text] = true;
+    }
+    $out = array_keys($out);
+    $more = count($out) - 10;
+    if ($more > 0) {
+        $out = array_slice($out, 0, 10);
+        $out[] = lang(array('string' => 'and {var:1} more', 'vars' => number_format($more)));
+    }
+    return implode(', ', $out);
 }
 
 /**
@@ -712,7 +830,7 @@ function pg_migration_design_notice($name, $result)
  *
  * Returns array('ok' => true, 'style_name', 'pages' => count, 'warnings',
  * 'files' => pg_migration_write_design_files(), 'links_dropped',
- * 'groups_dropped', 'records_dropped') or
+ * 'groups_dropped', 'records_dropped', 'places') or
  * array('ok' => false,
  * 'error' => text).
  */
@@ -774,5 +892,6 @@ function pg_migration_import_design($entry, $user, $page_map = array(), $folder_
         'links_dropped' => (int)$mapped['links_dropped'],
         'groups_dropped' => (int)$mapped['groups_dropped'],
         'records_dropped' => (int)$mapped['records_dropped'],
+        'places' => $mapped['places'],
     );
 }

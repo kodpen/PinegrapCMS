@@ -44595,6 +44595,20 @@ const StyleDesigner = (function () {
         return keys[kind] || [];
     }
 
+    // A carried design marks a product group or calendar list it had to
+    // drop as not set (cfg.not_set), and the widget draws nothing while the
+    // setting is empty. A setting the person writes is theirs: its mark goes,
+    // so an empty value means "every one" again. `before` is the settings
+    // before the write, or null when the key written is `key`.
+    function _swNotSetWritten(cfg, before, key) {
+        if (!cfg || !Array.isArray(cfg.not_set)) return;
+        cfg.not_set = cfg.not_set.filter(function (k) {
+            if (before === null) return k !== key;
+            return JSON.stringify(cfg[k]) === JSON.stringify(before ? before[k] : undefined);
+        });
+        if (!cfg.not_set.length) delete cfg.not_set;
+    }
+
     // Sets one placement value on a shared_ref node; an empty value goes
     // back to the widget's own, and a placement left with no value loses
     // its props.placement, so the page is stored as before.
@@ -44604,6 +44618,7 @@ const StyleDesigner = (function () {
         var pl = (n.props.placement && typeof n.props.placement === 'object' && !Array.isArray(n.props.placement)) ? n.props.placement : {};
         var empty = (value === '' || value === null || value === 0 || (Array.isArray(value) && !value.length));
         if (empty) delete pl[key]; else pl[key] = value;
+        _swNotSetWritten(pl, null, key);
         if (Object.keys(pl).length) n.props.placement = pl; else delete n.props.placement;
     }
 
@@ -47837,7 +47852,9 @@ const StyleDesigner = (function () {
                 var _cfg = null;
                 try { _cfg = JSON.parse(fresh.system_region_config || 'null'); } catch (e) {}
                 if (!_cfg) _cfg = {};
+                var _was = JSON.stringify(_cfg);
                 mutate(_cfg);
+                _swNotSetWritten(_cfg, JSON.parse(_was));
 
                 if (typeof console !== 'undefined' && console.debug) {
                     console.debug('[_patchSysCfg] saving shared_component#' + sid, JSON.parse(JSON.stringify(_cfg)));
