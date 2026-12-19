@@ -256,3 +256,32 @@ function test_erp_api_quote_template_currency()
 	pg_assert_false(erp_quote_template_currency_known('XYZ', array('TRY' => 'Lira')), 'one it does not');
 	pg_assert_false(erp_quote_template_currency_known('', array('TRY' => 'Lira')), 'an empty code');
 }
+
+// The API took a negative quantity or price, or a rate over 100, and kept it
+// in the template; the quote made from its lines was refused later. The line
+// is refused here, on the API's field name.
+function test_erp_quote_template_lines_from_api_bounds()
+{
+	$cases = array(
+		'quantity' => -3,
+		'unit_price' => -100,
+		'discount_rate' => 150,
+		'tax_rate' => -1,
+		'withholding_rate' => 120,
+	);
+
+	foreach ($cases as $key => $value) {
+		$read = erp_quote_template_lines_from_api(array(erp_api_quote_templates_test_line(), erp_api_quote_templates_test_line(array($key => $value))));
+		pg_assert_same('lines[1].' . $key, $read['field'], $key . ' out of bounds is refused');
+	}
+}
+
+// The list route said a template keeps no currency; it keeps the currency of
+// its prices (the currency field).
+function test_erp_api_quote_template_list_names_the_currency()
+{
+	$routes = erp_api_quote_templates_test_routes();
+
+	pg_assert_false(strpos($routes['erp.quote_templates.list']['description'] ?? '', 'a currency') !== false, 'no "never a currency"');
+	pg_assert_contains('currency', $routes['erp.quote_templates.list']['description'] ?? '', 'names the kept currency');
+}

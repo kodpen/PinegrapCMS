@@ -309,3 +309,51 @@ function test_erp_quote_screen_reads_the_template_currency()
 	pg_assert_contains('erp_quote_template_fill_prices(', $screen, 'the fill compares the currencies');
 	pg_assert_contains("\$read['data']['currency']", $screen, 'the save passes the quote\'s currency');
 }
+
+// A box the quote editor cannot read ("abc", "-3") comes from
+// erp_invoice_form_read() as -1, which the quote's own line check refuses.
+// "Save as template" kept it: the template filled a quantity or a discount of
+// -1 into every quote made from it. A line out of the quote's bounds is
+// refused, naming the row and the box.
+function test_erp_quote_template_save_refuses_lines_the_quote_refuses()
+{
+	$none = function () {
+		return null;
+	};
+	$typo = array(
+		array(),
+		erp_quote_templates_test_line(),
+		erp_quote_templates_test_line(array('quantity' => -1.0)),
+	);
+
+	$check = erp_quote_template_save_check('Pack', 'personal', $typo, 7, false, $none);
+	pg_assert_true($check['error'] !== '', 'a quantity of -1 is refused');
+	pg_assert_same('lines[2][quantity]', $check['field'], 'on its box, by the form\'s row');
+	pg_assert_contains('3', $check['error'], 'the message names the row');
+
+	foreach (array('unit_price' => -5, 'discount_rate' => -1.0, 'tax_rate' => 120.0, 'tax2_rate' => -1.0, 'withholding_rate' => 101.0) as $key => $value) {
+		$line = erp_quote_templates_test_line(array($key => $value));
+		$refused = erp_quote_template_save_check('Pack', 'personal', array($line), 7, false, $none);
+		pg_assert_same('lines[0][' . $key . ']', $refused['field'], $key . ' out of bounds is refused');
+	}
+
+	// A box left empty reads as 0: the quote asks for it when it is saved.
+	$blank = erp_quote_template_save_check('Pack', 'personal', array(erp_quote_templates_test_line(array('quantity' => 0.0, 'unit_price' => 0))), 7, false, $none);
+	pg_assert_same('', $blank['error'], 'an empty quantity or price is kept');
+
+	pg_assert_same(null, erp_quote_template_line_refusal(erp_quote_templates_test_line(array('discount_rate' => 100.0, 'tax_rate' => 0.0)), 1), 'the bounds themselves pass');
+}
+
+// A failed UPDATE or DELETE returns false without throwing: the screen said
+// the template was saved or deleted, and the event went out, while nothing
+// had changed.
+function test_erp_quote_template_writes_check_the_query()
+{
+	$save = pg_test_function_source('erp_quote_template_save');
+	pg_assert_true((bool) preg_match('/\$ok\s*=\s*db\("UPDATE erp_quote_templates/', $save), 'the overwrite\'s answer is kept');
+	pg_assert_true(substr_count($save, '$ok === false') >= 2, 'the overwrite and the insert are both checked');
+
+	$delete = pg_test_function_source('erp_quote_template_delete');
+	pg_assert_true((bool) preg_match('/db\("DELETE FROM erp_quote_templates[^;]*;\s*\n\s*if \(\$ok === false\)/', str_replace('$ok = db(', 'db(', $delete)), 'the delete is checked');
+	pg_assert_true(strpos($delete, '$ok === false') < strpos($delete, "erp_event("), 'before the event');
+}
