@@ -443,6 +443,102 @@ function ws_board_rules_gate($viewer, $channel)
 }
 
 /**
+ * Whether a channel's rules are read-only: an archived channel's rules are
+ * shown, cannot be changed and do not run. Pure.
+ *
+ * @param array|null $channel
+ * @return bool
+ */
+function ws_board_rules_frozen($channel)
+{
+    return is_array($channel) && ((int) ($channel['archived_at'] ?? 0) > 0);
+}
+
+/**
+ * Whether a flow's event start, matched by a task event, is a rule of an
+ * archived channel and so does not start: the event is a board event of the
+ * channel, and the start is narrowed to it, or narrowed to none in a flow
+ * whose home is the channel (as ws_board_rule_start() reads a rule). Pure.
+ *
+ * @param string $event
+ * @param int    $narrowed   the start's channel, 0 for none
+ * @param int    $home_id    the flow's home channel
+ * @param int    $channel_id the event's channel
+ * @param bool   $archived   whether the event's channel is archived
+ * @return bool
+ */
+function ws_board_rule_start_stopped($event, $narrowed, $home_id, $channel_id, $archived)
+{
+    $channel_id = (int) $channel_id;
+
+    if (!$archived || ($channel_id <= 0) || !in_array((string) $event, ws_board_rule_events(), true)) {
+        return false;
+    }
+
+    return ((int) $narrowed === $channel_id) || (((int) $narrowed === 0) && ((int) $home_id === $channel_id));
+}
+
+/**
+ * The channels whose board a flow is a rule of: for each event start that
+ * waits for a board event, the channel it is narrowed to, or the flow's home
+ * when narrowed to none. Pure.
+ *
+ * @param array $graph   ws_flow_graph_normalize()
+ * @param int   $home_id the flow's home channel
+ * @return int[]
+ */
+function ws_board_rule_graph_channels($graph, $home_id)
+{
+    $out = array();
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $config = is_array($node['config'] ?? null) ? $node['config'] : array();
+
+        if (((string) ($node['kind'] ?? '') !== 'event') || !in_array((string) ($config['event'] ?? ''), ws_board_rule_events(), true)) {
+            continue;
+        }
+
+        $channel_id = (int) ($config['channel_id'] ?? 0) ?: (int) $home_id;
+
+        if ($channel_id > 0) {
+            $out[$channel_id] = $channel_id;
+        }
+    }
+
+    return array_values($out);
+}
+
+/**
+ * Whether an event that matched a flow's start is kept from starting it
+ * because the flow is a rule of an archived channel (ws_events_start()).
+ * Reads the channel and the flow's home only for a board event.
+ *
+ * @param string $event
+ * @param array  $rule    the start's rule (channel_id)
+ * @param int    $flow_id
+ * @param array  $payload channel_id
+ * @return bool
+ */
+function ws_board_rule_stopped($event, $rule, $flow_id, $payload)
+{
+    $channel_id = (int) ($payload['channel_id'] ?? 0);
+
+    if (((int) $flow_id <= 0) || ($channel_id <= 0) || !in_array((string) $event, ws_board_rule_events(), true)) {
+        return false;
+    }
+
+    $channel = ws_channel($channel_id);
+
+    if (!ws_board_rules_frozen($channel)) {
+        return false;
+    }
+
+    $home_id = (int) db_value("SELECT channel_id FROM ws_flows WHERE id = '" . (int) $flow_id . "'");
+
+    return ws_board_rule_start_stopped($event, (int) ($rule['channel_id'] ?? 0), $home_id, $channel_id, true);
+}
+
+/**
  * The flows that may be rules of the channel's board, as the person reaches
  * them: their own and the live ones at home in the channel, with the graph
  * they run on (a flow never published: its draft).
@@ -502,7 +598,10 @@ function ws_board_rules_for($viewer, $channel, $runs = false)
 
     $flows = ws_board_rule_flows($viewer, $channel);
     $rules = ws_board_rules((int) $channel['id'], $flows, ws_task_statuses(), ws_channel_stages((int) $channel['id']));
-    $rules['lines'] = ws_board_rule_lines($rules);
+    // An archived channel's rules are shown and do not run: no line under
+    // a column says what they do.
+    $rules['archived'] = ws_board_rules_frozen($channel);
+    $rules['lines'] = $rules['archived'] ? array() : ws_board_rule_lines($rules);
 
     if ($runs) {
         $rules = ws_board_rules_ran($rules, ws_board_rule_week_counts(ws_board_rule_flow_ids($rules), strtotime(ws_board_rule_week_start(date('Y-m-d')) . ' 00:00:00')));
@@ -535,6 +634,10 @@ function ws_board_rule_set($viewer, $channel, $data)
 
     if (!ws_board_rules_gate($viewer, $channel)) {
         return $refuse(lang('You cannot set the automations of this board.'), 403);
+    }
+
+    if (ws_board_rules_frozen($channel)) {
+        return $refuse(lang('This channel is archived: its automations cannot be changed.'), 409);
     }
 
     $rules = ws_board_rules((int) $channel['id'], ws_board_rule_flows($viewer, $channel), ws_task_statuses());

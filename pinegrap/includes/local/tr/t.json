@@ -10858,6 +10858,8 @@
     "This channel has no board.": "Bu kanalın panosu yok.",
     "This channel has no such task field.": "Bu kanalın böyle bir görev alanı yok.",
     "This channel is archived. It can be read but not written in.": "Bu kanal arşivlendi. Okunabilir ama yazılamaz.",
+    "This channel is archived: its automations are shown here, do not run and cannot be changed.": "Bu kanal arşivlendi: otomasyonları burada gösterilir, çalışmaz ve değiştirilemez.",
+    "This channel is archived: its automations cannot be changed.": "Bu kanal arşivlendi: otomasyonları değiştirilemez.",
     "This channel is archived: messages are not brought into the Workspace until another channel is chosen.": "Bu kanal arşivlendi: başka bir kanal seçilene kadar mesajlar Workspace'e alınmaz.",
     "This channel is no longer open to you.": "Bu kanal artık size açık değil.",
     "This channel is not about a customer.": "Bu kanal bir müşteriyle ilgili değil.",

@@ -2716,6 +2716,16 @@ function ws_flow_save_check($viewer, $data, $flow = null)
         $graph = ws_flow_graph_of($flow);
     }
 
+    // An archived channel's automations are read-only: a saved graph or a
+    // new home that makes the flow a rule of its board is refused.
+    if ((($flow === null) || array_key_exists('graph', $data) || array_key_exists('channel_id', $data)) && function_exists('ws_board_rule_graph_channels')) {
+        foreach (ws_board_rule_graph_channels($graph, (int) ($sets['channel_id'] ?? ($flow['channel_id'] ?? 0))) as $rule_channel_id) {
+            if (ws_board_rules_frozen(ws_channel($rule_channel_id))) {
+                return ws_flow_refusal(lang('This channel is archived: its automations cannot be changed.'), 409, 'graph');
+            }
+        }
+    }
+
     // A role-3 member's own flow: no home channel and only the kinds of box
     // open to it (flow_member.php), asked with the owner's kind: a colleague
     // shared at edit before the owner became a member saves no more.

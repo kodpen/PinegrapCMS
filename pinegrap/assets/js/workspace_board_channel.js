@@ -2765,6 +2765,17 @@
         var rules = self.rules || {};
 
         clear(body);
+
+        // An archived channel's rules are shown only: they do not run and
+        // nothing here changes them (ws_board_rules_frozen()).
+        if (rules.archived) {
+            var archived = k.el('p', 'pg-text-meta d-flex gap-2 mb-4');
+
+            archived.appendChild(k.icon('bi-archive', ''));
+            archived.appendChild(k.el('span', '', t('cb_auto_archived')));
+            body.appendChild(archived);
+        }
+
         body.appendChild(k.el('div', 'pg-group-label mb-2', t('cb_auto_ready')));
 
         var ready = k.el('div', 'pg-set-fold ws-cb-rules');
@@ -2809,7 +2820,17 @@
             body.appendChild(flows);
         }
 
-        // Your own rule: a new flow at home in this channel.
+        // Your own rule: a new flow at home in this channel; none in an
+        // archived one.
+        if (!rules.archived) {
+            drawOwnRule(self, body);
+        }
+
+        drawRuns(self, body);
+    }
+
+    function drawOwnRule(self, body) {
+        var k = kit();
         var own = k.button('ws-cb-own', '');
         var ownTile = k.el('span', 'pg-icon-tile pg-tone-gray');
         var ownWords = k.el('span', 'pg-set-fold-text');
@@ -2826,8 +2847,13 @@
         });
         body.appendChild(k.el('div', 'pg-group-label mt-4 mb-2', t('cb_auto_own')));
         body.appendChild(own);
+    }
 
-        // The last runs, from the flows' own record.
+    // The last runs, from the flows' own record.
+    function drawRuns(self, body) {
+        var k = kit();
+        var rules = self.rules || {};
+
         body.appendChild(k.el('div', 'pg-group-label mt-4 mb-2', t('cb_auto_runs')));
 
         if (!(rules.runs || []).length) {
@@ -2937,7 +2963,7 @@
         input.checked = !!spec.on;
         input.setAttribute('role', 'switch');
         input.setAttribute('aria-describedby', lines.id);
-        input.disabled = !!(flow && (!flow.edit || (!spec.key && (flow.status === 'draft') && !spec.on)));
+        input.disabled = !!((self.rules && self.rules.archived) || (flow && (!flow.edit || (!spec.key && (flow.status === 'draft') && !spec.on))));
         row.classList.toggle('is-locked', input.disabled);
         row.appendChild(input);
 
@@ -2952,7 +2978,7 @@
             setRule(self, spec, input.checked, null, row);
         });
 
-        if (spec.asks && (self.asking === spec.key)) {
+        if (spec.asks && (self.asking === spec.key) && !input.disabled) {
             askRow(self, row, spec, input);
         }
 
