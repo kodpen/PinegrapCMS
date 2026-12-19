@@ -18,4 +18,9 @@ module: install_starter_leftovers
 - A new column naming a folder is read only when called `folder`, `*_folder` or `*folder_id` (`pg_idt_held_folders()`).
 - A new place printing a common region goes into the texts `pg_idt_remove_starter_leftovers()` reads, or a used starter region is taken.
 
+## Which schema do the page guard tests read?
+- `test_install_starter_clears_every_page_setting` and `test_install_starter_takes_every_row_of_a_removed_page` read `_idt_schema_columns()`: `includes/install/baseline.sql` plus, without a database, the migration file of every `versions.php` row after the baseline's `-- version:` (the open version).
+- Why: the baseline records the last release and is rebuilt only at a release (`install-baseline-build.md`), so a `page_id` table or `*_page_id` column an open-version step adds passed CI until then (#16829).
+- Read calls: `install_create_table()` (columns of its `CREATE TABLE`), `install_add_column()`, `install_add_columns_instant()`, `install_rename_column()`, `install_rename_table()`. A table or column given as a literal, a variable assigned one or a `foreach` over a literal array is resolved; any other shape fails the test with its line, never skipped.
+
 Related: docs/memory/platform/new-site-census-leftovers.md, docs/memory/platform/design-template-install-at-setup.md
