@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'menu');
 }
 
 /**
@@ -2020,6 +2020,28 @@ function pg_image_editor_strings_texture()
     );
 }
 
+// -- Shadow (pg_image_editor_shadow.js) --
+
+/**
+ * The Shadow part of the Text, Draw, Sticker and Select panels: labels.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_shadow()
+{
+    return array(
+        'shadow'         => lang('Shadow'),
+        'shadowNone'     => lang('No shadow'),
+        'shadowSoft'     => lang('Soft'),
+        'shadowHard'     => lang('Hard'),
+        'shadowGlow'     => lang('Glow'),
+        'shadowColor'    => lang('Color'),
+        'shadowBlur'     => lang('Blurriness'),
+        'shadowDistance' => lang('Distance'),
+        'shadowAngle'    => lang('Angle'),
+    );
+}
+
 // -- Text (pg_image_editor_text.js) --
 
 /**
@@ -2051,8 +2073,6 @@ function pg_image_editor_strings_text()
         'textAlignCenter'     => lang('Center text'),
         'textAlignRight'      => lang('Align text right'),
         'textBackground'      => lang('Text background'),
-        'textNone'            => lang('None'),
-        'textSoft'            => lang('Soft'),
         'textWeight'          => lang('Font weight'),
         'textWeight300'       => lang('Light (300)'),
         'textWeight400'       => lang('Regular (400)'),
@@ -2065,9 +2085,6 @@ function pg_image_editor_strings_text()
         'textRadius'          => lang('Corner radius'),
         'textOutline'         => lang('Text outline'),
         'textOutlineWidth'    => lang('Outline width'),
-        'textShadow'          => lang('Shadow'),
-        'textShadowHard'      => lang('Hard'),
-        'textShadowGlow'      => lang('Glow'),
     );
 }
 

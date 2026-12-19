@@ -316,6 +316,19 @@ function test_image_draw_plan_refusals()
 
 	pg_assert_same('kind', $error(image_draw_test_doc(array('type' => 'brush') + $rect)), 'an unknown layer');
 	pg_assert_same('kind', $error(image_draw_test_doc(array('shadow' => array('blur' => 4)) + $rect)), 'a shadow');
+	// A picture's, an element's and an icon's shadow are drawn by a browser
+	// (drawn as each is without one here).
+	$shadow = array('shadow' => array('color' => 'rgba(0,0,0,0.55)', 'blur' => 12, 'dx' => 3, 'dy' => 5));
+	$png = function () {
+		return PG_FUNCTIONS_DIR . '/assets/images/icon_notice.png';
+	};
+	$glyph = array('type' => 'glyph', 'set' => 'bi', 'code' => 62087, 'color' => '#000000', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10);
+	pg_assert_same('', $error(image_draw_test_doc($image), null, $png), 'a picture without a shadow is drawn');
+	pg_assert_same('picture', $error(image_draw_test_doc($shadow + $image), null, $png), 'a picture\'s shadow is left to a browser');
+	pg_assert_same('', $error(image_draw_test_doc($svg)), 'an element without a shadow is drawn');
+	pg_assert_same('svg', $error(image_draw_test_doc($shadow + $svg)), 'an element\'s shadow is left to a browser');
+	pg_assert_same('', $error(image_draw_test_doc($glyph)), 'an icon without a shadow is drawn');
+	pg_assert_same('kind', $error(image_draw_test_doc($shadow + $glyph)), 'an icon\'s shadow is left to a browser');
 	$grad = array('kind' => 'linear', 'angle' => 90, 'stops' => array(array('at' => 0, 'color' => '#000000'), array('at' => 1, 'color' => '#ffffff')));
 	pg_assert_same('kind', $error(image_draw_test_doc(array('fill' => 'gradient', 'grad' => $grad) + $rect)), 'a gradient fill is left to a browser');
 	pg_assert_same('kind', $error(image_draw_test_doc(array('fill' => 'gradient') + $rect)), 'a fill value it does not know, without its gradient');

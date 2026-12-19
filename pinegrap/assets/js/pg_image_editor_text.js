@@ -24,11 +24,6 @@
     var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, icon = X.icon, button = X.button;
     var part = X.part, iconRow = X.iconRow, slideRow = X.slideRow;
 
-    var SHADOWS = {
-        soft: { color: 'rgba(0,0,0,0.55)', blur: 0.12, dx: 0.03, dy: 0.05 },
-        hard: { color: 'rgba(0,0,0,0.8)', blur: 0, dx: 0.05, dy: 0.06 },
-        glow: { color: 'rgba(255,255,255,0.9)', blur: 0.18, dx: 0, dy: 0 }
-    };
     var FONTS = [['sans', 'textFontSans'], ['serif', 'textFontSerif'], ['hand', 'textFontHand'], ['display', 'textFontDisplay'], ['mono', 'textFontMono']];
 
     X.icons.textBold = 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z';
@@ -743,9 +738,11 @@
         return rows;
     };
 
-    // The rest of Details, each a part: outline with its width, shadow.
+    // The rest of Details, each a part: outline with its width, then the
+    // core's Shadow part (pg_image_editor_shadow.js), its lengths kept in
+    // parts of the size and shown in px.
     Editor.prototype.textEffects = function (body, l, set) {
-        var size = Number(l.size) || this.textSize(), outline = l.outline || null, shadow = '';
+        var size = Number(l.size) || this.textSize(), outline = l.outline || null;
         var outlinePart = X.swatches(t('textOutline'), outline ? outline.color : 'transparent', function (c, live) {
             c = colorOrNone(c);
             set({ outline: c ? { color: c, width: outline ? outline.width : 0.04 } : null }, live ? 'text-outline-color' : null, live);
@@ -759,14 +756,9 @@
 
         body.appendChild(outlinePart);
 
-        Object.keys(SHADOWS).forEach(function (name) {
-            if (l.shadow && M.sameDocument(l.shadow, SHADOWS[name])) {
-                shadow = name;
-            }
-        });
-        body.appendChild(part(t('textShadow'), [iconRow(t('textShadow'), [['', 'textNone'], ['soft', 'textSoft'], ['hard', 'textShadowHard'], ['glow', 'textShadowGlow']].map(function (c) {
-            return { label: t(c[1]), on: c[0] === shadow, onClick: function () { set({ shadow: c[0] ? M.clone(SHADOWS[c[0]]) : null }); } };
-        }))]));
+        this.shadowParts(M.shadowScale(M.shadowNorm(l.shadow), size), size, function (next, live) {
+            set({ shadow: next ? M.shadowScale(next, 1 / size) : null }, live ? 'text-shadow' : null, live);
+        }).forEach(function (n) { body.appendChild(n); });
     };
 
     // The Text tool's panel, built of parts: Add text in the title row
