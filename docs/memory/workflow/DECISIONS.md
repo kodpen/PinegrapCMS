@@ -508,6 +508,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-261.md: Which day is a course's enrolment day? (owner, 2026-12-19, agent channel poll 321, channel message 4320)
 - decisions-made-product-262.md: Which entries does "Start round N" carry on? (owner, 2026-12-19, agent channel poll 322, channel message 4321)
 - decisions-made-product-263.md: Does a prototype share link stop when its maker's account is disabled? (owner, 2026-12-19, agent channel poll 323, channel message 4322)
+- decisions-made-product-264.md: Do the design template plans open again? (owner, 2026-12-19, agent channel poll 327, channel messages 4444 and 4449)
+- decisions-made-product-264.md: What is the architect's, not his?
 - decisions-made-product-27.md: Image editor: rail groups, Import, context menu (2026-11-04)
 - decisions-made-product-27.md: Contact group filled by rules: "joined a group" starts flows and campaign profiles once per contact (#6599, owner, 2026-11-04)
 - decisions-made-product-27.md: May a store credit card be deleted from the gift card screen? (#6688)
