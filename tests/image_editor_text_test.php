@@ -255,3 +255,54 @@ function test_image_editor_text_labels_cover_the_tool()
 		pg_assert_true(isset($strings['textWeight' . $weight]), 'weight ' . $weight . ' has a label');
 	}
 }
+
+// A painter with no stage (a picture drawn in the background, a download)
+// draws a text at its box fitted to the measured layout, as the stage's
+// textNode() does: the aligned side kept, whatever width was stored.
+function test_image_editor_text_paint_fits_the_stored_box()
+{
+	$text = json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_text.js');
+	$result = image_editor_text_node('
+		var calls = [];
+		function ctx(log) {
+			return {
+				getTransform: function () { return { a: 1, b: 0 }; },
+				setTransform: function () {}, beginPath: function () {}, rect: function () {}, fill: function () {},
+				strokeText: function () {}, fillText: function () {},
+				measureText: function (s) { return { width: Array.from(s).length * 10 }; },
+				translate: function (x, y) { if (log) { calls.push([x, y]); } },
+				rotate: function () {}, drawImage: function () {}
+			};
+		}
+		var Editor = function () {};
+		Editor.prototype = {};
+		Editor.layerTypes = {}; Editor.selectTools = []; Editor.panels = {}; Editor.hints = {};
+		Editor.pointers = {}; Editor.keys = []; Editor.views = []; Editor.inits = []; Editor.headers = {};
+		var noop = function () {};
+		global.window = { PgImageEditor: { parts: { Editor: Editor, M: M, SVGNS: "", find: noop, t: String, el: noop, icon: noop,
+			button: noop, part: noop, iconRow: noop, slideRow: noop, icons: {}, config: function () { return {}; } } } };
+		global.document = { createElement: function () { return { getContext: function () { return ctx(false); } }; } };
+		require(' . $text . ');
+		var paint = Editor.layerTypes.text.paint, editor = { loadTextFont: noop };
+		var out = ["left", "center", "right"].map(function (a) {
+			var l = { type: "text", text: "YENI", size: 20, align: a, x: 100, y: 50, w: 200, h: 40, rot: 0 };
+			var lay = M.textLayout(l, function (f, s) { return Array.from(s).length * 10; }, function () { return { ascent: 16, descent: 4 }; });
+			calls = [];
+			paint.call(editor, ctx(true), l);
+			return { left: calls[0][0] - lay.w / 2, fit: M.textFit(l, lay).x };
+		});
+		console.log(JSON.stringify(out));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the text part ran: ' . json_encode($result));
+
+	foreach ($result as $i => $row) {
+		pg_assert_same((float) $row['fit'], round((float) $row['left'], 2), 'drawn at the fitted x (' . array('left', 'centre', 'right')[$i] . ')');
+	}
+
+	pg_assert_same(100.0, (float) $result[0]['fit'], 'a left text keeps its x');
+	pg_assert_true($result[2]['fit'] > $result[1]['fit'] && $result[1]['fit'] > 100, 'centred and right texts keep their middle and right side');
+}

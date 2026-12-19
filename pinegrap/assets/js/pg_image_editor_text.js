@@ -302,9 +302,14 @@
 
     // A text on the save's canvas, drawn first on a canvas of its own so a
     // shadow falls from the whole text and the opacity covers background
-    // and letters as one, as on the stage.
+    // and letters as one, as on the stage. Its box is fitted to the layout
+    // as textNode() fits it (M.textFit(), the aligned side kept): a painter
+    // with no stage (a picture drawn in the background, a download) gets a
+    // document whose widths were estimated elsewhere, and drawing from the
+    // stored x with the measured width would move centred and right
+    // aligned texts by the difference.
     function textPaint(g, l) {
-        var lay = layout(l), fx = M.textEffects(l), m = g.getTransform(), k = Math.hypot(m.a, m.b) || 1;
+        var lay = layout(l), box = M.textFit(l, lay), fx = M.textEffects(l), m = g.getTransform(), k = Math.hypot(m.a, m.b) || 1;
         var margin = lay.size + (fx.outline ? fx.outline.width : 0), fw = lay.w + 2 * margin, fh = lay.h + 2 * margin;
         var c = document.createElement('canvas'), cg;
 
@@ -323,7 +328,7 @@
             g.shadowOffsetY = fx.shadow.dy * k;
         }
 
-        g.translate(l.x + lay.w / 2, l.y + lay.h / 2);
+        g.translate(box.x + lay.w / 2, box.y + lay.h / 2);
         g.rotate((l.rot || 0) * Math.PI / 180);
         g.drawImage(c, -lay.w / 2 - margin, -lay.h / 2 - margin, fw, fh);
     }
