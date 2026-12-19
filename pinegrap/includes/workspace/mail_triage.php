@@ -250,7 +250,14 @@ function ws_mail_triage_parse($content, $member_ids)
     $content = (string) $content;
     $start = strpos($content, '{');
     $end = strrpos($content, '}');
-    $json = (($start !== false) && ($end !== false) && ($end > $start)) ? json_decode(substr($content, $start, $end - $start + 1), true) : null;
+    $json = null;
+
+    // From the first "{" to the last "}" that closes an object: words the
+    // model wrote after it may hold a brace of their own.
+    while (($start !== false) && ($end !== false) && ($end > $start) && !is_array($json)) {
+        $json = json_decode(substr($content, $start, $end - $start + 1), true);
+        $end = ($end > 0) ? strrpos($content, '}', $end - strlen($content) - 1) : false;
+    }
 
     if (!is_array($json)) {
         return null;

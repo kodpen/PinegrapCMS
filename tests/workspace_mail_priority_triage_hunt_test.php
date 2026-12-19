@@ -122,3 +122,17 @@ function test_workspace_mail_hunt_body_fits_a_message()
 	$run = workspace_mail_hunt_source('ws_mail_triage_run');
 	pg_assert_true(substr_count($run, 'ws_ai_log(') >= 2, 'a refused post writes its Site Log line too');
 }
+
+function test_workspace_mail_hunt_parse_answer_with_words_after_it()
+{
+	// A model may add a line after its object; a brace in that line made
+	// the parse read up to it, fail, and post no suggestion.
+	$answer = "{\"summary\": \"Asks where the parcel is.\", \"status\": \"open\", \"member_id\": 3, \"draft\": \"Hello {name}\"}\n\nNote: replace {name} before sending.";
+	$parsed = ws_mail_triage_parse($answer, array(3));
+
+	pg_assert_true(is_array($parsed), 'the object is read');
+	pg_assert_same('Asks where the parcel is.', $parsed['summary'] ?? null);
+	pg_assert_same('Hello {name}', $parsed['draft'] ?? null);
+	pg_assert_same(null, ws_mail_triage_parse('No object {here', array(3)), 'no object, no suggestion');
+	pg_assert_same(null, ws_mail_triage_parse('{"status": "open"} {"summary": ""}', array(3)), 'no summary, no suggestion');
+}
