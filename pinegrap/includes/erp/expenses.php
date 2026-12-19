@@ -844,11 +844,17 @@ function erp_expense_till_refusal($cash_account_id, $currency)
  * it, but a repeat set to pay from it would still take money out of a till
  * no total counts.
  *
- * @param array|null $till      id, currency, is_active
- * @param string     $currency
+ * While foreign currency is on a till holds one currency, as for a receipt.
+ * A till made before foreign currency keeps a blank code and holds the
+ * store's currency (erp_transfer_till_currency()); skipped as "no currency",
+ * it paid out euros from a till of liras.
+ *
+ * @param array|null $till        id, currency, is_active
+ * @param string     $currency    the expense's currency ('' is the store's)
+ * @param bool|null  $fx_enabled  null reads erp_fx_enabled()
  * @return string
  */
-function erp_expense_till_row_refusal($till, $currency)
+function erp_expense_till_row_refusal($till, $currency, $fx_enabled = null)
 {
     if (!is_array($till)) {
         return lang('Choose a till or bank account.');
@@ -858,11 +864,16 @@ function erp_expense_till_row_refusal($till, $currency)
         return lang('That till or bank account is not active.');
     }
 
-    // A till holds one currency, as for a receipt; only asked while foreign
-    // currency is on, before which every till carried one fixed code.
-    $till_currency = strtoupper(trim((string) $till['currency']));
+    // Before foreign currency every till carried one fixed code: nothing to ask.
+    if (!(($fx_enabled === null) ? erp_fx_enabled() : $fx_enabled)) {
+        return '';
+    }
 
-    if (erp_fx_enabled() && ($till_currency !== '') && ($till_currency !== $currency)) {
+    $base = erp_base_currency();
+    $till_currency = erp_transfer_till_currency($till['currency'] ?? '', $base);
+    $currency = erp_transfer_till_currency($currency, $base);
+
+    if ($till_currency !== $currency) {
         return lang(array(
             'string' => 'That till or bank account is kept in {var:1}, so it cannot take a movement in {var:2}.',
             'vars' => array($till_currency, $currency),
