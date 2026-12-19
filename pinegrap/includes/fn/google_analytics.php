@@ -690,6 +690,48 @@ function pg_ga_tag_input($input)
     );
 }
 
+// The order receipt's purchase event for the Google tag, '' for no order.
+// An order keeps its amounts in the currency it was charged in (a market
+// order may be in the market's), so the event names that currency; every
+// amount is stored in hundredths. Pure.
+function pg_ga_purchase_event($order, $items, $base, $affiliation)
+{
+    if (!is_array($order)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+
+    $amount = function ($value) {
+        return escape_javascript((string) ((int) $value / 100));
+    };
+
+    $event =
+        "\n" .
+        '    gtag(\'event\', \'purchase\', {' . "\n" .
+        '        currency: \'' . escape_javascript(pg_order_amount_currency($order, $base)) . '\',' . "\n" .
+        '        transaction_id: \'' . escape_javascript((string) $order['order_number']) . '\',' . "\n" .
+        '        affiliation: \'' . escape_javascript((string) $affiliation) . '\',' . "\n" .
+        '        value: \'' . $amount($order['total']) . '\',' . "\n" .
+        '        shipping: \'' . $amount($order['shipping']) . '\',' . "\n" .
+        '        tax: \'' . $amount($order['tax']) . '\',' . "\n" .
+        '        items: [' . "\n";
+
+    foreach ((array) $items as $item) {
+        $event .=
+            '            {' . "\n" .
+            '                item_id: \'' . escape_javascript((string) $item['product_name']) . '\',' . "\n" .
+            '                item_name: \'' . escape_javascript((string) $item['short_description']) . '\',' . "\n" .
+            '                price: \'' . $amount($item['price']) . '\',' . "\n" .
+            '                quantity: \'' . escape_javascript((string) (int) $item['quantity']) . '\'' . "\n" .
+            '            },' . "\n";
+    }
+
+    return $event .
+        '        ]' . "\n" .
+        '    });' . "\n";
+}
+
 // Stores what pg_ga_tag_input() took.
 function pg_ga_tag_save($values)
 {
