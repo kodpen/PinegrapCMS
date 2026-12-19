@@ -516,10 +516,12 @@ function ws_assist_gate_answer($facts)
 /**
  * The tier of a job's change for the gate's line six: 3 for a deletion or
  * an invoice, a kind of ws_change_tier3_types(), a money field, a field its
- * kind lists under tier3 (a page's address and folder), an order's
- * status or cancellation reason; else 2. Unlike ws_change_tier() a field
- * the catalogue does not know (or a create-only one) is not raised: the
- * catalogue refuses it on its own. Pure but for the catalogue.
+ * kind lists under tier3 (a page's address and folder), a field of
+ * ws_change_tier3_fields() (an order's status or cancellation reason, a
+ * stock count), the same map ws_change_tier() reads; else 2. Unlike
+ * ws_change_tier() a field the catalogue does not know (or a create-only
+ * one) is not raised: the catalogue refuses it on its own. Pure but for
+ * the catalogue.
  *
  * @param string     $type
  * @param string     $action
@@ -544,7 +546,7 @@ function ws_assist_change_tier($type, $action, $fields = array(), $types = null)
         // ws_change_tier() reads it.
         if ((is_array($spec) && in_array((string) ($spec[0] ?? ''), ws_change_money_kinds(), true))
             || in_array((string) $field, (array) ($kind['tier3'] ?? array()), true)
-            || (((string) $type === 'order') && in_array((string) $field, array('status', 'cancellation_reason'), true))) {
+            || in_array((string) $field, ws_change_tier3_fields()[(string) $type] ?? array(), true)) {
             return WS_TIER_IRREVERSIBLE;
         }
     }

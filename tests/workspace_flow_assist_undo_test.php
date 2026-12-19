@@ -33,6 +33,7 @@ function test_workspace_flow_assist_undo_change_tier()
 		'product' => array('fields' => array('name' => array('text', 255, 'Name', 'name'), 'price' => array('money', 0, 'Price', 'price'))),
 		'order'   => array('fields' => array('status' => array('choice', 0, 'Status', 'status'), 'notes' => array('text', 0, 'Notes', 'notes'))),
 		'note'    => array('fields' => array(), 'create' => array('title' => array('text', 255, 'Title', ''))),
+		'stock'   => array('fields' => array('quantity' => array('int', 0, 'Quantity', 'quantity'))),
 	);
 
 	pg_assert_same(WS_TIER_REVERSIBLE, ws_assist_change_tier('product', 'update', array('name'), $types));
@@ -43,6 +44,33 @@ function test_workspace_flow_assist_undo_change_tier()
 	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_assist_change_tier('user', 'update', array(), $types), 'a kind that is tier 3 as a whole');
 	pg_assert_same(WS_TIER_REVERSIBLE, ws_assist_change_tier('note', 'create', array('title'), $types), 'a new note is not raised by its create-only field');
 	pg_assert_same(WS_TIER_REVERSIBLE, ws_assist_change_tier('product', 'update', array('nonsense'), $types), 'an unknown field is the catalogue\'s to refuse');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_assist_change_tier('stock', 'update', array('quantity'), $types), 'a stock count');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_assist_change_tier('order', 'update', array('cancellation_reason'), $types), 'an order\'s cancellation reason');
+}
+
+// Every field ws_change_tier() holds irreversible is irreversible for a job
+// too, so the two tiers read one map and cannot drift.
+function test_workspace_flow_assist_undo_change_tier_follows_agent_map()
+{
+	$types = ws_change_types();
+
+	foreach (ws_change_tier3_fields() as $type => $fields) {
+		foreach ($fields as $field) {
+			pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier($type, 'update', array($field), $types), $type . '.' . $field . ' for an agent');
+			pg_assert_same(WS_TIER_IRREVERSIBLE, ws_assist_change_tier($type, 'update', array($field), $types), $type . '.' . $field . ' for a job');
+		}
+	}
+
+	$source = workspace_flow_assist_undo_test_source('ws_assist_change_tier');
+	pg_assert_contains('ws_change_tier3_fields()', $source);
+	pg_assert_false(strpos($source, "'cancellation_reason'") !== false, 'no list of its own');
+}
+
+// A job closing with "apply" leaves a pending change at tier 3 to a person:
+// the stock count is read through the same tier.
+function test_workspace_flow_assist_undo_close_apply_reads_tier()
+{
+	pg_assert_contains("ws_assist_change_tier((string) \$change['record_type'], (string) \$change['action'], \$fields) < WS_TIER_IRREVERSIBLE", workspace_flow_assist_undo_test_source('ws_assist_decide_close'));
 }
 
 // The gate gets the change's tier and both switches.
