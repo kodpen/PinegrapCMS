@@ -503,6 +503,25 @@ function pg_image_edit_filters()
         'chrome' => array('contrast' => 22, 'saturation' => 22, 'exposure' => 6));
 }
 
+/**
+ * A duotone's pair (filter 'duotone', duo: [dark, light]): duoPair() of the
+ * model. Pure.
+ *
+ * @param mixed $duo the document's duo
+ * @return array|null two lower-case '#rrggbb' colours, or null when $duo is
+ *                    no such pair
+ */
+function pg_image_edit_duo($duo)
+{
+    if (!is_array($duo) || (array_keys($duo) !== array(0, 1)) || !is_string($duo[0]) || !is_string($duo[1])) {
+        return null;
+    }
+
+    $pair = array(strtolower($duo[0]), strtolower($duo[1]));
+
+    return (preg_match('/^#[0-9a-f]{6}$/', $pair[0]) && preg_match('/^#[0-9a-f]{6}$/', $pair[1])) ? $pair : null;
+}
+
 // An affine colour map as rows R, G, B of [r, g, b, offset]; $a after $b.
 function pg_image_edit_affine($a, $b)
 {
@@ -526,14 +545,17 @@ function pg_image_edit_affine($a, $b)
  * the server draws what the preview's SVG filter shows. Exposure scales,
  * brightness lifts, contrast spreads around the middle, saturation moves from
  * or towards grey (Rec. 709 luma), temperature warms or cools, on sRGB values
- * from 0 to 1; then gamma.
+ * from 0 to 1; a duotone ($v['duo'], pg_image_edit_duo()) maps the result's
+ * luma onto its two colours (dark + luma x (light - dark)); then gamma.
  *
  * @return array|null matrix: 20 numbers, rows R, G, B, A of r, g, b, a,
  *                    offset (0 to 1); gamma: the exponent. null for none.
  */
 function pg_image_edit_color($v)
 {
-    if (!$v['exposure'] && !$v['temperature'] && !$v['brightness'] && !$v['contrast'] && !$v['saturation'] && !$v['gamma']) {
+    $duo = isset($v['duo']) ? pg_image_edit_duo($v['duo']) : null;
+
+    if (!$v['exposure'] && !$v['temperature'] && !$v['brightness'] && !$v['contrast'] && !$v['saturation'] && !$v['gamma'] && !$duo) {
         return null;
     }
 
@@ -557,6 +579,18 @@ function pg_image_edit_color($v)
         array($lr - $lr * $s, $lg + (1 - $lg) * $s, $lb - $lb * $s, 0),
         array($lr - $lr * $s, $lg - $lg * $s, $lb + (1 - $lb) * $s, 0)), $m);
     $m = pg_image_edit_affine($gains(1 + 0.2 * $t, 1 + 0.04 * $t, 1 - 0.2 * $t, 0), $m);
+
+    if ($duo) {
+        $rows = array();
+
+        for ($c = 0; $c < 3; $c++) {
+            $dark = hexdec(substr($duo[0], 1 + 2 * $c, 2)) / 255;
+            $span = hexdec(substr($duo[1], 1 + 2 * $c, 2)) / 255 - $dark;
+            $rows[] = array($span * $lr, $span * $lg, $span * $lb, $dark);
+        }
+
+        $m = pg_image_edit_affine($rows, $m);
+    }
 
     $matrix = array(
         $m[0][0], $m[0][1], $m[0][2], 0, $m[0][3],
@@ -793,7 +827,10 @@ function pg_image_edit_validate($doc)
         }
     }
 
-    if (!is_string($filter) || !isset($filters[$filter])) {
+    // A duotone is no fixed set of values: it holds its pair (duo).
+    $duo = ($filter === 'duotone') ? pg_image_edit_duo(isset($doc['duo']) ? $doc['duo'] : null) : null;
+
+    if (!is_string($filter) || (!isset($filters[$filter]) && !$duo)) {
         $result['error'] = 'filter';
         return $result;
     }
@@ -803,6 +840,10 @@ function pg_image_edit_validate($doc)
     foreach ($ranges as $key => $range) {
         $sum = (isset($adjust[$key]) ? $adjust[$key] : 0) + (isset($filters[$filter][$key]) ? $filters[$filter][$key] : 0);
         $values[$key] = max($range[0], min($range[1], (int) round($sum)));
+    }
+
+    if ($duo) {
+        $values['duo'] = $duo;
     }
 
     $result['edit'] = array(
@@ -1827,7 +1868,7 @@ function pg_image_editor_strings_layeradjust()
  */
 function pg_image_editor_strings_adjust()
 {
-    return array(
+    return pg_image_editor_strings_duotone() + array(
         'adjustments'     => lang('Adjustments'),
         'filters'         => lang('Filters'),
         'details'         => lang('Details'),
@@ -1849,6 +1890,21 @@ function pg_image_editor_strings_adjust()
         'filter_noir'     => lang('Noir'),
         'filter_chrome'   => lang('Chrome'),
         'hintAdjust'      => lang('Changes show at once. Double-click a slider to set it back to 0.'),
+    );
+}
+
+/**
+ * Adjust's Duotone group under the filters: labels (part of Adjust's).
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_duotone()
+{
+    return array(
+        'duotone'    => lang('Duotone'),
+        'duoCustom'  => lang('Custom duotone'),
+        'duoDark'    => lang('Dark color'),
+        'duoLight'   => lang('Light color'),
     );
 }
 

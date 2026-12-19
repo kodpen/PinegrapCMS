@@ -50,16 +50,23 @@ function image_editor_adjust_node($script)
 	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
 }
 
-// A document of a 300 x 200 picture with these adjustments and filter.
-function image_editor_adjust_doc($adjust, $filter = 'none')
+// A document of a 300 x 200 picture with these adjustments and filter (a
+// duotone's pair as $duo).
+function image_editor_adjust_doc($adjust, $filter = 'none', $duo = null)
 {
-	return array(
+	$doc = array(
 		'v' => 1,
 		'source' => array('fileId' => 3, 'width' => 300, 'height' => 200),
 		'geometry' => array('rot' => 0, 'flipX' => false, 'flipY' => false, 'straighten' => 0, 'crop' => null, 'cropShape' => 'rect', 'output' => null),
 		'adjust' => $adjust,
 		'filter' => $filter,
 		'layers' => array());
+
+	if ($duo !== null) {
+		$doc['duo'] = $duo;
+	}
+
+	return $doc;
 }
 
 function image_editor_adjust_gd()
@@ -95,12 +102,14 @@ function test_image_editor_adjust_matches_the_model()
 		array(array(), 'sepia'),
 		array(array('contrast' => -100, 'saturation' => -100, 'temperature' => 100, 'gamma' => 100), 'noir'),
 		array(array('brightness' => -100, 'exposure' => 100, 'gamma' => -100), 'chrome'),
-		array(array('vignette' => 70, 'sharpen' => 50), 'none'));
+		array(array('vignette' => 70, 'sharpen' => 50), 'none'),
+		array(array(), 'duotone', array('#1E1B4B', '#f9a8d4')),
+		array(array('contrast' => 30, 'temperature' => -40, 'gamma' => 20), 'duotone', array('#7f1d1d', '#fdba74')));
 
 	$node = image_editor_adjust_node('var cases = ' . json_encode($cases) . ";\n"
 		. 'console.log(JSON.stringify({'
 		. ' adjust: M.ADJUST, filters: M.FILTERS, names: M.FILTER_NAMES,'
-		. ' color: cases.map(function (c) { var v = M.colorValues({ adjust: c[0], filter: c[1] }); return { v: v, c: M.colorMatrix(v), vig: M.vignetteStops(v.vignette), k: M.sharpenKernel(v.sharpen) }; })'
+		. ' color: cases.map(function (c) { var v = M.colorValues({ adjust: c[0], filter: c[1], duo: c[2] }); return { v: v, c: M.colorMatrix(v), vig: M.vignetteStops(v.vignette), k: M.sharpenKernel(v.sharpen) }; })'
 		. '}));');
 
 	if ($node === null) {
@@ -123,7 +132,7 @@ function test_image_editor_adjust_matches_the_model()
 	}
 
 	foreach ($cases as $i => $case) {
-		$check = pg_image_edit_validate(image_editor_adjust_doc($case[0], $case[1]));
+		$check = pg_image_edit_validate(image_editor_adjust_doc($case[0], $case[1], isset($case[2]) ? $case[2] : null));
 		$edit = $check['edit'];
 		$expected = $node['color'][$i];
 
@@ -191,6 +200,54 @@ function test_image_editor_adjust_validate()
 	pg_assert_same('adjust', pg_image_edit_validate($doc)['error'], 'adjustments that are no object are refused');
 }
 
+// A duotone maps each pixel's luma onto its pair: out = dark + luma x
+// (light - dark); black to white is the mono filter. It needs its pair; a
+// pair of anything but two '#rrggbb' colours is refused.
+function test_image_editor_adjust_duotone()
+{
+	$node = image_editor_adjust_node('var c = M.colorMatrix(M.colorValues({ filter: "duotone", duo: ["#1e1b4b", "#f9a8d4"] }));' . "\n"
+		. 'console.log(JSON.stringify({ px: Array.prototype.slice.call(M.applyColor(new Uint8ClampedArray([200, 120, 40, 255]), c), 0, 3),'
+		. ' plain: M.colorMatrix(M.colorValues({ filter: "duotone" })), bad: M.duoPair(["#123", "#ffffff"]), ready: M.duoReady([]), site: M.duoReady([{ color: "#3366CC" }, "#ff0000"]) }));');
+
+	if ($node !== null) {
+		pg_assert_false(isset($node['error']), isset($node['error']) ? $node['error'] : 'node ran');
+
+		$luma = (0.2126 * 200 + 0.7152 * 120 + 0.0722 * 40) / 255;
+		$expect = array();
+
+		foreach (array(array(0x1e, 0xf9), array(0x1b, 0xa8), array(0x4b, 0xd4)) as $c) {
+			$expect[] = (int) round($c[0] + $luma * ($c[1] - $c[0]));
+		}
+
+		pg_assert_same($expect, $node['px'], 'a pixel takes dark + luma x (light - dark)');
+		pg_assert_same(null, $node['plain'], 'a duotone without its pair changes nothing');
+		pg_assert_same(null, $node['bad'], 'a short colour is no pair');
+		pg_assert_same(6, count($node['ready']), 'six ready pairs');
+		pg_assert_same(6, count($node['site']), 'six with Site colours too');
+		pg_assert_same('#ff0000', $node['site'][1][1], 'the second made with the second site colour');
+		pg_assert_same($node['ready'][0], $node['site'][2], 'then the fixed pairs in order');
+	}
+
+	$mono = pg_image_edit_validate(image_editor_adjust_doc(array(), 'mono'))['edit']['color'];
+	$bw = pg_image_edit_validate(image_editor_adjust_doc(array(), 'duotone', array('#000000', '#FFFFFF')));
+
+	pg_assert_same('', $bw['error'], 'a duotone with its pair is taken');
+	pg_assert_same($mono, $bw['edit']['color'], 'black to white is the mono filter');
+
+	foreach (array(null, array('#000000'), array('#000000', '#fff'), array('#000000', 'white'), array('a' => '#000000', 'b' => '#ffffff'), array('#000000', '#ffffff', '#ff0000')) as $duo) {
+		$doc = image_editor_adjust_doc(array(), 'duotone');
+
+		if ($duo !== null) {
+			$doc['duo'] = $duo;
+		}
+
+		pg_assert_same('filter', pg_image_edit_validate($doc)['error'], json_encode($duo) . ' is refused');
+	}
+
+	pg_assert_same(null, pg_image_edit_validate(image_editor_adjust_doc(array(), 'none', array('#000000', '#ffffff')))['edit']['color'], 'a pair beside another filter changes nothing');
+	pg_assert_same(false, pg_image_editor_mask_color(array(), 'duotone'), 'an Adjust inside area takes no duotone');
+}
+
 // The vignette darkens the corners and leaves the middle as it was, the
 // sharpening leaves a flat picture as it was, in both libraries.
 function test_image_editor_adjust_vignette_and_sharpen()
@@ -234,7 +291,16 @@ function test_image_editor_adjust_imagick_color()
 	}
 
 	$colors = array(array(200, 120, 40), array(30, 90, 210), array(128, 128, 128));
-	$doc = image_editor_adjust_doc(array('brightness' => 15, 'contrast' => 30, 'temperature' => -45, 'gamma' => 25), 'warm');
+
+	foreach (array(image_editor_adjust_doc(array('brightness' => 15, 'contrast' => 30, 'temperature' => -45, 'gamma' => 25), 'warm'),
+		image_editor_adjust_doc(array('contrast' => 20, 'gamma' => -15), 'duotone', array('#172554', '#67e8f9'))) as $doc) {
+		image_editor_adjust_imagick_doc($doc, $colors);
+	}
+}
+
+// Imagick's colour step on one-colour pictures against the browser's.
+function image_editor_adjust_imagick_doc($doc, $colors)
+{
 	$node = image_editor_adjust_node('var color = M.colorMatrix(M.colorValues(' . json_encode($doc) . '));' . "\n"
 		. 'var colors = ' . json_encode($colors) . ';' . "\n"
 		. 'console.log(JSON.stringify(colors.map(function (c) { return Array.prototype.slice.call(M.applyColor(new Uint8ClampedArray([c[0], c[1], c[2], 255]), color), 0, 3); })));');

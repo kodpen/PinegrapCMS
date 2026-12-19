@@ -71,6 +71,7 @@
 
                     target.adjust = {};
                     target.filter = 'none';
+                    self.duoCustom = false;
                     bare(target);
                 });
             } });
@@ -80,6 +81,7 @@
             controls = X.part(reset ? '' : null, [this.filterTiles()], reset);
             controls.classList.add('pgie-flush');
             body.appendChild(controls);
+            this.duoParts().forEach(function (p) { body.appendChild(p); });
             return;
         }
 
@@ -102,9 +104,14 @@
         } }, [el('span', { text: t('details') }), icon('chev')])]));
     };
 
-    // A picture layer or frame left with nothing set keeps no empty fields:
-    // it is saved as it was before Adjust (M.layerAdjustable()).
+    // A duotone's pair goes with it. A picture layer or frame left with
+    // nothing set keeps no empty fields: it is saved as it was before
+    // Adjust (M.layerAdjustable()).
     function bare(target) {
+        if (target.filter !== 'duotone') {
+            delete target.duo;
+        }
+
         if (!M.layerAdjustable(target)) {
             return;
         }
@@ -156,13 +163,14 @@
     };
 
     Editor.prototype.filterTiles = function () {
-        var self = this, thumbs = this.filterThumbs();
+        var self = this, thumbs = this.filterThumbs(this.duoThumbPairs());
         var grid = el('div', { class: 'pgie-filters', role: 'group', 'aria-label': t('filters') });
 
         M.FILTER_NAMES.forEach(function (name) {
             var on = ((self.adjustTarget(self.doc).filter || 'none') === name);
 
             grid.appendChild(el('button', { type: 'button', class: 'pgie-ftile' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', onclick: function () {
+                self.duoCustom = false;
                 self.change(function (doc) {
                     var target = self.adjustTarget(doc);
 
@@ -178,10 +186,143 @@
         return grid;
     };
 
+    // ---- duotone ----
+
+    // The ready pairs: the first two from Site colours when the site has
+    // any (M.duoReady()).
+    Editor.prototype.duoPairs = function () {
+        return M.duoReady(X.siteColorList ? X.siteColorList() : []);
+    };
+
+    // Whether target takes a duotone: the document or a picture layer, not
+    // an Adjust inside area (the server's mask step knows the nine filters
+    // only).
+    Editor.prototype.duoTakes = function (target) {
+        return (target === this.doc) || M.layerAdjustable(target);
+    };
+
+    // The target's duotone pair, or null.
+    Editor.prototype.duoNow = function () {
+        var target = this.adjustTarget(this.doc);
+
+        return (target.filter === 'duotone') ? M.duoPair(target.duo) : null;
+    };
+
+    // The pairs the tiles show: the ready ones and Custom's (the current
+    // pair, else the first); one list for the filters' thumbnails and the
+    // duotone's, so one set is made a render.
+    Editor.prototype.duoThumbPairs = function () {
+        var pairs;
+
+        if (!this.duoTakes(this.adjustTarget(this.doc))) {
+            return [];
+        }
+
+        pairs = this.duoPairs();
+
+        return pairs.concat([this.duoNow() || pairs[0]]);
+    };
+
+    // The thumbnail key of a duotone pair.
+    function duoKey(pair) {
+        return 'duo:' + pair.join('');
+    }
+
+    // The Duotone group under the nine filters: six ready pairs and Custom,
+    // each tile showing the picture in its two colours; Custom chosen adds
+    // the "Dark color" and "Light color" controls. Not on an Adjust inside
+    // area (duoTakes()).
+    Editor.prototype.duoParts = function () {
+        var self = this, pairs, now, custom, thumbs, grid, tile, parts;
+
+        if (!this.duoTakes(this.adjustTarget(this.doc))) {
+            return [];
+        }
+
+        pairs = this.duoPairs();
+        now = this.duoNow();
+        custom = !!now && (this.duoCustom || !pairs.some(function (p) { return p.join() === now.join(); }));
+        thumbs = this.filterThumbs(this.duoThumbPairs());
+        grid = el('div', { class: 'pgie-filters', role: 'group', 'aria-label': t('duotone') });
+        tile = function (pair, label, on, press) {
+            var shot = thumbs[duoKey(pair)];
+
+            return el('button', { type: 'button', class: 'pgie-ftile' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', onclick: press }, [
+                el('span', { class: 'pgie-fthumb', style: 'background-image: ' + (shot ? 'url(' + shot + '), ' : '') + 'linear-gradient(90deg, ' + pair[0] + ', ' + pair[1] + ')' }),
+                el('span', { text: label })
+            ]);
+        };
+
+        pairs.forEach(function (pair, i) {
+            grid.appendChild(tile(pair, t('duotone') + ' ' + (i + 1), !custom && !!now && (now.join() === pair.join()), function () {
+                self.duoCustom = false;
+                self.setDuo(pair);
+            }));
+        });
+
+        grid.appendChild(tile(now || pairs[0], t('duoCustom'), custom, function () {
+            self.duoCustom = true;
+            self.setDuo(now || pairs[0]);
+        }));
+
+        parts = [X.part(t('duotone'), [X.arrowKeys(grid)])];
+
+        if (custom) {
+            parts.push(this.duoColor(now, 0, t('duoDark')), this.duoColor(now, 1, t('duoLight')));
+        }
+
+        return parts;
+    };
+
+    // The target takes the duotone of pair; step (a colour input's drag) makes
+    // one undo step of many.
+    Editor.prototype.setDuo = function (pair, step) {
+        var self = this;
+
+        this.change(function (doc) {
+            var target = self.adjustTarget(doc);
+
+            target.filter = 'duotone';
+            target.duo = pair.slice();
+        }, step, !!step);
+    };
+
+    // One of a custom pair's colours, the core's colour control: a colour
+    // input's drag is one undo step, its closing change adds none.
+    Editor.prototype.duoColor = function (pair, i, label) {
+        var self = this, moved = false;
+        var with_ = function (c) {
+            var out = pair.slice();
+
+            out[i] = c;
+
+            return out;
+        };
+
+        return X.swatches(label, pair[i], function (c, live) {
+            if (live) {
+                moved = true;
+                self.setDuo(with_(c), 'duo-' + i);
+                return;
+            }
+
+            self.history.key = null;
+
+            if (moved) {
+                moved = false;
+                self.render();
+                return;
+            }
+
+            self.setDuo(with_(c));
+        });
+    };
+
     // Small copies of the picture with each filter over the adjustments,
-    // made once for the adjustments they show.
-    Editor.prototype.filterThumbs = function () {
-        var self = this, key = JSON.stringify(this.doc.adjust || {}), out = {};
+    // and with each duotone pair of pairs (keyed duoKey()), made once for
+    // the adjustments and pairs they show.
+    Editor.prototype.filterThumbs = function (pairs) {
+        var self = this, key = JSON.stringify([this.doc.adjust || {}, pairs || []]), out = {};
 
         if (this.thumbs && (this.thumbs.key === key)) {
             return this.thumbs.urls;
@@ -212,6 +353,15 @@
 
                 g.putImageData(data, 0, 0);
                 out[name] = canvas.toDataURL('image/png');
+            });
+
+            (pairs || []).forEach(function (pair) {
+                var data = g.createImageData(canvas.width, canvas.height);
+
+                data.data.set(base.data);
+                M.applyColor(data.data, M.colorMatrix(M.colorValues({ adjust: self.doc.adjust, filter: 'duotone', duo: pair })));
+                g.putImageData(data, 0, 0);
+                out[duoKey(pair)] = canvas.toDataURL('image/png');
             });
         } catch (err) {
             // A picture from another site cannot be read back: plain tiles.
@@ -252,6 +402,7 @@
     Editor.inits.push(function () {
         this.adjustTab = 'adjust';
         this.adjustMore = false;
+        this.duoCustom = false;
     });
 
     Editor.panels.adjust = function (body) {

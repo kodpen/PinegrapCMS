@@ -10,7 +10,7 @@ module: image_editor
 - With nothing to adjust (no layer, several, a text, a video, an svg drawing, an empty frame, a locked layer), one line: "Select a picture on the canvas to adjust it." A press on a layer in the mode selects it.
 
 ## What does the document keep?
-- On the layer, as an Adjust inside layer keeps them: `adjust` (the slider values, -100 to 100, a value at 0 left out) and `filter` (a filter's name; its fixed values are added to the sliders', `colorValues()`). Reset or None leaves no field, so the layer saves as it was before. Absent is today's picture; a document saved before draws as before.
+- On the layer, as an Adjust inside layer keeps them: `adjust` (the slider values, -100 to 100, a value at 0 left out) and `filter` (a filter's name; its fixed values are added to the sliders', `colorValues()`); a duotone adds `duo` (`image-editor-duotone.md`). Reset or None leaves no field, so the layer saves as it was before. Absent is today's picture; a document saved before draws as before.
 - Crop carries both onto the frame it makes (`M.cropLayer()` keeps every field).
 - The server's drawing (`platform/image-server-draw.md`) does not know the fields on a picture, so a canvas with them waits for a browser.
 
