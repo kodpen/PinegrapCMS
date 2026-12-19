@@ -1025,10 +1025,7 @@ function pg_accounting_sync_quickbooks_sale(array $context, array $row)
     }
 
     if ($sale['totals']['grand_total'] !== $sale['expected']) {
-        return pg_accounting_sync_xero_refused(lang(array(
-            'string' => 'The invoice total ({var:1}) does not match the order total ({var:2}). The invoice was not created.',
-            'vars'   => array(erp_money_out($sale['totals']['grand_total']), erp_money_out($sale['expected'])),
-        )));
+        return pg_accounting_sync_xero_refused(erp_order_invoice_total_mismatch($sale['totals']['grand_total'], $sale['expected'], $sale['order']));
     }
 
     $order = $sale['order'];
@@ -1046,7 +1043,7 @@ function pg_accounting_sync_quickbooks_sale(array $context, array $row)
     // only the payment service's money (0 for an order paid wholly by card).
     return pg_accounting_sync_quickbooks_send_document($context, $row, 'SalesReceipt', pg_accounting_sync_xero_order_buyer($order), $sale['lines'], array(
         'date'               => pg_accounting_sync_xero_date(!empty($order['paid_at']) ? $order['paid_at'] : ($order['order_date'] ?? 0)),
-        'currency'           => erp_base_currency(),
+        'currency'           => pg_accounting_sync_order_currency($order, erp_base_currency()),
         'note'               => lang(array('string' => 'Order {var:1}', 'vars' => (string) $order['order_number'])),
         'account_id'         => $account,
         'gift_card_products' => $sale['gift_card_products'],
@@ -1235,7 +1232,7 @@ function pg_accounting_sync_quickbooks_refund(array $context, array $row)
     return pg_accounting_sync_quickbooks_send_document($context, $row, $paid_out ? 'RefundReceipt' : 'CreditMemo',
         pg_accounting_sync_xero_order_buyer($order['order']), $lines, array(
             'date'       => pg_accounting_sync_xero_date($refund['created_at']),
-            'currency'   => erp_base_currency(),
+            'currency'   => pg_accounting_sync_order_currency($order['order'], erp_base_currency()),
             'note'       => lang(array('string' => 'Refund of order {var:1}', 'vars' => (string) $order['order']['order_number'])),
             'account_id' => $account,
         ));

@@ -109,6 +109,21 @@ function pg_accounting_sync_gift_card_split($grand_total, $paid, $cards)
 }
 
 /**
+ * The currency an order's sale and refunds are sent in: the one it was
+ * charged in, as its amounts are kept in it (a marketplace order in euros),
+ * the base currency for a home order. Needs includes/erp/order_bridge.php.
+ * Pure.
+ *
+ * @param array  $order orders row: charged_currency (optional)
+ * @param string $base  erp_base_currency()
+ * @return string
+ */
+function pg_accounting_sync_order_currency(array $order, $base)
+{
+    return erp_order_invoice_currency($order, $base)['currency'];
+}
+
+/**
  * Why an order with a gift card waits: the Gift cards account is not
  * chosen. Pure but for lang().
  *
@@ -1111,10 +1126,7 @@ function pg_accounting_sync_xero_sale(array $context, array $row)
         }
 
         if ($sale['totals']['grand_total'] !== $sale['expected']) {
-            return pg_accounting_sync_xero_refused(lang(array(
-                'string' => 'The invoice total ({var:1}) does not match the order total ({var:2}). The invoice was not created.',
-                'vars'   => array(erp_money_out($sale['totals']['grand_total']), erp_money_out($sale['expected'])),
-            )));
+            return pg_accounting_sync_xero_refused(erp_order_invoice_total_mismatch($sale['totals']['grand_total'], $sale['expected'], $sale['order']));
         }
 
         $order = $sale['order'];
@@ -1126,7 +1138,7 @@ function pg_accounting_sync_xero_sale(array $context, array $row)
         return pg_accounting_sync_xero_send_document($context, $row, 'ACCREC', pg_accounting_sync_xero_order_buyer($order), $sale['lines'], array(
             'date'               => pg_accounting_sync_xero_date(!empty($order['paid_at']) ? $order['paid_at'] : ($order['order_date'] ?? 0)),
             'due_date'           => '',
-            'currency'           => erp_base_currency(),
+            'currency'           => pg_accounting_sync_order_currency($order, erp_base_currency()),
             'reference'          => (string) $order['order_number'],
             'number'             => '',
             'gift_card_products' => $sale['gift_card_products'],
@@ -1432,7 +1444,7 @@ function pg_accounting_sync_xero_refund(array $context, array $row)
 
         $sent = pg_accounting_sync_xero_send_document($context, $row, 'ACCRECCREDIT', pg_accounting_sync_xero_order_buyer($order['order']), $lines, array(
             'date'      => $date,
-            'currency'  => erp_base_currency(),
+            'currency'  => pg_accounting_sync_order_currency($order['order'], erp_base_currency()),
             'inclusive' => true,
         ));
 
