@@ -6049,7 +6049,11 @@ body.toolbar {
   color: var(--pg-fg-body);
   font-weight: var(--pg-weight-strong);
 }
+/* Positioned so the talk's visually hidden live region (absolute) stays
+   inside this scroller; otherwise it escapes to the nearest positioned
+   ancestor, makes it taller and an announcement scrolls that box. */
 .pg-assistant-talk {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
