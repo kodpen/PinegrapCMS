@@ -10,6 +10,7 @@
 - agent-canvas-assistants.md: Pinegrap AI and model assistants draw, read and edit Workspace canvases as ws_ai_step() tools (canvas_ai.php): when offered, who the version names, what the model reads
 - agent-canvas-attach.md: An agent's Attach to, Follow and Detach sound on a canvas (GO11): attach, detach, follow, detach_sound, the carry after every edit, attached, clip and sounds in the read
 - agent-canvas-chart-numbers.md: How the chart canvas operation and the data layer write numbers: the K / M / B / T steps (tr B / Mn / Mr / Tn), the carry, the limit, axis decimals, the PHP and JavaScript twins [decision: here]
+- agent-canvas-chart-words.md: How the chart canvas operation measures words (wide CJK characters as two) and keeps the plot's room under a wrapped title, subtitle and note; the donut's least size
 - agent-canvas-chart.md: The chart canvas operation (canvas_chart.php): kinds, data, boards, how the server draws it by the guide, the channel's colour for one series, the refusals, create and draw_canvas [decision: decisions-made-workspace-27.md]
 - agent-canvas-data-layers.md: An agent adds or changes a canvas data layer by its description (DV6 #11228, canvas_data_write.php): add type data, the data operation, the table read, the refusals
 - agent-canvas-edit.md: An agent edits any canvas of its channel in place (POST|PATCH messages/{id}/canvas): operations, 409 when stale, the agent version, the inbox line, the "Edited by @handle" mark and Undo
@@ -122,6 +123,7 @@
 - assist-job-api-hunt.md: Bug hunt of an assistant job on the external API and the MCP server (api_assist_jobs.php): two faults fixed, what read clean, what was left
 - assist-new-hunt.md: Bug hunt of the assistant job's New page, new record and new form areas (assist_page_new, assist_record_new, assist_form_new): what was read, fixed in #14327 and left
 - assist-notes-answers-hunt.md: Bug hunt of the assistant box's working notes and of the answers on its work card (2026-12-08): the rule offered in a non-Latin script was lost; what read clean, what is left
+- assist-outside-sources-hunt.md: Bug hunt of the assistant box's outside sources (includes/workspace/assist_outside.php, workspace_flow_assist_outside.js, 2026-12-19): the faults fixed, what was read clean
 - assist-translations-hunt.md: Bug hunt of the translations an assistant's job writes (2026-12-19): a translation that shows nothing is refused; Undo of an engine's text and the 300-text cap left
 - assist-trial-second-hunt.md: Bug hunt of the assistant box trial and second assistants (2026-12-08, #14440): three fixes, what read clean, issues #14442 and #14443
 - assist-upkeep-hunt.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
@@ -455,7 +457,7 @@
 - model-assistant-channel-rule.md: Where a model assistant is asked (its own ws_channel_agents row; a channel closed to Pinegrap AI on purpose keeps it out too) and how the shared loop's failure sentences name it (PR #8413) [decision: decisions-made-workspace-9.md]
 - model-assistant-site-log.md: The Site Log line of a model assistant's answer: "@handle answered a request in #channel (its name)" through ws_ai_log_answered() and ws_ai_log_line(); Pinegrap AI's own lines unchanged (#8454)
 - model-assistants-anthropic.md: Anthropic (Claude) as a provider of model assistants: why it was added, how the Messages API is translated to and from Pinegrap AI's chat completions loop, what its reference said (2026-11-12) [decision: decisions-made-workspace-15.md]
-- model-assistants-hunt.md: Bug hunt of the Workspace model assistants (#16174): the Try error cleared by an answer, cancelled requests closed on screens and flow boxes, Try naming what is missing; what read clean
+- model-assistants-hunt.md: Bug hunts of the Workspace model assistants (#16174, 2026-12-19): Try error, cancelled requests, running state put back after a throw, key kept out of the error; what read clean
 - model-assistants.md: Model assistants (ws_agents kind 'model'): providers and their data terms, the card, how ws_ai_step() answers a model:<id> request with the assistant's address, key, model and application [decision: decisions-made-product-127.md]
 - note-document-head.md: A note's head is the document head (#12312): My Notes' card head, a channel note's Edit window and Write a note window; what each holds, Undo and Redo off the rows, Close asking
 - note-media-missing.md: A note picture whose file does not load becomes a "This file is not available." card, drawn in the browser on the error event; Edit the picture hidden, text unchanged
