@@ -5,7 +5,7 @@ description: What an assistant is told of the screen a talk line was asked on (t
 
 ## What does the screen block say?
 - `ws_talk_screen_parts()` (`includes/workspace/assistant_talk_screen.php`) puts a `screen` data block in every talk request's brief (`ws_talk_told_parts()`), in place of the old "asked on" block. Built only from the line's place tag (`ws_talk_place_for()`) and its words.
-- Panel record screen: `Screen:` and `Record: <#kind:id> (Kind) "label"`, read with the asker's rights; the kind alone when they may no longer open it.
+- Panel record screen: `Screen:` and `Record: <#kind:id> (Kind) "label"`, read with the asker's rights; no `Record:` line when they may no longer open it, the kind alone (so for the canvas's file). Each value is one line (`assistant-talk-screen-hunt.md`).
 - List or report screen: `Shows:` (the records search_records finds, or the report read_report reads), `Filters:`, and for a list `Sort:` and `Rows shown:` (`assistant-screen-list-order.md`), taken from the line the column appends in brackets after the person's words while the about line is open (`ws_talk_screen_line_parts()`: every part after the name must read "Label: Value").
 - Studio: `Screen: Studio`, `Address:` (the page's public address) and `Language:` (`pg_tr_source_language()`); `Page:` only when the request is not a Studio design request, whose own line names the page already. The chosen element's label (its layer name) is in the design brief's selected-element sentence (`pg_design_ai_node_label()`).
 - Canvas: `Screen: Artifact Canvas` and its file; a line from the canvas's Assistant tab also carries a `canvas` block (`assistant-talk-canvas.md`). Workspace and Dashboard: the screen's name only.

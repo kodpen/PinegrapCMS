@@ -36,11 +36,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_talk_screen_line_parts($body)
 {
-    if (!preg_match('/\(([^()\n]*)\)\s*$/u', (string) $body, $match)) {
+    $line = ws_talk_screen_line_text($body);
+
+    if ($line === '') {
         return array();
     }
 
-    $parts = explode(" \u{00B7} ", trim($match[1]));
+    $parts = explode(" \u{00B7} ", trim($line));
 
     if (count($parts) < 2) {
         return array();
@@ -55,6 +57,45 @@ function ws_talk_screen_line_parts($body)
     }
 
     return $parts;
+}
+
+/**
+ * The text inside the brackets that end a request's words: from the
+ * closing bracket back to the opening one that matches it, so a screen's
+ * name or a filter value with brackets of its own ("Customer: Acme (UK)")
+ * stays inside the line. The opening bracket starts the words or follows a
+ * space, as the column writes it; a line across a line break is none.
+ * Pure.
+ *
+ * @param string $body the request's words
+ * @return string '' when the words end in no such brackets
+ */
+function ws_talk_screen_line_text($body)
+{
+    $body = rtrim((string) $body);
+    $end = strlen($body) - 1;
+
+    if (($end < 1) || ($body[$end] !== ')')) {
+        return '';
+    }
+
+    $depth = 0;
+
+    for ($at = $end; $at >= 0; $at--) {
+        $char = $body[$at];
+
+        if (($char === "\n") || ($char === "\r")) {
+            return '';
+        }
+
+        if ($char === ')') {
+            $depth++;
+        } elseif (($char === '(') && (--$depth === 0)) {
+            return (($at === 0) || ($body[$at - 1] === ' ')) ? substr($body, $at + 1, $end - $at - 1) : '';
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -185,13 +226,19 @@ function ws_talk_screen_text($facts)
         return '';
     }
 
-    $lines = array('Screen: ' . $facts['screen']);
+    // A value is one line: a label or a page name with a line break would
+    // otherwise start a line of its own that reads as the block's.
+    $one = function ($value) {
+        return trim((string) preg_replace('/[\s\x{00}-\x{1F}\x{7F}\x{2028}\x{2029}]+/u', ' ', (string) $value));
+    };
+    $lines = array('Screen: ' . $one($facts['screen']));
     $kind = (string) ($facts['kind'] ?? '');
     $id = (int) ($facts['id'] ?? 0);
 
-    if (($kind !== '') && ($id > 0)) {
-        $label = (string) ($facts['label'] ?? '');
-        $lines[] = 'Record: <#' . $kind . ':' . $id . '>' . (((string) ($facts['kind_name'] ?? '') !== '') ? ' (' . $facts['kind_name'] . ')' : '')
+    if (preg_match('/^[a-z_]{1,30}$/', $kind) && ($id > 0)) {
+        $label = $one($facts['label'] ?? '');
+        $kind_name = $one($facts['kind_name'] ?? '');
+        $lines[] = 'Record: <#' . $kind . ':' . $id . '>' . (($kind_name !== '') ? ' (' . $kind_name . ')' : '')
             . (($label !== '') ? ' "' . $label . '"' : '');
     }
 
@@ -206,7 +253,7 @@ function ws_talk_screen_text($facts)
     );
 
     foreach ($names as $key => $name) {
-        $value = trim((string) ($facts[$key] ?? ''));
+        $value = $one($facts[$key] ?? '');
 
         if ($value !== '') {
             $lines[] = $name . ': ' . $value;
@@ -276,9 +323,15 @@ function ws_talk_screen_facts($viewer, $tag, $body, $named = false)
             return;
         }
 
-        $facts['kind'] = $kind;
-        $facts['id'] = (int) $id;
-        $facts['label'] = (string) ws_talk_place_record($viewer, $kind, (int) $id);
+        // A record gone or out of the asker's reach is told by its kind
+        // alone: its tag would name a record they may not see now.
+        $label = (string) ws_talk_place_record($viewer, $kind, (int) $id);
+
+        if ($label !== '') {
+            $facts['kind'] = $kind;
+            $facts['id'] = (int) $id;
+            $facts['label'] = $label;
+        }
     };
 
     switch ($place['origin']) {
@@ -327,7 +380,7 @@ function ws_talk_screen_facts($viewer, $tag, $body, $named = false)
     // rows shown of the line its about line sent, read in the asker's words.
     $source = (string) (pg_assistant_panel_view_screens()[$place['screen']] ?? '');
 
-    if (($source !== '') && ($facts['kind'] === '')) {
+    if (($source !== '') && ($place['kind'] === '')) {
         $facts['reads'] = ws_talk_screen_reads($source);
         $facts['filters'] = ws_talk_screen_filters($body);
         $order = ws_talk_screen_order($body);
