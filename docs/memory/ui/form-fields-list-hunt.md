@@ -1,6 +1,6 @@
 ---
 name: form-fields-list-hunt
-description: The bug hunt of a form's Fields screen (view_fields.php, delete_fields.php, field_list.php, 2026-12-19): four faults fixed, what was read clean, what was left
+description: The bug hunt of a form's Fields screen (view_fields.php, delete_fields.php, field_list.php, 2026-12-19): three faults fixed, what was read clean, what was left
 module: field_list
 ---
 
