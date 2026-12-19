@@ -563,14 +563,9 @@ function pg_explorer_handle_rename($type, $request, $user)
 
             // Two folders of one name side by side cannot be told apart in
             // the tree or a folder picker. The column's collation compares
-            // without case, so "Images" beside "images" is taken too.
-            if (db_value(
-                "SELECT folder_id FROM folder
-                WHERE
-                    (folder_parent = '" . e($folder['folder_parent']) . "')
-                    AND (folder_name = '" . e($name) . "')
-                    AND (folder_id != '" . e($item_id) . "')
-                LIMIT 1") !== null) {
+            // without case or accents, so "Images" beside "images" is taken
+            // too; the folder's own row is left out, so it may change case.
+            if (pg_folder_name_in_use($folder['folder_parent'], $name, $item_id)) {
                 respond(array('status' => 'error', 'message' => lang('That name is already in use. Please choose a different name.')));
             }
 
@@ -924,11 +919,11 @@ function pg_explorer_handle_move($type, $request, $user)
 
                 // Two folders of one name side by side cannot be told apart,
                 // so a folder whose name a child of the target already has
-                // stays where it is, as Rename refuses the name. Asked per
+                // stays where it is, compared as Rename compares. Asked per
                 // folder, so of two moved together the second is refused.
                 if (
                     ((int) $folder['folder_parent'] != $target_id)
-                    && pg_folder_name_taken($folder['folder_name'], pg_folder_sibling_names($target_id, $item_id))
+                    && pg_folder_name_in_use($target_id, $folder['folder_name'], $item_id)
                 ) {
                     $errors[] = lang('That name is already in use. Please choose a different name.');
                     break;
