@@ -9,7 +9,7 @@ description: Every panel toast comes from pgToast() with one look (Look A: toast
 
 ## Why did the Close drift?
 - Bootstrap 6 draws a shown `.toast` as a flex column, and the builders put `align-items-center` on it. The `.d-flex` row inside was then only as wide as its text and centred in the 350 px toast.
-- Measured on a sandbox (#PR "Toasts: the Close stays at the end edge"): pgToast "Saved." had Close 116 px from the end edge, with a link 13 px; Workspace 47 px (Undo 39 px); Site Settings "saved" 50 px; the designer's Close sat 31 px above the middle of a long toast. Now 8 px and centred in all, at 1280 and 390 px, light and dark.
+- Measured on a sandbox (#16706): pgToast "Saved." had Close 116 px from the end edge, with a link 13 px; Workspace 47 px (Undo 39 px); Site Settings "saved" 50 px; the designer's Close sat 31 px above the middle of a long toast. Now 8 px and centred in all, at 1280 and 390 px, light and dark.
 
 ## What does the look hold?
 - Block "Look A: toasts" at the end of `backend.src.css`: the `.toast.pg-toast` itself is the row (no inner `.d-flex`), `align-items: center`, 360 px wide at most, the card's radius and float shadow, the surface tinted 5% with the variant's tone.
