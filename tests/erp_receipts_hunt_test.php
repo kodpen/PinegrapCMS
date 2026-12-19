@@ -58,7 +58,7 @@ function test_erp_payment_refusals_say_payment()
 	$invoice = erp_receipts_hunt_test_body('includes/erp/cash.php', 'erp_receipt_invoice_refusal');
 	pg_assert_contains("'Invoice {var:1} is in {var:2}; record the payment in that currency.'", $invoice, 'currency of a payment');
 
-	$cancel = erp_receipts_hunt_test_body('includes/erp/cash.php', 'erp_receipt_cancel_check');
+	$cancel = erp_receipts_hunt_test_body('includes/erp/cash.php', 'erp_receipt_cancelled_refusal');
 	pg_assert_contains("lang('That payment has already been cancelled.')", $cancel, 'a payment cancelled twice');
 }
 
@@ -69,4 +69,20 @@ function test_erp_receipt_screen_escapes_the_removal_refusal()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_receipt.php');
 
 	pg_assert_false(strpos($source, "\$liveform->mark_error('_error', \$result['error']);") !== false, 'no raw refusal');
+}
+
+// A movement cancelled twice is refused in its own words, by one rule the
+// screen and POST /erp/receipts/{id}/cancel share.
+function test_erp_receipt_cancelled_twice_in_its_own_words()
+{
+	pg_assert_same(lang('That payment has already been cancelled.'), erp_receipt_cancelled_refusal(array('direction' => 'out', 'reversal_id' => 9)), 'a payment');
+	pg_assert_same(lang('That receipt has already been cancelled.'), erp_receipt_cancelled_refusal(array('direction' => 'in', 'reversal_id' => 9)), 'a receipt');
+	pg_assert_same('', erp_receipt_cancelled_refusal(array('direction' => 'out', 'reversal_id' => null)), 'a live payment');
+	pg_assert_same('', erp_receipt_cancelled_refusal(array('direction' => 'in')), 'a live receipt');
+
+	pg_assert_contains('erp_receipt_cancelled_refusal($receipt)', erp_receipts_hunt_test_body('includes/erp/cash.php', 'erp_receipt_cancel_check'), 'the cancel check asks the rule');
+
+	$api = erp_receipts_hunt_test_body('includes/erp/api_resources.php', 'erp_api_receipts_cancel');
+	pg_assert_contains('erp_receipt_cancelled_refusal($row)', $api, 'the API asks the same rule');
+	pg_assert_false(strpos($api, "lang('That receipt has already been cancelled.')") !== false, 'the API keeps no receipt-only copy');
 }
