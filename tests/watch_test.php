@@ -176,3 +176,19 @@ function test_watch_booking_events()
 	pg_assert_false(ws_events_checks_creator('order.created'), 'a shop event asks only its right');
 	pg_assert_same(array('booking', 0), ws_events_record_of('booking.created', array()), 'no id');
 }
+
+// Every member may wait for a walk-in queue number, a guest's answer on a
+// prototype or an item due for review, but each one starts an action only
+// for a creator who reaches it: the desk's place, the Share prototype
+// dialog's people, the items they may edit (ws_events_creator_sees()).
+function test_watch_member_events_are_checked_against_the_creator()
+{
+	foreach (array('queue.joined', 'queue.called', 'queue.served', 'queue.no_show',
+		'prototype.approved', 'prototype.changes_requested', 'prototype.commented', 'content.review_due') as $event) {
+		pg_assert_true(ws_events_checks_creator($event), $event . ': checked against the creator');
+	}
+
+	pg_assert_true(ws_events_checks_creator('page.updated'), 'a page as before');
+	pg_assert_false(ws_events_checks_creator('stock.low'), 'a shop event asks only its right');
+	pg_assert_false(ws_events_checks_creator('customer.updated'), 'a contact event asks only its right');
+}

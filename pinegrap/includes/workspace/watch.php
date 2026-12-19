@@ -459,16 +459,30 @@ function ws_events_own_group_add($event, $added_by, $flow_id)
 
 /**
  * Is this event checked against what the creator of a scheduled action may
- * read before it starts their action? The workspace's own events, and the
- * staff agenda's, which every member may wait for while only some may see
- * the booking (ws_events_creator_sees()).
+ * read before it starts their action? The workspace's own events, and those
+ * a member may wait for while only some may see what each is about
+ * (ws_events_creator_sees()): the staff agenda's bookings, the pages, the
+ * walk-in queue's numbers, the guests' answers on prototypes and the items
+ * due for review.
  *
  * @param string $event
  * @return bool
  */
 function ws_events_checks_creator($event)
 {
-    return ws_events_is_own($event) || (strpos((string) $event, 'booking.') === 0) || (strpos((string) $event, 'page.') === 0);
+    $event = (string) $event;
+
+    if (ws_events_is_own($event) || ($event === 'content.review_due')) {
+        return true;
+    }
+
+    foreach (array('booking.', 'page.', 'queue.', 'prototype.') as $prefix) {
+        if (strpos($event, $prefix) === 0) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
