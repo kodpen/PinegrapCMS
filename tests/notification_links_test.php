@@ -66,7 +66,8 @@ function test_notification_links_callers_pass_the_reader()
 	pg_assert_same(2, substr_count($panel, "pg_notification_display(\$notification, \$user['role'])"), 'bell and banner');
 
 	$widget = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/health_gauge.php');
-	pg_assert_true(strpos($widget, "pg_software_repair_open_to(\$role, pg_hosted())") !== false, 'System Status chip');
+	pg_assert_true(strpos($widget, "pg_software_repair_open_to(\$role, \$hosted)") !== false, 'System Status chip gate');
+	pg_assert_true(strpos($widget, "\$role, pg_hosted());") !== false, 'System Status chip passes the reader and hosting');
 }
 
 // A form submission is for whoever may edit the form's folder; a manager
