@@ -12,7 +12,7 @@ description: The new dashboard's Next up card (queue): its sources and gates, wh
 
 ## In which order?
 - Tone first (bad, warn, plain), the source order within a tone; a stable sort written by hand, since `usort()` keeps equal items in order only from PHP 8.0. At most `PG_DASHBOARD_V2_QUEUE_ROWS` (6) rows.
-- A refund or an unshipped order is bad once the oldest has waited two days (widget 9's line), warn before.
+- A refund or an unshipped order is bad once the oldest has waited two days (widget 9's line), warn before: a refund from its cancellation (`waiting_since`), an order from its order date.
 
 ## Where do the actions lead?
 - Refunds: the orders list on `refund_pending`, any type, from the oldest one waiting. Not shipped: the orders list with `advanced_filters=true&shipping_status=unshipped` over the lane's window (the filter is applied only with the advanced filters on). Out of stock: `view_products.php?filter=out_of_stock_products`. Overdue invoices: `erp_invoices.php?filter=overdue&direction=sales`.

@@ -37,12 +37,16 @@ if (!defined('PG_DASHBOARD_V2_OPS_ROWS')) {
  * @param string $more  the "more" link's text, '' when every item is a row
  * @param string $url   where the "more" link goes
  * @param string $empty what an empty lane says
+ * @param int|null $shown how many of the counted items the rows show, when
+ *                      a row is not one item: the parcels lane counts
+ *                      orders and draws one row per recipient
  * @return array id, label, count, count_text, sub, tone, rows, more, url, empty
  */
-function pg_dashboard_v2_ops_lane($id, $label, $count, $rows, $sub, $tone, $more, $url, $empty)
+function pg_dashboard_v2_ops_lane($id, $label, $count, $rows, $sub, $tone, $more, $url, $empty, $shown = null)
 {
     $count = max(0, (int) $count);
     $rows = array_slice(array_values($rows), 0, PG_DASHBOARD_V2_OPS_ROWS);
+    $shown = ($shown === null) ? count($rows) : max(0, (int) $shown);
 
     return array(
         'id'         => (string) $id,
@@ -52,7 +56,7 @@ function pg_dashboard_v2_ops_lane($id, $label, $count, $rows, $sub, $tone, $more
         'sub'        => (string) $sub,
         'tone'       => ($count > 0) ? (string) $tone : '',
         'rows'       => $rows,
-        'more'       => ($count > count($rows)) ? (string) $more : '',
+        'more'       => ($count > $shown) ? (string) $more : '',
         'url'        => (string) $url,
         'empty'      => empty($rows) ? (string) $empty : '',
     );
@@ -93,6 +97,24 @@ function pg_dashboard_v2_ops_ship_rows($shipments, $now)
     }
 
     return $rows;
+}
+
+/**
+ * How many orders the parcels lane's rows show: an order going to two
+ * addresses takes two rows. Pure.
+ *
+ * @param array $shipments rows with order_id
+ * @return int
+ */
+function pg_dashboard_v2_ops_ship_orders_shown($shipments)
+{
+    $orders = array();
+
+    foreach (array_slice(array_values($shipments), 0, PG_DASHBOARD_V2_OPS_ROWS) as $shipment) {
+        $orders[(int) $shipment['order_id']] = true;
+    }
+
+    return count($orders);
 }
 
 /**
@@ -178,9 +200,10 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
     if (defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING === true)) {
         $shipping = pg_dashboard_ops_shipping_summary();
         $count = $shipping['orders'];
+        $shipments = pg_dashboard_ops_shipments($limit);
 
         $lanes[] = pg_dashboard_v2_ops_lane('ship', lang('To ship'), $count,
-            pg_dashboard_v2_ops_ship_rows(pg_dashboard_ops_shipments($limit), $now),
+            pg_dashboard_v2_ops_ship_rows($shipments, $now),
             ($count > 0)
                 ? lang(array('string' => '{var:1} package{suffix:1}', 'vars' => pg_format_number($shipping['packages'], 0), 'suffix' => ($shipping['packages'] === 1) ? '' : 's'))
                     . ' · ' . pg_dashboard_v2_money($shipping['value'])
@@ -188,11 +211,11 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
             $shipping['late'] ? 'bad' : 'warn',
             lang('All Orders'),
             // The list's unshipped filter over the lane's window.
-            pg_dashboard_list_url('view_orders.php', array(
-                'reset'            => 'true',
-                'advanced_filters' => 'true',
-                'shipping_status'  => 'unshipped'), pg_dashboard_days_back(strtotime(date('Y-m-d', $now)), $shipping['window_days']), $now),
-            lang(array('string' => 'Nothing waiting from the last {var:1} days.', 'vars' => $shipping['window_days'])));
+            pg_dashboard_ops_shipping_list_url($shipping['window_days'], $now),
+            lang(array('string' => 'Nothing waiting from the last {var:1} days.', 'vars' => $shipping['window_days'])),
+            // Counted in orders, drawn per recipient: an order left out of
+            // the rows still gets the "All Orders" link.
+            pg_dashboard_v2_ops_ship_orders_shown($shipments));
     }
 
     // The refund columns arrive with the 2026.1.27 upgrade; without them
@@ -219,7 +242,7 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
         $lanes[] = pg_dashboard_v2_ops_lane('refund', lang('To refund'), $count,
             pg_dashboard_v2_ops_refund_rows($list, $now),
             ($count > 0) ? pg_dashboard_v2_money($refunds['owed']) : '',
-            (($refunds['oldest'] > 0) && ($refunds['oldest'] < ($now - 172800))) ? 'bad' : 'warn',
+            pg_dashboard_ops_refund_late($refunds['waiting_since'], $now) ? 'bad' : 'warn',
             lang(array('string' => '{var:1} more waiting', 'vars' => pg_format_number(max(0, $count - $limit), 0))),
             // Every type of order and from the oldest one waiting, as the
             // widget's lane opens the list.
