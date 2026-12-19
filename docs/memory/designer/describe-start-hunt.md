@@ -6,7 +6,7 @@ module: site_plan
 
 ## What was fixed?
 - The answer's address `/` (a model's usual address for the home page) or one in another script folded to nothing and the page was made as `/page`: now the name gives it (`pg_site_plan_fold()`).
-- A model that added pages the brief did not ask for kept them (up to 12), and the run's drafts grew: `pg_site_plan_pages($answer, $most)` keeps the brief's count.
+- A model that added pages the brief did not ask for kept them (up to 12), and the run's drafts grew: `pg_site_plan_pages($answer, $most, $asked)` keeps the brief's count, the asked pages first (#16578: an unasked page placed second had pushed out the last asked one).
 - A repeated address of 60 characters became 62 with its `-2`: `pg_site_plan_unique()` and its twin `unique()` cut the base.
 - The plan screen's row showed `/new-page` on two added rows (or two equal addresses) while "Make my site" made `new-page-2`: the line now shows the made address (`paintAddresses()`).
 - A theme colour the model wrote without its `#` was skipped; now read as the brief's field reads it.

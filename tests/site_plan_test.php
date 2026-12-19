@@ -117,6 +117,42 @@ function test_site_plan_pages_brief_count()
 }
 
 /**
+ * The brief's pages are kept first, matched by folded name, when the answer
+ * adds a page it was not asked for; unasked pages only fill the room left.
+ */
+function test_site_plan_pages_asked_first()
+{
+	$answer = array('pages' => array());
+	foreach (array('Ana sayfa', 'Hizmetler', 'HAKKIMIZDA', 'Servisler', 'İletişim') as $name) {
+		$answer['pages'][] = array('name' => $name, 'sections' => array('A band'));
+	}
+	$brief = array('Ana sayfa', 'Hakkımızda', 'Servisler', 'İLETİŞİM');
+	pg_assert_same(array('Ana sayfa', 'HAKKIMIZDA', 'Servisler', 'İletişim'), array_column(pg_site_plan_pages($answer, 4, $brief), 'name'), 'every asked page kept, in the answer\'s order');
+	pg_assert_same(array('ana-sayfa', 'hakkimizda', 'servisler', 'iletisim'), array_column(pg_site_plan_pages($answer, 4, $brief), 'address'), 'addresses of the kept pages');
+	pg_assert_same(array('Ana sayfa', 'Hizmetler', 'Servisler'), array_column(pg_site_plan_pages($answer, 3, array('Ana sayfa', 'Servisler', 'Blog')), 'name'), 'an unasked page fills the room a missing one leaves');
+	pg_assert_same(array('Ana sayfa', 'Hizmetler', 'HAKKIMIZDA'), array_column(pg_site_plan_pages($answer, 3), 'name'), 'no names given: the first rows');
+	$twice = array('pages' => array(
+		array('name' => 'Blog', 'sections' => array('x')),
+		array('name' => 'Home', 'sections' => array('x')),
+		array('name' => 'home', 'sections' => array('x')),
+	));
+	pg_assert_same(array('Blog', 'Home'), array_column(pg_site_plan_pages($twice, 2, array('Home', 'About')), 'name'), 'a name asked once is matched once; the room left goes to the first other row');
+}
+
+/**
+ * A full URL as the address gives its path.
+ */
+function test_site_plan_pages_url_address()
+{
+	$pages = pg_site_plan_pages(array('pages' => array(
+		array('name' => 'About', 'address' => 'https://example.com/about-us', 'sections' => array('x')),
+		array('name' => 'Ana sayfa', 'address' => 'https://example.com/', 'sections' => array('x')),
+		array('name' => 'Team', 'address' => '/team', 'sections' => array('x')),
+	)));
+	pg_assert_same(array('about-us', 'ana-sayfa', 'team'), array_column($pages, 'address'), 'the path part is used');
+}
+
+/**
  * A repeated address keeps the length limit with its -2, -3 ending.
  */
 function test_site_plan_unique_address()
