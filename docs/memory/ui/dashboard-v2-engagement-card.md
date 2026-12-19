@@ -18,6 +18,9 @@ description: New dashboard's Online Engagement card (engagement): what it shows 
 - `pg_dashboard_v2_last_visits()`: `SELECT MAX(id) FROM visitors`, then the rows with `id` in the 200 ids below it (`PG_DASHBOARD_V2_LAST_VISITS_WINDOW`), no `ORDER BY`, no `COUNT`; the five rows (`PG_DASHBOARD_V2_LAST_VISITS`) are picked and sorted in PHP (`visitors/high-volume-counter-rules.md`).
 - Visits are written in start order, so the 200 newest ids hold the last-seen visits but for one older visit kept open longer than 200 later ones; the card accepts that.
 
+## How is the home page listed?
+- Once, under the first home page's name: the root's aliases ('/', 'index.php', 'example.com/') and every home page fold into one row of "Pages they came in on" and one name in "Last visits" (`pg_dashboard_v2_entry_pages()`, `dashboard-engagement-card-hunt.md`).
+
 ## Where is the Users part?
 - The card's last block, a part on from the start: `dashboard-v2-engagement-users.md`.
 
