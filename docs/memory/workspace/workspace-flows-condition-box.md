@@ -9,7 +9,7 @@ description: The condition box of a flow (F4c, PR #1980, flow_conditions.php): o
 - Problems (`ws_flow_condition_problems()`): no rule, no day, no hours, no count, no record or field.
 
 ## How is it checked and run?
-- Publish: `ws_flow_publish_check()` runs `ws_flow_condition_check()` = `ws_scheduled_rule_input()` with the owner (rights to the count or the record kind, the record exists, enum values). Only a count's money is turned into minor units there; a record's value is compared as it is kept, so the canvas sends it in the record's own units.
+- Publish: `ws_flow_publish_check()` runs `ws_flow_condition_check()` = `ws_scheduled_rule_input()` with the owner (rights to the count or the record kind, the record exists, enum values). A count's number is read the site's way first (`ws_flow_condition_count_number()`, #16728: Turkish `1.500` is 1500, was 1.5). Only a count's money is turned into minor units there; a record's value is compared as it is kept, so the canvas sends it in the record's own units.
 - Run: `ws_flow_step_run()` case condition, owner still on the staff, then `ws_flow_condition_run()`: checked again; a refusal fails the box (and the run, no outcome); else `ws_scheduled_rules_hold()` unchanged: done/yes with "The condition held: …", done/no with its reason.
 - A no that no arrow leaves on: the walk skips the boxes behind it and the run ends done, like a scheduled action whose condition does not hold skips its run (parity rows "no is skipped, the reason kept").
 - A count's "since the last run" reads the last day (`last_run_at` 0): a run has no earlier run of the box.
