@@ -166,7 +166,9 @@ function pg_proto_link_pass_ttl()
  */
 function pg_proto_link_token_shape($token)
 {
-    return is_string($token) && (preg_match('/^[A-Za-z0-9_-]{43}$/', $token) === 1);
+    // D: "$" alone also matches before a final line break, and such a
+    // token would reach the database and count as a guess.
+    return is_string($token) && (preg_match('/^[A-Za-z0-9_-]{43}$/D', $token) === 1);
 }
 
 /**
@@ -1097,8 +1099,8 @@ function pg_proto_link_session_opens($mark, $row)
 /**
  * An address (or a query string alone) with the value of every link
  * parameter written as ***: what a log may keep of a request to the viewer.
- * The name is read as PHP reads it ("li%6Ek", "link[]"), so no spelling of
- * it keeps the token.
+ * The name is read as PHP reads it ("li%6Ek", "link[]", "link%00x"), so no
+ * spelling of it keeps the token.
  *
  * @param string $uri
  * @return string
@@ -1120,6 +1122,15 @@ function pg_proto_link_redact_uri($uri)
         }
 
         $name = strtolower(urldecode(substr($pair, 0, $equals)));
+
+        // PHP reads a name up to its first NUL byte: "link%00x" fills
+        // $_GET['link'] as well.
+        $nul = strpos($name, "\0");
+
+        if ($nul !== false) {
+            $name = substr($name, 0, $nul);
+        }
+
         $bracket = strpos($name, '[');
 
         if ($bracket !== false) {
