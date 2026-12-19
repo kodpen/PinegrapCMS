@@ -834,6 +834,9 @@ function pg_clean_up_file_list()
         'assets/js/pg_ask_drawer.js',
         'assets/js/pg_ask_talk.js',
         'assets/js/pg_ask.min.js',
+        // The per-screen .ico and PNG favicons; the panel draws each screen's
+        // tile from its menu row (includes/fn/panel_favicon.php).
+        'assets/icons',
     );
 }
 

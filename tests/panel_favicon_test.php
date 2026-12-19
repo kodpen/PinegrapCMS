@@ -1,0 +1,187 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the panel's favicon (includes/fn/panel_favicon.php): every row
+ * the main menu's file switch marks has a drawing, each tile is well-formed
+ * SVG with a light and a dark set, the dot is the only difference of the
+ * unread variant, the visitor screens wear the site's icon and the old icon
+ * folder is on the Cleanup list.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+/**
+ * The slots output_menu()'s file switch marks, and the menu_icon names each
+ * slot can carry, read from the source.
+ *
+ * @return array slot => list of menu_icon names
+ */
+function pg_test_favicon_switch_rows()
+{
+	$menu = pg_test_function_source('output_menu');
+	$start = strpos($menu, 'switch ($file_name) {');
+	$end = strpos($menu, 'PAGE DESIGN STUDIO > Other', $start);
+	pg_assert_true(($start !== false) && ($end !== false), 'the switch is there');
+
+	preg_match_all('/\$active_menu = ([^;]+);/', substr($menu, $start, $end - $start), $assignments);
+	$slots = array();
+	foreach ($assignments[1] as $expression) {
+		preg_match_all('/\b(\d+)\b/', $expression, $numbers);
+		foreach ($numbers[1] as $number) {
+			// The role numbers of a ternary are not slots.
+			if (strpos($expression, "role'] < " . $number) === false && strpos($expression, "role'] <= " . $number) === false) {
+				$slots[(int) $number] = array();
+			}
+		}
+	}
+
+	preg_match_all("/\\\$menu_items\\[(\\d+)\\]\\['menu_icon'\\] = ([^;]+);/", $menu, $icons, PREG_SET_ORDER);
+	foreach ($icons as $icon) {
+		preg_match_all("/'([a-z_]+)'/", $icon[2], $names);
+		if (isset($slots[(int) $icon[1]])) {
+			$slots[(int) $icon[1]] = array_merge($slots[(int) $icon[1]], $names[1]);
+		}
+	}
+
+	// Slots 30 and 31 are built by their own functions.
+	foreach (array(30 => 'pg_chat_menu_row', 31 => 'pg_data_menu_row') as $slot => $function) {
+		if (isset($slots[$slot]) && preg_match("/'menu_icon'\\s*=>\\s*'([a-z_]+)'/", pg_test_function_source($function), $match)) {
+			$slots[$slot][] = $match[1];
+		}
+	}
+
+	return $slots;
+}
+
+function test_panel_favicon_every_switch_row_has_a_drawing()
+{
+	$slots = pg_test_favicon_switch_rows();
+	pg_assert_true(count($slots) > 15, 'the switch names its rows');
+
+	$missing = array();
+	foreach ($slots as $slot => $names) {
+		if (!$names) {
+			$missing[] = $slot . ': no menu_icon';
+		}
+		foreach ($names as $name) {
+			if (pg_panel_favicon_drawing($name) === '') {
+				$missing[] = $slot . ': ' . $name;
+			}
+		}
+	}
+
+	pg_assert_same(array(), $missing, 'every row the switch marks has a favicon drawing');
+}
+
+function test_panel_favicon_menu_records_the_switch_row()
+{
+	$menu = pg_test_function_source('output_menu');
+	$switch = strpos($menu, 'switch ($file_name) {');
+	$record = strpos($menu, 'pg_panel_favicon_row(pg_panel_favicon_slot_row($active_menu, $menu_items));');
+
+	pg_assert_true(($record !== false) && ($record > $switch), 'output_menu() records the row after its switch');
+
+	$items = array(10 => array('menu_icon' => 'orders'), 2 => array('menu_icon' => 'pages'));
+	pg_assert_same(array('icon' => 'orders', 'tone' => 'ecommerce'), pg_panel_favicon_slot_row(10, $items));
+	pg_assert_same(array('icon' => 'pages', 'tone' => 'content'), pg_panel_favicon_slot_row(2, $items));
+	pg_assert_same(array('icon' => 'dashboard', 'tone' => 'top'), pg_panel_favicon_slot_row('', $items), 'no row: Dashboard');
+	pg_assert_same(array('icon' => 'dashboard', 'tone' => 'top'), pg_panel_favicon_slot_row(22, $items), 'a row not built: Dashboard');
+}
+
+function test_panel_favicon_tiles_are_well_formed_with_both_sets()
+{
+	$names = array('dashboard', 'flows', 'data', 'workspace', 'notes', 'mail', 'pages', 'folders', 'calendars', 'forms', 'design', 'orders', 'products', 'catalog', 'offers', 'shipping', 'erp', 'statistics', 'contacts', 'chat', 'communication', 'users', 'tools');
+
+	foreach (pg_panel_favicon_tones() as $tone => $inks) {
+		foreach ($names as $name) {
+			$svg = pg_panel_favicon_svg($name, $tone, true);
+			$previous = libxml_use_internal_errors(true);
+			$document = new DOMDocument();
+			$loaded = $document->loadXML($svg);
+			libxml_clear_errors();
+			libxml_use_internal_errors($previous);
+
+			pg_assert_true($loaded, $tone . '/' . $name . ' is well-formed XML');
+			pg_assert_true(strpos($svg, pg_panel_favicon_dark_media() . '{') !== false, $tone . '/' . $name . ' has the dark set');
+			pg_assert_true(strpos($svg, '.i{stroke:' . $inks['light'] . '}') !== false, $tone . '/' . $name . ' light ink');
+			pg_assert_true(strpos($svg, '.i{stroke:' . $inks['dark'] . '}') !== false, $tone . '/' . $name . ' dark ink');
+			pg_assert_false((bool) preg_match('/data-m=|data-l=|pathLength|animation-delay|pg-mi-|data-pg-day/', $svg), $tone . '/' . $name . ' carries no motion or live marks');
+		}
+	}
+}
+
+function test_panel_favicon_tile_colours()
+{
+	pg_assert_same('#ffffff', pg_panel_favicon_mix('#2f6fed', 0, '#ffffff'));
+	pg_assert_same('#2f6fed', pg_panel_favicon_mix('#2f6fed', 100, '#ffffff'));
+
+	$svg = pg_panel_favicon_svg('pages', 'content');
+	pg_assert_true(strpos($svg, '.b{fill:' . pg_panel_favicon_mix('#0e9a74', 14, '#ffffff') . ';stroke:' . pg_panel_favicon_mix('#0e9a74', 32, '#ffffff') . '}') !== false, 'light ground and edge');
+	pg_assert_true(strpos($svg, '.b{fill:' . pg_panel_favicon_mix('#3fd0a8', 18, '#11132b') . ';stroke:' . pg_panel_favicon_mix('#3fd0a8', 40, '#11132b') . '}') !== false, 'dark ground and edge');
+	pg_assert_true(strpos($svg, '<rect class="b" x=".5" y=".5" width="23" height="23" rx="6.5"/>') !== false, 'the tile');
+	pg_assert_same(pg_panel_favicon_svg('dashboard', 'top'), pg_panel_favicon_svg('no_such_icon', 'no_such_tone'), 'unknown: the Dashboard tile');
+}
+
+function test_panel_favicon_dot_is_the_only_difference()
+{
+	foreach (array('pages', 'orders', 'erp', 'workspace', 'tools') as $name) {
+		$plain = pg_panel_favicon_svg($name, 'top');
+		$dot = pg_panel_favicon_svg($name, 'top', true);
+
+		pg_assert_true($plain !== $dot, $name . ' with the dot differs');
+		pg_assert_same($plain, str_replace(pg_panel_favicon_dot(), '', $dot), $name . ' differs only by the dot');
+	}
+
+	pg_assert_true(strpos(pg_panel_favicon_dot(), 'cx="19" cy="19" r="4.6" fill="#e5484d"') !== false, 'the dot');
+}
+
+function test_panel_favicon_links()
+{
+	$links = pg_panel_favicon_links(array('icon' => 'orders', 'tone' => 'ecommerce'), false, '/pinegrap');
+
+	pg_assert_true(strpos($links, '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,') === 0, 'the SVG first');
+	pg_assert_true(strpos($links, 'href="/pinegrap/assets/images/icon-192.png"') !== false, 'the app icon fallback');
+	pg_assert_true(strpos($links, '<link rel="apple-touch-icon"') !== false, 'apple-touch-icon');
+	pg_assert_true(strpos($links, 'data-pg-favicon-dot=') !== false, 'the dot for the script');
+	pg_assert_false(strpos($links, 'assets/icons') !== false, 'no old icon files');
+}
+
+function test_panel_favicon_visitor_screens_take_the_site_icon()
+{
+	$visitor = array('get_login.php', 'view_pages.php', 'mfa.php', 'set_password.php', 'get_set_password.php', 'device_limit.php', 'oauth.php', 'logout.php', 'kiosk.php', 'picker_frame.php', 'book_with.php');
+
+	foreach ($visitor as $script) {
+		pg_assert_true(pg_panel_favicon_visitor_screen($script, false), $script . ' signed out');
+		pg_assert_true(pg_panel_favicon_visitor_screen($script, true), $script . ' signed in');
+	}
+
+	pg_assert_false(pg_panel_favicon_visitor_screen('print_order.php', true), 'a staff print view keeps the tile');
+	pg_assert_true(pg_panel_favicon_visitor_screen('print_order.php', false), 'its sign-in wears the site icon');
+	pg_assert_same('', pg_panel_favicon_secure_links('/pinegrap/install/index.php', false, '/pinegrap'), 'installing: no icon');
+	pg_assert_true(strpos(pg_panel_favicon_secure_links('/pinegrap/print_order.php', true, '/pinegrap'), 'data:image/svg+xml,') !== false, 'staff screen: the tile');
+
+	$header = pg_test_function_source('output_header_secure');
+	pg_assert_true(strpos($header, 'pg_panel_favicon_secure_links(') !== false, 'the secure header asks');
+}
+
+function test_panel_favicon_premium_screen_keeps_the_app_icon()
+{
+	pg_assert_true(strpos(pg_test_function_source('license_check'), "'favicon' => 'app'") !== false, 'license_check() asks for the app icon');
+	pg_assert_true(strpos(pg_test_function_source('output_header'), "pg_panel_favicon_app_links(") !== false, 'output_header() prints it');
+}
+
+function test_panel_favicon_old_icons_on_clean_up_list()
+{
+	pg_assert_true(in_array('assets/icons', pg_clean_up_file_list(), true), 'assets/icons is on the Cleanup list');
+	pg_assert_false(file_exists(PG_FUNCTIONS_DIR . '/assets/icons'), 'and gone from the tree');
+}

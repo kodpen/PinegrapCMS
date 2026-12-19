@@ -870,6 +870,12 @@ window.pgSettingsFoldOpenKeys = function (scope) {
 
         // Push the resolved theme to every code editor on the page.
         updateCodeEditorTheme(resolvedTheme);
+
+        // The favicon follows the panel's theme where it differs from the
+        // browser's.
+        if (window.pgFaviconRefresh) {
+            window.pgFaviconRefresh();
+        }
     };
 
     // The code editors (pg_code_editor_attach() and the screens that build
@@ -4087,6 +4093,10 @@ window.pgChatUnread = function (count) {
     }
 
     document.title = ((count > 0) ? '(' + ((count > 99) ? '99+' : count) + ') ' : '') + pg_chat_title;
+
+    if (window.pgFaviconRefresh) {
+        window.pgFaviconRefresh();
+    }
 };
 
 // Leaves for the chat page; from the visual designer or an open Artifact
@@ -4717,6 +4727,91 @@ function pg_push_message($text) {
     }
 }
 
+//::::::::::::::::::FAVICON::::::::::::::::::
+// The panel's favicon (includes/fn/panel_favicon.php) is the open row's tile
+// as an SVG data address holding a light and a dark set. It gets the red dot
+// while anything unread is counted (the bell, chat, any count on the main
+// menu, the Workspace's rows included) and loses it when all reach zero; when
+// the panel's own theme differs from the browser's, the colour rule is forced
+// to the panel's set. The server printed the starting state.
+var pgFaviconBellUnread = 0;
+var pgFaviconBase = null;
+var pgFaviconFrame = 0;
+
+window.pgFaviconRefresh = function () {
+    var link = document.querySelector('link[rel="icon"][data-pg-favicon]');
+
+    if (!link) {
+        return;
+    }
+
+    var dot = link.getAttribute('data-pg-favicon-dot') || '';
+    var media = link.getAttribute('data-pg-favicon-media') || '';
+
+    if (pgFaviconBase === null) {
+        var href = link.getAttribute('href') || '';
+
+        try {
+            pgFaviconBase = decodeURIComponent(href.slice(href.indexOf(',') + 1)).replace(dot, '');
+        } catch (e) {
+            return;
+        }
+    }
+
+    var unread = (pgFaviconBellUnread > 0) || !!document.querySelector('#menu .pg-menu-badge');
+    var theme = document.documentElement.getAttribute('data-bs-theme');
+    var browserDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var svg = pgFaviconBase;
+
+    if (media !== '') {
+        if ((theme === 'dark') && !browserDark) {
+            svg = svg.replace(media, '@media all');
+        } else if ((theme === 'light') && browserDark) {
+            svg = svg.replace(media, '@media not all');
+        }
+    }
+
+    if (unread && (dot !== '')) {
+        svg = svg.replace('</svg>', dot + '</svg>');
+    }
+
+    var next = 'data:image/svg+xml,' + encodeURIComponent(svg);
+
+    if (link.getAttribute('href') !== next) {
+        link.setAttribute('href', next);
+    }
+};
+
+// A count added, changed or removed anywhere in the main menu (the forms,
+// orders, ERP and e-mail counts, chat, the Workspace list's rows) is seen
+// here, so no screen's script has to call in.
+function pg_favicon_init() {
+    var menu = document.getElementById('menu');
+    var schedule = function () {
+        if (pgFaviconFrame) {
+            return;
+        }
+
+        pgFaviconFrame = window.requestAnimationFrame(function () {
+            pgFaviconFrame = 0;
+            window.pgFaviconRefresh();
+        });
+    };
+
+    if (!document.querySelector('link[rel="icon"][data-pg-favicon]')) {
+        return;
+    }
+
+    if (menu && window.MutationObserver) {
+        new MutationObserver(schedule).observe(menu, {childList: true, subtree: true, characterData: true});
+    }
+
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', schedule);
+    window.pgFaviconRefresh();
+}
+
+document.addEventListener('DOMContentLoaded', pg_favicon_init);
+
 //::::::::::::::::::NOTIFICATION::::::::::::::::::
 // The unread count the open list shows. It survives across polls and is set
 // by every drawing of the list (opening the bell reads nothing), so a poll
@@ -4789,6 +4884,8 @@ function check_unread_notifications(refresh_type) {
                     }
                     // we set callback equal to unreads we need this for check to new notifications is really new one or we seen old one.
                     $unreadsCallback = $unreads;
+                    pgFaviconBellUnread = $unreads;
+                    window.pgFaviconRefresh();
 
                     // A Workspace call ringing the person: its card on this
                     // screen (assets/js/pg_call_ring.js).

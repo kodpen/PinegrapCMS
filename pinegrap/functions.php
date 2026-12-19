@@ -147,6 +147,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/markets.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tour.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/panel_favicon.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/asset_lists.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/look_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/save_bar.php');
