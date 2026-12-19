@@ -320,12 +320,84 @@ function pg_application_consensus_settle(array $program, $entry_id, $note)
 }
 
 /**
+ * Whether a current-round entry moves on with "Start round N": it is
+ * shortlisted and has no decision yet or is on the waitlist. An accepted,
+ * rejected or declined entry is finished and stays in the round it ended in,
+ * so reviewers never judge it again.
+ *
+ * @param int $shortlisted application_entries.shortlisted
+ * @param int $decision    application_entries.decision (0 none, 1 accepted, 2 rejected, 3 waitlisted, 4 declined)
+ * @return bool
+ */
+function pg_application_moves_on($shortlisted, $decision)
+{
+    return ((int) $shortlisted === 1) && in_array((int) $decision, array(0, 3), true);
+}
+
+/**
+ * Splits the current round's entries into those "Start round N" moves and
+ * the count of shortlisted ones that stay because they are decided. The
+ * button's count and the move both read this.
+ *
+ * @param array $rows rows with id, shortlisted, decision
+ * @return array{move: int[], stay: int}
+ */
+function pg_application_round_move_set(array $rows)
+{
+    $move = array();
+    $stay = 0;
+
+    foreach ($rows as $row) {
+        if (pg_application_moves_on($row['shortlisted'], $row['decision'])) {
+            $move[] = (int) $row['id'];
+        } elseif ((int) $row['shortlisted'] === 1) {
+            $stay++;
+        }
+    }
+
+    return array('move' => $move, 'stay' => $stay);
+}
+
+/**
+ * The sentence for the shortlisted entries "Start round N" leaves behind,
+ * as lang()'s argument; null when none stays.
+ *
+ * @param int $stay decided shortlisted entries
+ * @return array|null
+ */
+function pg_application_round_stay_text($stay)
+{
+    $stay = (int) $stay;
+
+    if ($stay < 1) {
+        return null;
+    }
+
+    if ($stay === 1) {
+        return array('string' => '1 decided application stays in this round.');
+    }
+
+    return array('string' => '{var:1} decided applications stay in this round.', 'vars' => array($stay));
+}
+
+/**
+ * The programme's current-round entries split by pg_application_round_move_set().
+ *
+ * @param array $program decoded
+ * @return array{move: int[], stay: int}
+ */
+function pg_application_round_move_rows(array $program)
+{
+    return pg_application_round_move_set(_pg_application_rows("SELECT id, shortlisted, decision FROM application_entries WHERE program_id = ? AND round = ? ORDER BY id", array((int) $program['id'], max(1, (int) $program['round']))));
+}
+
+/**
  * Whether the programme can move its shortlist into the next round: it is
  * closed (entries no longer come in), a next round is set up and the
- * current round has a shortlist.
+ * current round has entries that move on (pg_application_moves_on()).
  *
  * @param array $program     decoded
- * @param int   $shortlisted the current round's shortlisted entries
+ * @param int   $shortlisted the current round's entries that move on
  * @return bool
  */
 function pg_application_next_round_ready(array $program, $shortlisted)
@@ -334,8 +406,9 @@ function pg_application_next_round_ready(array $program, $shortlisted)
 }
 
 /**
- * Moves the shortlist into the next round: the shortlisted entries change
- * round with their scores and flags cleared, to be given out to the round's
+ * Moves the shortlist into the next round: the shortlisted entries with no
+ * decision or on the waitlist (pg_application_moves_on()) change round with
+ * their scores and flags cleared, a waitlisted one keeping its decision, to be given out to the round's
  * reviewers with its own criteria; the others stay in the round they ended
  * in, and every review keeps its round. An audit_log line on the programme.
  *
@@ -345,9 +418,10 @@ function pg_application_next_round_ready(array $program, $shortlisted)
 function pg_application_next_round(array $program)
 {
     $round = max(1, (int) $program['round']);
-    $shortlisted = (int) db_value("SELECT COUNT(*) FROM application_entries WHERE program_id = '" . (int) $program['id'] . "' AND round = '" . $round . "' AND shortlisted = 1");
+    $set = pg_application_round_move_rows($program);
+    $moving = count($set['move']);
 
-    if (!pg_application_next_round_ready($program, $shortlisted)) {
+    if (!pg_application_next_round_ready($program, $moving)) {
         return 0;
     }
 
@@ -357,9 +431,12 @@ function pg_application_next_round(array $program)
         return 0;
     }
 
+    // The ids were read before the programme's round guard; the round and
+    // shortlist conditions keep an entry changed since then where it is.
     db_q("UPDATE application_entries SET round = ?, shortlisted = 0, score_raw = 0, score_adjusted = 0, spread = 0, consensus = 0, updated_at = UNIX_TIMESTAMP()
-        WHERE program_id = ? AND round = ? AND shortlisted = 1", array($round + 1, (int) $program['id'], $round));
-    pg_audit('next_round', 'application_program', (int) $program['id'], array('round' => $round), array('round' => $round + 1, 'entries' => $shortlisted), $program['name']);
+        WHERE program_id = ? AND round = ? AND id IN (" . implode(',', array_map('intval', $set['move'])) . ") AND shortlisted = 1 AND decision IN (0, 3)", array($round + 1, (int) $program['id'], $round));
+    $moved = max(0, (int) mysqli_affected_rows(db::$con));
+    pg_audit('next_round', 'application_program', (int) $program['id'], array('round' => $round), array('round' => $round + 1, 'entries' => $moved, 'stayed' => $set['stay']), $program['name']);
 
-    return $shortlisted;
+    return $moved;
 }
