@@ -196,6 +196,28 @@ function pg_profile_flow_email($profile)
 }
 
 /**
+ * Whether the Send an e-mail box would cut its subject or plain text: the
+ * box keeps them shorter than a profile may (ws_step_config_normalize()).
+ * Spaces and line ends the box tidies are no cut. Pure.
+ *
+ * @param array $email pg_profile_flow_email()
+ * @return bool
+ */
+function pg_profile_flow_email_cut($email)
+{
+    if (!function_exists('ws_step_config_normalize')) {
+        return false;
+    }
+
+    $kept = ws_step_config_normalize('email', $email);
+    $subject = (string) ($email['subject'] ?? '');
+    $body = (string) ($email['body'] ?? '');
+
+    return ($kept['subject'] !== ws_flow_line($subject, max(1, mb_strlen($subject))))
+        || ($kept['body'] !== ws_flow_lines($body, max(1, mb_strlen($body))));
+}
+
+/**
  * The ^^fields^^ a profile's texts use, each once, in their order, read as
  * the campaign reads them (replace_variables()): any name, a form field's
  * hyphen, space or non-ASCII letter included. Pure.
@@ -509,6 +531,8 @@ function pg_profile_flow_convert($profiles, $facts)
                 $reasons[$id] = array('string' => 'No value of its start fills {var:1}.', 'vars' => '^^' . implode('^^, ^^', $missing) . '^^');
             } elseif ((($profiles[$id]['format'] ?? '') === 'html') && ((int) ($profiles[$id]['page_id'] ?? 0) <= 0)) {
                 $reasons[$id] = array('string' => 'Its page is gone.');
+            } elseif (pg_profile_flow_email_cut($boxes[$id]['email'])) {
+                $reasons[$id] = array('string' => 'Its subject or text is longer than a flow\'s e-mail box keeps.');
             } else {
                 $limit = pg_profile_flow_limit_reason($facts['stats'][$head] ?? array(), $held[$id], $limits);
 

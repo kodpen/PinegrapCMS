@@ -390,3 +390,20 @@ function test_campaign_profile_flow_before_action_send_time()
 	pg_assert_contains('Profile 1', pg_profile_flow_reason_text($plan['left'][2]));
 }
 
+// The e-mail box keeps a subject of 250 characters and a text of 20,000;
+// a profile's subject (255) or plain text (no limit) beyond them would be
+// cut without a word, so the chain stays.
+function test_campaign_profile_flow_text_cut()
+{
+	$long = array(
+		1 => campaign_profile_flow_test_row(1, array('body' => str_repeat('Line of text. ', 1500))),
+		2 => campaign_profile_flow_test_row(2, array('subject' => str_repeat('y', 253))),
+		3 => campaign_profile_flow_test_row(3, array('body' => "Kept whole\r\n\r\n", 'subject' => '  Spaced  subject ')),
+	);
+	$plan = pg_profile_flow_convert($long, campaign_profile_flow_test_facts($long));
+
+	pg_assert_same(array(3), array_keys($plan['flows']), 'spaces and line ends are no cut');
+	pg_assert_contains('longer than', pg_profile_flow_reason_text($plan['left'][1]));
+	pg_assert_contains('longer than', pg_profile_flow_reason_text($plan['left'][2]));
+}
+

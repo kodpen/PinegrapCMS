@@ -1948,6 +1948,7 @@
     "Its state there: {var:1}. İşbaşı cancels an e-Archive invoice only once it has been processed.": "Oradaki durumu: {var:1}. İşbaşı e-Arşiv faturasını ancak işlendikten sonra iptal ediyor.",
     "Its status in My Prescriptions changes to Ready to collect or Out for delivery, and you get a message by e-mail at the same time.": "Reçetelerim'deki durumu Teslime hazır ya da Teslimata çıktı olarak değişir ve aynı anda e-postayla bir mesaj alırsınız.",
     "Its story": "Hikâyesi",
+    "Its subject or text is longer than a flow's e-mail box keeps.": "Konusu ya da metni, bir akışın e-posta kutusunun tuttuğundan uzun.",
     "Its tasks and notes are added to this channel. The summary and the pinned message are filled in only where they are empty.": "Görevleri ve notları bu kanala eklenir. Özet ve sabitlenmiş mesaj yalnızca boşsa doldurulur.",
     "Its tasks carry the customer’s name; while a run for them is open, Run opens that run.": "Görevleri müşterinin adını taşır; onun için açık bir çalıştırma varken Çalıştır o çalıştırmayı açar.",
     "Its text can be bound to the form tokens.": "Metin için form tokenlerine bağlanabilir.",
