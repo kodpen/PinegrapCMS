@@ -716,14 +716,68 @@
     };
     var FILTER_NAMES = ['none', 'mono', 'sepia', 'cool', 'warm', 'fade', 'vivid', 'noir', 'chrome'];
 
+    // Duotone: the filter of two colours, kept as filter: 'duotone' with
+    // duo: [dark, light] ('#rrggbb'). Each pixel's luma (Rec. 709, after the
+    // sliders) picks its colour on the line from dark to light:
+    // out = dark + luma x (light - dark). Six fixed pairs; with Site colours
+    // the first two are made from them (duoReady()).
+    var DUO_READY = [
+        ['#1e1b4b', '#f9a8d4'], ['#0f172a', '#fde047'], ['#14532d', '#bef264'],
+        ['#7f1d1d', '#fdba74'], ['#172554', '#67e8f9'], ['#3b0764', '#fcd34d']
+    ];
+
+    // The pair duo as two lower-case '#rrggbb' colours, or null when it is
+    // no such pair.
+    function duoPair(duo) {
+        var out = Array.isArray(duo) && (duo.length === 2) ? duo.map(function (c) { return String(c).toLowerCase(); }) : null;
+
+        return (out && /^#[0-9a-f]{6}$/.test(out[0]) && /^#[0-9a-f]{6}$/.test(out[1])) ? out : null;
+    }
+
+    // Colour a moved toward b by k (0-1), as '#rrggbb'.
+    function duoMix(a, b, k) {
+        var x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
+
+        return '#' + [16, 8, 0].map(function (shift) {
+            var p = (x >> shift) & 255, q = (y >> shift) & 255;
+
+            return ('0' + Math.round(p + (q - p) * k).toString(16)).slice(-2);
+        }).join('');
+    }
+
+    // The six ready pairs: with Site colours (M.siteColors() answers or plain
+    // '#rrggbb' strings) the first two are the first colour from deep to
+    // pale, and the first colour deepened under the second (or the first
+    // made pale); the rest are the fixed pairs in order.
+    function duoReady(colors) {
+        var list = (Array.isArray(colors) ? colors : []).map(function (c) {
+            return String((c && (typeof c === 'object')) ? c.color : c).toLowerCase();
+        }).filter(function (c) {
+            return /^#[0-9a-f]{6}$/.test(c);
+        }), a, b;
+
+        if (!list.length) {
+            return DUO_READY.map(function (p) { return p.slice(); });
+        }
+
+        a = list[0];
+        b = list[1] || duoMix(a, '#ffffff', 0.7);
+
+        return [[duoMix(a, '#000000', 0.6), duoMix(a, '#ffffff', 0.75)], [duoMix(a, '#000000', 0.75), b]].concat(DUO_READY.slice(0, 4).map(function (p) { return p.slice(); }));
+    }
+
     // The numbers the colour step of a document uses: its adjustments plus
-    // its filter's, each kept in range.
+    // its filter's, each kept in range; a duotone adds its pair as duo.
     function colorValues(doc) {
-        var a = doc.adjust || {}, f = FILTERS[doc.filter] || {}, out = {};
+        var a = doc.adjust || {}, f = FILTERS[doc.filter] || {}, out = {}, duo = (doc.filter === 'duotone') ? duoPair(doc.duo) : null;
 
         ADJUST.forEach(function (d) {
             out[d[0]] = clamp(Math.round((Number(a[d[0]]) || 0) + (f[d[0]] || 0)), d[1], d[2]);
         });
+
+        if (duo) {
+            out.duo = duo;
+        }
 
         return out;
     }
@@ -747,9 +801,13 @@
     // warms or cools (after saturation, so a grey picture takes a tint: the
     // sepia filter); then gamma. Answers feColorMatrix's 20 numbers (rows
     // R, G, B, A; offsets from 0 to 1) and the gamma exponent, or null when
-    // nothing changes. The server reads the same numbers (pg_image_edit_color()).
+    // nothing changes. A duotone (v.duo) maps the result's luma onto its
+    // two colours before the gamma. The server reads the same numbers
+    // (pg_image_edit_color()).
     function colorMatrix(v) {
-        if (!v.exposure && !v.temperature && !v.brightness && !v.contrast && !v.saturation && !v.gamma) {
+        var duo = duoPair(v.duo);
+
+        if (!v.exposure && !v.temperature && !v.brightness && !v.contrast && !v.saturation && !v.gamma && !duo) {
             return null;
         }
 
@@ -765,6 +823,15 @@
             [lr - lr * s, lg - lg * s, lb + (1 - lb) * s, 0]
         ], m);
         m = affine(gains(1 + 0.2 * t, 1 + 0.04 * t, 1 - 0.2 * t, 0), m);
+
+        if (duo) {
+            m = affine([0, 1, 2].map(function (c) {
+                var dark = ((parseInt(duo[0].slice(1), 16) >> (16 - 8 * c)) & 255) / 255;
+                var span = ((parseInt(duo[1].slice(1), 16) >> (16 - 8 * c)) & 255) / 255 - dark;
+
+                return [span * lr, span * lg, span * lb, dark];
+            }), m);
+        }
 
         var round = function (x) { return Math.round(x * 1e6) / 1e6; };
 
@@ -16381,8 +16448,9 @@
     //
     // A picture layer or a filled frame keeps Adjust's numbers as its own
     // fields `adjust` (the slider values) and `filter` (a filter's name, its
-    // fixed values added to them), read as a document's are (colorValues());
-    // no vignette and no sharpening. Without them it draws as before.
+    // fixed values added to them; a duotone's pair as `duo`), read as a
+    // document's are (colorValues()); no vignette and no sharpening.
+    // Without them it draws as before.
 
     // Whether l takes Adjust on a canvas: an unlocked picture layer or a
     // filled frame.
@@ -16398,7 +16466,7 @@
             return null;
         }
 
-        return colorMatrix(colorValues({ adjust: l.adjust || {}, filter: l.filter || 'none' }));
+        return colorMatrix(colorValues({ adjust: l.adjust || {}, filter: l.filter || 'none', duo: l.duo }));
     }
 
     var FRAMES = { FRAME_ZOOM: FRAME_ZOOM, frameShapes: frameShapes, frameLayer: frameLayer, frameClear: frameClear, frameFill: frameFill,
@@ -17859,6 +17927,7 @@
         moveCrop: moveCrop, mapLayer: mapLayer, reorient: reorient, turnDocument: turnDocument, flipDocument: flipDocument,
         outputSize: outputSize, ADJUST: ADJUST, FILTERS: FILTERS, FILTER_NAMES: FILTER_NAMES, colorValues: colorValues,
         colorMatrix: colorMatrix, applyColor: applyColor, vignetteStops: vignetteStops, sharpenKernel: sharpenKernel,
+        DUO_READY: DUO_READY, duoPair: duoPair, duoReady: duoReady,
         newId: newId, corners: corners, bounds: bounds, local: local, hitLayer: hitLayer, layersInBox: layersInBox, insideBox: insideBox, resizeBox: resizeBox, angleTo: angleTo,
         align: align, distribute: distribute, snapBox: snapBox, reorder: reorder, pressSelects: pressSelects,
         ownsKey: ownsKey, focusMatch: focusMatch, panelTitle: panelTitle, helpAnchor: helpAnchor

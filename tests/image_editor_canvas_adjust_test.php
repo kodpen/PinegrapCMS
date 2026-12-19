@@ -162,6 +162,50 @@ function test_image_editor_canvas_adjust_server()
 	pg_assert_same('', pg_image_draw_plan($doc($image), $can, $file)['error'], 'a plain picture is drawn by the server');
 	pg_assert_same('picture', pg_image_draw_plan($doc(array('adjust' => array('brightness' => 20)) + $image), $can, $file)['error'], 'one with adjustments waits for a browser');
 	pg_assert_same('picture', pg_image_draw_plan($doc(array('filter' => 'sepia') + $image), $can, $file)['error'], 'one with a filter too');
+	pg_assert_same('picture', pg_image_draw_plan($doc(array('filter' => 'duotone', 'duo' => array('#1e1b4b', '#f9a8d4')) + $image), $can, $file)['error'], 'one with a duotone too');
+}
+
+// A duotone layer: M.layerColor() gives the document's duotone matrix to the
+// stage's filter and to the save's paint, and the saved pixel is the pair's
+// colour at the pixel's luma.
+function test_image_editor_canvas_adjust_duotone()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$r = image_editor_canvas_adjust_node(image_editor_canvas_adjust_head()
+		. 'var pic = { id: "l1", type: "image", src: "/a.jpg", x: 10, y: 20, w: 400, h: 200, filter: "duotone", duo: ["#1e1b4b", "#f9a8d4"] };' . "\n"
+		. 'var e = editor([pic], ["l1"]), c = M.layerColor(pic), got = [];' . "\n"
+		. 'Editor.layerTypes.image.paint.call(e, { translate: none, rotate: none, scale: none, clip: none, drawImage: function (i) { got.push(i); } }, pic);' . "\n"
+		. 'var g = e.layerNode(pic), f = g.childNodes[0];' . "\n"
+		. 'console.log(JSON.stringify({ c: c, doc: M.colorMatrix(M.colorValues({ filter: "duotone", duo: pic.duo })), values: f.childNodes[0].attrs.values.split(" ").map(Number),'
+		. ' gamma: Number(f.childNodes[1].childNodes[0].attrs.exponent), pixel: got[0].pixel, noPair: M.layerColor({ type: "image", src: "/a.jpg", filter: "duotone" }) }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same($r['doc'], $r['c'], 'a duotone layer\'s numbers are the document\'s duotone');
+	pg_assert_same($r['c']['matrix'], $r['values'], 'the stage\'s filter takes them');
+	$span = (0xf9 - 0x1e) / 255;
+
+	foreach (array(0 => 0.2126 * $span, 1 => 0.7152 * $span, 2 => 0.0722 * $span, 4 => 0x1e / 255) as $n => $value) {
+		pg_assert_true(abs($r['values'][$n] - $value) < 1e-5, 'red row ' . $n . ': luma onto the pair (' . $r['values'][$n] . ')');
+	}
+	pg_assert_same(1, $r['gamma'], 'with no gamma');
+
+	$luma = (0.2126 * 200 + 0.7152 * 120 + 0.0722 * 40) / 255;
+	$expect = array();
+
+	foreach (array(array(0x1e, 0xf9), array(0x1b, 0xa8), array(0x4b, 0xd4)) as $c) {
+		$expect[] = (int) round($c[0] + $luma * ($c[1] - $c[0]));
+	}
+
+	pg_assert_same(array_merge($expect, array(255)), $r['pixel'], 'the saved pixel is dark + luma x (light - dark)');
+	pg_assert_same(null, $r['noPair'], 'a duotone without its pair paints as before');
 }
 
 // On an editor: the stage wraps the layer's drawing in a filter of its
@@ -290,4 +334,41 @@ function test_image_editor_canvas_adjust_thumbs_load()
 	pg_assert_same(9, $r['same']['tiles'], 'then the nine tiles show the picture');
 	pg_assert_same(0, $r['other']['panels'], 'another layer picked meanwhile: no redraw');
 	pg_assert_same(0, $r['tab']['panels'], 'Adjustments open meanwhile: no redraw');
+}
+
+// The Duotone group under the filters on a picture layer: six ready pairs
+// and Custom; a pair sets filter and duo, Custom adds the two colour
+// controls, a colour sets its half, another filter and Reset take duo away.
+function test_image_editor_canvas_adjust_duotone_panel()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$r = image_editor_canvas_adjust_node(image_editor_canvas_adjust_head()
+		. 'var e = editor([{ id: "l1", type: "image", src: "/a.jpg", x: 0, y: 0, w: 400, h: 200 }], ["l1"]), out = {}, body;' . "\n"
+		. 'var panel = function () { body = node("div"); e.adjustTab = "filters"; Editor.panels.adjust.call(e, body); return body; };' . "\n"
+		. 'var press = function (text) { find(panel(), function (n) { return (n.localName === "button") && n.childNodes.some(function (c) { return c.textContent === text; }); }).on.click(); };' . "\n"
+		. 'out.tiles = texts(panel()).filter(function (s) { return /^duo/.test(s); });' . "\n"
+		. 'press("duotone 2"); out.pair = [e.doc.layers[0].filter, e.doc.layers[0].duo]; out.on = texts(panel()).indexOf("duoDark") >= 0;' . "\n"
+		. 'press("duoCustom"); out.custom = texts(panel()).filter(function (s) { return /^duo(Dark|Light)$/.test(s); });' . "\n"
+		. 'e.duoColor(e.doc.layers[0].duo, 1, "x").childNodes[1].firstChild.firstChild.on.click(); out.light = e.doc.layers[0].duo;' . "\n"
+		. 'press("filter_sepia"); out.sepia = [e.doc.layers[0].filter, "duo" in e.doc.layers[0]];' . "\n"
+		. 'press("duotone 1"); var reset = find(panel(), function (n) { return n.textContent === "reset"; }); reset.on.click(); out.reset = ["filter" in e.doc.layers[0], "duo" in e.doc.layers[0]];' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('duotone', 'duotone 1', 'duotone 2', 'duotone 3', 'duotone 4', 'duotone 5', 'duotone 6', 'duoCustom'), $r['tiles'], 'the group\'s head, six ready pairs and Custom');
+	pg_assert_same(array('duotone', array('#0f172a', '#fde047')), $r['pair'], 'a ready pair sets the layer\'s filter and duo');
+	pg_assert_false($r['on'], 'a ready pair shows no colour controls');
+	pg_assert_same(array('duoDark', 'duoLight'), $r['custom'], 'Custom shows Dark color and Light color');
+	pg_assert_same('#0f172a', $r['light'][0], 'a colour of the light half keeps the dark one');
+	pg_assert_same('#ffffff', $r['light'][1], 'and sets the light one');
+	pg_assert_same(array('sepia', false), $r['sepia'], 'another filter takes the pair away');
+	pg_assert_same(array(false, false), $r['reset'], 'Reset leaves no filter and no pair');
 }
