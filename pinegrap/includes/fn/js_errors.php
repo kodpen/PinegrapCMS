@@ -103,6 +103,8 @@ function pg_js_error_fold_message($message)
 
     $text = (string) preg_replace('#\b[a-z][a-z0-9+.\-]*://\S+#i', '<url>', $text);
     $text = (string) preg_replace('#\?[^\s\'"`<>()]*=[^\s\'"`<>()]*#', '?<query>', $text);
+    // A name=value pair outside a query string ("token=…&x=1") keeps its name.
+    $text = (string) preg_replace('/\b([A-Za-z_][\w\-]*)=(?!=)[^\s&\'"`<>(),;=]+/', '$1=?', $text);
     $text = (string) preg_replace('/[^\s@\'"`<>()]+@[^\s@\'"`<>()]+\.[a-z]{2,}/i', '<email>', $text);
     // An IPv6 address holds a digit, so a name pair such as Feed::add stays.
     $text = (string) preg_replace('/(?<![\w:])(?=[0-9a-f:]*\d)[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?![\w:])/i', '<ip>', $text);
@@ -115,6 +117,10 @@ function pg_js_error_fold_message($message)
     $text = (string) preg_replace('/\b[0-9A-HJKMNP-TV-Z]{16}\b/', '<key>', $text);
     $text = (string) preg_replace('/\b(?=[0-9a-f]*\d)[0-9a-f]{12,}\b/i', 'X', $text);
     $text = (string) preg_replace('/\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{16,}\b/', 'X', $text);
+    // Keys and ids whose parts are joined by underscores or dashes (an API
+    // key, a JWT's parts, a UUID, a session id): 20 or more characters with
+    // four digits or more, so a script's name such as render_widget_v2 stays.
+    $text = (string) preg_replace('/(?<![A-Za-z0-9_\-])(?=(?:[A-Za-z_\-]*\d){4})(?=[0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{20,}(?![A-Za-z0-9_\-])/', 'X', $text);
     $text = (string) preg_replace('/\b\d+(?:\.\d+)?\b/', 'N', $text);
     $text = trim((string) preg_replace('/\s+/', ' ', $text));
 
@@ -155,7 +161,12 @@ function pg_js_error_source($url, $software_path, $host)
         return '';
     }
 
-    if (!empty($parts['host']) && (strtolower($parts['host']) !== strtolower((string) $host))) {
+    // HTTP_HOST carries the port of a site served on one ("localhost:8080");
+    // parse_url() gives the script's host without it.
+    $site_host = @parse_url('//' . (string) $host, PHP_URL_HOST);
+    $site_host = is_string($site_host) ? $site_host : (string) $host;
+
+    if (!empty($parts['host']) && (strtolower($parts['host']) !== strtolower($site_host))) {
         return substr(strtolower((string) preg_replace('/[^a-z0-9.\-]/i', '', $parts['host'])), 0, 120);
     }
 
@@ -355,9 +366,15 @@ function pg_js_error_merge($store, array $record, $now)
         }
     }
 
+    // Past 200 the least seen go, but never the signature just counted: in a
+    // store full of faults seen twice a new one would otherwise go at once
+    // and never be shown.
     if (count($store['entries']) > 200) {
+        $current = $store['entries'][$key];
+        unset($store['entries'][$key]);
         uasort($store['entries'], 'pg_js_error_compare');
-        $store['entries'] = array_slice($store['entries'], 0, 200, true);
+        $store['entries'] = array_slice($store['entries'], 0, 199, true);
+        $store['entries'][$key] = $current;
     }
 
     return $store;
@@ -424,7 +441,22 @@ function pg_js_error_read($file = null)
         return array();
     }
 
-    $store = json_decode((string) @file_get_contents($file), true);
+    // A shared lock: a report being written (truncated, then rewritten under
+    // pg_js_error_store()'s lock) is never read half way as no reports.
+    $handle = @fopen($file, 'r');
+
+    if (!$handle) {
+        return array();
+    }
+
+    $locked = @flock($handle, LOCK_SH);
+    $store = json_decode((string) @stream_get_contents($handle), true);
+
+    if ($locked) {
+        @flock($handle, LOCK_UN);
+    }
+
+    @fclose($handle);
 
     if (!is_array($store) || empty($store['entries']) || !is_array($store['entries'])) {
         return array();

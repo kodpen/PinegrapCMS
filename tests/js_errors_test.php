@@ -245,3 +245,51 @@ function test_js_errors_fold_static_call_is_no_ip()
 	pg_assert_same('Error: connect <ip> refused', pg_js_error_fold_message('Error: connect fe80::1 refused'));
 	pg_assert_same('Error: connect <ip> refused', pg_js_error_fold_message('Error: connect ::1 refused'));
 }
+
+// A token whose letters and digits are joined by underscores or dashes (an
+// API key, a JWT's parts, a session id) goes too; a script's name stays.
+function test_js_errors_fold_joined_tokens()
+{
+	pg_assert_same('Error: Invalid key X given', pg_js_error_fold_message('Error: Invalid key sk_live_51H8xQ2LkE9vRt4yZ given'));
+	pg_assert_same('Error: session X ended', pg_js_error_fold_message('Error: session abc_DEF123ghi456jkl789mno ended'));
+	pg_assert_same('Error: JWT X.X.X failed', pg_js_error_fold_message('Error: JWT eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U failed'));
+	pg_assert_same('Error: record X missing', pg_js_error_fold_message('Error: record 550e8400-e29b-41d4-a716-446655440000 missing'));
+	pg_assert_same('ReferenceError: render_widget_v2 is not defined', pg_js_error_fold_message('ReferenceError: render_widget_v2 is not defined'));
+	pg_assert_same('TypeError: pg_js_error_fold_message_handler is not a function', pg_js_error_fold_message('TypeError: pg_js_error_fold_message_handler is not a function'));
+}
+
+// A name=value pair outside a query string keeps its name, not its value.
+function test_js_errors_fold_name_value_pairs()
+{
+	pg_assert_same('Error: bad token=? &x=?', pg_js_error_fold_message('Error: bad token=abcdefsecret &x=1'));
+	pg_assert_same('TypeError: a=>b is not callable', pg_js_error_fold_message('TypeError: a=>b is not callable'));
+	pg_assert_same('Error: x == N', pg_js_error_fold_message('Error: x == 5'));
+}
+
+// A site served on a port of its own (HTTP_HOST "localhost:8080") keeps
+// the script's path: the port is no other origin's host.
+function test_js_errors_source_on_a_port()
+{
+	pg_assert_same('assets/js/backend.min.js', pg_js_error_source('https://localhost:8080/pinegrap/assets/js/backend.min.js', '/pinegrap', 'localhost:8080'));
+	pg_assert_same('assets/js/backend.min.js', pg_js_error_source('http://[::1]:8080/pinegrap/assets/js/backend.min.js', '/pinegrap', '[::1]:8080'));
+	pg_assert_same('cdn.example.net', pg_js_error_source('https://cdn.example.net:8080/a.js', '/pinegrap', 'localhost:8080'));
+}
+
+// A full store still counts a new fault: the signature just seen is never
+// the one the cap drops.
+function test_js_errors_merge_full_store_keeps_new_signature()
+{
+	$record = array('k' => 'error', 'm' => 'TypeError: a', 's' => 'x.js', 'fn' => 'f', 'ln' => '1:2', 'sc' => 'a.php');
+	$store = array('entries' => array());
+
+	for ($i = 0; $i < 200; $i++) {
+		$store = pg_js_error_merge($store, array('m' => 'Error: e' . $i) + $record, 5000 + $i);
+		$store = pg_js_error_merge($store, array('m' => 'Error: e' . $i) + $record, 5000 + $i);
+	}
+
+	$new = array('m' => 'Error: new') + $record;
+	$store = pg_js_error_merge($store, $new, 9000);
+
+	pg_assert_same(200, count($store['entries']), 'still capped');
+	pg_assert_true(isset($store['entries'][pg_js_error_signature($new)]), 'the new fault is counted');
+}
