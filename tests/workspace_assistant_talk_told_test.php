@@ -154,6 +154,17 @@ function test_workspace_assistant_talk_told_limit_and_ceiling()
 	pg_assert_same(array('do' => 'set', 'tokens' => 300000), ws_talk_limit_parse('300,000'));
 	pg_assert_same('bad', ws_talk_limit_parse('12')['do'], 'below the smallest');
 	pg_assert_same('bad', ws_talk_limit_parse('lots')['do']);
+
+	// A separator only between groups of three digits.
+	foreach (array('120000', '120,000', '120.000', '120 000', '120_000', "120\u{00A0}000", '1,200,000') as $typed) {
+		pg_assert_same('set', ws_talk_limit_parse($typed)['do'], $typed);
+	}
+	pg_assert_same(120000, ws_talk_limit_parse('120 000')['tokens']);
+	pg_assert_same(1200000, ws_talk_limit_parse('1.200.000')['tokens']);
+
+	foreach (array('1000.5', '50,00', '1,0000', ',120000', '120000.', '120,,000', '12,000.5') as $typed) {
+		pg_assert_same(array('do' => 'bad', 'tokens' => 0), ws_talk_limit_parse($typed), $typed);
+	}
 }
 
 function test_workspace_assistant_talk_told_compress_mark()
