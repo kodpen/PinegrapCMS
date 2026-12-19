@@ -156,3 +156,20 @@ function test_data_view_widget_canvas_asks_again()
 	pg_assert_true(strpos($bar, "_sdT('Case')") === false, 'the bar\'s case menu has a text of its own');
 	pg_assert_same('Durum', pg_lang_map('tr')['Situation'] ?? null, 'whose Turkish is Durum');
 }
+
+// Only JSON prints no layout around its script element; the widget hands its id so the JSON can be written and found.
+function test_data_view_widget_json_only()
+{
+	pg_assert_true(pg_data_view_widget_json_only(array('show' => 'json')));
+	pg_assert_false(pg_data_view_widget_json_only(array('show' => 'table', 'json' => 1)), 'a table with the switch keeps its layout');
+	pg_assert_false(pg_data_view_widget_json_only(null));
+
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'h2', 'cssClass' => 'pg-data-view-heading'), 'children' => array()),
+		array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => 'pg-data-view-place', '_bindings' => array('section' => 'data_view')), 'children' => array()),
+	));
+	pg_assert_same('', _render_system_widget_data_view(json_encode($tree), 41, array('regionType' => 'data_view', 'show' => 'json')), 'nothing for a visitor when nothing is read');
+
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_data_view.php');
+	pg_assert_contains("'json'      => (int) \$widget_id,", $src, 'the widget alone hands its id to pg_data_view_html()');
+}

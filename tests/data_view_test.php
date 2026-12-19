@@ -457,3 +457,99 @@ function test_data_view_a_chart_whose_label_or_value_column_is_gone()
 	pg_assert_contains('choose its table and columns again', pg_data_view_html($chart(99, array(12)), 0, true, $reader, $table), 'staff see why');
 	pg_assert_same('description', pg_data_view_rows($table, array('table' => 7, 'show' => 'table', 'columns' => array(98, 99)), 0, $reader)['state'], 'a table view whose columns are all deleted asks to choose them again');
 }
+
+// The JSON a view puts on the page: read through pg_data_view_rows(), its shape, never a closed column.
+function test_data_view_json_holds_only_what_the_site_reads()
+{
+	$ok = pg_data_view_check(array('table' => 7, 'show' => 'json', 'columns' => array(11, 12)));
+	pg_assert_true($ok['ok'], 'Only JSON passes');
+	pg_assert_same('json', $ok['data']['show']);
+	pg_assert_same(1, $ok['data']['json'], 'Only JSON always writes its JSON');
+	pg_assert_same('11', $ok['data']['label'], 'its label is its first column, as a table');
+	pg_assert_true(pg_data_view_check(array('table' => 7, 'show' => 'json', 'columns' => array(11), 'limit' => 100))['ok'], 'up to 100 rows');
+	pg_assert_same('data_limit', pg_data_view_check(array('table' => 7, 'show' => 'json', 'columns' => array(11), 'limit' => 101))['error']);
+	pg_assert_same(0, pg_data_view_check(array('table' => 7, 'label' => 11, 'values' => array(12)))['data']['json'], 'a description without the switch writes no JSON');
+	pg_assert_same(1, pg_data_view_check(array('table' => 7, 'label' => 11, 'values' => array(12), 'json' => true))['data']['json']);
+
+	foreach (array('yes', 2, array(1), null) as $i => $bad) {
+		pg_assert_same(array('ok' => false, 'error' => 'data_view_json'), pg_data_view_check(array('table' => 7, 'label' => 11, 'values' => array(12), 'json' => $bad)), 'json #' . $i);
+	}
+
+	$cfg = array('table' => 7, 'show' => 'json', 'columns' => array(11, 14, 15, 12), 'title' => 'Regions');
+	$html = pg_data_view_html($cfg, 0, false, data_view_test_reader(), data_view_test_table(), array('json' => 42));
+	pg_assert_same(1, preg_match('~^<script type="application/json" class="pg-data-view-json" data-pg-data-view="42">(.*)</script>\n$~s', $html, $m), 'Only JSON prints the script element alone for a visitor');
+	pg_assert_true(strpos($html, 'hidden-') === false && strpos($html, 'Secret note') === false && strpos($html, 'Owner') === false, 'a closed column never in the JSON');
+	pg_assert_true(strpos($html, '<table') === false && strpos($html, '<svg') === false, 'no table and no chart');
+
+	$data = json_decode($m[1], true);
+	pg_assert_same(array('table', 'name', 'title', 'columns', 'rows', 'more'), array_keys($data));
+	pg_assert_same(array(array('id' => '11', 'name' => 'Region', 'type' => 'text'), array('id' => '12', 'name' => 'Revenue', 'type' => 'number')), $data['columns']);
+	pg_assert_same(array('11' => 'South <b>&</b>', '12' => 900.5), $data['rows'][1], 'cells by column id, as stored');
+	pg_assert_same(0, $data['more']);
+	pg_assert_true(strpos($m[1], '<') === false && strpos($m[1], '&') === false, 'every < and & written as \\u00XX');
+
+	// No widget id: no caller but the site widget writes JSON.
+	pg_assert_same('', pg_data_view_html($cfg, 0, false, data_view_test_reader(), data_view_test_table()), 'Only JSON without the widget prints nothing');
+	pg_assert_true(strpos(pg_data_view_html(array('table' => 7, 'label' => 11, 'values' => array(12), 'json' => 1), 0, false, data_view_test_reader(), data_view_test_table()), 'pg-data-view-json') === false, 'nor a chart with the switch');
+
+	// Staff see what it is; a refused visitor gets nothing at all.
+	$staff = pg_data_view_html($cfg, 0, true, data_view_test_reader(), data_view_test_table(), array('json' => 42));
+	pg_assert_contains(h(lang('This Data view is added to the page as JSON only.')), $staff, 'staff see the JSON line');
+	pg_assert_contains('pg-data-view-json', $staff);
+	$members = data_view_test_table(array('site_view' => '2'));
+	pg_assert_same('', pg_data_view_html($cfg, 0, false, data_view_test_reader(), $members, array('json' => 42)), 'a refused visitor gets no script element');
+	pg_assert_same('', pg_data_view_html(array('json' => 1) + array('table' => 7, 'show' => 'table', 'columns' => array(11)), 0, false, data_view_test_reader(), $members, array('json' => 42)), 'nor a refused table view with the switch');
+	pg_assert_true(strpos(pg_data_view_html($cfg, 0, true, data_view_test_reader(), $members, array('json' => 42)), 'pg-data-view-json') === false, 'staff refused see the line, not the rows');
+
+	// Only JSON with no column ticked holds every open column.
+	$all = pg_data_view_rows(data_view_test_table(), array('table' => 7, 'show' => 'json', 'label' => 11), 0, data_view_test_reader());
+	pg_assert_same(array('11', '12', '13', '16'), array_map('strval', array_keys($all['columns'])));
+}
+
+// A chart or a table with "Also add as JSON" prints its view and the JSON after it; a cell cannot end the script element.
+function test_data_view_json_beside_a_chart_or_a_table()
+{
+	$reader = data_view_test_reader();
+	$reader['columns'] = function () {
+		return data_view_test_columns() + array('17' => array('name' => 'Price', 'type' => 'money', 'options' => array('decimals' => 2)));
+	};
+	$reader['rows'] = function () {
+		return array(
+			array('id' => 1, 'created_by' => 0, 'cells' => array('11' => '</script><script>alert(1)</script>', '12' => 5, '17' => 1250)),
+			array('id' => 2, 'created_by' => 0, 'cells' => array('11' => "it's \"Ünye\"", '12' => 7, '17' => 49)),
+		);
+	};
+	$table = data_view_test_table(array('site_rules' => json_encode(array('columns' => array(11, 12, 17)))));
+
+	$view = pg_data_view_html(array('table' => 7, 'show' => 'table', 'columns' => array(11, 17), 'json' => 1), 0, false, $reader, $table, array('json' => 5));
+	pg_assert_true(strpos($view, '<table') < strpos($view, '<script type="application/json"'), 'the table, then its JSON');
+	pg_assert_same(1, substr_count($view, '</script>'), 'a cell holding </script> does not end the element');
+	pg_assert_same(1, preg_match('~<script type="application/json" class="pg-data-view-json" data-pg-data-view="5">(.*?)</script>~s', $view, $m));
+	$data = json_decode($m[1], true);
+	pg_assert_same(array('id' => '17', 'name' => 'Price', 'type' => 'money', 'decimals' => 2), $data['columns'][1]);
+	pg_assert_same(1250, $data['rows'][0]['17'], 'money in minor units as stored');
+	pg_assert_same(49, $data['rows'][1]['17']);
+	pg_assert_same('</script><script>alert(1)</script>', $data['rows'][0]['11'], 'the cell reads back whole');
+	pg_assert_contains('Ünye', $m[1], 'letters unescaped');
+
+	$chart = pg_data_view_html(array('table' => 7, 'label' => 11, 'values' => array(12), 'json' => 1), 0, false, $reader, $table, array('json' => 5));
+	pg_assert_true(strpos($chart, '</figure>') < strpos($chart, 'pg-data-view-json'), 'the chart, then its JSON');
+	preg_match('~data-pg-data-view="5">(.*?)</script>~s', $chart, $c);
+	pg_assert_same(array('11', '12'), array_map(function ($col) {
+		return $col['id'];
+	}, json_decode($c[1], true)['columns']), 'a chart\'s label and value columns');
+
+	pg_assert_true(strpos(pg_data_view_html(array('table' => 7, 'label' => 11, 'values' => array(12)), 0, false, $reader, $table, array('json' => 5)), 'pg-data-view-json') === false, 'without the switch no JSON');
+
+	// A chart's JSON holds the rows it is drawn from, 100 at most.
+	$rows = array();
+
+	for ($i = 1; $i <= 130; $i++) {
+		$rows[] = array('cells' => array('11' => 'R' . $i, '12' => $i));
+	}
+
+	$read = array('data' => array('table' => 7, 'show' => 'chart', 'title' => ''), 'name' => 'Regions', 'cut' => 0, 'rows' => $rows, 'columns' => array('11' => array('name' => 'Region', 'type' => 'text')));
+	$big = pg_data_view_json_data($read);
+	pg_assert_same(100, count($big['rows']));
+	pg_assert_same(30, $big['more']);
+}
