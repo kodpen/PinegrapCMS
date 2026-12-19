@@ -96,8 +96,37 @@ function pg_lte_rows($designs, $measure, $back)
 }
 
 /**
+ * The designs a running move to the Page Design Studio is making: each style
+ * it moves alone and each set's design once made. Between its design and
+ * frame steps such a design is already a Legacy design whose page content
+ * still sits in one shared part, so the card would offer it as moved before
+ * the frame split. A design the run only converts as an earlier design is
+ * not one of them.
+ *
+ * Pure: no query.
+ *
+ * @param array|null $state  pg_ltd_state_read()
+ * @return int[]
+ */
+function pg_lte_running_ids($state)
+{
+    if (!is_array($state)) return array();
+    $earlier = array_flip(array_map('intval', (array)($state['earlier'] ?? array())));
+    $ids = array();
+    foreach ((array)($state['styles'] ?? array()) as $id) {
+        if ((int)$id > 0 && !isset($earlier[(int)$id])) $ids[(int)$id] = (int)$id;
+    }
+    foreach ((array)($state['sets'] ?? array()) as $set) {
+        $id = is_array($set) ? (int)($set['design'] ?? 0) : 0;
+        if ($id > 0) $ids[$id] = $id;
+    }
+    return array_values($ids);
+}
+
+/**
  * The card's rows read from the site: the Legacy designs by name and the
- * move screen's measure.
+ * move screen's measure, less the designs a running move is making
+ * (pg_lte_running_ids()).
  *
  * @param array $measure  pg_ltd_closed_measure()
  * @param array $back     the design ids Back to classic lists
@@ -106,9 +135,11 @@ function pg_lte_rows($designs, $measure, $back)
 function pg_lte_designs($measure, $back = array())
 {
     if (!pg_multi_page_design_ready() || !pg_style_framework_ready()) return array();
+    $running = array_flip(pg_lte_running_ids(pg_ltd_state_read()));
     $names = array();
     foreach ((array)db_items("SELECT style_id, style_name FROM style WHERE style_layout = 'visual_designer' AND style_framework = 'legacy'
                               ORDER BY style_name ASC, style_id ASC") as $r) {
+        if (isset($running[(int)$r['style_id']])) continue;
         $names[(int)$r['style_id']] = (string)$r['style_name'];
     }
     return pg_lte_rows($names, $measure, $back);
@@ -376,5 +407,5 @@ function pg_lte_drawer_html($row, $entry, $busy)
         pgUI.drawer.show(drawer);
     });
 })();
-</script>' . ($kinds ? pg_ltd_convert_script('ltd_earlier_convert') : '');
+</script>' . ($convert ? pg_ltd_convert_script('ltd_earlier_convert') : '');
 }

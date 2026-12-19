@@ -507,6 +507,9 @@ function pg_ltd_convert_script($form_id = 'ltd_convert')
     var button = form.querySelector("button[type=submit]");
     var plain = false;
     var send = function (starters) {
+        // Pressed once: a second post would find the run started and answer
+        // that a move is already under way.
+        button.disabled = true;
         form.elements.starters.value = starters ? JSON.stringify(starters) : "";
         form.submit();
     };
