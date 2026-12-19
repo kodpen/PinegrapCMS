@@ -203,3 +203,39 @@ function test_workspace_flow_condition_hunt_exponent_is_symmetric()
 		pg_assert_true($holds('1.5e3', 'eq', '1.500'));
 	});
 }
+
+// A value carrying "%" is no number beside a bare one: "12%" is neither 12
+// nor 0.12. "Is" / "is not" compare it as a text; the sizes compare two
+// shares (12% against 10%) and never a share with a bare number. A unit
+// such as TL still reads as a number.
+function test_workspace_flow_condition_hunt_percent_stays_text()
+{
+	$holds = function ($current, $op, $value) {
+		return ws_flow_condition_value_holds(array('type' => 'value', 'ref' => '{{trigger.total}}', 'op' => $op, 'value' => $value), array(WS_STEP_TRIGGER => array('total' => $current)))['holds'];
+	};
+
+	foreach (array(true, false) as $comma) {
+		ws_flow_conditions_hunt_test_as($comma, function () use ($holds) {
+			pg_assert_false($holds('12%', 'eq', '12'), 'a share is not the bare number');
+			pg_assert_false($holds('12%', 'eq', '0.12'), 'nor its fraction');
+			pg_assert_false($holds('12', 'eq', '12%'));
+			pg_assert_false($holds('0.12', 'eq', '12%'));
+			pg_assert_true($holds('12%', 'neq', '12'));
+			pg_assert_true($holds('12%', 'eq', '12%'), 'the same text');
+			pg_assert_true($holds('%12', 'eq', '%12'));
+			pg_assert_false($holds('12%', 'eq', '12.0%'), 'two shares compare as texts');
+			pg_assert_true($holds('12%', 'neq', '%12'));
+			pg_assert_true($holds('12 TL', 'eq', '12'), 'a unit still reads as a number');
+			pg_assert_false($holds('12 TL', 'neq', '12'));
+
+			pg_assert_false($holds('12%', 'gt', '10'), 'a share beside a bare number has no size');
+			pg_assert_false($holds('12%', 'lt', '50'));
+			pg_assert_false($holds('5', 'lt', '10%'));
+			pg_assert_false($holds('50', 'gt', '10%'));
+			pg_assert_true($holds('12%', 'gt', '10%'), 'two shares compare by size');
+			pg_assert_true($holds('%12', 'gte', '12%'));
+			pg_assert_false($holds('9%', 'gte', '10%'));
+			pg_assert_true($holds('12 TL', 'gt', '10'));
+		});
+	}
+}
