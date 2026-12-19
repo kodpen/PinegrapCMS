@@ -125,8 +125,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $waf_own_ip = function_exists('waf_client_ip') ? waf_client_ip() : '';
     $waf_own_blocks = pg_waf_own_address_blocks(
         $waf_own_ip,
-        preg_split('/[\r\n,;]+/', (string) post_value('banned_ip_addresses')),
-        preg_split('/[\r\n,;]+/', (string) post_value('allowed_ip_addresses')));
+        pg_waf_list_entries(isset($_POST['banned_ip_addresses']) ? $_POST['banned_ip_addresses'] : ''),
+        pg_waf_list_entries(isset($_POST['allowed_ip_addresses']) ? $_POST['allowed_ip_addresses'] : ''));
 
     if ($waf_own_blocks) {
         $liveform->mark_error('banned_ip_addresses', lang(array(
@@ -432,7 +432,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
     foreach ($ip_lists_to_save as $list_type => $field_name) {
         $submitted = isset($_POST[$field_name]) ? $_POST[$field_name] : '';
-        $entries = preg_split('/[\r\n,;]+/', $submitted);
+        $entries = pg_waf_list_entries($submitted);
         $valid_entries = array();
 
         foreach ($entries as $entry) {

@@ -87,8 +87,10 @@ function pg_waf_unban_parse_args(array $args)
         return array('mode' => 'all', 'target' => '');
     }
 
+    // In its one written form, the form the offence counters are keyed on:
+    // an IPv4 visitor copied as ::ffff:a.b.c.d had its counters left behind.
     if (waf_is_ip($arg)) {
-        return array('mode' => 'address', 'target' => $arg);
+        return array('mode' => 'address', 'target' => waf_ip_normalize($arg));
     }
 
     if (waf_valid_ip_pattern($arg)) {
@@ -99,19 +101,77 @@ function pg_waf_unban_parse_args(array $args)
 }
 
 /**
- * The same entry written another way: a range compares its base address as
- * packed bytes and its prefix, anything else its lower-case text.
+ * The same entry written another way: a range compares the network its base
+ * and prefix name (the base masked to the prefix, an IPv4-mapped range as the
+ * IPv4 range it covers), anything else its lower-case text. An automatic ban
+ * on a /64 is stored with a zero host part, and an operator who copies their
+ * own address and adds /64 names the same row.
  */
 function pg_waf_unban_entry_key($entry)
 {
     $entry = strtolower(trim((string) $entry));
     $parts = explode('/', $entry, 2);
 
-    if ((count($parts) === 2) && (($packed = waf_ip_packed($parts[0])) !== false)) {
-        return bin2hex($packed) . '/' . (int) $parts[1];
+    if ((count($parts) !== 2) || !preg_match('/^\s*\d+\s*$/', $parts[1])) {
+        return $entry;
     }
 
-    return $entry;
+    $raw = @inet_pton(trim($parts[0]));
+
+    if ($raw === false) {
+        return $entry;
+    }
+
+    $bits = (int) trim($parts[1]);
+    $packed = waf_ip_unmap($raw);
+
+    if ($packed !== $raw) {
+        if ($bits < 96) {
+            $packed = $raw;
+        } else {
+            $bits -= 96;
+        }
+    }
+
+    $bits = min($bits, strlen($packed) * 8);
+    $network = '';
+
+    for ($i = 0; $i < strlen($packed); $i++) {
+        $keep = max(0, min(8, $bits - ($i * 8)));
+        $network .= chr(ord($packed[$i]) & ((0xFF << (8 - $keep)) & 0xFF));
+    }
+
+    return bin2hex($network) . '/' . $bits;
+}
+
+/**
+ * The entries of an IP list field as the Settings save stores them and the
+ * own-address guard reads them: split on line breaks, commas and semicolons,
+ * trimmed, empty ones left out, and a range written without spaces around
+ * its slash. The ban mirror splits a line on spaces, so "203.0.113.0 / 24"
+ * was enforced by the firewall as the range but by the mirror as the single
+ * address 203.0.113.0.
+ *
+ * @param mixed $submitted the posted field; anything but a string is empty
+ * @return array
+ */
+function pg_waf_list_entries($submitted)
+{
+    if (!is_string($submitted)) {
+        return array();
+    }
+
+    $entries = array();
+
+    foreach (preg_split('/[\r\n,;]+/', $submitted) as $entry) {
+        $entry = preg_replace('/\s*\/\s*/', '/', trim($entry));
+
+        if ($entry !== '') {
+            $entries[] = $entry;
+        }
+    }
+
+    return $entries;
 }
 
 /**
