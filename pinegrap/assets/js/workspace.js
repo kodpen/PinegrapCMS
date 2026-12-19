@@ -4795,6 +4795,92 @@
         }, true);
     }
 
+    // Whether each agent status line (claudeStateNode()) drops the word of
+    // "since HH:MM": it does when its label is cut. Every line is put back
+    // first, then all are measured, then the cut ones are marked: one
+    // layout for all of them, not one a line, as a width change resizes
+    // many at once. lines: the .ws-claude-state elements.
+    function claudeStatesFit(lines) {
+        var fits = [];
+
+        lines.forEach(function (line) {
+            var label = line.querySelector('.ws-claude-label');
+
+            if (label && line.querySelector('.ws-claude-since-word')) {
+                line.classList.remove('ws-claude-tight');
+                fits.push({ line: line, label: label });
+            }
+        });
+
+        fits.forEach(function (fit) {
+            fit.cut = fit.label.scrollWidth > fit.label.clientWidth;
+        });
+
+        fits.forEach(function (fit) {
+            if (fit.cut) {
+                fit.line.classList.add('ws-claude-tight');
+            }
+        });
+    }
+
+    // One observer for every agent status box on the screen: the boxes
+    // resized in a frame are fitted together. A box taken off the page is
+    // reported at size 0 and let go. While a panel edge is dragged
+    // (claudeStatesHold()) the boxes resized are kept and fitted once, when
+    // it is let go: a line keeps its word or its cut until then.
+    var claudeStatesSizes = null;
+    var claudeStatesHeld = null;
+
+    function claudeStatesFitBoxes(boxes) {
+        var lines = [];
+
+        boxes.forEach(function (box) {
+            Array.prototype.forEach.call(box.children, function (line) {
+                lines.push(line);
+            });
+        });
+
+        claudeStatesFit(lines);
+    }
+
+    function claudeStatesWatch(box) {
+        if (typeof window.ResizeObserver !== 'function') {
+            return;
+        }
+
+        if (!claudeStatesSizes) {
+            claudeStatesSizes = new window.ResizeObserver(function (entries) {
+                var boxes = [];
+
+                entries.forEach(function (entry) {
+                    if (!entry.target.isConnected) {
+                        claudeStatesSizes.unobserve(entry.target);
+                    } else if (!claudeStatesHeld) {
+                        boxes.push(entry.target);
+                    } else if (claudeStatesHeld.indexOf(entry.target) < 0) {
+                        claudeStatesHeld.push(entry.target);
+                    }
+                });
+
+                claudeStatesFitBoxes(boxes);
+            });
+        }
+
+        claudeStatesSizes.observe(box);
+    }
+
+    // on: the boxes resized from now on wait; off: those still on the page
+    // are fitted now.
+    function claudeStatesHold(on) {
+        var held = claudeStatesHeld || [];
+
+        claudeStatesHeld = on ? held : null;
+
+        if (!on) {
+            claudeStatesFitBoxes(held.filter(function (box) { return box.isConnected; }));
+        }
+    }
+
     // Whether a message pane follows its newest line, and whether it goes
     // down to it now. The reader's intent is kept, not the pane's geometry
     // of the moment: content that grows by itself (a picture taking its
@@ -20865,42 +20951,21 @@
                 box.appendChild(self.claudeStateLine(state));
             });
 
-            // The column's width decides whether "since" keeps its word:
-            // measured again whenever the box is resized, and once the
-            // panel's font has loaded (it changes the label's width).
-            var fit = function () {
-                Array.prototype.forEach.call(box.children, function (line) {
-                    self.claudeStateFit(line);
-                });
-            };
-
-            if (typeof window.ResizeObserver === 'function') {
-                new window.ResizeObserver(fit).observe(box);
-            }
+            // The column's width decides whether "since" keeps its word
+            // (claudeStatesFit()): measured again whenever the box is
+            // resized, and once the panel's font has loaded (it changes the
+            // label's width). When the first line cannot hold everything,
+            // the word goes before the label is cut: the time stays, the
+            // whole phrase in its title.
+            claudeStatesWatch(box);
 
             if (document.fonts && document.fonts.ready) {
-                document.fonts.ready.then(fit);
+                document.fonts.ready.then(function () {
+                    claudeStatesFit(Array.prototype.slice.call(box.children));
+                });
             }
 
             return box;
-        },
-
-        // When the first line cannot hold everything, the word of "since
-        // HH:MM" goes before the label is cut: the time stays, the whole
-        // phrase in its title. A label is then cut only when it is too long
-        // by itself.
-        claudeStateFit: function (line) {
-            var label = line.querySelector('.ws-claude-label');
-
-            if (!label || !line.querySelector('.ws-claude-since-word')) {
-                return;
-            }
-
-            line.classList.remove('ws-claude-tight');
-
-            if (label.scrollWidth > label.clientWidth) {
-                line.classList.add('ws-claude-tight');
-            }
         },
 
         // Icon, then the label, since and Stop on one row, and the progress
@@ -24381,11 +24446,31 @@
                 this.unseenBelow = 0;
             }
 
-            this.jump.hidden = !!this.atEnd;
-            this.jumpCount.hidden = !this.unseenBelow;
-            this.jumpCount.textContent = this.unseenBelow > 99 ? '99+' : String(this.unseenBelow || '');
-            this.jump.classList.toggle('ws-jump-news', this.unseenBelow > 0);
-            this.jump.title = this.unseenBelow ? t('jump_new_count', this.unseenBelow) : t('jump_to_end');
+            // Called whenever a pane grows, a frame at a time while a panel
+            // edge is dragged: what is already so is not written again, as
+            // every attribute written restyles the arrow.
+            var count = this.unseenBelow > 99 ? '99+' : String(this.unseenBelow || '');
+            var title = this.unseenBelow ? t('jump_new_count', this.unseenBelow) : t('jump_to_end');
+
+            if (this.jump.hidden !== !!this.atEnd) {
+                this.jump.hidden = !!this.atEnd;
+            }
+
+            if (this.jumpCount.hidden !== !this.unseenBelow) {
+                this.jumpCount.hidden = !this.unseenBelow;
+            }
+
+            if (this.jumpCount.textContent !== count) {
+                this.jumpCount.textContent = count;
+            }
+
+            if (this.jump.classList.contains('ws-jump-news') !== (this.unseenBelow > 0)) {
+                this.jump.classList.toggle('ws-jump-news', this.unseenBelow > 0);
+            }
+
+            if (this.jump.title !== title) {
+                this.jump.title = title;
+            }
         },
 
         // ── Composer ──
@@ -30426,6 +30511,19 @@
             storeWidth(0);
         }
 
+        // The rows out of sight are left out of the layout from the first
+        // drag on (backend.src.css, .ws-msg-held): every row of both lists
+        // is marked when a drag starts and keeps the height it had until it
+        // comes into sight, when it is laid out at the width of the moment.
+        // Letting go lays nothing out; a row drawn later is not marked and
+        // is laid out as always. A row already marked is not written again,
+        // so only the first drag restyles the rows.
+        function holdRows() {
+            Array.prototype.forEach.call(main.root.querySelectorAll('.ws-pane-messages > .ws-msg:not(.ws-msg-held)'), function (row) {
+                row.classList.add('ws-msg-held');
+            });
+        }
+
         function endResize() {
             if (!resizing) {
                 return;
@@ -30438,7 +30536,8 @@
             // Where the pointer was let go is where the edge stays.
             dragApply();
             resizing = false;
-            main.root.classList.remove('ws-thread-resizing');
+            resizer.classList.remove('ws-thread-dragging');
+            claudeStatesHold(false);
 
             if (dragWidth) {
                 storeWidth(dragWidth);
@@ -30463,7 +30562,13 @@
             dragWidth = 0;
             dragX = null;
             resizer.setPointerCapture(event.pointerId);
-            main.root.classList.add('ws-thread-resizing');
+            holdRows();
+            claudeStatesHold(true);
+
+            // The cursor and the cover over the frames are the resizer's own
+            // (backend.src.css): a class of the Workspace setting an
+            // inherited property would restyle every message under it.
+            resizer.classList.add('ws-thread-dragging');
         });
 
         resizer.addEventListener('pointermove', function (event) {

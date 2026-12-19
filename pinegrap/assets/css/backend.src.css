@@ -14875,24 +14875,36 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 }
 .ws-thread-resizer:hover::after,
 .ws-thread-resizer:focus-visible::after,
-.ws-app.ws-thread-resizing .ws-thread-resizer::after {
+.ws-thread-resizer.ws-thread-dragging::after {
   background: var(--ws-accent);
 }
-.ws-app.ws-thread-resizing {
+/* While dragging, a cover over the page shows the cursor everywhere and
+   keeps frames from taking the pointer. It belongs to the resizer: a cursor
+   set on .ws-app would be inherited, and every message under it restyled
+   when the drag starts and ends. */
+.ws-thread-resizer.ws-thread-dragging::before {
+  content: '';
+  position: fixed;
+  inset: 0;
   cursor: col-resize;
-  user-select: none;
-}
-.ws-app.ws-thread-resizing iframe {
-  pointer-events: none;
 }
 /* While the edge is dragged only the messages in sight are laid out at each
    new width; the others keep the height they last had (auto), so neither
-   list moves and the newest line stays at the bottom. */
+   list moves and the newest line stays at the bottom. workspace.js marks
+   the rows when a drag starts and leaves the marks: a row out of sight is
+   laid out when it comes into sight, never all of them in one frame. The
+   browser's find in page and a jump to a message lay out a marked row too;
+   a printed page lays out every one. */
 .ws-pane-messages > .ws-msg {
   contain-intrinsic-size: auto 3rem;
 }
-.ws-app.ws-thread-resizing .ws-pane-messages > .ws-msg {
+.ws-pane-messages > .ws-msg.ws-msg-held {
   content-visibility: auto;
+}
+@media print {
+  .ws-pane-messages > .ws-msg.ws-msg-held {
+    content-visibility: visible;
+  }
 }
 .ws-send-group .pg-button {
   white-space: nowrap;

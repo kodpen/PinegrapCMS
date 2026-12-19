@@ -6,9 +6,11 @@
  * thread view's resizer; issue #15526): the moves of one frame make one
  * write of the width, the Workspace is measured once a drag and not once a
  * move, the edge stays where the pointer was let go, and the limits hold.
- * The stylesheet keeps the width from being inherited and the rows out of
- * sight out of the layout while the edge moves. The Node part is skipped
- * where Node cannot run.
+ * The rows are marked once, when a drag starts, and letting go writes none
+ * of them; the agent status lines wait for the release. The stylesheet
+ * keeps the width from being inherited, sets nothing inherited on the
+ * Workspace while dragging and keeps the marked rows out of sight out of
+ * the layout. The Node part is skipped where Node cannot run.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -34,9 +36,16 @@ function workspace_thread_resize_js_test_block()
 function workspace_thread_resize_js_test_run($block, $steps)
 {
 	return workspace_agent_card_js_test_node('
-var reads = 0, writes = [], frames = [], stored = {};
+var reads = 0, writes = [], frames = [], stored = {}, rowWrites = 0, holds = [];
 var style = { props: {}, setProperty: function (k, v) { writes.push(v); this.props[k] = v; }, getPropertyValue: function (k) { return this.props[k] || ""; }, removeProperty: function (k) { delete this.props[k]; } };
-var main = { root: { style: style, classList: { add: function () {}, remove: function () {}, contains: function () { return true; } } } };
+function classes() { var set = {}; return { add: function (c) { set[c] = true; }, remove: function (c) { delete set[c]; }, contains: function (c) { return !!set[c]; } }; }
+function row() { var list = classes(), add = list.add, remove = list.remove; list.add = function (c) { rowWrites++; add(c); }; list.remove = function (c) { rowWrites++; remove(c); }; return { classList: list }; }
+var rows = [row(), row(), row()];
+var main = { root: { style: style, classList: classes(), querySelectorAll: function (selector) {
+	if (selector !== ".ws-pane-messages > .ws-msg:not(.ws-msg-held)") { throw new Error("unexpected selector " + selector); }
+	return rows.filter(function (item) { return !item.classList.contains("ws-msg-held"); });
+} } };
+function claudeStatesHold(on) { holds.push(on); }
 Object.defineProperty(main.root, "clientWidth", { get: function () { reads++; return 1400; } });
 var window = {
 	matchMedia: function () { return { matches: false }; },
@@ -45,7 +54,7 @@ var window = {
 	localStorage: { getItem: function (k) { return stored[k] || null; }, setItem: function (k, v) { stored[k] = v; }, removeItem: function (k) { delete stored[k]; } }
 };
 var handlers = {};
-function el() { return { setAttribute: function () {}, setPointerCapture: function () {}, addEventListener: function (name, fn) { handlers[name] = fn; } }; }
+function el() { return { classList: classes(), setAttribute: function () {}, setPointerCapture: function () {}, addEventListener: function (name, fn) { handlers[name] = fn; } }; }
 function t(key) { return key; }
 var panel = { getBoundingClientRect: function () { return { right: 1400, width: 400 }; } };
 var view = {};
@@ -115,9 +124,46 @@ console.log(JSON.stringify({ released: released, late: late, widest: widest, nar
 	pg_assert_same('320', $result['stored']);
 }
 
+// Every row is marked when a drag starts, once: letting go writes no row
+// and a later drag marks only the rows drawn since. The agent status lines
+// are fitted once, at the release.
+function test_workspace_thread_resize_js_rows_held()
+{
+	$block = workspace_thread_resize_js_test_block();
+	$result = workspace_thread_resize_js_test_run($block, '
+down();
+var dragging = resizer.classList.contains("ws-thread-dragging");
+var marked = rows.filter(function (item) { return item.classList.contains("ws-msg-held"); }).length;
+var atDown = rowWrites;
+move(700); frame(); move(690); frame();
+handlers.pointerup();
+var atRelease = rowWrites;
+var released = !resizer.classList.contains("ws-thread-dragging");
+rows.push(row());
+down();
+var again = rowWrites - atRelease;
+handlers.pointerup();
+console.log(JSON.stringify({ dragging: dragging, marked: marked, atDown: atDown, atRelease: atRelease, released: released, again: again, held: rows.filter(function (item) { return item.classList.contains("ws-msg-held"); }).length, holds: holds }));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true($result['dragging'], 'the resizer is marked while it is dragged');
+	pg_assert_same(3, $result['marked'], 'every row is marked when the drag starts');
+	pg_assert_same(3, $result['atDown'], 'one write a row');
+	pg_assert_same(3, $result['atRelease'], 'moving and letting go write no row');
+	pg_assert_true($result['released'], 'the resizer loses its mark when let go');
+	pg_assert_same(1, $result['again'], 'a later drag marks only the row drawn since');
+	pg_assert_same(4, $result['held'], 'the marks stay after the drag');
+	pg_assert_same(array(true, false, true, false), $result['holds'], 'the agent status lines wait from the press to the release');
+}
+
 // The width is read by .ws-app alone: not inherited, a new one leaves the
-// style of the messages under it as it was. While the edge moves, rows out
-// of sight keep their last height and are not laid out.
+// style of the messages under it as it was. Nothing on the Workspace itself
+// changes while dragging (an inherited cursor there restyled every message
+// when the drag started and ended); the cover and the cursor are the
+// resizer's. Marked rows out of sight are not laid out, but on paper.
 function test_workspace_thread_resize_css()
 {
 	$css = preg_replace('#/\*.*?\*/#s', '', (string) pg_css_bundle_text('assets/css/backend.min.css'));
@@ -125,6 +171,9 @@ function test_workspace_thread_resize_css()
 
 	pg_assert_true(strpos($compact, "@property--ws-thread-w{syntax:'*';inherits:false;}") !== false, '--ws-thread-w is not inherited');
 	pg_assert_true(strpos($compact, '.ws-pane-messages>.ws-msg{contain-intrinsic-size:auto3rem;}') !== false, 'a row remembers its height');
-	pg_assert_true(strpos($compact, '.ws-app.ws-thread-resizing.ws-pane-messages>.ws-msg{content-visibility:auto;}') !== false, 'rows out of sight skip layout while dragging');
+	pg_assert_true(strpos($compact, '.ws-pane-messages>.ws-msg.ws-msg-held{content-visibility:auto;}') !== false, 'marked rows out of sight skip layout');
+	pg_assert_true((bool) preg_match('/@mediaprint\{[^{}]*\.ws-pane-messages>\.ws-msg\.ws-msg-held\{content-visibility:visible;\}/', $compact), 'a printed page lays out every row');
+	pg_assert_true(strpos($compact, '.ws-thread-resizer.ws-thread-dragging::before{content:\'\';position:fixed;inset:0;cursor:col-resize;}') !== false, 'the cover over the page is the resizer\'s');
+	pg_assert_same(0, preg_match('/\.ws-thread-resizing/', $compact), 'no class of the Workspace restyles it while dragging');
 	pg_assert_same(0, preg_match('/var\(--ws-thread-w/', preg_replace('/\.ws-app\.ws-thread-open\s*\{[^}]*\}/', '', $css)), 'only .ws-app reads the width');
 }

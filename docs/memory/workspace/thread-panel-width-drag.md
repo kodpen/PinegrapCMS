@@ -1,6 +1,6 @@
 ---
 name: thread-panel-width-drag
-description: Dragging the discussion panel edge: one width write a frame, one measure a drag, --ws-thread-w not inherited, rows out of sight skipped while dragging
+description: Dragging the discussion panel edge: one width write a frame, nothing restyled on .ws-app, rows held out of layout after the first drag, agent lines fitted at release, measurements
 ---
 
 ## How does the edge follow the pointer?
@@ -10,14 +10,25 @@ description: Dragging the discussion panel edge: one width write a frame, one me
 
 ## Why is --ws-thread-w registered with @property?
 - `@property --ws-thread-w { syntax: '*'; inherits: false; }` in `backend.src.css`. Only `.ws-app.ws-thread-open`'s `grid-template-columns` reads it.
-- An inherited custom property set on the Workspace root made the browser work out the style of every element under it, both message lists included, on each write. A test keeps every other `var(--ws-thread-w` out of the stylesheet: a rule under `.ws-app` reading it would get the initial value.
+- An inherited custom property on the Workspace root restyled every element under it on each write. A test keeps every other `var(--ws-thread-w` out of the stylesheet.
 
-## Why are rows skipped while dragging?
-- `.ws-pane-messages > .ws-msg` carries `contain-intrinsic-size: auto 3rem` (the browser remembers each row's last height); under `.ws-app.ws-thread-resizing` the rows get `content-visibility: auto`. Only the rows in sight are laid out at each width; the others keep their height, so neither list moves and a list at its newest line stays there.
-- When the drag ends the class goes and every row is laid out once at the new width.
+## Why does nothing on .ws-app change while dragging?
+- The old `.ws-app.ws-thread-resizing { cursor; user-select }` set inherited properties on the root: adding and removing the class restyled all ~22,000 elements of two heavy lists (890 ms of the 1.2 s release frame at 4x CPU). The class is gone; a test keeps it out.
+- The resizer carries `.ws-thread-dragging`: its `::before` is a fixed cover over the page with the col-resize cursor, which also keeps iframes from taking the pointer. Text is not selected because `pointerdown` calls `preventDefault()`.
+
+## Why do rows stay out of the layout after the drag?
+- `.ws-pane-messages > .ws-msg` carries `contain-intrinsic-size: auto 3rem`; `holdRows()` marks every row of both lists `.ws-msg-held` (`content-visibility: auto`) at `pointerdown`, only rows not yet marked. The marks stay: letting go writes no row and lays nothing out; a row out of sight keeps its remembered height and is laid out when it comes into sight (scroll anchoring keeps the view still). A row drawn later is not marked.
+- Laying every row out at release, or a few a frame after it, costs too much: un-skipping a row restyles its whole subtree (~3 ms a row at 4x CPU).
+- The browser's find in page (Ctrl+F) and `scrollIntoView` lay out a held row; `@media print` sets held rows visible. The legacy `window.find()` does not search held rows; nothing in the panel uses it. A held row's `innerText` is empty; `readableText()` lays out its own copy.
+
+## What else waits for the release?
+- The agent status lines are fitted once at release (`agent-status-line-fit.md`); `drawJump()` writes the arrow's attributes only when they change.
 
 ## What did it measure?
-- Sandbox, 1656 px window, a channel and a discussion of 260 messages each, edge swept 360 px, a move every 16 ms (issue #15526). Before: median 300 ms between two redraws of the columns, longest 550 ms; style recalculation took most of it. After: median 17 ms, longest 67 ms; dark and light the same; at 320 px and at 980 px too.
-- The two open-ended costs left are the layout of the rows in sight and the conversation timeline's `scrolled()` frame after a list scrolls (`workspace_conversation_timeline.js`).
+- #15526 setup (plain rows, 260 each): before 300 ms median between redraws, after 17 ms median, 67 ms longest.
+- Heavy setup: sandbox 1656 px, channel and discussion 200 rows each (agent status row on 4 of 5, polls, tables, code, pictures, link cards), 360 px sweep, a move every 16 ms, CPU 4x slower, four runs.
+- Before: press 134–164 ms, longest gap during the drag 67–116 ms (a width frame ~60–66 ms), release frame 1,150–1,350 ms.
+- After: first press ~126 ms (marking 400 rows), later presses 26–34 ms; longest gap 58–84 ms, one outlier a run, a width frame ~45–55 ms (paint ~13, layout ~11, style ~7, prepaint ~5); release frame 35–57 ms; frames after it under 32 ms.
+- The 50 ms longest-gap target was not met at 4x: what is left is painting and laying out two full panes of heavy rows in sight. Dark and light the same; 320 and 980 px reached.
 
-Related: docs/memory/workspace/message-parts-narrow-column.md, docs/memory/workspace/workspace-ui-notes.md
+Related: docs/memory/workspace/agent-status-line-fit.md, docs/memory/workspace/message-parts-narrow-column.md
