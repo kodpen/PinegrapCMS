@@ -433,7 +433,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
                 contacts.affiliate_commission_rate,
                 contacts.salutation,
                 contacts.suffix,
-                " . (pg_mail_bounces_ready() ? "COALESCE(" . pg_mail_bounce_status_sql('contacts.email_address') . ", '')" : "''") . " AS mail_status
+                " . (pg_mail_bounces_ready() ? "COALESCE(" . pg_mail_bounce_status_sql('contacts.email_address', pg_mail_bounce_idn_aliases()) . ", '')" : "''") . " AS mail_status
              " . $list_filter['from'] . "
              " . $list_filter['where'] . "
              GROUP BY contacts.id

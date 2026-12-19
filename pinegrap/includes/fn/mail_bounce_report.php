@@ -43,26 +43,103 @@ function pg_mail_bounce_kind_label($kind)
 /**
  * A condition true when the address in this column is suppressed. The
  * column's collation compares without case, as mail_bounces keeps the
- * address lower-cased. Pure.
+ * address lower-cased. A record keyed in one spelling of an IDN domain is
+ * matched to a contact written in the other through $aliases. Pure.
  *
- * @param string $column an SQL column, written by the caller
+ * @param string $column  an SQL column, written by the caller
+ * @param array  $aliases other spelling => kind (pg_mail_bounce_idn_aliases())
  * @return string
  */
-function pg_mail_bounce_suppressed_sql($column)
+function pg_mail_bounce_suppressed_sql($column, array $aliases = array())
 {
-    return '(EXISTS (SELECT 1 FROM mail_bounces WHERE (mail_bounces.address = ' . $column . ') AND (mail_bounces.suppressed = 1)))';
+    $exists = 'EXISTS (SELECT 1 FROM mail_bounces WHERE (mail_bounces.address = ' . $column . ') AND (mail_bounces.suppressed = 1))';
+
+    if (!$aliases) {
+        return '(' . $exists . ')';
+    }
+
+    return '(' . $exists . ' OR (' . $column . ' IN (' . pg_mail_bounce_in_list(array_map('strval', array_keys($aliases))) . ')))';
 }
 
 /**
  * A select expression holding the kind that suppresses the address in this
- * column, NULL when it is not suppressed. Pure.
+ * column, NULL when it is not suppressed; $aliases as in
+ * pg_mail_bounce_suppressed_sql(). Pure.
  *
- * @param string $column an SQL column, written by the caller
+ * @param string $column  an SQL column, written by the caller
+ * @param array  $aliases other spelling => kind (pg_mail_bounce_idn_aliases())
  * @return string
  */
-function pg_mail_bounce_status_sql($column)
+function pg_mail_bounce_status_sql($column, array $aliases = array())
 {
-    return '(SELECT mail_bounces.kind FROM mail_bounces WHERE (mail_bounces.address = ' . $column . ') AND (mail_bounces.suppressed = 1) LIMIT 1)';
+    $select = '(SELECT mail_bounces.kind FROM mail_bounces WHERE (mail_bounces.address = ' . $column . ') AND (mail_bounces.suppressed = 1) LIMIT 1)';
+
+    if (!$aliases) {
+        return $select;
+    }
+
+    $when = array();
+
+    foreach ($aliases as $spelling => $kind) {
+        $when[] = "WHEN '" . e((string) $spelling) . "' THEN '" . e((string) $kind) . "'";
+    }
+
+    return 'COALESCE(' . $select . ', CASE ' . $column . ' ' . implode(' ', $when) . ' END)';
+}
+
+/**
+ * The other spellings of suppressed records whose domain is an IDN, other
+ * spelling => kind: a record keyed in punycode gives its Unicode spelling, an
+ * old one stored in Unicode its punycode key. Pure.
+ *
+ * @param array[] $rows address, kind
+ * @return array
+ */
+function pg_mail_bounce_alias_rows(array $rows)
+{
+    $aliases = array();
+
+    foreach ($rows as $row) {
+        $address = (string) ($row['address'] ?? '');
+        $stored = pg_mail_bounce_fold($address);
+
+        foreach (pg_mail_bounce_spellings($address) as $spelling) {
+            if (($spelling !== $stored) && !isset($aliases[$spelling])) {
+                $aliases[$spelling] = (string) ($row['kind'] ?? '');
+            }
+        }
+    }
+
+    return $aliases;
+}
+
+/**
+ * pg_mail_bounce_alias_rows() of the suppressed records with a non-ASCII or
+ * punycode domain; [] before the table exists. Read once per request: these
+ * are few, the rest is matched by the column in SQL.
+ *
+ * @return array other spelling => kind
+ */
+function pg_mail_bounce_idn_aliases()
+{
+    static $aliases = null;
+
+    if ($aliases !== null) {
+        return $aliases;
+    }
+
+    if (!pg_mail_bounces_ready()) {
+        return array();
+    }
+
+    $aliases = pg_mail_bounce_alias_rows((array) db_items(
+        "SELECT address, kind
+        FROM mail_bounces
+        WHERE
+            (suppressed = 1)
+            AND ((LENGTH(address) <> CHAR_LENGTH(address)) OR (address LIKE '%xn--%'))"));
+
+    return $aliases;
 }
 
 /**

@@ -35,8 +35,15 @@ function pg_mail_bounce_kinds()
 }
 
 /**
- * The key of an address in mail_bounces: trimmed and lower-cased, or '' when
- * it is not one address or does not fit the column (VARCHAR(191)).
+ * The key of an address in mail_bounces: trimmed and lower-cased, its domain
+ * in punycode, or '' when it is not one address or does not fit the column
+ * (VARCHAR(191)).
+ *
+ * The domain is written in punycode so that both spellings of an IDN domain
+ * (münchen.de, xn--mnchen-3ya.de) are one record: a block on one spelling
+ * holds the other. The local part is kept as written. Rows stored before the
+ * key was punycode keep their Unicode spelling: a lookup reads both
+ * (pg_mail_bounce_spellings()).
  *
  * @param mixed $address
  * @return string
@@ -47,26 +54,9 @@ function pg_mail_bounce_address($address)
         return '';
     }
 
-    $address = trim($address);
+    $address = pg_mail_bounce_fold(trim($address));
 
-    // Lower-cased as MySQL's utf8mb4_unicode_ci compares, non-ASCII letters
-    // included: the gate looks the keys up in SQL and then matches the rows
-    // by key in PHP, so "Ş" and "ş" must give one key there too.
-    // Two full case mappings give what unicode_ci holds equal to another
-    // spelling, so they are folded to it: "İ" lowers to "i" + U+0307
-    // (combining dot above, ignored by the collation) and PHP 8.3+ lowers a
-    // word-final "Σ" to "ς" (a tertiary variant of "σ"). Without mbstring or
-    // for invalid UTF-8 the address is lowered byte by byte and left so.
-    if (function_exists('mb_strtolower') && mb_check_encoding($address, 'UTF-8')) {
-        $address = strtr(mb_strtolower($address, 'UTF-8'), array(
-            "i\u{0307}" => 'i',
-            "\u{03C2}" => "\u{03C3}",
-        ));
-    } else {
-        $address = strtolower($address);
-    }
-
-    if (($address === '') || (strlen($address) > 191)) {
+    if ($address === '') {
         return '';
     }
 
@@ -74,7 +64,174 @@ function pg_mail_bounce_address($address)
         return '';
     }
 
+    $at = strrpos($address, '@');
+    $address = substr($address, 0, $at + 1) . pg_mail_bounce_domain_ascii(substr($address, $at + 1));
+
+    if (strlen($address) > 191) {
+        return '';
+    }
+
     return $address;
+}
+
+/**
+ * A text lower-cased as MySQL's utf8mb4_unicode_ci compares, non-ASCII
+ * letters included. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_mail_bounce_fold($text)
+{
+    // The gate looks the keys up in SQL and then matches the rows by key in
+    // PHP, so "Ş" and "ş" must give one key there too.
+    // Two full case mappings give what unicode_ci holds equal to another
+    // spelling, so they are folded to it: "İ" lowers to "i" + U+0307
+    // (combining dot above, ignored by the collation) and PHP 8.3+ lowers a
+    // word-final "Σ" to "ς" (a tertiary variant of "σ"). Without mbstring or
+    // for invalid UTF-8 the text is lowered byte by byte and left so.
+    if (function_exists('mb_strtolower') && mb_check_encoding($text, 'UTF-8')) {
+        return strtr(mb_strtolower($text, 'UTF-8'), array(
+            "i\u{0307}" => 'i',
+            "\u{03C2}" => "\u{03C3}",
+        ));
+    }
+
+    return strtolower($text);
+}
+
+/**
+ * Whether the IDN conversions can run here: intl with UTS #46.
+ *
+ * @return bool
+ */
+function pg_mail_bounce_idn_ready()
+{
+    return function_exists('idn_to_ascii') && function_exists('idn_to_utf8') && defined('INTL_IDNA_VARIANT_UTS46');
+}
+
+/**
+ * A lower-cased domain in punycode (UTS #46, nontransitional, as PHPMailer
+ * sends it). An ASCII domain is returned as it is; so is a domain intl cannot
+ * convert, or any domain without intl. Pure.
+ *
+ * @param string    $domain
+ * @param bool|null $idn  whether intl may be used; null asks PHP
+ * @return string
+ */
+function pg_mail_bounce_domain_ascii($domain, $idn = null)
+{
+    $domain = (string) $domain;
+
+    if (preg_match('/[\x80-\xFF]/', $domain) !== 1) {
+        return $domain;
+    }
+
+    if (($idn === null) ? !pg_mail_bounce_idn_ready() : !$idn) {
+        return $domain;
+    }
+
+    $ascii = @idn_to_ascii($domain, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46); // phpcs:ignore PHPCompatibility.Constants.NewConstants -- reached only when pg_mail_bounce_idn_ready() found UTS #46
+
+    return (is_string($ascii) && ($ascii !== '')) ? strtolower($ascii) : $domain;
+}
+
+/**
+ * The spellings a lower-cased domain may be stored under: its punycode form
+ * first, then its Unicode form when it differs. Pure.
+ *
+ * @param string    $domain
+ * @param bool|null $idn  whether intl may be used; null asks PHP
+ * @return string[]
+ */
+function pg_mail_bounce_domain_spellings($domain, $idn = null)
+{
+    $ascii = pg_mail_bounce_domain_ascii((string) $domain, $idn);
+    $spellings = array($ascii);
+
+    if (($idn === null) ? !pg_mail_bounce_idn_ready() : !$idn) {
+        return $spellings;
+    }
+
+    if (preg_match('/(^|\.)xn--/', $ascii) === 1) {
+        $unicode = @idn_to_utf8($ascii, IDNA_NONTRANSITIONAL_TO_UNICODE, INTL_IDNA_VARIANT_UTS46); // phpcs:ignore PHPCompatibility.Constants.NewConstants -- reached only when pg_mail_bounce_idn_ready() found UTS #46
+
+        if (is_string($unicode) && ($unicode !== '')) {
+            $unicode = pg_mail_bounce_fold($unicode);
+
+            if ($unicode !== $ascii) {
+                $spellings[] = $unicode;
+            }
+        }
+    }
+
+    return $spellings;
+}
+
+/**
+ * The spellings an address's record may be stored under: its key (domain in
+ * punycode) first, then the same address with the domain in Unicode, as
+ * rows written before the key was punycode keep it. [] for an unkeyable
+ * address. Pure.
+ *
+ * @param mixed $address
+ * @return string[]
+ */
+function pg_mail_bounce_spellings($address)
+{
+    $key = pg_mail_bounce_address($address);
+
+    if ($key === '') {
+        return array();
+    }
+
+    $at = strrpos($key, '@');
+    $local = substr($key, 0, $at + 1);
+    $spellings = array();
+
+    foreach (pg_mail_bounce_domain_spellings(substr($key, $at + 1)) as $domain) {
+        if (strlen($local . $domain) <= 191) {
+            $spellings[] = $local . $domain;
+        }
+    }
+
+    return $spellings;
+}
+
+/**
+ * The spellings of every address, each once. Pure.
+ *
+ * @param mixed $addresses
+ * @return string[]
+ */
+function pg_mail_bounce_spellings_of($addresses)
+{
+    $all = array();
+
+    foreach ((array) $addresses as $address) {
+        foreach (pg_mail_bounce_spellings($address) as $spelling) {
+            $all[$spelling] = true;
+        }
+    }
+
+    return array_map('strval', array_keys($all));
+}
+
+/**
+ * The addresses as a quoted list for IN (). Pure.
+ *
+ * @param string[] $addresses
+ * @return string
+ */
+function pg_mail_bounce_in_list(array $addresses)
+{
+    $quoted = array();
+
+    foreach ($addresses as $address) {
+        $quoted[] = "'" . e((string) $address) . "'";
+    }
+
+    return implode(', ', $quoted);
 }
 
 /**
@@ -237,16 +394,21 @@ function pg_mail_bounces_ready()
  */
 function pg_mail_bounce_row($address)
 {
-    $key = pg_mail_bounce_address($address);
+    $spellings = pg_mail_bounce_spellings($address);
 
-    if (($key === '') || !pg_mail_bounces_ready()) {
+    if (!$spellings || !pg_mail_bounces_ready()) {
         return null;
     }
 
+    // An address may have a row in each spelling of its domain (an old
+    // Unicode row and a punycode one): the one that blocks is the record,
+    // else the punycode one.
     $row = db_item(
         "SELECT id, address, kind, source, soft_count, first_at, last_at, message_id, campaign_id, suppressed, cleared_at
         FROM mail_bounces
-        WHERE address = '" . e($key) . "'");
+        WHERE address IN (" . pg_mail_bounce_in_list($spellings) . ")
+        ORDER BY suppressed DESC, (address = '" . e($spellings[0]) . "') DESC, id
+        LIMIT 1");
 
     return is_array($row) ? $row : null;
 }
@@ -276,17 +438,18 @@ function pg_mail_bounce_blocked_among(array $keys)
         return array();
     }
 
-    $quoted = array();
+    $spellings = pg_mail_bounce_spellings_of($keys);
 
-    foreach ($keys as $key) {
-        $quoted[] = "'" . e((string) $key) . "'";
+    if (!$spellings) {
+        return array();
     }
 
     $blocked = array();
 
-    foreach (db_items("SELECT address FROM mail_bounces WHERE (suppressed = 1) AND (address IN (" . implode(',', $quoted) . "))") as $row) {
+    foreach (db_items("SELECT address FROM mail_bounces WHERE (suppressed = 1) AND (address IN (" . pg_mail_bounce_in_list($spellings) . "))") as $row) {
         // Keyed again: a row stored before the key lower-cased non-ASCII
-        // letters still meets its key in SQL, and the split looks it up by key.
+        // letters, or with its domain in Unicode, still meets its key in SQL,
+        // and the split looks it up by key.
         $blocked[pg_mail_bounce_address((string) $row['address'])] = true;
     }
 
@@ -376,7 +539,8 @@ function pg_mail_bounce_record($address, $kind, $source, $ref = array())
  * A soft bounce on an address a stronger record (hard, complaint, manual)
  * still stops moves last_at only: the record keeps the source, message and
  * campaign that stopped the address, so that campaign's bounced count does
- * not move to the soft bounce's message.
+ * not move to the soft bounce's message. campaign_id is written only when
+ * the event names a campaign.
  *
  * @param array|null $row     the stored row, or null when there is none
  * @param string     $kind    hard, soft, complaint, manual
@@ -399,11 +563,21 @@ function pg_mail_bounce_columns($row, $kind, $source, $ref, $now)
 
     $ref = (array) $ref;
 
-    return $next + array(
+    $columns = $next + array(
         'source'      => substr((string) $source, 0, 40),
         'message_id'  => substr(isset($ref['message_id']) ? (string) $ref['message_id'] : '', 0, 255),
-        'campaign_id' => isset($ref['campaign_id']) ? max(0, (int) $ref['campaign_id']) : 0,
     );
+
+    // Only an event that carries a campaign moves the record to it: a report,
+    // complaint or manual block without one keeps the campaign the address
+    // last bounced from, which keeps it in that campaign's bounced count.
+    $campaign_id = isset($ref['campaign_id']) ? (int) $ref['campaign_id'] : 0;
+
+    if ($campaign_id > 0) {
+        $columns['campaign_id'] = $campaign_id;
+    }
+
+    return $columns;
 }
 
 /**
@@ -432,11 +606,18 @@ function pg_mail_bounce_set_sql(array $columns)
  */
 function pg_mail_bounce_withdraw_consent($key)
 {
+    // The contact may hold the address with its domain in either spelling.
+    $in = pg_mail_bounce_in_list(pg_mail_bounce_spellings($key));
+
+    if ($in === '') {
+        return;
+    }
+
     $contacts = db_items(
         "SELECT id
         FROM contacts
         WHERE
-            (email_address = '" . e($key) . "')
+            (email_address IN (" . $in . "))
             AND (opt_in = '1')");
 
     if (!$contacts) {
@@ -447,7 +628,7 @@ function pg_mail_bounce_withdraw_consent($key)
         "UPDATE contacts
         SET opt_in = '0'
         WHERE
-            (email_address = '" . e($key) . "')
+            (email_address IN (" . $in . "))
             AND (opt_in = '1')");
 
     if (!function_exists('pg_consent_log_ready') || !pg_consent_log_ready()) {
@@ -489,7 +670,9 @@ function pg_mail_bounce_clear($address)
         $set[] = $column . " = '" . e((string) $value) . "'";
     }
 
-    db("UPDATE mail_bounces SET " . implode(', ', $set) . " WHERE id = '" . (int) $row['id'] . "'");
+    // Every blocking row of the address: an old row in the Unicode spelling
+    // of its domain and a punycode one may both block.
+    db("UPDATE mail_bounces SET " . implode(', ', $set) . " WHERE (suppressed = 1) AND (address IN (" . pg_mail_bounce_in_list(pg_mail_bounce_spellings($address)) . "))");
 
     log_activity(pg_log_lang(array(
         'string' => 'E-mail to {var:1} is allowed again.',

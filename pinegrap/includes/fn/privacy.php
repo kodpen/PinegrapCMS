@@ -1126,7 +1126,7 @@ function pg_privacy_erase_tables()
         'lead_browsers'                => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'email_recipients'             => array('find' => array('contact_id' => 'contact_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'mail_outbox'                  => array('find' => array('recipient' => 'emails'), 'action' => 'delete', 'fields' => array()),
-        'mail_bounces'                 => array('find' => array('address' => 'emails'), 'action' => 'delete', 'fields' => array()),
+        'mail_bounces'                 => array('find' => array('address' => 'bounce_keys'), 'action' => 'delete', 'fields' => array()),
         'sms_outbox'                   => array('find' => array('recipient' => 'phones'), 'action' => 'delete', 'fields' => array()),
         'whatsapp_outbox'              => array('find' => array('recipient' => 'phones', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'whatsapp_inbox'               => array('find' => array('from_number' => 'phones', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
@@ -1461,7 +1461,7 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
  *                return_ids, audit_ids, cell_ids, revision_form_ids,
  *                wtable_row_ids, wtable_bin_ids, application_entry_ids,
  *                feedback_hashes, volunteer_ids, ad_conversion_ids,
- *                customer_keys
+ *                customer_keys, bounce_keys
  */
 function pg_privacy_erase_scope(array $found)
 {
@@ -1492,6 +1492,9 @@ function pg_privacy_erase_scope(array $found)
         'ad_conversion_ids' => array(),
         'prototype_link_ids' => array(),
         'customer_keys'    => pg_privacy_customer_keys($person['emails'], $person['contact_ids']),
+        // The bounce record keys an IDN domain in punycode; an old row may
+        // hold the Unicode spelling.
+        'bounce_keys'      => function_exists('pg_mail_bounce_spellings_of') ? pg_mail_bounce_spellings_of($person['emails']) : $person['emails'],
     );
 
     // A counter sale keeps the cashier in user_id and its buyer in contact_id,
