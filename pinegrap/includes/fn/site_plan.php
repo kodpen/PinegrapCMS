@@ -128,30 +128,29 @@ function pg_site_plan_unique($base, $taken, $max)
 
 /**
  * The pages of a plan's answer, checked and cut: a page needs a name and
- * one section at least; its address comes from the answer, or from the
- * name when the answer's folds to nothing (the home page's "/"), and is
- * never used twice (a second one gets -2, -3, …); an unknown menu place is
- * the main menu. At most $most pages (the brief's count: the plan holds no
- * page the brief did not ask for), never past PG_SITE_PLAN_PAGES, of
- * PG_SITE_PLAN_SECTIONS sections each. Pure.
+ * one section at least; its address comes from the answer (a full URL gives
+ * its path), or from the name when the answer's folds to nothing (the home
+ * page's "/"), and is never used twice (a second one gets -2, -3, …); an
+ * unknown menu place is the main menu. At most $most pages (the brief's
+ * count), never past PG_SITE_PLAN_PAGES, of PG_SITE_PLAN_SECTIONS sections
+ * each. The pages the brief asked for ($asked, matched by name folded as
+ * pg_site_plan_fold() folds it, each once) are kept first; a page it did
+ * not ask for fills only the room left. Kept pages stay in the answer's
+ * order. Pure.
  *
- * @param mixed $answer {"pages": [{name, address, purpose, sections, menu}]}
- * @param int   $most   the brief's pages, 0 for PG_SITE_PLAN_PAGES
+ * @param mixed    $answer {"pages": [{name, address, purpose, sections, menu}]}
+ * @param int      $most   the brief's pages, 0 for PG_SITE_PLAN_PAGES
+ * @param string[] $asked  the brief's page names, none to keep the first rows
  * @return array
  */
-function pg_site_plan_pages($answer, $most = 0)
+function pg_site_plan_pages($answer, $most = 0, $asked = array())
 {
     $limits = pg_site_plan_limits();
     $menus = pg_site_plan_menus();
-    $out = array();
-    $taken = array();
+    $rows = array();
     $most = ((int) $most > 0) ? min((int) $most, PG_SITE_PLAN_PAGES) : PG_SITE_PLAN_PAGES;
 
     foreach ((is_array($answer) && isset($answer['pages']) && is_array($answer['pages'])) ? $answer['pages'] : array() as $p) {
-        if (count($out) >= $most) {
-            break;
-        }
-
         if (!is_array($p)) {
             continue;
         }
@@ -171,23 +170,85 @@ function pg_site_plan_pages($answer, $most = 0)
             continue;
         }
 
+        $rows[] = array('p' => $p, 'name' => $name, 'sections' => $sections, 'asked' => false);
+    }
+
+    // Each asked name marks the first row of that name; the asked rows take
+    // the room first, the rest fill what is left, in the answer's order.
+    $want = array();
+
+    foreach (is_array($asked) ? $asked : array() as $a) {
+        $key = pg_site_plan_name_key($a);
+
+        if ($key !== '') {
+            $want[$key] = isset($want[$key]) ? $want[$key] + 1 : 1;
+        }
+    }
+    $room = $most;
+
+    foreach ($rows as $i => $row) {
+        $key = pg_site_plan_name_key($row['name']);
+
+        if ($room > 0 && !empty($want[$key])) {
+            $want[$key]--;
+            $rows[$i]['asked'] = true;
+            $room--;
+        }
+    }
+
+    $out = array();
+    $taken = array();
+
+    foreach ($rows as $row) {
+        if (!$row['asked']) {
+            if ($room <= 0) {
+                continue;
+            }
+            $room--;
+        }
+        $p = $row['p'];
+
         // An address with no letter or digit left ("/" for the home page,
         // a word in another script) would be "page": the name is used.
-        $address = pg_site_plan_fold(isset($p['address']) ? $p['address'] : '');
-        $address = pg_site_plan_unique($address !== '' ? $address : pg_site_plan_address($name), $taken, $limits['address']);
+        $address = isset($p['address']) ? $p['address'] : '';
+
+        if (is_string($address) && preg_match('~^[a-z][a-z0-9+.-]*://~i', trim($address))) {
+            $address = (string) parse_url(trim($address), PHP_URL_PATH);
+        }
+        $address = pg_site_plan_fold($address);
+        $address = pg_site_plan_unique($address !== '' ? $address : pg_site_plan_address($row['name']), $taken, $limits['address']);
         $taken[$address] = true;
         $menu = (isset($p['menu']) && is_string($p['menu']) && in_array($p['menu'], $menus, true)) ? $p['menu'] : $menus[0];
 
         $out[] = array(
-            'name'     => $name,
+            'name'     => $row['name'],
             'address'  => $address,
             'purpose'  => pg_sketch_ai_plain(isset($p['purpose']) ? $p['purpose'] : '', $limits['purpose']),
-            'sections' => $sections,
+            'sections' => $row['sections'],
             'menu'     => $menu,
         );
     }
 
     return $out;
+}
+
+/**
+ * A page name as pg_site_plan_pages() compares a brief's name with an
+ * answer's: folded as an address (case, Turkish letters, spaces), or lower
+ * case with spaces closed up when nothing is left (another script). Pure.
+ *
+ * @param mixed $name
+ * @return string
+ */
+function pg_site_plan_name_key($name)
+{
+    $key = pg_site_plan_fold($name);
+
+    if ($key === '' && is_scalar($name)) {
+        $key = (string) preg_replace('/\s+/u', ' ', mb_strtolower(trim((string) $name), 'UTF-8'));
+    }
+
+    return $key;
 }
 
 /**
@@ -426,7 +487,7 @@ function pg_site_plan_request($request, $user)
     }
 
     $answer = pg_sketch_ai_json($reply['text']);
-    $pages = pg_site_plan_pages($answer, count($in['brief']['pages']));
+    $pages = pg_site_plan_pages($answer, count($in['brief']['pages']), $in['brief']['pages']);
 
     if (!$pages) {
         return pg_site_plan_unread(!empty($reply['cut']));
