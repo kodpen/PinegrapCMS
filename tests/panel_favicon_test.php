@@ -4,8 +4,8 @@
  *
  * Tests for the panel's favicon (includes/fn/panel_favicon.php): every row
  * the main menu's file switch marks has a drawing, each tile is well-formed
- * SVG with a light and a dark set, the dot is the only difference of the
- * unread variant, the visitor screens wear the site's icon and the old icon
+ * SVG in one colour set with white at 3:1 or more, the dot (top right, white
+ * ring) is the only difference of the unread variant, the visitor screens wear the site's icon and the old icon
  * folder is on the Cleanup list.
  *
  * @author      Erdal Güral (Kodpen)
@@ -98,11 +98,46 @@ function test_panel_favicon_menu_records_the_switch_row()
 	pg_assert_same(array('icon' => 'dashboard', 'tone' => 'top'), pg_panel_favicon_slot_row(22, $items), 'a row not built: Dashboard');
 }
 
-function test_panel_favicon_tiles_are_well_formed_with_both_sets()
+/**
+ * The WCAG contrast ratio of two #rrggbb colours.
+ *
+ * @param string $a
+ * @param string $b
+ * @return float
+ */
+function pg_test_favicon_contrast($a, $b)
+{
+	$luminance = function ($hex) {
+		$hex = ltrim($hex, '#');
+		$channels = array();
+		for ($i = 0; $i < 6; $i += 2) {
+			$c = hexdec(substr($hex, $i, 2)) / 255;
+			$channels[] = ($c <= 0.04045) ? $c / 12.92 : pow(($c + 0.055) / 1.055, 2.4);
+		}
+
+		return (0.2126 * $channels[0]) + (0.7152 * $channels[1]) + (0.0722 * $channels[2]);
+	};
+	$la = $luminance($a);
+	$lb = $luminance($b);
+
+	return (max($la, $lb) + 0.05) / (min($la, $lb) + 0.05);
+}
+
+function test_panel_favicon_white_reads_on_every_tone()
+{
+	pg_assert_true(abs(pg_test_favicon_contrast('#ffffff', '#000000') - 21) < 0.001, 'the contrast formula');
+
+	foreach (pg_panel_favicon_tones() as $tone => $fill) {
+		pg_assert_true((bool) preg_match('/^#[0-9a-f]{6}$/', $fill), $tone . ' is one #rrggbb colour');
+		pg_assert_true(pg_test_favicon_contrast('#ffffff', $fill) >= 3, $tone . ' (' . $fill . ') keeps white at 3:1 or more');
+	}
+}
+
+function test_panel_favicon_tiles_are_well_formed_in_one_colour_set()
 {
 	$names = array('dashboard', 'flows', 'data', 'workspace', 'notes', 'mail', 'pages', 'folders', 'calendars', 'forms', 'design', 'orders', 'products', 'catalog', 'offers', 'shipping', 'erp', 'statistics', 'contacts', 'chat', 'communication', 'users', 'tools');
 
-	foreach (pg_panel_favicon_tones() as $tone => $inks) {
+	foreach (pg_panel_favicon_tones() as $tone => $fill) {
 		foreach ($names as $name) {
 			$svg = pg_panel_favicon_svg($name, $tone, true);
 			$previous = libxml_use_internal_errors(true);
@@ -112,23 +147,21 @@ function test_panel_favicon_tiles_are_well_formed_with_both_sets()
 			libxml_use_internal_errors($previous);
 
 			pg_assert_true($loaded, $tone . '/' . $name . ' is well-formed XML');
-			pg_assert_true(strpos($svg, pg_panel_favicon_dark_media() . '{') !== false, $tone . '/' . $name . ' has the dark set');
-			pg_assert_true(strpos($svg, '.i{stroke:' . $inks['light'] . '}') !== false, $tone . '/' . $name . ' light ink');
-			pg_assert_true(strpos($svg, '.i{stroke:' . $inks['dark'] . '}') !== false, $tone . '/' . $name . ' dark ink');
+			pg_assert_false(strpos($svg, 'prefers-color-scheme') !== false, $tone . '/' . $name . ' has no colour-scheme switch');
+			pg_assert_false(strpos($svg, '@media') !== false, $tone . '/' . $name . ' has no media rule');
+			pg_assert_true(strpos($svg, '.b,.h{fill:' . $fill . '}.i{stroke:#fff}.f,.t{fill:#fff}') !== false, $tone . '/' . $name . ' tile in the tone, drawing white');
 			pg_assert_false((bool) preg_match('/data-m=|data-l=|pathLength|animation-delay|pg-mi-|data-pg-day/', $svg), $tone . '/' . $name . ' carries no motion or live marks');
 		}
 	}
 }
 
-function test_panel_favicon_tile_colours()
+function test_panel_favicon_tile_has_no_edge_and_a_bold_drawing()
 {
-	pg_assert_same('#ffffff', pg_panel_favicon_mix('#2f6fed', 0, '#ffffff'));
-	pg_assert_same('#2f6fed', pg_panel_favicon_mix('#2f6fed', 100, '#ffffff'));
-
 	$svg = pg_panel_favicon_svg('pages', 'content');
-	pg_assert_true(strpos($svg, '.b{fill:' . pg_panel_favicon_mix('#0e9a74', 14, '#ffffff') . ';stroke:' . pg_panel_favicon_mix('#0e9a74', 32, '#ffffff') . '}') !== false, 'light ground and edge');
-	pg_assert_true(strpos($svg, '.b{fill:' . pg_panel_favicon_mix('#3fd0a8', 18, '#11132b') . ';stroke:' . pg_panel_favicon_mix('#3fd0a8', 40, '#11132b') . '}') !== false, 'dark ground and edge');
-	pg_assert_true(strpos($svg, '<rect class="b" x=".5" y=".5" width="23" height="23" rx="6.5"/>') !== false, 'the tile');
+	pg_assert_true(strpos($svg, '<rect class="b" width="24" height="24" rx="6"/>') !== false, 'the full tile');
+	pg_assert_false((bool) preg_match('/\.b\{[^}]*stroke/', $svg), 'no edge line on the tile');
+	pg_assert_true(strpos($svg, '<g class="i" transform="translate(2 2) scale(.833)" fill="none" stroke-width="2.8"') !== false, 'the drawing at 83 %, stroke 2.8');
+	pg_assert_true(strpos(pg_panel_favicon_svg('calendars', 'content'), 'class="t"') !== false, 'the Calendars day is white text');
 	pg_assert_same(pg_panel_favicon_svg('dashboard', 'top'), pg_panel_favicon_svg('no_such_icon', 'no_such_tone'), 'unknown: the Dashboard tile');
 }
 
@@ -141,8 +174,70 @@ function test_panel_favicon_dot_is_the_only_difference()
 		pg_assert_true($plain !== $dot, $name . ' with the dot differs');
 		pg_assert_same($plain, str_replace(pg_panel_favicon_dot(), '', $dot), $name . ' differs only by the dot');
 	}
+}
 
-	pg_assert_true(strpos(pg_panel_favicon_dot(), 'cx="19" cy="19" r="4.6" fill="#e5484d"') !== false, 'the dot');
+function test_panel_favicon_dot_sits_top_right_with_a_white_ring()
+{
+	$document = new DOMDocument();
+	pg_assert_true($document->loadXML('<svg xmlns="http://www.w3.org/2000/svg">' . pg_panel_favicon_dot() . '</svg>'), 'the dot is well-formed');
+	$circle = $document->getElementsByTagName('circle')->item(0);
+	$cx = (float) $circle->getAttribute('cx');
+	$cy = (float) $circle->getAttribute('cy');
+	$r = (float) $circle->getAttribute('r');
+	$ring = (float) $circle->getAttribute('stroke-width');
+
+	pg_assert_true(($cx >= 18) && ($cy <= 6), 'top right');
+	pg_assert_true($r <= 4, 'small');
+	pg_assert_same('#e5484d', $circle->getAttribute('fill'), 'red');
+	pg_assert_same('#fff', $circle->getAttribute('stroke'), 'white ring');
+	pg_assert_true($ring >= 1.2, 'the ring is drawn');
+	pg_assert_true(($cx + $r + ($ring / 2) <= 24) && ($cy - $r - ($ring / 2) >= 0), 'the ring stays inside the tile');
+}
+
+/**
+ * A main menu as output_menu() draws it: rows a#menu_item_N, the open one
+ * with the active class, a pg-menu-badge in a row with a count.
+ *
+ * @param string $active the row id marked active, '' for none
+ * @param array  $counts row ids carrying a count
+ * @return string
+ */
+function pg_test_favicon_menu($active, $counts)
+{
+	$html = '<div class="pg-menu-main list-group">';
+	foreach (array('0', '5', '10', '22', '2') as $id) {
+		$html .= '<a id="menu_item_' . $id . '" data-pg-menu-panel="menu_panel_' . $id . '" class="list-group-item list-group-item-action border-0 no-popover pg-menu-parent' . (($id === $active) ? ' active' : '') . '" title="Row" href="/pinegrap/x.php">'
+			. '<span class="pg-mi-tile"><svg viewBox="0 0 24 24"><path d="M1 1h2"/></svg></span><span class="list-group-text">Row</span>'
+			. (in_array($id, $counts, true) ? '<span class="pg-menu-badge badge rounded-pill theme-danger">3</span>' : '')
+			. '</a>';
+	}
+	// A panel entry carries the same pill as its row.
+	$html .= '</div><div class="pg-menu-panels"><div id="menu_panel_10"><a class="active" href="#">Orders<span class="pg-menu-badge badge">3</span></a></div></div>';
+
+	return $html;
+}
+
+function test_panel_favicon_dot_follows_only_the_own_row()
+{
+	pg_assert_true(pg_panel_favicon_own_row_count(pg_test_favicon_menu('10', array('10'))), 'own row with a count: dot');
+	pg_assert_false(pg_panel_favicon_own_row_count(pg_test_favicon_menu('2', array('10', '22', '5'))), 'other rows\' counts: no dot');
+	pg_assert_false(pg_panel_favicon_own_row_count(pg_test_favicon_menu('0', array('5', '10', '22'))), 'Dashboard with menu counts: no dot from the menu');
+	pg_assert_false(pg_panel_favicon_own_row_count(pg_test_favicon_menu('', array('5', '10'))), 'no row of its own: no dot from the menu');
+	pg_assert_false(pg_panel_favicon_own_row_count(''), 'no menu');
+
+	// The server prints the starting state from the own row only.
+	$header = pg_test_function_source('output_header');
+	pg_assert_true(strpos($header, 'pg_panel_favicon_own_row_count($output_menu)') !== false, 'output_header() asks for the own row');
+	pg_assert_false(strpos($header, "strpos(\$output_menu, 'pg-menu-badge')") !== false, 'no longer any count in the menu');
+}
+
+function test_panel_favicon_script_follows_the_own_row_and_the_bell()
+{
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	pg_assert_true(strpos($js, "var unread = (pgFaviconBellUnread > 0) || pgFaviconOwnRowCount();") !== false, 'the bell or the own row');
+	pg_assert_true(strpos($js, "'#menu .pg-menu-main a.list-group-item.active[id^=\"menu_item_\"] .pg-menu-badge'") !== false, 'the own row is the active main row');
+	pg_assert_false(strpos($js, "document.querySelector('#menu .pg-menu-badge')") !== false, 'no longer any count in the menu');
+	pg_assert_false(strpos($js, 'data-pg-favicon-media') !== false, 'no colour-scheme rewrite');
 }
 
 function test_panel_favicon_links()
@@ -153,6 +248,7 @@ function test_panel_favicon_links()
 	pg_assert_true(strpos($links, 'href="/pinegrap/assets/images/icon-192.png"') !== false, 'the app icon fallback');
 	pg_assert_true(strpos($links, '<link rel="apple-touch-icon"') !== false, 'apple-touch-icon');
 	pg_assert_true(strpos($links, 'data-pg-favicon-dot=') !== false, 'the dot for the script');
+	pg_assert_false(strpos($links, 'data-pg-favicon-media') !== false, 'no colour-scheme rule for the script');
 	pg_assert_false(strpos($links, 'assets/icons') !== false, 'no old icon files');
 }
 

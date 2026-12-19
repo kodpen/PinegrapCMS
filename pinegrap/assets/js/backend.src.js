@@ -870,12 +870,6 @@ window.pgSettingsFoldOpenKeys = function (scope) {
 
         // Push the resolved theme to every code editor on the page.
         updateCodeEditorTheme(resolvedTheme);
-
-        // The favicon follows the panel's theme where it differs from the
-        // browser's.
-        if (window.pgFaviconRefresh) {
-            window.pgFaviconRefresh();
-        }
     };
 
     // The code editors (pg_code_editor_attach() and the screens that build
@@ -4729,14 +4723,21 @@ function pg_push_message($text) {
 
 //::::::::::::::::::FAVICON::::::::::::::::::
 // The panel's favicon (includes/fn/panel_favicon.php) is the open row's tile
-// as an SVG data address holding a light and a dark set. It gets the red dot
-// while anything unread is counted (the bell, chat, any count on the main
-// menu, the Workspace's rows included) and loses it when all reach zero; when
-// the panel's own theme differs from the browser's, the colour rule is forced
-// to the panel's set. The server printed the starting state.
+// as an SVG data address, one colour set for a light and a dark tab strip. It
+// gets the red dot while the screen's own menu row has a count or the bell has
+// unread notifications, and loses it when both are clear. Counts on other rows
+// (orders to ship, overdue ERP records, unread forms) are standing counts and
+// never light it. The server printed the starting state.
 var pgFaviconBellUnread = 0;
 var pgFaviconBase = null;
 var pgFaviconFrame = 0;
+
+// Whether the screen's own main menu row (the one output_menu() marks active)
+// carries a count; pg_panel_favicon_own_row_count() reads the server's markup
+// the same way. A screen with no row of its own has none.
+function pgFaviconOwnRowCount() {
+    return !!document.querySelector('#menu .pg-menu-main a.list-group-item.active[id^="menu_item_"] .pg-menu-badge');
+}
 
 window.pgFaviconRefresh = function () {
     var link = document.querySelector('link[rel="icon"][data-pg-favicon]');
@@ -4746,7 +4747,6 @@ window.pgFaviconRefresh = function () {
     }
 
     var dot = link.getAttribute('data-pg-favicon-dot') || '';
-    var media = link.getAttribute('data-pg-favicon-media') || '';
 
     if (pgFaviconBase === null) {
         var href = link.getAttribute('href') || '';
@@ -4758,18 +4758,8 @@ window.pgFaviconRefresh = function () {
         }
     }
 
-    var unread = (pgFaviconBellUnread > 0) || !!document.querySelector('#menu .pg-menu-badge');
-    var theme = document.documentElement.getAttribute('data-bs-theme');
-    var browserDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var unread = (pgFaviconBellUnread > 0) || pgFaviconOwnRowCount();
     var svg = pgFaviconBase;
-
-    if (media !== '') {
-        if ((theme === 'dark') && !browserDark) {
-            svg = svg.replace(media, '@media all');
-        } else if ((theme === 'light') && browserDark) {
-            svg = svg.replace(media, '@media not all');
-        }
-    }
 
     if (unread && (dot !== '')) {
         svg = svg.replace('</svg>', dot + '</svg>');
@@ -4782,9 +4772,9 @@ window.pgFaviconRefresh = function () {
     }
 };
 
-// A count added, changed or removed anywhere in the main menu (the forms,
-// orders, ERP and e-mail counts, chat, the Workspace list's rows) is seen
-// here, so no screen's script has to call in.
+// A count added, changed or removed in the main menu (chat's row, the
+// Workspace list's rows) is seen here, so no screen's script has to call in;
+// pgFaviconOwnRowCount() keeps only the screen's own row.
 function pg_favicon_init() {
     var menu = document.getElementById('menu');
     var schedule = function () {
@@ -4806,7 +4796,6 @@ function pg_favicon_init() {
         new MutationObserver(schedule).observe(menu, {childList: true, subtree: true, characterData: true});
     }
 
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', schedule);
     window.pgFaviconRefresh();
 }
 

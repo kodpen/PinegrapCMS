@@ -3407,14 +3407,15 @@ function output_header($properties = false)
     }
 
     // The favicon: the tile of the row the menu marks (output_menu() records
-    // it), with the dot when the menu as drawn counts something unread; the
-    // Pinegrap Premium screen keeps the app icon.
+    // it), with the dot when that row as drawn has a count (the bell's unread
+    // count is added by backend.src.js); the Pinegrap Premium screen keeps
+    // the app icon.
     if (isset($properties['favicon']) && ($properties['favicon'] === 'app')) {
         $output_favicon = pg_panel_favicon_app_links(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY);
     } else {
         $output_favicon = pg_panel_favicon_links(
             pg_panel_favicon_row(),
-            isset($output_menu) && (strpos($output_menu, 'pg-menu-badge') !== false),
+            isset($output_menu) && pg_panel_favicon_own_row_count($output_menu),
             OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY
         );
     }

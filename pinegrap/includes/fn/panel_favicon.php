@@ -3,13 +3,14 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The panel's favicon: the drawing of the main menu row a screen opens
- * (pg_menu_icon()), on a rounded tile in the colour of the row's category,
- * one SVG holding a light and a dark set that the browser's colour scheme
- * chooses between. output_menu() records the row its file switch marks
+ * (pg_menu_icon()) in bold white on a rounded tile filled with the colour of
+ * the row's category, the same on a light and a dark tab strip.
+ * output_menu() records the row its file switch marks
  * (pg_panel_favicon_row()); a screen with no row takes the Dashboard row's
- * tile. A red dot is added while anything unread is counted; the server
- * prints the starting state, backend.src.js (pgFaviconRefresh()) follows the
- * counts and the panel's own theme choice afterwards.
+ * tile. A red dot is added while the screen's own menu row has a count or
+ * the bell has unread notifications; the server prints the starting state
+ * from the row, backend.src.js (pgFaviconRefresh()) follows the row and the
+ * bell afterwards.
  *
  * Screens a visitor also sees (sign-in, set password, OAuth consent, kiosk
  * and the like, all printed by output_header_secure()) carry the site's own
@@ -27,56 +28,31 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The ink of each menu category, light and dark: the one place the favicon
- * reads its colours from. The dark grey is lighter than the menu's, so the
- * system tile reads on a dark tab strip.
+ * The tile colour of each menu category: the one place the favicon reads its
+ * colours from. One set serves a light and a dark tab strip; every tone keeps
+ * the white drawing at a WCAG contrast of at least 3:1.
  *
- * @return array tone => array('light' => hex, 'dark' => hex)
+ * @return array tone => #rrggbb
  */
 function pg_panel_favicon_tones()
 {
     return array(
-        'top'        => array('light' => '#2f6fed', 'dark' => '#6aa5ff'),
-        'content'    => array('light' => '#0e9a74', 'dark' => '#3fd0a8'),
-        'design'     => array('light' => '#d43d6b', 'dark' => '#f58aa0'),
-        'ecommerce'  => array('light' => '#b7791f', 'dark' => '#f2b84b'),
-        'accounting' => array('light' => '#5f8a14', 'dark' => '#b3d968'),
-        'marketing'  => array('light' => '#7150e6', 'dark' => '#b19cff'),
-        'system'     => array('light' => '#6b7280', 'dark' => '#b4bac2'),
+        'top'        => '#2f6fed',
+        'content'    => '#0e9a74',
+        'design'     => '#d43d6b',
+        'ecommerce'  => '#b7791f',
+        'accounting' => '#5f8a14',
+        'marketing'  => '#7150e6',
+        'system'     => '#6b7280',
     );
-}
-
-/**
- * $percent of $color over $base, as a hex colour (what color-mix() in srgb
- * gives; a favicon cannot use color-mix() itself).
- *
- * @param string $color   #rrggbb
- * @param int    $percent 0-100
- * @param string $base    #rrggbb
- * @return string #rrggbb
- */
-function pg_panel_favicon_mix($color, $percent, $base)
-{
-    $color = ltrim((string) $color, '#');
-    $base = ltrim((string) $base, '#');
-    $share = max(0, min(100, (float) $percent)) / 100;
-    $out = '#';
-
-    for ($i = 0; $i < 6; $i += 2) {
-        $c = hexdec(substr($color, $i, 2));
-        $b = hexdec(substr($base, $i, 2));
-        $out .= sprintf('%02x', (int) round(($c * $share) + ($b * (1 - $share))));
-    }
-
-    return $out;
 }
 
 /**
  * The inner drawing of a menu row's icon for the favicon: pg_menu_icon()'s
  * paths without what moves them (data-m, pathLength, animation delays) and
  * without the live parts (the flows' running dot, Calendars' clock marks).
- * The menu's classes become the favicon's: f filled in the ink, h filled in
- * the ground, t text in the ink. '' for a name without a drawing.
+ * The menu's classes become the favicon's: f filled white, h filled in the
+ * tile colour, t text in white. '' for a name without a drawing.
  *
  * @param string $name a menu_icon name of output_menu()
  * @return string
@@ -104,31 +80,22 @@ function pg_panel_favicon_drawing($name)
 }
 
 /**
- * The colour rule that switches the tile to its dark set; backend.src.js
- * rewrites it to force one set when the panel's theme differs from the
- * browser's.
- *
- * @return string
- */
-function pg_panel_favicon_dark_media()
-{
-    return '@media (prefers-color-scheme:dark)';
-}
-
-/**
- * The notification dot, added before </svg> while anything unread counts.
+ * The notification dot, added before </svg> while the screen's own menu row
+ * has a count or the bell has unread notifications:
+ * top right, small, with a white ring so it reads on a red or pink tile too.
  *
  * @return string
  */
 function pg_panel_favicon_dot()
 {
-    return '<circle class="d" cx="19" cy="19" r="4.6" fill="#e5484d" stroke-width="1.6"/>';
+    return '<circle class="d" cx="19.5" cy="4.5" r="3.6" fill="#e5484d" stroke="#fff" stroke-width="1.6"/>';
 }
 
 /**
- * One row's favicon: the drawing on a 24-unit tile, light and dark in one
- * SVG. Light: the ground is the tone 14 % over white, the edge 32 %. Dark:
- * 18 % and 40 % over the dark panel ground, the drawing in the dark tone.
+ * One row's favicon: the drawing in white at about 83 % of a 24-unit tile
+ * filled with the category's tone, without an edge line. The same SVG serves
+ * a light and a dark tab strip: at 16 px the colour mass is what the eye
+ * reads first.
  *
  * @param string $name a menu_icon name; one without a drawing gives the
  *                     Dashboard's
@@ -139,28 +106,53 @@ function pg_panel_favicon_dot()
 function pg_panel_favicon_svg($name, $tone, $dot = false)
 {
     $tones = pg_panel_favicon_tones();
-    $tone = isset($tones[$tone]) ? $tone : 'top';
+    $fill = isset($tones[$tone]) ? $tones[$tone] : $tones['top'];
     $drawing = pg_panel_favicon_drawing($name);
 
     if ($drawing === '') {
         $drawing = pg_panel_favicon_drawing('dashboard');
     }
 
-    $set = function ($ink, $base, $ground_share, $edge_share, $dot_edge) {
-        $ground = pg_panel_favicon_mix($ink, $ground_share, $base);
-        $edge = pg_panel_favicon_mix($ink, $edge_share, $base);
-
-        return '.b{fill:' . $ground . ';stroke:' . $edge . '}.i{stroke:' . $ink . '}.f,.t{fill:' . $ink . '}.h{fill:' . $ground . '}.d{stroke:' . $dot_edge . '}';
-    };
-
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><style>'
-        . $set($tones[$tone]['light'], '#ffffff', 14, 32, '#fff')
-        . pg_panel_favicon_dark_media() . '{' . $set($tones[$tone]['dark'], '#11132b', 18, 40, '#202124') . '}'
+        . '.b,.h{fill:' . $fill . '}.i{stroke:#fff}.f,.t{fill:#fff}'
         . '.t{stroke:none;font-family:system-ui,sans-serif}</style>'
-        . '<rect class="b" x=".5" y=".5" width="23" height="23" rx="6.5"/>'
-        . '<g class="i" transform="translate(3.2 3.2) scale(.733)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">' . $drawing . '</g>'
+        . '<rect class="b" width="24" height="24" rx="6"/>'
+        . '<g class="i" transform="translate(2 2) scale(.833)" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">' . $drawing . '</g>'
         . ($dot ? pg_panel_favicon_dot() : '')
         . '</svg>';
+}
+
+/**
+ * Whether the screen's own main menu row, as drawn, carries a count: the
+ * row output_menu() marks active (an a#menu_item_N with the active class)
+ * holds a pg-menu-badge. Counts on other rows (orders to ship, overdue ERP
+ * records, unread forms) are standing counts and never light the tab's dot;
+ * a screen with no row of its own (the Dashboard tile) has none here and
+ * leaves the dot to the bell. backend.src.js (pgFaviconOwnRowCount()) reads
+ * the live menu the same way.
+ *
+ * @param string $menu_html output_menu()'s markup
+ * @return bool
+ */
+function pg_panel_favicon_own_row_count($menu_html)
+{
+    if (!preg_match_all('~<a id="menu_item_[^"]*"[^>]*>.*?</a>~s', (string) $menu_html, $rows)) {
+        return false;
+    }
+
+    foreach ($rows[0] as $row) {
+        $tag = substr($row, 0, strpos($row, '>') + 1);
+
+        if (!preg_match('~\sclass="([^"]*)"~', $tag, $class)) {
+            continue;
+        }
+
+        if (in_array('active', preg_split('~\s+~', trim($class[1])), true)) {
+            return strpos($row, 'pg-menu-badge') !== false;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -225,11 +217,12 @@ function pg_panel_favicon_app_links($base)
 
 /**
  * The head links of a panel screen: the row's tile as an SVG data address
- * first, then the app icon. The SVG link carries what backend.src.js needs
- * to add the dot and force one set (data-pg-favicon-*).
+ * first, then the app icon. The SVG link carries the dot backend.src.js
+ * adds and removes (data-pg-favicon-dot).
  *
  * @param array  $row  pg_panel_favicon_row()
- * @param bool   $dot  something unread is counted on the page as drawn
+ * @param bool   $dot  the screen's own row has a count as drawn
+ *                     (pg_panel_favicon_own_row_count())
  * @param string $base OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY
  * @return string
  */
@@ -238,8 +231,7 @@ function pg_panel_favicon_links($row, $dot, $base)
     $svg = pg_panel_favicon_svg($row['icon'], $row['tone'], $dot);
 
     return '<link rel="icon" type="image/svg+xml" href="' . h(pg_panel_favicon_data_url($svg)) . '"'
-        . ' data-pg-favicon data-pg-favicon-dot="' . h(pg_panel_favicon_dot()) . '"'
-        . ' data-pg-favicon-media="' . h(pg_panel_favicon_dark_media()) . '">'
+        . ' data-pg-favicon data-pg-favicon-dot="' . h(pg_panel_favicon_dot()) . '">'
         . pg_panel_favicon_app_links($base);
 }
 
