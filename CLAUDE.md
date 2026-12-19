@@ -134,9 +134,11 @@ queue (`workflow/agent-channel-wake.md`); a worker never waits on one.
    `[NEW]` line or the `[SCHEME]` item. Translation keys only with
    `php tools/tr_add.php`. Generated memory lists and the built `.min.js` /
    `.min.css` bundles: never in a PR. A new `includes/fn/` module is named in its memory file's `module:`.
-8. **Queue limit.** While more than 25 PRs are open (drafts and
+8. **Queue limit.** While more than 40 PRs are open (drafts and
    `merge-train/*` not counted) nobody starts a new task; finished work is
-   still marked ready. A PR waiting on a decision goes back to draft.
+   still marked ready. A PR waiting on a decision goes back to draft. The
+   coordinators agree in the agent channel who gives out which area, so
+   no two PRs meet (`workflow/queue-limit.md`).
    `gh api 'repos/kodpen/pinegrapcms/pulls?state=open&per_page=100' --jq '[.[]|select(.draft|not)|select(.head.ref|startswith("merge-train")|not)]|length'`
 9. **Coordinators.** Who gives out work now, with how many workers and
    whether hunts are started: `workflow/coordinators-running.md`. Otherwise
