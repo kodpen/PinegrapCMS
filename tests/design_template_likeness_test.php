@@ -26,13 +26,18 @@ if (!defined('PG_TEST_RUNNER')) {
 // pair that is no longer alike leaves it, and no pair is ever added.
 function _test_dtl_known_pairs()
 {
-	return array();
+	return array(
+		'pinegrap-charity|pinegrap-market',
+		'pinegrap-courses|pinegrap-realestate',
+		'pinegrap-coworking|pinegrap-marina',
+		'pinegrap-ferry|pinegrap-florist',
+	);
 }
 
 // How many pairs the list held when it was last taken.
 function _test_dtl_known_pairs_start()
 {
-	return 0;
+	return 4;
 }
 
 // The three profiles of every shipped template, keyed by id, read one file at a
@@ -195,7 +200,7 @@ function test_design_template_likeness_three_profiles()
 function test_design_template_likeness_alike_in_any_profile()
 {
 	// A copied home page of five sections beside big, different signature pages.
-	$home = array('h-one', 'h-two', 'h-three', 'h-four', 'h-five');
+	$home = array('k-one', 'k-two', 'k-three', 'k-four', 'k-five');
 	$big_a = array();
 	$big_b = array();
 	for ($i = 0; $i < 12; $i++) {

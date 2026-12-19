@@ -4,8 +4,9 @@
  *
  * The likeness test between design templates: a template's home page and
  * its signature pages read as the ordered run of their sections and as
- * their sentences, and two templates compared by the three-section runs
- * and the sentences they share. tests/design_template_likeness_test.php
+ * their sentences, in three profiles (the home page alone, the signature
+ * pages alone, both together), and two templates compared by the
+ * three-section runs and the sentences they share in each profile. tests/design_template_likeness_test.php
  * compares every pair of the shipped templates with it, so a new template
  * made by looking at another one is refused.
  *
@@ -65,8 +66,69 @@ function pg_design_template_likeness_pages($tpl)
 }
 
 /**
- * What a template is compared by: the three-section runs of its compared
- * pages and their sentences, each a sorted list without repeats. Pure when
+ * The page keys of each of a template's three profiles: `home` the home
+ * page alone, `signature` the pages its `signature_pages` names without
+ * home (none without the key), `all` both together
+ * (pg_design_template_likeness_pages()). Each profile is measured apart
+ * because a share of the joined set thins out what is copied in one part:
+ * a copied home page behind big signature pages, or the other way. Pure.
+ *
+ * @param array $tpl  a template file's array
+ * @return array  array('home' => string[], 'signature' => string[], 'all' => string[])
+ */
+function pg_design_template_likeness_profile_keys($tpl)
+{
+    $all = pg_design_template_likeness_pages($tpl);
+    return array('home' => array('home'), 'signature' => array_values(array_diff($all, array('home'))), 'all' => $all);
+}
+
+/**
+ * A template's three profiles (pg_design_template_likeness_profile_keys()),
+ * each as pg_design_template_likeness_profile() reads it. Pure when
+ * $block_classes is given.
+ *
+ * @param array      $tpl            a template file's array
+ * @param array|null $block_classes  palette block class => anything; null reads the designer's
+ * @return array  array('home' => profile, 'signature' => profile, 'all' => profile)
+ */
+function pg_design_template_likeness_profiles($tpl, $block_classes = null)
+{
+    if ($block_classes === null) $block_classes = _pg_dtl_block_classes();
+    $out = array();
+    foreach (pg_design_template_likeness_profile_keys($tpl) as $name => $keys) {
+        $out[$name] = pg_design_template_likeness_profile($tpl, $block_classes, $keys);
+    }
+    return $out;
+}
+
+/**
+ * Whether two templates are alike in any of their three profiles: the
+ * first profile, in the order home, signature, all, whose comparison is
+ * alike (pg_design_template_likeness_alike()), or '' for none; and the
+ * comparison of every profile. Pure.
+ *
+ * @param array      $a       pg_design_template_likeness_profiles()
+ * @param array      $b       pg_design_template_likeness_profiles()
+ * @param array|null $limits  pg_design_template_likeness_limits() when null
+ * @return array  array('profile' => string, 'compared' => array(name => pg_design_template_likeness_compare()))
+ */
+function pg_design_template_likeness_alike_in($a, $b, $limits = null)
+{
+    $out = array('profile' => '', 'compared' => array());
+    foreach (array('home', 'signature', 'all') as $name) {
+        $left = (isset($a[$name]) && is_array($a[$name])) ? $a[$name] : array();
+        $right = (isset($b[$name]) && is_array($b[$name])) ? $b[$name] : array();
+        $compared = pg_design_template_likeness_compare($left, $right);
+        $out['compared'][$name] = $compared;
+        if ($out['profile'] === '' && pg_design_template_likeness_alike($compared, $limits)) $out['profile'] = $name;
+    }
+    return $out;
+}
+
+/**
+ * What a template is compared by in one profile: the three-section runs of
+ * the pages $keys names (pg_design_template_likeness_pages() when null) and
+ * their sentences, each a sorted list without repeats. Pure when
  * $block_classes is given.
  *
  * A section is a child of the page's <main> (a shared part placed there is
@@ -75,16 +137,14 @@ function pg_design_template_likeness_pages($tpl)
  * (`widget:<regionType>`), else the class families in it
  * (pg_design_template_likeness_class_family()), else `plain:<tag>`.
  *
- * @param array      $tpl            a template file's array
- * @param array|null $block_classes  palette block class => anything; null reads the designer's
+ * @param array         $tpl            a template file's array
+ * @param array|null    $block_classes  palette block class => anything; null reads the designer's
+ * @param string[]|null $keys           the page keys read, in order
  * @return array  array('pages' => string[], 'runs' => string[], 'sentences' => string[])
  */
-function pg_design_template_likeness_profile($tpl, $block_classes = null)
+function pg_design_template_likeness_profile($tpl, $block_classes = null, $keys = null)
 {
-    if ($block_classes === null) {
-        $source = function_exists('_pg_designer_block_css_source') ? _pg_designer_block_css_source() : array('rules' => array());
-        $block_classes = $source['rules'];
-    }
+    if ($block_classes === null) $block_classes = _pg_dtl_block_classes();
     $block_classes = is_array($block_classes) ? $block_classes : array();
     // The site's name is the placeholder until Publish fills it.
     $names = array('{{site_name}}');
@@ -97,7 +157,7 @@ function pg_design_template_likeness_profile($tpl, $block_classes = null)
     $used = array();
     $runs = array();
     $sentences = array();
-    foreach (pg_design_template_likeness_pages($tpl) as $key) {
+    foreach (is_array($keys) ? $keys : pg_design_template_likeness_pages($tpl) as $key) {
         if (!isset($pages[$key]['tree']) || !is_array($pages[$key]['tree'])) continue;
         $used[] = $key;
         $sections = _pg_dtl_sections($pages[$key]['tree'], $tpl);
@@ -219,6 +279,13 @@ function pg_design_template_likeness_class_family($class)
         return ($head === 'list' && isset($parts[1])) ? 'list-' . $parts[1] : $head;
     }
     return count($parts) > 1 ? implode('-', array_slice($parts, 1)) : $class;
+}
+
+// The palette block classes the designer knows, class => its rule.
+function _pg_dtl_block_classes()
+{
+    $source = function_exists('_pg_designer_block_css_source') ? _pg_designer_block_css_source() : array('rules' => array());
+    return (isset($source['rules']) && is_array($source['rules'])) ? $source['rules'] : array();
 }
 
 // The sections of a page tree: the children of its <main> elements, a
