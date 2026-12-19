@@ -39,6 +39,22 @@ function ws_change_tier3_types()
 }
 
 /**
+ * The fields that make a change of their kind irreversible: an order's
+ * status (a cancellation, a completed order) and its reason, and a product's
+ * stock count, which buyers meet at once (sold out, or sold past what is on
+ * the shelf). Pure.
+ *
+ * @return array kind => field names
+ */
+function ws_change_tier3_fields()
+{
+    return array(
+        'order' => array('status', 'cancellation_reason'),
+        'stock' => array('quantity'),
+    );
+}
+
+/**
  * The kinds of value that are money: an amount, and a product's prices by
  * market. Pure.
  *
@@ -50,8 +66,8 @@ function ws_change_money_kinds()
 }
 
 /**
- * The tier of one record change. A deletion, any money field, an order's
- * status (a cancellation, a completed order) and every change of the kinds of
+ * The tier of one record change. A deletion, any money field, a field of
+ * ws_change_tier3_fields() (an order's status, a stock count) and every change of the kinds of
  * ws_change_tier3_types() are tier 3; any other change of a known kind is
  * tier 2, but for a field its kind lists under tier3. An unknown kind or
  * action counts as tier 3, so nothing new runs
@@ -98,7 +114,7 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
             return WS_TIER_IRREVERSIBLE;
         }
 
-        if (((string) $type === 'order') && in_array((string) $field, array('status', 'cancellation_reason'), true)) {
+        if (in_array((string) $field, ws_change_tier3_fields()[(string) $type] ?? array(), true)) {
             return WS_TIER_IRREVERSIBLE;
         }
     }
@@ -297,6 +313,35 @@ function ws_agent_undo_open($row, $now)
 }
 
 /**
+ * How long after the change was decided the agent's own write may still
+ * stamp the record it made.
+ */
+define('WS_AGENT_UNDO_WRITE_SECONDS', 10);
+
+/**
+ * Whether somebody changed a record an agent made since it was made, read
+ * from the record's last-change time. Only for the kinds whose deletion is
+ * final (no recycle bin): undoing their creation would delete a person's
+ * later edits with it, also of fields the agent did not write. Pure.
+ *
+ * @param string $type
+ * @param array  $record the record as ws_change_record() reads it
+ * @param int    $decided_at when the agent's change was applied
+ * @return bool
+ */
+function ws_agent_undo_touched($type, $record, $decided_at)
+{
+    $columns = array('contact' => 'timestamp', 'calendar_event' => 'last_modified_timestamp');
+    $column = $columns[(string) $type] ?? '';
+
+    if (($column === '') || !isset($record[$column])) {
+        return false;
+    }
+
+    return (int) $record[$column] > ((int) $decided_at + WS_AGENT_UNDO_WRITE_SECONDS);
+}
+
+/**
  * Is the undo journal there? Files land before the upgrade (11.0.174).
  *
  * @return bool
@@ -484,6 +529,13 @@ function ws_agent_change_undo($viewer, $change_id)
         $release();
 
         return $fail($laid['stale'] ? lang('The record changed after this change, so it cannot be undone.') : $laid['error']);
+    }
+
+    // A new record somebody edited since is not deleted with their edits.
+    if (($reverse['action'] === 'delete') && ws_agent_undo_touched($type, (array) $laid['record'], (int) $change['decided_at'])) {
+        $release();
+
+        return $fail(lang('The record changed after this change, so it cannot be undone.'));
     }
 
     $done = ws_change_write($viewer, $type, $reverse['action'], $laid['record'], ($reverse['action'] === 'delete') ? array() : $laid['values'], false);

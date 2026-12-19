@@ -38,6 +38,7 @@ function workspace_agent_tiers_test_types()
 		'erp_account' => array('actions' => array('update', 'create'), 'fields' => array('name' => array('text'), 'credit_limit' => array('money'))),
 		'erp_quote'   => array('actions' => array('create', 'invoice'), 'fields' => array()),
 		'user'        => array('actions' => array('update'), 'fields' => array('email' => array('text'))),
+		'stock'       => array('actions' => array('update'), 'fields' => array('quantity' => array('int'))),
 	);
 }
 
@@ -60,6 +61,8 @@ function test_workspace_change_tier()
 	pg_assert_same(3, ws_change_tier('erp_account', 'update', array('name'), $t));
 	pg_assert_same(3, ws_change_tier('erp_quote', 'create', array(), $t));
 	pg_assert_same(3, ws_change_tier('user', 'update', array(), $t));
+	pg_assert_same(3, ws_change_tier('stock', 'update', array('quantity'), $t), 'a stock count reaches buyers at once');
+	pg_assert_same(3, ws_changes_tier(array(array('type' => 'stock', 'action' => 'update', 'fields' => array('quantity' => 0))), $t));
 
 	// Unknown kinds, actions and fields are never run unattended.
 	pg_assert_same(3, ws_change_tier('nothing', 'update', array(), $t));
@@ -205,4 +208,16 @@ function test_workspace_channel_agent_tier_sql()
 	pg_assert_contains("a.app_id = '13'", $sql, 'the application');
 	pg_assert_contains('ca.allowed = 1', $sql, 'an allowed row');
 	pg_assert_contains("a.kind = 'app'", $sql, 'an application agent');
+}
+
+// Undoing an agent's new record deletes it: a contact or an event a person
+// edited since is not deleted with their work (kinds without a bin).
+function test_workspace_agent_undo_touched()
+{
+	pg_assert_true(ws_agent_undo_touched('contact', array('timestamp' => 1000 + 3600), 1000), 'a person edited the contact later');
+	pg_assert_true(!ws_agent_undo_touched('contact', array('timestamp' => 1002), 1000), 'the agent\'s own write');
+	pg_assert_true(ws_agent_undo_touched('calendar_event', array('last_modified_timestamp' => 5000), 1000));
+	pg_assert_true(!ws_agent_undo_touched('calendar_event', array('last_modified_timestamp' => 1000), 1000));
+	pg_assert_true(!ws_agent_undo_touched('product', array('timestamp' => 9000), 1000), 'a binned kind keeps the edit in the bin');
+	pg_assert_true(!ws_agent_undo_touched('contact', array(), 1000), 'no timestamp to read');
 }
