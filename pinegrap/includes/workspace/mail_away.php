@@ -28,6 +28,11 @@ if (!defined('WS_MAIL_AWAY_DAYS')) {
     define('WS_MAIL_AWAY_DAYS', 366);
 }
 
+/** The most stand-ins a conversation passes along when they are away too. */
+if (!defined('WS_MAIL_AWAY_CHAIN')) {
+    define('WS_MAIL_AWAY_CHAIN', 10);
+}
+
 /**
  * Has the database the column (2026.11.0, 11.0.211)? Before it nobody is
  * away and every mail comes in as it did.
@@ -280,9 +285,10 @@ function ws_mail_away_timezone($user_id)
 
 /**
  * Who should hold a conversation given to this person in this channel: the
- * stand-in while the person is away and the stand-in is a member who may
- * answer there, else the person. Asked when a conversation is given by
- * hand, by the API or by an incoming mail rule.
+ * stand-in while the person is away and the stand-in is on the team and may
+ * answer there, else the person. A stand-in away too passes it on to their
+ * own stand-in (ws_mail_away_chain()). Asked when a conversation is given
+ * by hand, by the API or by an incoming mail rule.
  *
  * @param int   $user_id
  * @param array $channel ws_channels row
@@ -290,22 +296,69 @@ function ws_mail_away_timezone($user_id)
  */
 function ws_mail_away_stand_in($user_id, $channel)
 {
+    return ws_mail_away_chain((int) $user_id, function ($id) use ($channel) {
+        return ws_mail_away_stand_in_next($id, $channel);
+    });
+}
+
+/**
+ * One step of the chain: this person's stand-in when the person is away
+ * today and the stand-in may hold the conversation, else 0. A disabled
+ * account keeps its role, so ws_rights() still calls it a member: the
+ * team's own list is asked as well.
+ *
+ * @param int   $user_id
+ * @param array $channel ws_channels row
+ * @return int
+ */
+function ws_mail_away_stand_in_next($user_id, $channel)
+{
     $away = ws_mail_away((int) $user_id);
 
     if (!$away || ((int) $away['stand_in'] <= 0) || ((int) $away['stand_in'] === (int) $user_id)) {
-        return (int) $user_id;
+        return 0;
     }
 
     $today = ws_mail_away_today(ws_mail_away_timezone((int) $user_id), time());
 
     if (!ws_mail_away_on($away, $today)) {
-        return (int) $user_id;
+        return 0;
     }
 
     $person = ws_change_viewer_for_id((int) $away['stand_in']);
-    $ok = is_array($person) && !empty($person['member']) && is_array($channel) && ws_mail_can_answer($person, $channel);
+    $ok = is_array($person) && !empty($person['member']) && ws_is_team_member((int) $away['stand_in'])
+        && is_array($channel) && ws_mail_can_answer($person, $channel);
 
-    return ws_mail_away_hand_to($away, $today, (int) $user_id, $ok);
+    return $ok ? (int) $away['stand_in'] : 0;
+}
+
+/**
+ * Follows the stand-ins from a person: while the one reached has a usable
+ * stand-in, it goes on to them. A chain that comes back to somebody it met
+ * (A and B standing in for each other, both away) stops at the last person
+ * before the loop; a long one is cut after WS_MAIL_AWAY_CHAIN steps. Pure.
+ *
+ * @param int      $user_id
+ * @param callable $next    function (int $id): int, the usable stand-in or 0
+ * @return int
+ */
+function ws_mail_away_chain($user_id, $next)
+{
+    $current = (int) $user_id;
+    $seen = array($current => true);
+
+    for ($step = 0; $step < WS_MAIL_AWAY_CHAIN; $step++) {
+        $stand_in = (int) $next($current);
+
+        if (($stand_in <= 0) || isset($seen[$stand_in])) {
+            break;
+        }
+
+        $seen[$stand_in] = true;
+        $current = $stand_in;
+    }
+
+    return $current;
 }
 
 /**
@@ -481,6 +534,29 @@ function ws_mail_away_plan_kept($old, $today)
  * @param string     $today the person's today, Y-m-d
  */
 function ws_mail_away_write($viewer, $away, $today)
+{
+    $user_id = (int) $viewer['id'];
+    // Two saves at once (the drawer pressed twice, the drawer and the API)
+    // would both read no plan and both make one: one save at a time, the
+    // kept range read under the lock.
+    $lock = "'pg_ws_mail_away_" . $user_id . "'";
+    $locked = ((int) db_value("SELECT GET_LOCK(" . $lock . ", 5)") === 1);
+
+    ws_mail_away_write_locked($viewer, $away, $today);
+
+    if ($locked) {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+    }
+}
+
+/**
+ * ws_mail_away_write() under its lock.
+ *
+ * @param array      $viewer
+ * @param array|null $away
+ * @param string     $today
+ */
+function ws_mail_away_write_locked($viewer, $away, $today)
 {
     $user_id = (int) $viewer['id'];
     $old = ws_mail_away($user_id);
