@@ -647,17 +647,10 @@ function pg_office_docx_paragraph_kind(&$context, $paragraph, $kind)
     }
 
     $namespace = (string) $paragraph->namespaceURI;
-    $prefix = ((string) $paragraph->prefix !== '') ? $paragraph->prefix . ':' : '';
+    // A part in the default namespace has what is put in written with a
+    // prefix, or its attributes fall out of the namespace.
+    $prefix = pg_office_docx_main_prefix($paragraph);
     $document = $paragraph->ownerDocument;
-
-    // An attribute is in the main namespace only with a prefix: a part
-    // written in the default namespace has what is put in written with one
-    // (w, or one not bound to another namespace), declared where it is used.
-    for ($number = 1; $prefix === ''; $number++) {
-        $try = ($number === 1) ? 'w' : 'w' . $number;
-        $bound = $paragraph->lookupNamespaceURI($try);
-        $prefix = (($bound === null) || ($bound === $namespace)) ? $try . ':' : '';
-    }
 
     $properties = pg_office_docx_child($paragraph, 'pPr');
 
