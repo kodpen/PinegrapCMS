@@ -191,6 +191,33 @@ function test_workspace_channel_activity_decisions_read_answered_questions()
 	pg_assert_true(strpos($source, 'ws_channel_activity_decisions_join(') !== false, 'and joined with the decisions');
 }
 
+function test_workspace_channel_activity_answered_text()
+{
+	pg_assert_same('Which database? — Postgres (Ada)', ws_channel_activity_answered_text('Which database?', array('labels' => array('Postgres'), 'other_text' => ''), 'Ada'), 'an answered agent question reads as its decision line, the answer with it');
+	pg_assert_same('Ship it? — Yes, "after the tests"', ws_channel_activity_answered_text('Ship it?', array('labels' => array('Yes'), 'other_text' => 'after the tests'), ''), 'no name, no brackets');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_activity.php');
+
+	pg_assert_true(strpos($source, 'ws_channel_activity_answered_text(ws_plain_text(') !== false, 'the read gives the answered question its answer');
+}
+
+function test_workspace_channel_activity_waiting_more_past_the_read()
+{
+	$now = 1700000000;
+	$items = array();
+
+	for ($i = 1; $i <= 7; $i++) {
+		$items[] = array('kind' => 'poll', 'message_id' => 100 + $i, 'text' => 'Item ' . $i, 'created_at' => $now - $i * 60);
+	}
+
+	pg_assert_same(245, ws_channel_activity_waiting_people($items, $now, 250)['more'], 'more counts every open item, not only the rows read');
+	pg_assert_same(2, ws_channel_activity_waiting_people($items, $now, 3)['more'], 'never fewer than the rows read');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_activity.php');
+
+	pg_assert_true(strpos($source, 'WS_CHANNEL_ACTIVITY_WAITING_READ') !== false, 'a kind read to its limit is counted');
+}
+
 function test_workspace_channel_activity_windows()
 {
 	$now = 1700000000;
