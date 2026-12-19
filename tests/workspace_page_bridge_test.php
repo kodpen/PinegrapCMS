@@ -202,3 +202,30 @@ function test_workspace_page_bridge_row_gone_meanwhile()
 	pg_assert_same(lang('That row could not be found: it may have been deleted.'), $gone['error']['text']);
 	pg_assert_same('forbidden', ws_page_bridge_write_refusal(array('error' => 'not_found'), false)['error']['code']);
 }
+
+function test_workspace_page_bridge_rows_args_bound_paging()
+{
+	// The page's limit and from as JSON gives them: a whole number, a float
+	// past the integer range, a word. A float cast to int wraps around past
+	// the range, so a negative from read as a huge offset and gave no rows,
+	// and a huge limit read as 1.
+	$read = function ($args) {
+		$out = ws_page_bridge_rows_args(array('table' => 7) + $args);
+
+		return array($out['limit'], $out['from']);
+	};
+
+	pg_assert_same(array(WS_PAGE_BRIDGE_ROWS, 0), $read(array()), 'no limit, no from');
+	pg_assert_same(array(25, 50), $read(array('limit' => 25, 'from' => 50)));
+	pg_assert_same(array(25, 50), $read(array('limit' => '25', 'from' => '50')), 'digits as text');
+	pg_assert_same(array(1, 0), $read(array('limit' => 0, 'from' => -3)), 'limit 0 is one row, a negative from the first');
+	pg_assert_same(array(1, 0), $read(array('limit' => -5, 'from' => -1e19)), 'a negative from past the integer range is the first row');
+	pg_assert_same(array(WS_PAGE_BRIDGE_MAX_ROWS, 0), $read(array('limit' => 1e19)), 'a huge limit is the most rows');
+	pg_assert_same(array(WS_PAGE_BRIDGE_MAX_ROWS, 0), $read(array('limit' => 9007199254740991)), 'the largest safe number of JavaScript');
+	pg_assert_same(array(12, 3), $read(array('limit' => 12.9, 'from' => 3.5)), 'a fraction is cut to the whole number below');
+	pg_assert_same(WS_PAGE_BRIDGE_MAX_FROM, $read(array('from' => 1e19))[1], 'a huge from stays a whole number past every row');
+
+	foreach (array('all', true, array(5), '', '1x') as $word) {
+		pg_assert_same(array(WS_PAGE_BRIDGE_ROWS, 0), $read(array('limit' => $word, 'from' => $word)), var_export($word, true) . ' is no number');
+	}
+}
