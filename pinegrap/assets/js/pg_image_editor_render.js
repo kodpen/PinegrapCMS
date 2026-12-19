@@ -71,6 +71,13 @@
             return;
         }
 
+        // A text turns and grows about its box fitted to the layout, as
+        // textPaint() places it (M.textFit()), not about a stored width
+        // estimated elsewhere.
+        if ((l.type === 'text') && this.textLayout) {
+            l = Object.assign({}, l, M.textFit(l, this.textLayout(l)));
+        }
+
         var cx = (Number(l.x) || 0) + (Number(l.w) || 0) / 2, cy = (Number(l.y) || 0) + (Number(l.h) || 0) / 2;
 
         g.globalAlpha *= Math.min(1, st.opacity);
@@ -103,7 +110,9 @@
             return;
         }
 
-        type.paint.call(this, g, (st.chars !== null) ? Object.assign({}, l, { text: Array.from(String(l.text || '')).slice(0, st.chars).join('') }) : l);
+        // The letters typed so far start where the whole text starts: no
+        // stored width, so textPaint() fits nothing to the shorter text.
+        type.paint.call(this, g, (st.chars !== null) ? Object.assign({}, l, { w: 0, text: Array.from(String(l.text || '')).slice(0, st.chars).join('') }) : l);
     };
 
     // The part of a layer's box a wipe shows (the stage's motionClip()).
