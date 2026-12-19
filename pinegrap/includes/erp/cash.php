@@ -600,14 +600,9 @@ function erp_post_receipt_check($data)
     // A till holds one currency; its balance is a plain sum of its movements.
     // Only checked while the feature is on: before it, every till was written
     // with one fixed code whatever the store's base was.
-    $till_currency = erp_fx_enabled()
-        ? strtoupper(trim((string) db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $cash_account_id . "' LIMIT 1")))
-        : '';
-    if (($till_currency !== '') && ($till_currency !== $currency)) {
-        return lang(array(
-            'string' => 'That till or bank account is kept in {var:1}, so it cannot take a movement in {var:2}.',
-            'vars' => array($till_currency, $currency),
-        ));
+    if (erp_fx_enabled()
+        && (($refusal = erp_receipt_till_currency_refusal(db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . $cash_account_id . "' LIMIT 1"), $currency, $base)) !== '')) {
+        return $refusal;
     }
 
     $invoice_id = (int) ($data['invoice_id'] ?? 0);
@@ -629,6 +624,33 @@ function erp_post_receipt_check($data)
     }
 
     return '';
+}
+
+/**
+ * Why a till cannot take a receipt or payment in $currency, or ''.
+ *
+ * A till made before foreign currency keeps a blank code and holds the
+ * store's currency (erp_transfer_till_currency()). Skipped as "no currency",
+ * it took dollars into a till of liras and its balance added the two.
+ *
+ * @param string|null $stored    erp_cash_accounts.currency as read
+ * @param string      $currency  the movement's currency
+ * @param string      $base      erp_base_currency()
+ * @return string
+ */
+function erp_receipt_till_currency_refusal($stored, $currency, $base)
+{
+    $till_currency = erp_transfer_till_currency($stored, $base);
+    $currency = strtoupper(trim((string) $currency));
+
+    if ($till_currency === $currency) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'That till or bank account is kept in {var:1}, so it cannot take a movement in {var:2}.',
+        'vars' => array($till_currency, $currency),
+    ));
 }
 
 /**
@@ -673,7 +695,7 @@ function erp_receipt_invoice_refusal($invoice, $account_id, $currency, $is_colle
     // has to be in it too.
     if (erp_fx_enabled() && (strtoupper(trim((string) $invoice['currency'])) !== $currency)) {
         return lang(array(
-            'string' => 'Invoice {var:1} is in {var:2}; record the receipt in that currency.',
+            'string' => $is_collection ? 'Invoice {var:1} is in {var:2}; record the receipt in that currency.' : 'Invoice {var:1} is in {var:2}; record the payment in that currency.',
             'vars' => array((string) $invoice['full_number'], strtoupper(trim((string) $invoice['currency']))),
         ));
     }
@@ -1055,8 +1077,12 @@ function erp_receipt_cancel_check($cash_id, $reason)
         return $refuse(lang('The receipt could not be found.'));
     }
 
+    // In the movement's own words: the API's cancel of a payment answered
+    // that the receipt had been cancelled.
     if ((int) $receipt['reversal_id'] > 0) {
-        return $refuse(lang('That receipt has already been cancelled.'));
+        return $refuse(((string) $receipt['direction'] === 'out')
+            ? lang('That payment has already been cancelled.')
+            : lang('That receipt has already been cancelled.'));
     }
 
     // A cheque's or note's movement changes with the cheque
