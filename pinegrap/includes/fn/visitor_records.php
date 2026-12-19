@@ -148,39 +148,63 @@ function pg_visitor_record_key_map(array $rows, array $home_names)
  * The rows of a ranked list without the page that draws records while one
  * of its records is listed: a page row (no item) whose page id a record row
  * was counted on. A home page keeps its row: it is the site's front as
- * well. Pure.
+ * well. With a limit, only the records among the first $limit rows kept
+ * count, and the answer is cut to $limit: a list read deeper than it shows
+ * keeps the drawing page of a record that waits below the cut. Pure.
  *
  * @param array $rows     content rows (page_id, item_type, item_id), in rank order
  * @param array $home_ids the ids of the pages marked as home
+ * @param int   $limit    the rows shown, 0 for every row
  * @return array the rows kept, in order, as a list
  */
-function pg_visitor_record_drop_drawing(array $rows, array $home_ids)
+function pg_visitor_record_drop_drawing(array $rows, array $home_ids, $limit = 0)
 {
-    $drawing = array();
-
-    foreach ($rows as $row) {
-        if (((string) ($row['item_type'] ?? '') === 'form') && ((int) ($row['item_id'] ?? 0) > 0) && ((int) ($row['page_id'] ?? 0) > 0)) {
-            $drawing[(int) $row['page_id']] = true;
-        }
-    }
+    $rows = array_values($rows);
+    $limit = max(0, (int) $limit);
+    $home = array();
 
     foreach ($home_ids as $id) {
-        unset($drawing[(int) $id]);
+        $home[(int) $id] = true;
     }
 
-    $out = array();
+    $keep = function (array $drawing) use ($rows) {
+        $out = array();
 
-    foreach ($rows as $row) {
-        $page_row = ((string) ($row['item_type'] ?? '') === '');
+        foreach ($rows as $row) {
+            $page_row = ((string) ($row['item_type'] ?? '') === '');
 
-        if ($page_row && isset($drawing[(int) ($row['page_id'] ?? 0)])) {
-            continue;
+            if ($page_row && isset($drawing[(int) ($row['page_id'] ?? 0)])) {
+                continue;
+            }
+
+            $out[] = $row;
         }
 
-        $out[] = $row;
-    }
+        return $out;
+    };
 
-    return $out;
+    // Leaving a page out moves the rows below it up, so a record that came
+    // into the shown rows may leave its own page out in turn: repeated until
+    // no new page leaves. Shown records stay shown, so this ends.
+    $drawing = array();
+
+    while (true) {
+        $out = $keep($drawing);
+        $added = false;
+
+        foreach (($limit > 0) ? array_slice($out, 0, $limit) : $out as $row) {
+            $page = (int) ($row['page_id'] ?? 0);
+
+            if (((string) ($row['item_type'] ?? '') === 'form') && ((int) ($row['item_id'] ?? 0) > 0) && ($page > 0) && !isset($home[$page]) && !isset($drawing[$page])) {
+                $drawing[$page] = true;
+                $added = true;
+            }
+        }
+
+        if (!$added) {
+            return ($limit > 0) ? array_slice($out, 0, $limit) : $out;
+        }
+    }
 }
 
 /**
@@ -405,21 +429,30 @@ function pg_visitor_records_home_ids()
 function pg_visitor_record_rows(array $rows, $limit)
 {
     $rows = pg_visitor_record_merge_rows($rows);
-    $ids = array();
+    $limit = max(1, (int) $limit);
     $drawing = false;
 
     foreach ($rows as $row) {
         if (((string) ($row['item_type'] ?? '') === 'form') && ((int) ($row['item_id'] ?? 0) > 0)) {
-            $ids[] = (int) $row['item_id'];
             $drawing = true;
+            break;
         }
     }
 
-    if ($drawing) {
-        $rows = pg_visitor_record_drop_drawing($rows, pg_visitor_records_home_ids());
+    $rows = $drawing
+        ? pg_visitor_record_drop_drawing($rows, pg_visitor_records_home_ids(), $limit)
+        : array_slice(array_values($rows), 0, $limit);
+
+    // Only the records shown are read.
+    $ids = array();
+
+    foreach ($rows as $row) {
+        if (((string) ($row['item_type'] ?? '') === 'form') && ((int) ($row['item_id'] ?? 0) > 0)) {
+            $ids[] = (int) $row['item_id'];
+        }
     }
 
-    $rows = pg_visitor_record_apply(array_slice(array_values($rows), 0, max(1, (int) $limit)), pg_visitor_records_read($ids), pg_visitor_records_base());
+    $rows = pg_visitor_record_apply($rows, pg_visitor_records_read($ids), pg_visitor_records_base());
 
     return $rows;
 }
