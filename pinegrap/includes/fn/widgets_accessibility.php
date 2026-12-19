@@ -239,11 +239,12 @@ function pg_a11y_statement_parts($settings, $data, $rules, $site)
     $organisation = ($settings['organisation'] !== '') ? $settings['organisation'] : $site;
 
     $scope_pages = isset($data['scope_pages']) ? (int) $data['scope_pages'] : (int) $data['pages'];
+    $assessment = pg_a11y_assessment_text((int) $data['pages'], $scope_pages, !empty($data['nightly']));
 
     return array(
         'verdict'    => $verdict,
         'rows'       => $rows,
-        'assessment' => pg_a11y_assessment_text((int) $data['pages'], $scope_pages, !empty($data['nightly'])),
+        'assessment' => $assessment,
         'tokens'  => array(
             '__a11y_organisation' => $organisation,
             '__a11y_scope'        => ($settings['scope'] !== '') ? $settings['scope'] : $site,
@@ -252,12 +253,43 @@ function pg_a11y_statement_parts($settings, $data, $rules, $site)
             '__a11y_contact'      => $settings['contact'],
             '__a11y_feedback'     => $settings['feedback'],
             '__a11y_enforcement'  => $settings['enforcement'],
-            '__a11y_date'         => ($settings['date'] !== '') ? $settings['date'] : date('Y-m-d'),
-            '__a11y_last_check'   => $data['last_run'] ? date('Y-m-d', $data['last_run']) : '',
+            '__a11y_date'         => pg_a11y_statement_date_text(($settings['date'] !== '') ? $settings['date'] : date('Y-m-d')),
+            '__a11y_last_check'   => $data['last_run'] ? pg_a11y_statement_date_text(date('Y-m-d', $data['last_run'])) : '',
+            '__a11y_assessment'   => $assessment,
             '__a11y_pages'        => (string) (int) $data['pages'],
             '__limit_total'       => (string) count($rows),
         ),
     );
+}
+
+/**
+ * A Y-m-d date as a visitor reads it in the statement: the month's name in
+ * the page language, day and month in the site's order ("2 November 2026",
+ * "November 2, 2026", "2. November 2026"). Pure but for lang().
+ *
+ * @param string      $ymd         A Y-m-d date.
+ * @param string|null $date_format 'month_day' or 'day_month'; null: the site's.
+ * @return string plain text; the input as it is when it is no date
+ */
+function pg_a11y_statement_date_text($ymd, $date_format = null)
+{
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string) $ymd, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+        return (string) $ymd;
+    }
+
+    if ($date_format === null) {
+        $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
+    }
+
+    $months = array('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December');
+    $month = lang($months[(int) $m[2] - 1]);
+    $day = (int) $m[3];
+
+    if ($date_format === 'month_day') {
+        return $month . ' ' . $day . ', ' . $m[1];
+    }
+
+    return $day . (pg_date_day_dot(null, $date_format) ? '. ' : ' ') . $month . ' ' . $m[1];
 }
 
 /**
@@ -297,7 +329,10 @@ function pg_a11y_statement_flags($parts)
 
     $flags = array(
         'has_limitations' => (bool) $parts['rows'],
-        'no_limitations'  => !$parts['rows'],
+        // Before the first full pass nothing was looked for: never "no
+        // known limitations" then, as no conformance is claimed either.
+        'no_limitations'  => !$parts['rows'] && ($parts['verdict'] !== 'unchecked'),
+        'a11y_unchecked'  => $parts['verdict'] === 'unchecked',
         'has_contact'     => $t['__a11y_contact'] !== '',
         'has_feedback'    => $t['__a11y_feedback'] !== '',
         'has_enforcement' => $t['__a11y_enforcement'] !== '',
@@ -364,8 +399,10 @@ function pg_a11y_statement_html($parts)
 // ^^__limit_criterion^^ (number and name), ^^__limit_level^^ (A, AA),
 // ^^__limit_pages^^. Tokens: ^^__a11y_organisation^^, ^^__a11y_scope^^,
 // ^^__a11y_standard^^, ^^__a11y_conformance^^, ^^__a11y_contact^^,
-// ^^__a11y_feedback^^, ^^__a11y_enforcement^^, ^^__a11y_date^^,
-// ^^__a11y_last_check^^, ^^__a11y_pages^^, ^^__limit_total^^. Flags: see
+// ^^__a11y_feedback^^, ^^__a11y_enforcement^^ (scope, contact, feedback and
+// enforcement keep their line breaks as <br>), ^^__a11y_assessment^^, ^^__a11y_date^^ and
+// ^^__a11y_last_check^^ (in the site's date order), ^^__a11y_pages^^,
+// ^^__limit_total^^. Flags: see
 // pg_a11y_statement_flags(). No Messages block.
 // $parts: for the tests, the statement to draw in place of the one read.
 function _render_system_widget_accessibility_statement($tree_json, $widget_id, $cfg = array(), $mode = 'preview', $parts = null)
@@ -399,7 +436,16 @@ function _render_system_widget_accessibility_statement($tree_json, $widget_id, $
         }
     }
 
+    // The texts typed in a multi-line box (an address, the feedback steps)
+    // keep their lines, as the print view keeps them: escaped here once,
+    // then passed raw.
+    $tokens = $parts['tokens'];
+    $multiline = array('__a11y_scope', '__a11y_contact', '__a11y_feedback', '__a11y_enforcement');
+    foreach ($multiline as $key) {
+        $tokens[$key] = nl2br(h((string) $tokens[$key]), false);
+    }
+
     $static = trim(_render_tree_node($split['static_tree'], 0, 0));
-    $static = pg_sw_uniquify_row_ids(pg_sw_sweep_tokens(_pg_sw_fill_tokens($static, pg_sw_escape_token_values($parts['tokens']))), $widget_id, 1000 + $placed);
+    $static = pg_sw_uniquify_row_ids(pg_sw_sweep_tokens(_pg_sw_fill_tokens($static, pg_sw_escape_token_values($tokens, $multiline))), $widget_id, 1000 + $placed);
     return str_replace('<!--pg-loop-slot-->', $loop_rendered, $static);
 }
