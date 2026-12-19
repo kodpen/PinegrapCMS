@@ -99,8 +99,8 @@ if (isset($_GET['course'])) {
         } else {
             $result = '<div class="alert theme-success" role="status">' . h(lang('This certificate is valid.')) . '</div>'
                 . '<dl class="pg-certificate-found">'
-                . '<dt>' . h(lang('Name')) . '</dt><dd>' . h($found['name']) . '</dd>'
-                . '<dt>' . h(lang('Course')) . '</dt><dd>' . h($found['course']) . '</dd>'
+                . '<dt>' . h(lang('Name')) . '</dt><dd dir="auto">' . h($found['name']) . '</dd>'
+                . '<dt>' . h(lang('Course')) . '</dt><dd dir="auto">' . h($found['course']) . '</dd>'
                 . '<dt>' . h(lang('Completed on')) . '</dt><dd>' . h(pg_course_certificate_day($found['completed_at'])) . '</dd>'
                 . '<dt>' . h(lang('Certificate code')) . '</dt><dd>' . h($found['code']) . '</dd>'
                 . '</dl>';
