@@ -51,7 +51,8 @@ function test_cli_job_warnings_header_title_host()
 
 	pg_assert_true($header !== '', 'output_header_secure() found');
 	pg_assert_contains("\$output_host = defined('HOSTNAME') ? HOSTNAME : (\$_SERVER['HTTP_HOST'] ?? '');", $header, 'host fallback');
-	pg_assert_contains("h(\$output_host)", $header, 'title uses the fallback');
+	// pg_panel_secure_title() escapes the host it is given.
+	pg_assert_contains("\$output_visitor, \$output_organization, \$output_host, \$software_title)", $header, 'title uses the fallback');
 	pg_assert_same(0, substr_count($header, "h(\$_SERVER['HTTP_HOST'])"), 'raw Host header read');
 
 	$init = cli_job_warnings_test_source('init.php');

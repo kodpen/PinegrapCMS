@@ -356,9 +356,72 @@ function pg_panel_favicon_secure_links($script_name, $staff, $base)
         return '';
     }
 
-    if (pg_panel_favicon_visitor_screen(basename($script_name), $staff)) {
+    if (pg_panel_secure_visitor($script_name, $staff)) {
         return pg_panel_favicon_site_links();
     }
 
     return pg_panel_favicon_links(pg_panel_favicon_row(), false, $base);
+}
+
+/**
+ * Whether a screen of output_header_secure() is shown as the site's own
+ * rather than the panel's: pg_panel_favicon_visitor_screen(), and never
+ * while installing (no site yet). The icon and the tab title both follow it.
+ *
+ * @param string $script_name $_SERVER['SCRIPT_NAME']
+ * @param bool   $staff       pg_panel_favicon_staff()
+ * @return bool
+ */
+function pg_panel_secure_visitor($script_name, $staff)
+{
+    $script_name = str_replace('\\', '/', (string) $script_name);
+
+    if (strpos($script_name, '/install/') !== false) {
+        return false;
+    }
+
+    return pg_panel_favicon_visitor_screen(basename($script_name), $staff);
+}
+
+/**
+ * The site's name for a visitor screen, escaped for the head: the
+ * organization name (Site Settings), trimmed, else the host. Entities
+ * already written in it are kept, as pg_output_page_title() does.
+ *
+ * @param string|null $organization ORGANIZATION_NAME
+ * @param string      $host
+ * @return string
+ */
+function pg_panel_secure_site_name($organization, $host)
+{
+    $name = trim((string) $organization);
+
+    if ($name === '') {
+        $name = (string) $host;
+    }
+
+    return htmlspecialchars($name, ENT_QUOTES, 'UTF-8', false);
+}
+
+/**
+ * The <title> text of output_header_secure(), escaped. A visitor screen
+ * reads "<screen> - <site name>", naming neither the software nor its
+ * version; a staff screen keeps "<screen> - <software> | <host>".
+ *
+ * @param string      $title        the screen's name, '' for none
+ * @param bool        $visitor      pg_panel_secure_visitor()
+ * @param string|null $organization ORGANIZATION_NAME
+ * @param string      $host
+ * @param string      $software     "Pinegrap <version> | ", or " | " under a private label
+ * @return string
+ */
+function pg_panel_secure_title($title, $visitor, $organization, $host, $software)
+{
+    $prefix = pg_output_page_title($title);
+
+    if ($visitor) {
+        return $prefix . pg_panel_secure_site_name($organization, $host);
+    }
+
+    return $prefix . $software . h($host);
 }
