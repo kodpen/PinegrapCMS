@@ -403,6 +403,27 @@ function test_page_cache_store_check_reasons()
 	}
 }
 
+// Every address that draws a page gets its own copy (/About beside /about, any
+// segment after a designed page's name), so only the free space on the disk
+// stops copies from filling it before the sweep removes them.
+function test_page_cache_store_check_keeps_disk_room()
+{
+	$floor = PG_PAGE_CACHE_MIN_FREE_BYTES;
+
+	pg_assert_same('disk', pg_page_cache_store_check(page_cache_test_store(array('free' => $floor))), 'at the floor');
+	pg_assert_same('disk', pg_page_cache_store_check(page_cache_test_store(array('free' => $floor + 4999))), 'the copy would cross it');
+	pg_assert_same('disk', pg_page_cache_store_check(page_cache_test_store(array('free' => 0))), 'full');
+	pg_assert_same('', pg_page_cache_store_check(page_cache_test_store(array('free' => $floor + 5000))), 'room left');
+	pg_assert_same('', pg_page_cache_store_check(page_cache_test_store(array('free' => (float) $floor * 100))), 'a float, as disk_free_space() gives');
+
+	// Unknown (disk_free_space() disabled or failing): stored as before.
+	pg_assert_same('', pg_page_cache_store_check(page_cache_test_store(array('free' => false))), 'unknown');
+	pg_assert_same('', pg_page_cache_store_check(page_cache_test_store()), 'not asked');
+
+	// The page's own reasons come first.
+	pg_assert_same('not_cacheable', pg_page_cache_store_check(page_cache_test_store(array('cacheable' => false, 'free' => 0))), 'order');
+}
+
 function test_page_cache_pack_round_trip_and_corrupt_input()
 {
 	$meta = array('created' => 1700000000, 'headers' => array('Content-Type: text/html; charset=utf-8'));

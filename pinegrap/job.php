@@ -711,6 +711,11 @@ function unpublish_events() {
 
             log_activity(lang(array('string' => '{var:1} ({var:2}) was unpublished by general job because event was old', 'vars' => array(lang('calendar event'), $event['name']))));
 
+            // Calendar and event pages kept by the page cache drop it too.
+            if (function_exists('pg_page_cache_mark_dirty')) {
+                pg_page_cache_mark_dirty();
+            }
+
         }
 
     }
