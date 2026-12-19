@@ -28,8 +28,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 // end in pg_general_fold_order().
 $general_parts = array();
 
-// The site's purpose and the set-up card (includes/fn/launch_journey.php):
-// an administrator's alone, as the card is.
+// The site's purpose, the set-up card (includes/fn/launch_journey.php) and
+// the agency summary's drawer (assets/js/pg_launch_summary.js), reachable
+// here whether the card is drawn, hidden or closed: an administrator's
+// alone, as the card is.
 $general_launch_html = '';
 
 if (defined('USER_ROLE') && ((int) USER_ROLE === 0)) {
@@ -53,6 +55,10 @@ if (defined('USER_ROLE') && ((int) USER_ROLE === 0)) {
                             <input type="checkbox" class="pg-switch" value="1"' . ($general_launch['closed'] ? '' : ' checked') . ' id="launch_show" name="launch_show"/>
                             <label class="pg-text-2" for="launch_show">' . lang('Show the set-up card on the dashboard') . '</label>
                         </div>
+                    </div>
+                    <div class="col-12">
+                        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-launch-summary aria-describedby="launch_summary_help"><i class="bi bi-person-lines-fill" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Agency summary')) . '</span></button>
+                        <div class="form-text" id="launch_summary_help">' . h(lang('What you ask the customer for, their answers and their link. It opens here even while the set-up card is hidden.')) . '</div>
                     </div>';
 }
 

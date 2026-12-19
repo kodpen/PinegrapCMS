@@ -615,9 +615,9 @@ function pg_panel_launch_journey_save($request, $action)
 
 function pg_panel_launch_summary($request, $action)
 {
-    // Behind the general gate; the agency summary belongs to the set-up
-    // card, an administrator's alone. Every answer is the drawer's data
-    // after the change.
+    // Behind the general gate; the agency summary is an administrator's
+    // alone, from the set-up card or Site Settings > General. Every answer is
+    // the drawer's data after the change.
     validate_token();
 
     global $user;
@@ -660,7 +660,15 @@ function pg_panel_launch_summary($request, $action)
         respond(array('status' => 'error', 'message' => lang('The change could not be saved.')));
     }
 
-    respond(array('status' => 'success', 'summary' => pg_launch_summary_drawer_data()));
+    $answer = array('status' => 'success', 'summary' => pg_launch_summary_drawer_data());
+
+    // Opened from Site Settings or the bell line, the drawer has no card to
+    // take its texts from: the first read brings them.
+    if ($op === 'get') {
+        $answer['labels'] = pg_launch_summary_labels();
+    }
+
+    respond($answer);
 }
 
 function pg_panel_update_dashboard_appearance($request, $action)

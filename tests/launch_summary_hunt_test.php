@@ -4,7 +4,7 @@
  *
  * Tests for faults found on the agency summary: the customer's page
  * (launch_summary.php), the "Agency summary" drawer
- * (assets/js/pg_dash_cards_launch.js) and the lines' state
+ * (assets/js/pg_launch_summary.js) and the lines' state
  * (includes/fn/launch_summary.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -26,7 +26,7 @@ function launch_summary_hunt_test_page()
 
 function launch_summary_hunt_test_js()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_launch.js');
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_launch_summary.js');
 }
 
 // The customer's page drew each line and step in the one-line list head, so
@@ -43,15 +43,16 @@ function test_launch_summary_hunt_page_heads_wrap()
 }
 
 // The bell line of a customer's answer leads to welcome.php#launch-summary.
-// Clicked on the dashboard itself, only the address's hash changed: the
-// drawer was opened only when the card was drawn, so nothing opened. The
-// drawer now also opens on the hash change, and a closed drawer takes the
-// hash off the address, so the next bell line changes it again.
+// Clicked on the dashboard itself, only the address's hash changed, so
+// nothing opened. The drawer opens on the hash change too (on arrival as
+// well, with or without the set-up card: launch_summary_site_settings_test),
+// and a closed drawer takes the hash off the address, so the next bell line
+// changes it again.
 function test_launch_summary_hunt_bell_opens_drawer_on_dashboard()
 {
 	$js = launch_summary_hunt_test_js();
 
-	pg_assert_true((bool) preg_match('/window\.addEventListener\("hashchange", function \(\) \{\s*if \(current && window\.pgUI && window\.location\.hash === "#launch-summary"\) \{\s*summaryOpened = true;\s*summaryDrawer\(current\.data\);/', $js), 'a hash change opens the drawer');
+	pg_assert_contains('window.addEventListener("hashchange", fromHash);', $js, 'a hash change opens the drawer');
 	pg_assert_true((bool) preg_match('/pgUI\.drawer\.on\(root, "hidden", function \(\) \{\s*root\.remove\(\);[^}]*?if \(window\.location\.hash === "#launch-summary" && window\.history && window\.history\.replaceState\) \{\s*window\.history\.replaceState\(null, "", window\.location\.pathname \+ window\.location\.search\);/', $js), 'a closed drawer takes the hash off');
 }
 
@@ -67,8 +68,7 @@ function test_launch_summary_hunt_remove_answered_line_asks()
 	pg_assert_contains('message: labels.remove_ask,', $js, 'an answered line asks');
 	pg_assert_true((bool) preg_match('/call\(\{op: "remove", id: line\.id\}, remove\);/', $js), 'the remove is sent once confirmed');
 
-	$labels = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/launch.php');
-	pg_assert_contains("'remove_ask'   => lang(", $labels, 'the question is the card\'s label');
+	pg_assert_true(isset(pg_launch_summary_labels()['remove_ask']), 'the question is the drawer\'s label');
 }
 
 // A change of a line's "Answer" select that the server refused showed the

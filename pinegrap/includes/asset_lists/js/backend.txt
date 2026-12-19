@@ -4,3 +4,4 @@
 
 assets/js/backend.src.js
 assets/js/pg_call_ring.js
+assets/js/pg_launch_summary.js

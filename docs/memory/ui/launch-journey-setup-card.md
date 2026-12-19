@@ -26,4 +26,4 @@ module: launch_journey_site
 ## How is the purpose chosen?
 - While no purpose is stored the dialog "What is this site for?" opens once per page, never over Site Settings (`launch-journey-purpose-dialog.md`); the card meanwhile follows the purpose Other.
 - A design template install (`includes/install_design_template.php`) notes `pg_launch_journey_template_purpose()` as `suggested`, picked in the dialog; an unknown template leaves nothing picked.
-- Site Settings › General › Organization: "What is this site for?" and the switch "Show the set-up card on the dashboard", drawn and saved for role 0 only (`general.save.php`, guarded by the hidden `launch_form`).
+- Site Settings › General › Organization: "What is this site for?", the switch "Show the set-up card on the dashboard" (role 0, `general.save.php`, guarded by `launch_form`) and the button "Agency summary" (`launch-summary-agency.md`).

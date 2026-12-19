@@ -40,6 +40,44 @@ define('PG_LAUNCH_SUMMARY_KIND_ONE', 1);
 define('PG_LAUNCH_SUMMARY_KIND_SEVERAL', 2);
 
 /**
+ * The agency summary drawer's texts (assets/js/pg_launch_summary.js), sent
+ * with the drawer's data and with the set-up card's.
+ *
+ * @return array
+ */
+function pg_launch_summary_labels()
+{
+    return array(
+        'summary'      => lang('Agency summary'),
+        'close'        => lang('Close'),
+        'cancel'       => lang('Cancel'),
+        'failed'       => lang('The change could not be saved.'),
+        'summary_line' => lang('What the customer sees on their link, and what they answered.'),
+        'need'         => lang('What we need from you'),
+        'no_lines'     => lang('No lines yet. Add what the customer should send: a logo, texts, domain access.'),
+        'add'          => lang('Add a line'),
+        'add_hint'     => lang('For example: your logo as SVG or PNG'),
+        'remove'       => lang('Remove'),
+        'remove_ask'   => lang('The customer\'s answer to this line is removed with it. Files already sent stay in the From the customer folder.'),
+        'answer_kind'  => lang('Answer'),
+        'kind_text'    => lang('Text'),
+        'kind_one'     => lang('One file'),
+        'kind_several' => lang('Several files'),
+        'kind_ask'     => lang('What the customer sent for this line is cleared from it. Files already sent stay in the From the customer folder.'),
+        'kind_change'  => lang('Change'),
+        'link'         => lang('Link for the customer'),
+        'copy'         => lang('Copy'),
+        'withdraw'     => lang('Withdraw link'),
+        'withdraw_ask' => lang('The customer\'s link stops working at once. Their answers are kept.'),
+        'expiry'       => lang('The link works for'),
+        'days'         => lang('{var:1} days'),
+        'make'         => lang('Make a new link'),
+        'loading'      => lang('Loading…'),
+        'no_key'       => lang('The agency summary needs the site\'s encryption key and the latest upgrade.'),
+    );
+}
+
+/**
  * How long a new link works, in days, as the drawer offers it; the first is
  * the one picked.
  *
