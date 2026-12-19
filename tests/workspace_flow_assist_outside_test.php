@@ -333,7 +333,7 @@ function test_workspace_flow_assist_outside_page_text_charset_alias()
 	pg_assert_contains('Şişli şubesi', ws_assist_outside_page_text('<meta charset="cp1254"><p>' . $cp1254 . '</p>', 'text/html'));
 	pg_assert_same('Windows-1254', ws_assist_outside_charset('CP-1254'));
 	pg_assert_same('UTF-8', ws_assist_outside_charset('utf8'));
-	pg_assert_same('ISO-8859-1', ws_assist_outside_charset('no-such-charset'));
+	pg_assert_same('Windows-1252', ws_assist_outside_charset('no-such-charset'));
 }
 
 function test_workspace_flow_assist_outside_mcp_cut()
