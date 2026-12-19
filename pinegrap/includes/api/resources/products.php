@@ -1015,8 +1015,8 @@ function api_products_group_link_statements($id, $stored, $wanted) {
 }
 
 // A variant set member's options held against its set on an update, as Edit
-// Product holds them: one option of every attribute the set varies on, none
-// from outside it, and no combination another member already has. The
+// Product holds them: one option of every attribute the set varies on, and
+// no other member with the same options on those attributes. The
 // storefront picker takes the first member of a combination, so the other
 // could no longer be bought. The sets are the ones the product is in after
 // the write (group_ids, when sent, replaces them); its options are the ones
@@ -1076,8 +1076,8 @@ function api_products_variant_set_hold($id, $attributes, $group_ids) {
 
 // A new product filed into a variant set (a group_ids entry with
 // display_type select) held against it as an update is: one option of every
-// attribute the set varies on, none from outside it, no combination a member
-// has. Refused with 422 on attributes when they were sent, else on group_ids.
+// attribute the set varies on, no member with the same options on those
+// attributes. Refused with 422 on attributes when they were sent, else on group_ids.
 function api_products_create_variant_set_hold($attributes, $group_ids, $attributes_sent) {
 
 	$shapes = array();

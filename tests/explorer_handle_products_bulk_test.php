@@ -272,6 +272,22 @@ function test_explorer_bulk_edit_status()
 	pg_assert_same('partial', pg_explorer_bulk_edit_status(2, 0, 0, 1), 'one quantity too large');
 	pg_assert_same('error', pg_explorer_bulk_edit_status(0, 3, 0, 0), 'nothing written');
 	pg_assert_same('error', pg_explorer_bulk_edit_status(0, 0, 0, 0), 'nothing at all');
+	pg_assert_same('partial', pg_explorer_bulk_edit_status(2, 0, 0, 0, 1), 'one product left out of a variant set');
+	pg_assert_same('error', pg_explorer_bulk_edit_status(0, 0, 0, 0, 2), 'every product left out of a variant set');
+}
+
+// "Add to group" into a variant set holds the selection against the set
+// before the loop; a product that does not fit is left out of the group
+// only, keeps the rest of the edit and is named in the answer.
+function test_explorer_bulk_edit_holds_a_variant_set()
+{
+	$handler = pg_test_function_source('pg_explorer_handle_products_bulk_edit');
+
+	pg_assert_contains('foreach (pg_variant_set_group_add_problems($bulk_add_group, array_keys($product_ids)) as $problem) {', $handler, 'the selection held against the set');
+	pg_assert_contains('if (($bulk_add_group > 0) && !$set_refused) {', $handler, 'a refused product gets no group row');
+	pg_assert_contains('if ($set_refused && !$bulk_asks_besides_group && !$price_written && !$quantity_written) {', $handler, 'nothing else to write: not counted');
+	pg_assert_contains("pg_variant_set_switch_sentence(array_values(\$set_refusals), 'db_value', lang('These products were not added to the variant set, because they do not fit its other products:'))", $handler, 'the refused products named');
+	pg_assert_true(strpos($handler, 'pg_variant_set_group_add_problems') < strpos($handler, 'INSERT INTO products_groups_xref'), 'held before the insert');
 }
 
 function test_explorer_bulk_edit_counts_only_written_products()
@@ -282,7 +298,7 @@ function test_explorer_bulk_edit_counts_only_written_products()
 	pg_assert_true($skip !== false, 'a product with nothing to write is skipped');
 	pg_assert_true($skip < strpos($handler, 'foreach ($bulk_allow_zones as $zone_id)'), 'before any write');
 	pg_assert_true($skip < strpos($handler, '$updated++;'), 'and not counted');
-	pg_assert_contains("'status' => pg_explorer_bulk_edit_status(\$updated, \$price_skipped, \$price_too_large, \$quantity_too_large),", $handler, 'the answer\'s status');
+	pg_assert_contains("'status' => pg_explorer_bulk_edit_status(\$updated, \$price_skipped, \$price_too_large, \$quantity_too_large, count(\$set_refusals)),", $handler, 'the answer\'s status');
 	pg_assert_contains('if ($price_written) {' . "\n                pg_price_history_queue(", $handler, 'history only for a written price');
 
 	// A count the check before the write found too large is counted once:

@@ -741,10 +741,10 @@ if (!$_POST) {
             exit();
         }
         
-        // A group made a variant set, or a set whose members change, is held
-        // against its members' options before anything is written: two
-        // members of one combination or a member short of an attribute
-        // could not be bought from the storefront picker.
+        // A group made a variant set, or a set whose members or attributes
+        // change, is held against its members' options before anything is
+        // written: two members of one combination or a member short of an
+        // attribute could not be bought from the storefront picker.
         $stored_member_ids = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
         $recycled_member_ids = ($stored_member_ids && pg_catalog_bin_ready())
             ? (array) db_values("SELECT id FROM products WHERE recycled = '1' AND id IN (" . implode(',', $stored_member_ids) . ")")
@@ -755,7 +755,8 @@ if (!$_POST) {
             ($_POST['parent_id'] != 0) ? (string) ($_POST['display_type'] ?? '') : $stored_display_type,
             $stored_member_ids,
             pg_product_group_form_members_after($stored_member_ids, isset($_POST['listed_product_ids']) ? $_POST['listed_product_ids'] : null, $_POST['products'] ?? null, $recycled_member_ids),
-            pg_product_group_form_posted_attribute_ids($_POST['attributes'] ?? ''));
+            pg_product_group_form_posted_attribute_ids($_POST['attributes'] ?? ''),
+            array_map('intval', (array) db_values("SELECT attribute_id FROM product_groups_attributes_xref WHERE product_group_id = '" . $id . "'")));
 
         if ($variant_set_refusal !== '') {
             $liveform->mark_error('display_type', h($variant_set_refusal));

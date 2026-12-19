@@ -1064,23 +1064,26 @@ function pg_product_group_form_posted_attribute_ids($posted)
  * Why a group save may not make or keep the group a variant set, '' when it
  * may: after the save its members are held against each other and against
  * the set's attributes (pg_variant_set_switch_problems()), but only when the
- * group turns into a set in this save or its members change. Reads the
- * members' stored options; writes nothing.
+ * group turns into a set in this save, its members change or its set
+ * attributes change. Reads the members' stored options; writes nothing.
  *
- * @param string $type_before     display_type stored before the save ('' for a new group)
- * @param string $type_after      display_type after the save
- * @param array  $ids_before      Member product ids before the save
- * @param array  $ids_after       Member product ids after the save
- * @param array  $set_attributes  The set's attribute ids after the save
+ * @param string     $type_before        display_type stored before the save ('' for a new group)
+ * @param string     $type_after         display_type after the save
+ * @param array      $ids_before         Member product ids before the save
+ * @param array      $ids_after          Member product ids after the save
+ * @param array      $set_attributes     The set's attribute ids after the save
+ * @param array|null $attributes_before  The set's attribute ids stored before the save (null: not compared)
+ * @param callable   $read               db_items
+ * @param callable   $value              db_value
  * @return string  Plain text
  */
-function pg_product_group_form_variant_set_refusal($type_before, $type_after, $ids_before, $ids_after, $set_attributes)
+function pg_product_group_form_variant_set_refusal($type_before, $type_after, $ids_before, $ids_after, $set_attributes, $attributes_before = null, $read = 'db_items', $value = 'db_value')
 {
-    if (!pg_variant_set_switch_checked($type_before, $type_after, $ids_before, $ids_after)) {
+    if (!pg_variant_set_switch_checked($type_before, $type_after, $ids_before, $ids_after, $attributes_before, $set_attributes)) {
         return '';
     }
 
-    $options = pg_variant_set_product_options($ids_after);
+    $options = pg_variant_set_product_options($ids_after, $read);
     $members = array();
 
     foreach (array_map('intval', $ids_after) as $product_id) {
@@ -1089,7 +1092,17 @@ function pg_product_group_form_variant_set_refusal($type_before, $type_after, $i
 
     $problems = pg_variant_set_switch_problems($set_attributes, $members);
 
-    return $problems ? pg_variant_set_switch_sentence($problems) : '';
+    if (!$problems) {
+        return '';
+    }
+
+    // A set that stays a set says its attributes changed; the members named
+    // are the switch's.
+    $lead = (((string) $type_before === 'select') && ($attributes_before !== null) && pg_variant_set_attributes_changed($attributes_before, $set_attributes))
+        ? lang('The attributes of this variant set cannot change while its products do not fit them.')
+        : '';
+
+    return pg_variant_set_switch_sentence($problems, $value, $lead);
 }
 
 /**

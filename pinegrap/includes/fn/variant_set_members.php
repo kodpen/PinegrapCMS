@@ -3,11 +3,12 @@
  * Pinegrap - Enterprise Website Platform
  *
  * A variant set member's options held against its set: every attribute the
- * set varies on chosen, none from outside it, and no two members of one
- * combination. The storefront picker asks for one option of each set
+ * set varies on chosen, and no two members of one combination on the set's
+ * attributes. The storefront picker asks for one option of each set
  * attribute and takes the first member that matches, so a member short of
  * an attribute can never be picked and of two members with one combination
- * only the first is sold. The Products API refuses both with these answers.
+ * only the first is sold. The Products API and the panel refuse both with
+ * these answers.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -20,15 +21,43 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * Whether a member's attribute choice fits its set. Answers exactly as the
- * product screen's pg_pb_variant_set_clash() does (a test holds the two
- * together): an empty choice fits, a set naming no attributes asks for none.
+ * A choice as the storefront picker reads it: only the set's attributes, in
+ * attribute id order. A set naming no attributes keeps the whole choice.
+ *
+ * @param array $options         attribute id => option id
+ * @param array $set_attributes  The set's attribute ids (int)
+ * @return array
+ */
+function pg_variant_set_combination($options, $set_attributes)
+{
+    $map = array();
+
+    foreach ((array) $options as $attribute_id => $option_id) {
+        if (!$set_attributes || in_array((int) $attribute_id, $set_attributes, true)) {
+            $map[(int) $attribute_id] = (int) $option_id;
+        }
+    }
+
+    ksort($map);
+
+    return $map;
+}
+
+/**
+ * Whether a member's attribute choice fits its set: every set attribute
+ * chosen, and no other member with the same options on the set's
+ * attributes. Members are compared on those attributes only, since the
+ * picker asks for nothing else: two members apart only on an attribute
+ * outside the set are one choice for it. An option of an attribute outside
+ * the set is no error by itself, so a live set can grow an axis by giving
+ * each member the new attribute first. An empty choice fits; a set naming
+ * no attributes asks for none and compares whole choices.
  *
  * @param array $attributes      Pairs: array(array('attribute_id' => , 'option_id' => ), ...)
  * @param array $set_attributes  The set's attribute ids
  * @param array $siblings        Other members: product id => array(attribute id => option id)
- * @return array  array() when it fits; array('outside' => attribute id),
- *                array('missing' => attribute id) or array('clash' => product id)
+ * @return array  array() when it fits; array('missing' => attribute id)
+ *                or array('clash' => product id)
  */
 function pg_variant_set_member_fit($attributes, $set_attributes, $siblings)
 {
@@ -42,34 +71,18 @@ function pg_variant_set_member_fit($attributes, $set_attributes, $siblings)
         return array();
     }
 
-    $set_attributes = array_map('intval', $set_attributes);
+    $set_attributes = array_values(array_map('intval', (array) $set_attributes));
 
-    if ($set_attributes) {
-        foreach (array_keys($posted) as $attribute_id) {
-            if (!in_array($attribute_id, $set_attributes, true)) {
-                return array('outside' => $attribute_id);
-            }
-        }
-
-        foreach ($set_attributes as $attribute_id) {
-            if (!isset($posted[$attribute_id])) {
-                return array('missing' => $attribute_id);
-            }
+    foreach ($set_attributes as $attribute_id) {
+        if (!isset($posted[$attribute_id])) {
+            return array('missing' => $attribute_id);
         }
     }
 
-    ksort($posted);
+    $combination = pg_variant_set_combination($posted, $set_attributes);
 
     foreach ($siblings as $product_id => $options) {
-        $map = array();
-
-        foreach ($options as $attribute_id => $option_id) {
-            $map[(int) $attribute_id] = (int) $option_id;
-        }
-
-        ksort($map);
-
-        if ($map === $posted) {
+        if (pg_variant_set_combination($options, $set_attributes) === $combination) {
             return array('clash' => (int) $product_id);
         }
     }
@@ -120,9 +133,39 @@ function pg_variant_set_member_check($product_id, $options, $shape)
 }
 
 /**
- * The first of several products put into a set that does not fit, each held
- * against the members and against those before it in the same call. A
- * product already a member is held against the others as on an edit.
+ * Every one of several products put into a set that does not fit, each held
+ * against the members and against those before it in the same call that
+ * fit. A product already a member is held against the others as on an edit.
+ *
+ * @param array $shape  pg_variant_set_shape()
+ * @param array $new    product id => options (attribute id => option id)
+ * @return array  list of array('product_id' => , 'fit' => pg_variant_set_member_fit() answer)
+ */
+function pg_variant_set_new_members_problems($shape, $new)
+{
+    if (!isset($shape['members'])) {
+        $shape['members'] = array();
+    }
+
+    $problems = array();
+
+    foreach ($new as $product_id => $options) {
+        $fit = pg_variant_set_member_check($product_id, $options, $shape);
+
+        if ($fit) {
+            $problems[] = array('product_id' => (int) $product_id, 'fit' => $fit);
+            continue;
+        }
+
+        $shape['members'][(int) $product_id] = $options;
+    }
+
+    return $problems;
+}
+
+/**
+ * The first of several products put into a set that does not fit
+ * (pg_variant_set_new_members_problems()).
  *
  * @param array $shape  pg_variant_set_shape()
  * @param array $new    product id => options (attribute id => option id)
@@ -130,21 +173,49 @@ function pg_variant_set_member_check($product_id, $options, $shape)
  */
 function pg_variant_set_new_members_problem($shape, $new)
 {
-    if (!isset($shape['members'])) {
-        $shape['members'] = array();
+    $problems = pg_variant_set_new_members_problems($shape, $new);
+
+    return $problems ? $problems[0] : array();
+}
+
+/**
+ * The products put into a group that do not fit it, when it is a variant
+ * set: products already in the group are left out, the others held as
+ * pg_variant_set_new_members_problems() holds them. Reads; writes nothing.
+ *
+ * @param int      $group_id
+ * @param array    $product_ids  In the order they go in
+ * @param callable $read         db_items, or api_rows inside the API
+ * @return array  as pg_variant_set_new_members_problems(); array() for a group that is no set
+ */
+function pg_variant_set_group_add_problems($group_id, $product_ids, $read = 'db_items')
+{
+    $group_id = (int) $group_id;
+
+    if (!pg_variant_set_group_ids(array($group_id), $read)) {
+        return array();
     }
 
-    foreach ($new as $product_id => $options) {
-        $fit = pg_variant_set_member_check($product_id, $options, $shape);
+    $members = array();
 
-        if ($fit) {
-            return array('product_id' => (int) $product_id, 'fit' => $fit);
-        }
-
-        $shape['members'][(int) $product_id] = $options;
+    foreach (call_user_func($read, "SELECT product FROM products_groups_xref WHERE product_group = '" . $group_id . "'") as $row) {
+        $members[] = (int) $row['product'];
     }
 
-    return array();
+    $ids = array_values(array_diff(array_unique(array_filter(array_map('intval', (array) $product_ids))), $members));
+
+    if (!$ids) {
+        return array();
+    }
+
+    $options = pg_variant_set_product_options($ids, $read);
+    $new = array();
+
+    foreach ($ids as $product_id) {
+        $new[$product_id] = isset($options[$product_id]) ? $options[$product_id] : array();
+    }
+
+    return pg_variant_set_new_members_problems(pg_variant_set_shape($group_id, $read), $new);
 }
 
 /**
@@ -297,12 +368,6 @@ function pg_variant_set_shape($group_id, $read = 'db_items')
  */
 function pg_variant_set_fit_sentence($fit, $value = 'db_value')
 {
-    if (isset($fit['outside'])) {
-        $name = call_user_func($value, "SELECT name FROM product_attributes WHERE id = '" . (int) $fit['outside'] . "'");
-
-        return lang(array('string' => 'The attribute {var:1} is not one of this variant set\'s attributes.', 'vars' => array((string) $name)));
-    }
-
     if (isset($fit['clash'])) {
         $name = call_user_func($value, "SELECT name FROM products WHERE id = '" . (int) $fit['clash'] . "'");
 
@@ -329,25 +394,48 @@ function pg_variant_set_member_sentence($product_id, $fit, $value = 'db_value')
 }
 
 /**
- * Whether a group save holds its members against each other: the group is
- * a variant set after the save and either it turned into one in this save or
- * its members changed. A set whose members did not change is not checked,
- * so an old clash does not stop saving the other fields (as Edit Product
- * and PATCH /products do).
+ * Whether a set's attributes differ before and after a save, order aside.
  *
- * @param string $type_before  display_type stored before the save ('' for a new group)
- * @param string $type_after   display_type after the save
- * @param array  $ids_before   Member product ids before the save
- * @param array  $ids_after    Member product ids after the save
+ * @param array $before  Attribute ids
+ * @param array $after   Attribute ids
  * @return bool
  */
-function pg_variant_set_switch_checked($type_before, $type_after, $ids_before, $ids_after)
+function pg_variant_set_attributes_changed($before, $after)
+{
+    $before = array_values(array_unique(array_map('intval', (array) $before)));
+    $after = array_values(array_unique(array_map('intval', (array) $after)));
+    sort($before);
+    sort($after);
+
+    return $before !== $after;
+}
+
+/**
+ * Whether a group save holds its members against each other: the group is
+ * a variant set after the save and either it turned into one in this save,
+ * its members changed or its set attributes changed. A set whose members
+ * and attributes did not change is not checked, so an old clash does not
+ * stop saving the other fields (as Edit Product and PATCH /products do).
+ *
+ * @param string     $type_before        display_type stored before the save ('' for a new group)
+ * @param string     $type_after         display_type after the save
+ * @param array      $ids_before         Member product ids before the save
+ * @param array      $ids_after          Member product ids after the save
+ * @param array|null $attributes_before  Set attribute ids stored before the save (null: not compared)
+ * @param array|null $attributes_after   Set attribute ids after the save
+ * @return bool
+ */
+function pg_variant_set_switch_checked($type_before, $type_after, $ids_before, $ids_after, $attributes_before = null, $attributes_after = null)
 {
     if ((string) $type_after !== 'select') {
         return false;
     }
 
     if ((string) $type_before !== 'select') {
+        return true;
+    }
+
+    if (($attributes_before !== null) && pg_variant_set_attributes_changed($attributes_before, (array) $attributes_after)) {
         return true;
     }
 
@@ -418,9 +506,10 @@ function pg_variant_set_switch_problems($set_attributes, $members)
  *
  * @param array    $problems  pg_variant_set_switch_problems(), not empty
  * @param callable $value     db_value, or api_value inside the API
+ * @param string   $lead      The first sentence; '' for the switch's own
  * @return string
  */
-function pg_variant_set_switch_sentence($problems, $value = 'db_value')
+function pg_variant_set_switch_sentence($problems, $value = 'db_value', $lead = '')
 {
     $lines = array();
 
@@ -428,7 +517,11 @@ function pg_variant_set_switch_sentence($problems, $value = 'db_value')
         $lines[] = pg_variant_set_member_sentence($problem['product_id'], $problem['fit'], $value);
     }
 
-    $sentence = lang('This product group cannot be a variant set while its products do not fit together.') . ' ' . implode(' ', $lines);
+    if ($lead === '') {
+        $lead = lang('This product group cannot be a variant set while its products do not fit together.');
+    }
+
+    $sentence = $lead . ' ' . implode(' ', $lines);
 
     if (count($problems) > 5) {
         $sentence .= ' ' . lang(array('string' => 'and {var:1} more.', 'vars' => array(count($problems) - 5)));

@@ -355,15 +355,15 @@ function pg_products_mass_edit_problem($post)
 
 // The status of the Catalog Manager's bulk edit answer: 'error' when no
 // product was written (every change was refused), so the panel stays open on
-// the values; 'partial' when some product kept its price or its count;
-// 'success' otherwise. Pure.
-function pg_explorer_bulk_edit_status($updated, $price_skipped, $price_too_large, $quantity_too_large)
+// the values; 'partial' when some product kept its price or its count, or
+// was not added to a variant set it does not fit; 'success' otherwise. Pure.
+function pg_explorer_bulk_edit_status($updated, $price_skipped, $price_too_large, $quantity_too_large, $set_refused = 0)
 {
     if ((int) $updated <= 0) {
         return 'error';
     }
 
-    return (($price_skipped > 0) || ($price_too_large > 0) || ($quantity_too_large > 0)) ? 'partial' : 'success';
+    return (($price_skipped > 0) || ($price_too_large > 0) || ($quantity_too_large > 0) || ($set_refused > 0)) ? 'partial' : 'success';
 }
 
 // ── Bulk product edit: the choices the panel can offer ──────────
@@ -580,6 +580,26 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         || ($bulk_remove_group > 0)
         || $bulk_barcodes;
 
+    // A variant set takes only products that fit it (one option of each set
+    // attribute, a combination no other member has): the others are left
+    // out of the group, keep the rest of the edit and are named below.
+    $set_refusals = array();
+
+    if ($bulk_add_group > 0) {
+        foreach (pg_variant_set_group_add_problems($bulk_add_group, array_keys($product_ids)) as $problem) {
+            $set_refusals[$problem['product_id']] = $problem;
+        }
+    }
+
+    $bulk_asks_besides_group =
+        ($bulk_enabled !== '')
+        || ($bulk_inventory !== '')
+        || ($bulk_tax_sql !== '')
+        || (count($bulk_allow_zones) > 0)
+        || (count($bulk_disallow_zones) > 0)
+        || ($bulk_remove_group > 0)
+        || $bulk_barcodes;
+
     $updated = 0;
     $quantity_changed = 0;
     $price_changed = 0;
@@ -637,6 +657,12 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         }
 
         if (!$bulk_asks_besides_figures && !$price_written && !$quantity_written) {
+            continue;
+        }
+
+        $set_refused = isset($set_refusals[(int) $product_id]);
+
+        if ($set_refused && !$bulk_asks_besides_group && !$price_written && !$quantity_written) {
             continue;
         }
 
@@ -735,7 +761,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         // of that one group only -- it keeps selling and keeps the
         // others, which is what the row menu's "remove from group"
         // already means here.
-        if ($bulk_add_group > 0) {
+        if (($bulk_add_group > 0) && !$set_refused) {
 
             if (db_value("SELECT COUNT(*) FROM products_groups_xref WHERE (product = '" . e($product_id) . "') AND (product_group = '" . e($bulk_add_group) . "')") == 0) {
 
@@ -880,7 +906,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         $notes[] = lang('shipping zones changed');
     }
 
-    if ($bulk_add_group > 0) {
+    if (($bulk_add_group > 0) && (count($set_refusals) < count($product_ids))) {
         $notes[] = lang('added to a product group');
     }
 
@@ -930,15 +956,20 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
             'vars' => $quantity_too_large));
     }
 
+    if ($set_refusals) {
+        $message .= ' ' . pg_variant_set_switch_sentence(array_values($set_refusals), 'db_value', lang('These products were not added to the variant set, because they do not fit its other products:'));
+    }
+
     log_activity($message, $_SESSION['sessionusername']);
 
     respond(array(
-        'status' => pg_explorer_bulk_edit_status($updated, $price_skipped, $price_too_large, $quantity_too_large),
+        'status' => pg_explorer_bulk_edit_status($updated, $price_skipped, $price_too_large, $quantity_too_large, count($set_refusals)),
         'request' => $type,
         'updated' => $updated,
         'price_skipped' => $price_skipped,
         'price_too_large' => $price_too_large,
         'quantity_too_large' => $quantity_too_large,
+        'set_refused' => array_keys($set_refusals),
         'barcodes' => $barcodes_assigned,
         'message' => $message));
 }
