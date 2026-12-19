@@ -236,3 +236,42 @@ function test_image_editor_clip_mask_server_draw()
 	pg_assert_same('kind', pg_image_draw_plan($doc(array($member, array_merge($mask, array('hidden' => true)))), $can)['error'], 'a hidden mask still clips');
 	pg_assert_same('', pg_image_draw_plan($doc(array($member, array_merge($mask, array('clipMask' => '')))), $can)['error'], 'no mark: drawn by the server');
 }
+
+// On the editor: Make and Release are one undo step each and keep the
+// layers picked; the menu offers them; the save's canvas paints no mask and
+// the clipped layer through clipPaint(); the stage draws no mask.
+function test_image_editor_clip_mask_editor()
+{
+	$r = image_editor_clip_mask_node(
+		'var painted = [], seen = []; Editor.layerTypes.rect = { node: function (l) { seen.push(l.id); return { id: l.id }; }, paint: function (g, l) { painted.push(l.id); } };' . "\n"
+		. 'Editor.layerTypes.image.paint = Editor.layerTypes.rect.paint; Editor.layerTypes.image.node = Editor.layerTypes.rect.node;' . "\n"
+		. 'var e = fake([L("pic", "image", 0), L("shape", "rect", 2)]), out = {};' . "\n"
+		. 'e.sel = ["pic", "shape"]; out.state = e.clipMaskState(); out.made = e.clipMaskMake(); out.marks = marks(e.doc.layers); out.sel = e.sel.slice(); out.steps = e.steps;' . "\n"
+		. 'out.menu = M.menuList(e.menuState({ at: "stage" })).filter(function (i) { return /^clipMask/.test(i.name || ""); }).map(function (i) { return i.name + (i.off ? "-" : ""); });' . "\n"
+		. 'var g = { save: none, restore: none, setTransform: none, globalAlpha: 1 };' . "\n"
+		. 'e.clipPaint = function (to, masks, draw) { painted.push("clip:" + masks.map(function (m) { return m.id; }).join()); draw(to); };' . "\n"
+		. 'e.paintLayers(g, { x: 0, y: 0, w: 200, h: 100 }, 200, 100); out.painted = painted;' . "\n"
+		. 'out.maskNode = e.layerNode(e.doc.layers[1]);' . "\n"
+		. 'e.sel = ["pic"]; e.steps = 0; out.released = e.clipMaskRelease(); out.after = marks(e.doc.layers); out.steps2 = e.steps; out.none = e.clipMaskRelease();' . "\n"
+		. 'console.log(JSON.stringify(out));',
+		true
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('make' => true, 'release' => false), $r['state'], 'Make offered for a picture under a shape');
+	pg_assert_true($r['made'], 'made');
+	pg_assert_same(array(array('pic', array('g1'), null), array('shape', array('g1'), 'g1')), $r['marks'], 'the shape clips the picture');
+	pg_assert_same(array('pic', 'shape'), $r['sel'], 'the clipping group stays picked');
+	pg_assert_same(1, $r['steps'], 'one undo step');
+	pg_assert_same(array('clipMaskMake-', 'clipMaskRelease'), $r['menu'], 'the menu: Release on, Make off');
+	pg_assert_same(array('clip:shape', 'pic'), $r['painted'], 'the picture painted inside the shape, the shape not painted');
+	pg_assert_same(null, $r['maskNode'], 'the stage draws no mask');
+	pg_assert_true($r['released'], 'released from a member');
+	pg_assert_same(array(array('pic', null, null), array('shape', null, null)), $r['after'], 'the layers back as they were');
+	pg_assert_same(1, $r['steps2'], 'one undo step');
+	pg_assert_false($r['none'], 'nothing to release');
+}

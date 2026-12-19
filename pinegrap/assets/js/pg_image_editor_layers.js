@@ -135,9 +135,118 @@
     // One layer as SVG in the rotated space, drawn by its type
     // (Editor.layerTypes); null for a type no tool file knows.
     Editor.prototype.layerNode = function (l) {
-        var type = kind(l);
+        var type = kind(l), n;
 
-        return type.node ? type.node.call(this, l) : null;
+        // A clipping mask is drawn only as the shape its group shows
+        // through (clipNode()).
+        if (M.clipIsMask(l)) {
+            return null;
+        }
+
+        n = type.node ? type.node.call(this, l) : null;
+
+        return n ? this.clipNode(l, n) : null;
+    };
+
+    // What a clipPath may hold of a mask's drawing: the shapes with an
+    // area; definitions, the eraser's mask and pictures are left out.
+    var CLIP_SHAPES = ['path', 'rect', 'circle', 'ellipse', 'polygon', 'text'];
+    var CLIP_SKIP = ['defs', 'mask', 'clipPath', 'filter', 'linearGradient', 'radialGradient', 'pattern', 'marker', 'symbol', 'style', 'title', 'image'];
+    var clipIds = 0;
+
+    // The shapes of a drawn node into the clipPath out, each with the
+    // transforms of the groups it lay in (tf) before its own.
+    function clipShapes(n, tf, out) {
+        var own = n.getAttribute ? n.getAttribute('transform') : '', at = own ? (tf ? tf + ' ' + own : own) : tf, c;
+
+        if (CLIP_SKIP.indexOf(n.localName) >= 0) {
+            return;
+        }
+
+        if (CLIP_SHAPES.indexOf(n.localName) >= 0) {
+            c = n.cloneNode(true);
+            ['transform', 'clip-path', 'mask', 'filter', 'opacity'].forEach(function (a) { c.removeAttribute(a); });
+
+            if (at) {
+                c.setAttribute('transform', at);
+            }
+
+            out.appendChild(c);
+            return;
+        }
+
+        Array.prototype.slice.call(n.childNodes || []).forEach(function (k) {
+            if (k.nodeType === 1) {
+                clipShapes(k, at, out);
+            }
+        });
+    }
+
+    // Layer l's node n inside the masks clipping it (M.clipMasks()), the
+    // innermost nearest: a <clipPath> of each mask's shapes beside a group
+    // that holds n, so the stage and the saved SVG clip alike. n alone
+    // when nothing clips l.
+    Editor.prototype.clipNode = function (l, n) {
+        var self = this;
+
+        M.clipMasks(this.doc.layers, l).reverse().forEach(function (m) {
+            var type = kind(m), drawn = type.node ? type.node.call(self, M.clone(m)) : null, cp, outer, inner, id;
+
+            if (!drawn) {
+                return;
+            }
+
+            id = 'pgie-cm-' + (++clipIds);
+            cp = document.createElementNS(SVGNS, 'clipPath');
+            cp.setAttribute('id', id);
+            cp.setAttribute('clipPathUnits', 'userSpaceOnUse');
+            clipShapes(drawn, '', cp);
+            outer = document.createElementNS(SVGNS, 'g');
+            inner = document.createElementNS(SVGNS, 'g');
+            inner.setAttribute('clip-path', 'url(#' + id + ')');
+            inner.appendChild(n);
+            outer.appendChild(cp);
+            outer.appendChild(inner);
+            n = outer;
+        });
+
+        return n;
+    };
+
+    // draw(cg) painted onto g inside the masks: on a canvas of its own with
+    // g's transform and opacity, each mask's solid shape (M.clipSolid())
+    // keeping only what lies inside it, then put onto g, so the cut takes
+    // nothing from the layers under it.
+    Editor.prototype.clipPaint = function (g, masks, draw) {
+        var self = this, m = g.getTransform(), c = document.createElement('canvas'), cg;
+
+        c.width = g.canvas.width;
+        c.height = g.canvas.height;
+        cg = c.getContext('2d');
+        cg.setTransform(m);
+        cg.globalAlpha = g.globalAlpha;
+        draw(cg);
+
+        masks.forEach(function (mask) {
+            var type = kind(mask);
+
+            if (!type.paint) {
+                return;
+            }
+
+            cg.save();
+            cg.setTransform(m);
+            cg.globalAlpha = 1;
+            cg.globalCompositeOperation = 'destination-in';
+            type.paint.call(self, cg, M.clipSolid(mask));
+            cg.restore();
+        });
+
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalAlpha = 1;
+        g.drawImage(c, 0, 0);
+        g.restore();
     };
 
     // A picture layer: the picture in its box, turned around its centre.
@@ -1007,7 +1116,7 @@
             // A picked group's opacity is its own (setOpacity()).
             var gid = M.groupPicked(this.doc.layers, this.sel), label = gid ? t('groupOpacity') : t('opacity');
             var opacity = Math.round(100 * (gid ? M.groupFx(this.doc.layers, gid).opacity : ((picked[0].opacity === undefined) ? 1 : picked[0].opacity)));
-            var own = kind(picked[0]), can = this.groupState();
+            var own = kind(picked[0]), can = this.groupState(), clip = this.clipMaskState();
 
             body.classList.add('pgie-parts');
 
@@ -1029,7 +1138,9 @@
             ])]));
             body.appendChild(X.part(t('groups'), [row(t('groups'), [
                 ['group', t('groupLayers'), function () { self.groupLayers(); }, !can.group],
-                ['ungroup', t('ungroupLayers'), function () { self.ungroupLayers(); }, !can.ungroup]
+                ['ungroup', t('ungroupLayers'), function () { self.ungroupLayers(); }, !can.ungroup],
+                ['clipMaskMake', t('clipMaskMake'), function () { self.clipMaskMake(); }, !clip.make],
+                ['clipMaskRelease', t('clipMaskRelease'), function () { self.clipMaskRelease(); }, !clip.release]
             ])]));
             body.appendChild(X.part(t('align'), [row(t('align'), [
                 ['alignleft', t('alignLeft'), function () { align('left'); }, !free.length],
@@ -1115,6 +1226,41 @@
         }
 
         this.change(function (doc) { doc.layers = M.groupBreak(doc.layers, gid); });
+        this.render();
+
+        return true;
+    };
+
+    // Whether Make and Release clipping mask work on the selection.
+    Editor.prototype.clipMaskState = function () {
+        return M.clipCan(this.doc.layers, this.sel);
+    };
+
+    // Make clipping mask: the selection's topmost layer clips the others
+    // (M.clipMake()); the new group stays picked. One undo step.
+    Editor.prototype.clipMaskMake = function () {
+        var ids = this.sel.slice(), gid = M.groupNewId(this.doc);
+
+        if (!M.clipMake(this.doc.layers, ids, gid)) {
+            return false;
+        }
+
+        this.change(function (doc) { doc.layers = M.clipMake(doc.layers, ids, gid); });
+        this.select(M.groupMembers(this.doc.layers, gid));
+
+        return true;
+    };
+
+    // Release clipping mask: the clipping group the selection lies in taken
+    // apart, the mask drawn again; the layers stay picked and in place.
+    Editor.prototype.clipMaskRelease = function () {
+        var gid = M.clipOfSelection(this.doc.layers, this.sel);
+
+        if (!gid) {
+            return false;
+        }
+
+        this.change(function (doc) { doc.layers = M.clipRelease(doc.layers, gid); });
         this.render();
 
         return true;
@@ -1226,7 +1372,7 @@
         });
 
         M.groupRows(this.doc.layers, open).forEach(function (r) {
-            list.appendChild(r.group ? self.groupRow(r) : self.layerRow(find(self.doc, r.id), r.depth));
+            list.appendChild(r.group ? self.groupRow(r) : self.layerRow(find(self.doc, r.id), r.depth, r.mask));
         });
 
         body.appendChild(X.part(t('layers'), [list], all));
@@ -1245,15 +1391,16 @@
     };
 
     // A layer's row, indented by its depth in the groups: a press on its
-    // name selects it alone (Shift adds or takes it out).
-    Editor.prototype.layerRow = function (l, depth) {
+    // name selects it alone (Shift adds or takes it out). mask: a clipping
+    // mask, marked after its name.
+    Editor.prototype.layerRow = function (l, depth, mask) {
         var self = this, on = (this.sel.indexOf(l.id) >= 0);
         var li = el('li', { class: 'pgie-lrow' + (on ? ' on' : '') + (l.hidden ? ' off' : '') }, [
             el('button', { type: 'button', class: 'pgie-lname', 'aria-pressed': on ? 'true' : 'false', onclick: function (e) {
                 // The tool stays: one that does not select shows the
                 // handles while Ctrl or Cmd is held.
                 self.select(e.shiftKey ? ((on ? self.sel.filter(function (id) { return id !== l.id; }) : self.sel.concat([l.id]))) : [l.id]);
-            } }, [X.icon(LAYER_ICONS[l.type] || 'draw'), el('span', { text: self.layerName(l) })].concat(this.followMark(l))),
+            } }, [X.icon(LAYER_ICONS[l.type] || 'draw'), el('span', { text: self.layerName(l) })].concat(mask ? [this.clipMaskMark()] : [], this.followMark(l))),
             this.flagButton([l.id], 'hidden', [t('hide'), t('show')], ['eye', 'eyeoff']),
             this.flagButton([l.id], 'locked', [t('lock'), t('unlock')], ['unlock', 'lock'])
         ]);
@@ -1261,6 +1408,12 @@
         li.style.setProperty('--pgie-depth', String(depth));
 
         return li;
+    };
+
+    // A clipping mask's mark after its name: the mask icon, its words as
+    // the title, so a long name keeps its room.
+    Editor.prototype.clipMaskMark = function () {
+        return el('span', { class: 'pgie-lfollow', role: 'img', title: t('clipMaskMark'), 'aria-label': t('clipMaskMark') }, [X.icon('clipMaskMake')]);
     };
 
     // A follower's mark after its name: a link and its target's name
@@ -1295,7 +1448,7 @@
                 var rest = self.sel.filter(function (id) { return ids.indexOf(id) < 0; });
 
                 self.select(e.shiftKey ? (on ? rest : rest.concat(ids)) : ids);
-            } }, [X.icon('group'), el('span', { text: name + ' (' + r.count + ')' })]),
+            } }, [X.icon(r.clip ? 'clipMaskMake' : 'group'), el('span', { text: name + ' (' + r.count + ')' })]),
             this.flagButton(ids, 'hidden', [t('hide'), t('show')], ['eye', 'eyeoff']),
             this.flagButton(ids, 'locked', [t('lock'), t('unlock')], ['unlock', 'lock'])
         ]);
@@ -1328,20 +1481,31 @@
         var self = this, sx = w / box.w, sy = h / box.h, timed = (time !== undefined) && (time !== null) && !!this.paintMoving;
 
         // Each with its groups' opacity on its own (M.groupLook()).
+        // A clipping mask is not painted; the layers it clips are painted
+        // inside it (clipPaint()).
         this.doc.layers.forEach(function (o) {
-            var type = kind(o), l = M.groupLook(o);
+            var type = kind(o), l = M.groupLook(o), masks, paint;
 
-            if (l.hidden || !type.paint) {
+            if (l.hidden || !type.paint || M.clipIsMask(o)) {
                 return;
             }
 
+            masks = M.clipMasks(self.doc.layers, o);
+            paint = function (to) {
+                if (timed) {
+                    self.paintMoving(to, l, time, type);
+                } else {
+                    type.paint.call(self, to, l);
+                }
+            };
             g.save();
             g.setTransform(sx, 0, 0, sy, -box.x * sx, -box.y * sy);
             g.globalAlpha = (l.opacity === undefined) ? 1 : l.opacity;
-            if (timed) {
-                self.paintMoving(g, l, time, type);
+
+            if (masks.length) {
+                self.clipPaint(g, masks, paint);
             } else {
-                type.paint.call(self, g, l);
+                paint(g);
             }
 
             g.restore();
