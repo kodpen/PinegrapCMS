@@ -104,7 +104,7 @@ function test_mail_accounts_a_mail_account_chosen_for_a_box_asks_again_and_keeps
 	pg_assert_true(pg_connect_renewal_allowed(mail_accounts_test_account(7, array('mail')), 'google', 'site', 3), 'the site\'s own row may be renewed');
 
 	// The box's form offers it, and the save refuses the account until it reads.
-	$fields = ws_mail_box_account_option(mail_accounts_test_account(7, array('mail')), 0);
+	$fields = ws_mail_box_account_option(mail_accounts_test_account(7, array('mail')), 0, 'gmail');
 	pg_assert_contains('data-ws-mail-ask="7"', $fields, 'the option says it asks');
 
 	$ask = ws_mail_box_account_ask_html(mail_accounts_test_account(7, array('mail')), true, false);
@@ -205,21 +205,22 @@ function test_mail_accounts_disconnect_names_other_features_too()
 // A mailbox of a named service reads only with that service's account: a
 // Gmail box saved with a Microsoft account (or the other way round) would
 // ask the wrong provider for its IMAP token and never be read. A box on
-// another server names no provider, so any account is its owner's choice.
+// another server takes no account: its token would go to a server its
+// editor names (tests/workspace_mail_token_hosts_test.php).
 function test_mail_accounts_a_box_reads_with_its_own_providers_account()
 {
-	pg_assert_same('', pg_mail_box_account_mismatch('gmail', mail_accounts_test_account(7, array('mail_read'), 'google')), 'Gmail with Google');
-	pg_assert_same('', pg_mail_box_account_mismatch('microsoft', mail_accounts_test_account(7, array('mail_read'), 'microsoft')), 'Microsoft with Microsoft');
-	pg_assert_same('', pg_mail_box_account_mismatch('other', mail_accounts_test_account(7, array('mail_read'), 'microsoft')), 'another server: any account');
-	pg_assert_same('', pg_mail_box_account_mismatch('', mail_accounts_test_account(7, array('mail_read'), 'google')), 'no service chosen');
+	pg_assert_same('', pg_mail_box_account_mismatch('gmail', mail_accounts_test_account(7, array('mail_read'), 'google'), 'imap.gmail.com'), 'Gmail with Google');
+	pg_assert_same('', pg_mail_box_account_mismatch('microsoft', mail_accounts_test_account(7, array('mail_read'), 'microsoft'), 'outlook.office365.com'), 'Microsoft with Microsoft');
+	pg_assert_contains('own servers', pg_mail_box_account_mismatch('other', mail_accounts_test_account(7, array('mail_read'), 'microsoft'), 'mail.example.com'), 'another server: no account');
+	pg_assert_contains('own servers', pg_mail_box_account_mismatch('', mail_accounts_test_account(7, array('mail_read'), 'google'), 'imap.gmail.com'), 'no service chosen: no account');
 
-	pg_assert_contains('Google account', pg_mail_box_account_mismatch('gmail', mail_accounts_test_account(7, array('mail_read'), 'microsoft')), 'Gmail with Microsoft is refused');
-	pg_assert_contains('Microsoft account', pg_mail_box_account_mismatch('microsoft', mail_accounts_test_account(7, array('mail'), 'google')), 'Microsoft with a sending Google account is refused');
+	pg_assert_contains('Google account', pg_mail_box_account_mismatch('gmail', mail_accounts_test_account(7, array('mail_read'), 'microsoft'), 'imap.gmail.com'), 'Gmail with Microsoft is refused');
+	pg_assert_contains('Microsoft account', pg_mail_box_account_mismatch('microsoft', mail_accounts_test_account(7, array('mail'), 'google'), 'outlook.office365.com'), 'Microsoft with a sending Google account is refused');
 
 	// The save asks before it tells a sending account to Allow reading mail:
 	// that would connect the wrong provider's reading for nothing.
 	$save = mail_accounts_test_source('includes/workspace/mail_settings.php');
-	$at = strpos($save, 'pg_mail_box_account_mismatch($values[\'provider\'], $account)');
+	$at = strpos($save, 'pg_mail_box_account_mismatch($values[\'provider\'], $account, $values[\'host\'])');
 	pg_assert_true($at !== false, 'the box\'s save checks the provider');
 	pg_assert_true($at < strpos($save, 'does not read mail yet: press Allow reading mail under it'), 'before Allow reading mail is asked for');
 }

@@ -86,28 +86,99 @@ function pg_mail_box_account_asks($account)
 }
 
 /**
- * Why a box of a named service cannot read with an account of another
- * provider: a Gmail box reads with a Google account, a Microsoft 365 box
- * with a Microsoft one, or the IMAP token is asked of the wrong provider
- * and the box is never read. A box on another server names no provider.
- * Pure.
+ * The only servers a connected account's mail token is ever sent to: its
+ * provider's own IMAP and SMTP hosts. A box editor names the server, so a
+ * token sent anywhere else would hand an administrator's mail access to a
+ * server of the editor's choosing. Pure.
+ *
+ * @param string $account_provider google | microsoft
+ * @return string[] exact lower-case host names, empty for any other provider
+ */
+function pg_mail_account_hosts($account_provider)
+{
+    $hosts = array(
+        'google'    => array('imap.gmail.com', 'smtp.gmail.com'),
+        'microsoft' => array('outlook.office365.com', 'smtp.office365.com', 'smtp-mail.outlook.com'),
+    );
+
+    return $hosts[(string) $account_provider] ?? array();
+}
+
+/**
+ * The account provider a box's mail service reads with: Gmail with Google,
+ * Microsoft 365 with Microsoft. Every other service, another server and a
+ * box with no service take no connected account. Pure.
+ *
+ * @param string $box_provider ws_mail_providers() key of the box
+ * @return string google | microsoft | ''
+ */
+function pg_mail_box_account_provider($box_provider)
+{
+    $needs = array('gmail' => 'google', 'microsoft' => 'microsoft');
+
+    return $needs[(string) $box_provider] ?? '';
+}
+
+/**
+ * Whether a box may sign in with a connected account of a provider on a
+ * server: its service must read with that provider and the server must be
+ * one of the provider's own hosts, matched exactly (a stored host is
+ * lower-cased by the save; an upper-case host, a trailing dot or a longer
+ * name is refused). Pure.
+ *
+ * @param string $box_provider     ws_mail_providers() key of the box
+ * @param string $account_provider the account's provider
+ * @param mixed  $host             the box's IMAP server
+ * @return string '' when it fits, else service | provider | host
+ */
+function pg_mail_box_account_fit($box_provider, $account_provider, $host)
+{
+    $needs = pg_mail_box_account_provider($box_provider);
+
+    if ($needs === '') {
+        return 'service';
+    }
+
+    if ((string) $account_provider !== $needs) {
+        return 'provider';
+    }
+
+    return (is_string($host) && in_array($host, pg_mail_account_hosts($needs), true)) ? '' : 'host';
+}
+
+/**
+ * Why a box cannot sign in with a connected account
+ * (pg_mail_box_account_fit()): a box on another server or with no service
+ * takes none, a Gmail box reads with a Google account and a Microsoft 365
+ * box with a Microsoft one (the IMAP token would be asked of the wrong
+ * provider), and the server must be the provider's own.
  *
  * @param string $box_provider ws_mail_providers() key of the box
  * @param array  $account      pg_connect_account()
+ * @param string $host         the box's IMAP server
  * @return string the refusal, '' when the account fits
  */
-function pg_mail_box_account_mismatch($box_provider, $account)
+function pg_mail_box_account_mismatch($box_provider, $account, $host)
 {
-    $needs = array('gmail' => 'google', 'microsoft' => 'microsoft');
-    $box_provider = (string) $box_provider;
+    $label = (string) ($account['label'] ?? '');
+    $fit = pg_mail_box_account_fit($box_provider, (string) ($account['provider'] ?? ''), $host);
 
-    if (!isset($needs[$box_provider]) || ((string) ($account['provider'] ?? '') === $needs[$box_provider])) {
+    if ($fit === '') {
         return '';
     }
 
-    return ($box_provider === 'gmail')
-        ? lang(array('string' => '{var:1} is not a Google account: a Gmail mailbox reads with a Google account, or with an app password.', 'vars' => (string) ($account['label'] ?? '')))
-        : lang(array('string' => '{var:1} is not a Microsoft account: a Microsoft 365 mailbox reads with a Microsoft account.', 'vars' => (string) ($account['label'] ?? '')));
+    if ($fit === 'service') {
+        return lang(array('string' => '{var:1} signs in only on its provider\'s own servers: choose Gmail or Microsoft 365 as the mail service, or sign in with a password.', 'vars' => $label));
+    }
+
+    if ($fit === 'host') {
+        return lang(array('string' => '{var:1} signs in only on its provider\'s own servers: the IMAP server must be {var:2}.',
+            'vars' => array($label, pg_mail_account_hosts(pg_mail_box_account_provider($box_provider))[0])));
+    }
+
+    return ((string) $box_provider === 'gmail')
+        ? lang(array('string' => '{var:1} is not a Google account: a Gmail mailbox reads with a Google account, or with an app password.', 'vars' => $label))
+        : lang(array('string' => '{var:1} is not a Microsoft account: a Microsoft 365 mailbox reads with a Microsoft account.', 'vars' => $label));
 }
 
 /**
