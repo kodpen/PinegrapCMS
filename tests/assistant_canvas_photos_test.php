@@ -294,3 +294,17 @@ function test_assistant_canvas_photos_talk_files()
 	pg_assert_contains('ws_talk_canvas_design_files(', $run);
 	pg_assert_contains('ws_canvas_ai_picture_refusal(', $run);
 }
+
+// Loading the assistants' canvas code never loads canvas_photos.php, whose
+// gate ends a run without PG_API_ENTRY, PG_API_PANEL or PG_INIT_LOADED: the
+// installer loads canvas_ai.php without them, and the upgrade stopped.
+function test_assistant_canvas_photos_load_outside_a_request()
+{
+	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . '); require PG_FUNCTIONS_DIR . "/includes/workspace/canvas_ai_photos.php"; echo "loaded";';
+	$out = array();
+	$status = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $out, $status);
+
+	pg_assert_same('loaded', implode("\n", $out), 'the file loads where no request constant is defined');
+	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php'), "\nrequire_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');") !== false, 'no require at load time');
+}

@@ -26,7 +26,41 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
+/**
+ * Loads the photo sources (canvas_photos.php) when a photo is searched or
+ * added. Never at load time: that file ends any run outside a request, and
+ * the installer loads this one (through canvas_ai.php) outside a request.
+ *
+ * @return bool whether the sources are there
+ */
+function ws_canvas_ai_photo_load()
+{
+    if (!function_exists('ws_canvas_photo_find') && (defined('PG_API_ENTRY') || defined('PG_API_PANEL') || defined('PG_INIT_LOADED'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
+    }
+
+    return function_exists('ws_canvas_photo_find');
+}
+
+/**
+ * The last page a search takes, as the search route's. Pure.
+ *
+ * @return int
+ */
+function ws_canvas_ai_photo_page_max()
+{
+    return ws_canvas_ai_photo_load() ? ws_canvas_photo_page_max() : 50;
+}
+
+/**
+ * The photo sources an add or a search names. Pure.
+ *
+ * @return string[]
+ */
+function ws_canvas_ai_photo_sources()
+{
+    return array('openverse', 'unsplash');
+}
 
 // The most photos one answer adds, on the open canvas and on designs together.
 if (!defined('WS_CANVAS_AI_PHOTOS')) {
@@ -66,8 +100,8 @@ function ws_canvas_ai_photo_fault($op)
     $source = $op['source'] ?? null;
     $id = $op['id'] ?? null;
 
-    if (!is_string($source) || !in_array($source, ws_canvas_photo_sources(), true)) {
-        return 'type photo takes source ' . implode(' or ', ws_canvas_photo_sources()) . ', as the photo search gave it.';
+    if (!is_string($source) || !in_array($source, ws_canvas_ai_photo_sources(), true)) {
+        return 'type photo takes source ' . implode(' or ', ws_canvas_ai_photo_sources()) . ', as the photo search gave it.';
     }
 
     if (!is_string($id) || (trim($id) === '') || (strlen($id) > 64)) {
@@ -152,6 +186,10 @@ function ws_canvas_ai_photo_key($source)
  */
 function ws_canvas_ai_photo_find_all($ops)
 {
+    if (!ws_canvas_ai_photo_load()) {
+        return array('error' => 'Free photos cannot be read here. Nothing was changed.', 'found' => array());
+    }
+
     $found = array();
 
     foreach ((array) $ops as $n => $op) {
@@ -191,6 +229,7 @@ function ws_canvas_ai_photo_find_all($ops)
  */
 function ws_canvas_ai_photo_step($op, $source, $record)
 {
+    ws_canvas_ai_photo_load();
     $picture = ws_canvas_photo_picture($source, $record, array());
     $step = array('op' => 'add', 'type' => 'image');
 
@@ -327,6 +366,7 @@ function ws_canvas_ai_photo_edit_ops($ops, $have)
  */
 function ws_canvas_ai_photo_pictures($found, $keep, $folder = 0, $user = null)
 {
+    ws_canvas_ai_photo_load();
     $pictures = array();
 
     foreach ($found as $n => $photo) {
@@ -414,12 +454,12 @@ function ws_canvas_ai_photo_search_args($args)
     $page = (int) ($args['page'] ?? 1);
     $error = '';
 
-    if (!in_array($source, ws_canvas_photo_sources(), true)) {
-        $error = 'source is ' . implode(' or ', ws_canvas_photo_sources()) . '.';
+    if (!in_array($source, ws_canvas_ai_photo_sources(), true)) {
+        $error = 'source is ' . implode(' or ', ws_canvas_ai_photo_sources()) . '.';
     } elseif (($source === 'openverse') && ($q === '')) {
         $error = 'q is the words to search Openverse for.';
-    } elseif (($page < 1) || ($page > ws_canvas_photo_page_max())) {
-        $error = 'page is 1 to ' . ws_canvas_photo_page_max() . '.';
+    } elseif (($page < 1) || ($page > ws_canvas_ai_photo_page_max())) {
+        $error = 'page is 1 to ' . ws_canvas_ai_photo_page_max() . '.';
     }
 
     return array('error' => $error, 'source' => $source, 'q' => $q, 'page' => $page);
@@ -433,12 +473,12 @@ function ws_canvas_ai_photo_search_args($args)
  */
 function ws_canvas_ai_photo_tool($tool)
 {
-    $sources = (ws_canvas_ai_photo_key('unsplash') === null) ? array('openverse') : ws_canvas_photo_sources();
+    $sources = (ws_canvas_ai_photo_key('unsplash') === null) ? array('openverse') : ws_canvas_ai_photo_sources();
 
     return $tool('find_photos', 'Search free photos for a canvas: openverse (CC0 and public domain, needs q)' . ((count($sources) > 1) ? ' or unsplash (its popular photos without q)' : '') . '. Each photo has an id, a preview address, its size, author, licence and credit line. Add one with an add operation of type photo, source and id (x, y, w, name optional): on the open canvas with change_canvas, on a design with edit_canvas. Its credit and alt text stay on the layer. At most ' . WS_CANVAS_AI_PHOTOS . ' photos an answer.', array(
         'source' => array('type' => 'string', 'enum' => $sources, 'description' => 'Where to search; openverse when left out.'),
         'q'      => array('type' => 'string', 'description' => 'The words to search for, in English for the best results.'),
-        'page'   => array('type' => 'integer', 'description' => 'The page, 1 to ' . ws_canvas_photo_page_max() . '; twenty photos a page.'),
+        'page'   => array('type' => 'integer', 'description' => 'The page, 1 to ' . ws_canvas_ai_photo_page_max() . '; twenty photos a page.'),
     ), array());
 }
 
@@ -451,6 +491,10 @@ function ws_canvas_ai_photo_tool($tool)
  */
 function ws_canvas_ai_photo_search($args)
 {
+    if (!ws_canvas_ai_photo_load()) {
+        return array('error' => 'Free photos cannot be searched here.', 'code' => 'down');
+    }
+
     $checked = ws_canvas_ai_photo_search_args($args);
 
     if ($checked['error'] !== '') {
