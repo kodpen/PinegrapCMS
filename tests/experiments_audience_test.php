@@ -85,6 +85,34 @@ function test_experiments_audience_returning()
 	pg_assert_same('', pg_audience_returning(array('1'), $now));
 }
 
+// A visit ends after half an hour without a page: a first visit that goes
+// on for an hour is still the first, and only a page after such a pause
+// starts a returning one.
+function test_experiments_audience_returning_by_visit()
+{
+	$now = 1800000000;
+	$first = $now - 3600;
+	pg_assert_same('', pg_audience_returning($first . '.' . $first . '.' . ($now - 60), $now),
+		'an hour of pages, a minute apart: still the first visit');
+	pg_assert_same('1', pg_audience_returning($first . '.' . $first . '.' . ($now - PG_AUDIENCE_VISIT_GAP), $now),
+		'half an hour without a page: a new visit');
+	pg_assert_same('1', pg_audience_returning($first . '.' . ($now - 600) . '.' . ($now - 60), $now),
+		'within a later visit');
+	pg_assert_same('', pg_audience_returning($first . '.' . ($first - 10) . '.' . ($now - 60), $now),
+		'a visit before the first sight is no value');
+	pg_assert_same('', pg_audience_returning($first . '.' . $first . '.' . ($now + 60), $now),
+		'a time to come is no value');
+
+	pg_assert_same($now . '.' . $now . '.' . $now, pg_audience_returning_next(null, $now), 'first sight');
+	pg_assert_same($first . '.' . $first . '.' . $now, pg_audience_returning_next($first . '.' . $first . '.' . ($now - 60), $now),
+		'the same visit goes on');
+	pg_assert_same($first . '.' . $now . '.' . $now, pg_audience_returning_next($first . '.' . $first . '.' . ($now - 2400), $now),
+		'a new visit starts now');
+	pg_assert_same($first . '.' . $now . '.' . $now, pg_audience_returning_next((string) $first, $now),
+		'a cookie of the first sight only: a new visit, as it always read');
+	pg_assert_same($now . '.' . $now . '.' . $now, pg_audience_returning_next('abc', $now), 'no value: first sight');
+}
+
 function test_experiments_audience_utm_from_request_then_visit()
 {
 	pg_assert_same('mail', pg_audience_utm('utm_source', array('utm_source' => 'mail'), array('utm_source' => 'ads')), 'the request first');
