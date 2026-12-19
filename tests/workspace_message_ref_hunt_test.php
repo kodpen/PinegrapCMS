@@ -65,6 +65,6 @@ function test_workspace_message_ref_hunt_flow_mention_reads_tags_as_numbers()
 {
 	$source = pg_test_function_source('ws_flow_mention_after_send');
 
-	pg_assert_true((bool) preg_match('/\$text = ws_plain_text\(\$viewer, ws_message_refs_as_numbers\(/', $source),
-		'the event text goes on to the flow: a message tag in it is its number, as the webhooks read it');
+	pg_assert_true((bool) preg_match('/\$text = ws_plain_text\(\$viewer, \(string\) \$body, null, false, true\)/', $source),
+		'the event text goes on to the flow: a message tag in it is its number and every other # tag its kind\'s word, as the webhooks read it');
 }

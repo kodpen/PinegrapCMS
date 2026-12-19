@@ -1579,7 +1579,7 @@ function ws_poll_close($viewer, $poll)
             'channel_id'        => (int) $channel['id'],
             'channel'           => (string) $channel['name'],
             // Read as the webhooks read a message's text (ws_message_send()).
-            'question'          => ws_plain_line($asker, $question_body),
+            'question'          => ws_plain_line($asker, $question_body, null, false, true),
             'options'           => $options,
             'voters'            => $voters,
             'winner'            => (count($winners) === 1) ? $winners[0] : null,
