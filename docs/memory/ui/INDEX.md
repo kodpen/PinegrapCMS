@@ -154,6 +154,7 @@
 - connections-list-opens-card.md: The Connections list opens the Site Settings card (or screen) of a service whose page would only show its state; the page's address still answers (#11911)
 - connections-mailboxes-accounts.md: Accounts that read mailboxes (CX11e): Connect an account for mailboxes on Google's and Microsoft's pages, the return to Site Settings, the card without a Connect button [decision: here]
 - connections-mailchimp-page.md: Mailchimp's page on Connections (EM6): sync switch, key, list, store and limits set there under E-mail › Sending's gate; Campaign mail shows the connection; old anchors open the page [decision: here]
+- connections-marketplace-provider-gate.md: The Account providers of the marketplaces (Amazon, eBay, eBay sandbox, Etsy, TikTok Shop) keep the gate of System tools › Marketplaces on Connections and connect.php (#16983) [decision: here]
 - connections-mcp-connector-page.md: A ready-made MCP connector's page on Connections (CX11k3): Add, the server's address and sign-in, Connect and Disconnect; Site Settings' MCP servers row keeps the tools and leads there [decision: here]
 - connections-one-place.md: Connections is the one place an outside service is set up (owner polls 146, 148, 149, 222): what moved there, what stays on Site Settings, how a further move is done, the build's steps and PRs [decision: decisions-made-product-100.md, decisions-made-product-76.md, decisions-made-product-77.md, decisions-made-product-81.md]
 - connections-page-finishes.md: A Google or Microsoft account service's Connections page asks for the missing application itself; the drives give one answer; Microsoft's page has the sign-in part (#11894)
@@ -569,6 +570,7 @@
 - image-editor-svg.md: The Artifact Canvas's SVG files: opened as layers on a transparent artboard, saved as SVG through the allowlist sanitizer pg_svg_sanitize()
 - image-editor-tabler.md: Tabler Icons beside Bootstrap Icons in the Artifact Canvas's Sticker tool (AC12): the set switch, the shipped file and its MIT licence, the svg path layer, its colour and stroke width
 - image-editor-text-curve.md: Curved text on the Artifact Canvas: the arc field, textCurve() bending the one line layout, a <text> per letter on the stage, typing straight, no background, left to a browser by the server
+- image-editor-text-echo-splice.md: Text echo and splice on the Artifact Canvas (ML10): the echo and splice fields, one effect at a time with the shadow, the Text panel's Effects part, drawn the same on the stage and the save
 - image-editor-text-fill.md: A text's own fill on the Artifact Canvas (ML9): grad, pic and hollow in place of color, M.textFill(), the clip path on the stage, source-in on the canvas, the Text color part's tiles
 - image-editor-text-styles.md: The Artifact Canvas's text styles and font pairs at the top of the Text panel (AC5): the three Add buttons, the twelve pairs file, their sizes, the group a pair makes, the textstyles part
 - image-editor-text.md: The Artifact Canvas's text layers: fields, the one line layout the stage and the save share, typing in place, system and site fonts, resize scaling the letters, the panel
