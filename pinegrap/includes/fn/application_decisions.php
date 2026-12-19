@@ -218,6 +218,11 @@ function pg_application_decision_changes($posted, $shown, array $listed)
         $changes[$code][] = $id;
     }
 
+    // Declined (4) last: with the waitlist call on, a decline calls the next
+    // waitlisted entry at once, so an entry waitlisted in the same save must
+    // be recorded first.
+    ksort($changes);
+
     return $changes;
 }
 

@@ -169,9 +169,18 @@ function pg_application_ranking(array $entries, $rank_by, $mode, $value)
     $ranking = array();
 
     foreach ($groups as $category => $scores) {
+        // The cut is judged on the score as the screen, the store and the API
+        // show it (two decimals): a mean of 7.4967 shows as 7.50 and is at a
+        // cut-off of 7.5, and two entries shown at the same score are a tie.
+        // The order within the cut keeps the finer score.
+        $shown = array_map(function ($score) {
+            return ($score === null) ? null : round((float) $score, 2);
+        }, $scores);
+        $ranked = pg_application_rank($scores);
+
         $ranking[$category] = array(
-            'ranked'    => pg_application_rank($scores),
-            'shortlist' => ($mode !== '') ? pg_application_shortlist($scores, $mode, $value) : array(),
+            'ranked'    => $ranked,
+            'shortlist' => ($mode !== '') ? array_values(array_intersect($ranked, pg_application_shortlist($shown, $mode, $value))) : array(),
         );
     }
 
