@@ -3,7 +3,7 @@ name: flow-quick-setup-hunt
 description: Bug hunt of Flows quick setup's server side (includes/workspace/flow_quick.php): what was fixed, what read clean, what was left open
 ---
 
-## What was fixed? (hunt #HUNT)
+## What was fixed? (hunt #16772)
 - An empty condition at the third level was refused ("Steps may be held at most 3 deep.") though the Summary offers that move; the depth is now checked only for a list that holds steps.
 - "Only when" kept a comparison it did not know as "equals" and took a comparison of the other type (contains on a number, gt on a text); now refused with "Choose a comparison of the value's type for each condition." (`ws_flow_quick_operators()`, as the dialog's OPS).
 - A comparing "Only when" with no value (or an array) was saved as "equals nothing"; now refused with "Give each condition a value to compare with."; empty and not empty keep ''.
