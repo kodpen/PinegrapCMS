@@ -17,7 +17,7 @@ module: content_proposals
 
 ## What does Withdraw do?
 - The editor confirms first (`_pgContentWithdrawAsk()`, `pgConfirm`): what is withdrawn and that the page goes back to what is on the site; it cannot be undone (architect, message 8183, chose between a confirm and Undo).
-- `content_change_withdraw` → `pg_content_proposals_withdraw()`: only the editor who made it, only while it waits (`pg_content_proposals_withdraw_check()`); the row becomes `dismissed` with `decided_by = requested_by`, as a save of the page as it is does, and its Workspace request is taken back. Tells nobody.
+- `content_change_withdraw` → `pg_content_proposals_withdraw()`, under the change's lock (`content-proposals-dismiss-take-back.md`): only the editor who made it, only while it waits (`pg_content_proposals_withdraw_check()`); the row becomes `dismissed` with `decided_by = requested_by`, as a save of the page as it is does, and its Workspace request is taken back. Tells nobody.
 - The canvas then gets the page as stored (`page_load`), unless the editor changed it since: their edits stay.
 
 ## How is an answer closed?

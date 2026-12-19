@@ -124,6 +124,8 @@ foreach (pg_content_proposals_order(pg_content_proposals_list(), time()) as $row
         }
     }
 
+    // The page row is gone (LEFT JOIN): deleted, or the Recycle Bin emptied.
+    $page_gone = ($row['page_name'] === null);
     $actions = '';
 
     if ($status === 'pending') {
@@ -134,16 +136,13 @@ foreach (pg_content_proposals_order(pg_content_proposals_list(), time()) as $row
         $actions .= $dismiss($row);
     }
 
-    if (($status === 'applied') && ((int) $row['decided_by'] === (int) $user['id'])) {
+    if (($status === 'applied') && !$page_gone && ((int) $row['decided_by'] === (int) $user['id'])) {
         $actions .= $form($row, 'revert', lang('Take back the change'), 'pg-button-quiet');
     }
 
     $note = '';
     $decider = pg_content_proposals_compare_person($row['decider_name']);
     $editor = pg_content_proposals_compare_person($row['editor_name']);
-
-    // The page row is gone (LEFT JOIN): deleted, or the Recycle Bin emptied.
-    $page_gone = ($row['page_name'] === null);
 
     if (($status === 'stale') && $page_gone) {
         $note = lang('The page of this change was deleted; it can only be dismissed.');
