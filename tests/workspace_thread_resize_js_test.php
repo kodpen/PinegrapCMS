@@ -39,12 +39,16 @@ function workspace_thread_resize_js_test_run($block, $steps)
 var reads = 0, writes = [], frames = [], stored = {}, rowWrites = 0, holds = [];
 var style = { props: {}, setProperty: function (k, v) { writes.push(v); this.props[k] = v; }, getPropertyValue: function (k) { return this.props[k] || ""; }, removeProperty: function (k) { delete this.props[k]; } };
 function classes() { var set = {}; return { add: function (c) { set[c] = true; }, remove: function (c) { delete set[c]; }, contains: function (c) { return !!set[c]; } }; }
-function row() { var list = classes(), add = list.add, remove = list.remove; list.add = function (c) { rowWrites++; add(c); }; list.remove = function (c) { rowWrites++; remove(c); }; return { classList: list }; }
+function row() { var list = classes(), add = list.add, remove = list.remove; list.add = function (c) { rowWrites++; add(c); }; list.remove = function (c) { rowWrites++; remove(c); }; var item = { classList: list, focused: false, closest: function (selector) {
+	if (selector !== ".ws-pane-messages > .ws-msg.ws-msg-held") { throw new Error("unexpected selector " + selector); }
+	return list.contains("ws-msg-held") ? item : null;
+} }; return item; }
+var rootHandlers = {};
 var rows = [row(), row(), row()];
 var main = { root: { style: style, classList: classes(), querySelectorAll: function (selector) {
-	if (selector !== ".ws-pane-messages > .ws-msg:not(.ws-msg-held)") { throw new Error("unexpected selector " + selector); }
-	return rows.filter(function (item) { return !item.classList.contains("ws-msg-held"); });
-} } };
+	if (selector !== ".ws-pane-messages > .ws-msg:not(.ws-msg-held):not(:focus-within)") { throw new Error("unexpected selector " + selector); }
+	return rows.filter(function (item) { return !item.classList.contains("ws-msg-held") && !item.focused; });
+}, addEventListener: function (name, fn) { rootHandlers[name] = fn; } } };
 function claudeStatesHold(on) { holds.push(on); }
 Object.defineProperty(main.root, "clientWidth", { get: function () { reads++; return 1400; } });
 var window = {
@@ -157,6 +161,39 @@ console.log(JSON.stringify({ dragging: dragging, marked: marked, atDown: atDown,
 	pg_assert_same(1, $result['again'], 'a later drag marks only the row drawn since');
 	pg_assert_same(4, $result['held'], 'the marks stay after the drag');
 	pg_assert_same(array(true, false, true, false), $result['holds'], 'the agent status lines wait from the press to the release');
+}
+
+// A marked row clips its tool bar (paint containment): the pointer or the
+// focus coming into it lifts the mark, not while a drag runs, and the next
+// drag puts it back but on a row holding the focus.
+function test_workspace_thread_resize_js_row_released_on_hover_and_focus()
+{
+	$block = workspace_thread_resize_js_test_block();
+	$result = workspace_thread_resize_js_test_run($block, '
+function held(item) { return item.classList.contains("ws-msg-held"); }
+down();
+rootHandlers.pointerover({ target: rows[0] });
+var keptWhileDragging = held(rows[0]);
+handlers.pointerup();
+rootHandlers.pointerover({ target: rows[0] });
+rootHandlers.focusin({ target: rows[1] });
+rootHandlers.pointerover({ target: { closest: null } });
+var afterHover = rows.map(held);
+rows[1].focused = true;
+var before = rowWrites;
+down();
+var again = rowWrites - before;
+handlers.pointerup();
+console.log(JSON.stringify({ keptWhileDragging: keptWhileDragging, afterHover: afterHover, again: again, afterDrag: rows.map(held) }));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true($result['keptWhileDragging'], 'a row keeps its mark while the edge is dragged');
+	pg_assert_same(array(false, false, true), $result['afterHover'], 'the hovered and the focused row lose the mark, the others keep it');
+	pg_assert_same(1, $result['again'], 'the next drag marks only the row left by the pointer');
+	pg_assert_same(array(true, false, true), $result['afterDrag'], 'a row holding the focus stays unmarked');
 }
 
 // The width is read by .ws-app alone: not inherited, a new one leaves the
