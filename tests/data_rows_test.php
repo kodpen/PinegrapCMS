@@ -346,3 +346,13 @@ function test_data_rows_sign_in_names_what_it_is_for()
 	pg_assert_same(lang('Sign in to see this table.'), pg_data_rows_sign_in_message('list'));
 	pg_assert_same(lang('Sign in to see this table.'), pg_data_rows_sign_in_message('start'));
 }
+
+function test_data_rows_list_answers_no_rows_while_no_column_is_open()
+{
+	$page = pg_data_rows_page(data_rows_test_rows(3), array(), data_rows_test_asked(), false);
+
+	pg_assert_same('{"rows":[],"next":null}', json_encode($page), 'no open column: the row count stays closed');
+
+	$mine = pg_data_rows_page(data_rows_test_rows(3), array(), data_rows_test_asked(), true);
+	pg_assert_same(3, count($mine['rows']), 'mine keeps the person\'s own rows: update and delete rely on them');
+}

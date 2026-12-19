@@ -844,7 +844,10 @@ function pg_data_rows_query($request, $open)
  * One page of rows as the site gets them: the rows a query keeps, from its
  * offset, PG_DATA_ROWS_PAGE at most, each holding only the open columns'
  * cells; with ids, each row's id and revision too (mine). next is the
- * offset of the next page, null on the last. Pure.
+ * offset of the next page, null on the last. A list with no open column
+ * answers no rows: the row count of a table the site sees no column of is
+ * closed too (the query's checks have run before, so the request's shape
+ * cannot probe it). Mine keeps the person's own rows. Pure.
  *
  * @param array[] $rows    ws_wtable_rows(), every column worked out
  * @param array   $open    pg_data_rows_open_columns()
@@ -854,6 +857,10 @@ function pg_data_rows_query($request, $open)
  */
 function pg_data_rows_page($rows, $open, $asked, $ids = false)
 {
+    if (!$ids && !$open) {
+        return array('rows' => array(), 'next' => null);
+    }
+
     $kept = ws_wtable_query_rows($open, (array) $rows, $asked['query']);
     $page = ws_wtable_query_page($kept, (int) $asked['from'], PG_DATA_ROWS_PAGE);
     $out = array();
