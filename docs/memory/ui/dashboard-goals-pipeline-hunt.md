@@ -1,6 +1,6 @@
 ---
 name: dashboard-goals-pipeline-hunt
-description: Bug hunt of the new dashboard's My goals and Pipeline cards (2026-12-19): three Pipeline box faults fixed (Forms and Carts links, the Orders average's currency), what read clean on both cards
+description: Bug hunt of the new dashboard's My goals and Pipeline cards (2026-12-19): Pipeline box fixes (Forms, Carts, Delivered links; Orders average currency), what read clean on both cards
 ---
 
 ## Which area was it?
@@ -10,7 +10,8 @@ description: Bug hunt of the new dashboard's My goals and Pipeline cards (2026-1
 - Forms box: its link kept the submitted forms list's Unread, Not answered, payment, last-24-hours and "Last modified" date filters from an earlier visit, so it could list fewer forms than the box counted. It now opens through `pg_dashboard_v2_counted_list_url()` (`pg_dashboard_v2_pipeline_forms_url()`), as the brief's forms link does.
 - Carts box: it counts every order started in the period (the note tells how many are still open), but its link opened the Orders list on `incomplete` only, so "Carts 12" opened a list of 2. The link now opens every status (`status=any`) on the period.
 - Orders box: "Average" averaged `orders.total` as stored, so an order charged in another currency was read as base money. It now averages `pg_order_base_sql('orders.total')` (`pg_dashboard_v2_pipeline_average_sql()`), as the Ecommerce Summary card sums it.
-- Tests: `tests/dashboard_goals_pipeline_hunt_test.php`, the Carts case in `tests/dashboard_v2_pipeline_test.php`.
+- Delivered box: it counts parcels delivered in the period (`delivered_at`) but opened every order. It now opens the Orders list on the "Delivered" quick filter over the period, every status (`pg_dashboard_v2_pipeline_delivered_url()`). The list has no delivery-date filter, so the period is the order date: an order placed earlier and delivered in the period is not listed, and the list counts orders, not parcels.
+- Tests: `tests/dashboard_goals_pipeline_hunt_test.php`, the Carts and Delivered cases in `tests/dashboard_v2_pipeline_test.php`.
 
 ## What read clean on My goals?
 - Span edges in the site's time: today, Monday 00:00 (a Sunday stays in its own week, the next Monday starts a new one), quarter, year, and the DST weeks of Istanbul, New York and Berlin; the last six spans each start where the one before ended.

@@ -153,6 +153,19 @@ function test_dashboard_v2_pipeline_carts_url_holds_the_period()
 	pg_assert_same(array('12', '02', '2026', '12', '02', '2026'), array($query['start_month'], $query['start_day'], $query['start_year'], $query['stop_month'], $query['stop_day'], $query['stop_year']));
 }
 
+// The Delivered box opens the orders list on its Delivered quick filter
+// over the same period, every status. Before, it opened every order of the
+// list's default month.
+function test_dashboard_v2_pipeline_delivered_url_holds_the_period()
+{
+	$url = pg_dashboard_v2_pipeline_delivered_url(strtotime('2026-11-20 00:00:00'), strtotime('2026-12-19 15:00:00'));
+	parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+	pg_assert_same('view_orders.php', strtok($url, '?'));
+	pg_assert_same(array('true', 'any', 'any', 'delivered'), array($query['reset'], $query['status'], $query['type'], $query['quick']));
+	pg_assert_same(array('11', '20', '2026', '12', '19', '2026'), array($query['start_month'], $query['start_day'], $query['start_year'], $query['stop_month'], $query['stop_day'], $query['stop_year']));
+}
+
 // The Visits and Page views boxes open Visitors over time for the card's
 // period: today, 7 or 30 days.
 function test_dashboard_v2_pipeline_visit_boxes_open_visitors_over_time()

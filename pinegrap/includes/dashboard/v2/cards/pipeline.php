@@ -435,7 +435,7 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
                 : 0;
             return pg_dashboard_v2_pipeline_box($key, lang('Delivered'),
                 pg_dashboard_v2_pipeline_spans('shipping_tracking_numbers', 'delivered_at', '', $edges),
-                lang('From shipment tracking'), 'view_orders.php?reset=true',
+                lang('From shipment tracking'), pg_dashboard_v2_pipeline_delivered_url($start, $stop),
                 pg_dashboard_v2_pipeline_flag($refunds, '{var:1} refund request{suffix:1}', 'bad'));
 
         case 'edited':
@@ -548,6 +548,22 @@ function pg_dashboard_v2_pipeline_orders_url($start, $stop)
 function pg_dashboard_v2_pipeline_carts_url($start, $stop)
 {
     return pg_dashboard_list_url('view_orders.php', array('reset' => 'true', 'status' => 'any', 'type' => 'any'), $start, $stop);
+}
+
+/**
+ * The Delivered box's link: a fresh view of the orders list on its
+ * "Delivered" quick filter over the period, every status and type. The
+ * list has no delivery-date filter, so the period is the order date: an
+ * order placed before the period and delivered in it is not listed, and
+ * the box counts parcels while the list counts orders. Pure.
+ *
+ * @param int $start
+ * @param int $stop
+ * @return string
+ */
+function pg_dashboard_v2_pipeline_delivered_url($start, $stop)
+{
+    return pg_dashboard_list_url('view_orders.php', array('reset' => 'true', 'status' => 'any', 'type' => 'any', 'quick' => 'delivered'), $start, $stop);
 }
 
 /**
