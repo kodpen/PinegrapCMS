@@ -287,6 +287,9 @@ function test_workspace_mail_holder_refusal_disabled()
 	pg_assert_same('assignee', ws_mail_holder_refusal(array('id' => 9, 'member' => false), false, true), 'not a member');
 	pg_assert_same('assignee', ws_mail_holder_refusal($member, false, false), 'may not answer in the channel');
 	pg_assert_same('assignee', ws_mail_holder_refusal(null, false, true), 'no such account');
+	pg_assert_same('', ws_mail_holder_refusal($member, true, true, true), 'the current holder sent back, now disabled, changes nothing');
+	pg_assert_same('assignee_disabled', ws_mail_holder_refusal($member, true, true, false), 'a different disabled account is refused');
+	pg_assert_same('assignee', ws_mail_holder_refusal(null, false, true, true), 'a deleted id is still refused');
 	pg_assert_true(ws_mail_conversation_error_text('assignee_disabled') !== ws_mail_conversation_error_text('nothing'), 'its own words');
 }
 
@@ -307,6 +310,7 @@ function test_workspace_mail_holder_disabled_wiring()
 	$channels = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
 
 	pg_assert_contains('ws_mail_holder_refusal($person, ws_disabled_ids(array((int) $assign)) !== array(), ', $check, 'the check asks the account\'s state');
+	pg_assert_contains('(int) $assign === (int) $conversation[\'assignee_id\']);', $check, 'the current holder sent back is not a new holder');
 	pg_assert_contains("case 'assignee_disabled':", $api, 'the API names the holder field');
 	pg_assert_contains('ws_mail_holder_choices(', $pane, 'the pane\'s holder list leaves disabled accounts out');
 	pg_assert_contains("['disabled'] = true", $channels, 'a channel\'s people carry the mark');
