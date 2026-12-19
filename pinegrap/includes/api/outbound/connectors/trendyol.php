@@ -4058,7 +4058,8 @@ function mp_trendyol_answer_question($account, $question_id, $text, $transport =
 // {totalElements, totalPages, page, size, content: [package]} - so each entry
 // goes through mp_trendyol_package() exactly as a pulled one does, and the
 // packages it skips (Awaiting, Verified) are skipped here too. A body that is
-// one bare package is read as well. Anything else carries no package.
+// one bare package, or a list of them, is read as well. Anything else carries
+// no package.
 function mp_trendyol_webhook_packages($account, $decoded) {
 
 	$entries = array();
@@ -4067,9 +4068,13 @@ function mp_trendyol_webhook_packages($account, $decoded) {
 
 		$entries = $decoded['content'];
 
-	} elseif (is_array($decoded) && isset($decoded['shipmentPackageId'])) {
+	} elseif (mp_trendyol_webhook_is_package($decoded)) {
 
 		$entries = array($decoded);
+
+	} elseif (is_array($decoded) && ($decoded !== array()) && (array_keys($decoded) === range(0, count($decoded) - 1))) {
+
+		$entries = array_values(array_filter($decoded, 'mp_trendyol_webhook_is_package'));
 
 	}
 
@@ -4088,6 +4093,19 @@ function mp_trendyol_webhook_packages($account, $decoded) {
 	}
 
 	return mp_ok(array('packages' => $packages));
+
+}
+
+// Whether a body (or a list entry) outside a feed page is one package: it
+// names shipmentPackageId, or the older id together with its lines - the
+// two names mp_trendyol_package() reads the package number from. A package
+// sent under the older name was answered 200 and dropped, and waited for the
+// next pull.
+function mp_trendyol_webhook_is_package($entry) {
+
+	return is_array($entry)
+		&& (isset($entry['shipmentPackageId'])
+			|| (isset($entry['id']) && isset($entry['lines']) && is_array($entry['lines'])));
 
 }
 
