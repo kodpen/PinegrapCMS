@@ -164,14 +164,19 @@ if (!$_POST) {
     $handle = pg_csv_open($_FILES['file']['tmp_name']);
 
     // The header line says which separator the file uses (Excel in Turkish
-    // writes ';').
-    $separator = pg_csv_read_separator($handle);
+    // writes ';'). Get column names from first row of CSV file. No length
+    // cap here or below: with 100,000 an unquoted body cell longer than that
+    // was cut and the rest of its line read as a row of its own. Blank lines
+    // before the headings are passed over instead of read as an empty
+    // header; $header_line is the file line the headings are on.
+    $header_line = 0;
 
-    // Get column names from first row of CSV file. No length cap here or
-    // below: with 100,000 an unquoted body cell longer than that was cut and
-    // the rest of its line read as a row of its own.
-    $row = fgetcsv($handle, 0, $separator, '"', '\\');
-    
+    do {
+        $header_line++;
+        $separator = pg_csv_read_separator($handle);
+        $row = fgetcsv($handle, 0, $separator, '"', '\\');
+    } while (($row !== false) && pg_csv_row_blank($row));
+
     // If the file is empty then add error and forward user back to previous screen.
     if (!$row) {
         $liveform->mark_error('file', lang('The file was empty.'));
@@ -256,7 +261,10 @@ if (!$_POST) {
 
     // The profiles a flow was made of (includes/fn/campaign_profile_switch.php).
     $converted = pg_profile_flow_converted();
-    $next_line = 2;
+    $next_line = $header_line + 1;
+
+    // The profiles this file wrote, id => the line that wrote them.
+    $written = array();
 
     // Loops through all rows of data in CSV file, in order to create or update campaign profiles.
     while ($row = fgetcsv($handle, 0, $separator, '"', '\\')) {
@@ -285,13 +293,25 @@ if (!$_POST) {
             continue;
         }
 
-        $existing_profile = db_item(
+        // The name is compared by the column's collation, as the form
+        // compares it: "welcome" finds "Welcome". Two stored profiles with
+        // the name, or one an earlier row of this file wrote, are refused.
+        $match = pg_email_campaign_profile_import_match(db_items(
             "SELECT
                 id, created_user_id, name, enabled, action, action_item_id, subject, format, page_id,
                 from_name, from_email_address, reply_email_address, bcc_email_address,
                 schedule_time, schedule_length, schedule_unit, schedule_period, schedule_base, purpose
             FROM email_campaign_profiles
-            WHERE name = '" . e($name) . "'");
+            WHERE name = '" . e($name) . "'
+            ORDER BY id
+            LIMIT 2"), $written);
+
+        if ($match['reason'] !== '') {
+            $problems[] = array($line, $match['reason']);
+            continue;
+        }
+
+        $existing_profile = $match['profile'];
 
         // A basic user only sees and edits the profiles they created
         // (view_email_campaign_profiles.php, edit_email_campaign_profile.php).
@@ -458,6 +478,8 @@ if (!$_POST) {
             $id = (int) mysqli_insert_id(db::$con);
             $profile_ids[$id] = true;
         }
+
+        $written[$id] = $line;
 
         // Later rows are checked against what this row wrote.
         if ($follows_profile) {

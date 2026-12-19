@@ -534,10 +534,44 @@ function pg_email_campaign_profile_import_blanked_cells($format, $write)
 }
 
 /**
+ * Which stored profile an import row writes over, from the profiles whose
+ * name matches the row's (the column's collation, read with LIMIT 2). A
+ * name two stored profiles share is refused, as is a profile an earlier row
+ * of the same file already wrote: it would be written over again and counted
+ * twice. Pure.
+ *
+ * @param array $matches  The matching rows, each with 'id'
+ * @param array $written  Profile id => the file line that wrote it
+ * @return array  'profile' => the row to update or null, 'reason' => '' or
+ *                why the row is not written
+ */
+function pg_email_campaign_profile_import_match($matches, $written)
+{
+    $matches = array_values((array) $matches);
+
+    if (count($matches) > 1) {
+        return array('profile' => null, 'reason' => lang('Two or more campaign profiles have this name; rename one of them first.'));
+    }
+
+    if (!$matches) {
+        return array('profile' => null, 'reason' => '');
+    }
+
+    $id = (int) $matches[0]['id'];
+
+    if (isset($written[$id])) {
+        return array('profile' => null, 'reason' => lang(array('string' => 'The same name is on line {var:1}; only that row was used.', 'vars' => array($written[$id]))));
+    }
+
+    return array('profile' => $matches[0], 'reason' => '');
+}
+
+/**
  * The access problem with a profile's trigger item and body page, checked
- * as the form checks them: the calendar event, the custom form (edit
- * access), the followed profile (a basic user's own only) and the HTML
- * body page (view access).
+ * as the form checks them, each item first looked up: the calendar event,
+ * the custom form (a custom form page, edit access), the product, the
+ * followed profile (a basic user's own only) and the HTML body page (view
+ * access).
  *
  * @param array $values  As for pg_email_campaign_profile_values_problem(),
  *                       already valid there
@@ -548,7 +582,13 @@ function pg_email_campaign_profile_access_problem($values)
     $item_id = (int) ($values['action_item_id'] ?? 0);
 
     switch ($values['action'] ?? '') {
+        // The item must exist: from the manager role up the access checks
+        // pass any id, and a profile on a missing item never sends.
         case 'calendar_event_reserved':
+            if ((int) db_value("SELECT COUNT(*) FROM calendar_events WHERE id = '" . $item_id . "'") < 1) {
+                return lang('The calendar event does not exist.');
+            }
+
             if (!validate_calendar_event_access($item_id)) {
                 return lang('Sorry, you do not have access to that calendar event.');
             }
@@ -556,10 +596,21 @@ function pg_email_campaign_profile_access_problem($values)
             break;
 
         case 'custom_form_submitted':
-            $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . $item_id . "'");
+            $page = db_item("SELECT page_folder, page_type FROM page WHERE page_id = '" . $item_id . "'");
 
-            if (!$folder || !check_edit_access($folder)) {
+            if (!$page || ((string) $page['page_type'] !== 'custom form')) {
+                return lang('The custom form does not exist.');
+            }
+
+            if (!$page['page_folder'] || !check_edit_access($page['page_folder'])) {
                 return lang('Sorry, you do not have access to that custom form.');
+            }
+
+            break;
+
+        case 'product_ordered':
+            if ((int) db_value("SELECT COUNT(*) FROM products WHERE id = '" . $item_id . "'") < 1) {
+                return lang('The product does not exist.');
             }
 
             break;
