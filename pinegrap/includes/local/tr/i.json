@@ -1892,6 +1892,7 @@
     "Its content fills a box of this ratio until the ratio is changed.": "Oran değiştirilene kadar içeriği bu orandaki kutuyu doldurur.",
     "Its conversations get a status, a holder and a first-answer time.": "Konuşmalarına bir durum, bir sorumlu ve bir ilk yanıt süresi verilir.",
     "Its decisions stay apart from the other channels' decisions, and it reads the decisions of every agent channel. Only a manager of the channel may switch it.": "Kararları diğer kanalların kararlarından ayrı tutulur ve tüm ajan kanallarının kararlarını okur. Yalnızca kanalın yöneticisi değiştirebilir.",
+    "Its design could not be kept in its History, so it stays in the design.": "Tasarımı Geçmiş'inde saklanamadı, bu yüzden tasarımda kalır.",
     "Its display options are shared with the other pages that show it.": "Görünüm seçenekleri, onu gösteren diğer sayfalarla ortaktır.",
     "Its event or product is not one you manage.": "Etkinliği veya ürünü yönettikleriniz arasında değil.",
     "Its first lines show on the cards of the lists.": "İlk satırları listelerdeki kartlarda görünür.",
