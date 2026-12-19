@@ -145,8 +145,11 @@ function pg_eap_parse($source)
  *
  * invalid: not parsed, no expected signature (no key), a signature that does
  *          not match, or issued more than five minutes ahead of this clock;
- * done:    no contact has the old address any more (confirmed already, or
- *          changed another way);
+ * done:    no contact has the old address any more and one has the new
+ *          address (confirmed already);
+ * gone:    no contact has the old address any more and none has the new
+ *          one: the old address went elsewhere (another new address
+ *          confirmed, the contact deleted), so this change was never made;
  * expired: older than pg_eap_ttl();
  * taken:   the new address is another contact's by now: nothing changes;
  * confirm: the button may give the old address's contacts the new one.
@@ -172,7 +175,7 @@ function pg_eap_link_state($parsed, $expected, $now, $old_contacts, $new_taken)
     }
 
     if ((int) $old_contacts <= 0) {
-        return 'done';
+        return $new_taken ? 'done' : 'gone';
     }
 
     if ((int) $now > (int) $parsed['t'] + pg_eap_ttl()) {

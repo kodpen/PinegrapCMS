@@ -102,7 +102,12 @@ function test_email_address_proof_link_state()
 	pg_assert_same('taken', pg_eap_link_state($link, $expected, $now, 1, true), 'the new address is another contact\'s');
 	pg_assert_same('expired', pg_eap_link_state($link, $expected, $t + pg_eap_ttl() + 1, 1, false), 'run out');
 	pg_assert_same('confirm', pg_eap_link_state($link, $expected, $t + pg_eap_ttl(), 1, false), 'the last second');
-	pg_assert_same('done', pg_eap_link_state($link, $expected, $t + pg_eap_ttl() + 1, 0, false), 'done before run out');
+	pg_assert_same('done', pg_eap_link_state($link, $expected, $t + pg_eap_ttl() + 1, 0, true), 'done before run out');
+
+	// The old address left the contacts some other way (another new address
+	// confirmed, the contact deleted): this change was never made.
+	pg_assert_same('gone', pg_eap_link_state($link, $expected, $now, 0, false), 'the old address went elsewhere');
+	pg_assert_same('gone', pg_eap_link_state($link, $expected, $t + pg_eap_ttl() + 1, 0, false), 'gone before run out');
 
 	// A changed address: the link's values no longer match the signature.
 	$changed = array('n' => 'evil@example.com') + $link;
