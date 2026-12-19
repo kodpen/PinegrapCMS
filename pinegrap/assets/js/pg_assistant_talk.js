@@ -246,7 +246,12 @@
         var live = true;
         var timer = 0;
         var screen = opts.screen || "";
-        var viewLine = opts.view || "";
+        // A list's or report's line: a text, or a function that reads it as
+        // the screen stands now (the panel's column: the list's sort and
+        // rows shown change without a reload).
+        function viewLine() {
+            return String((typeof opts.view === "function") ? (opts.view() || "") : (opts.view || ""));
+        }
         // The conversations before the last New conversation: their count
         // and mark (the server's), their lines once the fold is opened.
         var previous = data.previous || null;
@@ -291,7 +296,8 @@
             // A list's line goes after the words in brackets: the field
             // leaves it room under the message ceiling.
             if (field) {
-                field.maxLength = Math.max(1, (data.max || 4000) - ((aboutOn && about.view && viewLine) ? viewLine.length + 3 : 0));
+                var line = (aboutOn && about.view) ? viewLine() : "";
+                field.maxLength = Math.max(1, (data.max || 4000) - (line ? line.length + 3 : 0));
             }
 
             if (!aboutOn) {
@@ -303,7 +309,7 @@
             tag.appendChild(document.createTextNode(words.about));
             // Wrapped whole (backend_assistant_context.src.css): what leaves
             // the screen is read before it goes.
-            var name = el("span", "pg-assistant-about-name", about.view ? viewLine : about.label);
+            var name = el("span", "pg-assistant-about-name", about.view ? viewLine() : about.label);
             name.title = name.textContent;
             var off = el("button", "pg-icon-button pg-icon-button-sm no-popover");
             off.type = "button";
@@ -1708,8 +1714,10 @@
 
             // The record the about line names goes as the line's place; a
             // list's or report's line, the server's words, after the text.
-            if (aboutOn && about.view && viewLine) {
-                request.body = text + " (" + viewLine + ")";
+            var sentView = (aboutOn && about.view) ? viewLine() : "";
+
+            if (sentView) {
+                request.body = text + " (" + sentView + ")";
             } else if (aboutOn && about.kind) {
                 request.place_kind = about.kind;
                 request.place_id = about.id;
@@ -1784,6 +1792,14 @@
                 failedText = "";
                 failedContinues = 0;
                 ask(text);
+            }
+        });
+
+        // The about line drawn again as the field is entered: a list's
+        // line shows the sort and rows the screen has now.
+        field.addEventListener("focus", function () {
+            if (aboutOn && about.view) {
+                drawAbout();
             }
         });
 
