@@ -60,3 +60,15 @@ function test_stock_pickup_hunt_placed_order_names_a_turned_off_location()
 			+ substr_count($source($file), "pg_stock_pickup_describe(\$pickup_ship_to['shipping_method_id'], \$pickup_ship_to['shipping_method_description'])"), $file . ': every call names a turned-off location');
 	}
 }
+
+// Files land before the upgrade runs: on a site whose 11.0.162 step has not
+// run, shipping_methods has no stock_location_id, and the All Shipping
+// Methods list read it unguarded ("Query failed."). Without a database
+// pg_schema_has() answers false, the state of such a site.
+function test_stock_pickup_hunt_method_list_without_the_column()
+{
+	$sql = pg_shipping_method_list_sql();
+
+	pg_assert_true(strpos($sql, 'shipping_methods.stock_location_id') === false, 'the column is not read before the step has run');
+	pg_assert_true(strpos($sql, "0 AS stock_location_id") !== false, 'every method reads as no pickup');
+}

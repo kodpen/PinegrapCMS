@@ -398,7 +398,9 @@ function pg_shipping_method_quick_change($method, $field, $value, array $ready)
 }
 
 /**
- * The list's query, without its ORDER BY.
+ * The list's query, without its ORDER BY. Columns of later steps
+ * (label_driver, stock_location_id) are read only once their step has run:
+ * files land before the upgrade.
  *
  * @param int $id one method only, 0 for all
  * @return string
@@ -432,7 +434,7 @@ function pg_shipping_method_list_sql($id = 0)
             shipping_methods.street_address,
             shipping_methods.po_box,
             shipping_methods.protected,
-            shipping_methods.stock_location_id,
+            " . (pg_schema_has('shipping_methods', 'stock_location_id') ? "shipping_methods.stock_location_id" : "0 AS stock_location_id") . ",
             user.user_username AS user,
             shipping_methods.timestamp
         FROM shipping_methods
