@@ -10,6 +10,7 @@ description: Operations Desk bug hunt (widget 9, ops card, 2026-12-19): refund w
 - A refund's wait is counted from its cancellation, not the order date. `pg_dashboard_ops_refund_summary()` returns `waiting_since` (earliest `cancelled_at`, the order date where it is 0 or NULL) beside `oldest`; `pg_dashboard_ops_refund_late()` marks it late after two days. Before, a week-old order cancelled an hour ago turned the card's To refund count and the Next up row red while its row said "1 hour ago".
 - `oldest` (earliest order date) still starts the orders list's date range in the "more waiting" links, since that list filters on the order date.
 - The card's To ship lane counts orders and draws one row per recipient. Its "All Orders" link now shows while an order is in no row (`pg_dashboard_v2_ops_ship_orders_shown()`, the lane's `$shown`). Before, 3 orders with one going to two addresses filled the three rows with two orders and gave no link to the third.
+- An unpaid bank transfer (`Offline Payment`, `paid_at` 0) no longer waits to ship until its payment is marked (`dashboard-ops-ship-paid-only.md`).
 - The old widget's "All Orders" under the parcels opened `view_orders.php?reset=true` (the last month of every order). It now opens the unshipped filter over the lane's 30 days, as the card does (`pg_dashboard_ops_shipping_list_url()`).
 
 ## What read clean?
@@ -21,6 +22,5 @@ description: Operations Desk bug hunt (widget 9, ops card, 2026-12-19): refund w
 
 ## What was left?
 - Marketplace orders are not in the To ship lane (`orders.type = 'online'`): their recipient rows are written with `complete` 0 and their shipped quantity is never written back, so they would wait for ever. The orders list's unshipped filter with type "any" still lists them, and local orders with shippable lines, so the list behind "All Orders" can hold more orders than the lane counts.
-- An unpaid bank transfer order (`Offline Payment`, `paid_at` 0) counts as waiting to ship, as it did in Pending Shipments; whether it should wait for the money is a product question.
 
-Related: docs/memory/ui/dashboard-v2-shop-cards.md, docs/memory/ui/dashboard-v2-queue-card.md, docs/memory/commerce/refund-amounts-base-currency.md
+Related: docs/memory/ui/dashboard-ops-ship-paid-only.md, docs/memory/ui/dashboard-v2-shop-cards.md, docs/memory/ui/dashboard-v2-queue-card.md, docs/memory/commerce/refund-amounts-base-currency.md
