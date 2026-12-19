@@ -61,11 +61,12 @@
 - boxpacker-embedding.md: The bundled BoxPacker (includes/boxpacker, 1.x): which code loads it, and the local patch that keeps it quiet on PHP 8.5 (#10323)
 - build-url-host-parts.md: build_url() keeps the port and user information of the URL it is given unless a hostname property replaces the host.
 - campaign-bcc-copy.md: A campaign e-mail's BCC (campaign BCC field, flow e-mail box Sender BCC) gets its own message: no personal unsubscribe link, no web version link, no List-Unsubscribe headers [decision: here]
-- campaign-profile-flow-chain-stays.md: When the converter keeps a whole campaign profile chain as profiles: fields, page, limits, an off follower in a chain that is on (#13360), calendar reservations over 90 days ahead (#13361)
+- campaign-profile-flow-chain-stays.md: When the converter keeps a whole campaign profile chain as profiles: fields, page, limits, an off follower, far reservations, a send time before the action, a cut text, a refused publish
 - campaign-profile-flow-converter.md: Campaign profiles into flows, the converter and dry-run report (MA9d, #9458): profile to boxes, when a chain stays, owner, limits, tools/campaign_profile_flow_report.php
 - campaign-profile-flow-dry-run.md: The dry-run report of turning e-mail campaign profiles into flows (MA9a, #9077): what it lists per chain and per profile left, where it is shown, the starting sites' profiles by hand
 - campaign-profile-flow-email.md: An e-mail campaign profile's purpose, consent, recipient, fields, HTML page and sender laid against the flow's e-mail box (MA9a, #9077): what each does today and where they differ
 - campaign-profile-flow-gaps.md: What no flow box covers of an e-mail campaign profile (MA9a, #9077), and what is decided: the e-mail box, the Wait box and the events gain it first (MA9b, MA9c); the profiles that keep running, listed [decision: here]
+- campaign-profile-flow-hunt.md: Bug hunt of the converter of e-mail campaign profiles into flows and its dry run (campaign_profile_flow.php, 2026-12-19): what was fixed, what read clean, what was left
 - campaign-profile-flow-map.md: An e-mail campaign profile's action, delay and send time laid against the flow boxes that would do their work (MA9a, #9077): which action has a start box, what the Wait box covers
 - campaign-profile-flow-switch.md: How e-mail campaign profiles become flows with no mail lost or sent twice (MA9a, #9077): one flow per chain, the switch moment, campaigns already waiting, followers drained, the owner [decision: here]
 - campaign-profile-overview.md: Start file of e-mail campaign profiles turned into flows (MA9, #9077): the decisions that bind it and which file holds each part [decision: here]

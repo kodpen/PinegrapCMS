@@ -11,7 +11,7 @@
 - accessibility-statement-page-count.md: Accessibility statement widget's known-limitation row: __limit_pages_text says "1 page" / "3 sayfa", __limit_pages stays the bare number for older saved trees
 - accessibility-statement.md: Accessibility statement (system widget accessibility_statement, view_accessibility.php?statement=1): settings card, conformance verdict from the nightly report, known limitations, W3C structure
 - activitypub-actor.md: The Fediverse actor: settings and keys in config_text, the addresses router.php hands to activitypub.php, the documents, HTTP Signatures (window, key cache, rotation). [decision: decisions-made-product-19.md]
-- activitypub-comments.md: Fediverse replies as comments: which inReplyTo addresses find a thread, how a note becomes a comments row, moderation and mails, a Delete of the note, a site reply sent back as a Note.
+- activitypub-comments.md: Fediverse replies as comments: which inReplyTo addresses find a thread, how a note becomes a comments row, moderation and mails, a Delete of the note, a site reply sent back as a Note. [decision: here]
 - activitypub-decisions.md: Why the Fediverse (ActivityPub) feature is shaped as it is: off by default, one actor, no library, what is published, remote replies as comments, WAF rules, the decided tables; where each part lives [decision: decisions-made-product-19.md, decisions-made-product-24.md, decisions-made-schema-10.md]
 - activitypub-inbox-hunt.md: Bug hunt of the ActivityPub inbox, inbound replies and moderation (2026-12-19): what was fixed, what read clean, what was left as an issue.
 - activitypub-inbox.md: The ActivityPub inbox: the checks a delivery passes, what each activity does to ap_followers, ap_reactions and ap_outbox, the AP4 hooks, the log and the inbox's WAF bucket.
@@ -19,6 +19,7 @@
 - activitypub-outbox-collection.md: What the public ActivityPub outbox collection shows: each object's newest logged activity only, so withdrawn or rewritten content is not served.
 - activitypub-outbox.md: ActivityPub publishing: what counts as published, the general job's sweep that queues Create/Update/Delete into ap_outbox, the log and delivery rows, signing, retries, the outbox collection.
 - activitypub-reactions.md: Fediverse likes and boosts of a page or record shown by the Comments widget: its tokens, which objects a thread counts, page cache.
+- activitypub-reply-edit.md: An edited Fediverse reply (Update of the Note): which comment it changes, the text only, moderation on a held page, no Edited mark (#16963) [decision: here]
 - ad-region-hunt.md: Auto dialogs and ad regions bug hunt: the dynamic ad region script's jQuery 3 fade fault and the address fragment rule (software_ad_region_hash_ad()); what read clean
 - app-manifest-name-icon.md: The installed panel's manifest (manifest.php): its name "Pinegrap <site title>" and the Application Icon's addresses, which carry the picture's version
 - audit-rule-registry.md: Audit rule registry (includes/fn/audit_rules.php): per concept the SEO and a11y codes, WCAG criterion, severities, editor rule ids, document/browser flags; tools/check_audit_rules.php
@@ -344,6 +345,7 @@
 - office-formula-conditions.md: Order of operations, ^ and percent, comparisons, truth values and IF, IFERROR, AND, OR, NOT in the simple formula engine and its twin (SC2), and where Excel is not followed
 - office-formula-engine.md: The simple formula reader and calculator (includes/fn/office_formula.php): what is simple, order of operations, the tree, stored text, Turkish names, values as Excel's, rounding, what is not followed
 - office-formula-functions.md: The sheet's formula function registry (pg_office_formula_functions()), the status line's formula hint and the format bar's Functions list drawn from it, the twin's names
+- office-formula-hunt.md: Bug hunt of the sheet formula reader, calculator and browser twin (2026-12-19, #16986): ranges read through their own rows, long chains folded in a loop, what read clean, what was left
 - office-formula-numbers.md: Number functions of the formula engine and twin: ROUND family on Excel's 15 shown digits, ABS, SQRT, POWER, MOD, PRODUCT, MEDIAN, Turkish names, the calculator tie test
 - office-formula-site-figures.md: Sheet formulas typed and shown with the site's figures (SC4): "=B2*1,5" where the decimal is a comma, ";" and ", " part arguments, pg_office_formula_typed() and its twin [decision: here]
 - office-formula-twin-traps.md: Where the formula twins (office_formula.php, pg_office_formula.js) once answered apart or the browser broke, found by the sheet-formulas hunt (#12498), and how a new case is checked

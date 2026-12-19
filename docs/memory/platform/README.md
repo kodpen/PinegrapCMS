@@ -36,7 +36,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `messages-area-*`: 8 files.
 - `object-storage-*`: 8 files.
 - `office-docx-*`: 27 files; start at `office-docx-overview.md`.
-- `office-formula-*`: 6 files.
+- `office-formula-*`: 7 files.
 - `office-pptx-*`: 9 files.
 - `office-sheet-*`: 26 files; start at `office-sheets.md`.
 - `page-cache-*`: 7 files.

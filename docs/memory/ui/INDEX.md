@@ -161,6 +161,7 @@
 - connections-payment-services-page.md: Stripe, PayPal (Checkout and Express Checkout), PayTR and Givex on Connections (CX11g2): their keys on their pages; the cards keep the switches, Mode, Transaction Type and choices
 - connections-provider-page.md: Google's and Microsoft's own pages on Connections (CX10a, #10512): application, accounts, both redirect addresses, Google's APIs to turn on, the "API not enabled" error, the verification warning [decision: decisions-made-product-78.md]
 - connections-refused-save-kept.md: Connections: a refused save comes back with what was typed (never a password or token) and each refused field marked; the form is cleared after the page is drawn (#12741)
+- connections-registry-hunt.md: Bug hunt of the Connections list (December 2026, #16982): ActivityPub and MCP connector states, product names translated as words, the way back to the list
 - connections-return-to-card.md: How a Connections service page returns to the Site Settings card that led there (from=): the lead helper, the key check, Back to {card}, the return after Save and Connect
 - connections-screen-drawers.md: Connections screen's drawers (CN4): a provider's drawer with its application and accounts, the last error only where stored, the other side's block [decision: here]
 - connections-screen-layout.md: Connections screen (connections.php, CN3): registry services in groups with their state, the attention block, search and filter, rows under their place's gate [decision: here]
