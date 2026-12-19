@@ -182,6 +182,21 @@ function test_list_table_cursor_refuses_other_sorts_and_junk()
 	pg_assert_same(null, pg_list_table_cursor_decode($source, 'abc'), 'not JSON');
 }
 
+function test_list_table_cursor_carries_a_long_sort_value()
+{
+	// The Site Log sorts by its description (LONGTEXT): a row past the
+	// first batch whose description is long must still give a cursor the
+	// next batch reads, or the list starts over at its first row.
+	$source = pg_test_list_table_source(array(array('sort' => 'name', 'order' => 'asc')));
+	$long = str_repeat('Sayfa güncellendi: çöğüşı ', 400);
+	$cursor = pg_list_table_cursor_encode($source, array($long), 7);
+
+	pg_assert_same(array('values' => array($long), 'id' => '7'), pg_list_table_cursor_decode($source, $cursor), 'long Turkish value');
+
+	$ascii = str_repeat('x', 20000);
+	pg_assert_same(array('values' => array($ascii), 'id' => '7'), pg_list_table_cursor_decode($source, pg_list_table_cursor_encode($source, array($ascii), 7)), 'long plain value');
+}
+
 function test_list_table_row_data_by_column_key()
 {
 	$source = pg_test_list_table_source();
