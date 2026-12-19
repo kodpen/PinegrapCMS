@@ -13,6 +13,7 @@ description: A list screen's Sort: and Rows shown: in a talk's screen block, rea
 - The labels come translated from the column's `data-pg-assistant-list-words` (`Sort`, `Rows shown`). The talk (`pg_assistant_talk.js`) takes `opts.view` as a function, reads it again at send and redraws the about line when the field gets focus, since a heading click sorts and a scroll loads rows without a reload.
 
 ## How does the server read them?
+- The line is the text in the brackets that end the words, from the closing bracket back to its matching opening one (`ws_talk_screen_line_text()`), so a value with brackets ("Customer: Acme (UK)") keeps the line.
 - `ws_talk_screen_line_part()` tells a part by its value's shape, not its label (the person's language): `<heading> ↑|↓` joined by `, ` is the sort, `N–M / T` the rows, anything else a filter. `ws_talk_screen_filters()` keeps only filters; `ws_talk_screen_order()` gives `Sort: Product Name ascending, Price descending` and `Rows shown: 1–50 of 312, in this order`.
 - A line sent before this change has neither, and the block is as before.
 
