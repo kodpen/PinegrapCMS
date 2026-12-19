@@ -13620,14 +13620,7 @@ html.pg-is-leaving * { cursor: progress !important; }
 }
 .pg-sm-saved > .toast {
   max-width: 100%;
-  box-shadow: var(--pg-shadow-lg);
   pointer-events: auto;
-}
-/* A sentence naming a file path is one long word: without these the body
-   grows past the toast and the path and the Close are cut off. */
-.pg-sm-saved > .toast .toast-body {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 .pg-sm.is-drawer-open .pg-sm-saved {
   left: auto;
@@ -49954,4 +49947,71 @@ main#content.pg-install {
   }
 }
 
+}
+
+/* ==========================================================================
+   Look A: toasts.
+   Every panel toast is drawn by pgToast() (backend.src.js): one row on the
+   card's surface, the variant's icon tile, the text, an optional action
+   (Undo) and Close. The row is the toast itself: Bootstrap 6 draws a shown
+   .toast as a flex column, and a row nested in it was only as wide as its
+   text and centred, so a short message carried its Close towards the middle.
+   Here the Close sits at the end edge, vertically centred, whatever the text.
+   ========================================================================== */
+@layer custom {
+
+.toast.pg-toast {
+  --bs-toast-max-width: 22.5rem;
+  --bs-toast-spacing: 10px;
+  --bs-toast-transition-property: opacity, translate, display;
+  --bs-toast-transition-duration: 0.2s;
+  --bs-toast-transition-timing: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --pg-toast-tone: var(--pg-tone-gray);
+  border: 0;
+  border-radius: var(--pg-radius-card);
+  background: color-mix(in srgb, var(--pg-toast-tone) 5%, var(--pg-surface-1));
+  box-shadow: var(--pg-shadow-float), inset 0 0 0 1px var(--pg-border-color-translucent);
+  color: var(--pg-fg-body);
+  font-family: var(--pg-font-sans);
+  font-size: var(--pg-text-base);
+  line-height: var(--pg-leading);
+}
+.toast.pg-toast.show {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px 10px 10px;
+}
+.pg-toast-success { --pg-toast-tone: var(--pg-tone-teal); }
+.pg-toast-danger { --pg-toast-tone: var(--pg-tone-rose); }
+.pg-toast-warning { --pg-toast-tone: var(--pg-tone-amber); }
+.pg-toast-info { --pg-toast-tone: var(--pg-tone-blue); }
+.pg-toast-neutral { --pg-toast-tone: var(--pg-tone-gray); }
+/* The text takes what is left and breaks a long path or address inside the
+   toast instead of pushing the buttons out. */
+.pg-toast-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pg-toast-link {
+  color: var(--pg-toast-tone);
+  font-weight: var(--pg-weight-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.pg-toast-action {
+  flex: none;
+  white-space: nowrap;
+}
+.pg-toast-close {
+  flex: none;
+}
+/* It slides in a little from where its stack stands; not with reduced
+   motion, where Bootstrap gives the toast no transition. */
+@starting-style {
+  .toast.pg-toast:not(.toast-instant).show {
+    translate: 0 6px;
+  }
+}
 }

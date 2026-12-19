@@ -28,10 +28,13 @@ function test_bs6_js_leftovers_toasts()
 		$source = bs6_js_leftovers_source($path);
 		pg_assert_true(!preg_match("/'[^'\\n]*toast[^'\\n]*text-bg-'/", $source), $path . ': toast built with text-bg-*');
 		pg_assert_true(strpos($source, 'btn-close fg-white') === false, $path . ': white close button on a toast');
-		pg_assert_contains("' fg-contrast-' + ", $source, $path);
 	}
 
-	pg_assert_contains("(!kind || kind === 'dark') ? 'inverse' : kind", bs6_js_leftovers_source('assets/js/workspace.js'));
+	// One builder: the Workspace's and the File Manager's notices are drawn
+	// by pgToast() ("Look A: toasts"), the dark notice as its neutral variant.
+	pg_assert_contains("window.pgToast.make(", bs6_js_leftovers_source('assets/js/workspace.js'));
+	pg_assert_contains("(!kind || kind === 'dark') ? 'neutral' : kind", bs6_js_leftovers_source('assets/js/workspace.js'));
+	pg_assert_contains("window.pgToast.make(", bs6_js_leftovers_source('view_folders.php'));
 }
 
 function test_bs6_js_leftovers_parasut_status()

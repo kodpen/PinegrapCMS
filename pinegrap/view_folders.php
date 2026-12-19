@@ -2745,53 +2745,26 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // the colour ('warning') and sticky keeps the toast until it is closed.
     function toast(message, ok, action, options) {
         options = options || {};
-        var container = document.getElementById('explorer_toasts');
-        var element = document.createElement('div');
-        var tone = options.tone || (ok === false ? 'danger' : 'success');
-        element.className = 'toast align-items-center border-0 bg-' + tone + ' fg-contrast-' + tone;
+        // Drawn by the panel's pgToast() in this screen's own corner (one
+        // look for every toast; it hosts the stack in the top dialog, so an
+        // open dialog's backdrop does not cover it, and shows a toast asked
+        // for before Bootstrap's deferred module has run once it has).
+        var element = window.pgToast.make({
+            message: options.html ? null : message,
+            html: options.html ? message : null,
+            variant: options.tone || (ok === false ? 'danger' : 'success'),
+            sticky: !!options.sticky,
+            delay: (action || options.html) ? 9000 : 3500,
+            action: action ? { label: action.label, onClick: action.run } : null,
+            container: document.getElementById('explorer_toasts')
+        }).element;
+
         // The container is a polite live region, so a notice added to it is
-        // read; a failure is an alert, read at once.
-        if (ok === false) { element.setAttribute('role', 'alert'); }
-        // A Bootstrap 6 toast is a flex column, so the row is as wide as its
-        // longest word unless it is told to fill the toast: a file name of a
-        // hundred letters with no break would push the text and the close
-        // button out of the 350 px box on both sides. The row fills the
-        // toast and the text breaks inside a word that cannot fit.
-        element.innerHTML = '<div class="d-flex w-100"><div class="toast-body flex-grow-1 min-w-0 text-break"></div>' +
-            (action ? '<button type="button" class="btn btn-sm btn-subtle theme-secondary my-auto me-1 text-nowrap" data-role="toast-action"></button>' : '') +
-            '<button type="button" class="btn-close ms-2 me-3 my-auto flex-shrink-0" data-bs-dismiss="toast" aria-label="' + L.close + '"></button></div>';
-        if (options.html) {
-            element.querySelector('.toast-body').innerHTML = message;
-        } else {
-            element.querySelector('.toast-body').textContent = message;
-        }
-        // An open dialog's backdrop would cover a body-level toast.
-        pgUI.hostLayer(container);
-        container.appendChild(element);
-
-        // Bootstrap 6 is a deferred module: a toast asked for while the page
-        // is still parsed (a server message) has no Toast class yet, so it is
-        // shown once Bootstrap's script has run instead of throwing.
-        function show() {
-            var instance = pgUI.toast.get(element, options.sticky ? { autohide: false } : { delay: (action || options.html) ? 9000 : 3500 });
-
-            if (!instance) { return false; }
-
-            if (action) {
-                var actionButton = element.querySelector('[data-role="toast-action"]');
-                actionButton.textContent = action.label;
-                actionButton.addEventListener('click', function () {
-                    instance.hide();
-                    action.run();
-                });
-            }
-
-            pgUI.toast.on(element, 'hidden', function () { element.remove(); });
-            instance.show();
-            return true;
-        }
-
-        if (!show()) { pgUI.ready(show); }
+        // read; a failure is an alert, read at once. A notice is not a live
+        // region of its own inside it, or it would be read twice.
+        element.removeAttribute('aria-live');
+        element.removeAttribute('aria-atomic');
+        if (ok === false) { element.setAttribute('role', 'alert'); } else { element.removeAttribute('role'); }
     }
 
     function api(payload, done, fail) {

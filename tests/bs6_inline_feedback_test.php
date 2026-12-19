@@ -348,11 +348,11 @@ function test_bs6_inline_feedback_forms()
 function test_bs6_toasts_and_notifications_menu()
 {
 	$js = pg_inline_feedback_test_backend();
-	$toast = strpos($js, 'window.pgToast = function');
+	$toast = strpos($js, 'function pgToastMake(');
 	pg_assert_true($toast !== false && strpos($js, 'pgUI.hostLayer(container)', $toast) !== false, 'pgToast hosts its container in the top dialog');
 
 	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
-	pg_assert_contains("pgUI.hostLayer(container);\n        container.appendChild(element);", $folders, 'explorer toast hosted in the top dialog');
+	pg_assert_contains("container: document.getElementById('explorer_toasts')", $folders, 'explorer toast hosted in the top dialog by pgToast()');
 
 	pg_assert_contains("pgUI.drawer.toggle('#notifications');", $js, 'Ctrl+Q toggles the drawer');
 	pg_assert_false(strpos($js, 'notification_toggle.click();') !== false, 'Ctrl+Q no longer clicks the bell');

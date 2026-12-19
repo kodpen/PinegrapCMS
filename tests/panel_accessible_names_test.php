@@ -41,7 +41,9 @@ function test_panel_accessible_names_close_buttons()
 		}
 	}
 
-	pg_assert_contains("aria-label=\"' + L.close + '\"", panel_accessible_names_source('view_folders.php'));
+	// The File Manager's notices are pgToast()'s, whose Close is named.
+	pg_assert_contains('window.pgToast.make({', panel_accessible_names_source('view_folders.php'));
+	pg_assert_contains("close.setAttribute('aria-label', lang('Close'));", panel_accessible_names_source('assets/js/backend.src.js'));
 }
 
 function test_panel_accessible_names_icon_buttons()

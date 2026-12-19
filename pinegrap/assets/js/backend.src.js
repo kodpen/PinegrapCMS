@@ -11583,88 +11583,174 @@ function pgConfirmFocusAction(variant) {
     }
 
     /**
-     * pgToast({message, variant, delay, link, host})
-     * variant: success | danger | warning | info (default: info)
+     * pgToast({message, html, variant, delay, sticky, link, action, host, container, className})
+     * variant: success | danger | warning | info | neutral (default: info)
+     * html: optional markup shown instead of message (already escaped by the
+     * caller: a server message, a designer sentence with <strong>)
      * link: optional {url, label} drawn after the text
+     * action: optional {label, onClick} drawn as a button before Close
+     * (Undo); the toast hides once it is pressed
      * host: optional element the toast is drawn in instead of the page's
      * toast stack (the Site Settings dialog's place for "saved")
-     * delay: ms (default: 4000), success and info only: a danger or warning
-     * toast stays until its Close button is used, so a keyboard or
+     * container: optional stack of a screen's own (the Workspace's, the File
+     * Manager's, the designer's corner); hosted in the top dialog like the
+     * page's stack but left where its screen places it
+     * delay: ms (default: 4000), success, info and neutral only: a danger or
+     * warning toast stays until its Close button is used, so a keyboard or
      * magnifier user can still reach it, and the same one is not stacked.
+     * sticky: true or false overrides that choice by variant.
+     * Returns the Bootstrap Toast instance (null without one); pgToast.make()
+     * takes the same options and returns {element, instance, hide}.
      */
-    window.pgToast = function (opts) {
+    function pgToastMake(opts) {
         opts = opts || {};
         var message = opts.message != null ? String(opts.message) : '';
-        var variantWhitelist = { success: 1, danger: 1, warning: 1, info: 1 };
+        var html = opts.html != null ? String(opts.html) : null;
+        var variantWhitelist = { success: 1, danger: 1, warning: 1, info: 1, neutral: 1 };
         var variant = variantWhitelist[opts.variant] ? opts.variant : 'info';
         var delay = typeof opts.delay === 'number' ? opts.delay : 4000;
         var sticky = variant === 'danger' || variant === 'warning';
+        if (typeof opts.sticky === 'boolean') {
+            sticky = opts.sticky;
+        }
 
-        var iconMap = {
-            success: 'bi-check-circle-fill',
-            danger: 'bi-exclamation-triangle-fill',
-            warning: 'bi-exclamation-circle-fill',
-            info: 'bi-info-circle-fill'
+        // Each variant is a tone of the look's icon tile, and has its own
+        // glyph: the kind is never said by the colour alone.
+        var looks = {
+            success: ['teal', 'bi-check-lg'],
+            danger: ['rose', 'bi-exclamation-octagon'],
+            warning: ['amber', 'bi-exclamation-triangle'],
+            info: ['blue', 'bi-info-lg'],
+            neutral: ['gray', 'bi-bell']
         };
 
-        var container = opts.host || ensureToastContainer();
+        var container = opts.host || opts.container || ensureToastContainer();
         // An open dialog's backdrop would cover a body-level toast: the
         // container goes into the top dialog until it hides.
         if (!opts.host) {
             if (window.pgUI && pgUI.hostLayer) {
                 pgUI.hostLayer(container);
             }
-            placeToastContainer(container);
+            if (!opts.container) {
+                placeToastContainer(container);
+            }
         }
-        // An optional link after the text ({url, label}): a site path or http(s) only.
-        var linkHtml = '';
-        if (opts.link && opts.link.url && opts.link.label && /^(https?:\/\/|\/(?!\/))/i.test(String(opts.link.url))) {
-            linkHtml = ' <a class="fw-semibold text-decoration-underline ms-1" style="color: inherit" href="' +
-                escapeHtml(String(opts.link.url)) + '">' + escapeHtml(String(opts.link.label)) + '</a>';
-        }
-        var key = variant + '\n' + message;
+        var key = variant + '\n' + (html !== null ? html : message);
         if (sticky) {
             for (var i = 0; i < container.children.length; i++) {
                 if (container.children[i].getAttribute('data-pg-toast-key') === key) {
-                    return window.pgUI ? pgUI.toast.find(container.children[i]) : null;
+                    var same = container.children[i];
+                    var sameInstance = window.pgUI ? pgUI.toast.find(same) : null;
+                    return { element: same, instance: sameInstance, hide: function () { if (sameInstance) { sameInstance.hide(); } else { same.remove(); } } };
                 }
             }
         }
+
         var el = document.createElement('div');
         el.setAttribute('data-pg-toast-key', key);
-        // Bootstrap 6 has no text-bg-*: the fill and its ink are two classes.
-        el.className = 'toast align-items-center bg-' + variant + ' fg-contrast-' + variant + ' border-0';
+        el.className = 'toast pg-toast pg-toast-' + variant + (opts.className ? ' ' + opts.className : '');
         el.setAttribute('role', variant === 'danger' ? 'alert' : 'status');
         el.setAttribute('aria-live', variant === 'danger' ? 'assertive' : 'polite');
         el.setAttribute('aria-atomic', 'true');
-        el.innerHTML =
-            '<div class="d-flex">' +
-                '<div class="toast-body flex-grow-1">' +
-                    '<i class="bi ' + iconMap[variant] + ' me-3" aria-hidden="true"></i>' +
-                    escapeHtml(message) +
-                    linkHtml +
-                '</div>' +
-                '<button type="button" class="btn-close ms-2 me-3 my-auto flex-shrink-0" data-bs-dismiss="toast" aria-label="' + escapeHtml(lang('Close')) + '"></button>' +
-            '</div>';
+
+        var icon = document.createElement('span');
+        icon.className = 'pg-icon-tile pg-tone-' + looks[variant][0];
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = '<span class="bi ' + looks[variant][1] + '"></span>';
+        el.appendChild(icon);
+
+        var text = document.createElement('div');
+        text.className = 'pg-toast-text';
+        if (html !== null) {
+            text.innerHTML = html;
+        } else {
+            text.textContent = message;
+        }
+        // An optional link after the text ({url, label}): a site path or http(s) only.
+        if (opts.link && opts.link.url && opts.link.label && /^(https?:\/\/|\/(?!\/))/i.test(String(opts.link.url))) {
+            var link = document.createElement('a');
+            link.className = 'pg-toast-link';
+            link.href = String(opts.link.url);
+            link.textContent = String(opts.link.label);
+            text.appendChild(document.createTextNode(' '));
+            text.appendChild(link);
+        }
+        el.appendChild(text);
+
+        var instance = null;
+        function hide() {
+            if (instance) {
+                instance.hide();
+            } else {
+                el.remove();
+            }
+        }
+
+        if (opts.action && opts.action.label && typeof opts.action.onClick === 'function') {
+            var act = document.createElement('button');
+            act.type = 'button';
+            act.className = 'pg-button pg-button-quiet pg-button-sm pg-toast-action';
+            act.textContent = String(opts.action.label);
+            act.addEventListener('click', function (event) {
+                event.stopPropagation();
+                act.disabled = true;
+                opts.action.onClick();
+                hide();
+            });
+            el.appendChild(act);
+        }
+
+        // Its own handler rather than data-bs-dismiss: a toast that is a
+        // link as a whole (a designer note's route) must not take the
+        // Close click as its own.
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'pg-icon-button pg-icon-button-sm pg-toast-close';
+        close.setAttribute('aria-label', lang('Close'));
+        close.innerHTML = '<span class="bi bi-x-lg" aria-hidden="true"></span>';
+        close.addEventListener('click', function (event) {
+            event.stopPropagation();
+            hide();
+        });
+        el.appendChild(close);
+
         container.appendChild(el);
 
-        var t = window.pgUI ? pgUI.toast.get(el, { delay: delay, autohide: !sticky }) : null;
-
-        if (t) {
+        function show() {
+            instance = window.pgUI ? pgUI.toast.get(el, { delay: delay, autohide: !sticky }) : null;
+            if (!instance) {
+                return false;
+            }
             pgUI.toast.on(el, 'hidden', function () { el.remove(); });
-            t.show();
-            return t;
-        } else {
-            // graceful degradation
+            instance.show();
+            return true;
+        }
+
+        if (!show()) {
+            // Bootstrap 6 is a deferred module: a toast asked for while the
+            // page is still parsed is shown by hand now and handed to
+            // Bootstrap once its script has run.
             el.classList.add('show');
             if (!sticky) {
-                setTimeout(function () { el.remove(); }, delay);
-            } else {
-                el.querySelector('.btn-close').addEventListener('click', function () { el.remove(); });
+                setTimeout(function () { if (!instance) { el.remove(); } }, delay);
             }
-            return null;
+            if (window.pgUI && pgUI.ready) {
+                pgUI.ready(function () {
+                    if (el.parentNode && !instance) {
+                        el.classList.remove('show');
+                        show();
+                    }
+                });
+            }
         }
+
+        return { element: el, instance: instance, hide: hide };
+    }
+
+    window.pgToast = function (opts) {
+        return pgToastMake(opts).instance;
     };
+    window.pgToast.make = pgToastMake;
 
     /**
      * pgConfirm({title, message, confirmText, cancelText, variant, link, look, afterClose}): Promise<bool>

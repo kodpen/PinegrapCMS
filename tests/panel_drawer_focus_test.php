@@ -81,7 +81,7 @@ function test_panel_drawer_focus_toast_and_confirm_close_translated()
 	$source = panel_drawer_focus_source();
 	pg_assert_true(strpos($source, 'data-bs-dismiss="toast" aria-label="Close"') === false, 'pgToast close button is untranslated');
 	pg_assert_true(strpos($source, 'id="pg-confirm-title">\' + escapeHtml(title) + \'</h5>\' +' . "\n" . '                            \'<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close">') === false, 'pgConfirm close button is untranslated');
-	pg_assert_contains('data-bs-dismiss="toast" aria-label="\' + escapeHtml(lang(\'Close\')) + \'"', $source);
+	pg_assert_contains("close.setAttribute('aria-label', lang('Close'));", $source);
 	pg_assert_contains('data-bs-dismiss="dialog" aria-label="\' + escapeHtml(lang(\'Close\')) + \'"', $source);
 }
 

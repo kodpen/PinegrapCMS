@@ -1,6 +1,6 @@
 ---
 name: explorer-toast-long-names
-description: File Manager notices (toast()) wrap a long file name inside the 350 px box with the close and Undo buttons in it; why the Bootstrap 6 toast's flex column pushed them out
+description: File Manager notices (toast()) wrap a long file name inside the toast with the close and Undo buttons in it; why the Bootstrap 6 toast's flex column pushed them out
 ---
 
 ## Why did a long file name push a notice's text and buttons out of the box?
@@ -9,7 +9,7 @@ description: File Manager notices (toast()) wrap a long file name inside the 350
 - Bootstrap 5 drew `.toast` as a block, where the same markup filled the box.
 
 ## What does the toast do now?
-- `toast()` in `view_folders.php` builds `<div class="d-flex w-100"><div class="toast-body flex-grow-1 min-w-0 text-break">`: the row fills the toast and a word that does not fit breaks inside it (`text-break` is `word-break: break-word`, which also lowers the word's minimum width). The close button keeps `flex-shrink-0`, the action button `text-nowrap`.
-- Utility classes only; no rule in `backend.src.css`.
+- `toast()` in `view_folders.php` calls `pgToast.make()` (`panel-toasts.md`): the toast itself is the row, `.pg-toast-text` takes what is left and breaks a word that does not fit (`min-width: 0; overflow-wrap: anywhere`); the action and Close keep their size (`flex: none`).
+- `tests/explorer_upload_notices_test.php` pins it.
 
-Related: docs/memory/ui/explorer-bin-toast.md, tests/explorer_upload_notices_test.php
+Related: docs/memory/ui/panel-toasts.md, docs/memory/ui/explorer-bin-toast.md, tests/explorer_upload_notices_test.php
