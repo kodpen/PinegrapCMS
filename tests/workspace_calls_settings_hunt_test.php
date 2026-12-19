@@ -89,3 +89,13 @@ function test_workspace_calls_settings_hunt_duplicates_in_another_case()
 	$turn = ws_call_ice_lines('turn:Relay.example.com?transport=TCP turn:relay.example.com?transport=tcp', array('turn', 'turns'));
 	pg_assert_same(array('turn:relay.example.com?transport=tcp'), $turn['list'], 'a relay with its transport too');
 }
+
+function test_workspace_calls_settings_hunt_the_relay_user_is_bounded()
+{
+	// The box has maxlength 64, the save had none: a longer user posted past
+	// the form made a username the relay refuses.
+	$stored = ws_calls_settings_parse('') + array('secret_set' => true);
+	$result = ws_calls_settings_from_post($stored, array('ws_calls_turn_user' => str_repeat('a', 600)), true);
+	pg_assert_same(64, strlen($result['settings']['turn_user']), 'the save keeps 64 characters');
+	pg_assert_same(64 + strlen('1000:'), strlen(ws_call_turn_credentials('s', str_repeat('b', 600), 1000, 0)['username']), 'the credentials too');
+}

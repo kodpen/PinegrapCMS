@@ -33,6 +33,9 @@ define('WS_CALL_TURN_LIFE', 21600);
 /** The most STUN or TURN addresses the card keeps. */
 define('WS_CALL_ICE_MAX', 5);
 
+/** The longest relay user kept, as the card's box allows. */
+define('WS_CALL_TURN_USER_MAX', 64);
+
 /**
  * The plain settings read from their stored JSON. Unknown keys, a secret
  * among them, are dropped. Missing or broken JSON reads as off. Pure.
@@ -192,7 +195,7 @@ function ws_call_ice_lines_error($lines, $relay)
  */
 function ws_call_turn_credentials($secret, $user, $now, $life = WS_CALL_TURN_LIFE)
 {
-    $user = preg_replace('/[^A-Za-z0-9_.@-]/', '', (string) $user);
+    $user = substr(preg_replace('/[^A-Za-z0-9_.@-]/', '', (string) $user), 0, WS_CALL_TURN_USER_MAX);
     $username = ((int) $now + (int) $life) . ':' . (($user !== '') ? $user : 'pinegrap');
 
     return array(
@@ -338,7 +341,7 @@ function ws_calls_settings_card_html($settings, $admin, $api_url)
                     <div class="row g-5 mb-5">
                         <div class="sm:col-6">
                             <label class="pg-field-label" for="ws_calls_turn_user">' . h(lang('User')) . '</label>
-                            <input class="pg-input pg-input-sm font-monospace" type="text" name="ws_calls_turn_user" id="ws_calls_turn_user" value="' . h($settings['turn_user']) . '" maxlength="64" placeholder="pinegrap" autocomplete="off"' . $disabled . '>
+                            <input class="pg-input pg-input-sm font-monospace" type="text" name="ws_calls_turn_user" id="ws_calls_turn_user" value="' . h($settings['turn_user']) . '" maxlength="' . WS_CALL_TURN_USER_MAX . '" placeholder="pinegrap" autocomplete="off"' . $disabled . '>
                         </div>
                         <div class="sm:col-6">
                             <label class="pg-field-label" for="ws_calls_turn_secret">' . h(lang('Secret')) . '</label>
@@ -590,7 +593,7 @@ function ws_calls_settings_from_post($stored, $post, $admin)
         }
 
         $settings['turn_url'] = $turn['list'];
-        $settings['turn_user'] = preg_replace('/[^A-Za-z0-9_.@-]/', '', trim((string) ($post['ws_calls_turn_user'] ?? '')));
+        $settings['turn_user'] = substr(preg_replace('/[^A-Za-z0-9_.@-]/', '', trim((string) ($post['ws_calls_turn_user'] ?? ''))), 0, WS_CALL_TURN_USER_MAX);
         // Trimmed: the stored secret is read back trimmed
         // (ws_calls_turn_secret()), so spaces kept here would sign the
         // credentials with another secret than the relay's.
