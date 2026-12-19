@@ -21,7 +21,8 @@ module: application_ranking
 - Only eligible or let in entries with a sent review are ranked; the others follow without a rank.
 
 ## How does the shortlist cut work?
-- "Apply the cut": a cut-off score (1 to 10) or a top N per category; a tie at the cut is never split (`pg_application_shortlist()`). The cut is kept on the round, `shortlisted` set to 1 for the entries it takes and 0 for the round's other undecided entries; an `audit_log` line `shortlist` on the programme.
+- "Apply the cut": a cut-off score (1 to 10) or a top N per category; a tie at the cut is never split (`pg_application_shortlist()`).
+- The cut is judged on the score as shown (two decimals), the order within it on four (`application-entries-hunt.md`).
 - The screen redraws the cut line from fresh scores and says so when a new press would change the shortlist (`pg_application_cut_stale()`; a decided entry out of the cut keeps its flag and does not raise the notice): the cut is applied again by a press, never by itself.
 
 ## What does Settle do?
