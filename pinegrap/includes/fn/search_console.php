@@ -1208,6 +1208,8 @@ function pg_gsc_daily($from, $to)
  * Grouped by row_key, the hash of the exact text: the table's collation takes
  * "ödev" and "odev", or "/Page" and "/page", for the same text, while Google
  * counts them apart, so grouping by the column merged them under one name.
+ * Ties are ordered by name and then the key, so a short list (the dashboard
+ * card's three) names the same rows as the screen's first ones.
  *
  * @param string $kind 'page' or 'query'
  * @return array name, clicks, impressions, ctr, position
@@ -1225,7 +1227,7 @@ function pg_gsc_top($kind, $from, $to, $limit = 25)
         FROM seo_search_daily
         WHERE kind = '" . (($kind === 'page') ? 'page' : 'query') . "' AND day BETWEEN '" . e($from) . "' AND '" . e($to) . "'
         GROUP BY row_key
-        ORDER BY clicks DESC, impressions DESC
+        ORDER BY clicks DESC, impressions DESC, name ASC, row_key ASC
         LIMIT " . max(1, (int) $limit));
 
     $top = array();
