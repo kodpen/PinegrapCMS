@@ -14,4 +14,4 @@ module: commission_list
 - The status filter was never applied (`$sql_status` was always empty and its menu never printed); the dead code went, the behaviour is the same.
 
 ## What does the search box find?
-- Affiliate name and code, reference code, order number, product with its short description, the users in Created and Last Modified, status and frequency by the label shown ("One-Time" is a commission with no profile), and an amount typed as digits with `.`/`,` against the stored minor units.
+- Affiliate name and code, reference code, order number, product with its short description, the users in Created and Last Modified, status and frequency by the label shown ("One-Time" is a commission with no profile), and an amount typed as digits with `.`/`,` against the stored minor units, leading zeros dropped ("0,50" finds the stored 50; before, it searched `050` and found nothing).

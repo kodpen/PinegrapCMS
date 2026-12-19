@@ -47,7 +47,7 @@ $query =
         orders.order_number,
         orders.status AS order_status
     FROM commissions
-    LEFT JOIN contacts ON commissions.affiliate_code = contacts.affiliate_code
+    " . pg_commission_affiliate_join('commissions.affiliate_code') . "
     LEFT JOIN orders ON commissions.order_id = orders.id
     WHERE commissions.id = ?";
 $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
