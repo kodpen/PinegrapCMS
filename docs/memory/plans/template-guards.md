@@ -23,7 +23,7 @@ priority: 6
 
 - TG2 (done, #16971): the widget map, `designer/design-template-widget-map.md`, its standard pages file and the census `designer/design-template-widget-census.md` (`tools/template_widget_census.php`).
 
-- TG3 (M) `free`: `tests/design_template_widget_map_test.php`. A template whose `features` names a feature has the map's widget on a page of that kind. Refused outside a widget's tree: a catalog product's price written as text, or two or more catalog products' names as headings of sibling nodes. Starts with the census's 18 templates.
+- TG3 (M) `free`: `tests/design_template_widget_map_test.php`. A template whose `features` names a feature has the map's widget on a page of that kind. Refused outside a widget's tree: a catalog product's price written as text, or two or more catalog products' names as headings of sibling nodes. A price counts when its product's name stands on the same page. Starts with the 21 templates it finds: the census's 18, theatre, museum and photo.
 
 - TG4 (done, #16972): `designer/design-template-brief.md` and `designer/design-template-skeleton.md`.
 
