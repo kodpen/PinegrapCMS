@@ -275,6 +275,9 @@ function pg_visitors_bars(array $rows, array $opts = array())
  *               button (assets/js/pg_visitors.src.js), 0 for all
  *   hide_first  the first heading is read out but not shown, when the
  *               list's own title already names the column
+ *   groups      a heading row above the column headings: a list of
+ *               array('label' => text, 'span' => columns); an empty
+ *               label leaves its columns blank
  *
  * @param array $headings
  * @param array $rows list of lists of cells
@@ -298,6 +301,20 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
         $ends[$index] = is_array($heading) && !empty($heading['end']);
         $text = (($index === 0) && $hide_first) ? '<span class="visually-hidden">' . h($label) . '</span>' : h($label);
         $head .= '<th scope="col"' . ($ends[$index] ? ' class="text-end"' : '') . '>' . $text . '</th>';
+    }
+
+    $groups = '';
+
+    if (!empty($opts['groups'])) {
+        foreach ($opts['groups'] as $group) {
+            $span = max(1, (int) $group['span']);
+            $label = (string) $group['label'];
+            $groups .= ($label === '')
+                ? '<td colspan="' . $span . '"></td>'
+                : '<th scope="colgroup" colspan="' . $span . '" class="text-center">' . h($label) . '</th>';
+        }
+
+        $groups = '<tr>' . $groups . '</tr>';
     }
 
     $limit = isset($opts['limit']) ? max(0, (int) $opts['limit']) : 0;
@@ -345,7 +362,7 @@ function pg_visitors_table(array $headings, array $rows, array $opts = array())
     return '
         <div class="table-responsive">
             <table class="table table-sm table-hover align-middle mb-0 pg-visitors-table' . ($more ? ' is-collapsed' : '') . '"' . (($id !== '') ? ' id="' . h($id) . '"' : '') . $label . '>
-                <thead><tr>' . $head . '</tr></thead>
+                <thead>' . $groups . '<tr>' . $head . '</tr></thead>
                 <tbody>' . $body . '</tbody>
             </table>
         </div>' . $button;
