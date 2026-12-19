@@ -6,7 +6,7 @@ description: marketplace_webhook.php: what calls it and what it imports, its che
 ## What calls it, and what does it do?
 - `POST marketplace_webhook.php?account=<id>` from the marketplace's servers; functions in `includes/api/outbound/webhook_receiver.php`. The connector's `webhook_packages($account, $decoded)` reads the body (Trendyol: the order-feed page through `mp_trendyol_package()`, one bare package or a list of them, a bare one named by `shipmentPackageId` or by the older `id` with `lines`).
 - Each package goes through `mp_import_order()`, cancelled ones first (`mp_order_cancellations_first()`), so a pull meeting it later skips it.
-- No network call inside the request: no acceptance, no lookup. `mp_sync_approve_pending()` (job, after a successful pull, auto-accept on) accepts map rows of the last day that are imported with an order, not accepted, still `Created` and without an error, 50 a pass, on the account read again after the pull (`mp_sync_approve_account()`: paused or auto-accept off in between accepts nothing).
+- No network call inside the request: no acceptance, no lookup. `mp_sync_approve_pending()` (job, after a successful pull, auto-accept on) accepts map rows of the last day that are imported with an order, not accepted, still `Created` and without an error, 50 a pass, on the account read again after the pull (`mp_sync_approve_account()`: paused or auto-accept off in between accepts nothing). The pull's own accepts use it too (#16701).
 - The account's `last_success`/`last_error` are not touched: they answer whether this site reaches the marketplace, and clearing the error would hide a refused key.
 
 ## What does it answer?
