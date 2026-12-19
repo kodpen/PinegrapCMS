@@ -435,3 +435,36 @@ function test_booking_agenda_status_sets()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 	pg_assert_contains('pg_booking_agenda_status_sets((string) $booking[\'status\'], (string) $status)', $source, 'the status write uses it');
 }
+
+// The booking form carries the updated_at it was drawn from: a second press of
+// Save (or a form drawn before another screen changed the booking) is refused
+// instead of writing the old notes over the cancel reason the first save kept.
+// A form drawn without the field is not refused.
+function test_booking_agenda_form_stale()
+{
+	$booking = array('id' => 7, 'updated_at' => 1700000500);
+
+	pg_assert_false(pg_booking_agenda_form_stale('1700000500', $booking), 'drawn from this row');
+	pg_assert_true(pg_booking_agenda_form_stale('1700000400', $booking), 'drawn before a change');
+	pg_assert_false(pg_booking_agenda_form_stale(null, $booking), 'no field');
+	pg_assert_false(pg_booking_agenda_form_stale('', $booking), 'empty field');
+	pg_assert_true(pg_booking_agenda_form_stale('abc', $booking), 'not a time');
+	pg_assert_true(pg_booking_agenda_form_stale(array('1700000500'), $booking), 'a list');
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
+	pg_assert_contains('name="updated_at"', $page, 'the form carries it');
+	pg_assert_contains('pg_booking_agenda_form_stale($_POST[\'updated_at\'] ?? null, $booking)', $page, 'the save checks it');
+}
+
+// A refused status write tells a taken start (1062), a failed query and a
+// booking changed meanwhile apart; a failed query (a note too long for its
+// column) was reported as "changed meanwhile" and failed again on every save.
+function test_booking_agenda_write_error()
+{
+	pg_assert_same('Another booking has this time. Move or cancel it before confirming this one.', pg_booking_agenda_write_error(1062));
+	pg_assert_same('The booking could not be saved.', pg_booking_agenda_write_error(1406));
+	pg_assert_same('The booking was changed meanwhile. Check it and save again.', pg_booking_agenda_write_error(0));
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
+	pg_assert_contains('pg_booking_agenda_write_error(mysqli_errno(db::$con))', $page, 'the screen uses it');
+}

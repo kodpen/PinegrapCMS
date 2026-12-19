@@ -141,6 +141,17 @@ if ($_POST) {
 
     // A change to a booking.
     $back = 'edit_booking.php?id=' . $booking_id;
+
+    // A form drawn before the booking last changed (a second press of Save,
+    // another screen or the API) shows the booking as it is now instead of
+    // writing its old notes and details over the change.
+    if (pg_booking_agenda_form_stale($_POST['updated_at'] ?? null, $booking)) {
+        $liveform->remove_form();
+        $notice = new liveform('edit_booking');
+        $notice->add_error(lang('The booking was changed meanwhile. Check it and save again.'));
+        go($back);
+    }
+
     // A booking in a final status has no status field: it keeps its own.
     $status = (string) $liveform->get_field_value('status');
     $status = ($status === '') ? (string) $booking['status'] : $status;
@@ -177,7 +188,7 @@ if ($_POST) {
         $written = pg_booking_confirm(array('id' => $booking_id) + $customer, $status, $booking_now, 'panel');
 
         if ($written['answer'] !== 'ok') {
-            $liveform->add_error(lang('The booking was changed meanwhile. Check it and save again.'));
+            $liveform->add_error(($written['answer'] === 'error') ? lang('The booking could not be saved.') : lang('The booking was changed meanwhile. Check it and save again.'));
             go($back);
         }
 
@@ -195,10 +206,9 @@ if ($_POST) {
     // both move it.
     if (!pg_booking_agenda_status_write($booking, $status, $customer, $booking_now)) {
         // 1062: a request without its slot (a deposit paid after its hold ran
-        // out) was confirmed while another booking sits on its start.
-        $liveform->add_error(((int) mysqli_errno(db::$con) === 1062)
-            ? lang('Another booking has this time. Move or cancel it before confirming this one.')
-            : lang('The booking was changed meanwhile. Check it and save again.'));
+        // out) was confirmed while another booking sits on its start; any
+        // other error number is a failed query, no number a change meanwhile.
+        $liveform->add_error(pg_booking_agenda_write_error(mysqli_errno(db::$con)));
         go($back);
     }
 
@@ -557,6 +567,7 @@ pg_page_shell(array(
     <form action="edit_booking.php" method="post">
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . (int) $booking['id'] . '">
+        <input type="hidden" name="updated_at" value="' . (int) $booking['updated_at'] . '">
         <div class="row">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
                 <div class="card mb-7">
