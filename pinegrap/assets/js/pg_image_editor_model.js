@@ -8836,7 +8836,8 @@
             return (typeof l.src === 'string') && l.src ? Object.assign(box, { kind: 'picture', src: l.src }) : null;
         }
 
-        if (slideSet(l.dash) && (l.dash !== 'solid')) {
+        // A gradient fill is more than a slide's box says: the scene stays a picture.
+        if ((slideSet(l.dash) && (l.dash !== 'solid')) || (l.fill === 'gradient')) {
             return null;
         }
 

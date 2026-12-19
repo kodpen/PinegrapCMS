@@ -33,6 +33,7 @@
     // Which kinds a style field applies to (all when missing).
     var FIELDS = {
         fill: M.CLOSED_KINDS.concat(['path']),
+        grad: M.CLOSED_KINDS.concat(['path']),
         radius: ['rect', 'bubble'],
         sides: ['polygon'],
         points: ['star'],
@@ -83,7 +84,37 @@
 
     // ---- the layer types ----
 
-    var shadows = 0, masks = 0;
+    var shadows = 0, masks = 0, grads = 0;
+
+    // A gradient fill (M.gradFill()) as an SVG paint server in the layer's
+    // box frame (M.gradLine()), so it turns and mirrors with the drawing.
+    function gradNode(l, grad) {
+        var line = M.gradLine(l, grad), n = document.createElementNS(SVGNS, (line.kind === 'radial') ? 'radialGradient' : 'linearGradient');
+        var at = (line.kind === 'radial') ? [['cx', line.cx], ['cy', line.cy], ['r', line.r]] : [['x1', line.x0], ['y1', line.y0], ['x2', line.x1], ['y2', line.y1]];
+
+        n.setAttribute('id', 'pgie-gr-' + (++grads));
+        n.setAttribute('gradientUnits', 'userSpaceOnUse');
+        at.forEach(function (a) { n.setAttribute(a[0], a[1]); });
+        grad.stops.forEach(function (s) {
+            var stop = document.createElementNS(SVGNS, 'stop');
+
+            stop.setAttribute('offset', s.at);
+            stop.setAttribute('stop-color', s.color);
+            n.appendChild(stop);
+        });
+
+        return n;
+    }
+
+    // The same gradient for the save's canvas, in the box frame g draws in.
+    function gradPaint(g, l, grad) {
+        var line = M.gradLine(l, grad);
+        var paint = (line.kind === 'radial') ? g.createRadialGradient(line.cx, line.cy, 0, line.cx, line.cy, line.r) : g.createLinearGradient(line.x0, line.y0, line.x1, line.y1);
+
+        grad.stops.forEach(function (s) { paint.addColorStop(s.at, s.color); });
+
+        return paint;
+    }
 
     // The eraser's mask over a drawn layer (M.eraseStrokes()) in its box's
     // frame before the mirror: white where the drawing shows, the eraser's
@@ -175,6 +206,7 @@
     function drawnNode(l) {
         var g = document.createElementNS(SVGNS, 'g'), shape = M.shapePath(l), path = document.createElementNS(SVGNS, 'path');
         var dash = M.dashFor(l), tf = 'translate(' + l.x + ' ' + l.y + ')', s = l.shadow, outer, filter, drop, body = g, mask;
+        var grad = M.gradFill(l), gradDef;
 
         if (l.rot) {
             tf += ' rotate(' + l.rot + ' ' + (l.w / 2) + ' ' + (l.h / 2) + ')';
@@ -192,6 +224,12 @@
 
         path.setAttribute('d', shape.d);
         path.setAttribute('fill', M.fillFor(l));
+
+        if (grad) {
+            gradDef = gradNode(l, grad);
+            path.setAttribute('fill', 'url(#' + gradDef.getAttribute('id') + ')');
+            g.appendChild(gradDef);
+        }
         path.setAttribute('stroke', (l.stroke === 0) ? 'none' : (l.ink || l.color || '#000000'));
         path.setAttribute('stroke-width', l.stroke || 1);
 
@@ -286,7 +324,7 @@
             return;
         }
 
-        var shape = M.shapePath(l), fill = M.fillFor(l), color = l.color || '#000000', path = new Path2D(shape.d);
+        var shape = M.shapePath(l), fill = M.fillFor(l), color = l.color || '#000000', path = new Path2D(shape.d), grad;
 
         g.translate(l.x + l.w / 2, l.y + l.h / 2);
         g.rotate((l.rot || 0) * Math.PI / 180);
@@ -308,6 +346,9 @@
 
         if (fill !== 'none') {
             g.fillStyle = fill;
+            g.fill(path);
+        } else if ((grad = M.gradFill(l))) {
+            g.fillStyle = gradPaint(g, l, grad);
             g.fill(path);
         }
 
@@ -404,6 +445,13 @@
 
         if (s.dash !== 'solid') {
             l.dash = s.dash;
+        }
+
+        // A gradient is kept only under a gradient fill.
+        if (l.fill !== 'gradient') {
+            delete l.grad;
+        } else if (l.grad) {
+            l.grad = M.clone(l.grad);
         }
 
         return l;
@@ -771,7 +819,7 @@
             if (field === 'stroke') {
                 s.width = M.strokePreset(value, size.w, size.h);
             } else if (s.hasOwnProperty(field)) {
-                s[field] = value;
+                s[field] = (field === 'grad') ? M.clone(value) : value;
             }
 
             if (!layers) {
@@ -792,6 +840,20 @@
 
                     if ((field === 'dash') && (value === 'solid')) {
                         delete l.dash;
+                    } else if (field === 'fill') {
+                        // A gradient fill starts from the layer's own
+                        // gradient or the last one set; another fill drops it.
+                        l.fill = value;
+
+                        if (value === 'gradient') {
+                            l.grad = M.clone(M.gradNorm(l.grad) || s.grad);
+                        } else {
+                            delete l.grad;
+                        }
+                    } else if (field === 'grad') {
+                        if (l.fill === 'gradient') {
+                            l.grad = M.clone(value);
+                        }
                     } else {
                         l[field] = value;
                     }
@@ -832,9 +894,10 @@
         body.appendChild(X.part(t('strokeWidth'), [this.wordRow(t('strokeWidth'), [['thin', t('strokeThin')], ['medium', t('strokeMedium')], ['thick', t('strokeThick')]],
             M.strokePreset(shown.stroke, size.w, size.h), function (v) { set('stroke', M.strokeFor(v, size.w, size.h), false); })]));
 
+        // The Fill part (pg_image_editor_fill.js): the kind's tiles and,
+        // for a gradient, its bar, way and the chosen stop's colour.
         if (has('fill')) {
-            body.appendChild(X.part(t('drawFill'), [this.wordRow(t('drawFill'), [['none', t('fillNone')], ['solid', t('fillSolid')], ['soft', t('fillSoft')]],
-                shown.fill || 'none', function (v) { set('fill', v, false); })]));
+            this.fillPart(t('drawFill'), shown, set).forEach(function (node) { body.appendChild(node); });
         }
 
         var shape = [];
@@ -885,7 +948,7 @@
         this.eraser = null;
         this.drawDefaults = {
             color: '#e53935', width: 'medium', fill: 'none', dash: 'solid', radius: 0, sides: 6, points: 5, inner: 0.48,
-            heads: 'end', head: 'fill', smooth: 4, opacity: 1, eraser: 'medium'
+            heads: 'end', head: 'fill', smooth: 4, opacity: 1, eraser: 'medium', grad: M.clone(M.GRAD_DEFAULT)
         };
     });
 
