@@ -425,9 +425,9 @@ function test_workspace_flow_quick_graph_refusals()
 
 	// The most boxes a setup places, its own boxes counted.
 	pg_assert_true(ws_flow_quick_graph($catalogue, array('start' => 'manual', 'steps' => array_fill(0, 59, $post)))['ok']);
-	pg_assert_false(ws_flow_quick_graph($catalogue, array('start' => 'event:order.created', 'only_when' => array(array('field' => 'record.total')),
+	pg_assert_false(ws_flow_quick_graph($catalogue, array('start' => 'event:order.created', 'only_when' => array(array('field' => 'record.total', 'op' => 'not_empty')),
 		'steps' => array_fill(0, 58, $post)))['ok']);
-	pg_assert_true(ws_flow_quick_graph($catalogue, array('start' => 'event:order.created', 'only_when' => array(array('field' => 'record.total')),
+	pg_assert_true(ws_flow_quick_graph($catalogue, array('start' => 'event:order.created', 'only_when' => array(array('field' => 'record.total', 'op' => 'not_empty')),
 		'steps' => array_fill(0, 57, $post)))['ok']);
 }
 

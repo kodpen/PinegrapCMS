@@ -15,9 +15,9 @@ description: Flows quick setup server (flow_quick.php): catalogue of areas, star
 - The dialog drops what the palette drops (`PGWsFlow.boxOffered()`).
 
 ## What do the choices look like?
-- `start`, `config` (the start box's settings; an event start keeps its event), `only_when` [{field, op, value}] (op of `ws_flow_condition_value_operators()`), `steps` [{kind, config, id?, label?, steps?}] (label: the box's title, one line, 160), `name` ('' takes the start's label), `channel_id` (home), `publish`.
-- Only a condition or a For each box holds steps; no loop in a loop, none empty.
-- A sent id is kept when it is a box id not yet taken and not `start` or `read`, so a step reads an earlier one as `{{node.<id>.…}}`; else `step1`, `step2`… in order.
+- `start`, `config` (the start box's; an event start keeps its event), `only_when` [{field, op, value}] (op of the field's type, `ws_flow_quick_operators()`; `flow-quick-setup-hunt.md`), `steps` [{kind, config, id?, label?, steps?}] (label: its title, 160), `name` ('' takes the start's label), `channel_id` (home), `publish`.
+- Only a condition or a For each box holds steps; no loop in a loop, none empty, at most 3 deep.
+- A sent id is kept when it is a box id not yet taken and not `start`, `read`, `only_when<n>`, `loop_end<n>`; else `step1`, `step2`… in order.
 
 ## How do the choices become a graph?
 - `ws_flow_quick_graph()` (pure): `start`; `read` (record_get of the start's record) when a condition or a step reads `{{node.read.…}}`; one condition box (`only_when1`…) per condition, chained on yes; then the steps, each in the next column (256 apart), a held step 112 lower per depth.
