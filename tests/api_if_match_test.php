@@ -185,6 +185,16 @@ function test_api_if_match_reads_the_get_tag()
 	pg_assert_same(false, isset($result['capture_off']) ? $result['capture_off'] : null, 'capture switched off');
 }
 
+// The headers the GET handler adds are dropped and the update's own kept; a
+// capture that was on before the read stays on.
+function test_api_if_match_read_restores_headers_and_capture()
+{
+	$result = api_if_match_test_run_result();
+
+	pg_assert_same(array('X-RateLimit-Remaining' => '59'), isset($result['headers_restored']) ? $result['headers_restored'] : null, 'headers restored');
+	pg_assert_same(true, isset($result['capture_kept']) ? $result['capture_kept'] : null, 'capture kept on');
+}
+
 // Through api_send(): absent, matching and * write; a changed or missing
 // record is the 412 envelope.
 function test_api_if_match_answers_through_api_send()

@@ -142,19 +142,31 @@ function api_if_match_refusal($route, $routes, $header, $read_tag) {
 // null when it answers anything but 200. The GET handler runs in this request
 // with the GET's own method, an empty input and its declared defaults, and its
 // answer is caught before api_send() sends or logs it (api_send_capture()).
+// Everything the read changes is put back afterwards, also when the handler
+// throws: the headers it added (they would ride on the update's answer), and
+// the capture as it was, so an in-process caller that already captures keeps
+// doing so.
 function api_current_etag($get_route, $path_values) {
 
 	$saved_method = api_request_method();
 
 	$saved_input = api_request_input();
 
+	$saved_body_keys = api_request_body_keys();
+
 	$saved_route = api_current_route();
+
+	$saved_headers = api_extra_headers();
+
+	$saved_capture = api_send_capture();
 
 	$get_route['path_values'] = (array)$path_values;
 
 	api_request_method('GET');
 
 	api_request_input(array());
+
+	api_request_body_keys(array());
 
 	api_current_route($get_route);
 
@@ -184,11 +196,15 @@ function api_current_etag($get_route, $path_values) {
 
 	} finally {
 
-		api_send_capture(false);
+		api_send_capture($saved_capture);
 
 		api_request_method($saved_method);
 
 		api_request_input($saved_input);
+
+		api_request_body_keys($saved_body_keys);
+
+		api_extra_headers($saved_headers);
 
 		if ($saved_route !== null) {
 
