@@ -416,28 +416,42 @@ function pg_accounting_sync_quickbooks_document($entity, array $document)
 }
 
 /**
- * A Payment of an Invoice. Pure.
+ * A Payment of one or more invoices: a line per invoice, linked to it, its
+ * amount what the receipt settled of it (two settlements of one invoice
+ * are one line), the total their sum. Pure.
  *
  * @param string $customer_id
- * @param string $invoice_id
+ * @param array  $invoices   id (the Invoice's Id), amount (minor units), ...
  * @param string $account_id
- * @param string $date      Y-m-d
- * @param int    $amount    minor units
- * @param string $currency  '' for the home currency
+ * @param string $date       Y-m-d
+ * @param string $currency   '' for the home currency
  * @param string $reference
  * @return array
  */
-function pg_accounting_sync_quickbooks_payment($customer_id, $invoice_id, $account_id, $date, $amount, $currency, $reference)
+function pg_accounting_sync_quickbooks_payment($customer_id, array $invoices, $account_id, $date, $currency, $reference)
 {
+    $amounts = array();
+
+    foreach ($invoices as $invoice) {
+        $id = (string) $invoice['id'];
+        $amounts[$id] = ($amounts[$id] ?? 0) + (int) $invoice['amount'];
+    }
+
+    $lines = array();
+
+    foreach ($amounts as $id => $amount) {
+        $lines[] = array(
+            'Amount'    => pg_accounting_sync_xero_amount($amount),
+            'LinkedTxn' => array(array('TxnId' => (string) $id, 'TxnType' => 'Invoice')),
+        );
+    }
+
     $payment = array(
         'CustomerRef'         => array('value' => (string) $customer_id),
-        'TotalAmt'            => pg_accounting_sync_xero_amount($amount),
+        'TotalAmt'            => pg_accounting_sync_xero_amount(array_sum($amounts)),
         'TxnDate'             => (string) $date,
         'DepositToAccountRef' => array('value' => (string) $account_id),
-        'Line'                => array(array(
-            'Amount'    => pg_accounting_sync_xero_amount($amount),
-            'LinkedTxn' => array(array('TxnId' => (string) $invoice_id, 'TxnType' => 'Invoice')),
-        )),
+        'Line'                => $lines,
     );
 
     if ((string) $currency !== '') {
@@ -1166,25 +1180,26 @@ function pg_accounting_sync_quickbooks_payment_row(array $context, array $row)
         return array('ok' => true);
     }
 
-    $settled = db_item("SELECT s.invoice_id, s.amount FROM erp_settlements s
-        INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
-        WHERE t.doc_type IN ('collection', 'payment') AND t.doc_id = '" . (int) $receipt['id'] . "'
-        ORDER BY s.id LIMIT 1");
+    // Every invoice the receipt settled, and how much of each: all must be in
+    // QuickBooks, as one Payment pays them together.
+    $invoices = array();
 
-    if (!is_array($settled) || ((int) $settled['amount'] <= 0)) {
-        return pg_accounting_sync_xero_refused(lang('The receipt settles no invoice.'));
-    }
+    foreach (pg_accounting_sync_receipt_settlements((int) $receipt['id']) as $settled) {
+        $paired = pg_accounting_sync_pair($context['target'], 'sale', 'erp_invoices', $settled['invoice_id']);
 
-    $paired = pg_accounting_sync_pair($context['target'], 'sale', 'erp_invoices', (int) $settled['invoice_id']);
-
-    if (!is_array($paired)) {
-        if (is_array(pg_accounting_sync_pair($context['target'], 'refund', 'erp_invoices', (int) $settled['invoice_id']))) {
+        if (!is_array($paired) && is_array(pg_accounting_sync_pair($context['target'], 'refund', 'erp_invoices', $settled['invoice_id']))) {
             return pg_accounting_sync_xero_refused(lang('QuickBooks records money paid back on a credit memo only in its own screens: record this refund there.'));
         }
+
+        if (!is_array($paired) || !pg_accounting_sync_quickbooks_id_valid($paired['remote_id'])) {
+            return pg_accounting_sync_xero_not_ready(lang('The invoice is not in QuickBooks yet.'));
+        }
+
+        $invoices[] = array('id' => (string) $paired['remote_id'], 'amount' => $settled['amount']);
     }
 
-    if (!is_array($paired) || !pg_accounting_sync_quickbooks_id_valid($paired['remote_id'])) {
-        return pg_accounting_sync_xero_not_ready(lang('The invoice is not in QuickBooks yet.'));
+    if ($invoices === array()) {
+        return pg_accounting_sync_xero_refused(lang('The receipt settles no invoice.'));
     }
 
     $account = pg_accounting_sync_quickbooks_account($context, $receipt['payment_method']);
@@ -1193,16 +1208,17 @@ function pg_accounting_sync_quickbooks_payment_row(array $context, array $row)
         return pg_accounting_sync_quickbooks_no_accounts();
     }
 
-    // The customer and currency are the invoice's, as QuickBooks keeps it.
-    $invoice = pg_accounting_sync_quickbooks_read($context, 'Invoice', $paired['remote_id']);
+    // The customer and currency are the first invoice's, as QuickBooks keeps
+    // it; one of another customer is refused by QuickBooks with its words.
+    $invoice = pg_accounting_sync_quickbooks_read($context, 'Invoice', $invoices[0]['id']);
 
     if (!$invoice['ok']) {
         return $invoice['outcome'];
     }
 
     $made = pg_accounting_sync_quickbooks_create($context, 'Payment', pg_accounting_sync_quickbooks_payment(
-        (string) ($invoice['record']['record']['CustomerRef']['value'] ?? ''), $paired['remote_id'], $account,
-        pg_accounting_sync_xero_date($receipt['doc_date']), (int) $settled['amount'],
+        (string) ($invoice['record']['record']['CustomerRef']['value'] ?? ''), $invoices, $account,
+        pg_accounting_sync_xero_date($receipt['doc_date']),
         (string) ($invoice['record']['record']['CurrencyRef']['value'] ?? ''), (string) $receipt['description']
     ), pg_accounting_sync_key($row, 'create'));
 

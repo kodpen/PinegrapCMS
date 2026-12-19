@@ -19,5 +19,5 @@ module: quickbooks, accounting_sync_quickbooks
 - requestid on every write, void and delete with the current SyncToken, the call spacing.
 
 ## What was left?
-- An ERP receipt settling two invoices books only the first settlement, in both drivers (`ORDER BY s.id LIMIT 1`): by their shared reading, not a QuickBooks fault.
+- An ERP receipt settling two invoices booked only the first settlement, in both drivers (`ORDER BY s.id LIMIT 1`): fixed by #16955, QuickBooks one Payment with a line per invoice, Xero a Payment per settlement (`quickbooks-sync-driver.md`, `xero-sync-driver.md`).
 - Not tried live: no Intuit keys; the 200-with-Fault shape and the name rules come from Intuit's pages and integrators' notes.
