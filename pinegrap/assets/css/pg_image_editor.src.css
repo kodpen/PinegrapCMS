@@ -4536,6 +4536,14 @@ a.pgie-langthumb:focus-visible {
   background-size: 64px 64px;
 }
 
+/* -- Shadow (pg_image_editor_shadow.js) -- */
+
+/* A shadow's tile: a square of the panel's surface casting its kind's
+   shadow (set on the tile). */
+.pgie-ratio-shape i.pgie-fk-sh {
+  background: var(--pgie-surface);
+}
+
 /* A head's note on the right, quieter than a value. */
 .pgie-part-head .pgie-aside {
   color: var(--pgie-muted);

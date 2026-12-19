@@ -17642,6 +17642,158 @@
         textureCell: textureCell, textureAny: textureAny
     };
 
+    // ---- SHADOW (pg_image_editor_shadow.js, the text and draw parts) ----
+
+    // A shadow under a layer (l.shadow): { color, blur, dx, dy }. A drawn
+    // layer, a picture, a sticker, an icon, an element and a photo frame
+    // keep its lengths in px of the rotated space; a text in parts of its
+    // size. The blur is the canvas's shadowBlur (twice the SVG
+    // stdDeviation); dx and dy fall the same way at any angle.
+    var SHADOW_KINDS = ['soft', 'hard', 'glow'];
+
+    // The ready shadows in parts of a unit (a text's size; another layer's
+    // shadowUnit()): the Text panel's three shadows as they were saved.
+    var SHADOW_READY = {
+        soft: { color: 'rgba(0,0,0,0.55)', blur: 0.12, dx: 0.03, dy: 0.05 },
+        hard: { color: 'rgba(0,0,0,0.8)', blur: 0, dx: 0.05, dy: 0.06 },
+        glow: { color: 'rgba(255,255,255,0.9)', blur: 0.18, dx: 0, dy: 0 }
+    };
+
+    // The angle a shadow falls at once it gets a distance after none (a
+    // glow): down and to the right, as the soft one.
+    var SHADOW_ANGLE = 60;
+
+    function shadowRound(v) {
+        return Math.round(v * 10000) / 10000;
+    }
+
+    // A shadow colour's parts: { hex, alpha } from '#rrggbb', 'rgb()' or
+    // 'rgba()'; null for anything else.
+    function shadowHex(color) {
+        var s = String(color || '').replace(/\s+/g, '').toLowerCase(), m = /^rgba?\((\d{1,3}),(\d{1,3}),(\d{1,3})(?:,([0-9.]+))?\)$/.exec(s);
+        var hex = hexParse(s.charAt(0) === '#' ? s : ''), part = function (v) { return ('0' + Math.min(255, Number(v)).toString(16)).slice(-2); };
+
+        if (hex) {
+            return { hex: hex, alpha: 1 };
+        }
+
+        if (!m || ((m[4] !== undefined) && !isFinite(Number(m[4])))) {
+            return null;
+        }
+
+        return { hex: '#' + part(m[1]) + part(m[2]) + part(m[3]), alpha: (m[4] === undefined) ? 1 : clamp(Number(m[4]), 0, 1) };
+    }
+
+    // A colour of hex at alpha: the hex itself when opaque.
+    function shadowColor(hex, alpha) {
+        var c = hexParse(hex) || '#000000', a = clamp(Number(alpha), 0, 1);
+
+        return ((a >= 1) || !isFinite(a)) ? c : hexAlpha(c, shadowRound(a)).replace(/\s+/g, '');
+    }
+
+    // A shadow as drawn: its colour as saved, blur 0 or more, dx and dy;
+    // null for none (no colour, a clear one, no blur and no offset).
+    function shadowNorm(s) {
+        var c, blur, dx, dy;
+
+        if (!s || (typeof s !== 'object')) {
+            return null;
+        }
+
+        c = shadowHex(s.color);
+        blur = clamp(Number(s.blur) || 0, 0, 10000);
+        dx = clamp(Number(s.dx) || 0, -10000, 10000);
+        dy = clamp(Number(s.dy) || 0, -10000, 10000);
+
+        if (!c || !c.alpha || (!blur && !dx && !dy)) {
+            return null;
+        }
+
+        return { color: String(s.color), blur: blur, dx: dx, dy: dy };
+    }
+
+    // Which tile a shadow shows: 'none', 'hard' without blur, 'glow'
+    // without offset, else 'soft'; a changed ready one keeps its tile.
+    function shadowKind(s) {
+        s = shadowNorm(s);
+
+        if (!s) {
+            return 'none';
+        }
+
+        if (!s.blur) {
+            return 'hard';
+        }
+
+        return (!s.dx && !s.dy) ? 'glow' : 'soft';
+    }
+
+    // A ready shadow of kind at unit px.
+    function shadowReady(kind, unit) {
+        var r = SHADOW_READY[kind], u = Math.max(0, Number(unit) || 0);
+
+        return r ? { color: r.color, blur: shadowRound(r.blur * u), dx: shadowRound(r.dx * u), dy: shadowRound(r.dy * u) } : null;
+    }
+
+    // The length a layer's ready shadows are made of: a text's size; for
+    // another layer its shorter side, at most a third of the board's
+    // (box) shorter side, so a full-board picture's shadow stays modest.
+    function shadowUnit(l, box) {
+        var side = Math.min(Math.abs(Number(l && l.w) || 0), Math.abs(Number(l && l.h) || 0));
+
+        if (l && (l.type === 'text')) {
+            return Math.max(1, Number(l.size) || 1);
+        }
+
+        if (box && (box.w > 0) && (box.h > 0)) {
+            side = Math.min(side, Math.min(box.w, box.h) / 3);
+        }
+
+        return Math.max(1, side);
+    }
+
+    // A shadow's lengths times k (a text's parts of its size to px and
+    // back); null stays null.
+    function shadowScale(s, k) {
+        return s ? { color: s.color, blur: shadowRound((Number(s.blur) || 0) * k), dx: shadowRound((Number(s.dx) || 0) * k), dy: shadowRound((Number(s.dy) || 0) * k) } : null;
+    }
+
+    // Its offset as the panel shows it: the distance and the angle in
+    // whole degrees 0-359 (0 to the right, 90 down); SHADOW_ANGLE when
+    // it falls nowhere.
+    function shadowPolar(s) {
+        var dx = Number(s && s.dx) || 0, dy = Number(s && s.dy) || 0, d = Math.hypot(dx, dy);
+
+        if (!d) {
+            return { distance: 0, angle: SHADOW_ANGLE };
+        }
+
+        return { distance: shadowRound(d), angle: (Math.round(Math.atan2(dy, dx) * 180 / Math.PI) + 360) % 360 };
+    }
+
+    // s falling distance at angle (degrees).
+    function shadowAt(s, distance, angle) {
+        var d = Math.max(0, Number(distance) || 0), a = (Number(angle) || 0) * Math.PI / 180;
+
+        return { color: s.color, blur: s.blur, dx: shadowRound(Math.cos(a) * d) || 0, dy: shadowRound(Math.sin(a) * d) || 0 };
+    }
+
+    // The area an SVG filter needs for a shadow under box (the layer's
+    // bounds in the rotated space): the box and the shadow's offset copy,
+    // each grown by three times its blur's deviation.
+    function shadowRegion(box, s) {
+        var m = 1.5 * s.blur + 1, x0 = Math.min(box.x, box.x + s.dx) - m, y0 = Math.min(box.y, box.y + s.dy) - m;
+        var x1 = Math.max(box.x + box.w, box.x + box.w + s.dx) + m, y1 = Math.max(box.y + box.h, box.y + box.h + s.dy) + m;
+
+        return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+
+    var SHADOW = {
+        SHADOW_KINDS: SHADOW_KINDS, SHADOW_READY: SHADOW_READY, SHADOW_ANGLE: SHADOW_ANGLE, shadowHex: shadowHex, shadowColor: shadowColor,
+        shadowNorm: shadowNorm, shadowKind: shadowKind, shadowReady: shadowReady, shadowUnit: shadowUnit, shadowScale: shadowScale,
+        shadowPolar: shadowPolar, shadowAt: shadowAt, shadowRegion: shadowRegion
+    };
+
     var api = {
         mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp,
         flipRot: flipRot, coverScale: coverScale, fitZoom: fitZoom, centred: centred, fitView: fitView, zoomAt: zoomAt,
@@ -17659,7 +17811,7 @@
 
     // A name taken twice would hide a function: the model refuses to load,
     // so the tests stop it.
-    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE].forEach(function (part) {
+    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE, SHADOW].forEach(function (part) {
         Object.keys(part).forEach(function (name) {
             if (api.hasOwnProperty(name)) {
                 throw new Error('PgImageEditorModel: ' + name + ' is named twice');
