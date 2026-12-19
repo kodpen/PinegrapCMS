@@ -525,7 +525,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
     if ($order_number === false) {
         db("UPDATE orders SET status = 'incomplete' WHERE id = '" . $order_id . "'");
-        return local_sale_fail(lang('The order number could not be taken. Try again.'));
+        return local_sale_fail(lang('The order number could not be taken. Try again.'), array('code' => 'order_number'));
     }
 
     // 4. The figures. tax_total is the line's VAT; tax stays 0 (see

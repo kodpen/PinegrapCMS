@@ -66,30 +66,61 @@ function api_local_sale_parts($raw) {
 
 }
 
-// A refusal of pg_local_order_check() or pg_local_order_complete() as a 422:
-// a line's reason names its product, the cash shortfall points at received,
-// the split payment's checks at payment_parts. $product_ids maps the line ids
-// the handler gave its lines back to the products.
-function api_local_sale_refuse($result, $product_ids, $method) {
+// Line id => product id of the lines a refusal speaks about: the handler's
+// own rows before the write (ids 1..n), the order_items rows after it (the
+// completion reads the written lines, whose ids are the rows').
+function api_local_sale_line_products($lines) {
+
+	$map = array();
+
+	foreach ((array)$lines as $line) {
+
+		$map[(int)$line['id']] = (int)$line['product_id'];
+
+	}
+
+	return $map;
+
+}
+
+// A refusal of pg_local_order_check() or pg_local_order_complete() as the
+// error to answer (pure): a line's reason names its product, the cash
+// shortfall points at received, the split payment's checks at
+// payment_parts. An order number the database would not hand out is no
+// fault of the call: 503, to be tried again.
+function api_local_sale_refusal($result, $line_products, $method) {
 
 	if (!empty($result['line_errors'])) {
 
 		$line_id = (int)key($result['line_errors']);
 
-		api_fail_validation(lang(array(
+		return array('status' => 422, 'code' => 'validation_failed', 'field' => 'items', 'message' => lang(array(
 			'string' => 'Product {var:1}: {var:2}',
-			'vars'   => array(isset($product_ids[$line_id]) ? $product_ids[$line_id] : $line_id, (string)current($result['line_errors']))
-		)), 'items');
+			'vars'   => array(isset($line_products[$line_id]) ? $line_products[$line_id] : $line_id, (string)current($result['line_errors']))
+		)));
 
 	}
 
-	if ($result['field'] === 'received') {
+	if (($result['code'] ?? '') === 'order_number') {
 
-		api_fail_validation($result['message'], 'received');
+		return array('status' => 503, 'code' => 'service_unavailable', 'field' => null, 'message' => (string)$result['message']);
 
 	}
 
-	api_fail_validation($result['message'], ($method === 'split') ? 'payment_parts' : 'items');
+	return array(
+		'status'  => 422,
+		'code'    => 'validation_failed',
+		'field'   => (($result['field'] ?? '') === 'received') ? 'received' : (($method === 'split') ? 'payment_parts' : 'items'),
+		'message' => (string)$result['message']
+	);
+
+}
+
+function api_local_sale_refuse($result, $line_products, $method) {
+
+	$error = api_local_sale_refusal($result, $line_products, $method);
+
+	api_fail($error['status'], $error['code'], $error['message'], $error['field']);
 
 }
 
@@ -129,7 +160,6 @@ function api_orders_create($params) {
 
 	$rows = array();
 	$items = array();
-	$product_ids = array();
 
 	foreach ($read['items'] as $product_id => $quantity) {
 
@@ -155,7 +185,6 @@ function api_orders_create($params) {
 		$price = ($product['selection_type'] === 'donation') ? 0 : (int)$product['price'];
 
 		$line_id = count($rows) + 1;
-		$product_ids[$line_id] = $product_id;
 
 		$rows[] = array_merge($product, array('id' => $line_id, 'product_id' => $product_id, 'quantity' => $quantity, 'price' => $price));
 		$items[$product_id] = array('quantity' => $quantity, 'name' => (string)$product['name'], 'price' => $price);
@@ -217,7 +246,7 @@ function api_orders_create($params) {
 
 	if (!$checked['ok']) {
 
-		api_local_sale_refuse($checked, $product_ids, $method);
+		api_local_sale_refuse($checked, api_local_sale_line_products($rows), $method);
 
 	}
 
@@ -245,9 +274,13 @@ function api_orders_create($params) {
 
 	if (!$done['ok']) {
 
+		// The written lines, read before they are discarded: their ids are
+		// the ones the refusal's line_errors use.
+		$written = api_rows("SELECT id, product_id FROM order_items WHERE order_id = '" . (int)$order_id . "'");
+
 		pg_local_order_discard($order_id);
 
-		api_local_sale_refuse($done, $product_ids, $method);
+		api_local_sale_refuse($done, api_local_sale_line_products($written), $method);
 
 	}
 
