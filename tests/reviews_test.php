@@ -435,7 +435,7 @@ function test_reviews_request_paths()
 	$mail = (string) file_get_contents($root . '/includes/fn/mail.php');
 
 	pg_assert_contains("case 'order_review_request':", $mail, 'the log names it');
-	pg_assert_contains('mailto:|http:\/\/|\^\^)', $mail, 'a link to a mail-merge field is not made absolute');
+	pg_assert_contains('<a href="^^review_url^^">', pg_mail_page_absolute_links('<a href="^^review_url^^">R</a>', 'https://example.com'), 'a link to a mail-merge field is not made absolute');
 
 	$comments = (string) file_get_contents($root . '/view_comments.php');
 
