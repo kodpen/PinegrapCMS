@@ -1586,9 +1586,10 @@ function pg_content_proposals_bell_due($last, $now)
  * @param string $action pg_content_proposals_bell_actions()
  * @param string $page   the page's name (the row's title)
  * @param string $reason a dismissal's reason, read from the change
+ * @param bool   $gone   a stale change's page was deleted (error 'page gone')
  * @return array title, short, brief, description
  */
-function pg_content_proposals_bell_words($action, $page, $reason = '')
+function pg_content_proposals_bell_words($action, $page, $reason = '', $gone = false)
 {
     $page = (string) $page;
     $reason = (string) $reason;
@@ -1620,6 +1621,16 @@ function pg_content_proposals_bell_words($action, $page, $reason = '')
                 : lang(array('string' => 'Your change to "{var:1}" was dismissed.', 'vars' => array($page))),
             'short'       => lang('Change dismissed'),
             'brief'       => ($why !== '') ? $page . ' · ' . $why : $page,
+            'description' => '',
+        );
+    }
+
+    // A deleted page cannot be opened and saved again.
+    if ($gone) {
+        return array(
+            'title'       => lang(array('string' => 'Your change to "{var:1}" can no longer be applied: the page was deleted.', 'vars' => array($page))),
+            'short'       => lang('Change can no longer be applied'),
+            'brief'       => $page,
             'description' => '',
         );
     }
@@ -1697,20 +1708,22 @@ function pg_content_proposals_bell_display($notification)
 {
     $action = (string) ($notification['action'] ?? '');
     $reason = '';
+    $gone = false;
     $url = 'content_changes.php';
 
     if (($action !== 'content_change') && ((int) ($notification['reference_id'] ?? 0) > 0)) {
-        $row = db_item((string) pg_db_bind("SELECT d.steps, p.page_id, p.page_style FROM design_proposals AS d LEFT JOIN page AS p ON p.page_id = d.page_id WHERE d.id = ? LIMIT 1",
+        $row = db_item((string) pg_db_bind("SELECT d.steps, d.error, p.page_id, p.page_style FROM design_proposals AS d LEFT JOIN page AS p ON p.page_id = d.page_id WHERE d.id = ? LIMIT 1",
             array((int) ($notification['reference_id'] ?? 0)), 'escape'));
         $steps = is_array($row) ? json_decode((string) $row['steps'], true) : null;
         $reason = is_array($steps) ? (string) ($steps['reason'] ?? '') : '';
+        $gone = is_array($row) && ((string) ($row['error'] ?? '') === 'page gone');
         $url = (is_array($row) && ((int) $row['page_style'] > 0))
             ? 'edit_system_style.php?id=' . (int) $row['page_style'] . '&page=' . (int) $row['page_id'] : 'view_pages.php';
     } elseif ($action !== 'content_change') {
         $url = 'view_pages.php';
     }
 
-    return pg_content_proposals_bell_words($action, (string) ($notification['title'] ?? ''), $reason) + array('url' => $url);
+    return pg_content_proposals_bell_words($action, (string) ($notification['title'] ?? ''), $reason, $gone) + array('url' => $url);
 }
 
 /**
