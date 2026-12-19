@@ -271,6 +271,24 @@ function ws_mail_triage_plain($text)
 }
 
 /**
+ * A line of the model's words that stays a line of words: ws_mail_triage_plain(),
+ * and when it starts as a block would (a list item, a checklist item, a
+ * quote, a heading, a ~~~ fence, a ::: block, a table row) an invisible
+ * word joiner goes first. Written as an unticked checklist item, an
+ * application's message rings the channel's owners (ws_question_ring());
+ * a fence would turn the rest of the message into code. Pure.
+ *
+ * @param string $text one line
+ * @return string
+ */
+function ws_mail_triage_line($text)
+{
+    $text = ws_mail_triage_plain($text);
+
+    return preg_match('/^\s*(?:[-*+>#|~:=_]|\d+[.)])/u', $text) ? WS_MAIL_TRIAGE_AT_MARK . $text : $text;
+}
+
+/**
  * The suggestion's message: words only, the draft in a block of its own.
  * Pure. Without statuses (a plain box, ws_mail_box_is_support()) it names
  * no status and nobody to give it to: such a box keeps neither.
@@ -285,7 +303,7 @@ function ws_mail_triage_body($suggestion, $members, $statuses)
     $lines = array(
         '**' . lang('Pinegrap AI suggestion') . '** · ' . lang('Nothing was sent or changed.'),
         '',
-        ws_mail_triage_plain($suggestion['summary']),
+        ws_mail_triage_line($suggestion['summary']),
     );
 
     if ($statuses) {
