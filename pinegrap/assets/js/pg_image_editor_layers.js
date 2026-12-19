@@ -120,7 +120,8 @@
         this.layerGroups = {};
 
         // A layer is drawn with its groups' opacity on its own (M.groupLook()).
-        // Its blend goes on that <g>, outside the motion's fade.
+        // Its blend goes on that <g>, outside the motion's fade; over a photo
+        // none, as the server lays the layers on with plain alpha.
         this.blendNodes(this.doc.layers, function (l) {
             var n = l.hidden ? null : self.layerNode(M.groupLook(l)), g = null;
 
@@ -131,7 +132,7 @@
             }
 
             return g;
-        }).forEach(function (n) { svg.appendChild(n); });
+        }, !this.doc.artboard).forEach(function (n) { svg.appendChild(n); });
     };
 
     // A drawn node's blend mode, and for a group drawn as one its own
@@ -148,9 +149,10 @@
 
     // The nodes of layers in stack order, make(l) giving a layer's node or
     // null: a blended layer's node carries its mode, a blended group's
-    // members sit in one <g> with the group's (M.blendTree()). The stage,
-    // the SVG file and the thumbnails draw through it.
-    Editor.prototype.blendNodes = function (layers, make) {
+    // members sit in one <g> with the group's (M.blendTree()); plain, every
+    // node as it is. The stage, the SVG file and the thumbnails draw
+    // through it.
+    Editor.prototype.blendNodes = function (layers, make, plain) {
         var walk = function (items) {
             var out = [];
 
@@ -161,7 +163,7 @@
                     n = make(it.layer);
 
                     if (n) {
-                        blendStyle(n, M.blendOf(it.layer), false);
+                        blendStyle(n, plain ? '' : M.blendOf(it.layer), false);
                         out.push(n);
                     }
 
@@ -180,7 +182,7 @@
             return out;
         };
 
-        return walk(M.blendTree(layers));
+        return walk(plain ? (layers || []).map(function (l) { return { layer: l }; }) : M.blendTree(layers));
     };
 
     // One layer as SVG in the rotated space, drawn by its type
@@ -1578,11 +1580,13 @@
     // Each visible layer onto g, the box of the rotated space drawn at w x h:
     // its type paints it in rotated-space units, its opacity set. With a
     // time (ms) each layer is painted as it moves then (paintMoving(), the
-    // render part); without one, at rest. A blended layer or group is
-    // painted on a canvas of its own and put on g in its mode
-    // (M.blendTree()), as the stage's mix-blend-mode mixes it.
+    // render part); without one, at rest. On a blank canvas a blended
+    // layer or group is painted on a canvas of its own and put on g in its
+    // mode (M.blendTree()), as the stage's mix-blend-mode mixes it; over a
+    // photo every layer is plain (renderLayers()).
     Editor.prototype.paintLayers = function (g, box, w, h, time) {
         var self = this, sx = w / box.w, sy = h / box.h, timed = (time !== undefined) && (time !== null) && !!this.paintMoving;
+        var plain = !this.doc.artboard;
 
         // Each with its groups' opacity on its own (M.groupLook()).
         // A clipping mask is not painted; the layers it clips are painted
@@ -1616,7 +1620,7 @@
         };
         var walk = function (to, items) {
             items.forEach(function (it) {
-                var mode = it.layer ? M.blendOf(it.layer) : it.blend;
+                var mode = plain ? '' : (it.layer ? M.blendOf(it.layer) : it.blend);
 
                 if (!mode) {
                     one(to, it.layer);
@@ -1633,7 +1637,7 @@
             });
         };
 
-        walk(g, M.blendTree(this.doc.layers));
+        walk(g, plain ? this.doc.layers.map(function (l) { return { layer: l }; }) : M.blendTree(this.doc.layers));
     };
 
     // draw(c) painted on a clear canvas the size of g's, then put on g in
