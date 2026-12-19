@@ -532,8 +532,9 @@ if ($deposit['state'] !== 'none') {
 }
 
 // The status select; a move that waits is a disabled option (liveform has
-// no option attributes) with its reason as the field's help.
-$status_field = $booking_field('status', lang('Status'), 'select', array('options' => $status_options), implode(' ', array_unique($waiting_moves)));
+// no option attributes) with its reason as the field's help, left out when
+// a refused save already prints the same reason as the field's error.
+$status_field = $booking_field('status', lang('Status'), 'select', array('options' => $status_options), $liveform->check_field_error('status') ? '' : implode(' ', array_unique($waiting_moves)));
 
 foreach (array_keys($waiting_moves) as $to) {
     $status_field = preg_replace('/<option value="' . preg_quote(h($to), '/') . '"/', '$0 disabled', $status_field, 1);
