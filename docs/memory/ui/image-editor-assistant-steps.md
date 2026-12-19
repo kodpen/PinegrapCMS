@@ -7,7 +7,7 @@ module: image_editor
 ## How do an answer's steps reach the canvas?
 - Owner (2026-12-14): applied to the open canvas at once, each one undo step, nothing saved until Save; no proposal card (`workflow/decisions-made-product-234.md`).
 - The answer's line carries `canvas`, the operations Pinegrap AI gave with `change_canvas` (`workspace/assistant-talk-canvas.md`). `pgAssistantTalk.mount()` takes `opts.under(item)`, a node drawn under an answer; the canvas's `assistUnder()` runs the operations the first time such an answer is drawn.
-- Only an answer newer than the talk's reading (`assistSeen`, the newest line id then) and only after this editor sent a line (`assistAsked`); each answer runs once (`assistJobs` by line id), at most 60 operations.
+- Only an answer newer than the talk's reading (`assistSeen`) to a line this editor sent (`assistMine()`, `designer/canvas-answer-runs-on-sender-only.md`); once each (`assistJobs` by line id), at most 60 operations.
 
 ## How is one operation run?
 - `M.assistApply(doc, op, asked, make)` (model section `ASSIST`) on the document as it stands now, tried on a copy first; when it can run, `editor.change()` runs it again as one undo step (view only, one `render()` at the end). `make` gives the editor's own new text (`newText()`) and shape (`newShape()`) and the layers list's names.
