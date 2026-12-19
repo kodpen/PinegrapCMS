@@ -6,13 +6,15 @@ module: assistant_panel
 
 ## When is the row drawn?
 - Owner (2026-12-16): the proposals of one answer are also decided together; ten pages proposed on ten cards were ten clicks (#15755).
-- Under the last card of an answer while two or more of its cards wait with a button: `ws_talk_bulk()` (`includes/workspace/assistant_talk_cards.php`, pure) gives the line's `bulk` (`apply`, `dismiss` counts) or null. A card decided, one that says "Decide it in the Workspace.", or a design proposal's card (string id, `pg_design_ai_talk_card_id()`, decided on its own card) is not counted. A design proposal's decision answers no `bulk`, so the row stays as it was.
+- Under the last card of an answer while two or more of its cards wait with a button: `ws_talk_bulk()` (`includes/workspace/assistant_talk_cards.php`, pure) gives the line's `bulk` (`apply`, `dismiss` counts) or null.
+- A card decided, one that says "Decide it in the Workspace.", a design proposal's card (string id, `pg_design_ai_talk_card_id()`) or a site settings card (`alone`, applied by itself, `plans/assistant-reach-settings.md`) is not counted and not decided by the row: each is decided on its own card. `ws_talk_bulk_takes()` is the one test both the count and `ws_talk_decide_all()` use, so the figure is what is applied. A design proposal's decision answers no `bulk`, so the row stays as it was.
 - "Apply all (9)" (fill, left; the figure counts the cards Apply may apply, so a card the person may not change is not in it) and "Dismiss all" (ghost, right). Drawn by `cardList()` in `assets/js/pg_assistant_cards.js`, wherever `pgAssistantCards.under()` draws.
 - A single card's Apply, Dismiss or Undo answers `bulk` too, so the row leaves once fewer than two wait. There is no "Undo all".
 
 ## What does a press do?
 - "Apply all" asks first in the look's confirm (`pgConfirm`, "Apply 9 changes?"); "Dismiss all" does not ask.
 - One request: `api.php assistant_talk_decide` with `message_id`, `all: 1`, `decision` apply or dismiss, to `ws_talk_decide_all()`. It refuses an answer that is not a line of the person's own talk, then sends each waiting card through the Workspace's own `ws_ai_change_apply` / `ws_ai_change_dismiss` via `ws_handle_action()`, with the person's rights. No second road writes a change; no new action, table or column.
+- The answer's cards come back whole: its changes and, for a page's request, its design proposals' cards (`ws_talk_answer_design_cards()`). Before, "Apply all" dropped the design cards from the answer until the talk was opened again.
 - A change that fails does not stop the rest. The answer is the cards as they stand after (one still waiting carries `trouble`, its failure's sentence, shown on the card), the row, and one sentence from `ws_talk_bulk_sentence()`: "9 applied." or "7 applied, 2 could not be applied." ("3 dismissed." for Dismiss all).
 - While it runs every button under the answer is off.
 - A change the record moved under (status `stale`) now has its card line too: "The record changed after the proposal, so it was not applied.", with the failure's triangle (`is-trouble`, the sentence wraps beside it). Before, such a card showed neither a line nor buttons.

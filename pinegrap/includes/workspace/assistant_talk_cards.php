@@ -720,11 +720,35 @@ function ws_talk_answer_cards($viewer, $message_id)
 }
 
 /**
+ * The design proposals' cards of one answer (designer_ai_reach.php), as
+ * ws_talk_extras() puts them after its changes; none for an answer whose
+ * request is not a page's.
+ *
+ * @param int $message_id the answer
+ * @return array[]
+ */
+function ws_talk_answer_design_cards($message_id)
+{
+    if (((int) $message_id <= 0) || !function_exists('ws_design_ai') || !ws_design_ai()) {
+        return array();
+    }
+
+    $request = db_item("SELECT id, page_id, note_id FROM ws_ai_requests WHERE reply_message_id = '" . (int) $message_id . "' ORDER BY id DESC LIMIT 1");
+
+    if (!is_array($request) || ((int) $request['page_id'] <= 0) || ((int) $request['note_id'] !== 0)) {
+        return array();
+    }
+
+    return (array) (pg_design_ai_talk_cards(array((int) $request['id']))[(int) $request['id']] ?? array());
+}
+
+/**
  * The foot row under an answer's last card, "Apply all (9)" and "Dismiss
  * all": drawn while two or more of its cards still wait with a button. A
  * card decided in the Workspace has none, so it is neither counted nor
  * touched; nor is a design proposal's card (its id a string,
- * pg_design_ai_talk_card_id()), which is decided on its own. Pure.
+ * pg_design_ai_talk_card_id()), nor a card applied by itself (alone: a
+ * site settings change), each decided on its own card. Pure.
  *
  * @param array[] $cards ws_talk_change_card() of one answer
  * @return array|null apply (cards Apply all applies), dismiss (cards Dismiss
@@ -737,7 +761,7 @@ function ws_talk_bulk($cards)
     $dismiss = 0;
 
     foreach ((array) $cards as $card) {
-        if (!is_int($card['id'] ?? null) || ((string) ($card['status'] ?? '') !== 'pending') || (empty($card['can_apply']) && empty($card['can_dismiss']))) {
+        if (!ws_talk_bulk_takes($card) || (empty($card['can_apply']) && empty($card['can_dismiss']))) {
             continue;
         }
 
@@ -747,6 +771,21 @@ function ws_talk_bulk($cards)
     }
 
     return ($waiting >= 2) ? array('apply' => $apply, 'dismiss' => $dismiss) : null;
+}
+
+/**
+ * Whether "Apply all" and "Dismiss all" count and decide a card: one of
+ * the answer's own changes (an int id), still waiting, and not one applied
+ * by itself. ws_talk_bulk() counts and ws_talk_decide_all() decides the
+ * same set through it, so the figure on the button is what is applied.
+ * Pure.
+ *
+ * @param array $card ws_talk_change_card()
+ * @return bool
+ */
+function ws_talk_bulk_takes($card)
+{
+    return is_int($card['id'] ?? null) && ((string) ($card['status'] ?? '') === 'pending') && empty($card['alone']);
 }
 
 /**
@@ -803,7 +842,7 @@ function ws_talk_decide_all($viewer, $talk, $message_id, $decision)
     $troubles = array();
 
     foreach (ws_talk_answer_cards($viewer, (int) $message_id) as $card) {
-        if (((string) $card['status'] !== 'pending') || empty($card[$key])) {
+        if (!ws_talk_bulk_takes($card) || empty($card[$key])) {
             continue;
         }
 
@@ -816,7 +855,10 @@ function ws_talk_decide_all($viewer, $talk, $message_id, $decision)
         }
     }
 
-    $cards = ws_talk_answer_cards($viewer, (int) $message_id);
+    // The answer's design proposals stand beside its changes, as
+    // ws_talk_extras() draws them: the screen takes these cards for the
+    // answer's whole list.
+    $cards = array_merge(ws_talk_answer_cards($viewer, (int) $message_id), ws_talk_answer_design_cards((int) $message_id));
 
     // A failure the change does not keep (one still waiting) is told on
     // its card.
