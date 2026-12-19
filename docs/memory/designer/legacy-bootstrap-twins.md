@@ -16,12 +16,13 @@ module: legacy_bootstrap_twins
 - Kept: a holder with no single image (a video player), and a holder inside `.local-video-container` (Play hides it through scripts.js).
 
 ## Slider?
-- `.slider-all-controls` (arrows and dots), `.slider-paging-controls` (dots), `.slider-arrow-controls` (arrows) over a `ul.slides` of `li`: a Bootstrap carousel (`carousel slide`, id `legacy-slider-<hash>` unless it has one, `ul.slides.carousel-inner`, `li.carousel-item`). The trigger class goes, the controls' labels come from `lang()`. It never plays by itself (`designer-block-motion.md`).
+- `.slider-all-controls` (arrows and dots), `.slider-paging-controls` (dots), `.slider-arrow-controls` (arrows) over a `ul.slides` of `li`: a Bootstrap carousel (`carousel slide`, id `legacy-slider-<hash>` unless it has one, `-2`, `-3` for a slider with the same slides in the same tree (#16949), `ul.slides.carousel-inner`, `li.carousel-item`). The trigger class goes, the controls' labels come from `lang()`. It never plays by itself (`designer-block-motion.md`).
 - Kept with flexslider: `.logo-carousel`, `.tweets-slider`, `.slider-thumb-controls`, a slider of another shape, a slider name in HTML text.
 - Compatibility sheet: the list loses bullets and indent; arrows and dots get z-index 10 (the theme lifts a slide's content to 3 and covered them).
 
 ## Lightbox?
-- A link with `data-lightbox`, or any link inside `.lightbox-grid`: `data-fancybox="<name>"` (the attribute's value, else the grid's `data-gallery-title`, else `gallery`). The same in HTML text (`pg_lbs_twin_html_links()`).
+- A link with `data-lightbox`, or any link inside `.lightbox-grid`: `data-fancybox="<name>"` (the attribute's value, else the grid's `data-gallery-title`, else `gallery`). The same in HTML text (`pg_lbs_twin_html_links()`, inside a tag only).
+- Lightbox2's caption `data-title` is copied to Fancybox's `data-caption` unless the link has one (#16949): Fancybox never reads `data-title`, so the captions were gone.
 - The trial gets Fancybox's rows (`pg_lbs_trial_fancybox_rows()`: sheet, `fancybox.umd.js`, a bind row) after the theme's.
 
 ## Which script rows go?
