@@ -142,6 +142,9 @@ function test_courses_admin_learner_row()
 	pg_assert_same('2026-11-05', $row['enrolled'], 'given by hand: the first open\'s day');
 	pg_assert_same(4, $row['done'], 'never more done than lessons');
 
+	$row = pg_course_learner_row($member, array('first_open_at' => (string) strtotime('2026-10-28 10:00:00')), $order_at, 4);
+	pg_assert_same('2026-10-28', $row['enrolled'], 'opened before buying: the first open\'s day');
+
 	$row = pg_course_learner_row($member, array(), 0, 4);
 	pg_assert_same('', $row['enrolled'], 'not enrolled yet');
 	pg_assert_same(0, $row['done'], 'nothing done');

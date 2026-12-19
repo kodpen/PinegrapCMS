@@ -20,7 +20,7 @@ module: courses
 - Markup: a `div.pg-course-notice` with `role="status"` right after `<body>`, its own scoped look (light, and dark under `data-bs-theme="dark"`), so it reads on a theme without Bootstrap. No close button: it is gone on the next load.
 
 ## Who writes the first-open row?
-- The gate, for a member who is not an editor and has no counting order (the folder given by hand): the first open of a lesson writes it once, and that day is the enrolment day (Z5).
+- The gate, for a member who is not an editor and has no counting order (the folder given by hand): the first open of a lesson writes it once (Z5). A later order does not move the day: the earlier of the two counts (`course-enrolment-day.md`).
 
 ## Where is the "Courses" switch stored?
 - `config_text` key `courses` (`PG_COURSE_SWITCH`): '1' on, missing off. `pg_course_switch_on()` is the one reader; the Features card's save writes it.

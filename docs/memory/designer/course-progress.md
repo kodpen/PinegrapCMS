@@ -20,7 +20,7 @@ module: courses
 
 ## Which feature is built where? (checked 2026-11-20)
 - Z1 course row on a private folder, classroom, lessons: #10063. Z2 order, days, quiz and score: #10063, #10358. Z3 "Lessons in order": #10063. Z4 the switch, menu row, list and editor: #10280.
-- Z5 enrolment day from the first counting order, else the first-open row written once: #10063, #10135. Z6 days by `pg_calendar_days_later()`, done stays open, an editor passes: #10063. Z7 one call after the access switch, classroom notice, public lesson never closed: #10135.
+- Z5 enrolment day from the earlier of the first counting order and the first-open row written once (`commerce/course-enrolment-day.md`): #10063, #10135. Z6 days by `pg_calendar_days_later()`, done stays open, an editor passes: #10063. Z7 one call after the access switch, classroom notice, public lesson never closed: #10135.
 - Z8 "Mark as done" with token, same origin, rate, access and open checks, one row: #10454. Z9 quiz lesson needs a completed submission at the score, the press names it: #10454. Z10 completion kept once and `course.completed` for webhooks and flows: #10063, #10487.
 - Z11 three blocks filled from one door, stored page the same for all: #10454. Z12 names only for a visitor, nothing for "My courses": #10454. Z13 printable `certificate.php` with name, course, day, logo, code: #10487. Z14 signed code, nothing stored, QR, rate-limited public check: #10063, #10487.
 - Z15 learners with search, CSV and "Reset progress" with a confirmation: #10280. Z16 export, erasure and a deleted account's rows: #10063, #10358. Z17 a folder not private or a lesson outside the folder named and gating nothing: #10280, #10135.

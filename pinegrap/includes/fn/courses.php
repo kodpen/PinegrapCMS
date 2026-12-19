@@ -85,8 +85,10 @@ function pg_course_order_counts($status)
 }
 
 /**
- * The member's enrolment day: the day of the first counting order among
- * $orders, else the day of the first open, else ''. Pure.
+ * The member's enrolment day: the earlier of the first counting order's day
+ * among $orders and the first open's day; either alone gives its own day,
+ * neither gives ''. A member who opened lessons before buying keeps the
+ * timed lessons already open. Pure.
  *
  * @param array $orders        rows with status and order_date (Unix time)
  * @param int   $first_open_at the first-open row's time, 0 for none
@@ -104,8 +106,10 @@ function pg_course_enrolment_day(array $orders, $first_open_at)
         }
     }
 
-    if ($first === 0) {
-        $first = (int) $first_open_at;
+    $open = (int) $first_open_at;
+
+    if (($open > 0) && (($first === 0) || ($open < $first))) {
+        $first = $open;
     }
 
     return ($first > 0) ? date('Y-m-d', $first) : '';
