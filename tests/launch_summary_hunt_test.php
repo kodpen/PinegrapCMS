@@ -99,3 +99,21 @@ function test_launch_summary_hunt_file_line_answered_follows_files()
 	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/launch_summary.php');
 	pg_assert_contains('$answered_at = pg_launch_summary_answered_at($kind, $row[\'answered_at\'], count($files));', $fn, 'the drawer reads it');
 }
+
+// Two uploads to one line at the same time (Send pressed twice, two tabs, or
+// a remove in one tab while the other sends) each read the line's files,
+// each passed the count check and each wrote its own list: the later write
+// dropped the other's file from the line, which stayed in the "From the
+// customer" folder unseen, and a one-file line could take two files. The
+// line's read, check and write now run under one lock a line.
+function test_launch_summary_hunt_file_changes_hold_the_line()
+{
+	$name = pg_launch_summary_lock_name(12, 'pinegrap@localhost');
+	pg_assert_same('pg_launch_line_' . md5('pinegrap@localhost') . '_12', $name);
+	pg_assert_true(strlen($name) <= 64, 'within the lock name limit');
+	pg_assert_false($name === pg_launch_summary_lock_name(12, 'other@localhost'), 'the database is part of the name');
+
+	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/launch_summary.php');
+	pg_assert_true((bool) preg_match('/function pg_launch_summary_files_add\(\$state, \$id, \$uploads\)\s*\{[\s\S]*?pg_launch_summary_line_lock\(\$id\)[\s\S]*?pg_launch_summary_files_add_held\(\$state, \$id, \$uploads\);[\s\S]*?pg_launch_summary_line_unlock\(\$id\);/', $fn), 'an upload holds the line');
+	pg_assert_true((bool) preg_match('/function pg_launch_summary_file_remove\(\$state, \$id, \$file_id\)\s*\{[\s\S]*?pg_launch_summary_line_lock\(\$id\)[\s\S]*?pg_launch_summary_file_remove_held\(\$state, \$id, \$file_id\);[\s\S]*?pg_launch_summary_line_unlock\(\$id\);/', $fn), 'a remove holds the line');
+}
