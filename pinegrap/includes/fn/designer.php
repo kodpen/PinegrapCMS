@@ -6054,7 +6054,8 @@ function _pg_tree_node_is_phrasing($node)
 
 // Whether two inline neighbours, as written, go on one line with nothing
 // between them: when the visible text of the second starts with a space or
-// closing punctuation, or that of the first ends with a space. An import
+// closing punctuation, or that of the first ends with a space or an opening
+// bracket or quote ("(", "[", "{", “ ‘ « „). An import
 // keeps the source's spaces in its text runs, so its
 // "<strong>Order</strong>: Order Number" reads as written;
 // elsewhere the line break stays, as the space a built tree draws between
@@ -6064,7 +6065,7 @@ function _pg_inline_joins($left, $right)
 {
     $l = preg_replace('/<[^>]*>/', '', rtrim((string)$left, "\n"));
     $r = preg_replace('/<[^>]*>/', '', (string)$right);
-    return (bool)preg_match('/\s$/u', $l) || (bool)preg_match('/^[\s.,:;!?)\]}%\x{2026}\x{00bb}\x{201d}\x{2019}]/u', $r);
+    return (bool)preg_match('/[\s(\[{\x{201c}\x{2018}\x{00ab}\x{201e}]$/u', $l) || (bool)preg_match('/^[\s.,:;!?)\]}%\x{2026}\x{00bb}\x{201d}\x{2019}]/u', $r);
 }
 
 // The children of an element, each on its own line, except that inline
