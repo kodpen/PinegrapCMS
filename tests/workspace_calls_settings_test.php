@@ -91,7 +91,8 @@ function test_workspace_calls_settings_address_checks()
 
 	$many = ws_call_ice_lines('stun:a1.x stun:a2.x stun:a3.x stun:a4.x stun:a5.x stun:a6.x', array('stun'));
 	pg_assert_same(WS_CALL_ICE_MAX, count($many['list']), 'at most five kept');
-	pg_assert_same(array('stun:a6.x'), $many['bad'], 'the sixth refused');
+	pg_assert_same(array(), $many['bad'], 'the sixth is no bad address');
+	pg_assert_same(array('stun:a6.x'), $many['over'], 'it is one too many');
 
 	$stored = ws_calls_settings_parse('') + array('secret_set' => false);
 	$refused = ws_calls_settings_from_post($stored, array('ws_calls_stun' => 'nope'), true);

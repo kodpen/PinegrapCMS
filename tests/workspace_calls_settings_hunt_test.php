@@ -58,3 +58,23 @@ function test_workspace_calls_settings_hunt_the_typed_secret_is_trimmed()
 	$test = ws_calls_test_ice($admin, array('turn_url' => 'turn:relay.example.com', 'turn_secret' => ' s3cr3t '));
 	pg_assert_same(ws_call_turn_credentials('s3cr3t', '', time())['credential'], $test['ice'][1]['credential'] ?? '', 'the test uses the secret as it is saved');
 }
+
+function test_workspace_calls_settings_hunt_one_address_too_many_says_so()
+{
+	// A sixth valid address was refused as "Not a STUN address: …", which
+	// sent the person looking for a typing error in a valid line.
+	$stored = ws_calls_settings_parse('') + array('secret_set' => true);
+	$six = 'stun:a1.x stun:a2.x stun:a3.x stun:a4.x stun:a5.x stun:a6.x';
+	$result = ws_calls_settings_from_post($stored, array('ws_calls_stun' => $six), true);
+	pg_assert_same(array(false, 'ws_calls_stun'), array($result['ok'], $result['field']), 'six STUN addresses refuse the card');
+	pg_assert_true(strpos($result['error'], 'Not a STUN address') === false, 'not as a bad address');
+	pg_assert_true(strpos($result['error'], (string) WS_CALL_ICE_MAX) !== false, 'it names the limit');
+
+	$relay = ws_calls_settings_from_post($stored, array('ws_calls_turn_url' => str_replace('stun:', 'turn:', $six)), true);
+	pg_assert_same(array(false, 'ws_calls_turn_url'), array($relay['ok'], $relay['field']), 'six relay addresses refuse the card');
+	pg_assert_true(strpos($relay['error'], 'Not a relay address') === false, 'not as a bad address either');
+
+	$admin = array('member' => true, 'settings' => true, 'role' => 0);
+	$test = ws_calls_test_ice($admin, array('stun' => $six));
+	pg_assert_true(!$test['ok'] && (strpos($test['error'], 'Not a STUN address') === false), 'the test says the same');
+}

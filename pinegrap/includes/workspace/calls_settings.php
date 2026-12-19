@@ -119,12 +119,14 @@ function ws_calls_turn_allowed($viewer)
  *
  * @param string   $text
  * @param string[] $schemes e.g. array('stun', 'stuns')
- * @return array list (string[], the valid ones), bad (string[], the refused ones)
+ * @return array list (string[], the valid ones, WS_CALL_ICE_MAX at most), bad (string[], the
+ *               refused ones), over (string[], valid ones past the limit)
  */
 function ws_call_ice_lines($text, $schemes)
 {
     $list = array();
     $bad = array();
+    $over = array();
     $pattern = '/^(' . implode('|', array_map('preg_quote', $schemes)) . '):(\[[0-9a-f:.]+\]|[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?)(:[0-9]{1,5})?(\?transport=(udp|tcp))?$/i';
 
     foreach (preg_split('/[\s,]+/', trim((string) $text)) as $line) {
@@ -146,11 +148,32 @@ function ws_call_ice_lines($text, $schemes)
     }
 
     if (count($list) > WS_CALL_ICE_MAX) {
-        $bad = array_merge($bad, array_slice($list, WS_CALL_ICE_MAX));
+        $over = array_slice($list, WS_CALL_ICE_MAX);
         $list = array_slice($list, 0, WS_CALL_ICE_MAX);
     }
 
-    return array('list' => $list, 'bad' => $bad);
+    return array('list' => $list, 'bad' => $bad, 'over' => $over);
+}
+
+/**
+ * The sentence refusing a box's addresses: the first bad line, else the
+ * limit; '' when the box is fine. Pure.
+ *
+ * @param array $lines ws_call_ice_lines()
+ * @param bool  $relay the relay's box
+ * @return string
+ */
+function ws_call_ice_lines_error($lines, $relay)
+{
+    if (!empty($lines['bad'])) {
+        return lang(array('string' => $relay ? 'Not a relay address: {var:1}' : 'Not a STUN address: {var:1}', 'vars' => $lines['bad'][0]));
+    }
+
+    if (!empty($lines['over'])) {
+        return lang(array('string' => 'At most {var:1} addresses can be entered here.', 'vars' => WS_CALL_ICE_MAX));
+    }
+
+    return '';
 }
 
 /**
@@ -502,8 +525,8 @@ function ws_calls_test_ice($viewer, $request)
 
     $stun = ws_call_ice_lines((string) ($request['stun'] ?? ''), array('stun', 'stuns'));
 
-    if (!empty($stun['bad'])) {
-        return array('ok' => false, 'error' => lang(array('string' => 'Not a STUN address: {var:1}', 'vars' => $stun['bad'][0])));
+    if (ws_call_ice_lines_error($stun, false) !== '') {
+        return array('ok' => false, 'error' => ws_call_ice_lines_error($stun, false));
     }
 
     $settings = array('stun' => $stun['list'], 'turn_url' => array(), 'turn_user' => '');
@@ -512,8 +535,8 @@ function ws_calls_test_ice($viewer, $request)
     if (ws_calls_turn_allowed($viewer)) {
         $turn = ws_call_ice_lines((string) ($request['turn_url'] ?? ''), array('turn', 'turns'));
 
-        if (!empty($turn['bad'])) {
-            return array('ok' => false, 'error' => lang(array('string' => 'Not a relay address: {var:1}', 'vars' => $turn['bad'][0])));
+        if (ws_call_ice_lines_error($turn, true) !== '') {
+            return array('ok' => false, 'error' => ws_call_ice_lines_error($turn, true));
         }
 
         $settings['turn_url'] = $turn['list'];
@@ -542,8 +565,8 @@ function ws_calls_settings_from_post($stored, $post, $admin)
 {
     $stun = ws_call_ice_lines((string) ($post['ws_calls_stun'] ?? ''), array('stun', 'stuns'));
 
-    if (!empty($stun['bad'])) {
-        return array('ok' => false, 'field' => 'ws_calls_stun', 'error' => lang(array('string' => 'Not a STUN address: {var:1}', 'vars' => $stun['bad'][0])));
+    if (ws_call_ice_lines_error($stun, false) !== '') {
+        return array('ok' => false, 'field' => 'ws_calls_stun', 'error' => ws_call_ice_lines_error($stun, false));
     }
 
     $settings = array(
@@ -558,8 +581,8 @@ function ws_calls_settings_from_post($stored, $post, $admin)
     if ($admin) {
         $turn = ws_call_ice_lines((string) ($post['ws_calls_turn_url'] ?? ''), array('turn', 'turns'));
 
-        if (!empty($turn['bad'])) {
-            return array('ok' => false, 'field' => 'ws_calls_turn_url', 'error' => lang(array('string' => 'Not a relay address: {var:1}', 'vars' => $turn['bad'][0])));
+        if (ws_call_ice_lines_error($turn, true) !== '') {
+            return array('ok' => false, 'field' => 'ws_calls_turn_url', 'error' => ws_call_ice_lines_error($turn, true));
         }
 
         $settings['turn_url'] = $turn['list'];
