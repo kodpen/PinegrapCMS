@@ -278,6 +278,7 @@
 - design-template-brewery-calendar.md: Craft Brewery template 2.1.0 (TR23): the calendar page of tastings and events with its event page, the home page's Google reviews, its features; what a site made from it still has to add
 - design-template-brewery-pages.md: Craft Brewery template 2.0.0: home, taproom and beer page on the Brewery blocks, motion on about: the builders, each page's composition, what could not be done, the test
 - design-template-brewery.md: Craft Brewery template (pinegrap-brewery): beers and taproom events as collections, tour booking requests, private tastings booked online, packs and Beer Club terms in the shop, pbw- look, tests.
+- design-template-brief.md: What a design template's brief holds and who writes it: first screen, the home in order, signature pages, type, motion, widgets, what it is unlike; the worker opens no other template [decision: here]
 - design-template-cafe-booking-map.md: Cafe template 1.3.0 (TR2): the "Book a Table Online" page with the booking widget, the Map of places over the Café Places list on the contact page, features and booking key
 - design-template-cafe-calendar.md: Café template 1.5.0: Events Calendar page with calendar_view and its Calendar Event page, links from Events & Workshops and the footer, the events key's four sample events, calendars in features
 - design-template-cafe-pages.md: Cafe template 1.4.0 (cafe-2): the home on the Counter Hero and Brew Guide, the paired offers band, motion on the signature pages, what stayed, the theme check, the test
@@ -441,6 +442,7 @@
 - design-template-school.md: Private School template (pinegrap-school): programmes with a page each, events collection, admission applications and visit requests followed from the account, News, no shop, psh- look, tests.
 - design-template-shop-comments.md: Shop templates (store, boutique, bookshop 1.2.0, hello 2.6.0) on the Comments widget: post_comments, conversation_replies, the reply e-mail card before the System region, why explicit trees [decision: decisions-made-product-16.md]
 - design-template-shop-reference-track.md: Store 1.5.0, Boutique 1.5.0, Bookshop 1.6.0, Hello 2.8.0: own product cards print the reference price line, the footer links Track Your Shipment, the store sells gift cards
+- design-template-skeleton.md: File layout of a design template built in steps: the main file, its folder of part files in one scope, what a part returns, the assembly and its tests; names no template as a model [decision: here]
 - design-template-skiresort-reviews.md: Ski Resort template 1.1.0 (TR43): guests' reviews with stars under every pass and rental product, the resort's Google reviews on the home page, its features
 - design-template-skiresort.md: Ski Resort template (pinegrap-skiresort): slopes, lifts and events as collections, lesson requests and stay or group enquiries, passes and rental in the shop, conditions, News, psk- look, tests.
 - design-template-social-pages.md: Social Community 1.0.4 (social-2): home, post, member and photo-grid pages on the Social block family, motion, what is not built (counts, Save, Share), the theme check, tests
