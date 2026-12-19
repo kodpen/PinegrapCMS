@@ -507,10 +507,29 @@ class WsCanvasChartDraw
         return (int) round($size * 1.25);
     }
 
+    // The length of words in narrow characters of the guide's rough width (0.56 em): a wide character (East Asian
+    // Wide or Fullwidth: CJK, kana, hangul, fullwidth forms, most emoji) is about 1 em and counts as two.
+    private function units($words)
+    {
+        return mb_strlen($words) + (int) preg_match_all('/[\x{1100}-\x{115F}\x{231A}\x{231B}\x{2E80}-\x{303E}\x{3041}-\x{33FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{A000}-\x{A4CF}\x{A960}-\x{A97F}\x{AC00}-\x{D7A3}\x{F900}-\x{FAFF}\x{FE10}-\x{FE19}\x{FE30}-\x{FE6F}\x{FF00}-\x{FF60}\x{FFE0}-\x{FFE6}\x{1F300}-\x{1F64F}\x{1F900}-\x{1F9FF}\x{20000}-\x{3FFFD}]/u', $words);
+    }
+
     // The width of words by the guide's rough width of a character.
     private function wide($words, $size)
     {
-        return mb_strlen($words) * $size * 0.56;
+        return $this->units($words) * $size * 0.56;
+    }
+
+    // The longest start of the words no longer than so many narrow characters.
+    private function take($words, $most)
+    {
+        $n = min(mb_strlen($words), max(0, $most));
+
+        while (($n > 0) && ($this->units(mb_substr($words, 0, $n)) > $most)) {
+            $n--;
+        }
+
+        return mb_substr($words, 0, $n);
     }
 
     // Words cut into lines no wider than the room: at spaces, and a word wider than a line at a letter.
@@ -521,19 +540,22 @@ class WsCanvasChartDraw
         $line = '';
 
         foreach (preg_split('/ +/u', $words) as $word) {
-            while (mb_strlen($word) > $most) {
+            while ($this->units($word) > $most) {
                 if ($line !== '') {
                     $lines[] = $line;
                     $line = '';
                 }
 
-                $lines[] = mb_substr($word, 0, $most);
-                $word = mb_substr($word, $most);
+                // A line of one narrow character's room still takes one wide character, so the cut always moves on.
+                $piece = $this->take($word, $most);
+                $piece = ($piece === '') ? mb_substr($word, 0, 1) : $piece;
+                $lines[] = $piece;
+                $word = mb_substr($word, mb_strlen($piece));
             }
 
             $joined = ($line === '') ? $word : $line . ' ' . $word;
 
-            if (($line !== '') && (mb_strlen($joined) > $most)) {
+            if (($line !== '') && ($this->units($joined) > $most)) {
                 $lines[] = $line;
                 $line = $word;
             } else {
@@ -554,11 +576,11 @@ class WsCanvasChartDraw
         $size = $this->v['type'][$role]['size'];
 
         if ($this->wide($words, $size) > $room + 0.01) {
-            $size = max($least, min($size, (int) floor($room / (mb_strlen($words) * 0.56))));
+            $size = max($least, min($size, (int) floor($room / ($this->units($words) * 0.56))));
         }
 
         if ($this->wide($words, $size) > $room + 0.01) {
-            $words = rtrim(mb_substr($words, 0, max(0, (int) floor($room / ($size * 0.56)) - 1))) . "\u{2026}";
+            $words = rtrim($this->take($words, (int) floor($room / ($size * 0.56)) - 1)) . "\u{2026}";
         }
 
         return array($words, $size);
@@ -595,51 +617,107 @@ class WsCanvasChartDraw
         return $out;
     }
 
-    // Title, subtitle, legend and note; the top of the plot.
-    private function head($chart, $w, $h, $legend)
+    // Title, subtitle, legend and note; the top of the plot. When the wrapped words would leave the plot less than
+    // $least between its top and bottom (by default 30% of the board, at least 200), the longest of the note,
+    // subtitle and title loses its last line, the one kept ending with an ellipsis, until the plot has its room.
+    private function head($chart, $w, $h, $legend, $least = null)
     {
         $g = $this->v['grid'];
         $s = $this->v['spacing'];
         $t = $this->v['type'];
         $m = $g['margin'];
-        $y = $m + $t['title']['size'] * 0.8;
-        $lines = $this->wrap($chart['title'], $t['title']['size'], $w - 2 * $m);
-        $this->text('title', $m, $y, $lines, 'title');
-        $y += (count($lines) - 1) * $this->step($t['title']['size']);
+        $least = ($least === null) ? max(200, $h * 0.3) : $least;
+        $room = $w - 2 * $m;
+        $parts = array(
+            'title'    => $this->wrap($chart['title'], $t['title']['size'], $room),
+            'subtitle' => ($chart['subtitle'] !== '') ? $this->wrap($chart['subtitle'], $t['subtitle']['size'], $room) : array(),
+            'note'     => ($chart['note'] !== '') ? $this->wrap($chart['note'], $t['note']['size'], $room) : array(),
+        );
+        $full = $parts;
 
-        if ($chart['subtitle'] !== '') {
-            $y += $s['title_subtitle'] + round($t['subtitle']['size'] * 1.3);
-            $lines = $this->wrap($chart['subtitle'], $t['subtitle']['size'], $w - 2 * $m);
-            $this->text('subtitle', $m, $y, $lines, 'subtitle');
-            $y += (count($lines) - 1) * $this->step($t['subtitle']['size']);
+        // The legend's entries by row: an entry that would reach past the board starts the next row.
+        $at = array();
+        $x = $m;
+        $row = 0;
+
+        foreach ($legend as $i => $entry) {
+            $width = 24 + $this->wide($entry[0], $t['label']['size']);
+
+            if (($x > $m) && ($x + $width > $w - $m)) {
+                $x = $m;
+                $row++;
+            }
+
+            $at[$i] = array($x, $row);
+            $x += $width + $g['gutter'];
         }
 
-        if ($legend) {
-            $y += $s['subtitle_legend'] + $t['label']['size'];
-            $x = $m;
+        $rise = $t['label']['size'] + $s['steps'][1];
+        $top = function ($parts) use ($m, $s, $t, $legend, $row, $rise) {
+            $y = $m + $t['title']['size'] * 0.8 + (count($parts['title']) - 1) * $this->step($t['title']['size']);
 
-            foreach ($legend as $i => $entry) {
-                $width = 24 + mb_strlen($entry[0]) * $t['label']['size'] * 0.56;
+            if ($parts['subtitle']) {
+                $y += $s['title_subtitle'] + round($t['subtitle']['size'] * 1.3) + (count($parts['subtitle']) - 1) * $this->step($t['subtitle']['size']);
+            }
 
-                // An entry that would reach past the board starts the next row.
-                if (($x > $m) && ($x + $width > $w - $m)) {
-                    $x = $m;
-                    $y += $t['label']['size'] + $s['steps'][1];
+            return $y + ($legend ? $s['subtitle_legend'] + $t['label']['size'] + $row * $rise : 0) + $s['legend_plot'];
+        };
+
+        while (true) {
+            $this->note = $parts['note'];
+
+            if ($this->bottom($chart, $h) - $top($parts) >= $least) {
+                break;
+            }
+
+            $cut = null;
+
+            foreach (array('note', 'subtitle', 'title') as $name) {
+                if ((count($parts[$name]) > 1) && (($cut === null) || (count($parts[$name]) > count($parts[$cut])))) {
+                    $cut = $name;
                 }
+            }
 
-                $this->rect('legend-key', $x, $y - 15, 16, 16, $entry[1]);
-                $this->text('legend', $x + 24, $y, $entry[0], 'label');
-                $x += $width + $g['gutter'];
+            if ($cut === null) {
+                break;
+            }
+
+            array_pop($parts[$cut]);
+        }
+
+        foreach ($parts as $name => $lines) {
+            if (count($lines) < count($full[$name])) {
+                $most = max(1, (int) floor($room / ($t[$name]['size'] * 0.56)));
+                $last = count($lines) - 1;
+                $parts[$name][$last] = rtrim($this->take($lines[$last], $most - 1)) . "\u{2026}";
             }
         }
 
-        $this->note = ($chart['note'] !== '') ? $this->wrap($chart['note'], $t['note']['size'], $w - 2 * $m) : array();
+        $this->note = $parts['note'];
+        $y = $m + $t['title']['size'] * 0.8;
+        $this->text('title', $m, $y, $parts['title'], 'title');
+        $y += (count($parts['title']) - 1) * $this->step($t['title']['size']);
+
+        if ($parts['subtitle']) {
+            $y += $s['title_subtitle'] + round($t['subtitle']['size'] * 1.3);
+            $this->text('subtitle', $m, $y, $parts['subtitle'], 'subtitle');
+        }
+
+        if ($legend) {
+            $y = $top($parts) - $s['legend_plot'] - $row * $rise;
+
+            foreach ($legend as $i => $entry) {
+                $ly = $y + $at[$i][1] * $rise;
+                $this->rect('legend-key', $at[$i][0], $ly - 15, 16, 16, $entry[1]);
+                $this->text('legend', $at[$i][0] + 24, $ly, $entry[0], 'label');
+            }
+        }
 
         if ($this->note) {
             $this->text('note', $m, $h - $m - (count($this->note) - 1) * $this->step($t['note']['size']), $this->note, 'note');
         }
 
-        return $y + $s['legend_plot'];
+        return $top($parts);
     }
 
     // The bottom of the plot: above the axis labels and the note.
@@ -667,7 +745,9 @@ class WsCanvasChartDraw
             $at[$i] = min(max($xs[$i], $m + $half), $w - $m - $half);
         }
 
-        $widest = max(array_map('mb_strlen', $labels)) * $size * 0.56;
+        $widest = max(array_map(function ($label) {
+            return $this->units($label);
+        }, $labels)) * $size * 0.56;
         $shift = max(abs($at[0] - $xs[0]), abs($at[$n - 1] - $xs[$n - 1]));
         $room = ($n > 1) ? $xs[1] - $xs[0] : 1e9;
         $every = max($least, (int) ceil(($widest + 12 + $shift) / max($room, 1e-9)));
@@ -849,7 +929,6 @@ class WsCanvasChartDraw
     {
         $mk = $this->v['marks'];
         $g = $this->v['grid'];
-        $top = $this->head($chart, $w, $h, array());
         $values = $chart['series'][0]['values'];
         $total = array_sum($values);
         $wide = ($w >= 1000);
@@ -859,28 +938,35 @@ class WsCanvasChartDraw
         $columns = 1;
         $pitch = 64;
         $rows = count($values);
+        $under = $this->v['type']['axis']['size'] + 14;
+        // The head leaves room for half the donut's radius at least: beside a wide board's legend, which needs its
+        // own height, or under a narrow board's legend once that takes two columns.
+        $least = $wide ? 2 * max($R / 2, ($rows - 1) * 32 + 16) - $under : 64 + ((int) ceil($rows / (($rows > 3) ? 2 : 1)) - 1) * (($rows > 3) ? 56 : 64) + $R - $under;
+        $top = $this->head($chart, $w, $h, array(), $least);
+        $room = $this->bottom($chart, $h) + $under - $top;
 
         // Under the donut on a narrow board: two legend columns, then a smaller donut, when one column runs past the plot.
         if (!$wide) {
-            $room = $this->bottom($chart, $h) + $this->v['type']['axis']['size'] + 14 - $top;
-
             if (2 * $R + 64 + ($rows - 1) * $pitch > $room) {
                 $columns = 2;
                 $pitch = 56;
                 $rows = (int) ceil($rows / 2);
             }
 
-            $fit = ($room - 64 - ($rows - 1) * $pitch) / 2;
+        }
 
-            if ($fit < $R) {
-                $r = round($r * $fit / $R, 2);
-                $figure = (int) round($this->v['type']['figure']['size'] * $fit / $R);
-                $R = round($fit, 2);
-            }
+        // A smaller donut when the room left under the head is short of it; never below a quarter of its size, so a
+        // radius or the total's size is never 0 or negative.
+        $fit = max($R / 4, $wide ? $room / 2 : ($room - 64 - ($rows - 1) * $pitch) / 2);
+
+        if ($fit < $R) {
+            $r = round($r * $fit / $R, 2);
+            $figure = (int) round($this->v['type']['figure']['size'] * $fit / $R);
+            $R = round($fit, 2);
         }
 
         $cx = $wide ? $g['margin'] + $R + 90 : $w / 2;
-        $cy = $wide ? max($top + $R, ($top + $h) / 2) : $top + $R;
+        $cy = $wide ? max($top + $R, min(($top + $h) / 2, $top + $room - $R)) : $top + $R;
         $a = -M_PI / 2;
         $colour = function ($i) {
             return ($i < count($this->p['series'])) ? $this->p['series'][$i] : $this->p['other'];
@@ -915,20 +1001,77 @@ class WsCanvasChartDraw
         $span = ($w - 2 * $g['margin'] - ($columns - 1) * $g['gutter']) / $columns;
         $ly = $wide ? $cy - (count($values) - 1) * 32 : $cy + $R + 64;
 
+        $at = array();
+        $cuts = array();
+
         foreach ($values as $i => $value) {
             $column = (int) floor($i / $rows);
             $lx = $wide ? $cx + $R + 110 : $g['margin'] + $column * ($span + $g['gutter']);
             $rx = $wide ? $w - $g['margin'] : $lx + $span;
-            $y = $ly + ($i % $rows) * $pitch;
             $count = ws_canvas_chart_number($value, $this->format);
             $cx2 = $rx - (($columns > 1) ? 80 : 100);
             // The label is cut with an ellipsis where it would run into its count.
-            $label = $this->fit($chart['labels'][$i], 'label', $cx2 - $this->wide($count, $this->v['type']['axis']['size']) - 12 - ($lx + 32), $this->v['type']['label']['size']);
+            $room = $cx2 - $this->wide($count, $this->v['type']['axis']['size']) - 12 - ($lx + 32);
+            $at[$i] = array($lx, $rx, $ly + ($i % $rows) * $pitch, $count, $cx2, $room);
+            $cuts[$i] = $this->fit($chart['labels'][$i], 'label', $room, $this->v['type']['label']['size'])[0];
+        }
+
+        $cuts = $this->apart($chart['labels'], $cuts, $at);
+
+        foreach ($values as $i => $value) {
+            list($lx, $rx, $y, $count, $cx2) = $at[$i];
             $this->rect('legend-key', $lx, $y - 16, 18, 18, $colour($i));
-            $this->text('legend', $lx + 32, $y, $label[0], 'label', $this->p['ink']);
+            $this->text('legend', $lx + 32, $y, $cuts[$i], 'label', $this->p['ink']);
             $this->text('legend-share', $rx, $y, round($value / $total * 100) . ' %', 'label', $this->p['ink'], 'end');
             $this->text('legend-count', $cx2, $y, $count, 'axis', null, 'end');
         }
+    }
+
+    // Cut legend labels that would read the same though their words differ keep the part that tells them apart:
+    // the start they share is shortened, an ellipsis stands for the rest of it, and the words from where they
+    // first differ follow, cut again with an ellipsis when they do not fit.
+    private function apart($labels, $cuts, $at)
+    {
+        $size = $this->v['type']['label']['size'];
+        $groups = array();
+
+        foreach ($cuts as $i => $cut) {
+            $groups[$cut][] = $i;
+        }
+
+        foreach ($groups as $same) {
+            $words = array_values(array_unique(array_map(function ($i) use ($labels) {
+                return $labels[$i];
+            }, $same)));
+
+            if (count($words) < 2) {
+                continue;
+            }
+
+            // The characters every label of the group starts with.
+            $shared = mb_strlen($words[0]);
+
+            foreach ($words as $one) {
+                $n = 0;
+
+                while (($n < $shared) && ($n < mb_strlen($one)) && (mb_substr($one, $n, 1) === mb_substr($words[0], $n, 1))) {
+                    $n++;
+                }
+
+                $shared = $n;
+            }
+
+            foreach ($same as $i) {
+                $most = (int) floor($at[$i][5] / ($size * 0.56)) - 1;
+                $head = rtrim($this->take($labels[$i], min($shared, (int) floor($most / 3))));
+                $rest = ltrim(mb_substr($labels[$i], $shared));
+                $left = $most - $this->units($head);
+                $tail = ($this->units($rest) <= $left) ? $rest : rtrim($this->take($rest, $left - 1)) . "\u{2026}";
+                $cuts[$i] = $head . "\u{2026}" . $tail;
+            }
+        }
+
+        return $cuts;
     }
 
     private function trend($values, $x, $y, $w, $h, $colour)
@@ -967,7 +1110,7 @@ class WsCanvasChartDraw
             $this->path('delta-arrow', $up ? 'M40 206L49 194L58 206Z' : 'M40 194L49 206L58 194Z', $c);
             $this->text('delta', 66, 207, $chart['delta'], 'label', $c);
 
-            $x = 82 + mb_strlen($chart['delta']) * 12;
+            $x = 82 + $this->units($chart['delta']) * 12;
 
             if (($chart['vs'] !== '') && ($w - 40 - $x >= 40)) {
                 $vs = $this->fit($chart['vs'], 'label', $w - 40 - $x, 14);
