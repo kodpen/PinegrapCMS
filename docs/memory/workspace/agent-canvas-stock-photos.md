@@ -25,7 +25,6 @@ description: An agent's stock photo on a canvas (GO9 part 2, #14599): GET worksp
 - `ws_canvas_photo_credit_line()`: "Photo by {name} on Unsplash" (only with both links on unsplash.com, as `M.pictureCredit()`), or "Photo by {creator} via Openverse · CC0 (no rights reserved)" / "· Public domain" ("an unknown author" without a creator), the panel's own `lang()` words.
 - The canvas read gives it as `credit` on an image layer (`ws_canvas_layer_read()`), so `GET /workspace/messages/{id}/canvas` and Pinegrap AI's `read_canvas` show it.
 
-## What is not there?
-- Pinegrap AI's tools (`canvas_ai.php`) only read the credit.
+Assistants: `assistant-canvas-photos.md`.
 
-Code: `includes/workspace/canvas_photos.php`, handlers in `api_canvas.php`. Tests: `tests/workspace_canvas_photos_test.php` (no network).
+Code: `includes/workspace/canvas_photos.php`, handlers in `api_canvas.php`. Tests: `tests/workspace_canvas_photos_test.php`, `tests/assistant_canvas_photos_test.php` (no network).

@@ -274,6 +274,10 @@ function ws_talk_work_label($tool)
         return lang('Prepared changes for the canvas');
     }
 
+    if ($tool === 'find_photos') {
+        return lang('Looked for free photos');
+    }
+
     if (in_array($tool, array('draw_canvas', 'edit_canvas', 'make_live_page', 'edit_live_page'), true)) {
         return lang('Drew on a canvas');
     }

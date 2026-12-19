@@ -9235,6 +9235,10 @@ function pg_image_editor_strings_assistant()
         'assistNoBoard'       => lang('Not done: this picture has no background or scenes to change.'),
         'assistNoFit'         => lang(array('string' => 'Not done: {var:1} does not take this change.', 'vars' => '{name}')),
         'assistRefused'       => lang('Not done: the canvas could not make this change.'),
+        // A free photo's step (canvas_ai_photos.php): its pixels read first.
+        'assistPhotoFailed'   => lang('Not done: the photo could not be loaded.'),
+        'assistPhotoLoading'  => lang('Loading the pictures for the canvas...'),
+        'assistPictureFailed' => lang('Not done: the picture could not be loaded.'),
         'assistLayer'         => lang('a layer'),
         'assistAppliedOne'    => lang('1 change applied to the canvas'),
         'assistApplied'       => lang(array('string' => '{var:1} changes applied to the canvas', 'vars' => '{n}')),

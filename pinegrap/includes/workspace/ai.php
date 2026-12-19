@@ -2256,7 +2256,7 @@ function ws_ai_claims_done($text)
  */
 function ws_ai_tool_names()
 {
-    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'ask_page_design', 'change_canvas');
+    return array('answer', 'fail', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'ask_page_design', 'change_canvas', 'find_photos');
 }
 
 /**
@@ -4754,6 +4754,11 @@ function ws_ai_tools($row)
         // canvas with the answer (assistant_talk_canvas.php).
         if (function_exists('ws_talk_canvas_asked') && ws_talk_canvas_asked((int) ($row['id'] ?? 0))) {
             $tools[] = ws_talk_canvas_tool($tool);
+
+            // Free photos for it, when the design tools below do not bring them.
+            if (!ws_canvas_ai_offered($row, $asker)) {
+                $tools[] = ws_canvas_ai_photo_tool($tool);
+            }
         }
     } elseif (!$note && (!$task || ws_ai_request_channel($row, $asker))) {
         $tools[] = $tool('read_channel', $task ? 'Read more of the task\'s channel: its summary, decisions, latest messages and open tasks.' : 'Read more of the channel the request came from: its summary, decisions, latest messages and open tasks.', array(
@@ -4887,6 +4892,8 @@ function ws_ai_tools($row)
         // Canvases drawn as SVG and edited in place (canvas_ai.php).
         if (ws_canvas_ai_offered($row, $asker)) {
             $tools = array_merge($tools, ws_canvas_ai_tools($tool));
+            // Free photos a canvas adds by source and id (canvas_ai_photos.php).
+            $tools[] = ws_canvas_ai_photo_tool($tool);
         }
 
         // Live pages made and edited as whole documents (page_ai.php).
@@ -4945,6 +4952,14 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     // (assistant_talk_canvas.php).
     if (($name === 'change_canvas') && function_exists('ws_talk_canvas_tool_run')) {
         return ws_talk_canvas_tool_run($row, $state, (array) $args);
+    }
+
+    // A page of free photos for a canvas (canvas_ai_photos.php).
+    if (($name === 'find_photos') && function_exists('ws_canvas_ai_photo_search')) {
+        $found = ws_canvas_ai_photo_search((array) $args);
+        unset($found['code']);
+
+        return $found;
     }
 
     // make_video in a talk starts a video drawn in the background

@@ -217,7 +217,7 @@ function ws_claude_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudeCanvas',
             'summary'     => 'Draw, read or edit a design in a talk',
-            'description' => 'For a request asked in the person\'s talk with Claude: draws a design on the Artifact Canvas (action draw: svg, or chart, as POST /workspace/channels/{id}/canvases takes them), reads one drawn in this talk (action read, message_id) or changes it in place (action edit: message_id, version as read gave it, operations as POST /workspace/messages/{id}/canvas/edit takes them). A drawing is kept in the talk\'s own folder, which only that person opens, and stands as a card under the answer: Open, Download (PNG, PDF, .pptx with two scenes or more) and Send to channel; an edit draws the same card again. Read and edit reach only a canvas of this talk. The same checks and limits as Pinegrap AI\'s draw_canvas, read_canvas and edit_canvas: a refusal is 422 with the sentence to act on; 409 conflict when the canvas changed since it was read; 409 when the request is closed or not of a talk (in a channel, draw with POST /workspace/channels/{id}/canvases under the request\'s message). To change the canvas the person has open, use POST /workspace/claude/requests/{id}/canvas-steps instead.',
+            'description' => 'For a request asked in the person\'s talk with Claude: draws a design on the Artifact Canvas (action draw: svg, or chart, as POST /workspace/channels/{id}/canvases takes them), reads one drawn in this talk (action read, message_id) or changes it in place (action edit: message_id, version as read gave it, operations as POST /workspace/messages/{id}/canvas/edit takes them; an add of type photo with source and id places a free photo of GET /workspace/claude/requests/{id}/canvas-photos with its credit, at most six an answer). A drawing is kept in the talk\'s own folder, which only that person opens, and stands as a card under the answer: Open, Download (PNG, PDF, .pptx with two scenes or more) and Send to channel; an edit draws the same card again. Read and edit reach only a canvas of this talk. The same checks and limits as Pinegrap AI\'s draw_canvas, read_canvas and edit_canvas: a refusal is 422 with the sentence to act on; 409 conflict when the canvas changed since it was read; 409 when the request is closed or not of a talk (in a channel, draw with POST /workspace/channels/{id}/canvases under the request\'s message). To change the canvas the person has open, use POST /workspace/claude/requests/{id}/canvas-steps instead.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'action', 'in' => 'body', 'type' => 'enum', 'values' => array('draw', 'read', 'edit'), 'required' => true),
@@ -229,7 +229,7 @@ function ws_claude_api_routes()
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 4000, 'description' => 'draw: words beside the canvas, optional.'),
                 array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'read and edit: the line of this talk the canvas is in, as draw gave it.'),
                 array('name' => 'version', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'edit: the newest version, as read gave it.'),
-                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'layer' => 'string', 'type' => 'string', 'svg' => 'string', 'text' => 'string', 'color' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'rot' => 'number', 'name' => 'string'), 'max_items' => 20, 'description' => 'edit: objects of {op, ...} applied in order, all or none, as POST /workspace/messages/{id}/canvas/edit lists them.'),
+                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'layer' => 'string', 'type' => 'string', 'svg' => 'string', 'text' => 'string', 'color' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'rot' => 'number', 'name' => 'string', 'source' => 'string', 'id' => 'string'), 'max_items' => 20, 'description' => 'edit: objects of {op, ...} applied in order, all or none, as POST /workspace/messages/{id}/canvas/edit lists them; add also takes type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos.'),
             ),
         ),
 
@@ -243,10 +243,28 @@ function ws_claude_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudeCanvasSteps',
             'summary'     => 'Change the canvas a talk line was asked from',
-            'description' => 'For a request asked from the Assistant tab of an open Artifact Canvas (its brief carries the canvas block): the steps are kept for the answer and applied to that open canvas when the answer arrives, each one step the person can undo; nothing is saved until they press Save. Checked before they are kept: a known op with its own fields, colours as #rrggbb, a style the layer\'s kind shows, an svg through the sanitizer, a picture the person may add from Files, with the scope of chosen layers only those, at most 20 a call and 60 an answer; one fault, or a call past the answer\'s 60, refuses the whole call (422 on operations). 409 when the request is closed or not of a talk, not_canvas when it was not asked from an open canvas (draw or change a design of the talk with POST /workspace/claude/requests/{id}/canvas).',
+            'description' => 'For a request asked from the Assistant tab of an open Artifact Canvas (its brief carries the canvas block): the steps are kept for the answer and applied to that open canvas when the answer arrives, each one step the person can undo; nothing is saved until they press Save. Checked before they are kept: a known op with its own fields, colours as #rrggbb, a style the layer\'s kind shows, an svg through the sanitizer, a picture the person may add from Files, a free photo read again from its source (at most six an answer), with the scope of chosen layers only those, at most 20 a call and 60 an answer; one fault, or a call past the answer\'s 60, refuses the whole call (422 on operations). 409 when the request is closed or not of a talk, not_canvas when it was not asked from an open canvas (draw or change a design of the talk with POST /workspace/claude/requests/{id}/canvas).',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'type' => 'string', 'layer' => 'string', 'text' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x2' => 'number', 'y2' => 'number', 'rot' => 'number', 'size' => 'number', 'font' => 'string', 'weight' => 'number', 'italic' => 'boolean', 'align' => 'string', 'color' => 'string', 'fill' => 'string', 'stroke' => 'number', 'radius' => 'number', 'opacity' => 'number', 'to' => 'string', 'name' => 'string', 'locked' => 'boolean', 'svg' => 'string', 'file_id' => 'integer'), 'max_items' => 20, 'required' => true, 'description' => 'In order: add (type text with text, x, y, w: a box width its lines wrap to and align works in, size, font, weight, color, align, name; type shape with shape rectangle, ellipse or line, x, y, w, h, color: filled, fill #rrggbb or none for an outline, stroke, radius: a rectangle\'s corners; a line with x, y, x2, y2; type svg with svg, a whole <svg> element cleaned as Import cleans it, x, y, w; type image with file_id, a picture of Files the person may add, x, y, w), remove (layer), text (layer, text, color), box (layer, x, y, w, h, rot), style (layer, font, size, weight, italic, align, color, fill, stroke, radius, opacity: what the layer\'s kind shows; an svg or image layer opacity alone), order (layer, to front, back, forward or backward), name (layer, name), lock (layer, locked), size (w, h: the board, 16 to 8000), background (color), scene (name: adds a scene). A layer by its id or name from the canvas block; numbers in the board\'s pixels.'),
+                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'type' => 'string', 'layer' => 'string', 'text' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x2' => 'number', 'y2' => 'number', 'rot' => 'number', 'size' => 'number', 'font' => 'string', 'weight' => 'number', 'italic' => 'boolean', 'align' => 'string', 'color' => 'string', 'fill' => 'string', 'stroke' => 'number', 'radius' => 'number', 'opacity' => 'number', 'to' => 'string', 'name' => 'string', 'locked' => 'boolean', 'svg' => 'string', 'file_id' => 'integer', 'source' => 'string', 'id' => 'string'), 'max_items' => 20, 'required' => true, 'description' => 'In order: add (type text with text, x, y, w: a box width its lines wrap to and align works in, size, font, weight, color, align, name; type shape with shape rectangle, ellipse or line, x, y, w, h, color: filled, fill #rrggbb or none for an outline, stroke, radius: a rectangle\'s corners; a line with x, y, x2, y2; type svg with svg, a whole <svg> element cleaned as Import cleans it, x, y, w; type image with file_id, a picture of Files the person may add, x, y, w; type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos, x, y, w: its credit and alt text are kept, at most six an answer), remove (layer), text (layer, text, color), box (layer, x, y, w, h, rot), style (layer, font, size, weight, italic, align, color, fill, stroke, radius, opacity: what the layer\'s kind shows; an svg or image layer opacity alone), order (layer, to front, back, forward or backward), name (layer, name), lock (layer, locked), size (w, h: the board, 16 to 8000), background (color), scene (name: adds a scene). A layer by its id or name from the canvas block; numbers in the board\'s pixels.'),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.claude.requests.canvas_photos',
+            'method'      => 'GET',
+            'path'        => '/workspace/claude/requests/{id}/canvas-photos',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_claude_canvas_photos',
+            'mcp'         => false,
+            'returns'     => array('source' => 'string', 'page' => 'integer', 'more' => 'boolean', 'photos' => array(array('id' => 'string', 'preview' => 'string', 'width' => 'integer', 'height' => 'integer', 'author' => 'string', 'license' => 'string', 'credit' => 'string'))),
+            'summary'     => 'Search free photos for a talk\'s canvas',
+            'description' => 'For a request asked in the person\'s talk with Claude: a page of twenty free photos, the list Pinegrap AI\'s find_photos reads: openverse (CC0 and public domain only, q needed) or unsplash (where the site has its Unsplash access key, its popular photos without q). Each has its id, a preview address, its size, author, license and the credit line it keeps. Add one by source and id with an add of type photo: to the open canvas with POST /workspace/claude/requests/{id}/canvas-steps, to a design of the talk with POST /workspace/claude/requests/{id}/canvas (action edit); at most six photos an answer. 422 on source or q; 503 when the source is busy or does not answer; 409 when the request is closed or not of a talk.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'source', 'in' => 'query', 'type' => 'enum', 'values' => array('openverse', 'unsplash'), 'default' => 'openverse', 'description' => 'openverse or unsplash.'),
+                array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'The words to search for.'),
+                array('name' => 'page', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 50, 'default' => 1),
             ),
         ),
 
@@ -322,6 +340,7 @@ function ws_api_claude_session_routes()
         'workspace.claude.requests.picture',
         'workspace.claude.requests.canvas',
         'workspace.claude.requests.canvas_steps',
+        'workspace.claude.requests.canvas_photos',
         'workspace.claude.change_types',
         'workspace.claude.record',
     );
@@ -1699,6 +1718,55 @@ function ws_api_claude_canvas_steps($params)
     }
 
     api_ok(array('operations' => (int) $result['operations'], 'note' => (string) $result['note']));
+}
+
+/**
+ * GET /workspace/claude/requests/{id}/canvas-photos: the free photos
+ * Pinegrap AI's find_photos reads, for a request of a talk; a photo is
+ * added by source and id with the two canvas routes above.
+ */
+function ws_api_claude_canvas_photos($params)
+{
+    $viewer = ws_api_claude_guard('workspace.claude.requests.canvas_photos');
+    ws_api_claude_talk_request($viewer, $params['id'], lang('Free photos are searched this way only for a request of a talk with an assistant; elsewhere use GET /workspace/canvas/photos.'));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
+
+    $found = ws_canvas_ai_photo_search(array('source' => $params['source'] ?? 'openverse', 'q' => $params['q'] ?? '', 'page' => $params['page'] ?? 1));
+
+    if (isset($found['error'])) {
+        if ($found['code'] === 'busy') {
+            api_fail(503, 'service_unavailable', lang('The photo source is busy. Try again later.'));
+        }
+
+        if ($found['code'] === 'down') {
+            api_fail(503, 'service_unavailable', lang('The photo source did not answer. Try again later.'));
+        }
+
+        api_fail_validation(ws_api_claude_canvas_photos_refusal($found['error']), (strpos($found['error'], 'q ') === 0) ? 'q' : ((strpos($found['error'], 'page ') === 0) ? 'page' : 'source'));
+    }
+
+    api_ok($found);
+}
+
+/**
+ * The refusal of the photo search as the route tells it: the panel's own
+ * words where it has them. Pure but for lang().
+ *
+ * @param string $error ws_canvas_ai_photo_search()'s
+ * @return string
+ */
+function ws_api_claude_canvas_photos_refusal($error)
+{
+    if (strpos($error, 'q ') === 0) {
+        return lang('q is the words to search Openverse for.');
+    }
+
+    if (strpos($error, 'Unsplash') === 0) {
+        return lang('Unsplash is not set up on this site: its access key is typed on Connections, Unsplash.');
+    }
+
+    return (string) $error;
 }
 
 /**
