@@ -17,7 +17,9 @@ description: Designer node props.text: innerHTML (content nodes) vs plain text (
 
 ## When are inline neighbours written on one line?
 - Whitespace between two inline elements is a space on the page. An import splits `<li><strong>Order</strong>: Order Number</li>` into a `strong` element and a `span`; on lines of their own the page showed "Order : Order Number" (#14176).
-- Two inline neighbours are joined, with nothing between them, only where no space is lost: the second's visible text starts with a space or closing punctuation (`. , : ; ! ? ) ] } %` …), or the first's ends with a space (`_pg_inline_joins()` / `_sdInlineJoins()`). An import keeps the source's spaces in its text runs, so it reads as written.
+- Two inline neighbours are joined, with nothing between them, only where no space is lost: the second's visible text starts with a space or closing punctuation (`. , : ; ! ? ) ] } %` …), or the first's ends with a space or an opening bracket or quote (`( [ {` “ ‘ « „) (`_pg_inline_joins()` / `_sdInlineJoins()`).
+- Before #16633 an opening bracket kept the line break, so the Accessibility statement's Known limitations rows (" (" span, then the criterion span) read "( 2.4.2 Page Titled, A)". A space typed after the bracket is kept as typed.
+- An import keeps the source's spaces in its text runs, so it reads as written.
 - Otherwise the line break stays: built trees draw the space between two words with it ("Express <24h>" and "(₺60,00)" in the checkout's recipients part, `checkout_blocks_test.php`). Joining every pair glued them.
 - `_pg_render_children_runs()` / `_sdEmitKidsRuns()` apply it in semantic elements, containers, rows and columns. An inline element of inline parts is written from its tag to its closing tag with no edge whitespace, a break inside only where the rule asks (`<em><b>Sale</b><span>: with</span></em>`).
 - Inline means `_pg_tree_node_is_phrasing()` / `_sdIsPhrasing()`: a semantic element of a tag in `_pg_phrasing_tags()` / `_sdPhrasingTags` holding only inline nodes, or a span, text, icon or childless link content element. A link around a card's blocks is not inline: its blocks keep their lines.

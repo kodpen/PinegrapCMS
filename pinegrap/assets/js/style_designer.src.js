@@ -83446,7 +83446,8 @@ const StyleDesigner = (function () {
 
     // Whether two inline neighbours, as written, go on one line with nothing
     // between them: when the visible text of the second starts with a space
-    // or closing punctuation, or that of the first ends with a space. An
+    // or closing punctuation, or that of the first ends with a space or an
+    // opening bracket or quote ("(", "[", "{", “ ‘ « „). An
     // import keeps the source's spaces in its text runs, so its
     // "<strong>Order</strong>: Order Number" reads as written; elsewhere the
     // line break stays, as the space a hand-built tree draws between two
@@ -83455,7 +83456,7 @@ const StyleDesigner = (function () {
     function _sdInlineJoins(left, right) {
         var l = String(left).replace(/\n+$/, '').replace(/<[^>]*>/g, '');
         var r = String(right).replace(/<[^>]*>/g, '');
-        return /\s$/.test(l) || /^[\s.,:;!?)\]}%\u2026\u00bb\u201d\u2019]/.test(r);
+        return /[\s(\[{\u201c\u2018\u00ab\u201e]$/.test(l) || /^[\s.,:;!?)\]}%\u2026\u00bb\u201d\u2019]/.test(r);
     }
 
     // The children of an element, each on its own line, except that inline

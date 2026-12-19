@@ -69,6 +69,38 @@ function inline_text_runs_cases()
 			inline_text_runs_sem('li', '', array(inline_text_runs_span('Express'), inline_text_runs_span('(60,00)'))),
 			"<li>\n    <span>Express</span>\n    <span>(60,00)</span>\n</li>\n",
 		),
+		'an opening bracket joins the next part' => array(
+			inline_text_runs_sem('li', '', array(inline_text_runs_span('No title'), inline_text_runs_span(' ('), inline_text_runs_span('2.4.2 Page Titled, A'), inline_text_runs_span('): 3 pages'))),
+			"<li>\n    <span>No title</span><span> (</span><span>2.4.2 Page Titled, A</span><span>): 3 pages</span>\n</li>\n",
+		),
+		'a space after an opening bracket stays as typed' => array(
+			inline_text_runs_sem('li', '', array(inline_text_runs_span('See ( '), inline_text_runs_span('note'), inline_text_runs_span(' )'))),
+			"<li>\n    <span>See ( </span><span>note</span><span> )</span>\n</li>\n",
+		),
+		'opening [ joins the next part' => array(
+			inline_text_runs_sem('p', '', array(inline_text_runs_span('Say ['), inline_text_runs_span('word'))),
+			"<p>\n    <span>Say [</span><span>word</span>\n</p>\n",
+		),
+		'opening { joins the next part' => array(
+			inline_text_runs_sem('p', '', array(inline_text_runs_span('Say {'), inline_text_runs_span('word'))),
+			"<p>\n    <span>Say {</span><span>word</span>\n</p>\n",
+		),
+		'opening “ joins the next part' => array(
+			inline_text_runs_sem('p', '', array(inline_text_runs_span('Say “'), inline_text_runs_span('word'))),
+			"<p>\n    <span>Say “</span><span>word</span>\n</p>\n",
+		),
+		'opening ‘ joins the next part' => array(
+			inline_text_runs_sem('p', '', array(inline_text_runs_span('Say ‘'), inline_text_runs_span('word'))),
+			"<p>\n    <span>Say ‘</span><span>word</span>\n</p>\n",
+		),
+		'opening « joins the next part' => array(
+			inline_text_runs_sem('p', '', array(inline_text_runs_span('Say «'), inline_text_runs_span('word'))),
+			"<p>\n    <span>Say «</span><span>word</span>\n</p>\n",
+		),
+		'opening „ joins the next part' => array(
+			inline_text_runs_sem('p', '', array(inline_text_runs_span('Say „'), inline_text_runs_span('word'))),
+			"<p>\n    <span>Say „</span><span>word</span>\n</p>\n",
+		),
 	);
 }
 
