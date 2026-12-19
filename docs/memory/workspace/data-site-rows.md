@@ -4,19 +4,20 @@ description: data_rows.php's read side (#15956): the endpoint's order of checks,
 ---
 
 ## What is the endpoint?
-- Root `data_rows.php`: POST only (405), `pg_request_cross_site()` refused (403 `request`) before the body is read, body at most `PG_DATA_ROWS_BODY_MAX` (64 KB, 413 `too_large`), JSON with `do`, then the limit, then `pg_data_rows_answer()` in `includes/fn/data_site.php`. Headers `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`.
+- Root `data_rows.php`: POST only (405), `pg_request_cross_site()` refused (403 `request`) before the body is read, body at most `PG_DATA_ROWS_BODY_MAX` (64 KB, 413 `too_large`), JSON with `do`, then the limit, then `pg_data_rows_answer()` in `includes/fn/data_site.php`. Headers `private, no-store`, `noindex`.
 - `do`: `start`, `list`, `mine`; `add`, `update`, `delete` in `workspace/data-site-writes.md`.
-- Refusals `{ok: false, error, message, column?}`: 403 `closed` (Data off, the step not run, no such table, one in the bin, or the visitor may not), 401 `sign_in` (signed out and a level for members or named people would let them; a write's message asks to sign in to add or change rows, `pg_data_rows_sign_in_message()`), 403 `token`, 422 `invalid` with `column`, 429 `rate` with `Retry-After`, 500 `failed`.
+- Refusals `{ok: false, error, message, column?}`: 403 `closed` (Data off, the step not run, no such table, one in the bin, or the visitor may not), 401 `sign_in` (signed out and a member or named level would let them; `pg_data_rows_sign_in_message()`), 403 `token`, 422 `invalid` with `column`, 429 `rate` with `Retry-After`, 500 `failed`.
 
 ## What is the token?
 - `table.user.issued.signature`, signature `hash_hmac('sha256', 'data:' . payload . ':' . binding, ENCRYPTION_KEY)`, checked with `hash_equals()` by `pg_data_rows_token_issued()`, good for `PG_DATA_ROWS_TOKEN_TTL` (7200 s); a time in the future is refused. Pure: `pg_data_rows_token_make()`.
-- The binding (`pg_data_rows_binding_for()`): `member:` + `session_id()` for a signed-in member; `visitor:` + the `pg_data` cookie (`PG_DATA_ROWS_COOKIE`, 64 hex, browser session, HttpOnly, Lax) that `start` sets for a visitor not signed in. Nothing of it is read from the body: a token of another table, account, session, browser or site does not fit. Signing in or out changes the account, so the page calls `start` again.
+- The binding (`pg_data_rows_binding_for()`): `member:` + `session_id()` for a signed-in member; `visitor:` + the `pg_data` cookie (`PG_DATA_ROWS_COOKIE`, 64 hex, browser session, HttpOnly, Lax) that `start` sets for a visitor not signed in. Nothing of it is read from the body. Signing in or out changes the account, so the page calls `start` again.
 - `list` and `mine` need a token too; a refused one answers `token` and the page's script calls `start` again.
-- It proves the request came from a page of this site in this visitor's browser, never that a value is true: values are checked on the server.
+- It proves the request came from this site in this browser, never that a value is true.
 
 ## What does each operation give?
 - `start`: `token`, `expires_at`, `may` (view, add, update, delete for this visitor) and `columns` (id, name, type of the open ones). Refused unless one of the four actions is allowed.
-- `list`: needs `view`. Rows of the open columns only, as objects by column id, no row id; `where` (at most 10 conditions, `ws_wtable_where_list()` shape), `join`, `sort`, `dir`, `from` (offset); 100 a page (`PG_DATA_ROWS_PAGE`), `next` the next offset or null.
+- `list`: needs `view`. Rows of the open columns only, as objects by column id, no row id; `where` (at most 10 conditions, `ws_wtable_where_list()` shape), `join`, `sort`, `dir`, `from` (offset); 100 a page (`PG_DATA_ROWS_PAGE`), `next` the next offset or null. With no open column: `rows` empty, `next` null, after the query's checks (`pg_data_rows_page()`).
+- Architect (2026-12-19, agent channel message 3842): its row count is closed data too ("closed until opened"); no refusal, as the admin makes that state. `mine` keeps its rows; the Data widget draws `closed`.
 - `mine`: signed in (else 401) and any of the four actions; the rows whose `created_by` is the member, each `{id, revision, cells}`, the same query and paging.
 
 ## Which columns does a site page read?
@@ -27,6 +28,6 @@ description: data_rows.php's read side (#15956): the endpoint's order of checks,
 - By address, `pg_data_rows_limits()`: `start` 30 in 300 s, read (list, mine) 120 in 300 s, write 20 in 600 s (add, update, delete). How they are counted and logged: `waf/data-rows-endpoint.md`. No address is stored.
 
 ## Where is it tested?
-- `tests/data_rows_test.php`: the token (its signature, another table, account, session, browser or site, a changed part, two hours), the binding, `sign_in` against `closed`, the open columns, a closed column in a condition or a sort, paging, mine's own rows, the limits, the cross-site check before the body, the cookie in the notice. Tried in a browser: `data-site-script.md`.
+- `tests/data_rows_test.php`: the token and its binding, `sign_in` against `closed`, the open columns, a closed column in a query, paging, no open column, mine's own rows, the limits, the cross-site check, the cookie notice. Tried in a browser: `data-site-script.md`.
 
 Related: docs/memory/workspace/data-site-writes.md, docs/memory/workspace/data-site-access.md, docs/memory/workspace/data-site-overview.md, docs/memory/platform/cookie-consent-catalogue.md

@@ -295,6 +295,25 @@ function test_data_site_rules_drawn_keep_only_what_the_tab_shows()
 	pg_assert_same(array(), $fixed['write'], 'a fixed column is not counted as written');
 }
 
+function test_data_site_tab_names_a_fixed_value_its_column_can_no_longer_hold()
+{
+	$columns = array(
+		31 => array('name' => 'Title', 'type' => 'text'),
+		32 => array('name' => 'Company', 'type' => 'number'),
+	);
+	$stored = array_merge(pg_data_site_rules_read(null), array('write' => array(31), 'fixed' => array(32 => 'abc', 31 => 'now')));
+
+	pg_assert_same(array(), pg_data_site_rules_drawn($stored, $columns)['fixed'], 'a word on a number column and the moment on text draw no pin');
+
+	$table = array('id' => '4', 'revision' => '2', 'site_view' => '0', 'site_add' => '2', 'site_update' => '0', 'site_delete' => '0',
+		'site_rules' => json_encode(array('write' => array(31), 'fixed' => array(32 => 'abc'))));
+	$html = pg_data_site_access_pane($table, $columns, array('view' => array(), 'add' => array(), 'update' => array(), 'delete' => array()), 'workspace_wtables.php?id=4', '');
+
+	pg_assert_contains('data-ws-site-goto="fixed"', $html, 'the dropped value is a missing line');
+	pg_assert_contains('Company', $html, 'naming its column');
+	pg_assert_contains('data-ws-site-stale="' . h(json_encode(array('Company'), JSON_UNESCAPED_UNICODE)) . '"', $html, 'the script counts it too');
+}
+
 function test_data_site_tab_counts_no_deleted_column()
 {
 	$table = array('id' => '4', 'revision' => '2', 'site_view' => '3', 'site_add' => '0', 'site_update' => '0', 'site_delete' => '0',

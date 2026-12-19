@@ -11,7 +11,7 @@ module: data_site
 
 ## Which columns are written?
 - `pg_data_rows_write_columns()`: the rules' `write` ids the table still has, of a kind in `pg_data_site_open_kinds(true)`, not in `fixed`. Any other cell is refused naming its column (`pg_data_rows_cells_given()`).
-- `fixed` is set by the server on an add only (`pg_data_rows_fixed_cells()`): a constant; `now` today's date (`H:i` on a column with a time); `elapsed` the seconds since the token was issued.
+- `fixed` is set by the server on an add only (`pg_data_rows_fixed_cells()`): a constant; `now` today's date (`H:i` on a column with a time); `elapsed` the seconds since the token was issued. Only rules `pg_data_site_fixed_kept()` keeps (`data-site-fixed-stale.md`).
 - Every value passes the store's cell, key, link and person checks and its 5,000 rows (`ws_wtable_row_create_cells_check()`, `ws_wtable_row_update_cells_check()`), then the rules' `checks` (`pg_data_rows_checks_refusal()`: min/max on numbers and money, max_length in characters, pattern as UTF-8, one_of compared as text, a list cell item by item: `pg_data_rows_one_of()`).
 
 ## Which limits hold for an add?
@@ -34,6 +34,6 @@ module: data_site
 - The checks and writes past their team access test (`workflow-table-row-stores.md`), under the table's lock for a key or an add's limit (`pg_data_rows_write_locked()`). The author is `array('id' => member or 0, 'member' => false)`: never a team member's rights.
 
 ## Where is it tested?
-- `tests/data_rows_write_test.php`: columns, fixed values, checks, limits and their lock, the day bucket, the scope, refusals, events, the split checks. `tests/data_rows_add_key_test.php`: the key.
+- `tests/data_rows_write_test.php`: columns, fixed values, checks, limits, the day bucket, scope, refusals, events. `tests/data_rows_add_key_test.php`: the key.
 
 Related: docs/memory/workspace/data-site-writes-hunt.md, docs/memory/workspace/data-site-rows.md, docs/memory/workspace/data-site-access.md

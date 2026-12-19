@@ -50,8 +50,9 @@
 
     // The summary from what is chosen: sentence, state, pill and missing
     // lines. Twin of pg_data_site_summary(); the same words come from the
-    // page (pg_data_site_summary_words()).
-    function summary(levels, named, sees, fills, words) {
+    // page (pg_data_site_summary_words()); stale names the columns whose
+    // stored fixed value they can no longer hold.
+    function summary(levels, named, sees, fills, words, stale) {
         var audience = {};
         var any = false;
         ACTIONS.forEach(function (action) {
@@ -137,6 +138,9 @@
         if ((add || update) && (parseInt(fills, 10) || 0) === 0) {
             missing.push({ key: 'fills', text: words[add ? (update ? 'no_fills_both' : 'no_fills_add') : 'no_fills_update'] });
         }
+        (stale || []).forEach(function (name) {
+            missing.push({ key: 'fixed', text: fill(words.fixed_stale, [String(name)]) });
+        });
 
         var state = missing.length ? 'missing' : (any ? 'open' : 'closed');
         return {
@@ -306,7 +310,7 @@
         if (!card) { return; }
         var words = JSON.parse(card.dataset.wsSiteWords || '{}');
         var now = readForm(form);
-        var sum = summary(now.levels, now.named, now.sees, now.fills, words);
+        var sum = summary(now.levels, now.named, now.sees, now.fills, words, JSON.parse(card.dataset.wsSiteStale || '[]'));
         var tile = card.querySelector('[data-ws-site-sum-tile]');
         var pill = card.querySelector('[data-ws-site-sum-pill]');
         ['pg-tone-gray', 'pg-tone-teal', 'pg-tone-amber'].forEach(function (tone) {
@@ -464,12 +468,17 @@
         return drawer ? drawer.querySelector('[data-ws-site-foot]') : null;
     }
 
+    // A stored fixed value its column no longer holds is drawn as not
+    // fixed, so the page already differs from what is stored: Save opens
+    // to clear it.
     function changed(form) {
-        return form.dataset.wsSiteStart !== undefined && formState(form) !== form.dataset.wsSiteStart;
+        var card = cardOf(form);
+        var stale = card ? JSON.parse(card.dataset.wsSiteStale || '[]') : [];
+        return form.dataset.wsSiteStart !== undefined && (stale.length > 0 || formState(form) !== form.dataset.wsSiteStart);
     }
 
-    // Save is shut till something changed; then "Unsaved changes" stands at
-    // its left.
+    // Save is shut till something changed (or a stale fixed value waits to
+    // be cleared); then "Unsaved changes" stands at its left.
     function drawFoot(form) {
         var foot = footOf(form);
         if (!foot) { return; }
@@ -651,6 +660,19 @@
             var field = place ? (place.querySelector('input:not([type=hidden]), .select2-selection, select')) : null;
             if (place) { place.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
             if (field) { field.focus({ preventScroll: true }); }
+            return;
+        }
+        if (key === 'fixed') {
+            // A fixed value its column no longer holds: open "Fixed values".
+            var fold = form.querySelector('[data-pg-fold="ws-wt-site-fixed"]');
+            if (fold && !fold.classList.contains('is-open')) {
+                if (typeof window.pgSettingsFoldOpen === 'function') {
+                    window.pgSettingsFoldOpen(fold);
+                } else {
+                    fold.querySelector('.pg-set-fold-head').click();
+                }
+            }
+            if (fold) { fold.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
             return;
         }
         place = boxesOf(form, key === 'sees' ? 'sees' : 'fills')[0] || null;

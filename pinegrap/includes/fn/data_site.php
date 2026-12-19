@@ -844,7 +844,10 @@ function pg_data_rows_query($request, $open)
  * One page of rows as the site gets them: the rows a query keeps, from its
  * offset, PG_DATA_ROWS_PAGE at most, each holding only the open columns'
  * cells; with ids, each row's id and revision too (mine). next is the
- * offset of the next page, null on the last. Pure.
+ * offset of the next page, null on the last. A list with no open column
+ * answers no rows: the row count of a table the site sees no column of is
+ * closed too (the query's checks have run before, so the request's shape
+ * cannot probe it). Mine keeps the person's own rows. Pure.
  *
  * @param array[] $rows    ws_wtable_rows(), every column worked out
  * @param array   $open    pg_data_rows_open_columns()
@@ -854,6 +857,10 @@ function pg_data_rows_query($request, $open)
  */
 function pg_data_rows_page($rows, $open, $asked, $ids = false)
 {
+    if (!$ids && !$open) {
+        return array('rows' => array(), 'next' => null);
+    }
+
     $kept = ws_wtable_query_rows($open, (array) $rows, $asked['query']);
     $page = ws_wtable_query_page($kept, (int) $asked['from'], PG_DATA_ROWS_PAGE);
     $out = array();
@@ -1231,11 +1238,63 @@ function pg_data_rows_cells_given($request, $writable)
 }
 
 /**
+ * The fixed values a column can still hold, which are the ones the Site
+ * access tab draws and the site sets on an add: a column the table has, of
+ * a kind the site writes, in a mode its kind offers (the moment on a date,
+ * the seconds on a number), a constant its column's input check takes. A
+ * column given another kind after its value was fixed would otherwise keep
+ * a rule the tab shows as not fixed (yet the site set it) or a value every
+ * add is then refused on. Pure but for the row store's check.
+ *
+ * @param array $fixed   column id => value (the rules' fixed)
+ * @param array $columns ws_wtable_columns()
+ * @return array kept: column id => value; stale: ids of columns the table
+ *               has whose rule is dropped, in the rules' order
+ */
+function pg_data_site_fixed_kept($fixed, $columns)
+{
+    $kept = array();
+    $stale = array();
+    $write = pg_data_site_open_kinds(true);
+
+    foreach ((array) $fixed as $id => $value) {
+        $id = (int) $id;
+
+        if (!isset($columns[(string) $id]) || !is_array($columns[(string) $id])) {
+            continue;
+        }
+
+        $kind = (string) ($columns[(string) $id]['type'] ?? '');
+
+        if (($value === null) || !in_array($kind, $write, true)
+            || (($value === 'now') && ($kind !== 'date')) || (($value === 'elapsed') && ($kind !== 'number'))) {
+            $stale[] = $id;
+            continue;
+        }
+
+        $kept[$id] = $value;
+    }
+
+    foreach (pg_data_site_fixed_cells_check($kept, $columns) as $problem) {
+        $id = (int) substr($problem, 6);
+        unset($kept[$id]);
+        $stale[] = $id;
+    }
+
+    $order = array_flip(array_map('intval', array_keys((array) $fixed)));
+    usort($stale, function ($a, $b) use ($order) {
+        return $order[$a] - $order[$b];
+    });
+
+    return array('kept' => $kept, 'stale' => $stale);
+}
+
+/**
  * The values the server sets on a new row (the rules' fixed): a constant
  * as the rule holds it, now as today's date (with the time on a column
  * that keeps one), elapsed as the seconds since the token was issued. Only
- * columns the table still has, of a kind the site writes. Pure but for
- * date().
+ * the rules pg_data_site_fixed_kept() keeps, so the site sets exactly what
+ * the Site access tab shows. Pure but for date().
  *
  * @param array $rules
  * @param array $columns
@@ -1246,13 +1305,10 @@ function pg_data_rows_cells_given($request, $writable)
 function pg_data_rows_fixed_cells($rules, $columns, $issued, $now)
 {
     $cells = array();
+    $kept = pg_data_site_fixed_kept(isset($rules['fixed']) ? (array) $rules['fixed'] : array(), $columns)['kept'];
 
-    foreach (isset($rules['fixed']) ? (array) $rules['fixed'] : array() as $id => $value) {
-        $column = isset($columns[(string) (int) $id]) ? $columns[(string) (int) $id] : null;
-
-        if (!is_array($column) || !in_array((string) ($column['type'] ?? ''), pg_data_site_open_kinds(true), true)) {
-            continue;
-        }
+    foreach ($kept as $id => $value) {
+        $column = $columns[(string) (int) $id];
 
         if ($value === 'now') {
             $value = date(!empty($column['options']['time']) ? 'Y-m-d H:i' : 'Y-m-d', (int) $now);
@@ -1276,8 +1332,8 @@ function pg_data_rows_fixed_cells($rules, $columns, $issued, $now)
  */
 function pg_data_rows_fixed_elapsed($rules, $columns)
 {
-    foreach (isset($rules['fixed']) ? (array) $rules['fixed'] : array() as $id => $value) {
-        if (($value === 'elapsed') && isset($columns[(string) (int) $id])) {
+    foreach (pg_data_site_fixed_kept(isset($rules['fixed']) ? (array) $rules['fixed'] : array(), $columns)['kept'] as $value) {
+        if ($value === 'elapsed') {
             return true;
         }
     }
