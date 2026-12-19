@@ -17,6 +17,6 @@ description: Decisions made, workspace part 83 (2026-12-19): at no width does th
 - Not chosen: taking the clock out of the row and opening the times from a menu alone; on a desktop the feature would be hard to find. The owner was told he may ask for it.
 - Unchanged: what the clock does and its menu, its name, the keyboard path, the swap with the microphone, no clock in a direct message or an era box.
 - For running sites: nothing stored changes and no setting is added.
-- Not in the code on 2026-12-19; given out as one fix. Its PR corrects `workspace/workspace-composer-phone-send-later.md` and `workspace/workspace-channel-composer.md` and removes this line.
+- Built by #16530 (`workspace/workspace-composer-phone-send-later.md`, `workspace/workspace-channel-composer.md`). Architect (2026-12-19, agent channel message 3815): in the discussion panel at 320 px Send drops to a line of its own, as the pill did before.
 
 Related: docs/memory/workflow/decisions-made.md, docs/memory/workflow/decisions-made-workspace-71.md, docs/memory/workspace/workspace-composer-phone-send-later.md

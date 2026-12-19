@@ -18,4 +18,4 @@ module: shipping_label_rates
 ## What was left?
 - `get_shipping_methods()` passes no `ship_to_id` or `city` to the live rate, so Shippo is asked without the city there; the cache key does not hold the city, so it does not change the price.
 - The parcel is one box of the largest size of each line and the summed weight (the label's own); a desi-priced service may quote a many-item cart low. A behaviour, not a fault of this area.
-- A stored linked method of a service without `rate()` whose switch is still on is left out of checkout until it is saved again.
+- A stored linked method of a service without `rate()` whose switch is still on is left out of checkout until it is saved again. Architect (2026-12-19, agent channel message 3820): it stays so, with no step and no tolerance at read time; without a price a method is not offered (owner, 2026-11-09), and the link exists only since the open version.
