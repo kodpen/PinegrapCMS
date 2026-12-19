@@ -166,3 +166,25 @@ function test_workspace_assistant_talk_channel_group_read_for_its_person()
 		pg_assert_true(isset(pg_panel_actions()[$action]) && !empty(pg_panel_actions()[$action]['token']), $action . ' carries the token');
 	}
 }
+
+function test_workspace_assistant_talk_channel_held_request_queued_once_under_a_lock()
+{
+	pg_assert_same('pg_ws_talk_held_345_ai', ws_talk_held_lock_name(345, 'ai'));
+	pg_assert_same('pg_ws_talk_held_345_claude', ws_talk_held_lock_name('345', 'claude'));
+	pg_assert_same('pg_ws_talk_held_0_ai', ws_talk_held_lock_name('x', 'other'), 'never an unknown word in the name');
+
+	// Two presses arriving together: the count and the insert are one
+	// locked step, and the lock is let go whatever the outcome.
+	$ask = pg_test_function_source('ws_talk_held_ask');
+	$lock = strpos($ask, 'GET_LOCK');
+	$count = strpos($ask, 'SELECT COUNT(*) FROM ws_ai_requests');
+	$queue = strpos($ask, 'ws_ai_after_send(');
+	$release = strpos($ask, 'RELEASE_LOCK');
+
+	pg_assert_true(($lock !== false) && ($count !== false) && ($queue !== false) && ($release !== false), 'locked, counted, queued, released');
+	pg_assert_true(($lock < $count) && ($count < $queue) && ($queue < $release), 'the lock holds the count and the insert');
+	$held = strpos($ask, '$asked = false;');
+
+	pg_assert_true(($held !== false) && ($lock < $held) && ($held < $count), 'only a lock not taken returns early');
+	pg_assert_false(strpos(substr($ask, $held, $release - $held), 'return ') !== false, 'no return between holding the lock and letting it go');
+}

@@ -260,6 +260,19 @@ function ws_talk_message_names($assistant, $body, $message_id)
 }
 
 /**
+ * The name of the lock one message's held request of one assistant is
+ * queued under. GET_LOCK names are server-wide, hence the prefix. Pure.
+ *
+ * @param int    $message_id
+ * @param string $assistant ai | claude
+ * @return string
+ */
+function ws_talk_held_lock_name($message_id, $assistant)
+{
+    return 'pg_ws_talk_held_' . (int) $message_id . '_' . (((string) $assistant === 'claude') ? 'claude' : 'ai');
+}
+
+/**
  * The held request of one message, queued once its writer chose: only the
  * writer's own message of this channel that names the assistant, and never
  * when a request of that assistant for the message exists already.
@@ -287,13 +300,24 @@ function ws_talk_held_ask($viewer, $channel, $message_id, $assistant)
     }
 
     // One request a message: a second press, or a message asked already.
-    if ((int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE message_id = '" . (int) $message['id'] . "'" . ws_ai_agent_where($assistant)) > 0) {
+    // The count and the insert run under one lock a message and assistant,
+    // so two presses that arrive together (a repeated call, a second tab)
+    // cannot both find no request and queue two.
+    $lock = ws_talk_held_lock_name((int) $message['id'], $assistant);
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") !== 1) {
         return false;
     }
 
-    $asked = ($assistant === 'claude')
-        ? ws_claude_after_send($viewer, $channel, (int) $message['id'], $body)
-        : ws_ai_after_send($viewer, $channel, (int) $message['id'], $body);
+    $asked = false;
+
+    if ((int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE message_id = '" . (int) $message['id'] . "'" . ws_ai_agent_where($assistant)) === 0) {
+        $asked = ($assistant === 'claude')
+            ? ws_claude_after_send($viewer, $channel, (int) $message['id'], $body)
+            : ws_ai_after_send($viewer, $channel, (int) $message['id'], $body);
+    }
+
+    db("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
     if ($asked && ws_channel_is_thread($channel) && function_exists('ws_thread_assistant_asked')) {
         ws_thread_assistant_asked($channel, $assistant);
