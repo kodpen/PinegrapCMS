@@ -203,7 +203,7 @@ function test_short_link_classic_delete_goes_to_the_bin()
 	pg_assert_contains('pg_short_link_to_bin($short_link_row[\'id\'], $user);', $explorer, 'the File Manager uses the same step');
 	pg_assert_contains("db(\"UPDATE short_links SET recycled = '1' WHERE id = '\" . e(\$short_link_id) . \"'\");", short_link_requests_test_function_body(short_link_requests_test_source('includes/explorer/short_links.php'), 'pg_short_link_to_bin'), 'the row is flagged');
 
-	pg_assert_contains("' AND ' . pg_short_link_live_filter()", short_link_requests_test_source('view_short_links.php'), 'the classic list leaves binned links out');
+	pg_assert_contains('pg_short_link_csv_links(ltrim(pg_short_link_live_filter()))', short_link_requests_test_source('view_short_links.php'), 'the classic list\'s export leaves binned links out');
 }
 
 // A link restored from the bin passes the loop and chain check first: links

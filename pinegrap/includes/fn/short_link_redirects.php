@@ -1921,7 +1921,7 @@ function pg_short_link_csv_rows($bytes)
  * A CSV file's bytes as UTF-8 text without a byte order mark. UTF-16 is what
  * Excel's "Unicode Text" writes (FF FE, little-endian, tab-separated); without
  * a mark it is told by its NUL bytes, which text in any 8-bit encoding does
- * not have. Other bytes that are not UTF-8 are read as the Windows Turkish
+ * not have. A line whose bytes are not UTF-8 is read as the Windows Turkish
  * code page (what Excel writes in Turkey; ISO-8859-9 where mbstring lacks it).
  *
  * @param string $bytes
@@ -1965,7 +1965,20 @@ function pg_short_link_csv_text($bytes)
 
     if (!mb_check_encoding($bytes, 'UTF-8')) {
         $encodings = array_map('strtolower', mb_list_encodings());
-        $bytes = (string) mb_convert_encoding($bytes, 'UTF-8', in_array('windows-1254', $encodings, true) ? 'Windows-1254' : 'ISO-8859-9');
+        $code_page = in_array('windows-1254', $encodings, true) ? 'Windows-1254' : 'ISO-8859-9';
+
+        // Line by line: a file can hold lines saved in both (an export in
+        // UTF-8 with lines added in an editor that writes the code page),
+        // and its UTF-8 lines must not be read as the code page too.
+        $lines = explode("\n", $bytes);
+
+        foreach ($lines as $index => $line) {
+            if (!mb_check_encoding($line, 'UTF-8')) {
+                $lines[$index] = (string) mb_convert_encoding($line, 'UTF-8', $code_page);
+            }
+        }
+
+        $bytes = implode("\n", $lines);
     }
 
     return $bytes;
@@ -1973,10 +1986,11 @@ function pg_short_link_csv_text($bytes)
 
 /**
  * The separator of a short link CSV file: of the comma, the semicolon and the
- * tab, the one that splits the most of its first lines into two or three
- * cells (from, to, code), the comma first when they split as many. A comma
- * inside one address of a semicolon file (a name may hold one) no longer makes
- * the whole file read as comma-separated.
+ * tab, the one that splits the most of its first lines into two cells or more
+ * (from, to, code and any columns of notes after them), the comma first when
+ * they split as many. A comma inside one address of a semicolon file (a name
+ * may hold one) no longer makes the whole file read as comma-separated, nor
+ * does one in a column of notes.
  *
  * @param string $text UTF-8, lines ending in \n
  * @return string
@@ -2004,7 +2018,7 @@ function pg_short_link_csv_separator($text)
         foreach ($lines as $line) {
             $cells = count(str_getcsv($line, $candidate, '"', '\\'));
 
-            if (($cells === 2) || ($cells === 3)) {
+            if ($cells >= 2) {
                 $score++;
             }
         }
@@ -2071,13 +2085,50 @@ function pg_short_link_csv_target($link, $base = '/')
 }
 
 /**
- * Links as a CSV file: a heading line (from,to,code), then one line per link,
- * the address as a path from the site's root. Every cell is quoted, a cell
+ * The named links the CSV file writes, as rows for pg_short_link_csv(): the
+ * destination's page, catalog and file names joined, and the mode columns
+ * once they exist. view_short_links.php?export=csv reads the live ones,
+ * pg_short_link_import() the ones a line of the file names.
+ *
+ * @param string $condition SQL the rows also meet ('' for every named link)
+ * @return array[]
+ */
+function pg_short_link_csv_links($condition = '')
+{
+    return db_items(
+        "SELECT
+            short_links.id,
+            short_links.name,
+            short_links.destination_type,
+            short_links.url,
+            short_links.tracking_code,
+            short_links.page_id,
+            short_links.file_id,
+            " . (pg_short_link_redirects_ready() ? "short_links.redirect_code," : "") . "
+            " . (pg_short_link_modes_ready() ? "short_links.link_mode, short_links.expires_at, short_links.used_at," : "") . "
+            page.page_name,
+            product_groups.address_name AS product_group_address_name,
+            products.address_name AS product_address_name,
+            files.name AS file_name
+        FROM short_links
+        LEFT JOIN page ON short_links.page_id = page.page_id
+        LEFT JOIN product_groups ON short_links.product_group_id = product_groups.id
+        LEFT JOIN products ON short_links.product_id = products.id
+        LEFT JOIN files ON short_links.file_id = files.id
+        WHERE short_links.name <> '' AND short_links.destination_type <> 'workspace_guest'"
+        . (((string) $condition !== '') ? " AND " . $condition : "") . "
+        ORDER BY short_links.name");
+}
+
+/**
+ * Links as a CSV file: a heading line (from,to,code), then one line per open
+ * link (an expired or used one is left out), the address as a path from the
+ * site's root. Every cell is quoted, a cell
  * that starts with a formula character gets an apostrophe in front
  * (csv_cell()), and the byte order mark lets a spreadsheet read the file as
  * UTF-8.
  *
- * @param array[] $links Rows for pg_short_link_csv_target(), with name and redirect_code
+ * @param array[] $links Rows for pg_short_link_csv_target(), with name, redirect_code and, when the columns exist, link_mode, expires_at and used_at
  * @param string  $base  The site's base path (PATH)
  * @return string
  */
@@ -2085,8 +2136,20 @@ function pg_short_link_csv($links, $base = '/')
 {
     $base = '/' . ltrim((string) $base, '/');
     $lines = array('from,to,code');
+    $now = time();
 
     foreach ((array) $links as $link) {
+        // A closed link (an expired timed one, a used one-time one) is left
+        // out: the file has no column for its time, so an import would bring
+        // it back as a permanent link.
+        if (((int) ($link['expires_at'] ?? 0) > 0) && ((int) $link['expires_at'] <= $now)) {
+            continue;
+        }
+
+        if ((($link['link_mode'] ?? '') === 'once') && ((int) ($link['used_at'] ?? 0) > 0)) {
+            continue;
+        }
+
         $lines[] = '"' . csv_cell($base . $link['name']) . '","' . csv_cell(pg_short_link_csv_target($link, $base)) . '",' . (isset($link['redirect_code']) ? (int) $link['redirect_code'] : 0);
     }
 
@@ -2101,7 +2164,8 @@ function pg_short_link_csv($links, $base = '/')
  * saved, 'update' the loop checks.
  *
  * @param array      $row          pg_short_link_csv_rows()
- * @param array|null $existing     The live link with the line's name (pg_short_link_key()), with url and redirect_code
+ * @param array|null $existing     The live link with the line's name (pg_short_link_key()), with url and redirect_code;
+ *                                 a link to a page, product or file with csv_target, its pg_short_link_csv_target()
  * @param int        $earlier_line The line of the file that already used the name, 0 when none did
  * @param bool       $replace
  * @return array array('action' => 'add'|'update'|'skip'|'error', 'name' => string, 'url' => string, 'code' => int, 'message' => string)
@@ -2148,6 +2212,15 @@ function pg_short_link_import_line($row, $existing, $earlier_line, $replace)
     }
 
     if ((string) $existing['destination_type'] !== 'url') {
+        // The line the list's export wrote for the link (csv_target, filled
+        // by pg_short_link_import()) changes nothing, so it is no error.
+        if (isset($existing['csv_target']) && ($url === (string) $existing['csv_target'])
+            && (pg_short_link_answer_for((int) $code, $name) === (int) ($existing['redirect_code'] ?? -1))) {
+            $plan['action'] = 'skip';
+
+            return $plan;
+        }
+
         $plan['message'] = lang('A short link to a page, product or file has this name; it is changed on its own screen.');
 
         return $plan;
@@ -2209,6 +2282,33 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
     pg_short_link_keys(array_map(function ($row) {
         return pg_short_link_name_from_address($row['from']);
     }, array_values((array) $rows)));
+
+    // With Replace, a line the list's export wrote for a link to a page,
+    // product or file is told from one that would change it by the address
+    // the export writes for that link.
+    if ($replace) {
+        $row_keys = array();
+
+        foreach ((array) $rows as $row) {
+            $row_keys[pg_short_link_key(pg_short_link_name_from_address($row['from']))] = true;
+        }
+
+        $target_ids = array();
+
+        foreach ($by_key as $key => $link) {
+            if (isset($row_keys[$key]) && ((string) $link['destination_type'] !== 'url')) {
+                $target_ids[(int) $link['id']] = $key;
+            }
+        }
+
+        if ($target_ids) {
+            foreach (pg_short_link_csv_links("short_links.id IN ('" . implode("','", array_keys($target_ids)) . "')") as $link) {
+                if (isset($target_ids[(int) $link['id']])) {
+                    $by_key[$target_ids[(int) $link['id']]]['csv_target'] = pg_short_link_csv_target($link, defined('PATH') ? PATH : '/');
+                }
+            }
+        }
+    }
 
     $modes = pg_short_link_modes_ready();
 
