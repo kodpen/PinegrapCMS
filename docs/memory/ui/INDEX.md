@@ -369,7 +369,7 @@
 - explorer-search-state.md: File manager (view_folders.php) search and filters: status bar count, the hidden status region and live notices, selection strip, preview pane; the hover bubble's check after a delete (#2053)
 - explorer-selection-bar-menu.md: The file manager's selection bar "More actions" menu is placed by Floating UI (fixed strategy), not displayed statically: why, and the rule for a menu in a clipped or bottom bar
 - explorer-short-link-open-noopener.md: The File Manager opens a short link (open, Visit) with window.open(url, '_blank', 'noopener'), because its address redirects off the site
-- explorer-toast-long-names.md: File Manager notices (toast()) wrap a long file name inside the 350 px box with the close and Undo buttons in it; why the Bootstrap 6 toast's flex column pushed them out
+- explorer-toast-long-names.md: File Manager notices (toast()) wrap a long file name inside the toast with the close and Undo buttons in it; why the Bootstrap 6 toast's flex column pushed them out
 - explorer-tour-texts.md: File and Catalog Manager tour steps name the control they ring by its printed label and never an earlier screen; the More button is named; the New menu in Title Case; keys stay .4 on rewording
 - explorer-tree-keyboard.md: The File and Catalog Manager tree on the explorer's own screen (in the main menu panel) from the keyboard: focusable link rows with aria-current, arrows with aria-expanded, Enter/Space
 - explorer-upload-browser-ceiling.md: File Manager upload window limit capped at what a browser can send as one data URL (about 383 MB, pg_explorer_upload_max_bytes()); a file FileReader reads as nothing is named and not sent
@@ -891,6 +891,7 @@
 - panel-text-size.md: Panel text in rem so it follows the browser's text size: the screens and dashboard cards converted, the boxes that grow with their text, what stays px on purpose
 - panel-times-user-time-zone.md: Which time zone get_relative_time() and get_absolute_time() draw in (the person's or the site's, pg_time_in_user_zone()), and how stored zone names are read (pg_timezone_canonical(), old IANA links)
 - panel-toast-timing.md: pgToast() timing: danger and warning toasts stay until closed and are not stacked twice; success and info keep their timer
+- panel-toasts.md: Every panel toast comes from pgToast() with one look (Look A: toasts), Close at the end edge and centred; why it drifted, the options, the screens that call it [decision: here]
 - panel-top-bar-phone.md: Panel top bar (#header) on a phone: below 768px the mascot alone down to 320px, the account button the initials alone, below 576px no quick note, why, the test that keeps it [decision: decisions-made-product-145.md]
 - panel-validation-state.md: Invalid and valid fields in the panel on Bootstrap 6: why v6's own state was invisible, the panel rules on --pg-danger/--pg-success, focus ring, what stays on the bridge
 - panel-without-jquery-ui.md: The panel loads no jQuery UI (#2762): what is undefined on panel screens, what replaces each widget, the test that keeps it out, who still loads it

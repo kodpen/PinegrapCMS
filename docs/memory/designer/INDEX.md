@@ -1241,6 +1241,7 @@
 - prototype-row-drag.md: The Prototype view's links panel row dragged onto a frame or chip (PX2, #10505): which rows, the ghost and the lit target, what a drop writes (the arrow's own path), what writes nothing [decision: here]
 - prototype-screen.md: The Prototype view's screen (#12402, #12425): body.sd-proto-on hides the editor's columns; the side panel's Links and Comments tabs, 320/280 px or a drawer, its rail; what must stay [decision: decisions-made-product-124.md]
 - prototype-search.md: The Prototype view's search (PX4, #10561): Ctrl+F or the bar's magnifier finds frames by name and links by text, Enter and the arrows zoom to each match, Esc goes back [decision: here]
+- prototype-share-links-hunt.md: Bug hunt of prototype share links (2026-12-19): a token under a NUL-cut name redacted, a token with a line break no guess; what read clean and what was left
 - prototype-shortest-path.md: The Prototype view's shortest click path (PX5, #10644): Shift+click, Shift+Enter or the bar's path button picks the page to go to; pathOf(), the core's trail(), "No path", Esc [decision: here]
 - prototype-site-map.md: The Prototype view's site map arrangement (PF2): View › Arrange by, rows by clicks from the start page, folded branches, frames that keep their place, the Links tab's "N clicks from Start"
 - prototype-sketch-keys.md: The Sketch tool's keys and Add a box (B, More, command palette), Alt+arrows sizing a box, the undo, the links panel's sentence on a sketch page (SX1, #11907)

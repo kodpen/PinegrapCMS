@@ -499,7 +499,7 @@ description: Generated from the module field of the memory files: each includes/
 - `prototype_approval`: [[prototype-approval-fingerprints]]
 - `prototype_comments`: [[designer-prototype-comments-door]], [[designer-prototype-comments-list]], [[designer-prototype-comments-task]], [[prototype-comments]], [[prototype-comments-hunt]], [[prototype-comments-ping]], [[prototype-comments-place]]
 - `prototype_events`: [[prototype-approval-events]]
-- `prototype_links`: [[designer-prototype-overview]], [[designer-prototype-share-link-pages]], [[designer-prototype-share-links]], [[release-bundle-share-link]]
+- `prototype_links`: [[designer-prototype-overview]], [[designer-prototype-share-link-pages]], [[designer-prototype-share-links]], [[prototype-share-links-hunt]], [[release-bundle-share-link]]
 - `prototype_map`: [[prototype-map-read]]
 - `prototype_phone`: [[designer-phone-preview-live]], [[designer-phone-preview-server]], [[phone-preview-hunt]]
 - `prototype_phone_view`: [[designer-phone-preview-phone]]
