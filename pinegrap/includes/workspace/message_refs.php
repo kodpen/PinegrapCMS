@@ -66,8 +66,10 @@ function ws_message_ref_cut($text, $length = WS_MESSAGE_REF_TEXT)
     $text = trim(preg_replace('/\s+/u', ' ', (string) $text));
 
     // A cluster is never longer than its code points, so a text that fits
-    // by code points fits by letters too.
-    if ((mb_strlen($text) > $length) && preg_match_all('/\X/u', $text, $letters) && (count($letters[0]) > $length)) {
+    // by code points fits by letters too. Clusters ending in a zero-width
+    // joiner are joined to the next: older PCRE builds (PHP 7.1) end a
+    // cluster after the joiner and would split a family emoji.
+    if ((mb_strlen($text) > $length) && preg_match_all('/(?:\X(?<=\x{200D}))*\X/u', $text, $letters) && (count($letters[0]) > $length)) {
         $text = rtrim(implode('', array_slice($letters[0], 0, $length - 1))) . '…';
     }
 
