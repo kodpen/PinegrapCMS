@@ -43,7 +43,7 @@ function ws_flow_templates_test_fill($overrides = array())
 		'email'    => 'owner@example.com',
 		'today'    => '2026-10-27',
 		'metrics'  => array('tasks_open', 'tasks_overdue', 'tasks_due_today', 'orders_today', 'sales_today', 'forms_new',
-			'comments_pending', 'visitors_yesterday', 'stock_low', 'invoices_overdue', 'orders_new'),
+			'comments_pending', 'visitors_yesterday', 'stock_low', 'invoices_overdue', 'invoices_overdue_amount', 'orders_new'),
 		'recap_ai' => false,
 		'join'     => true,
 		'records_mail' => true,
@@ -239,8 +239,17 @@ function test_workspace_flow_templates_need_their_starts()
 		'invoice_overdue_follow_up', 'cart_quote_follow_up');
 
 	pg_assert_same(array(), array_values(array_diff($started, $keys(array()))), 'offered with the join start and the events');
-	pg_assert_same(array(), array_values(array_intersect($started, $keys(array('join' => false, 'events' => array())))), 'left out without them');
-	pg_assert_same(array('order_event'), array_values(array_intersect($started, $keys(array('join' => false, 'events' => array('order.created'))))), 'one event, one starter');
+	// An event the person may not wait for leaves its starter out; the join
+	// start not installed keeps the welcome listed, dimmed, with an update
+	// to make.
+	$events = array_diff($started, array('welcome'));
+	pg_assert_same(array(), array_values(array_intersect($events, $keys(array('join' => false, 'events' => array())))), 'left out without them');
+	pg_assert_same(array('order_event'), array_values(array_intersect($events, $keys(array('join' => false, 'events' => array('order.created'))))), 'one event, one starter');
+
+	$no_join = array_column(ws_flow_templates(ws_flow_templates_test_fill(array('join' => false))), null, 'key');
+	pg_assert_true(isset($no_join['welcome']), 'the welcome listed without the join start');
+	pg_assert_false($no_join['welcome']['usable'] ?? true, 'the welcome needs the join start');
+	pg_assert_same('update', $no_join['welcome']['unusable_code'] ?? '', 'the join start comes with an update');
 
 	$by_key = array_column(ws_flow_templates(ws_flow_templates_test_fill(array('channel' => 3))), null, 'key');
 
@@ -1113,16 +1122,23 @@ function test_workspace_flow_templates_sort_incoming_forms()
 	$keys = function ($overrides) {
 		return array_column(ws_flow_templates(ws_flow_templates_test_fill($overrides)), 'key');
 	};
-	pg_assert_false(in_array('form_sort', $keys(array('recap_ai' => false)), true), 'it needs Pinegrap AI');
+	// Without Pinegrap AI it stays listed, dimmed, with what to turn on.
+	$without_ai = array_column(ws_flow_templates(ws_flow_templates_test_fill(array('recap_ai' => false))), null, 'key');
+	pg_assert_true(isset($without_ai['form_sort']), 'listed without Pinegrap AI');
+	pg_assert_false($without_ai['form_sort']['usable'] ?? true, 'it needs Pinegrap AI');
+	pg_assert_same('ai', $without_ai['form_sort']['unusable_code'] ?? '', 'what to turn on');
 	pg_assert_false(in_array('form_sort', $keys(array('recap_ai' => true, 'events' => array('order.created'))), true), 'it needs its event');
 }
 
 // The digest of new posts (D10): weekly at a day and hour, the records new
 // since the last run, a count of 0 ends, else one e-mail to a contact group
-// with those records drawn; offered only with records_mail.
+// with those records drawn; usable only with records_mail.
 function test_workspace_flow_templates_post_digest()
 {
-	pg_assert_false(in_array('post_digest', array_column(ws_flow_templates(ws_flow_templates_test_fill(array('records_mail' => false))), 'key'), true), 'not offered without a group and a list page');
+	$no_records = array_column(ws_flow_templates(ws_flow_templates_test_fill(array('records_mail' => false))), null, 'key');
+	pg_assert_true(isset($no_records['post_digest']), 'listed without a group and a list page');
+	pg_assert_false($no_records['post_digest']['usable'] ?? true, 'not usable without a group and a list page');
+	pg_assert_same('records', $no_records['post_digest']['unusable_code'] ?? '', 'what to make');
 
 	$by_key = array_column(ws_flow_templates(ws_flow_templates_test_fill()), null, 'key');
 	pg_assert_true(isset($by_key['post_digest']), 'offered');
