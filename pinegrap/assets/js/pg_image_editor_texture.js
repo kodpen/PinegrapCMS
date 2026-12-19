@@ -10,9 +10,9 @@
  * premixes it (M.premixNeeded()). The panel's Texture part: tiles None,
  * Grain, Paper, Dots, then Strength and Size.
  *
- * A part of window.PgImageEditor, bundled after pg_image_editor_fill.js
- * (pg_js_bundles()); it hangs its code on the editor through
- * PgImageEditor.parts (docs/memory/ui/image-editor-parts.md).
+ * A part of window.PgImageEditor, bundled after pg_image_editor_artboard.js
+ * (pg_js_bundles()), whose groundPart() it wraps; it hangs its code on the
+ * editor through PgImageEditor.parts (docs/memory/ui/image-editor-parts.md).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
