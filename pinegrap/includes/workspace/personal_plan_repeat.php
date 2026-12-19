@@ -494,8 +494,8 @@ function ws_personal_plan_skip($plan_id, $day)
  * ("This and the following") moved with it. The k-th time of $from is the
  * (k - $offset)-th of $to, so a time taken out stays out instead of coming
  * back on the new days. A day with no time of $from, or before the offset,
- * is left out. A rule of another frequency or step keeps the days as they
- * are. Pure.
+ * is left out. A rule of another frequency or step drops them all: the
+ * series starts clean with the new rule. Pure.
  *
  * @param array    $from   the series the days were skipped in
  * @param array    $to     the series they go to (starts_at, rule)
@@ -507,10 +507,12 @@ function ws_personal_plan_skips_carried($from, $to, $skips, $offset = 0)
 {
     $skips = array_values(array_map('strval', (array) $skips));
 
-    if (!ws_personal_plan_repeats($from) || !ws_personal_plan_repeats($to)
-        || ((string) $from['repeat_frequency'] !== (string) $to['repeat_frequency'])
-        || (max(1, (int) $from['repeat_interval']) !== max(1, (int) $to['repeat_interval']))) {
+    if (!ws_personal_plan_repeats($from) || !ws_personal_plan_repeats($to)) {
         return $skips;
+    }
+
+    if (ws_personal_plan_rule_changed($from, $to)) {
+        return array();
     }
 
     $out = array();
@@ -524,6 +526,41 @@ function ws_personal_plan_skips_carried($from, $to, $skips, $offset = 0)
     }
 
     return array_values(array_unique($out));
+}
+
+/**
+ * Whether a series goes on with another frequency or step (every week to
+ * every two weeks, every day to every month): its times are not the old
+ * ones, so the days changed or deleted alone are not carried over. A moved
+ * first day or another end is the same rule. False when either does not
+ * repeat. Pure.
+ *
+ * @param array $from
+ * @param array $to
+ * @return bool
+ */
+function ws_personal_plan_rule_changed($from, $to)
+{
+    if (!ws_personal_plan_repeats($from) || !ws_personal_plan_repeats($to)) {
+        return false;
+    }
+
+    return ((string) $from['repeat_frequency'] !== (string) $to['repeat_frequency'])
+        || (max(1, (int) ($from['repeat_interval'] ?? 1)) !== max(1, (int) ($to['repeat_interval'] ?? 1)));
+}
+
+/**
+ * Lets the times changed alone out of a series stand as plans of their own
+ * (repeat_of = 0), once the series has a new rule and they are no time of it.
+ *
+ * @param int $plan_id
+ * @param int $owner
+ * @param int $from_ts only those starting at or after it
+ */
+function ws_personal_plan_changed_times_free($plan_id, $owner, $from_ts = 0)
+{
+    db("UPDATE ws_personal_plans SET repeat_of = 0
+        WHERE repeat_of = '" . (int) $plan_id . "' AND user_id = '" . (int) $owner . "' AND starts_at >= '" . (int) $from_ts . "'");
 }
 
 /**
@@ -648,13 +685,17 @@ function ws_personal_plan_series_cut($plan, $time, $to)
         WHERE repeat_of = '" . $plan_id . "' AND user_id = '" . $owner . "' AND starts_at >= '" . (int) $time['starts_at'] . "'"));
 
     if ($to > 0) {
+        // The new series may start on another day: its skipped days are its
+        // own times, counted from the time it was cut at. With another
+        // frequency or step it starts clean, and the times changed alone
+        // stand as plans of their own.
+        $next = db_item("SELECT * FROM ws_personal_plans WHERE id = '" . (int) $to . "'");
+        $handed = ($next && ws_personal_plan_rule_changed($plan, $next)) ? 0 : (int) $to;
+
         if (!empty($later)) {
-            db("UPDATE ws_personal_plans SET repeat_of = '" . (int) $to . "' WHERE id IN (" . implode(',', $later) . ")");
+            db("UPDATE ws_personal_plans SET repeat_of = '" . $handed . "' WHERE id IN (" . implode(',', $later) . ")");
         }
 
-        // The new series may start on another day: its skipped days are its
-        // own times, counted from the time it was cut at.
-        $next = db_item("SELECT * FROM ws_personal_plans WHERE id = '" . (int) $to . "'");
         $days = array_filter(ws_personal_plan_skips(array($plan_id))[$plan_id] ?? array(), function ($day) use ($time) {
             return $day >= $time['day'];
         });

@@ -466,6 +466,7 @@ function ws_personal_plan_save($viewer, $data, $plan_id = 0)
     // The rule: a write that does not send it keeps the plan's own.
     $rule = array();
     $skips_moved = null;
+    $rule_changed = false;
 
     if (ws_personal_plan_repeat_ready()) {
         $sent = array_key_exists('repeat', $data) ? $data : ($plan ? ws_personal_plan_repeat_present($plan) : array());
@@ -479,9 +480,11 @@ function ws_personal_plan_save($viewer, $data, $plan_id = 0)
         $row = array_merge($clean, $rule, array('id' => $plan_id));
         $skips = $plan_id ? (ws_personal_plan_skips(array($plan_id))[$plan_id] ?? array()) : array();
 
-        // A series moved to another first day keeps its skipped times out.
+        // A series moved to another first day keeps its skipped times out;
+        // one given another frequency or step starts clean.
         if ($plan && ws_personal_plan_repeats($plan) && ($rule['repeat_frequency'] !== '')) {
             $carried = ws_personal_plan_skips_carried($plan, $row, $skips);
+            $rule_changed = ws_personal_plan_rule_changed($plan, $row);
 
             if ($carried !== $skips) {
                 $skips = $skips_moved = $carried;
@@ -523,6 +526,10 @@ function ws_personal_plan_save($viewer, $data, $plan_id = 0)
 
         if ($skips_moved !== null) {
             ws_personal_plan_skips_set($plan_id, $skips_moved);
+        }
+
+        if ($rule_changed) {
+            ws_personal_plan_changed_times_free($plan_id, $user_id);
         }
     } else {
         // Add to my calendar: a new plan made from a mail the person may

@@ -289,7 +289,24 @@ function test_workspace_personal_plan_repeat_skips_follow_a_moved_series()
 	$moved = array_merge($monthly, array('starts_at' => strtotime('2026-01-30 10:00:00'), 'ends_at' => strtotime('2026-01-30 11:00:00')));
 	pg_assert_same(array('2026-03-30'), ws_personal_plan_skips_carried($monthly, $moved, array('2026-03-31')), 'the third time of a monthly series is still the third');
 
-	// Another frequency: the days stay as they are.
+	// Another frequency or step: the series starts clean with the new rule.
 	$daily = array_merge($plan, array('repeat_frequency' => 'daily'));
-	pg_assert_same(array('2026-03-16'), ws_personal_plan_skips_carried($plan, $daily, array('2026-03-16')), 'a changed rule keeps the days');
+	pg_assert_same(array(), ws_personal_plan_skips_carried($plan, $daily, array('2026-03-16')), 'another frequency drops the skipped days');
+	$fortnightly = array_merge($plan, array('repeat_interval' => 2));
+	pg_assert_same(array(), ws_personal_plan_skips_carried($plan, $fortnightly, array('2026-03-16')), 'another step drops the skipped days');
+	pg_assert_same(array(), ws_personal_plan_skips_carried($plan, array_merge($following, array('repeat_interval' => 2)), array('2026-03-16'), 1), 'a cut with another step carries no day');
+	pg_assert_same(3, count(ws_personal_plan_times($fortnightly, strtotime('2026-03-01'), strtotime('2026-04-01'), ws_personal_plan_skips_carried($plan, $fortnightly, array('2026-03-16')))), 'every two weeks: 2, 16 and 30 March drawn, none hidden');
+}
+
+function test_workspace_personal_plan_repeat_rule_changed()
+{
+	$plan = workspace_personal_plan_repeat_row(array('repeat_frequency' => 'weekly', 'repeat_interval' => 1));
+
+	pg_assert_true(!ws_personal_plan_rule_changed($plan, $plan), 'the same rule');
+	pg_assert_true(!ws_personal_plan_rule_changed($plan, array_merge($plan, array('repeat_interval' => 0))), 'a step of 0 reads as 1');
+	pg_assert_true(!ws_personal_plan_rule_changed($plan, array_merge($plan, array('starts_at' => (int) $plan['starts_at'] + 86400))), 'a moved first day is not a new rule');
+	pg_assert_true(!ws_personal_plan_rule_changed($plan, array_merge($plan, array('repeat_until' => strtotime('2026-06-01')))), 'another end is not a new rule');
+	pg_assert_true(ws_personal_plan_rule_changed($plan, array_merge($plan, array('repeat_interval' => 2))), 'every two weeks');
+	pg_assert_true(ws_personal_plan_rule_changed($plan, array_merge($plan, array('repeat_frequency' => 'monthly'))), 'every month');
+	pg_assert_true(!ws_personal_plan_rule_changed($plan, array_merge($plan, array('repeat_frequency' => ''))), 'a plan that stops repeating has no rule to compare');
 }

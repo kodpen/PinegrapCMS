@@ -1,6 +1,6 @@
 ---
 name: workspace-personal-plan-repeat
-description: Repeating plans on My calendar (#9565, #9611): the Repeat field, step 11.0.209, times worked out on read, This one / This and the following, a reminder each time
+description: Repeating plans on My calendar (#9565, #9611): the Repeat field, step 11.0.209, times worked out on read, This one / This and the following; reminders in the edges file
 ---
 
 ## Where does a repeat live?
@@ -24,12 +24,11 @@ description: Repeating plans on My calendar (#9565, #9611): the Repeat field, st
 - This one, change: the day goes into `ws_personal_plan_skips` and a plain plan is made from the drawer with `repeat_of` = the series and its customer. Delete: the day is skipped.
 - This and the following on a later time: `repeat_until` becomes the end of the time before it (`ws_personal_plan_cut_until()`), so the drawer's last day and a later save stay right (#9663). A change starts a new series from the drawer with the later changed times and skipped days; a delete removes them. On the first time: the whole series.
 - Deleting a whole series deletes its changed-out times (`repeat_of`). A write without `repeat` (the API) keeps the rule.
-
-## How does each time remind?
-- `remind_minutes` keeps the lead; `remind_at` is the next time's reminder (`ws_personal_plan_next_remind()`). The run tells the owner, then arms the next time, skipped or ended times passed over; with none left it stays claimed.
-- The line names the time it was written for (`&day=`): the latest reminder moment not after its `created_at` (`ws_personal_plan_reminded_time()`), so "1 day before" on a daily plan names tomorrow (#9665).
+- Architect (2026-12-19, agent channel note 39): another frequency or step drops the days changed or deleted with "This one"; the series starts clean (`personal-plan-repeat-hunt.md`).
 
 ## What did not change?
 - Work Calendar, planning board, capacity, task series (recurrence.php), outgoing iCal.
+
+Reminders, clock changes, skipped days: `workspace-personal-plan-repeat-edges.md`.
 
 Tests: `workspace_personal_plan_repeat_test.php`, `workspace_personal_plan_reminder_test.php`.
