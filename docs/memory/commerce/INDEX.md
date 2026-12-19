@@ -126,6 +126,7 @@
 - cart-widget-low-stock.md: Cart widget low-stock warning (define, tokens, exact condition), cart query stock columns and out_of_stock_message.
 - cart-widget-payment-plan-and-gates.md: Who writes cart recurring payment plan columns, the Messages-node-before-loop liveform snapshot rule, and the double gate for staff-only offline payment checkbox.
 - cart-widget-rows-and-groups.md: Cart widget row types (donation, offer gift, normal), pending offers own-form rule, tax/shipping notice, and recipient/recurring group heading bands with their sorting.
+- cash-on-delivery-unpaid-state.md: An unpaid cash-on-delivery order reads "Payment on delivery" (order screen, printed order) and is left out of the unpaid bank transfer cancel sweep [decision] [decision: here]
 - cash-on-delivery.md: Which order is cash on delivery (COD, Kapıda Ödeme): one rule, pg_order_is_cod(), read by the SMS code, the Operations Desk's To ship lane and the Geliver label [decision: here]
 - catalog-edit-hunt.md: Bug hunt of the Catalog Manager catalog pages and quick edit (catalog_pages.php, handle_catalog_edit.php), 2026-12-08, #14551: three page-list faults, what read clean
 - catalog-group-writer.md: The one product group writer pg_catalog_group_create(): who calls it, the row, SEO score, product_group.created once, the API query helpers, screens that keep their own code

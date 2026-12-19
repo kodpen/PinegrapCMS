@@ -287,6 +287,7 @@
 - oauth-client-automation-platforms.md: Whether one OAuth client could serve an automation platform on every site (read 2026-11-17): the client metadata document a site reads, what Zapier, Make, Pabbly and n8n allow, why it is not used [decision: here]
 - oauth-connected-accounts-hunt.md: The bug hunt of OAuth and connected accounts (2026-11-24, area 42): the two faults fixed, what was read clean
 - quickbooks-connection.md: QuickBooks Online connected (AS6): the site's own Intuit app, environment, discovery addresses, realmId kept from the return, the company read, accounts and tax codes chosen, one service at a time [decision: decisions-made-product-250.md]
+- quickbooks-hunt.md: Bug hunt of the QuickBooks connection and sync driver (2026-12-19): a 200 with a Fault, names with a colon, an inactive item's name; what read clean, what was left
 - quickbooks-service-facts.md: What QuickBooks Online asks of the accounting sync (2026-11): sign-in, realmId, tokens, App Assessment, partner fees, limits, sale records, tax, requestid
 - quickbooks-sync-driver.md: QuickBooks Online's accounting sync driver: SalesReceipt, Invoice, Payment, RefundReceipt, CreditMemo, void, customers and items, requestid and SyncToken, its call spacing
 - removed-rest-api-apps.md: History note: apps.php, apps_settings.php and the custom_apps table were removed in 2026.4.4 and replaced by the external API (integration.php, includes/api/). [decision: decisions-made-data.md, decisions-made.md]

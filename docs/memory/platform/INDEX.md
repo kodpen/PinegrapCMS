@@ -109,6 +109,7 @@
 - editor-image-upload-refusals.md: The rich text editor's Image > Upload (editor_add_file.php): a discarded body, a missing file, an upload error code or a failed copy() is refused in the dialog, never inserted as a picture.
 - email-campaigns-hunt.md: Bug hunt of e-mail campaigns from campaign to inbox (2026-12-12): ?t= codes skipped on ?cat= links, Edit Campaign's two ids, the web version's order code; what read clean, what was left
 - encryption-key-config-write.md: How Reset Encryption Key writes the new key into data/config.php: only the ENCRYPTION_KEY define changes, and a file where it is not found for sure is not written
+- encryption-key-reseal-hunt.md: Bug hunt of Reset Encryption Key and its re-seal (2026-12-19, #16946): what was fixed, what read clean, what was left as an issue
 - encryption-key-reseal-registry.md: Reset Encryption Key re-seals what pg_reseal_registry() lists, last in the same save; the entries, kinds and JSON fields, done/skipped/failed counts, the $key parameters of the sealing helpers [decision: decisions-made-product-25.md]
 - encryption-key-reseal-wrong-key.md: Reset Encryption Key's reseal and AES-CBC without a MAC: how a value under the new key, or wrong-key garbage, is told apart and skipped (#14039, #14556)
 - erp-documents-in-file-manager.md: Why a file the ERP module keeps (erp_doc_type set, no folder) is read-only in the file manager, the five doors that refuse it by name, and the Artifact Canvas's save that used to write over it
@@ -427,6 +428,7 @@
 - problem-report-send-check.md: The problem report's first end-to-end send (2026-12-13): what the site sends, the answers seen, what is still unseen
 - problem-report-send-hunt.md: Bug hunt of the problem report's send, its question under Update Channel and Send now (2026-12-15): what was fixed, what read clean, what was left
 - problem-report-send.md: Problem report send (SR3a): the choice in config_text problem_report (not a config column), data/problem_report.json, daily pass, Send now, headers by choice, 256 KB cut, each answer [decision: decisions-made-product-221.md, decisions-made-product-224.md]
+- problem-report-summary-hunt.md: Bug hunt of the problem report's summary, its folding, the last scrub, js_errors and the Problem report card (2026-12-19): what was fixed, what read clean, what was left
 - problem-report-summary.md: The problem report's summary (SR1; start at problem-report.md): sources, signatures, folding, the last scrub, the Problem report card with Download JSON
 - problem-report.md: Start file of the site problem report and Send feedback: what the owner decided, what a report holds and never holds, the rules every part keeps, which file holds what, what is still open [decision: decisions-made-product-154.md, decisions-made-product-155.md, decisions-made-product-220.md, decisions-made-product-221.md, decisions-made-product-224.md, decisions-made-product-235.md]
 - product-import-sheets.md: How the product import turns a .xlsx, .ods or .xls upload into its CSV (pg_products_import_to_csv(), import_products_f.php): its own .xlsx walk, the sheet reader for .ods and .xls, the refusal texts
