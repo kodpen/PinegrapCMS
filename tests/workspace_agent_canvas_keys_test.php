@@ -274,3 +274,101 @@ function test_workspace_canvas_keys_match_the_editors_model()
 	pg_assert_same(0, $code, 'the model ran: ' . implode("\n", array_slice($out, 0, 8)));
 	pg_assert_same(json_decode(implode("\n", $out), true), $made['doc']['layers'], 'the editor\'s model makes the same layers');
 }
+
+function test_workspace_canvas_keys_read_numbers_as_javascript_does()
+{
+	// Number() of a stored value: blank text is 0, 0x, 0b and 0o are read,
+	// JavaScript's own spaces trimmed, a list of one element is its text.
+	pg_assert_same(0, ws_canvas_key_number(' ', 1), 'blank text is 0');
+	pg_assert_same(16, ws_canvas_key_number('0x10', 1), 'a hexadecimal number');
+	pg_assert_same(3, ws_canvas_key_number('0b11', 1), 'a binary number');
+	pg_assert_same(7, ws_canvas_key_number('0O7', 1), 'an octal number');
+	pg_assert_same(1, ws_canvas_key_number('-0x10', 1), 'a sign before 0x is no number');
+	pg_assert_same(1, ws_canvas_key_number('0x', 1), '0x alone is no number');
+	pg_assert_same(12, ws_canvas_key_number("\u{a0}12\u{3000}", 1), 'a no-break space trimmed');
+	pg_assert_same(1000, ws_canvas_key_number(' 1e3 ', 1), 'an exponent');
+	pg_assert_same(5000, ws_canvas_key_number('5.e3', 1), 'a point before the exponent');
+	pg_assert_same(1, ws_canvas_key_number('Infinity', 1), 'no finite number');
+	pg_assert_same(1, ws_canvas_key_number('1e999', 1), 'too large');
+	pg_assert_same(1, ws_canvas_key_number('12px', 1), 'text after the number');
+	pg_assert_same(5, ws_canvas_key_number(array(5), 1), 'a list of one number');
+	pg_assert_same(0.5, ws_canvas_key_number(array('0.5'), 1), 'a list of one text');
+	pg_assert_same(0, ws_canvas_key_number(array(), 1), 'an empty list');
+	pg_assert_same(0, ws_canvas_key_number(array(null), 1), 'a list of null');
+	pg_assert_same(9, ws_canvas_key_number(array(1, 2), 9), 'a list of two is no number');
+	pg_assert_same(9, ws_canvas_key_number(array('a' => 1), 9), 'an object is no number');
+
+	pg_assert_same(array(
+		array('t' => 1500, 'x' => 5, 'y' => 0, 'scale' => 0.05, 'rot' => 0, 'opacity' => 0.5, 'ease' => 'in-out'),
+	), ws_canvas_key_list(array(array('t' => array(1500), 'x' => array(5), 'scale' => array(), 'opacity' => array(0.5)))), 'keys read as the editor reads them');
+	pg_assert_same(array(
+		array('t' => 16, 'x' => 3, 'y' => 0, 'scale' => 7, 'rot' => 0, 'opacity' => 0, 'ease' => 'in-out'),
+	), ws_canvas_key_list(array(array('t' => '0x10', 'x' => '0b11', 'scale' => '0o7', 'opacity' => ' '))), 'and their text');
+}
+
+function test_workspace_canvas_keys_sounds_read_as_javascript_does()
+{
+	$doc = array('sounds' => array(
+		array('id' => true, 'src' => '/a.mp3', 'name' => 0, 'length' => 5000),
+		array('id' => 's2', 'src' => '/b.mp3', 'name' => array('a', 'b'), 'length' => ' 4000 ', 'to' => '0x3e8'),
+	));
+	$list = ws_canvas_sound_list($doc, '');
+
+	pg_assert_same(array('true', 's2'), array_column($list, 'id'), 'an id as String() writes it');
+	pg_assert_same(array('', 'a,b'), array_column($list, 'name'), 'a name as String(name || \'\') writes it');
+	pg_assert_same(array(4000, 1000), array($list[1]['length'], $list[1]['to']), 'its numbers as Number() reads them');
+
+	$clip = array('id' => 'v', 'type' => 'video', 'name' => 0, 'src' => '/v.mp4', 'length' => 4000, 'sound' => true, 'start' => 500);
+	$made = ws_canvas_sound_detach_op(array('layers' => array($clip)), array('op' => 'detach_sound', 'layer' => 'v'), '');
+	pg_assert_same('', $made['sounds'][0]['name'], 'a clip named 0 gives a sound without a name');
+
+	// Scenes, none of them open: the editor counts the open scene's start
+	// as 0 (sceneStartAt() at index -1).
+	$doc = array('scenes' => array(array('id' => 'x', 'duration' => 3000), array('id' => 'y', 'duration' => 2000)), 'scene' => 'z', 'layers' => array($clip));
+	$made = ws_canvas_sound_detach_op($doc, array('op' => 'detach_sound', 'layer' => 'v'), '');
+	pg_assert_same(500, $made['sounds'][0]['start'], 'no scene before an open one that is not there');
+}
+
+function test_workspace_canvas_keys_odd_values_match_the_editors_model()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$keys = array(
+		array(array('t' => ' ', 'x' => ' ', 'scale' => ' ', 'opacity' => ' ')),
+		array(array('t' => array(1500), 'x' => array(5), 'scale' => array(), 'opacity' => array(0.5))),
+		array(array('t' => '0x10', 'x' => '0b11', 'scale' => '0o7', 'rot' => '-0x1')),
+		array(array('t' => 1000, 'x' => true, 'scale' => false, 'opacity' => null)),
+		array(array('t' => '1e3', 'x' => "\u{a0}12\u{feff}", 'rot' => ' 5.e1 ')),
+		array(array('t' => 2.5), array('t' => -2.5), array('t' => 1.5)),
+		array(array('t' => 'Infinity', 'x' => '-Infinity', 'y' => '12px')),
+	);
+	$sounds = array('sounds' => array(
+		array('id' => true, 'src' => '/a.mp3', 'name' => 0, 'length' => 5000, 'volume' => array('0.5')),
+		array('id' => 's2', 'src' => '/b.mp3', 'name' => array('a', 'b'), 'length' => ' 4000 ', 'to' => '0x3e8', 'fileId' => '7'),
+	));
+	$script = 'var M = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js') . ');' . "\n"
+		. 'console.log(JSON.stringify({ keys: ' . json_encode($keys) . '.map(function (k) { return M.keyList({ anim: { keys: k } }); }), sounds: M.soundList(' . json_encode($sounds) . ', "") }));';
+	$file = @tempnam(sys_get_temp_dir(), 'pgkeys');
+
+	if ($file === false) {
+		return;
+	}
+
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, 'the model ran: ' . implode("\n", array_slice($out, 0, 8)));
+	pg_assert_same(json_decode(implode("\n", $out), true), array('keys' => array_map('ws_canvas_key_list', $keys), 'sounds' => ws_canvas_sound_list($sounds, '')), 'odd stored values read as the editor reads them');
+}
