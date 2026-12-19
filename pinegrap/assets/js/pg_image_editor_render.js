@@ -110,9 +110,9 @@
             return;
         }
 
-        // The letters typed so far start where the whole text starts: no
-        // stored width, so textPaint() fits nothing to the shorter text.
-        type.paint.call(this, g, (st.chars !== null) ? Object.assign({}, l, { w: 0, text: Array.from(String(l.text || '')).slice(0, st.chars).join('') }) : l);
+        // The letters typed so far sit where the finished, aligned text has
+        // them (M.textTyped(), the stage's rule too).
+        type.paint.call(this, g, (st.chars !== null) ? Object.assign({}, l, { typed: st.chars }) : l);
     };
 
     // The part of a layer's box a wipe shows (the stage's motionClip()).

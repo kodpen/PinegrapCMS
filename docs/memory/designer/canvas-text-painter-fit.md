@@ -14,4 +14,11 @@ module: image_editor
 - The fonts were not the cause: `layersReady()` waits for `loadTextFont()` (the stylesheet, then `document.fonts.load()` per face and letters) before any painter draws.
 
 ## What does an animated text turn about?
-- `paintMoving()` (`pg_image_editor_render.js`) fits a text's box first, so its turn and scale centre is the fitted box's middle. The letters typed so far (`chars`) are painted with `w: 0`, so they start where the whole text starts and do not move with the shorter text.
+- `paintMoving()` (`pg_image_editor_render.js`) fits a text's box first, so its turn and scale centre is the fitted box's middle.
+
+## Where do the letters of a typing text sit?
+- Where the finished, aligned text has them: they appear in their final place and never shift. One rule, `M.textTyped()` in `pg_image_editor_model.js`: `textLayout()` of a layer with `typed: n` measures the whole text, keeps its box (`w`, `h`) and each line's `x`, and cuts the lines to the first n characters (a new line counts as one).
+- The stage (`motionGroup()`, `pg_image_editor_motion.js`) and the painter (`paintMoving()`) both pass the whole text with `typed: st.chars`; neither cuts the text itself. Multi-line text follows the same rule; the type motion has no word-by-word reveal.
+- A text background covers only the lines typed so far (`layout.back`, drawn by `textNode()` and `drawBody()`); nothing before the first letter.
+- Architect (2026-12-19, agent channel note 39): the download's look is the wanted one; the downloaded video is the product and alignment is a property of the finished line, so the stage is corrected to match.
+- Symptom fixed (#16781): the stage fitted the shorter cut text to the full width, so a centred text grew out of its middle and a right-aligned one leftwards, moving earlier letters on each new one; the painter's `w: 0` cut (#16739) placed one-line text right but misplaced lines of a centred or right multi-line text.

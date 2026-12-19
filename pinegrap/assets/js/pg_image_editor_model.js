@@ -1960,7 +1960,42 @@
             line.width = textRound(line.width);
         });
 
-        return { w: textRound(inner + 2 * pad), h: textRound(lines.length * lh + 2 * pad), pad: textRound(pad), lineHeight: textRound(lh), size: size, font: font, lines: out };
+        var lay = { w: textRound(inner + 2 * pad), h: textRound(lines.length * lh + 2 * pad), pad: textRound(pad), lineHeight: textRound(lh), size: size, font: font, lines: out };
+
+        return (typeof l.typed === 'number') ? textTyped(lay, l.typed, measure, spacing) : lay;
+    }
+
+    // A typing text with its first n characters shown (a new line counts as
+    // one, as the motion counts them): the finished text's layout with each
+    // line cut, so every letter sits where the finished, aligned line has
+    // it. The box (w, h) stays the finished one, so textFit() places it as
+    // the finished text; back is the background's box round the lines
+    // typed so far (nothing before the first letter). The stage and every
+    // painter draw a typing text from this one rule.
+    function textTyped(lay, n, measure, spacing) {
+        var left = Math.max(0, Math.floor(Number(n) || 0)), shown = [], x0 = Infinity, x1 = -Infinity;
+
+        lay.lines.forEach(function (line, i) {
+            if ((i > 0) && (left-- <= 0)) {
+                return;
+            }
+
+            var list = Array.from(line.text), k = Math.min(list.length, Math.max(0, left)), text = list.slice(0, k).join('');
+            var width = k ? measure(lay.font, text) + (spacing ? (k - 1) * spacing : 0) : 0;
+
+            left -= k;
+
+            if (k) {
+                x0 = Math.min(x0, line.x);
+                x1 = Math.max(x1, line.x + width);
+            }
+
+            shown.push({ text: text, width: textRound(Math.max(0, width)), chars: line.chars ? line.chars.slice(0, k) : null, base: line.base, x: line.x });
+        });
+
+        var back = (x1 > x0) ? { x: textRound(x0 - lay.pad), y: 0, w: textRound(x1 - x0 + 2 * lay.pad), h: textRound(shown.length * lay.lineHeight + 2 * lay.pad) } : { x: 0, y: 0, w: 0, h: 0 };
+
+        return Object.assign({}, lay, { lines: shown, back: back });
     }
 
     // The layer's box for a new layout, kept where it was: the side the
@@ -2034,7 +2069,7 @@
 
     var TEXT = {
         TEXT_FONTS: TEXT_FONTS, TEXT_WEIGHTS: TEXT_WEIGHTS, textDefaults: textDefaults, textFamilyName: textFamilyName,
-        textFamily: textFamily, textFont: textFont, textFontLetters: textFontLetters, textLayout: textLayout, textFit: textFit, textShown: textShown, textMiddleX: textMiddleX, textResize: textResize,
+        textFamily: textFamily, textFont: textFont, textFontLetters: textFontLetters, textLayout: textLayout, textTyped: textTyped, textFit: textFit, textShown: textShown, textMiddleX: textMiddleX, textResize: textResize,
         textEffects: textEffects
     };
 

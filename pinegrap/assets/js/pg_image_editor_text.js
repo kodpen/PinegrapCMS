@@ -215,14 +215,17 @@
             outer.setAttribute('filter', 'url(#' + id + ')');
         }
 
-        if (l.bg) {
+        // A typing text's background covers the letters typed so far.
+        var back = lay.back || { x: 0, y: 0, w: lay.w, h: lay.h };
+
+        if (l.bg && back.w) {
             var bgGrad = M.gradNorm(l.bgGrad), paint = bgGrad ? X.gradNode({ w: lay.w, h: lay.h }, bgGrad) : null;
 
             if (paint) {
                 g.appendChild(paint);
             }
 
-            g.appendChild(svg('rect', { x: 0, y: 0, width: lay.w, height: lay.h, rx: fx.radius || null, fill: paint ? 'url(#' + paint.getAttribute('id') + ')' : l.bg }));
+            g.appendChild(svg('rect', { x: back.x, y: back.y, width: back.w, height: back.h, rx: fx.radius || null, fill: paint ? 'url(#' + paint.getAttribute('id') + ')' : l.bg }));
         }
 
         lay.lines.forEach(function (line) {
@@ -272,14 +275,17 @@
             }
         };
 
-        if (l.bg) {
+        // A typing text's background covers the letters typed so far.
+        var back = lay.back || { x: 0, y: 0, w: lay.w, h: lay.h };
+
+        if (l.bg && back.w) {
             g.fillStyle = M.gradNorm(l.bgGrad) ? X.gradPaint(g, { w: lay.w, h: lay.h }, M.gradNorm(l.bgGrad)) : l.bg;
             g.beginPath();
 
             if (fx.radius && g.roundRect) {
-                g.roundRect(0, 0, lay.w, lay.h, Math.min(fx.radius, lay.w / 2, lay.h / 2));
+                g.roundRect(back.x, back.y, back.w, back.h, Math.min(fx.radius, back.w / 2, back.h / 2));
             } else {
-                g.rect(0, 0, lay.w, lay.h);
+                g.rect(back.x, back.y, back.w, back.h);
             }
 
             g.fill();
