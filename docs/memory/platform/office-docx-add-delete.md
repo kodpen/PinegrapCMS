@@ -16,7 +16,8 @@ module: office_docx_paragraphs
 - Order of the save: texts, formats, then added paragraphs (with their own text, format) and pictures (`office-docx-pictures.md`), then table changes (`office-docx-tables.md`), then deletes from the last up, each checked as the document then stands, then kinds in the order paragraphs now read. Nothing is written when any is refused.
 
 ## Which kind does a new paragraph take?
-- The pPr of the file's paragraph it follows is copied (`pg_office_docx_paragraph_add()`): style, numbering, alignment, mark formatting, so a list item continues its list. Not copied: `sectPr` (it moves, `office-docx-section-end.md`), `pageBreakBefore`, `pPrChange`, tracked marks in the mark's rPr. A kind the anchor gets in the same save goes to the new one too.
+- The pPr of the file's paragraph it follows is copied (`pg_office_docx_paragraph_add()`): style, numbering, alignment, mark formatting, so a list item continues its list. Not copied: `sectPr` (it moves, `office-docx-section-end.md`), `pageBreakBefore`, `pPrChange`, tracked marks in the mark's rPr.
+- A kind the anchor gets in the same save reaches the new one only on its `{after}` entry, which the page's `addAfter()` fills.
 
 ## What is not deleted, and why?
 - `pg_office_docx_delete_refusal()`: a section break (`sectPr` in its pPr: the section's page layout), a drawing other than a plain picture (`office-docx-picture-delete.md`), a legacy picture or an object, anything that keeps the text from changing (`office-paragraph-edits.md`),
@@ -25,5 +26,5 @@ module: office_docx_paragraphs
 - Nothing is added after a paragraph in a content control or custom XML, a text box, a merged-hidden cell, or whose mark is a tracked change (`add_locked`).
 
 ## What was checked?
-- `tests/office_docx_paragraphs_test.php`: keeps read, the refusal rules, a save adding and deleting read back by the product's reader with untouched paragraphs and parts byte for byte, each refusal leaving the file as it was, and the editor's source. Buttons tried in Chromium on a built fixture; Enter and the joins since OP2 (`office-docx-page-keys.md`). Not opened in Word or LibreOffice.
-- A hoisted `var select` once replaced `renderDocument()`'s `select()`; the test checks none comes back.
+- `tests/office_docx_paragraphs_test.php`: keeps read, the refusal rules, a save adding and deleting read back with untouched paragraphs and parts byte for byte, each refusal leaving the file as it was, and the editor's source. Buttons tried in Chromium on a built fixture; Enter and the joins since OP2 (`office-docx-page-keys.md`). Not opened in Word.
+- The test also checks no hoisted `var select` replaces `renderDocument()`'s `select()`.
