@@ -309,3 +309,40 @@ function test_image_editor_fill_assistant_flat()
 	pg_assert_same(array('#00ff00', false), $r['t'], 'a text\'s flat background drops its gradient');
 	pg_assert_same(array('#112233', false), $r['ground'], 'a flat ground drops its gradient');
 }
+
+// Played on the stage, a closed scene shows its own ground: a plain
+// scene after a gradient one paints its colour, not the open board's
+// gradient (#16729), the same ground M.sceneView() hands to a save.
+function test_image_editor_fill_played_scene_ground()
+{
+	$r = image_editor_fill_node(
+		'function Editor() {} Editor.panels = { motion: null }; Editor.pointers = { motion: {} }; Editor.keys = []; Editor.menuItems = []; Editor.views = []; Editor.stillNotes = []; Editor.inits = []; Editor.motionDocks = [];'
+		. 'global.window = { PgImageEditor: { parts: { Editor: Editor, M: M, icons: {}, t: function (k) { return k; } } } };'
+		. 'require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_scenes.js') . ');'
+		. 'var lin = { kind: "linear", angle: 90, stops: [{ at: 0, color: "#ff0000" }, { at: 1, color: "#0000ff" }] };'
+		. 'var blobs = { kind: "blobs", seed: 3, colors: ["#ff0000", "#00ff00", "#0000ff"], soft: 50 };'
+		. 'var doc = { artboard: { width: 100, height: 100, background: "#ffffff", grad: lin }, layers: [], scene: "a",'
+		. ' scenes: [{ id: "a" }, { id: "b", layers: [], background: "#00ff00", duration: 2000 }, { id: "c", layers: [], background: "#000000", grad: blobs, duration: 2000 }] };'
+		. 'var painted = [], ed = new Editor(); ed.doc = doc; ed.sceneShown = null; ed.layerGroups = null; ed.sceneGroups = null;'
+		. 'ed.renderLayers = function () {}; ed.paintGround = function (a) { painted.push(a); };'
+		. 'ed.sceneShow(1); var plain = painted.pop(); ed.sceneShow(2); var other = painted.pop(); ed.sceneShow(null); var back = painted.pop();'
+		. 'console.log(JSON.stringify({'
+		. ' plain: M.groundCss(plain), plainSave: M.groundCss(M.sceneView(doc, 1).artboard), plainGrad: plain.grad || null,'
+		. ' other: M.groundCss(other) === M.groundCss(M.sceneView(doc, 2).artboard), otherKind: other.grad.kind,'
+		. ' back: back.grad.kind, kept: doc.artboard.grad.kind'
+		. ' }));'
+	);
+
+	if ($r === null) {
+		pg_test_skip('Node is not available');
+		return;
+	}
+
+	pg_assert_same('#00ff00', $r['plain'], 'a plain scene shows its own colour');
+	pg_assert_same($r['plainSave'], $r['plain'], 'the stage paints what the save draws');
+	pg_assert_same(null, $r['plainGrad'], 'no gradient left from the open scene');
+	pg_assert_same(true, $r['other'], 'a scene with its own blobs shows them');
+	pg_assert_same('blobs', $r['otherKind'], 'its own ground kind');
+	pg_assert_same('linear', $r['back'], 'back on the open scene, its gradient again');
+	pg_assert_same('linear', $r['kept'], 'the open board keeps its gradient');
+}
