@@ -20,6 +20,7 @@
 - ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool, "Sort it for me" and a flow say instead of "could not be made"
 - assistant-bind-list-apply.md: How the Studio applies the Assistant's bind_list (#15724): the list becomes a form list widget at Apply; why the operation's guide line is the sub-topic designer/bind-list
 - assistant-bind-list.md: "Bind this list to …" in the Studio's Assistant (#15724): the bind_list operation, find_collections, the card's lines, the start row, how the Studio turns the list into a form list widget at Apply
+- assistant-draw-picture-hunt.md: Bug hunt of the Studio Assistant's draw_picture (2026-12-19, #16937): blank pictures, the card's picture, a line's ends, an img's size; what read clean and was left
 - assistant-draw-picture.md: The Assistant's draw_picture (SA10, #15240): a canvas picture for a picture place, drawn by the server or the browser, saved in the design's folder; its card (Place it, Edit, Draw again)
 - assistant-fix-found.md: The Assistant's "Fix what is found" (SA13): the Studio's findings and the site's own as one request, numbered F1…, each change naming its finding, the card's lines, a request for one screen size
 - assistant-move-to-variables.md: "Move values to variables" in the Studio's Assistant (#15764): the move_to_variables operation, which values it reads, the card's checkboxes, how the Studio writes variables and places at Apply

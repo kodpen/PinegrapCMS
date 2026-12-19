@@ -848,6 +848,7 @@
 - page-form-number-ranges.md: Page form Page Type Settings number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask [decision: here]
 - page-form-page-fields.md: Create Page / Edit Page and the designer's page type pane: page settings are typed page picker fields (pg_page_form_page_field()); Settings and the user start page too (#8782)
 - page-form-refused-save.md: Create Page and Edit Page come back with what was typed when a save is refused: the stored post, the redraw helpers in includes/forms/page_form.php, what is not redrawn
+- page-list-hunt.md: Bug hunt of the Pages list screen (2026-12-19, view_pages.php, includes/fn/page_list.php): two faults fixed, what read clean on the sandbox, what was left
 - page-list-paging.md: The pages list (view_pages.php) on the list table driver (paged since #6114, issues #6076 #6088): views, source, bulk actions by selection, folder access in SQL, inherited styles
 - page-name-address-characters.md: What a page name loses on Add Page, Edit Page, Mass Edit and quick edit: space, &, ?, %, +, control characters become _; leading slashes and . or .. parts; why
 - page-shared-form.md: The page create and edit screens share includes/forms/page_form.php: the type picker and Page Type Settings card, and the save checks; what differs and what stays in the screens
@@ -1157,6 +1158,7 @@
 - submitted-form-overview.md: Start file of the submitted form screen notes (Forms list, Add and Edit Submitted Form, import and export, the Reply card): which note holds what
 - submitted-form-reply-card.md: Edit Submitted Form's "Reply" card: who sees it, its three states, the plain text e-mail at once, the row written after the mailer took it, a refusal kept in the box [decision: decisions-made-product-123.md]
 - submitted-form-shared-form.md: The submitted form create and edit screens share includes/forms/submitted_form_form.php
+- submitted-form-writes-hunt.md: Bug hunt of Add and Edit Submitted Form, Delete Selected and their write path (includes/fn/submitted_form_writes.php), 2026-12-19: what was fixed, what read clean, what was left
 - submitted-forms-answered-filter.md: Submitted Forms' pill "Answered", the quiet toggle "Not answered" (never on a content form or a form that waits for no reply), the chip "Last 24 hours", the content form rule, a pressed quiet toggle [decision: here]
 - submitted-forms-export-columns.md: The Forms screen's CSV and Excel export prints each record's field values against one heading list, sort order then id (#11453)
 - submitted-forms-import-hunt.md: Bug hunt of Import Submitted Forms (2026-12-06, #14004): seven fixes (binned form, references, comma options, numbers, long cells, information blocks, spaced headings), what read clean, what is left
