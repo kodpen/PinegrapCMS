@@ -659,7 +659,7 @@ description: Generated from the module field of the memory files: each includes/
 - `video_frame`: [[video-frame]], [[video-frame-facts]], [[video-frame-hunt]], [[video-frame-lists]], [[video-frame-upload-warning]], [[workspace-file-video-frame]]
 - `visitor_figures`: [[visit-without-page]], [[visitor-country-db-ip-credit]], [[visitor-figures-module]]
 - `visitor_insights`: [[visitors-ai-section]], [[visitors-speed-section]]
-- `visitor_pages`: [[visit-without-page]], [[visitors-pages]]
+- `visitor_pages`: [[visit-without-page]], [[visitor-pages-hunt]], [[visitors-pages]]
 - `visitor_partitions`: [[visitor-partitions-hunt]], [[visitor-pmax-overflow-move]]
 - `visitor_periods`: [[visitors-screen]]
 - `visitor_record_landing`: [[record-landing-page]]
