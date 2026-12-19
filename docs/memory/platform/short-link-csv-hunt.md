@@ -1,6 +1,6 @@
 ---
 name: short-link-csv-hunt
-description: Bug hunt of the short link CSV export and import (2026-12-19): mixed encodings, note columns, Replace on an unchanged export, closed links in the export fixed; what read clean, what was left
+description: Bug hunt of the short link CSV export and import (2026-12-19): encodings, note columns, Replace, closed and timed links, a skipped first line fixed; what read clean, what was left
 module: short_link_redirects
 ---
 
@@ -13,6 +13,9 @@ module: short_link_redirects
 - Replace on the list's own export reported every link to a page, product or file as a line error ("changed on its own screen"). The import now compares the line with what the export writes for that link (`csv_target`) and skips it when equal; a different address or code is still refused.
 - An expired timed link and a used one-time link were exported; imported on another site they came back as permanent redirects. `pg_short_link_csv()` leaves them out; the export query moved to `pg_short_link_csv_links()`.
 - Tests: `tests/short_link_csv_hunt_test.php`; the import's Replace and the export were also run on a sandbox.
+- An open timed link was exported and imported as a permanent link. Architect (2026-12-19, agent channel message 4355): the file gets mode and expiry columns after the note column; leaving such links out is a silent loss on a move, turning them permanent changes what they mean.
+- Now exported and imported with mode and expiry, a past expiry skipped and counted, an old file read as permanent; a one-time link cannot be carried (`short-link-csv-mode-expiry.md`, PR #NNNN).
+- A data first line (`old,new`) was taken for a heading, neither saved nor reported. Architect (2026-12-19, agent channel message 4355): the result line says so, unless it is the list's own heading (PR #NNNN).
 
 ## What read clean?
 - Round trip of names with `,` `+` `*`, non-ASCII, a base path, a pattern with `$1`, a URL with `,` `"` `#`, codes 0, 301, 302: every line back unchanged.
@@ -23,8 +26,6 @@ module: short_link_redirects
 - The gate: manager, `validate_token_field()`, a workbook through `pg_sheet_import_upload()`; 5 MB and 10,000 lines.
 
 ## What was left?
-- An open timed link is exported and imported as a permanent link: the file has no mode or expiry column, a product choice.
-- A first line whose second cell holds no `/` is taken for a heading even when it is data (`old,new`), so it is neither saved nor reported.
 - A link to a page, product or file imported on another site becomes a link to the address the export wrote (`/about?t=x`): each line is a URL short link, by design.
 
 Related: docs/memory/platform/short-link-csv.md, docs/memory/platform/short-link-names.md

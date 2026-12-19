@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Adds many short links to addresses at once from a CSV file, for example the
- * addresses of an old site and where each now lives (from,to,code). Each line
+ * addresses of an old site and where each now lives (from,to,code and, for a
+ * timed link, note,mode,expiry). Each line
  * is checked as a link saved on its own screen; pg_short_link_import() in
  * includes/fn/short_link_redirects.php does the work, and the short link list
  * exports its links in the same form.
@@ -72,10 +73,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go($screen_url);
     }
 
-    $rows = pg_short_link_csv_rows((string) file_get_contents($upload['tmp_name']));
+    $rows = pg_short_link_csv_rows((string) file_get_contents($upload['tmp_name']), $heading);
+
+    // A first line skipped as a heading is said, unless it is the list's own
+    // heading: a data line such as old,new would go unsaved and unreported.
+    $heading_note = ($heading === 'other') ? h(lang('The first line was taken for a heading and not imported.')) : '';
 
     if (!$rows) {
-        $liveform->mark_error('file', h(lang('The file has no lines to import. Each line needs the old address and the new one, separated by a comma.')));
+        $liveform->mark_error('file', h(lang('The file has no lines to import. Each line needs the old address and the new one, separated by a comma.')) . (($heading_note !== '') ? ' ' . $heading_note : ''));
         go($screen_url);
     }
 
@@ -108,12 +113,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $problems[] = h(lang(array('string' => 'and {var:1} more line(s) that could not be used.', 'vars' => array(count($summary['errors']) - 20))));
     }
 
+    // Lines whose expiry has passed and a skipped first line, said after the
+    // counts.
+    $result_notes = '';
+
+    if ($summary['expired'] > 0) {
+        $result_notes .= ' ' . h(lang(array('string' => '{var:1} line(s) skipped because their expiry has passed.', 'vars' => array($summary['expired']))));
+    }
+
+    if ($heading_note !== '') {
+        $result_notes .= ' ' . $heading_note;
+    }
+
     if ($saved_count === 0) {
 
         $liveform->add_error(h(lang(array(
             'string' => 'No short link was imported: {var:1} line(s) skipped because a short link has the name already, {var:2} line(s) could not be used.',
             'vars' => array($summary['skipped'], count($summary['errors'])),
-        ))));
+        ))) . $result_notes);
 
         foreach ($problems as $problem) {
             $liveform->add_error($problem);
@@ -129,7 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $list_form->add_notice(h(lang(array(
         'string' => 'Imported: {var:1} short link(s) added, {var:2} changed, {var:3} skipped because a short link has the name already.',
         'vars' => array($summary['added'], $summary['updated'], $summary['skipped']),
-    ))));
+    ))) . $result_notes);
 
     if ($problems) {
         $list_form->add_warning(h(lang(array('string' => '{var:1} line(s) could not be used:', 'vars' => array(count($summary['errors']))))) . '<br>' . implode('<br>', $problems));
@@ -187,10 +204,12 @@ pg_page_shell(
                             <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('File Format')) . '</h2>
                             <div class="card-body">
                                 <p>' . h(lang('One short link per line: the old address, where it sends visitors and, if you like, 301 (for good, the default), 302 (for now) or 0 (as a short link). A first line with column names is skipped.')) . '</p>
-                                <pre class="bg-1 border rounded-4 p-3 small mb-5">from,to,code
+                                <pre class="bg-1 border rounded-4 p-3 small mb-5">from,to,code,note,mode,expiry
 /eski-sayfa,/yeni-sayfa,301
 /blog/*,/yazilar/$1,301
-/hakkinda.html,/hakkimizda,</pre>
+/hakkinda.html,/hakkimizda,
+/kampanya,/indirim,302,,timed,2026-12-31 18:00</pre>
+                                <p class="small fg-secondary mb-3">' . h(lang('After a note column, a link can carry its mode (permanent or timed) and a timed link its expiry (2026-12-31 18:00 on the site clock, or with its offset: 2026-12-31 18:00:00 +03:00). A line without them is a permanent link; one whose expiry has passed is skipped.')) . '</p>
                                 <p class="small fg-secondary mb-0">' . h(lang('Commas, semicolons or tabs can separate the columns. The short link list exports its links in this form.')) . '</p>
                             </div>
                         </div>

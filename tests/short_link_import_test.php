@@ -24,8 +24,8 @@ function test_short_link_import_reader_keeps_an_open_quote_to_its_own_line()
 
 	pg_assert_same(3, count($rows), 'every line is read');
 	pg_assert_same(1, $rows[0]['line'], 'the broken line keeps its number');
-	pg_assert_same(array('line' => 2, 'from' => '/c', 'to' => '/d', 'code' => '301'), $rows[1], 'the line after it');
-	pg_assert_same(array('line' => 3, 'from' => '/e', 'to' => '/f', 'code' => ''), $rows[2], 'the last line');
+	pg_assert_same(array('line' => 2, 'from' => '/c', 'to' => '/d', 'code' => '301', 'mode' => '', 'expiry' => ''), $rows[1], 'the line after it');
+	pg_assert_same(array('line' => 3, 'from' => '/e', 'to' => '/f', 'code' => '', 'mode' => '', 'expiry' => ''), $rows[2], 'the last line');
 }
 
 // A cell closing on a backslash (an address saved before the backslash rule)
@@ -35,7 +35,7 @@ function test_short_link_import_reader_keeps_a_backslash_cell_to_its_own_line()
 	$rows = pg_short_link_csv_rows("from,to,code\r\n\"/a\",\"http://x/\\\",301\r\n\"/b\",\"/c\",301\r\n");
 
 	pg_assert_same(2, count($rows), 'both lines');
-	pg_assert_same(array('line' => 3, 'from' => '/b', 'to' => '/c', 'code' => '301'), $rows[1], 'the line after the backslash');
+	pg_assert_same(array('line' => 3, 'from' => '/b', 'to' => '/c', 'code' => '301', 'mode' => '', 'expiry' => ''), $rows[1], 'the line after the backslash');
 }
 
 // A line number names the line of the file even after a quoted cell spanning
@@ -57,7 +57,7 @@ function test_short_link_import_line_checks_name_address_and_code()
 {
 	$row = array('line' => 2, 'from' => '/eski', 'to' => '/yeni', 'code' => '');
 
-	pg_assert_same(array('action' => 'add', 'name' => 'eski', 'url' => '/yeni', 'code' => 301, 'message' => ''), pg_short_link_import_line($row, null, 0, false), 'an empty code is 301');
+	pg_assert_same(array('action' => 'add', 'name' => 'eski', 'url' => '/yeni', 'code' => 301, 'expires' => 0, 'mode_given' => false, 'message' => ''), pg_short_link_import_line($row, null, 0, false), 'an empty code is 301');
 	pg_assert_same('error', pg_short_link_import_line(array('to' => 'javascript:alert(1)') + $row, null, 0, false)['action'], 'another scheme');
 	pg_assert_same('error', pg_short_link_import_line(array('code' => '307') + $row, null, 0, false)['action'], 'a code no link answers with');
 	pg_assert_same('error', pg_short_link_import_line(array('from' => '/<x>') + $row, null, 0, false)['action'], 'the name rule');
