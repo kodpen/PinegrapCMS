@@ -9,12 +9,14 @@ priority: 6
 - The finding (the channel's note of that day): ready content came in November (`ui/image-editor-content.md`); what is missing is the surface. Every fill is one flat colour: no gradient, no texture, no blend mode, and only text has a shadow control. Those make the look of 2026: grainy gradients, texture, big and bent type, bento layouts, glass as a second voice.
 
 ## Which packages, in which order?
-- One step at a time, in the steps' order; a package starts when the one before it has landed.
+- Architect (2026-12-19): two steps at a time, one from each lane, each lane in its order. One step at a time left nineteen of twenty worker places to hunts while seventeen steps waited.
+- Lane 1: ML5, ML6, ML7, ML17, ML16, ML15. Lane 2: ML8, ML9, ML10, ML11, ML12, ML13, ML14. ML10 waits for ML6 too (its Effects part joins ML6's Shadow part), ML14 for ML6 (both draw in the photo frames' panel), ML15 for ML10 (it copies the text effects).
+- ML18 to ML21 come after both lanes, one at a time.
+- The two steps meet in `pg_image_editor_model.js` (each in its own section, `workflow/held-file-bundled-sources.md`) and in `includes/fn/image_editor.php`: there each adds only its own strings function and its own rows, away from the other's (`workflow/held-file-registry-rows.md`, allowed for this plan's two lanes). A hunk inside a function the other step changes waits for it to land.
 - 1 Surface, ML1 to ML7 (`canvas-modern-looks-steps.md`): gradient, blend modes, texture, shadow on shapes and pictures, duotone.
 - 2 Text, ML8 to ML12 (`-steps-2.md`): curved text, gradient and picture fill, hollow, echo, splice, highlight, text that appears word by word.
 - 3 Layout and speed, ML13 to ML17 (`-steps-3.md`): layout grids, device frames, copy and paste style, the eyedropper, apply a look, glass.
 - 4 Content, ML18 to ML21 (`-steps-4.md`): fourteen new designs, the assistant and agents, close-out.
-- ML1 is given out once `canvas-panel-redraw` has landed CP1 to CP5: every control here is built from that kit, in panels already turned.
 
 ## What holds for every step?
 - Own code, no library, no schema: a look is a field of the layer or the document (`ui/image-editor-overview.md`). No AI picture generation and no illustration sets (`ui/image-editor-content-sources.md`).
