@@ -246,3 +246,51 @@ function test_assistant_canvas_photos_canvas()
 	$strings = pg_image_editor_strings_assistant();
 	pg_assert_same(true, isset($strings['assistPhotoFailed'], $strings['assistPhotoLoading']));
 }
+
+// #16579: a picture whose size was never stored is never sent as 1 x 1;
+// the server measures it, else leaves natural out for the canvas to measure.
+function test_assistant_canvas_photos_unknown_size()
+{
+	$asked = assistant_canvas_photos_asked();
+	$unsized = function ($id) {
+		return array('id' => $id, 'name' => 'lamp.jpg', 'url' => '/lamp.jpg', 'width' => 0, 'height' => 0);
+	};
+	$got = ws_talk_canvas_ops_check(array(array('op' => 'add', 'type' => 'image', 'file_id' => 5, 'w' => 300)), $asked, $unsized);
+
+	pg_assert_same(true, $got['ok'], (string) $got['error']);
+	pg_assert_same(false, isset($got['operations'][0]['natural']), 'no [1, 1] for an unknown size');
+	pg_assert_same('/lamp.jpg', $got['operations'][0]['src']);
+
+	pg_assert_same(array(800, 600), ws_talk_canvas_file_size(array('width' => 800, 'height' => 600), function () { return array(1, 1); }), 'a stored size is used');
+	pg_assert_same(array(1024, 768), ws_talk_canvas_file_size(array('width' => 0, 'height' => 0), function () { return array(1024, 768); }), 'an unknown size is measured');
+	pg_assert_same(null, ws_talk_canvas_file_size(array('width' => 0, 'height' => 0), function () { return null; }), 'not measurable: none');
+
+	$record = assistant_canvas_photos_unsplash();
+	$record['width'] = 0;
+	pg_assert_same(false, isset(ws_canvas_ai_photo_step(array('op' => 'add', 'type' => 'photo'), 'unsplash', $record)['natural']), 'a photo of unknown size: none either');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_assistant.js');
+	pg_assert_contains('assistMeasure(', $js, 'the canvas measures a picture sent without its size');
+}
+
+// In a talk a design reads the asker's Files, as the open canvas's steps do.
+function test_assistant_canvas_photos_talk_files()
+{
+	$files = ws_talk_canvas_design_files(function ($id) {
+		return ($id === 7) ? array('id' => 7, 'name' => 'store-home-lamp.jpg', 'url' => '/store-home-lamp.jpg', 'width' => 1200, 'height' => 800) : null;
+	}, function ($name) {
+		return ($name === 'store-home-lamp.jpg') ? 7 : 0;
+	});
+
+	pg_assert_same(7, $files(array('file_id' => 7))['id']);
+	pg_assert_same(7, $files(array('file' => '/store-home-lamp.jpg'))['id'], 'by its address too');
+	pg_assert_same(null, $files(array('file_id' => 8)));
+	pg_assert_same(null, $files(array('file' => 'photo:0')), 'a photo is not a file');
+
+	pg_assert_contains('the person who asked may open', ws_canvas_ai_picture_refusal(true));
+	pg_assert_same(ws_canvas_edit_error_text('picture'), ws_canvas_ai_picture_refusal(false), 'a channel keeps its rule');
+
+	$run = pg_test_function_source('ws_canvas_ai_tool_run');
+	pg_assert_contains('ws_talk_canvas_design_files(', $run);
+	pg_assert_contains('ws_canvas_ai_picture_refusal(', $run);
+}

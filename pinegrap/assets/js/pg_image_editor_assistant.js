@@ -342,6 +342,34 @@
         return !!(op && op.photo && (op.photo.source === 'openverse') && !op.src && !op.photoFailed);
     }
 
+    // Whether a picture step came without its size (a file whose size was
+    // never stored, #16579): the canvas measures it first.
+    function sizeWaits(op) {
+        return !!(op && (op.op === 'add') && (op.type === 'image') && (typeof op.src === 'string') && op.src && !Array.isArray(op.natural) && !op.sizeFailed);
+    }
+
+    function stepWaits(op) {
+        return photoWaits(op) || sizeWaits(op);
+    }
+
+    // A picture's own size, as the canvas's "Picture from Files" measures
+    // it: a promise of [w, h].
+    function assistMeasure(src) {
+        return new Promise(function (resolve, reject) {
+            var img = new Image();
+
+            img.onload = function () {
+                if ((img.naturalWidth > 0) && (img.naturalHeight > 0)) {
+                    resolve([img.naturalWidth, img.naturalHeight]);
+                } else {
+                    reject(new Error('size'));
+                }
+            };
+            img.onerror = reject;
+            img.src = src;
+        });
+    }
+
     // An Openverse photo's pixels, its full size else its thumbnail, as a
     // picture of the canvas: a promise of { src, w, h }.
     Editor.prototype.assistPhotoPixels = function (photo) {
@@ -376,11 +404,27 @@
         var self = this;
 
         return Promise.all(ops.map(function (op) {
+            var copy;
+
+            if (sizeWaits(op)) {
+                copy = M.clone(op);
+
+                return assistMeasure(op.src).then(function (size) {
+                    copy.natural = size;
+
+                    return copy;
+                }, function () {
+                    copy.sizeFailed = true;
+
+                    return copy;
+                });
+            }
+
             if (!photoWaits(op)) {
                 return op;
             }
 
-            var copy = M.clone(op);
+            copy = M.clone(op);
 
             return self.assistPhotoPixels(op.photo).then(function (pic) {
                 copy.src = pic.src;
@@ -436,8 +480,15 @@
             var r;
 
             // A photo whose pixels could not be read is not added.
-            if (op && op.photo && !op.src) {
+            if (op && op.photo && (!op.src || op.sizeFailed)) {
                 rows.push({ ok: false, text: t('assistPhotoFailed') });
+
+                return;
+            }
+
+            // A picture whose size could not be read is not added as a dot.
+            if (op && (op.op === 'add') && (op.type === 'image') && !Array.isArray(op.natural)) {
+                rows.push({ ok: false, text: t('assistPictureFailed') });
 
                 return;
             }
@@ -501,8 +552,9 @@
         var self = this, id = Number(item && item.id) || 0, job = this.assistJobs[id], box, steps, quiet, undo;
 
         if (!job && item && Array.isArray(item.canvas) && item.canvas.length && this.assistAsked && (id > this.assistSeen)) {
-            if (item.canvas.some(photoWaits)) {
-                // Its photos' pixels first; the job runs once they are read.
+            if (item.canvas.some(stepWaits)) {
+                // Its photos' pixels and its pictures' sizes first; the job
+                // runs once they are read.
                 job = this.assistJobs[id] = { waiting: true, box: null };
                 this.assistPhotos(item.canvas.slice(0, JOB_MAX)).then(function (ops) {
                     var waited = job.box;

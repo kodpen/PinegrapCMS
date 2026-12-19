@@ -200,7 +200,11 @@ function ws_canvas_ai_photo_step($op, $source, $record)
         }
     }
 
-    $step['natural'] = array(max(1, (int) $record['width']), max(1, (int) $record['height']));
+    // An unknown size is left out for the canvas to measure (#16579).
+    if (((int) $record['width'] > 0) && ((int) $record['height'] > 0)) {
+        $step['natural'] = array((int) $record['width'], (int) $record['height']);
+    }
+
     $step['credit'] = $picture['credit'];
     $step['photo'] = array('source' => $source, 'id' => (string) $record['id']);
 

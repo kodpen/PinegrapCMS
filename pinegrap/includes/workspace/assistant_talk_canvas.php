@@ -583,7 +583,12 @@ function ws_talk_canvas_ops_check($value, $asked, $file = null)
                 }
 
                 $clean['src'] = (string) $found['url'];
-                $clean['natural'] = array(max(1, (int) $found['width']), max(1, (int) $found['height']));
+
+                // A size never stored is left out: the canvas measures the
+                // picture as its own "Picture from Files" does (#16579).
+                if (((int) $found['width'] > 0) && ((int) $found['height'] > 0)) {
+                    $clean['natural'] = array((int) $found['width'], (int) $found['height']);
+                }
             }
         }
 
@@ -733,7 +738,71 @@ function ws_talk_canvas_file_reader($user)
             WHERE id = '" . (int) $id . "' AND $where" . pg_picture_tr_hidden_sql('id') . " LIMIT 1");
         $list = pg_image_editor_sticker_rows(is_array($rows) ? $rows : array(), $folders);
 
-        return $list ? $list[0] : null;
+        if (!$list) {
+            return null;
+        }
+
+        // A picture whose size was never stored is measured on the disk.
+        $size = ws_talk_canvas_file_size($list[0], function () use ($list) {
+            // Through the local copy: the file may live in object storage.
+            $path = function_exists('pg_file_local_copy') ? pg_file_local_copy((int) $list[0]['id']) : '';
+            $got = ($path !== '') ? @getimagesize($path) : false;
+
+            return is_array($got) ? array((int) $got[0], (int) $got[1]) : null;
+        });
+        $list[0]['width'] = $size ? $size[0] : 0;
+        $list[0]['height'] = $size ? $size[1] : 0;
+
+        return $list[0];
+    };
+}
+
+/**
+ * A picture's size: the one stored with its file, else what $measure finds;
+ * null when neither knows it (never 1 x 1). Pure but for $measure.
+ *
+ * @param array    $file   width, height as stored (0 for unknown)
+ * @param callable $measure () => array(w, h) or null
+ * @return int[]|null
+ */
+function ws_talk_canvas_file_size($file, $measure)
+{
+    if (((int) ($file['width'] ?? 0) > 0) && ((int) ($file['height'] ?? 0) > 0)) {
+        return array((int) $file['width'], (int) $file['height']);
+    }
+
+    $got = call_user_func($measure);
+
+    return (is_array($got) && ((int) $got[0] > 0) && ((int) $got[1] > 0)) ? array((int) $got[0], (int) $got[1]) : null;
+}
+
+/**
+ * The pictures a design of a talk takes: the asker's Files, read by the
+ * reader the open canvas's steps use (ws_talk_canvas_file_reader()), by
+ * file_id or by the file's address. A talk is no channel whose messages
+ * carry files, so the channel's rule would refuse them.
+ *
+ * @param callable|null $reader ws_talk_canvas_file_reader()
+ * @param callable      $by_name the file's name => its id, 0 for none
+ * @return callable op => array(id, url, width, height) or null
+ */
+function ws_talk_canvas_design_files($reader, $by_name)
+{
+    return function ($op) use ($reader, $by_name) {
+        if (!is_callable($reader)) {
+            return null;
+        }
+
+        $id = (isset($op['file_id']) && is_int($op['file_id'])) ? $op['file_id'] : 0;
+
+        if (($id <= 0) && isset($op['file']) && is_string($op['file']) && (strpos($op['file'], 'photo:') !== 0)) {
+            $name = rawurldecode(basename((string) parse_url($op['file'], PHP_URL_PATH)));
+            $id = ($name !== '') ? (int) call_user_func($by_name, $name) : 0;
+        }
+
+        $found = ($id > 0) ? call_user_func($reader, $id) : null;
+
+        return is_array($found) ? array('id' => (int) $found['id'], 'url' => (string) $found['url'], 'width' => (int) $found['width'], 'height' => (int) $found['height']) : null;
     };
 }
 

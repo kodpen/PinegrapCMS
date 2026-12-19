@@ -272,6 +272,18 @@ function ws_canvas_ai_read($message, $doc)
 }
 
 /**
+ * The refusal of a picture the edit cannot take: in a talk the asker's
+ * Files are the pictures, elsewhere the channel's rule. Pure but for lang().
+ *
+ * @param bool $talk
+ * @return string
+ */
+function ws_canvas_ai_picture_refusal($talk)
+{
+    return $talk ? 'The picture is a file of Files the person who asked may open, named by file_id or its address.' : ws_canvas_edit_error_text('picture');
+}
+
+/**
  * Runs a canvas tool: for Pinegrap AI and the model assistants in
  * ws_ai_step(), and for Claude through POST /workspace/claude/requests/{id}/canvas,
  * which names its own application and maker.
@@ -377,7 +389,23 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         return array('error' => $photos['error']);
     }
 
+    // In a talk a design takes the asker's Files, as the open canvas's steps
+    // do; a channel keeps its own files.
+    $talk = function_exists('ws_channel_is_assistant_talk') && ws_channel_is_assistant_talk($channel) && function_exists('ws_talk_canvas_design_files');
     $files = ws_canvas_write_file_resolver((int) $target['message']['channel_id'], false);
+
+    if ($talk) {
+        $mine = ws_talk_canvas_design_files(ws_talk_canvas_file_reader($asker), function ($name) {
+            return (int) db_value("SELECT id FROM files WHERE name = '" . e($name) . "' LIMIT 1");
+        });
+        $talk_files = $files;
+        // The asker's Files, then a file the talk's own lines carry.
+        $files = function ($op) use ($mine, $talk_files) {
+            $found = $mine($op);
+
+            return is_array($found) ? $found : $talk_files($op);
+        };
+    }
     $apply = function ($pictures) use ($target, $photos, $files, $channel, $asker) {
         return ws_canvas_edit_apply($target['doc'], $photos['operations'], ws_canvas_split_resolver((int) $target['message']['channel_id'], false), ws_canvas_ai_photo_resolver($pictures, $files), ws_canvas_chart_channel_tone($channel), ws_canvas_data_table_resolver($asker));
     };
@@ -397,7 +425,9 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     }
 
     if ($edited['error'] !== '') {
-        return array('error' => (($edited['index'] >= 0) ? 'Operation ' . $edited['index'] . ': ' : '') . ws_canvas_edit_error_text($edited['error']));
+        $why = ($edited['error'] === 'picture') ? ws_canvas_ai_picture_refusal($talk) : ws_canvas_edit_error_text($edited['error']);
+
+        return array('error' => (($edited['index'] >= 0) ? 'Operation ' . $edited['index'] . ': ' : '') . $why);
     }
 
     $doc = json_decode(json_encode($edited['doc']));
