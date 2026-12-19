@@ -216,7 +216,8 @@ function ws_talk_leave_request($viewer, $talk, $request_id)
 /**
  * The first request of a request's job: the one its work file says it
  * continues, or itself. A file that names a request of another talk or
- * person is not followed.
+ * person, or a first request whose job does not list this one, is not
+ * followed.
  *
  * @param array $row ws_ai_requests (id, channel_id, requested_by)
  * @return int
@@ -225,7 +226,7 @@ function ws_talk_job_first_of($row)
 {
     $first = (int) (ws_talk_work_file((int) $row['id'])['continues'] ?? 0);
 
-    if ($first <= 0) {
+    if (($first <= 0) || ($first === (int) $row['id']) || !ws_talk_job_holds($first, ws_talk_work_file($first), (int) $row['id'])) {
         return (int) $row['id'];
     }
 
@@ -256,6 +257,19 @@ function ws_talk_job_ids($first_id, $file)
 }
 
 /**
+ * Whether a job lists a request among its own (ws_talk_job_ids()). Pure.
+ *
+ * @param int   $first_id
+ * @param array $file the first request's work file
+ * @param int   $id
+ * @return bool
+ */
+function ws_talk_job_holds($first_id, $file, $id)
+{
+    return ((int) $id > 0) && in_array((int) $id, ws_talk_job_ids($first_id, $file), true);
+}
+
+/**
  * The changes of a job's requests that wait for a decision, oldest first,
  * in the talk only.
  *
@@ -280,14 +294,17 @@ function ws_talk_job_waiting($channel_id, $ids)
  * may be applied under a leave (ws_talk_leave_row_may()); with $one, only
  * the first of them. Each goes through ws_change_apply() with every check
  * of a person's approval: a change the person could not make themselves is
- * refused there and stays a proposal.
+ * refused there and stays a proposal. With $first_id, the job's leave is
+ * read again before each change: taken back meanwhile, the one being
+ * applied finishes and the next waits.
  *
- * @param array   $viewer the person
- * @param array[] $rows   ws_talk_job_waiting()
+ * @param array   $viewer   the person
+ * @param array[] $rows     ws_talk_job_waiting()
  * @param bool    $one
+ * @param int     $first_id the job's first request, whose leave must still stand
  * @return int how many were applied
  */
-function ws_talk_leave_apply($viewer, $rows, $one = false)
+function ws_talk_leave_apply($viewer, $rows, $one = false, $first_id = 0)
 {
     if (!is_array($viewer) || !function_exists('ws_agent_undo_ready') || !ws_agent_undo_ready()) {
         return 0;
@@ -299,6 +316,10 @@ function ws_talk_leave_apply($viewer, $rows, $one = false)
     foreach ((array) $rows as $row) {
         if (!ws_talk_leave_row_may($row, $types)) {
             continue;
+        }
+
+        if (((int) $first_id > 0) && !ws_talk_leave_stands(ws_talk_leave_clean(ws_talk_work_file((int) $first_id)['leave'] ?? null), (int) $viewer['id'], (int) $viewer['id'])) {
+            break;
         }
 
         $done = ws_change_apply($viewer, (int) $row['id'], 'assist');
@@ -340,6 +361,19 @@ function ws_talk_job_answered($row, $more)
         return $file;
     });
 
+    return ws_talk_job_leave_run($row);
+}
+
+/**
+ * The changes of a later request of a job applied at once where the job's
+ * leave stands for its asker: after its answer is stored, or once "Go on"
+ * tied it, should its answer have come first.
+ *
+ * @param array $row the request (id, channel_id, requested_by)
+ * @return int how many were applied
+ */
+function ws_talk_job_leave_run($row)
+{
     $first = ws_talk_job_first_of($row);
 
     if ($first === (int) $row['id']) {
@@ -353,7 +387,7 @@ function ws_talk_job_answered($row, $more)
         return 0;
     }
 
-    return ws_talk_leave_apply(ws_ai_viewer((int) $row['requested_by']), ws_talk_job_waiting($channel_id, array((int) $row['id'])));
+    return ws_talk_leave_apply(ws_ai_viewer((int) $row['requested_by']), ws_talk_job_waiting((int) $row['channel_id'], array((int) $row['id'])), false, $first);
 }
 
 /**
@@ -397,17 +431,29 @@ function ws_talk_leave_decide($viewer, $talk, $request_id, $choice)
         return $fail(lang('A choice was made for this job already.'));
     } elseif ($choice !== 'once') {
         $given = array('choice' => $choice, 'by' => (int) $viewer['id'], 'at' => $now, 'back_at' => 0);
+        $taken = false;
 
-        ws_talk_work_file_change((int) $row['id'], function ($file) use ($given) {
+        // Read again under the lock: two holders of the talk pressing
+        // "For this job" and "No" at once keep the first.
+        ws_talk_work_file_change((int) $row['id'], function ($file) use ($given, &$taken) {
+            if (ws_talk_leave_clean($file['leave'] ?? null) !== null) {
+                return null;
+            }
+
             $file['leave'] = $given;
+            $taken = true;
 
             return $file;
         });
+
+        if (!$taken) {
+            return $fail(lang('A choice was made for this job already.'));
+        }
     }
 
     $ids = ws_talk_job_ids((int) $row['id'], ws_talk_work_file((int) $row['id']));
     $applied = in_array($choice, array('job', 'once'), true)
-        ? ws_talk_leave_apply($viewer, ws_talk_job_waiting((int) $talk['id'], $ids), $choice === 'once')
+        ? ws_talk_leave_apply($viewer, ws_talk_job_waiting((int) $talk['id'], $ids), $choice === 'once', ($choice === 'job') ? (int) $row['id'] : 0)
         : 0;
 
     $messages = array_map('intval', (array) db_values("SELECT reply_message_id FROM ws_ai_requests
@@ -457,7 +503,12 @@ function ws_talk_job_go_on_check($viewer, $talk, $request_id)
 
 /**
  * "Go on" sent: the request the new line asked is tied to the job of the
- * one it takes up, which cannot be taken up twice.
+ * one it takes up, which cannot be taken up twice. Each step is decided
+ * under its file's lock: the taken-up request is claimed only while no
+ * other "Go on" took it, the job lists it only below its most, and the new
+ * request names its job last, so a leave never reaches a request its job
+ * does not list. An answer stored before the tie has its changes applied
+ * under the leave here.
  *
  * @param array $talk
  * @param int   $request_id the answered request taken up
@@ -473,25 +524,79 @@ function ws_talk_job_continue($talk, $request_id, $first_id, $message_id)
         return 0;
     }
 
+    $claimed = false;
+
+    ws_talk_work_file_change((int) $request_id, function ($file) use ($new, &$claimed) {
+        if ((int) ($file['continued_by'] ?? 0) !== 0) {
+            return null;
+        }
+
+        $file['continued_by'] = $new;
+        $claimed = true;
+
+        return $file;
+    });
+
+    if (!$claimed) {
+        return $new;
+    }
+
+    $listed = false;
+
+    ws_talk_work_file_change((int) $first_id, function ($file) use ($first_id, $new, &$listed) {
+        $job = ws_talk_job_add((int) $first_id, $file, $new);
+
+        if ($job === null) {
+            return null;
+        }
+
+        $file['job'] = $job;
+        $listed = true;
+
+        return $file;
+    });
+
+    if (!$listed) {
+        return $new;
+    }
+
     ws_talk_work_file_change($new, function ($file) use ($first_id) {
         $file['continues'] = (int) $first_id;
 
         return $file;
     });
 
-    ws_talk_work_file_change((int) $request_id, function ($file) use ($new) {
-        $file['continued_by'] = $new;
+    $row = db_item("SELECT id, channel_id, requested_by, status FROM ws_ai_requests WHERE id = '" . $new . "'");
 
-        return $file;
-    });
-
-    ws_talk_work_file_change((int) $first_id, function ($file) use ($new) {
-        $file['job'] = array_values(array_slice(array_merge((array) ($file['job'] ?? array()), array($new)), 0, WS_TALK_JOB_MOST));
-
-        return $file;
-    });
+    if (is_array($row) && ((string) $row['status'] === 'answered')) {
+        ws_talk_job_leave_run($row);
+    }
 
     return $new;
+}
+
+/**
+ * A job's list with one more request, or null when its job is at its most
+ * (WS_TALK_JOB_MOST) or it is the first request. Pure.
+ *
+ * @param int   $first_id
+ * @param array $file the first request's work file
+ * @param int   $new
+ * @return int[]|null
+ */
+function ws_talk_job_add($first_id, $file, $new)
+{
+    $ids = ws_talk_job_ids($first_id, $file);
+
+    if (((int) $new <= 0) || ((int) $new === (int) $first_id)) {
+        return null;
+    }
+
+    if (in_array((int) $new, $ids, true)) {
+        return array_slice($ids, 1);
+    }
+
+    return (count($ids) - 1 < WS_TALK_JOB_MOST) ? array_merge(array_slice($ids, 1), array((int) $new)) : null;
 }
 
 /**
