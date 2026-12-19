@@ -13,6 +13,7 @@ description: Start file of the submitted form screen notes (Forms list, Add and 
 - Edit Submitted Form's Reply card: `submitted-form-reply-card.md`.
 - The Custom Form filter with deleted pages: `submitted-form-filter-gone-pages.md`; the Answered pill and its toggles: `submitted-forms-answered-filter.md`.
 - Export columns: `submitted-forms-export-columns.md`; Import reading an exported file: `submitted-form-import-export.md`; what the import bug hunt fixed and read clean: `submitted-forms-import-hunt.md`.
+- What the hunt of Add, Edit, Delete Selected and their write path fixed and read clean: `submitted-form-writes-hunt.md`.
 
 ## How is a new part added?
 - A screen rule goes into the note of its screen above; a new screen gets its own note and joins this list.
