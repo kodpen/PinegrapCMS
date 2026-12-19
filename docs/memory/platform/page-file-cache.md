@@ -15,7 +15,7 @@ description: Pinegrap's own page cache on disk (PR #1402): router serving, the k
 
 ## When is a page stored?
 - Only where the router named it: `router_page_cache_store_here()` before the home-page and page fall-through `get_page.php` requires. Never a short link (its address draws another page) or a pattern 404.
-- `pg_page_cache_store_page()` after `pg_page_cache_apply()`: gate cacheable, not `IS_BOT` / automated, 1 B-2 MB, and at least 256 MB (`PG_PAGE_CACHE_MIN_FREE_BYTES`) left free on the disk of `data/` after the copy (`disk`; unknown free space stores). Every address drawing a 200 is its own copy (`/About`, `/about/x`), so the floor keeps them from filling the disk (`page-cache-hunt.md`).
+- `pg_page_cache_store_page()` after `pg_page_cache_apply()`: gate cacheable, not `IS_BOT` / automated, 1 B-2 MB, and at least 256 MB (`PG_PAGE_CACHE_MIN_FREE_BYTES`) left free on the disk of `data/` after the copy (`disk`; unknown free space stores). Only a request at the page's own address stores (`variant` otherwise): `/About` and `/about/` keep no copy of their own (`page-cache-own-address.md`).
 - Kept headers: Content-Type, Content-Language, Link, X-Robots-Tag, CSP, CSP-Report-Only, HSTS (sent by `init.php`, not by the router).
 
 ## How does a stale copy behave?

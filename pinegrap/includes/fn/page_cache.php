@@ -741,6 +741,48 @@ function pg_page_cache_key(array $parts)
 }
 
 /**
+ * The address a drawn page is kept under: the request's base (PATH or the
+ * language path), the page's name in its stored spelling and, only when the
+ * page's item lookup used it, the part after the name. A case variant of the
+ * name (/About for /about, matched by the case-blind collation) and a part
+ * the page ignores (/about/ with its trailing slash, /about/x) give the
+ * page's own address; an item a page opens by its name (/products/red-shirt)
+ * keeps its own. The address as asked comes back when it is the page's own,
+ * or when the name or base is unknown (the home page, a classic form list
+ * view drawing its item view page). The query is carried along. Pure.
+ *
+ * @param string $uri       the request address the router keyed (REQUEST_URL)
+ * @param string $base      the part before the name (LANGUAGE_PATH, else PATH)
+ * @param string $asked     the name the router handed get_page.php, decoded
+ * @param string $stored    the page's name as stored; '' when unknown
+ * @param bool   $item_used whether the page's item lookup used the part after the name
+ * @return string
+ */
+function pg_page_cache_page_address($uri, $base, $asked, $stored, $item_used)
+{
+    $uri = (string) $uri;
+    $base = (string) $base;
+    $asked = (string) $asked;
+    $stored = (string) $stored;
+
+    if (($asked === '') || ($stored === '') || ($base === '') || (strpos($uri, $base) !== 0)) {
+        return $uri;
+    }
+
+    $slash = strpos($asked, '/');
+    $own = $stored . (($item_used && ($slash !== false)) ? (string) substr($asked, $slash) : '');
+
+    if ($asked === $own) {
+        return $uri;
+    }
+
+    $at = strpos($uri, '?');
+    $query = ($at === false) ? '' : (string) substr($uri, $at);
+
+    return $base . implode('/', array_map('rawurlencode', explode('/', $own))) . $query;
+}
+
+/**
  * Where a stored page lives: <directory>/g<generation>/<first two of the
  * key>/<key>.html; '' for anything that is not a key.
  *
@@ -876,6 +918,12 @@ function pg_page_cache_store_check(array $r)
 
     if (!is_string($r['key'] ?? null) || !preg_match('/^[0-9a-f]{40}$/', $r['key'])) {
         return 'no_key';
+    }
+
+    // Asked by another spelling of the page's address (a case variant, a part
+    // the page ignores): drawn and answered, kept only under its own address.
+    if (array_key_exists('own_address', $r) && !$r['own_address']) {
+        return 'variant';
     }
 
     if (empty($r['cacheable'])) {
@@ -1462,16 +1510,26 @@ function pg_page_cache_send(array $lookup, $method)
  * visitor beacon in it when this view would have been counted. Gives the
  * stale copy's lock back either way.
  *
- * @param string $content the page as it is sent
+ * Only a request at the page's own address stores it
+ * (pg_page_cache_page_address()): a case variant of its name or a part after
+ * it the page ignored is answered as drawn and kept nowhere, so the page has
+ * one copy, drawn for its own address.
+ *
+ * @param string $content     the page as it is sent
  * @param int    $page_id
- * @param string $page_name
+ * @param string $page_name   the name the view is counted on
+ * @param string $stored_name the page's name as stored; '' when unknown
+ * @param bool   $item_used   whether the page's item lookup used the part after the name
  */
-function pg_page_cache_store_page($content, $page_id, $page_name)
+function pg_page_cache_store_page($content, $page_id, $page_name, $stored_name = '', $item_used = false)
 {
     $key = defined('PG_PAGE_CACHE_KEY') ? PG_PAGE_CACHE_KEY : '';
+    $uri = defined('REQUEST_URL') ? (string) REQUEST_URL : '';
 
     $reason = pg_page_cache_store_check(array(
         'key' => $key,
+        'own_address' => pg_page_cache_page_address($uri, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : (defined('PATH') ? PATH : '/'),
+            isset($_GET['page']) && is_string($_GET['page']) ? $_GET['page'] : '', $stored_name, $item_used) === $uri,
         'cacheable' => pg_page_cache_cacheable(),
         'bot' => defined('IS_BOT') && IS_BOT,
         'automated' => function_exists('pg_request_is_automated') && pg_request_is_automated(),
