@@ -98,16 +98,21 @@ function test_email_address_proof_link_state()
 	$expected = pg_eap_token($link['o'], $link['n'], $link['t'], 'k1');
 
 	pg_assert_same('confirm', pg_eap_link_state($link, $expected, $now, 2, false), 'a good link');
-	pg_assert_same('done', pg_eap_link_state($link, $expected, $now, 0, true), 'no contact has the old address any more');
+	pg_assert_same('done', pg_eap_link_state($link, $expected, $now, 0, true, true), 'this change was made');
 	pg_assert_same('taken', pg_eap_link_state($link, $expected, $now, 1, true), 'the new address is another contact\'s');
 	pg_assert_same('expired', pg_eap_link_state($link, $expected, $t + pg_eap_ttl() + 1, 1, false), 'run out');
 	pg_assert_same('confirm', pg_eap_link_state($link, $expected, $t + pg_eap_ttl(), 1, false), 'the last second');
-	pg_assert_same('done', pg_eap_link_state($link, $expected, $t + pg_eap_ttl() + 1, 0, true), 'done before run out');
+	pg_assert_same('done', pg_eap_link_state($link, $expected, $t + pg_eap_ttl() + 1, 0, true, true), 'done before run out');
 
 	// The old address left the contacts some other way (another new address
 	// confirmed, the contact deleted): this change was never made.
 	pg_assert_same('gone', pg_eap_link_state($link, $expected, $now, 0, false), 'the old address went elsewhere');
 	pg_assert_same('gone', pg_eap_link_state($link, $expected, $t + pg_eap_ttl() + 1, 0, false), 'gone before run out');
+
+	// The old address went elsewhere and the new one is another contact's:
+	// that contact did not get it through this link.
+	pg_assert_same('gone', pg_eap_link_state($link, $expected, $now, 0, true, false), 'the new address is another contact\'s');
+	pg_assert_same('gone', pg_eap_link_state($link, $expected, $now, 0, true), 'not known to be made');
 
 	// A changed address: the link's values no longer match the signature.
 	$changed = array('n' => 'evil@example.com') + $link;
@@ -154,4 +159,24 @@ function test_email_address_proof_mail_limits()
 	pg_assert_false(pg_eap_mail_allowed('old@example.com', 'c@example.com', $record), 'fourth from the old address');
 	pg_assert_same(4, $counts['epo|old@example.com'], 'every try counted on the old address');
 	pg_assert_false(isset($counts['epn|c@example.com']), 'a refused old address does not count the new one');
+}
+
+// Whether this link's change was made: an audit line of a contact that holds
+// the new address now, with the old address before and the new one after.
+function test_email_address_proof_change_made_in_audit()
+{
+	$line = function ($before, $after) {
+		return array(
+			'before_json' => json_encode(array('email_address' => $before)),
+			'after_json'  => json_encode(array('email_address' => $after)),
+		);
+	};
+
+	pg_assert_true(pg_eap_change_made_in(array($line('old@example.com', 'new@example.com')), 'old@example.com', 'new@example.com'), 'the confirmation\'s line');
+	pg_assert_true(pg_eap_change_made_in(array($line('x@example.com', 'y@example.com'), $line('Old@Example.com', 'NEW@example.com ')), ' old@example.com', 'new@example.com'), 'other case and spaces, among other lines');
+	pg_assert_false(pg_eap_change_made_in(array(), 'old@example.com', 'new@example.com'), 'no line: another contact had the new address');
+	pg_assert_false(pg_eap_change_made_in(array($line('other@example.com', 'new@example.com')), 'old@example.com', 'new@example.com'), 'moved from another address');
+	pg_assert_false(pg_eap_change_made_in(array($line('old@example.com', 'third@example.com')), 'old@example.com', 'new@example.com'), 'moved to another address');
+	pg_assert_false(pg_eap_change_made_in(array(array('before_json' => '{"first_name":"A"}', 'after_json' => '{"first_name":"B"}')), 'old@example.com', 'new@example.com'), 'another field');
+	pg_assert_false(pg_eap_change_made_in(array(array('before_json' => null, 'after_json' => 'not json'), 'junk'), 'old@example.com', 'new@example.com'), 'unreadable lines');
 }
