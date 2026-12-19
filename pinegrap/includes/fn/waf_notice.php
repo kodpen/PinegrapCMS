@@ -261,13 +261,37 @@ function pg_waf_ban_notice_samples($ip, $when)
         $samples[] = array(
             'when'   => (int) $row['last_seen'],
             'rule'   => (string) $row['rule_id'],
-            'method' => (string) $row['method'],
-            'url'    => waf_mask_request_url($row['request_url']),
+            'method' => pg_waf_ban_notice_sample_text($row['method'], 16),
+            'url'    => pg_waf_ban_notice_sample_text(waf_mask_request_url($row['request_url']), 300),
             'hits'   => (int) $row['hit_count'],
         );
     }
 
     return $samples;
+}
+
+/**
+ * A logged request value as the e-mail prints it: valid UTF-8, a byte that
+ * is no character turned into '?', cut to a number of characters. The log
+ * keeps the request's bytes as sent, and h() prints a string that is not
+ * valid UTF-8 as nothing.
+ *
+ * @param mixed $value
+ * @param int   $characters
+ * @return string
+ */
+function pg_waf_ban_notice_sample_text($value, $characters)
+{
+    $value = (string) $value;
+
+    if (!mb_check_encoding($value, 'UTF-8')) {
+        $previous = mb_substitute_character();
+        mb_substitute_character(0x3F);
+        $value = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
+        mb_substitute_character($previous);
+    }
+
+    return mb_substr($value, 0, max(0, (int) $characters), 'UTF-8');
 }
 
 /**
