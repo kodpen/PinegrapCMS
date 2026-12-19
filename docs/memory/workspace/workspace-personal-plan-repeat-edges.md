@@ -12,4 +12,7 @@ description: Repeating plans on My calendar at clock changes and when a series h
 - Times changed out of it before stay as plain plans; their `repeat_of` is set to 0.
 - The check is pure: `ws_personal_plan_has_time()`.
 
+## What happens to skipped times when a series moves?
+- A series moved to another first day, or the part after "This and the following" moved, carries its skipped days to the same times (`ws_personal_plan_skips_carried()`): the k-th time stays the k-th, so a time taken out stays out. A rule of another frequency or step keeps the days (`personal-plan-repeat-hunt.md`).
+
 Related: docs/memory/workspace/workspace-personal-plan-repeat.md

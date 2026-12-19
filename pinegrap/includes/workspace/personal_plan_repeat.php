@@ -489,6 +489,59 @@ function ws_personal_plan_skip($plan_id, $day)
 }
 
 /**
+ * The skipped days of a series carried to the same times of another one:
+ * the series moved to another first day, or the part of it after a cut
+ * ("This and the following") moved with it. The k-th time of $from is the
+ * (k - $offset)-th of $to, so a time taken out stays out instead of coming
+ * back on the new days. A day with no time of $from, or before the offset,
+ * is left out. A rule of another frequency or step keeps the days as they
+ * are. Pure.
+ *
+ * @param array    $from   the series the days were skipped in
+ * @param array    $to     the series they go to (starts_at, rule)
+ * @param string[] $skips  days (Y-m-d)
+ * @param int      $offset the k in $from of the first time of $to
+ * @return string[]
+ */
+function ws_personal_plan_skips_carried($from, $to, $skips, $offset = 0)
+{
+    $skips = array_values(array_map('strval', (array) $skips));
+
+    if (!ws_personal_plan_repeats($from) || !ws_personal_plan_repeats($to)
+        || ((string) $from['repeat_frequency'] !== (string) $to['repeat_frequency'])
+        || (max(1, (int) $from['repeat_interval']) !== max(1, (int) $to['repeat_interval']))) {
+        return $skips;
+    }
+
+    $out = array();
+
+    foreach ($skips as $day) {
+        $time = ws_personal_plan_time_on($from, $day);
+
+        if ($time && ($time['k'] >= (int) $offset)) {
+            $out[] = ws_personal_plan_time($to, $time['k'] - (int) $offset)['day'];
+        }
+    }
+
+    return array_values(array_unique($out));
+}
+
+/**
+ * Replaces the skipped days of a series.
+ *
+ * @param int      $plan_id
+ * @param string[] $days
+ */
+function ws_personal_plan_skips_set($plan_id, $days)
+{
+    db("DELETE FROM ws_personal_plan_skips WHERE plan_id = '" . (int) $plan_id . "'");
+
+    foreach (array_unique((array) $days) as $day) {
+        ws_personal_plan_skip((int) $plan_id, (string) $day);
+    }
+}
+
+/**
  * Plan rows laid out as their times in a span: each time is a copy of its
  * row with the time's start and end and its day (time_day). Rows already
  * passed the gate. Pure but for the skipped days it reads.
@@ -599,13 +652,25 @@ function ws_personal_plan_series_cut($plan, $time, $to)
             db("UPDATE ws_personal_plans SET repeat_of = '" . (int) $to . "' WHERE id IN (" . implode(',', $later) . ")");
         }
 
-        db("UPDATE IGNORE ws_personal_plan_skips SET plan_id = '" . (int) $to . "' WHERE plan_id = '" . $plan_id . "' AND day >= '" . e($time['day']) . "'");
+        // The new series may start on another day: its skipped days are its
+        // own times, counted from the time it was cut at.
+        $next = db_item("SELECT * FROM ws_personal_plans WHERE id = '" . (int) $to . "'");
+        $days = array_filter(ws_personal_plan_skips(array($plan_id))[$plan_id] ?? array(), function ($day) use ($time) {
+            return $day >= $time['day'];
+        });
+
+        foreach (ws_personal_plan_skips_carried($plan, $next ?: array(), $days, (int) $time['k']) as $day) {
+            ws_personal_plan_skip((int) $to, $day);
+        }
+
+        ws_personal_plan_rearm((int) $to);
     } else {
         ws_personal_plans_remove($later);
     }
 
     db("DELETE FROM ws_personal_plan_skips WHERE plan_id = '" . $plan_id . "' AND day >= '" . e($time['day']) . "'");
-    ws_personal_plan_rearm($plan_id);    ws_personal_plan_drop_if_empty($plan_id);
+    ws_personal_plan_rearm($plan_id);
+    ws_personal_plan_drop_if_empty($plan_id);
 }
 
 /**

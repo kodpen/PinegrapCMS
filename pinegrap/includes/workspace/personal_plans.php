@@ -465,6 +465,7 @@ function ws_personal_plan_save($viewer, $data, $plan_id = 0)
 
     // The rule: a write that does not send it keeps the plan's own.
     $rule = array();
+    $skips_moved = null;
 
     if (ws_personal_plan_repeat_ready()) {
         $sent = array_key_exists('repeat', $data) ? $data : ($plan ? ws_personal_plan_repeat_present($plan) : array());
@@ -475,11 +476,21 @@ function ws_personal_plan_save($viewer, $data, $plan_id = 0)
         }
 
         $rule['remind_minutes'] = ($clean['remind'] === '') ? 0 : (int) $clean['remind'];
+        $row = array_merge($clean, $rule, array('id' => $plan_id));
+        $skips = $plan_id ? (ws_personal_plan_skips(array($plan_id))[$plan_id] ?? array()) : array();
+
+        // A series moved to another first day keeps its skipped times out.
+        if ($plan && ws_personal_plan_repeats($plan) && ($rule['repeat_frequency'] !== '')) {
+            $carried = ws_personal_plan_skips_carried($plan, $row, $skips);
+
+            if ($carried !== $skips) {
+                $skips = $skips_moved = $carried;
+            }
+        }
 
         // A series reminds at its next time; with none left, it stays told.
         if (($rule['repeat_frequency'] !== '') && ($clean['remind_at'] > 0)) {
-            $row = array_merge($clean, $rule, array('id' => $plan_id));
-            $next = ws_personal_plan_next_remind($row, $now, $plan_id ? (ws_personal_plan_skips(array($plan_id))[$plan_id] ?? array()) : array());
+            $next = ws_personal_plan_next_remind($row, $now, $skips);
             $clean['remind_at'] = ($next > 0) ? $next : $clean['remind_at'];
             $rule['reminded_at'] = ($next > 0) ? 0 : $now;
         }
@@ -509,6 +520,10 @@ function ws_personal_plan_save($viewer, $data, $plan_id = 0)
         $rearm = isset($rule['reminded_at']) ? ", reminded_at = '" . (int) $rule['reminded_at'] . "'"
             : (((int) $plan['remind_at'] !== $clean['remind_at']) ? ", reminded_at = 0" : '');
         db("UPDATE ws_personal_plans SET " . $values . $rearm . " WHERE id = '" . $plan_id . "' AND user_id = '" . $user_id . "'");
+
+        if ($skips_moved !== null) {
+            ws_personal_plan_skips_set($plan_id, $skips_moved);
+        }
     } else {
         // Add to my calendar: a new plan made from a mail the person may
         // read is tied to its conversation (personal_plan_mail.php).

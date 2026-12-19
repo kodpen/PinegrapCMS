@@ -268,3 +268,28 @@ function test_workspace_personal_plan_repeat_series_left_without_a_time()
 	pg_assert_true(!ws_personal_plan_has_time($three, array('2026-03-02', '2026-03-09', '2026-03-16')), 'all three taken out');
 	pg_assert_true(ws_personal_plan_has_time(array_merge($plan, array('repeat_frequency' => '')), array('2026-03-02')), 'a plan that does not repeat is its own time');
 }
+
+function test_workspace_personal_plan_repeat_skips_follow_a_moved_series()
+{
+	// Every Monday from 2 March; the 16 March time was deleted alone.
+	$plan = workspace_personal_plan_repeat_row(array('repeat_frequency' => 'weekly', 'starts_at' => strtotime('2026-03-02 10:00:00'), 'ends_at' => strtotime('2026-03-02 11:00:00')));
+	$tuesday = array_merge($plan, array('starts_at' => strtotime('2026-03-03 10:00:00'), 'ends_at' => strtotime('2026-03-03 11:00:00')));
+
+	pg_assert_same(array('2026-03-17'), ws_personal_plan_skips_carried($plan, $tuesday, array('2026-03-16')), 'the whole series moved a day on: its third time stays out');
+	pg_assert_same(array('2026-03-16'), ws_personal_plan_skips_carried($plan, $plan, array('2026-03-16')), 'a series whose first day stays keeps its days');
+	pg_assert_same(4, count(ws_personal_plan_times($tuesday, strtotime('2026-03-01'), strtotime('2026-04-01'), ws_personal_plan_skips_carried($plan, $tuesday, array('2026-03-16')))), 'four Tuesdays drawn in March, not five');
+
+	// "This and the following" from the second time, moved to Wednesday 11 March.
+	$following = array_merge($plan, array('starts_at' => strtotime('2026-03-11 10:00:00'), 'ends_at' => strtotime('2026-03-11 11:00:00')));
+	pg_assert_same(array('2026-03-18'), ws_personal_plan_skips_carried($plan, $following, array('2026-03-16'), 1), 'the skipped third time is the new series\' second');
+	pg_assert_same(array(), ws_personal_plan_skips_carried($plan, $following, array('2026-03-02'), 1), 'a day before the cut is not carried');
+
+	// The 31st kept through a short month.
+	$monthly = workspace_personal_plan_repeat_row(array());
+	$moved = array_merge($monthly, array('starts_at' => strtotime('2026-01-30 10:00:00'), 'ends_at' => strtotime('2026-01-30 11:00:00')));
+	pg_assert_same(array('2026-03-30'), ws_personal_plan_skips_carried($monthly, $moved, array('2026-03-31')), 'the third time of a monthly series is still the third');
+
+	// Another frequency: the days stay as they are.
+	$daily = array_merge($plan, array('repeat_frequency' => 'daily'));
+	pg_assert_same(array('2026-03-16'), ws_personal_plan_skips_carried($plan, $daily, array('2026-03-16')), 'a changed rule keeps the days');
+}
