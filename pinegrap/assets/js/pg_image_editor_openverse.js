@@ -212,7 +212,11 @@
     Editor.prototype.pickOpenverse = function (p) {
         var self = this, st = this.openverse;
 
+        // Another photo still loading: a tile dropped meanwhile adds
+        // nothing, and its drop point is not left for a later layer.
         if (st.busy) {
+            this.tileDrop = null;
+
             return;
         }
 
@@ -333,6 +337,13 @@
             self.addLayers([l], 0);
         }).catch(fail);
     };
+
+    // A photo placed from the panel comes selected with its handles, and a
+    // press on the stage is Select's: it selects, moves and resizes a layer
+    // while the mode stays, as the Sticker tool does. Without it the mode
+    // had no press of its own, so a click on the photo did nothing.
+    Editor.selectTools.push('photos');
+    Editor.pointers.photos = Editor.pointers.select;
 
     // Offered where the rail has the Photos mode.
     Editor.importItems.push(function () {
