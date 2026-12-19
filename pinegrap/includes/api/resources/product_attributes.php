@@ -27,6 +27,42 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
+
+// Whether a label reads as one already in $seen (keys of earlier labels), the
+// way the attribute screen folds case: English and Turkish capital I both
+// (pg_product_attribute_form_label_keys()). Adds the label's keys to $seen.
+function api_product_attribute_label_seen($label, &$seen) {
+
+	$keys = pg_product_attribute_form_label_keys($label);
+
+	foreach ($keys as $key) {
+
+		if (isset($seen[$key])) {
+
+			return true;
+
+		}
+
+	}
+
+	foreach ($keys as $key) {
+
+		$seen[$key] = true;
+
+	}
+
+	return false;
+
+}
+
+// The attribute as the Site Log names it: old → new on a rename, as the
+// attribute screen writes it.
+function api_product_attribute_log_name($old, $new) {
+
+	return ((string)$old === (string)$new) ? (string)$new : $old . ' → ' . $new;
+
+}
 
 function api_product_attribute_option_present($row) {
 
@@ -279,15 +315,11 @@ function api_product_attribute_options_from($raw, $with_ids) {
 
 		}
 
-		$key = mb_strtolower($label);
-
-		if (isset($seen[$key])) {
+		if (api_product_attribute_label_seen($label, $seen)) {
 
 			return array('options' => array(), 'problem' => array('kind' => 'twice', 'index' => $index, 'label' => $label));
 
 		}
-
-		$seen[$key] = true;
 
 		$option = array('id' => $id, 'label' => $label);
 
@@ -452,17 +484,13 @@ function api_product_attribute_option_plan($current, $sent, $remove) {
 
 	foreach ($labels as $label) {
 
-		$key = mb_strtolower($label);
-
-		if (isset($seen[$key])) {
+		if (api_product_attribute_label_seen($label, $seen)) {
 
 			$plan['problem'] = array('kind' => 'twice', 'id' => 0, 'label' => $label);
 
 			return $plan;
 
 		}
-
-		$seen[$key] = true;
 
 	}
 
@@ -700,7 +728,7 @@ function api_product_attributes_update($params) {
 
 	log_activity(lang(array(
 		'string' => 'Product attribute ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
-		'vars'   => array(isset($set['name']) ? $set['name'] : $row['name'], $app['name'], $app['api_key'])
+		'vars'   => array(api_product_attribute_log_name($row['name'], isset($set['name']) ? $set['name'] : $row['name']), $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
 	api_product_attribute_answer($id);
