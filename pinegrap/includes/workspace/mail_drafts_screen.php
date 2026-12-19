@@ -338,6 +338,39 @@ function ws_mail_draft_sent_mail($viewer, $mail, $request)
 }
 
 /**
+ * Whether Send from a form opened from a draft is refused because the
+ * draft is gone: sent already from another form (a reply's draft is shared
+ * by the channel, so two people may have it open) or deleted. Sent anyway,
+ * the customer would get the mail twice. Pure.
+ *
+ * @param int        $draft_id the form's draft_id, 0 for a form not opened from one
+ * @param array|null $draft    ws_mail_draft(), null when no draft has that id
+ * @return bool
+ */
+function ws_mail_draft_send_stale($draft_id, $draft)
+{
+    return ((int) $draft_id > 0) && !ws_mail_item_is_draft($draft);
+}
+
+/**
+ * ws_mail_draft_send_stale() for the panel's Send (the form's draft_id).
+ *
+ * @param array $viewer
+ * @param array $request the form's request
+ * @return bool
+ */
+function ws_mail_draft_sent_gone($viewer, $request)
+{
+    $id = (int) ($request['draft_id'] ?? 0);
+
+    if (($id <= 0) || !ws_mail_drafts_view_offered($viewer)) {
+        return false;
+    }
+
+    return ws_mail_draft_send_stale($id, ws_mail_draft($id));
+}
+
+/**
  * A draft opened from the Drafts view, as the form it fills takes it. Only
  * whoever may change it opens it: they are the one who sends it.
  *

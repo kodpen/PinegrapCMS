@@ -77,6 +77,19 @@ function test_workspace_mail_drafts_screen_sent_matches()
 	pg_assert_false(ws_mail_draft_sent_matches(array('conversation_id' => 0), 9), 'not an answer');
 }
 
+function test_workspace_mail_drafts_screen_send_stale()
+{
+	pg_assert_false(ws_mail_draft_send_stale(0, null), 'a form not opened from a draft sends');
+	pg_assert_false(ws_mail_draft_send_stale(4, workspace_mail_drafts_screen_test_row(array('direction' => 'out', 'send_state' => 'draft'))), 'its draft is still there');
+	pg_assert_true(ws_mail_draft_send_stale(4, null), 'its draft was sent from another form, or deleted');
+	pg_assert_true(ws_mail_draft_send_stale(4, workspace_mail_drafts_screen_test_row(array('direction' => 'out', 'send_state' => 'queued'))), 'its row is a mail now');
+
+	$actions = workspace_mail_drafts_screen_test_source('includes/workspace/actions.php');
+	pg_assert_same(2, substr_count($actions, 'ws_mail_draft_sent_gone($viewer, $request)'), 'the answer and the new mail ask before they send');
+	pg_assert_true(strpos($actions, 'ws_mail_draft_sent_gone($viewer, $request)') < strpos($actions, "\$result = ws_mail_send(\$viewer, array('conversation_id' => \$conversation_id"),
+		'before the answer is stored');
+}
+
 function test_workspace_mail_drafts_screen_view_in_the_list()
 {
 	pg_assert_same('drafts', ws_mail_list_filters(array('view' => 'drafts'))['view'], 'the view is known');

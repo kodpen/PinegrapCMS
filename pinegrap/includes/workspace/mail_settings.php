@@ -2610,8 +2610,12 @@ function ws_mail_settings_rows($viewer, $boxes, $list, $form)
  */
 function ws_mail_settings_boxes()
 {
+    // A draft is no e-mail yet, and its created_at moves on every change
+    // (mail_drafts.php): saving one must not move "Last e-mail".
+    $drafts_out = function_exists('ws_mail_drafts_excluded_sql') ? ws_mail_drafts_excluded_sql('i') : '1 = 1';
+
     // A WhatsApp or SMS account's box is kept by its own card, not here.
-    return array_values(array_filter((array) db_items("SELECT b.*, (SELECT MAX(i.created_at) FROM ws_mail_items i WHERE i.box_id = b.id) AS last_mail_at
+    return array_values(array_filter((array) db_items("SELECT b.*, (SELECT MAX(i.created_at) FROM ws_mail_items i WHERE i.box_id = b.id AND " . $drafts_out . ") AS last_mail_at
         FROM ws_mail_boxes b ORDER BY b.name"), function ($box) {
             return !ws_mail_box_is_phone($box);
         }));

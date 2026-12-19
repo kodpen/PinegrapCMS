@@ -3812,6 +3812,12 @@ function ws_handle_action($action, $request)
                 return ws_action_error($later['error'], 'send_later');
             }
 
+            // Sent from a draft another form sent already, or deleted: refused,
+            // so the customer never gets it twice.
+            if (function_exists('ws_mail_draft_sent_gone') && ws_mail_draft_sent_gone($viewer, $request)) {
+                return ws_action_error(lang('This draft was already sent or deleted.'));
+            }
+
             $mail = ws_mail_markup_apply($viewer, ws_mail_compose_mail($request, array_merge($library['files'], $files['files'])), $request);
             // Sent from a draft: its own HTML while the text is unchanged.
             $mail = function_exists('ws_mail_draft_sent_mail') ? ws_mail_draft_sent_mail($viewer, $mail, $request) : $mail;
@@ -4001,6 +4007,12 @@ function ws_handle_action($action, $request)
 
             if (!$later['ok']) {
                 return ws_action_error($later['error'], 'send_later');
+            }
+
+            // Sent from a draft another form sent already, or deleted: refused,
+            // so the customer never gets it twice.
+            if (function_exists('ws_mail_draft_sent_gone') && ws_mail_draft_sent_gone($viewer, $request)) {
+                return ws_action_error(lang('This draft was already sent or deleted.'));
             }
 
             $mail = ws_mail_markup_apply($viewer, ws_mail_compose_mail($request, array_merge($forward['files'], $files['files'])), $request);
