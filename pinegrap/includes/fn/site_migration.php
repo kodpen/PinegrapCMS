@@ -508,18 +508,153 @@ function pg_migration_mark_design_files($names)
 }
 
 /**
+ * A received design template with the source site's page and folder numbers
+ * that are not template placeholders turned into this site's numbers. The
+ * export (pg_design_template_build()) gives the design's own pages and
+ * folders as {{tab:}} / {{folder:}} placeholders; a page or folder outside
+ * the design keeps its number on the source, which names another row, or
+ * none, here. Every numeric value in such a place counts as a source number,
+ * whatever version the source runs.
+ *
+ * $page_map / $folder_map: source id => this site's id, the rows the classic
+ * copy wrote in the same run. A number the map holds becomes this site's; any
+ * other (a page not carried, in the Recycle Bin, a draft) becomes 0, so a
+ * link falls back to its typed address and never opens a wrong page.
+ * Read like the export writes them: props._bindParams.*.page_id,
+ * props._cf.ref and props keys holding 'folder_id' in the trees of pages,
+ * widgets and shared components; widget settings named like 'page_id',
+ * 'form_id', 'folder_id'; a form's e-mail and next pages; the comments
+ * e-mail page.
+ *
+ * Returns array('template' => template, 'links_dropped' => the
+ * _bindParams page numbers dropped).
+ */
+function pg_migration_design_source_ids($tpl, $page_map, $folder_map)
+{
+    $maps = array(
+        'page'   => is_array($page_map) ? $page_map : array(),
+        'folder' => is_array($folder_map) ? $folder_map : array(),
+    );
+    $links = 0;
+    if (!is_array($tpl)) return array('template' => $tpl, 'links_dropped' => 0);
+    foreach (array('pages', 'widgets', 'shared') as $part) {
+        if (empty($tpl[$part]) || !is_array($tpl[$part])) continue;
+        foreach ($tpl[$part] as $k => $item) {
+            if (!is_array($item)) continue;
+            if (isset($item['tree']) && is_array($item['tree'])) {
+                $item['tree'] = _pg_migration_map_tree($item['tree'], $maps, $links);
+            }
+            if ($part === 'widgets' && isset($item['config']) && is_array($item['config'])) {
+                $item['config'] = _pg_migration_map_config($item['config'], $maps);
+            }
+            if ($part === 'pages' && isset($item['form']) && is_array($item['form'])) {
+                foreach (array('notify_page_id', 'confirm_page_id', 'confirmation_page_id') as $f) {
+                    if (isset($item['form'][$f])) $item['form'][$f] = _pg_migration_map_id($item['form'][$f], $maps['page']);
+                }
+            }
+            if ($part === 'pages' && isset($item['comments']['email_page'])) {
+                $item['comments']['email_page'] = _pg_migration_map_id($item['comments']['email_page'], $maps['page']);
+            }
+            $tpl[$part][$k] = $item;
+        }
+    }
+    return array('template' => $tpl, 'links_dropped' => $links);
+}
+
+// A source number through $map: this site's number, 0 when the map does
+// not hold it; a placeholder, 0 or any other value is returned as it is.
+// $dropped counts the numbers turned into 0.
+function _pg_migration_map_id($value, $map, &$dropped = 0)
+{
+    $id = _pg_dtc_id_value($value);
+    if ($id <= 0) return $value;
+    if (isset($map[$id])) return (int)$map[$id];
+    $dropped++;
+    return 0;
+}
+
+// A tree node and its children with their props mapped.
+function _pg_migration_map_tree($node, $maps, &$links, $depth = 0)
+{
+    if (!is_array($node) || $depth > 80) return $node;
+    if (isset($node['props']) && is_array($node['props'])) {
+        $node['props'] = _pg_migration_map_props($node['props'], $maps, $links);
+    }
+    if (isset($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as $i => $child) {
+            $node['children'][$i] = _pg_migration_map_tree($child, $maps, $links, $depth + 1);
+        }
+    }
+    return $node;
+}
+
+// The props of a node, the same places _pg_dtc_tokenize_props() writes.
+function _pg_migration_map_props($props, $maps, &$links, $depth = 0)
+{
+    if (!is_array($props) || $depth > 20) return $props;
+    foreach ($props as $k => $v) {
+        if ($k === '_bindings') continue;
+        if ($k === '_bindParams') {
+            if (!is_array($v)) continue;
+            foreach ($v as $prop => $spec) {
+                if (is_array($spec) && isset($spec['page_id'])) {
+                    $v[$prop]['page_id'] = _pg_migration_map_id($spec['page_id'], $maps['page'], $links);
+                }
+            }
+            $props[$k] = $v;
+            continue;
+        }
+        if ($k === '_cf' && is_array($v) && isset($v['ref'])) {
+            $v['ref'] = _pg_migration_map_id($v['ref'], $maps['page']);
+        }
+        if (is_array($v)) {
+            $props[$k] = _pg_migration_map_props($v, $maps, $links, $depth + 1);
+        } elseif (is_string($k) && strpos($k, 'folder_id') !== false) {
+            $props[$k] = _pg_migration_map_id($v, $maps['folder']);
+        }
+    }
+    return $props;
+}
+
+// A widget's settings, the names pg_dtc_tokenize_config() writes; a list
+// under such a name is read item by item.
+function _pg_migration_map_config($cfg, $maps, $parent_key = '', $depth = 0)
+{
+    if (!is_array($cfg) || $depth > 20) return $cfg;
+    foreach ($cfg as $k => $v) {
+        $name = is_int($k) ? (string)$parent_key : (string)$k;
+        if (is_array($v)) {
+            $cfg[$k] = _pg_migration_map_config($v, $maps, $name, $depth + 1);
+        } elseif (strpos($name, 'page_id') !== false || $name === 'form_id') {
+            $cfg[$k] = _pg_migration_map_id($v, $maps['page']);
+        } elseif (strpos($name, 'folder_id') !== false) {
+            $cfg[$k] = _pg_migration_map_id($v, $maps['folder']);
+        }
+    }
+    return $cfg;
+}
+
+/**
  * Install one carried design on this site. $entry is a checked entry
  * (pg_migration_design_entry()). The template is stored for the length of
  * the install and removed after it: pg_design_template_install() makes the
  * design, its pages (none of them the home page), folders, widgets, shared
  * components and forms with this site's ids, or takes back what it wrote.
  *
+ * $page_map / $folder_map: the classic copy's source id => this site's id
+ * of the same run (pg_migration_design_source_ids()).
+ *
  * Returns array('ok' => true, 'style_name', 'pages' => count, 'warnings',
- * 'files' => pg_migration_write_design_files()) or array('ok' => false,
+ * 'files' => pg_migration_write_design_files(), 'links_dropped') or
+ * array('ok' => false,
  * 'error' => text).
  */
-function pg_migration_import_design($entry, $user)
+function pg_migration_import_design($entry, $user, $page_map = array(), $folder_map = array())
 {
+    // The source's numbers of pages and folders outside the design.
+    $mapped = pg_migration_design_source_ids($entry['template'], $page_map, $folder_map);
+    $entry['template'] = $mapped['template'];
+
     // The install writes the inline assets into the files directory under
     // their names: one this site already uses, or one of the design's own
     // managed files written below, gets a free name instead.
@@ -569,5 +704,6 @@ function pg_migration_import_design($entry, $user)
         'pages'      => count($installed['pages']),
         'warnings'   => (array)$installed['warnings'],
         'files'      => $files,
+        'links_dropped' => (int)$mapped['links_dropped'],
     );
 }
