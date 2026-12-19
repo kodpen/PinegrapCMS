@@ -23,4 +23,4 @@ module: short_link_redirects
 - It has no name: its address is a random token kept only as its SHA-256 (`token_hash`, `token_hint` its first 6 letters), shown once when it is made. No file can name it, so the export never writes one and an import line with mode `once` is refused.
 - A used one-time link and an expired timed link are closed and never exported.
 
-Tests: `tests/short_link_csv_hunt_test.php`. PR #NNNN. Related: `short-link-csv.md`, `short-link-csv-hunt.md`.
+Tests: `tests/short_link_csv_hunt_test.php`. PR #16903. Related: `short-link-csv.md`, `short-link-csv-hunt.md`.

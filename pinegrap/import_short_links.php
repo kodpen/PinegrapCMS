@@ -208,7 +208,7 @@ pg_page_shell(
 /eski-sayfa,/yeni-sayfa,301
 /blog/*,/yazilar/$1,301
 /hakkinda.html,/hakkimizda,
-/kampanya,/indirim,302,,timed,2026-12-31 18:00</pre>
+/yaz,/kis,302,,timed,2026-12-31 18:00</pre>
                                 <p class="small fg-secondary mb-3">' . h(lang('After a note column, a link can carry its mode (permanent or timed) and a timed link its expiry (2026-12-31 18:00 on the site clock, or with its offset: 2026-12-31 18:00:00 +03:00). A line without them is a permanent link; one whose expiry has passed is skipped.')) . '</p>
                                 <p class="small fg-secondary mb-0">' . h(lang('Commas, semicolons or tabs can separate the columns. The short link list exports its links in this form.')) . '</p>
                             </div>

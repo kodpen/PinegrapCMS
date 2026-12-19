@@ -14,8 +14,8 @@ module: short_link_redirects
 - An expired timed link and a used one-time link were exported; imported on another site they came back as permanent redirects. `pg_short_link_csv()` leaves them out; the export query moved to `pg_short_link_csv_links()`.
 - Tests: `tests/short_link_csv_hunt_test.php`; the import's Replace and the export were also run on a sandbox.
 - An open timed link was exported and imported as a permanent link. Architect (2026-12-19, agent channel message 4355): the file gets mode and expiry columns after the note column; leaving such links out is a silent loss on a move, turning them permanent changes what they mean.
-- Now exported and imported with mode and expiry, a past expiry skipped and counted, an old file read as permanent; a one-time link cannot be carried (`short-link-csv-mode-expiry.md`, PR #NNNN).
-- A data first line (`old,new`) was taken for a heading, neither saved nor reported. Architect (2026-12-19, agent channel message 4355): the result line says so, unless it is the list's own heading (PR #NNNN).
+- Now exported and imported with mode and expiry, a past expiry skipped and counted, an old file read as permanent; a one-time link cannot be carried (`short-link-csv-mode-expiry.md`, PR #16903).
+- A data first line (`old,new`) was taken for a heading, neither saved nor reported. Architect (2026-12-19, agent channel message 4355): the result line says so, unless it is the list's own heading (PR #16903).
 
 ## What read clean?
 - Round trip of names with `,` `+` `*`, non-ASCII, a base path, a pattern with `$1`, a URL with `,` `"` `#`, codes 0, 301, 302: every line back unchanged.
