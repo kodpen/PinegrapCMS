@@ -1033,9 +1033,11 @@ function pg_booking_agenda_write_error($errno)
 /**
  * The statuses a booking may move to now: pg_booking_agenda_moves(), but a
  * visitor's hold that has run out can only be cancelled (its slot is no
- * longer held for anyone).
+ * longer held for anyone), and No-show and Done wait for the start
+ * (pg_booking_agenda_move_wait()). The one check of the agenda, the Site API
+ * and the MCP tools built on it.
  *
- * @param array $booking with status and hold_until
+ * @param array $booking with status, hold_until and start_at
  * @param int   $now
  * @return string[]
  */
@@ -1047,7 +1049,98 @@ function pg_booking_agenda_moves_now($booking, $now)
         return array_values(array_intersect($moves, array('cancelled')));
     }
 
-    return $moves;
+    $open = array();
+
+    foreach ($moves as $to) {
+        if (pg_booking_agenda_move_wait($booking, $to, $now) === '') {
+            $open[] = $to;
+        }
+    }
+
+    return $open;
+}
+
+/**
+ * Why a move must wait (pure): a booking is marked No-show or Done only from
+ * its start, so booking.completed is never announced before it. Times are
+ * unix instants of the booking's own moment (stored in UTC, drawn in the
+ * site's zone), so the server's zone and a clock change play no part.
+ *
+ * @param array  $booking with start_at
+ * @param string $to
+ * @param int    $now
+ * @return string the reason, '' when the move need not wait
+ */
+function pg_booking_agenda_move_wait($booking, $to, $now)
+{
+    if (in_array((string) $to, array('no_show', 'done'), true) && ((int) $now < (int) ($booking['start_at'] ?? 0))) {
+        return lang('No-show and Done can be marked once the booking has started.');
+    }
+
+    return '';
+}
+
+/**
+ * The moves the booking's status allows but that must wait (pure), with
+ * their reason: the edit screen draws them disabled.
+ *
+ * @param array $booking with status, hold_until and start_at
+ * @param int   $now
+ * @return array status => reason
+ */
+function pg_booking_agenda_moves_waiting($booking, $now)
+{
+    $waiting = array();
+
+    if (pg_booking_slot_holder($booking, $now) === 'expired') {
+        return $waiting;
+    }
+
+    foreach (pg_booking_agenda_moves((string) $booking['status']) as $to) {
+        $reason = pg_booking_agenda_move_wait($booking, $to, $now);
+
+        if ($reason !== '') {
+            $waiting[$to] = $reason;
+        }
+    }
+
+    return $waiting;
+}
+
+/**
+ * Whether cancelling a booking now tells the customer (pure): until its end
+ * it does; a booking already over is cancelled only to correct the record,
+ * and no cancellation mail or text goes out. booking.cancelled is announced
+ * either way.
+ *
+ * @param array $booking with end_at
+ * @param int   $now
+ * @return bool
+ */
+function pg_booking_cancel_tells_customer($booking, $now)
+{
+    return (int) $now < (int) ($booking['end_at'] ?? 0);
+}
+
+/**
+ * Announces a status move written by the agenda or the API: the event of
+ * pg_booking_status_event(), and the customer's message unless a cancel
+ * comes after the booking's end (pg_booking_cancel_tells_customer()).
+ *
+ * @param array  $booking the row before the move
+ * @param string $to
+ * @param int    $now
+ * @return string the event announced, '' for none
+ */
+function pg_booking_agenda_move_announce($booking, $to, $now)
+{
+    $event = pg_booking_status_event((string) $booking['status'], (string) $to);
+
+    if ($event !== '') {
+        pg_booking_changed((int) $booking['id'], $event, ($event !== 'cancelled') || pg_booking_cancel_tells_customer($booking, $now));
+    }
+
+    return $event;
 }
 
 /**

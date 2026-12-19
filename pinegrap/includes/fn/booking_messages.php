@@ -601,9 +601,11 @@ function pg_booking_message_send($row, $event, $hours = 0)
  *
  * @param int    $id
  * @param string $event created, confirmed, rescheduled, cancelled, completed
+ * @param bool   $tell  false announces the event but sends the customer no
+ *                      mail or text (a booking cancelled after its end)
  * @return bool whether the booking was found
  */
-function pg_booking_changed($id, $event)
+function pg_booking_changed($id, $event, $tell = true)
 {
     if (!in_array($event, array('created', 'confirmed', 'rescheduled', 'cancelled', 'completed'), true)) {
         return false;
@@ -617,7 +619,10 @@ function pg_booking_changed($id, $event)
         }
 
         pg_announce('booking.' . $event, pg_booking_event_payload($row));
-        pg_booking_message_send($row, $event);
+
+        if ($tell) {
+            pg_booking_message_send($row, $event);
+        }
     } catch (\Throwable $exception) {
         log_activity(pg_log_lang(array(
             'string' => 'The messages of booking {var:1} could not be prepared: {var:2}',
