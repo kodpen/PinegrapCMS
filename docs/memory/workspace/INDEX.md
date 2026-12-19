@@ -85,6 +85,7 @@
 - agent-shown.md: How a registry agent shows (A4b2): the line under its waking message ("saw it · no answer needed", #8919), its tag and @ picker entry, kept off tasks, its own edits, two applications' lines kept apart [decision: decisions-made-workspace-19.md, decisions-made-workspace-21.md]
 - agent-start-text.md: The "Start text for the agent" box in an application agent's drawer on the Agents card: the short bootstrap it holds, who gets it, the shared Copy field and script
 - agent-state-marks.md: An agent's state dot and role badge in a channel message and in the @ menu (PF4, PF5): the one .ws-agent-dot colour and shape map, the violet role pill, the 90% usage mark beside its name [decision: here]
+- agent-status-line-fit.md: How the agent status lines under a message drop the word of "since HH:MM": one ResizeObserver for every box, read all then write, held while a panel edge is dragged
 - agent-tasks.md: A task handed to an app or model agent its channel allows (agent:<id> / model:<id>): the request and its brief, answer, fail, Stop, the drawer and holder tag (AF4a #9792, AF4b #9826) [decision: decisions-made-workspace-33.md]
 - agent-token-limit.md: A model assistant's monthly token limit (ws_agents.token_limit): set on its form, checked before each step, the request fails with a sentence naming the limit; the card shows used of limit [decision: decisions-made-schema-14.md]
 - agent-wake-hunt.md: Bug hunt of an app agent's scheduled wakes and its model/context report (agent_wake.php, agent_report.php, the wake brief, the usage mark): the five faults fixed, what read clean, what was left
@@ -480,7 +481,7 @@
 - task-run-read-scope.md: What an assistant's run on a task reads and may answer once the task's channel no longer lets it be asked (#12500): the task block stays empty, Claude's answer 403
 - task-time-subtasks-hunt.md: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, subtasks.php, workspace_task_time.js), 2026-12-13, PR #15338: three faults fixed, issue #15341 opened, what read clean
 - task-work-hunt.md: Hunt of Workspace task checklist and notes (includes/workspace/task_work.php, PR #13640): what it fixed, what read clean
-- thread-panel-width-drag.md: Dragging the discussion panel edge: one width write a frame, one measure a drag, --ws-thread-w not inherited, rows out of sight skipped while dragging
+- thread-panel-width-drag.md: Dragging the discussion panel edge: one width write a frame, nothing restyled on .ws-app, rows held out of layout after the first drag, agent lines fitted at release, measurements
 - timeline-hunt.md: Bug hunt of the Decision Timeline (timeline.php, workspace_timeline.php, startTimeline(), GET /workspace/decisions), 2026-12-08: one fault fixed, what read clean, what was left and why
 - unread-counts-hunt.md: Bug hunt of the Workspace's unread counts against what opening them shows (2026-12-17): messages deleted for oneself, a direct message with a deleted person; what read clean, what was left
 - voice-browser-to-text.md: "Convert to text" for a voice message by the browser's own model (pg_voice_text.js, owner request 2026-10-29): where it shows, Prompt API with audio input, pieces of 30 s, nothing sent or kept

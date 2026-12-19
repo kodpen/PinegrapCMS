@@ -237,6 +237,7 @@
 - claude-skills-over-mcp.md: Skills over MCP in Claude (beta since 2026-11-24, read 2026-12-10): an MCP server serves skills beside its tools; where Claude loads them, the limits, what a server needs, what is not known
 - claude-skills-trial.md: Trial of the skills a site serves over MCP on the test site (2026-12-11): Claude's chat listed and loaded them from a custom connector; a Code tab session did not get the connector; what is left [decision: decisions-made-product-248.md]
 - connect-google-client-refused.md: Google's invalid_client / unauthorized_client read as the place on Connections › Google to correct the application: the helper, the connect message, the screen (#14788)
+- connected-apps-hunt.md: Bug hunt of the Connected applications screen (connected_apps.php, 2026-12-19): the turned-off card, End all connections and unexchanged codes, what read clean
 - connections-registry-rows.md: Every row of the registry of outside services by group: the place of its setting (Site Settings card or screen) and how its state is read, and the services that show no state, with why
 - connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (92 + 12 MCP connectors), the difference from the census's 79, adding a service [decision: here]
 - design-proposal-apply.md: POST /design/proposals/{id}/apply: an application applies its own words-only proposal; which ones, the 409 codes, the dry run, the activity line, taking it back
