@@ -1,6 +1,6 @@
 ---
 name: image-editor-full-screen
-description: The Artifact Canvas full screen button: window class, browser full screen on the inner .pgie box (never the dialog), Escape, fullscreenchange, the talk live region that scrolls the dialog
+description: The Artifact Canvas full screen button: window class, browser full screen on the inner .pgie box (never the dialog), Escape, fullscreenchange, why the talk's live region once scrolled the dialog
 ---
 
 ## What does the full screen button do?
@@ -15,10 +15,11 @@ description: The Artifact Canvas full screen button: window class, browser full 
 - The Fullscreen API refuses `<dialog>` elements: Chromium rejected `dialog.requestFullscreen()` with "TypeError: Dialog elements are invalid" and fired `fullscreenerror`, so Chrome and Edge never reached real full screen, only the window class (issue #16580, fixed by #16602).
 - `.pgie` is a child of the modal dialog: it is not inert, its keys still reach the dialog's listeners, and the editor's colours sit on `.pgie` itself, so it draws the same in full screen. Every layer of the editor (menus, confirm boxes, Present's box) is inside `.pgie` or asks full screen itself.
 
-## Why does the dialog scroll when the talk scrolls?
-- The talk (`pg_assistant_talk.js`) ends with an empty polite live region `div.visually-hidden` (absolute). `.pg-assistant-talk` is not positioned, so the region's containing block is `.pgie-body`: it escapes the talk's scroller, stands at the foot of the unscrolled lines and makes `.pgie` taller than the dialog.
-- `scrollIntoView()` on a talk line, or an answer arriving, then also scrolls the dialog (overflow hidden is still scrollable): the stage moves up by the overflow (6 px in the trials, 134 px with 12 long lines at 1280 x 720, 251 px when an answer arrived).
-- The fix (`.pg-assistant-talk { position: relative }` in `backend.src.css`, or the region moved in `pg_assistant_talk.js`) is the talk's own follow-up, not the canvas's; with it the dialog's `scrollHeight` equals its height (tried on a sandbox while fixing #16580 in #16602).
+## Why did the dialog jump up when an answer arrived?
+- The talk (`pg_assistant_talk.js`) ends with an empty polite live region `div.visually-hidden` (absolute). While `.pg-assistant-talk` was not positioned, the region's containing block was `.pgie-body`: it escaped the talk's scroller, stood at the foot of the unscrolled lines and made `.pgie` taller than the dialog.
+- `scrollIntoView()` on a talk line, or an answer arriving, then also scrolled the dialog (overflow hidden is still scrollable): the stage moved up by the overflow (6 px in the trials, 134 px with 12 long lines at 1280 x 720, `scrollTop` 251 when an answer arrived).
+- Now `.pg-assistant-talk` has `position: relative` (`backend.src.css`), so the region stays inside the talk's own scroller; the dialog's `scrollHeight` equals its height and stays at `scrollTop` 0. The Workspace drawer talk and the panel's Assistant column share the class and still scroll to their end.
+- Kept in CSS rather than moving the region out of the scroller in JS: one rule covers every holder of the talk.
 
 ## Tests?
 - `tests/image_editor_fullscreen_test.php` (Node): the button asks `.pgie`, never the dialog; pressing again exits; a browser exit only follows.
