@@ -62,13 +62,21 @@ function workspace_canvas_chart_hunt_lines($svg)
 		}
 
 		foreach ($lines as $line) {
-			$width = mb_strlen($line[0]) * $size * 0.56;
+			$width = workspace_canvas_chart_hunt_ems($line[0]) * $size;
 			$left = ($anchor === 'end') ? $x - $width : (($anchor === 'middle') ? $x - $width / 2 : $x);
 			$out[] = array('id' => $text->getAttribute('id'), 'left' => $left, 'right' => $left + $width, 'top' => $line[1] - $size, 'bottom' => $line[1], 'board' => (float) $box[2], 'height' => (float) $box[3]);
 		}
 	}
 
 	return $out;
+}
+
+// The width of words in em: 0.56 a character, a wide (East Asian Wide or Fullwidth) character 1.
+function workspace_canvas_chart_hunt_ems($words)
+{
+	$wide = preg_match_all('/[\x{1100}-\x{115F}\x{2E80}-\x{303E}\x{3041}-\x{33FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{AC00}-\x{D7A3}\x{F900}-\x{FAFF}\x{FF01}-\x{FF60}]/u', $words);
+
+	return (mb_strlen($words) - $wide) * 0.56 + $wide;
 }
 
 // The ids of the texts that reach past the board.
@@ -233,4 +241,93 @@ function test_workspace_canvas_chart_hunt_negative_zero_is_zero()
 	$tile = ws_canvas_chart_check(array('kind' => 'figure_tile', 'label' => 'Returns', 'value' => '0', 'values' => array(-0.0, 1)))['chart'];
 
 	pg_assert_same('0', (string) $tile['values'][0], 'in a tile\'s trend too');
+}
+
+function test_workspace_canvas_chart_hunt_long_head_keeps_the_plot()
+{
+	$title = mb_substr(str_repeat('Revenue by month and region ', 5), 0, 120);
+	$subtitle = mb_substr(str_repeat('Every store in every region, net of returns and discounts ', 3), 0, 160);
+	$note = mb_substr(str_repeat('Source: the shop orders table, read on the first of the month ', 3), 0, 160);
+
+	foreach (array('card', 'slide', 'square', 'portrait', 'story') as $board) {
+		foreach (array('bar', 'stacked_bar', 'line', 'area') as $kind) {
+			$series = ($kind === 'stacked_bar') ? array('series' => array(array('name' => 'North', 'values' => array(1, 2, 3)), array('name' => 'South', 'values' => array(2, 1, 1)))) : array('values' => array(1, 2, 3));
+			$svg = workspace_canvas_chart_hunt_svg(array('kind' => $kind, 'board' => $board, 'title' => $title, 'subtitle' => $subtitle, 'note' => $note, 'labels' => array('a', 'b', 'c')) + $series);
+			preg_match_all('/<text id="axis[^"]*" x="[^"]*" y="([^"]*)"/', $svg, $axis);
+			$ys = array_map('floatval', $axis[1]);
+
+			for ($i = 1; $i < count($ys); $i++) {
+				pg_assert_true($ys[$i - 1] - $ys[$i] >= 30, $board . ' ' . $kind . ': axis label ' . $i . ' at least 30 above the one before (' . implode(', ', $ys) . ')');
+			}
+
+			pg_assert_same(array(), workspace_canvas_chart_hunt_outside($svg), $board . ' ' . $kind . ': the head stays on the board');
+			pg_assert_true(workspace_canvas_chart_hunt_find($svg, 'subtitle')['bottom'] < min($ys) - 18, $board . ' ' . $kind . ': the plot starts below the subtitle');
+		}
+
+		$donut = workspace_canvas_chart_hunt_svg(array('kind' => 'donut', 'board' => $board, 'title' => $title, 'subtitle' => $subtitle, 'note' => $note, 'labels' => array('a', 'b', 'c', 'd', 'e', 'f'), 'values' => array(6, 5, 4, 3, 2, 1)));
+
+		pg_assert_true(!preg_match('/A-|font-size="-/', $donut), $board . ': no negative radius or font size');
+		pg_assert_same(array(), workspace_canvas_chart_hunt_outside($donut), $board . ': the donut\'s words stay on the board');
+		preg_match('/<path id="slice" d="M[^A]*A([-\d.]+) /', $donut, $radius);
+		pg_assert_true((float) $radius[1] >= 95, $board . ': the donut keeps at least half its radius');
+
+		$top = workspace_canvas_chart_hunt_find($donut, 'subtitle')['bottom'];
+
+		foreach (workspace_canvas_chart_hunt_lines($donut) as $line) {
+			if (in_array($line['id'], array('total', 'legend'), true)) {
+				pg_assert_true($line['top'] > $top, $board . ': the donut\'s ' . $line['id'] . ' below the subtitle');
+			}
+		}
+	}
+}
+
+function test_workspace_canvas_chart_hunt_short_head_is_not_cut()
+{
+	$svg = workspace_canvas_chart_hunt_svg(array('kind' => 'bar', 'board' => 'card', 'title' => 'Quarterly revenue by sales region for the fiscal year compared with the year before it', 'subtitle' => 'Net of returns', 'note' => 'Source: orders', 'labels' => array('a', 'b'), 'values' => array(1, 2)));
+
+	pg_assert_true(strpos($svg, "\u{2026}") === false, 'a title of two lines is not cut');
+	pg_assert_contains('compared with the year before it</tspan>', $svg, 'its last words are written');
+}
+
+function test_workspace_canvas_chart_hunt_wide_characters_stay_on_the_board()
+{
+	$title = mb_substr(str_repeat('四半期売上高地域別', 7), 0, 60);
+	$labels = array('東京都と神奈川県の全店舗合計売上高', '大阪', '名古屋', '福岡', '札幌支店と東北地方の全店舗合計売上');
+
+	foreach (array('card', 'square') as $board) {
+		foreach (array('bar', 'line') as $kind) {
+			$svg = workspace_canvas_chart_hunt_svg(array('kind' => $kind, 'board' => $board, 'title' => $title, 'subtitle' => '서울과 부산의 모든 매장 순매출', 'labels' => $labels, 'values' => array(5, 3, 2, 2, 4)));
+
+			pg_assert_same(array(), workspace_canvas_chart_hunt_outside($svg), $board . ' ' . $kind . ': a CJK title and edge labels stay on the board');
+		}
+
+		$donut = workspace_canvas_chart_hunt_svg(array('kind' => 'donut', 'board' => $board, 'title' => '支払方法', 'labels' => $labels, 'values' => array(1612000, 214, 98, 5, 4)));
+
+		pg_assert_same(array(), workspace_canvas_chart_hunt_outside($donut), $board . ': a CJK donut legend stays on the board');
+		pg_assert_true(workspace_canvas_chart_hunt_find($donut, 'legend')['right'] < workspace_canvas_chart_hunt_find($donut, 'legend-count')['left'], $board . ': a CJK legend label ends before its count');
+	}
+
+	$label = str_repeat('月間アクティブユーザー', 4);
+	$tile = workspace_canvas_chart_hunt_svg(array('kind' => 'figure_tile', 'label' => $label, 'value' => '1,234', 'delta' => '+12%', 'vs' => '前年同週比の全地域合計と比較', 'values' => array(1, 3, 2)));
+	$spark = workspace_canvas_chart_hunt_svg(array('kind' => 'sparkline', 'label' => $label, 'value' => '1,234', 'values' => array(1, 3, 2)));
+
+	pg_assert_same(array(), workspace_canvas_chart_hunt_outside($tile), 'a tile\'s CJK words stay on its board');
+	pg_assert_same(array(), workspace_canvas_chart_hunt_outside($spark), 'a sparkline\'s CJK words stay on its board');
+	preg_match('/<path id="trend" d="M([\d.]+) /', $spark, $start);
+	pg_assert_true(workspace_canvas_chart_hunt_find($spark, 'label')['right'] < (float) $start[1], 'a sparkline\'s CJK label ends before its trend');
+}
+
+function test_workspace_canvas_chart_hunt_latin_measure_unchanged()
+{
+	// The drawing of Latin and Turkish words as the 0.56 em estimate laid it out before wide characters were counted.
+	$svg = workspace_canvas_chart_hunt_svg(array('kind' => 'bar', 'title' => 'Quarterly revenue by sales region for the fiscal year compared with the year before it', 'labels' => array('İstanbul ve Ankara şubeleri toplam satış', 'İzmir', 'Bursa', 'Antalya', 'Eskişehir ve Kütahya bölgesi satışları'), 'values' => array(1, 2, 3, 4, 5)));
+
+	pg_assert_contains('<tspan x="48">Quarterly revenue by sales region for the</tspan><tspan x="48" dy="55">fiscal year compared with the year before it</tspan>', $svg, 'the title wraps where it did');
+	pg_assert_contains('<text id="label" x="249.6" y="627"', $svg, 'the first label is moved in as far as it was');
+	pg_assert_contains('<text id="label-2" x="960.48" y="627"', $svg, 'the next label shown is the last, as before');
+
+	$spark = workspace_canvas_chart_hunt_svg(array('kind' => 'sparkline', 'label' => 'Aylık aktif kullanıcı sayısı tüm bölgelerde', 'value' => '1.234', 'values' => array(1, 3, 2)));
+
+	pg_assert_contains('font-size="14" font-weight="600" fill="#58606a">Aylık aktif kullanıcı sayısı tüm bö…</text>', $spark, 'a sparkline label shrinks and is cut where it was');
+	pg_assert_contains('<path id="trend" d="M336 94', $spark, 'its trend starts where it did');
 }

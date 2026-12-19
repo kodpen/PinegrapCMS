@@ -9,11 +9,15 @@ description: Bug hunt of the chart canvas operation (canvas_chart.php, canvas_gu
 ## What did it fix?
 - A bar, stacked bar, line or area of all zeros wrote 0 on every gridline (the axis ran to 1e-9); it now counts up to 1.
 - U+FFFE or U+FFFF in a title, label or series name made the SVG unparsable, so the operation failed; they are now left out (markup, `&` and quotes were already escaped).
-- A title, subtitle or note longer than about 45 / 80 / 120 characters ran off the card; they now wrap (`agent-canvas-chart.md`).
+- A title, subtitle or note longer than about 45 / 80 / 120 characters ran off the card; they now wrap (`agent-canvas-chart.md`). Their wrapping then took the plot's room on a square board (plot flipped, donut of negative radius): the head now loses lines to keep the plot's room (#16842, `agent-canvas-chart-words.md`).
 - The first or last label under bars or a line, when long, reached past the board's edge; it is moved in and its neighbours thinned.
 - A tile's label, figure and vs and a sparkline's label and figure ran off the board or over the trend ("Monthly active users" already reached the trend); they now fit.
 - A long donut legend label ran into its count; it is cut with an ellipsis.
 - A value of -0 (JSON `-0.0`) would be written "-0" on PHP 7; it is kept as 0.
+
+## What did the follow-ups fix?
+- #16842: a head at its allowed lengths (120 / 160 / 160) on the square board left the plot upside down and a donut a negative radius; lines are now cut with an ellipsis to keep the plot's room, and a donut's size is clamped.
+- #16843: every character was measured as 0.56 em, so CJK titles and labels ran off the board; a wide character now counts as two (about 1 em). Latin and Turkish words measure as before (`tests/workspace_canvas_chart_hunt_test.php`).
 
 ## What read clean?
 - Every kind's checks and refusals (missing, empty, string, negative, NAN, INF, over 1e15 values; lengths that differ; six series; a donut of seven slices or two series; a line of one label; a highlight by text that matches nothing or out of range; unknown board, theme or format), and each refusal's `lang()` text in `ws_canvas_edit_error_text()`.
