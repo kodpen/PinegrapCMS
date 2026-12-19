@@ -14373,12 +14373,14 @@ const StyleDesigner = (function () {
             if (!parent || !parent.children || !_sdCanvasDrawsGaps(parent)) return;
             var i = parent.children.indexOf(cur);
             if (i < 0) return;
-            var gaps = _sdCanvasRunGaps(parent.children);
+            var gaps = _sdCanvasNodeGaps(parent);
             _sdCanvasGapSet(curEl, gaps[i]);
             var next = parent.children[i + 1];
             var sib = curEl.nextSibling;
             while (sib && sib.nodeType === 3) sib = sib.nextSibling;
-            if (next && sib && sib.getAttribute && sib.getAttribute('data-sd-id') === String(next._id)) _sdCanvasGapSet(sib, gaps[i + 1]);
+            // The next child, or after the last one a link's or button's
+            // label written last.
+            if (sib && sib.getAttribute && (next ? sib.getAttribute('data-sd-id') === String(next._id) : sib.getAttribute('data-sd-virtual') === '1')) _sdCanvasGapSet(sib, gaps[i + 1]);
             if (!_sdIsPhrasing(parent)) return;
             var up = _sdCanvasWrapsOf(parent);
             if (up.length !== 1 || !up[0].parentNode) return;
@@ -17420,6 +17422,46 @@ const StyleDesigner = (function () {
         return _imgPW.indexOf('%') !== -1;
     }
 
+    // A semantic element's own text, drawn before its children as the page
+    // writes it (_sdOwnTextFirst(); a link's or button's label is its
+    // virtual text). A bound text shows a preview: the server writes the
+    // ^^token^^ when the page is saved or served. A bound element is
+    // previewed even with no literal text: a <div> bound to
+    // __currency_selector carries only the binding, and the server writes
+    // the value into it whatever `text` holds.
+    /* @pg-site-output */
+    function _sdCanvasOwnText(doc, node, innerEl) {
+        var _semBoundText = !!(node.props._bindings && node.props._bindings.text);
+        if ((node.props.text !== undefined && node.props.text !== '') || _semBoundText) {
+            var _semText = node.props.text || '';
+            var _semIsHtml = false;
+            if (node.props._bindings && node.props._bindings.text) {
+                _semText = _displayValueForBinding('text', node.props._bindings.text, node);
+                _semIsHtml = _sdIsHtmlPreviewToken(node.props._bindings.text) || !!_SD_OP_MARKUP_ROWS[node.props._bindings.text];
+            } else if (_semText && _semText.indexOf && _semText.indexOf('^^') !== -1) {
+                // Literal ^^token^^ embedded in `text` (e.g. order view's
+                // pre-built HTML slots: ^^__cancel_form^^, ^^__order_status_badge^^).
+                // Server substitutes these at request time; canvas needs
+                // an in-place placeholder so designer doesn't see raw tokens.
+                _semText = _sdResolveAttrTokens(_semText, true, node);
+                _semIsHtml = /<[a-z]/i.test(_semText);
+            } else {
+                // An address form's city or state label in the words of
+                // the store's default country, as the site stamps it.
+                _semText = _sdAddrCanvasText(node, _semText);
+            }
+            if (_semIsHtml) {
+                // Preview markup has to be parsed, not escaped — otherwise
+                // the designer reads "&lt;span class=…&gt;" on the canvas.
+                // Safe: every string in _SD_HTML_PREVIEW_TOKENS is authored
+                // here, never sourced from the tree or the server.
+                innerEl.insertAdjacentHTML('beforeend', _semText);
+            } else {
+                innerEl.appendChild(doc.createTextNode(_semText));
+            }
+        }
+    }
+
     /* @pg-site-output */
     function buildNodeEl(node) {
         // A part placed outside its widget (props.partOf).
@@ -18021,6 +18063,7 @@ const StyleDesigner = (function () {
             }
             var _textPos = node.props.textPosition || 'end';
             if (_isBtnLike && _vtxt && _textPos === 'start') innerEl.appendChild(_vtxt);
+            if (!_isBtnLike && !_sentence && node.type === 'semantic') _sdCanvasOwnText(doc, node, innerEl);
             if (_sentence) {
                 _sdSentenceLayout(node.props.text, (node.children || []).length).forEach(function (piece) {
                     innerEl.appendChild(typeof piece === 'number' ? buildNodeEl(node.children[piece - 1])
@@ -18038,7 +18081,7 @@ const StyleDesigner = (function () {
                 };
                 // The spaces the page shows between inline children
                 // (_sdCanvasRunGaps()), where the page writer runs them.
-                var _gaps = _sdCanvasDrawsGaps(node) ? _sdCanvasRunGaps(node.children) : [];
+                var _gaps = _sdCanvasNodeGaps(node);
                 node.children.forEach(function (child, ci) {
                     _stepAdd(ci);
                     if (_gaps[ci]) innerEl.appendChild(_sdCanvasGapText(doc));
@@ -18048,41 +18091,9 @@ const StyleDesigner = (function () {
                 // A list's sample rows after its card (_sdListGhostEls()).
                 if (node.type === 'loop_area') _sdListGhostEls(node).forEach(function (g) { innerEl.appendChild(g); });
             }
-            if (_isBtnLike && _vtxt && _textPos !== 'start') innerEl.appendChild(_vtxt);
-            // Non-button-like semantic: legacy behavior — text as plain text node AFTER children.
-            // If text is bound, show a lorem-ipsum preview (canvas only — server still emits
-            // the ^^token^^ at save/render time via _apply_bindings in functions.php).
-            // A bound element is previewed even when it has no literal text:
-            // a <div> bound to __currency_selector carries only the binding, and the
-            // server writes the value into it whatever `text` holds.
-            var _semBoundText = !!(node.props._bindings && node.props._bindings.text);
-            if (!_isBtnLike && !_sentence && node.type === 'semantic' && ((node.props.text !== undefined && node.props.text !== '') || _semBoundText)) {
-                var _semText = node.props.text || '';
-                var _semIsHtml = false;
-                if (node.props._bindings && node.props._bindings.text) {
-                    _semText = _displayValueForBinding('text', node.props._bindings.text, node);
-                    _semIsHtml = _sdIsHtmlPreviewToken(node.props._bindings.text) || !!_SD_OP_MARKUP_ROWS[node.props._bindings.text];
-                } else if (_semText && _semText.indexOf && _semText.indexOf('^^') !== -1) {
-                    // Literal ^^token^^ embedded in `text` (e.g. order view's
-                    // pre-built HTML slots: ^^__cancel_form^^, ^^__order_status_badge^^).
-                    // Server substitutes these at request time; canvas needs
-                    // an in-place placeholder so designer doesn't see raw tokens.
-                    _semText = _sdResolveAttrTokens(_semText, true, node);
-                    _semIsHtml = /<[a-z]/i.test(_semText);
-                } else {
-                    // An address form's city or state label in the words of
-                    // the store's default country, as the site stamps it.
-                    _semText = _sdAddrCanvasText(node, _semText);
-                }
-                if (_semIsHtml) {
-                    // Preview markup has to be parsed, not escaped — otherwise
-                    // the designer reads "&lt;span class=…&gt;" on the canvas.
-                    // Safe: every string in _SD_HTML_PREVIEW_TOKENS is authored
-                    // here, never sourced from the tree or the server.
-                    innerEl.insertAdjacentHTML('beforeend', _semText);
-                } else {
-                    innerEl.appendChild(doc.createTextNode(_semText));
-                }
+            if (_isBtnLike && _vtxt && _textPos !== 'start') {
+                if (_gaps && _gaps[node.children.length]) innerEl.appendChild(_sdCanvasGapText(doc));
+                innerEl.appendChild(_vtxt);
             }
             // Drop zone for structural nodes or empty droppable elements
             if (['container', 'row', 'col'].indexOf(node.type) !== -1 && (!node.children || node.children.length === 0)) {
@@ -83422,9 +83433,9 @@ const StyleDesigner = (function () {
                 } else if (_sdIsPhrasing(n)) {
                     // An inline element (<strong>Order</strong>, a link around
                     // an icon and its label): on one line, its children
-                    // joined as _sdEmitKidsRuns() joins them. A link's label
-                    // honors textPosition.
-                    var _phFirst = _stgL === 'a' && n.props.textPosition === 'start';
+                    // joined as _sdEmitKidsRuns() joins them. Its own text
+                    // comes first, a link's label last (_sdOwnTextFirst()).
+                    var _phFirst = _sdOwnTextFirst(n);
                     var _phText = P.text ? esc(P.text) : '';
                     var _phKids = n.children || [];
                     var _phInner = (_phFirst && _phText) ? _phText : '';
@@ -83439,13 +83450,13 @@ const StyleDesigner = (function () {
                     h += _phInner + '</' + stg + '>\n';
                 } else {
                     h += '\n';
-                    // Button/a honor textPosition — matches canvas virtual-text placement.
-                    var _stgLc = stg.toLowerCase();
-                    var _isBtnL = (_stgLc === 'button' || _stgLc === 'a');
-                    var _tp2 = n.props.textPosition || 'end';
-                    if (_isBtnL && _tp2 === 'start' && P.text) h += pad + '    ' + esc(P.text) + '\n';
+                    // The own text before the children, as the page writes
+                    // it; a link's or button's label after them unless its
+                    // textPosition is 'start' (_sdOwnTextFirst()).
+                    var _blFirst = _sdOwnTextFirst(n);
+                    if (_blFirst && P.text) h += pad + '    ' + esc(P.text) + '\n';
                     if (n.children) h += _sdEmitKidsRuns(n.children, indent + 1, base + h.length, sink);
-                    if (P.text && (!_isBtnL || _tp2 !== 'start')) h += pad + '    ' + esc(P.text) + '\n';
+                    if (P.text && !_blFirst) h += pad + '    ' + esc(P.text) + '\n';
                     h += pad + '</' + stg + '>\n';
                 }
                 break; }
@@ -83616,9 +83627,14 @@ const StyleDesigner = (function () {
     // canvas builds its elements with no whitespace between them, so
     // without it two neighbour spans ran together. A block child, or one
     // that writes nothing, ends the run as it does there.
-    function _sdCanvasRunGaps(kids) {
+    // `lead` / `tail`: the parent's own text written before / after the
+    // children (_sdCanvasNodeGaps()), as the escaped text inside an inline
+    // element (joined by _sdInlineJoins()) or true where the page always
+    // writes a line break beside it. Entry kids.length is the space before
+    // a `tail`.
+    function _sdCanvasRunGaps(kids, lead, tail) {
         var gaps = [];
-        var prev = null;
+        var prev = (lead === true || (typeof lead === 'string' && lead !== '')) ? lead : null;
         (kids || []).forEach(function (c, i) {
             gaps[i] = false;
             if (_sdIsPhrasing(c)) {
@@ -83635,7 +83651,38 @@ const StyleDesigner = (function () {
             if (inl && prev !== null) gaps[i] = true;
             prev = inl ? true : null;
         });
+        if (tail === true || (typeof tail === 'string' && tail !== '')) {
+            gaps[(kids || []).length] = prev !== null && (prev === true || tail === true || !_sdInlineJoins(prev, tail));
+        }
         return gaps;
+    }
+
+    // Whether the page writes a semantic element's own text before its
+    // children: for every tag but a link or button with its label last
+    // (textPosition other than 'start'). Twin of the $label_last test of
+    // _render_tree_node().
+    function _sdOwnTextFirst(n) {
+        var tag = String((n && n.props && n.props.tag) || '').toLowerCase();
+        return !((tag === 'a' || tag === 'button') && n.props.textPosition !== 'start');
+    }
+
+    // The spaces the canvas draws among a node's children
+    // (_sdCanvasRunGaps()), with the node's own text where the page writes
+    // it: before the children, or after them for a link or button with its
+    // label last (entry children.length, the space before that label).
+    // Inside an inline element the text and the children are joined by
+    // _sdInlineJoins(); elsewhere a line break stands between them. A link
+    // or button draws its literal label only (_createVirtualText()).
+    function _sdCanvasNodeGaps(node) {
+        if (!_sdCanvasDrawsGaps(node)) return [];
+        var kids = node.children || [];
+        if (node.type !== 'semantic' || !kids.length) return _sdCanvasRunGaps(kids);
+        var first = _sdOwnTextFirst(node);
+        var tag = String(node.props.tag || '').toLowerCase();
+        var text = (tag === 'a' || tag === 'button') ? String(node.props.text || '') : String(_sdCodeBoundProps(node).text || '');
+        if (text === '') return _sdCanvasRunGaps(kids);
+        var own = _sdIsPhrasing(node) ? esc(text) : true;
+        return first ? _sdCanvasRunGaps(kids, own) : _sdCanvasRunGaps(kids, null, own);
     }
 
     // The children of an element, each on its own line, except that inline

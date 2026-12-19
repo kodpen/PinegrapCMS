@@ -122,7 +122,7 @@ function inline_text_runs_js($trees)
 
 	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = '';
-	foreach (array('_sdEmitNode', '_sdIsPhrasing', '_sdInlineJoins', '_sdEmitKidsRuns', '_sdEmitPlaceKids') as $name) {
+	foreach (array('_sdEmitNode', '_sdIsPhrasing', '_sdInlineJoins', '_sdEmitKidsRuns', '_sdEmitPlaceKids', '_sdOwnTextFirst') as $name) {
 		$from = strpos($source, "\n    function " . $name . '(');
 		pg_assert_true($from !== false, $name . '() is in the editor');
 		if ($from === false) return null;
