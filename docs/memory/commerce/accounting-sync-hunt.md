@@ -28,3 +28,13 @@ description: Bug hunt of the accounting sync (2026-11-29): the queue, the Events
 
 ## What read clean the second time?
 - The pairings, the keys, the 429 and 401 answers, QuickBooks' void, delete and call spacing, the refund scan, the Events card, Try again, the daily alert.
+
+## What did the hunt of 2026-12-19 fix?
+- An order charged in another currency (a marketplace order in euros) went as a sale and refunds in the base currency, its euro figures as base ones; both drivers now send `orders.charged_currency` (`accounting-sync-rules.md`).
+- A refund of an order that sold a gift card product came wholly off income; its card part now goes off the Gift cards account (`accounting-sync-gift-cards.md`).
+- A refund or Xero payment behind a failed sale said "The sale is not in … yet" for good; it now says to choose Try again on the sale.
+- QuickBooks' tax code save unmatched a rate that began waiting after the page was drawn (`xero-tax-rates.md`).
+
+## What read clean, and what was left?
+- Clean: the gift card split and two payments, the negative line, the claim and put-back, the 401/429 answers, the waiting rates list and its escaping.
+- Left: Xero's tax rate save has the same unmatching (Xero page not this hunt's). `charges_left` kurus stay in clearing: by design (`erp_order_lines()`).

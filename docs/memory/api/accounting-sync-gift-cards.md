@@ -28,7 +28,8 @@ module: accounting_sync_xero, accounting_sync_quickbooks
 - A non-US QuickBooks company with a card part also needs the site's 0% rate matched.
 
 ## What stays as it was?
-- With the ERP on nothing changed. Refunds as before: store credit or a refund onto a card stays credit on the customer (the field's help says so); a refund of a gift card product sale is still credited on the sale's tax rates against income.
+- With the ERP on nothing changed. Refunds as before: store credit or a refund onto a card stays credit on the customer (the field's help says so).
+- A refund of an order that sold a gift card product is shared over rate and account (`pg_accounting_sync_refund_parts()`): the card product's part goes off the Gift cards account (Xero AccountID, QuickBooks its item); waits while not chosen. Before the hunt of 2026-12-19 it all came off income.
 
 ## What was not tried live?
 - No Xero or Intuit test keys: Xero's payment into a liability account, QuickBooks taking a liability account as an item's IncomeAccountRef, its negative line, a zero-total SalesReceipt and the item move. Tests: `tests/accounting_sync_gift_cards_test.php`.

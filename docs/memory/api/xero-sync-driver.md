@@ -9,7 +9,7 @@ module: accounting_sync_xero
 - It reads the organisation, connection and accounts from `xero_state()`; a state for another organisation answers 401 (the pass stops). No income account chosen: the row waits.
 
 ## What does each row become?
-- Sale, ERP off (`orders`): an AUTHORISED ACCREC invoice of the order's lines as its ERP invoice carries them (`erp_order_charged_items()` + `erp_order_lines()`), dated `paid_at`, base currency, Reference the order number, numbered by Xero. Lines not coming to the order's total are refused.
+- Sale, ERP off (`orders`): an AUTHORISED ACCREC invoice of the order's lines as its ERP invoice carries them (`erp_order_charged_items()` + `erp_order_lines()`), dated `paid_at`, charged currency, Reference the order number, Xero's number. Lines not coming to the order's total are refused.
 - Sale, ERP on (`erp_invoices`): the invoice's `erp_invoice_items`, InvoiceNumber `full_number`, its currency and due date (no CurrencyRate: Xero takes its day rate). Withholding or a second tax is refused.
 - Lines: Exclusive, AccountID the income account (gift card products: Gift cards), TaxType from the tax pairing, TaxAmount the site's own line tax.
 - DiscountAmount on ACCREC only: a credit note's discounted line, and one whose total is not quantity × price, go at their net amount (2026-12-18).
