@@ -72,3 +72,21 @@ function test_stock_pickup_hunt_method_list_without_the_column()
 	pg_assert_true(strpos($sql, 'shipping_methods.stock_location_id') === false, 'the column is not read before the step has run');
 	pg_assert_true(strpos($sql, "0 AS stock_location_id") !== false, 'every method reads as no pickup');
 }
+
+// A pickup method carries no rate (pg_stock_pickup_columns() zeroes every
+// one); the list's quick edit locked the base rate but let the weight rates
+// and the item rate be typed, so a pickup was charged per unit.
+function test_stock_pickup_hunt_quick_edit_locks_every_rate()
+{
+	$pickup = array('stock_location_id' => 3, 'variable_base_rate' => 0);
+	$delivery = array('stock_location_id' => 0, 'variable_base_rate' => 0);
+
+	foreach (array('service', 'realtime_rate', 'base_rate', 'primary_weight_rate', 'secondary_weight_rate', 'item_rate', 'street', 'po_box') as $field) {
+		pg_assert_true(pg_shipping_method_quick_locked($pickup, $field) !== '', 'a pickup method keeps ' . $field . ' as text');
+		pg_assert_same('', pg_shipping_method_quick_locked($delivery, $field), 'a delivery method changes ' . $field);
+	}
+
+	foreach (array('name', 'message', 'code', 'handling', 'transit', 'protected') as $field) {
+		pg_assert_same('', pg_shipping_method_quick_locked($pickup, $field), 'a pickup method changes ' . $field);
+	}
+}

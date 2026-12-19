@@ -219,8 +219,8 @@ function pg_shipping_method_quick_column_names()
 
 /**
  * Why a method's cell does not change on the list, '' when it does. A
- * pickup method has no service, base rate or address limit (the screen
- * saves it so, pg_stock_pickup_columns()); a variable base rate has a step
+ * pickup method has no service, rate or address limit (the screen saves
+ * it so, pg_stock_pickup_columns()); a variable base rate has a step
  * for each order subtotal, which one box cannot name.
  *
  * @param array  $method a shipping_methods row
@@ -231,7 +231,7 @@ function pg_shipping_method_quick_locked($method, $field)
 {
     $pickup = ((int) ($method['stock_location_id'] ?? 0) > 0);
 
-    if ($pickup && in_array($field, array('service', 'realtime_rate', 'base_rate', 'street', 'po_box'), true)) {
+    if ($pickup && in_array($field, array('service', 'realtime_rate', 'base_rate', 'primary_weight_rate', 'secondary_weight_rate', 'item_rate', 'street', 'po_box'), true)) {
         return lang('A pickup method has no rate, service or address limit. Change it in the shipping method.');
     }
 

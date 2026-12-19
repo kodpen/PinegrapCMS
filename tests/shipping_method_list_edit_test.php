@@ -122,12 +122,12 @@ function test_shipping_quick_pickup_and_variable_base_rate_cells_stay_text()
 	$columns = pg_shipping_method_edit_columns(array('ups_ground'));
 	$pickup = pg_test_shipping_quick_method(array('stock_location_id' => 3));
 
-	foreach (array('service', 'realtime_rate', 'base_rate', 'street', 'po_box') as $field) {
+	foreach (array('service', 'realtime_rate', 'base_rate', 'primary_weight_rate', 'secondary_weight_rate', 'item_rate', 'street', 'po_box') as $field) {
 		pg_assert_same('locked', pg_shipping_method_quick_change($pickup, $field, '1', $ready)['code'], $field . ': refused on a pickup method');
 		pg_assert_false(isset(pg_shipping_method_list_cells($pickup, array(), $columns)[$field]['attributes']['data-pg-edit']), $field . ': text on a pickup method');
 	}
 
-	pg_assert_true(pg_shipping_method_quick_change($pickup, 'item_rate', '1', $ready)['ok'], 'a pickup method keeps its item rate');
+	pg_assert_true(pg_shipping_method_quick_change($pickup, 'handling', '1', $ready)['ok'], 'a pickup method keeps its handling time');
 
 	$variable = pg_test_shipping_quick_method(array('variable_base_rate' => 1, 'base_rate_2' => 300, 'base_rate_2_subtotal' => 10000));
 	pg_assert_same('locked', pg_shipping_method_quick_change($variable, 'base_rate', '5', $ready)['code'], 'a variable base rate is refused');
