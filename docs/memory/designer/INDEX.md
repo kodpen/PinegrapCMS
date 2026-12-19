@@ -20,6 +20,7 @@
 - ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool, "Sort it for me" and a flow say instead of "could not be made"
 - assistant-bind-list-apply.md: How the Studio applies the Assistant's bind_list (#15724): the list becomes a form list widget at Apply; why the operation's guide line is the sub-topic designer/bind-list
 - assistant-bind-list.md: "Bind this list to …" in the Studio's Assistant (#15724): the bind_list operation, find_collections, the card's lines, the start row, how the Studio turns the list into a form list widget at Apply
+- assistant-draw-picture-card.md: The card of a picture the Assistant's draw_picture made (board B4): a card for each picture, Place it, Edit in Artifact Canvas, Draw again
 - assistant-draw-picture-hunt.md: Bug hunt of the Studio Assistant's draw_picture (2026-12-19, #16937): blank pictures, the card's picture, a line's ends, an img's size; what read clean and was left
 - assistant-draw-picture.md: The Assistant's draw_picture (SA10, #15240): a canvas picture for a picture place, drawn by the server or the browser, saved in the design's folder; its card (Place it, Edit, Draw again)
 - assistant-fix-found.md: The Assistant's "Fix what is found" (SA13): the Studio's findings and the site's own as one request, numbered F1…, each change naming its finding, the card's lines, a request for one screen size
@@ -471,6 +472,9 @@
 - design-template-wedding-pages.md: Wedding template 2.0.0: home, timeline, packages and venue on the Wedding blocks: the builders, each page's composition, motion, what left, the test
 - design-template-wedding-reviews.md: Wedding template 2.1.0 (TR45): reviews with stars under every deposit and gift card, the footer's shop link with the shop on, its features
 - design-template-wedding.md: Wedding template (pinegrap-wedding): packages, spaces, Real Weddings collection, enquiries from the account, venue visits by the booking widget, deposits and gift cards, pwd- look, tests.
+- design-template-widget-census.md: Census (2026-12-19) of the 56 shipped templates against the widget map: who places each feature's widget, who draws product cards or event lists by hand; the TG3 start list
+- design-template-widget-map-standard.md: Which system widget each standard template page carries (account, inbox, staff, blog, search, comments, e-mails, error, reviews, favourites): kind, page key, starter or own tree
+- design-template-widget-map.md: Which system widget or block carries each design template feature (shop, tickets, courses, booking, calendar, forms, map, push): kind, page key, place, how it takes the look [decision: here]
 - design-template-zoo-refresh.md: Zoo template 1.1.0 (TR46) and 1.1.1: Zoo Calendar and event page, tickets from reservations, memberships renewing the site membership, gifts, product reviews, Google reviews
 - design-template-zoo.md: Zoo and Aquarium template (pinegrap-zoo): a home that opens on the day, zoo- blocks, animals and events as collections, visit requests, tickets/memberships/adoptions/gifts shop, pzo- look, tests.
 - design-templates-catalog-and-look.md: A design template's own data and looks: catalog and contact groups made on opening, their placeholders, suggested look and palette, highlights, gallery drawing, dark sections, ratio classes.

@@ -15,6 +15,7 @@
 - api-php-credentials-in-body.md: api.php accepting username/password in the request body: API_USERNAME vs API_AUTHENTICATED, CSRF skip, remember-me, login throttle, WAF rate buckets.
 - api-php-role-gate-and-actions.md: api.php general role gate before handlers, the exempt column, the designer endpoint's content-role allowlist, read vs write gates on shared_component, and the role numbers to compare against.
 - application-entries-hunt.md: Code bug hunt of the application review desk's Entries, Decisions and Report tabs, Excel, API and events (2026-12-19): two faults fixed, what read clean, what was left open [decision: decisions-made-product-262.md]
+- application-entry-paths.md: Which paths write a completed record's entry in the form's open application programme (site form, Edit, list Status, designer Publish, Add, Site API, Import), apart from the e-mails [decision: here]
 - application-jurors-hunt.md: Code bug hunt of the application review desk's outside jurors, correction link and Reviewers tab (2026-12-19): what was fixed, what read clean, what was left
 - application-programs-hunt.md: Code bug hunt of application programmes (2026-12-18): the list, Set-up, Open and Close, the site's period check and entry row; two faults fixed, what read clean, what was left
 - application-review-correction-link.md: A not eligible application entry's correction link (AR4, V4): sent from the submitted form's Application card, application_fix.php with the named fields, the re-check, until the programme closes

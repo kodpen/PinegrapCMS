@@ -472,6 +472,12 @@ if (!$_POST) {
                 if ($pretty_urls == true) {
                     update_submitted_form_address_name($submitted_form_id);
                 }
+
+                // A row imported complete enters the form's open application
+                // programme once its answers are stored; import sends no e-mail.
+                if ($complete === '1') {
+                    pg_application_entry_record($custom_form_page_id, $submitted_form_id);
+                }
                 
                 $imported_submitted_forms++;
             }

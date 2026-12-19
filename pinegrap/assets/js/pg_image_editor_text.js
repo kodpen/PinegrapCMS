@@ -1,8 +1,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Image editor: text layers: typing in place, fonts, sizes, colours, a background
- * box, outline and shadow.
+ * Image editor: text layers: typing in place, fonts, sizes, the letters' fill
+ * (a colour, a gradient, a picture or hollow), a background box, outline and
+ * shadow.
  *
  * A part of window.PgImageEditor, bundled after pg_image_editor.js
  * (pg_js_bundles()); it hangs its code on the editor through
@@ -24,11 +25,6 @@
     var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, icon = X.icon, button = X.button;
     var part = X.part, iconRow = X.iconRow, slideRow = X.slideRow;
 
-    var SHADOWS = {
-        soft: { color: 'rgba(0,0,0,0.55)', blur: 0.12, dx: 0.03, dy: 0.05 },
-        hard: { color: 'rgba(0,0,0,0.8)', blur: 0, dx: 0.05, dy: 0.06 },
-        glow: { color: 'rgba(255,255,255,0.9)', blur: 0.18, dx: 0, dy: 0 }
-    };
     var FONTS = [['sans', 'textFontSans'], ['serif', 'textFontSerif'], ['hand', 'textFontHand'], ['display', 'textFontDisplay'], ['mono', 'textFontMono']];
 
     X.icons.textBold = 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z';
@@ -38,6 +34,8 @@
     X.icons.textRight = 'M4 6h16M10 10h10M4 14h16M10 18h10';
 
     var measureCtx = null, metricsCache = {}, linked = {}, serial = 0;
+    // Fields a style change deletes when it sets them empty.
+    var CLEARED = ['bgGrad', 'grad', 'pic', 'hollow'];
     // The site's font families: null until asked, then a list.
     var siteFamilies = null;
 
@@ -229,10 +227,11 @@
             g.appendChild(svg('rect', { x: back.x, y: back.y, width: back.w, height: back.h, rx: fx.radius || null, fill: paint ? 'url(#' + paint.getAttribute('id') + ')' : l.bg }));
         }
 
+        var fill = M.textFill(l), paint = (fill.kind === 'grad') || (fill.kind === 'pic');
         var letterNode = function (extra) {
             var n = svg('text', Object.assign({
                 'font-family': M.textFamily(l.font), 'font-size': lay.size, 'font-weight': Number(l.weight) || 400,
-                'font-style': l.italic ? 'italic' : null, fill: l.color || '#000000',
+                'font-style': l.italic ? 'italic' : null, fill: (fill.kind === 'color') ? fill.color : 'none',
                 stroke: fx.outline ? fx.outline.color : null, 'stroke-width': fx.outline ? fx.outline.width * 2 : null,
                 'stroke-linejoin': fx.outline ? 'round' : null, 'paint-order': fx.outline ? 'stroke' : null
             }, extra || {}));
@@ -242,43 +241,77 @@
             return n;
         };
 
-        // A curved text: a <text> per letter turned on its own place of the
-        // arc (no textPath, which a saved SVG would not keep).
-        if (lay.curve) {
-            lay.curve.letters.forEach(function (c) {
-                var n = letterNode({ x: Math.round(-c.w * 50) / 100, y: 0, transform: 'translate(' + c.x + ' ' + c.y + ')' + (c.a ? ' rotate(' + c.a + ')' : '') });
+        // Every letter into parent: a curved text a <text> per letter turned
+        // on its own place of the arc (no textPath, which a saved SVG would
+        // not keep), a straight one a <text> per line.
+        var letters = function (parent, extra) {
+            if (lay.curve) {
+                lay.curve.letters.forEach(function (c) {
+                    var n = letterNode(Object.assign({ x: Math.round(-c.w * 50) / 100, y: 0, transform: 'translate(' + c.x + ' ' + c.y + ')' + (c.a ? ' rotate(' + c.a + ')' : '') }, extra));
 
-                n.textContent = c.c;
-                g.appendChild(n);
+                    n.textContent = c.c;
+                    parent.appendChild(n);
+                });
+
+                return;
+            }
+
+            lay.lines.forEach(function (line) {
+                if (!line.text) {
+                    return;
+                }
+
+                var n = letterNode(extra);
+
+                if (line.chars) {
+                    line.chars.forEach(function (c) {
+                        var s = svg('tspan', { x: line.x + c[1], y: line.base });
+
+                        s.textContent = c[0];
+                        n.appendChild(s);
+                    });
+                } else {
+                    n.setAttribute('x', line.x);
+                    n.setAttribute('y', line.base);
+                    n.textContent = line.text;
+                }
+
+                parent.appendChild(n);
             });
+        };
+
+        if (!paint) {
+            letters(g);
             outer.appendChild(g);
 
             return outer;
         }
 
-        lay.lines.forEach(function (line) {
-            if (!line.text) {
-                return;
-            }
+        // A gradient or a picture: the outline letters first, then the paint
+        // in the box's frame cut to the letters by a clip path of them, so
+        // a curved text's turned letters show one gradient or picture.
+        if (fx.outline) {
+            letters(g);
+        }
 
-            var n = letterNode();
+        var clipId = 'pgie-tc-' + (++serial), clip = svg('clipPath', { id: clipId, clipPathUnits: 'userSpaceOnUse' }), cut = svg('g', { 'clip-path': 'url(#' + clipId + ')' });
 
-            if (line.chars) {
-                line.chars.forEach(function (c) {
-                    var s = svg('tspan', { x: line.x + c[1], y: line.base });
+        letters(clip, { stroke: null, 'stroke-width': null, 'stroke-linejoin': null, 'paint-order': null });
+        g.appendChild(clip);
 
-                    s.textContent = c[0];
-                    n.appendChild(s);
-                });
-            } else {
-                n.setAttribute('x', line.x);
-                n.setAttribute('y', line.base);
-                n.textContent = line.text;
-            }
+        if (fill.kind === 'grad') {
+            var grad = X.gradNode({ w: lay.w, h: lay.h }, fill.grad);
 
-            g.appendChild(n);
-        });
+            g.appendChild(grad);
+            cut.appendChild(svg('rect', { x: -lay.size, y: -lay.size, width: lay.w + 2 * lay.size, height: lay.h + 2 * lay.size, fill: 'url(#' + grad.getAttribute('id') + ')' }));
+        } else {
+            var pic = svg('image', { x: 0, y: 0, width: lay.w, height: lay.h, preserveAspectRatio: 'xMidYMid slice' });
 
+            pic.setAttribute('href', fill.pic.src);
+            cut.appendChild(pic);
+        }
+
+        g.appendChild(cut);
         outer.appendChild(g);
 
         return outer;
@@ -286,18 +319,21 @@
 
     // The layout drawn on a canvas in the rotated space's units, from the
     // box's top left: the background, the outline under the letters, the
-    // letters.
-    function drawBody(g, l, lay, fx) {
-        var put = function (paint, line) {
+    // letters (none on a hollow text). A gradient or a picture (img, loaded
+    // by ready()) fills the letters on a canvas of their own, kept where
+    // they are by source-in and laid over the outline: a curved text's
+    // letters are each turned, and a canvas paint turns with the letter.
+    function drawBody(g, l, lay, fx, img) {
+        var put = function (ctx, paint, line) {
             if (lay.curve) {
                 // A curved text's letters, each turned on its place of the
                 // arc (lay.curve, so put() is called once).
                 lay.curve.letters.forEach(function (c) {
-                    g.save();
-                    g.translate(c.x, c.y);
-                    g.rotate(c.a * Math.PI / 180);
+                    ctx.save();
+                    ctx.translate(c.x, c.y);
+                    ctx.rotate(c.a * Math.PI / 180);
                     paint(c.c, -c.w / 2, 0);
-                    g.restore();
+                    ctx.restore();
                 });
             } else if (line.chars) {
                 line.chars.forEach(function (c) { paint(c[0], line.x + c[1], line.base); });
@@ -322,21 +358,58 @@
             g.fill();
         }
 
+        var lines = lay.curve ? [null] : lay.lines, fill = M.textFill(l), cover = (fill.kind === 'grad') || ((fill.kind === 'pic') && !!img);
+        var fillLetters = function (ctx) {
+            ctx.font = lay.font;
+            ctx.textBaseline = 'alphabetic';
+            ctx.textAlign = 'left';
+            lines.forEach(function (line) { put(ctx, function (s, x, y) { ctx.fillText(s, x, y); }, line); });
+        };
+
         g.font = lay.font;
         g.textBaseline = 'alphabetic';
         g.textAlign = 'left';
-
-        var lines = lay.curve ? [null] : lay.lines;
 
         if (fx.outline) {
             g.strokeStyle = fx.outline.color;
             g.lineWidth = fx.outline.width * 2;
             g.lineJoin = 'round';
-            lines.forEach(function (line) { put(function (s, x, y) { g.strokeText(s, x, y); }, line); });
+            lines.forEach(function (line) { put(g, function (s, x, y) { g.strokeText(s, x, y); }, line); });
         }
 
-        g.fillStyle = l.color || '#000000';
-        lines.forEach(function (line) { put(function (s, x, y) { g.fillText(s, x, y); }, line); });
+        if (fill.kind === 'hollow') {
+            return;
+        }
+
+        if (!cover) {
+            // A picture not loaded draws the letters in the text's colour.
+            g.fillStyle = (fill.kind === 'color') ? fill.color : (l.color || '#000000');
+            fillLetters(g);
+            return;
+        }
+
+        var f = document.createElement('canvas'), fg, r;
+
+        f.width = g.canvas.width;
+        f.height = g.canvas.height;
+        fg = f.getContext('2d');
+        fg.setTransform(g.getTransform());
+        fg.fillStyle = '#000000';
+        fillLetters(fg);
+        fg.globalCompositeOperation = 'source-in';
+
+        if (fill.kind === 'grad') {
+            fg.fillStyle = X.gradPaint(fg, { w: lay.w, h: lay.h }, fill.grad);
+            fg.fillRect(-lay.size, -lay.size, lay.w + 2 * lay.size, lay.h + 2 * lay.size);
+        } else {
+            r = M.textPicCover({ w: lay.w, h: lay.h }, img.naturalWidth || img.width, img.naturalHeight || img.height);
+            fg.drawImage(img, r.x, r.y, r.w, r.h);
+        }
+
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.drawImage(f, 0, 0);
+        g.restore();
     }
 
     // A text on the save's canvas, drawn first on a canvas of its own so a
@@ -350,14 +423,16 @@
     function textPaint(g, l) {
         var lay = layout(l), box = M.textFit(l, lay), fx = M.textEffects(l), m = g.getTransform(), k = Math.hypot(m.a, m.b) || 1;
         var margin = lay.size + (fx.outline ? fx.outline.width : 0), fw = lay.w + 2 * margin, fh = lay.h + 2 * margin;
-        var c = document.createElement('canvas'), cg;
+        var c = document.createElement('canvas'), cg, fill, img;
 
         c.width = Math.max(1, Math.min(Math.ceil(fw * k), 16000));
         c.height = Math.max(1, Math.min(Math.ceil(fh * k), 16000));
         cg = c.getContext('2d');
         cg.setTransform(c.width / fw, 0, 0, c.height / fh, 0, 0);
         cg.translate(margin, margin);
-        drawBody(cg, l, lay, fx);
+        fill = M.textFill(l);
+        img = (fill.kind === 'pic') ? this.pictures[fill.pic.src] : null;
+        drawBody(cg, l, lay, fx, (img && img.complete && img.naturalWidth) ? img : null);
 
         // A canvas shadow is in the canvas's pixels, whatever the transform.
         if (fx.shadow) {
@@ -545,7 +620,11 @@
         s.lineHeight = (lay.lineHeight * k) + 'px';
         s.letterSpacing = ((Number(l.spacing) || 0) * lay.size * k) + 'px';
         s.textAlign = l.align || 'left';
-        s.color = l.color || '#000000';
+        // The letters being typed in their fill's main colour: a gradient's
+        // first stop; a hollow text shows its outline alone.
+        var fill = M.textFill(l);
+
+        s.color = (fill.kind === 'hollow') ? 'transparent' : ((fill.kind === 'grad') ? fill.grad.stops[0].color : (l.color || '#000000'));
         s.background = (l.bg && M.gradNorm(l.bgGrad)) ? M.gradCss(l.bgGrad) : (l.bg || 'transparent');
         s.borderRadius = (fx.radius * k) + 'px';
         s.transform = l.rot ? 'rotate(' + l.rot + 'deg)' : '';
@@ -612,12 +691,17 @@
     Editor.prototype.setTextStyle = function (patch, key, viewOnly) {
         var self = this, ed = this.textEdit, ids = this.selectedTexts().filter(function (l) { return !l.locked; }).map(function (l) { return l.id; });
 
-        Object.keys(patch).forEach(function (k) {
-            self.textStyle[k] = M.clone(patch[k]);
+        // A gradient background or a fill taken away leaves no field.
+        var gone = function (k) { return (CLEARED.indexOf(k) >= 0) && !patch[k]; };
 
-            if (ed && !ed.id) {
-                ed.layer[k] = M.clone(patch[k]);
-            }
+        Object.keys(patch).forEach(function (k) {
+            [self.textStyle].concat((ed && !ed.id) ? [ed.layer] : []).forEach(function (o) {
+                if (gone(k)) {
+                    delete o[k];
+                } else {
+                    o[k] = M.clone(patch[k]);
+                }
+            });
         });
 
         if (ids.length) {
@@ -625,9 +709,8 @@
                 ids.forEach(function (id) {
                     var l = find(doc, id);
 
-                    // A gradient background taken away leaves no field.
                     Object.keys(patch).forEach(function (k) {
-                        if ((k === 'bgGrad') && !patch[k]) {
+                        if (gone(k)) {
                             delete l[k];
                         } else {
                             l[k] = M.clone(patch[k]);
@@ -678,7 +761,7 @@
         var fonts = el('div', { class: 'pgie-fonts', role: 'group', 'aria-label': t('textFont') }), chosen = '';
         var align = l.align || 'left';
 
-        body.appendChild(X.swatches(t('textColor'), l.color, function (c, live) { set({ color: c }, live ? 'text-color' : null, live); }));
+        this.textFillParts(l, set).forEach(function (node) { body.appendChild(node); });
 
         var site = this.siteFonts();
 
@@ -757,6 +840,74 @@
         }
     };
 
+    // The letters' fill, the Fill part (pg_image_editor_fill.js) with the
+    // text's tiles: Color, Gradient (grad), Picture (pic, a file chosen in
+    // Import's picker, offered where Files can be listed and never on an
+    // opened SVG file, whose save keeps no such picture) and Hollow (the
+    // outline alone). Color and Hollow show the colour control: a hollow
+    // text without an outline draws it in the text's colour.
+    Editor.prototype.textFillParts = function (l, set) {
+        var self = this, fill = M.textFill(l), none = { grad: null, pic: null, hollow: null };
+        var kind = { grad: 'gradient', pic: 'picture', hollow: 'hollow' }[fill.kind] || 'solid';
+        var kinds = [['solid', t('fillSolid')], ['gradient', t('fillGradient')]], parts, tile;
+        var color = function () {
+            return X.swatches(t('textColor'), l.color, function (c, live) { set({ color: c }, live ? 'text-color' : null, live); });
+        };
+        var pick = function () {
+            self.openImportFiles(function (f) {
+                self.picture(f.url).then(function () {
+                    set(Object.assign({}, none, { pic: M.textPic({ fileId: f.id, src: f.url, name: f.name }) }));
+                }, function () {
+                    self.showMessage(t('stickerFilesError'), true);
+                });
+            });
+        };
+
+        if ((this.importApi() && !this.svgFileId) || (kind === 'picture')) {
+            kinds.push(['picture', t('fillPicture')]);
+        }
+
+        kinds.push(['hollow', t('fillHollow')]);
+
+        parts = this.fillPart(t('textColor'), { fill: kind, color: l.color || '#000000', grad: fill.grad || null }, function (field, value, live) {
+            if (field === 'grad') {
+                set(Object.assign({}, none, { grad: M.clone(value) }), live ? 'text-grad' : null, live);
+            } else if (value === 'gradient') {
+                set(Object.assign({}, none, { grad: M.clone(M.GRAD_DEFAULT) }));
+            } else if (value === 'hollow') {
+                set(Object.assign({}, none, { hollow: true }));
+            } else if (value === 'picture') {
+                if (self.importApi()) {
+                    pick();
+                }
+            } else {
+                set(none);
+            }
+        }, { kinds: kinds, solid: color });
+
+        // The Picture tile shows the chosen picture; its row names the file
+        // and opens the picker again.
+        if (fill.kind === 'pic') {
+            tile = parts[0].querySelector('[data-fill="picture"] i');
+
+            if (tile) {
+                tile.style.background = 'center / cover no-repeat url("' + fill.pic.src.replace(/["\\\n]/g, '') + '")';
+                tile.style.border = '0';
+            }
+
+            parts[0].appendChild(el('button', { type: 'button', class: 'pgie-rowbtn', disabled: !this.importApi(), onclick: pick }, [
+                el('span', {}, [el('b', { text: t('fillChoosePicture') }), el('small', { text: fill.pic.name || fill.pic.src.split('/').pop() })]),
+                icon('import')
+            ]));
+        }
+
+        if (kind === 'hollow') {
+            parts.push(color());
+        }
+
+        return parts;
+    };
+
     // Under Details, in its part: weight, line height, letter spacing, the
     // background's padding and corners. Lengths are kept in parts of the
     // size and shown in px.
@@ -782,9 +933,11 @@
         return rows;
     };
 
-    // The rest of Details, each a part: outline with its width, shadow.
+    // The rest of Details, each a part: outline with its width, then the
+    // core's Shadow part (pg_image_editor_shadow.js), its lengths kept in
+    // parts of the size and shown in px.
     Editor.prototype.textEffects = function (body, l, set) {
-        var size = Number(l.size) || this.textSize(), outline = l.outline || null, shadow = '';
+        var size = Number(l.size) || this.textSize(), outline = l.outline || null;
         var outlinePart = X.swatches(t('textOutline'), outline ? outline.color : 'transparent', function (c, live) {
             c = colorOrNone(c);
             set({ outline: c ? { color: c, width: outline ? outline.width : 0.04 } : null }, live ? 'text-outline-color' : null, live);
@@ -798,14 +951,9 @@
 
         body.appendChild(outlinePart);
 
-        Object.keys(SHADOWS).forEach(function (name) {
-            if (l.shadow && M.sameDocument(l.shadow, SHADOWS[name])) {
-                shadow = name;
-            }
-        });
-        body.appendChild(part(t('textShadow'), [iconRow(t('textShadow'), [['', 'textNone'], ['soft', 'textSoft'], ['hard', 'textShadowHard'], ['glow', 'textShadowGlow']].map(function (c) {
-            return { label: t(c[1]), on: c[0] === shadow, onClick: function () { set({ shadow: c[0] ? M.clone(SHADOWS[c[0]]) : null }); } };
-        }))]));
+        this.shadowParts(M.shadowScale(M.shadowNorm(l.shadow), size), size, function (next, live) {
+            set({ shadow: next ? M.shadowScale(next, 1 / size) : null }, live ? 'text-shadow' : null, live);
+        }).forEach(function (n) { body.appendChild(n); });
     };
 
     // The Text tool's panel, built of parts: Add text in the title row
@@ -887,7 +1035,13 @@
         node: textNode,
         paint: textPaint,
         ratio: true,
-        ready: function (l) { return this.loadTextFont(l); },
+        // A picture fill waits for its file too; one that does not load
+        // leaves the letters in the text's colour.
+        ready: function (l) {
+            var fill = M.textFill(l);
+
+            return Promise.all([this.loadTextFont(l), (fill.kind === 'pic') ? this.picture(fill.pic.src).catch(function () { return null; }) : null]);
+        },
         name: function (l) {
             var s = String(l.text || '').replace(/\s+/g, ' ').trim();
 

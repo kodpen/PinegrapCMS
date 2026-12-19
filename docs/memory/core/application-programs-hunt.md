@@ -19,7 +19,7 @@ module: application_programs
 - CSRF on every post, the folder rule on every programme id, the `view` and `filter` values whitelisted before they are printed, every user-facing text through `lang()`.
 
 ## What was left?
-- "Add a submission" in the panel (`add_submitted_form.php`) and the import write a completed record without an application entry; only the site form, a finished draft and the list's Status add one. Whether a typed-in paper application should join the programme is a product question.
+- Add Submitted Form and Import Submitted Forms wrote a completed record without an application entry. Settled: they enter it now (`application-entry-paths.md`).
 - A forms manager may complete a draft after the close, but a programme with status 2 (closed with "Close") records no entry for it; only a programme still open whose time has passed does.
 
 Related: docs/memory/core/application-review-programme.md, docs/memory/core/application-review-hunt.md

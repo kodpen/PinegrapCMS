@@ -381,6 +381,66 @@ function pg_design_ai_picture_arg($args, $key)
 }
 
 /**
+ * The operation that puts a drawn picture in its place: the page's change
+ * draw_picture proposes. Pure.
+ *
+ * @param array  $args the tool's arguments
+ * @param string $src  the picture's address
+ * @return array
+ */
+function pg_design_ai_picture_op($args, $src)
+{
+    $attrs = array('src' => (string) $src);
+    $alt = mb_substr(pg_design_ai_picture_arg($args, 'alt'), 0, 250);
+
+    if ($alt !== '') {
+        $attrs['alt'] = $alt;
+    }
+
+    return array('op' => 'update', 'node' => pg_design_ai_picture_arg($args, 'node'), 'attrs' => $attrs);
+}
+
+/**
+ * The call checked with the proposal's earlier operations before anything
+ * is drawn: a place an earlier call removed or changed past use refuses it
+ * while no file has been written. The address does not change the check,
+ * so a stand-in is used. Pure.
+ *
+ * @param array $tree    the tree the request is answered on
+ * @param array $earlier the page's proposal so far
+ * @param array $args    the tool's arguments
+ * @return string the refusal, '' when the call may draw
+ */
+function pg_design_ai_picture_precheck($tree, $earlier, $args)
+{
+    $ops = array_values((array) $earlier);
+    $ops[] = pg_design_ai_picture_op($args, (defined('PATH') ? (string) PATH : '/') . 'picture.png');
+    $result = pg_design_ai_apply_ops($tree, $ops);
+
+    return $result['ok'] ? '' : rtrim((string) $result['error']) . ' Nothing was drawn.';
+}
+
+/**
+ * A drawn picture whose call was refused afterwards is taken away again:
+ * its versions, its files row and its file, all written by this call.
+ *
+ * @param array $drawn pg_design_ai_picture_draw()'s answer
+ */
+function pg_design_ai_picture_forget($drawn)
+{
+    $file_id = (int) ($drawn['file_id'] ?? 0);
+    $name = basename((string) ($drawn['name'] ?? ''));
+
+    if (($file_id <= 0) || ($name === '')) {
+        return;
+    }
+
+    pg_file_versions_delete_file($file_id);
+    db_q("DELETE FROM files WHERE id = ?", array($file_id));
+    @unlink(FILE_DIRECTORY_PATH . '/' . $name);
+}
+
+/**
  * Draws a picture for a place of a page and saves it in the design's
  * folder (draw_picture). The page is not changed.
  *
@@ -574,43 +634,74 @@ function pg_design_ai_picture_placed_srcs($ops)
 }
 
 /**
- * The picture a proposal places, for its card: the newest place whose last
- * src is a file whose newest version is an assistant's canvas. Null for any
- * other proposal.
+ * The file of a stored name and its newest version, read for the card:
+ * id, timestamp, folder_name, source, version_no, doc_json. Null for none.
  *
- * @param array $ops
- * @return array|null file_id, url, name, node, width, height, layers,
- *                    texts, base (the file under it), folder, pending,
- *                    version
+ * @param string $name
+ * @return array|null
  */
-function pg_design_ai_picture_present($ops)
+function pg_design_ai_picture_find($name)
 {
+    $file = db_item("SELECT files.id, files.timestamp, folder.folder_name FROM files LEFT JOIN folder ON folder.folder_id = files.folder WHERE files.name = '" . e($name) . "' LIMIT 1");
+    $newest = ($file && pg_file_versions_ready()) ? pg_file_versions_newest((int) $file['id']) : null;
+
+    return $newest ? $file + array('source' => (string) $newest['source'], 'version_no' => (int) $newest['version_no'], 'doc_json' => (string) $newest['doc_json']) : null;
+}
+
+/**
+ * Every picture a proposal places, for its cards, newest place first: each
+ * place whose last src is a file whose newest version is an assistant's
+ * canvas. Pure with $find given.
+ *
+ * @param array         $ops
+ * @param callable|null $find name => pg_design_ai_picture_find()'s row
+ * @return array[] file_id, url, name, node, width, height, layers, texts,
+ *                 base (the file under it), folder, pending, version, doc
+ */
+function pg_design_ai_pictures_present($ops, $find = null)
+{
+    $find = $find ?: 'pg_design_ai_picture_find';
+    $out = array();
+
     foreach (pg_design_ai_picture_placed_srcs($ops) as $op) {
         $src = $op['src'];
         $name = pg_design_ai_picture_file_name($src);
-        $file = ($name !== '') ? db_item("SELECT files.id, files.timestamp, folder.folder_name FROM files LEFT JOIN folder ON folder.folder_id = files.folder WHERE files.name = '" . e($name) . "' LIMIT 1") : null;
-        $newest = ($file && pg_file_versions_ready()) ? pg_file_versions_newest((int) $file['id']) : null;
-        $doc = $newest ? json_decode((string) $newest['doc_json'], true) : null;
+        $file = ($name !== '') ? call_user_func($find, $name) : null;
+        $doc = $file ? json_decode((string) $file['doc_json'], true) : null;
 
-        if (!$newest || ((string) $newest['source'] !== 'agent') || !is_array($doc) || !isset($doc['artboard'])) {
+        if (!$file || ((string) $file['source'] !== 'agent') || !is_array($doc) || !isset($doc['artboard'])) {
             continue;
         }
 
-        $out = pg_design_ai_picture_summary($doc);
+        $summary = pg_design_ai_picture_summary($doc);
 
-        return $out + array(
+        $out[] = $summary + array(
             'file_id' => (int) $file['id'],
             'url'     => $src . '?v=' . (int) $file['timestamp'],
             'name'    => $name,
             'node'    => $op['node'],
             'folder'  => (string) $file['folder_name'],
-            'version' => (int) $newest['version_no'],
+            'version' => (int) $file['version_no'],
             // What the person's browser draws while the file is blank.
-            'doc'     => $out['pending'] ? json_decode((string) $newest['doc_json']) : null,
+            'doc'     => $summary['pending'] ? json_decode((string) $file['doc_json']) : null,
         );
     }
 
-    return null;
+    return $out;
+}
+
+/**
+ * The newest picture a proposal places (pg_design_ai_pictures_present()),
+ * null for any other proposal.
+ *
+ * @param array $ops
+ * @return array|null
+ */
+function pg_design_ai_picture_present($ops)
+{
+    $pictures = pg_design_ai_pictures_present($ops);
+
+    return $pictures ? $pictures[0] : null;
 }
 
 /**
