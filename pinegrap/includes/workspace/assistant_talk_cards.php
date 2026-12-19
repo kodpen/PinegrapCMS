@@ -545,7 +545,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     $rows_of = array();
     $designs = array();
 
-    foreach ((array) db_items("SELECT id, reply_message_id, channel_id, requested_by, status, page_id, note_id FROM ws_ai_requests WHERE reply_message_id IN (" . implode(',', $answers) . ")") as $request) {
+    foreach ((array) db_items("SELECT id, message_id, reply_message_id, channel_id, requested_by, status, page_id, note_id FROM ws_ai_requests WHERE reply_message_id IN (" . implode(',', $answers) . ")") as $request) {
         $requests[(int) $request['reply_message_id']] = (int) $request['id'];
         $rows_of[(int) $request['reply_message_id']] = $request;
 
@@ -637,6 +637,10 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['designs'] = (array) ($drawn[$id] ?? array());
         // The operations it carries to the open canvas (assistant_talk_canvas.php).
         $lines[$index]['canvas'] = function_exists('ws_talk_canvas_line_ops') ? ws_talk_canvas_line_ops($files[$id]) : array();
+        // The line its request answers: a canvas runs the operations only
+        // under an answer to a line it sent itself, never under one another
+        // open canvas of the same talk sent.
+        $lines[$index]['asked'] = (int) ($rows_of[$id]['message_id'] ?? 0);
     }
 
     return $lines;

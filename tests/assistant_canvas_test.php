@@ -381,3 +381,59 @@ JS
 	pg_assert_same('noboard', $got['picture'], 'a picture has no background to set');
 	pg_assert_same('unlock', $got['unlock'], 'a locked layer may be unlocked');
 }
+
+// Two canvases open on the same talk read the same answer: only the one that
+// sent the line it answers (asked) runs its operations.
+function test_assistant_canvas_only_sender_runs()
+{
+	pg_assert_contains("\$lines[\$index]['asked']", pg_test_function_source('ws_talk_extras'));
+	pg_assert_contains('SELECT id, message_id, reply_message_id', pg_test_function_source('ws_talk_extras'));
+
+	$talk = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	pg_assert_contains('opts.sent(Number(sent.message_id) || 0);', $talk, 'the talk tells its holder each line it sent');
+
+	if (!function_exists('exec')) {
+		pg_assert_true(true, 'exec is not available');
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgiesender');
+
+	if ($file === false) {
+		pg_assert_true(true, 'no temporary file');
+		return;
+	}
+
+	file_put_contents($file, 'var window = global.window = {};
+function Editor() {}
+Editor.inits = [];
+window.PgImageEditor = { parts: { Editor: Editor, M: {}, t: function (k) { return k; }, el: function () { return { appendChild: function () {} }; }, config: function () { return {}; } } };
+require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_assistant.js') . ');
+var a = new Editor(), b = new Editor(), ran = [];
+Editor.inits.forEach(function (f) { f.call(a); f.call(b); });
+[a, b].forEach(function (e, i) { e.assistRun = function () { ran.push(i); return { rows: [], n: 0 }; }; e.assistAsked = { scope: "canvas", sel: [] }; });
+var item = { id: 12, asked: 11, canvas: [{ op: "remove", layer: "l1" }] };
+a.assistSent[11] = true;
+a.assistUnder(item); b.assistUnder(item); a.assistUnder(item);
+console.log(JSON.stringify({ ran: ran, mineB: b.assistMine(item), noAsked: a.assistMine({ id: 3 }) }));
+');
+
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	$got = ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+
+	pg_assert_same(array(0), $got['ran'] ?? $got, 'the sending canvas runs the job once; the other canvas never');
+	pg_assert_same(false, $got['mineB'] ?? null);
+	pg_assert_same(false, $got['noAsked'] ?? null, 'an answer naming no asked line runs nowhere');
+}

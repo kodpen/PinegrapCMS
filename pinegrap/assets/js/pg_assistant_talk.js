@@ -55,7 +55,9 @@
  * file), extra (a function answering more fields for the line: the
  * canvas's outline), here (the place whose lines do not fold), under (a
  * function answering a node for under an answer, or null: the steps the
- * answer ran on the open canvas), send (a function answering a request as
+ * answer ran on the open canvas), sent (a function told the id of each
+ * line this holder sent: the canvas runs only answers to its own lines,
+ * which name it as asked), send (a function answering a request as
  * a jQuery promise in place of api.php: Design examples' samples). mount()
  * returns {focus, pause, resume}: a paused
  * talk stops reading; resumed, it reads what came meanwhile.
@@ -1756,6 +1758,10 @@
                 }
                 if (sent.claude) {
                     send({action: "ws_claude_kick"});
+                }
+                // The holder told the line sent, before its answer is read.
+                if (typeof opts.sent === "function") {
+                    opts.sent(Number(sent.message_id) || 0);
                 }
                 read();
             }).fail(function () {
