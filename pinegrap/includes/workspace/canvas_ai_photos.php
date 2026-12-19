@@ -315,6 +315,14 @@ function ws_canvas_ai_photo_added($row, &$state, $n)
  */
 function ws_canvas_ai_photo_edit_ops($ops, $have)
 {
+    // "photo:n" is the file this function gives a photo's operation: named
+    // by another operation, it copied a found photo past the answer's limit.
+    foreach ((array) $ops as $n => $op) {
+        if (is_array($op) && isset($op['file']) && is_string($op['file']) && (strncmp($op['file'], 'photo:', 6) === 0)) {
+            return array('error' => 'Operation ' . $n . ': file "' . $op['file'] . '" is not a file; add a free photo with type photo, source and id. Nothing was changed.', 'operations' => array(), 'found' => array());
+        }
+    }
+
     $count = ws_canvas_ai_photo_count($ops);
 
     if ($count === 0) {

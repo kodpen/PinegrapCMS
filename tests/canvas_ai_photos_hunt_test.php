@@ -75,3 +75,33 @@ function test_canvas_ai_photos_hunt_search_args_not_text()
 	// A number is text enough to search for.
 	pg_assert_same('2026', ws_canvas_ai_photo_search_args(array('q' => 2026))['q']);
 }
+
+// A design edit's other operations may not name a photo's internal file
+// ("photo:n"): that copied an already-found photo onto the canvas without
+// counting it, past WS_CANVAS_AI_PHOTOS.
+function test_canvas_ai_photos_hunt_edit_internal_file()
+{
+	$photo = array('op' => 'add', 'type' => 'photo', 'source' => 'openverse', 'id' => 'a1b2c3d4-0000-4000-8000-00000000000f');
+	$ops = array($photo);
+
+	for ($i = 0; $i < 10; $i++) {
+		$ops[] = array('op' => 'add', 'type' => 'picture', 'file' => 'photo:0');
+	}
+
+	$got = ws_canvas_ai_photo_edit_ops($ops, 0);
+
+	pg_assert_same('Operation 1: file "photo:0" is not a file; add a free photo with type photo, source and id. Nothing was changed.', $got['error']);
+	pg_assert_same(array(), $got['operations']);
+
+	// Refused the same way when the edit adds no photo of its own.
+	$got = ws_canvas_ai_photo_edit_ops(array(array('op' => 'add', 'type' => 'picture', 'file' => 'photo:3')), 0);
+
+	pg_assert_contains('Operation 0: file "photo:3" is not a file', $got['error']);
+
+	// A picture of the channel's own files is left alone.
+	$plain = array(array('op' => 'add', 'type' => 'picture', 'file' => 'logo.png'));
+	$got = ws_canvas_ai_photo_edit_ops($plain, 0);
+
+	pg_assert_same('', $got['error']);
+	pg_assert_same($plain, $got['operations']);
+}
