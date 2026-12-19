@@ -161,7 +161,7 @@ function ws_webhook_event_payloads()
 				'task'      => array('object', 'The task, as workspace.task.created carries it.'),
 				'author_id' => array('integer', 'Who wrote it, 0 for an application.'),
 				'app_id'    => array('integer', 'The application that wrote it, 0 for a person.'),
-				'text'      => array('string?', 'The note as plain text; null for a task of a channel that is not public.')
+				'text'      => array('string?', 'The note as plain text; null for a task of a channel that is not public. A # tag reads as a word of its kind (a channel, a page, an order), never the record\'s name; a message tag as Message #N; an @ tag as the name.')
 			),
 			'sample' => array('id' => 4410, 'task_id' => 731, 'task' => $task_sample('doing'), 'author_id' => 15, 'app_id' => 0, 'text' => 'The supplier will send it tomorrow.')
 		),
@@ -188,7 +188,7 @@ function ws_webhook_event_payloads()
 				'sender_id'  => array('integer', 'Who wrote it, 0 for an application.'),
 				'app_id'     => array('integer', 'The application that wrote it, 0 for a person.'),
 				'kind'       => array('string', 'The kind of message, such as text.'),
-				'text'       => array('string', 'The message as plain text.'),
+				'text'       => array('string', 'The message as plain text. A # tag reads as a word of its kind (a channel, a page, an order), never the record\'s name; a message tag as Message #N; an @ tag as the name.'),
 				'task_id'    => array('integer', 'The task it is about, 0 for none.'),
 				'file_group' => array('integer', 'For a file sent together with others: the id of the group\'s first message, which the files after it join; 0 for a message alone and for the first file.')
 			),
@@ -219,7 +219,7 @@ function ws_webhook_event_payloads()
 				'message_id'        => array('integer', 'Its message.'),
 				'channel_id'        => array('integer', 'The public channel.'),
 				'channel'           => array('string', 'The channel\'s name.'),
-				'question'          => array('string', 'The question.'),
+				'question'          => array('string', 'The question as plain text. A # tag reads as a word of its kind (a channel, a page, an order), never the record\'s name; a message tag as Message #N; an @ tag as the name.'),
 				'options'           => array('object[]', 'Each option: id, label and votes.'),
 				'voters'            => array('integer', 'How many people voted.'),
 				'winner'            => array('string?', 'The winning label, null for a tie or no vote.'),

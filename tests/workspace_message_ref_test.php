@@ -215,7 +215,7 @@ function test_workspace_message_ref_numbers_for_kept_texts()
 	pg_assert_same('no tag', ws_message_refs_as_numbers('no tag'));
 	pg_assert_same('See ' . $label, ws_plain_line(array('id' => 1, 'role' => 0), ws_message_refs_as_numbers('See <#message:42>'), array()), 'reads as its number');
 
-	pg_assert_contains('ws_message_refs_as_numbers((string) $message[\'body\'])', pg_test_function_source('ws_thread_start'), 'a discussion\'s title');
+	pg_assert_contains('ws_plain_excerpt($viewer, (string) $message[\'body\'], WS_THREAD_TITLE_MAX, true)', pg_test_function_source('ws_thread_start'), 'a discussion\'s title: every # tag neutral (ws_tag_neutral_label())');
 	pg_assert_contains('ws_message_refs_as_numbers((string) $message[\'body\'])', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php'), 'a task made of a reply');
 }
 
@@ -223,8 +223,9 @@ function test_workspace_message_ref_numbers_for_announced_texts()
 {
 	// A webhook receiver is not a member of anything: a message tag in an
 	// announced text reads as its number, never as the referenced words.
-	pg_assert_contains('ws_plain_text($viewer, ws_message_refs_as_numbers($body))', pg_test_function_source('ws_message_send'), 'workspace.message.created');
-	pg_assert_contains('ws_plain_text($viewer, ws_message_refs_as_numbers($clean[\'body\']))', pg_test_function_source('ws_task_note_add'), 'workspace.task.note_added');
+	// Every other # tag reads as its kind's word (ws_tag_neutral_label()).
+	pg_assert_contains('ws_plain_text($viewer, $body, null, false, true)', pg_test_function_source('ws_message_send'), 'workspace.message.created');
+	pg_assert_contains('ws_plain_text($viewer, $clean[\'body\'], null, false, true)', pg_test_function_source('ws_task_note_add'), 'workspace.task.note_added');
 }
 
 // The # list's Message kind (ws_message_ref_search()): what is typed decides

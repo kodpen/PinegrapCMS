@@ -1018,20 +1018,37 @@ function ws_render_body($body, $refs, $checks = null, $can_check = false, $calc 
  * rule is none. Where the words are stored or must stay on one line, use
  * ws_plain_line().
  *
+ * A text read by others than its writer (a discussion's title, a webhook's
+ * or a flow's text) asks for $neutral: every # tag reads as a word of its
+ * kind (ws_tag_neutral_label()), never named by the writer's rights, while
+ * @ tags resolve as before (they read the same to everyone).
+ *
  * @param array      $viewer
  * @param string     $body
- * @param array|null $refs resolved already, to spare the queries
- * @param bool       $note the text is a note's (ws_render_body())
+ * @param array|null $refs    resolved already, to spare the queries
+ * @param bool       $note    the text is a note's (ws_render_body())
+ * @param bool       $neutral # tags read as their kind's word
  * @return string
  */
-function ws_plain_text($viewer, $body, $refs = null, $note = false)
+function ws_plain_text($viewer, $body, $refs = null, $note = false, $neutral = false)
 {
     // A formula reads as what it comes to, with the formula beside it.
     if (function_exists('ws_calc_plain')) {
         $body = ws_calc_plain($body);
     }
 
-    if ($refs === null) {
+    if ($neutral) {
+        $tokens = ws_tokens($body);
+
+        if ($refs === null) {
+            $people = array_values(array_filter($tokens, function ($token) {
+                return $token['sigil'] === '@';
+            }));
+            $refs = $people ? ws_refs_resolve($viewer, $people) : array();
+        }
+
+        $refs = ws_plain_refs_neutral($tokens) + (array) $refs;
+    } elseif ($refs === null) {
         $refs = ws_refs_resolve($viewer, ws_tokens($body));
     }
 
@@ -1150,12 +1167,99 @@ function ws_plain_text($viewer, $body, $refs = null, $note = false)
  * @param array      $viewer
  * @param string     $body
  * @param array|null $refs
- * @param bool       $note the text is a note's (ws_plain_text())
+ * @param bool       $note    the text is a note's (ws_plain_text())
+ * @param bool       $neutral # tags read as their kind's word (ws_plain_text())
  * @return string
  */
-function ws_plain_line($viewer, $body, $refs = null, $note = false)
+function ws_plain_line($viewer, $body, $refs = null, $note = false, $neutral = false)
 {
-    return trim(preg_replace('/\s+/u', ' ', ws_plain_text($viewer, $body, $refs, $note)));
+    return trim(preg_replace('/\s+/u', ' ', ws_plain_text($viewer, $body, $refs, $note, $neutral)));
+}
+
+/**
+ * A # tag as a word of its kind, for a text read by others than its writer:
+ * "a channel", "a page", "an order", never the record's name, which may be
+ * private to the writer (a private channel, a page, a contact). A message
+ * tag reads as its number (ws_message_ref_label()). Pure.
+ *
+ * @param string $type a tag type (ws_tag_type_keys())
+ * @param int    $id
+ * @return string
+ */
+function ws_tag_neutral_label($type, $id)
+{
+    switch ((string) $type) {
+        case 'message':
+            return ws_message_ref_label((int) $id);
+        case 'channel':
+            return lang('a channel');
+        case 'task':
+            return lang('a task');
+        case 'plan':
+            return lang('a plan item');
+        case 'page':
+            return lang('a page');
+        case 'file':
+            return lang('a file');
+        case 'order':
+            return lang('an order');
+        case 'product':
+            return lang('a product');
+        case 'product_group':
+            return lang('a product group');
+        case 'offer':
+            return lang('an offer');
+        case 'cart_quote':
+            return lang('a cart quote');
+        // "a person" is taken by the price unit ("per person").
+        case 'contact':
+            return lang('a contact');
+        case 'user_account':
+            return lang('a user');
+        case 'erp_account':
+            return lang('an account');
+        case 'invoice':
+            return lang('an invoice');
+        case 'waybill':
+            return lang('a delivery note');
+        case 'receipt':
+            return lang('a cash receipt');
+        case 'edoc':
+            return lang('an incoming e-invoice');
+        case 'erp_quote':
+            return lang('a sales quote');
+        case 'form':
+            return lang('a form');
+        case 'calendar_event':
+            return lang('a calendar event');
+        case 'booking':
+            return lang('a booking');
+    }
+
+    return lang('a record');
+}
+
+/**
+ * Resolved tags for ws_plain_text() that read every # tag as its kind's
+ * word (ws_tag_neutral_label()); an @ tag is left out, to be resolved. Pure.
+ *
+ * @param array[] $tokens ws_tokens() rows
+ * @return array "type:id" => type, id, label, plain
+ */
+function ws_plain_refs_neutral($tokens)
+{
+    $out = array();
+
+    foreach ((array) $tokens as $token) {
+        if ((string) ($token['sigil'] ?? '') !== '#') {
+            continue;
+        }
+
+        $label = ws_tag_neutral_label((string) $token['type'], (int) $token['id']);
+        $out[$token['type'] . ':' . (int) $token['id']] = array('type' => (string) $token['type'], 'id' => (int) $token['id'], 'label' => $label, 'plain' => $label);
+    }
+
+    return $out;
 }
 
 /**
@@ -1192,11 +1296,12 @@ function ws_plain_refs_kept_as_tags($tokens)
  * @param array  $viewer
  * @param string $body
  * @param int    $length
+ * @param bool   $neutral # tags read as their kind's word (ws_plain_text())
  * @return string
  */
-function ws_plain_excerpt($viewer, $body, $length = 120)
+function ws_plain_excerpt($viewer, $body, $length = 120, $neutral = false)
 {
-    $text = ws_plain_line($viewer, $body);
+    $text = ws_plain_line($viewer, $body, null, false, $neutral);
 
     if (mb_strlen($text) > $length) {
         $text = rtrim(mb_substr($text, 0, $length - 1)) . '…';

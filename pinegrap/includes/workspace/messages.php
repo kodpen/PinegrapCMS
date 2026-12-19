@@ -1143,7 +1143,7 @@ function ws_message_send($viewer, $channel, $body, $options = array())
             'sender_id'   => ($app_id > 0) ? 0 : (int) $viewer['id'],
             'app_id'      => $app_id,
             'kind'        => $kind,
-            'text'        => ws_plain_text($viewer, ws_message_refs_as_numbers($body)),
+            'text'        => ws_plain_text($viewer, $body, null, false, true),
             'task_id'     => (int) ($options['task_id'] ?? 0),
             // The group of files it joins: the group's first message; 0 for
             // a message alone or a group's first file (ws_file_groups.php).

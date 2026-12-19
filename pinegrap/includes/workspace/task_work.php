@@ -1128,7 +1128,7 @@ function ws_task_note_add($viewer, $task, $body, $app_id = 0, $ask = true)
             'task'      => ws_task_event_payload($task, ws_task_assignee_ids($task['id'])),
             'author_id' => ($app_id > 0) ? 0 : (int) $viewer['id'],
             'app_id'    => (int) $app_id,
-            'text'      => $public ? ws_plain_text($viewer, ws_message_refs_as_numbers($clean['body'])) : null,
+            'text'      => $public ? ws_plain_text($viewer, $clean['body'], null, false, true) : null,
         ));
     }
 
