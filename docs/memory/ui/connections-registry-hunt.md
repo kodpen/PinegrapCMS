@@ -8,6 +8,7 @@ module: connections_screen
 - `includes/fn/connections_registry.php`, `includes/fn/connections_screen.php` and the list part of `connections.php` (rows, states, groups, counts, search, filter, fold, drawers' rows, the link from a row, the way back). The service pages were not read: each had its own hunt.
 
 ## What was fixed?
+- Later (#16983): the Account providers rows of the marketplaces keep the Marketplaces screen's gate (`connections-marketplace-provider-gate.md`).
 - ActivityPub always read Not connected: `pg_ap_enabled()` lives in `includes/fn/activitypub.php`, which `functions.php` does not load, so the reader was undefined on the list. `pg_connections_screen_reader_file()` names the module of such a reader; `pg_connections_screen_facts()` loads it before calling. A test calls every `reader` row where the list reads it.
 - A ready-made MCP connector's row read Connected once its server was added, even turned off or never signed in. `pg_connections_screen_mcp_state()` reads it as the server card does: Off while turned off; for an OAuth server Not connected until the site signs in, Needs attention once that sign-in ended (the newest site account of `mcp_<id>`, from the accounts already read); else Connected.
 - A service's page led back to the plain list: its "Connections" breadcrumb dropped the search, the state filter and the row's place. A row's link carries `q` and `state` (`pg_connections_screen_row_url()`); the breadcrumb is `pg_connections_screen_list_url()` with `#connections-group-<group>` (`providers` on Google's and Microsoft's pages). After a write the page's address no longer holds them; the group anchor stays.
@@ -20,7 +21,6 @@ module: connections_screen
 - Facts read once; readers that query run once a row (about thirty small reads), none outside.
 
 ## What was left?
-- The Account providers rows of Amazon, eBay, eBay (sandbox), Etsy and TikTok Shop show to every manager, Ecommerce on or off, and their drawers save the application: a gate question, issue #16983.
 - Xero and QuickBooks rows have no `found_at`, so a manager who may not open Accounting sees them; their pages show only Status and Where it is used to that viewer.
 - The empty list's "Clear search" also clears the state filter, and shows when nothing was searched.
 

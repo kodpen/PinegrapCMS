@@ -438,6 +438,108 @@ function pg_connections_screen_may_see($place, $categories, $tools, $manager)
 }
 
 /**
+ * The place whose gate an account provider keeps: a marketplace's seller
+ * account (Amazon, eBay, eBay sandbox, Etsy, TikTok Shop) is set up for
+ * System tools › Marketplaces, so it follows that screen's gate; '' for a
+ * provider open to every manager. Pure.
+ *
+ * @param string $provider_key
+ * @return string a place as the registry writes it, or ''
+ */
+function pg_connections_provider_place($provider_key)
+{
+    return in_array((string) $provider_key, array('amazon', 'ebay', 'ebay_sandbox', 'etsy', 'tiktok_shop'), true)
+        ? 'marketplace_settings.php'
+        : '';
+}
+
+/**
+ * Whether a user may see an account provider's row and drawer, save its
+ * application and connect or disconnect its accounts: the same gate as the
+ * rows of its place (pg_connections_screen_may_see()). Pure.
+ *
+ * @param string $provider_key
+ * @param array  $tools   script => label, the System tools screens the user sees
+ * @param bool   $manager the user is a manager or above
+ * @return bool
+ */
+function pg_connections_provider_may_use($provider_key, $tools, $manager)
+{
+    $place = pg_connections_provider_place($provider_key);
+
+    return ($place === '') || pg_connections_screen_may_see($place, array(), $tools, $manager);
+}
+
+/**
+ * The account providers a user may use, in their order. Pure.
+ *
+ * @param array $providers key => definition
+ * @param array $tools     script => label, the System tools screens the user sees
+ * @param bool  $manager   the user is a manager or above
+ * @return array key => definition
+ */
+function pg_connections_screen_providers_for($providers, $tools, $manager)
+{
+    $kept = array();
+
+    foreach ($providers as $key => $provider) {
+        if (pg_connections_provider_may_use($key, $tools, $manager)) {
+            $kept[$key] = $provider;
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * The System tools screens a user sees, as the Settings menu lists them:
+ * script => label, a screen that asks to confirm left out.
+ *
+ * @param array $user the row validate_user() returned
+ * @return array
+ */
+function pg_connections_user_tools($user)
+{
+    if (!defined('PG_SETTINGS_MENU')) {
+        define('PG_SETTINGS_MENU', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+
+    $tools = array();
+
+    foreach (pg_settings_tool_groups($user) as $tool_group) {
+        foreach ((isset($tool_group['items']) ? $tool_group['items'] : array()) as $item) {
+            if (!isset($item['confirm'])) {
+                $tools[(string) strtok((string) $item['url'], '?')] = (string) $item['label'];
+            }
+        }
+    }
+
+    return $tools;
+}
+
+/**
+ * Refuses a request on an account provider the user may not use
+ * (pg_connections_provider_may_use()) with the panel's access-denied
+ * answer; returns when the user may.
+ *
+ * @param string $provider_key
+ * @param array  $user the row validate_user() returned
+ * @return void
+ */
+function pg_connections_provider_gate($provider_key, $user)
+{
+    if (pg_connections_provider_may_use($provider_key, pg_connections_user_tools($user), ((int) $user['role'] <= 2))) {
+        return;
+    }
+
+    log_activity(lang('access denied to commerce'), $_SESSION['sessionusername']);
+    output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    exit();
+}
+
+/**
  * The rows in the order they are read: the groups in the given order, and
  * inside a group needs attention, connected, not connected, off, no state,
  * each in the registry's own order. Pure.
