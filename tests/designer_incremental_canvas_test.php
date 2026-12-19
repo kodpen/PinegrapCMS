@@ -55,6 +55,7 @@ function designer_incremental_canvas_run($script)
 		. 'function _resolveSharedSid(n) { return _shared[n._id] || 0; }'
 		. 'function _sdPartOf(n) { return !!(n.props && n.props.partOf); }'
 		. 'function _sdFindNodeForEl() { return null; }'
+		. 'function _sdCanvasGapSync() {}'
 		. 'var opened = null;'
 		. 'function _sdCanvasOpenCapture(el) { return { from: el.name }; }'
 		. 'function _sdCanvasOpenRestore(el, open) { opened = [el.name, open.from]; }'

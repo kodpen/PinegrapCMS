@@ -14340,6 +14340,7 @@ const StyleDesigner = (function () {
         _sdSharedOpen = {};
         var el = buildNodeEl(node);
         old.parentNode.replaceChild(el, old);
+        _sdCanvasGapSync(el, node);
         _sdCanvasRedrawnEl = el;
         _sdCanvasOpenRestore(el, open, _sdFindNodeForEl);
         _reExecuteCanvasScripts(el);
@@ -14355,7 +14356,33 @@ const StyleDesigner = (function () {
         requestAnimationFrame(function () { adjustCanvasToolbars(); updateIconResizeHandle(); });
         return true;
     }
+
     // ── end of incremental canvas
+
+    // A redrawn element's text may change whether a space stands before it
+    // or before the next child ("Label: " edited to "Label:"): the spaces on
+    // both sides of its wrapper are set again from its parent's children.
+    function _sdCanvasGapSync(el, node) {
+        var parent = findParent(node, tree);
+        if (!parent || !parent.children || _SD_RUN_GAP_TYPES.indexOf(parent.type) === -1) return;
+        if (parent.type === 'semantic' && _sdIsSentence(parent)) return;
+        var i = parent.children.indexOf(node);
+        if (i < 0) return;
+        var gaps = _sdCanvasRunGaps(parent.children);
+        _sdCanvasGapSet(el, gaps[i]);
+        var next = parent.children[i + 1];
+        var sib = el.nextSibling;
+        while (sib && sib.nodeType === 3) sib = sib.nextSibling;
+        if (next && sib && sib.getAttribute && sib.getAttribute('data-sd-id') === String(next._id)) _sdCanvasGapSet(sib, gaps[i + 1]);
+    }
+
+    // Puts the space before a child's wrapper, or takes it away.
+    function _sdCanvasGapSet(wrap, on) {
+        var prev = wrap.previousSibling;
+        var has = !!(prev && prev.nodeType === 3 && prev._sdGap);
+        if (on && !has) wrap.parentNode.insertBefore(_sdCanvasGapText(wrap.ownerDocument), wrap);
+        else if (!on && has) prev.parentNode.removeChild(prev);
+    }
 
     function renderCanvas() {
         if (!canvasDoc || !canvasDoc.body || !iframeReady) return;
@@ -17998,10 +18025,12 @@ const StyleDesigner = (function () {
                 var _stepAdd = function (i) {
                     if (_stepPlan) _sdFormStepSamples(_stepPlan, i, node.children.length, doc).forEach(function (el) { innerEl.appendChild(el); });
                 };
-                var _gaps = _sdCanvasRunGaps(node.children);
+                // The spaces the page shows between inline children
+                // (_sdCanvasRunGaps()), where the page writer runs them.
+                var _gaps = _SD_RUN_GAP_TYPES.indexOf(node.type) !== -1 ? _sdCanvasRunGaps(node.children) : [];
                 node.children.forEach(function (child, ci) {
                     _stepAdd(ci);
-                    if (_gaps[ci]) innerEl.appendChild(doc.createTextNode(' '));
+                    if (_gaps[ci]) innerEl.appendChild(_sdCanvasGapText(doc));
                     innerEl.appendChild(buildNodeEl(child));
                 });
                 _stepAdd(node.children.length);
@@ -83520,6 +83549,18 @@ const StyleDesigner = (function () {
     // Tags whose canvas wrapper is drawn inline-level (sd-wrap-inline), not
     // as a block: a span, a link, a button, a label and the phrasing tags.
     var _SD_INLINE_WRAP_TAGS = ['span', 'a', 'button', 'strong', 'em', 'small', 'code', 'b', 'i', 'sup', 'sub', 'label', 'abbr', 's', 'del', 'ins', 'mark', 'u'];
+
+    // Node kinds whose children the page writer runs through
+    // _sdEmitKidsRuns() (a sentence lays out its own text).
+    var _SD_RUN_GAP_TYPES = ['container', 'semantic', 'row', 'col'];
+
+    // The space drawn between two inline children, marked so that a
+    // one-node redraw can find it (_sdCanvasGapSet()).
+    function _sdCanvasGapText(doc) {
+        var t = doc.createTextNode(' ');
+        t._sdGap = true;
+        return t;
+    }
 
     // Where the canvas draws a space between two children: entry i is true
     // when child i and the inline child written before it are kept apart by
