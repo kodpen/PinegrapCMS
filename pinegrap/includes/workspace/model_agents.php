@@ -772,6 +772,28 @@ function ws_model_running($set = false)
 }
 
 /**
+ * Runs a piece of work with an assistant set running, and puts back what
+ * ran before it afterwards, also when the work throws: a caller that
+ * catches the fault and goes on must not find the assistant still set, or
+ * its next Pinegrap AI call would go to the assistant's API with its key.
+ *
+ * @param array|null $agent the raw row, null for none
+ * @param callable   $work
+ * @return mixed what the work returns
+ */
+function ws_model_run_as($agent, $work)
+{
+    $before = ws_model_running();
+    ws_model_running(is_array($agent) ? $agent : null);
+
+    try {
+        return $work();
+    } finally {
+        ws_model_running($before);
+    }
+}
+
+/**
  * Pinegrap AI's config as the running assistant has it: its application,
  * its model, no licence hold or error of the gateway's. Pure.
  *
@@ -939,7 +961,7 @@ function ws_model_http_error($agent, $response)
         }
 
         $said = $json['error']['message'] ?? ($json['error'] ?? '');
-        $said = is_string($said) ? mb_substr(trim($said), 0, 160) : '';
+        $said = is_string($said) ? mb_substr(trim(ws_model_key_hidden($said, ws_model_agent_key($agent))), 0, 160) : '';
 
         if (in_array($http, array(401, 403), true)) {
             return lang(array('string' => '{var:1} refused the key (HTTP {var:2}).', 'vars' => array($name, $http))) . (($said !== '') ? ' ' . $said : '');
@@ -952,9 +974,33 @@ function ws_model_http_error($agent, $response)
         return lang(array('string' => '{var:1} did not answer in time.', 'vars' => $name));
     }
 
-    $error = trim((string) $response['error']);
+    $error = trim(ws_model_key_hidden((string) $response['error'], ws_model_agent_key($agent)));
 
     return lang(array('string' => '{var:1} could not be reached: {var:2}', 'vars' => array($name, mb_substr(($error !== '') ? $error : '-', 0, 150))));
+}
+
+/**
+ * A provider's error text with the assistant's key taken out. Some servers
+ * (a proxy in front of a model, a custom address) repeat the key they were
+ * sent in their error, and the sentence is kept on the agent's row and shown
+ * on its card. Pure.
+ *
+ * @param string $text
+ * @param string $key the key, opened
+ * @return string
+ */
+function ws_model_key_hidden($text, $key)
+{
+    $text = (string) $text;
+    $key = trim((string) $key);
+
+    // A key this short is no secret worth a search and would blank out
+    // ordinary words.
+    if (strlen($key) < 8) {
+        return $text;
+    }
+
+    return str_replace($key, '[key]', $text);
 }
 
 /**
@@ -1197,9 +1243,9 @@ function ws_model_watchdog()
         WHERE agent LIKE 'model:%' AND status IN ('sent', 'running') AND GREATEST(sent_at, claimed_at) < '" . ($now - WS_AI_STALE) . "'
         LIMIT 50") as $row) {
         $agent = ws_model_agent_row(ws_model_agent_id_of($row['agent']));
-        ws_model_running($agent);
-        ws_ai_finish_fail($row, lang(array('string' => '{var:1} did not answer in time.', 'vars' => $agent ? (string) $agent['name'] : lang('The assistant'))));
-        ws_model_running(null);
+        ws_model_run_as($agent, function () use ($row, $agent) {
+            ws_ai_finish_fail($row, lang(array('string' => '{var:1} did not answer in time.', 'vars' => $agent ? (string) $agent['name'] : lang('The assistant'))));
+        });
     }
 
     ws_model_requests_cancel(ws_model_queue_expired_where($now), lang('The assistant did not take it within a day.'));
@@ -1319,12 +1365,33 @@ function ws_model_agent_run($agent, $budget)
         @set_time_limit(ws_ai_call_timeout() + 60);
     }
 
+    // The lock is let go and the running assistant put down also when a step
+    // throws: the hourly job and the designer's status call catch it and go
+    // on, and every later Pinegrap AI call of that run would otherwise go to
+    // this assistant's API with its key and through its application.
+    try {
+        return ws_model_run_as($agent, function () use ($agent, $budget) {
+            return ws_model_agent_steps($agent, $budget);
+        });
+    } finally {
+        db_value("SELECT RELEASE_LOCK('" . $lock . "')");
+    }
+}
+
+/**
+ * The steps of one assistant's requests, one call at a time, while the
+ * budget lasts; ws_model_agent_run() holds its lock and sets it running.
+ *
+ * @param array $agent the raw row
+ * @param int   $budget
+ * @return string held | working | idle
+ */
+function ws_model_agent_steps($agent, $budget)
+{
     $value = 'model:' . (int) $agent['id'];
     $started = time();
     $status = 'working';
     $guard = 0;
-
-    ws_model_running($agent);
 
     do {
         // A request whose message is being edited waits (edit_hold.php).
@@ -1378,9 +1445,6 @@ function ws_model_agent_run($agent, $budget)
 
         ws_model_running($agent);
     } while (((time() - $started) < $budget) && (++$guard < 20));
-
-    ws_model_running(null);
-    db_value("SELECT RELEASE_LOCK('" . $lock . "')");
 
     return $status;
 }

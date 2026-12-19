@@ -619,7 +619,7 @@ function test_workspace_model_endpoint_keeps_the_query()
 // asked whether it may still answer.
 function test_workspace_model_run_stops_when_blocked()
 {
-	$source = workspace_model_agents_test_source('ws_model_agent_run');
+	$source = workspace_model_agents_test_source('ws_model_agent_steps');
 	$reread = strpos($source, 'ws_model_agent_row((int) $agent[\'id\'])');
 	$asked = strpos($source, 'ws_model_agent_blocked(', (int) $reread);
 
@@ -678,4 +678,51 @@ function test_workspace_model_try_names_what_is_missing()
 	$try = workspace_model_agents_test_source('ws_model_agent_test');
 	pg_assert_contains('ws_model_test_note(ws_model_agent_missing($agent))', $try, 'the answer names what is missing');
 	pg_assert_true(strpos($try, 'ws_model_agent_key($agent) === \'\'') < strpos($try, 'ws_model_http('), 'no call without a key');
+}
+
+function test_workspace_model_run_as_puts_back_after_a_throw()
+{
+	ws_model_running(null);
+	$agent = array('id' => 7, 'name' => 'Helper', 'provider' => 'openai', 'model' => 'm', 'app_id' => 3);
+	$thrown = false;
+
+	try {
+		ws_model_run_as($agent, function () {
+			pg_assert_same(7, (int) ws_model_running()['id'], 'the assistant is set while the work runs');
+			throw new RuntimeException('a fault of the site');
+		});
+	} catch (RuntimeException $e) {
+		$thrown = true;
+	}
+
+	pg_assert_true($thrown, 'the fault reaches the caller');
+	pg_assert_same(null, ws_model_running(), 'a caught fault leaves no assistant running for the next Pinegrap AI call');
+	pg_assert_same('done', ws_model_run_as($agent, function () {
+		return 'done';
+	}), 'the work\'s answer is returned');
+	pg_assert_same(null, ws_model_running());
+}
+
+function test_workspace_model_agent_run_lets_go_in_finally()
+{
+	$body = workspace_model_agents_test_source('ws_model_agent_run');
+
+	pg_assert_contains('ws_model_run_as($agent', $body, 'the steps run with the assistant set and put back');
+	pg_assert_contains("} finally {\n        db_value(\"SELECT RELEASE_LOCK('\" . \$lock . \"')\");", $body, 'the lock is let go when a step throws');
+}
+
+function test_workspace_model_http_error_hides_the_key()
+{
+	$key = 'sk-live-abcdef1234567890';
+	$agent = array('name' => 'Helper', 'provider' => 'custom', 'key_plain' => $key);
+	$refused = array('http' => 401, 'json' => array('error' => array('message' => 'Invalid token passed: ' . $key)), 'body' => '', 'errno' => 0, 'error' => '');
+	$error = ws_model_http_error($agent, $refused);
+
+	pg_assert_true(strpos($error, $key) === false, 'the key the server repeated is not kept on the card');
+	pg_assert_contains('Invalid token passed: [key]', $error);
+
+	$failed = array('http' => 0, 'json' => null, 'body' => '', 'errno' => 7, 'error' => 'refused ' . $key);
+	pg_assert_true(strpos(ws_model_http_error($agent, $failed), $key) === false, 'nor in a connection error');
+	pg_assert_same('a short key abc', ws_model_key_hidden('a short key abc', 'abc'), 'a key too short is not searched for');
+	pg_assert_same('nothing to hide', ws_model_key_hidden('nothing to hide', ''));
 }
