@@ -87,6 +87,8 @@
         accountDiscount: root.getAttribute('data-text-account-discount') || '',
         accountPriceBase: root.getAttribute('data-text-account-price-base') || '',
         listPriceBase: root.getAttribute('data-text-list-price-base') || '',
+        repriced: root.getAttribute('data-text-repriced') || '',
+        repriceDiffering: root.getAttribute('data-text-reprice-differing') || '',
         percent: root.getAttribute('data-text-percent') || '{var:1}%'
     };
     // The panel language's decimal mark for figures shown, not for typed input.
@@ -856,11 +858,9 @@
         var idInput = row.querySelector('[data-erp-product-id]');
         var nameInput = field(row, 'product_name');
         var description = field(row, 'description');
-        var unitPrice = field(row, 'unit_price');
         var taxRate = field(row, 'tax_rate');
         var quantity = field(row, 'quantity');
-        var offerId = row.querySelector('[data-erp-offer-id]');
-        var offerRate = field(row, 'offer_discount_rate');
+        var discount = field(row, 'discount_rate');
 
         if (idInput) {
             idInput.value = String(product.id);
@@ -871,6 +871,51 @@
         if (description) {
             description.value = product.name;
         }
+
+        // A discount typed before the pick and left standing by it is the
+        // operator's; an empty box, or one the pick writes, is the system's
+        // (repriceForAccount()).
+        var discountBefore = discount ? discount.value.trim() : '';
+        var discountOwned = discountBefore === '' || (!!row.dataset.erpTermsDiscount && discountBefore === row.dataset.erpTermsDiscount);
+        applyPricing(row, product, { price: true, discount: true });
+        if (discount && !discountOwned && discount.value.trim() === discountBefore) {
+            delete row.dataset.erpPickDiscount;
+        }
+
+        if (taxRate && product.tax_rate !== null && product.tax_rate !== undefined) {
+            taxRate.value = trimNumber(Number(product.tax_rate).toFixed(3));
+        }
+        if (quantity && quantity.value.trim() === '') {
+            quantity.value = '1';
+        }
+
+        showThumb(row, product.image_url || '');
+
+        row.dataset.erpSku = product.sku || '';
+        row.dataset.erpStock = (product.stock === null || product.stock === undefined) ? '' : String(product.stock);
+        row.dataset.erpDisabled = (product.enabled === false) ? '1' : '0';
+        row.dataset.erpLastCost = (product.cost && product.cost.last > 0)
+            ? (product.cost.last_text + (product.cost.last_date ? ' (' + product.cost.last_date + ')' : ''))
+            : '';
+        row.dataset.erpAvgCost = (product.cost && product.cost.avg > 0) ? product.cost.avg_text : '';
+        row.dataset.erpZoneRate = (product.tax_rate_source === 'zone') ? '1' : '0';
+
+        updateHint(row);
+        recalc();
+    }
+
+    // The price part of a pick: the unit price, the account's terms, the
+    // campaign and the hint that names them. A pick writes every part; a
+    // change of account (repriceForAccount()) writes only the parts a pick
+    // wrote and nobody has edited since. What a part writes is remembered on
+    // the line (erpPickPrice, erpPickDiscount) to tell that later; the
+    // data-erp-terms-discount a saved line is drawn with is not such a mark.
+    function applyPricing(row, product, parts) {
+        var unitPrice = field(row, 'unit_price');
+        var discount = field(row, 'discount_rate');
+        var offerId = row.querySelector('[data-erp-offer-id]');
+        var offerRate = field(row, 'offer_discount_rate');
+
         // A purchase is priced at what the product last cost, not at the
         // shelf price; with no purchase yet the box is left to be typed. The
         // cost is kept in the base currency, so a bill in another currency
@@ -879,10 +924,10 @@
         // price are in the main currency, so a document in another currency
         // leaves the box to be typed and the hint names the price.
         var inBase = (currentCurrency() === baseCurrency);
-        if (unitPrice && isPurchase()) {
+        if (parts.price && unitPrice && isPurchase()) {
             unitPrice.value = (product.cost && product.cost.last > 0 && inBase)
                 ? formatPrice(product.cost.last) : '';
-        } else if (unitPrice) {
+        } else if (parts.price && unitPrice) {
             unitPrice.value = inBase ? formatPrice(product.price) : '';
         }
 
@@ -895,19 +940,24 @@
         // that product: picking another one would otherwise carry it over and
         // stack it on the new product's own price. A discount changed by hand
         // since stays.
-        var discount = field(row, 'discount_rate');
-        if (discount && row.dataset.erpTermsDiscount && discount.value.trim() === row.dataset.erpTermsDiscount) {
-            discount.value = '';
+        if (parts.discount) {
+            if (discount && row.dataset.erpTermsDiscount && discount.value.trim() === row.dataset.erpTermsDiscount) {
+                discount.value = '';
+            }
+            row.dataset.erpTermsDiscount = '';
         }
-        row.dataset.erpTermsDiscount = '';
         if (terms && terms.price > 0 && unitPrice) {
-            unitPrice.value = inBase ? formatPrice(terms.price) : '';
+            if (parts.price) {
+                unitPrice.value = inBase ? formatPrice(terms.price) : '';
+            }
             termsText = inBase
                 ? fill(texts.accountPrice, formatMoney(product.price, baseCurrency))
                 : fill(texts.accountPriceBase, formatMoney(terms.price, baseCurrency));
         } else if (terms && terms.discount_rate > 0 && discount) {
-            discount.value = trimNumber(Number(terms.discount_rate).toFixed(3));
-            row.dataset.erpTermsDiscount = discount.value;
+            if (parts.discount) {
+                discount.value = trimNumber(Number(terms.discount_rate).toFixed(3));
+                row.dataset.erpTermsDiscount = discount.value;
+            }
             termsText = fill(texts.accountDiscount, percentText(terms.discount_rate));
         }
         // In another currency the box was left empty: the hint gives the list
@@ -915,38 +965,67 @@
         if (!isPurchase() && !inBase && unitPrice && !(terms && terms.price > 0) && texts.listPriceBase) {
             termsText = fill(texts.listPriceBase, formatMoney(product.price, baseCurrency)) + (termsText ? ' \u00b7 ' + termsText : '');
         }
-        if (taxRate && product.tax_rate !== null && product.tax_rate !== undefined) {
-            taxRate.value = trimNumber(Number(product.tax_rate).toFixed(3));
-        }
-        if (quantity && quantity.value.trim() === '') {
-            quantity.value = '1';
-        }
+        row.dataset.erpTerms = termsText;
 
         // The store's campaign is a discount on a sale; a purchase bill has
         // none. The delivery note form has neither box, hence the checks.
-        var offer = (!isPurchase() && product.offer && !terms) ? product.offer : null;
-        if (offerId) {
-            offerId.value = offer ? String(offer.id) : '0';
+        if (parts.price) {
+            var offer = (!isPurchase() && product.offer && !terms) ? product.offer : null;
+            if (offerId) {
+                offerId.value = offer ? String(offer.id) : '0';
+            }
+            if (offerRate) {
+                offerRate.value = offer ? trimNumber(Number(offer.rate).toFixed(3)) : '';
+            }
+            row.dataset.erpOffer = offer ? ('\u2212' + percentText(offer.rate)) : '';
+            row.dataset.erpPickPrice = unitPrice ? unitPrice.value.trim() : '';
         }
-        if (offerRate) {
-            offerRate.value = offer ? trimNumber(Number(offer.rate).toFixed(3)) : '';
+        if (parts.discount) {
+            row.dataset.erpPickDiscount = discount ? discount.value.trim() : '';
         }
+    }
 
-        showThumb(row, product.image_url || '');
+    // What a pick writes on a sales line for the account the product was
+    // read with (applyPricing()): the unit price in kurus, null where the box
+    // is left empty (a document in another currency), the discount the
+    // account's terms give and the campaign rate, 0 for none.
+    function pickFigures(product, inBase) {
+        var terms = product.account_terms || null;
+        var own = !!(terms && terms.price > 0);
+        return {
+            price: inBase ? (own ? terms.price : product.price) : null,
+            discount: (!own && terms && terms.discount_rate > 0) ? Number(terms.discount_rate) : 0,
+            offer: (!terms && product.offer) ? Number(product.offer.rate) : 0
+        };
+    }
 
-        row.dataset.erpSku = product.sku || '';
-        row.dataset.erpStock = (product.stock === null || product.stock === undefined) ? '' : String(product.stock);
-        row.dataset.erpDisabled = (product.enabled === false) ? '1' : '0';
-        row.dataset.erpOffer = offer ? ('\u2212' + percentText(offer.rate)) : '';
-        row.dataset.erpTerms = termsText;
-        row.dataset.erpLastCost = (product.cost && product.cost.last > 0)
-            ? (product.cost.last_text + (product.cost.last_date ? ' (' + product.cost.last_date + ')' : ''))
-            : '';
-        row.dataset.erpAvgCost = (product.cost && product.cost.avg > 0) ? product.cost.avg_text : '';
-        row.dataset.erpZoneRate = (product.tax_rate_source === 'zone') ? '1' : '0';
-
-        updateHint(row);
-        recalc();
+    // Which parts of each line a change of account writes again, and the
+    // two counts of the note under the lines. A line is {price, discount}
+    // (whether the part still holds what a pick wrote), unitPrice (kurus,
+    // null for an empty box), discountRate, offerRate and figures
+    // (pickFigures() for the new account, null for a line without a
+    // product). repriced counts the lines whose figures change; differing,
+    // among the others, those whose price (not compared in another
+    // currency), campaign or discount is not what the new terms write.
+    function repricePlan(lines) {
+        var result = { lines: [], repriced: 0, differing: 0 };
+        lines.forEach(function (line) {
+            var parts = { price: false, discount: false };
+            var figures = line.figures;
+            if (figures) {
+                var offerOff = Math.abs(line.offerRate - figures.offer) > 0.0005;
+                var discountOff = Math.abs(line.discountRate - figures.discount) > 0.0005;
+                parts.price = !!line.price;
+                parts.discount = !!line.discount;
+                if ((parts.price && (line.unitPrice !== figures.price || offerOff)) || (parts.discount && discountOff)) {
+                    result.repriced++;
+                } else if ((figures.price !== null && line.unitPrice !== figures.price) || offerOff || discountOff) {
+                    result.differing++;
+                }
+            }
+            result.lines.push(parts);
+        });
+        return result;
     }
 
     /**
@@ -1228,6 +1307,97 @@
 
     if (accountSelect) {
         accountSelect.addEventListener('change', refreshZoneRates);
+    }
+
+    /* ------------------------------------------------- account's terms */
+
+    var repriceNote = root.querySelector('[data-erp-reprice-note]');
+    var repriceRequest = 0;
+
+    function showRepriceNote(repriced, differing) {
+        if (!repriceNote) {
+            return;
+        }
+        var parts = [];
+        if (repriced > 0 && texts.repriced) {
+            parts.push(fill(texts.repriced, repriced));
+        }
+        if (differing > 0 && texts.repriceDiffering) {
+            parts.push(fill(texts.repriceDiffering, differing));
+        }
+        repriceNote.textContent = parts.join(' ');
+        repriceNote.classList.toggle('d-none', parts.length === 0);
+    }
+
+    // A new account on a sale writes the price and the discount a pick on
+    // this page wrote, and nobody has edited since, again with the new
+    // account's terms (applyPricing()). A price typed by hand, or one that
+    // came with a saved document, a copy or a template, stays; the note
+    // under the lines counts the lines repriced and the others whose
+    // figures differ from the new terms. The VAT rate follows on its own
+    // path (refreshZoneRates()). A purchase has no terms.
+    function repriceForAccount() {
+        var request = ++repriceRequest;
+        showRepriceNote(0, 0);
+        if (!productsUrl || isPurchase()) {
+            return;
+        }
+        var ids = [];
+        rows().forEach(function (row) {
+            var idInput = row.querySelector('[data-erp-product-id]');
+            var id = idInput ? parseInt(idInput.value, 10) : 0;
+            if (id > 0 && field(row, 'unit_price') && ids.indexOf(id) === -1) {
+                ids.push(id);
+            }
+        });
+        if (!ids.length) {
+            return;
+        }
+        fetch(productsUrl + '?ids=' + ids.join(',') + accountParam(), { credentials: 'same-origin' })
+            .then(function (response) {
+                return response.ok ? response.json() : null;
+            })
+            .then(function (data) {
+                if (request !== repriceRequest || !data || !data.products || isPurchase()) {
+                    return;
+                }
+                var inBase = (currentCurrency() === baseCurrency);
+                var lineRows = [];
+                var lines = [];
+                rows().forEach(function (row) {
+                    var idInput = row.querySelector('[data-erp-product-id]');
+                    var unitPrice = field(row, 'unit_price');
+                    var discount = field(row, 'discount_rate');
+                    var offerRate = field(row, 'offer_discount_rate');
+                    var product = (idInput && unitPrice) ? data.products[String(parseInt(idInput.value, 10))] : null;
+                    var priceText = unitPrice ? unitPrice.value.trim() : '';
+                    var discountText = discount ? discount.value.trim() : '';
+                    lineRows.push(product || null);
+                    lines.push({
+                        price: row.dataset.erpPickPrice !== undefined && priceText === row.dataset.erpPickPrice,
+                        discount: row.dataset.erpPickDiscount !== undefined && discountText === row.dataset.erpPickDiscount,
+                        unitPrice: (priceText === '') ? null : parseKurus(priceText),
+                        discountRate: parseDecimal(discountText),
+                        offerRate: offerRate ? parseDecimal(offerRate.value) : 0,
+                        figures: product ? pickFigures(product, inBase) : null
+                    });
+                });
+                var plan = repricePlan(lines);
+                rows().forEach(function (row, index) {
+                    var parts = plan.lines[index];
+                    if (lineRows[index] && (parts.price || parts.discount)) {
+                        applyPricing(row, lineRows[index], parts);
+                        updateHint(row);
+                    }
+                });
+                recalc();
+                showRepriceNote(plan.repriced, plan.differing);
+            })
+            .catch(function () {});
+    }
+
+    if (accountSelect) {
+        accountSelect.addEventListener('change', repriceForAccount);
     }
 
     /* ------------------------------------------------------ exchange rate */

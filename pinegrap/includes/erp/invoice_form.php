@@ -544,6 +544,8 @@ function erp_invoice_form_cards($liveform, $options = array())
          data-text-account-price-base="' . h(lang('The account\'s own price is {var:1}; type it in the document\'s currency')) . '"
          data-text-list-price-base="' . h(lang('List price {var:1}; type it in the document\'s currency')) . '"
          data-text-percent="' . h(lang('{var:1}%')) . '"
+         data-text-repriced="' . h(lang('Lines repriced for the new account: {var:1}.')) . '"
+         data-text-reprice-differing="' . h(lang('Lines that keep a price or discount other than the new account\'s terms: {var:1}.')) . '"
          data-decimal-mark="' . h(erp_number_separators()['decimal']) . '"
          data-text-max-lines="' . lang(array('string' => 'An invoice can carry at most {var:1} lines.', 'vars' => ERP_MANUAL_MAX_LINES)) . '">' . ($columns
         // The columns split only from 2xl: the lines table needs about
@@ -665,6 +667,7 @@ function erp_invoice_form_cards($liveform, $options = array())
                     <tbody data-erp-lines>' . $output_rows . '</tbody>
                 </table>
             </div>
+            <div class="form-text fg-emphasis-warning d-none" data-erp-reprice-note role="status" aria-live="polite"></div>
             <template data-erp-line-template>' . $output_template . '</template>
             <div class="form-text" id="erp_lines_columns_hint">' . ($is_order ? '' : lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Campaign %'), lang('The store\'s campaign on the product, applied before the typed discount. Clear it to sell at the list price.')))) . ' ') . lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Discount %'), $is_order ? lang('The discount the supplier gives on the line.') : lang('Your discount, applied on what the campaign leaves.')))) . '</div>
             <div class="form-text">' . lang('Amounts are in the document currency. Empty rows are ignored. Picking a product fills the line; everything on it stays editable.') . '</div>
