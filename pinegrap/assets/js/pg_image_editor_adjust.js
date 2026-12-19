@@ -67,8 +67,11 @@
         if ((this.tool === 'adjust') && this.hasColor()) {
             reset = el('button', { type: 'button', class: 'pgie-link', text: t('reset'), onclick: function () {
                 self.change(function (doc) {
-                    doc.adjust = {};
-                    doc.filter = 'none';
+                    var target = self.adjustTarget(doc);
+
+                    target.adjust = {};
+                    target.filter = 'none';
+                    bare(target);
                 });
             } });
         }
@@ -99,6 +102,22 @@
         } }, [el('span', { text: t('details') }), icon('chev')])]));
     };
 
+    // A picture layer or frame left with nothing set keeps no empty fields:
+    // it is saved as it was before Adjust (M.layerAdjustable()).
+    function bare(target) {
+        if (!M.layerAdjustable(target)) {
+            return;
+        }
+
+        if (target.adjust && !Object.keys(target.adjust).length) {
+            delete target.adjust;
+        }
+
+        if (target.filter === 'none') {
+            delete target.filter;
+        }
+    }
+
     // What the sliders and filters change in doc: the document itself, or
     // an Adjust inside layer being edited (pg_image_editor_area.js).
     Editor.prototype.adjustTarget = function (doc) {
@@ -120,6 +139,8 @@
             } else {
                 delete target.adjust[key];
             }
+
+            bare(target);
         }, step, true);
     };
 
@@ -142,7 +163,12 @@
             var on = ((self.adjustTarget(self.doc).filter || 'none') === name);
 
             grid.appendChild(el('button', { type: 'button', class: 'pgie-ftile' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', onclick: function () {
-                self.change(function (doc) { self.adjustTarget(doc).filter = name; });
+                self.change(function (doc) {
+                    var target = self.adjustTarget(doc);
+
+                    target.filter = name;
+                    bare(target);
+                });
             } }, [
                 el('span', { class: 'pgie-fthumb', style: thumbs[name] ? 'background-image: url(' + thumbs[name] + ')' : null }),
                 el('span', { text: t('filter_' + name) })

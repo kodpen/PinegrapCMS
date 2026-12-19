@@ -1954,6 +1954,7 @@
     "Select a page to see its links.": "Bağlantılarını görmek için bir sayfa seçin.",
     "Select a part of the message first.": "Önce mesajın bir bölümünü seçin.",
     "Select a path or shape, then pick a warp.": "Bir yol ya da şekil seçin, sonra bir bükme seçin.",
+    "Select a picture on the canvas to adjust it.": "Ayarlamak için tuvalde bir görsel seçin.",
     "Select a picture on the canvas to crop it.": "Kırpmak için tuvalde bir görsel seçin.",
     "Select a product group of type Select to add variants to.": "Varyantların ekleneceği Seç tipli bir ürün grubu seçin.",
     "Select a product that the customer must add to the cart, in order to get the offer. If the customer should have the option of adding one of many products, then you may select multiple products. In that case, the customer will only be required to add one of the products (not all). You may leave the field blank if the rule does not require a product. You should also enter the quantity of the product(s) that the customer must add to the cart.": "Teklifi almak için müşterinin sepete eklemesi gereken bir ürün seçin. Müşterinin birçok üründen birini ekleme seçeneği olması gerekiyorsa, birden fazla ürün seçebilirsiniz. Bu durumda, müşterinin ürünlerden yalnızca birini (hepsini değil) eklemesi gerekecektir. Kural bir ürün gerektirmiyorsa alanı boş bırakabilirsiniz. Müşterinin sepete eklemesi gereken ürünlerin miktarını da girmelisiniz.",

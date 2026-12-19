@@ -151,7 +151,7 @@
 
     var PROFILES = {
         photo: ['select', 'photos', 'crop', 'artboard', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'motion'],
-        canvas: ['select', 'photos', 'crop', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
+        canvas: ['select', 'photos', 'crop', 'adjust', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
         annotate: ['arrow', 'rect', 'text', 'pen', 'redact'],
         optimise: ['export']
     };
@@ -15818,9 +15818,34 @@
         return n;
     }
 
+    // ---- a picture adjusted on a canvas (the layer adjust part) ----
+    //
+    // A picture layer or a filled frame keeps Adjust's numbers as its own
+    // fields `adjust` (the slider values) and `filter` (a filter's name, its
+    // fixed values added to them), read as a document's are (colorValues());
+    // no vignette and no sharpening. Without them it draws as before.
+
+    // Whether l takes Adjust on a canvas: an unlocked picture layer or a
+    // filled frame.
+    function layerAdjustable(l) {
+        return !!l && !l.locked && ((l.type === 'image') || ((l.type === 'frame') && !!l.src));
+    }
+
+    // The colour step of a picture layer or a filled frame (colorMatrix()):
+    // the stage's SVG filter and a save's applyColor() take the same
+    // numbers; null when nothing changes.
+    function layerColor(l) {
+        if (!l || ((l.type !== 'image') && !((l.type === 'frame') && l.src)) || (!l.adjust && !l.filter)) {
+            return null;
+        }
+
+        return colorMatrix(colorValues({ adjust: l.adjust || {}, filter: l.filter || 'none' }));
+    }
+
     var FRAMES = { FRAME_ZOOM: FRAME_ZOOM, frameShapes: frameShapes, frameLayer: frameLayer, frameClear: frameClear, frameFill: frameFill,
         frameFit: frameFit, frameMove: frameMove, frameZoom: frameZoom,
-        cropRefusal: cropRefusal, cropPhoto: cropPhoto, cropPoint: cropPoint, cropPlace: cropPlace, cropHeld: cropHeld, cropLayer: cropLayer };
+        cropRefusal: cropRefusal, cropPhoto: cropPhoto, cropPoint: cropPoint, cropPlace: cropPlace, cropHeld: cropHeld, cropLayer: cropLayer,
+        layerAdjustable: layerAdjustable, layerColor: layerColor };
 
     // ---- From Unsplash (pg_image_editor_unsplash.js) ----
 
