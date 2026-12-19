@@ -28,4 +28,4 @@ module: product_parts
 - Bundle, stock by location, zones, order form, subscription, gift card, customs, feed and Merchant Center switches stay the product screen's.
 
 ## What guards it?
-- tests/workspace_product_reach_test.php; tests/workspace_change_limits_test.php (address against products.address_name); tests/workspace_flows_parity_test.php.
+- tests/workspace_product_reach_test.php; tests/workspace_product_reach_pictures_test.php (pictures via `pg_product_more_images()`, #16868); tests/workspace_change_limits_test.php (address against products.address_name); tests/workspace_flows_parity_test.php.

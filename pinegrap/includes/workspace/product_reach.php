@@ -285,7 +285,12 @@ function ws_pr_record($row)
         $images[] = trim((string) $row['image_name']);
     }
 
-    foreach ((array) db_values("SELECT file_name FROM products_images_xref WHERE product = '" . $id . "' ORDER BY id") as $name) {
+    // The further pictures as the product screen reads them: the table has
+    // no order column, so they come in the order they were written. A failed
+    // read stops with the query error (pg_db_run()), never as "no pictures".
+    $more = pg_product_more_images(array($id));
+
+    foreach ((array) ($more[$id] ?? array()) as $name) {
         if ((trim((string) $name) !== '') && !in_array(trim((string) $name), $images, true)) {
             $images[] = trim((string) $name);
         }
