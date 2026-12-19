@@ -352,7 +352,7 @@ description: Generated from the module field of the memory files: each includes/
 - `mail`: [[auto-campaign-group-opt-out]], [[campaign-bcc-copy]], [[helper-fixes-2026-11]], [[mail-merge-values-once]], [[mail-route-other-types]], [[mail-transport-failure]], [[phpmailer-embedding]], [[single-email-address-boxes]]
 - `mail_accounts`: [[mail-account-token-hosts]], [[mail-one-account]], [[mail-one-account-hunt]]
 - `mail_bounce_report`: [[mail-bounce-screens]], [[mail-bounce-screens-hunt]]
-- `mail_bounces`: [[mail-bounce-verp]], [[mail-bounces]], [[mail-bounces-hunt]]
+- `mail_bounces`: [[mail-bounce-key-spelling]], [[mail-bounce-verp]], [[mail-bounces]], [[mail-bounces-hunt]]
 - `mail_domain_health`: [[mail-domain-health]], [[mail-domain-health-hunt]], [[mail-reputation-rates]]
 - `mail_html`: [[campaign-email-body-mail-pass]], [[mail-html]]
 - `mail_parse`: [[mail-parse]], [[mail-parse-hunt]], [[mail-parse-meta-charset]]
