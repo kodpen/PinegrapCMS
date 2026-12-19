@@ -138,16 +138,18 @@ function test_dashboard_v2_pipeline_orders_box_counts_what_its_list_shows()
 	pg_assert_same(array('10', '31', '2026', '11', '29', '2026'), array($query['start_month'], $query['start_day'], $query['start_year'], $query['stop_month'], $query['stop_day'], $query['stop_year']));
 }
 
-// The Carts box counts the carts started in the period and still open; its
-// link opens the Orders list on the same carts. Before, it opened the list's
-// default month whatever the period, so "Today: 2 left" listed a month.
+// The Carts box counts every cart started in the period, ordered or not (its
+// note tells how many are still open); its link opens the Orders list on the
+// same period with every status. Before, it opened the list's default month
+// whatever the period, and then only the open carts, so "Carts 12" opened a
+// list of 2.
 function test_dashboard_v2_pipeline_carts_url_holds_the_period()
 {
 	$url = pg_dashboard_v2_pipeline_carts_url(strtotime('2026-12-02 00:00:00'), strtotime('2026-12-02 15:00:00'));
 	parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
 	pg_assert_same('view_orders.php', strtok($url, '?'));
-	pg_assert_same(array('true', 'incomplete', 'any'), array($query['reset'], $query['status'], $query['type']));
+	pg_assert_same(array('true', 'any', 'any'), array($query['reset'], $query['status'], $query['type']));
 	pg_assert_same(array('12', '02', '2026', '12', '02', '2026'), array($query['start_month'], $query['start_day'], $query['start_year'], $query['stop_month'], $query['stop_day'], $query['stop_year']));
 }
 

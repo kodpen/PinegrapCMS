@@ -371,7 +371,7 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
             return pg_dashboard_v2_pipeline_box($key, lang('Forms'),
                 pg_dashboard_v2_pipeline_spans('forms', 'submitted_timestamp', "AND complete = '1'", $edges),
                 lang('Contact, quote and application forms'),
-                pg_dashboard_list_url('view_submitted_forms.php', array('advanced_filters' => 'false', 'custom_form' => '[All]', 'query' => ''), $start, $stop));
+                pg_dashboard_v2_pipeline_forms_url($start, $stop));
 
         case 'contacts':
             return pg_dashboard_v2_pipeline_box($key, lang('New contacts'),
@@ -418,7 +418,9 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
 
         case 'orders':
             $points = pg_dashboard_v2_pipeline_spans('orders', 'order_date', pg_dashboard_v2_pipeline_orders_sql(), $edges);
-            $average = (int) round((float) db_value("SELECT AVG(total) FROM orders WHERE order_date >= " . (int) $start . " " . pg_dashboard_v2_pipeline_orders_sql()));
+            $average = (int) round((float) db_value(pg_dashboard_v2_pipeline_average_sql($start, function ($expr) {
+                return pg_order_base_sql($expr);
+            })));
             return pg_dashboard_v2_pipeline_box($key, lang('Orders'), $points,
                 (array_sum($points) > 0) ? lang(array('string' => 'Average {var:1}', 'vars' => pg_dashboard_v2_money($average))) : lang('Placed in the period'),
                 pg_dashboard_v2_pipeline_orders_url($start, $stop),
@@ -494,6 +496,35 @@ function pg_dashboard_v2_pipeline_orders_sql()
 }
 
 /**
+ * The query of the Orders box's "Average": the mean total of the orders the
+ * box counts, in base minor units, since an order charged in another
+ * currency stores its total in that currency. Pure.
+ *
+ * @param int      $start unix time
+ * @param callable $base  (string $expr) => SQL of the amount in base
+ * @return string SQL
+ */
+function pg_dashboard_v2_pipeline_average_sql($start, $base)
+{
+    return "SELECT AVG(" . $base('orders.total') . ") FROM orders WHERE orders.order_date >= " . (int) $start
+        . " AND orders.status IN ('complete', 'exported')";
+}
+
+/**
+ * The Forms box's link: the submitted forms list on the period, by the
+ * submitted time and with the list's own filters (Unread, Not answered,
+ * payment, last 24 hours) reset, so it lists what the box counts.
+ *
+ * @param int $start
+ * @param int $stop
+ * @return string
+ */
+function pg_dashboard_v2_pipeline_forms_url($start, $stop)
+{
+    return pg_dashboard_v2_counted_list_url('view_submitted_forms.php', $start, $stop);
+}
+
+/**
  * The Orders box's link: a fresh view of the orders list over the period,
  * with the status and type the box counts. Pure.
  *
@@ -507,8 +538,8 @@ function pg_dashboard_v2_pipeline_orders_url($start, $stop)
 }
 
 /**
- * The Carts box's link: a fresh view of the orders list on the carts started
- * in the period and still open, the ones the box counts. Pure.
+ * The Carts box's link: a fresh view of the orders list on every cart
+ * started in the period, ordered or not, the ones the box counts. Pure.
  *
  * @param int $start
  * @param int $stop
@@ -516,7 +547,7 @@ function pg_dashboard_v2_pipeline_orders_url($start, $stop)
  */
 function pg_dashboard_v2_pipeline_carts_url($start, $stop)
 {
-    return pg_dashboard_list_url('view_orders.php', array('reset' => 'true', 'status' => 'incomplete', 'type' => 'any'), $start, $stop);
+    return pg_dashboard_list_url('view_orders.php', array('reset' => 'true', 'status' => 'any', 'type' => 'any'), $start, $stop);
 }
 
 /**
