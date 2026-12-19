@@ -108,6 +108,11 @@ function mp_categories_refresh($account) {
 // Fetched on demand and only for a category somebody picked. Asking for every
 // category's attributes would be tens of thousands of calls against a limit
 // counted per minute, to answer a question nobody asked.
+//
+// A successful read, forced or not, records its time on the category
+// (marketplace_categories.attributes_read_timestamp), even when the list comes
+// back empty: a category that asks for nothing is then known as read and is
+// not asked again. A failed read records nothing.
 function mp_category_attributes($account, $category_id, $force = false) {
 
 	$provider = (string) $account['provider'];
@@ -122,7 +127,7 @@ function mp_category_attributes($account, $category_id, $force = false) {
 			WHERE (provider = '" . e($key) . "') AND (category_id = '" . e($category_id) . "')
 			ORDER BY sort_order ASC, id ASC");
 
-		if ($cached) {
+		if (mp_category_attributes_cached($cached, mp_category_attributes_read_at($key, $category_id))) {
 
 			return mp_ok(array('attributes' => mp_category_attributes_decode($cached)));
 
@@ -172,11 +177,54 @@ function mp_category_attributes($account, $category_id, $force = false) {
 
 	}
 
+	mp_category_attributes_mark_read($key, $category_id, $now);
+
 	$stored = (array) db_items("SELECT * FROM marketplace_category_attributes
 		WHERE (provider = '" . e($key) . "') AND (category_id = '" . e($category_id) . "')
 		ORDER BY sort_order ASC, id ASC");
 
 	return mp_ok(array('attributes' => mp_category_attributes_decode($stored)));
+
+}
+
+// Whether the cache answers for a category: it has attribute rows, or its
+// list was read ($read_at, a unix time; 0 is never read) and came back empty.
+function mp_category_attributes_cached($rows, $read_at) {
+
+	return ((bool) $rows) || ((int) $read_at > 0);
+
+}
+
+// When a category's attributes were last read; 0 when never, or before the
+// upgrade adds the column. $key is the cache's key (mp_category_key()).
+function mp_category_attributes_read_at($key, $category_id) {
+
+	if (!pg_schema_has('marketplace_categories', 'attributes_read_timestamp')) {
+
+		return 0;
+
+	}
+
+	return (int) db_value("SELECT attributes_read_timestamp FROM marketplace_categories
+		WHERE (provider = '" . e((string) $key) . "') AND (remote_id = '" . e((string) $category_id) . "')");
+
+}
+
+// Record that a category's attributes were read at $now. The time belongs to
+// the category, not to an article: an article moved to another category
+// takes that category's time, and a category-tree refresh keeps it, as it
+// keeps the cached attribute rows. A category the tree no longer has is
+// deleted with its time.
+function mp_category_attributes_mark_read($key, $category_id, $now) {
+
+	if (!pg_schema_has('marketplace_categories', 'attributes_read_timestamp')) {
+
+		return;
+
+	}
+
+	db("UPDATE marketplace_categories SET attributes_read_timestamp = '" . e((int) $now) . "'
+		WHERE (provider = '" . e((string) $key) . "') AND (remote_id = '" . e((string) $category_id) . "')");
 
 }
 

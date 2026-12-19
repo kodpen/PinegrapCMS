@@ -7,7 +7,7 @@ description: Rules for opening products on a marketplace (listings.php): product
 - A `product_group` that carries attributes. A group without attributes is a shelf in the store menu; offering it as a listing would make dozens of unrelated products the options of one listing. Filter: `product_groups_attributes_xref`.
 
 ## How are categories and attributes fetched?
-- The category tree is cached per provider, or per site where the marketplace has a tree a site (`ebay-categories.md`). Attributes are fetched per category and on demand: fetching all of them is tens of thousands of calls against the per-minute limit.
+- The category tree is cached per provider, or per site where the marketplace has a tree a site (`ebay-categories.md`). Attributes are fetched per category and on demand: fetching all of them is tens of thousands of calls against the per-minute limit. A read, even an empty one, records its time on the category so it is not asked again (`marketplace-category-attributes-read.md`).
 - Attributes come from two sources: what the category wants from the product, answered once on the listings view; and the variant attributes (Trendyol varianter and slicer, n11 isVariant), which take the product's own option first (`mp_listing_variant_value()`: the name, then the VALUE) and the article's value as fallback; two products with the same variant values refuse the article (`marketplace-variant-attributes.md`, PR #1239).
 
 ## What if the category's attributes cannot be read?

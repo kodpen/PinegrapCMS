@@ -8,7 +8,7 @@ description: Bug hunt of the Listings view of marketplace_products.php (2026-12-
 - "List on the marketplace" on many ticked cards: the refusals stood alone and identical ones were merged ("The marketplace requires Brand..."), so no card could be told. `mp_articles_refusal_text()` leads each with the article's title, else its code; one article keeps the bare reason.
 
 ## What was left?
-- A category whose marketplace attribute list is empty caches no row in `marketplace_category_attributes`, so its cards stay "Attributes not read yet" under "Answers needed" forever, while the job lists them and the Attributes dialog says "This category asks for nothing else". Recording "read, none" needs a schema change: asked of the architect in the PR.
+- Nothing open. A category whose attribute list is empty stayed "Attributes not read yet" under "Answers needed"; since step 11.0.337 the read time on `marketplace_categories` records "read, none" (`marketplace-category-attributes-read.md`, #16659).
 
 ## What read clean?
 - `mp_articles_state()` against `mp_listing_items()`: the same required test (mandatory, not variant, blank is no answer). Picture, stock, barcode and variant refusals are not states; "List" checks them first.

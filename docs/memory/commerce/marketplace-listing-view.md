@@ -8,7 +8,7 @@ description: Listings view of marketplace_products.php (#2066): article cards wi
 - It replaced the account screen's "Listing articles" card (`#mp-list`): a text row per article, a `<datalist>` of up to 6,000 category paths, one article at a time, and the `categories`, `category`, `attributes`, `list_now` actions of `marketplace_settings.php`. The owner asked for a picture-led interface (2026-10-26). The account screen's "Matched products" card links here ("Listings").
 
 ## Where does an article stand? (`includes/api/outbound/listing_articles.php`)
-- `mp_articles_state()`: `error` (map row's `last_error`), `none` (no category), `unread` (the category's attributes are not cached), `missing` (a required answer is empty), `ready`. Filters: all, no category, answers needed (`missing` + `unread`), ready, refused.
+- `mp_articles_state()`: `error` (map row's `last_error`), `none` (no category), `unread` (attributes never read, `marketplace-category-attributes-read.md`), `missing` (a required answer is empty), `ready`. Filters: all, no category, answers needed (`missing` + `unread`), ready, refused.
 - "Required" is `mandatory` and not `is_variant`, the same test `mp_listing_items()` refuses by; a variant attribute is answered by the products (`marketplace-variant-attributes.md`).
 - States are worked out from the cache only (`mp_articles_definitions()`); nothing is asked of the marketplace to draw the page.
 
