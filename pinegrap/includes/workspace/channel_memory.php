@@ -284,6 +284,8 @@ function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MA
 
     $sections = array();
     $summed = array();
+    // How many lines open each memory's section with its pinned records.
+    $pinned = array();
 
     foreach (array('general' => $general, 'memory' => $entries) as $key => $rows) {
         $rows = $live($rows);
@@ -319,6 +321,10 @@ function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MA
             }
 
             $sections[$key][] = $line;
+
+            if (!empty($entry['pinned'])) {
+                $pinned[$key] = ($pinned[$key] ?? 0) + 1;
+            }
         }
     }
 
@@ -351,38 +357,47 @@ function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MA
 
     // Lays the lines out within a budget for them; the closing count is not
     // in it, so a digest that runs past $max is laid out again with less.
-    $lay = function ($budget) use ($headings, $sections, $older, $decisions_list) {
+    // The pinned lines of both memories take their room first, so the
+    // general memory's unpinned lines, laid out before the channel's, never
+    // push a pinned channel record out of the brief; the order stays.
+    $lay = function ($budget) use ($headings, $sections, $pinned, $older, $decisions_list) {
         $out = array();
         $used = 0;
         $left = 0;
         $left_general = false;
+        $kept = array();
+        // A pinned line left out holds back every unpinned one as well.
         $full = false;
 
-        foreach ($headings as $key => $heading) {
-            if (empty($sections[$key])) {
-                continue;
-            }
+        foreach (array(true, false) as $pinned_pass) {
 
-            $kept = array();
+            foreach ($headings as $key => $heading) {
+                foreach ((array) ($sections[$key] ?? array()) as $index => $line) {
+                    if (($index < ($pinned[$key] ?? 0)) !== $pinned_pass) {
+                        continue;
+                    }
 
-            foreach ($sections[$key] as $line) {
-                $cost = mb_strlen($line) + 1 + ($kept ? 0 : mb_strlen($heading) + 2);
+                    $cost = mb_strlen($line) + 1 + (empty($kept[$key]) ? mb_strlen($heading) + 2 : 0);
 
-                // Once a line does not fit, the lines after it wait too, so a
-                // short old line never takes the place of a newer one.
-                if ($full || ($used + $cost > $budget)) {
-                    $full = true;
-                    $left++;
-                    $left_general = $left_general || (strpos($key, 'general') === 0);
-                    continue;
+                    // Once a line does not fit, the lines after it wait too,
+                    // so a short old line never takes the place of a newer one.
+                    if ($full || ($used + $cost > $budget)) {
+                        $full = true;
+                        $left++;
+                        $left_general = $left_general || (strpos($key, 'general') === 0);
+                        continue;
+                    }
+
+                    $kept[$key][$index] = $line;
+                    $used += $cost;
                 }
-
-                $kept[] = $line;
-                $used += $cost;
             }
+        }
 
-            if ($kept) {
-                $out[] = $heading . "\n" . implode("\n", $kept);
+        foreach ($headings as $key => $heading) {
+            if (!empty($kept[$key])) {
+                ksort($kept[$key]);
+                $out[] = $heading . "\n" . implode("\n", $kept[$key]);
             }
         }
 

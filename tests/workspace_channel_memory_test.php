@@ -756,3 +756,30 @@ function test_workspace_memory_unchanged()
 	unset($bare['project']);
 	pg_assert_true(ws_memory_unchanged($bare, $same, false));
 }
+
+// A pinned record keeps its line in the brief before any unpinned one: the
+// general memory's unpinned lines, laid out first, took the whole size and
+// left the channel's pinned records out of the agent's brief.
+function test_workspace_memory_digest_pinned_lines_fit_first()
+{
+	$general = array();
+
+	for ($i = 1; $i <= 6; $i++) {
+		$general[] = array('id' => 100 + $i, 'project' => 'Launch', 'title' => str_repeat('g', 120), 'tags' => '', 'pinned' => 0, 'expires_at' => 0, 'updated_at' => $i);
+	}
+
+	$entries = array(
+		array('id' => 1, 'title' => 'Never deploy on Friday', 'tags' => 'rule', 'pinned' => 1, 'expires_at' => 0, 'updated_at' => 1),
+		array('id' => 2, 'title' => 'Loose note', 'tags' => '', 'pinned' => 0, 'expires_at' => 0, 'updated_at' => 2),
+	);
+	$heading = 'Channel memory (read an entry with workspace.memory.get, its id without the #):';
+	$max = 600;
+	$digest = ws_memory_digest($entries, array(), 100, $max, null, $general);
+
+	pg_assert_true(mb_strlen($digest) <= $max, 'within ' . $max . ', was ' . mb_strlen($digest));
+	pg_assert_contains($heading . "\n- #1 Never deploy on Friday [rule]", $digest, 'the pinned channel record is in the brief');
+	pg_assert_true(strpos($digest, 'General memory, shared by the agent channels') === 0, 'the general memory still comes first');
+	pg_assert_contains('- #106 Launch: ', $digest, 'the newest general line keeps what is left');
+	pg_assert_false(strpos($digest, '#2 Loose note') !== false, 'an unpinned line waits behind the ones before it');
+	pg_assert_contains('more not shown: list them with workspace.memory.general.list, ', $digest);
+}
