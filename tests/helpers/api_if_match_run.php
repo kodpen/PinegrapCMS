@@ -66,6 +66,15 @@ function api_if_match_run_get($params)
 	api_ok(array('id' => 7, 'name' => $GLOBALS['api_if_match_run_name']));
 }
 
+// A GET that adds a header of its own before it answers, as a handler may
+// add Retry-After or Location: none of it belongs on the update's answer.
+function api_if_match_run_get_with_header($params)
+{
+	api_extra_headers('X-Twin-Header', 'from the GET');
+
+	api_ok(array('id' => (int) $params['id']));
+}
+
 $routes = array(
 	array('id' => 'things.get', 'method' => 'GET', 'path' => '/things/{id}', 'handler' => 'api_if_match_run_get', 'scope' => '',
 		'params' => array(array('name' => 'id', 'in' => 'path', 'type' => 'int', 'required' => true))),
@@ -121,5 +130,20 @@ $result['changed'] = api_if_match_run_check($routes[1], $routes, $expected);
 $missing = $routes[1];
 $missing['path_values'] = array('id' => '8');
 $result['missing'] = api_if_match_run_check($missing, $routes, '*');
+
+// The update's own headers stay as they were; the GET's header is dropped.
+api_extra_headers(array('X-RateLimit-Remaining' => '59'));
+$header_twin = $routes[0];
+$header_twin['handler'] = 'api_if_match_run_get_with_header';
+api_current_etag($header_twin, array('id' => '7'));
+$result['headers_restored'] = api_extra_headers();
+api_extra_headers(array());
+
+// A read made while answers are already captured (an in-process caller)
+// leaves the capture on for that caller.
+api_send_capture(true);
+api_current_etag($routes[0], array('id' => '7'));
+$result['capture_kept'] = api_send_capture();
+api_send_capture(false);
 
 echo '@@RESULT@@' . json_encode($result);

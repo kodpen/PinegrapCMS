@@ -99,6 +99,16 @@ function test_api_if_match_get_twin()
 	pg_assert_same(null, api_update_get_twin(api_if_match_test_route('things.delete_post'), $routes), 'a delete twin');
 }
 
+// A file download is no twin: its tag is not the JSON tag, and running it
+// inside the update would send the file as the update's answer.
+function test_api_if_match_binary_get_is_no_twin()
+{
+	$routes = api_if_match_test_routes();
+	$routes[0]['binary'] = true;
+
+	pg_assert_same(null, api_update_get_twin(api_if_match_test_route('things.update'), $routes), 'a binary GET of the same path');
+}
+
 // The router's decision: write as today, write, or 412 with its code.
 function test_api_if_match_router_decision()
 {
@@ -183,6 +193,16 @@ function test_api_if_match_reads_the_get_tag()
 	pg_assert_same(array('name' => 'Pencil'), isset($result['input_restored']) ? $result['input_restored'] : null, 'input restored');
 	pg_assert_same('things.update', isset($result['route_restored']) ? $result['route_restored'] : null, 'route restored');
 	pg_assert_same(false, isset($result['capture_off']) ? $result['capture_off'] : null, 'capture switched off');
+}
+
+// The headers the GET handler adds are dropped and the update's own kept; a
+// capture that was on before the read stays on.
+function test_api_if_match_read_restores_headers_and_capture()
+{
+	$result = api_if_match_test_run_result();
+
+	pg_assert_same(array('X-RateLimit-Remaining' => '59'), isset($result['headers_restored']) ? $result['headers_restored'] : null, 'headers restored');
+	pg_assert_same(true, isset($result['capture_kept']) ? $result['capture_kept'] : null, 'capture kept on');
 }
 
 // Through api_send(): absent, matching and * write; a changed or missing
