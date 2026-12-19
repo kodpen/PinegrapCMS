@@ -410,7 +410,9 @@ function pg_ops_alert_recipient_roles(array $addresses)
 
     foreach ($addresses as $address) {
 
-        $rows = db_q("SELECT user_role FROM user WHERE user_email = ?", array((string) $address));
+        // A disabled account cannot open the Backup Manager, so its role
+        // does not earn the link.
+        $rows = db_q("SELECT user_role FROM user WHERE user_email = ?" . pg_user_enabled_sql(), array((string) $address));
 
         if (!($rows instanceof \mysqli_result)) {
             continue;
@@ -516,8 +518,83 @@ function pg_ops_alert_mask_url($url)
 }
 
 /**
+ * The folders an alert's detail names relative to: the software directory and
+ * the folder that holds it, as configured and as resolved, longest first.
+ *
+ * @return string[]
+ */
+function pg_ops_alert_detail_roots()
+{
+    $roots = array();
+
+    foreach (array(PG_FUNCTIONS_DIR, (string) @realpath(PG_FUNCTIONS_DIR)) as $dir) {
+
+        $dir = rtrim((string) $dir, '/\\');
+
+        if ($dir === '') {
+            continue;
+        }
+
+        $roots[] = $dir;
+
+        $parent = rtrim(dirname($dir), '/\\');
+
+        // The filesystem root itself is not cut.
+        if (($parent !== '') && ($parent !== '.') && (strlen($parent) > 3)) {
+            $roots[] = $parent;
+        }
+    }
+
+    $roots = array_values(array_unique($roots));
+
+    usort($roots, function ($a, $b) {
+        return strlen($b) - strlen($a);
+    });
+
+    return $roots;
+}
+
+/**
+ * An alert text without what must not leave the server: a path under one of
+ * $roots is named relative to it, and an address keeps only its scheme and
+ * host (pg_ops_alert_mask_url()) - a PHP error, an exception from a backup or
+ * a remote copy can carry the install's full path, a password before the
+ * host or a token in the query, and the text goes to the bell, the mail,
+ * device banners, chat targets and System Status. Pure.
+ *
+ * @param string   $text
+ * @param string[] $roots folders without a trailing separator, longest first
+ * @return string
+ */
+function pg_ops_alert_scrub($text, array $roots)
+{
+    $text = (string) preg_replace_callback(
+        '~\b(?:https?|ftps?|sftp|ssh|s3|mysql)://[^\s"\'<>()]+~i',
+        function ($match) {
+            return pg_ops_alert_mask_url($match[0]);
+        },
+        (string) $text
+    );
+
+    foreach ($roots as $root) {
+
+        $root = rtrim((string) $root, '/\\');
+
+        if ($root === '') {
+            continue;
+        }
+
+        // The root followed by a separator: the path below it stays.
+        $text = (string) preg_replace('~' . preg_quote($root, '~') . '[/\\\\]~', '', $text);
+    }
+
+    return $text;
+}
+
+/**
  * An alert's detail as it is stored and shown: plain text on one line, short
- * enough for the notification row (title is VARCHAR(256)).
+ * enough for the notification row (title is VARCHAR(256)), without a server
+ * path or a full address (pg_ops_alert_scrub()).
  *
  * @param string $detail
  * @return string
@@ -525,6 +602,7 @@ function pg_ops_alert_mask_url($url)
 function pg_ops_alert_clean_detail($detail)
 {
     $detail = html_entity_decode(strip_tags((string) $detail), ENT_QUOTES, 'UTF-8');
+    $detail = pg_ops_alert_scrub($detail, pg_ops_alert_detail_roots());
     $detail = trim((string) preg_replace('/\s+/u', ' ', $detail));
 
     if (mb_strlen($detail, 'UTF-8') > 250) {
