@@ -13,6 +13,7 @@ module: site_time_sql
 - `pg_site_time_sql($column, $format, $from, $to)` gives `FROM_UNIXTIME(col, fmt)` when every shift is 0, `FROM_UNIXTIME(col + d, fmt)` for one shift (a window wholly in the other season), else `FROM_UNIXTIME(CASE WHEN col < t1 THEN col + d0 ... ELSE col + dn END, fmt)`.
 - A shift back is written `CAST(col AS SIGNED) - d`: `order_date` and `start_timestamp` are INT UNSIGNED, and MySQL stops the whole query with "BIGINT UNSIGNED value is out of range" when `col - d` goes below 0 (a 0 timestamp). Signed, such a row reads NULL (bug hunt, see #14630).
 - A row outside the window takes the nearest end's shift, so the window must hold every row the query reads.
+- The window is inclusive at both ends: `getTransitions()` leaves out a change on its end second, so the helper asks it up to `$to + 1`. Before, a row stored on the very second of a change at `$to` kept the old season's shift, an hour off (tests hunt, `tests/site_time_sql_test.php`).
 
 ## Which window does the report give it?
 - The date changer's `$start_timestamp` / `$stop_timestamp`; with a Date filter (which replaces that range) `MIN(visitors.start_timestamp) WHERE start_timestamp > 0` (indexed) through `time()`: one visit stored with 0 would otherwise collapse the window to now and drop every shift. Used for the Date filter operand and `get_summarize_by_column()`'s year, month and day.
