@@ -25,7 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
 // (the last one again when they run out). Answers the result and the
 // statements run ('read', 'lock', 'write', 'unlock'), null when PHP cannot
 // be started.
-function content_proposals_lock_run($call, $lock, array $rows)
+function content_proposals_lock_run($call, $lock, array $rows, $page = 'gone')
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -42,6 +42,7 @@ function content_proposals_lock_run($call, $lock, array $rows)
 		. '$GLOBALS["lock"] = ' . var_export((int) $lock, true) . ';' . "\n"
 		. '$GLOBALS["rows"] = ' . var_export($rows, true) . ';' . "\n"
 		. '$GLOBALS["call"] = ' . var_export((string) $call, true) . ';' . "\n"
+		. '$GLOBALS["page"] = ' . var_export((string) $page, true) . ';' . "\n"
 		. <<<'PHP'
 $GLOBALS['ran'] = array();
 function e($value) { return addslashes((string) $value); }
@@ -51,8 +52,12 @@ function pg_page_tree_json($page_id) { return '{"type":"root","props":[],"childr
 function pg_designer_tree_encode($tree) { return json_encode($tree); }
 function pg_designer_load_pages($style_id) { return array(); }
 function pg_db_bind($sql, array $params, $escape) { return $sql; }
+function pg_recycle_page_binned($page_id) { return $GLOBALS['page'] === 'binned'; }
 function db_item($sql)
 {
+	if (strpos($sql, 'FROM page') !== false) {
+		return ($GLOBALS['page'] === 'binned') ? array('page_id' => 7, 'page_style' => 2) : null;
+	}
 	if (strpos($sql, 'FROM design_proposals') === false) {
 		return null;
 	}
@@ -171,4 +176,28 @@ function test_content_proposals_apply_marks_only_a_waiting_change()
 	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
 
 	pg_assert_contains("error = '' WHERE id = ? AND status = 'pending'", $module, 'the applied mark is guarded');
+}
+
+// Take back of a change whose page was deleted said the page was saved again
+// and to use History, which a deleted page has not; one whose page is in the
+// Recycle Bin said only an applied change can be taken back. Each now names
+// what stands in the way, and nothing is written.
+function test_content_proposals_take_back_of_a_missing_page()
+{
+	$gone = content_proposals_lock_run('revert', 1, array(content_proposals_lock_row('applied')), 'gone');
+
+	if ($gone === null) {
+		return;
+	}
+
+	pg_assert_false($gone['result']['ok']);
+	pg_assert_contains('was deleted', $gone['result']['error'], 'a deleted page');
+	pg_assert_false(in_array('write', $gone['ran'], true), 'nothing written');
+
+	$binned = content_proposals_lock_run('revert', 1, array(content_proposals_lock_row('applied')), 'binned');
+	pg_assert_contains('Recycle Bin', $binned['result']['error'], 'a page in the Recycle Bin');
+	pg_assert_false(in_array('write', $binned['ran'], true), 'nothing written');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/content_changes.php');
+	pg_assert_contains("(\$status === 'applied') && !\$page_gone", $screen, 'no Take back button for a deleted page');
 }

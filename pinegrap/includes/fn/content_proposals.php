@@ -1448,6 +1448,21 @@ function _pg_cp_revert_locked($user, $id)
 {
     $row = pg_content_proposals_get($id);
     $page = $row ? _pg_cp_page($row) : null;
+
+    // A page deleted or in the Recycle Bin is not read, so the checks below
+    // would call it saved again or the change not applied.
+    if ($row && !$page && ((string) $row['status'] === 'applied')) {
+        $missing = _pg_cp_page_missing($row);
+
+        if ($missing === 'gone') {
+            return array('ok' => false, 'error' => lang('The page of this change was deleted, so it cannot be taken back.'));
+        }
+
+        if ($missing === 'binned') {
+            return array('ok' => false, 'error' => lang('The page is in the Recycle Bin. Restore it to take this change back.'));
+        }
+    }
+
     $check = $row ? pg_content_proposals_revert_check($row, (int) $user['id'], pg_content_proposals_stored_hash((int) $row['page_id']), $page ? $page['fields'] : null) : 'closed';
 
     if ($check === 'other') {
