@@ -23,7 +23,7 @@ module: image_editor
 ## What does the panel show?
 - The Text panel's Highlight part, after Effects and before Details, not on a curved text: an icon row Highlighter, Brush, Underline, then the colour control with the Highlight button.
 - While typing, Highlight marks the selection, else the word at the caret (`M.textWordAt()`, the textarea's caret through `M.textCharAt()`); on a range that meets marks it clears every mark it meets (`M.marksToggle()`). Not typing, the button is off with the tooltip "Select words to highlight".
-- A kind or colour chosen is kept for the next mark (`editor.markStyle`) and restyles the marks the current range meets. Labels: `pg_image_editor_strings_text_marks()`, merged into `pg_image_editor_strings_text()`.
+- A kind or colour chosen is kept for the next mark only (`editor.markStyle`): restyling the marks under the range left the word just marked changed when a kind was picked for the next one, since its selection stays. A mark is restyled by clearing it and marking again. Labels: `pg_image_editor_strings_text_marks()`, merged into `pg_image_editor_strings_text()`.
 
 ## What does not follow it?
 - The server's drawing leaves a text with `marks` to a browser (an unknown field; `tests/image_editor_text_test.php`). A .pptx scene and text to outlines show the plain text.

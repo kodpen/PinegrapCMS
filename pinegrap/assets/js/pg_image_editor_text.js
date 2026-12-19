@@ -1324,38 +1324,12 @@
     // icon row, the colour control and the Highlight button. While typing
     // the button marks the selection or the word at the caret, and clears
     // the marks a range meets; otherwise it is off with its hint as the
-    // tooltip. A kind or a colour chosen is kept for the next mark and
-    // restyles the marks the range meets. Not on a curved text.
+    // tooltip. A kind or a colour chosen is kept for the next mark; a mark
+    // is restyled by clearing it and marking again. Not on a curved text.
     Editor.prototype.textHighlightParts = function (l) {
         var self = this, ed = this.textEdit, style = this.markStyle, colorPart;
         var typing = !!(ed && ed.id && (ed.id === l.id));
         var color = style.color || M.TEXT_MARK_COLORS[style.kind];
-        var restyle = function (patch, key) {
-            var r = typing ? self.textMarkRange() : null, now = r ? M.textMarks((self.layer(ed.id) || {}).marks) : [], hit = false;
-
-            if (!r) {
-                return;
-            }
-
-            now = now.map(function (m) {
-                if ((m.to > r[0]) && (m.from < r[1])) {
-                    hit = true;
-
-                    return Object.assign({}, m, patch);
-                }
-
-                return m;
-            });
-
-            if (hit) {
-                if (key) {
-                    // A colour moved live is one undo step.
-                    self.change(function (doc) { find(doc, ed.id).marks = now; }, key, true);
-                } else {
-                    self.setTextMarks(now);
-                }
-            }
-        };
 
         if (M.textArc(l.arc)) {
             return [];
@@ -1365,7 +1339,6 @@
             return { icon: k[2], label: t(k[1]), on: style.kind === k[0], onClick: function () {
                 style.kind = k[0];
                 style.color = null;
-                restyle({ kind: k[0], color: M.TEXT_MARK_COLORS[k[0]] });
                 self.renderPanel();
                 self.textCaretBack();
             } };
@@ -1373,10 +1346,8 @@
 
         colorPart = X.swatches(t('textMarkColor'), color, function (c, moving) {
             style.color = c;
-            restyle({ color: c }, moving ? 'text-mark-color' : null);
 
             if (!moving) {
-                self.history.key = null;
                 self.renderPanel();
                 self.textCaretBack();
             }
