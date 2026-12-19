@@ -45,7 +45,8 @@ function pg_commission_list_range(array $request = array())
 /**
  * A search word as the digits of a stored amount: amounts are shown with
  * two decimals and stored in minor units, so the shown digits are the stored
- * ones. '' for a word that is not an amount.
+ * ones, without the leading zeros a stored number never has ("0,50" is the
+ * stored 50). '' for a word that is not an amount.
  *
  * @param string $term
  * @return string
@@ -56,7 +57,9 @@ function pg_commission_list_amount_term($term)
         return '';
     }
 
-    return preg_replace('/[^0-9]/', '', (string) $term);
+    $digits = ltrim(preg_replace('/[^0-9]/', '', (string) $term), '0');
+
+    return ($digits !== '') ? $digits : '0';
 }
 
 /**
@@ -713,7 +716,9 @@ function pg_commission_status_event($row, $status)
  * left is cleared, so restoring the order does not undo the operator's
  * choice. Announces commission.status_changed when the status moved; a
  * save that keeps the status writes the user and the time and announces
- * nothing.
+ * nothing. The write is guarded on the status it read: when two saves
+ * meet, only the one that moved the row announces, and the other reads
+ * the row again, so one move sends one event.
  *
  * @param int    $id
  * @param mixed  $status
@@ -730,33 +735,46 @@ function pg_commission_status_save($id, $status, $user_id)
         return false;
     }
 
-    $row = db_item("SELECT id, reference_code, affiliate_code, order_id, amount, status FROM commissions WHERE id = '" . (int) $id . "'");
-
-    // A referral's row follows its order (includes/fn/referral.php): its
-    // status is never set by hand.
-    if (!$row || (pg_referral_commission_kind((string) $row['affiliate_code']) === 'referral')) {
-        return false;
-    }
-
     $cancel_marker_sql = pg_schema_has('commissions', 'status_before_cancel') ? "status_before_cancel = ''," : '';
 
-    $result = db_q(
-        "UPDATE commissions
-        SET
-            status = ?,
-            " . $cancel_marker_sql . "
-            last_modified_user_id = ?,
-            last_modified_timestamp = UNIX_TIMESTAMP()
-        WHERE id = ?",
-        array($status, (string) (int) $user_id, (string) (int) $id));
+    for ($attempt = 0; $attempt < 3; $attempt++) {
+        $row = db_item("SELECT id, reference_code, affiliate_code, order_id, amount, status FROM commissions WHERE id = '" . (int) $id . "'");
 
-    if (!$result) {
-        return false;
+        // A referral's row follows its order (includes/fn/referral.php): its
+        // status is never set by hand.
+        if (!$row || (pg_referral_commission_kind((string) $row['affiliate_code']) === 'referral')) {
+            return false;
+        }
+
+        $result = db_q(
+            "UPDATE commissions
+            SET
+                status = ?,
+                " . $cancel_marker_sql . "
+                last_modified_user_id = ?,
+                last_modified_timestamp = UNIX_TIMESTAMP()
+            WHERE id = ? AND status = ?",
+            array($status, (string) (int) $user_id, (string) (int) $id, (string) $row['status']));
+
+        if (!$result) {
+            return false;
+        }
+
+        // A save that keeps the status may change no column within the same
+        // second, so its affected rows say nothing; it announces nothing.
+        if ((string) $row['status'] === $status) {
+            return (string) $row['status'];
+        }
+
+        if (mysqli_affected_rows(db::$con) > 0) {
+            pg_announce('commission.status_changed', pg_commission_status_event($row, $status));
+
+            return (string) $row['status'];
+        }
+
+        // Another save moved the status between the read and the write: read
+        // the row again and write over the status it holds now.
     }
 
-    if ((string) $row['status'] !== $status) {
-        pg_announce('commission.status_changed', pg_commission_status_event($row, $status));
-    }
-
-    return (string) $row['status'];
+    return false;
 }
