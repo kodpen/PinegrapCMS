@@ -253,6 +253,43 @@ function test_workspace_agent_token_limit_check()
 	pg_assert_true(!ws_agent_token_limit_check('lots')['ok']);
 }
 
+function test_workspace_agent_token_limit_separators_group_thousands()
+{
+	pg_assert_same(1000, ws_agent_token_limit_check('1000')['value'], 'no separator');
+	pg_assert_same(10000000, ws_agent_token_limit_check('10.000.000')['value'], 'points between thousands');
+	pg_assert_same(50000, ws_agent_token_limit_check('50.000')['value'], 'one point between thousands');
+	pg_assert_same(1000000, ws_agent_token_limit_check('1 000 000')['value'], 'spaces between thousands');
+	pg_assert_same(250000, ws_agent_token_limit_check("250\u{00A0}000")['value'], 'a no-break space');
+	pg_assert_same(250000, ws_agent_token_limit_check("250\u{202F}000")['value'], 'a narrow no-break space');
+	pg_assert_same(4294967295, ws_agent_token_limit_check('4,294,967,295')['value'], 'the column\'s most with commas');
+
+	foreach (array('1000.5', '50,00', '50.0000', '-5000', '5e4', '1 0 0', '1,,000', '4.294.967.296', '99999999999') as $typed) {
+		$check = ws_agent_token_limit_check($typed);
+		pg_assert_false($check['ok'], 'refused: ' . $typed);
+		pg_assert_same(0, $check['value'], 'no value: ' . $typed);
+	}
+}
+
+function test_workspace_agent_token_limit_field_takes_separators()
+{
+	// A number field posts "50,00" or "1 000 000" as empty in a form that
+	// skips browser validation, and empty is saved as no limit.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+
+	pg_assert_contains("\$input('token_limit', (string) \$limit, ' inputmode=\"numeric\"", $source, 'a text field with a number keyboard');
+}
+
+function test_whole_number_digits_reader()
+{
+	pg_assert_same('', pg_whole_number_digits('  '), 'blank is empty');
+	pg_assert_same('12000', pg_whole_number_digits(' 12000 '), 'plain digits');
+	pg_assert_same('1000000', pg_whole_number_digits('1.000.000'), 'grouped');
+	pg_assert_same(null, pg_whole_number_digits('1000.5'), 'a fraction');
+	pg_assert_same(null, pg_whole_number_digits('50,00'), 'a decimal comma');
+	pg_assert_same(null, pg_whole_number_digits(array('5')), 'not a string');
+	pg_assert_same('5', pg_whole_number_digits(5), 'an integer');
+}
+
 function test_workspace_agent_token_limit_reached()
 {
 	pg_assert_true(!ws_agent_token_limit_reached(1000000, 0), '0 is no limit');

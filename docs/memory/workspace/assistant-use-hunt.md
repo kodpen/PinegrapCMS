@@ -9,7 +9,7 @@ description: Bug hunt of "Use by person" in Site Settings › Assistants and age
 ## Which faults were fixed?
 - Share: the figure was drawn as "%12" by a hard-coded sign, so an English screen read the Turkish order. Now `lang('{var:1}%')` handed to the script as `strings.percent`.
 - A switch's answer carries the table of the period it was sent with. Turned, then the period changed before the answer came: the older period's figures were drawn under the new period's button. Now an answer of another period is not drawn; the period's own read draws it.
-- A switch whose request failed on the network went back with no word; now it says "The figures could not be read. Try again." as the refused answer does. After a saved switch the table is drawn again and the focus is put back on that person's visible switch.
+- A switch whose request failed on the network went back with no word; now it says "The change was not saved, so the switch was turned back. Try again." (a refused answer without a message too; #16866 replaced the read's wording it first used). After a saved switch the table is drawn again and the focus is put back on that person's visible switch.
 - "Largest context a person may set": every `,` `.` `_` and space was stripped, so "1000.5" was saved as 10,005 and "50,00" as 5,000 tokens. Now a separator stands only between groups of three digits (no-break spaces too); anything else is refused with the field's message.
 - Tests: `tests/workspace_assistant_use_hunt_test.php`.
 

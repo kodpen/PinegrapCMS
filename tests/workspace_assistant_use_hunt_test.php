@@ -57,5 +57,7 @@ function test_assistant_use_hunt_switch_answer_of_an_older_period()
 
 	pg_assert_contains('answer.period !== s.period', $script, 'an answer of another period is not drawn');
 	pg_assert_contains('node.focus()', $script, 'the focus goes back to the switch');
-	pg_assert_contains('window.alert(s.config.strings.failed)', $script, 'a switch not saved says so');
+	pg_assert_contains('window.alert(s.config.strings.not_saved)', $script, 'a switch not saved says so');
+	pg_assert_false(strpos($script, 'window.alert(s.config.strings.failed)') !== false, 'never the wording of a failed read');
+	pg_assert_contains('The change was not saved, so the switch was turned back.', ws_assistant_use_card_html(), 'the save wording is in the card');
 }

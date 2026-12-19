@@ -342,20 +342,15 @@ function ws_assistant_use_set($editor, $user_id, $on)
  */
 function ws_assistant_use_cap_input($value)
 {
-    $value = is_scalar($value) ? trim((string) $value) : 'x';
-
     // A separator only between groups of three digits: "1000.5" or "50,00"
     // is no whole number of tokens and is refused, not read as 10005 or 5000.
-    // The no-break spaces are those a copied, formatted number carries.
-    $digits = preg_match('/^[0-9]{1,3}(?:[,._ \x{00A0}\x{202F}][0-9]{3})+$/u', $value)
-        ? preg_replace('/[^0-9]/', '', $value)
-        : $value;
+    $digits = pg_whole_number_digits($value);
 
     if (($digits === '') || ($digits === '0')) {
         return array('ok' => true, 'tokens' => 0, 'error' => '');
     }
 
-    if (!preg_match('/^[0-9]{1,8}$/', $digits) || ((int) $digits < WS_TALK_LIMIT_MIN) || ((int) $digits > 10000000)) {
+    if (($digits === null) || !preg_match('/^[0-9]{1,8}$/', $digits) || ((int) $digits < WS_TALK_LIMIT_MIN) || ((int) $digits > 10000000)) {
         return array('ok' => false, 'tokens' => 0, 'error' => lang(array('string' => 'Write a number of tokens from {var:1} to {var:2}, or leave it empty.', 'vars' => array(number_format(WS_TALK_LIMIT_MIN), number_format(10000000)))));
     }
 
@@ -440,6 +435,7 @@ function ws_assistant_use_card_html()
             'none'     => lang('Nobody matches the search.'),
             'loading'  => lang('Loading…'),
             'failed'   => lang('The figures could not be read. Try again.'),
+            'not_saved' => lang('The change was not saved, so the switch was turned back. Try again.'),
             'saved'    => lang('Saved'),
         ),
     );
@@ -780,7 +776,7 @@ function ws_assistant_use_script()
 
                 if (!answer || answer.status !== \'success\') {
                     input.checked = !on;
-                    window.alert((answer && answer.message) ? answer.message : s.config.strings.failed);
+                    window.alert((answer && answer.message) ? answer.message : s.config.strings.not_saved);
                     return;
                 }
 
@@ -806,7 +802,7 @@ function ws_assistant_use_script()
             }).catch(function () {
                 input.disabled = false;
                 input.checked = !on;
-                window.alert(s.config.strings.failed);
+                window.alert(s.config.strings.not_saved);
             });
         }, true);
 

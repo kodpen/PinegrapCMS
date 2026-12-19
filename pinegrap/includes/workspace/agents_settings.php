@@ -556,7 +556,7 @@ function ws_agents_settings_form($self_url, $agent, $apps, $admin, $form = null)
 
         if (ws_agent_token_limit_ready()) {
             $limit = $agent ? ws_agent_token_limit((int) $agent['id']) : 0;
-            $advanced .= $field('token_limit', lang('Monthly token limit'), $input('token_limit', (string) $limit, ' type="number" min="0" max="4294967295" step="1"'), lang('Tokens in and out in a calendar month; once reached, its requests fail until the next month. 0: no limit.'), $when_kind('model'), $shown);
+            $advanced .= $field('token_limit', lang('Monthly token limit'), $input('token_limit', (string) $limit, ' inputmode="numeric" maxlength="20"'), lang('Tokens in and out in a calendar month; once reached, its requests fail until the next month. 0: no limit.'), $when_kind('model'), $shown);
         }
     }
 

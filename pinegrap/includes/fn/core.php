@@ -1011,6 +1011,35 @@ function pg_schema_column_type($table, $column)
     return strtolower($read);
 }
 
+/**
+ * The digits of a whole number as typed in a panel field, its separators
+ * dropped. A separator (point, comma, space, no-break space) is read only
+ * between groups of three digits, so "1000.5" or "50,00" is no whole number
+ * rather than 10005 or 5000. Pure.
+ *
+ * @param mixed $value
+ * @return string|null digits ('' when blank), null when not a whole number
+ */
+function pg_whole_number_digits($value)
+{
+    if (!is_scalar($value) || is_bool($value)) {
+        return null;
+    }
+
+    $value = trim((string) $value);
+
+    if (($value === '') || (preg_match('/^[0-9]+$/', $value) === 1)) {
+        return $value;
+    }
+
+    // The no-break spaces are those a copied, formatted number carries.
+    if (preg_match('/^[0-9]{1,3}(?:[,._ \x{00A0}\x{202F}][0-9]{3})+$/u', $value) === 1) {
+        return preg_replace('/[^0-9]/', '', $value);
+    }
+
+    return null;
+}
+
 function h($content)
 {
     // A NULL column, an unset field value or a missing optional parameter

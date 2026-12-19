@@ -377,20 +377,22 @@ function ws_ai_tokens_line($tokens)
 
 /**
  * A monthly token limit as typed on a model assistant's form: empty is 0
- * (none), otherwise a whole number up to the column's 4,294,967,295. Pure.
+ * (none), otherwise a whole number up to the column's 4,294,967,295,
+ * separators only between groups of three digits. Pure.
  *
  * @param mixed $raw
  * @return array ok, value (int), error
  */
 function ws_agent_token_limit_check($raw)
 {
-    $text = str_replace(array(' ', '.', ','), '', trim((string) $raw));
+    // Separators only between groups of three digits (pg_whole_number_digits()).
+    $text = pg_whole_number_digits($raw);
 
     if ($text === '') {
         return array('ok' => true, 'value' => 0, 'error' => '');
     }
 
-    if ((preg_match('/^[0-9]{1,10}$/', $text) !== 1) || ((float) $text > 4294967295)) {
+    if (($text === null) || (preg_match('/^[0-9]{1,10}$/', $text) !== 1) || ((float) $text > 4294967295)) {
         return array('ok' => false, 'value' => 0, 'error' => lang('Give the monthly token limit as a whole number, or 0 for none.'));
     }
 
