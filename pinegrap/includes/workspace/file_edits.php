@@ -92,16 +92,15 @@ function ws_file_is_markdown($name)
  */
 function ws_markdown_headings($text)
 {
-    $inside = false;
     $lines = preg_split('/\R/', (string) $text);
+    // The blocks of code as the conversation draws them (render.php): a line
+    // that only starts with backticks opens none, and only a bare fence
+    // closes one.
+    $code = ws_code_fence_lines($lines);
 
     foreach ($lines as $index => $line) {
-        if (preg_match('/^\s*```/', $line)) {
-            $inside = !$inside;
-            continue;
-        }
-
-        if (!$inside && preg_match('/^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/u', $line, $match)) {
+        // A closing run of # counts only after a space, so "# C#" keeps its #.
+        if (!isset($code[$index]) && preg_match('/^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/u', $line, $match)) {
             $lines[$index] = '**' . str_replace('*', '\\*', $match[1]) . '**';
         }
     }
@@ -133,14 +132,28 @@ function ws_file_text_read($file_id, $text_only = false)
 
     $text = @file_get_contents($path);
 
-    if (!is_string($text)) {
-        return null;
-    }
+    return is_string($text) ? ws_file_text_decode($text) : null;
+}
 
-    // A byte order mark is not part of the text; a file written by an older
-    // Windows program in Turkish is read as what it was written in.
+/**
+ * The bytes of a text file as UTF-8. A byte order mark is not part of the
+ * text; one of UTF-16 (Notepad's and Excel's "Unicode text") says what the
+ * rest is written in; a file written by an older Windows program in Turkish
+ * is read as Windows-1254. Pure.
+ *
+ * @param string $bytes
+ * @return string|null null for what is no text (NUL bytes once decoded)
+ */
+function ws_file_text_decode($bytes)
+{
+    $text = (string) $bytes;
+    $bom = substr($text, 0, 2);
+
     if (substr($text, 0, 3) === "\xEF\xBB\xBF") {
         $text = substr($text, 3);
+    } elseif (($bom === "\xFF\xFE") || ($bom === "\xFE\xFF")) {
+        $converted = @mb_convert_encoding(substr($text, 2), 'UTF-8', ($bom === "\xFF\xFE") ? 'UTF-16LE' : 'UTF-16BE');
+        $text = is_string($converted) ? $converted : '';
     }
 
     if (!mb_check_encoding($text, 'UTF-8')) {
@@ -295,6 +308,20 @@ function ws_file_can_replace($viewer, $message, $channel)
 }
 
 /**
+ * Was the file opened for editing replaced since? Then saving over it would
+ * put the outdated words back over the newer version, unseen.
+ *
+ * @param array $message      as read now (ws_file_edit_target())
+ * @param int   $opened_file_id the file id the editor was opened on; 0 when
+ *                            the caller does not name one
+ * @return bool
+ */
+function ws_file_edit_stale($message, $opened_file_id)
+{
+    return ((int) $opened_file_id > 0) && ((int) $opened_file_id !== (int) $message['file_id']);
+}
+
+/**
  * The name the edited file goes by: the old name, with the extension of what
  * it now is.
  *
@@ -381,15 +408,25 @@ function ws_message_file_replace($viewer, $message, $channel, $name, $data, $red
     }
 
     $now = time();
+
+    // The message moves off the file it was read with only: of two saves at
+    // once, the second finds the file changed and is refused, instead of
+    // leaving the first one's file out of the message and its history.
+    db("UPDATE ws_messages SET file_id = '" . (int) $stored['file_id'] . "', file_name = '" . e($stored['name']) . "', edited_at = '" . $now . "'
+        WHERE id = '" . (int) $message['id'] . "' AND file_id = '" . (int) $message['file_id'] . "'");
+
+    if (mysqli_affected_rows(db::$con) < 1) {
+        ws_upload_discard($stored['file_id']);
+
+        return array('ok' => false, 'error' => lang('This file was changed meanwhile. Open it again to see its newest version.'));
+    }
+
     // 11.0.144: before the upgrade runs the row is written without the flag.
     $flag = pg_schema_has('ws_file_edits', 'redacted');
 
     db("INSERT INTO ws_file_edits (message_id, original_file_id, original_file_name, edited_file_id, edited_by, created_at" . ($flag ? ', redacted' : '') . ")
         VALUES ('" . (int) $message['id'] . "', '" . (int) $message['file_id'] . "', '" . e(mb_substr((string) $message['file_name'], 0, 255)) . "',
             '" . (int) $stored['file_id'] . "', '" . (int) $viewer['id'] . "', '" . $now . "'" . ($flag ? ", '" . ($redacted ? 1 : 0) . "'" : '') . ")");
-
-    db("UPDATE ws_messages SET file_id = '" . (int) $stored['file_id'] . "', file_name = '" . e($stored['name']) . "', edited_at = '" . $now . "'
-        WHERE id = '" . (int) $message['id'] . "'");
 
     ws_message_touch($message['id']);
 

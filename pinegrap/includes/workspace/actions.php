@@ -2411,6 +2411,8 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array(
                 'name'        => (string) $message['file_name'],
+                // The version opened, sent back with the save.
+                'file_id'     => (int) $message['file_id'],
                 'text'        => $text,
                 'markdown'    => ws_file_is_markdown($message['file_name']),
                 'can_replace' => ws_file_can_replace($viewer, $message, $channel),
@@ -2436,6 +2438,13 @@ function ws_handle_action($action, $request)
             }
 
             if (($request['as'] ?? '') === 'replace') {
+                // Saved over a newer version than the window was opened on
+                // (another tab, a second save), the outdated words would
+                // replace it unseen.
+                if (ws_file_edit_stale($message, (int) ($request['file_id'] ?? 0))) {
+                    return ws_action_error(lang('This file was changed meanwhile. Open it again to see its newest version.'));
+                }
+
                 $result = ws_message_file_replace($viewer, $message, $channel, (string) $message['file_name'], base64_encode($text));
 
                 if (!$result['ok']) {
