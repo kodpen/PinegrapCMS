@@ -422,14 +422,84 @@ function test_site_migration_design_unmapped_records()
 	pg_assert_same('{{product:fee}}', $pages[1]['form']['payment']['product_id'], 'a fee product placeholder stays');
 	pg_assert_same(0, $w['signup']['config']['contact_group_id'], 'a widget\'s contact group is dropped');
 	pg_assert_same(3, $w['signup']['config']['max_results'], 'a count is not a number of a record');
-	pg_assert_same(array('regionType' => 'catalog_listing', 'product_group_id' => 0, 'quick_add_product_group_id' => 0, 'catalog_listing_root_group_id' => 0, 'filter_form_id' => 512), $w['shop']['config'], 'product groups are dropped, the filter form is a page');
+	pg_assert_same(array('regionType' => 'catalog_listing', 'product_group_id' => 0, 'quick_add_product_group_id' => 0, 'filter_form_id' => 512, 'not_set' => array('product_group_id')), $w['shop']['config'], 'product groups are dropped and the catalog marked not set; the breadcrumb root goes back to the catalog page\'s own; the filter form is a page');
 	pg_assert_same(array(), $w['cal']['config']['calendar_ids'], 'a list of calendars loses its numbers');
-	pg_assert_same(array('regionType' => 'registration', 'contact_group_id' => '{{contact_group:members}}', 'product_group_id' => 0), $w['keep']['config'], 'placeholders and 0 stay');
+	pg_assert_same(array('calendar_ids'), $w['cal']['config']['not_set'], 'an emptied list of calendars is marked not set, never every calendar');
+	pg_assert_same(array('regionType' => 'registration', 'contact_group_id' => '{{contact_group:members}}', 'product_group_id' => 0), $w['keep']['config'], 'placeholders and 0 stay, a site\'s own 0 is not marked');
 	$pl = $pages[0]['tree']['children'][0]['props']['placement'];
-	pg_assert_same(array('product_group_id' => 0, 'calendar_ids' => array('{{calendar:main}}'), 'max_results' => 4), $pl, 'a placement narrows to no source record');
+	pg_assert_same(array('product_group_id' => 0, 'calendar_ids' => array('{{calendar:main}}'), 'max_results' => 4, 'not_set' => array('product_group_id')), $pl, 'a placement narrows to no source record and never falls back to the widget\'s wider own');
 	pg_assert_same(2, $out['groups_dropped'], 'the dropped contact groups are counted');
 	pg_assert_same(9, $out['records_dropped'], 'the other dropped records are counted');
 	pg_assert_same(0, $out['links_dropped'], 'no link was dropped');
+}
+
+// The places a dropped number sat in are named, one entry a place, so the
+// notice can say which page and widget to fix.
+function test_site_migration_design_dropped_places()
+{
+	$tpl = array(
+		'pages' => array(
+			array('key' => 'join', 'name' => 'join-us', 'tree' => array('type' => 'body', 'props' => array(), 'children' => array(
+				array('type' => 'link', 'props' => array('_bindParams' => array('href' => array('page_id' => 44)))),
+				array('type' => 'link', 'props' => array('_bindParams' => array('href' => array('page_id' => 45)))),
+			)),
+				'form' => array('contact_group_id' => 9)),
+			array('key' => 'events', 'name' => 'events', 'tree' => array('type' => 'body', 'props' => array(), 'children' => array())),
+		),
+		'widgets' => array(
+			'cal' => array('page' => 'events', 'config' => array('regionType' => 'calendar_view', 'calendar_ids' => array(5)), 'tree' => 'starter'),
+			'loose' => array('page' => '', 'config' => array('regionType' => 'catalog_listing', 'product_group_id' => 3), 'tree' => 'starter'),
+		),
+	);
+	$out = pg_migration_design_source_ids($tpl, array(), array());
+	pg_assert_same(array(array('kind' => 'page', 'page' => 'join-us')), $out['places']['links'], 'one page with two dropped links is one place');
+	pg_assert_same(array(array('kind' => 'page', 'page' => 'join-us')), $out['places']['groups'], 'a page form\'s contact group');
+	pg_assert_same(array(
+		array('kind' => 'widget', 'type' => 'calendar_view', 'page' => 'events'),
+		array('kind' => 'widget', 'type' => 'catalog_listing', 'page' => ''),
+	), $out['places']['records'], 'a widget by its type and the page it sits on');
+}
+
+// The notice names the places to fix after the counts; a widget not shown
+// until a record is chosen again is said so.
+function test_site_migration_design_notice_places()
+{
+	$r = array('style_name' => 'Shop', 'pages' => 2, 'files' => array('kept' => array()), 'warnings' => array(),
+		'links_dropped' => 2, 'groups_dropped' => 0, 'records_dropped' => 1,
+		'places' => array(
+			'links'   => array(array('kind' => 'page', 'page' => 'join-us')),
+			'groups'  => array(),
+			'records' => array(array('kind' => 'widget', 'type' => 'calendar_view', 'page' => 'events')),
+		));
+	$line = pg_migration_design_notice('Shop', $r);
+	pg_assert_true(strpos($line, 'the page "join-us"') !== false, 'the page of the links: ' . $line);
+	pg_assert_true(strpos($line, 'the Calendar View widget on the page "events"') !== false, 'the widget by its label and page: ' . $line);
+	pg_assert_true(strpos($line, 'shows nothing') !== false, 'a widget left not set shows nothing until chosen again: ' . $line);
+	$many = array();
+	for ($i = 1; $i <= 12; $i++) $many[] = array('kind' => 'page', 'page' => 'p' . $i);
+	$r['places']['links'] = $many;
+	$line = pg_migration_design_notice('Shop', $r);
+	pg_assert_true(strpos($line, '"p10"') !== false && strpos($line, '"p11"') === false, 'ten places at most: ' . $line);
+	pg_assert_true(strpos($line, 'and 2 more') !== false, 'the rest counted: ' . $line);
+}
+
+// A widget or placement a carried design left "not set" draws nothing while
+// the setting is still empty; a site's own empty setting keeps its meaning.
+function test_site_migration_not_set_shows_nothing()
+{
+	pg_assert_true(pg_sw_not_set_holds(array('calendar_ids' => array(), 'not_set' => array('calendar_ids'))), 'an emptied calendar list');
+	pg_assert_true(pg_sw_not_set_holds(array('product_group_id' => 0, 'not_set' => array('product_group_id'))), 'a dropped product group');
+	pg_assert_true(pg_sw_not_set_holds(array('not_set' => array('product_group_id'))), 'a missing value is not set too');
+	pg_assert_true(!pg_sw_not_set_holds(array('calendar_ids' => array(4), 'not_set' => array('calendar_ids'))), 'a calendar chosen again');
+	pg_assert_true(!pg_sw_not_set_holds(array('product_group_id' => '7', 'not_set' => array('product_group_id'))), 'a group chosen again');
+	pg_assert_true(!pg_sw_not_set_holds(array('calendar_ids' => array())), 'a site\'s own empty list is every calendar');
+	pg_assert_true(!pg_sw_not_set_holds(array('product_group_id' => 0, 'not_set' => 'product_group_id')), 'only a list is read');
+	pg_assert_same(array('not_set' => array('product_group_id')), pg_sw_placement_clean(array('product_group_id' => 0, 'not_set' => array('product_group_id', 'menu_name', 'x'))), 'a placement keeps the mark of its own keys');
+	pg_assert_same(array('product_group_id' => 7), pg_sw_placement_clean(array('product_group_id' => 7, 'not_set' => array('product_group_id'))), 'a value chosen again drops the mark');
+	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	pg_assert_contains('pg_sw_not_set_holds($cfg) || pg_sw_not_set_holds($placement)', $designer, 'the render door asks before any widget is drawn');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains('_swNotSetWritten(', $js, 'the editor drops the mark of a setting the person writes');
 }
 
 // A design's notice line names one page, link or setting in the singular
