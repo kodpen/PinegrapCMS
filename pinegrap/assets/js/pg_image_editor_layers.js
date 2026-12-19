@@ -1726,7 +1726,7 @@
         // of its own whose pixels cut its texture (texturedPaint()); plain,
         // the texture is left out as a blend is.
         var one = function (to, o) {
-            var type = kind(o), l = M.groupLook(o), masks, paint, draw, tx;
+            var type = kind(o), l = M.groupLook(o), masks, paint, draw, tx, sh, clipped;
 
             if (l.hidden || !type.paint || M.clipIsMask(o)) {
                 return;
@@ -1750,6 +1750,15 @@
                     paint(c);
                 }
             };
+            sh = self.layerShadow ? self.layerShadow(o) : null;
+
+            // A shadow a type does not draw itself (the shadow part): the
+            // layer, clipped, painted over its shadow, as the stage's
+            // filter around its node.
+            if (sh) {
+                clipped = draw;
+                draw = function (c) { self.shadowPaint(c, sh, clipped); };
+            }
             tx = textured ? M.textureNorm(o.texture) : null;
 
             if (tx) {
