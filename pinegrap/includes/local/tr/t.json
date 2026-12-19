@@ -7605,6 +7605,7 @@
     "The quiz was submitted successfully, however you did not pass the quiz. Your score was {var:1}%.": "Sınav başarıyla gönderildi, ancak sınavı geçemediniz. Puanınız %{var:1} idi.",
     "The quote PDF is attached.": "Teklifin PDF'i eklenir.",
     "The quote cannot be moved to that status.": "Teklif bu duruma alınamaz.",
+    "The quote cannot become an invoice. On the quote: {var:1}": "Teklif faturaya dönüştürülemiyor. Teklifte: {var:1}",
     "The quote cannot run out before its date.": "Teklifin geçerlilik tarihi, teklif tarihinden önce olamaz.",
     "The quote could not be found.": "Teklif bulunamadı.",
     "The quote has already become an invoice.": "Teklif zaten faturaya dönüştürüldü.",

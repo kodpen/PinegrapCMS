@@ -264,6 +264,12 @@ function erp_api_document_field($field, $names = array())
         return null;
     }
 
+    // Lines the request did not carry (a quote's, on its conversion) are
+    // reported on the field the route names for them.
+    if (isset($names['lines']) && preg_match('/^lines(\[|$)/', $field)) {
+        return $names['lines'];
+    }
+
     if (preg_match('/^lines\[(\d+)\]\[([a-z0-9_]+)\]$/', $field, $match)) {
         $line_names = array('unit_code' => 'unit', 'offer_discount_rate' => 'discount_rate');
 
@@ -271,6 +277,24 @@ function erp_api_document_field($field, $names = array())
     }
 
     return $names[$field] ?? $field;
+}
+
+/**
+ * A line refusal's message. Where the lines were not sent but come from the
+ * stored quote ($names maps 'lines', on the quote's conversion), it says the
+ * quote's line is at fault, since the request holds no field to correct.
+ *
+ * @param string $message  The refusal, e.g. "Line 2 needs a description."
+ * @param array  $names    ERP field name => API name
+ * @return string
+ */
+function erp_api_document_line_message($message, $names = array())
+{
+    if (!isset($names['lines'])) {
+        return $message;
+    }
+
+    return lang(array('string' => 'The quote cannot become an invoice. On the quote: {var:1}', 'vars' => $message));
 }
 
 /**
@@ -397,11 +421,11 @@ function erp_api_document_check($data, $names = array())
     $built = erp_manual_lines_build($data['lines'] ?? array());
 
     if ($built['error'] !== '') {
-        api_fail_validation($built['error'], erp_api_document_field($built['field'], $names));
+        api_fail_validation(erp_api_document_line_message($built['error'], $names), erp_api_document_field($built['field'], $names));
     }
 
     if (empty($built['lines'])) {
-        api_fail_validation(lang('Enter at least one line.'), 'lines');
+        api_fail_validation(erp_api_document_line_message(lang('Enter at least one line.'), $names), erp_api_document_field('lines', $names));
     }
 
     $kept = $header['header'];
@@ -448,6 +472,37 @@ function erp_api_invoice_for_write($invoice_id)
     }
 
     return $row;
+}
+
+/**
+ * Whether a status read again after a refused write says the row is gone:
+ * db_value() gives null for a row another request deleted meanwhile.
+ *
+ * @param mixed $status
+ * @return bool
+ */
+function erp_api_invoice_row_gone($status)
+{
+    return ($status === null) || ($status === false) || ((string) $status === '');
+}
+
+/**
+ * The invoice's status read again after a write the domain function refused,
+ * to tell a lost race from the client's own fault. A draft another request
+ * deleted meanwhile answers the same 404 as an unknown id.
+ *
+ * @param int $invoice_id
+ * @return string
+ */
+function erp_api_invoice_status_now($invoice_id)
+{
+    $status = db_value("SELECT status FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+
+    if (erp_api_invoice_row_gone($status)) {
+        api_fail_not_found(lang('Invoice'));
+    }
+
+    return (string) $status;
 }
 
 /**
@@ -589,6 +644,11 @@ function erp_api_invoices_update($params)
     $saved = erp_invoice_draft_save($data, (int) $kept['id']);
 
     if (empty($saved['success'])) {
+        // Another request deleted or issued the draft meanwhile.
+        if (erp_api_invoice_status_now((int) $kept['id']) !== 'draft') {
+            api_fail(409, 'invoice_not_draft', lang('Only a draft can be edited. An issued invoice is corrected with a return.'));
+        }
+
         api_fail_validation((string) $saved['error'], erp_api_document_field((string) ($saved['field'] ?? '')));
     }
 
@@ -613,6 +673,11 @@ function erp_api_invoices_delete($params)
     $deleted = erp_invoice_draft_delete((int) $kept['id']);
 
     if (empty($deleted['success'])) {
+        // Another request deleted or issued the draft meanwhile.
+        if (erp_api_invoice_status_now((int) $kept['id']) !== 'draft') {
+            api_fail(409, 'invoice_not_draft', lang('Only a draft can be deleted. An issued invoice is cancelled instead.'));
+        }
+
         api_fail_validation((string) $deleted['error'], 'id');
     }
 
@@ -747,8 +812,9 @@ function erp_api_invoices_issue($params)
 
     if (empty($issued['success'])) {
         // Another request issued it meanwhile: the same 409 as when it
-        // came in issued, not a 422 a client would read as its own fault.
-        if ((string) db_value("SELECT status FROM erp_invoices WHERE id = '" . (int) $invoice['id'] . "' LIMIT 1") !== 'draft') {
+        // came in issued, not a 422 a client would read as its own fault;
+        // one that deleted the draft: the 404 of an unknown id.
+        if (erp_api_invoice_status_now((int) $invoice['id']) !== 'draft') {
             api_fail(409, 'invoice_not_draft', lang('Only a draft can be issued.'));
         }
 
@@ -809,7 +875,7 @@ function erp_api_invoices_cancel($params)
 
     if (empty($cancelled['success'])) {
         // Another request cancelled it meanwhile.
-        if ((string) db_value("SELECT status FROM erp_invoices WHERE id = '" . (int) $invoice['id'] . "' LIMIT 1") === 'cancelled') {
+        if (erp_api_invoice_status_now((int) $invoice['id']) === 'cancelled') {
             api_fail(409, 'invoice_cancelled', lang('That invoice has been cancelled.'));
         }
 
@@ -1540,6 +1606,11 @@ function erp_api_quotes_invoice($params)
     $made = erp_quote_to_invoice((int) $quote['id'], erp_api_owner()['id']);
 
     if (empty($made['success'])) {
+        // Another request turned it into an invoice meanwhile.
+        if (erp_quote_state(erp_api_quote_for_write((int) $quote['id'])) === 'invoiced') {
+            api_fail(409, 'quote_not_invoiceable', lang('The quote has already become an invoice.'));
+        }
+
         api_fail_validation((string) $made['error'], 'id');
     }
 

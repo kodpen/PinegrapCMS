@@ -1293,7 +1293,8 @@ function erp_api_routes()
             'returns' => 'ErpInvoice',
             'status' => 201,
             'summary' => 'Turn a quote into an invoice draft',
-            'description' => 'Writes an invoice draft dated today at the prices quoted, with the quote\'s number in its notes, and marks the quote invoiced. The draft takes no number: check it, then POST /erp/invoices/{id}/issue. Taken from an open, expired or accepted quote; one already invoiced, rejected or cancelled answers 409 quote_not_invoiceable. A quote in another currency leaves the rate to the day the draft is issued when none is recorded for today. Deleting the draft makes the quote accepted again. Announced as erp.quote.invoiced. The answer is the draft.',
+            'description' => 'Writes an invoice draft dated today at the prices quoted, with the quote\'s number in its notes, and marks the quote invoiced. The draft takes no number: check it, then POST /erp/invoices/{id}/issue. Taken from an open, expired or accepted quote; one already invoiced, rejected or cancelled answers 409 quote_not_invoiceable. Announced as erp.quote.invoiced. The answer is the draft.',
+            'details' => 'The body takes no lines: a quote line the draft refuses answers 422 on id, its message naming the line. A quote in another currency leaves the rate to the day the draft is issued when none is recorded for today. Deleting the draft makes the quote accepted again.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
