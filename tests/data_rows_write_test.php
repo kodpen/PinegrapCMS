@@ -92,6 +92,21 @@ function test_data_rows_the_server_sets_the_fixed_values()
 	pg_assert_same(date('Y-m-d H:i', $now), pg_data_rows_fixed_cells(data_rows_write_test_rules(), $timed, $now, $now)['3'], 'a date that keeps a time');
 }
 
+function test_data_rows_a_fixed_value_its_column_can_no_longer_hold_is_not_set()
+{
+	$now = mktime(14, 30, 0, 3, 9, 2027);
+	$columns = data_rows_write_test_columns();
+	// Fixed while the columns were of another kind: a word on what is now
+	// a number, the moment on what is now text, the seconds on text.
+	$rules = pg_data_site_rules_read(json_encode(array('fixed' => array('2' => 'abc', '1' => 'now', '7' => 'elapsed', '3' => 'now'))));
+	$fixed = pg_data_rows_fixed_cells($rules, $columns, $now - 5, $now);
+
+	pg_assert_same(array('3'), array_map('strval', array_keys($fixed)), 'only the rule the tab still shows is set');
+	pg_assert_false(pg_data_rows_fixed_elapsed($rules, $columns), 'the seconds on a text column spend no token');
+	pg_assert_same(array(2, 1, 7), pg_data_site_fixed_kept($rules['fixed'], $columns)['stale'], 'the dropped rules of columns the table has');
+	pg_assert_same(array(), pg_data_site_fixed_kept(array('99' => 'x'), $columns)['stale'], 'a deleted column is not named');
+}
+
 function test_data_rows_the_rules_checks_refuse_a_value_naming_its_column()
 {
 	$rules = data_rows_write_test_rules();

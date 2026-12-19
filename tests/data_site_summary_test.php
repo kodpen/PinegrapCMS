@@ -154,7 +154,7 @@ function data_site_summary_test_node($cases)
 		. 'var T = window.PGDataSiteTab;' . "\n"
 		. 'var data = ' . json_encode($cases, JSON_UNESCAPED_UNICODE) . ";\n"
 		. 'process.stdout.write(JSON.stringify(data.cases.map(function (one) {' . "\n"
-		. '    return { summary: T.summary(one.levels, one.named, one.sees, one.fills, data.words), preset: T.presetOf(one.levels, data.presets) };' . "\n"
+		. '    return { summary: T.summary(one.levels, one.named, one.sees, one.fills, data.words, one.stale), preset: T.presetOf(one.levels, data.presets) };' . "\n"
 		. '})));' . "\n";
 	$file = tempnam(sys_get_temp_dir(), 'pgds');
 	file_put_contents($file, $script);
@@ -163,6 +163,17 @@ function data_site_summary_test_node($cases)
 	@unlink($file);
 
 	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+function test_data_site_summary_counts_a_fixed_value_its_column_cannot_hold()
+{
+	$levels = array('view' => 0, 'add' => 0, 'update' => 0, 'delete' => 0);
+	$sum = pg_data_site_summary($levels, array(), 0, 0, pg_data_site_summary_words(), array('Company'));
+
+	pg_assert_same('missing', $sum['state'], 'missing even while every level is closed: the stored rule is still there');
+	pg_assert_same(array('fixed'), array_column($sum['missing'], 'key'));
+	pg_assert_contains('Company', $sum['missing'][0]['text'], 'the line names its column');
+	pg_assert_same('closed', pg_data_site_summary($levels, array(), 0, 0, pg_data_site_summary_words())['state'], 'nothing dropped: closed');
 }
 
 function test_data_site_summary_php_and_script_answer_the_same()
@@ -180,7 +191,7 @@ function test_data_site_summary_php_and_script_answer_the_same()
 				$named[$action] = $people[($index + $round + $offset) % 4];
 			}
 
-			$cases[] = array('levels' => $levels, 'named' => $named, 'sees' => $ticks[0], 'fills' => $ticks[1]);
+			$cases[] = array('levels' => $levels, 'named' => $named, 'sees' => $ticks[0], 'fills' => $ticks[1], 'stale' => array(array(), array('Company'), array('Company', 'Şirket'))[($index + $round) % 3]);
 		}
 	}
 
@@ -196,14 +207,14 @@ function test_data_site_summary_php_and_script_answer_the_same()
 
 	foreach ($cases as $index => $case) {
 		$label = implode('', $case['levels']) . ' #' . $index;
-		$php = pg_data_site_summary($case['levels'], $case['named'], $case['sees'], $case['fills'], $words);
+		$php = pg_data_site_summary($case['levels'], $case['named'], $case['sees'], $case['fills'], $words, $case['stale']);
 		pg_assert_same($php, $answers[$index]['summary'], $label . ': the same summary');
 		pg_assert_same(pg_data_site_preset_of($case['levels'], $presets), $answers[$index]['preset'], $label . ': the same set-up');
 	}
 
 	// A word with letters outside ASCII is capitalised the same way.
 	$tr = array_merge($words, array('closed_view' => 'görüntüleme', 'closed_add' => 'ekleme', 'and' => '{var:1} ve {var:2}'));
-	$answers = data_site_summary_test_node(array('cases' => array(array('levels' => array('view' => 0, 'add' => 0, 'update' => 2, 'delete' => 2), 'named' => array(), 'sees' => 0, 'fills' => 0)), 'words' => $tr, 'presets' => $presets));
+	$answers = data_site_summary_test_node(array('cases' => array(array('levels' => array('view' => 0, 'add' => 0, 'update' => 2, 'delete' => 2), 'named' => array(), 'sees' => 0, 'fills' => 0, 'stale' => array())), 'words' => $tr, 'presets' => $presets));
 	pg_assert_same(pg_data_site_summary(array('view' => 0, 'add' => 0, 'update' => 2, 'delete' => 2), array(), 0, 0, $tr)['sentence'], $answers[0]['summary']['sentence'], 'Görüntüleme ve ekleme: the same first letter');
 }
 

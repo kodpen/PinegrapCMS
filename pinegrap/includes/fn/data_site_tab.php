@@ -167,6 +167,7 @@ function pg_data_site_summary_words()
         'no_fills_add'    => lang('Add is open, no column to fill in is chosen'),
         'no_fills_update' => lang('Update is open, no column to fill in is chosen'),
         'no_fills_both'   => lang('Add and Update are open, no column to fill in is chosen'),
+        'fixed_stale'  => lang('{var:1}: its fixed value no longer fits the column, the site does not set it; Save clears it'),
         'pill_closed'  => lang('Closed'),
         'pill_open'    => lang('Open'),
         'pill_missing' => lang('{var:1} missing'),
@@ -202,11 +203,13 @@ function pg_data_site_words_fill($template, $values)
  * @param int   $sees   columns ticked for the site to see
  * @param int   $fills  columns ticked for the site to fill in
  * @param array $words  pg_data_site_summary_words()
+ * @param array $stale  names of the columns whose stored fixed value they
+ *                      can no longer hold (pg_data_site_fixed_kept())
  * @return array state (closed, open, missing), icon, tone, pill, sentence,
  *               missing: list of array(key, text); key people:<action>,
- *               sees or fills
+ *               sees, fills or fixed
  */
-function pg_data_site_summary($levels, $named, $sees, $fills, $words)
+function pg_data_site_summary($levels, $named, $sees, $fills, $words, $stale = array())
 {
     $actions = array('view' => 'v', 'add' => 'a', 'update' => 'u', 'delete' => 'd');
     $audience = array();
@@ -308,6 +311,10 @@ function pg_data_site_summary($levels, $named, $sees, $fills, $words)
 
     if (($add || $update) && ((int) $fills === 0)) {
         $missing[] = array('key' => 'fills', 'text' => $words[$add ? ($update ? 'no_fills_both' : 'no_fills_add') : 'no_fills_update']);
+    }
+
+    foreach ((array) $stale as $name) {
+        $missing[] = array('key' => 'fixed', 'text' => pg_data_site_words_fill($words['fixed_stale'], array((string) $name)));
     }
 
     $state = $missing ? 'missing' : ($any ? 'open' : 'closed');
@@ -842,9 +849,11 @@ function pg_data_site_foot_html()
  * @param int   $sees    columns ticked for the site to see
  * @param int   $fills   columns ticked for the site to fill in
  * @param array $targets missing key => the id its line leads to
+ * @param array $stale   names of the columns whose stored fixed value is
+ *                       dropped (pg_data_site_fixed_kept())
  * @return string HTML
  */
-function pg_data_site_summary_card($levels, $named, $sees, $fills, $targets)
+function pg_data_site_summary_card($levels, $named, $sees, $fills, $targets, $stale = array())
 {
     $words = pg_data_site_summary_words();
     $presets = pg_data_site_preset_levels();
@@ -854,7 +863,8 @@ function pg_data_site_summary_card($levels, $named, $sees, $fills, $targets)
         $ids[$action] = array_map('intval', array_keys((array) $people));
     }
 
-    $sum = pg_data_site_summary($levels, $ids, $sees, $fills, $words);
+    $stale = array_values(array_map('strval', (array) $stale));
+    $sum = pg_data_site_summary($levels, $ids, $sees, $fills, $words, $stale);
     $issues = '';
 
     foreach ($sum['missing'] as $missing) {
@@ -872,7 +882,7 @@ function pg_data_site_summary_card($levels, $named, $sees, $fills, $targets)
             . '<div class="form-text" id="' . $id . '_help">' . h($card[2]) . '</div></div>';
     }
 
-    return '<div class="pg-card-inner pg-site-sum mb-5" data-ws-site-summary data-ws-site-words="' . h(json_encode($words, JSON_UNESCAPED_UNICODE)) . '">
+    return '<div class="pg-card-inner pg-site-sum mb-5" data-ws-site-summary data-ws-site-words="' . h(json_encode($words, JSON_UNESCAPED_UNICODE)) . '" data-ws-site-stale="' . h(json_encode($stale, JSON_UNESCAPED_UNICODE)) . '">
                         <div class="pg-card-inner-row align-items-start">
                             <span class="pg-icon-tile pg-icon-tile-lg ' . $sum['tone'] . '" aria-hidden="true" data-ws-site-sum-tile><i class="bi ' . $sum['icon'] . '"></i></span>
                             <div class="flex-grow-1 min-w-0">
@@ -891,8 +901,8 @@ function pg_data_site_summary_card($levels, $named, $sees, $fills, $targets)
  * The stored rules as the tab draws them, which is what its Save stores
  * again: "Sees" ids of columns the table still has and the site may read;
  * "Fills in" ids of columns it may write that have no fixed value; a fixed
- * value only on a column the site may write, in a mode its kind offers
- * (the moment on a date, the seconds on a number); a check only on a
+ * value only where pg_data_site_fixed_kept() keeps it (a mode its kind
+ * offers, a value its column holds), which is what the site sets; a check only on a
  * written text or number column, with the fields its kind shows. A column
  * deleted or given another kind after it was chosen would otherwise count
  * in the summary, the column list's state and the Advanced sub-lines while
@@ -912,18 +922,7 @@ function pg_data_site_rules_drawn($rules, $columns)
         return isset($kinds[(int) $id]) ? $kinds[(int) $id] : '';
     };
 
-    $fixed = array();
-
-    foreach ((array) ($rules['fixed'] ?? array()) as $id => $value) {
-        $kind = $kind_of($id);
-
-        if (($value === null) || !in_array($kind, $write, true)
-            || (($value === 'now') && ($kind !== 'date')) || (($value === 'elapsed') && ($kind !== 'number'))) {
-            continue;
-        }
-
-        $fixed[(int) $id] = $value;
-    }
+    $fixed = pg_data_site_fixed_kept((array) ($rules['fixed'] ?? array()), $columns)['kept'];
 
     $columns_seen = array();
     $written = array();
@@ -977,8 +976,16 @@ function pg_data_site_rules_drawn($rules, $columns)
  */
 function pg_data_site_access_pane($table, $columns, $named, $action_url, $search_url)
 {
-    // Only what the tab can show, and so what its Save keeps.
-    $rules = pg_data_site_rules_drawn(pg_data_site_rules_read($table['site_rules'] ?? null), $columns);
+    // Only what the tab can show, and so what its Save keeps. A fixed value
+    // its column can no longer hold is named as missing: Save clears it.
+    $stored = pg_data_site_rules_read($table['site_rules'] ?? null);
+    $rules = pg_data_site_rules_drawn($stored, $columns);
+    $stale = array();
+
+    foreach (pg_data_site_fixed_kept((array) ($stored['fixed'] ?? array()), $columns)['stale'] as $stale_id) {
+        $stale[] = (string) ($columns[(string) $stale_id]['name'] ?? '');
+    }
+
     $provider = pg_data_site_captcha_provider();
     $open_read = pg_data_site_open_kinds(false);
     $open_write = pg_data_site_open_kinds(true);
@@ -1121,6 +1128,8 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
         $targets['people:' . $action] = 'ws_wt_site_' . $action . '_people';
     }
 
+    $targets['fixed'] = 'ws-wt-site-fixed';
+
     foreach (array('sees' => array('columns', $open_read), 'fills' => array('write', $open_write)) as $key => $list_of) {
         foreach ($columns as $id => $column) {
             if (in_array((string) $column['type'], $list_of[1], true)) {
@@ -1137,7 +1146,7 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
     }
 
     return '
-                    ' . pg_data_site_summary_card($levels, $named_ids, count($rules['columns']), count($rules['write']), $targets) . '
+                    ' . pg_data_site_summary_card($levels, $named_ids, count($rules['columns']), count($rules['write']), $targets, $stale) . '
                     <form method="post" action="' . h($action_url) . '" id="ws_wt_site_form" class="disable_shortcut" data-ws-site-more-words="' . h(json_encode(pg_data_site_more_words(), JSON_UNESCAPED_UNICODE)) . '">
                         ' . get_token_field() . '
                         <input type="hidden" name="wt_action" value="site_save">
