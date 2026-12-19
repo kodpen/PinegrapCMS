@@ -54,3 +54,19 @@ function test_launch_summary_hunt_bell_opens_drawer_on_dashboard()
 	pg_assert_true((bool) preg_match('/window\.addEventListener\("hashchange", function \(\) \{\s*if \(current && window\.pgUI && window\.location\.hash === "#launch-summary"\) \{\s*summaryOpened = true;\s*summaryDrawer\(current\.data\);/', $js), 'a hash change opens the drawer');
 	pg_assert_true((bool) preg_match('/pgUI\.drawer\.on\(root, "hidden", function \(\) \{\s*root\.remove\(\);[^}]*?if \(window\.location\.hash === "#launch-summary" && window\.history && window\.history\.replaceState\) \{\s*window\.history\.replaceState\(null, "", window\.location\.pathname \+ window\.location\.search\);/', $js), 'a closed drawer takes the hash off');
 }
+
+// The drawer's remove deleted a line with the customer's answer in one
+// click and no way back, while a change of the line's kind, which clears
+// the same answer, asked first. A line answered or holding files now asks
+// before it goes; an unanswered line goes at once.
+function test_launch_summary_hunt_remove_answered_line_asks()
+{
+	$js = launch_summary_hunt_test_js();
+
+	pg_assert_true((bool) preg_match('/remove\.addEventListener\("click", function \(\) \{\s*(\/\/[^\n]*\s*)?var ask = !\(line\.answer \|\| files\.length\) \? Promise\.resolve\(true\)/', $js), 'an unanswered line goes at once');
+	pg_assert_contains('message: labels.remove_ask,', $js, 'an answered line asks');
+	pg_assert_true((bool) preg_match('/call\(\{op: "remove", id: line\.id\}, remove\);/', $js), 'the remove is sent once confirmed');
+
+	$labels = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/launch.php');
+	pg_assert_contains("'remove_ask'   => lang(", $labels, 'the question is the card\'s label');
+}

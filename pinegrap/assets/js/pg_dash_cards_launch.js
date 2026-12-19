@@ -510,7 +510,19 @@
                 icon.setAttribute("aria-hidden", "true");
                 remove.appendChild(icon);
                 remove.addEventListener("click", function () {
-                    call({op: "remove", id: line.id}, remove);
+                    // The customer's answer goes with the line, for good.
+                    var ask = !(line.answer || files.length) ? Promise.resolve(true) : (window.pgConfirm ? window.pgConfirm({
+                        title: labels.remove,
+                        message: labels.remove_ask,
+                        confirmText: labels.remove,
+                        cancelText: labels.cancel,
+                        variant: "danger"
+                    }) : Promise.resolve(window.confirm(labels.remove_ask)));
+                    ask.then(function (yes) {
+                        if (yes) {
+                            call({op: "remove", id: line.id}, remove);
+                        }
+                    });
                 });
                 side.appendChild(remove);
                 item.appendChild(side);
