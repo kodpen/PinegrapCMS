@@ -14,5 +14,5 @@ module: legacy_earlier_designs
 - `pg_lte_run_start()`: role above 1 refused, both move cursors checked, a design moved before the split refused; the POST passes `validate_token_field()` first. Names escaped with `h()`, texts in `lang()`, `db_items()` never returns false, no Legacy design draws nothing and no warning.
 
 ## What was left?
-- Region nodes in a design's frame parts ("Main top"): the census counts them, but the earlier run has no `frame` step and its `page_parts` step enters only components made in the run, so such pages stay "N pages left" with nothing to convert (issue).
-- The main Convert prints its script only when a page type converts, so a double press there without page types still posts twice (issue).
+- Region nodes in a design's frame parts ("Main top"): the census counts them, but the earlier run has no `frame` step and its `page_parts` step enters only components made in the run, so such pages stay "N pages left" with nothing to convert (#17046).
+- The main Convert prints its script only when a page type converts, so a double press there without page types still posts twice (#17047).
