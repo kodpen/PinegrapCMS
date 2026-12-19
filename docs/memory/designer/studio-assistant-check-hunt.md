@@ -22,5 +22,5 @@ module: designer_ai_check
 - Browser: the result's cleaning and limits, its lines, the card's line, the tool result, save only on an open proposal.
 
 ## What was left?
-- `pg_design_ai_island_kind()` in `designer_ai.php` casts a list `type` or `contentType` to a string with a warning (held by an open PR then): a `bug` issue.
+- `pg_design_ai_island_kind()` in `designer_ai.php` casts a list `type` or `contentType` to a string with a warning (held by an open PR then): bug #16979.
 - The resolver still counts a recycled or expired short link by name as reached (`link-resolve-router-forms.md`).
