@@ -5,7 +5,8 @@ module: support_requests, widgets_support_requests
 ---
 
 ## Where does a customer see their requests?
-- My Account: section `requests` and flag `has_requests` in `_pg_my_account_extras()` (signed in, any site, not only shops). Rows: conversations with `user_id` = the member, of a support box answered by e-mail (`pg_support_request_box_shown()`: not WhatsApp or SMS, `support` not false; a switched-off box keeps showing them), last written first, 50 at most; WhatsApp and SMS are left out in SQL (`pg_support_request_account_where()`) so they cannot crowd the read.
+- My Account: section `requests` and flag `has_requests` in `_pg_my_account_extras()` (signed in, any site, not only shops).
+- Rows: conversations with `user_id` = the member, of a support box answered by e-mail (`pg_support_request_box_shown()`: not WhatsApp or SMS, `support` not false; a switched-off box keeps showing them), last written first, 50 at most; WhatsApp and SMS boxes and plain boxes (`ws_mail_plain_box_ids()`) are left out in SQL (`pg_support_request_account_where()`) so they cannot crowd the 100 rows read (`support-requests-hunt.md`).
 - Each row: subject, number `#T<id>`, "Last answer <date>" from `last_out_at` or "Not answered yet", a badge of the state, linking to the signed page. Site output in `includes/fn/widgets_support_requests.php` (Bootstrap 5.3.8); designer twin `_sdAccountRequestsHtml()` with two sample rows, section option "My requests". No list source (`account.requests`) yet.
 - `user_id` is set only when the intake vouched for the sender or a form tied it (`support-form-request.md`); a request typed for someone else's address reaches no account.
 - The read by `user_id` has no index of its own; a first `LIMIT 1` read skips the rest for members who never wrote.
@@ -22,10 +23,12 @@ module: support_requests, widgets_support_requests
 - State words: Open (teal), "Waiting for your answer" (amber, status `waiting`), Closed (gray).
 
 ## What does the Reply box do?
-- POST with the form token, at most `PG_SUPPORT_REQUEST_REPLY_MAX` (10,000) characters. `pg_support_request_reply()` builds a plain-text mail (From the customer, To the box, `ws_mail_reply_subject()` with `[#T<id>]`, other tags cut, Message-ID `pg-request-<id>-<random>@<host>`) and hands it to `ws_mail_ingest()`: it threads back by the tag, opens a waiting or closed request again,, and notices and rules follow. Then a 303 back with "Your answer was sent.".
+- POST with the form token, at most `PG_SUPPORT_REQUEST_REPLY_MAX` (10,000) characters; Unicode spaces alone are an empty answer.
+- `pg_support_request_reply()` builds a plain-text mail (From the customer, To the box, `ws_mail_reply_subject()` with `[#T<id>]`, other tags cut) and hands it to `ws_mail_ingest()`: it threads back by the tag, opens a waiting or closed request again, and notices and rules follow. Then a 303 back with "Your answer was sent.".
+- Message-ID: a hash of request, words and ten-minute window (`pg_support_request_reply_message_id()`); a double click is a `duplicate`, counted as sent.
 - A refusal of the intake writes an activity-log line and the page says the answer could not be sent.
 
 ## Tests?
-- `tests/support_requests_test.php`: token, boxes, visible mails, states, account rows and section, the reply check and mail, the page, the automatic answer's line, the wiring. No database, mailbox or browser run in the cloud session.
+- `tests/support_requests_test.php` and `support_requests_hunt_test.php`; no database, mailbox or browser run.
 
 Related: docs/memory/workspace/support-form-request.md, docs/memory/workspace/mail-status.md, docs/memory/workspace/mail-support-box.md
