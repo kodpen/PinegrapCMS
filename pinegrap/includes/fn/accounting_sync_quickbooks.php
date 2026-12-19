@@ -91,6 +91,21 @@ function pg_accounting_sync_quickbooks_quoted($value)
 }
 
 /**
+ * A name as QuickBooks takes it: no colon (it names a sub-customer or
+ * sub-item), tab or line break, which it refuses. Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_accounting_sync_quickbooks_name_text($value)
+{
+    $value = preg_replace('/\s*:+\s*/u', ' - ', (string) $value);
+    $value = preg_replace('/[\t\r\n\x{2028}\x{2029}]+/u', ' ', (string) $value);
+
+    return trim(preg_replace('/ {2,}/', ' ', (string) $value), " -");
+}
+
+/**
  * A buyer as a QuickBooks customer. DisplayName is unique among customers,
  * vendors and employees: the second try ($suffix) adds the site's record or
  * the e-mail to it. Pure.
@@ -102,16 +117,17 @@ function pg_accounting_sync_quickbooks_quoted($value)
 function pg_accounting_sync_quickbooks_customer(array $buyer, $suffix = '')
 {
     $contact = pg_accounting_sync_xero_contact($buyer);
-    $name = $contact['Name'];
+    $name = pg_accounting_sync_quickbooks_name_text($contact['Name']);
 
     if ((string) $suffix !== '') {
-        $name .= ' (' . $suffix . ')';
+        $name .= ' (' . pg_accounting_sync_quickbooks_name_text($suffix) . ')';
     }
 
     $customer = array('DisplayName' => mb_substr($name, 0, 500));
 
-    foreach (array('CompanyName' => trim((string) ($buyer['company'] ?? '')), 'GivenName' => $contact['FirstName'] ?? '',
-        'FamilyName' => $contact['LastName'] ?? '') as $key => $value) {
+    foreach (array('CompanyName' => pg_accounting_sync_quickbooks_name_text($buyer['company'] ?? ''),
+        'GivenName' => pg_accounting_sync_quickbooks_name_text($contact['FirstName'] ?? ''),
+        'FamilyName' => pg_accounting_sync_quickbooks_name_text($contact['LastName'] ?? '')) as $key => $value) {
         if ($value !== '') {
             $customer[$key] = mb_substr($value, 0, 100);
         }
@@ -145,7 +161,8 @@ function pg_accounting_sync_quickbooks_name_taken($data)
 
 /**
  * A product's item name in QuickBooks: its SKU when it fits 100 characters
- * and names no sub-item (no colon), else one made from its id. Pure.
+ * and names no sub-item (no colon), quote, tab or line break, else one made
+ * from its id. Pure.
  *
  * @param string $sku        products.name
  * @param int    $product_id
@@ -155,11 +172,28 @@ function pg_accounting_sync_quickbooks_item_name($sku, $product_id)
 {
     $sku = trim((string) $sku);
 
-    if (($sku !== '') && (mb_strlen($sku) <= 100) && (strpbrk($sku, ":'\\\"") === false)) {
+    if (($sku !== '') && (mb_strlen($sku) <= 100) && (strpbrk($sku, ":'\\\"\t\r\n") === false)) {
         return $sku;
     }
 
     return 'pg-' . (int) $product_id;
+}
+
+/**
+ * An item's second name, when its first is taken by an item the site did
+ * not make or one made inactive (QuickBooks' query does not find an
+ * inactive item, yet its name stays taken): the name with the product's
+ * id, within 100 characters. Pure.
+ *
+ * @param string $name
+ * @param int    $product_id 0 for the charges or gift card item
+ * @return string
+ */
+function pg_accounting_sync_quickbooks_item_name_again($name, $product_id)
+{
+    $suffix = ((int) $product_id > 0) ? ' (pg-' . (int) $product_id . ')' : ' (pg)';
+
+    return mb_substr((string) $name, 0, 100 - mb_strlen($suffix)) . $suffix;
 }
 
 /**
@@ -546,13 +580,9 @@ function pg_accounting_sync_quickbooks_call(array $context, $method, $path, $bod
 
     $result = pg_connect_api((int) $context['connection_id'], $method, $url, $options);
 
-    return array(
-        'ok'      => !empty($result['ok']),
-        'status'  => (int) $result['status'],
-        'data'    => $result['data'],
-        'error'   => !empty($result['ok']) ? '' : quickbooks_error_message((int) $result['status'], $result['data'], (string) $result['error']),
-        'headers' => (isset($result['headers']) && is_array($result['headers'])) ? $result['headers'] : array(),
-    );
+    // A 200 carrying a Fault is a refusal: a failed lookup would make a
+    // second customer or item, a failed void would read as done.
+    return quickbooks_call_answer($result);
 }
 
 /**
@@ -735,6 +765,15 @@ function pg_accounting_sync_quickbooks_item_for(array $context, $product_id, $na
     if (!$found) {
         $made = pg_accounting_sync_quickbooks_create($context, 'Item',
             pg_accounting_sync_quickbooks_item($name, $description, $account), $key);
+
+        // The name is held by an item the query did not find (an inactive
+        // one): the item is made under its second name, else every sale of
+        // the product would fail on the same refusal.
+        if (!$made['ok'] && pg_accounting_sync_quickbooks_name_taken($made['data'])) {
+            $name = pg_accounting_sync_quickbooks_item_name_again($name, $product_id);
+            $made = pg_accounting_sync_quickbooks_create($context, 'Item',
+                pg_accounting_sync_quickbooks_item($name, $description, $account), substr(hash('sha256', $key . '/name-2'), 0, 50));
+        }
 
         if (!$made['ok']) {
             return array('ok' => false, 'id' => '', 'outcome' => $made['outcome']);
