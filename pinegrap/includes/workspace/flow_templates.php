@@ -1290,7 +1290,9 @@ function ws_flow_template_setup($viewer, $flow, $data)
  * the arrow of its outcome (skipped: the no arrow of every condition). A
  * follow-up on failed that starts the action itself again ($self_id) is the
  * step box's own retry, as many times as the chain's depth allows. A
- * follow-up's {{result}} reads the step box's sentence. What a flow keeps
+ * follow-up's {{result}} reads the step box's sentence, on skipped the
+ * sentence of the condition that did not hold (a box on each no arrow when
+ * it reads it). What a flow keeps
  * otherwise is told in left, in sentences: a follow-up on skipped without a
  * condition, and the follow-ups of an approval on done, which a flow runs
  * once the request is approved rather than once it is asked. Boxes are laid
@@ -1373,21 +1375,46 @@ function ws_flow_graph_from_scheduled($data, $money = array(), $self_id = 0)
             continue;
         }
 
+        $made = $box($do);
+
+        // On skipped the step box never ran: what the action said is the
+        // sentence of the condition that did not hold, so a follow-up that
+        // reads it gets a box on each condition's no arrow.
+        if ($on === 'skipped') {
+            $reads = false;
+
+            foreach ($made['config'] as $value) {
+                $reads = $reads || (is_string($value) && (strpos($value, '{{result}}') !== false));
+            }
+
+            $id = 'then' . (++$n);
+
+            foreach (array_keys($conditions) as $i) {
+                if ($reads && ($i > 0)) {
+                    $id = 'then' . (++$n);
+                }
+
+                $boxes[$id] = $made;
+
+                foreach ($made['config'] as $key => $value) {
+                    if (is_string($value)) {
+                        $boxes[$id]['config'][$key] = str_replace('{{result}}', '{{node.if' . ($i + 1) . '.text}}', $value);
+                    }
+                }
+
+                $edges[] = array('if' . ($i + 1), $id, 'no');
+            }
+
+            continue;
+        }
+
         $id = 'then' . (++$n);
-        $boxes[$id] = $box($do);
+        $boxes[$id] = $made;
 
         foreach ($boxes[$id]['config'] as $key => $value) {
             if (is_string($value)) {
                 $boxes[$id]['config'][$key] = str_replace('{{result}}', '{{node.step.text}}', $value);
             }
-        }
-
-        if ($on === 'skipped') {
-            foreach (array_keys($conditions) as $i) {
-                $edges[] = array('if' . ($i + 1), $id, 'no');
-            }
-
-            continue;
         }
 
         if (($on === 'done') && ($step['kind'] === 'approval')) {
