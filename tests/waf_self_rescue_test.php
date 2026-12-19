@@ -175,3 +175,51 @@ function test_waf_ban_notice_names_the_unban_command()
 
 	pg_assert_contains('php waf_unban.php 2001:db8:1:2::/64', pg_waf_ban_notice_email_html($entry, array(), 'https://example.com/log'));
 }
+
+// A range names the same row however its base is written: an address inside
+// it (copied with the prefix added), the IPv4-mapped form, upper case.
+function test_waf_unban_entry_key_masks_the_base()
+{
+	pg_assert_same(pg_waf_unban_entry_key('2001:db8:1:2::/64'), pg_waf_unban_entry_key('2001:db8:1:2:abcd:ef01:2345:6789/64'));
+	pg_assert_same(pg_waf_unban_entry_key('203.0.113.0/24'), pg_waf_unban_entry_key('203.0.113.77/24'));
+	pg_assert_same(pg_waf_unban_entry_key('203.0.113.0/24'), pg_waf_unban_entry_key('::FFFF:203.0.113.0/120'));
+	pg_assert_same(pg_waf_unban_entry_key('2001:db8::/32'), pg_waf_unban_entry_key('2001:DB8:0:0::/32'));
+	pg_assert_same(pg_waf_unban_entry_key('0.0.0.0/0'), pg_waf_unban_entry_key('10.1.2.3/0'));
+
+	pg_assert_true(pg_waf_unban_entry_key('203.0.113.0/24') !== pg_waf_unban_entry_key('203.0.113.0/25'));
+	pg_assert_true(pg_waf_unban_entry_key('203.0.113.0/24') !== pg_waf_unban_entry_key('203.0.114.0/24'));
+	pg_assert_true(pg_waf_unban_entry_key('2001:db8:1:2::/64') !== pg_waf_unban_entry_key('2001:db8:1:3::/64'));
+	pg_assert_true(pg_waf_unban_entry_key('::/0') !== pg_waf_unban_entry_key('0.0.0.0/0'));
+	pg_assert_same('203.0.113.*', pg_waf_unban_entry_key('203.0.113.*'));
+
+	$rows = array(array('ip_address' => '2001:db8:1:2::/64', 'source' => 'auto'));
+	pg_assert_same($rows, pg_waf_unban_rows($rows, array('mode' => 'entry', 'target' => '2001:db8:1:2:aaaa::/64')));
+}
+
+// An address is taken in its one written form, the form the offence counters
+// are keyed on: an IPv4 visitor copied as ::ffff:a.b.c.d is a.b.c.d.
+function test_waf_unban_parse_args_normalizes_the_address()
+{
+	pg_assert_same(array('mode' => 'address', 'target' => '203.0.113.7'), pg_waf_unban_parse_args(array('::ffff:203.0.113.7')));
+	pg_assert_same(array('mode' => 'address', 'target' => '2001:db8:1:2::7'), pg_waf_unban_parse_args(array('2001:DB8:1:2:0:0:0:7')));
+}
+
+// A list field is split on line breaks, commas and semicolons, each entry
+// trimmed and written without spaces around its slash, so the ban mirror
+// (which splits a line on spaces) reads the range the firewall enforces.
+function test_waf_list_entries()
+{
+	pg_assert_same(
+		array('203.0.113.0/24', '198.51.100.1', '2001:db8::/32', '10.0.0.*'),
+		pg_waf_list_entries(" 203.0.113.0 / 24 \r\n\r\n198.51.100.1,;2001:db8:: /32\n10.0.0.*")
+	);
+	pg_assert_same(array(), pg_waf_list_entries(''));
+	pg_assert_same(array(), pg_waf_list_entries(" \n , ; "));
+	pg_assert_same(array(), pg_waf_list_entries(array('203.0.113.7')));
+
+	// The guard and the save read the same entries.
+	pg_assert_same(
+		array('203.0.113.0/24'),
+		pg_waf_own_address_blocks('203.0.113.7', pg_waf_list_entries('203.0.113.0 / 24'), array())
+	);
+}
