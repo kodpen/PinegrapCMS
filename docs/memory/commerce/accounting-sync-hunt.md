@@ -37,4 +37,4 @@ description: Bug hunt of the accounting sync (2026-11-29): the queue, the Events
 
 ## What read clean, and what was left?
 - Clean: the gift card split and two payments, the negative line, the claim and put-back, the 401/429 answers, the waiting rates list and its escaping.
-- Left: Xero's tax rate save has the same unmatching (Xero page not this hunt's). `charges_left` kurus stay in clearing: by design (`erp_order_lines()`).
+- Xero's tax rate save had the same unmatching; fixed after it (`xero-tax-rates.md`). Left: `charges_left` kurus stay in clearing: by design (`erp_order_lines()`).

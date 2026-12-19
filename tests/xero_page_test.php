@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the pure parts of includes/fn/xero_page.php: whether a posted
- * form of "Connection details" was drawn for the organisation kept now.
+ * form of "Connection details" was drawn for the organisation kept now,
+ * and which tax rates a posted Tax rates form changes.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -16,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/xero_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
 
 function test_xero_page_form_tenant()
 {
@@ -41,4 +43,19 @@ function test_xero_page_books_elsewhere()
 	pg_assert_false(pg_xero_page_books_elsewhere($none, quickbooks_state_parse(null)), 'no QuickBooks company');
 	pg_assert_false(pg_xero_page_books_elsewhere($none, null), 'QuickBooks not stored');
 	pg_assert_false(pg_xero_page_books_elsewhere($chosen, $books), 'Xero already keeps the books');
+}
+
+function test_xero_page_tax_rate_choices()
+{
+	$offered = array('OUTPUT2' => 'GST on Income — 15%', 'NONE' => 'No GST — 0%');
+
+	$answer = pg_xero_page_tax_rate_choices(array(0, 15000, 10000), array('xero_tax_rate_0' => 'NONE', 'xero_tax_rate_15000' => ' '), $offered);
+	pg_assert_same(array(0 => 'NONE', 15000 => ''), $answer['chosen'], 'a rate the page did not draw keeps its match; blank is Not matched');
+	pg_assert_same(null, $answer['refused'], 'nothing refused');
+
+	$answer = pg_xero_page_tax_rate_choices(array(0, 15000), array('xero_tax_rate_0' => array('NONE')), $offered);
+	pg_assert_same(array(), $answer['chosen'], 'a field that is not a string is left as it is');
+
+	$answer = pg_xero_page_tax_rate_choices(array(0, 15000), array('xero_tax_rate_0' => 'NONE', 'xero_tax_rate_15000' => 'INPUT2'), $offered);
+	pg_assert_same(15000, $answer['refused'], 'a type not offered is refused');
 }
