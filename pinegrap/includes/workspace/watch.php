@@ -1738,9 +1738,26 @@ function ws_watch_line($event, $type, $id, $payload)
 }
 
 /**
+ * Is a watch line a repeat: the newest line the channel was told about the
+ * same record within the quiet window already says it? A burst of the same
+ * event leaves one line, while a record that moves back to what an older
+ * line said (paid, shipped, paid again) is told again. Pure.
+ *
+ * @param string   $body   the line to write
+ * @param string[] $recent the channel's lines about the record in the window, newest first
+ * @return bool
+ */
+function ws_watch_is_repeat($body, $recent)
+{
+    $recent = array_values((array) $recent);
+
+    return !empty($recent) && ((string) $recent[0] === (string) $body);
+}
+
+/**
  * Tells the channels watching an event's record about it, in a line each. A
- * channel that was told the same within WS_WATCH_QUIET seconds is not told
- * again: a burst of the same event leaves one line.
+ * channel whose newest line about the record within WS_WATCH_QUIET seconds
+ * says the same is not told again (ws_watch_is_repeat()).
  *
  * @param string $event
  * @param array  $payload
@@ -1766,11 +1783,15 @@ function ws_watch_write($event, $payload)
 
     $told = 0;
     $since = time() - WS_WATCH_QUIET;
+    $tag = addcslashes(e('<#' . $type . ':' . (int) $id . '>'), '%_');
 
     foreach (ws_watch_channels($type, $id) as $channel) {
-        if (db_value("SELECT id FROM ws_messages
+        $last = db_value("SELECT body FROM ws_messages
             WHERE channel_id = '" . (int) $channel['id'] . "' AND sender_kind = 'system' AND created_at > '" . $since . "'
-            AND body = '" . e($body) . "' LIMIT 1")) {
+            AND body LIKE '%" . $tag . "%'
+            ORDER BY id DESC LIMIT 1");
+
+        if (ws_watch_is_repeat($body, ($last === null || $last === false) ? array() : array((string) $last))) {
             continue;
         }
 

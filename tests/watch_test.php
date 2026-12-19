@@ -192,3 +192,27 @@ function test_watch_member_events_are_checked_against_the_creator()
 	pg_assert_false(ws_events_checks_creator('stock.low'), 'a shop event asks only its right');
 	pg_assert_false(ws_events_checks_creator('customer.updated'), 'a contact event asks only its right');
 }
+
+// A burst of the same event leaves one line; a record that moves back to
+// what an older line said is told again, or the channel would show the
+// status between as the last word.
+function test_watch_repeat_is_only_the_newest_line_about_the_record()
+{
+	$a = 'The status of <#order:5> is now Paid';
+	$b = 'The status of <#order:5> is now Shipped';
+
+	pg_assert_true(ws_watch_is_repeat($a, array($a)), 'the same line again');
+	pg_assert_false(ws_watch_is_repeat($a, array($b, $a)), 'back to an older status');
+	pg_assert_true(ws_watch_is_repeat($b, array($b, $a)), 'the newest said it');
+	pg_assert_false(ws_watch_is_repeat($a, array()), 'nothing said yet');
+}
+
+// The quiet window reads the channel's newest system line about the record
+// and lays the new line against it.
+function test_watch_write_reads_the_newest_line_about_the_record()
+{
+	$source = pg_test_function_source('ws_watch_write');
+
+	pg_assert_contains('ws_watch_is_repeat(', $source);
+	pg_assert_contains('ORDER BY id DESC', $source);
+}
