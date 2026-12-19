@@ -186,3 +186,54 @@ function test_data_view_panel_wired()
 	pg_assert_true(in_array('data_view_tables', pg_page_cache_panel_sub_actions()['designer']['clean'], true), 'a read that leaves stored pages alone');
 	pg_assert_false(preg_match("/\\\$content_ok = array\\([^;]*'data_view_tables'/s", $panel) === 1, 'the content roles do not change a widget\'s settings');
 }
+
+// Only JSON keeps its show and reads as a table; "Also add as JSON" is json: 1 on a chart or a table, nothing when off.
+function test_data_view_panel_fit_json()
+{
+	$table = json_encode(array('id' => 3, 'columns' => array(
+		array('id' => '11', 'number' => false, 'ops' => array()),
+		array('id' => '12', 'number' => true, 'ops' => array()),
+	)));
+	$out = data_view_panel_fit_run('var T = ' . $table . ';
+		out = {
+			only: _sdDataViewFit({ table: 3, show: "json", json: 1, limit: 500, columns: ["13"] }, T),
+			chart: _sdDataViewFit({ table: 3, show: "chart", json: true }, T),
+			table: _sdDataViewFit({ table: 3, show: "table", json: "1" }, T),
+			off: _sdDataViewFit({ table: 3, show: "table", json: 0 }, T),
+			odd: _sdDataViewFit({ table: 3, show: "chart", json: "yes" }, T),
+			bad: _sdDataViewFit({ table: 3, show: "csv" }, T)
+		};');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('json', $out['only']['show'], 'Only JSON keeps its show');
+	pg_assert_false(array_key_exists('json', $out['only']), 'Only JSON needs no switch');
+	pg_assert_same(array('11', '12'), $out['only']['columns'], 'no open column ticked: every open column, as a table');
+	pg_assert_same('11', $out['only']['label']);
+	pg_assert_same(100, $out['only']['limit'], 'up to 100 rows');
+	pg_assert_same(1, $out['chart']['json'], 'the switch on a chart');
+	pg_assert_same(1, $out['table']['json'], 'and on a table');
+	pg_assert_false(array_key_exists('json', $out['off']), 'off: nothing stored, as before the switch');
+	pg_assert_false(array_key_exists('json', $out['odd']), 'an odd value is off');
+	pg_assert_same('chart', $out['bad']['show'], 'an unknown show is a chart');
+
+	// What the panel stores, the site's check takes.
+	foreach (array('only', 'chart', 'table', 'off') as $name) {
+		pg_assert_true(pg_data_view_check($out[$name])['ok'], $name . ': the site takes it');
+	}
+}
+
+function test_data_view_panel_json_controls()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("['json', _sdT('Only JSON')]", $js, 'Show as offers Only JSON');
+	pg_assert_contains('data-sw-dv-json="1"', $js, 'the switch for a chart or a table');
+	pg_assert_contains("_sdDataViewWrite(sidOf(el), function (cfg) { cfg.json = on ? 1 : 0; });", $js, 'it writes json');
+	pg_assert_contains("_sdDataViewSample(doc, cfg.show === 'json')", $js, 'the canvas says Only JSON draws nothing');
+
+	foreach (array('Only JSON', 'Also add as JSON', 'Anyone who opens the page can read these rows in its source and copy them; a cached page keeps them as old as the cache.', 'This Data view is added to the page as JSON only.') as $en) {
+		pg_assert_true(isset(pg_lang_map('tr')[$en]), 'Turkish for: ' . $en);
+	}
+}

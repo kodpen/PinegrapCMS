@@ -8,19 +8,19 @@ description: The Data widget's panel (#16003): the tables it offers (those the p
 - `pg_data_view_widget_tables_shape()` (pure): a table is `open` when its View level is above Nobody and it opens at least one column the site reads (`pg_data_view_open_ids()`); else `closed`, with no column listed and its columns never read.
 - An open table lists only its open columns: id, name, type, `number` (`ws_wtable_total_type()`), `ops` (the filter comparisons its type takes, with their words), a status column's `choices`. A closed column's name never leaves the server.
 - "Data table" lists open tables; closed ones sit disabled under "Closed to the site". The panel never opens a table: its hints point to Data tables › Share › Site access. A stored table the person does not read shows as "Table #n (not one you read)", never by name.
-- The list is asked again when the panel is drawn 30 s after the last answer (`_sdDataViewTablesGet()`), the canvas's views with it.
+- Asked again when the panel is drawn 30 s after the last answer (`_sdDataViewTablesGet()`), the canvas's views with it.
 
 ## What does the panel hold, top to bottom?
-- "Data table", "Show as" ("As a chart" / "As a table", the panel's button group with a hidden select). A chart: "Kind" as five cards ("Bar chart", "Stacked bar", "Line chart", "Area chart", "Donut chart"), "Labels" (one column), "Values" (number columns, five at most, a donut one; hidden when Group is Count), "Group" and "Sort" as lists, "Direction" as two segments.
-- Wide controls stand under their label (`sd-row-stack`) to fit the 390 px panel. Not "Chart" / "Area": their Turkish is "Tablo" / "Bölge" elsewhere.
-- A table: "Columns", an ordered check list with up and down, twelve at most.
+- "Data table", "Show as" ("As a chart" / "As a table" / "Only JSON", a button group); a chart or table then "Also add as JSON" with a risk note. Owner (2026-12-19): `data-view-widget-json.md`. A chart: "Kind" as five cards ("Bar chart", "Stacked bar", "Line chart", "Area chart", "Donut chart"), "Labels" (one column), "Values" (number columns, five at most, a donut one; hidden when Group is Count), "Group" and "Sort" as lists, "Direction" as two segments.
+- Wide controls stand under their label (`sd-row-stack`) to fit the 390 px panel. Not "Chart" / "Area" (Turkish "Tablo" / "Bölge" elsewhere).
+- A table or Only JSON: "Columns", an ordered check list with up and down, twelve at most.
 - Then "Rows" (0-50 labels, 0-100 rows), "Filter" (three conditions: column, comparison, value; a checkbox as Ticked / Not ticked, a status by its choices, money in cents), "Title" (120 letters), and for a chart "Colours": Automatic or up to five swatches in the order ticked, from the worn palette (main, second, accent) and Bootstrap's Success, Info, Warning, Danger.
-- `_sdDataViewPanel()` draws it in the "Data Settings" card; `_sdDataViewWire()` (called from `_wireSystemWidgetProps()`) wires `data-sw-dv*` controls.
+- `_sdDataViewPanel()` draws it in the "Data Settings" card; `_sdDataViewWire()` wires the `data-sw-dv*` controls.
 
 ## How is a write kept valid?
 - Every control writes through `_sdDataViewWrite()`: `_patchSysCfg()` with the change, then `_sdDataViewFit(cfg, table)` (pure), then the panel and canvas redrawn.
 - The fit keeps label, values, columns and filter on open columns only; a new chart takes the first column that is no number as labels and the first number column as value; no number column means Group Count; a table with no columns shows every open one; a condition with a comparison its column does not take is dropped; colours only `#rrggbb`; the limit in range. Without the table's columns (not read yet, not offered) it leaves the description as it is.
-- Choosing another table clears label, values, columns and filter (another table's column ids).
+- Another table clears label, values, columns and filter (another table's column ids).
 - A checkbox condition stores `1` or `0` as the site reads it (empty is unticked, `ws_wtable_where_value()`); a new one starts at `1`, "Ticked" (`_sdDataViewWhereStart()`). Before #16035 it stored empty: the site showed unticked rows.
 
 ## Where is it tested?

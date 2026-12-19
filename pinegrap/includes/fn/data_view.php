@@ -56,11 +56,14 @@ function pg_data_view_load()
  * columns in order, 12 at most) and where (a filter of 3 conditions at
  * most, all of which must hold). A table without a label takes its first
  * column as the label. limit is up to 50 labels for a chart, 100 rows for a
- * table; 0 is the kind's own cap. Pure but for loading the filter's reader.
+ * table; 0 is the kind's own cap. show 'json' (Only JSON) reads as a table
+ * does and is drawn as JSON alone; json (0 or 1, default 0) adds a chart's
+ * or a table's rows as JSON too; data json is 1 for Only JSON. Pure but
+ * for loading the filter's reader.
  *
  * @param mixed $cfg the widget's stored description, decoded as arrays
  * @return array ok, data; or ok false, error (a data layer's code,
- *               data_view_columns, data_view_where)
+ *               data_view_columns, data_view_where, data_view_json)
  */
 function pg_data_view_check($cfg)
 {
@@ -75,9 +78,22 @@ function pg_data_view_check($cfg)
     $columns = array_key_exists('columns', $cfg) ? $cfg['columns'] : array();
     $where = array_key_exists('where', $cfg) ? $cfg['where'] : array();
     $limit = array_key_exists('limit', $cfg) ? $cfg['limit'] : 0;
+    $json = array_key_exists('json', $cfg) ? $cfg['json'] : 0;
+
+    if (!in_array($json, array(0, 1, true, false, '0', '1'), true)) {
+        return $fail('data_view_json');
+    }
+
+    // Only JSON reads its rows as a table view does: its columns, its row
+    // limit, its label taken from its first column.
+    $json_only = (($cfg['show'] ?? '') === 'json');
     $layer = $cfg;
-    unset($layer['columns'], $layer['where']);
+    unset($layer['columns'], $layer['where'], $layer['json']);
     $layer['limit'] = 0;
+
+    if ($json_only) {
+        $layer['show'] = 'table';
+    }
 
     $ids = array();
 
@@ -114,7 +130,13 @@ function pg_data_view_check($cfg)
 
     $d = $checked['data'];
     $d['columns'] = $ids;
-    $top = ($d['show'] === 'table') ? PG_DATA_VIEW_TABLE_ROWS : pg_image_draw_data_max()['tableRows'];
+
+    if ($json_only) {
+        $d['show'] = 'json';
+    }
+
+    $d['json'] = ($json_only || ($json === 1) || ($json === true) || ($json === '1')) ? 1 : 0;
+    $top = pg_data_view_rowed($d) ? PG_DATA_VIEW_TABLE_ROWS : pg_image_draw_data_max()['tableRows'];
 
     if (!is_int($limit) || ($limit < 0) || ($limit > $top)) {
         return $fail('data_limit');
@@ -141,6 +163,18 @@ function pg_data_view_check($cfg)
 }
 
 /**
+ * Whether a checked description reads rows as a table view does (a table,
+ * or Only JSON): its columns, sorted and cut at its row limit. Pure.
+ *
+ * @param array $d pg_data_view_check()'s data
+ * @return bool
+ */
+function pg_data_view_rowed($d)
+{
+    return in_array($d['show'] ?? '', array('table', 'json'), true);
+}
+
+/**
  * The column ids a checked description shows, in order: a table's columns
  * (or its label and values when it names none), a chart's label and
  * values. Pure.
@@ -150,7 +184,7 @@ function pg_data_view_check($cfg)
  */
 function pg_data_view_shown($d)
 {
-    $ids = (($d['show'] === 'table') && $d['columns']) ? $d['columns'] : array_merge(array($d['label']), $d['values']);
+    $ids = (pg_data_view_rowed($d) && $d['columns']) ? $d['columns'] : array_merge(array($d['label']), $d['values']);
 
     return array_values(array_unique(array_map('strval', $ids)));
 }
@@ -298,7 +332,7 @@ function pg_data_view_rows($table, $cfg, $user_id, $reader = null, $designing = 
         return $ids && !array_intersect(array_map('strval', $ids), array_map('strval', array_keys($all)));
     };
 
-    if ($d['show'] !== 'table') {
+    if (!pg_data_view_rowed($d)) {
         // A chart needs its label column, and a value column unless it
         // counts rows: without them it drew nameless bars or a series of
         // zeros. A value column that is gone is left out of the series.
@@ -317,7 +351,10 @@ function pg_data_view_rows($table, $cfg, $user_id, $reader = null, $designing = 
         $d['values'] = $values;
     }
 
-    $shown = array_values(array_intersect(pg_data_view_shown($d), $open));
+    // Only JSON with no columns ticked holds every open column, twelve at
+    // most, as a table view's panel offers them.
+    $shown = (($d['show'] === 'json') && !$d['columns']) ? array_slice($open, 0, PG_DATA_VIEW_COLUMNS_MAX)
+        : array_values(array_intersect(pg_data_view_shown($d), $open));
 
     if (!$shown) {
         return $state($lost(pg_data_view_shown($d)) ? 'description' : 'closed');
@@ -333,7 +370,7 @@ function pg_data_view_rows($table, $cfg, $user_id, $reader = null, $designing = 
     $rows = ws_wtable_rows_where($columns, array_slice((array) $reader['rows']((int) $table['id'], $all), 0, PG_DATA_SITE_ROWS_MAX), $d['where'], 'all');
     $cut = 0;
 
-    if ($d['show'] === 'table') {
+    if (pg_data_view_rowed($d)) {
         $by = ($d['sort'] === 'label') ? $d['label'] : (($d['sort'] === 'value') ? ($d['values'][0] ?? '') : '');
 
         if (($by !== '') && isset($columns[$by])) {
@@ -591,6 +628,89 @@ function pg_data_view_table_html($read)
 }
 
 /**
+ * A view's rows as JSON for tools reading the page: the columns shown
+ * (id, name, type, a money column's decimals) and each row's cells by
+ * column id as the site reads them (ws_canvas_data_cell()), a money cell
+ * in minor units as stored (1250 with two decimals is 12.50), more the
+ * rows left out. A chart's rows are those it is drawn from, before
+ * grouping, 100 at most. Nothing but what pg_data_view_rows() handed out.
+ * Pure.
+ *
+ * @param array $read pg_data_view_rows() of a view that is shown
+ * @return array table, name, title, columns, rows, more
+ */
+function pg_data_view_json_data($read)
+{
+    $d = $read['data'];
+    $rows = (array) $read['rows'];
+    $more = (int) $read['cut'];
+
+    if (!pg_data_view_rowed($d)) {
+        $more = max(0, count($rows) - PG_DATA_VIEW_TABLE_ROWS);
+        $rows = array_slice($rows, 0, PG_DATA_VIEW_TABLE_ROWS);
+    }
+
+    $out = array('table' => (int) $d['table'], 'name' => (string) $read['name'], 'title' => (string) $d['title'], 'columns' => array(), 'rows' => array(), 'more' => $more);
+
+    foreach ($read['columns'] as $id => $column) {
+        $item = array('id' => (string) $id, 'name' => (string) $column['name'], 'type' => (string) $column['type']);
+
+        if (isset($column['decimals'])) {
+            $item['decimals'] = (int) $column['decimals'];
+        }
+
+        $out['columns'][] = $item;
+    }
+
+    foreach ($rows as $row) {
+        $cells = array();
+
+        foreach ($read['columns'] as $id => $column) {
+            $value = $row['cells'][$id] ?? null;
+
+            if ($column['type'] === 'money') {
+                $value = is_numeric($value) ? (int) round((float) $value * pow(10, (int) ($column['decimals'] ?? 2))) : null;
+            } elseif (is_float($value) && !is_finite($value)) {
+                $value = null;
+            }
+
+            $cells[(string) $id] = $value;
+        }
+
+        // An object even when it holds no cell, so every row reads alike.
+        $out['rows'][] = (object) $cells;
+    }
+
+    return $out;
+}
+
+/**
+ * The script element that puts a view's rows on the page as JSON
+ * (pg_data_view_json_data()): type application/json, class
+ * pg-data-view-json, data-pg-data-view the widget's id. Every <, >, &, '
+ * and " in the text is written as \u00XX, so a cell holding </script>
+ * cannot end the element. '' when the rows cannot be written. Pure.
+ *
+ * @param array $read      pg_data_view_rows() of a view that is shown
+ * @param int   $widget_id
+ * @return string
+ */
+function pg_data_view_json_html($read, $widget_id)
+{
+    // PHP 7.1 has no substitute flag: a cell of broken UTF-8 then makes the
+    // encoding fail and nothing is printed.
+    $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
+
+    $json = json_encode(pg_data_view_json_data($read), $flags);
+
+    if (!is_string($json)) {
+        return '';
+    }
+
+    return '<script type="application/json" class="pg-data-view-json" data-pg-data-view="' . (int) $widget_id . '">' . $json . '</script>' . "\n";
+}
+
+/**
  * The one muted line staff see where a visitor sees nothing, saying why;
  * '' for a view that is shown. A refused view names who sees it, and in a
  * Preview drawn signed out, when the operator would see it, the bar's
@@ -655,7 +775,9 @@ function pg_data_view_audience_line($level)
  * @param array|null $table   the table (tests give their own; else read)
  * @param array      $options designing (pg_data_view_rows()), operator:
  *                            the account behind a Preview drawn signed out,
- *                            0 none
+ *                            0 none; json: the site widget's id, which
+ *                            lets a description's JSON be written (no
+ *                            other caller writes it)
  * @return string
  */
 function pg_data_view_html($cfg, $user_id, $staff, $reader = null, $table = null, $options = array())
@@ -687,9 +809,19 @@ function pg_data_view_html($cfg, $user_id, $staff, $reader = null, $table = null
 
     $d = $read['data'];
     $under = $designing ? pg_data_view_audience_line($read['level']) : '';
+    $widget_id = (int) ($options['json'] ?? 0);
+    $json = (($widget_id > 0) && $d['json']) ? pg_data_view_json_html($read, $widget_id) : '';
+
+    if ($d['show'] === 'json') {
+        if ($widget_id <= 0) {
+            return '';
+        }
+
+        return $json . ($staff ? '<p class="text-body-secondary small mb-0">' . h(lang('This Data view is added to the page as JSON only.')) . '</p>' . "\n" : '') . $under;
+    }
 
     if ($d['show'] === 'table') {
-        return '<div class="pg-data-view">' . pg_data_view_table_html($read) . $under . '</div>' . "\n";
+        return '<div class="pg-data-view">' . pg_data_view_table_html($read) . $under . '</div>' . "\n" . $json;
     }
 
     $words = array('empty' => lang('No rows to show.'), 'refused' => lang('You cannot read this table.'), 'more' => lang('%d more rows'), 'count' => lang('Count'), 'other' => lang('Other'));
@@ -710,5 +842,5 @@ function pg_data_view_html($cfg, $user_id, $staff, $reader = null, $table = null
     return '<figure class="pg-data-view mb-0">'
         . pg_data_view_svg($marks, PG_DATA_VIEW_CHART_W, PG_DATA_VIEW_CHART_H, ($d['title'] !== '') ? $d['title'] : $read['name'], 'pg-data-view-' . $count, pg_data_view_paint())
         . ($under !== '' ? '<figcaption>' . $under . '</figcaption>' : '')
-        . '</figure>' . "\n";
+        . '</figure>' . "\n" . $json;
 }

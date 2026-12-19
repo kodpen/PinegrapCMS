@@ -3898,6 +3898,7 @@
     "Written in the head of this page only. A tag here replaces a design tag of the same name.": "Yalnız bu sayfanın head bölümüne yazılır. Buradaki bir etiket, tasarımın aynı adlı etiketinin yerine geçer.",
     "Written in the note": "Yazıldığı not",
     "Written in your name when the box runs. {{node.ID.text}} puts in what an earlier box of the run did, {{node.ID.message_id}} the message it posted; {{date}} and the other words of scheduled actions work too.": "Kutu çalıştığında sizin adınıza yazılır. {{node.ID.text}} çalıştırmadaki önceki bir kutunun yaptığını, {{node.ID.message_id}} gönderdiği mesajı yazar; {{date}} ve programlanmış işlerin diğer sözcükleri de çalışır.",
+    "Written into the JSON as its title.": "JSON'a başlığı olarak yazılır.",
     "Written into the channel's summary when it has none yet.": "Kanalın henüz özeti yoksa özetine yazılır.",
     "Written into the task when it opens.": "Görev açıldığında içine yazılır.",
     "Written on a 0% e-document line whose product has no code; ask your accountant which fits.": "Ürününün kodu olmayan %0 KDV'li e-belge satırına yazılır; hangisinin uyduğunu mali müşavirinize sorun.",

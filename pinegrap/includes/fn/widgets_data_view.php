@@ -18,7 +18,9 @@
 // Who views: the signed-in account, or in an editor's Preview the visitor
 // it is drawn as (pg_preview_as_viewer()); staff (a Manager or above, and
 // every editor's Preview and canvas) see one muted line where a visitor
-// sees nothing. A view for members or named people depends on who asks, so
+// sees nothing. Only JSON (show 'json') prints the rows as a JSON script
+// element alone, no layout; a chart or table may add them as JSON too.
+// A view for members or named people depends on who asks, so
 // a signed-in visitor's page is marked personal for the page cache; an
 // anonymous visitor's page prints nothing of it and stays cacheable.
 if (!defined('PG_FUNCTIONS_DIR')) {
@@ -348,6 +350,19 @@ function pg_data_view_widget_offers_visitor($cfg)
 }
 
 /**
+ * Whether a widget's settings ask for Only JSON (show 'json'): the rows
+ * are put on the page as JSON alone, with no layout drawn around them.
+ * Pure.
+ *
+ * @param mixed $cfg the widget's settings
+ * @return bool
+ */
+function pg_data_view_widget_json_only($cfg)
+{
+    return is_array($cfg) && (($cfg['show'] ?? '') === 'json');
+}
+
+/**
  * Render a 'data_view' system widget: its layout with the Data view in the
  * part bound as section 'data_view'. Nothing in an e-mail. A view with no
  * table chosen prints nothing; staff see a line saying so.
@@ -413,8 +428,17 @@ function _render_system_widget_data_view($tree_json, $widget_id, $cfg = array(),
             // A Preview drawn signed out names the bar's "Visitor" >
             // "Signed in" when the operator would see the view.
             'operator'  => (pg_preview_as_viewer()['preview'] ?? false) && !$designer && ($viewer['user_id'] === 0) ? $operator : 0,
+            // The rows as JSON, when the description asks for it, carry
+            // the widget's id for tools to find them.
+            'json'      => (int) $widget_id,
         );
         $view = pg_data_view_html($description, $viewer['user_id'], $viewer['staff'], null, is_array($table) ? $table : array(), $options);
+    }
+
+    // Only JSON draws nothing a visitor sees, so no layout stands around
+    // it: a heading over an empty box would be all of it.
+    if (pg_data_view_widget_json_only($description)) {
+        return trim((string) $view) === '' ? '' : $view;
     }
 
     // No form posts to this widget: its Messages block, if a layout

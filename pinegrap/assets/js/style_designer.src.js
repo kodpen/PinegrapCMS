@@ -19905,7 +19905,15 @@ const StyleDesigner = (function () {
     }
 
     /* @pg-site-output */
-    function _sdDataViewSample(doc) {
+    function _sdDataViewSample(doc, json) {
+        if (json) {
+            // Only JSON draws nothing on the page: the canvas says so.
+            var note = doc.createElement('div');
+            note.className = 'pg-data-view border rounded p-3 text-body-secondary small';
+            note.innerHTML = '<span class="bi bi-braces me-2" aria-hidden="true"></span>' +
+                esc(_sdT('Only JSON: the rows are added to the page\'s source for tools to read; nothing is drawn here.'));
+            return note;
+        }
         var bars = [[40, 120], [130, 70], [220, 150], [310, 100]];
         var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" class="d-block w-100 h-auto" aria-hidden="true">';
         bars.forEach(function (b) {
@@ -19949,7 +19957,7 @@ const StyleDesigner = (function () {
             tpl.content.querySelectorAll('script').forEach(function (s) { s.remove(); });
             box.appendChild(tpl.content);
         } else {
-            box.appendChild(_sdDataViewSample(doc));
+            box.appendChild(_sdDataViewSample(doc, cfg.show === 'json'));
         }
         el.appendChild(box);
     }
@@ -19993,15 +20001,18 @@ const StyleDesigner = (function () {
     // (pg_data_view_check() refuses the rest): the label, values, columns
     // and filter only on open columns, a chart's values numbers (five, a
     // donut one; none to count rows), a table's columns twelve at most,
-    // three conditions, five colours, the row limit in its range. Without
-    // the table's columns at hand (not read yet, not offered) it is left as
-    // it is. Pure; changes `cfg` in place and returns it.
+    // three conditions, five colours, the row limit in its range. Only JSON
+    // ('json') reads its rows as a table does; a chart or a table keeps
+    // "Also add as JSON" as `json: 1`, nothing when off. Without the
+    // table's columns at hand (not read yet, not offered) it is left as it
+    // is. Pure; changes `cfg` in place and returns it.
     function _sdDataViewFit(cfg, table) {
         if (!cfg || !table || !Array.isArray(table.columns)) return cfg;
         var cols = table.columns, byId = {}, open = [], nums = [];
         cols.forEach(function (c) { byId[String(c.id)] = c; open.push(String(c.id)); if (c.number) nums.push(String(c.id)); });
-        var isTable = cfg.show === 'table';
+        var isTable = cfg.show === 'table' || cfg.show === 'json';
         if (!isTable) cfg.show = 'chart';
+        if (cfg.show !== 'json' && (cfg.json === 1 || cfg.json === true || cfg.json === '1')) cfg.json = 1; else delete cfg.json;
         if (['bar', 'stacked_bar', 'line', 'area', 'donut'].indexOf(cfg.kind) === -1) cfg.kind = 'bar';
         if (['none', 'sum', 'count', 'average'].indexOf(cfg.group) === -1) cfg.group = 'none';
         if (['none', 'label', 'value'].indexOf(cfg.sort) === -1) cfg.sort = 'none';
@@ -20122,7 +20133,8 @@ const StyleDesigner = (function () {
         if (!cur || cur.state !== 'open') return body;
         var cols = cur.columns, byId = {};
         cols.forEach(function (c) { byId[c.id] = c; });
-        var isTable = cfg.show === 'table';
+        var isJson = cfg.show === 'json';
+        var isTable = cfg.show === 'table' || isJson;
         // A row whose control needs the panel's whole width (cards, check
         // lists, segments, the filter) stands it under its label.
         var wide = function (label, ctrl) {
@@ -20145,7 +20157,15 @@ const StyleDesigner = (function () {
                     return '<button type="button" class="sd-seg' + (on ? ' sd-seg-on' : '') + '" data-seg-val="' + p[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(p[1]) + '</button>';
                 }).join('') + '</div>';
         };
-        body += wide(_sdT('Show as'), seg('show', isTable ? 'table' : 'chart', [['chart', _sdT('As a chart')], ['table', _sdT('As a table')]]));
+        var risk = _sdT('Anyone who opens the page can read these rows in its source and copy them; a cached page keeps them as old as the cache.');
+        body += wide(_sdT('Show as'), seg('show', isJson ? 'json' : (isTable ? 'table' : 'chart'), [['chart', _sdT('As a chart')], ['table', _sdT('As a table')], ['json', _sdT('Only JSON')]]) +
+            (isJson ? hint(esc(_sdT('The rows are added to the page as JSON for tools to read; nothing is drawn.')) + ' ' + esc(risk)) : ''));
+        if (!isJson) {
+            var jsonOn = cfg.json === 1 || cfg.json === true || cfg.json === '1';
+            body += row(_sdT('Also add as JSON'),
+                '<div class="form-field m-0"><div class="switch"><input type="checkbox" role="switch" data-sw-id="' + sid + '" data-sw-dv-json="1" aria-label="' + esc(_sdT('Also add as JSON')) + '"' + (jsonOn ? ' checked' : '') + '></div></div>' +
+                hint(esc(risk)));
+        }
         if (!isTable) {
             var kinds = [['bar', _sdT('Bar chart')], ['stacked_bar', _sdT('Stacked bar')], ['line', _sdT('Line chart')], ['area', _sdT('Area chart')], ['donut', _sdT('Donut chart')]];
             body += wide(_sdT('Kind'), '<div class="sd-dv-kinds" role="group">' + kinds.map(function (k) {
@@ -20225,7 +20245,7 @@ const StyleDesigner = (function () {
             hint(esc(conds.length ? _sdT('Rows that meet every condition are shown.') : _sdT('Every row is shown.'))));
         body += row(_sdT('Title'),
             '<input type="text" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-dv="title" maxlength="120" value="' + esc(cfg.title || '') + '" placeholder="' + esc(cur.name) + '">' +
-            hint(esc(isTable ? _sdT('The table\'s caption; empty takes the table\'s name.') : _sdT('Read out to screen readers and shown over the chart.'))));
+            hint(esc(isJson ? _sdT('Written into the JSON as its title.') : (isTable ? _sdT('The table\'s caption; empty takes the table\'s name.') : _sdT('Read out to screen readers and shown over the chart.')))));
         if (!isTable) {
             var pickedC = Array.isArray(cfg.colours) ? cfg.colours.map(function (v) { return String(v).toLowerCase(); }) : [];
             body += wide(_sdT('Colours'), '<div class="sd-dv-swatches" role="group">' +
@@ -20270,6 +20290,12 @@ const StyleDesigner = (function () {
                         cfg[key] = v;
                     }
                 });
+            });
+        });
+        root.querySelectorAll('[data-sw-dv-json]').forEach(function (el) {
+            el.addEventListener('change', function () {
+                var on = el.checked;
+                _sdDataViewWrite(sidOf(el), function (cfg) { cfg.json = on ? 1 : 0; });
             });
         });
         root.querySelectorAll('[data-sw-dv-kind]').forEach(function (el) {
