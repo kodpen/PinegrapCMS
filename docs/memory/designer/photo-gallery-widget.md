@@ -25,7 +25,8 @@ module: widgets_photo_gallery
 - Canvas: `__gallery_item_image_url` samples the sample picture (#12935; drew broken).
 
 ## Does Where used see a gallery's photos?
-- Yes: `handle_file_usage.php` walks the file's folder and those above (`pg_gal_folders_showing()`; a file in the bin or below it gives none, #4754) and lists, under "Photo Gallery", the classic `page_type = 'photo gallery'` pages in them and the designed pages whose widget's top is one of them (`pg_gal_widget_pages_showing()`, nested via `pg_shared_component_usage()`, no binned page), each once (#4341, #4361, #4450).
+- For a photo (`pg_gal_file_is_photo()`, no attachment since #16716) `handle_file_usage.php` walks its folder and those above (`pg_gal_folders_showing()`, none in the bin, #4754).
+- It lists under "Photo Gallery" the classic pages in them and the designed pages whose widget's top is one (`pg_gal_widget_pages_showing()`, nested, no binned page), each once (#4341, #4450).
 
 ## Which tokens and flags?
 - Rows (`pg_gal_rows()`): `__gallery_item_id`, `__gallery_item_name`, `__gallery_item_alt`, `__gallery_item_url` (album on this page / the image), `__gallery_item_image_url` (empty for an empty album), `__gallery_item_description`, `__gallery_item_photo_count`, `__gallery_item_count_label` ("3 Photos", `pg_gal_count_label()`), `__gallery_item_is_album`, `__gallery_item_is_photo`. Static `__album_name`, `__back_url`. 
