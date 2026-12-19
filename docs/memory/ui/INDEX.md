@@ -213,7 +213,7 @@
 - dashboard-card-parts-drawing.md: The drawing of the new dashboard's card parts (2026-11-29): boards P1 to P3: Users on Online Engagement, Stock on Ecommerce Summary, the "Parts" group of a card's settings; where the sheet is
 - dashboard-engagement-card-hunt.md: Bug hunt of the new dashboard's Online Engagement card (2026-12-19): the home page split over its aliases, the newest second left off the bars, the figure and bar labels; what read clean
 - dashboard-gallery-hunt.md: Bug hunt of the new dashboard's card gallery (add, remove, order) and its newer cards (#14995): the category and Recommended pills, the form rows' bar track, booking row titles; what read clean
-- dashboard-goals-pipeline-hunt.md: Bug hunt of the new dashboard's My goals and Pipeline cards (2026-12-19): three Pipeline box faults fixed (Forms and Carts links, the Orders average's currency), what read clean on both cards
+- dashboard-goals-pipeline-hunt.md: Bug hunt of the new dashboard's My goals and Pipeline cards (2026-12-19): Pipeline box fixes (Forms, Carts, Delivered links; Orders average currency), what read clean on both cards
 - dashboard-gsearch-card-hunt.md: Bug hunt of the dashboard's Google Search card (gsearch) and widget 31 (2026-12-19): the four faults fixed, what read clean
 - dashboard-hover-figures.md: Dashboard figures and states printed as text instead of a native title: shipped state, firewall request count and score limit, address and request counts, Search Console basis, Away
 - dashboard-keyboard.md: Dashboard keyboard and screen-reader access: Online Engagement rows, focusable System Status chips and their links, focus kept across the refresh
@@ -491,6 +491,7 @@
 - image-editor-eraser.md: The Artifact Canvas's eraser (Draw panel): pen strokes cut, shapes and paths masked (l.erase), locked layers kept, the mask on the stage, in a save and in the SVG, refits that keep it in place [decision: decisions-made-product-30.md]
 - image-editor-export.md: The Artifact Canvas's export panel (E13, E13b): format, quality, edge, progressive JPEG, PNG colours, camera details, sRGB, the estimate action, another format as a copy, the optimise profile
 - image-editor-fill-drawing.md: The drawing of the Artifact Canvas's Fill part and gradient bar (plan canvas-modern-looks, ML1 and ML2): where it is, what each board shows, which step builds which line [decision: decisions-made-product-251.md]
+- image-editor-fill-grounds.md: Gradient and colour blobs on the Artifact Canvas's grounds (ML2): doc.artboard.grad, a text's bgGrad, ready gradients, M.gradBlobs(), both renderers, scenes, the server
 - image-editor-fill.md: The Artifact Canvas's Fill part and gradient on shapes (ML1): the grad value, the model's FILL section, both renderers, the gradient bar, the server and a slide
 - image-editor-follow.md: The Artifact Canvas's Follow (Animate tool): a layer moves with an area boxed on a video, by an own template-matching tracker; its numbers, limits and checks [decision: decisions-made-product-63.md, decisions-made-product-69.md, decisions-made-product-80.md]
 - image-editor-fonts.md: The Artifact Canvas's Google Fonts choice in the Text tool and the one font catalogue it shares with the visual designer
@@ -585,9 +586,9 @@
 - launch-journey-purpose-dialog.md: The dialog "What is this site for?" of the set-up card: its choice cards, "Choose" with nothing picked, a failed save, and the card head's own "steps done" key
 - launch-journey-setup-card.md: Dashboard card "Set up your site" (cards/launch.php): the launch_journey config_text row, the facts reader, "Do it", "Not for this site", "Hide set-up", the purpose dialog, General's purpose field [decision: here]
 - launch-journey.md: The site set-up journey as a whole: "Set up your site" card by purpose, go-live check, First week, Start here, hint lines, agency summary, GET /launch; its decisions and which file holds each part [decision: decisions-made-product-122.md, decisions-made-product-93.md, decisions-made-schema-46.md]
-- launch-summary-agency.md: The agency summary (SJ5): the set-up card's "Agency summary" drawer, the customer's signed page launch_summary.php, text answers, the launch_answer bell line, withdraw
+- launch-summary-agency.md: The agency summary (SJ5): the "Agency summary" drawer (set-up card, Site Settings › General, bell), the customer's signed page launch_summary.php, text answers, the launch_answer bell line, withdraw [decision: here]
 - launch-summary-file-lines.md: An agency summary line asking for files (LS2): the drawer's "Answer" select, the customer's file field, upload checks, the private "From the customer" folder, remove, the bell's count
-- launch-summary-hunt.md: Bug hunt of the agency summary (2026-12-19, PR #16639): what was fixed on the "Agency summary" drawer, launch_summary.php and the launch_answer bell line, what read clean, what was left (#16645)
+- launch-summary-hunt.md: Bug hunt of the agency summary (2026-12-19, PR #16639): what was fixed on the "Agency summary" drawer, launch_summary.php and the launch_answer bell line, what read clean, what was left
 - launch-summary-lines.md: The agency summary's "What we need from you" lines table launch_summary_lines (SJ1b, 2026.11.0 steps 11.0.274 and 11.0.278 answer_kind): its columns, why no person is held, what it does not store
 - lazy-picture-failure.md: Panel lazy pictures (img.lazy, jQuery Lazy) that fail to load show a still picture mark instead of the endlessly spinning loading.gif; reduced motion gets a still square while loading
 - link-rights.md: Names, orders and products link to their edit screen only when it admits the viewer (pg_can_open_user(), pg_can_open_contact(), USER_MANAGE_ECOMMERCE); Sessions rows drop refused actions
@@ -611,6 +612,7 @@
 - list-table-commerce-lists.md: Orders, gift cards, key codes, shipping methods (TD8a) and the ERP account prices, minimum stock and stock lists (TD8b) on the list table driver: printed whole, quick edit, bulk actions as ids
 - list-table-details-narrow.md: List table driver below 1024 px: the details sheet follows only the switch pressed on the page and opens once a row is picked; the kept switch is the wide window's
 - list-table-driver-browser.md: List table driver in the browser (assets/js/pg_list_table.js): selection, Ctrl+A and Select all, undo, rows on scroll, search, columns menu, details panel, phone cards, thumbnails, layout
+- list-table-driver-hunt.md: Bug hunt of the list table driver itself (list_table.php, pg_list_table.js): the long sort value cursor fixed, what read clean, what was left
 - list-table-driver-lists.md: Which screens are on the list table driver (pages, users, contacts, submitted forms, products, commissions, mail queue, logs, printed lists): sources, columns, bulk actions
 - list-table-driver-sort.md: List table driver sorting and filters in the browser: heading clicks and Shift levels, level marks on the headings, the sort menu the driver redraws, browser-mode sort, filter buttons
 - list-table-driver.md: List table driver server core (includes/fn/list_table.php): source and column model, first rows printed, keyset batches, the list_table_rows action, the selection resolver
@@ -1207,6 +1209,7 @@
 - verified-shipping-address-shared-form.md: The verified shipping address create and edit screens share includes/forms/verified_shipping_address_form.php: what it holds, what stays in the screens
 - view-windows-head.md: Quick Look (drawQuickLookHead()) and a channel's Preview (drawPreviewHead()) under the document head since #12338: what each holds, Save and Undo there, Close asking
 - visitor-push-panel.md: Visitor notifications in the panel: the Notifications card on Channels, the screen Send a notification, Pick a page or record, the test to this device, the sent list
+- visitor-screen-title.md: Tab title and application name of the visitor-facing secure screens (sign-in, password, MFA, OAuth consent, kiosk): the site's name, never "Pinegrap <version>" [decision: here]
 - visitors-ai-section.md: AI Visibility section of the Visitors overview (ai.php, #6475): bots and firewall, fetches by day, pages per bot, assistant visits, unfetched pages, old-screen redirect
 - visitors-clicks-section.md: The Clicks and scrolling section of the Visitors overview (includes/visitors/clicks.php, CM3): the switch-off empty state, the pages list, a page's own view, the device filter, labels as text [decision: here]
 - visitors-screen-look.md: How the Visitors overview is drawn: reference pictures, frames and blocks, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's section links, the traps [decision: here]
