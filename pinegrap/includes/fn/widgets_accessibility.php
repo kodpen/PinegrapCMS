@@ -233,6 +233,7 @@ function pg_a11y_statement_parts($settings, $data, $rules, $site)
             '__limit_criterion' => $limit['criterion'] . (isset($criteria[$limit['criterion']]) ? ' ' . $criteria[$limit['criterion']] : ''),
             '__limit_level'     => $limit['level'],
             '__limit_pages'     => (string) $limit['pages'],
+            '__limit_pages_text' => pg_a11y_pages_text($limit['pages']),
         );
     }
 
@@ -290,6 +291,19 @@ function pg_a11y_statement_date_text($ymd, $date_format = null)
     }
 
     return $day . (pg_date_day_dot(null, $date_format) ? '. ' : ' ') . $month . ' ' . $m[1];
+}
+
+/**
+ * A page count with its word ("1 page", "3 pages"); the language file
+ * gives each form its own wording, as Turkish puts no plural after a number.
+ *
+ * @param int $count
+ * @return string plain text
+ */
+function pg_a11y_pages_text($count)
+{
+    $count = (int) $count;
+    return lang(array('string' => ($count === 1) ? '{var:1} page' : '{var:1} pages', 'vars' => array($count)));
 }
 
 /**
@@ -397,7 +411,8 @@ function pg_a11y_statement_html($parts)
 //
 // loop_area: one row per known limitation. Row tokens: ^^__limit_label^^,
 // ^^__limit_criterion^^ (number and name), ^^__limit_level^^ (A, AA),
-// ^^__limit_pages^^. Tokens: ^^__a11y_organisation^^, ^^__a11y_scope^^,
+// ^^__limit_pages_text^^ (count and word, "3 pages"), ^^__limit_pages^^ (the
+// bare count, kept for trees that print their own word after it). Tokens: ^^__a11y_organisation^^, ^^__a11y_scope^^,
 // ^^__a11y_standard^^, ^^__a11y_conformance^^, ^^__a11y_contact^^,
 // ^^__a11y_feedback^^, ^^__a11y_enforcement^^ (scope, contact, feedback and
 // enforcement keep their line breaks as <br>), ^^__a11y_assessment^^, ^^__a11y_date^^ and

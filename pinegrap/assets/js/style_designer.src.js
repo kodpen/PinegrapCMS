@@ -20767,7 +20767,8 @@ const StyleDesigner = (function () {
                     + ' ' + _sdT('An automatic check covers only part of each criterion; the rest is reviewed by people.'),
                 __a11y_date: day, __a11y_last_check: day, __a11y_pages: '24', __limit_total: '1',
                 __limit_label: _sdT('The page does not state its language'),
-                __limit_criterion: '3.1.1 ' + _sdT('Language of Page'), __limit_level: 'A', __limit_pages: '3'
+                __limit_criterion: '3.1.1 ' + _sdT('Language of Page'), __limit_level: 'A', __limit_pages: '3',
+                __limit_pages_text: _sdT('{var:1} pages').replace('{var:1}', '3')
             };
         },
         ad_region: function () {
@@ -51971,7 +51972,8 @@ const StyleDesigner = (function () {
             ['__limit_label',       _sdT('The problem found')],
             ['__limit_criterion',   _sdT('WCAG criterion (number and name)')],
             ['__limit_level',       _sdT('WCAG level (A or AA)')],
-            ['__limit_pages',       _sdT('Pages where it was found')]
+            ['__limit_pages_text',  _sdT('Pages where it was found, with the word (3 pages)')],
+            ['__limit_pages',       _sdT('Number of pages where it was found')]
         ]}
     ];
 
@@ -81170,8 +81172,7 @@ const StyleDesigner = (function () {
                                         asPlain('span', '', ', ', _sdT('Separator')),
                                         asText('span', '', 'A', _sdT('Level'), '__limit_level'),
                                         asPlain('span', '', '): ', _sdT('Separator')),
-                                        asText('span', '', '3', _sdT('Pages'), '__limit_pages'),
-                                        asPlain('span', '', ' ' + _sdT('pages'), _sdT('Label'))
+                                        asText('span', '', _sdT('{var:1} pages').replace('{var:1}', '3'), _sdT('Pages'), '__limit_pages_text')
                                     ])
                                 ])
                             ]),

@@ -2217,6 +2217,7 @@
     "{var:1} own": "{var:1} kendi sayfası",
     "{var:1} package{suffix:1}": "{var:1} paket",
     "{var:1} packs · {var:2} units an hour": "{var:1} paket · saatte {var:2} adet",
+    "{var:1} page": "{var:1} sayfa",
     "{var:1} page region contents on its pages": "sayfalarında {var:1} sayfa bölgesi içeriği",
     "{var:1} page style(s)": "{var:1} sayfa stili",
     "{var:1} page style(s) were moved to the Recycle Bin.": "{var:1} sayfa stili Geri Dönüşüm Kutusuna taşındı.",
