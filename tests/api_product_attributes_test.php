@@ -118,8 +118,8 @@ function test_api_product_attributes_option_changes_that_cannot_be_made()
 	pg_assert_same('removed', $kind(array(array('id' => 13, 'label' => 'Large')), array(13)), 'changed and removed');
 	pg_assert_same('empty', $kind(array(), array(11, 12, 13)), 'no option left');
 	pg_assert_same(null, $kind(array(array('id' => 0, 'label' => 'XL')), array(11, 12, 13)), 'all replaced by a new one');
-	pg_assert_same('twice', $kind(array(array('id' => 0, 'label' => 's')), array()), 'a new option reading like one already there');
-	pg_assert_same('twice', $kind(array(array('id' => 11, 'label' => 'M')), array()), 'renamed to another option\'s label');
+	pg_assert_same('taken', $kind(array(array('id' => 0, 'label' => 's')), array()), 'a new option reading like one already there');
+	pg_assert_same('taken', $kind(array(array('id' => 11, 'label' => 'M')), array()), 'renamed to another option\'s label');
 }
 
 // The attribute screen folds a label the English and the Turkish way
@@ -144,7 +144,61 @@ function test_api_product_attributes_labels_fold_as_on_the_attribute_screen()
 	$current = array(array('id' => '21', 'label' => 'Kırmızı', 'no_value' => '0'));
 	$plan = api_product_attribute_option_plan($current, array(array('id' => 0, 'label' => 'KIRMIZI')), array());
 
-	pg_assert_same('twice', ($plan['problem'] === null) ? null : $plan['problem']['kind'], 'a new option reading like a stored one');
+	pg_assert_same('taken', ($plan['problem'] === null) ? null : $plan['problem']['kind'], 'a new option reading like a stored one');
+	pg_assert_same(21, $plan['problem']['id'], 'the stored option it meets');
+}
+
+// Two options reading the same were stored by the API before its fold took
+// the Turkish capital I in (#16662), so running sites hold them. They stand
+// until someone renames or removes one; only a label the call adds or
+// renames is held against the others.
+function api_product_attributes_test_stored_twins()
+{
+	return array(
+		array('id' => '13', 'label' => 'Kırmızı', 'no_value' => '0'),
+		array('id' => '17', 'label' => 'KIRMIZI', 'no_value' => '0'),
+	);
+}
+
+function test_api_product_attributes_stored_twins_do_not_block_other_changes()
+{
+	$problem = function ($sent, $remove) {
+		$plan = api_product_attribute_option_plan(api_product_attributes_test_stored_twins(), $sent, $remove);
+		return $plan['problem'];
+	};
+
+	pg_assert_same(null, $problem(array(), array()), 'nothing sent, a name-only call');
+	pg_assert_same(null, $problem(array(array('id' => 0, 'label' => 'Mavi')), array()), 'an unrelated new option');
+	pg_assert_same(null, $problem(array(array('id' => 13, 'label' => 'Kırmızı', 'no_value' => true)), array()), 'a twin sent back unchanged');
+	pg_assert_same(null, $problem(array(array('id' => 17, 'label' => 'Bordo')), array()), 'a twin renamed away');
+	pg_assert_same(null, $problem(array(), array(17)), 'a twin removed');
+}
+
+function test_api_product_attributes_a_label_meeting_a_stored_twin_names_it()
+{
+	$plan = api_product_attribute_option_plan(api_product_attributes_test_stored_twins(), array(array('id' => 0, 'label' => 'kırmızı')), array());
+
+	pg_assert_same('taken', $plan['problem']['kind'], 'a new option reading like the stored twins');
+	pg_assert_same(13, $plan['problem']['id'], 'the first stored option it meets');
+	pg_assert_same('kırmızı', $plan['problem']['label']);
+
+	$plan = api_product_attribute_option_plan(api_product_attributes_test_stored_twins(), array(array('id' => 13, 'label' => 'Kırmızı ')), array());
+
+	pg_assert_same(null, $plan['problem'], 'the same label with a trailing space is not a change');
+
+	$plan = api_product_attribute_option_plan(api_product_attributes_test_stored_twins(), array(array('id' => 13, 'label' => 'KIRMIZI')), array());
+
+	pg_assert_same('taken', $plan['problem']['kind'], 'renamed into its twin');
+	pg_assert_same(17, $plan['problem']['id']);
+
+	// Two sent labels meeting each other are refused as given twice.
+	$plan = api_product_attribute_option_plan(api_product_attributes_test_stored_twins(), array(array('id' => 13, 'label' => 'Mavi'), array('id' => 0, 'label' => 'MAVI')), array());
+
+	pg_assert_same('twice', $plan['problem']['kind']);
+
+	$plan = api_product_attribute_option_plan(array(array('id' => '13', 'label' => 'Kirmizi', 'no_value' => '0')), array(array('id' => 0, 'label' => 'Kırmızı')), array());
+
+	pg_assert_same(null, $plan['problem'], 'Kirmizi and Kırmızı are two words');
 }
 
 // The Site Log line of a rename names the old name too, as the attribute
