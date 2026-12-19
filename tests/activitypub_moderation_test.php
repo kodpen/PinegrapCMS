@@ -100,3 +100,19 @@ function test_ap_block_drops_unsent_deliveries()
 	pg_assert_contains("SELECT inbox FROM ap_followers WHERE actor_id = ?", $source, 'an account block reads the follower\'s own inbox first');
 	pg_assert_contains('pg_ap_delivery_blocked_ids(', $outbox, 'the delivery job skips blocked inboxes');
 }
+
+function test_ap_block_normalize_domain_typed_in_its_own_script()
+{
+	if (!function_exists('idn_to_ascii')) {
+		pg_assert_same('', pg_ap_block_normalize('domain', 'bücher.example'), 'without intl it is refused');
+
+		return;
+	}
+
+	// Servers send the ASCII form; a name typed in its own letters is
+	// stored that way, or the block never matched.
+	pg_assert_same('xn--bcher-kva.example', pg_ap_block_normalize('domain', 'Bücher.example'));
+	pg_assert_same('xn--bcher-kva.example', pg_ap_block_normalize('domain', '@alice@bücher.example'));
+	pg_assert_same('xn--bcher-kva.example', pg_ap_block_normalize('domain', 'https://bücher.example/users/alice'));
+	pg_assert_true(pg_ap_blocked('https://social.xn--bcher-kva.example/users/a', array(array('kind' => 'domain', 'value' => pg_ap_block_normalize('domain', 'bücher.example')))));
+}
