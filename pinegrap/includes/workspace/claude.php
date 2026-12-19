@@ -2121,7 +2121,9 @@ Work through the queue:
       and Send to channel. When the brief carries a canvas block, the person
       has that canvas open: change it with
       POST /workspace/claude/requests/{id}/canvas-steps, whose steps they can
-      undo before they save. In a channel or a discussion, a canvas is drawn
+      undo before they save. A free photo for either is found with
+      GET /workspace/claude/requests/{id}/canvas-photos and added by its
+      source and id (an add of type photo), at most six an answer. In a channel or a discussion, a canvas is drawn
       as the canvas rule below says, under the request's message; that route
       never serves a talk. For the records a person sees on a list screen, read
       them with the Shows and Filters lines of the brief's screen block (the

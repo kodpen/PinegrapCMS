@@ -32,6 +32,12 @@
  * "2 changes applied to the canvas · Undo" undoes the job's steps
  * together while they are still the last steps of the history.
  *
+ * A free photo comes as a picture step with its credit and alt text
+ * (canvas_ai_photos.php): an Unsplash one with the address its API gave,
+ * an Openverse one with the addresses its pixels are read from, as a pick
+ * of the Photos panel reads them, so it is kept as the site's file on
+ * Save. The job waits for those pixels before it runs.
+ *
  * The holder is drawn once and put back into the panel on every redraw, so
  * the talk keeps its field, its scroll and its polling.
  *
@@ -315,6 +321,80 @@
         name: 'assistDidName', lock: 'assistDidLock', unlock: 'assistDidUnlock', size: 'assistDidSize', background: 'assistDidBackground', scene: 'assistDidScene' };
     var WHY = { gone: 'assistGone', outside: 'assistOutside', locked: 'assistLocked', nottext: 'assistNotText', noboard: 'assistNoBoard', nofit: 'assistNoFit' };
 
+    // A free photo's step: the picture's own fields the canvas's step does
+    // not set, carried onto the layer it added.
+    var PHOTO_KEEP = ['credit', 'alt', 'fileName'];
+
+    function photoCarry(doc, op) {
+        var l = doc.layers && doc.layers[doc.layers.length - 1];
+
+        if (l && (l.type === 'image')) {
+            PHOTO_KEEP.forEach(function (k) {
+                if (op[k] !== undefined) {
+                    l[k] = M.clone(op[k]);
+                }
+            });
+        }
+    }
+
+    // Whether a step is an Openverse photo whose pixels are still to read.
+    function photoWaits(op) {
+        return !!(op && op.photo && (op.photo.source === 'openverse') && !op.src && !op.photoFailed);
+    }
+
+    // An Openverse photo's pixels, its full size else its thumbnail, as a
+    // picture of the canvas: a promise of { src, w, h }.
+    Editor.prototype.assistPhotoPixels = function (photo) {
+        var self = this, get = function (url) {
+            if ((typeof url !== 'string') || (url.indexOf('https://') !== 0)) {
+                return Promise.reject(new Error('pixels'));
+            }
+
+            return window.fetch(url, { credentials: 'omit' }).then(function (r) {
+                if (!r.ok) {
+                    throw new Error('pixels');
+                }
+
+                return r.blob();
+            }).then(function (blob) {
+                if (!/^image\//.test(blob.type || '')) {
+                    throw new Error('pixels');
+                }
+
+                return blob;
+            });
+        };
+
+        return get(photo.full).catch(function () { return get(photo.thumb); }).then(function (blob) {
+            return self.readPicture(blob);
+        });
+    };
+
+    // The answer's steps with every Openverse photo's pixels read: a
+    // promise of a copy; a photo that could not be read is marked failed.
+    Editor.prototype.assistPhotos = function (ops) {
+        var self = this;
+
+        return Promise.all(ops.map(function (op) {
+            if (!photoWaits(op)) {
+                return op;
+            }
+
+            var copy = M.clone(op);
+
+            return self.assistPhotoPixels(op.photo).then(function (pic) {
+                copy.src = pic.src;
+                copy.natural = [pic.w, pic.h];
+
+                return copy;
+            }, function () {
+                copy.photoFailed = true;
+
+                return copy;
+            });
+        }));
+    };
+
     function rowText(r) {
         var key = r.ok ? DID[r.did] : WHY[r.reason];
 
@@ -353,11 +433,26 @@
         this.history.key = null;
 
         ops.slice(0, JOB_MAX).forEach(function (op) {
+            var r;
+
+            // A photo whose pixels could not be read is not added.
+            if (op && op.photo && !op.src) {
+                rows.push({ ok: false, text: t('assistPhotoFailed') });
+
+                return;
+            }
+
             // Tried on a copy first, so a refused one leaves no empty step.
-            var r = M.assistApply(M.clone(self.doc), op, request, make);
+            r = M.assistApply(M.clone(self.doc), op, request, make);
 
             if (r.ok) {
-                self.change(function (doc) { M.assistApply(doc, op, request, make); }, null, true);
+                self.change(function (doc) {
+                    M.assistApply(doc, op, request, make);
+
+                    if (op.photo) {
+                        photoCarry(doc, op);
+                    }
+                }, null, true);
                 n++;
             }
 
@@ -406,11 +501,35 @@
         var self = this, id = Number(item && item.id) || 0, job = this.assistJobs[id], box, steps, quiet, undo;
 
         if (!job && item && Array.isArray(item.canvas) && item.canvas.length && this.assistAsked && (id > this.assistSeen)) {
-            job = this.assistJobs[id] = this.assistRun(item.canvas);
+            if (item.canvas.some(photoWaits)) {
+                // Its photos' pixels first; the job runs once they are read.
+                job = this.assistJobs[id] = { waiting: true, box: null };
+                this.assistPhotos(item.canvas.slice(0, JOB_MAX)).then(function (ops) {
+                    var waited = job.box;
+
+                    if (self.finished) {
+                        return;
+                    }
+
+                    job = self.assistJobs[id] = self.assistRun(ops);
+
+                    if (waited && waited.parentNode) {
+                        waited.parentNode.replaceChild(self.assistUnder(item), waited);
+                    }
+                });
+            } else {
+                job = this.assistJobs[id] = this.assistRun(item.canvas);
+            }
         }
 
         if (!job) {
             return null;
+        }
+
+        if (job.waiting) {
+            job.box = el('div', { class: 'pgie-ajob' }, [el('p', { class: 'pg-text-meta pgie-aquiet', role: 'status', text: t('assistPhotoLoading') })]);
+
+            return job.box;
         }
 
         box = el('div', { class: 'pgie-ajob' });

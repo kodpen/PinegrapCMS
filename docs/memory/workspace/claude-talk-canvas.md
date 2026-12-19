@@ -1,6 +1,6 @@
 ---
 name: claude-talk-canvas
-description: Claude and the Artifact Canvas in a talk, tried on the dev site: what failed on 2026-12-18, the wider open-canvas steps that answered the trials, and the free-photo step still left
+description: Claude and the Artifact Canvas in a talk, tried on the dev site: what failed on 2026-12-18, the wider open-canvas steps that answered the trials, and what is left after the free photos
 ---
 
 ## What failed first, and what answered it?
@@ -25,7 +25,7 @@ description: Claude and the Artifact Canvas in a talk, tried on the dev site: wh
 - Not reproduced on the sandbox (1280 x 720 and 1440 x 900): with the canvas filling the window, keyboard Home/End on the talk's lines and a scripted `scrollIntoView` moved only the talk's own list. Headless Chromium refuses the Fullscreen API, so the browser's real full screen stays untried; nothing was changed for it.
 
 ## What is left?
-- Free photos for both assistants (plan `canvas-photo-panel.md`, "What do the assistants get?"): an add step by source + id checked with `ws_canvas_photo_find()`, Pinegrap AI's photo search tool over `ws_canvas_photo_search_read()`, and Claude's search through its route. Not in this step; `canvas_photos.php` is only called, never edited.
+- Free photos for both assistants: built (`assistant-canvas-photos.md`).
 - The screen block's `Sort:` and page are their own step (`assistant-screen-block.md`). A picture put on an existing product stays AR5 (plan assistant-reach).
 - After these land the three trials are run again on the dev site.
 
