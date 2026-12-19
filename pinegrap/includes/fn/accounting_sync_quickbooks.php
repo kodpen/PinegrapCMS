@@ -1217,24 +1217,32 @@ function pg_accounting_sync_quickbooks_refund(array $context, array $row)
     }
 
     $lines = array();
+    $parts = pg_accounting_sync_refund_parts((int) $refund['amount_cents'], $order['lines'], $order['gift_card_products']);
 
-    foreach (pg_accounting_sync_xero_refund_shares((int) $refund['amount_cents'], $order['lines']) as $rate_id => $gross) {
-        $tax = pg_accounting_sync_xero_tax_inside($gross, $rate_id);
+    if (in_array(true, array_column($parts, 'gift_card'), true) && ($context['accounts']['gift_card']['id'] === '')) {
+        return pg_accounting_sync_xero_not_ready(pg_accounting_sync_gift_card_account_missing('QuickBooks'));
+    }
+
+    foreach ($parts as $part) {
+        $tax = pg_accounting_sync_xero_tax_inside($part['amount'], $part['tax_rate_id']);
         $lines[] = array(
+            // A gift card product's part is its item's, on the Gift cards account.
+            'product_id'  => $part['gift_card'] ? (int) $order['gift_card_products'][0] : 0,
             'description' => lang(array('string' => 'Refund of order {var:1}', 'vars' => (string) $order['order']['order_number'])),
             'quantity'    => 1,
-            'line_total'  => $gross - $tax,
-            'tax_rate'    => $rate_id / 1000,
+            'line_total'  => $part['amount'] - $tax,
+            'tax_rate'    => $part['tax_rate_id'] / 1000,
             'tax_total'   => $tax,
         );
     }
 
     return pg_accounting_sync_quickbooks_send_document($context, $row, $paid_out ? 'RefundReceipt' : 'CreditMemo',
         pg_accounting_sync_xero_order_buyer($order['order']), $lines, array(
-            'date'       => pg_accounting_sync_xero_date($refund['created_at']),
-            'currency'   => pg_accounting_sync_order_currency($order['order'], erp_base_currency()),
-            'note'       => lang(array('string' => 'Refund of order {var:1}', 'vars' => (string) $order['order']['order_number'])),
-            'account_id' => $account,
+            'date'               => pg_accounting_sync_xero_date($refund['created_at']),
+            'currency'           => pg_accounting_sync_order_currency($order['order'], erp_base_currency()),
+            'note'               => lang(array('string' => 'Refund of order {var:1}', 'vars' => (string) $order['order']['order_number'])),
+            'account_id'         => $account,
+            'gift_card_products' => $order['gift_card_products'],
         ));
 }
 
