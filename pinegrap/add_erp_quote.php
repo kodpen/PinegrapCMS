@@ -187,7 +187,9 @@ if (!$_POST) {
             $liveform->add_notice(h(lang(array('string' => 'The lines were saved as the template {var:1}.', 'vars' => $saved['name']))));
             log_activity(lang(array('string' => 'erp quote template ({var:1}) was saved', 'vars' => $saved['name'])), $_SESSION['sessionusername']);
         } else {
-            $liveform->mark_error('template_name', h($saved['error']));
+            // A line out of bounds is marked on its own box; the rest on the name.
+            $field = (string) ($saved['field'] ?? '');
+            $liveform->mark_error((strpos($field, 'lines[') === 0) ? $field : 'template_name', h($saved['error']));
         }
 
         go($self_url);

@@ -13,6 +13,7 @@ description: Sales quote templates (#3717, step 11.0.63; API #3921): table, who 
 
 ## What does a template keep?
 - Lines, typed by `erp_quote_template_line_keys()`: product, description, quantity, unit, unit price (minor units), discount, VAT, second tax, withholding; empty rows dropped. Never the account, dates, number, notes, offer or source line.
+- A line out of the quote's bounds is refused (`erp-quote-templates-hunt.md`).
 - And the currency of their prices: "Save as template" writes the quote's currency as `currency` beside `lines` (`erp_quote_template_encode()`, read by `erp_quote_template_currency()`; no schema change). A template kept before #13176 names none. Architect (2026-12-05): changes #3672, which kept lines only. How the fill uses it: `erp-quote-template-fill.md`.
 - Saving under a name that exists in the same scope (and owner) writes over it. Names are compared in PHP by `erp_quote_template_name_key()` (spaces tidied, Turkish case fold `pg_list_search_fold()`: İ/I/ı/i one letter, ş and s two), the oldest match wins (`erp_quote_template_name_match()`, `erp_quote_template_existing()`). Never `name = '…'` in SQL: the column's `utf8mb4_unicode_ci` ignores accents, "SABLON" wrote over "şablon" (#4026, PR #4068).
 - An overwrite keeps the stored spelling; `erp_quote_template_save_check()` answers that stored name, so the dry run, the reply, the Site Log and `erp.quote_template.saved` name the template written. The POST route and its `name` say so (#4155, PR #4271).

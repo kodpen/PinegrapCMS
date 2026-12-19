@@ -1328,7 +1328,7 @@ function erp_api_routes()
             'handler' => 'erp_api_quote_templates_list',
             'returns' => array('list' => 'ErpQuoteTemplate'),
             'summary' => 'List sales quote templates',
-            'description' => 'The site templates and the owner\'s own personal ones, personal first, by name. A template keeps quote lines only, never an account, dates, a currency or notes. A personal template is seen and changed by its owner alone; a site template is seen by everyone with the ERP right and changed by anyone who may write quotes. To fill a quote, read a template and send its lines to POST /erp/quotes. One page holds them all.',
+            'description' => 'The site templates and the owner\'s own personal ones, personal first, by name. A template keeps quote lines and the currency their prices are in (currency, empty when it names none), never an account, dates or notes. A personal template is seen and changed by its owner alone; a site template is seen by everyone with the ERP right and changed by anyone who may write quotes. To fill a quote, read a template and send its lines to POST /erp/quotes. One page holds them all.',
             'params' => array(),
         ),
 

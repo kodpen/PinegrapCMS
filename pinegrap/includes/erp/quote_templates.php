@@ -113,6 +113,46 @@ function erp_quote_template_line($line)
 }
 
 /**
+ * Why a template line cannot be kept, or null: the bounds the quote's own
+ * line check (erp_manual_lines_build()) holds a line to, so a template never
+ * fills a quote with a value the quote refuses. A box the editor could not
+ * read comes from erp_invoice_form_read() as -1 and is refused here. An
+ * empty quantity or price (0) is kept; the quote asks for it when saved. Pure.
+ *
+ * @param array $line    A line (erp_quote_template_line_keys() fields)
+ * @param int   $row_no  The row's number on the screen, from 1
+ * @return array|null ['name' => the field, 'error' => string]
+ */
+function erp_quote_template_line_refusal(array $line, $row_no)
+{
+    if ((float) ($line['quantity'] ?? 0) < 0) {
+        return array('name' => 'quantity', 'error' => lang(array('string' => 'Line {var:1} needs a quantity greater than zero.', 'vars' => (int) $row_no)));
+    }
+
+    if ((float) ($line['unit_price'] ?? 0) < 0) {
+        return array('name' => 'unit_price', 'error' => lang(array('string' => 'Line {var:1}: the unit price cannot be negative.', 'vars' => (int) $row_no)));
+    }
+
+    $rates = array(
+        'discount_rate' => 'Line {var:1}: the discount must be between 0 and 100.',
+        'tax_rate' => 'Line {var:1}: the VAT rate must be between 0 and 100.',
+        'tax2_rate' => 'Line {var:1}: the {var:2} rate must be between 0 and 100.',
+        'withholding_rate' => 'Line {var:1}: the withholding share must be between 0 and 100.',
+    );
+
+    foreach ($rates as $name => $message) {
+        $rate = (float) ($line[$name] ?? 0);
+
+        if (($rate < 0) || ($rate > 100)) {
+            $tax2 = function_exists('erp_tax2_name') ? (string) erp_tax2_name() : '';
+            return array('name' => $name, 'error' => lang(array('string' => $message, 'vars' => array((int) $row_no, ($tax2 !== '') ? $tax2 : lang('Second tax')))));
+        }
+    }
+
+    return null;
+}
+
+/**
  * form_data for a template: {"lines": [...]} and, when given, the currency
  * the lines' prices are in ({"currency": "TRY"}).
  *
@@ -455,6 +495,17 @@ function erp_quote_template_save_check($name, $scope, $lines, $user_id, $readonl
     }
     $result['name'] = function_exists('mb_substr') ? mb_substr($name, 0, 100, 'UTF-8') : substr($name, 0, 100);
 
+    foreach (array_values((array) $lines) as $index => $line) {
+        $kept = erp_quote_template_line($line);
+        $refusal = ($kept === null) ? null : erp_quote_template_line_refusal($kept, $index + 1);
+
+        if ($refusal !== null) {
+            $result['error'] = $refusal['error'];
+            $result['field'] = 'lines[' . $index . '][' . $refusal['name'] . ']';
+            return $result;
+        }
+    }
+
     $result['form_data'] = erp_quote_template_encode($lines, $currency);
     if (empty(erp_quote_template_lines($result['form_data']))) {
         $result['error'] = lang('Enter at least one line.');
@@ -510,8 +561,12 @@ function erp_quote_template_save($name, $scope, $lines, $user_id, $readonly, $cu
     $template_id = (int) $check['replaces'];
 
     if ($template_id > 0) {
-        db("UPDATE erp_quote_templates SET form_data = '" . escape($check['form_data']) . "', updated_at = UNIX_TIMESTAMP()
+        $ok = db("UPDATE erp_quote_templates SET form_data = '" . escape($check['form_data']) . "', updated_at = UNIX_TIMESTAMP()
             WHERE id = '" . $template_id . "'");
+
+        if ($ok === false) {
+            return $fail(lang('The template could not be saved.'));
+        }
     } else {
         $ok = db("INSERT INTO erp_quote_templates (name, scope, user_id, form_data, created_at, updated_at) VALUES (
             '" . escape($check['name']) . "', '" . escape($scope) . "', '" . (int) $check['owner_id'] . "', '" . escape($check['form_data']) . "', UNIX_TIMESTAMP(), UNIX_TIMESTAMP())");
@@ -569,7 +624,11 @@ function erp_quote_template_delete($template_id, $user_id, $readonly)
 
     $template = $check['template'];
 
-    db("DELETE FROM erp_quote_templates WHERE id = '" . (int) $template['id'] . "'");
+    $ok = db("DELETE FROM erp_quote_templates WHERE id = '" . (int) $template['id'] . "'");
+
+    if ($ok === false) {
+        return array('success' => false, 'name' => '', 'error' => lang('The template could not be deleted.'));
+    }
 
     erp_event('erp.quote_template.deleted', array('id' => (int) $template['id'], 'name' => (string) $template['name'], 'scope' => (string) $template['scope']));
 
@@ -642,6 +701,11 @@ function erp_quote_template_lines_from_api($raw)
             'withholding_code' => mb_substr(trim((string) ($line['withholding_code'] ?? '')), 0, 10),
             'withholding_rate' => $line['withholding_rate'] ?? 0,
         ));
+
+        $refusal = ($stored === null) ? null : erp_quote_template_line_refusal($stored, $index + 1);
+        if ($refusal !== null) {
+            return $fail($refusal['error'], $field . '.' . $refusal['name']);
+        }
 
         if ($stored !== null) {
             $lines[] = $stored;

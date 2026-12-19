@@ -9165,6 +9165,7 @@
     "The template": "Şablon",
     "The template \"{var:1}\" is ready. You will find it under Choose a Template.": "\"{var:1}\" şablonu hazır. Şablondan Seç altında bulabilirsiniz.",
     "The template category is not marketing, utility or authentication.": "Şablon kategorisi pazarlama, hizmet ya da kimlik doğrulama değil.",
+    "The template could not be deleted.": "Şablon silinemedi.",
     "The template could not be found.": "Şablon bulunamadı.",
     "The template could not be opened.": "Şablon açılamadı.",
     "The template could not be saved.": "Şablon kaydedilemedi.",
