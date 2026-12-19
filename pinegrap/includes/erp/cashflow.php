@@ -125,8 +125,8 @@ function erp_cashflow_tills()
     $fx = erp_fx_enabled();
 
     foreach ($tills as $index => $till) {
-        $currency = strtoupper(trim((string) $till['currency']));
-        $tills[$index]['in_base'] = (!$fx || ($currency === $base));
+        // A blank currency is a till made before foreign currency: base.
+        $tills[$index]['in_base'] = erp_till_in_base($till['currency'], $base, $fx);
     }
 
     return $tills;

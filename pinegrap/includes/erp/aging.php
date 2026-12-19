@@ -375,10 +375,35 @@ function erp_aging_summary($direction, $as_of, $top = 5)
 }
 
 /**
+ * Whether a till's balance can be added into a base-currency total.
+ *
+ * With foreign currency off every till is in the base currency. With it on,
+ * the stored currency is read through erp_transfer_till_currency(): a till
+ * made before foreign currency has a blank currency and holds the base
+ * currency, so it is added in like a till that names it.
+ *
+ * @param string $stored  erp_cash_accounts.currency
+ * @param string $base    erp_base_currency()
+ * @param bool   $fx      erp_fx_enabled()
+ * @return bool
+ */
+function erp_till_in_base($stored, $base, $fx)
+{
+    if (!$fx) {
+        return true;
+    }
+
+    $base = strtoupper(trim((string) $base));
+
+    return erp_transfer_till_currency($stored, $base) === $base;
+}
+
+/**
  * What the tills hold, in the base currency.
  *
  * A till kept in another currency is listed but not added in, as the cash
- * screen does: a total only means something in one currency.
+ * screen does: a total only means something in one currency. A till with no
+ * stored currency is in the base currency (erp_till_in_base()).
  *
  * @return array  ['total' => kurus, 'tills' => rows added in, 'foreign' => rows left out]
  */
@@ -387,12 +412,24 @@ function erp_aging_cash_total()
     $tills = (array) db_items("SELECT id, name, kind, currency, balance FROM erp_cash_accounts
         WHERE is_active = 1 ORDER BY sort_order ASC, id ASC");
 
+    return erp_aging_cash_split($tills, erp_base_currency(), erp_fx_enabled());
+}
+
+/**
+ * Splits tills into those added into the base-currency total and those left
+ * out.
+ *
+ * @param array  $tills  Rows with currency and balance
+ * @param string $base   erp_base_currency()
+ * @param bool   $fx     erp_fx_enabled()
+ * @return array  ['total' => kurus, 'tills' => rows added in, 'foreign' => rows left out]
+ */
+function erp_aging_cash_split(array $tills, $base, $fx)
+{
     $result = array('total' => 0, 'tills' => array(), 'foreign' => array());
 
     foreach ($tills as $till) {
-        $currency = strtoupper(trim((string) $till['currency']));
-
-        if (!erp_fx_enabled() || ($currency === erp_base_currency())) {
+        if (erp_till_in_base($till['currency'], $base, $fx)) {
             $result['total'] += (int) $till['balance'];
             $result['tills'][] = $till;
         } else {
