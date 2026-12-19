@@ -15,6 +15,7 @@
 - agent-canvas-groups.md: An agent groups and ungroups layers of a canvas (canvas_groups.php, GO5): the group and ungroup operations, grp in the read, the PHP twins of the editor's group steps, what order and remove keep
 - agent-canvas-guide.md: The drawing guide an agent reads before drawing a canvas (canvas_guide.php): one set of values, its text, GET workspace/canvas/guide, the MCP resource and prompt [decision: decisions-made-workspace-24.md, decisions-made-workspace-28.md]
 - agent-canvas-keep-after.md: An agent's canvas version is kept only over the version it was checked against; a save made meanwhile answers 409 instead of being buried (bug hunt agent-canvas-save)
+- agent-canvas-keys-hunt.md: Bug hunt of an agent's animation steps on a canvas (2026-12-19): stored numbers read as Number(), sound ids and names as String(), no open scene places a detached sound at 0
 - agent-canvas-keys.md: An agent sets Animate keys on a canvas layer or group (GO10): key, key_move, key_remove, POST …/canvas/motion, keys, groups and motion in the read, PHP twins of the editor's steps
 - agent-canvas-layer-writes.md: An agent writes a canvas's layers one by one (canvas_layer_write.php): add a text, picture, shape or icon, style, order, name, lock, a layer by its name, GET workspace/canvas/fonts
 - agent-canvas-layers.md: An agent's SVG taken apart into a layer per element on the server (layers "split", canvas_split.php): placement, names, definitions, the bounding boxes, the browser fixture both sides read
@@ -211,11 +212,13 @@
 - canvas-phone.md: The canvas screens at phone width (CO8, #9361): chips under the name, Full screen at the foot, icon tabs (.pg-seg-icons), New table floating on Data, the gaps dropped [decision: decisions-made-workspace-20.md]
 - canvas-split-hunt.md: Bug hunt of the Workspace canvas SVG break apart (canvas_split.php, PR #13638, 2026-12-05): the six faults it fixed, the issue it opened, what read clean
 - canvas-tables.md: The tables bound to a canvas (ws_canvas_tables, 11.0.190, #8960): who binds, read or write, 20 a canvas, the card's line of tables, cleanup, a page's read
+- channel-activity-hunt.md: Bug hunt of the channel Activity tab (2026-12-19): what was fixed, what read clean, what was left
 - channel-activity-repositories.md: The Activity tab's repository block when a channel has more than one repository link (#13820): every repository named, counts said to cover all, no label line linked [decision: decisions-made-product-181.md]
 - channel-activity-tab.md: The Activity tab of Channel info (#10751, #10813, #10810, #10803, #11617): when it shows, what it tells under the agents block, the one read behind it, how repository numbers are counted [decision: decisions-made-product-181.md, decisions-made-workspace-42.md]
 - channel-agent-lines.md: The system lines an agent's change writes into a channel: added, how it wakes, removed, deleted; which channels take them; what writes nothing (#15840) [decision: here]
 - channel-agent-rights.md: Who adds, changes or removes a channel's agents ("Agents in this channel" in Channel settings, workspace.channels.agents.*): who may post; the tier and a private channel's new agent only its manager [decision: decisions-made-workspace-11.md, decisions-made-workspace-9.md]
 - channel-agents-panel.md: "Agents in this channel" of Channel settings (PF7, #9615): one compact row an agent, its settings asked in plain words, the state pill's words, the picture; owner's look 2026-11-15 [decision: decisions-made-workspace-32.md]
+- channel-board-rules-hunt.md: Bug hunt of a channel board's rules (Automations, includes/workspace/channel_board_rules.php): what was fixed, what read clean, what was left open
 - channel-comforts.md: Start file of the four channel comforts (Mark as unread, Make the owner, the typing line, the grouped message menu): decision, rules, files, what was left out and not tried [decision: decisions-made-workspace-73.md]
 - channel-customer-hunt.md: Bug hunt of the customer a Workspace channel is about (customer.php, workspace_conversation_timeline.js), 2026-12-08, #14249: five faults fixed, one issue opened (#14244), what read clean
 - channel-document-drawing.md: Drawing in words of a document written in a channel as a note: board B1 Insert's "Document" and the note window's foot, B2 "Send as Word" and "Download as Word", B3 what the Word file holds [decision: decisions-made-workspace-56.md]
@@ -508,6 +511,7 @@
 - workflow-table-row-numbers.md: The stable # number of workflow table rows (11.0.183, PR #8461): counter in ws_wtables.next_number, the row's number, kept through the bin, shown in #, found by by: number [decision: here]
 - workflow-table-row-stores.md: A Data table row's add, change and delete split into the team access test, the cell checks and the store write, each store taking the events to start
 - workflow-table-rows.md: Workflow table rows (wtable_rows.php, T1b): add, change, delete, move; row_count and the 5000 limit in one UPDATE; 409 changed_meanwhile; person/link cells open; formulas on read
+- workflow-table-shares-hunt.md: Bug hunt of workflow table shares and joined-column reach (wtable_shares.php): the self-share bell line fixed; what read clean; what was left open
 - workflow-table-shares.md: Workflow table shares (wtable_shares.php, T1c, #2820): owner-only, person view/edit, channel view; wtable_shared bell line; ws_wtable_flow_gate() pauses a gone owner's table
 - workflow-table-starters.md: Starters in the New table window (T6c, #3044): contact pipeline, sales pipeline (opens on the Board) and checklist, in code (ws_wtable_starters()), made through the store's functions; no schema
 - workflow-tables-api.md: Workflow tables in the external API and MCP (api_wtables.php, T1d1 #2890, T1d2 #2931): routes, which are tools, dry run, errors, rows paging, Claude's reach, shares, workspace.wtable.row.* webhooks

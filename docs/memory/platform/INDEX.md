@@ -187,7 +187,8 @@
 - import-collection-csv.md: Webflow and Wix collection CSV import (2026.11.0, kinds webflow and wix): one shared reader, a mapping row per column guessed by name, drafts, dates, Wix media, Webflow's old address typed
 - import-decisions.md: Why the content importers (WordPress, WooCommerce, Shopify, Squarespace, Webflow, Wix) are built as they are: tables, nothing overwritten, readers on fixtures, reused writers, authors, what stays out [decision: decisions-made-product-19.md]
 - import-design-fetch.md: How the design importer fetches a page (import_design.php): each hop one api_http_request() with opt-in options, the 5-hop walk and the stream fallback kept, what changed with the move
-- import-design-summary.md: What Import My Site's final Import says about the items it left out (name, download, size, write, disk, save) and where the message shows
+- import-design-packet-reconnect.md: Import My Site after a page larger than max_allowed_packet: reconnect, report it as too large, go on (#16704)
+- import-design-summary.md: What Import My Site's final Import says about the items it left out (name, download, size, write, disk, save, packet) and where the message shows
 - import-framework.md: Content import framework (2026.11.0, 11.0.156): imports/import_items tables, reader and writer contract, cursor file, run lock, dry run, mapping rows, report, 30-day undo, import.php [decision: decisions-made-product-19.md, decisions-made-product-23.md]
 - import-media.md: Content import pages and media (2026.11.0): page items as draft designer pages, attachments and body pictures fetched into Files, body addresses rewritten, notes in the report
 - import-my-site-hunt.md: Bug hunt of Import My Site (import_design.php), 2026-12-19: three faults fixed (page names, disk room, failed saves), what read clean, what was left
