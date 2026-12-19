@@ -11,6 +11,9 @@ description: Decisions made, product part 255 (2026-12-19): on an ERP sales invo
 - Asked with poll 311. Offered: the price the system wrote follows the new account; it stays as it is, the rule of 2026-12-05 (`erp/erp-quote-template-fill.md`). Owner: "Sistemin yazdığı fiyat yeni cariyi izlesin".
 - So: on a sales invoice or quote, when the account is changed, a price and a discount the system wrote when the product was picked, and nobody changed by hand since, are written again by the new account's terms. A price typed by hand, or one that came from a template or a copy, stays. A line under the lines says how many lines changed. No schema.
 - It changes the rule of 2026-12-05 for a changed account only: a template's "Fill the lines" and a copied quote still do not apply the account's terms.
-- The architect's, not his (agent channel message 3862): what the system wrote is marked on the line during the editing session, as the zone's tax rate is; a line of a saved document opened again carries no mark and stays; the note also counts the lines with a product that kept their price, so nothing stays silently; the store's campaign follows with the terms; a purchase document is untouched.
+- The architect's, not his (agent channel messages 3862 and 3867):
+  - Only what a pick on the open page wrote follows, by a mark of its own kept on the line during the editing session. A line drawn from a saved document stays like a copy's, whatever mark the form draws on it for another use.
+  - The note also counts the product lines left as they were whose price or discount differs from what the new account's terms would write, so an old account's terms do not stay silently. In a document of another currency the price is not compared.
+  - The store's campaign follows with the terms; a purchase document is untouched.
 
 Related: docs/memory/workflow/decisions-made.md, docs/memory/erp/erp-account-prices.md, docs/memory/erp/erp-quote-template-fill.md, docs/memory/erp/erp-price-terms-hunt.md
