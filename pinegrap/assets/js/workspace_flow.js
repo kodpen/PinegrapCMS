@@ -10464,8 +10464,12 @@
     function whatsappFields(box, node) {
         var config = node.config;
         var person = config.recipient === 'record_person';
-        var lists = stepLists().whatsapp || { templates: [] };
-        var templates = lists.templates || [];
+        // false while WhatsApp is not set up on the site (switched off or
+        // never saved): the box says so rather than that the account has no
+        // template.
+        var lists = stepLists().whatsapp;
+        var ready = !!lists;
+        var templates = (ready && lists.templates) || [];
         var recipient = K.select([['typed', t('fl_sms_typed')], ['record_person', t('fl_email_person')]], person ? 'record_person' : 'typed');
 
         recipient.addEventListener('change', function () {
@@ -10521,7 +10525,20 @@
             refreshNode(node);
             drawSettings();
         });
-        box.appendChild(field(t('fl_wa_template'), pick, templates.length ? t('fl_wa_template_help') : t('fl_wa_none')));
+        var templateField = field(t('fl_wa_template'), pick, templates.length ? t('fl_wa_template_help') : '');
+
+        // With no template to choose, why, in a line under the select:
+        // WhatsApp not set up on the site, or an account with no approved
+        // template the box can fill.
+        if (!templates.length) {
+            var why = el('div', 'pg-field-help', ready ? t('fl_wa_none') : t('fl_wa_off'));
+
+            why.id = pick.id + '-why';
+            pick.setAttribute('aria-describedby', why.id);
+            templateField.appendChild(why);
+        }
+
+        box.appendChild(templateField);
 
         if (chosen && chosen.vars.length) {
             var vars = el('div', 'wsf-wa-vars');

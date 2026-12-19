@@ -18,7 +18,6 @@ description: Bug hunt of the flow Send a WhatsApp message box (2026-12-19): a ru
 
 ## What was left?
 - A variable whose value comes empty at the run (a contact with no first name) stops the message ("needs a value for variable N"), while the WhatsApp layer would send "-" for it. Sending or not is a product question for the architect.
-- On a site where WhatsApp was switched off, a box already on the canvas says "The WhatsApp account has no approved template the box can fill yet." rather than that WhatsApp is not set up (`whatsappFields()` in `workspace_flow.js`): a screen change, left for a step that opens the canvas on a sandbox.
 - A variable of 1000 characters can push the message past Meta's 1024 for the whole body; Meta then refuses the send (WhatsApp layer).
 
 Related: docs/memory/workspace/workspace-flows-whatsapp-box.md, docs/memory/platform/whatsapp-hunt.md

@@ -4264,6 +4264,7 @@ function ws_flow_js_strings()
         'fl_wa_template_help' => lang('WhatsApp takes only templates it approved. A marketing template goes only to a number whose person agreed to marketing messages.'),
         'fl_wa_no_template'   => lang('No template yet'),
         'fl_wa_none'          => lang('The WhatsApp account has no approved template the box can fill yet.'),
+        'fl_wa_off'           => lang('WhatsApp is not set up: no message is sent until the WhatsApp account is saved and switched on in the Communication settings.'),
         'fl_wa_vars'          => lang('Variables of the template'),
         'fl_wa_vars_help'     => lang('Each variable needs a value; Add value puts in what started the run or what an earlier box gave.'),
         'fl_wa_var'           => ws_js_template('Variable {var:1}', 1),

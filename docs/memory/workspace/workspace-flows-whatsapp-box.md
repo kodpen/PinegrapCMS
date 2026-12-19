@@ -23,6 +23,7 @@ description: Flows' Send a WhatsApp message box (kind whatsapp, WA7 #9372): an a
 
 ## Where is it offered?
 - Canvas palette and quick setup Message group only while `pg_whatsapp_ready()`; `FL.steps.whatsapp.templates` from `ws_step_whatsapp_offered()` (approved, text-fillable). Tier irreversible; an outbound kind on the flow card; not a role-3 member's kind.
+- `FL.steps.whatsapp` is false while WhatsApp is off or never saved: a box on the canvas then says under Template that WhatsApp is not set up and where (`fl_wa_off`); set up with no fillable template, `fl_wa_none`.
 - Each variable is a row: a chip (`pgVarChips.chip()`, `ui/variable-chips.md`) naming what it stands for (the designer's name from the template's samples, mapped to its variable by the message's order of appearance, else "Variable N"), then where it sits; never Meta's `{{1}}` (owner, #2222). `pg_var_chips.js` is served first in the `workspace_flow.min.js` bundle. Rows carry `data-wa-var` / `data-wa-part`.
 - Choosing a template empties v(n+1)-v20 past its n variables, so no hidden value is checked at publish (bug hunt, 2026-12-08).
 
