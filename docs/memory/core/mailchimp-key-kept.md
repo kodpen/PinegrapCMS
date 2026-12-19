@@ -11,6 +11,7 @@ module: mailchimp_key
 
 ## Why is the data center checked?
 - The request host is `https://<dc>.api.mailchimp.com`, `<dc>` being what follows the dash in the key. It was `substr()` after the first dash, so a key like `abc-evil.example/x?` sent the key with Basic auth (and, through the sync job, the store's customers and orders) to another host.
+- A pasted key loses every space and invisible character (zero-width space, byte-order mark, no-break space) before the check (`pg_mailchimp_settings_clean_id()`, `api/mailchimp-settings-hunt.md`).
 - `pg_mailchimp_dc()` returns the lower-case letters + digits after the last dash, or `''`. The save refuses a key without one ("The API key must end with its data center, like -us6."); `mailchimp_request()` answers an error without sending when `$dc` is `''` (also for a stored key from before). Tests: `tests/mailchimp_key_test.php`.
 
 ## Does a refused Mailchimp request log or mail the key?

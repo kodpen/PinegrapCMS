@@ -60,13 +60,19 @@ function pg_mailchimp_settings_decide(array $post, $stored_key)
         return (isset($post[$name]) && is_string($post[$name])) ? trim($post[$name]) : '';
     };
 
+    // Pasted values often carry a zero-width space, a byte-order mark or a
+    // no-break space; a Mailchimp key never holds a space at all.
+    $id = function ($name, $all_spaces) use ($post) {
+        return pg_mailchimp_settings_clean_id(isset($post[$name]) ? $post[$name] : '', $all_spaces);
+    };
+
     $decision = array(
         'enabled'    => !empty($post['mailchimp']),
         // The key is never drawn back: an empty box keeps the stored key,
         // the tick removes it.
-        'key'        => pg_mailchimp_key_for_save($text('mailchimp_key'), (string) $stored_key, !empty($post['mailchimp_key_clear'])),
-        'list'       => $text('mailchimp_list_id'),
-        'store'      => $text('mailchimp_store_id'),
+        'key'        => pg_mailchimp_key_for_save($id('mailchimp_key', true), (string) $stored_key, !empty($post['mailchimp_key_clear'])),
+        'list'       => $id('mailchimp_list_id', false),
+        'store'      => $id('mailchimp_store_id', false),
         'days'       => 0,
         'limit'      => 0,
         'automation' => !empty($post['mailchimp_automation']),
@@ -106,15 +112,61 @@ function pg_mailchimp_settings_decide(array $post, $stored_key)
         $decision['marks']['mailchimp_key'] = lang('The API key must end with its data center, like -us6.');
     }
 
-    if ($decision['list'] === '') {
-        $decision['marks']['mailchimp_list_id'] = lang(array('string' => '{var:1} is required.', 'vars' => lang('List ID')));
-    }
-
-    if ($decision['store'] === '') {
-        $decision['marks']['mailchimp_store_id'] = lang(array('string' => '{var:1} is required.', 'vars' => lang('Store ID')));
+    // The list and the store are one segment of the request path: a slash,
+    // "?", "#" or "%" would ask Mailchimp another resource ("../ping" as the
+    // List ID asked /ping, which answers, so the list was accepted).
+    foreach (array('list' => array('mailchimp_list_id', lang('List ID')), 'store' => array('mailchimp_store_id', lang('Store ID'))) as $setting => $box) {
+        if ($decision[$setting] === '') {
+            $decision['marks'][$box[0]] = lang(array('string' => '{var:1} is required.', 'vars' => $box[1]));
+        } elseif (!pg_mailchimp_settings_id_ok($decision[$setting])) {
+            $decision['marks'][$box[0]] = lang(array('string' => '{var:1} may hold only letters, digits, dots, dashes, underscores and colons.', 'vars' => $box[1]));
+        }
     }
 
     return $decision;
+}
+
+/**
+ * A key, list or store id as pasted, without the invisible characters a copy
+ * brings along: zero-width spaces and joiners, the word joiner and the
+ * byte-order mark everywhere, spaces (no-break ones too) at both ends, or
+ * everywhere with $all_spaces. A value that is not UTF-8 reads as empty.
+ * Pure.
+ *
+ * @param mixed $value
+ * @param bool  $all_spaces
+ * @return string
+ */
+function pg_mailchimp_settings_clean_id($value, $all_spaces)
+{
+    if (!is_string($value)) {
+        return '';
+    }
+
+    $value = preg_replace('/[\x{200B}-\x{200D}\x{2060}\x{FEFF}]+/u', '', $value);
+
+    if (!is_string($value)) {
+        return '';
+    }
+
+    $value = $all_spaces
+        ? preg_replace('/[\s\x{00A0}]+/u', '', $value)
+        : preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/u', '', $value);
+
+    return is_string($value) ? $value : '';
+}
+
+/**
+ * Whether a list or store id is one plain path segment: letters, digits,
+ * dots, dashes, underscores and colons (a host name with its port, the
+ * store id a new site is offered). Pure.
+ *
+ * @param string $id
+ * @return bool
+ */
+function pg_mailchimp_settings_id_ok($id)
+{
+    return is_string($id) && (preg_match('/^[A-Za-z0-9._:-]{1,100}$/D', $id) === 1);
 }
 
 /**
@@ -127,8 +179,6 @@ function pg_mailchimp_settings_decide(array $post, $stored_key)
  */
 function pg_mailchimp_settings_check(array $post, $liveform)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php');
-
     $decision = pg_mailchimp_settings_decide($post, (string) db_value("SELECT mailchimp_key FROM config"));
 
     foreach ($decision['marks'] as $field => $sentence) {
@@ -141,31 +191,65 @@ function pg_mailchimp_settings_check(array $post, $liveform)
 
     require_once(PG_FUNCTIONS_DIR . '/mailchimp.php');
 
-    $key = $decision['key'];
-    $reason = function ($answer) use ($key) {
-        return h(pg_mail_settings_mailchimp_reason($answer['message'], $key));
-    };
+    $marks = pg_mailchimp_settings_ask($decision, 'mailchimp_request', array(
+        'name'     => HOSTNAME_SETTING,
+        'email'    => EMAIL_ADDRESS,
+        'currency' => BASE_CURRENCY_CODE,
+    ));
 
-    // Is the key a key at all.
-    $answer = mailchimp_request(array('path' => '/ping', 'key' => $key));
-
-    if ($answer['status'] == 'error') {
-        $liveform->mark_error('mailchimp_key', lang('Sorry, the API key is not valid') . '. ' . $reason($answer));
-
-        return $decision;
+    foreach ($marks as $field => $sentence) {
+        $liveform->mark_error($field, $sentence);
     }
 
-    $answer = mailchimp_request(array('path' => '/lists/' . $decision['list'] . '?fields=id', 'key' => $key));
+    return $decision;
+}
+
+/**
+ * The key, the list and the store of a decision asked about at Mailchimp, a
+ * missing store created and the store's is_syncing set; stops at the first
+ * refusal. The answers are mailchimp_request()'s.
+ *
+ * @param array    $decision of pg_mailchimp_settings_decide(), sync on
+ * @param callable $request  mailchimp_request() or a stand-in
+ * @param array    $site     name, email, currency of a store created here
+ * @return array field => sentence (HTML), empty when all was accepted
+ */
+function pg_mailchimp_settings_ask(array $decision, $request, array $site)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php');
+
+    $key = $decision['key'];
+
+    // Mailchimp's own refusal names the field; a timeout, 429, 5xx or an
+    // answer that is not JSON says nothing about it and is not called a
+    // wrong key, list or store.
+    $refusal = function ($refused, $answer) use ($key) {
+        $sentence = pg_mailchimp_settings_refused($answer)
+            ? $refused
+            : lang('Mailchimp could not be reached. Nothing was saved; try again in a few minutes.');
+
+        return $sentence . ' ' . h(pg_mail_settings_mailchimp_reason(isset($answer['message']) ? $answer['message'] : '', $key));
+    };
+
+    $list = rawurlencode($decision['list']);
+    $store_id = rawurlencode($decision['store']);
+
+    // Is the key a key at all.
+    $answer = call_user_func($request, array('path' => '/ping', 'key' => $key));
 
     if ($answer['status'] == 'error') {
-        $liveform->mark_error('mailchimp_list_id', lang('Sorry, the List ID is not valid') . '. ' . $reason($answer));
+        return array('mailchimp_key' => $refusal(lang('Sorry, the API key is not valid') . '.', $answer));
+    }
 
-        return $decision;
+    $answer = call_user_func($request, array('path' => '/lists/' . $list . '?fields=id', 'key' => $key));
+
+    if ($answer['status'] == 'error') {
+        return array('mailchimp_list_id' => $refusal(lang('Sorry, the List ID is not valid') . '.', $answer));
     }
 
     // A store that is not there yet is not an error: it is created here.
-    $answer = mailchimp_request(array(
-        'path'  => '/ecommerce/stores/' . $decision['store'] . '?fields=id,is_syncing,list_id',
+    $answer = call_user_func($request, array(
+        'path'  => '/ecommerce/stores/' . $store_id . '?fields=id,is_syncing,list_id',
         'key'   => $key,
         'quiet' => true));
 
@@ -173,39 +257,35 @@ function pg_mailchimp_settings_check(array $post, $liveform)
     $missing = pg_mailchimp_answer_missing($answer);
 
     if (($answer['status'] == 'error') && !$missing) {
-        $liveform->mark_error('mailchimp_store_id', lang('Sorry, the Store ID is not valid') . '. ' . $reason($answer));
-
-        return $decision;
+        return array('mailchimp_store_id' => $refusal(lang('Sorry, the Store ID is not valid') . '.', $answer));
     }
 
     if ($missing) {
         $store = array(
             'id'            => $decision['store'],
             'list_id'       => $decision['list'],
-            'name'          => HOSTNAME_SETTING,
+            'name'          => $site['name'],
             'platform'      => 'Pinegrap',
-            'domain'        => HOSTNAME_SETTING,
+            'domain'        => $site['name'],
             'is_syncing'    => !$decision['automation'],
-            'email_address' => EMAIL_ADDRESS,
-            'currency_code' => BASE_CURRENCY_CODE,
+            'email_address' => $site['email'],
+            'currency_code' => $site['currency'],
         );
 
-        $answer = mailchimp_request(array('method' => 'post', 'path' => '/ecommerce/stores', 'data' => $store, 'key' => $key));
+        $answer = call_user_func($request, array('method' => 'post', 'path' => '/ecommerce/stores', 'data' => $store, 'key' => $key));
 
         if ($answer['status'] == 'error') {
-            $liveform->mark_error('mailchimp_store_id', lang('Sorry, the store could not be created') . '. ' . $reason($answer));
+            return array('mailchimp_store_id' => $refusal(lang('Sorry, the store could not be created') . '.', $answer));
         }
 
-        return $decision;
+        return array();
     }
 
     // A store's list never changes at Mailchimp: with another list typed, the
     // orders would still go to the store's list while the opt-outs went to
     // the list typed.
     if (pg_mailchimp_store_list_refused($answer['mailchimp_response'], $decision['list'])) {
-        $liveform->mark_error('mailchimp_store_id', lang('The store is linked to another list. Type a new Store ID to create a store for this list.'));
-
-        return $decision;
+        return array('mailchimp_store_id' => lang('The store is linked to another list. Type a new Store ID to create a store for this list.'));
     }
 
     // is_syncing is the opposite of automation: while the store is syncing
@@ -213,14 +293,34 @@ function pg_mailchimp_settings_check(array $post, $liveform)
     $store = $answer['mailchimp_response'];
 
     if (isset($store['is_syncing']) && ($store['is_syncing'] == $decision['automation'])) {
-        $answer = mailchimp_request(array('method' => 'patch', 'path' => '/ecommerce/stores/' . $decision['store'], 'data' => array('is_syncing' => !$decision['automation']), 'key' => $key));
+        $answer = call_user_func($request, array('method' => 'patch', 'path' => '/ecommerce/stores/' . $store_id, 'data' => array('is_syncing' => !$decision['automation']), 'key' => $key));
 
         if ($answer['status'] == 'error') {
-            $liveform->mark_error('mailchimp_automation', lang('Sorry, automation could not be updated') . '. ' . $reason($answer));
+            return array('mailchimp_automation' => $refusal(lang('Sorry, automation could not be updated') . '.', $answer));
         }
     }
 
-    return $decision;
+    return array();
+}
+
+/**
+ * Whether an error answer of mailchimp_request() is Mailchimp refusing what
+ * was asked (a 4xx problem body other than 429), not Mailchimp unreachable:
+ * a cURL error has no response, a body that is not JSON reads as null.
+ * Pure.
+ *
+ * @param mixed $answer
+ * @return bool
+ */
+function pg_mailchimp_settings_refused($answer)
+{
+    if (!is_array($answer) || !isset($answer['mailchimp_response']['status']) || !is_numeric($answer['mailchimp_response']['status'])) {
+        return false;
+    }
+
+    $status = (int) $answer['mailchimp_response']['status'];
+
+    return ($status >= 400) && ($status <= 499) && ($status !== 429);
 }
 
 /**
