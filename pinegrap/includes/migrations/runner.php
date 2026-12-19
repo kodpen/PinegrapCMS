@@ -1572,6 +1572,17 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 				}
 
+				// The version is written here, before any output, so a browser that goes
+				// away while the step is reported cannot leave the schema ahead of the
+				// number. Inside the try: a write that fails (the connection went away
+				// under a long step) is this version's failure, reported like any other,
+				// and the version runs again next time.
+				if (($pause === null) && (($key_5_5_0 === false) || ($key >= $key_5_5_0))) {
+
+					db("UPDATE config SET version = '" . e($number) . "'");
+
+				}
+
 			} catch (Throwable $e) {
 
 				$description = install_describe_error($e);
@@ -1610,14 +1621,6 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 				}
 
 				break;
-
-			}
-
-			// The version is written here, before any output, so a browser that goes away
-			// while the step is reported cannot leave the schema ahead of the number.
-			if (($key_5_5_0 === false) || ($key >= $key_5_5_0)) {
-
-				db("UPDATE config SET version = '" . e($number) . "'");
 
 			}
 
