@@ -357,3 +357,72 @@ function test_workspace_canvas_chart_hunt_cut_donut_labels_stay_apart()
 	pg_assert_contains('>Credit and…<', $svg, 'labels cut to different words are cut as before');
 	pg_assert_contains('>Bank transf…<', $svg, 'each at its own end');
 }
+
+// The value a line or area chart writes and the point its dot marks, per series.
+function workspace_canvas_chart_hunt_marked($svg)
+{
+	preg_match_all('/<text id="value(?:-\d+)?" [^>]*>([^<]*)</u', $svg, $values);
+	preg_match_all('/<circle id="(?:end|mark)(?:-\d+)?" cx="([^"]+)"/', $svg, $dots);
+
+	return array('values' => $values[1], 'dots' => $dots[1]);
+}
+
+function test_workspace_canvas_chart_hunt_line_writes_the_highlighted_value()
+{
+	$op = array('kind' => 'line', 'title' => 'Visits', 'labels' => array('Mon', 'Tue', 'Wed', 'Thu', 'Fri'), 'values' => array(10, 40, 25, 30, 20));
+	$last = workspace_canvas_chart_hunt_marked(workspace_canvas_chart_hunt_svg($op));
+	$svg = workspace_canvas_chart_hunt_svg(array_merge($op, array('highlight' => 'Wed')));
+	$mid = workspace_canvas_chart_hunt_marked($svg);
+
+	pg_assert_same(array('20'), $last['values'], 'with no highlight a line writes its last value, as before');
+	pg_assert_same(array('25'), $mid['values'], 'a highlight in the middle writes that label\'s value');
+	pg_assert_same(1, count($mid['dots']), 'one dot, on the highlighted point');
+	pg_assert_true((float) $mid['dots'][0] < (float) $last['dots'][0], 'the dot moves from the end to the highlighted point');
+	pg_assert_same($svg, workspace_canvas_chart_hunt_svg(array_merge($op, array('highlight' => 2))), 'a highlight by its place draws the same');
+	pg_assert_same(workspace_canvas_chart_hunt_svg($op), workspace_canvas_chart_hunt_svg(array_merge($op, array('highlight' => 'Fri'))), 'the last label highlighted draws as no highlight');
+	pg_assert_same(array(), workspace_canvas_chart_hunt_outside($svg), 'the value stays on the board');
+
+	$first = workspace_canvas_chart_hunt_svg(array_merge($op, array('highlight' => 0, 'board' => 'story')));
+
+	pg_assert_same(array('10'), workspace_canvas_chart_hunt_marked($first)['values'], 'the first label too');
+	pg_assert_same(array(), workspace_canvas_chart_hunt_outside($first), 'its value stays on a narrow board');
+}
+
+function test_workspace_canvas_chart_hunt_area_writes_the_highlighted_value()
+{
+	$op = array('kind' => 'area', 'theme' => 'dark', 'title' => 'Orders', 'labels' => array('Jan', 'Feb', 'Mar', 'Apr'), 'values' => array(120, 340, 210, 180));
+
+	pg_assert_same(array('180'), workspace_canvas_chart_hunt_marked(workspace_canvas_chart_hunt_svg($op))['values'], 'with no highlight an area writes its last value');
+	pg_assert_same(array('340'), workspace_canvas_chart_hunt_marked(workspace_canvas_chart_hunt_svg(array_merge($op, array('highlight' => 'Feb'))))['values'], 'an area writes the highlighted value');
+
+	$series = array('kind' => 'line', 'title' => 'Visits', 'labels' => array('Q1', 'Q2', 'Q3'), 'series' => array(array('name' => 'Web', 'values' => array(5, 9, 7)), array('name' => 'Shop', 'values' => array(3, 4, 8))));
+
+	pg_assert_same(array('9', '4'), workspace_canvas_chart_hunt_marked(workspace_canvas_chart_hunt_svg(array_merge($series, array('highlight' => 1))))['values'], 'each series writes its value at the highlighted label');
+}
+
+function test_workspace_canvas_chart_hunt_line_highlight_naming_no_label()
+{
+	$op = array('kind' => 'line', 'title' => 'Visits', 'labels' => array('Mon', 'Tue', 'Wed'), 'values' => array(1, 2, 3));
+
+	foreach (array('line', 'area', 'bar') as $kind) {
+		pg_assert_same('chart_data', workspace_canvas_chart_hunt_svg(array_merge($op, array('kind' => $kind, 'highlight' => 'Holiday'))), $kind . ': a highlight naming no label is refused, as for the bar');
+		pg_assert_same('chart_data', workspace_canvas_chart_hunt_svg(array_merge($op, array('kind' => $kind, 'highlight' => 3))), $kind . ': a place past the labels too');
+	}
+
+	pg_assert_same(array('2'), workspace_canvas_chart_hunt_marked(workspace_canvas_chart_hunt_svg(array_merge($op, array('highlight' => ' Tue '))))['values'], 'a label with spaces around it is found, as for the bar');
+}
+
+function test_workspace_canvas_chart_hunt_line_highlight_turkish_and_cjk_labels()
+{
+	$tr = array('kind' => 'line', 'format' => 'tr', 'title' => 'Ziyaretler', 'labels' => array('Pazartesi', 'Salı', 'Çarşamba', 'Perşembe'), 'values' => array(1200, 4500, 3100, 2800));
+	$svg = workspace_canvas_chart_hunt_svg(array_merge($tr, array('highlight' => 'Çarşamba')));
+
+	pg_assert_same(array('3.100'), workspace_canvas_chart_hunt_marked($svg)['values'], 'a Turkish label highlights its value');
+	pg_assert_same(array(), workspace_canvas_chart_hunt_outside($svg), 'on the board');
+
+	$cjk = array('kind' => 'area', 'title' => '訪問数', 'labels' => array('月曜日', '火曜日', '水曜日', '木曜日'), 'values' => array(7, 9, 4, 6));
+	$svg = workspace_canvas_chart_hunt_svg(array_merge($cjk, array('highlight' => '火曜日', 'board' => 'square')));
+
+	pg_assert_same(array('9'), workspace_canvas_chart_hunt_marked($svg)['values'], 'a CJK label highlights its value');
+	pg_assert_same(array(), workspace_canvas_chart_hunt_outside($svg), 'on the board');
+}
