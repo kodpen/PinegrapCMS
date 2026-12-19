@@ -199,3 +199,45 @@ function test_variant_set_switch_unchanged_select_group_is_not_checked()
 	pg_assert_same(true, pg_variant_set_switch_checked('', 'select', array(), array(201)), 'a new set');
 	pg_assert_same(false, pg_variant_set_switch_checked('select', 'browse', array(201), array(202)), 'switched back to browse');
 }
+
+// The sets a product save holds the product against: each set it is in after
+// the save, except one it was already in with an unchanged choice. Edit and
+// Create Product file a product into a set through their group box too.
+function test_variant_set_sets_to_hold_on_joining_and_on_a_changed_choice()
+{
+	$red_s = array(1 => 10, 2 => 20);
+
+	pg_assert_same(array(7), pg_variant_set_sets_to_hold(array(7), array(3), $red_s, $red_s), 'joins set 7 through the group box, choice unchanged');
+	pg_assert_same(array(), pg_variant_set_sets_to_hold(array(7), array(3, 7), $red_s, array(2 => 20, 1 => 10)), 'already in set 7, same choice in another order');
+	pg_assert_same(array(7, 9), pg_variant_set_sets_to_hold(array(7, 9), array(7, 9), $red_s, array(1 => 11, 2 => 20)), 'a changed choice is held against every set, not the first');
+	pg_assert_same(array(9), pg_variant_set_sets_to_hold(array(7, 9), array(7), $red_s, $red_s), 'kept set 7, joined set 9');
+	pg_assert_same(array(7), pg_variant_set_sets_to_hold(array(7), array(), array(), array()), 'a new product filed into set 7 with no options');
+	pg_assert_same(array(), pg_variant_set_sets_to_hold(array(), array(7), $red_s, array()), 'in no set after the save');
+}
+
+// The options a product screen save leaves on the product, as
+// pg_pb_update_product() writes them.
+function test_variant_set_product_screen_options_after_the_save()
+{
+	$stored = array(1 => 10, 2 => 20);
+	$posted = array(array('attributes' => array(array('attribute_id' => 2, 'option_id' => 21), array('attribute_id' => 1, 'option_id' => 10))));
+
+	pg_assert_same(array(2 => 21, 1 => 10), pg_pb_variant_set_options_after($stored, $posted, false), 'the posted choice');
+	pg_assert_same(array(), pg_pb_variant_set_options_after($stored, array(), true), 'every option unticked');
+	pg_assert_same($stored, pg_pb_variant_set_options_after($stored, array(), false), 'no choice posted keeps the stored one');
+	pg_assert_same(array(), pg_pb_variant_set_options_after($stored, array(array('attributes' => array())), false), 'a posted row with no options clears them');
+}
+
+// POST /product-groups/{id}/products refuses a list of products: the answer
+// names the product of the list that does not fit, as the group screens do.
+function test_variant_set_member_sentence_names_the_product()
+{
+	$names = function ($sql) {
+		return (strpos($sql, "'202'") !== false) ? 'Tee Red-M' : 'Tee Red-S';
+	};
+
+	$sentence = pg_variant_set_member_sentence(202, array('clash' => 201), $names);
+
+	pg_assert_same(0, strpos($sentence, 'Tee Red-M: '), 'starts with the product added');
+	pg_assert_true(strpos($sentence, 'Tee Red-S') !== false, 'names the member holding the combination');
+}

@@ -1060,17 +1060,7 @@ function api_products_variant_set_hold($id, $attributes, $group_ids) {
 
 	}
 
-	ksort($stored);
-
-	ksort($options);
-
-	foreach ($sets as $group_id) {
-
-		if (in_array($group_id, $stored_groups, true) && ($options === $stored)) {
-
-			continue;
-
-		}
+	foreach (pg_variant_set_sets_to_hold($sets, $stored_groups, $stored, $options) as $group_id) {
 
 		$fit = pg_variant_set_member_check($id, $options, pg_variant_set_shape($group_id, 'api_rows'));
 

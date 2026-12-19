@@ -1321,7 +1321,7 @@ function api_product_groups_products($params) {
 
 		if ($problem) {
 
-			api_fail_validation(pg_variant_set_fit_sentence($problem['fit'], 'api_value'), 'add');
+			api_fail_validation(pg_variant_set_member_sentence($problem['product_id'], $problem['fit'], 'api_value'), 'add');
 
 		}
 

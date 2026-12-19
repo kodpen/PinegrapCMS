@@ -170,6 +170,47 @@ function pg_variant_set_new_product_problem($options, $shapes)
 }
 
 /**
+ * The sets a product save holds the product against: every variant set it
+ * is in after the save, except a set it was already in when its choice did
+ * not change, so a set holding an old clash still takes the product's other
+ * fields. A set joined in the save is held whatever the choice.
+ *
+ * @param array $sets_after      Variant set ids the product is in after the save
+ * @param array $groups_before   Group ids it was in before (array() for a new product)
+ * @param array $options_before  Stored options: attribute id => option id
+ * @param array $options_after   Options after the save
+ * @return int[]
+ */
+function pg_variant_set_sets_to_hold($sets_after, $groups_before, $options_before, $options_after)
+{
+    $groups_before = array_map('intval', (array) $groups_before);
+    $before = array();
+    $after = array();
+
+    foreach ((array) $options_before as $attribute_id => $option_id) {
+        $before[(int) $attribute_id] = (int) $option_id;
+    }
+
+    foreach ((array) $options_after as $attribute_id => $option_id) {
+        $after[(int) $attribute_id] = (int) $option_id;
+    }
+
+    ksort($before);
+    ksort($after);
+    $out = array();
+
+    foreach (array_map('intval', (array) $sets_after) as $group_id) {
+        if (($before === $after) && in_array($group_id, $groups_before, true)) {
+            continue;
+        }
+
+        $out[] = $group_id;
+    }
+
+    return $out;
+}
+
+/**
  * Which of the groups are variant sets (display_type select).
  *
  * @param array    $group_ids
@@ -272,6 +313,22 @@ function pg_variant_set_fit_sentence($fit, $value = 'db_value')
 }
 
 /**
+ * A product that does not fit a set, by name, with the product screen's
+ * sentence: "Name: sentence". Plain text.
+ *
+ * @param int      $product_id
+ * @param array    $fit    pg_variant_set_member_fit() answer, not empty
+ * @param callable $value  db_value, or api_value inside the API
+ * @return string
+ */
+function pg_variant_set_member_sentence($product_id, $fit, $value = 'db_value')
+{
+    $name = call_user_func($value, "SELECT name FROM products WHERE id = '" . (int) $product_id . "'");
+
+    return lang(array('string' => '{var:1}: {var:2}', 'vars' => array((string) $name, pg_variant_set_fit_sentence($fit, $value))));
+}
+
+/**
  * Whether a group save holds its members against each other: the group is
  * a variant set after the save and either it turned into one in this save or
  * its members changed. A set whose members did not change is not checked,
@@ -368,9 +425,7 @@ function pg_variant_set_switch_sentence($problems, $value = 'db_value')
     $lines = array();
 
     foreach (array_slice($problems, 0, 5) as $problem) {
-        $name = call_user_func($value, "SELECT name FROM products WHERE id = '" . (int) $problem['product_id'] . "'");
-
-        $lines[] = lang(array('string' => '{var:1}: {var:2}', 'vars' => array((string) $name, pg_variant_set_fit_sentence($problem['fit'], $value))));
+        $lines[] = pg_variant_set_member_sentence($problem['product_id'], $problem['fit'], $value);
     }
 
     $sentence = lang('This product group cannot be a variant set while its products do not fit together.') . ' ' . implode(' ', $lines);
