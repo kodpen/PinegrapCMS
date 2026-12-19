@@ -92,8 +92,8 @@ function pg_submitted_form_create_check($liveform, $fields, $page_id, $complete,
         if ($field['required'] && $complete) {
             $error_message = '';
 
-            if ($field['label']) {
-                $error_message = lang(array('string'=>'{var:1} is required.','vars'=>h($field['label'])));
+            if (pg_submitted_form_field_caption($field) !== '') {
+                $error_message = lang(array('string'=>'{var:1} is required.','vars'=>h(pg_submitted_form_field_caption($field))));
             }
 
             if ($field['type'] == 'file upload') {

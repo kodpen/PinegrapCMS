@@ -38,3 +38,19 @@ function test_submitted_form_writes_hunt_edit_screen_filters_visitors()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
 	pg_assert_contains('pg_submitted_form_save_value($liveform, $id, $field, !$submitted_forms_manager)', $source, 'the edit save filters rich text for anyone who is not a forms manager');
 }
+
+function test_submitted_form_writes_hunt_field_caption()
+{
+	pg_assert_same('Item:', pg_submitted_form_field_caption(array('label' => 'Item:', 'name' => 'item')), 'the label names the field');
+	pg_assert_same('notes', pg_submitted_form_field_caption(array('label' => '', 'name' => 'notes')), 'a field without a label is named by its name');
+	pg_assert_same('notes', pg_submitted_form_field_caption(array('label' => '  ', 'name' => 'notes')), 'a blank label counts as none');
+	pg_assert_same('', pg_submitted_form_field_caption(array('label' => '')), 'no name and no label give nothing');
+}
+
+function test_submitted_form_writes_hunt_messages_use_the_caption()
+{
+	foreach (array('/includes/forms/submitted_form_form.php', '/includes/fn/submitted_form_writes.php', '/edit_submitted_form.php') as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . $file);
+		pg_assert_false(strpos($source, "'vars'=>h(\$field['label'])") !== false, $file . ' names a field by its caption, not its bare label');
+	}
+}

@@ -935,6 +935,20 @@ function pg_submitted_form_mark_chosen_files($liveform, $fields, $files)
 }
 
 /**
+ * What a refusal calls a field: its label, or its name when it has no label,
+ * so a message never names nothing. Pure.
+ *
+ * @param array $field  form_fields row: label, name
+ * @return string  Plain text
+ */
+function pg_submitted_form_field_caption($field)
+{
+    $label = trim((string) ($field['label'] ?? ''));
+
+    return ($label !== '') ? $label : trim((string) ($field['name'] ?? ''));
+}
+
+/**
  * Marks the type errors of one posted field: a blocked upload name, an
  * invalid date, date and time, e-mail address or time, a title whose
  * address name another submitted form of the same custom form already uses,
@@ -980,22 +994,22 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
 
     // if field has date type and there is not already an error for this field and user entered value for field and submitted date is invalid, prepare error
     if (($field['type'] == 'date') && ($liveform->check_field_error($field['id']) == false) && ($liveform->get_field_value($field['id']) != '') && (validate_date($liveform->get_field_value($field['id'])) == false)) {
-        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid date for {var:1}','vars'=>h($field['label']))) );
+        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid date for {var:1}','vars'=>h(pg_submitted_form_field_caption($field)))) );
     }
 
     // if field has date & time type and there is not already an error for this field and user entered value for field and submitted date & time is invalid, prepare error
     if (($field['type'] == 'date and time') && ($liveform->check_field_error($field['id']) == false) && ($liveform->get_field_value($field['id']) != '') && (validate_date_and_time($liveform->get_field_value($field['id'])) == false)) {
-        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid date & time for {var:1}','vars'=>h($field['label']))) );
+        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid date & time for {var:1}','vars'=>h(pg_submitted_form_field_caption($field)))) );
     }
 
     // if field has email address type and there is not already an error for this field and user entered value for field and submitted e-mail address is invalid, prepare error
     if (($field['type'] == 'email address') && ($liveform->check_field_error($field['id']) == false) && ($liveform->get_field_value($field['id']) != '') && (validate_email_address($liveform->get_field_value($field['id'])) == false)) {
-        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid e-mail address for {var:1}','vars'=>h($field['label']))) );
+        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid e-mail address for {var:1}','vars'=>h(pg_submitted_form_field_caption($field)))) );
     }
 
     // if field has time type and there is not already an error for this field and user entered value for field and submitted time is invalid, prepare error
     if (($field['type'] == 'time') && ($liveform->check_field_error($field['id']) == false) && ($liveform->get_field_value($field['id']) != '') && (validate_time($liveform->get_field_value($field['id'])) == false)) {
-        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid time for {var:1}','vars'=>h($field['label']))) );
+        $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid time for {var:1}','vars'=>h(pg_submitted_form_field_caption($field)))) );
     }
 
     $kinds = pg_coll_field_kinds((int) $page_id);
@@ -1022,7 +1036,7 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
 
         // If that address name is already in use, then output error.
         if (db_value("SELECT COUNT(*) FROM forms WHERE (page_id = '" . escape($page_id) . "')" . $sql_other_forms . " AND (address_name = '" . escape($address_name) . "')") > 0) {
-            $liveform->mark_error($field['id'], lang(array('string'=>'That {var:1} is already in use. Please enter a different one.','vars'=>h($field['label']))) );
+            $liveform->mark_error($field['id'], lang(array('string'=>'That {var:1} is already in use. Please enter a different one.','vars'=>h(pg_submitted_form_field_caption($field)))) );
         }
     }
 
