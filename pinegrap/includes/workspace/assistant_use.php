@@ -342,7 +342,14 @@ function ws_assistant_use_set($editor, $user_id, $on)
  */
 function ws_assistant_use_cap_input($value)
 {
-    $digits = is_scalar($value) ? str_replace(array(',', '.', '_', ' '), '', trim((string) $value)) : 'x';
+    $value = is_scalar($value) ? trim((string) $value) : 'x';
+
+    // A separator only between groups of three digits: "1000.5" or "50,00"
+    // is no whole number of tokens and is refused, not read as 10005 or 5000.
+    // The no-break spaces are those a copied, formatted number carries.
+    $digits = preg_match('/^[0-9]{1,3}(?:[,._ \x{00A0}\x{202F}][0-9]{3})+$/u', $value)
+        ? preg_replace('/[^0-9]/', '', $value)
+        : $value;
 
     if (($digits === '') || ($digits === '0')) {
         return array('ok' => true, 'tokens' => 0, 'error' => '');
@@ -425,6 +432,7 @@ function ws_assistant_use_card_html()
             'total'    => lang('Total'),
             'people'   => lang(array('string' => '{var:1} people', 'vars' => '#')),
             'cached'   => lang(array('string' => '{var:1} from the cache', 'vars' => '#')),
+            'percent'  => lang(array('string' => '{var:1}%', 'vars' => '#')),
             'cached_hint' => lang('Input tokens the provider read from its prompt cache, counted in Tokens'),
             'hint'     => lang('Counts the requests people asked; those of applications and flows are left out.'),
             'left'     => lang('Left the team'),
@@ -547,7 +555,7 @@ function ws_assistant_use_script()
             });
         }
 
-        function share(entry) {
+        function share(box, entry) {
             var wrap = el(\'span\', \'ws-use-share\');
             var bar = el(\'span\', \'ws-use-bar\');
             var fill = el(\'span\', \'ws-use-bar-fill\');
@@ -555,7 +563,7 @@ function ws_assistant_use_script()
             fill.style.width = Math.max(0, Math.min(100, entry.share)) + \'%\';
             bar.appendChild(fill);
             wrap.appendChild(bar);
-            wrap.appendChild(el(\'span\', \'ws-use-figure\', \'%\' + entry.share));
+            wrap.appendChild(el(\'span\', \'ws-use-figure\', state(box).config.strings.percent.replace(\'#\', num(entry.share))));
 
             return wrap;
         }
@@ -661,7 +669,7 @@ function ws_assistant_use_script()
                 // fold under the name.
                 var folded = el(\'span\', \'ws-use-narrow\');
 
-                folded.appendChild(share(entry));
+                folded.appendChild(share(box, entry));
                 folded.appendChild(el(\'span\', \'ws-use-person-sub\', entry.last));
 
                 if (entry.on !== null) {
@@ -676,7 +684,7 @@ function ws_assistant_use_script()
                 row.appendChild(tokensCell(strings, entry));
 
                 var shareCell = el(\'td\', \'ws-use-wide\');
-                shareCell.appendChild(share(entry));
+                shareCell.appendChild(share(box, entry));
                 row.appendChild(shareCell);
 
                 var lastCell = el(\'td\', \'ws-use-wide ws-use-when\', entry.last);
@@ -776,11 +784,29 @@ function ws_assistant_use_script()
                     return;
                 }
 
+                // The period changed while the switch was saved: its own
+                // read draws the table, never this older period\'s figures.
+                if (answer.period !== s.period) {
+                    return;
+                }
+
                 s.answer = answer;
                 draw(box);
+
+                // The table is drawn again: the focus goes back to the
+                // switch shown for this person, as a keyboard left it.
+                Array.prototype.some.call(box.querySelectorAll(\'[data-ws-use-switch="\' + id + \'"]\'), function (node) {
+                    if (node.offsetParent !== null) {
+                        node.focus();
+                        return true;
+                    }
+
+                    return false;
+                });
             }).catch(function () {
                 input.disabled = false;
                 input.checked = !on;
+                window.alert(s.config.strings.failed);
             });
         }, true);
 
@@ -806,7 +832,7 @@ function ws_assistant_use_script()
             new window.MutationObserver(wake).observe(document.documentElement, { attributes: true, attributeFilter: [\'hidden\'], subtree: true });
         }
 
-                if (document.readyState === \'loading\') {
+        if (document.readyState === \'loading\') {
             document.addEventListener(\'DOMContentLoaded\', wake);
         } else {
             wake();
