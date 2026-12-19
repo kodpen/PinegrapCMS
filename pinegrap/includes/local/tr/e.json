@@ -374,6 +374,7 @@
     "Each rate the site charges is matched once to one of the company's sales tax codes. A sale with a rate not matched waits until it is.": "Sitenin uyguladığı her oran, şirketin satış vergi kodlarından biriyle bir kez eşleştirilir. Eşleşmemiş oranlı bir satış, eşleştirilene kadar bekler.",
     "Each rate the site charges is matched once to one of the organisation's sales tax rates. A sale with a rate not matched waits until it is.": "Sitenin uyguladığı her oran, kuruluşun satış vergi oranlarından biriyle bir kez eşleştirilir. Eşleştirilmemiş bir oranı taşıyan satış, oran eşleştirilene kadar bekler.",
     "Each release says what changed and what was fixed. Want the next one before the store has it? Join the beta.": "Her sürüm neyin değiştiğini ve neyin düzeltildiğini söyler. Bir sonrakini mağazaya gelmeden mi istiyorsunuz? Betaya katılın.",
+    "Each repair, its status and the workshop's messages.": "Her onarım, durumu ve atölyenin mesajları.",
     "Each request has its own page with its status and the lawyer's messages; the client follows it from their account and sends documents there.": "Her talebin durumu ve avukatın mesajlarıyla kendi sayfası vardır; müvekkil onu hesabından izler ve belgeleri oradan gönderir.",
     "Each result is an object with a hash and a text.": "Her sonuç hash ve text alanları olan bir nesnedir.",
     "Each reviewer's mean": "Her değerlendiricinin ortalaması",
