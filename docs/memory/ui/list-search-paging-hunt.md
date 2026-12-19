@@ -1,6 +1,6 @@
 ---
 name: list-search-paging-hunt
-description: Bug hunt of the server-paged lists' shared helpers in list_paging.php (2026-12-19, #PRNUM): a !"quoted phrase" fixed; the search, Turkish folds, page number, stale filter and label sort read clean
+description: Bug hunt of the server-paged lists' shared helpers in list_paging.php (2026-12-19, #17040): a !"quoted phrase" fixed; the search, Turkish folds, page number, stale filter and label sort read clean
 module: list_paging
 ---
 
