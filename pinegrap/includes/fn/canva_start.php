@@ -242,7 +242,8 @@ function pg_canva_color_distance($a, $b)
  *
  * @param string $path
  * @param string $kind   'png' or 'jpg'
- * @param int    $width  as uploaded, for the memory check before opening
+ * @param int    $width  as uploaded; the stored file's own size, when it
+ *                       can be read, is the one checked
  * @param int    $height as uploaded
  * @return array
  */
@@ -253,7 +254,14 @@ function pg_canva_measure($path, $kind, $width, $height)
         return array();
     }
     // GD holds four bytes a pixel and more; a picture over 40 megapixels
-    // is stored without its colours rather than end the request.
+    // is stored without its colours rather than end the request. The
+    // stored file's own size is asked: the site's upload cap may have
+    // shrunk a larger upload under the line.
+    $stored = @getimagesize($path);
+    if (is_array($stored) && (int) $stored[0] > 0 && (int) $stored[1] > 0) {
+        $width = (int) $stored[0];
+        $height = (int) $stored[1];
+    }
     if ($width * $height > 40000000) {
         return array();
     }

@@ -270,3 +270,22 @@ function test_canva_hunt_files_counted_apart()
 	pg_assert_contains('2 pages', $r, 'two pages');
 	pg_assert_contains('from 2 files', $r, 'from two files');
 }
+
+// A Canva page over 40 megapixels that the site's upload cap shrank on its
+// way in is measured from the stored, smaller file. Before, the check used
+// the size as uploaded and the page was stored without its colours.
+function test_canva_hunt_capped_picture_is_measured()
+{
+	if (!function_exists('imagecreatetruecolor') || !function_exists('imagepng')) {
+		return;
+	}
+	$path = @tempnam(sys_get_temp_dir(), 'pgcvc');
+	$img = imagecreatetruecolor(96, 128);
+	imagefilledrectangle($img, 0, 0, 95, 127, 0x2563EB);
+	imagepng($img, $path);
+	pg_image_destroy($img);
+	$colors = pg_canva_measure($path, 'png', 6000, 8000);
+	@unlink($path);
+	pg_assert_same(1, count($colors), 'the stored picture is measured');
+	pg_assert_same('#2563eb', isset($colors[0]) ? $colors[0]['hex'] : '', 'its colour');
+}
