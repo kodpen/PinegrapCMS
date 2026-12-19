@@ -26,7 +26,7 @@ function test_connections_marketplace_gate_place_of_each_provider()
 	}
 
 	foreach (array('google', 'microsoft', 'github', 'dropbox', 'xero', 'quickbooks', 'parasut', 'apple', 'mcp_4', '') as $key) {
-		pg_assert_same('', pg_connections_provider_place($key), $key . ' keeps no other screen\'s gate');
+		pg_assert_true(pg_connections_provider_place($key) !== 'marketplace_settings.php', $key . ' keeps no marketplace gate');
 	}
 }
 

@@ -60,12 +60,16 @@ $providers = array_filter(pg_connect_providers(), function ($provider) {
 	return !(isset($provider['accounts']) && ($provider['accounts'] === false));
 });
 
-// A marketplace's provider keeps the gate of System tools › Marketplaces
-// (pg_connections_provider_place()): without it, its row, drawer, search
-// hit, counts and attention line are left out, and its writes are refused.
+// A marketplace's provider keeps the gate of System tools › Marketplaces,
+// an accounting one (Xero, QuickBooks, Paraşüt) that of Site Settings ›
+// Accounting (pg_connections_provider_place()): without it, its row,
+// drawer, search hit, counts and attention line are left out, and its
+// writes are refused.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 
-$providers = pg_connections_screen_providers_for($providers, pg_connections_user_tools($user), ((int) $user['role'] <= 2));
+$provider_categories = pg_connections_provider_categories($user);
+
+$providers = pg_connections_screen_providers_for($providers, pg_connections_user_tools($user), ((int) $user['role'] <= 2), $provider_categories);
 
 // Asks the provider whether one of the site's accounts still works, and says so.
 function connections_check_account($account, $liveform) {
@@ -354,20 +358,8 @@ function connections_privacy_may_manage($user) {
 
 }
 
-// May the user change an e-document provider's connection (Paraşüt, Logo
-// İşbaşı)? It came from the E-Invoice card of Site Settings › Accounting, so
-// it keeps that category's gate.
-function connections_accounting_may_manage($user) {
-
-	if (!defined('PG_SETTINGS_MENU')) {
-		define('PG_SETTINGS_MENU', true);
-	}
-
-	require_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
-
-	return pg_settings_may_open('accounting', $user);
-
-}
+// connections_accounting_may_manage() lives in
+// includes/fn/connections_screen.php: connect.php asks it too.
 
 // May the user change Google reviews' key and Place ID? They came from Site
 // Settings › Integrations, so they keep that category's gate.
@@ -2284,6 +2276,12 @@ foreach ($registry as $id => $service) {
 	// A service whose settings moved onto its page here keeps the gate of
 	// the Site Settings card they came from ('found_at').
 	if (isset($service['found_at']) && !pg_connections_screen_may_see($service['found_at'], $open_categories, $tool_labels, $is_manager)) {
+		continue;
+	}
+
+	// A service read from an account provider's accounts keeps that
+	// provider's gate (Xero's and QuickBooks' books keep Accounting's).
+	if (!pg_connections_screen_service_may_use($service, $tool_labels, $is_manager, $provider_categories)) {
 		continue;
 	}
 

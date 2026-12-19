@@ -62,7 +62,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 	$requested = pg_connect_provider(isset($_POST['provider']) ? (string) $_POST['provider'] : '');
 
 	// A marketplace's account is connected under the gate of System tools ›
-	// Marketplaces, wherever the form came from.
+	// Marketplaces, an accounting service's under that of Site Settings ›
+	// Accounting, wherever the form came from.
 	pg_connections_provider_gate(isset($_POST['provider']) ? (string) $_POST['provider'] : '', $user);
 
 	if (is_array($requested) && !empty($requested['built'])) {
