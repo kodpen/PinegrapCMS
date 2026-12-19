@@ -2296,9 +2296,9 @@ foreach ($registry as $id => $service) {
 	$place = connections_place($service['place'], $category_list, $tool_labels);
 	$uses = lang($service['uses']);
 
-	// A name is source text: a product's own name stays, a descriptive one
-	// ("Sign in with Google") is translated.
-	$name = lang($service['name']);
+	// A product's own name stays, a descriptive one ("Sign in with Google")
+	// is translated (pg_connections_screen_name_translated()).
+	$name = pg_connections_screen_name($id, $service);
 
 	$rows[$id] = array(
 		'kind'   => 'service',
@@ -5449,7 +5449,7 @@ function connections_google_cloud_parts($registry, $rows) {
 		$used = false;
 
 		foreach ($entry['features'] as $feature) {
-			$names[] = isset($rows[$feature]) ? $rows[$feature]['name'] : lang($registry[$feature]['name']);
+			$names[] = isset($rows[$feature]) ? $rows[$feature]['name'] : pg_connections_screen_name($feature, $registry[$feature]);
 			$used = $used || (isset($rows[$feature]) && isset($in_use[$rows[$feature]['state']]));
 		}
 
@@ -5494,10 +5494,10 @@ foreach ($facts['accounts'] as $account) {
 
 	$used_by = array();
 
-	foreach ($registry as $service) {
+	foreach ($registry as $service_id => $service) {
 		if (isset($service['state']['kind']) && ($service['state']['kind'] === 'account') && ($service['state']['provider'] === $account['provider'])
 			&& in_array($service['state']['purpose'], $account['purposes'], true)) {
-			$used_by[] = lang($service['name']);
+			$used_by[] = pg_connections_screen_name($service_id, $service);
 		}
 	}
 
@@ -5585,7 +5585,7 @@ foreach ($order as $group_key => $ids) {
 
 			// The provider's application is set up on its service's page.
 			$group_rows .= '
-			<a class="pg-card-inner-row connections-row" href="' . h(pg_connections_screen_page_url($page_service)) . '"' . $hidden . '>'
+			<a class="pg-card-inner-row connections-row" href="' . h(pg_connections_screen_row_url($page_service, $query, $filter)) . '"' . $hidden . '>'
 				. $inner . '
 			</a>';
 
@@ -5622,7 +5622,7 @@ foreach ($order as $group_key => $ids) {
 
 			// A service opens its own page.
 			$group_rows .= '
-			<a class="pg-card-inner-row connections-row" href="' . h(pg_connections_screen_page_url($id)) . '"' . $hidden . '>'
+			<a class="pg-card-inner-row connections-row" href="' . h(pg_connections_screen_row_url($id, $query, $filter)) . '"' . $hidden . '>'
 				. $inner . '
 			</a>';
 
@@ -5775,7 +5775,7 @@ if ($provider_page !== '') {
 		'heading_description' => $group_labels['providers'] . (($page_row['uses'] !== '') ? ' · ' . $page_row['uses'] : ''),
 		'breadcrumb'          => array(
 			array('label' => lang('System tools'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/system_tools.php'),
-			array('label' => lang('Connections'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/connections.php'),
+			array('label' => lang('Connections'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_screen_list_url($query, $filter, 'providers')),
 			array('label' => $page_row['name']),
 		),
 		'back'                => $back_shell,
@@ -5868,7 +5868,7 @@ if ($provider_page !== '') {
 		'heading_description' => $group_labels[$page_group] . ' · ' . $page_row['uses'],
 		'breadcrumb'          => array(
 			array('label' => lang('System tools'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/system_tools.php'),
-			array('label' => lang('Connections'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/connections.php'),
+			array('label' => lang('Connections'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_screen_list_url($query, $filter, $page_group)),
 			array('label' => $page_row['name']),
 		),
 		'back'                => $back_shell,

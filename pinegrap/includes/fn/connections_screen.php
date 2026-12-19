@@ -148,6 +148,13 @@ function pg_connections_screen_state($row, $facts)
             break;
 
         case 'mcp':
+            // The added server's state (pg_connections_screen_mcp_state()).
+            $mcp = $fact('mcp', $state['key']);
+
+            if (is_string($mcp) && isset(pg_connections_screen_state_ranks()[$mcp])) {
+                return $mcp;
+            }
+
             $list = 'mcp';
             break;
 
@@ -183,6 +190,39 @@ function pg_connections_screen_marketplace_facts($accounts)
 }
 
 /**
+ * The state of a ready-made MCP connector's row from the server added for
+ * it, as its server card reads it (ws_mcp_server_state()): off while the
+ * server is turned off; for a server that signs in with OAuth, not
+ * connected until the site signs in and needs attention once that sign-in
+ * ended; else connected. Pure.
+ *
+ * @param array $server   a ws_mcp_servers row (id, status, auth_kind)
+ * @param array $accounts pg_connect_accounts() rows, newest first
+ * @return string off, not_connected, attention or connected
+ */
+function pg_connections_screen_mcp_state($server, $accounts)
+{
+    if ((string) (isset($server['status']) ? $server['status'] : '') !== 'active') {
+        return 'off';
+    }
+
+    if ((string) (isset($server['auth_kind']) ? $server['auth_kind'] : '') !== 'oauth') {
+        return 'connected';
+    }
+
+    // The site's own sign-in (ws_mcp_site_account(): the newest of them).
+    $provider = 'mcp_' . (int) (isset($server['id']) ? $server['id'] : 0);
+
+    foreach ((array) $accounts as $account) {
+        if (((string) $account['provider'] === $provider) && ((int) $account['user_id'] === 0)) {
+            return ((string) $account['status'] === 'active') ? 'connected' : 'attention';
+        }
+    }
+
+    return 'not_connected';
+}
+
+/**
  * The key a reader's answer is kept under in the facts. Pure.
  *
  * @param array $state a reader of kind 'reader'
@@ -191,6 +231,24 @@ function pg_connections_screen_marketplace_facts($accounts)
 function pg_connections_screen_reader_key($state)
 {
     return (string) $state['function'] . '(' . implode(',', array_map('strval', isset($state['args']) ? (array) $state['args'] : array())) . ')';
+}
+
+/**
+ * The module a state reader lives in when functions.php does not load it,
+ * relative to PG_FUNCTIONS_DIR; '' for every other reader. Without it the
+ * reader is undefined on the list and its row reads Not connected however
+ * the service is set. Pure.
+ *
+ * @param string $function a reader's function name
+ * @return string
+ */
+function pg_connections_screen_reader_file($function)
+{
+    $files = array(
+        'pg_ap_enabled' => 'includes/fn/activitypub.php',
+    );
+
+    return isset($files[$function]) ? $files[$function] : '';
 }
 
 /**
@@ -651,6 +709,95 @@ function pg_connections_screen_action($state)
 function pg_connections_screen_page_url($id)
 {
     return 'connections.php?service=' . rawurlencode((string) $id);
+}
+
+/**
+ * Whether a service's name is descriptive source text, translated where it
+ * is drawn ("Sign in with Google"), rather than a product's own name, which
+ * stays as it is: lang() would turn Sage into the herb and Linear into the
+ * word for a straight line. Pure.
+ *
+ * @param string $id the service's registry key
+ * @return bool
+ */
+function pg_connections_screen_name_translated($id)
+{
+    return in_array((string) $id, array(
+        'stripe_classic', 'openai_feed', 'microsoft_mail', 'signin_google', 'signin_microsoft', 'signin_apple',
+        'google_calendar', 'outlook_calendar', 'google_reviews', 'pinegrap',
+    ), true);
+}
+
+/**
+ * A service's name as the screen draws it (pg_connections_screen_name_translated()).
+ *
+ * @param string $id   the service's registry key
+ * @param array  $row  its registry row
+ * @return string
+ */
+function pg_connections_screen_name($id, $row)
+{
+    $name = (string) $row['name'];
+
+    return pg_connections_screen_name_translated($id) ? lang($name) : $name;
+}
+
+/**
+ * The list's own query: its search and its state filter, each left out when
+ * empty, an unknown filter dropped. Pure.
+ *
+ * @param string $query  the search as typed
+ * @param string $filter attention, connected, not_connected or ''
+ * @return array name => value
+ */
+function pg_connections_screen_list_params($query, $filter)
+{
+    $params = array();
+
+    if (trim((string) $query) !== '') {
+        $params['q'] = (string) $query;
+    }
+
+    if (in_array($filter, array('attention', 'connected', 'not_connected'), true)) {
+        $params['state'] = $filter;
+    }
+
+    return $params;
+}
+
+/**
+ * The list as a page left it: its search, its state filter and the group
+ * of the row the page was opened from. Pure.
+ *
+ * @param string $query  the search as typed
+ * @param string $filter attention, connected, not_connected or ''
+ * @param string $group  a group key, '' for the top of the list
+ * @return string
+ */
+function pg_connections_screen_list_url($query, $filter, $group)
+{
+    $params = pg_connections_screen_list_params($query, $filter);
+
+    return 'connections.php'
+        . ($params ? '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986) : '')
+        . (preg_match('/^[a-z_]{1,40}$/D', (string) $group) ? '#connections-group-' . $group : '');
+}
+
+/**
+ * The address a row of the list opens a service's page at, carrying the
+ * list's search and state filter so the page leads back to the list as it
+ * was left. Pure.
+ *
+ * @param string $id     the page's key
+ * @param string $query  the search as typed
+ * @param string $filter attention, connected, not_connected or ''
+ * @return string
+ */
+function pg_connections_screen_row_url($id, $query, $filter)
+{
+    $params = pg_connections_screen_list_params($query, $filter);
+
+    return pg_connections_screen_page_url($id) . ($params ? '&' . http_build_query($params, '', '&', PHP_QUERY_RFC3986) : '');
 }
 
 /**
@@ -1316,6 +1463,12 @@ function pg_connections_screen_facts()
 
             case 'reader':
                 $function = (string) $state['function'];
+                $file = pg_connections_screen_reader_file($function);
+
+                if (($file !== '') && !function_exists($function) && is_file(PG_FUNCTIONS_DIR . '/' . $file)) {
+                    require_once(PG_FUNCTIONS_DIR . '/' . $file);
+                }
+
                 $facts['readers'][pg_connections_screen_reader_key($state)] = function_exists($function)
                     && (bool) call_user_func_array($function, isset($state['args']) ? (array) $state['args'] : array());
                 break;
@@ -1351,7 +1504,7 @@ function pg_connections_screen_facts()
 
     if ($workspace && function_exists('ws_mcp_servers') && function_exists('ws_mcp_catalogue_added')) {
         foreach (ws_mcp_catalogue_added(ws_mcp_servers()) as $key => $server) {
-            $facts['mcp'][$key] = true;
+            $facts['mcp'][$key] = pg_connections_screen_mcp_state($server, $facts['accounts']);
         }
     }
 
