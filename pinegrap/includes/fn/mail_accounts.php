@@ -86,6 +86,31 @@ function pg_mail_box_account_asks($account)
 }
 
 /**
+ * Why a box of a named service cannot read with an account of another
+ * provider: a Gmail box reads with a Google account, a Microsoft 365 box
+ * with a Microsoft one, or the IMAP token is asked of the wrong provider
+ * and the box is never read. A box on another server names no provider.
+ * Pure.
+ *
+ * @param string $box_provider ws_mail_providers() key of the box
+ * @param array  $account      pg_connect_account()
+ * @return string the refusal, '' when the account fits
+ */
+function pg_mail_box_account_mismatch($box_provider, $account)
+{
+    $needs = array('gmail' => 'google', 'microsoft' => 'microsoft');
+    $box_provider = (string) $box_provider;
+
+    if (!isset($needs[$box_provider]) || ((string) ($account['provider'] ?? '') === $needs[$box_provider])) {
+        return '';
+    }
+
+    return ($box_provider === 'gmail')
+        ? lang(array('string' => '{var:1} is not a Google account: a Gmail mailbox reads with a Google account, or with an app password.', 'vars' => (string) ($account['label'] ?? '')))
+        : lang(array('string' => '{var:1} is not a Microsoft account: a Microsoft 365 mailbox reads with a Microsoft account.', 'vars' => (string) ($account['label'] ?? '')));
+}
+
+/**
  * The form a Connect button of Site Settings › E-mail submits, printed
  * outside the settings form (forms cannot be nested). With an account's
  * number it asks the provider again for that account: its address as the

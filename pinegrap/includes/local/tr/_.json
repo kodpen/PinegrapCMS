@@ -1677,6 +1677,8 @@
     "{var:1} is no longer on the staff": "{var:1} artık ekipte değil",
     "{var:1} is no longer on the team. {var:2} is now the owner of this channel.": "{var:1} artık ekipte değil. {var:2} artık bu kanalın sahibi.",
     "{var:1} is no longer on the team. {var:2} is now the owner of this discussion.": "{var:1} artık ekipte değil. {var:2} artık bu tartışmanın sahibi.",
+    "{var:1} is not a Google account: a Gmail mailbox reads with a Google account, or with an app password.": "{var:1} bir Google hesabı değil: Gmail posta kutusu bir Google hesabıyla ya da uygulama şifresiyle okunur.",
+    "{var:1} is not a Microsoft account: a Microsoft 365 mailbox reads with a Microsoft account.": "{var:1} bir Microsoft hesabı değil: Microsoft 365 posta kutusu bir Microsoft hesabıyla okunur.",
     "{var:1} is not a PNG. Download the page from Canva as PNG.": "{var:1} bir PNG değil. Sayfayı Canva'dan PNG olarak indirin.",
     "{var:1} is not a command.": "{var:1} bir komut değil.",
     "{var:1} is not a date and time. Send ISO 8601 with an offset or Z, or a unix time.": "{var:1} bir tarih ve saat değil. Farkı ya da Z ile ISO 8601 veya unix zamanı gönderin.",

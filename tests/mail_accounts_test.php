@@ -201,3 +201,25 @@ function test_mail_accounts_disconnect_names_other_features_too()
 	pg_assert_same('The site will no longer use a@example.com, and every feature that does stops until an account is connected again.',
 		pg_mail_account_disconnect_confirm('a@example.com', array('sending' => array(), 'boxes' => array(), 'other' => array('backup'))), 'no mail use: the sentence it had');
 }
+
+// A mailbox of a named service reads only with that service's account: a
+// Gmail box saved with a Microsoft account (or the other way round) would
+// ask the wrong provider for its IMAP token and never be read. A box on
+// another server names no provider, so any account is its owner's choice.
+function test_mail_accounts_a_box_reads_with_its_own_providers_account()
+{
+	pg_assert_same('', pg_mail_box_account_mismatch('gmail', mail_accounts_test_account(7, array('mail_read'), 'google')), 'Gmail with Google');
+	pg_assert_same('', pg_mail_box_account_mismatch('microsoft', mail_accounts_test_account(7, array('mail_read'), 'microsoft')), 'Microsoft with Microsoft');
+	pg_assert_same('', pg_mail_box_account_mismatch('other', mail_accounts_test_account(7, array('mail_read'), 'microsoft')), 'another server: any account');
+	pg_assert_same('', pg_mail_box_account_mismatch('', mail_accounts_test_account(7, array('mail_read'), 'google')), 'no service chosen');
+
+	pg_assert_contains('Google account', pg_mail_box_account_mismatch('gmail', mail_accounts_test_account(7, array('mail_read'), 'microsoft')), 'Gmail with Microsoft is refused');
+	pg_assert_contains('Microsoft account', pg_mail_box_account_mismatch('microsoft', mail_accounts_test_account(7, array('mail'), 'google')), 'Microsoft with a sending Google account is refused');
+
+	// The save asks before it tells a sending account to Allow reading mail:
+	// that would connect the wrong provider's reading for nothing.
+	$save = mail_accounts_test_source('includes/workspace/mail_settings.php');
+	$at = strpos($save, 'pg_mail_box_account_mismatch($values[\'provider\'], $account)');
+	pg_assert_true($at !== false, 'the box\'s save checks the provider');
+	pg_assert_true($at < strpos($save, 'does not read mail yet: press Allow reading mail under it'), 'before Allow reading mail is asked for');
+}

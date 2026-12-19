@@ -1073,6 +1073,11 @@ function ws_mail_box_save_check($viewer, $box, $post)
     // one that serves reading mailboxes.
     if ($values['connection_id'] > 0) {
         $account = function_exists('pg_connect_account') ? pg_connect_account($values['connection_id']) : null;
+        $mismatch = is_array($account) ? pg_mail_box_account_mismatch($values['provider'], $account) : '';
+
+        if ($mismatch !== '') {
+            return $fail($mismatch, 'connection_id');
+        }
 
         // A sending account reads once its provider allowed it on the same
         // account: Allow reading mail under the select asks.
