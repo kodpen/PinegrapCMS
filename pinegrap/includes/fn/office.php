@@ -462,7 +462,17 @@ function pg_office_attr_set($node, $local, $value)
         }
     }
 
-    $node->setAttributeNS((string) $node->namespaceURI, pg_office_docx_main_prefix($node) . $local, (string) $value);
+    $namespace = (string) $node->namespaceURI;
+    $prefix = pg_office_docx_main_prefix($node);
+
+    // On an element in the default namespace, DOM finds that binding first
+    // and makes up a "default" prefix for the attribute, whatever prefix is
+    // asked for; declared on the element, the prefix is found instead.
+    if (((string) $node->prefix === '') && ($node->lookupNamespaceURI(rtrim($prefix, ':')) !== $namespace)) {
+        $node->setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:' . rtrim($prefix, ':'), $namespace);
+    }
+
+    $node->setAttributeNS($namespace, $prefix . $local, (string) $value);
 }
 
 /**

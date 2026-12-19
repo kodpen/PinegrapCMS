@@ -570,7 +570,7 @@ function pg_office_docx_rpr_set($run, $property, $on, $styled)
         }
 
         if ($value !== '') {
-            $node->setAttributeNS($namespace, $prefix . 'val', $value);
+            pg_office_attr_set($node, 'val', $value);
         }
     }
 
@@ -681,7 +681,7 @@ function pg_office_docx_rpr_value_set($run, $property, $value, $styled)
             }
         }
 
-        $node->setAttributeNS($namespace, $prefix . 'val', $write);
+        pg_office_attr_set($node, 'val', $write);
     }
 
     if (!$properties->hasChildNodes()) {
@@ -950,9 +950,10 @@ function pg_office_docx_paragraph_align_set($paragraph, $align)
         $paragraph->insertBefore($properties, $paragraph->firstChild);
     }
 
+    // Placed first, so the prefix its value takes is looked up in the part.
     $node = $paragraph->ownerDocument->createElementNS($namespace, $prefix . 'jc');
-    $node->setAttributeNS($namespace, $prefix . 'val', pg_office_docx_aligns()[$align]);
     pg_office_docx_ppr_put($properties, $node);
+    pg_office_attr_set($node, 'val', pg_office_docx_aligns()[$align]);
 
     return true;
 }
