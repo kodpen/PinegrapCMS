@@ -369,3 +369,94 @@ function test_security_accounts_raised_reason_and_advice()
 	pg_assert_contains('gave this account its role', pg_security_accounts_advice('account_new_admin', $detail));
 	pg_assert_contains('made this account', pg_security_accounts_advice('account_new_admin', json_encode(array('created' => 1800000000))));
 }
+
+function test_security_staff_roles_account_made_since_the_last_run_keeps_its_creation_time()
+{
+	$day = 86400;
+	$made = 1800000000;
+	$first_seen = $made + 20 * 3600;
+
+	// The run before the account was made stored its time with the map.
+	$stored = pg_security_staff_roles_decode(pg_security_staff_roles_encode(array('1' => array('role' => 0, 'since' => 0)), $made - 4 * 3600));
+	$users = array(
+		array('user_id' => '1', 'user_role' => '0', 'user_created' => '0'),
+		array('user_id' => '7', 'user_role' => '0', 'user_created' => (string) $made),
+	);
+	$result = _test_security_staff_roles($users, $stored, $first_seen);
+	pg_assert_same(array(), $result['sightings'], 'user_created gives the sighting');
+	pg_assert_same(array('role' => 0, 'since' => $made), $result['map']['7'], 'made with the role, so since is its creation');
+
+	// A day after the creation window: no "became an Administrator" tail
+	// that would open an ignored finding again with another detail.
+	$later = pg_security_staff_roles_track($users, pg_security_staff_roles_decode(pg_security_staff_roles_encode($result['map'], $first_seen)), $first_seen + 29 * $day + 12 * 3600);
+	pg_assert_same(array(), $later['sightings']);
+	pg_assert_same(array(), pg_security_accounts_sightings($users, array(), $first_seen + 29 * $day + 12 * 3600));
+}
+
+function test_security_staff_roles_account_made_before_the_last_run_is_raised_now()
+{
+	$now = 1800000000;
+	$day = 86400;
+
+	// A Manager made ten days ago, raised to Administrator since the last run.
+	$stored = pg_security_staff_roles_decode(pg_security_staff_roles_encode(array(), $now - $day));
+	$users = array(array('user_id' => '7', 'user_role' => '0', 'user_created' => (string) ($now - 10 * $day)));
+	$result = _test_security_staff_roles($users, $stored, $now);
+
+	pg_assert_same(array('role' => 0, 'since' => $now), $result['map']['7']);
+	pg_assert_same(array(), $result['sightings'], 'user_created inside the window gives the sighting');
+	pg_assert_same(array(7), array_keys($result['map']), 'the run time is not an account');
+}
+
+function test_security_staff_roles_run_time_is_stored_beside_the_map()
+{
+	$map = array('1' => array('role' => 0, 'since' => 0));
+	$stored = pg_security_staff_roles_decode(pg_security_staff_roles_encode($map, 1800000000));
+
+	pg_assert_same(1800000000, pg_security_staff_roles_last_run($stored));
+	pg_assert_same(0, pg_security_staff_roles_last_run($map), 'a map stored before the run time');
+	pg_assert_same(0, pg_security_staff_roles_last_run(null));
+}
+
+function test_security_settings_display_errors_as_php_reads_it()
+{
+	foreach (array('1', 'On', 'yes', 'TRUE', 'stdout', 'STDOUT', '3') as $value) {
+		pg_assert_true(pg_security_display_errors_on($value), $value);
+	}
+
+	foreach (array('0', '', 'Off', 'no', 'stderr', 'STDERR', '2', false) as $value) {
+		pg_assert_false(pg_security_display_errors_on($value), var_export($value, true));
+	}
+
+	$env = _test_security_settings_clean_env();
+	$env['display_errors'] = 'stdout';
+	pg_assert_same(array('php_display_errors setting:display_errors' => PG_SECURITY_SEVERITY_LOW), _test_security_accounts_map(pg_security_settings_sightings($env)));
+}
+
+function test_security_settings_numeric_boolean_ini_value_is_on()
+{
+	pg_assert_true(pg_security_ini_on('2'), 'PHP reads any number but 0 as on');
+	pg_assert_true(pg_security_ini_on(' On '));
+	pg_assert_false(pg_security_ini_on('00'));
+	pg_assert_false(pg_security_ini_on('none'));
+}
+
+function test_security_settings_php_env_from_the_web_run_on_the_command_line()
+{
+	$web = array('allow_url_include' => '0', 'display_errors' => '1', 'php_version' => '8.3.6', 'php2shell' => 'missing', 'php2shell_fixed_in' => '8.3.36');
+	$cli = array('allow_url_include' => '0', 'display_errors' => '', 'php_version' => '8.1.2', 'php2shell' => 'unknown', 'php2shell_fixed_in' => '8.2.35');
+
+	// A web run reads its own PHP and keeps it for the command line.
+	$chosen = pg_security_php_env_choose(false, $web, '');
+	pg_assert_same($web, $chosen['env']);
+	pg_assert_true(is_string($chosen['save']) && ($chosen['save'] !== ''));
+	pg_assert_same(null, pg_security_php_env_choose(false, $web, $chosen['save'])['save'], 'unchanged: no write');
+
+	// The scheduled task's command-line PHP is not the one serving the site.
+	pg_assert_same($web, pg_security_php_env_choose(true, $cli, $chosen['save'])['env']);
+	pg_assert_same(null, pg_security_php_env_choose(true, $cli, $chosen['save'])['save']);
+
+	// No web run yet: the PHP rules wait for one.
+	pg_assert_same(array(), pg_security_php_env_choose(true, $cli, '')['env']);
+	pg_assert_same(array(), pg_security_php_env_choose(true, $cli, '{"php_version":1}')['env']);
+}

@@ -35,6 +35,11 @@ define('PG_SECURITY_NEW_WINDOW', 30 * 86400);
 // account raised to one of the two roles, which user_created cannot show.
 define('PG_SECURITY_STAFF_ROLES_STATE', 'security_scan_staff_roles');
 
+// The config_text row that keeps the web server's PHP settings and version
+// as the last web run read them, for a run of the scheduled task on the
+// command line, whose PHP may be another (pg_security_php_env_choose()).
+define('PG_SECURITY_WEB_PHP_STATE', 'security_scan_web_php');
+
 /**
  * The kinds this module reports.
  *
@@ -208,13 +213,32 @@ function pg_security_staff_roles_decode($text)
 /**
  * The staff role map as its config_text value; always a JSON object, so an
  * empty map is still a row and the next run is not taken for the first.
+ * $run, the time of the run that stores it, goes in under the key 'run'
+ * (never a user id), so the next run can tell an account made since.
  *
  * @param array $map
+ * @param int $run
  * @return string
  */
-function pg_security_staff_roles_encode(array $map)
+function pg_security_staff_roles_encode(array $map, $run = 0)
 {
+    if ((int) $run > 0) {
+        $map['run'] = (int) $run;
+    }
+
     return (string) json_encode($map, JSON_FORCE_OBJECT);
+}
+
+/**
+ * The time of the run that stored the map; 0 before the first run or for a
+ * map stored before the time was kept.
+ *
+ * @param array|null $stored
+ * @return int
+ */
+function pg_security_staff_roles_last_run($stored)
+{
+    return (is_array($stored) && isset($stored['run']) && is_int($stored['run']) && ($stored['run'] > 0)) ? $stored['run'] : 0;
 }
 
 /**
@@ -226,8 +250,12 @@ function pg_security_staff_roles_encode(array $map)
  * - No stored map: every account is stored with since 0, known and never
  *   new, so the first scan reports nobody by this rule.
  * - An id the map does not hold, or a Designer now an Administrator: since
- *   is now. The same role, or an Administrator lowered to Designer, keeps
- *   its since. An id no longer of role 0 or 1 is dropped, so a later raise
+ *   is now. An id the map does not hold whose user_created is inside the
+ *   window and after the last run was made with its role: since is its
+ *   creation, so the raise never outlasts the creation rule's sighting (a
+ *   scan a day after the account would otherwise report it "raised" for a
+ *   day after the window, and open an ignored finding again). The same
+ *   role, or an Administrator lowered to Designer, keeps its since. An id no longer of role 0 or 1 is dropped, so a later raise
  *   is seen again.
  * - A since inside PG_SECURITY_NEW_WINDOW is a sighting of the account's
  *   kind at user:<id>, with the time in 'raised', unless user_created
@@ -242,6 +270,7 @@ function pg_security_staff_roles_track(array $users, $stored, $now)
 {
     $now = (int) $now;
     $first = !is_array($stored);
+    $last_run = pg_security_staff_roles_last_run($stored);
     $map = array();
     $sightings = array();
 
@@ -255,11 +284,14 @@ function pg_security_staff_roles_track(array $users, $stored, $now)
 
         $role = (int) $role;
         $before = (!$first && isset($stored[$id]) && is_array($stored[$id])) ? $stored[$id] : null;
+        $created = isset($user['user_created']) ? (int) $user['user_created'] : 0;
 
         if ($first) {
             $since = 0;
         } elseif (($before === null) || !isset($before['role'], $before['since'])) {
-            $since = $now;
+            $made_since_last_run = ($last_run > 0) && ($created > $last_run) && ($created <= $now)
+                && ($created >= $now - PG_SECURITY_NEW_WINDOW);
+            $since = $made_since_last_run ? $created : $now;
         } elseif (((int) $before['role'] === 1) && ($role === 0)) {
             $since = $now;
         } else {
@@ -267,8 +299,6 @@ function pg_security_staff_roles_track(array $users, $stored, $now)
         }
 
         $map[$id] = array('role' => $role, 'since' => $since);
-
-        $created = isset($user['user_created']) ? (int) $user['user_created'] : 0;
 
         if (($since <= 0) || ($since < $now - PG_SECURITY_NEW_WINDOW)
             || (($created > 0) && ($created >= $now - PG_SECURITY_NEW_WINDOW))) {
@@ -291,15 +321,47 @@ function pg_security_staff_roles_track(array $users, $stored, $now)
 }
 
 /**
- * Is an ini value on? ini_get() answers '1', 'On', 'yes' or 'true' in any
- * case for on, and false for a setting PHP does not know.
+ * Is a boolean ini value on, as PHP reads it? 'On', 'yes' or 'true' in any
+ * case, or a number other than 0 ('1', and '2' as an .htaccess php_value may
+ * leave it); false for a setting PHP does not know.
  *
  * @param mixed $value
  * @return bool
  */
 function pg_security_ini_on($value)
 {
-    return is_string($value) && in_array(strtolower(trim($value)), array('1', 'on', 'yes', 'true'), true);
+    if (!is_string($value)) {
+        return false;
+    }
+
+    $value = strtolower(trim($value));
+
+    return in_array($value, array('on', 'yes', 'true'), true) || ((int) $value !== 0);
+}
+
+/**
+ * Does display_errors send errors to the page? PHP reads 'On', 'yes',
+ * 'true' and 'stdout' as the page, 'stderr' (or 2) as the error stream, and
+ * any other number but 0 as the page.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function pg_security_display_errors_on($value)
+{
+    if (!is_string($value)) {
+        return false;
+    }
+
+    $value = strtolower(trim($value));
+
+    if (in_array($value, array('on', 'yes', 'true', 'stdout'), true)) {
+        return true;
+    }
+
+    $mode = (int) $value;
+
+    return ($mode !== 0) && ($mode !== 2);
 }
 
 /**
@@ -358,7 +420,7 @@ function pg_security_settings_sightings(array $env)
         $sightings[] = pg_security_sighting('php_allow_url_include', pg_security_place_setting('allow_url_include'), PG_SECURITY_SEVERITY_HIGH, '{}');
     }
 
-    if (isset($env['display_errors']) && pg_security_ini_on($env['display_errors'])) {
+    if (isset($env['display_errors']) && pg_security_display_errors_on($env['display_errors'])) {
         $sightings[] = pg_security_sighting('php_display_errors', pg_security_place_setting('display_errors'), PG_SECURITY_SEVERITY_LOW, '{}');
     }
 
@@ -397,6 +459,69 @@ function pg_security_core_folders()
 }
 
 /**
+ * The PHP settings and version the settings rule reads, as this process's
+ * PHP has them.
+ *
+ * @return array
+ */
+function pg_security_php_env_live()
+{
+    $status = pg_php2shell_status(PHP_VERSION, pg_php_build_time());
+
+    return array(
+        'allow_url_include' => ini_get('allow_url_include'),  // phpcs:ignore PHPCompatibility.IniDirectives.RemovedIniDirectives.allow_url_includeDeprecated -- read to report it on; ini_get() answers false where PHP no longer knows it
+        'display_errors' => ini_get('display_errors'),
+        'php_version' => PHP_VERSION,
+        'php2shell' => $status['state'],
+        'php2shell_fixed_in' => $status['fixed_in'],
+    );
+}
+
+/**
+ * Which PHP the settings rule judges. The site is served by the web
+ * server's PHP; the scheduled task often runs another one on the command
+ * line (`php job.php`), with its own version, build and php.ini. A web run
+ * reads its own PHP and keeps it in the config_text row
+ * PG_SECURITY_WEB_PHP_STATE; a command-line run judges that kept copy, and
+ * none at all before the first web run (Scan now, or the job opened by hand).
+ *
+ * @param bool $cli The run is on the command line
+ * @param array $live pg_security_php_env_live()
+ * @param string $stored_text The kept copy, '' for none
+ * @return array env (the PHP keys of the settings environment, or none),
+ *               save (the text to keep, or null for no write)
+ */
+function pg_security_php_env_choose($cli, array $live, $stored_text)
+{
+    $keys = array('allow_url_include', 'display_errors', 'php_version', 'php2shell', 'php2shell_fixed_in');
+    $stored = json_decode((string) $stored_text, true);
+    $kept = array();
+
+    if (is_array($stored)) {
+        foreach ($keys as $key) {
+            if (!array_key_exists($key, $stored) || (!is_string($stored[$key]) && ($stored[$key] !== false))) {
+                $kept = array();
+                break;
+            }
+
+            $kept[$key] = $stored[$key];
+        }
+    }
+
+    if ($cli) {
+        return array('env' => $kept, 'save' => null);
+    }
+
+    $env = array();
+
+    foreach ($keys as $key) {
+        $env[$key] = array_key_exists($key, $live) ? $live[$key] : false;
+    }
+
+    return array('env' => $env, 'save' => ($env === $kept) ? null : (string) json_encode($env));
+}
+
+/**
  * The environment the settings rule reads, from this server.
  *
  * @return array
@@ -411,18 +536,17 @@ function pg_security_settings_env()
         $folders[$folder] = is_int($mode) ? $mode : false;
     }
 
-    $status = pg_php2shell_status(PHP_VERSION, pg_php_build_time());
+    $php = pg_security_php_env_choose(PHP_SAPI === 'cli', pg_security_php_env_live(), pg_config_text(PG_SECURITY_WEB_PHP_STATE));
 
-    return array(
+    if ($php['save'] !== null) {
+        pg_config_text_save(PG_SECURITY_WEB_PHP_STATE, $php['save']);
+    }
+
+    return array_merge($php['env'], array(
         'windows' => (DIRECTORY_SEPARATOR === '\\'),
         'folders' => $folders,
-        'allow_url_include' => ini_get('allow_url_include'),  // phpcs:ignore PHPCompatibility.IniDirectives.RemovedIniDirectives.allow_url_includeDeprecated -- read to report it on; ini_get() answers false where PHP no longer knows it
-        'display_errors' => ini_get('display_errors'),
-        'php_version' => PHP_VERSION,
-        'php2shell' => $status['state'],
-        'php2shell_fixed_in' => $status['fixed_in'],
         'system_info_public' => function_exists('pg_system_info_public') && pg_system_info_public(),
-    );
+    ));
 }
 
 /**
@@ -449,7 +573,7 @@ function pg_security_accounts_scan($now)
         // The role map is this rule's own state, kept from run to run.
         $track = pg_security_staff_roles_track($users, pg_security_staff_roles_decode(pg_config_text(PG_SECURITY_STAFF_ROLES_STATE)), $now);
         $raised = $track['sightings'];
-        pg_config_text_save(PG_SECURITY_STAFF_ROLES_STATE, pg_security_staff_roles_encode($track['map']));
+        pg_config_text_save(PG_SECURITY_STAFF_ROLES_STATE, pg_security_staff_roles_encode($track['map'], $now));
     }
 
     if (pg_schema_has('api_apps', 'kind')) {

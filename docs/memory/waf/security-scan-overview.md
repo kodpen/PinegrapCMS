@@ -22,7 +22,8 @@ module: security_scan, security_scan_files, security_scan_content, security_scan
 - `security-scan-file-scan.md`: the file rules, the release reference, the resumable walk, the server-config baseline, the job it runs in. Module `security_scan_files`.
 - `security-scan-retired-files.md`: `file_php_retired` from the Cleanup tool's shared list.
 - `security-scan-stored-content.md`: script, hidden frame or redirect from an unknown host in pages, regions, styles and settings. Module `security_scan_content`.
-- `security-scan-accounts-settings.md`: new Administrator or Designer account, new API key, writable core folder, PHP settings, PHP security fixes. Module `security_scan_accounts`.
+- `security-scan-accounts-settings.md`: new Administrator or Designer account, new API key, writable core folder, public System Info page. Module `security_scan_accounts`.
+- `security-scan-php-settings.md`: PHP settings and PHP security fixes, and which PHP a command-line run judges.
 - `security-scan-section.md`: the joined run `pg_security_scan_run()`, its state row, the findings list, Quarantine and Restore, Ignore, Scan now. Module `security_scan_section`.
 - `security-scan-card.md`: the Firewall card part and the daily ops alert `security_finding`.
 - `security-scan-api.md`: `GET /security-scan` and the MCP tool `security_scan_read`, read only.
