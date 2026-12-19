@@ -668,6 +668,11 @@ define('PG_PAGE_CACHE_LOCK_SECONDS', 30);
 // The layout of a stored file; a file of another layout is a miss.
 define('PG_PAGE_CACHE_FORMAT', 1);
 
+// Free space, in bytes, a stored copy never takes the disk below: every
+// address that draws a page is a copy of its own (/About beside /about, any
+// segment after a designed page's name), and only age removes them.
+define('PG_PAGE_CACHE_MIN_FREE_BYTES', 268435456);
+
 /**
  * The folder the stored pages live in.
  *
@@ -859,7 +864,8 @@ function pg_page_cache_freshness($created, $now, $ttl)
  *
  * Keys of $r: key (what the router named it; only the home page and a page
  * asked for by its own address get one), cacheable (the gate's verdict), bot
- * (IS_BOT), automated (pg_request_is_automated()), bytes.
+ * (IS_BOT), automated (pg_request_is_automated()), bytes, free (the disk's
+ * free bytes, disk_free_space(); false or missing when unknown).
  *
  * @param array $r
  * @return string
@@ -891,6 +897,12 @@ function pg_page_cache_store_check(array $r)
 
     if ($bytes > PG_PAGE_CACHE_MAX_BYTES) {
         return 'size';
+    }
+
+    $free = $r['free'] ?? false;
+
+    if ((is_int($free) || is_float($free)) && (($free - $bytes) < PG_PAGE_CACHE_MIN_FREE_BYTES)) {
+        return 'disk';
     }
 
     return '';
@@ -1464,6 +1476,7 @@ function pg_page_cache_store_page($content, $page_id, $page_name)
         'bot' => defined('IS_BOT') && IS_BOT,
         'automated' => function_exists('pg_request_is_automated') && pg_request_is_automated(),
         'bytes' => strlen((string) $content),
+        'free' => function_exists('disk_free_space') ? @disk_free_space(PG_FUNCTIONS_DIR . '/data') : false,
     ));
 
     // A page under a running experiment is kept only as a variant's copy:
