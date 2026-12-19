@@ -13,6 +13,7 @@ description: ERP account prices (4.94) in the line editor and, with erp_storefro
 ## How does the line editor use them?
 - `erp_product_for_line()` carries them as `account_terms`; `assets/js/erp_invoice_editor.js` applies them on sales only (invoices and quotes): an own price fills the unit price, a discount the discount box. The store's campaign is then left off: agreed terms stand in for it and never stack. The line stays editable.
 - On a sale in another currency than the store's main one, the editor leaves the unit price empty, as it does on a purchase: the list price and the account price are main-currency figures. The hint names the one to convert ("List price …; type it in the document's currency", or the account's own price). Before, 1.250,00 TRY went in as 1,250.00 USD.
+- When the account changes on a Sales invoice or a Quote, the price and discount a pick wrote, and not edited since, are written again with the new account's terms; a note under the lines counts the lines (`erp-price-account-change.md`).
 
 ## How does the store use them? (2026.4.10 step 10.59)
 - Only while `config.erp_storefront_account_prices` is on (`ERP_STOREFRONT_ACCOUNT_PRICES`), for the signed-in member's own active customer account, not in a staff ghost session, never for a gift card or a donation.

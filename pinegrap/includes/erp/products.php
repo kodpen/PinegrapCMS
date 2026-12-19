@@ -523,6 +523,68 @@ function erp_product_by_barcode($barcode)
 }
 
 /**
+ * Product ids from one comma-separated string: whole numbers above zero,
+ * each once, in the order given, at most $max of them. Anything else (an
+ * array, letters, a minus) is left out.
+ *
+ * @param mixed $raw
+ * @param int   $max
+ * @return int[]
+ */
+function erp_product_ids_in($raw, $max)
+{
+    if (!is_string($raw)) {
+        return array();
+    }
+
+    $ids = array();
+
+    foreach (explode(',', $raw) as $part) {
+        $part = trim($part);
+
+        if (!ctype_digit($part) || ((int) $part <= 0) || in_array((int) $part, $ids, true)) {
+            continue;
+        }
+
+        $ids[] = (int) $part;
+
+        if (count($ids) >= (int) $max) {
+            break;
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * The products a document's lines carry, read again for an account: the
+ * line editor reprices its lines with them when the account changes.
+ * Keyed by product id; a product deleted or in the Recycle Bin is left out.
+ *
+ * @param int[] $ids         From erp_product_ids_in()
+ * @param int   $account_id  The account the document is for now
+ * @return array  product id => see erp_product_for_line()
+ */
+function erp_products_for_lines(array $ids, $account_id = 0)
+{
+    $out = array();
+
+    if (!$ids) {
+        return $out;
+    }
+
+    $rows = (array) db_items("SELECT " . erp_product_columns('p') . "
+        FROM products p
+        WHERE p.id IN ('" . implode("','", array_map('intval', $ids)) . "')" . pg_catalog_bin_live_sql('p'));
+
+    foreach ($rows as $row) {
+        $out[(int) $row['id']] = erp_product_for_line($row, $account_id);
+    }
+
+    return $out;
+}
+
+/**
  * One product, by id, in the line shape.
  *
  * @param int $product_id

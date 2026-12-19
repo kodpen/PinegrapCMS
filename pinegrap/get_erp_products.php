@@ -10,7 +10,9 @@
  * answers with that one product, or null. &account_id= names the account the
  * document is for, so a product without a rate of its own carries the rate
  * of that account's tax zone; ?zone_rate=1 answers with that rate alone, for
- * lines already on the document when the account changes.
+ * lines already on the document when the account changes. ?ids=3,5 reads
+ * those products again for the account, keyed by id, so the editor can
+ * reprice the lines a pick priced when the account changes.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -39,6 +41,13 @@ $account_id = max(0, is_scalar($_GET['account_id'] ?? null) ? (int) $_GET['accou
 
 if (isset($_GET['zone_rate'])) {
     echo json_encode(array('rate' => ($account_id > 0) ? erp_account_zone_rate($account_id) : erp_default_tax_rate()), $flags);
+    exit();
+}
+
+if (isset($_GET['ids'])) {
+    $products = erp_products_for_lines(erp_product_ids_in($_GET['ids'], 200), $account_id);
+    // An object even when empty, so the editor reads it by id.
+    echo json_encode(array('products' => $products ? $products : new stdClass()), $flags);
     exit();
 }
 
