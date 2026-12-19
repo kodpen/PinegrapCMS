@@ -253,7 +253,9 @@
 - channel-status-hunt.md: Bug hunt of a channel's status updates and check-ins (2026-12-08): the check-in card's can_answer in an earlier version of a cleared conversation, what read clean, what was left
 - channel-table-card-api.md: The external API and MCP of a channel table's card and column order: starter, samples and card on POST workspace/tables, POST workspace/tables/{id}/card, card_message_id, position on a column's update
 - channel-table-card-drawing.md: Drawing in words of a table added to a channel from one place: board T1 the "Table" window of the Insert menu, T2 the channel table's card in the conversation, T3 the paperclip's menu after it [decision: decisions-made-workspace-56.md]
+- channel-table-card-hunt.md: Bug hunt of a channel Data table's card (wtable_card.php, workspace_table_card.js): the four faults fixed, what read clean, what was left open
 - channel-table-card-look.md: How a channel Data table's card is drawn in the conversation (OT2, workspace_table_card.js): head, rows, empty, binned, gone, foot, menu, where each button goes
+- channel-table-card-sync.md: How a channel Data table's card keeps in step with its table: ws_wtable_card_touch() on each change, a deleted message, the lock of "Show in the channel", the card line kept on an edit
 - channel-table-card.md: A channel Data table's card in the conversation (OT1): ws_wtables.card_message_id, actions ws_wtable_channel_new and ws_wtable_card_post, table_card live/binned/gone [decision: decisions-made-workspace-56.md]
 - channel-table-window.md: The "Add a table" window of Insert › Table (OT3, workspace_table_window.js): Channel table, Small table in the message, Excel file; direct messages, phone sheet, refusals
 - channel-templates-hunt.md: Bug hunt of channel templates (2026-12-15): a channel saved as a template splits each task's checklist out of its description with the renderer's code-fence rule
@@ -311,6 +313,7 @@
 - discussion-row-cache.md: ws_thread() caches a discussion's ws_threads row per request; every write to ws_threads calls ws_thread_forget(); a purge deletes the discussion's ws_channel_agents rows (bug hunt "discussions")
 - flow-catalogue-no-order-hunt.md: Bug hunt of the flow box catalogue and the "not ordered for N days" start, 2026-12-08, #14485: three catalogue faults fixed, the scan read clean, what was left
 - flow-for-each-values-hunt.md: Bug hunt of the flow For each loop and value boxes (flow_loops.php, flow_values.php): what was fixed, what read clean, what was left
+- flow-mail-campaign-hunt.md: Bug hunt of a flow e-mail box sent as a campaign (2026-12-19): whole addresses in a page body, a plain body's footer, a group e-mail's values and start fields
 - flow-records-hunt.md: Bug hunt of 2026-12-08 on the flow boxes that read site records (list_records, record_get): what was read, the live-date fault fixed, what read clean
 - flow-schedule-box-day-hunt.md: Bug hunt of the Workspace (round 7): a new At a time box on the flow canvas and a strip note take today's day on the person's own clock, not in UTC; what read clean
 - frame-file-unread-count.md: The Communication row's unread e-mail count reads only includes/workspace/frame.php (PL2c): the seventeen functions that moved there, what a panel page saved, what still loads the module
@@ -330,6 +333,7 @@
 - mail-area-shell.md: What incoming e-mail takes from the Workspace (MA10a census #9077, kept current): the gate, shell, script bundle, menu and job passes of the Incoming e-mail tab, the conversation and the card
 - mail-away.md: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11.0.211), the text once per sender, the stand-in for conversations given to an away person, the team plan [decision: decisions-made-workspace-29.md]
 - mail-background-pictures.md: E-mail pane: after Show pictures a set-aside background goes back as the background attribute on table parts and as a CSS background-image elsewhere, so the mail body's picture shows (#13536)
+- mail-blocks-hunt.md: Bug hunt of the mailbox block list (mail_blocks.php and its callers, #16720): what was fixed, what read clean, what was left open
 - mail-blocks.md: A mailbox's block list (IB4, IB4b): Block sender under a mail, who may block where, what a blocked mail keeps, the list with Allow again on the Mailboxes card, the 30-day sweep, the schema step [decision: here]
 - mail-bounce-dev-check.md: Why conversation 48 on dev seemed to get no "Not delivered" line after an answer to a mistyped domain, and why mail_bounces has no row for a Workspace bounce (checked 2026-11-13) [decision: decisions-made-workspace-23.md]
 - mail-box-drawer.md: A mailbox's drawer in Site Settings › Mailboxes since #10934: head with the state pill, tabs General / Reading / Answers / Routing, the Advanced fold, routes as rows, the foot with Remove mailbox

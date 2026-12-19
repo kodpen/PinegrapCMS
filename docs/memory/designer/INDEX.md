@@ -52,6 +52,7 @@
 - campaign-email-body-way.md: MA4 proposal (2026-11-13, kept on #9083): a campaign's e-mail body as an e-mail design page (600 px canvas, mail blocks), the mail pass, ready designs, pasted HTML, test send
 - canva-start.md: The Canva start of the New design window (ST6): exported PNG pages uploaded, kept as reference pictures under sketch pages, their colours offered for the variables; no Canva call, no PDF [decision: here]
 - canvas-answer-runs-on-sender-only.md: An assistant answer's canvas operations run only on the Artifact Canvas that sent the line it answers, never on a second canvas open on the same talk (#16619, PR #16680)
+- canvas-assistant-tab-follows-press.md: Artifact Canvas right panel: with the Assistant tab open, pressing a tool, Versions, Layers or Options brings the Layers tab back; choosing layers on the stage keeps the Assistant
 - canvas-closed-blocks-content.md: Content nodes the server draws (Messages, Breadcrumb, Variant Attribute, Applied Offers, Carousel, own code, Language Switcher): what each opens to today and what stays closed [decision: here]
 - canvas-closed-blocks-emails.md: Designed e-mail pages and their closed parts today: the comment e-mail's System region drawn with a note (CB3), the fixed markup kept for a page with no card, the other e-mails' widget slots [decision: here]
 - canvas-closed-blocks-regions.md: Region nodes and classic page types on the canvas today: the System region converter (CB10, #10060), the nine page types with no widget, the legacy regions [decision: here]
@@ -60,6 +61,7 @@
 - canvas-drop-zone.md: Canvas drop bands (before, inside, after) by pointer height; a closed element's middle band falls back beside it; when an ancestor takes over; one insert line at a time.
 - canvas-link-marks.md: Link marks on the editor canvas: red on a broken link, amber on one without a target; a click focuses its link field in Options; data from the Prototype view (canvasMarks())
 - canvas-loop-as-published.md: A loop on the designer canvas draws one line of its grid (the card and hatched copies), a listing with no record too; a bound picture is a sample photo with its field in the title (#9104, CF4)
+- canvas-panel-tile-drag.md: Artifact Canvas: a side panel tile (Free photos, site pictures, stickers, elements, picture frames) dragged onto the stage lands at the drop point; the Photos mode selects like Select
 - canvas-picture-stand-in-box.md: A bound picture's canvas stand-in (a sample photo SVG) takes the node's own box: no minimum size, so a round 40x40 avatar stays a circle (#9184, CF1)
 - canvas-sample-account.md: The sample account (Alex Morgan) the designer canvas draws in every account and member widget, and the site words it reads (CS4b, #9280)
 - canvas-sample-form-record.md: What a form record draws on the designer canvas (CS3, #9239): an answer of each field kind, fields fetched by the first value, fixed record samples
@@ -1188,6 +1190,7 @@
 - passkey-widget-list.md: Passkeys in the designed account_security widget (PR #1843, #2279): the list, row tokens, flags, rename/remove, the add form with the e-mailed code, device rows
 - phone-preview-hunt.md: Bug hunt of "Preview on a phone" (#16542, 2026-12-18): what was fixed, what read clean, what was left
 - photo-gallery-classic-page.md: The classic photo gallery page (get_photo_gallery.php): which files are photos, how an album opens, the script list, the album frames, the lightbox's pictures, caption, count and fit to the window
+- photo-gallery-hunt.md: Bug hunt of the Photo Gallery widget, the classic photo gallery page and the gallery part of Where used (2026-12-19, #16716): what was fixed, what read clean, what was left
 - photo-gallery-widget.md: Photo Gallery widget and classic page: folder setting, ?folder_id= and the Recycle Bin, photos and alt, tokens, flags, Where used, what is left out. [decision: decisions-made-widgets.md]
 - preview-as-bar.md: The "Preview as" bar in the Preview window (PW3): the part previewas, the core hooks, the choice kept per page, what each chooser sends, the lines under the bar, the narrow sheet
 - preview-as-check.md: "Check all cases" of the Preview as built (PW4): where it starts, which cases it draws, how each is measured in the Preview's own window, the list, a row opening its case, the core hooks
