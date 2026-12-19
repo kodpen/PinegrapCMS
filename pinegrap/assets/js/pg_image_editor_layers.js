@@ -679,17 +679,14 @@
     };
 
     // Copies of layers with new ids, moved by offset, on top and selected.
-    // Groups among them are copied as new groups (M.groupCopy()). A panel
-    // tile dropped on the stage (tileDrop, taken once) centres the layers
-    // it adds on the drop point.
-    Editor.prototype.addLayers = function (list, offset) {
-        var self = this, added = [], drop = this.tileDrop;
+    // Groups among them are copied as new groups (M.groupCopy()). The
+    // layers a tile dropped on the stage adds are centred on its drop
+    // point: drop, taken at the tile's press (takeTileDrop()) by a tile
+    // whose layer comes later, else the drop of the press running now.
+    Editor.prototype.addLayers = function (list, offset, drop) {
+        var self = this, added = [];
 
-        this.tileDrop = null;
-
-        if (drop && !(drop.until >= Date.now())) {
-            drop = null;
-        }
+        drop = drop || this.takeTileDrop();
 
         this.change(function (doc) {
             var copies = M.groupCopy(doc, list), map = {};
@@ -735,21 +732,30 @@
     // The side panel's tiles that add a layer when pressed: Free photos and
     // the site's pictures, stickers, elements and picture frames.
     var DRAG_TILES = '.pgie-stkfile, .pgie-stb, .pgie-elb';
-    // How long a drop waits for the layer its tile adds (a photo's full
-    // size is fetched first).
-    var TILE_WAIT = 30000;
-
     function tileOf(node) {
         var tile = (node && node.closest) ? node.closest(DRAG_TILES) : null;
 
         return (tile && !tile.disabled && !tile.classList.contains('pgie-busy')) ? tile : null;
     }
 
+    // The drop point of the dropped tile being pressed now, taken once;
+    // null outside that press. A tile whose layer is added once its picture
+    // has loaded takes it at its press and hands it to addLayers().
+    Editor.prototype.takeTileDrop = function () {
+        var drop = this.tileDrop;
+
+        this.tileDrop = null;
+
+        return drop;
+    };
+
     // Such a tile dragged onto the stage adds its layer where it is dropped:
     // the drop presses the tile, and the layer its press adds, at once or
-    // once its picture has loaded, is centred on the drop point. Dropped
-    // anywhere else it adds nothing. bindDrop() leaves a drag started in
-    // the window alone, so the two never meet.
+    // once its picture has loaded, is centred on the drop point. The point
+    // lives only during that press, so a press that adds nothing (a refusal,
+    // a load that fails later) leaves none for another add. Dropped anywhere
+    // else it adds nothing. bindDrop() leaves a drag started in the window
+    // alone, so the two never meet.
     Editor.prototype.bindTileDrag = function () {
         var self = this, panel = this.panel, stage = this.stage, dragged = null;
 
@@ -787,13 +793,6 @@
         panel.addEventListener('dragend', function () {
             dragged = null;
         });
-        // A person pressing a tile while a dropped one still loads places
-        // that one in the middle.
-        panel.addEventListener('click', function (e) {
-            if (e.isTrusted && tileOf(e.target)) {
-                self.tileDrop = null;
-            }
-        }, true);
         stage.addEventListener('dragover', function (e) {
             if (dragged) {
                 e.preventDefault();
@@ -812,8 +811,13 @@
             at = self.dropPoint(e);
 
             if (at && (!self.dropOpen || self.dropOpen())) {
-                self.tileDrop = { at: at, until: Date.now() + TILE_WAIT };
-                tile.click();
+                self.tileDrop = { at: at };
+
+                try {
+                    tile.click();
+                } finally {
+                    self.tileDrop = null;
+                }
             }
         });
     };
@@ -1387,8 +1391,8 @@
     Editor.inits.push(function () {
         this.layersOpen = false;
         this.groupsOpen = {};
-        // A panel tile dropped on the stage and waiting for its layer
-        // ({ at, until }), and whether the panel's drag listeners are on.
+        // The drop of a panel tile while its press runs ({ at }), and
+        // whether the panel's drag listeners are on.
         this.tileDrop = null;
         this.tileDragBound = false;
     });

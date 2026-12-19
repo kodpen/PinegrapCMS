@@ -21,6 +21,8 @@
 - security-scan-api.md: GET /security-scan and its MCP tool security_scan_read: is the site at risk, the findings and the last run of the Security Scan, read only under system:read
 - security-scan-build-reference.md: Security Scan reference - a tree counts only if it is the build on disk (no working copy, at most 10 files off); Quarantine guard; stale findings closed (#15868, #15883, #16601) [decision: here]
 - security-scan-card.md: Security Scan part of the new dashboard Firewall card (last scan, open findings by severity, Scan now) and the ops alert security_finding, told once for a new critical or high finding [decision: decisions-made-product-231.md]
+- security-scan-content-hunt.md: Security Scan stored-content rules bug hunt (2026-12-19) - host reading, tag and attribute reading, redirects and scripts the rules missed, what read clean, what is left
+- security-scan-content-reading.md: Security Scan stored content - how the rules read text, tags, attributes and addresses as a browser does; commented-out scripts; long fields
 - security-scan-file-scan.md: Security Scan file scan - the six file rules, what each reads, the release reference, the resumable walk, the server-config baseline, the job and its state row.
 - security-scan-findings.md: Security Scan findings - the security_finding table (11.0.277), the pure finding model, fingerprint, severities, states and which moves a scan or a person may make.
 - security-scan-hunt.md: Security Scan bug hunt (2026-12-17) - what was fixed in the file walk and the finding actions, what read clean, what is left
@@ -36,6 +38,7 @@
 - waf-ai-training-crawlers.md: SEO's "Allow AI training" in the firewall: on, the training crawlers leave the bad-bot match only (class training, no good-bot privilege); off, refused (#11023, poll 216) [decision: decisions-made-product-97.md]
 - waf-architecture-and-phases.md: waf.php structure: standalone module (no functions.php, no HTTP), what runs in the router vs init phase, signature scanning only in init, fail-open, waf_client_ip(), upgrade compatibility. [decision: here]
 - waf-ban-ladder.md: waf_auto_ban() escalation ladder: hit_count is the number of bans, 60-240-960-3840-10080 min, cap waf_auto_ban_max_minutes, a rate ban stays at the base, expired rows kept for ladder memory. [decision: decisions-made-waf.md]
+- waf-ban-notice-hunt.md: Bug hunt of the firewall's automatic ban notice: clock-back state, invalid UTF-8 samples, IPv6 range log search fixed; what read clean and what was left
 - waf-ban-notice.md: The operator's e-mail per automatic ban (queued by waf.php in data/temp/, sent after waf_run init), one notice per rule burst, ban rows linked to the filtered firewall log (#2167)
 - waf-ban-shield-mirror.md: The ban shield mirror data/temp/ban_shield.txt: line types B/P/A/L, the ban's end on B lines, who writes it, staleness asymmetry, allow-list lines, the shield's page, shield_pending.log and drain.
 - waf-beacon-bucket.md: Beacons (page_view.php, consent_answer.php) skip the sensitive allowance and open-request cap; own bucket of 240/min, excess gets an empty 204, no offence [decision: decisions-made-waf-2.md]

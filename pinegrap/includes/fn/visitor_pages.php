@@ -105,6 +105,28 @@ function pg_visitor_page_key($address, array $home_names = array())
 }
 
 /**
+ * A Google address cut to its path under the site (pg_gsc_page_label()),
+ * whichever of http and https it has: a domain property downloads both
+ * schemes of the site's host, and both are the site's page. An address of
+ * another host keeps its host. Pure.
+ *
+ * @param string $url      a Google page address
+ * @param string $site_url pg_gsc_site_url()
+ * @return string
+ */
+function pg_visitor_pages_google_path($url, $site_url)
+{
+    $url = (string) $url;
+    $site_url = (string) $site_url;
+
+    if (preg_match('#^(https?)://#i', $url, $own) && preg_match('#^https?(://.*)$#is', $site_url, $site)) {
+        $site_url = strtolower($own[1]) . $site[1];
+    }
+
+    return pg_gsc_page_label($url, $site_url);
+}
+
+/**
  * The rows of the table, one per page key, in the order the keys first
  * appear: Google pages, then landing pages, then viewed pages. Pure.
  *
@@ -136,7 +158,7 @@ function pg_visitor_pages_join(array $google, array $landing, array $views, arra
     };
 
     foreach ($google as $item) {
-        $key = pg_visitor_page_key(pg_gsc_page_label((string) $item['name'], $site_url), $home_names);
+        $key = pg_visitor_page_key(pg_visitor_pages_google_path((string) $item['name'], $site_url), $home_names);
         $row($key);
         $impressions = (int) $item['impressions'];
         $rows[$key]['clicks'] = (int) $rows[$key]['clicks'] + (int) $item['clicks'];
@@ -199,11 +221,15 @@ function pg_visitor_pages_join(array $google, array $landing, array $views, arra
  * then by visits and by key. Pure.
  *
  * @param array  $rows pg_visitor_pages_join()
- * @param string $by   clicks, visits or score
+ * @param string $by   clicks, visits or score; anything else is visits
  * @return array
  */
 function pg_visitor_pages_sort(array $rows, $by)
 {
+    if (!in_array($by, array('clicks', 'visits', 'score'), true)) {
+        $by = 'visits';
+    }
+
     uasort($rows, function ($a, $b) use ($by) {
         $x = $a[$by];
         $y = $b[$by];
@@ -308,7 +334,8 @@ function pg_visitor_pages_records(array $keys)
 
 /**
  * The Google window for a period: its number of days, ending on its last
- * day or on the latest day Google has published, whichever comes first.
+ * day or on the latest day Google has published, whichever comes first,
+ * and starting no earlier than the first day downloaded.
  *
  * @param string $to   Y-m-d, the period's last day
  * @param int    $days the period's length
@@ -316,10 +343,32 @@ function pg_visitor_pages_records(array $keys)
  */
 function pg_visitor_pages_window($to, $days)
 {
-    $latest = pg_gsc_latest_day();
-    $end = (($latest !== '') && ($latest < (string) $to)) ? $latest : (string) $to;
+    return pg_visitor_pages_window_of($to, $days, pg_gsc_latest_day(), pg_gsc_oldest_day());
+}
 
-    return pg_gsc_period($end, max(1, (int) $days));
+/**
+ * pg_visitor_pages_window() on given days. A day before the first one
+ * downloaded has no Google figures, so counting the visits of that day
+ * would set clicks against visits of other days. Pure.
+ *
+ * @param string $to     Y-m-d, the period's last day
+ * @param int    $days   the period's length
+ * @param string $latest Y-m-d, the latest day with Google figures, '' for none
+ * @param string $oldest Y-m-d, the first day with Google figures, '' for none
+ * @return array from, to (Y-m-d) and the rest of pg_gsc_period()
+ */
+function pg_visitor_pages_window_of($to, $days, $latest, $oldest)
+{
+    $latest = (string) $latest;
+    $oldest = (string) $oldest;
+    $end = (($latest !== '') && ($latest < (string) $to)) ? $latest : (string) $to;
+    $window = pg_gsc_period($end, max(1, (int) $days));
+
+    if (($oldest !== '') && ($oldest > $window['from']) && ($oldest <= $window['to'])) {
+        $window['from'] = $oldest;
+    }
+
+    return $window;
 }
 
 /**

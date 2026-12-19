@@ -5,12 +5,11 @@ module: security_scan_content
 ---
 
 ## Which rules does it run?
-- `content_script_host` (high): a `<script src>`, or an address ending in `.js` given to `.src =` in script code, on an unknown host.
+- `content_script_host` (high): a `<script src>`, an external script of a design's asset list, or an address ending in `.js` given to `.src =` or `setAttribute('src', …)` in script code, on an unknown host.
 - `content_iframe_hidden` (high): an `<iframe>` on an unknown host that is hidden: the `hidden` attribute, width or height 0 or 1, `display:none`, `visibility:hidden`, `opacity:0`, `left`/`top` of -100 or less. A visible map or video frame is no finding.
-- `content_redirect` (critical): a `<meta http-equiv="refresh">` URL, or `location =`, `location.href =`, `location.replace()` / `.assign()` in script code, to an unknown host.
-- A link or an `onclick` is never a finding: following it is a visitor's click. Script code is the bodies of `<script>` elements; a field with no markup at all (custom JavaScript) is read whole.
-- JSON and JS string escapes (`\/`, `<`, `\"`) are undone first, so a design's JSON is read like plain code; HTML entities are not (`&lt;script` is text), but inside an attribute value they are decoded, as the browser does (`src="https&#58;//host/"`).
-- An address is read as a browser reads it: a backslash is a slash and two or more slashes start the host (`https:\\host`, `/\host`); a tag cut at the end of a field (no `>`) still counts, since the page's markup after it closes it.
+- `content_redirect` (critical): a `<meta http-equiv="refresh">` address (with or without `url=`), or `location =`, `location.href =`, `location.replace()` / `.assign()` in script code, to an unknown host.
+- Script code is the bodies of `<script>` elements, the handlers that run by themselves (`onload`, `onerror`, `onpageshow`, `onfocus`, `ontoggle`, the animation and transition ends) and, in a design's asset list, its inline entries. A link, an `onclick` or another handler a visitor sets off is never a finding.
+- A field with no markup (custom JavaScript) is read whole; markup is a tag name followed by a space, `/` or `>`, a closing tag or `<!`, so `i<n;` is code. How text, tags and addresses are read: `security-scan-content-reading.md`. A design's asset list (`page_custom_js`, `style_custom_js` as JSON) is read as the page prints it: `external-js` addresses as script sources, `js` and module code as code, `json` entries, sentinels and turned-off entries skipped.
 
 ## Which host is known?
 - The site's `HOSTNAME_SETTING` (and without `www.`), every host source of `waf_csp_policy()` (the software's CDNs, payment and CAPTCHA services, the operator's own policy) and `pg_security_content_builtin_hosts()` (Google, YouTube, Vimeo, social networks, the common CDNs, Clarity, Hotjar, Yandex Metrica). A host covers its subdomains, never its parent.

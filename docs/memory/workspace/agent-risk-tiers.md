@@ -4,7 +4,7 @@ description: Agent risk tiers (agent_tiers.php, A7): the tier of a change, when 
 ---
 
 ## What are the tiers?
-- 1 reading and messages, 2 a reversible record change, 3 an irreversible one. `ws_change_tier()` reads the catalogue (`ws_change_types()`): a deletion, an invoice, any `money` field, an order's `status` / `cancellation_reason`, every change of `ws_change_tier3_types()` (erp_account, erp_quote, user), an unknown kind, action or field (also `create`-only and `members` fields) are 3; the rest of a known kind is 2.
+- 1 reading and messages, 2 a reversible record change, 3 an irreversible one. `ws_change_tier()` reads the catalogue (`ws_change_types()`): a deletion, an invoice, any `money` field, an order's `status` / `cancellation_reason` and a stock `quantity` (`ws_change_tier3_fields()`), every change of `ws_change_tier3_types()` (erp_account, erp_quote, user), an unknown kind, action or field (also `create`-only and `members` fields) are 3; the rest of a known kind is 2.
 - A kind marked `create_reversible` counts its create-only fields as fields: the file kind's canvas save is tier 2 (`agent-canvas-save.md`).
 - The channel-agent row's `tier` (`ws_channel_agents`, default 1) is set only by a channel manager (`agent-registry.md`). Out of range reads as 1 (`ws_agent_tier_allows()`, `ws_agent_tier_clean()`).
 
@@ -19,8 +19,10 @@ description: Agent risk tiers (agent_tiers.php, A7): the tier of a change, when 
 - Also an assistant job's change (`assist`, `ws_agent_undo_kinds()`): `workspace-flows-assist-applies.md`.
 - Not an API route or MCP tool: undoing is a person's act on the card. `GET /workspace/changes` shows status `undone`.
 
+- A new contact or event a person edited since is not deleted: `agent-tiers-hunt.md`.
+
 ## Does a share link need a card?
-- No: making a link to an item of an agent channel (`POST /workspace/messages/{id}/share-links`, `share-links-api.md`) changes no record, so it is tier 1, like a message. An application with an allowed agent row in the channel makes it at once, with no proposal; the owner wants a coordinator to hand a picture to its workers (`workflow/decisions-made-workspace-49.md`).
+- No: tier 1, made at once by an allowed agent (`share-links.md`, `workflow/decisions-made-workspace-49.md`).
 
 ## And in flows?
 - The Ask an agent box and runs an agent starts within its tier: `agent-flows.md`.

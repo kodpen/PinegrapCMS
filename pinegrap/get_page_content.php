@@ -2311,7 +2311,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // catalog widgets. The catalog structured data below does not
             // depend on which feed the page announces.
             $_pg_sw_form_feed      = (!$_pg_sw_detail_only && function_exists('pg_sw_page_form_feed_widget')) ? pg_sw_page_form_feed_widget($page_id) : null;
-            $_pg_sw_listing_widget = $_pg_sw_detail_only ? null : _pg_find_system_widget_on_page($page_id, 'catalog_listing');
+            $_pg_sw_listing_widget = ($_pg_sw_detail_only || pg_sw_feature_off('catalog_listing') !== '') ? null : _pg_find_system_widget_on_page($page_id, 'catalog_listing');
             $_pg_sw_item_widget    = _pg_find_system_widget_on_page($page_id, 'catalog_item_view');
 
             $_pg_sw_page_full  = isset($_GET['page']) ? (string)$_GET['page'] : '';

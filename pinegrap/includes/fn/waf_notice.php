@@ -85,6 +85,15 @@ function pg_waf_ban_notice_plan(array $entries, array $state, $now)
     $window = 3600;
     $keep = 100;
 
+    // A time the state holds ahead of now was written before the clock went
+    // back: kept, a burst time would silence the rule and a ban would make a
+    // burst of the next address until the clock caught up. A short step
+    // (one NTP correction) is still read as written.
+    $ahead = 300;
+    $fresh = function ($time) use ($now, $window, $ahead) {
+        return ($time > $now - $window) && ($time <= $now + $ahead);
+    };
+
     $rules = array();
 
     foreach ((isset($state['rules']) && is_array($state['rules'])) ? $state['rules'] : array() as $rule => $data) {
@@ -92,15 +101,16 @@ function pg_waf_ban_notice_plan(array $entries, array $state, $now)
         $bans = array();
 
         foreach ((isset($data['bans']) && is_array($data['bans'])) ? $data['bans'] : array() as $ban) {
-            if (is_array($ban) && isset($ban[0], $ban[1]) && (int) $ban[0] > $now - $window) {
+            if (is_array($ban) && isset($ban[0], $ban[1]) && is_scalar($ban[1]) && $fresh((int) $ban[0])) {
                 $bans[] = array((int) $ban[0], (string) $ban[1], isset($ban[2]) ? (int) $ban[2] : (int) $ban[0]);
             }
         }
 
         $burst = isset($data['burst']) ? (int) $data['burst'] : 0;
+        $burst = $fresh($burst) ? $burst : 0;
 
-        if ($bans || $burst > $now - $window) {
-            $rules[(string) $rule] = array('bans' => $bans, 'burst' => ($burst > $now - $window) ? $burst : 0);
+        if ($bans || $burst) {
+            $rules[(string) $rule] = array('bans' => $bans, 'burst' => $burst);
         }
     }
 
@@ -189,14 +199,50 @@ function pg_waf_ban_log_search($entry)
     $bits = (int) substr($entry, $slash + 1);
 
     if (strpos($address, ':') !== false) {
-        $kept = rtrim($address, ':');
-
-        return ($kept === '') ? $address : $kept . ':';
+        return pg_waf_ban_log_search_ipv6($address, $bits);
     }
 
     $octets = array_slice(explode('.', $address), 0, intdiv(max(0, min(32, $bits)), 8));
 
     return $octets ? implode('.', $octets) . '.' : $address;
+}
+
+/**
+ * The search of an IPv6 range: the beginning every address of the range is
+ * written with (inet_ntop(), as the log stores it). The prefix's groups are
+ * kept up to a zero group that an address of the range may write as part of
+ * "::": one followed by another zero group, or the last group the prefix
+ * keeps. A single zero group between others is never shortened.
+ *
+ * @param string $address the range's address
+ * @param int    $bits    the range's prefix length
+ * @return string
+ */
+function pg_waf_ban_log_search_ipv6($address, $bits)
+{
+    $binary = @inet_pton($address);
+
+    if ($binary === false || strlen($binary) !== 16) {
+        return $address;
+    }
+
+    $groups = array_values(unpack('n8', $binary));
+    $count = intdiv(max(0, min(128, (int) $bits)), 16);
+    $kept = array();
+
+    for ($i = 0; $i < $count; $i++) {
+        if ($groups[$i] === 0 && ($i === $count - 1 || $groups[$i + 1] === 0)) {
+            break;
+        }
+
+        $kept[] = dechex($groups[$i]);
+    }
+
+    if (!$kept) {
+        return $address;
+    }
+
+    return implode(':', $kept) . ((count($kept) < 8) ? ':' : '');
 }
 
 /**
@@ -251,13 +297,37 @@ function pg_waf_ban_notice_samples($ip, $when)
         $samples[] = array(
             'when'   => (int) $row['last_seen'],
             'rule'   => (string) $row['rule_id'],
-            'method' => (string) $row['method'],
-            'url'    => waf_mask_request_url($row['request_url']),
+            'method' => pg_waf_ban_notice_sample_text($row['method'], 16),
+            'url'    => pg_waf_ban_notice_sample_text(waf_mask_request_url($row['request_url']), 300),
             'hits'   => (int) $row['hit_count'],
         );
     }
 
     return $samples;
+}
+
+/**
+ * A logged request value as the e-mail prints it: valid UTF-8, a byte that
+ * is no character turned into '?', cut to a number of characters. The log
+ * keeps the request's bytes as sent, and h() prints a string that is not
+ * valid UTF-8 as nothing.
+ *
+ * @param mixed $value
+ * @param int   $characters
+ * @return string
+ */
+function pg_waf_ban_notice_sample_text($value, $characters)
+{
+    $value = (string) $value;
+
+    if (!mb_check_encoding($value, 'UTF-8')) {
+        $previous = mb_substitute_character();
+        mb_substitute_character(0x3F);
+        $value = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
+        mb_substitute_character($previous);
+    }
+
+    return mb_substr($value, 0, max(0, (int) $characters), 'UTF-8');
 }
 
 /**

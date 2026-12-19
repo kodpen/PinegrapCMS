@@ -239,3 +239,93 @@ function test_security_content_cursor_walks_the_sources_in_order()
 	pg_assert_same(array('source' => 0, 'after' => 0, 'started' => 100, 'unread' => array()), pg_security_content_cursor(array('source' => 99, 'after' => 1, 'started' => 5), 100), 'a broken cursor starts again');
 	pg_assert_same(array('source' => 0, 'after' => 0, 'started' => 100, 'unread' => array()), pg_security_content_cursor(array('source' => 'x'), 100));
 }
+
+function test_security_content_url_host_reads_as_a_browser_does()
+{
+	// The last "@" ends the user part, whatever comes before it.
+	pg_assert_same('evil.example', pg_security_content_url_host('https://mysite.example@x@evil.example/a.js'));
+	// Tabs and line breaks anywhere in an address are dropped.
+	pg_assert_same('evil.example', pg_security_content_url_host("https:\n//evil.example/a.js"));
+	pg_assert_same('evil.example', pg_security_content_url_host("ht\ttps://evil.example/a.js"));
+	// A %-encoded host is decoded.
+	pg_assert_same('evil.example', pg_security_content_url_host('https://evil%2Eexample/a.js'));
+	// An http or https address needs no slashes after the scheme.
+	pg_assert_same('evil.example', pg_security_content_url_host('http:evil.example/a.js'));
+	pg_assert_same('evil.example', pg_security_content_url_host('https:/evil.example/a.js'));
+	pg_assert_same('evil_host.example', pg_security_content_url_host('//evil_host.example/a.js'), 'an underscore is allowed in a host');
+	pg_assert_same('[2001:db8::1]', pg_security_content_url_host('https://[2001:DB8::1]:8443/a.js'), 'an IPv6 host');
+	pg_assert_true(pg_security_content_url_host('https://пример.рф/a.js') !== '', 'an international host');
+	pg_assert_same('', pg_security_content_url_host('https://{host}/a.js'), 'a template variable is not a host yet');
+}
+
+function test_security_content_rules_read_quoted_attribute_values_whole()
+{
+	$known = array('mysite.example');
+
+	// A ">" inside a quoted value does not end the tag.
+	pg_assert_same(array('content_script_host' => array('evil.example')), pg_security_content_rules('<script data-x="a>b" src="//evil.example/a.js"></script>', $known));
+	// An attribute name inside another attribute's value is no attribute.
+	pg_assert_same(array('content_script_host' => array('evil.example')), pg_security_content_rules('<script title="src=/own.js" src="//evil.example/a.js"></script>', $known));
+	pg_assert_same(array('content_iframe_hidden' => array('evil.example')), pg_security_content_rules('<iframe title="a > b" src="//evil.example/" width="0"></iframe>', $known));
+	pg_assert_same(array(), pg_security_content_rules('<script data-src="//evil.example/a.js" src="/own.js"></script>', $known), 'data-src is not src');
+}
+
+function test_security_content_rules_read_a_refresh_without_url_word()
+{
+	$known = array('mysite.example');
+
+	pg_assert_same(array('content_redirect' => array('evil.example')), pg_security_content_rules('<meta http-equiv="refresh" content="0; https://evil.example/">', $known));
+	pg_assert_same(array('content_redirect' => array('evil.example')), pg_security_content_rules('<meta http-equiv="refresh" content="5,//evil.example/">', $known));
+	pg_assert_same(array(), pg_security_content_rules('<meta http-equiv="refresh" content="30">', $known), 'a reload of the same page');
+}
+
+function test_security_content_rules_read_handlers_that_run_by_themselves()
+{
+	$known = array('mysite.example');
+
+	pg_assert_same(array('content_redirect' => array('evil.example')), pg_security_content_rules('<body onload="location=\'https://evil.example/\'">', $known));
+	pg_assert_same(array('content_redirect' => array('evil.example')), pg_security_content_rules('<img src=x onerror="window.location.href=&quot;//evil.example/&quot;">', $known));
+	pg_assert_same(array('content_script_host' => array('evil.example')), pg_security_content_rules('<svg onload="var s=document.createElement(\'script\');s.src=\'//evil.example/a.js\';document.body.appendChild(s)"></svg>', $known));
+	pg_assert_same(array(), pg_security_content_rules('<button onclick="location=\'https://other.example/\'">Go</button>', $known), 'a click is a person\'s choice');
+}
+
+function test_security_content_rules_read_script_code_written_around()
+{
+	$known = array('mysite.example');
+
+	pg_assert_same(array('content_redirect' => array('evil.example')), pg_security_content_rules('<script>window.location = `https://evil.example/`;</script>', $known), 'a template literal');
+	pg_assert_same(array('content_script_host' => array('evil.example')), pg_security_content_rules('<script>s.src = `https://evil.example/a.js`;</script>', $known));
+	pg_assert_same(array('content_script_host' => array('evil.example')), pg_security_content_rules("<script>s.setAttribute('src', 'https://evil.example/a.js');</script>", $known));
+	pg_assert_same(array('content_script_host' => array('evil.example')), pg_security_content_rules("<script>document.write('<scr' + 'ipt src=\"//evil.example/a.js\"></scr' + 'ipt>');</script>", $known), 'a tag split into joined strings');
+	pg_assert_same(array('content_redirect' => array('evil.example')), pg_security_content_rules("<script>location.href = 'https://ev' + 'il.example/';</script>", $known));
+}
+
+function test_security_content_rules_read_a_custom_javascript_field()
+{
+	$known = array('mysite.example');
+
+	// Plain code with a comparison is still code, not markup.
+	pg_assert_same(array('content_redirect' => array('evil.example')), pg_security_content_rules("for (var i = 0; i<n; i++) {}\nlocation.href = 'https://evil.example/';", $known));
+
+	// The design's asset list: an external script by its address, inline
+	// code read as code, a turned-off entry and data left alone.
+	$list = json_encode(array(
+		array('name' => 'lib', 'type' => 'external-js', 'content' => 'https://evil.example/lib.js'),
+		array('name' => 'own', 'type' => 'external-js', 'content' => '{path}own.js'),
+		array('name' => 'main', 'type' => 'js', 'content' => "if (a<b) { location.replace('https://away.example/'); }"),
+		array('name' => 'off', 'type' => 'external-js', 'content' => 'https://off.example/x.js', 'enabled' => false),
+		array('name' => 'data', 'type' => 'json', 'content' => '{"url":"https://data.example/x.js"}'),
+		array('meta' => 'bootstrap-js'),
+	));
+	pg_assert_same(array('content_script_host' => array('evil.example'), 'content_redirect' => array('away.example')), pg_security_content_rules($list, $known));
+	pg_assert_same(array(), pg_security_content_rules('[]', $known));
+}
+
+function test_security_content_rules_read_a_long_script_body()
+{
+	// Over a megabyte of code before the redirect: a lazy pattern stops at
+	// PCRE's backtrack limit and reads nothing.
+	$html = '<script>' . str_repeat('var a = "x" + "y"; if (a<b) {}', 40000) . 'location = "https://evil.example/";</script>';
+
+	pg_assert_same(array('content_redirect' => array('evil.example')), pg_security_content_rules($html, array('mysite.example')));
+}

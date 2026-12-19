@@ -13,7 +13,7 @@ description: The Message kind of the # list (PR #14696): a message of the box's 
 - The box's channel must be readable (`ws_can_read_channel()`) before any message is read; else nothing.
 - Digits, with or without `#` (`ws_ref_search_number()`): the message with that number, then the channel's messages whose number starts with them, newest first; eight rows.
 - Words: `ws_message_search()` narrowed to the channel (its discussions too); eight rows. Nothing typed: the channel's ten latest.
-- Every row goes through `ws_message_refs_resolve()`; only those it shows are kept (`ws_message_ref_search_rows()`): a message of a channel the reader does not read, a deleted one and one the reader deleted for themselves are left out. A row is the tag's `message` (id, channel_id, place, sender, time, kind, file_kind, poll, text).
+- Every row goes through `ws_message_refs_resolve()`; only those it shows are kept (`ws_message_ref_search_rows()`): a message of a channel the reader does not read, a deleted one, one the reader deleted for themselves and a system line ("… joined the channel", kind `system`; the latest and the number queries skip it in SQL too) are left out. A row is the tag's `message` (id, channel_id, place, sender, time, kind, file_kind, poll, text).
 
 ## How is a row drawn?
 - `hashMessageRow()`: the first words, a file's name on the file tile, or "Poll: " and the question on the poll's violet tile; else the sender's face (a person of `BOOT.people` by name, or initials). Detail `#120 · sender`, the number bold, typed digits marked; the time at the end.

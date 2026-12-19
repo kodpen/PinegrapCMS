@@ -15,7 +15,7 @@
 - agent-canvas-groups.md: An agent groups and ungroups layers of a canvas (canvas_groups.php, GO5): the group and ungroup operations, grp in the read, the PHP twins of the editor's group steps, what order and remove keep
 - agent-canvas-guide.md: The drawing guide an agent reads before drawing a canvas (canvas_guide.php): one set of values, its text, GET workspace/canvas/guide, the MCP resource and prompt [decision: decisions-made-workspace-24.md, decisions-made-workspace-28.md]
 - agent-canvas-keep-after.md: An agent's canvas version is kept only over the version it was checked against; a save made meanwhile answers 409 instead of being buried (bug hunt agent-canvas-save)
-- agent-canvas-keys-hunt.md: Bug hunt of an agent's animation steps on a canvas (2026-12-19): stored numbers read as Number(), sound ids and names as String(), no open scene places a detached sound at 0
+- agent-canvas-keys-hunt.md: Hunt of an agent's canvas animation steps (2026-12-19): stored values read as Number() and String(), floats written as JavaScript does, detached sound placed as the editor places it
 - agent-canvas-keys.md: An agent sets Animate keys on a canvas layer or group (GO10): key, key_move, key_remove, POST …/canvas/motion, keys, groups and motion in the read, PHP twins of the editor's steps
 - agent-canvas-layer-writes.md: An agent writes a canvas's layers one by one (canvas_layer_write.php): add a text, picture, shape or icon, style, order, name, lock, a layer by its name, GET workspace/canvas/fonts
 - agent-canvas-layers.md: An agent's SVG taken apart into a layer per element on the server (layers "split", canvas_split.php): placement, names, definitions, the bounding boxes, the browser fixture both sides read
@@ -88,6 +88,7 @@
 - agent-state-marks.md: An agent's state dot and role badge in a channel message and in the @ menu (PF4, PF5): the one .ws-agent-dot colour and shape map, the violet role pill, the 90% usage mark beside its name [decision: here]
 - agent-status-line-fit.md: How the agent status lines under a message drop the word of "since HH:MM": one ResizeObserver for every box, read all then write, held while a panel edge is dragged
 - agent-tasks.md: A task handed to an app or model agent its channel allows (agent:<id> / model:<id>): the request and its brief, answer, fail, Stop, the drawer and holder tag (AF4a #9792, AF4b #9826) [decision: decisions-made-workspace-33.md]
+- agent-tiers-hunt.md: Bug hunt of the agent risk tiers and undo (agent_tiers.php, 2026-12-19): stock count made tier 3, undo of a new contact or event refused after a person's edit; what read clean
 - agent-token-limit.md: A model assistant's monthly token limit (ws_agents.token_limit): set on its form, checked before each step, the request fails with a sentence naming the limit; the card shows used of limit [decision: decisions-made-schema-14.md]
 - agent-wake-hunt.md: Bug hunt of an app agent's scheduled wakes and its model/context report (agent_wake.php, agent_report.php, the wake brief, the usage mark): the five faults fixed, what read clean, what was left
 - agent-wakes-trial.md: The live trial of an app agent's scheduled wakes on dev (2026-11-10): /wake, the general job's wake requests, what was not tried
@@ -331,6 +332,7 @@
 - mail-api.md: Workspace e-mail in the API and MCP (#8737): routes, list filters, unread, send_state, tools, who may answer or send, errors, the webhook
 - mail-area-proposals.md: Incoming e-mail in the messages area as decided after MA10a (#9077, #9203): mail with the Workspace off, the tab's gate, who reads, what the mail card keeps beside its link, the steps [decision: decisions-made-workspace-22.md]
 - mail-area-shell.md: What incoming e-mail takes from the Workspace (MA10a census #9077, kept current): the gate, shell, script bundle, menu and job passes of the Incoming e-mail tab, the conversation and the card
+- mail-away-hunt.md: Bug hunt of "I am away" (mail_away.php): what was fixed (stand-in chain, disabled stand-in, two plans), what read clean, what is left open
 - mail-away.md: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11.0.211), the text once per sender, the stand-in for conversations given to an away person, the team plan [decision: decisions-made-workspace-29.md]
 - mail-background-pictures.md: E-mail pane: after Show pictures a set-aside background goes back as the background attribute on table parts and as a CSS background-image elsewhere, so the mail body's picture shows (#13536)
 - mail-blocks-hunt.md: Bug hunt of the mailbox block list (mail_blocks.php and its callers, #16720): what was fixed, what read clean, what was left open
@@ -392,6 +394,7 @@
 - mail-room-hunt.md: Bug hunt of a mailbox kept in no channel, its room and the box form's readers (2026-12-08, #14316): two faults fixed, what read clean, what was left
 - mail-room.md: A mailbox kept in no channel (WM13, #8985): its room of kind mailbox, the box form's Kept in, who reads and answers, where the room never shows, the inventory test [decision: decisions-made-workspace-17.md]
 - mail-routing.md: Routing incoming Workspace e-mail (G6, mail_route.php): box routes by address or +tag to a channel, recipients read, the known customer's line in their channels
+- mail-rules-hunt.md: Bug hunt of a support box's incoming mail rules (mail_rules.php and its callers): what was fixed, what read clean, what was left open
 - mail-rules.md: A support box's incoming mail rules (IB11): one condition and one action, kept in the box's settings JSON, run at ingest on a new conversation, the list and Add rule on the Mailboxes card [decision: decisions-made-workspace-29.md]
 - mail-screen-pane-wrap.md: Long subjects, file names and addresses without spaces wrap inside the Incoming e-mail reading pane (text-break on the head's subject and customer line #10496, on each mail #9009)
 - mail-screen-pane.md: The Incoming e-mail reading pane (mail_pane.php) and the per-person unread marks (mail_reads.php): the unread rule, the floor, where marks are written, the menu and card count
@@ -423,6 +426,7 @@
 - message-reference-card.md: The card a <#message:N> chip opens (#9846, workspace.js): where chips are hooked, the agent card's frame and its closing, what it shows, Go to the message, the reader without the right [decision: here]
 - message-reference-tag.md: The message tag <#message:N> (#9816, message_refs.php): a reference to another message resolved per reader (shown, hidden, gone), its plain words, the popup action, not a reply
 - message-reference.md: Message references (<#message:N>): what the owner asked for, the pieces (tag, chip and card, Copy as reference and the paste), what agents are told, where tools and the API name it [decision: here]
+- message-refs-hunt.md: The first bug hunt of the message tag <#message:N> (message_refs.php): what was fixed, what read clean, what was left open
 - message-table-phone.md: A channel message table at phone width (#10816, #11319): natural column widths, 11rem cells, sideways scroll, below 768px as tall as the table up to 90vh; wide screens unchanged
 - model-assistant-channel-rule.md: Where a model assistant is asked (its own ws_channel_agents row; a channel closed to Pinegrap AI on purpose keeps it out too) and how the shared loop's failure sentences name it (PR #8413) [decision: decisions-made-workspace-9.md]
 - model-assistant-site-log.md: The Site Log line of a model assistant's answer: "@handle answered a request in #channel (its name)" through ws_ai_log_answered() and ws_ai_log_line(); Pinegrap AI's own lines unchanged (#8454)
@@ -441,6 +445,7 @@
 - notes-screen-leaving-unsaved.md: My Notes keeps the open note while its save fails (savedToLeave() before another note, New note, My highlights, Import); deleting another note keeps its save (#13140)
 - notes-screen-opening.md: Which note My Notes opens on (address, the note last open, else the first listed), the phone opening on the list, the next after a delete, the first note's card
 - notifications-hunt.md: Bug hunt of Workspace notifications (2026-12-17): an edited direct message kept the other person's line, an agent's edit rang as its owner; what read clean, what was left
+- page-bridge-hunt.md: Bug hunt of a live page's data bridge, site end (page_bridge.php, 2026-12-19): what was fixed, what read clean, what was left
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen [decision: here]
 - person-in-call.md: Showing In a call to colleagues: in_call on the person brief read from live calls, the marks beside a name, the card, the direct message head and row, the API, the agents' People line [decision: here]
 - person-status-agents.md: A person's own status told to agents (PS3): the briefs' "People" block, the instructions' lines, status on the API person card and members, the line under an agent question
@@ -488,6 +493,7 @@
 - support-form-request.md: A custom form's "Support Request" switch (HC3): box and e-mail field in connect_apps, the record taken in as a mail by ws_mail_ingest() with its automatic answer; the reply threads back
 - support-forms-hunt.md: Bug hunt of a custom form that opens a support request (2026-12-18): files, an empty address field, office use only fields fixed; what read clean and what was left
 - support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box
+- support-requests-hunt.md: Bug hunt of a customer's own support requests (2026-12-19): a blank Unicode answer, a double click sending twice, plain boxes crowding My Account fixed; what read clean and what was left
 - support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part [decision: here]
 - table-window-sheet-paste-quotes.md: The table window and the writing box read a sheet's quoted cells on paste (#16401); a shut item of a letter's or number's menu is dimmed (#16402)
 - task-app-mark.md: Task application mark (ws_tasks.app_id, #9994): routes that write it, "Made by <application>", the "Made by agents" filter on My Tasks, created_by_app and made_by in the API [decision: decisions-made-schema-23.md]

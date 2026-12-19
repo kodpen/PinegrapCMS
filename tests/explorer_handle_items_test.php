@@ -164,7 +164,7 @@ function test_explorer_items_rename_and_create_guards()
 	pg_assert_false(strpos($handler, "\$name != \$page['page_name']") !== false, 'page name compared as text');
 	pg_assert_false(strpos($handler, "\$name == \$file['name']") !== false, 'file name compared as text');
 	pg_assert_false(strpos($handler, "\$name != \$file['name']") !== false, 'file name compared as text before the upload rule');
-	pg_assert_contains('folder_parent = \'" . e($folder[\'folder_parent\']) . "\'', $handler, 'a sibling folder holds the name');
+	pg_assert_contains("pg_folder_name_in_use(\$folder['folder_parent'], \$name, \$item_id)", $handler, 'a sibling folder holds the name');
 	pg_assert_contains("pg_explorer_rename_page_name(\$name, \$page['page_type'])", $handler, 'the page rename cleans the name');
 
 	$create = substr($handler, strpos($handler, 'function pg_explorer_handle_create_file('), 2500);

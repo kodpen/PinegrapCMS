@@ -4,7 +4,7 @@ description: A designed page with several public lists announces one feed per li
 ---
 
 ## Which lists get a feed?
-- One per public list (poll 19, `workflow/decisions-made-product-138.md`): `pg_sw_page_list_feeds()` takes every form list (`pg_sw_form_widget_public()`, a form with an RSS field) and catalog list, in page order; `pg_sw_list_feed_links()` writes the `<link rel="alternate">` lines.
+- One per public list (poll 19, `workflow/decisions-made-product-138.md`): `pg_sw_page_list_feeds()` takes every form list (`pg_sw_form_widget_public()`, a form with an RSS field) and catalog list, in page order; a catalog list only while E-commerce is on (it draws nothing otherwise, `pg_sw_feature_off()`; bug hunt in `rss-feeds-hunt.md`); `pg_sw_list_feed_links()` writes the `<link rel="alternate">` lines.
 - The list `?rss=true` answers from (a form list before a catalog list, of form lists the first by type) comes first and keeps that address; each other list follows in page order at the page's address with `list=<widget id>&rss=true` (a catalog list keeps its drill segment, a form list the URL filter query).
 
 ## How is each feed named and answered?

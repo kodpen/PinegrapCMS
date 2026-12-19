@@ -77,15 +77,13 @@ function ws_mail_rule_value($field, $value)
 {
     $value = trim($value);
 
-    if ($field === 'address') {
-        return ws_mail_block_value($value, 'address');
-    }
-
-    if ($field === 'domain') {
+    if (($field === 'address') || ($field === 'domain')) {
         // A domain may be typed bare or with its @, as the list shows it.
-        $value = ltrim($value, '@');
+        $value = ($field === 'domain') ? ltrim($value, '@') : $value;
+        $value = ($value === '') ? '' : ws_mail_rule_address_fold(ws_mail_block_value(($field === 'domain') ? 'x@' . $value : $value, $field));
+        $at = strrpos($value, '@');
 
-        return ($value === '') ? '' : ws_mail_block_value('x@' . $value, 'domain');
+        return ws_mail_rule_host_ok(($at === false) ? $value : substr($value, $at + 1)) ? $value : '';
     }
 
     if ($field === 'subject') {
@@ -110,6 +108,53 @@ function ws_mail_rule_fold($text)
     $text = mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $text)), 'UTF-8');
 
     return str_replace("\u{0307}", '', $text);
+}
+
+/**
+ * An address or a domain already lowered (ws_mail_block_value()) made
+ * comparable: the dot a capital İ leaves (i + U+0307) folded to i, since a
+ * Turkish keyboard with Caps Lock types "İNFO@ŞİRKET.COM.TR"; and an
+ * international domain in its ASCII form (xn--…) read back to its letters,
+ * since a sender's domain arrives either way. '' stays ''. Pure.
+ *
+ * @param string $value
+ * @return string
+ */
+function ws_mail_rule_address_fold($value)
+{
+    $value = str_replace("i\u{0307}", 'i', (string) $value);
+    $at = strrpos($value, '@');
+    $domain = ($at === false) ? $value : substr($value, $at + 1);
+
+    if ((strpos($domain, 'xn--') === false) || !function_exists('idn_to_utf8') || !defined('INTL_IDNA_VARIANT_UTS46')) {
+        return $value;
+    }
+
+    $labels = explode('.', $domain);
+
+    // Label by label, so one label that is not valid punycode keeps its
+    // spelling and leaves the rest read.
+    foreach ($labels as $i => $label) {
+        if (strncmp($label, 'xn--', 4) === 0) {
+            $read = idn_to_utf8($label, 0, INTL_IDNA_VARIANT_UTS46);
+            $labels[$i] = (is_string($read) && ($read !== '') && (strpos($read, '.') === false)) ? mb_strtolower($read, 'UTF-8') : $label;
+        }
+    }
+
+    return (($at === false) ? '' : substr($value, 0, $at + 1)) . implode('.', $labels);
+}
+
+/**
+ * Whether a domain is a host name: labels of letters, digits, hyphens and
+ * underscores joined by dots. A pasted link (https://shop.test/) or a port
+ * is none, and a rule kept with it would never fit a sender. Pure.
+ *
+ * @param string $domain
+ * @return bool
+ */
+function ws_mail_rule_host_ok($domain)
+{
+    return (bool) preg_match('/^[\p{L}\p{M}\p{N}_-]+(\.[\p{L}\p{M}\p{N}_-]+)+$/u', (string) $domain);
 }
 
 /**
@@ -198,7 +243,7 @@ function ws_mail_rule_input($input, $team_ids)
  */
 function ws_mail_rule_match($rules, $from_email, $subject)
 {
-    $address = ws_mail_block_value($from_email, 'address');
+    $address = ws_mail_rule_address_fold(ws_mail_block_value($from_email, 'address'));
     $domains = ($address !== '') ? ws_mail_block_domains($address) : array();
     // The four Turkish i letters are one letter here, as in every Workspace
     // search (ws_fold()): "ışık" fits "IŞIK", "AYDIN" fits "Aydın".

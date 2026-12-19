@@ -36,6 +36,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_consents.php');
 define('WS_PAGE_BRIDGE_MAX_ROWS', 500);
 define('WS_PAGE_BRIDGE_ROWS', 100);
 
+// The furthest a page of rows starts: a table is read 5000 rows at most
+// (ws_wtable_rows()), so any offset past that is an empty page.
+define('WS_PAGE_BRIDGE_MAX_FROM', 5000);
+
 /**
  * The calls a page may make.
  *
@@ -217,16 +221,41 @@ function ws_page_bridge_rows_args($args)
         return ws_page_bridge_error('invalid', lang('The conditions are not a list.'));
     }
 
-    $limit = (int) ($args['limit'] ?? WS_PAGE_BRIDGE_ROWS);
-
     return array(
         'ok'     => true,
         'table'  => (int) $table,
         'query'  => $query,
-        'limit'  => max(1, min(WS_PAGE_BRIDGE_MAX_ROWS, $limit)),
-        'from'   => max(0, (int) ($args['from'] ?? 0)),
+        'limit'  => ws_page_bridge_bounded($args['limit'] ?? null, 1, WS_PAGE_BRIDGE_MAX_ROWS, WS_PAGE_BRIDGE_ROWS),
+        'from'   => ws_page_bridge_bounded($args['from'] ?? null, 0, WS_PAGE_BRIDGE_MAX_FROM, 0),
         'totals' => !empty($args['totals']),
     );
+}
+
+/**
+ * A page's number (a JSON number or its digits) bounded, the fraction cut
+ * off; anything else is the default. Bounded before it becomes an integer:
+ * a float past the integer range wraps around when cast, so -1e19 read as
+ * a huge offset. Pure.
+ *
+ * @param mixed $value
+ * @param int   $min
+ * @param int   $max
+ * @param int   $default
+ * @return int
+ */
+function ws_page_bridge_bounded($value, $min, $max, $default)
+{
+    if (!is_int($value) && !is_float($value) && !(is_string($value) && is_numeric($value))) {
+        return (int) $default;
+    }
+
+    $number = (float) $value;
+
+    if (is_nan($number)) {
+        return (int) $default;
+    }
+
+    return (int) floor(max((float) $min, min((float) $max, $number)));
 }
 
 /**

@@ -5889,9 +5889,11 @@ function pg_sw_page_form_feed_widget($page_id)
 // The lists of a page that may each have a feed, in page order, from
 // pg_sw_page_widgets(): every form list (under any of its type names) that
 // shows the same records to every visitor (pg_sw_form_widget_public()) and
-// every catalog list. Each as array('id' => widget id, 'kind' => 'form' or
-// 'catalog', 'cfg' => its config). Pure.
-function pg_sw_list_feed_candidates($widgets)
+// every catalog list while the shop is on (a catalog list draws nothing
+// with E-commerce off, pg_sw_feature_off(); $features overrides the site's
+// switches as it does there). Each as array('id' => widget id, 'kind' =>
+// 'form' or 'catalog', 'cfg' => its config). Pure.
+function pg_sw_list_feed_candidates($widgets, $features = null)
 {
     $form_types = array('form_list_view', 'submitted_forms_list', 'form_list', 'blog_list');
     $out = array();
@@ -5903,6 +5905,7 @@ function pg_sw_list_feed_candidates($widgets)
             if (!pg_sw_form_widget_public($w['cfg'])) continue;
             $out[] = array('id' => $id, 'kind' => 'form', 'cfg' => $w['cfg']);
         } elseif ($type === 'catalog_listing') {
+            if (pg_sw_feature_off($type, $features) !== '') continue;
             $out[] = array('id' => $id, 'kind' => 'catalog', 'cfg' => $w['cfg']);
         }
     }

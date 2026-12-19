@@ -68,13 +68,27 @@ function ws_canvas_key_limits()
  * A number as JavaScript's Number() reads it, or the fallback (keyNumber()):
  * blank text is 0, JavaScript's own spaces are trimmed, 0x, 0b and 0o are
  * read, and a list is read as its text (one element; [] is 0). An object
- * is no number. Pure.
+ * is no number, nor is a value Number() reads as Infinity. Pure.
  *
  * @param mixed     $value
  * @param int|float $fallback
  * @return int|float
  */
 function ws_canvas_key_number($value, $fallback)
+{
+    $n = ws_canvas_key_number_any($value);
+
+    return is_finite((float) $n) ? ws_canvas_key_plain($n) : $fallback;
+}
+
+/**
+ * JavaScript's Number() of a value, Infinity, -Infinity and NaN included:
+ * what Number(x) || fallback steps need, where Infinity is kept. Pure.
+ *
+ * @param mixed $value
+ * @return int|float
+ */
+function ws_canvas_key_number_any($value)
 {
     if (is_bool($value)) {
         return $value ? 1 : 0;
@@ -85,23 +99,26 @@ function ws_canvas_key_number($value, $fallback)
     }
 
     if (is_int($value) || is_float($value)) {
-        return is_finite((float) $value) ? ws_canvas_key_plain($value + 0) : $fallback;
+        return $value + 0;
     }
 
     if (is_array($value)) {
         if (array_values($value) !== $value) {
-            return $fallback;
+            return NAN;
         }
 
         $value = ws_canvas_key_string($value);
     }
 
     if (!is_string($value)) {
-        return $fallback;
+        return NAN;
     }
 
-    // The spaces String.prototype.trim() takes away, beside the ASCII ones.
-    $text = preg_replace('/^[\s\x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]+|[\s\x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]+$/u', '', $value);
+    // String.prototype.trim()'s set: JavaScript's WhiteSpace (tab, VT, FF,
+    // space, U+00A0, U+FEFF and the Zs letters) and LineTerminator (LF, CR,
+    // U+2028, U+2029). Not \s, which under /u also takes U+0085 and U+180E.
+    $space = '[\x{0009}-\x{000d}\x{0020}\x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]';
+    $text = preg_replace('/^' . $space . '+|' . $space . '+$/u', '', $value);
     $text = ($text === null) ? trim($value, " \t\n\r\v\f") : $text;
 
     if ($text === '') {
@@ -109,14 +126,18 @@ function ws_canvas_key_number($value, $fallback)
     }
 
     if (preg_match('/^0(?:x([0-9a-f]+)|b([01]+)|o([0-7]+))$/i', $text, $m)) {
-        $n = (($m[1] ?? '') !== '') ? hexdec($m[1]) : ((($m[2] ?? '') !== '') ? bindec($m[2]) : octdec($m[3]));
-    } elseif (preg_match('/^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:e[+-]?[0-9]+)?$/i', $text)) {
-        $n = (float) $text;
-    } else {
-        return $fallback;
+        return (($m[1] ?? '') !== '') ? hexdec($m[1]) : ((($m[2] ?? '') !== '') ? bindec($m[2]) : octdec($m[3]));
     }
 
-    return is_finite((float) $n) ? ws_canvas_key_plain((float) $n) : $fallback;
+    if (preg_match('/^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:e[+-]?[0-9]+)?$/i', $text)) {
+        return (float) $text;
+    }
+
+    if (preg_match('/^([+-]?)Infinity$/', $text, $m)) {
+        return ($m[1] === '-') ? -INF : INF;
+    }
+
+    return NAN;
 }
 
 /**
@@ -137,9 +158,7 @@ function ws_canvas_key_string($value)
     }
 
     if (is_float($value)) {
-        $value = ws_canvas_key_plain($value);
-
-        return is_float($value) ? (string) json_encode($value) : (string) $value;
+        return ws_canvas_key_float_string($value);
     }
 
     if (is_array($value)) {
@@ -153,6 +172,66 @@ function ws_canvas_key_string($value)
     }
 
     return is_scalar($value) ? (string) $value : '';
+}
+
+/**
+ * A float as JavaScript's Number::toString writes it: the fewest digits
+ * that read back to the same number, plain from 1e-7 up to below 1e21 and
+ * with an exponent outside, no ".0", -0 as "0". sprintf() with a given
+ * precision is used rather than json_encode() or (string), which follow
+ * serialize_precision and precision and differ between PHP 7.1 and 8.
+ * Pure.
+ *
+ * @param float $n
+ * @return string
+ */
+function ws_canvas_key_float_string($n)
+{
+    if (is_nan($n)) {
+        return 'NaN';
+    }
+
+    if (is_infinite($n)) {
+        return ($n < 0) ? '-Infinity' : 'Infinity';
+    }
+
+    if ($n == 0) {
+        return '0';
+    }
+
+    $sign = ($n < 0) ? '-' : '';
+    $abs = abs($n);
+
+    // The shortest of 1 to 17 significant digits that reads back.
+    for ($p = 1; $p <= 17; $p++) {
+        $e = sprintf('%.' . ($p - 1) . 'e', $abs);
+
+        if ((float) $e === $abs) {
+            break;
+        }
+    }
+
+    preg_match('/^(\d)(?:\.(\d+))?e([+-]\d+)$/', $e, $m);
+    $digits = rtrim($m[1] . ($m[2] ?? ''), '0');
+    $digits = ($digits === '') ? '0' : $digits;
+    $k = strlen($digits);
+    $at = (int) $m[3] + 1;
+
+    if (($k <= $at) && ($at <= 21)) {
+        return $sign . $digits . str_repeat('0', $at - $k);
+    }
+
+    if ((0 < $at) && ($at <= 21)) {
+        return $sign . substr($digits, 0, $at) . '.' . substr($digits, $at);
+    }
+
+    if ((-6 < $at) && ($at <= 0)) {
+        return $sign . '0.' . str_repeat('0', -$at) . $digits;
+    }
+
+    $exp = $at - 1;
+
+    return $sign . $digits[0] . (($k > 1) ? '.' . substr($digits, 1) : '') . 'e' . (($exp < 0) ? '-' : '+') . abs($exp);
 }
 
 /**
@@ -1572,7 +1651,7 @@ function ws_canvas_sound_origin()
  */
 function ws_canvas_sound_src_ok($src, $origin)
 {
-    $src = is_scalar($src) ? (string) $src : '';
+    $src = ws_canvas_key_text($src);
 
     if (preg_match('~^/(?![/\\\\])~', $src)) {
         return true;
@@ -1604,8 +1683,8 @@ function ws_canvas_sound_list($doc, $origin)
         $to = ws_canvas_sound_number($s, 'to', $from, $length, $length);
 
         return array(
-            'id' => ws_canvas_key_string($s['id']), 'fileId' => (int) ws_canvas_sound_number($s, 'fileId', -PHP_INT_MAX, PHP_INT_MAX, 0), 'name' => ws_canvas_key_text($s['name'] ?? null),
-            'src' => (string) $s['src'], 'length' => $length, 'start' => ws_canvas_sound_number($s, 'start', 0, 3600000, 0), 'from' => $from, 'to' => $to,
+            'id' => ws_canvas_key_string($s['id']), 'fileId' => ws_canvas_key_number($s['fileId'] ?? null, 0), 'name' => ws_canvas_key_text($s['name'] ?? null),
+            'src' => ws_canvas_key_string($s['src']), 'length' => $length, 'start' => ws_canvas_sound_number($s, 'start', 0, 3600000, 0), 'from' => $from, 'to' => $to,
             'volume' => ws_canvas_sound_number($s, 'volume', 0, 1, 1), 'fadeIn' => ws_canvas_sound_number($s, 'fadeIn', 0, $to - $from, 0),
             'fadeOut' => ws_canvas_sound_number($s, 'fadeOut', 0, $to - $from, 0), 'muted' => !empty($s['muted']),
         );
@@ -1674,7 +1753,7 @@ function ws_canvas_sound_of_clip($layer, $id, $offset)
     $c = ws_canvas_clip($layer);
 
     return array(
-        'id' => $id, 'fileId' => (int) ws_canvas_sound_number($layer, 'fileId', -PHP_INT_MAX, PHP_INT_MAX, 0), 'name' => ws_canvas_key_text($layer['name'] ?? null),
+        'id' => $id, 'fileId' => ws_canvas_key_number($layer['fileId'] ?? null, 0), 'name' => ws_canvas_key_text($layer['name'] ?? null),
         'src' => ws_canvas_key_text($layer['src'] ?? null), 'length' => $c['length'], 'start' => $c['start'] + $offset, 'from' => $c['from'], 'to' => $c['to'],
         'volume' => $c['volume'], 'fadeIn' => 0, 'fadeOut' => 0, 'muted' => false,
     );

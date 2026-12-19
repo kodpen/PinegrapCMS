@@ -430,7 +430,12 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         return array('error' => (($edited['index'] >= 0) ? 'Operation ' . $edited['index'] . ': ' : '') . $why);
     }
 
-    $doc = json_decode(json_encode($edited['doc']));
+    $doc = ws_canvas_edit_doc_object($edited['doc']);
+
+    if ($doc === null) {
+        return array('error' => ws_canvas_from_svg_error_text('not_kept'));
+    }
+
     $doc->by = (object) $by;
 
     if (ws_canvas_doc_json($doc) === '') {

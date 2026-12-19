@@ -1528,7 +1528,9 @@ function ws_poll_close($viewer, $poll)
     $winners = $tally['winners'];
 
     $asker = ws_viewer((array) pg_load_user_row((int) $poll['created_by']));
-    $question = ws_plain_line($asker, (string) db_value("SELECT body FROM ws_messages WHERE id = '" . (int) $poll['message_id'] . "'"));
+    // The result line is posted for every reader of the channel: a message
+    // tag in the question reads as its number, not as the asker may read it.
+    $question = ws_plain_line($asker, ws_message_refs_as_numbers((string) db_value("SELECT body FROM ws_messages WHERE id = '" . (int) $poll['message_id'] . "'")));
     $result_id = 0;
 
     if (count($winners) === 1) {
