@@ -85,6 +85,15 @@ function pg_waf_ban_notice_plan(array $entries, array $state, $now)
     $window = 3600;
     $keep = 100;
 
+    // A time the state holds ahead of now was written before the clock went
+    // back: kept, a burst time would silence the rule and a ban would make a
+    // burst of the next address until the clock caught up. A short step
+    // (one NTP correction) is still read as written.
+    $ahead = 300;
+    $fresh = function ($time) use ($now, $window, $ahead) {
+        return ($time > $now - $window) && ($time <= $now + $ahead);
+    };
+
     $rules = array();
 
     foreach ((isset($state['rules']) && is_array($state['rules'])) ? $state['rules'] : array() as $rule => $data) {
@@ -92,15 +101,16 @@ function pg_waf_ban_notice_plan(array $entries, array $state, $now)
         $bans = array();
 
         foreach ((isset($data['bans']) && is_array($data['bans'])) ? $data['bans'] : array() as $ban) {
-            if (is_array($ban) && isset($ban[0], $ban[1]) && (int) $ban[0] > $now - $window) {
+            if (is_array($ban) && isset($ban[0], $ban[1]) && is_scalar($ban[1]) && $fresh((int) $ban[0])) {
                 $bans[] = array((int) $ban[0], (string) $ban[1], isset($ban[2]) ? (int) $ban[2] : (int) $ban[0]);
             }
         }
 
         $burst = isset($data['burst']) ? (int) $data['burst'] : 0;
+        $burst = $fresh($burst) ? $burst : 0;
 
-        if ($bans || $burst > $now - $window) {
-            $rules[(string) $rule] = array('bans' => $bans, 'burst' => ($burst > $now - $window) ? $burst : 0);
+        if ($bans || $burst) {
+            $rules[(string) $rule] = array('bans' => $bans, 'burst' => $burst);
         }
     }
 
