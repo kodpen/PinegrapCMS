@@ -6,7 +6,9 @@ module: ai_connections
 
 ## What was fixed?
 - OpenRouter's "Save and try" said "OpenRouter accepted the key." for any key: its GET /models answers 200 without a valid key. It now asks GET /key, 401 for a wrong key (`pg_ai_connection_try_path()`). Checked 2026-12-19: OpenAI, Anthropic, Mistral, DeepSeek answer 401 on /models; Gemini 400 "Please pass a valid API key", shown as an error.
-- A key pasted with a non-breaking space, a zero-width character or a byte order mark at its edge was refused as "The key is 8 to 512 characters without spaces." with no space visible. `pg_ai_connection_key_clean()` drops them at the edges; a space inside is still refused.
+- A key pasted with an invisible character at its edge was refused as "The key is 8 to 512 characters without spaces." with no space visible. `pg_ai_connection_key_clean()` drops at the edges only: white space, the non-breaking and other Unicode spaces, zero-width characters, the byte order mark, the soft hyphen U+00AD, the direction marks U+200E/U+200F and U+061C, and the bidi controls U+202A–U+202E and U+2066–U+2069.
+- A key copied from a right-to-left page kept its direction mark at the edge and was still refused, until the marks, bidi controls and soft hyphen joined the edge set (PR #16642).
+- Inside the key nothing is removed: `pg_ai_connection_key_shape_ok()` takes printable ASCII only, so a space or any of those characters inside is refused, never silently changed.
 - Disconnect's warning named only the assistants, while OpenAI's key also serves the voice message transcripts: it now reads "the assistants and features without a key of their own stop".
 
 ## What read clean?
