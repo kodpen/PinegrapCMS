@@ -50,17 +50,35 @@ function test_visitor_text_clean_makes_utf8()
 // No joins for a query that reads neither column; one per column it reads.
 function test_visitor_text_joins_follow_the_columns_named()
 {
-	pg_assert_same('', pg_visitor_text_joins(''));
-	pg_assert_same('', pg_visitor_text_joins('visitors.city, visitors.http_referer'), 'the plain column needs none');
+	pg_assert_same('', pg_visitor_text_joins('', 'visitors', true));
+	pg_assert_same('', pg_visitor_text_joins('visitors.city, visitors.http_referer', 'visitors', true), 'the plain column needs none');
 
-	$agent = pg_visitor_text_joins("COALESCE(vt_agent.text_value, visitors.user_agent) LIKE '%iPad%'");
+	$agent = pg_visitor_text_joins("COALESCE(vt_agent.text_value, visitors.user_agent) LIKE '%iPad%'", 'visitors', true);
 
 	pg_assert_same(' LEFT JOIN visitor_texts AS vt_agent ON (vt_agent.text_id = visitors.user_agent_id)', $agent);
 
-	$both = pg_visitor_text_joins('COALESCE(vt_referer.text_value, v.http_referer), COALESCE(vt_agent.text_value, v.user_agent)', 'v');
+	$both = pg_visitor_text_joins('COALESCE(vt_referer.text_value, v.http_referer), COALESCE(vt_agent.text_value, v.user_agent)', 'v', true);
 
 	pg_assert_contains('LEFT JOIN visitor_texts AS vt_referer ON (vt_referer.text_id = v.http_referer_id)', $both);
 	pg_assert_contains('LEFT JOIN visitor_texts AS vt_agent ON (vt_agent.text_id = v.user_agent_id)', $both);
+}
+
+// A report filter's value is typed by the user and lands in the WHERE the
+// joins are looked for in: an alias inside a quoted value is no column read.
+// Before the step (a large MyISAM table can stay there) a join would name a
+// number column the table does not have, and the report failed to open.
+function test_visitor_text_joins_ignore_an_alias_inside_a_value()
+{
+	$where = "WHERE (visitors.utm_source = 'vt_agent.x') AND (visitors.city LIKE '%vt_referer.%')";
+
+	pg_assert_same('', pg_visitor_text_joins($where, 'visitors', true), 'list ready: no join for a value');
+	pg_assert_same('', pg_visitor_text_joins($where, 'visitors', false), 'before the step: no join');
+	pg_assert_same('', pg_visitor_text_joins('COALESCE(vt_agent.text_value, visitors.user_agent)', 'visitors', false), 'before the step the list is never joined');
+
+	$sql = pg_visitor_text_joins("COALESCE(vt_referer.text_value, visitors.http_referer) = 'vt_agent.x'", 'visitors', true);
+
+	pg_assert_contains('AS vt_referer', $sql, 'the column read');
+	pg_assert_true(strpos($sql, 'vt_agent') === false, 'not the alias in the value');
 }
 
 // Without the list (here: no database at all) a column reads itself, as

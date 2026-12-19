@@ -190,20 +190,35 @@ function pg_visitor_text_sql($column, $table = 'visitors')
 
 /**
  * The joins the expressions in $sql need, to put after FROM visitors: one
- * LEFT JOIN per list column $sql names through pg_visitor_text_sql(), none
- * when it names none. A visit whose number is 0 finds no row and reads its
+ * LEFT JOIN per list column $sql reads through pg_visitor_text_sql(), none
+ * when it reads none. A visit whose number is 0 finds no row and reads its
  * own column.
  *
- * @param string $sql   Any part of the query: select list, WHERE, GROUP BY
- * @param string $table The name or alias `visitors` has in the query
+ * A column counts as read only by the whole expression pg_visitor_text_sql()
+ * writes, not by its alias alone: $sql may hold a report filter's value,
+ * which is the user's text. Before the step no join is ever added, as the
+ * number columns it would name are not there.
+ *
+ * @param string    $sql   Any part of the query: select list, WHERE, GROUP BY
+ * @param string    $table The name or alias `visitors` has in the query
+ * @param bool|null $ready Whether the list is in use; null asks
+ *                         pg_visitor_texts_ready()
  * @return string
  */
-function pg_visitor_text_joins($sql, $table = 'visitors')
+function pg_visitor_text_joins($sql, $table = 'visitors', $ready = null)
 {
+    $ready = ($ready === null) ? pg_visitor_texts_ready() : (bool) $ready;
+
+    if (!$ready) {
+        return '';
+    }
+
     $joins = '';
 
-    foreach (pg_visitor_text_columns() as $column) {
-        if (strpos((string) $sql, $column['alias'] . '.') !== false) {
+    foreach (pg_visitor_text_columns() as $name => $column) {
+        $read = "COALESCE(" . $column['alias'] . ".text_value, " . $table . "." . $name . ")";
+
+        if (strpos((string) $sql, $read) !== false) {
             $joins .= " LEFT JOIN visitor_texts AS " . $column['alias']
                 . " ON (" . $column['alias'] . ".text_id = " . $table . "." . $column['id'] . ")";
         }
