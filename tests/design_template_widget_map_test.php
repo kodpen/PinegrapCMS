@@ -131,6 +131,27 @@ function _test_dtwm_allowed()
 	);
 }
 
+// Pages whose prices equal a catalog product's by chance: no product of
+// that price is named on the page, so the price is another thing's and no
+// product_price sign. "<template>|<page>" => what the price is.
+function _test_dtwm_not_products()
+{
+	return array(
+		'pinegrap-pharmacy|home'                   => 'health check and travel clinic services',
+		'pinegrap-pharmacy|services'               => 'health check and travel clinic services',
+		'pinegrap-pharmacy|health_checks'          => 'health check services',
+		'pinegrap-pharmacy|service_health_checks'  => 'health check services',
+		'pinegrap-pharmacy|service_travel_health'  => 'travel clinic services',
+		'pinegrap-salon|services'                  => 'a treatment in the price list',
+		'pinegrap-florist|delivery'                => 'the delivery fee of a zone',
+		'pinegrap-zoo|adopt'                       => 'an adoption, no catalog product',
+		'pinegrap-travel|faq'                      => 'the deposit in a running sentence',
+		'pinegrap-travel|packages'                 => 'the deposit in a running sentence',
+		'pinegrap-wedding|faq'                     => 'the deposit in a running sentence',
+		'pinegrap-wedding|shop'                    => 'the deposit in a running sentence',
+	);
+}
+
 // Every shipped template's scan and unmet requirements, keyed by id, read
 // one file at a time. Read once per run.
 function _test_dtwm_templates()
@@ -323,5 +344,19 @@ function test_design_template_widget_map_list_only_shrinks()
 		pg_assert_same(3, count($parts), $key . ': template, page and sign');
 		pg_assert_true(isset($parts[2]) && in_array($parts[2], array('product_price', 'product_cards'), true) && isset($signs[$parts[2]]), $key . ': a product sign');
 		pg_assert_true(is_string($why) && $why !== '', $key . ': has its reason');
+	}
+}
+
+function test_design_template_widget_map_chance_prices_are_no_sign()
+{
+	$all = _test_dtwm_templates();
+	foreach (_test_dtwm_not_products() as $key => $what) {
+		list($id, $page) = explode('|', $key);
+		pg_assert_true(isset($all[$id]['scan'][$page]), $key . ': the page exists');
+		$prices = array();
+		foreach (isset($all[$id]['scan'][$page]) ? $all[$id]['scan'][$page]['signs'] : array() as $s) {
+			if ($s['sign'] === 'product_price') $prices[] = $s['what'];
+		}
+		pg_assert_same(array(), $prices, $key . ': ' . $what . ' is no product\'s price');
 	}
 }
