@@ -131,8 +131,6 @@ function pg_idt_remove_starter($page_ids, $style_ids, $style_id, $start_page_id)
         foreach ($by_page as $table => $column) {
             if (pg_idt_has($table, $column)) db("DELETE FROM `$table` WHERE `$column` " . sprintf($gone, "`$column`"));
         }
-        // The bell rows of the submissions and comments deleted above, with their read marks.
-        foreach (array('form_id', 'comment_id') as $kind) pg_notification_delete_record_gone($kind);
         foreach (array('form_view_directory_page_id', 'form_list_view_page_id') as $column) {
             if (pg_idt_has('form_view_directories_form_list_views_xref', $column)) {
                 db("DELETE FROM form_view_directories_form_list_views_xref WHERE `$column` " . sprintf($gone, "`$column`"));

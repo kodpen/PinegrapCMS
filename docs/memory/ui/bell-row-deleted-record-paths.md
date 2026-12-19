@@ -5,7 +5,7 @@ module: notification_records
 ---
 
 ## Which paths call it?
-- Submitted form: `pg_submitted_form_delete()` (Edit Submitted Form, Submitted Forms' bulk delete and Delete All, the API, Record rows, the assistant), the import's undo `pg_import_unwrite_record()`. The starter site's removal (`pg_idt_remove_starter()`) deletes its pages' submissions and comments by a condition and then runs `pg_notification_delete_record_gone()` for `form_id` and `comment_id`. Deleting a form or its page does not delete its submissions ("[PAGE DELETED]"), so their rows stay.
+- Submitted form: `pg_submitted_form_delete()` (Edit Submitted Form, Submitted Forms' bulk delete and Delete All, the API, Record rows, the assistant), the import's undo `pg_import_unwrite_record()`. The starter site's removal (`pg_idt_remove_starter()`) deletes its pages' submissions and comments by a condition and leaves their rows (issue #16784). Deleting a form or its page does not delete its submissions ("[PAGE DELETED]"), so their rows stay.
 - Order: `delete_order()` (View Order, the Orders list, the order history page); `pg_local_order_discard()`. A return is deleted only with its order, whose `order_id` its row carries.
 - Comment: `edit_comment.php`, the comments API, `comment_own.php`, `product_questions.php` (an answer and a question's answers), `pg_comment_delete_page_notifications()` (a page's permanent delete), `pg_comment_delete_record_thread()` (a submission's thread), `activitypub_moderation.php`, the import's undo, `assist_upkeep.php` (a removed reply).
 - Product: `pg_pb_delete_product()` (every product delete).

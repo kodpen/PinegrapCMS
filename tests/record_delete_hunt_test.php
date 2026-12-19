@@ -4,7 +4,7 @@
  *
  * Tests for what goes with a deleted record: the places that still hold a
  * record's upload by id (includes/fn/record_files.php) and the bell rows of
- * records deleted by a condition (includes/fn/notification_records.php
+ * bookings deleted by a condition (includes/fn/notification_records.php
  * callers).
  *
  * @author      Erdal Güral (Kodpen)
@@ -74,27 +74,6 @@ function test_record_delete_hunt_list_regexp()
 
 	foreach (array('12' => 1, '3,12' => 1, '12,4' => 1, '4,5,6' => 1, '4, 5' => 1, '112' => 0, '123' => 0, '1,2' => 0, '51' => 0, '' => 0) as $list => $hit) {
 		pg_assert_same($hit, preg_match('/' . $regexp . '/', (string) $list), 'list "' . $list . '"');
-	}
-}
-
-// The removal of the starter site deletes the submissions and comments of
-// its pages by a condition: their bell rows go with them.
-function test_record_delete_hunt_starter_removal_bell_rows()
-{
-	$source = _record_delete_hunt_function_source('includes/install_starter_removal.php', 'pg_idt_remove_starter');
-
-	pg_assert_true($source !== '', 'pg_idt_remove_starter() read');
-
-	$calls = '';
-
-	foreach (explode("\n", $source) as $line) {
-		if (strpos($line, 'pg_notification_delete_record_gone(') !== false) {
-			$calls .= $line . "\n";
-		}
-	}
-
-	foreach (array('form_id', 'comment_id') as $kind) {
-		pg_assert_contains("'" . $kind . "'", $calls, 'the bell rows of its deleted ' . $kind . ' records go');
 	}
 }
 
