@@ -80,6 +80,18 @@ function pg_idt_remove_starter($page_ids, $style_ids, $style_id, $start_page_id)
         // fields), so those stay.
         $gone = "> 0 AND %s NOT IN (SELECT page_id FROM page)";
 
+        // The uploads the leaving submissions, signatures and comments name,
+        // read while their rows are there.
+        $file_ids = array();
+        if (pg_idt_has('form_data', 'file_id') && pg_idt_has('forms', 'page_id')) {
+            $file_ids = db_values("SELECT form_data.file_id FROM form_data INNER JOIN forms ON form_data.form_id = forms.id WHERE form_data.file_id > 0 AND forms.page_id " . sprintf($gone, 'forms.page_id'));
+        }
+        foreach (pg_idt_page_upload_columns() as $table => $column) {
+            if (pg_idt_has($table, $column) && pg_idt_has($table, 'page_id')) {
+                $file_ids = array_merge($file_ids, db_values("SELECT `$column` FROM `$table` WHERE `$column` > 0 AND page_id " . sprintf($gone, 'page_id')));
+            }
+        }
+
         // The submissions of the old forms, before the rows they hang on.
         if (pg_idt_has('form_data', 'form_id') && pg_idt_has('forms', 'page_id')) {
             db("DELETE form_data FROM form_data INNER JOIN forms ON form_data.form_id = forms.id WHERE forms.page_id " . sprintf($gone, 'forms.page_id'));
@@ -90,6 +102,13 @@ function pg_idt_remove_starter($page_ids, $style_ids, $style_id, $start_page_id)
         }
         // The bell rows of the submissions and comments deleted above, with their read marks.
         foreach (array('form_id', 'comment_id') as $kind) pg_notification_delete_record_gone($kind);
+        // Only the uploads nothing else names go (a library picture or a file
+        // another record holds stays). Asked once the rows are gone: a
+        // signature's or comment's own row would still name its file.
+        if ($file_ids) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_files.php');
+            pg_record_files_delete(pg_record_files_owned(array_unique(array_map('intval', $file_ids))));
+        }
         foreach (array('form_view_directory_page_id', 'form_list_view_page_id') as $column) {
             if (pg_idt_has('form_view_directories_form_list_views_xref', $column)) {
                 db("DELETE FROM form_view_directories_form_list_views_xref WHERE `$column` " . sprintf($gone, "`$column`"));

@@ -263,6 +263,19 @@ function pg_idt_page_row_columns()
     return $pairs;
 }
 
+// The rows going with their page that hold an upload by id, table => file
+// column: pg_idt_remove_starter() reads their file ids before the rows go
+// and deletes the uploads nothing else names (record_files.php). A short
+// link only opens a file, so its file is not its own. form_data hangs on
+// forms, not on a page, and is read through it.
+function pg_idt_page_upload_columns()
+{
+    return array(
+        'form_signatures' => 'file_id',
+        'comments'        => 'file_id',
+    );
+}
+
 // The settings that choose a page, table => columns: pg_idt_remove_starter()
 // sets the ones naming a removed page to 0 ("none chosen" for every one).
 function pg_idt_page_setting_columns()
