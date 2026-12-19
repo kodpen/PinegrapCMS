@@ -17,7 +17,7 @@ description: Dragging the discussion panel edge: one width write a frame, nothin
 - The resizer carries `.ws-thread-dragging`: its `::before` is a fixed cover over the page with the col-resize cursor, which also keeps iframes from taking the pointer. Text is not selected because `pointerdown` calls `preventDefault()`.
 
 ## Why do rows stay out of the layout after the drag?
-- `.ws-pane-messages > .ws-msg` carries `contain-intrinsic-size: auto 3rem`; `holdRows()` marks every row of both lists `.ws-msg-held` (`content-visibility: auto`) at `pointerdown`, only rows not yet marked. The marks stay: letting go writes no row and lays nothing out; a row out of sight keeps its remembered height and is laid out when it comes into sight (scroll anchoring keeps the view still). A row drawn later is not marked.
+- `.ws-pane-messages > .ws-msg` carries `contain-intrinsic-size: auto 3rem`; `holdRows()` marks every row of both lists `.ws-msg-held` (`content-visibility: auto`) at `pointerdown`, only rows not yet marked. The marks stay: letting go writes no row and lays nothing out; a row out of sight keeps its remembered height and is laid out when it comes into sight (scroll anchoring keeps the view still). A row drawn later is not marked. A hovered or focused row loses the mark (`held-row-tool-bar.md`).
 - Laying every row out at release, or a few a frame after it, costs too much: un-skipping a row restyles its whole subtree (~3 ms a row at 4x CPU).
 - The browser's find in page (Ctrl+F) and `scrollIntoView` lay out a held row; `@media print` sets held rows visible. The legacy `window.find()` does not search held rows; nothing in the panel uses it. A held row's `innerText` is empty; `readableText()` lays out its own copy.
 
@@ -31,4 +31,4 @@ description: Dragging the discussion panel edge: one width write a frame, nothin
 - After: first press ~126 ms (marking 400 rows), later presses 26–34 ms; longest gap 58–84 ms, one outlier a run, a width frame ~45–55 ms (paint ~13, layout ~11, style ~7, prepaint ~5); release frame 35–57 ms; frames after it under 32 ms.
 - The 50 ms longest-gap target was not met at 4x: what is left is painting and laying out two full panes of heavy rows in sight. Dark and light the same; 320 and 980 px reached.
 
-Related: docs/memory/workspace/agent-status-line-fit.md, docs/memory/workspace/message-parts-narrow-column.md
+Related: docs/memory/workspace/held-row-tool-bar.md, docs/memory/workspace/agent-status-line-fit.md, docs/memory/workspace/message-parts-narrow-column.md

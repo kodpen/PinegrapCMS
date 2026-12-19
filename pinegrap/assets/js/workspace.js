@@ -30517,12 +30517,31 @@
         // comes into sight, when it is laid out at the width of the moment.
         // Letting go lays nothing out; a row drawn later is not marked and
         // is laid out as always. A row already marked is not written again,
-        // so only the first drag restyles the rows.
+        // so only the first drag restyles the rows. A row holding the focus
+        // is left unmarked: its tool bar is in sight.
         function holdRows() {
-            Array.prototype.forEach.call(main.root.querySelectorAll('.ws-pane-messages > .ws-msg:not(.ws-msg-held)'), function (row) {
+            Array.prototype.forEach.call(main.root.querySelectorAll('.ws-pane-messages > .ws-msg:not(.ws-msg-held):not(:focus-within)'), function (row) {
                 row.classList.add('ws-msg-held');
             });
         }
+
+        // A marked row's content-visibility applies paint containment, which
+        // clips its tool bar where it rises above the row (top: -1rem) and
+        // keeps that part from taking the pointer. The mark is lifted from a
+        // row the pointer or the focus comes into and is put back only by
+        // the next drag, so between drags only those few rows are laid out
+        // as usual. The context menus open outside the row and are not
+        // clipped.
+        function releaseRow(event) {
+            var row = event.target && event.target.closest ? event.target.closest('.ws-pane-messages > .ws-msg.ws-msg-held') : null;
+
+            if (row && !resizing) {
+                row.classList.remove('ws-msg-held');
+            }
+        }
+
+        main.root.addEventListener('pointerover', releaseRow);
+        main.root.addEventListener('focusin', releaseRow);
 
         function endResize() {
             if (!resizing) {
