@@ -324,13 +324,20 @@ function test_agent_guide_opening_instructions_point_at_it()
 function test_agent_guide_tool_guidance_line()
 {
 	$registry = pg_agent_guide_registry();
-	$listed = pg_agent_guide_listed($registry, array_keys(agent_guide_test_routes()), pg_agent_guide_modules_on());
+	$routes = array_keys(agent_guide_test_routes());
 
+	// pg_mcp_tool_guide_line() keeps the modules on at its first call, which
+	// may come before or after another test file defines ECOMMERCE: the
+	// line must match the listing with the store either off or on.
 	foreach (array('design.pages.get', 'forms.submission_create', 'products.list') as $route_id) {
-		$topic = pg_agent_guide_topic_of_route($registry, $listed, $route_id);
-		$line = pg_mcp_tool_guide_line($route_id);
+		$lines = array();
 
-		pg_assert_same(($topic === '') ? '' : 'Guide: ' . $topic . '.', $line, $route_id);
+		foreach (array(array(), array('store')) as $modules) {
+			$topic = pg_agent_guide_topic_of_route($registry, pg_agent_guide_listed($registry, $routes, $modules), $route_id);
+			$lines[] = ($topic === '') ? '' : 'Guide: ' . $topic . '.';
+		}
+
+		pg_assert_true(in_array(pg_mcp_tool_guide_line($route_id), $lines, true), $route_id);
 	}
 
 	pg_assert_contains('Answers go by field name, as forms_fields', pg_mcp_tool_guidance('forms.submission_create'), 'the form line stays');

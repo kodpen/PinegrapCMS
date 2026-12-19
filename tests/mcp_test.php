@@ -99,7 +99,12 @@ function test_mcp_tool_from_route()
 	$tool = pg_mcp_tool_from_route(mcp_test_route());
 
 	pg_assert_same('products_update', $tool['name']);
-	pg_assert_same('Change a product. Only the fields present are written.', $tool['description']);
+	// The guide line hangs on which modules the run has on when the line is
+	// first read (pg_mcp_tool_guide_line() keeps it), so it is checked apart.
+	$guide = pg_mcp_tool_guide_line('products.update');
+
+	pg_assert_true(in_array($guide, array('', 'Guide: store.'), true), 'a store tool points at the store topic or at none');
+	pg_assert_same(trim('Change a product. Only the fields present are written. ' . $guide), $tool['description'], 'summary, description, then the guide line');
 	pg_assert_same(array('id'), $tool['inputSchema']['required']);
 
 	$properties = (array)$tool['inputSchema']['properties'];
