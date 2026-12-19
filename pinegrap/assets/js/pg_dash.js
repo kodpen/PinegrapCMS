@@ -482,7 +482,8 @@
         if (!pill) {
             return;
         }
-        var name = config.periods[entry.per] || "";
+        var meta = config.cards[entry.id] || {};
+        var name = (meta.periods || config.periods)[entry.per] || "";
         pill.textContent = name;
         pill.setAttribute("aria-label", (config.strings.period || "").replace("{var:1}", name));
     }

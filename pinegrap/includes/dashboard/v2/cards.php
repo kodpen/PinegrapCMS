@@ -53,6 +53,28 @@ function pg_dashboard_v2_periods()
 }
 
 /**
+ * The period names of one card: the common ones, but for a card whose
+ * periods cover other days. Google Search counts back from the last day
+ * Google gave figures for (two or three days ago) and its longest span is
+ * Search Console's 28 days, so "Today" and "Last 30 Days" misnamed them.
+ *
+ * @param string $id
+ * @return array index => name
+ */
+function pg_dashboard_v2_card_periods($id)
+{
+    if ($id === 'gsearch') {
+        return array(
+            0 => lang('Latest day'),
+            1 => lang('Last 7 Days'),
+            2 => lang('Last 28 Days'),
+        );
+    }
+
+    return pg_dashboard_v2_periods();
+}
+
+/**
  * The cards, in the gallery's order.
  *
  * width:  S narrow (one track), M medium (two), L full (every track).

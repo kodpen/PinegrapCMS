@@ -70,3 +70,18 @@ function test_dashboard_v2_gsearch_range_names_one_day_once()
 	pg_assert_same($day, pg_dashboard_v2_gsearch_range(array('from' => '2026-12-16', 'to' => '2026-12-16')), 'one day');
 	pg_assert_same($first . ' – ' . $day, pg_dashboard_v2_gsearch_range(array('from' => '2026-12-10', 'to' => '2026-12-16')), 'seven days');
 }
+
+// The period pill named the card's spans "Today" and "Last 30 Days" while
+// it counts back from the last day with figures, 28 days at most; other
+// cards keep the common names.
+function test_dashboard_v2_gsearch_period_names()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards.php');
+
+	$names = pg_dashboard_v2_card_periods('gsearch');
+
+	pg_assert_same(lang('Latest day'), $names[0], 'the latest day');
+	pg_assert_same(lang('Last 7 Days'), $names[1], 'seven days');
+	pg_assert_same(lang('Last 28 Days'), $names[2], '28 days');
+	pg_assert_same(pg_dashboard_v2_periods(), pg_dashboard_v2_card_periods('visitors'), 'others keep the common names');
+}

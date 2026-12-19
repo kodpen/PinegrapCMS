@@ -830,7 +830,7 @@
         }
 
         if (meta.period !== null) {
-            holder.appendChild(segment(S.per_title, config.periods, function () {
+            holder.appendChild(segment(S.per_title, meta.periods || config.periods, function () {
                 return item.entry.per;
             }, function (value) {
                 item.entry.per = value;
