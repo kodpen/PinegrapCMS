@@ -47,6 +47,17 @@ function pg_design_ai_bind_operators()
 }
 
 /**
+ * The record's own fields a form list cannot filter by: nothing stored is
+ * compared (pg_sw_standard_fields() gives them no column).
+ *
+ * @return string[]
+ */
+function pg_design_ai_bind_unfilterable()
+{
+    return array('form_item_view', 'submitted_form_id');
+}
+
+/**
  * The site's collections a list may be bound to, each with its fields, and
  * the record's own fields every collection has: page_id, name, fields
  * (name, label, kind). Read once a request; a test sets them.
@@ -390,6 +401,13 @@ function pg_design_ai_bind_list_op($tree, $index, $op, $catalog)
 
         if (!$field) {
             return $fail('filters[' . $i . '] field: one of ' . $field_names . ', or a record\'s own.');
+        }
+
+        // A record's own field with nothing stored to compare would leave
+        // the filter unapplied, and the list then shows no record at all
+        // (pg_sw_filter_sql_closed()).
+        if ($field['own'] && in_array($field['name'], pg_design_ai_bind_unfilterable(), true)) {
+            return $fail('filters[' . $i . '] field: a list cannot be filtered by ' . $field['name'] . '; filter by a field of the collection or the record\'s date.');
         }
 
         $operator = strtolower(trim(is_scalar($f['operator'] ?? null) ? (string) $f['operator'] : 'is equal to'));
