@@ -1971,7 +1971,7 @@ function pg_ops_alerts_check_security($now)
 
     $rows = db_items(
         "SELECT fingerprint, first_seen FROM security_finding
-        WHERE (state = '" . PG_SECURITY_STATE_OPEN . "') AND (severity >= '" . PG_SECURITY_SEVERITY_HIGH . "')
+        WHERE (state = '" . PG_SECURITY_STATE_OPEN . "') AND (severity >= '" . PG_SECURITY_SEVERITY_HIGH . "') AND " . pg_security_problem_kinds_sql() . "
         ORDER BY id"
     );
 

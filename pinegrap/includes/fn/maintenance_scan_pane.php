@@ -291,15 +291,22 @@ function pg_maintenance_scan_head_face(array $counts, $finished, $progress, $whe
  *
  * @param array    $face  pg_maintenance_scan_head_face()
  * @param string[] $notes plain-text lines said under the head
+ * @param string   $info  an info line that opens Application Access (new
+ *                        application keys), '' for none
  * @return string HTML
  */
-function pg_maintenance_scan_head_html(array $face, array $notes = array())
+function pg_maintenance_scan_head_html(array $face, array $notes = array(), $info = '')
 {
     $quiet = '';
 
     foreach ($notes as $note) {
         $quiet .= '
             <p class="pg-text-meta fg-secondary mb-0 mt-2">' . h($note) . '</p>';
+    }
+
+    if ((string) $info !== '') {
+        $quiet .= '
+            <p class="pg-text-meta fg-secondary mb-0 mt-2" id="pg_mscan_info"><i class="bi bi-info-circle me-1" aria-hidden="true"></i><a href="api_settings.php">' . h($info) . '</a></p>';
     }
 
     return '
@@ -841,13 +848,19 @@ function pg_maintenance_scan_view($role, $user = null)
         $notes[] = pg_security_files_unjudged_text();
     }
 
+    // New application keys are information, not problems: one line that
+    // opens Application Access, for whoever may open it.
+    $info = (((int) $role <= 2) && function_exists('pg_security_new_key_count_now'))
+        ? pg_security_new_key_line(pg_security_new_key_count_now(time()))
+        : '';
+
     $face = pg_maintenance_scan_head_face($list['counts'], (int) $state['finished'], pg_maintenance_scan_progress($state, $security), $when, $security, $state['schedule']);
     $kept = pg_maintenance_scan_kept_rows($rows);
 
     return array(
         'ready'    => $ready,
         'running'  => $face['running'],
-        'head'     => pg_maintenance_scan_head_html($face, $notes),
+        'head'     => pg_maintenance_scan_head_html($face, $notes, $info),
         'problems' => pg_maintenance_scan_problems_html($list['lines'], $findings, (int) $state['finished'] > 0, (int) $role, $may_open),
         'list'     => pg_maintenance_scan_kept_html($kept),
         'faces'    => array(

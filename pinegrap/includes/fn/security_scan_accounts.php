@@ -135,6 +135,57 @@ function pg_security_accounts_sightings(array $users, array $apps, $now)
 }
 
 /**
+ * How many application keys were made inside the window: the apps the
+ * api_key_new rule would see. An info kind (pg_security_info_kinds()), so
+ * the number is said in one info line, never counted as a problem.
+ *
+ * @param array $apps api_apps rows, as pg_security_accounts_sightings() reads them
+ * @param int $now
+ * @return int
+ */
+function pg_security_new_key_count(array $apps, $now)
+{
+    return count(pg_security_accounts_sightings(array(), $apps, $now));
+}
+
+/**
+ * The info line for new application keys, in the reader's language; '' for
+ * none.
+ *
+ * @param int $count pg_security_new_key_count()
+ * @return string
+ */
+function pg_security_new_key_line($count)
+{
+    $count = (int) $count;
+
+    if ($count < 1) {
+        return '';
+    }
+
+    return ($count === 1)
+        ? lang('1 application key was created in the last 30 days')
+        : lang(array('string' => '{var:1} application keys were created in the last 30 days', 'vars' => $count));
+}
+
+/**
+ * The new application keys now, read from api_apps.
+ *
+ * @param int $now
+ * @return int
+ */
+function pg_security_new_key_count_now($now)
+{
+    if (!pg_schema_has('api_apps', 'kind')) {
+        return 0;
+    }
+
+    $apps = db_items("SELECT id, name, kind, status, created_timestamp FROM api_apps WHERE (kind = 'server') AND (status = 'active') AND (created_timestamp >= '" . (int) ((int) $now - PG_SECURITY_NEW_WINDOW) . "')");
+
+    return pg_security_new_key_count(is_array($apps) ? $apps : array(), $now);
+}
+
+/**
  * The stored staff role map from its config_text value: null when there is
  * no row yet (the first run), else user id => role (0 or 1) and since.
  *

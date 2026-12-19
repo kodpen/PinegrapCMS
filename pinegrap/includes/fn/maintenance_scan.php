@@ -355,7 +355,8 @@ function pg_maintenance_scan_clean_up_items(array $present)
 }
 
 /**
- * The open findings: quarantined, ignored and gone ones are not problems.
+ * The open findings: quarantined, ignored and gone ones are not problems,
+ * nor is a finding of an info kind (pg_security_info_kinds()).
  *
  * @param array $rows pg_security_section_rows()
  * @return array
@@ -365,7 +366,8 @@ function pg_maintenance_scan_from_findings(array $rows)
     $open = array();
 
     foreach ($rows as $row) {
-        if (is_array($row) && isset($row['state'], $row['kind']) && ((int) $row['state'] === PG_SECURITY_STATE_OPEN)) {
+        if (is_array($row) && isset($row['state'], $row['kind']) && ((int) $row['state'] === PG_SECURITY_STATE_OPEN)
+            && pg_security_kind_is_problem($row['kind'])) {
             $open[] = $row;
         }
     }

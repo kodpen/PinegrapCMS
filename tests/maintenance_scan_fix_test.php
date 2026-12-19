@@ -142,16 +142,16 @@ function test_maintenance_scan_fix_plan_group_and_its_note()
 	$more = array();
 
 	for ($i = 0; $i < 5; $i++) {
-		$more[] = maintenance_scan_fix_test_finding(20 + $i, 'api_key_new', 'key ' . $i, 2);
+		$more[] = maintenance_scan_fix_test_finding(20 + $i, 'account_new_designer', 'user:' . (20 + $i), 2);
 	}
 
 	$lines = maintenance_scan_fix_test_lines($more);
-	$group = 'security:api_key_new';
+	$group = 'security:account_new_designer';
 
 	$plan = pg_maintenance_scan_fix_plan(array($group), $lines, 0, '   ');
 	pg_assert_same(array($group => 'note'), $plan['refused'], 'no note, nothing ignored');
 
-	$plan = pg_maintenance_scan_fix_plan(array($group), $lines, 0, 'Our own keys');
+	$plan = pg_maintenance_scan_fix_plan(array($group), $lines, 0, 'Our own staff');
 	pg_assert_same(array($group), $plan['run'], 'with a note the group runs');
 	pg_assert_same(array(20, 21, 22, 23, 24), pg_maintenance_scan_fix_findings($plan['lines'][$group]), 'each finding of the group');
 	pg_assert_true($plan['asks'], 'Ignore asks');
