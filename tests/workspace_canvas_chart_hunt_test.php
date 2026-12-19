@@ -331,3 +331,29 @@ function test_workspace_canvas_chart_hunt_latin_measure_unchanged()
 	pg_assert_contains('font-size="14" font-weight="600" fill="#58606a">Aylık aktif kullanıcı sayısı tüm bö…</text>', $spark, 'a sparkline label shrinks and is cut where it was');
 	pg_assert_contains('<path id="trend" d="M336 94', $spark, 'its trend starts where it did');
 }
+
+function test_workspace_canvas_chart_hunt_cut_donut_labels_stay_apart()
+{
+	$labels = array();
+
+	foreach (array('Google', 'Bing', 'Yandex', 'DuckDuckGo', 'Ecosia', 'Others') as $engine) {
+		$labels[] = mb_substr('Organic search traffic from engine ' . $engine, 0, 40);
+	}
+
+	foreach (array('card', 'square', 'portrait') as $board) {
+		$svg = workspace_canvas_chart_hunt_svg(array('kind' => 'donut', 'board' => $board, 'title' => 'Traffic', 'labels' => $labels, 'values' => array(6, 5, 4, 3, 2, 1)));
+		preg_match_all('/<text id="legend(?:-\d+)?" [^>]*>([^<]*)</u', $svg, $found);
+
+		pg_assert_same(6, count(array_unique($found[1])), $board . ': six cut labels that read apart (' . implode(' | ', $found[1]) . ')');
+		pg_assert_same(array(), workspace_canvas_chart_hunt_outside($svg), $board . ': on the board');
+
+		foreach (array('', '-2', '-3', '-4', '-5', '-6') as $n) {
+			pg_assert_true(workspace_canvas_chart_hunt_find($svg, 'legend' . $n)['right'] < workspace_canvas_chart_hunt_find($svg, 'legend-count' . $n)['left'], $board . ': legend' . $n . ' ends before its count');
+		}
+	}
+
+	$svg = workspace_canvas_chart_hunt_svg(array('kind' => 'donut', 'board' => 'square', 'title' => 'Payment methods', 'labels' => array('Credit and debit cards from every bank', 'Bank transfer', 'Cash on delivery'), 'values' => array(5, 3, 2)));
+
+	pg_assert_contains('>Credit and…<', $svg, 'labels cut to different words are cut as before');
+	pg_assert_contains('>Bank transf…<', $svg, 'each at its own end');
+}

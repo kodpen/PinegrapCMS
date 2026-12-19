@@ -13,3 +13,6 @@ description: How the chart canvas operation measures words (wide CJK characters 
 
 ## How small can a donut get?
 - The head leaves room for half the donut's radius: under a narrow board's legend (two columns past three slices), or beside a wide board's legend, which needs its own height. Then the donut shrinks to the room, never below a quarter of its size, so no radius or font size is negative (#16842).
+
+## What if cut legend labels read the same?
+- A donut's legend labels that its cut would leave identical though their words differ (six labels starting "Organic search traffic from …" on a square board) keep the part that tells them apart: the shared start shortened to a third of the room, an ellipsis, then the words from where they first differ, cut again when too long ("Org…Google", "Org…Bing"). Labels cut to different words are cut as before. The two-column legend and the cut stay (#16783).

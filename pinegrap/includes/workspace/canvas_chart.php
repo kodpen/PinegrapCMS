@@ -1001,20 +1001,77 @@ class WsCanvasChartDraw
         $span = ($w - 2 * $g['margin'] - ($columns - 1) * $g['gutter']) / $columns;
         $ly = $wide ? $cy - (count($values) - 1) * 32 : $cy + $R + 64;
 
+        $at = array();
+        $cuts = array();
+
         foreach ($values as $i => $value) {
             $column = (int) floor($i / $rows);
             $lx = $wide ? $cx + $R + 110 : $g['margin'] + $column * ($span + $g['gutter']);
             $rx = $wide ? $w - $g['margin'] : $lx + $span;
-            $y = $ly + ($i % $rows) * $pitch;
             $count = ws_canvas_chart_number($value, $this->format);
             $cx2 = $rx - (($columns > 1) ? 80 : 100);
             // The label is cut with an ellipsis where it would run into its count.
-            $label = $this->fit($chart['labels'][$i], 'label', $cx2 - $this->wide($count, $this->v['type']['axis']['size']) - 12 - ($lx + 32), $this->v['type']['label']['size']);
+            $room = $cx2 - $this->wide($count, $this->v['type']['axis']['size']) - 12 - ($lx + 32);
+            $at[$i] = array($lx, $rx, $ly + ($i % $rows) * $pitch, $count, $cx2, $room);
+            $cuts[$i] = $this->fit($chart['labels'][$i], 'label', $room, $this->v['type']['label']['size'])[0];
+        }
+
+        $cuts = $this->apart($chart['labels'], $cuts, $at);
+
+        foreach ($values as $i => $value) {
+            list($lx, $rx, $y, $count, $cx2) = $at[$i];
             $this->rect('legend-key', $lx, $y - 16, 18, 18, $colour($i));
-            $this->text('legend', $lx + 32, $y, $label[0], 'label', $this->p['ink']);
+            $this->text('legend', $lx + 32, $y, $cuts[$i], 'label', $this->p['ink']);
             $this->text('legend-share', $rx, $y, round($value / $total * 100) . ' %', 'label', $this->p['ink'], 'end');
             $this->text('legend-count', $cx2, $y, $count, 'axis', null, 'end');
         }
+    }
+
+    // Cut legend labels that would read the same though their words differ keep the part that tells them apart:
+    // the start they share is shortened, an ellipsis stands for the rest of it, and the words from where they
+    // first differ follow, cut again with an ellipsis when they do not fit.
+    private function apart($labels, $cuts, $at)
+    {
+        $size = $this->v['type']['label']['size'];
+        $groups = array();
+
+        foreach ($cuts as $i => $cut) {
+            $groups[$cut][] = $i;
+        }
+
+        foreach ($groups as $same) {
+            $words = array_values(array_unique(array_map(function ($i) use ($labels) {
+                return $labels[$i];
+            }, $same)));
+
+            if (count($words) < 2) {
+                continue;
+            }
+
+            // The characters every label of the group starts with.
+            $shared = mb_strlen($words[0]);
+
+            foreach ($words as $one) {
+                $n = 0;
+
+                while (($n < $shared) && ($n < mb_strlen($one)) && (mb_substr($one, $n, 1) === mb_substr($words[0], $n, 1))) {
+                    $n++;
+                }
+
+                $shared = $n;
+            }
+
+            foreach ($same as $i) {
+                $most = (int) floor($at[$i][5] / ($size * 0.56)) - 1;
+                $head = rtrim($this->take($labels[$i], min($shared, (int) floor($most / 3))));
+                $rest = ltrim(mb_substr($labels[$i], $shared));
+                $left = $most - $this->units($head);
+                $tail = ($this->units($rest) <= $left) ? $rest : rtrim($this->take($rest, $left - 1)) . "\u{2026}";
+                $cuts[$i] = $head . "\u{2026}" . $tail;
+            }
+        }
+
+        return $cuts;
     }
 
     private function trend($values, $x, $y, $w, $h, $colour)
