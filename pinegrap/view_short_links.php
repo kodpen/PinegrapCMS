@@ -72,33 +72,12 @@ $order_by = pg_list_order_by($sort_levels, array(
     'last_modified'    => 'short_links.last_modified_timestamp',
 ));
 
-// Links in the Recycle Bin are left out: they are restored or deleted for good
-// in the File Manager, and the edit screen does not open them.
-$sql_live = (pg_short_link_live_filter() != '') ? ' AND ' . pg_short_link_live_filter() : '';
-
 // The named links as a CSV file (from,to,code), the form import_short_links.php
-// reads back. A one-time link has no name to list.
+// reads back. Links in the Recycle Bin are left out: they are restored or
+// deleted for good in the File Manager. A one-time link has no name to list;
+// pg_short_link_csv() leaves out an expired one.
 if (($_GET['export'] ?? '') === 'csv') {
-    $export_links = db_items(
-        "SELECT
-            short_links.name,
-            short_links.destination_type,
-            short_links.url,
-            short_links.tracking_code,
-            short_links.page_id,
-            short_links.file_id,
-            " . (pg_short_link_redirects_ready() ? "short_links.redirect_code," : "") . "
-            page.page_name,
-            product_groups.address_name AS product_group_address_name,
-            products.address_name AS product_address_name,
-            files.name AS file_name
-        FROM short_links
-        LEFT JOIN page ON short_links.page_id = page.page_id
-        LEFT JOIN product_groups ON short_links.product_group_id = product_groups.id
-        LEFT JOIN products ON short_links.product_id = products.id
-        LEFT JOIN files ON short_links.file_id = files.id
-        WHERE short_links.name <> '' AND short_links.destination_type <> 'workspace_guest'" . $sql_live . "
-        ORDER BY short_links.name");
+    $export_links = pg_short_link_csv_links(ltrim(pg_short_link_live_filter()));
 
     pg_list_excel_capture(array('code' => 'number'), lang('Short Links'));
     header('Content-Type: text/csv; charset=utf-8');
