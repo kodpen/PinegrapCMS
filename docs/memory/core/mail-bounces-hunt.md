@@ -11,6 +11,7 @@ module: mail_bounces
 - A soft bounce on an address a hard bounce, complaint or manual block stopped wrote its own source, message id and campaign over the block's. The campaign the hard bounce came from lost it from its "bounced back" count (a webhook's soft report has no campaign). Now it moves `last_at` only (`pg_mail_bounce_columns()`), as `mail-bounces.md` said.
 - Two first reports of one address at once: the second, computed from no row, wrote itself over the first with `ON DUPLICATE KEY UPDATE`; a soft one lifted a hard block. Now `INSERT IGNORE`, and the one that finds the row re-reads it and adds itself to it.
 - An address with a non-ASCII capital (`ali@ŞIRKET.com.tr`) kept it in its key (`strtolower()`), while SQL (`utf8mb4_unicode_ci`) found the stored `ş` row: `pg_mail_bounce_blocked_among()` answered with the stored spelling, `pg_mail_bounce_split()` looked up the other, and the queue sent the mail. The key now uses `mb_strtolower()` and the gate keys the rows again.
+- #16726: `mb_strtolower('İ')` gives `i` + U+0307, which unicode_ci ignores, so `ali@ŞİRKET.com.tr` found the `şirket` row but was keyed `şi̇rket` and sent. The key now folds `i` + U+0307 to `i`, and `ς` to `σ` (PHP 8.3+ lowers a word-final `Σ` to `ς`; the collation holds them equal). Dotless `ı` stays its own letter, as in the collation.
 
 ## What read clean?
 - Key: trim and case, plus-addressing kept apart (another mailbox), `,` `;` `<>` refused. Soft window from `first_at`, third within 30 days, a cleared record starting afresh, hard after soft, complaint after a clear.

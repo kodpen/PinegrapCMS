@@ -52,9 +52,19 @@ function pg_mail_bounce_address($address)
     // Lower-cased as MySQL's utf8mb4_unicode_ci compares, non-ASCII letters
     // included: the gate looks the keys up in SQL and then matches the rows
     // by key in PHP, so "Ş" and "ş" must give one key there too.
-    $address = (function_exists('mb_strtolower') && mb_check_encoding($address, 'UTF-8'))
-        ? mb_strtolower($address, 'UTF-8')
-        : strtolower($address);
+    // Two full case mappings give what unicode_ci holds equal to another
+    // spelling, so they are folded to it: "İ" lowers to "i" + U+0307
+    // (combining dot above, ignored by the collation) and PHP 8.3+ lowers a
+    // word-final "Σ" to "ς" (a tertiary variant of "σ"). Without mbstring or
+    // for invalid UTF-8 the address is lowered byte by byte and left so.
+    if (function_exists('mb_strtolower') && mb_check_encoding($address, 'UTF-8')) {
+        $address = strtr(mb_strtolower($address, 'UTF-8'), array(
+            "i\u{0307}" => 'i',
+            "\u{03C2}" => "\u{03C3}",
+        ));
+    } else {
+        $address = strtolower($address);
+    }
 
     if (($address === '') || (strlen($address) > 191)) {
         return '';

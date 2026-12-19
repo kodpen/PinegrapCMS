@@ -5,7 +5,7 @@ module: mail_bounces
 ---
 
 ## What is recorded?
-- `mail_bounces` (2026.11.0, step `11.0.146`, decided in #5036): one row per address (`address` VARCHAR(191), unique, trimmed and lower-cased by `pg_mail_bounce_address()`, Unicode too: `mail-bounces-hunt.md`), `kind` hard/soft/complaint/manual, `source`, `soft_count`, `first_at`, `last_at`, `message_id`, `campaign_id`, `suppressed`, `cleared_at`.
+- `mail_bounces` (2026.11.0, step `11.0.146`, decided in #5036): one row per address (`address` VARCHAR(191), unique, trimmed and lower-cased by `pg_mail_bounce_address()`, Unicode too, `İ` → `i` (#16726): `mail-bounces-hunt.md`), `kind` hard/soft/complaint/manual, `source`, `soft_count`, `first_at`, `last_at`, `message_id`, `campaign_id`, `suppressed`, `cleared_at`.
 - Nothing recorded, nothing gated. A suppressed address is never deleted from `contacts` and keeps its consent rows; SMS is not gated.
 - `pg_mail_bounce_record($address, $kind, $source, $ref)` writes it through the pure `pg_mail_bounce_next()`: hard, complaint and manual suppress at once; soft suppresses at `PG_MAIL_BOUNCE_SOFT_LIMIT` (3) within `PG_MAIL_BOUNCE_SOFT_WINDOW` (30 days from `first_at`). A soft bounce never lowers a suppressing hard/complaint/manual row, it only moves `last_at` (`pg_mail_bounce_columns()`); first insert `INSERT IGNORE`.
 - Announces `mail.bounced` (hard, soft) or `mail.complained` (`pg_announce()`, webhook catalogue); manual is not. The first suppression writes an activity line.
