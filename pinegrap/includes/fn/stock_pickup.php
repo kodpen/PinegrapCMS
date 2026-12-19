@@ -190,6 +190,27 @@ function pg_stock_pickup_location($method_id, $enabled_only = true)
 }
 
 /**
+ * The zone rates a shipping method takes: none for a pickup at a location,
+ * which is free, the zone's own for any other method. The zone still decides
+ * where the method is offered. Every copy of the rate formula passes its
+ * zone rates through here, so a pickup never pays a zone. Pure.
+ *
+ * @param array $rates       the zone's base, primary weight, secondary weight
+ *                           and item rates, in any order
+ * @param mixed $location_id shipping_methods.stock_location_id, 0 or null
+ *                           for no pickup
+ * @return array the same keys, every rate 0 for a pickup
+ */
+function pg_stock_pickup_zone_rates(array $rates, $location_id)
+{
+    if (!is_scalar($location_id) || ((int) $location_id <= 0)) {
+        return $rates;
+    }
+
+    return array_fill_keys(array_keys($rates), 0);
+}
+
+/**
  * The units a cart's lines need from one location, product id =>
  * array('quantity' => units, 'total' => products.inventory_quantity). A
  * plain line needs its product; a bundle line needs each component for its

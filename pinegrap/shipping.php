@@ -82,6 +82,13 @@ function update_shipping_cost_for_ship_to($ship_to_id) {
     $zone_secondary_weight_rate = $row['zone_secondary_weight_rate'];
     $zone_item_rate = $row['zone_item_rate'];
 
+    // A pickup at a location is free: it takes no zone rate (the zone still
+    // decides where it is offered).
+    $pickup_locations = pg_stock_pickup_method_locations(array($shipping_method_id));
+    list($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate) = pg_stock_pickup_zone_rates(
+        array($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate),
+        $pickup_locations[(int) $shipping_method_id] ?? 0);
+
     // A recipient with no line left in the cart (every line saved for later)
     // ships nothing, so it carries no base rate into the order's total. Only
     // a count of 0 empties the cost: a failed query is no empty cart.
@@ -2043,6 +2050,13 @@ function get_shipping_methods($properties) {
                 break;
             }
         }
+
+        // A pickup at a location is free: it takes no zone rate (the zone still
+        // decides where it is offered).
+        $pickup_locations = pg_stock_pickup_method_locations(array($shipping_method_id));
+        list($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate) = pg_stock_pickup_zone_rates(
+            array($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate),
+            $pickup_locations[(int) $shipping_method_id] ?? 0);
 
         /* begin: get shipping cost for this shipping method */
 

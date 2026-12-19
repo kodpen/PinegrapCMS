@@ -675,6 +675,13 @@ function get_shipping_method_content($properties) {
                     }
                 }
 
+                // A pickup at a location is free: it takes no zone rate (the zone still
+                // decides where it is offered).
+                $pickup_locations = pg_stock_pickup_method_locations(array($shipping_method_id));
+                list($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate) = pg_stock_pickup_zone_rates(
+                    array($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate),
+                    $pickup_locations[(int) $shipping_method_id] ?? 0);
+
                 /* begin: get shipping cost for this shipping method */
 
                 $shipping_cost = 0;
@@ -1386,6 +1393,13 @@ function get_shipping_method_content($properties) {
                         break;
                     }
                 }
+
+                // A pickup at a location is free: it takes no zone rate (the zone still
+                // decides where it is offered).
+                $pickup_locations = pg_stock_pickup_method_locations(array($shipping_method_id));
+                list($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate) = pg_stock_pickup_zone_rates(
+                    array($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate),
+                    $pickup_locations[(int) $shipping_method_id] ?? 0);
 
                 /* begin: get shipping cost for this shipping method */
 

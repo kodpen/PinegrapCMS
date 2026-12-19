@@ -6,6 +6,7 @@ description: Where a recipient's shipping cost is worked out (five copies of one
 ## Which code works out a shipping cost?
 - One formula, five copies: `update_shipping_cost_for_ship_to()` (`shipping.php`, prices a stored recipient), `get_shipping_methods()` (express order and API list), `shipping_method.php` (classic Shipping Method submit), the two listings of `get_shipping_method.php` (classic screen). A change to the formula goes into every copy.
 - Formula: real-time rate + method base rate (`get_shipping_method_base_rate()`, bands by the recipient's subtotal of discounted line prices, a band starts at its subtotal) + zone base rate + per line (weight points and item rate of method and zone, extra shipping cost) for lines without free shipping, then the best "discount shipping" offer.
+- A pickup at a location (`stock_location_id` > 0) takes no zone rate: every copy passes the zone's base, weight and item rates through `pg_stock_pickup_zone_rates()`, which gives 0 for a pickup; the zone still decides where it is offered. The product's extra shipping cost is still added (PR for #16920).
 - A recipient with no active line (every line saved for later) is written 0 by `update_shipping_cost_for_ship_to()` before any rate (`shipping-rates-hunt.md`).
 
 ## Which zone is charged?
