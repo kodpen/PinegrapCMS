@@ -49,6 +49,6 @@ function test_mail_settings_mailchimp_reason_used_by_every_refusal()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_settings.php');
 
 	pg_assert_same(0, substr_count($source, "h(\$answer['message'])"), 'no refusal prints the whole message');
-	pg_assert_contains("return h(pg_mail_settings_mailchimp_reason(\$answer['message'], \$key));", $source, 'the reason, key masked');
-	pg_assert_same(5, substr_count($source, '. $reason($answer));'), 'each of the five refusals shows the reason');
+	pg_assert_contains("h(pg_mail_settings_mailchimp_reason(isset(\$answer['message']) ? \$answer['message'] : '', \$key))", $source, 'the reason, key masked');
+	pg_assert_same(5, substr_count($source, "\$refusal(lang('Sorry, "), 'each of the five refusals shows the reason');
 }
