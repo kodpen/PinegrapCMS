@@ -172,4 +172,5 @@ function test_data_view_widget_json_only()
 
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_data_view.php');
 	pg_assert_contains("'json'      => (int) \$widget_id,", $src, 'the widget alone hands its id to pg_data_view_html()');
+	pg_assert_contains("'canvas'    => \$designer !== null,", $src, 'only the canvas (designer set), never the Preview, marks the Only JSON line');
 }
