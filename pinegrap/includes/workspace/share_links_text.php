@@ -84,7 +84,7 @@ function ws_share_link_text_blocks($body)
         if (ws_code_fence_open($line) !== null) {
             $j = $i + 1;
 
-            while (($j < $count) && !ws_code_fence_close($lines[$j])) {
+            while (($j < $count) && !ws_code_fence_close($lines[$j], $line)) {
                 $j++;
             }
 

@@ -813,9 +813,10 @@ function ws_wtable_import_note_tables($body, $max = 5001)
 
     for ($i = 0; $i < $count; $i++) {
         if (ws_code_fence_open($lines[$i]) !== null) {
+            $open = $lines[$i];
             $i++;
 
-            while (($i < $count) && !ws_code_fence_close($lines[$i])) {
+            while (($i < $count) && !ws_code_fence_close($lines[$i], $open)) {
                 $i++;
             }
 

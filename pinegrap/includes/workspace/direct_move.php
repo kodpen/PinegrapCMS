@@ -70,7 +70,7 @@ function ws_direct_chat_plain($text)
 {
     $text = preg_replace('/<([@#])/u', '<' . WS_DIRECT_MOVE_BREAK . '$1', (string) $text);
 
-    return preg_replace('/^([ \t]*)(\||[-*][ \t]\[[ xX]\]|```|:::)/mu', '$1' . WS_DIRECT_MOVE_BREAK . '$2', $text);
+    return preg_replace('/^([ \t]*)(\||[-*][ \t]\[[ xX]\]|```|~~~|:::)/mu', '$1' . WS_DIRECT_MOVE_BREAK . '$2', $text);
 }
 
 /**

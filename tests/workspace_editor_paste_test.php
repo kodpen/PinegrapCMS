@@ -88,7 +88,7 @@ function workspace_editor_paste_test_run($steps)
 		$script .= $part;
 	}
 
-	foreach (array('fenceOpen', 'fenceInfo', 'fenceClose', 'tableRow', 'tableAlignments', 'tableCells', 'startsBlock', 'headingLine', 'ruleLine', 'listLine', 'textBlocks', 'parseBlocks', 'wrapLines',
+	foreach (array('fenceParts', 'fenceOpen', 'fenceInfo', 'fenceClose', 'tableRow', 'tableAlignments', 'tableCells', 'startsBlock', 'headingLine', 'ruleLine', 'listLine', 'textBlocks', 'parseBlocks', 'wrapLines',
 		'pasteStyle', 'pasteMarks', 'pasteWords', 'pasteRunsMarkup', 'pasteRunMarkup', 'pasteLink', 'pasteFlush', 'pasteOut', 'pasteLine', 'pasteHeading', 'pasteWalk', 'pasteItems',
 		'pasteItem', 'pasteCheck', 'pasteRows', 'pasteTableRows', 'pasteShared', 'pasteMarkup', 'tableClipboardRows', 'pasteSheet', 'pastedUrl', 'pastedFiles') as $name) {
 		$part = workspace_editor_lists_test_function($name);

@@ -194,45 +194,81 @@ function ws_format_text($text)
 }
 
 /**
- * The opening line of a block of code (```, or ```php): its language, or
- * null when the line opens nothing. Only a hesap block may carry settings
- * after its language (```hesap ondalık=2); any other line with words after
- * the language opens nothing, as before.
+ * The opening line of a block of code, read as CommonMark reads a fence:
+ * three or more backticks or tildes, then an info string whose first word
+ * is the language (```, ```php, ```python title=x, ~~~, ````md). A
+ * backtick fence's info string holds no backtick, so a line that only
+ * starts with inline code (```x``` text) opens nothing. Returns the fence
+ * mark and the info string, or null.
+ *
+ * @param string $line
+ * @return string[]|null [mark, info]
+ */
+function ws_code_fence_parts($line)
+{
+    if (!preg_match('/^\s*(`{3,}|~{3,})[ \t]*([^\r\n]*?)\s*$/u', (string) $line, $match)) {
+        return null;
+    }
+
+    if (($match[1][0] === '`') && (strpos($match[2], '`') !== false)) {
+        return null;
+    }
+
+    return array($match[1], $match[2]);
+}
+
+/**
+ * The opening line of a block of code: its language (the first word of the
+ * info string, '' for none), or null when the line opens nothing. Words
+ * after the language (```python title=x) leave it a block of code; a hesap
+ * block reads them as its settings (ws_code_fence_info()).
  *
  * @param string $line
  * @return string|null
  */
 function ws_code_fence_open($line)
 {
-    if (!preg_match('/^\s*```\s*([A-Za-z0-9_+#.-]{0,20})(?:[ \t]+([^`\r\n]{1,80}?))?\s*$/u', (string) $line, $match)) {
+    $parts = ws_code_fence_parts($line);
+
+    if ($parts === null) {
         return null;
     }
 
-    if (isset($match[2]) && ($match[2] !== '') && !(function_exists('ws_calc_block_language') && ws_calc_block_language($match[1]))) {
-        return null;
-    }
+    $words = preg_split('/[ \t]+/', $parts[1], 2);
 
-    return $match[1];
+    return mb_substr((string) $words[0], 0, 40);
 }
 
 /**
- * The settings after a hesap block's language on its opening line.
+ * The settings after a block's language on its opening line (a hesap
+ * block's ondalık=2 birim=₺).
  *
  * @param string $line
  * @return string
  */
 function ws_code_fence_info($line)
 {
-    return (preg_match('/^\s*```\s*[A-Za-z0-9_+#.-]{1,20}[ \t]+([^`\r\n]{1,80}?)\s*$/u', (string) $line, $match)) ? $match[1] : '';
+    $parts = ws_code_fence_parts($line);
+    $words = ($parts === null) ? array() : preg_split('/[ \t]+/', $parts[1], 2);
+
+    return isset($words[1]) ? mb_substr(trim($words[1]), 0, 80) : '';
 }
 
 /**
+ * Does this line close the block its opening line opened? A closing fence
+ * is the opening one's sign alone, at least as long (``` closes ```, ````
+ * and ~~~ close only their own, a longer run closes a shorter one).
+ *
  * @param string $line
+ * @param string $open the block's opening line
  * @return bool
  */
-function ws_code_fence_close($line)
+function ws_code_fence_close($line, $open = '```')
 {
-    return (bool) preg_match('/^\s*```\s*$/', (string) $line);
+    $parts = ws_code_fence_parts($open);
+    $mark = ($parts === null) ? '```' : $parts[0];
+
+    return (bool) preg_match('/^\s*' . preg_quote($mark[0], '/') . '{' . strlen($mark) . ',}\s*$/', (string) $line);
 }
 
 /**
@@ -246,15 +282,15 @@ function ws_code_fence_close($line)
 function ws_code_fence_lines($lines)
 {
     $out = array();
-    $open = false;
+    $open = null;
 
     foreach (array_values((array) $lines) as $index => $line) {
-        if ($open) {
+        if ($open !== null) {
             $out[$index] = true;
-            $open = !ws_code_fence_close($line);
+            $open = ws_code_fence_close($line, $open) ? null : $open;
         } elseif (ws_code_fence_open($line) !== null) {
             $out[$index] = true;
-            $open = true;
+            $open = $line;
         }
     }
 
@@ -782,7 +818,7 @@ function ws_render_body($body, $refs, $checks = null, $can_check = false, $calc 
     // Running text only - nearly every message - is drawn in one piece,
     // unless it holds a list or a quote (ws_text_blocks()), or is a note
     // with a heading, a rule or a file drawn as itself.
-    if (empty($media) && !preg_match('/^\s*(\||[-*]\s\[[ xX]\]\s|```|:::\s)/m', $body) && !($note && preg_match('/^(#{1,3}[ \t]+\S|[ \t]*-{3,}[ \t]*$)/m', $body))) {
+    if (empty($media) && !preg_match('/^\s*(\||[-*]\s\[[ xX]\]\s|```|~~~|:::\s)/m', $body) && !($note && preg_match('/^(#{1,3}[ \t]+\S|[ \t]*-{3,}[ \t]*$)/m', $body))) {
         $listed = false;
 
         if (preg_match('/^[ \t]*([-*][ \t]+\S|[1-9][0-9]{0,2}\.[ \t]+\S|>)/m', $body)) {
@@ -806,7 +842,7 @@ function ws_render_body($body, $refs, $checks = null, $can_check = false, $calc 
     // above it, a table those of them all (includes/workspace/calc.php).
     $scope = array('seeds' => array(), 'all' => array());
 
-    if (function_exists('ws_calc_body_scope') && (($calc !== null) || (strpos($body, '```') !== false))) {
+    if (function_exists('ws_calc_body_scope') && (($calc !== null) || (strpos($body, '```') !== false) || (strpos($body, '~~~') !== false))) {
         $scope = ws_calc_body_scope($lines, (array) ($calc['seed'] ?? array()));
 
         if (isset($calc['all']) && is_array($calc['all'])) {
@@ -867,7 +903,7 @@ function ws_render_body($body, $refs, $checks = null, $can_check = false, $calc 
             $code = array();
             $j = $i + 1;
 
-            while (($j < $count) && !ws_code_fence_close($lines[$j])) {
+            while (($j < $count) && !ws_code_fence_close($lines[$j], $line)) {
                 $code[] = $lines[$j];
                 $j++;
             }
@@ -1049,7 +1085,7 @@ function ws_plain_text($viewer, $body, $refs = null, $note = false)
         $text = preg_replace('/^\s*[-*]\s\[ \]\s+/mu', '☐ ', $text);
         $text = preg_replace('/^\s*[-*]\s\[[xX]\]\s+/mu', '☑ ', $text);
         $text = preg_replace('/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/m', '', $text);
-        $text = preg_replace('/^\s*```.*$/m', '', $text);
+        $text = preg_replace('/^\s*(?:```|~~~).*$/m', '', $text);
         $text = preg_replace('/^\s*:::\s+(.+)$/mu', '$1:', $text);
         $text = preg_replace('#\[([^\]\n]{1,300})\]\(((?:https?://|mailto:)[^\s()<>"]{1,1000})\)#i', '$1', $text);
         $text = preg_replace('/(?<![\p{L}\p{N}_])_([^_\n]{1,300}?)_(?![\p{L}\p{N}_])/u', '$1', $text);
