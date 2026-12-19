@@ -477,8 +477,8 @@ function pg_vitals_sweep($seconds = 5)
  * the mean the sum leaves for it (the other buckets taken at their middles)
  * as an exponential tail above its threshold. A bucket that holds every
  * sample takes its mean from the sum directly; without poor samples the good
- * bucket's spread follows the mean the sum leaves it. Exact at the bucket edges,
- * close inside them.
+ * bucket's spread follows the mean the sum leaves it. A single sample is
+ * read back as it is. Exact at the bucket edges, close inside them.
  * Pure.
  *
  * @param string $metric 'lcp', 'inp' or 'cls'
@@ -505,6 +505,12 @@ function pg_vitals_p75($metric, $good, $needs, $poor, $sum)
 
     if ($total === 0) {
         return null;
+    }
+
+    // One sample is its own 75th percentile; a spread over its bucket would
+    // move it (2000 ms read 1875, 6000 ms read 6773).
+    if ($total === 1) {
+        return (int) round($sum);
     }
 
     $rank = 0.75 * $total;
