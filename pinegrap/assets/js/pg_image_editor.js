@@ -2223,7 +2223,10 @@
 
     // The class fills the window; the Fullscreen API, where the browser
     // allows it, then fills the screen. Leaving the browser's full screen
-    // (its own Escape) drops back to the window too.
+    // (its own Escape) drops back to the window too. The screen is asked of
+    // the inner box (.pgie): the Fullscreen API refuses <dialog> elements,
+    // and the box stays inside the modal dialog, so its keys and focus
+    // still work.
     Editor.prototype.setFull = function (on, fromBrowser) {
         this.full = !!on;
         this.dialog.classList.toggle('pgie-dialog--full', this.full);
@@ -2238,8 +2241,8 @@
         }
 
         try {
-            if (this.full && this.dialog.requestFullscreen && !document.fullscreenElement) {
-                this.dialog.requestFullscreen().catch(function () { /* the window class stays */ });
+            if (this.full && this.root.requestFullscreen && !document.fullscreenElement) {
+                this.root.requestFullscreen().catch(function () { /* the window class stays */ });
             } else if (!this.full && document.fullscreenElement && document.exitFullscreen) {
                 document.exitFullscreen().catch(function () { /* already left */ });
             }
@@ -3153,7 +3156,7 @@
 
         document.removeEventListener('fullscreenchange', this.onFullscreenChange);
 
-        if (document.fullscreenElement === this.dialog && document.exitFullscreen) {
+        if (document.fullscreenElement === this.root && document.exitFullscreen) {
             document.exitFullscreen().catch(function () { /* already left */ });
         }
 
