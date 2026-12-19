@@ -415,6 +415,7 @@
 - mail-phone-reply-files.md: A WhatsApp answer's file and template (WA14b, #9446): Meta's kinds and sizes before the queue, the upload at the send, templates with typed values after the 24 hours, Send again
 - mail-phone-reply.md: Reply by WhatsApp from a Workspace conversation (WA14a #9405, WA14b #9446): text or a file inside the 24 hours, a template after them, the queue row, its outcome, Send again, the drawer
 - mail-priority-source.md: A support request's priority and source on its mail conversation (help centre HC7): columns, filter, pane select, first-answer hours per priority, the source label and its link back [decision: decisions-made-schema-54.md]
+- mail-priority-triage-hunt.md: Bug hunt of a support conversation's priority and source and of Pinegrap AI's mail suggestion (PR #16924): what was fixed, what read clean, what was left
 - mail-prs.md: Which PR built each slice of Workspace e-mail: incoming e-mail G1-G8, the E-mails screen WM1-WM14, a chat's mail tools MT1-MT6, a mailbox's features IB1-IB14, menu pin and dashboard card IM1-IM3 [decision: decisions-made-workspace-29.md]
 - mail-push-endpoint.md: A later push endpoint for Workspace e-mail (G9, POST /workspace/mail/inbound): when it would come, its design, the push transport value that waits for it
 - mail-remind-later.md: Remind me later (IB10): the pane's menu and times, ws_mail_reminders, what leaves the person's list and comes back unread, the wake, inbox kind mail_remind, step 11.0.212 [decision: decisions-made-schema-21.md, decisions-made-workspace-29.md]
@@ -528,7 +529,7 @@
 - support-requests-hunt.md: Bug hunt of a customer's own support requests (2026-12-19): a blank Unicode answer, a double click sending twice, plain boxes crowding My Account fixed; what read clean and what was left
 - support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part [decision: here]
 - table-window-sheet-paste-quotes.md: The table window and the writing box read a sheet's quoted cells on paste (#16401); a shut item of a letter's or number's menu is dimmed (#16402)
-- tags-neutral-in-shared-texts.md: Plain texts read by others than their writer (a discussion's title, webhook and flow texts) read every # tag as a neutral word of its kind, a message tag as its number, @ tags by name (PR #16901) [decision: here]
+- tags-neutral-in-shared-texts.md: Texts read by others than their writer (a discussion's title, a task made of a reply, webhook and flow texts) read a # tag as a neutral word, a message tag as its number (PR #16901) [decision: here]
 - task-app-mark.md: Task application mark (ws_tasks.app_id, #9994): routes that write it, "Made by <application>", the "Made by agents" filter on My Tasks, created_by_app and made_by in the API [decision: decisions-made-schema-23.md]
 - task-delegation-hunt.md: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR #12500): includes/workspace/delegation.php and its API doors; what it fixed, what read clean
 - task-label-names-hunt.md: Task label names: taken case not counted by the general and the Turkish rule (ws_label_names_same(), task field names too, bringing a label back); a refused label write answers save_failed
