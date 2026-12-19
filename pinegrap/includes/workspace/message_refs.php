@@ -52,7 +52,10 @@ function ws_message_ref_label($id)
 }
 
 /**
- * Words cut to a length on one line, with an ellipsis when cut. Pure.
+ * Words cut to a length on one line, with an ellipsis when cut. The length
+ * counts letters as a reader sees them (grapheme clusters): a flag, a face
+ * with its skin tone or a family joined by zero-width joiners is one letter
+ * and is never cut in half. Pure.
  *
  * @param string $text
  * @param int    $length
@@ -62,8 +65,10 @@ function ws_message_ref_cut($text, $length = WS_MESSAGE_REF_TEXT)
 {
     $text = trim(preg_replace('/\s+/u', ' ', (string) $text));
 
-    if (mb_strlen($text) > $length) {
-        $text = rtrim(mb_substr($text, 0, $length - 1)) . '…';
+    // A cluster is never longer than its code points, so a text that fits
+    // by code points fits by letters too.
+    if ((mb_strlen($text) > $length) && preg_match_all('/\X/u', $text, $letters) && (count($letters[0]) > $length)) {
+        $text = rtrim(implode('', array_slice($letters[0], 0, $length - 1))) . '…';
     }
 
     return $text;
@@ -385,7 +390,7 @@ function ws_message_ref_search_prefix_sql($number)
 /**
  * The rows of the Message kind: the messages the tag shows this reader
  * (ws_message_refs_resolve()), in the order they were found, each once, as
- * the tag's own `message`. A hidden or deleted one is left out. Pure.
+ * the tag's own `message`. A hidden, deleted or system one is left out. Pure.
  *
  * @param array $refs "message:id" => ws_message_ref()
  * @param int[] $ids  in the order found
@@ -401,7 +406,10 @@ function ws_message_ref_search_rows($refs, $ids, $limit)
         $id = (int) $id;
         $ref = $refs['message:' . $id] ?? null;
 
-        if (isset($seen[$id]) || !$ref || empty($ref['known']) || empty($ref['message'])) {
+        // A system line ("… joined the channel") is no message to point at:
+        // Copy as reference is not offered on it either.
+        if (isset($seen[$id]) || !$ref || empty($ref['known']) || empty($ref['message'])
+            || ((string) ($ref['message']['kind'] ?? '') === 'system')) {
             continue;
         }
 
@@ -444,13 +452,13 @@ function ws_message_ref_search($viewer, $query, $channel_id)
     if ($ask['by'] === 'latest') {
         $limit = 10;
         $ids = (array) db_values("SELECT id FROM ws_messages
-            WHERE channel_id = " . $channel_id . " AND deleted_at = 0
+            WHERE channel_id = " . $channel_id . " AND deleted_at = 0 AND kind <> 'system'
             ORDER BY id DESC LIMIT 10");
     } elseif ($ask['by'] === 'number') {
         $ids[] = (int) $ask['number'];
 
         foreach ((array) db_values("SELECT id FROM ws_messages
-            WHERE channel_id = " . $channel_id . " AND deleted_at = 0 AND " . ws_message_ref_search_prefix_sql($ask['number']) . "
+            WHERE channel_id = " . $channel_id . " AND deleted_at = 0 AND kind <> 'system' AND " . ws_message_ref_search_prefix_sql($ask['number']) . "
             ORDER BY id DESC LIMIT 20") as $id) {
             $ids[] = (int) $id;
         }
