@@ -442,6 +442,14 @@ function ws_api_mail_drafts_send($params)
     $draft = ws_api_mail_draft_or_404($viewer, $params['id'], true);
 
     ws_api_mail_send_gate((int) $draft['box_id']);
+
+    // Claimed first: of two Sends at once only one goes on, the other finds
+    // the draft gone. A refusal below ends the request, which gives the
+    // claim back (ws_mail_draft_claim()).
+    if (ws_mail_draft_claim((int) $draft['id'], time()) === null) {
+        api_fail_not_found(lang('E-mail draft'));
+    }
+
     // The sender's right to each kept file is checked again now: a file may
     // have moved, or the draft been kept by someone else.
     $files = ws_api_mail_files_or_fail($viewer, ws_mail_draft_file_ids($draft), 'file_ids');

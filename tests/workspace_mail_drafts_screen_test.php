@@ -83,11 +83,7 @@ function test_workspace_mail_drafts_screen_send_stale()
 	pg_assert_false(ws_mail_draft_send_stale(4, workspace_mail_drafts_screen_test_row(array('direction' => 'out', 'send_state' => 'draft'))), 'its draft is still there');
 	pg_assert_true(ws_mail_draft_send_stale(4, null), 'its draft was sent from another form, or deleted');
 	pg_assert_true(ws_mail_draft_send_stale(4, workspace_mail_drafts_screen_test_row(array('direction' => 'out', 'send_state' => 'queued'))), 'its row is a mail now');
-
-	$actions = workspace_mail_drafts_screen_test_source('includes/workspace/actions.php');
-	pg_assert_same(2, substr_count($actions, 'ws_mail_draft_sent_gone($viewer, $request)'), 'the answer and the new mail ask before they send');
-	pg_assert_true(strpos($actions, 'ws_mail_draft_sent_gone($viewer, $request)') < strpos($actions, "\$result = ws_mail_send(\$viewer, array('conversation_id' => \$conversation_id"),
-		'before the answer is stored');
+	// The claim Send takes: tests/workspace_mail_draft_send_claim_test.php.
 }
 
 function test_workspace_mail_drafts_screen_view_in_the_list()

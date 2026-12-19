@@ -24,5 +24,5 @@ description: Bug hunt of the Workspace e-mail drafts and Remind me later (2026-1
 - "Last e-mail" on a mailbox's card also counted a mail waiting for its Send later time; now neither drafts nor `later` rows count (`ws_mail_settings_last_mail_where()`).
 - Tests: `test_workspace_mail_drafts_screen_row_actions`, `test_workspace_mail_drafts_screen_removed_box`, `test_workspace_mail_drafts_screen_last_mail_skips_send_later`.
 
-## What is still open?
-- Two people pressing Send on the same reply draft at the same moment can both pass `ws_mail_draft_sent_gone()`: it reads the draft without claiming it (read in code). A claim needs a state the draft returns to when Send fails before the mail is stored.
+## Is a draft sent only once?
+- Yes, since Send claims it first; two Sends at the same moment no longer both pass (`mail-draft-send-claim.md`).
