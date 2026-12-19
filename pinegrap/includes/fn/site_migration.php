@@ -666,6 +666,41 @@ function _pg_migration_map_config($cfg, $maps, &$drop, $parent_key = '', $depth 
 }
 
 /**
+ * The Migration screen's notice line for one installed design: its name,
+ * the pages written, the files kept and each count of dropped source numbers
+ * (pg_migration_design_source_ids()), one in the singular, more in the
+ * plural; a count of 0 adds no sentence. $result is a successful
+ * pg_migration_import_design() answer. Returns plain text.
+ */
+function pg_migration_design_notice($name, $result)
+{
+    $count = function ($key) use ($result) {
+        return isset($result[$key]) ? (int)$result[$key] : 0;
+    };
+    $s = function ($n) {
+        return $n === 1 ? '' : 's';
+    };
+    $pages = $count('pages');
+    $line = lang(array('string' => 'The design "{var:1}" was migrated as "{var:2}" with {var:3} page{suffix:1}.', 'vars' => array((string)$name, (string)$result['style_name'], number_format($pages)), 'suffix' => $s($pages)));
+    if (!empty($result['files']['kept'])) {
+        $line .= ' ' . lang(array('string' => 'These design files were not copied because this site already uses their names: {var:1}.', 'vars' => implode(', ', $result['files']['kept'])));
+    }
+    if (($n = $count('links_dropped')) > 0) {
+        $line .= ' ' . lang(array('string' => '{var:1} link{suffix:1} pointed to a page that was not carried.', 'vars' => number_format($n), 'suffix' => $s($n)));
+    }
+    if (($n = $count('groups_dropped')) > 0) {
+        $line .= ' ' . lang(array('string' => '{var:1} setting{suffix:1} named a contact group of the source site; set to no contact group.', 'vars' => number_format($n), 'suffix' => $s($n)));
+    }
+    if (($n = $count('records_dropped')) > 0) {
+        $line .= ' ' . lang(array('string' => '{var:1} setting{suffix:1} named a product group, calendar or product of the source site; left not set.', 'vars' => number_format($n), 'suffix' => $s($n)));
+    }
+    foreach ((array)(isset($result['warnings']) ? $result['warnings'] : array()) as $warning) {
+        $line .= ' ' . (string)$warning;
+    }
+    return $line;
+}
+
+/**
  * Install one carried design on this site. $entry is a checked entry
  * (pg_migration_design_entry()). The template is stored for the length of
  * the install and removed after it: pg_design_template_install() makes the

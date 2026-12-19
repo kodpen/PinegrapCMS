@@ -3801,7 +3801,7 @@
     "The design \"{var:1}\" could not be saved.": "Das Design „{var:1}“ konnte nicht gespeichert werden.",
     "The design \"{var:1}\" no longer exists.": "Das Design „{var:1}“ existiert nicht mehr.",
     "The design \"{var:1}\" was made for the set.": "Das Design „{var:1}“ wurde für den Satz erstellt.",
-    "The design \"{var:1}\" was migrated as \"{var:2}\" with {var:3} pages.": "Das Design „{var:1}“ wurde als „{var:2}“ mit {var:3} Seiten migriert.",
+    "The design \"{var:1}\" was migrated as \"{var:2}\" with {var:3} page{suffix:1}.": "Das Design „{var:1}“ wurde als „{var:2}“ mit {var:3} Seite(n) migriert.",
     "The design \"{var:1}\" was not migrated.": "Das Design „{var:1}“ wurde nicht migriert.",
     "The design and its {var:1} page(s) were moved to the Recycle Bin.": "Das Design und seine {var:1} Seite(n) wurden in den Papierkorb verschoben.",
     "The design as it was is kept as “{var}” in History, under Local snapshots; its Load brings the rules and the variables back.": "Das Design, wie es war, bleibt als „{var}“ im Verlauf unter „Lokale Snapshots“ erhalten; sein „Laden“ holt die Regeln und Variablen zurück.",

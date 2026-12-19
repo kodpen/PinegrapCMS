@@ -878,27 +878,7 @@ if (!$_POST) {
             }
 
             $design_count++;
-            $line = lang(array('string' => 'The design "{var:1}" was migrated as "{var:2}" with {var:3} pages.', 'vars' => array($entry['name'], $result['style_name'], number_format($result['pages']))));
-
-            if ($result['files']['kept']) {
-                $line .= ' ' . lang(array('string' => 'These design files were not copied because this site already uses their names: {var:1}.', 'vars' => implode(', ', $result['files']['kept'])));
-            }
-
-            if ($result['links_dropped'] > 0) {
-                $line .= ' ' . lang(array('string' => '{var:1} links pointed to a page that was not carried.', 'vars' => number_format($result['links_dropped'])));
-            }
-
-            if ($result['groups_dropped'] > 0) {
-                $line .= ' ' . lang(array('string' => '{var:1} settings named a contact group of the source site and now have no contact group.', 'vars' => number_format($result['groups_dropped'])));
-            }
-
-            if ($result['records_dropped'] > 0) {
-                $line .= ' ' . lang(array('string' => '{var:1} settings named a product group, calendar or product of the source site and are now not set.', 'vars' => number_format($result['records_dropped'])));
-            }
-
-            foreach ($result['warnings'] as $warning) {
-                $line .= ' ' . (string)$warning;
-            }
+            $line = pg_migration_design_notice($entry['name'], $result);
 
             $liveform->add_notice(h($line));
         }

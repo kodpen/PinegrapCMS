@@ -432,6 +432,25 @@ function test_site_migration_design_unmapped_records()
 	pg_assert_same(0, $out['links_dropped'], 'no link was dropped');
 }
 
+// A design's notice line names one page, link or setting in the singular
+// and more in the plural; a count of 0 adds no sentence.
+function test_site_migration_design_notice_plural()
+{
+	$r = array('style_name' => 'Shop', 'pages' => 1, 'files' => array('kept' => array()), 'warnings' => array(),
+		'links_dropped' => 1, 'groups_dropped' => 1, 'records_dropped' => 0);
+	$one = pg_migration_design_notice('Shop', $r);
+	pg_assert_true(strpos($one, 'with 1 page.') !== false, 'one page: ' . $one);
+	pg_assert_true(strpos($one, '1 link pointed') !== false, 'one link: ' . $one);
+	pg_assert_true(strpos($one, '1 setting named a contact group') !== false, 'one contact group: ' . $one);
+	pg_assert_true(strpos($one, 'calendar') === false, 'no other record dropped, no sentence');
+	$r = array_merge($r, array('pages' => 3, 'links_dropped' => 2, 'groups_dropped' => 4, 'records_dropped' => 5));
+	$many = pg_migration_design_notice('Shop', $r);
+	pg_assert_true(strpos($many, 'with 3 pages.') !== false, 'pages: ' . $many);
+	pg_assert_true(strpos($many, '2 links pointed') !== false, 'links: ' . $many);
+	pg_assert_true(strpos($many, '4 settings named a contact group') !== false, 'contact groups: ' . $many);
+	pg_assert_true(strpos($many, '5 settings named a product group') !== false, 'other records: ' . $many);
+}
+
 // The Migration's install call gives the classic copy's maps; the classic
 // copy runs before the designs, so the maps are complete by then.
 function test_site_migration_design_install_gets_the_maps()
