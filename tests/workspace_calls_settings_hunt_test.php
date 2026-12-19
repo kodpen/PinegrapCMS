@@ -18,25 +18,37 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
-function test_workspace_calls_settings_hunt_stun_takes_no_transport()
+function test_workspace_calls_settings_hunt_stun_query_is_trimmed()
 {
-	// A STUN URI has no query part (RFC 7064); Chromium refuses to build an
-	// RTCPeerConnection with one, so every call of the site failed.
-	$stun = ws_call_ice_lines('stun:stun.example.com:3478?transport=udp stuns:a.example.org?transport=tcp', array('stun', 'stuns'));
-	pg_assert_same(array(), $stun['list'], 'a STUN line with a transport is not kept');
-	pg_assert_same(array('stun:stun.example.com:3478?transport=udp', 'stuns:a.example.org?transport=tcp'), $stun['bad'], 'it is refused');
+	// A STUN URI has no query part (RFC 7064) and Chromium refuses to build an
+	// RTCPeerConnection with one: the part is dropped, the row is kept.
+	pg_assert_same('stun:stun.example.com:3478', ws_call_stun_line_trim('stun:stun.example.com:3478?transport=udp'), 'the transport is dropped');
+	pg_assert_same('stuns:a.example.org', ws_call_stun_line_trim('stuns:a.example.org?transport=tcp'), 'from stuns: too');
+	pg_assert_same('stun:a.example.org', ws_call_stun_line_trim('stun:a.example.org'), 'a row without a query is kept as it is');
+	pg_assert_same('turn:relay.example.com?transport=udp', ws_call_stun_line_trim('turn:relay.example.com?transport=udp'), 'a relay row is not touched');
+
+	// The save trims, never refuses.
+	$stun = ws_call_ice_lines('stun:stun.example.com:3478?transport=udp stuns:a.example.org?transport=tcp stun:stun.example.com:3478', array('stun', 'stuns'));
+	pg_assert_same(array('stun:stun.example.com:3478', 'stuns:a.example.org'), $stun['list'], 'kept trimmed, once');
+	pg_assert_same(array(), $stun['bad'], 'nothing refused');
+
+	$stored = ws_calls_settings_parse('') + array('secret_set' => false);
+	$saved = ws_calls_settings_from_post($stored, array('ws_calls_stun' => 'stun:own.example.com:3478?transport=udp'), false);
+	pg_assert_same(true, $saved['ok'], 'the card saves');
+	pg_assert_same(array('stun:own.example.com:3478'), $saved['settings']['stun'], 'the trimmed row is saved and shown');
 
 	$turn = ws_call_ice_lines('turn:relay.example.com:3478?transport=udp', array('turn', 'turns'));
 	pg_assert_same(array('turn:relay.example.com:3478?transport=udp'), $turn['list'], 'a relay keeps its transport');
 
-	// A line saved before the check must not break the calls: it is left out.
+	// A row saved before: the site's own server is used, trimmed, never
+	// replaced by the default.
 	$settings = array('on' => true, 'stun' => array('stun:old.example.com?transport=udp', 'stun:good.example.com'), 'turn_url' => array('turn:relay.example.com', 'http://x'), 'turn_user' => '');
 	$ice = ws_call_ice_servers_from($settings, 'secret', 1000);
-	pg_assert_same(array('stun:good.example.com'), $ice[0]['urls'], 'a stored STUN line with a transport is left out');
+	pg_assert_same(array('stun:old.example.com', 'stun:good.example.com'), $ice[0]['urls'], 'a stored STUN row with a transport is used trimmed');
 	pg_assert_same(array('turn:relay.example.com'), $ice[1]['urls'], 'a stored line that is no relay address is left out');
 
-	$only_bad = array('on' => true, 'stun' => array('stun:old.example.com?transport=udp'), 'turn_url' => array('http://x'), 'turn_user' => '');
-	pg_assert_same(array(array('urls' => array(WS_CALL_DEFAULT_STUN))), ws_call_ice_servers_from($only_bad, 'secret', 1000), 'nothing valid stored: the default STUN, no relay');
+	$only_old = array('on' => true, 'stun' => array('stun:old.example.com:3478?transport=udp'), 'turn_url' => array('http://x'), 'turn_user' => '');
+	pg_assert_same(array(array('urls' => array('stun:old.example.com:3478'))), ws_call_ice_servers_from($only_old, 'secret', 1000), 'the own server, not the default; no relay');
 }
 
 function test_workspace_calls_settings_hunt_the_typed_secret_is_trimmed()
