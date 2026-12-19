@@ -16,6 +16,7 @@ description: A condition box on a channel's own task field: the start that names
 
 ## How is it checked and compared?
 - Publish: `ws_flow_publish_check()` calls `ws_flow_condition_task_field_fault()` after `ws_flow_condition_check()`: `ws_wtable_where_value_fault()` against the field as a column (`ws_task_field_column()`), worded by `ws_wtable_where_fault_text()`. `ws_flow_condition_number_missing()` skips a task field, so a date compared by size is no "not a number".
+- Run and trial (#16728): `ws_flow_condition_task_field_fault()` again first; a field whose type or status options changed since publishing fails the box with that sentence, not a silent no.
 - Run: `ws_step_trigger_values_for()` reads the task of the event (`ws_events_record_of()`, only where the owner sees it) and `ws_task_field_values()`; `ws_step_task_field_values()` gives each as text (money minor units, checkbox '1'/'0', status key, person id).
 - `ws_flow_condition_value_holds()` finds the field by the graph's start (`ws_flow_condition_task_field()`) and compares with `ws_wtable_where_holds()` (`ws_flow_condition_field_holds()`); the sentence shows values by `ws_task_field_value_text()` (status label, money with currency).
 

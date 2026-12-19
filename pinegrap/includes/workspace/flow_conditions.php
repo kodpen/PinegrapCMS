@@ -246,7 +246,32 @@ function ws_flow_condition_check($viewer, $config)
         return ws_flow_condition_label_check($viewer, ws_flow_condition_normalize(array('rule' => $rule))['rule']);
     }
 
+    // The canvas keeps a count's number as typed; the scheduled check reads
+    // only a machine number, so 1.500 typed on a Turkish site was 1.5.
+    if ($rule['type'] === 'metric') {
+        $rule['value'] = ws_flow_condition_count_number($rule['value'] ?? '');
+    }
+
     return ws_scheduled_rule_input($viewer, $rule);
+}
+
+/**
+ * A count's number as typed, read the way the site writes it
+ * (ws_flow_typed_number(): in Turkish 1.500 is fifteen hundred, 2,5 two and
+ * a half) and given as a machine number; a text that is no number is
+ * returned as it is, for the check to refuse. Pure but for the site's
+ * language.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function ws_flow_condition_count_number($value)
+{
+    $text = is_scalar($value) ? trim((string) $value) : '';
+    $number = ws_flow_typed_number($text);
+    $machine = ($number === null) ? '' : ws_flow_derived_number($number);
+
+    return ($machine === '') ? $text : $machine;
 }
 
 /**
@@ -441,6 +466,16 @@ function ws_flow_condition_run($run, $step, $node, $owner)
     if ($check['rule']['type'] === 'value') {
         // Inside a loop, the boxes of its own item and the current item.
         $graph = ws_flow_run_graph($run);
+
+        // A task field whose type or options changed since the flow was
+        // published fails the box with the reason, not a silent no.
+        $fault = ws_flow_condition_task_field_fault($node['config'], $graph);
+
+        if ($fault !== '') {
+            ws_flow_step_settle($step, 'running', 'failed', '', $fault);
+            return;
+        }
+
         $values = ws_step_run_values($run, $graph, $owner, ws_flow_run_context($run), $step);
         $held = ws_flow_condition_value_holds($check['rule'], $values, $graph);
         $end = ws_flow_condition_settlement($held['holds']);
@@ -509,11 +544,20 @@ function ws_flow_condition_value_holds($rule, $values, $graph = array(), $field 
         // The run's value is mostly a machine number (1500); the typed one
         // is read as the site writes it (1.000,50).
         $a = is_numeric(trim($current)) ? (float) trim($current) : ws_flow_typed_number($current);
+        // A figure past what a float holds (1e999) is no number.
+        $a = (($a === null) || is_finite($a)) ? $a : null;
         $b = ws_flow_typed_number($value);
         $holds = ($a !== null) && ($b !== null) && ws_scheduled_compare(ws_flow_derived_number($a), $op, ws_flow_derived_number($b), 'text');
         $shown = ($b === null) ? $value : ws_flow_typed_number_shown($b);
     } else {
         $holds = ws_scheduled_compare($current, $op, $value, 'text');
+        $same = ws_flow_condition_same_number($current, $value);
+
+        // "Is" between two numbers compares them: the run gives 1500 or
+        // 1500.00, the canvas keeps the number as typed (1.500 in Turkish).
+        if ($same !== null) {
+            $holds = ($op === 'eq') ? ($holds || $same) : (($op === 'neq') ? ($holds && !$same) : $holds);
+        }
     }
 
     $said = trim(ws_flow_condition_value_name((string) $rule['ref'], $graph) . ' ' . (ws_scheduled_operators()[$op] ?? $op) . ' ' . $shown);
@@ -522,6 +566,36 @@ function ws_flow_condition_value_holds($rule, $values, $graph = array(), $field 
         : lang(array('string' => 'The condition did not hold: {var:1} (it was "{var:2}").', 'vars' => array($said, $current)));
 
     return array('holds' => $holds, 'text' => $text);
+}
+
+/**
+ * Whether a run's value and a typed value are the same number: the run's a
+ * machine number (1500, 1500.00), the typed one read the way the site
+ * writes it (ws_flow_typed_number()); null when either is no number, or
+ * starts with a zero before a digit (a code such as 007, compared as a
+ * text). Pure but for the site's language.
+ *
+ * @param string $current the run's value
+ * @param string $value   the rule's value as typed
+ * @return bool|null
+ */
+function ws_flow_condition_same_number($current, $value)
+{
+    $current = trim((string) $current);
+    $value = trim((string) $value);
+    $lead = '/^[+-]?0[0-9]/';
+
+    if (!preg_match('/^-?[0-9]+(\.[0-9]+)?$/', $current) || preg_match($lead, $current) || preg_match($lead, $value)) {
+        return null;
+    }
+
+    $typed = ws_flow_typed_number($value);
+
+    if (($typed === null) || !is_finite((float) $current)) {
+        return null;
+    }
+
+    return ws_flow_derived_number((float) $current) === ws_flow_derived_number($typed);
 }
 
 /**

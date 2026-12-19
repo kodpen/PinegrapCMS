@@ -2749,6 +2749,12 @@ function ws_flow_box_try($viewer, $flow, $data)
         // A rule on a value of the run reads the values known, as the run
         // does (ws_flow_condition_run()).
         if ($check['rule']['type'] === 'value') {
+            $fault = ws_flow_condition_task_field_fault($node['config'], $graph);
+
+            if ($fault !== '') {
+                return array('refusal' => $fault) + $answer;
+            }
+
             $held = ws_flow_condition_value_holds($check['rule'], $values, $graph);
 
             return array('outcome' => ws_flow_condition_settlement($held['holds'])['outcome'], 'said' => $held['text']) + $answer;
