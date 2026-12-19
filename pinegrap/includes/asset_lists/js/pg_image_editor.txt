@@ -18,6 +18,7 @@ assets/js/pg_image_editor_redact.js
 assets/js/pg_image_editor_area.js
 assets/js/pg_image_editor_versions.js
 assets/js/pg_image_editor_artboard.js
+assets/js/pg_image_editor_texture.js
 assets/js/pg_image_editor_langview.js
 assets/js/pg_image_editor_export.js
 assets/js/pg_image_editor_vector.js

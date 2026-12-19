@@ -746,9 +746,10 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
         return array('error' => $why) + $plan;
     };
 
-    // A gradient or blobs on the ground (grad) are a browser's to draw.
+    // A gradient or blobs on the ground (grad) and a texture over it are a
+    // browser's to draw.
     if (!is_int($width) || !is_int($height) || ($width < 1) || ($height < 1) || ($width * $height > $limits['pixels']) || (($fill !== '') && !pg_image_draw_color($fill))
-        || !empty($board['grad'])) {
+        || !empty($board['grad']) || !empty($board['texture'])) {
         return $fail('board');
     }
 
