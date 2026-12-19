@@ -182,8 +182,9 @@ function test_mail_queue_delete_wiring()
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/messages_sends.php'), 'DELETE FROM mail_outbox') === false, 'nor on the screen');
 }
 
-// The queue screen names the Workspace's mail.
+// The Sends list names the Workspace's mail.
 function test_mail_queue_outcome_workspace_type()
 {
-	pg_assert_true(array_key_exists('workspace', pg_mail_queue_list_types()), 'workspace type');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_sends.php');
+	pg_assert_true(array_key_exists('workspace', pg_messages_sends_sources()), 'workspace type');
 }

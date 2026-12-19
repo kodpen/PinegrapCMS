@@ -20,6 +20,6 @@ description: Bug hunt of the Agents card's activity block and the token counting
 - Token sums with no rows, negative and word figures, the cached part above the whole.
 
 ## What was left open?
-- `ws_agents_settings_card()` without a form (the block's own `<form>` posting `ws_action` and `request_id`) has no caller and no handler left: dead, not removed here.
+- Architect (2026-12-19, agent channel note 39): removed `ws_agents_settings_card()` without a form (the block's own `<form>` posting `ws_action` and `request_id`) (`workspace-agent-settings.md`).
 - A request created on the month's last day that runs into the next counts its tokens to the month it was made in.
 - Seen on a sandbox: the hidden text (a Designer outside the private channel) and the deleted message's link. Not driven: the lock under two posts at once, the LEAST update past the top.

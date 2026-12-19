@@ -76,10 +76,9 @@ function ws_agents_settings_app_ids($apps, $current)
 }
 
 /**
- * An agent form's values, each a scalar string: the Workspace Settings form
- * posts them as agent_<field>, the Site Settings dialog as
- * ws_agent[<id>][<field>]; each caller hands the fields over by their bare
- * name.
+ * An agent form's values, each a scalar string: the Site Settings dialog
+ * posts them as ws_agent[<id>][<field>]; the caller hands one agent's
+ * fields over by their bare name.
  *
  * @param array $source field => value
  * @return array kind, handle, name, role, app_id, provider, model, status,
@@ -98,25 +97,6 @@ function ws_agents_settings_input($source)
     }
 
     return $input;
-}
-
-/**
- * The Workspace Settings form's agent_<field> names, read as bare names.
- *
- * @param array $post $_POST
- * @return array ws_agents_settings_input()
- */
-function ws_agents_settings_old_input($post)
-{
-    $source = array();
-
-    foreach ((array) $post as $name => $value) {
-        if (strpos((string) $name, 'agent_') === 0) {
-            $source[substr((string) $name, 6)] = $value;
-        }
-    }
-
-    return ws_agents_settings_input($source);
 }
 
 /**
@@ -341,40 +321,6 @@ function ws_agents_settings_close_requests($agent)
 }
 
 /**
- * Saves, deletes or tries an agent from the Workspace Settings card.
- * Administrators only.
- *
- * @param array    $viewer
- * @param string   $action agent_save | agent_delete | agent_test
- * @param liveform $liveform
- */
-function ws_agents_settings_post($viewer, $action, $liveform)
-{
-    $id = (int) ($_POST['agent_id'] ?? 0);
-
-    if ($action !== 'agent_save') {
-        // A new agent's form has nothing to delete or try.
-        if ($id > 0) {
-            ws_agents_settings_act($viewer, $action, $id, $liveform, function ($sentence) use ($liveform) {
-                $liveform->add_error($sentence);
-            });
-        }
-
-        return;
-    }
-
-    $checked = ws_agents_settings_check($viewer, $id, ws_agents_settings_old_input($_POST));
-
-    if (!$checked['ok']) {
-        $liveform->add_error(h($checked['error']));
-        return;
-    }
-
-    ws_agents_settings_write($viewer, $checked);
-    $liveform->add_notice(lang('The agent was saved.'));
-}
-
-/**
  * One agent's form: a new agent's when $agent is null. Kind comes first and
  * the form shows only that kind's fields (an application's handle, name,
  * application and door, the push address and token only for a push door; a
@@ -382,28 +328,26 @@ function ws_agents_settings_post($viewer, $action, $liveform)
  * provider without one of its own); status, the wake interval and note and
  * the monthly token limit sit under a closed Advanced part.
  *
- * On Workspace Settings it is a form of its own; in the Site Settings
- * dialog ($form, the settings form's id) its fields are named
- * ws_agent[<id>][<field>] and join that form by its id, with named submit
- * buttons ws_agent_save, ws_agent_test and ws_agent_delete (value: the id).
+ * It has no form of its own: its fields are named ws_agent[<id>][<field>]
+ * and join the Site Settings form ($form, its id), whose named submit
+ * buttons ws_agent_save, ws_agent_test and ws_agent_delete (value: the id)
+ * stand in the drawer's foot (ws_agents_settings_buttons()).
  *
- * @param string      $self_url
- * @param array|null  $agent ws_agent_shape()
- * @param array[]     $apps
- * @param bool        $admin
- * @param string|null $form
+ * @param array|null $agent ws_agent_shape()
+ * @param array[]    $apps
+ * @param bool       $admin
+ * @param string     $form
  * @return string
  */
-function ws_agents_settings_form($self_url, $agent, $apps, $admin, $form = null)
+function ws_agents_settings_form($agent, $apps, $admin, $form)
 {
     $id = $agent ? (int) $agent['id'] : 0;
     $p = 'ws-agent-' . $id . '-';
     $claude = $agent && ($agent['kind'] === 'claude');
     $kind = $agent ? $agent['kind'] : 'app';
-    $dialog = ($form !== null);
-    $disabled = ($admin ? '' : ' disabled') . ($dialog ? ' form="' . h($form) . '"' : '');
-    $name = function ($field) use ($dialog, $id) {
-        return $dialog ? 'ws_agent[' . $id . '][' . $field . ']' : 'agent_' . $field;
+    $disabled = ($admin ? '' : ' disabled') . ' form="' . h($form) . '"';
+    $name = function ($field) use ($id) {
+        return 'ws_agent[' . $id . '][' . $field . ']';
     };
     $value = function ($field, $default = '') use ($agent) {
         return h((string) ($agent ? $agent[$field] : $default));
@@ -566,8 +510,8 @@ function ws_agents_settings_form($self_url, $agent, $apps, $admin, $form = null)
         . $advanced;
 
     // In a section of its own each: who it is, how it is reached, Advanced
-    // closed. The dialog's buttons stand in the drawer's foot
-    // (ws_agents_settings_buttons()); the old screen's under the form.
+    // closed. The buttons stand in the drawer's foot
+    // (ws_agents_settings_buttons()).
     $section = function ($label, $inside) {
         return '<section class="ws-agset-section"><h4 class="pg-group-label">' . h($label) . '</h4><div class="row g-4">' . $inside . '</div></section>';
     };
@@ -577,46 +521,33 @@ function ws_agents_settings_form($self_url, $agent, $apps, $admin, $form = null)
             <details class="ws-agset-section ws-agset-advanced">
                 <summary class="pg-group-label">' . h(lang('Advanced')) . '</summary>
                 <div class="row g-4 mt-1">' . $advanced . '</div>
-            </details>
-            ' . (($admin && !$dialog) ? '<div class="d-flex gap-3 mt-5">' . ws_agents_settings_buttons($agent, $admin) . '</div>' : '');
+            </details>';
 
-    if ($dialog) {
-        return '<div class="ws-agent-form">' . $body . '</div>';
-    }
-
-    return '
-        <form method="post" action="' . h($self_url) . '#ws-agents" class="ws-agent-form mt-3">
-            ' . get_token_field() . '
-            <input type="hidden" name="agent_id" value="' . $id . '">' . $body . '
-        </form>';
+    return '<div class="ws-agent-form">' . $body . '</div>';
 }
 
 /**
  * An agent form's buttons: Save (Add for a new agent), Try for a model
- * agent, Delete at the end. The old screen's form posts ws_action; in the
- * dialog ($form, the settings form's id) each is a named submit button of
- * the settings form carrying the agent's id (ws_agent_save, ws_agent_test,
- * ws_agent_delete), drawn in the drawer's foot.
+ * agent, Delete at the end. Each is a named submit button of the Site
+ * Settings form ($form, its id) carrying the agent's id (ws_agent_save,
+ * ws_agent_test, ws_agent_delete), drawn in the drawer's foot.
  *
- * @param array|null  $agent ws_agent_shape()
- * @param bool        $admin
- * @param string|null $form
+ * @param array|null $agent ws_agent_shape()
+ * @param bool       $admin
+ * @param string     $form
  * @return string HTML, empty for a viewer who cannot change agents
  */
-function ws_agents_settings_buttons($agent, $admin, $form = null)
+function ws_agents_settings_buttons($agent, $admin, $form)
 {
     if (!$admin) {
         return '';
     }
 
     $id = $agent ? (int) $agent['id'] : 0;
-    $dialog = ($form !== null);
-    $button = function ($action, $class, $label, $confirm = '') use ($dialog, $form, $id) {
+    $button = function ($action, $class, $label, $confirm = '') use ($form, $id) {
         $ask = ($confirm !== '') ? ' onclick="return confirm(' . h(json_encode($confirm)) . ');"' : '';
 
-        return $dialog
-            ? '<button type="submit" name="ws_' . $action . '" value="' . $id . '" form="' . h($form) . '" class="' . $class . '"' . $ask . '>' . h($label) . '</button>'
-            : '<button type="submit" name="ws_action" value="' . $action . '" class="' . $class . '"' . $ask . '>' . h($label) . '</button>';
+        return '<button type="submit" name="ws_' . $action . '" value="' . $id . '" form="' . h($form) . '" class="' . $class . '"' . $ask . '>' . h($label) . '</button>';
     };
 
     return $button('agent_save', 'pg-button pg-button-fill pg-button-sm', $agent ? lang('Save') : lang('Add'))
@@ -688,38 +619,6 @@ function ws_agents_settings_script()
             });
         })();
         </script>' . ws_claude_copy_script();
-}
-
-/**
- * One agent's line on the card: handle, name and role, door, last knock, schedule,
- * status, and an application agent's last report of its model and usage.
- *
- * @param array $agent ws_agent_shape()
- * @return string HTML, the inside of a summary or a row
- */
-function ws_agents_settings_line_html($agent)
-{
-    $status = array('active' => lang('Active'), 'paused' => lang('Paused'), 'off' => lang('Off'));
-    // Keys of their own: "Poll" is a vote and "Handle" a user name elsewhere.
-    $door = ($agent['door_kind'] === 'push') ? lang('Push door') : lang('Poll door');
-    $knock = ($agent['door_last_knock'] > 0) ? lang(array('string' => 'last {var:1}', 'vars' => date('d.m.Y H:i', $agent['door_last_knock']))) : '';
-    $schedule = ($agent['wake_every'] > 0) ? ' · ' . h(lang(array('string' => 'every {var:1} min', 'vars' => $agent['wake_every']))) : '';
-    $seen = ws_agent_seen_words($agent, time());
-    $seen_html = ($seen['label'] !== '') ? ' · ' . h($seen['label']) : '';
-    $report = function_exists('ws_agent_report_words') ? ws_agent_report_words($agent, time()) : array('text' => '', 'stale' => false);
-    // The agent's own words, muted once a day old.
-    $report_html = ($report['text'] !== '') ? '<span class="small w-100 fg-secondary' . ($report['stale'] ? ' opacity-50' : '') . '" title="' . h(lang('As the agent reported it; the site cannot check it.')) . '">' . h($report['text']) . '</span>' : '';
-    $role = ws_agent_role_label($agent['role'] ?? '');
-    $role_html = ($role !== '') ? ' <span class="badge badge-subtle theme-accent">' . h($role) . '</span>' : '';
-    $not_seen = $seen['not_seen'] ? '<span class="badge badge-subtle theme-warning">' . h(lang('Not seen')) . '</span>' : '';
-
-    return '
-                    <span class="fw-semibold">@' . h($agent['handle']) . '</span>
-                    <span class="ws-grow">' . h($agent['name']) . $role_html . '</span>
-                    <span class="small fg-secondary">' . h($door) . (($knock !== '') ? ', ' . h($knock) : '') . $schedule . $seen_html . '</span>
-                    ' . $not_seen . '
-                    <span class="badge badge-subtle ' . (($agent['status'] === 'active') ? 'theme-success' : 'theme-secondary') . '">' . h($status[$agent['status']] ?? $agent['status']) . '</span>
-                    ' . $report_html;
 }
 
 /**
@@ -898,20 +797,17 @@ function ws_agents_settings_facts_html($agent, $counts, $now)
 }
 
 /**
- * The agents card.
- *
- * In the Site Settings dialog ($form, the settings form's id) each agent is
- * a line with an Edit button; its activity and its form open in a drawer
+ * The agents card of the Site Settings dialog: each agent is a line with an
+ * Edit button; its activity and its form open in a drawer
  * (ws_settings_agent_drawer()), as does Add an agent.
  *
- * @param string      $self_url
  * @param array       $viewer
- * @param string|null $form
+ * @param string      $form the settings form's id
  * @param string|null $all  set to every agent's row for the drawer "Show
  *                          all N" opens, '' while all fit
  * @return string
  */
-function ws_agents_settings_card($self_url, $viewer, $form = null, &$all = null)
+function ws_agents_settings_card($viewer, $form, &$all = null)
 {
     $all = '';
 
@@ -920,16 +816,14 @@ function ws_agents_settings_card($self_url, $viewer, $form = null, &$all = null)
     }
 
     $admin = ((int) $viewer['role'] === 0);
-    $apps = ws_agents_settings_apps();
     $list = '';
     $agents = ws_agents_list();
-    $counts = function_exists('ws_agent_activity_read_counts') ? ws_agent_activity_read_counts($agents) : array();
     $now = time();
-    // The dialog's rows tell each agent's state as the channels do (PF2).
-    $requests = ($form !== null) ? ws_agent_request_counts($agents, $now) : array();
+    // The rows tell each agent's state as the channels do (PF2).
+    $requests = ws_agent_request_counts($agents, $now);
     $intro = ws_assistants_help_html('ws-agents');
-    // The dialog's rows, their copies for the drawer of every agent, and
-    // whether each needs something.
+    // The rows, their copies for the drawer of every agent, and whether each
+    // needs something.
     $rows = array();
     $copies = array();
     $asks = array();
@@ -938,21 +832,10 @@ function ws_agents_settings_card($self_url, $viewer, $form = null, &$all = null)
         $door_error = ws_agent_door_error_shown($agent);
         $error = ($door_error !== '') ? '<div class="small fg-danger">' . h($door_error) . '</div>' : '';
         $error .= ws_agent_door_double($agent) ? '<div class="small fg-danger" data-ws-agent-door-double>' . h(ws_agent_door_double_words()) . '</div>' : '';
-
-        if ($form !== null) {
-            $key = (int) $agent['id'];
-            $rows[$key] = ws_agents_settings_row_html($agent, $requests, $now, $error);
-            $copies[$key] = ws_agents_settings_row_html($agent, $requests, $now, $error, false);
-            $asks[$key] = ws_assistants_list_asks(ws_agents_settings_state($agent, $requests, $now)['tone']) || ($error !== '');
-            continue;
-        }
-
-        $list .= '
-            <details class="border-bottom py-3" id="ws-agent-' . (int) $agent['id'] . '">
-                <summary class="d-flex flex-wrap align-items-center gap-3">' . ws_agents_settings_line_html($agent) . '
-                </summary>
-                ' . $error . (function_exists('ws_agent_activity_block') ? ws_agent_activity_block($self_url, $viewer, $agent, $counts) : '') . ws_agents_settings_form($self_url, $agent, $apps, $admin) . '
-            </details>';
+        $key = (int) $agent['id'];
+        $rows[$key] = ws_agents_settings_row_html($agent, $requests, $now, $error);
+        $copies[$key] = ws_agents_settings_row_html($agent, $requests, $now, $error, false);
+        $asks[$key] = ws_assistants_list_asks(ws_agents_settings_state($agent, $requests, $now)['tone']) || ($error !== '');
     }
 
     // Five agents in the pane, the ones that need something first; every
@@ -973,8 +856,7 @@ function ws_agents_settings_card($self_url, $viewer, $form = null, &$all = null)
 
     // A key of its own: "Agents" is the real-estate template's estate agents,
     // worded "Danışmanlar" in Turkish.
-    if ($form !== null) {
-        return '
+    return '
     <div id="pgset-ws-agents" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
@@ -987,17 +869,6 @@ function ws_agents_settings_card($self_url, $viewer, $form = null, &$all = null)
             </div>
         </div>
     </div>' . ws_agents_settings_script();
-    }
-
-    return '
-        <div class="card mt-7" id="ws-agents">
-            <div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-robot me-1" aria-hidden="true"></i>' . h(lang('Workspace agents')) . '</h2></div>
-            <div class="card-body">
-                ' . $intro . '
-                ' . $list . '
-                ' . ($admin ? '<details class="mt-5"><summary class="small fw-semibold">' . h(lang('Add an agent')) . '</summary>' . ws_agents_settings_form($self_url, null, $apps, $admin) . '</details>' : '') . '
-            </div>
-        </div>' . ws_agents_settings_script();
 }
 
 /**
@@ -1024,7 +895,7 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
         // point makes the agent with it.
         $start = '<div class="ws-agset-section mt-0"><a class="pg-button pg-button-quiet pg-button-sm" href="api_settings.php"><i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Start from an application')) . '</a></div>';
 
-        return pg_settings_drawer('pgset-ws-agent-0', h(lang('Add an agent')), $start . ws_agents_settings_form('', null, $apps, $admin, $form), $in_dialog, $foot);
+        return pg_settings_drawer('pgset-ws-agent-0', h(lang('Add an agent')), $start . ws_agents_settings_form(null, $apps, $admin, $form), $in_dialog, $foot);
     }
 
     $now = time();
@@ -1034,7 +905,7 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
     $error = ($state !== '') ? '<p class="pg-text-2 mb-0" data-ws-agent-door-state>' . h($state) . '</p>' : '';
     $error .= ($door_error !== '') ? '<div class="alert theme-danger small py-3">' . h($door_error) . '</div>' : '';
     $error .= ws_agent_door_double($agent) ? '<div class="alert theme-danger small py-3" data-ws-agent-door-double>' . h(ws_agent_door_double_words()) . '</div>' : '';
-    $activity = function_exists('ws_agent_activity_block') ? ws_agent_activity_block('', $viewer, $agent, $counts, $form) : '';
+    $activity = function_exists('ws_agent_activity_block') ? ws_agent_activity_block($viewer, $agent, $counts, $form) : '';
     $role = ws_agent_role_label($agent['role'] ?? '');
 
     // Who it is at the top, then what it is doing now, its requests, how to
@@ -1048,7 +919,7 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
         . (($activity !== '') ? '<section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Requests')) . '</h4>' . $activity . '</section>' : '')
         . ws_agent_start_box($agent)
         . ws_agent_door_box($agent)
-        . ws_agents_settings_form('', $agent, $apps, $admin, $form);
+        . ws_agents_settings_form($agent, $apps, $admin, $form);
 
     return pg_settings_drawer('pgset-ws-agent-' . (int) $agent['id'], '@' . h($agent['handle']) . ' · ' . h($agent['name']), $body, $in_dialog, $foot);
 }

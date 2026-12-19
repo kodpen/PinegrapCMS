@@ -22,8 +22,8 @@ description: An agent's report of model, plan usage, context, project and branch
 - The context's size and what is drawn without one: `agent-context-size.md`.
 
 ## What does the Agents card show?
-- Under an application agent's line (`ws_agents_settings_line_html()`, both the dialog and the old screen): the model, each window as "Weekly 61%, resets 14.11 09:00", and "reported 12 min ago" (`ws_agent_report_words()`, `ws_seen_ago_words()`), escaped, with the tip "As the agent reported it; the site cannot check it."
-- Older than a day (`WS_AGENT_REPORT_STALE_AFTER`) it is drawn muted (`opacity-50`). Nothing for a model assistant, Claude, or before a first report.
+- In the agent's drawer, "Now" (`ws_agents_settings_facts_html()`): the reported model and usage windows, with "As the agent reported it {var:1}; the site cannot check it."
+- Architect (2026-12-19, agent channel note 39): removed the old card's line (`ws_agents_settings_line_html()`). Its words, `ws_agent_report_words()` (one line, muted after `WS_AGENT_REPORT_STALE_AFTER`), have no caller left; kept with its test.
 - In a channel: the agent card's bars and context, the 90% mark in the @ menu (`agent-card-look.md`, `agent-state-marks.md`), the API's channel-agent rows (`agent-card-facts.md`) and the Activity tab (`channel-activity-tab.md`). The brief only asks for a stale model.
 
 ## How does a session send it?

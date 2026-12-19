@@ -91,7 +91,7 @@ if (ws_claude_schema_ready()) {
 // Each agent's activity and form, and Add an agent, open in drawers whose
 // fields and buttons join the settings form by its id.
 $ws_all = '';
-$ws_card = ws_agents_settings_card('', $ws_viewer, $ws_form, $ws_all);
+$ws_card = ws_agents_settings_card($ws_viewer, $ws_form, $ws_all);
 
 if ($ws_card !== '') {
     $ws_apps = ws_agents_settings_apps();

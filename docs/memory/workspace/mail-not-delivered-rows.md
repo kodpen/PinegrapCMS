@@ -1,10 +1,10 @@
 ---
 name: mail-not-delivered-rows
-description: A sent Workspace mail whose delivery failure came back reads "Not delivered" with the server's words on its Sends row and mail queue row, read at list time for the page's rows only (MW2)
+description: A sent Workspace mail whose delivery failure came back reads "Not delivered" with the server's words on its Sends row, read at list time for the page's rows only (MW2)
 ---
 
 ## What does a row show?
-- Communication › Sends (`pg_messages_sends_row()`) and the mail queue list (`pg_mail_queue_list_row()`): a `sent` row of type `workspace` whose mail got a delivery failure reads badge "Not delivered" (danger) and shows the failure's words where the error goes. The stored status stays `sent`, so the State filter and the tiles still count it as sent.
+- Communication › Sends (`pg_messages_sends_row()`): a `sent` row of type `workspace` whose mail got a delivery failure reads badge "Not delivered" (danger) and shows the failure's words where the error goes. The stored status stays `sent`, so the State filter and the tiles still count it as sent.
 - Architect (2026-11-13), channel 25: read at list time for the page's rows only; no new table or column (MW2 of the mail domain warning; MW1: `mail-domain-warning.md`).
 
 ## How is a row tied to its bounce?

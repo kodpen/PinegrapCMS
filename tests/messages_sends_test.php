@@ -179,12 +179,10 @@ function test_messages_sends_source_reads_branches()
 	pg_assert_same(null, pg_messages_sends_list_source(array('id' => 77, 'role' => 3), array()), 'no Campaign Manager right, no list');
 }
 
-function test_mail_queue_kinds_name_every_source_kind()
+function test_messages_sends_sources_name_every_source_kind()
 {
-	require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_queue_list.php';
-
 	foreach (pg_mail_source_kinds() as $kind) {
-		pg_assert_true(isset(pg_mail_queue_list_types()[$kind]), $kind . ' has a label on the mail queue');
+		pg_assert_true(isset(pg_messages_sends_sources()[$kind]), $kind . ' has a label on the Sends list');
 	}
 }
 
