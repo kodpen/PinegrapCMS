@@ -31,11 +31,17 @@ define('PG_PPTX_WRITE_SIDE_MAX', 51206400);
 // The most boxes a plain slide takes, and the most letters a text box.
 define('PG_PPTX_WRITE_MAX_BOXES', 500);
 define('PG_PPTX_WRITE_MAX_TEXT', 20000);
+// A run's letter spacing in hundredths of a point (ST_TextPoint).
+define('PG_PPTX_WRITE_SPC_MAX', 400000);
+// An outline's widest in EMU, 1584 points (ST_LineWidth).
+define('PG_PPTX_WRITE_LINE_MAX', 20116800);
 
 /**
  * A slide's size in EMU for a picture of width x height pixels: a pixel is
  * 9525 EMU, scaled as a whole when a side would leave PowerPoint's limits,
- * so the slide keeps the picture's shape. Pure.
+ * so the slide keeps the picture's shape. A board longer than 56:1 cannot
+ * keep it: each side is then held inside the limits on its own
+ * (pg_pptx_write_size_kept() tells). Pure.
  *
  * @param int $width
  * @param int $height
@@ -56,10 +62,23 @@ function pg_pptx_write_size($width, $height)
         $scale = min(PG_PPTX_WRITE_SIDE_MIN / $short, PG_PPTX_WRITE_SIDE_MAX / $long);
     }
 
+    // ST_SlideSizeCoordinate: PowerPoint repairs a file with a side
+    // outside it.
     return array(
-        'cx' => max(1, (int) round($width * PG_PPTX_WRITE_EMU_PX * $scale)),
-        'cy' => max(1, (int) round($height * PG_PPTX_WRITE_EMU_PX * $scale)),
+        'cx' => (int) min(PG_PPTX_WRITE_SIDE_MAX, max(PG_PPTX_WRITE_SIDE_MIN, round($width * PG_PPTX_WRITE_EMU_PX * $scale))),
+        'cy' => (int) min(PG_PPTX_WRITE_SIDE_MAX, max(PG_PPTX_WRITE_SIDE_MIN, round($height * PG_PPTX_WRITE_EMU_PX * $scale))),
     );
+}
+
+// Whether a slide of pg_pptx_write_size() keeps the board's shape (within
+// a hundredth), so boxes placed by the board's pixels land where they were
+// drawn. Pure.
+function pg_pptx_write_size_kept($size, $width, $height)
+{
+    $width = max(1, (int) $width);
+    $height = max(1, (int) $height);
+
+    return abs(($size['cx'] / $width) / ($size['cy'] / $height) - 1) < 0.01;
 }
 
 // Text for an XML attribute or element. Pure.
@@ -252,6 +271,11 @@ function pg_pptx_write_slides($path, $width, $height, $slides, $title = '')
 
     $parts = array();
     $media = array();
+    $size = pg_pptx_write_size($width, $height);
+    // A slide that could not keep the board's shape takes each scene as its
+    // picture, stretched to it: boxes would sit away from where they were
+    // drawn.
+    $kept = pg_pptx_write_size_kept($size, $width, $height);
 
     foreach (array_values($slides) as $index => $slide) {
         if (!is_array($slide)) {
@@ -259,7 +283,7 @@ function pg_pptx_write_slides($path, $width, $height, $slides, $title = '')
         }
 
         $name = isset($slide['name']) ? (string) $slide['name'] : '';
-        $boxes = pg_pptx_write_boxes_on_disk(isset($slide['boxes']) ? $slide['boxes'] : null);
+        $boxes = $kept ? pg_pptx_write_boxes_on_disk(isset($slide['boxes']) ? $slide['boxes'] : null) : null;
 
         if ($boxes) {
             $parts[] = array('name' => $name, 'boxes' => $boxes);
@@ -288,7 +312,7 @@ function pg_pptx_write_slides($path, $width, $height, $slides, $title = '')
         return false;
     }
 
-    foreach (pg_pptx_write_parts(pg_pptx_write_size($width, $height), $parts, $title, $width) as $part => $xml) {
+    foreach (pg_pptx_write_parts($size, $parts, $title, $width) as $part => $xml) {
         $zip->addFromString($part, $xml);
     }
 
@@ -483,8 +507,11 @@ function pg_pptx_write_boxes_xml($boxes, $emu, $n)
             // Points from px (96 a inch, 72 points), in hundredths.
             $sz = (int) min(400000, max(100, round($item['size'] * $emu / 12700 * 100)));
             $face = pg_pptx_write_xml($item['font']);
+            // Letter spacing in em times the size, held in ST_TextPoint: a
+            // wide spacing on a very large text would pass it.
+            $spc = (int) max(-PG_PPTX_WRITE_SPC_MAX, min(PG_PPTX_WRITE_SPC_MAX, round($item['spacing'] * $sz)));
             $run = '<a:rPr lang="en-US" sz="' . $sz . '" b="' . ($item['bold'] ? 1 : 0) . '" i="' . ($item['italic'] ? 1 : 0) . '"'
-                . (round($item['spacing'] * $sz) ? ' spc="' . (int) round($item['spacing'] * $sz) . '"' : '') . ' dirty="0">'
+                . ($spc ? ' spc="' . $spc . '"' : '') . ' dirty="0">'
                 . pg_pptx_write_fill($item['color'], $item['opacity'])
                 . '<a:latin typeface="' . $face . '"/><a:ea typeface="' . $face . '"/><a:cs typeface="' . $face . '"/></a:rPr>';
             // PowerPoint's single spacing is 1.2 times the size.
@@ -521,7 +548,7 @@ function pg_pptx_write_boxes_xml($boxes, $emu, $n)
 
             $fill = ($item['fill'] !== '') ? pg_pptx_write_fill($item['fill'], $item['fillAlpha'] * $item['opacity']) : '<a:noFill/>';
             $line = (($item['line'] !== '') && ($item['lineWidth'] > 0))
-                ? '<a:ln w="' . max(1, pg_pptx_write_emu($item['lineWidth'], $emu)) . '">' . pg_pptx_write_fill($item['line'], $item['opacity']) . '<a:round/></a:ln>'
+                ? '<a:ln w="' . max(1, min(PG_PPTX_WRITE_LINE_MAX, pg_pptx_write_emu($item['lineWidth'], $emu))) . '">' . pg_pptx_write_fill($item['line'], $item['opacity']) . '<a:round/></a:ln>'
                 : '<a:ln><a:noFill/></a:ln>';
 
             $tree .= '<p:sp><p:nvSpPr><p:cNvPr id="' . $id . '" name="Shape ' . $id . '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
