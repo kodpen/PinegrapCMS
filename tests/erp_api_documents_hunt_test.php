@@ -137,3 +137,41 @@ function test_erp_api_documents_a_lost_race_answers_409()
 	$order = erp_api_documents_hunt_body('includes/erp/api_documents.php', 'erp_api_orders_invoice');
 	pg_assert_true(substr_count($order, "'order_already_invoiced'") === 2, 'the order\'s invoice answers order_already_invoiced after the write too');
 }
+
+// A draft another request deleted while the issue waited for its lock read
+// back as an empty status, so the issue answered 409 "Only a draft can be
+// issued." for an invoice that no longer exists; it is the 404 of an
+// unknown id now, on every write that reads the status again.
+function test_erp_api_documents_a_deleted_draft_answers_404()
+{
+	pg_assert_true(erp_api_invoice_row_gone(null), 'no row read back is a row gone');
+	pg_assert_true(erp_api_invoice_row_gone(''), 'an empty status is a row gone');
+	pg_assert_true(!erp_api_invoice_row_gone('draft'), 'a draft is kept');
+	pg_assert_true(!erp_api_invoice_row_gone('issued'), 'an issued invoice is kept');
+
+	$now = erp_api_documents_hunt_body('includes/erp/api_documents.php', 'erp_api_invoice_status_now');
+	pg_assert_true(strpos($now, "api_fail_not_found(lang('Invoice'))") !== false, 'a row gone answers the 404 of an unknown invoice');
+
+	foreach (array('erp_api_invoices_issue', 'erp_api_invoices_cancel', 'erp_api_invoices_delete', 'erp_api_invoices_update') as $handler) {
+		$body = erp_api_documents_hunt_body('includes/erp/api_documents.php', $handler);
+		pg_assert_true(strpos($body, 'erp_api_invoice_status_now(') !== false, $handler . '() reads the status again through the 404 check');
+		pg_assert_true(strpos($body, 'SELECT status FROM erp_invoices') === false, $handler . '() reads no bare status');
+	}
+}
+
+// A quote turned into an invoice reported a stored line's fault on
+// lines[n].<field>, a field the request never carries.
+function test_erp_api_documents_quote_line_refusal_names_the_quote()
+{
+	$names = array('account_id' => 'id', 'currency' => 'id', 'exchange_rate' => 'id', 'due_date' => 'id', 'lines' => 'id');
+
+	pg_assert_same('id', erp_api_document_field('lines[1][description]', $names), 'a quote line refusal is reported on id');
+	pg_assert_same('id', erp_api_document_field('lines', $names), 'a quote with no lines is reported on id');
+	pg_assert_same('lines[1].unit', erp_api_document_field('lines[1][unit_code]'), 'a sent line keeps its own field');
+	pg_assert_same('lines', erp_api_document_field('lines'), 'sent lines keep their field');
+
+	$message = erp_api_document_line_message('Line 2 needs a description.', $names);
+	pg_assert_true(strpos($message, 'Line 2 needs a description.') !== false, 'the message keeps the line number');
+	pg_assert_true(strpos($message, 'quote') !== false, 'the message names the quote');
+	pg_assert_same('Line 2 needs a description.', erp_api_document_line_message('Line 2 needs a description.'), 'a sent line keeps its message');
+}
