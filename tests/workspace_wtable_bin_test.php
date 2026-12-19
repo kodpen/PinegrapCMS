@@ -193,3 +193,52 @@ function test_ws_wtable_bin_screen_wiring()
 
 	pg_assert_true(strpos($screen, 'It cannot be brought back.\', \'vars\'') === false, 'the table delete asks through ws_wtable_screen_delete_confirm()');
 }
+
+// A restored row is tagged with what its cells link to now: a contact
+// merged or erased while the row was in the bin re-points or empties the
+// cells, and a removed column leaves its value behind; the stored links
+// would bring the old tags back.
+function test_ws_wtable_bin_restore_refs_follow_cells()
+{
+	$columns = array(
+		'1' => array('name' => 'Customer', 'type' => 'link', 'options' => array()),
+		'2' => array('name' => 'Note', 'type' => 'text', 'options' => array()),
+	);
+	$cells = '{"1":{"kind":"contact","id":9},"2":"x","7":{"kind":"contact","id":4}}';
+
+	pg_assert_same(array(array('type' => 'contact', 'id' => 9)), ws_wtable_bin_restore_refs($columns, $cells), 'the cells\' contact, not a removed column\'s');
+	pg_assert_same(array(), ws_wtable_bin_restore_refs($columns, '{"1":""}'), 'an emptied cell tags nothing');
+	pg_assert_same(array(), ws_wtable_bin_restore_refs($columns, 'not json'), 'broken cells tag nothing');
+	pg_assert_contains('ws_wtable_bin_restore_refs(', ws_wtable_bin_test_code('ws_wtable_row_restore_write'), 'the restore tags from the cells');
+}
+
+// A restored row keeps the canvas it was last written through, as the bin
+// copy kept it.
+function test_ws_wtable_bin_restore_keeps_via()
+{
+	$restore = ws_wtable_bin_test_code('ws_wtable_row_restore_write');
+
+	pg_assert_true(preg_match('/\$columns = "table_id, [^;]*ws_wtable_via_field\(\);/', $restore) === 1, 'the row\'s INSERT names via_message_id');
+	pg_assert_true(preg_match('/\$values = [^;]*ws_wtable_via_value\(\(int\) \(\$bin\[\'via_message_id\'\] \?\? 0\)\);/', $restore) === 1, 'with the bin\'s value');
+}
+
+// A binned row is presented the same way wherever it is read, so the API's
+// delete for good finds an entry older than the newest the list shows.
+function test_ws_wtable_bin_row_view_and_api_purge()
+{
+	$columns = array('1' => array('name' => 'Name', 'type' => 'text', 'options' => array()));
+	$record = array('id' => 55, 'row_id' => 12, 'table_id' => 3, 'number' => 4, 'position' => 2, 'cells' => '{"1":"Ada"}', 'revision' => 3,
+		'created_by' => 1, 'created_at' => 100, 'updated_by' => 2, 'updated_at' => 200, 'deleted_by' => 5, 'deleted_at' => 1000, 'via_message_id' => 0);
+	$row = ws_wtable_bin_row_view($record, $columns, null, 30);
+
+	pg_assert_same(12, $row['id'], 'the row\'s own id');
+	pg_assert_same(55, $row['bin_id']);
+	pg_assert_same(5, $row['deleted_by']);
+	pg_assert_same(1000 + 30 * 86400, $row['expires_at']);
+	pg_assert_same('Ada', $row['cells']['1']);
+
+	$purge = ws_wtable_bin_test_code('ws_api_wtable_rows_purge');
+
+	pg_assert_true(strpos($purge, 'ws_wtable_bin_rows(') === false, 'not looked up in the newest-200 list');
+	pg_assert_contains('ws_wtable_bin_row_view(', $purge);
+}

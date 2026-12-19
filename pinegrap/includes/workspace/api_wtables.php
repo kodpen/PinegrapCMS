@@ -2150,18 +2150,11 @@ function ws_api_wtable_rows_purge($params)
         ws_api_wtable_refused($checked, lang('Deleted row'));
     }
 
-    // The row as the bin lists it (its expiry included), for the answer.
-    $was = null;
-
-    foreach ((array) ws_wtable_bin_rows($viewer, $table) as $row) {
-        if ((int) $row['bin_id'] === (int) $bin['id']) {
-            $was = $row;
-        }
-    }
-
-    if ($was === null) {
-        api_fail_not_found(lang('Deleted row'));
-    }
+    // The row as the bin lists it (its expiry included), for the answer:
+    // read from the entry itself, so one older than the list's newest
+    // entries is found too.
+    $columns = ws_wtable_columns((int) $table['id']);
+    $was = ws_wtable_bin_row_view($bin, $columns, ws_wtable_formulas_bound($columns), ws_wtable_bin_days());
 
     api_dry_run_stop('deleted', 'workspace_table_row', array('bin_id' => (int) $bin['id'], 'id' => (int) $bin['row_id'], 'table_id' => (int) $table['id']));
 
