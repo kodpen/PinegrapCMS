@@ -161,3 +161,22 @@ function test_ws_saved_replies_picker_wiring()
 		pg_assert_contains("'" . $action . "'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php'), $action . ' reaches the workspace handler');
 	}
 }
+
+// The list for an answer to a box's conversation is read for that
+// conversation, kept apart from the channel's own.
+function test_ws_saved_replies_picker_cached_conversation()
+{
+	$got = workspace_saved_replies_picker_run('(function () { var sent = null; R.cached(one.channel, function (action, params) { sent = [action, params]; return { then: function () { return { catch: function () {} }; } }; }, null, one.conversation); return sent; }())', array(
+		array('channel' => 4),
+		array('channel' => 4, 'conversation' => 31),
+		array('channel' => 0, 'conversation' => 32),
+	));
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('ws_saved_replies', array('channel_id' => 4)), $got[0], 'a channel\'s composer');
+	pg_assert_same(array('ws_saved_replies', array('conversation_id' => 31)), $got[1], 'an answer, apart from the channel\'s list');
+	pg_assert_same(array('ws_saved_replies', array('conversation_id' => 32)), $got[2], 'an answer opened outside a channel');
+}

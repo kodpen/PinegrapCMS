@@ -375,3 +375,29 @@ function test_ws_saved_reply_place_of_a_discussion()
 	pg_assert_contains('ws_saved_reply_place(', $values);
 	pg_assert_contains('ws_thread_parent_channel(', $values);
 }
+
+// An answer to an e-mail, WhatsApp or SMS conversation is filled for the
+// conversation's own sender: the box's channel holds many customers'
+// conversations, and its own customer is somebody else.
+function test_ws_saved_reply_conversation_place()
+{
+	$box = array('id' => 7, 'kind' => 'public', 'contact_id' => 40, 'customer_type' => 'erp_account', 'customer_id' => 41);
+
+	$by_contact = ws_saved_reply_conversation_place($box, array('channel_id' => 7, 'contact_id' => 9, 'user_id' => 3));
+	pg_assert_same(7, (int) $by_contact['id'], 'the conversation\'s channel');
+	pg_assert_same(array('contact', 9), ws_channel_customer_of($by_contact), 'the sender\'s contact first');
+
+	$by_user = ws_saved_reply_conversation_place($box, array('channel_id' => 7, 'contact_id' => 0, 'user_id' => 3));
+	pg_assert_same(array('user_account', 3), ws_channel_customer_of($by_user), 'else the sender\'s account');
+
+	$unknown = ws_saved_reply_conversation_place($box, array('channel_id' => 7, 'contact_id' => 0, 'user_id' => 0));
+	pg_assert_same(array('', 0), ws_channel_customer_of($unknown), 'a sender matched to no record is nobody, never the channel\'s customer');
+
+	$action = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$case = substr($action, (int) strpos($action, "case 'ws_saved_replies':"), 900);
+	pg_assert_contains('ws_saved_reply_conversation_channel($viewer, (int) $request[\'conversation_id\'])', $case, 'the action reads the conversation first');
+
+	$reader = ws_saved_replies_test_source('ws_saved_reply_conversation_channel');
+	pg_assert_contains('ws_mail_can_answer($viewer, $channel)', $reader, 'only for a reader who may answer it');
+	pg_assert_contains('ws_saved_reply_conversation_place($channel, $conversation)', $reader);
+}

@@ -61,10 +61,12 @@ function test_ws_mail_saved_reply_wiring()
 {
 	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js');
 
-	pg_assert_contains('savedReplies(text, box, view, h);', $js, 'the reply drawer opens the list');
 	pg_assert_contains('!h.cfg || !h.cfg.saved_replies', $js, 'only where saved replies are on');
 	pg_assert_contains('R.at(text.value.slice(0, caret))', $js, 'the same ; rule as the composer');
-	pg_assert_contains('R.cached(channelId, h.api, check)', $js, 'the list filled for the channel');
+	pg_assert_contains('R.cached(channelId, h.api, check, conversation || 0)', $js, 'the list filled for the conversation\'s sender');
+	pg_assert_contains('savedReplies(text, box, view, h, conversation);', $js, 'the text areas name their conversation');
+	pg_assert_contains('whatsappText(form, data, view, h, sms, conversation)', $js, 'WhatsApp and SMS answers too');
+	pg_assert_contains("body.node.setAttribute('data-ws-reply-conversation'", $js, 'the writing box names its conversation');
 	pg_assert_contains('R.match(replies || [], semi.word, 8)', $js, 'the same order as the composer');
 	pg_assert_contains("setSelectionRange(start, caret)", $js, 'the pick replaces ;word');
 	pg_assert_contains("'ws-picker-meta', R.meta(item, h.t)", $js, 'a team reply is marked as in the composer');
