@@ -1,6 +1,6 @@
 ---
 name: waf-self-rescue-hunt
-description: Firewall self-rescue and self-lockout guards hunt (#PR): unban range key masked, unban address normalised, list entries without spaces around the slash; what read clean; issue left open
+description: Firewall self-rescue and self-lockout guards hunt (#17019): unban range key masked, unban address normalised, list entries without spaces around the slash; what read clean; issue left open
 module: waf_rescue
 ---
 
