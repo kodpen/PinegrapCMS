@@ -315,6 +315,14 @@ function ws_canvas_ai_photo_added($row, &$state, $n)
  */
 function ws_canvas_ai_photo_edit_ops($ops, $have)
 {
+    // "photo:n" is the file this function gives a photo's operation: named
+    // by another operation, it copied a found photo past the answer's limit.
+    foreach ((array) $ops as $n => $op) {
+        if (is_array($op) && isset($op['file']) && is_string($op['file']) && (strncmp($op['file'], 'photo:', 6) === 0)) {
+            return array('error' => 'Operation ' . $n . ': file "' . $op['file'] . '" is not a file; add a free photo with type photo, source and id. Nothing was changed.', 'operations' => array(), 'found' => array());
+        }
+    }
+
     $count = ws_canvas_ai_photo_count($ops);
 
     if ($count === 0) {
@@ -448,9 +456,14 @@ function ws_canvas_ai_photo_resolver($pictures, $resolver)
  */
 function ws_canvas_ai_photo_search_args($args)
 {
-    $source = (string) ($args['source'] ?? '');
-    $source = ($source === '') ? 'openverse' : $source;
-    $q = trim(mb_substr((string) ($args['q'] ?? ''), 0, 200));
+    // A value that is not text (a list the model sent) is none: cast, it
+    // read as the word "Array" with a PHP warning.
+    $text = function ($value) {
+        return (is_string($value) || is_int($value) || is_float($value)) ? (string) $value : (($value === null) ? '' : null);
+    };
+    $source = $text($args['source'] ?? null);
+    $source = ($source === '') ? 'openverse' : (string) $source;
+    $q = trim(mb_substr((string) $text($args['q'] ?? null), 0, 200));
     $page = (int) ($args['page'] ?? 1);
     $error = '';
 
