@@ -1,6 +1,6 @@
 ---
 name: data-view-designed-rows
-description: Plan (owner 2026-12-19): the Data widget's rows designed on the canvas like a collection's card, one row repeated per Data table row, or its rows as JSON; steps DR1-DR6
+description: Plan (owner 2026-12-19): the Data widget's rows designed on the canvas like a collection's card, one row repeated per Data table row on the site; steps DR1-DR5 in the steps file, screens in words
 priority: 5
 ---
 
@@ -20,18 +20,17 @@ priority: 5
 ## What happens to a saved Data widget?
 - Nothing until the person chooses. A stored `show: 'table'` keeps the finished `.table` byte for byte, and a stored chart its chart; no tree or setting is rewritten on open or save.
 - A stored finished table shows "As a ready table" in "Show as" only while it is stored, with a "Design the rows" button: it writes the designed starter from the widget's chosen columns, title and settings, so the first look matches, then sets `show: 'rows'`. Undo takes it back.
-- Why opt-in: running sites keep drawing as now (Fixed rules 6); a rewrite could drop parts the person placed around it.
+- Why opt-in: running sites keep drawing as now (Fixed rules 6), and an automatic rewrite of a tree the person shaped could drop their parts around the place.
 
 ## What does a new widget start with?
-- `show: 'rows'` and the designed table starter (DR3): a caption bound to the title, a `thead` row of column headings, a `tbody` loop row of cells, and an empty-state line under it. A table not yet chosen keeps the starter's three sample columns.
+- `show: 'rows'` and the designed table starter (DR2): a caption bound to the title, a `thead` row of column headings, a `tbody` loop row of cells, and an empty-state line under it. A table not yet chosen keeps the starter's three sample columns.
 - "As a chart" keeps today's `data_view` place part and canvas.
-
-## What about JSON?
-- The rows can also go on the page as JSON for tools (owner 2026-12-19, message 3998): `plans/data-view-designed-rows-json.md`, step DR2.
+- Not in this plan: JSON output of the widget is planned separately.
 
 ## What holds for every step?
 - No schema change: the description stays the widget's stored settings, checked by `pg_data_view_check()` on every draw (a new key gets a code).
-- PHP and JS twins together; a default layout in its three places (`designer/system-widget-change-checklist.md`); site output on Bootstrap 5.3.8; texts through `lang()` / `_sdT()` and `tools/tr_add.php`.
+- PHP and JS twins together; a default layout in its three places (`designer/system-widget-change-checklist.md`); site output on Bootstrap 5.3.8.
+- Every text through `lang()` / `_sdT()` and `tools/tr_add.php`.
 - A step that draws a screen opens it on a sandbox and fills "Screen check".
 
-Related: docs/memory/plans/data-view-designed-rows-steps.md, docs/memory/plans/data-view-designed-rows-screens.md, docs/memory/plans/data-view-designed-rows-json.md, docs/memory/designer/data-view-widget.md, docs/memory/designer/widget-lists.md
+Related: docs/memory/plans/data-view-designed-rows-steps.md, docs/memory/plans/data-view-designed-rows-screens.md, docs/memory/designer/data-view-widget.md, docs/memory/designer/widget-lists.md
