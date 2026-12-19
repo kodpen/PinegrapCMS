@@ -133,6 +133,19 @@ function test_prototype_phone_view_page_asks_nothing_when_nothing_is_drawn()
 	pg_assert_contains('<nav class="pp-sheet" id="pp-sheet" aria-label="Pages" hidden>', $closed, 'closed otherwise');
 }
 
+// A page gone from the design is shown nowhere: the open list ticks no row,
+// so it never reads as the page on screen.
+function test_prototype_phone_view_gone_page_ticks_no_row()
+{
+	$gone = pg_proto_phone_shell_html(prototype_phone_view_test_view(array('body' => 'gone')));
+
+	pg_assert_false(strpos($gone, 'aria-current="page"') !== false, 'no row is the page shown');
+	pg_assert_false(strpos($gone, 'pp-row pp-on') !== false, 'no row lit');
+	pg_assert_false(strpos($gone, 'bi bi-check-lg') !== false, 'no tick');
+	pg_assert_contains('pp-row pp-off', $gone, 'the locked row stays greyed');
+	pg_assert_contains('<title>Still Water Yoga</title>', $gone, 'the design names the tab');
+}
+
 // The viewer draws a phone link's page after every gate of a share link
 // (team sign-in, password, the use counted on the shared address alone) and
 // before the comment view, which a phone link never has.

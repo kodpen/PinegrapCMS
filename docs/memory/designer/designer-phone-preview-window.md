@@ -10,7 +10,7 @@ description: The "Preview on a phone" window as built (PP2, #11578): its row in 
 
 ## What does it ask the server?
 - `prototype_phone` with audience `anyone` on every open: the live link is found again, else made (`designer-phone-preview-server.md`). The answer carries `qr`, the inline SVG `pg_qr_svg()` drew from the address, and `link.start_page`. No image address, no copy in storage; the address lives in the part's state only while the window is open.
-- `team_only` draws the lock state with "Make a team link", which asks again with audience `team`. "End now" sends `prototype_phone_end` and closes the window; a toast says "The phone preview has ended.".
+- `team_only` (no live team link) draws the lock state with "Make a team link", which asks again with audience `team`. "End now" sends `prototype_phone_end` and closes the window; a toast says "The phone preview has ended."
 
 ## Which states does it draw?
 - `_phView(answer, secondsLeft)`: `ready`, `ended`, `team`, `live` (a design with no draft: the live page's code, `designer-phone-preview-live.md`), `failed`; `wait` while asking (spinner, "Making the link…", buttons off).
