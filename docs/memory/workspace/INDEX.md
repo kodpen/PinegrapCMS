@@ -129,7 +129,7 @@
 - assist-trial-second-hunt.md: Bug hunt of the assistant box trial and second assistants (2026-12-08, #14440): three fixes, what read clean, issues #14442 and #14443
 - assist-upkeep-hunt.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
 - assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits [decision: here]
-- assistant-canvas-photos.md: Free photos for both assistants' canvases: Pinegrap AI's find_photos, Claude's canvas-photos route, an add of type photo by source and id on the open canvas and on a talk's design, six an answer
+- assistant-canvas-photos.md: Free photos for both assistants' canvases: Pinegrap AI's find_photos, Claude's canvas-photos route, an add of type photo by source and id on the open canvas and on a talk's design, six an answer [decision: decisions-made-product-254.md]
 - assistant-claude-canvas-routes.md: Claude's two canvas routes in a person's talk: a design drawn, read and edited in the chat, and steps sent to the open Artifact Canvas; the channel route's refusal in a talk
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: here]

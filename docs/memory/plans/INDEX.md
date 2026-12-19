@@ -37,9 +37,6 @@
 - canvas-modern-looks-steps-4.md: Steps ML18-ML21 of plans/canvas-modern-looks.md, content: fourteen new ready designs, the assistant and agents using the new looks, close-out
 - canvas-modern-looks-steps.md: Steps ML1-ML7 of plans/canvas-modern-looks.md, the surface: gradient on shapes and grounds, blend modes and their save over a photo, texture, shadow on shapes and pictures, duotone
 - canvas-modern-looks.md: Plan (owner 2026-12-18): modern looks on the Artifact Canvas in four packages (surface, text, layout and speed, content), surface first; steps ML1-ML21 in four step files
-- canvas-photo-panel-layer.md: Plan canvas-photo-panel, steps PP2 and PP3: Crop and Adjust on a picture layer of a canvas, kept as fields; what the assistants get of the free photos
-- canvas-photo-panel-screens.md: Plan canvas-photo-panel, step PP1: the Photos mode of the Artifact Canvas's Photo item, its parts in order, the example photos, the words and the states
-- canvas-photo-panel.md: Plan (owner 2026-12-18): the Artifact Canvas's Photo item on every canvas with a Photos mode of free photos and examples, Crop and Adjust on a picture layer; steps PP1-PP4
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB4: the census, the checks, the bundle, the "Connect to Claude" button, the first submission (refused); the rest moved to the plan claude-site-skills
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory, in its own repository: first submitted as skills only with the site's server as a connector, a fuller version later
 - claude-site-skills-steps-2.md: Plan claude-site-skills, steps KS5 to KS9: the connector form with a URL pattern, the bundle leaves the directory, the plugin's repository and the pinegrap.com pages after it, the close-out
