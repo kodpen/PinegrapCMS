@@ -220,6 +220,21 @@ function test_workspace_flow_shares_access_reads_the_shares()
 	pg_assert_contains("=== 'view'", $start, 'a view share is refused a run');
 }
 
+// A role-3 member's own flow is theirs alone: a flow shared while its owner
+// was on the staff gives nobody anything through its shares once the owner
+// is a role-3 member (they no longer see the shares to take them back). An
+// owner on the staff keeps them, and so does one who left the team.
+function test_workspace_flow_shares_hold_while_the_owner_may_share()
+{
+	pg_assert_true(ws_flow_share_reach_holds('staff'), 'an owner on the staff');
+	pg_assert_false(ws_flow_share_reach_holds('member'), 'an owner who is a role-3 member now');
+	pg_assert_true(ws_flow_share_reach_holds(''), 'an owner who left the team');
+
+	foreach (array('ws_flow_share_reach', 'ws_flow_shares_list') as $name) {
+		pg_assert_contains('ws_flow_share_reach_holds(', ws_flow_shares_test_function('includes/workspace/flow_shares.php', $name), $name . ' asks it');
+	}
+}
+
 // A list of flows or runs asks for every row whether the person reads a
 // channel: the flow's home, a channel it is shared in, the channel a run was
 // started in. All three ask one memo, read once a request per person and

@@ -19,7 +19,7 @@ description: A role-3 member's own flows (#3345 narrow, R1 #3397, flow_member.ph
 - Anchor start (`ws_flow_anchor_start()`): a role-3 owner's event box is checked again with `ws_scheduled_rule_input()` (a right lost meanwhile starts nothing).
 
 ## Owner-only?
-- No home channel (save and publish refuse `channel_id` > 0), no shares (`ws_flow_share_set_check()` refuses the role-3 owner), and `ws_flow_run_start_check()` refuses anybody but the owner (`ws_flow_member_starter_refusal()`), whatever home or share a flow kept from its owner's staff days. So is another flow's Start a flow box, which counts in the hourly cap (`ws_flow_chain_start()`).
+- No home channel (save and publish refuse `channel_id` > 0), no shares (`ws_flow_share_set_check()` refuses the role-3 owner), and `ws_flow_run_start_check()` refuses anybody but the owner (`ws_flow_member_starter_refusal()`), whatever home or share a flow kept from its owner's staff days. Such shares give nobody view or edit either (`ws_flow_share_reach_holds()`). So is another flow's Start a flow box, which counts in the hourly cap (`ws_flow_chain_start()`).
 
 ## Which limits?
 - `WS_FLOW_MEMBER_MAX_PER_OWNER` 10 flows kept (`ws_flow_max_per_owner()`; staff `WS_FLOW_MAX_PER_OWNER` 200).
