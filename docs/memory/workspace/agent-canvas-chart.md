@@ -1,11 +1,13 @@
 ---
 name: agent-canvas-chart
-description: The chart canvas operation (canvas_chart.php): kinds, data, boards, how the server draws it by the guide, the channel's colour for one series, the refusals, create and draw_canvas
+description: The chart canvas operation (canvas_chart.php): kinds, data, boards, how the server draws it by the guide, which value it writes (highlight), the refusals
 ---
 
 ## What does the chart operation take?
 - `{op: chart}` in a canvas edit (route, MCP tool, `edit_canvas`), or `chart` instead of svg on POST `/workspace/channels/{id}/canvases`, or `draw_canvas`'s `chart` (a JSON object in a string). Built in #9467.
 - kind (bar, stacked_bar, line, area, donut, sparkline, figure_tile), theme dark or light (light by default), board card (default), slide, square, portrait or story; title, subtitle, note; labels and values, or series of up to five {name, values}; highlight, a label's text or its place from 0 (#13672); format en or tr (`agent-canvas-chart-numbers.md`).
+- Which value is written: a bar or stacked bar writes the highlighted label's total, the highest when there is no highlight; a line or area writes each series' value at the highlighted label, its end value when there is none. One reader (`marked()`) serves the three. A highlight naming no label, or a place past the labels, is refused (`chart_data`) for every kind.
+- Architect (2026-12-19, agent channel note 39): line and area charts write the highlighted label's value as the bar does, because the operation says it writes the highlighted value and the chart must do what it says.. The end's value stays beside its dot; any other point gets its dot (id `mark`) and its value above it, centred, as a bar's value sits above its bar.
 - A figure tile and a sparkline have their own boards (600 x 360, 600 x 120) and take label, value, values; a tile also delta and vs.
 
 ## How is it drawn?
@@ -19,9 +21,7 @@ description: The chart canvas operation (canvas_chart.php): kinds, data, boards,
 - The test opens every kind's document with the editor's `M.canvasOpenDoc()` in Node (`tests/workspace_canvas_chart_test.php`).
 
 ## Which colour does a chart take?
-- Owner (2026-11-14, to the coordinator): "chartlarda birden fazla renk kullanılmayacaksa chart göstergeleri kanalın rengini alabilir mi?" A one-series chart (bar or line of one series, area, sparkline, figure tile) takes the colour of the channel it is drawn in (`ws_canvas_chart_channel_tone()`). Confirmed to the architect ("Evet, alsın"): `workflow/decisions-made-workspace-27.md`. Live pages follow the same rule through `ws_canvas_chart_tone()` (`agent-page-libraries.md`).
-- `ws_canvas_chart_tone()`: the channel colour when it reaches 3:1 on the board, else its own hue lightened (dark board) or darkened (light) in OKLab until it does, else the guide's first series colour; no channel colour gives the guide's first too.
-- Several series and the donut keep the guide's palette. The colour is written into the layers: a later change of the channel's colour does not repaint an old canvas; drawing it again does.
+- A one-series chart takes the channel's colour at a tone that reads on its board; several series and the donut keep the guide's palette (`agent-canvas-chart-colour.md`).
 
 ## What is refused?
 - 422 on operations (edit) or chart (create), codes `chart_kind`, `chart_theme`, `chart_board`, `chart_words`, `chart_data` in `ws_canvas_edit_error_text()`: a negative or non-number value, a series whose length is not the labels', more than five series, a donut of more than six slices or of several series, a line or area of one label, a highlight outside the labels.
