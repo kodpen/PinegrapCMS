@@ -231,6 +231,11 @@
         var cards = window.pgAssistantCards || null;
         var about = data.about || null;
         var aboutOn = !!about;
+        // The about line shown whole (Less) or folded to three lines (More);
+        // kept while it is drawn again as the field is entered.
+        var aboutWhole = false;
+        var aboutName = null;
+        var aboutMore = null;
         // When the last line was asked, and the text kept for "Try again"
         // with the server's sentence, if it gave one.
         var askedAt = 0;
@@ -323,10 +328,71 @@
                 drawAbout();
                 field.focus();
             });
+            var text = el("div", "pg-assistant-about-text");
+            name.id = (opts.id || "pg_assistant") + "_about_name";
+            text.appendChild(name);
+            // More / Less, shown only when the words pass three lines.
+            var more = el("button", "pg-gather-toggle");
+            more.type = "button";
+            more.hidden = true;
+            more.setAttribute("aria-controls", name.id);
+            more.addEventListener("click", function () {
+                var stay = keepFoot();
+                aboutWhole = !aboutWhole;
+                fold();
+                stay();
+            });
+            text.appendChild(more);
             aboutBox.appendChild(tag);
-            aboutBox.appendChild(name);
+            aboutBox.appendChild(text);
             aboutBox.appendChild(off);
+            aboutName = name;
+            aboutMore = more;
+            fold();
         }
+
+        // Folds the about line to three lines, or shows it whole, and shows
+        // the toggle only when the words are longer than that. Measured
+        // folded: a hidden column measures nothing, so it is done again on
+        // a width change.
+        function fold() {
+            var name = aboutName;
+            var more = aboutMore;
+
+            if (!name || !more || !aboutOn) {
+                return;
+            }
+
+            name.classList.add("is-clamped");
+            var long = name.scrollHeight > name.clientHeight + 1;
+            name.classList.toggle("is-clamped", long && !aboutWhole);
+            more.hidden = !long;
+            more.textContent = aboutWhole ? (words.about_less || "Less") : (words.about_more || "More");
+            more.appendChild(icon(aboutWhole ? "bi-chevron-up" : "bi-chevron-down"));
+            more.setAttribute("aria-expanded", aboutWhole ? "true" : "false");
+        }
+
+        // The about line's height changes under a talk read at its newest
+        // line: it stays at its newest line.
+        function keepFoot() {
+            var atFoot = (talkBox.scrollHeight - talkBox.scrollTop - talkBox.clientHeight) < 4;
+
+            return function () {
+                if (atFoot) {
+                    talkBox.scrollTop = talkBox.scrollHeight;
+                }
+            };
+        }
+
+        window.addEventListener("resize", function () {
+            // A talk mounted again in the same holder drew its own line.
+            if (!aboutName || !aboutName.isConnected) {
+                return;
+            }
+            var stay = keepFoot();
+            fold();
+            stay();
+        });
 
         function line(item) {
             var node = el("div", item.quiet ? "pg-text-meta pg-assistant-quiet" : (item.mine ? "pg-assistant-me" : "pg-assistant-answer"));
@@ -1864,6 +1930,9 @@
             },
             resume: function () {
                 live = true;
+                // Drawn while the column was shut, the about line measured
+                // nothing.
+                fold();
                 if (running) {
                     read();
                 }
