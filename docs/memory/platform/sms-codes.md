@@ -9,7 +9,7 @@ module: sms_codes
 - Purposes `cod` and `signin` (`pg_sms_code_purposes()`); six digits (`pg_sms_code_new()`), ten minutes (`pg_sms_code_lifetime()`).
 
 ## Which orders need the COD code?
-- `pg_sms_cod_applies()`: payment method `Offline Payment`, not put on the ERP account (`On Account`, `erp_on_account`), while `pg_sms_code_on('cod')`: the SMS Messages card's `cod_code` event (kind `otp`, fields `store`, `code`, off by default) and `pg_sms_ready()`. There is no COD payment method; a real one would be its own plan. Marketplace and ShipWorks orders never pass checkout.
+- `pg_sms_cod_applies()`: a cash-on-delivery order (`pg_order_is_cod()`, the one rule in `commerce/cash-on-delivery.md`) while `pg_sms_code_on('cod')`: the SMS Messages card's `cod_code` event (kind `otp`, fields `store`, `code`, off by default) and `pg_sms_ready()`. The readiness belongs to the code only; which order is COD never asks the provider (#16918). Marketplace and ShipWorks orders never pass checkout.
 - `submit_order()` checks it after the pre-save hook and the offer-use check (`pg_order_offer_use_check()`), only when nothing else stops the order, against the order's stored `billing_phone_number`: not a mobile marks `billing_phone_number`, the rest `sms_code`.
 - A right code used by a submit the stock hold then refuses is put back (`$sms_code_kept`).
 
