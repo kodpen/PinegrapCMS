@@ -13,7 +13,7 @@ description: Values sealed at rest with the site's encryption key: each sealed f
 
 ## Where is each form stored?
 - Every file that seals or opens, by form and place: `sealed-values-places.md`. `tests/sealed_values_census_test.php` fails when a file that calls a sealing or opening function is not named there.
-- The stored places Reset Encryption Key seals again are the entries of `pg_reseal_registry()` (`includes/fn/reseal.php`); the kinds there are `card`, `gateway`, `iv` and `connect`.
+- The stored places Reset Encryption Key seals again are the entries of `pg_reseal_registry()` (`includes/fn/reseal.php`); kinds `card`, `gateway`, `iv`, `connect`. ERP signature HMACs: `platform/encryption-key-reseal-erp-signatures.md`.
 
 ## How does a reader tell a value sealed with another key?
 - A `pgenc2:` value fails its tag. Only the older CBC values below still open to bytes about once in 256 tries with a wrong key.

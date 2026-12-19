@@ -19,19 +19,22 @@ priority: 6
 - The file format: `designer/design-templates-file-format.md`.
 
 ## Which steps are there? (claim as `[plan:template-guards] TG1 — …`)
-- TG1 (M) `free`: the likeness test. A pure function reads a template's home and signature pages as the ordered run of its sections (block type, or class family where it is no block) and its sentences with the site's name taken out.
-  - Two templates are alike when they share more than a set share of three-section runs or of sentences. `tests/design_template_likeness_test.php` compares every pair and names the pair and what they share. A template names its signature pages in a key the step adds to the file format.
+- TG1 (M), in #16978: the likeness test, `tests/design_template_likeness_test.php`: every pair of templates by the runs of three sections and the sentences of their home and signature pages (the `signature_pages` key).
 
-- TG2 (M) `free`: the widget map, a census first. For each word of `features` (`designer/design-template-refresh-rules.md`) and each standard page (`designer/design-templates-standard-pages.md`): the system widget that carries it, the page kind, its place on the page, and how it takes the template's look (the widget's own parts, never a copy beside it). Written as `designer/design-template-widget-map.md`; the architect reads it before TG3.
+- TG2 (done, #16971): the widget map, `designer/design-template-widget-map.md`, its standard pages file and the census `designer/design-template-widget-census.md` (`tools/template_widget_census.php`).
 
-- TG3 (M) after TG2: `tests/design_template_widget_map_test.php`. A template whose `features` names a feature has the map's widget on a page of that kind; a hand-built stand-in for a widget (product cards or an event list drawn as plain blocks) is refused.
+- TG3 (M) `free`: `tests/design_template_widget_map_test.php`. A template whose `features` names a feature has the map's widget on a page of that kind. Refused outside a widget's tree: a catalog product's price written as text, or two or more catalog products' names as headings of sibling nodes. A price counts when its product's name stands on the same page. Starts with the 21 templates it finds: the census's 18, theatre, museum and photo.
 
-- TG4 (S), by the architect, beside TG1: `designer/design-template-brief.md` (first screen, the sections' order, signature pages, type, motion, what it is unlike) and `designer/design-template-skeleton.md` (the file layout, naming no template). The "layout models" line leaves Bike Shop's plan; its design file takes the brief's form.
+- TG4 (done, #16972): `designer/design-template-brief.md` and `designer/design-template-skeleton.md`.
 
-- TG5 (M) after TG1, TG3 and TG4: the trial. Bike Shop's steps 9 and 10, one at a time; the worker opens no other template's folder. Step 10's PR passes both tests with Bike Shop on neither list, changing its home and signature pages where they fail.
+- TG6 (M) after TG1: `signature_pages` in every shipped template, from its `designer/design-template-<name>*.md` (the sector's own pages, never standard, account or request pages). The likeness list is taken again in this PR, the one time it may grow.
+
+- TG5 (M) after TG3 and TG6: the trial. Bike Shop's steps 9 and 10, one at a time; the worker opens no other template's folder. Step 10's PR passes both tests with Bike Shop on neither list, changing its home and signature pages where they fail.
   - The architect then opens the template on the local dev site in its palettes and looks and writes the owner what it sees; his word opens the rest or not.
 
 ## What comes after?
-- If he opens the rest: the second round one group at a time, a new template only with a brief, the architect's look after each (`workflow/architect-looks-at-landed-screen.md`). This plan's close-out moves its rules to `designer/` and corrects `workflow/coordinator-no-plans.md`.
+- The likeness test reads structure (which blocks, in which order), not the look: two homes of different blocks that look the same pass it. The architect's look after each template covers that.
+- If he opens the rest: the second round one group at a time, a new template only with a brief, the architect's look after each (`workflow/architect-looks-at-landed-screen.md`). A template on the widget map test's list gets its hand-drawn cards turned into the listing in its TF step; a pair on the likeness list leaves it by a step of one of the two.
+- Close-out: the rules are in `designer/`; `workflow/coordinator-no-plans.md` is corrected.
 
 Related: docs/memory/workflow/decisions-made-product-264.md, docs/memory/designer/design-template-own-look.md, docs/memory/plans/design-template-bikeshop.md

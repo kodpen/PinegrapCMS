@@ -214,6 +214,21 @@ function pg_ffmpeg_run($binary, $args, $seconds)
         }
     }
 
+    // Closed output is not the end: proc_close() waits for the process with
+    // no limit, so its end is awaited only until the time is over. A failed
+    // select leaves the loop early and is waited for the same way.
+    $status = @proc_get_status($process);
+
+    while (!$result['timeout'] && is_array($status) && !empty($status['running'])) {
+        if (microtime(true) >= $end) {
+            $result['timeout'] = true;
+            break;
+        }
+
+        usleep(20000);
+        $status = @proc_get_status($process);
+    }
+
     if ($result['timeout']) {
         @proc_terminate($process, 9);
     }
@@ -222,7 +237,7 @@ function pg_ffmpeg_run($binary, $args, $seconds)
         fclose($pipe);
     }
 
-    $status = @proc_get_status($process);
+    $status = is_array($status) && empty($status['running']) ? $status : @proc_get_status($process);
     $code = @proc_close($process);
 
     // proc_close() answers -1 when proc_get_status() has seen the end.

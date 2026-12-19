@@ -477,8 +477,8 @@ function pg_vitals_sweep($seconds = 5)
  * the mean the sum leaves for it (the other buckets taken at their middles)
  * as an exponential tail above its threshold. A bucket that holds every
  * sample takes its mean from the sum directly; without poor samples the good
- * bucket's spread follows the mean the sum leaves it. Exact at the bucket edges,
- * close inside them.
+ * bucket's spread follows the mean the sum leaves it. A single sample is
+ * read back as it is. Exact at the bucket edges, close inside them.
  * Pure.
  *
  * @param string $metric 'lcp', 'inp' or 'cls'
@@ -505,6 +505,12 @@ function pg_vitals_p75($metric, $good, $needs, $poor, $sum)
 
     if ($total === 0) {
         return null;
+    }
+
+    // One sample is its own 75th percentile; a spread over its bucket would
+    // move it (2000 ms read 1875, 6000 ms read 6773).
+    if ($total === 1) {
+        return (int) round($sum);
     }
 
     $rank = 0.75 * $total;
@@ -546,6 +552,28 @@ function pg_vitals_p75($metric, $good, $needs, $poor, $sum)
 }
 
 /**
+ * A part of the samples as a share to four places; null without samples.
+ * Only all is 1 and only none is 0: one poor view among more than twenty
+ * thousand would otherwise round to a good share of 1 and a poor share of 0.
+ * Pure.
+ *
+ * @param int $part
+ * @param int $samples
+ * @return float|null
+ */
+function pg_vitals_share($part, $samples)
+{
+    $part = (int) $part;
+    $samples = (int) $samples;
+
+    if ($samples <= 0) {
+        return null;
+    }
+
+    return max(($part > 0) ? 0.0001 : 0.0, min(($part < $samples) ? 0.9999 : 1.0, round($part / $samples, 4)));
+}
+
+/**
  * The figures of one summed row: beacons, and per figure its samples, p75,
  * mean and the share of good samples (0-1, null without samples). Pure.
  *
@@ -567,9 +595,9 @@ function pg_vitals_figures(array $row)
             'samples' => $samples,
             'p75' => pg_vitals_p75($metric, $good, $needs, $poor, $sum),
             'mean' => $samples ? (int) round($sum / $samples) : null,
-            'good_share' => $samples ? round($good / $samples, 4) : null,
-            'needs_share' => $samples ? round($needs / $samples, 4) : null,
-            'poor_share' => $samples ? round($poor / $samples, 4) : null,
+            'good_share' => pg_vitals_share($good, $samples),
+            'needs_share' => pg_vitals_share($needs, $samples),
+            'poor_share' => pg_vitals_share($poor, $samples),
         );
     }
 
@@ -693,7 +721,8 @@ function pg_vitals_sort_pages(array $pages, $order)
 
 /**
  * The pages of a window with their figures, the slowest first by $order, at
- * most $limit, with the page's name ('' for a page since deleted). Every page
+ * most $limit, with the page's name ('' for a page since deleted, which is
+ * also marked deleted: the home page's name may be '' too). Every page
  * of the window is summed in SQL; the p75 order is taken in PHP, since it is
  * no column.
  *
@@ -702,7 +731,7 @@ function pg_vitals_sort_pages(array $pages, $order)
  * @param string $order  pg_vitals_page_orders()
  * @param int    $limit
  * @param string $device
- * @return array each page_id, page_name and pg_vitals_figures()
+ * @return array each page_id, page_name, deleted and pg_vitals_figures()
  */
 function pg_vitals_pages($from, $to, $order = 'lcp', $limit = 10, $device = '')
 {
@@ -712,7 +741,7 @@ function pg_vitals_pages($from, $to, $order = 'lcp', $limit = 10, $device = '')
         return array();
     }
 
-    $rows = db_items('SELECT v.page_id, MAX(p.page_name) AS page_name, ' . str_replace('SUM(', 'SUM(v.', pg_vitals_sum_columns_sql())
+    $rows = db_items('SELECT v.page_id, MAX(p.page_name) AS page_name, COUNT(p.page_id) = 0 AS page_gone, ' . str_replace('SUM(', 'SUM(v.', pg_vitals_sum_columns_sql())
         . ' FROM page_vitals_hourly AS v LEFT JOIN page AS p ON p.page_id = v.page_id'
         . ' WHERE ' . str_replace(array('day ', 'device '), array('v.day ', 'v.device '), $where)
         . ' GROUP BY v.page_id');
@@ -720,7 +749,7 @@ function pg_vitals_pages($from, $to, $order = 'lcp', $limit = 10, $device = '')
     $pages = array();
 
     foreach (is_array($rows) ? $rows : array() as $row) {
-        $pages[] = array('page_id' => (int) $row['page_id'], 'page_name' => (string) $row['page_name']) + pg_vitals_figures($row);
+        $pages[] = array('page_id' => (int) $row['page_id'], 'page_name' => (string) $row['page_name'], 'deleted' => !empty($row['page_gone'])) + pg_vitals_figures($row);
     }
 
     return array_slice(pg_vitals_sort_pages($pages, $order), 0, max(1, (int) $limit));

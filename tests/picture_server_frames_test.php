@@ -339,6 +339,53 @@ function test_picture_frames_folders()
 	@rmdir($root);
 }
 
+// One run at a time on a row: a second run finds the row's lock held and
+// leaves it; once let go it is taken again. A lock left a day is swept,
+// one held is not.
+function test_picture_frames_row_lock()
+{
+	$root = sys_get_temp_dir() . '/pgframeslock' . mt_rand();
+	$dir = pg_picture_tr_frames_dir(44, 'de', $root);
+	$first = pg_picture_tr_frames_lock($dir);
+
+	pg_assert_true(is_resource($first), 'the first run takes the lock');
+	pg_assert_same(false, pg_picture_tr_frames_lock($dir), 'a second run does not');
+
+	pg_picture_tr_frames_unlock($first);
+	$again = pg_picture_tr_frames_lock($dir);
+	pg_assert_true(is_resource($again), 'let go, it is taken again');
+
+	touch($dir . '.lock', time() - pg_picture_tr_frames_stale() - 10);
+	pg_picture_tr_frames_sweep($root);
+	pg_assert_true(is_file($dir . '.lock'), 'a held lock is not swept');
+
+	pg_picture_tr_frames_unlock($again);
+	touch($dir . '.lock', time() - pg_picture_tr_frames_stale() - 10);
+	pg_picture_tr_frames_sweep($root);
+	pg_assert_false(is_file($dir . '.lock'), 'a lock left a day is swept');
+
+	@rmdir($root);
+}
+
+// A video's frames are handed to ffmpeg only when every one is in the
+// folder: one missing would make a shorter video.
+function test_picture_frames_complete()
+{
+	$dir = sys_get_temp_dir() . '/pgframesfull' . mt_rand();
+	@mkdir($dir, 0755, true);
+
+	foreach (array(0, 1, 3) as $i) {
+		file_put_contents($dir . '/' . sprintf('f%05d.png', $i), 'x');
+	}
+
+	pg_assert_false(pg_picture_tr_frames_complete($dir, 4), 'a frame missing');
+	file_put_contents($dir . '/f00002.png', 'x');
+	pg_assert_true(pg_picture_tr_frames_complete($dir, 4), 'every frame');
+	pg_assert_false(pg_picture_tr_frames_complete($dir, 5), 'the last one missing');
+
+	pg_picture_tr_frames_clear($dir);
+}
+
 // The switch: the server's job lists every animation but a video's; a
 // query that found nothing then keeps the mark.
 function test_picture_frames_queue_switch()

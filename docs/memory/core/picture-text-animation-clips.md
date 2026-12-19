@@ -16,7 +16,7 @@ module: picture_clip
 - A source with few frames is read again from three seconds back, then from its start, so one whose frames lie further apart (a still with sound, a slideshow) shows the frame before, as the browser does.
 - The call (`pg_ffmpeg_clip_args()`): `-protocol_whitelist file`, `-f` the demuxer, `-ss`/`-t` before the input, the picture only, `trim`, `scale`, `showinfo`, `-fps_mode passthrough` (`-vsync` before 5.1).
 - The frame taken is the last one not after the time, as the editor's `videoSeek()`; times from ffmpeg's `showinfo`, so a frame may differ from a browser's by a few ms where the file starts late.
-- A run that fails, times out (5 s) or writes other frames than it logged makes the job `failed: clip`: the row answers `clip` without painting until its stamp changes or the folder is swept a day later.
+- A run that fails, times out (8 s) or writes other frames than it logged makes the job `failed: clip`: the row answers `clip` without painting until its stamp changes or the folder is swept a day later.
 
 ## How is it drawn?
 - `pg_image_draw_film($doc, $can, $until, $clips)` keeps a clip as an entry of its place among the scene's layers; `pg_image_draw_film_clip()` draws it at the scene's own time, as `clipPaint()` in `paintMoving()`: the layer's motion, its angle, a transition's shift, scale, alpha and cut, a wipe before the motion moves it.

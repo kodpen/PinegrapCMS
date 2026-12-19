@@ -42,6 +42,7 @@
 - page-view-beacon.md: How a visit answered from the page file cache is still counted (PR #1402): the signed beacon in the stored copy, page_view.php, what it counts and what it cannot
 - page-vitals-beacon.md: Real-user LCP/INP/CLS beacon into page_vitals_hourly (11.0.149, #5040): which pages carry it, day-signed page id, rate limit, validation, buckets, upsert, 400-day sweep
 - page-vitals-figures.md: Page speed figures from page_vitals_hourly: the p75 estimate from buckets and sums, the figures of a row, site / pages / trend readers, the reports/vitals API route and MCP tool
+- page-vitals-hunt.md: Bug hunt of real-user page speed (2026-12-19): unseen pages sent figures, a one-view p75, shares rounded onto all or none, a deleted page named as the home page; what read clean
 - panel-preview-not-a-visit.md: The File Manager's page previews (preview pane, Quick look) load the page with pg_preview=1; get_page.php opens no visitor record and counts no page view for them
 - popup-frame-not-a-page-view.md: A page framed by a pop-up (Auto Dialogs) is no visit and no page view (#13248, fixes #13226): the pg_popup=1 marker, Sec-Fetch-Dest, why the page cache beacon never sees it
 - record-landing-page.md: A visit that opened a public record (blog post, collection record) lands on the record's own address, and its views carry the same name; how the name is built and kept apart per record

@@ -1,0 +1,20 @@
+---
+name: studio-assistant-overview
+description: Start file of the studio-assistant-* cluster: which file holds which part of the Studio Assistant's proposals, checks and permission; the whole Assistant is designer-assistant-overview.md
+---
+
+## What is the cluster?
+- The parts of the Page Design Studio's Assistant tab built by plan studio-assistant (SA1 to SA13). The Assistant as a whole, its decisions and rules: `designer-assistant-overview.md`.
+
+## Which file holds what?
+- The tab's drawing, board by board: `studio-assistant-drawing.md`.
+- The "+" menu (upload, choose a file or a folder): `studio-assistant-attachments.md`.
+- Page and design details as proposals: `studio-assistant-details.md`.
+- Find and replace, "Place a component": `studio-assistant-replace-place.md`.
+- The server's check after every proposal (links, files, bound data, components): `studio-assistant-check.md`; its bug hunt: `studio-assistant-check-hunt.md`.
+- The browser check in the Preview frame and its result on the card: `studio-assistant-browser-check.md`, `studio-assistant-browser-result.md`.
+- A missing Page design permission: `studio-assistant-permission.md`.
+- A fault of the site during a request: `studio-assistant-site-fault.md`.
+
+## How is a part added?
+- One topic file `studio-assistant-<part>.md`, named here in the list above.
