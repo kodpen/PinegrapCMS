@@ -78,8 +78,16 @@ function ws_flow_condition_normalize($config)
 {
     $rule = (is_array($config) && is_array($config['rule'] ?? null)) ? $config['rule'] : array();
     $type = ws_flow_token($rule['type'] ?? '', 16);
+    // An id, a day or a label: a figure past an integer (1e999, 1e30) is
+    // none, never cast to a wrong or a version-dependent one.
     $number = function ($value) {
-        return (is_bool($value) || !is_numeric($value)) ? 0 : max(0, (int) $value);
+        if (is_bool($value) || !is_numeric($value)) {
+            return 0;
+        }
+
+        $float = (float) $value;
+
+        return (is_finite($float) && ($float < PHP_INT_MAX)) ? max(0, (int) $value) : 0;
     };
 
     switch ($type) {
@@ -585,17 +593,21 @@ function ws_flow_condition_same_number($current, $value)
     $value = trim((string) $value);
     $lead = '/^[+-]?0[0-9]/';
 
-    if (!preg_match('/^-?[0-9]+(\.[0-9]+)?$/', $current) || preg_match($lead, $current) || preg_match($lead, $value)) {
+    if (preg_match($lead, $current) || preg_match($lead, $value)) {
         return null;
     }
 
+    // Both sides are read as the sizes are (ws_flow_condition_value_holds()):
+    // the run's value as a machine number when it is one (1e3 too), else the
+    // site's way, so 1e3 is 1000 whichever side holds it.
+    $run = is_numeric($current) ? (float) $current : ws_flow_typed_number($current);
     $typed = ws_flow_typed_number($value);
 
-    if (($typed === null) || !is_finite((float) $current)) {
+    if (($run === null) || ($typed === null) || !is_finite($run)) {
         return null;
     }
 
-    return ws_flow_derived_number((float) $current) === ws_flow_derived_number($typed);
+    return ws_flow_derived_number($run) === ws_flow_derived_number($typed);
 }
 
 /**

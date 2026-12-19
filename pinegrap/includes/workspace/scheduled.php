@@ -1198,6 +1198,31 @@ function ws_scheduled_date_ok($date)
 }
 
 /**
+ * The number a count is compared with, as a whole count (money in minor
+ * units, rounded, never truncated); a comma reads as a point. Null when it
+ * is no number, or one past the largest whole number a float keeps exactly
+ * (1e999, 1e30): an integer cast of such a figure gives a wrong count, and
+ * a different one on PHP 7 and 8. Pure.
+ *
+ * @param string $text
+ * @param bool   $money
+ * @return int|null
+ */
+function ws_scheduled_count_number($text, $money)
+{
+    $text = str_replace(',', '.', trim((string) $text));
+
+    if (!is_numeric($text)) {
+        return null;
+    }
+
+    $number = round(((float) $text) * ($money ? 100 : 1));
+    $limit = (PHP_INT_SIZE >= 8) ? 9007199254740991 : PHP_INT_MAX;
+
+    return (is_finite($number) && (abs($number) <= $limit)) ? (int) $number : null;
+}
+
+/**
  * One rule.
  *
  * @param array $viewer
@@ -1440,7 +1465,11 @@ function ws_scheduled_rule_input($viewer, $rule)
             }
 
             // Money is compared in minor units, like it is kept.
-            $value = ($metric['kind'] === 'money') ? (int) round(((float) $raw) * 100) : (int) round((float) $raw);
+            $value = ws_scheduled_count_number($raw, $metric['kind'] === 'money');
+
+            if ($value === null) {
+                return $fail(lang('The number the count is compared with is too large.'));
+            }
             $param = max(0, (int) ($rule['param'] ?? 0));
 
             if (($metric['scope'] === 'channel') && ($param > 0)) {

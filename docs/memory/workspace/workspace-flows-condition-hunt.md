@@ -12,6 +12,10 @@ description: Bug hunt of the flow condition box (flow_conditions.php, #16728): w
 - A count's number (canvas keeps it as typed) went to `ws_scheduled_rule_input()`, which only turns a comma into a dot: Turkish `1.500` read 1.5 (money 150 minor units). `ws_flow_condition_count_number()` reads it the site's way first. Stored Turkish flows with a dotted thousand now read as typed.
 - A task field whose type or status options changed after publishing made the box leave on no with no word; the run and the trial now fail it with `ws_flow_condition_task_field_fault()`'s sentence.
 - A run value past a float (`1e999`) read as '' and held "less than 5"; it is now no number.
+- A count's number past a whole number a float keeps (`1e999`, `1e30`, money `1e17` in minor units) was cast with `(int)`: a wrong count, a different one on PHP 7 and 8. `ws_scheduled_count_number()` (scheduled.php, read by `ws_scheduled_rule_input()`) now refuses it: "The number the count is compared with is too large."
+- Refused, not clamped, so a typo never becomes a silent never-holding rule; publish and run both call `ws_flow_condition_check()`, so both refuse. The scheduled form's count is refused too. Money is rounded, never truncated.
+- Exponent equality was one-way: a run's `1e3` never equalled a typed `1000`. `ws_flow_condition_same_number()` now reads the run's side as the sizes do (machine number when `is_numeric()`, else the site's way), so eq/neq are symmetric; a figure past a float stays text on both sides.
+- `ws_flow_condition_normalize()` reads a huge or endless id, day or label as 0, never cast.
 
 ## What read clean?
 - Hours / weekdays / workday: `date()` under the site's time zone (`init.php` sets it); hours start in, end out, past midnight allowed; Monday is 1.
