@@ -148,6 +148,13 @@ function pg_connections_screen_state($row, $facts)
             break;
 
         case 'mcp':
+            // The added server's state (pg_connections_screen_mcp_state()).
+            $mcp = $fact('mcp', $state['key']);
+
+            if (is_string($mcp) && isset(pg_connections_screen_state_ranks()[$mcp])) {
+                return $mcp;
+            }
+
             $list = 'mcp';
             break;
 
@@ -180,6 +187,39 @@ function pg_connections_screen_marketplace_facts($accounts)
     }
 
     return $found;
+}
+
+/**
+ * The state of a ready-made MCP connector's row from the server added for
+ * it, as its server card reads it (ws_mcp_server_state()): off while the
+ * server is turned off; for a server that signs in with OAuth, not
+ * connected until the site signs in and needs attention once that sign-in
+ * ended; else connected. Pure.
+ *
+ * @param array $server   a ws_mcp_servers row (id, status, auth_kind)
+ * @param array $accounts pg_connect_accounts() rows, newest first
+ * @return string off, not_connected, attention or connected
+ */
+function pg_connections_screen_mcp_state($server, $accounts)
+{
+    if ((string) (isset($server['status']) ? $server['status'] : '') !== 'active') {
+        return 'off';
+    }
+
+    if ((string) (isset($server['auth_kind']) ? $server['auth_kind'] : '') !== 'oauth') {
+        return 'connected';
+    }
+
+    // The site's own sign-in (ws_mcp_site_account(): the newest of them).
+    $provider = 'mcp_' . (int) (isset($server['id']) ? $server['id'] : 0);
+
+    foreach ((array) $accounts as $account) {
+        if (((string) $account['provider'] === $provider) && ((int) $account['user_id'] === 0)) {
+            return ((string) $account['status'] === 'active') ? 'connected' : 'attention';
+        }
+    }
+
+    return 'not_connected';
 }
 
 /**
@@ -1375,7 +1415,7 @@ function pg_connections_screen_facts()
 
     if ($workspace && function_exists('ws_mcp_servers') && function_exists('ws_mcp_catalogue_added')) {
         foreach (ws_mcp_catalogue_added(ws_mcp_servers()) as $key => $server) {
-            $facts['mcp'][$key] = true;
+            $facts['mcp'][$key] = pg_connections_screen_mcp_state($server, $facts['accounts']);
         }
     }
 

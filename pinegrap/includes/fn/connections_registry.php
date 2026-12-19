@@ -73,7 +73,9 @@ function pg_connections_groups()
  * - edoc: the e-document provider 'key' is the active one.
  * - model: a Workspace assistant runs on the model provider 'key'.
  * - mcp: a Workspace MCP server was added from the catalogue entry 'key'
- *   (ws_mcp_catalogue_added(), matched by its address).
+ *   (ws_mcp_catalogue_added(), matched by its address); off while turned
+ *   off, and for a sign-in server read from the site's sign-in
+ *   (pg_connections_screen_mcp_state()).
  * - notify: a chat notification target of the kind 'key' is stored
  *   (pg_notify_targets()).
  *
