@@ -487,6 +487,68 @@ function ws_saved_reply_place($channel, $parent)
 }
 
 /**
+ * The place a reply written to an e-mail, WhatsApp or SMS conversation is
+ * filled for: the conversation's channel, about the conversation's own
+ * sender. A box's channel holds many customers' conversations, so its own
+ * customer, if it has one, is somebody else; a sender matched to no contact
+ * or account leaves the place about nobody, and {customer} and {order} stay
+ * as typed. Pure.
+ *
+ * @param array|null $channel      the conversation's channel
+ * @param array      $conversation ws_mail_conversations row: contact_id,
+ *                                 user_id (a verified sender's record)
+ * @return array a channel row with customer_type, customer_id, contact_id
+ */
+function ws_saved_reply_conversation_place($channel, $conversation)
+{
+    $place = is_array($channel) ? $channel : array();
+    $contact_id = (int) ($conversation['contact_id'] ?? 0);
+    $user_id = (int) ($conversation['user_id'] ?? 0);
+
+    $place['customer_type'] = '';
+    $place['customer_id'] = 0;
+    $place['contact_id'] = 0;
+
+    if ($contact_id > 0) {
+        $place['customer_type'] = 'contact';
+        $place['customer_id'] = $contact_id;
+        $place['contact_id'] = $contact_id;
+    } elseif ($user_id > 0) {
+        $place['customer_type'] = 'user_account';
+        $place['customer_id'] = $user_id;
+    }
+
+    return $place;
+}
+
+/**
+ * The place an answer to a conversation of a mail, WhatsApp or SMS box is
+ * filled for (ws_saved_reply_conversation_place()), for a reader who may
+ * answer it (ws_mail_can_answer()); null otherwise.
+ *
+ * @param array $viewer
+ * @param int   $conversation_id ws_mail_conversations.id
+ * @return array|null
+ */
+function ws_saved_reply_conversation_channel($viewer, $conversation_id)
+{
+    if (((int) $conversation_id <= 0) || !function_exists('ws_mail_can_answer') || !function_exists('pg_schema_has')
+        || !pg_schema_has('ws_mail_conversations')) {
+        return null;
+    }
+
+    $result = db_q("SELECT * FROM ws_mail_conversations WHERE id = ?", array((int) $conversation_id));
+    $conversation = $result ? mysqli_fetch_assoc($result) : null;
+    $channel = is_array($conversation) ? ws_channel((int) $conversation['channel_id']) : null;
+
+    if (!is_array($channel) || !ws_mail_can_answer($viewer, $channel)) {
+        return null;
+    }
+
+    return ws_saved_reply_conversation_place($channel, $conversation);
+}
+
+/**
  * The values a reply is filled with in a channel, as the reader sees its
  * customer (ws_customer_summary()): the customer's name when the reader may
  * see the record, the number of their latest order when the reader holds

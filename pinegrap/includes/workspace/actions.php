@@ -4868,7 +4868,15 @@ function ws_handle_action($action, $request)
         case 'ws_saved_replies':
             $channel = null;
 
-            if ((int) ($request['channel_id'] ?? 0) > 0) {
+            // An answer to an e-mail, WhatsApp or SMS conversation is filled
+            // for the conversation's own sender, not for the box's channel.
+            if ((int) ($request['conversation_id'] ?? 0) > 0) {
+                $channel = ws_saved_reply_conversation_channel($viewer, (int) $request['conversation_id']);
+
+                if (!is_array($channel)) {
+                    return ws_action_error(function_exists('ws_mail_reply_error_text') ? ws_mail_reply_error_text('no_access') : lang('That channel could not be found.'));
+                }
+            } elseif ((int) ($request['channel_id'] ?? 0) > 0) {
                 $channel = ws_action_channel($viewer, $request);
 
                 if (!is_array($channel)) {
