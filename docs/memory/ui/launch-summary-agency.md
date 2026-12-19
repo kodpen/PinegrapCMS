@@ -6,6 +6,7 @@ module: launch_summary
 
 ## Where is it?
 - Code `includes/fn/launch_summary.php`; drawer in `assets/js/pg_dash_cards_launch.js` (card menu "Agency summary", labels from `cards/launch.php`); panel action `launch_summary` in `includes/panel/dashboard.php` (general gate, token, role 0 in the handler); page `launch_summary.php` (root, in `waf_sensitive_scripts()`). Tests `tests/launch_summary_test.php`.
+- The drawer's ✕ on a line answered or holding files asks first (`remove_ask`); an unanswered line goes at once.
 - Lines are rows of `launch_summary_lines` (`launch-summary-lines.md`), at most 50, a line at most 500 characters, an answer 5,000.
 
 ## What is the link?
@@ -21,7 +22,7 @@ module: launch_summary
 - An answer is a POST with the form token; an unchanged answer writes nothing ("This answer was already sent.").
 
 ## Who hears an answer?
-- Bell action `launch_answer`, addressed (`target_user_id`) to the line's `created_by`, `reference_id` the line, title the line's text, `form_id` the files a file line holds (0 for text); at most one per line an hour (`waf_rate_exceeded` scope `launch-summary-bell`). Its link `welcome.php#launch-summary` opens the drawer.
+- Bell action `launch_answer`, addressed (`target_user_id`) to the line's `created_by`, `reference_id` the line, title the line's text, `form_id` the files a file line holds (0 for text); at most one per line an hour (`waf_rate_exceeded` scope `launch-summary-bell`). Its link `welcome.php#launch-summary` opens the drawer, on a fresh load or as a hash change on the dashboard itself; a closed drawer takes the hash off (#16639).
 - No e-mail and no device banner.
 
 ## How was it checked?
