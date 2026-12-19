@@ -57,6 +57,19 @@ function ws_flow_builder($viewer)
 }
 
 /**
+ * Is a flow's owner's account disabled (core/user-disabled.md)? A disabled
+ * account signs nobody in, so no run starts or goes on in its name; the
+ * flow itself is left as it is, so enabling the account brings it back.
+ *
+ * @param int $owner_id
+ * @return bool
+ */
+function ws_flow_owner_disabled($owner_id)
+{
+    return function_exists('pg_user_id_is_disabled') && pg_user_id_is_disabled((int) $owner_id);
+}
+
+/**
  * Is the person a role-3 member building their own flows (not staff)?
  *
  * @param array|null $viewer

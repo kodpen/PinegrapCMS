@@ -2333,7 +2333,7 @@ function ws_flow_run_start_check($viewer, $flow, $data = array())
 
     $owner = ws_change_viewer_for_id($flow['owner_id']);
 
-    if (!is_array($owner) || !ws_flow_builder($owner)) {
+    if (!is_array($owner) || !ws_flow_builder($owner) || ws_flow_owner_disabled($flow['owner_id'])) {
         return ws_flow_refusal(lang('The owner of this flow is no longer on the staff, so it cannot run.'));
     }
 
@@ -2985,6 +2985,13 @@ function ws_flow_step_run($step)
     // the box reaches is asked by the box itself.
     if ($refusal === '') {
         $refusal = ws_flow_member_box_refusal(ws_flow_builder_kind(ws_change_viewer_for_id($run['actor_id'])), $node);
+    }
+
+    // A run of a disabled owner acts no further: a box reached or woken
+    // (a wait or delay ending) fails as for an owner who left; Try again on
+    // it carries the run on once the account is enabled again.
+    if (($refusal === '') && ws_flow_owner_disabled($run['actor_id'])) {
+        $refusal = lang('The owner of the flow is no longer on the staff, so the box did not run.');
     }
 
     // Flows run with the Workspace off; a box acting in it does not.
@@ -4574,6 +4581,13 @@ function ws_flow_chain_start($run, $step, $node, $owner)
     // A role-3 member's own flow: started by its owner alone, under the cap
     // of starts of all their flows, as a start by hand (flow_member.php).
     $target_owner = ws_change_viewer_for_id($flow['owner_id']);
+
+    // The started flow acts as its own owner: a disabled one starts nothing.
+    if (ws_flow_owner_disabled($flow['owner_id'])) {
+        $fail(lang('The owner of this flow is no longer on the staff, so it cannot run.'));
+        return;
+    }
+
     $refused = ws_flow_member_starter_refusal(ws_flow_builder_kind($target_owner), $flow['owner_id'], $owner['id']);
 
     if (($refused === '') && is_array($target_owner)) {
