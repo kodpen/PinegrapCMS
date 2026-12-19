@@ -153,7 +153,7 @@ if ($order_awaiting_payment) {
     } elseif ($order_payment_pending) {
         $output_status_note = ' (' . pg_order_payment_pending_label($row) . ')';
     } else {
-        $output_status_note = ' (' . lang('Awaiting bank transfer') . ')';
+        $output_status_note = ' (' . pg_order_offline_unpaid_label($row) . ')';
     }
 }
 if (($status == 'cancelled') && (($order_cancellation_reason !== '') || ($order_cancelled_at > 0))) {

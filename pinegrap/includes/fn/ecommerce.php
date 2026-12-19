@@ -14479,14 +14479,18 @@ function _order_has_shipped($order_id)
  * oldest first. A shipped order (a parcel with a number, as
  * _order_has_shipped() reads it) is left out here, not after the batch is
  * read: the sweep never cancels one, so fifty of them at the front of the
- * list kept every later order from being cancelled. Pure.
+ * list kept every later order from being cancelled. A cash-on-delivery
+ * order (pg_order_is_cod_sql()) is left out here too: no transfer is coming
+ * for it, and one not yet shipped waits on the shop, not on the customer.
+ * Pure.
  *
  * @param int  $cancel_before unix time; orders placed before it
  * @param bool $on_account    orders.erp_on_account exists
  * @param int  $limit         orders a run reads, at least 1
+ * @param bool $cod_event_on  pg_cod_event_on()
  * @return string
  */
-function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit)
+function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod_event_on = false)
 {
     return "SELECT orders.id, orders.order_number
         FROM orders
@@ -14497,6 +14501,7 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit)
             AND (orders.order_date < '" . (int) $cancel_before . "')
             AND (COALESCE(orders.erp_invoice_id, 0) = 0)
             " . ($on_account ? 'AND (orders.erp_on_account = 0)' : '') . "
+            " . ($cod_event_on ? 'AND NOT ' . pg_order_is_cod_sql(true, $on_account) : '') . "
             AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers WHERE (shipping_tracking_numbers.order_id = orders.id) AND (TRIM(shipping_tracking_numbers.number) != ''))
         ORDER BY orders.order_date ASC, orders.id ASC
         LIMIT " . max(1, (int) $limit);

@@ -1081,7 +1081,7 @@ function pg_order_view_states(array $order, array $addresses, $today)
             } elseif (pg_order_payment_pending($order)) {
                 $payment = array(pg_order_payment_pending_label($order), 'amber');
             } else {
-                $payment = array(lang('Awaiting bank transfer'), 'amber');
+                $payment = array(pg_order_offline_unpaid_label($order), 'amber');
             }
         } elseif ($refunded >= $total) {
             $payment = array(lang('Refunded'), 'teal');

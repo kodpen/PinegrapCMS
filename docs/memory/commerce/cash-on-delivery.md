@@ -16,10 +16,11 @@ module: cash_on_delivery
 - The SMS code at checkout: `pg_sms_cod_applies()` (`platform/sms-codes.md`).
 - The Operations Desk's To ship lane: an unpaid COD order waits to ship (`ui/dashboard-ops-ship-paid-only.md`).
 - Geliver: the order's first outbound label collects the remainder (`commerce/carrier-label-geliver-cod.md`).
+- The order screen and the printed order: "Payment on delivery" through `pg_order_offline_unpaid_label()`; the unpaid bank transfer sweep leaves COD orders out (`erp/erp-awaiting-transfer-orders.md`).
 
 ## What is the known limit?
 - Nothing is written on the order, so switching `cod_code` on or off changes how orders already waiting read. The SMS Messages card says so under the event: while it is on, unpaid Offline Payment orders count as cash on delivery, stay in "To ship" and are collected on delivery by Geliver.
-- Not covered: the order screen still names an unpaid one "Awaiting bank transfer"; the unpaid bank transfer sweep (`ECOMMERCE_OFFLINE_PAYMENT_CANCEL_DAYS`, `pg_offline_payment_cancel_sql()`) may cancel an unshipped COD order; Basit Kargo and the other drivers never collect.
+- Not covered: Basit Kargo and the other drivers never collect.
 
 ## What happens when a real COD payment method comes?
 - A COD payment method (ENUM value, payment pages, ERP `KAPIDAODEME`) is a plan of its own. Then only `pg_order_is_cod()` and its SQL twin change; the readers stay.

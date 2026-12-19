@@ -5,18 +5,19 @@ module: sms_codes
 ---
 
 ## What is built?
-- `includes/fn/sms_codes.php`, plan step 3b: the shared code (pure, `tests/sms_codes_test.php`), the cash-on-delivery code (#2669, decided in #2670) and the member sign-in code (decided in #2672).
+- `includes/fn/sms_codes.php`: the shared code (pure, `tests/sms_codes_test.php`), the cash-on-delivery code (#2669, decided in #2670) and the member sign-in code (decided in #2672).
 - Purposes `cod` and `signin` (`pg_sms_code_purposes()`); six digits (`pg_sms_code_new()`), ten minutes (`pg_sms_code_lifetime()`).
 
 ## Which orders need the COD code?
-- `pg_sms_cod_applies()`: a cash-on-delivery order (`pg_order_is_cod()`, the one rule in `commerce/cash-on-delivery.md`) while `pg_sms_code_on('cod')`: the SMS Messages card's `cod_code` event (kind `otp`, fields `store`, `code`, off by default) and `pg_sms_ready()`. The readiness belongs to the code only; which order is COD never asks the provider (#16918). Marketplace and ShipWorks orders never pass checkout.
+- `pg_sms_cod_applies()`: a cash-on-delivery order (`pg_order_is_cod()`, the one rule in `commerce/cash-on-delivery.md`) while `pg_sms_code_on('cod')`: the SMS Messages card's `cod_code` event (kind `otp`, fields `store`, `code`, off by default) and `pg_sms_ready()`. Only the code needs the provider; the COD rule never asks it (#16918); marketplace and ShipWorks orders skip checkout.
+- Unpaid COD order: "Payment on delivery", out of the cancel sweep (`commerce/cash-on-delivery-unpaid-state.md`).
 - `submit_order()` checks it after the pre-save hook and the offer-use check (`pg_order_offer_use_check()`), only when nothing else stops the order, against the order's stored `billing_phone_number`: not a mobile marks `billing_phone_number`, the rest `sms_code`.
 - A right code used by a submit the stock hold then refuses is put back (`$sms_code_kept`).
 
 ## Where does the customer ask for it?
 - `pg_sms_cod_field_html()`: code field and "Send the code", shown by its own script while `Offline Payment` is chosen (radio or the hidden single method). Classic order preview and express order in the payment methods; custom layouts and the designer order preview through `$system`; the designer express order after both payment sections (a second copy removes itself).
 - The button posts `sms_code.php` (`purpose=cod`, token, the form's `billing_phone_number` if any, else the order's): JSON `ok, error, message`; token 403 (`pg_sms_code_token_ok()`), only the session's `incomplete` order, `off` 409, `number` 400, `limit` 429, `send` 503.
-- Sends limited by firewall buckets (`pg_sms_code_limits()`): 3 per subject in 10 min, 5 per number and 10 per address an hour; a refused send counts.
+- Firewall buckets (`pg_sms_code_limits()`): 3 per subject in 10 min, 5 per number, 10 per address an hour; a refused send counts.
 
 ## Who gets a sign-in code?
 - `pg_sms_signin_offered()`: role 3 with a factor (`pg_mfa_has_factor()`), a mobile number on the linked contact (`user.user_contact` → `contacts.mobile_phone`), event `signin_code` on. Staff (0-2) never; the code is no factor of its own (`pg_mfa_has_factor()`, `/auth/login`, ShipWorks, account page proofs, recovery unchanged). `mfa.php` verify: `sms_send` (PRG, notice in the session) and `sms_verify`, which shares `pg_mfa_attempt_blocked()` and passes as the app code does.

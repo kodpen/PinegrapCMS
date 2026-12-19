@@ -97,3 +97,26 @@ function pg_order_cod_remainder($order)
 
     return max(0, $owed);
 }
+
+/**
+ * The status label of an unpaid Offline Payment order, as the order screen
+ * and the printed order both show it: "Payment on delivery" for a
+ * cash-on-delivery order, "Awaiting bank transfer" for any other. Payment
+ * is still awaited either way; only the words differ.
+ *
+ * @param array     $order    payment_method, erp_on_account
+ * @param bool|null $event_on pg_cod_event_on(), read when null
+ * @return string
+ */
+function pg_order_offline_unpaid_label($order, $event_on = null)
+{
+    if ($event_on === null) {
+        $event_on = pg_cod_event_on();
+    }
+
+    $order = is_array($order) ? $order : array();
+
+    return pg_order_is_cod($order['payment_method'] ?? '', $order['erp_on_account'] ?? 0, $event_on)
+        ? lang('Payment on delivery')
+        : lang('Awaiting bank transfer');
+}
