@@ -175,3 +175,25 @@ function test_erp_api_documents_quote_line_refusal_names_the_quote()
 	pg_assert_true(strpos($message, 'quote') !== false, 'the message names the quote');
 	pg_assert_same('Line 2 needs a description.', erp_api_document_line_message('Line 2 needs a description.'), 'a sent line keeps its message');
 }
+
+// A quote rejected or cancelled while its conversion waited for the row's
+// lock answered 422 validation_failed; any state read back that is not open,
+// expired or accepted answers the 409 the route documents, with the message
+// of the check made before the conversion.
+function test_erp_api_documents_quote_not_invoiceable_states()
+{
+	foreach (array('open', 'expired', 'accepted') as $state) {
+		pg_assert_same('', erp_api_quote_invoice_refusal($state), $state . ' is invoiced');
+	}
+
+	pg_assert_same('The quote has already become an invoice.', erp_api_quote_invoice_refusal('invoiced'), 'invoiced meanwhile');
+
+	foreach (array('rejected', 'cancelled') as $state) {
+		pg_assert_same('A rejected or cancelled quote is not invoiced. Open it again first.', erp_api_quote_invoice_refusal($state), $state . ' meanwhile');
+	}
+
+	$body = erp_api_documents_hunt_body('includes/erp/api_documents.php', 'erp_api_quotes_invoice');
+	pg_assert_same(2, substr_count($body, 'erp_api_quote_invoice_refusal('), 'the check before and the state read back after the conversion share the refusal');
+	pg_assert_same(2, substr_count($body, "'quote_not_invoiceable'"), 'both answer quote_not_invoiceable');
+	pg_assert_true(strpos($body, "=== 'invoiced'") === false, 'no state is singled out after the conversion');
+}
