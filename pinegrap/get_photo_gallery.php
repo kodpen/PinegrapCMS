@@ -232,7 +232,9 @@ function get_photo_gallery($properties) {
                     id,
                     name,
                     description,
-                    folder
+                    folder,
+                    image_width,
+                    image_height
                 FROM files
                 WHERE 
                     type IN (" . pg_gal_image_types_sql() . ")
@@ -278,7 +280,8 @@ function get_photo_gallery($properties) {
                         'id' => $child_folder['id'], 
                         'name' => $child_folder['name'], 
                         'number_of_photos' => $number_of_photos, 
-                        'thumbnail_name' => isset($photos_in_album[0]) ? $photos_in_album[0]['name'] : ''
+                        'thumbnail_name' => isset($photos_in_album[0]) ? $photos_in_album[0]['name'] : '',
+                        'thumbnail' => isset($photos_in_album[0]) ? $photos_in_album[0] : null
                     );
                
             }
@@ -304,11 +307,11 @@ function get_photo_gallery($properties) {
                         $image_width = 0;
                         $image_height = 0;
 
-                        // Get the dimensions of the image (an empty album has no thumbnail).
+                        // The size of the album's picture (an empty album has none),
+                        // from its file row: the cached size, else the local file or
+                        // its copy, zeros when neither is there (the object store).
                         if ($album['thumbnail_name'] != '') {
-                            $image_size = getimagesize(FILE_DIRECTORY_PATH . '/' . $album['thumbnail_name']);
-                            $image_width = $image_size[0];
-                            $image_height = $image_size[1];
+                            list($image_width, $image_height) = pg_file_image_dimensions($album['thumbnail']);
                         }
                         
                         // get scaled dimensions of the image
@@ -417,10 +420,8 @@ function get_photo_gallery($properties) {
                         
                         $output_thumbnail_width = '';
                         
-                        // Get the dimensions of the image
-                        $image_size = getimagesize(FILE_DIRECTORY_PATH . '/' . $photo['name']);
-                        $image_width = $image_size[0];
-                        $image_height = $image_size[1];
+                        // The size of the photo from its file row (as an album's picture)
+                        list($image_width, $image_height) = pg_file_image_dimensions($photo);
                         
                         // get scaled dimensions of the image
                         $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, $thumbnail_max_size);
@@ -494,13 +495,15 @@ function get_photo_gallery($properties) {
             
             $output_javascript = '';
             
-            // if there are not any albums or photos then output a notice to the user
+            // if there are not any albums or photos then output a notice to the user,
+            // with the Back link of an opened album
             if ((empty($albums) == TRUE) && (empty($photos) == TRUE)) {
                return 
                     '<div class="software_photo_gallery">
                         <div class="software_photo_gallery_album">
                             <div class="heading" style="border: none"><h4>' . h($folder_name) . '</h4></div>
                             <p>' . lang('There are no albums or photos in this photo gallery.') . '</p>
+                            ' . $output_back_button . '
                         </div>
                     </div>';
                

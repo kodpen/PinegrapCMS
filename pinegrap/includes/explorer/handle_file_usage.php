@@ -640,8 +640,8 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
     // A Photo Gallery widget shows the folder its settings choose, or its
     // page's folder when none is chosen (pg_gal_widget_pages_showing()).
     // A page in the Recycle Bin shows nothing, and no gallery shows a file
-    // in the bin.
-    if (in_array(strtolower((string) $usage_file['type']), pg_gal_image_types(), true) && ((int) $usage_file['design'] == 0)) {
+    // in the bin. A form or comment attachment is shown by no gallery.
+    if (pg_gal_file_is_photo($usage_file)) {
         $usage_gallery_folders = pg_gal_folders_showing($usage_file['folder'], function ($folder_id) {
             return (int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . (int) $folder_id . "'");
         }, (int) pg_recycle_bin_folder_id());

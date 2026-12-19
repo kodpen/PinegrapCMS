@@ -6,6 +6,12 @@ description: The classic photo gallery page (get_photo_gallery.php): which files
 ## Which files does the classic page show as photos?
 - Both layouts read `pg_gal_image_types()` files that are neither design files nor attachments (`attachment = 0`, #12921), as the widget's `pg_gal_photo_sql()`: a form or comment upload in a gallery folder drew as a broken picture.
 
+## How big is a thumbnail?
+- `get_thumbnail_dimensions()` of the size `pg_file_image_dimensions()` gives from the file row (cached `image_width`/`image_height`, else the local file or its copy, zeros when neither: then full size). Before #16716 `getimagesize()` read the file directory: a photo in the object store raised "Trying to access array offset on false" and drew at full size.
+
+## What does an empty album show?
+- System layout: the heading, "There are no albums or photos in this photo gallery." and, in an opened album, the Back link (missing before #16716). A custom layout gets `back_button_url` as always.
+
 ## Which alt and which albums?
 - Classic album list: an album is listed when `check_view_access()` lets the visitor view its folder, the rule pages and files use; a membership album by membership or edit rights to that album (#7104).
 - An opened membership album reads the signed-in account's own membership (`pg_gal_membership_refusal()`), not a lookup by the session's username (`platform/folder-access-readers-hunt.md`).
