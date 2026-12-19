@@ -15,10 +15,7 @@ description: The Calls card of Workspace settings (CL6, #10608): off until turne
 - `ws_calls_on()` false: the screen config has no `calls` part, so `PGWsCalls` draws no call button; `ws_call_start()` and `ws_call_join()` refuse with "Calls are turned off under Site Settings › Channels › Calls." before any other check (the guest page's join too).
 
 ## Which STUN and TURN addresses are taken?
-- `ws_call_ice_lines()`: one a line (comma or space also split), `stun:`/`stuns:` or `turn:`/`turns:` host or [IPv6], optional port 1-65535 and `?transport=udp|tcp`; five at most each. A bad line refuses the card's save and marks its box; nothing of the card is written.
-- Empty STUN: `WS_CALL_DEFAULT_STUN` (`stun:stun.l.google.com:19302`), named on the card as Google's service the browsers reach.
-- A relay address without a stored or typed secret is refused ("A relay needs its secret.").
-- While no relay address is entered, a line under the relay fields says about one pair in ten cannot connect directly and needs one (#16011, `calls-failures.md`).
+- The checks of the boxes, the default STUN, the typed secret and the relay user: `calls-settings-addresses.md`.
 
 ## Who gets the relay's credentials?
 - Only a call's member: the answer of a granted `ws_call_start` / `ws_call_join` (panel) and `call_join` (guest page) carries `ice` from `ws_call_member_ice()`; the browser uses it for its connections (`mine.ice` in `workspace_calls.js`).

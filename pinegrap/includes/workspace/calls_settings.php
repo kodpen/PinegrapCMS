@@ -33,6 +33,9 @@ define('WS_CALL_TURN_LIFE', 21600);
 /** The most STUN or TURN addresses the card keeps. */
 define('WS_CALL_ICE_MAX', 5);
 
+/** The longest relay user kept, as the card's box allows. */
+define('WS_CALL_TURN_USER_MAX', 64);
+
 /**
  * The plain settings read from their stored JSON. Unknown keys, a secret
  * among them, are dropped. Missing or broken JSON reads as off. Pure.
@@ -113,17 +116,20 @@ function ws_calls_turn_allowed($viewer)
 
 /**
  * The addresses of one box, one a line (commas and spaces split too),
- * checked against the scheme(s) allowed: host[:port], an optional
- * ?transport=udp|tcp. Pure.
+ * checked against the scheme(s) allowed: host[:port], and for turn:/turns:
+ * an optional ?transport=udp|tcp. A STUN URI has no query part (RFC 7064):
+ * Chromium refuses to build an RTCPeerConnection with one. Pure.
  *
  * @param string   $text
  * @param string[] $schemes e.g. array('stun', 'stuns')
- * @return array list (string[], the valid ones), bad (string[], the refused ones)
+ * @return array list (string[], the valid ones, WS_CALL_ICE_MAX at most), bad (string[], the
+ *               refused ones), over (string[], valid ones past the limit)
  */
 function ws_call_ice_lines($text, $schemes)
 {
     $list = array();
     $bad = array();
+    $over = array();
     $pattern = '/^(' . implode('|', array_map('preg_quote', $schemes)) . '):(\[[0-9a-f:.]+\]|[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?)(:[0-9]{1,5})?(\?transport=(udp|tcp))?$/i';
 
     foreach (preg_split('/[\s,]+/', trim((string) $text)) as $line) {
@@ -131,9 +137,15 @@ function ws_call_ice_lines($text, $schemes)
             continue;
         }
 
+        // Scheme, host and transport are case-insensitive: one case, so the
+        // same address in another case is no second entry.
+        $line = strtolower($line);
+
         $port = preg_match('/:([0-9]{1,5})(\?|$)/', $line, $match) ? (int) $match[1] : 1;
 
-        if (preg_match($pattern, $line) && ($port >= 1) && ($port <= 65535)) {
+        $query_ok = (strpos($line, '?') === false) || (stripos($line, 'turn') === 0);
+
+        if (preg_match($pattern, $line) && $query_ok && ($port >= 1) && ($port <= 65535)) {
             if (!in_array($line, $list, true)) {
                 $list[] = $line;
             }
@@ -143,11 +155,32 @@ function ws_call_ice_lines($text, $schemes)
     }
 
     if (count($list) > WS_CALL_ICE_MAX) {
-        $bad = array_merge($bad, array_slice($list, WS_CALL_ICE_MAX));
+        $over = array_slice($list, WS_CALL_ICE_MAX);
         $list = array_slice($list, 0, WS_CALL_ICE_MAX);
     }
 
-    return array('list' => $list, 'bad' => $bad);
+    return array('list' => $list, 'bad' => $bad, 'over' => $over);
+}
+
+/**
+ * The sentence refusing a box's addresses: the first bad line, else the
+ * limit; '' when the box is fine. Pure.
+ *
+ * @param array $lines ws_call_ice_lines()
+ * @param bool  $relay the relay's box
+ * @return string
+ */
+function ws_call_ice_lines_error($lines, $relay)
+{
+    if (!empty($lines['bad'])) {
+        return lang(array('string' => $relay ? 'Not a relay address: {var:1}' : 'Not a STUN address: {var:1}', 'vars' => $lines['bad'][0]));
+    }
+
+    if (!empty($lines['over'])) {
+        return lang(array('string' => 'At most {var:1} addresses can be entered here.', 'vars' => WS_CALL_ICE_MAX));
+    }
+
+    return '';
 }
 
 /**
@@ -162,7 +195,7 @@ function ws_call_ice_lines($text, $schemes)
  */
 function ws_call_turn_credentials($secret, $user, $now, $life = WS_CALL_TURN_LIFE)
 {
-    $user = preg_replace('/[^A-Za-z0-9_.@-]/', '', (string) $user);
+    $user = substr(preg_replace('/[^A-Za-z0-9_.@-]/', '', (string) $user), 0, WS_CALL_TURN_USER_MAX);
     $username = ((int) $now + (int) $life) . ':' . (($user !== '') ? $user : 'pinegrap');
 
     return array(
@@ -174,7 +207,9 @@ function ws_call_turn_credentials($secret, $user, $now, $life = WS_CALL_TURN_LIF
 /**
  * The RTCIceServer list for given settings: the STUN addresses (the default
  * when none), then the TURN addresses with credentials when a secret is
- * given. Without a secret no TURN entry is made. Pure.
+ * given. Without a secret no TURN entry is made. The stored lines are checked
+ * again, so one saved before a check existed is left out instead of making
+ * the browser refuse the whole list. Pure.
  *
  * @param array  $settings ws_calls_settings_parse()
  * @param string $secret   the opened TURN secret, '' for none
@@ -183,11 +218,12 @@ function ws_call_turn_credentials($secret, $user, $now, $life = WS_CALL_TURN_LIF
  */
 function ws_call_ice_servers_from($settings, $secret, $now)
 {
-    $stun = !empty($settings['stun']) ? array_values($settings['stun']) : array(WS_CALL_DEFAULT_STUN);
-    $servers = array(array('urls' => $stun));
+    $stun = ws_call_ice_lines(implode("\n", (array) ($settings['stun'] ?? array())), array('stun', 'stuns'))['list'];
+    $turn = ws_call_ice_lines(implode("\n", (array) ($settings['turn_url'] ?? array())), array('turn', 'turns'))['list'];
+    $servers = array(array('urls' => $stun ? $stun : array(WS_CALL_DEFAULT_STUN)));
 
-    if (((string) $secret !== '') && !empty($settings['turn_url'])) {
-        $servers[] = array('urls' => array_values($settings['turn_url'])) + ws_call_turn_credentials($secret, $settings['turn_user'] ?? '', $now);
+    if (((string) $secret !== '') && $turn) {
+        $servers[] = array('urls' => $turn) + ws_call_turn_credentials($secret, $settings['turn_user'] ?? '', $now);
     }
 
     return $servers;
@@ -305,7 +341,7 @@ function ws_calls_settings_card_html($settings, $admin, $api_url)
                     <div class="row g-5 mb-5">
                         <div class="sm:col-6">
                             <label class="pg-field-label" for="ws_calls_turn_user">' . h(lang('User')) . '</label>
-                            <input class="pg-input pg-input-sm font-monospace" type="text" name="ws_calls_turn_user" id="ws_calls_turn_user" value="' . h($settings['turn_user']) . '" maxlength="64" placeholder="pinegrap" autocomplete="off"' . $disabled . '>
+                            <input class="pg-input pg-input-sm font-monospace" type="text" name="ws_calls_turn_user" id="ws_calls_turn_user" value="' . h($settings['turn_user']) . '" maxlength="' . WS_CALL_TURN_USER_MAX . '" placeholder="pinegrap" autocomplete="off"' . $disabled . '>
                         </div>
                         <div class="sm:col-6">
                             <label class="pg-field-label" for="ws_calls_turn_secret">' . h(lang('Secret')) . '</label>
@@ -496,8 +532,8 @@ function ws_calls_test_ice($viewer, $request)
 
     $stun = ws_call_ice_lines((string) ($request['stun'] ?? ''), array('stun', 'stuns'));
 
-    if (!empty($stun['bad'])) {
-        return array('ok' => false, 'error' => lang(array('string' => 'Not a STUN address: {var:1}', 'vars' => $stun['bad'][0])));
+    if (ws_call_ice_lines_error($stun, false) !== '') {
+        return array('ok' => false, 'error' => ws_call_ice_lines_error($stun, false));
     }
 
     $settings = array('stun' => $stun['list'], 'turn_url' => array(), 'turn_user' => '');
@@ -506,13 +542,15 @@ function ws_calls_test_ice($viewer, $request)
     if (ws_calls_turn_allowed($viewer)) {
         $turn = ws_call_ice_lines((string) ($request['turn_url'] ?? ''), array('turn', 'turns'));
 
-        if (!empty($turn['bad'])) {
-            return array('ok' => false, 'error' => lang(array('string' => 'Not a relay address: {var:1}', 'vars' => $turn['bad'][0])));
+        if (ws_call_ice_lines_error($turn, true) !== '') {
+            return array('ok' => false, 'error' => ws_call_ice_lines_error($turn, true));
         }
 
         $settings['turn_url'] = $turn['list'];
         $settings['turn_user'] = trim((string) ($request['turn_user'] ?? ''));
-        $secret = (string) ($request['turn_secret'] ?? '');
+        // Trimmed as the save trims it, so the test makes the credentials
+        // the calls will get.
+        $secret = trim((string) ($request['turn_secret'] ?? ''));
         $secret = ($secret !== '') ? $secret : ws_calls_turn_secret();
     }
 
@@ -534,8 +572,8 @@ function ws_calls_settings_from_post($stored, $post, $admin)
 {
     $stun = ws_call_ice_lines((string) ($post['ws_calls_stun'] ?? ''), array('stun', 'stuns'));
 
-    if (!empty($stun['bad'])) {
-        return array('ok' => false, 'field' => 'ws_calls_stun', 'error' => lang(array('string' => 'Not a STUN address: {var:1}', 'vars' => $stun['bad'][0])));
+    if (ws_call_ice_lines_error($stun, false) !== '') {
+        return array('ok' => false, 'field' => 'ws_calls_stun', 'error' => ws_call_ice_lines_error($stun, false));
     }
 
     $settings = array(
@@ -550,13 +588,16 @@ function ws_calls_settings_from_post($stored, $post, $admin)
     if ($admin) {
         $turn = ws_call_ice_lines((string) ($post['ws_calls_turn_url'] ?? ''), array('turn', 'turns'));
 
-        if (!empty($turn['bad'])) {
-            return array('ok' => false, 'field' => 'ws_calls_turn_url', 'error' => lang(array('string' => 'Not a relay address: {var:1}', 'vars' => $turn['bad'][0])));
+        if (ws_call_ice_lines_error($turn, true) !== '') {
+            return array('ok' => false, 'field' => 'ws_calls_turn_url', 'error' => ws_call_ice_lines_error($turn, true));
         }
 
         $settings['turn_url'] = $turn['list'];
-        $settings['turn_user'] = preg_replace('/[^A-Za-z0-9_.@-]/', '', trim((string) ($post['ws_calls_turn_user'] ?? '')));
-        $typed = (string) ($post['ws_calls_turn_secret'] ?? '');
+        $settings['turn_user'] = substr(preg_replace('/[^A-Za-z0-9_.@-]/', '', trim((string) ($post['ws_calls_turn_user'] ?? ''))), 0, WS_CALL_TURN_USER_MAX);
+        // Trimmed: the stored secret is read back trimmed
+        // (ws_calls_turn_secret()), so spaces kept here would sign the
+        // credentials with another secret than the relay's.
+        $typed = trim((string) ($post['ws_calls_turn_secret'] ?? ''));
 
         if ($typed !== '') {
             $secret = $typed;
