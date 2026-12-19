@@ -8481,6 +8481,12 @@ const StyleDesigner = (function () {
         // above and below the text and grew the line 2px (a footer list of
         // links 8px taller).
         _SD_BX + '.sd-wrap.sd-wrap-inline { display:inline-block; vertical-align:baseline; width:auto; min-height:unset; max-width:100%; margin:0; }',
+        // An inline element of inline text only (sd-wrap-run) is drawn
+        // inline: at the edges of an inline-block the space of a
+        // "Statement: " label or a " (" separator collapsed, and the canvas
+        // read "Statement:Our Organization" where the page has the space.
+        // An element a display class makes a block keeps the inline-block.
+        _SD_BX + '.sd-wrap.sd-wrap-inline.sd-wrap-run:not(:has(> .d-block, > .d-flex, > .d-grid, > .d-table)) { display:inline; }',
         // An inline element told to fill its line (a .btn.w-100 sign-in
         // button) took the percentage of its shrink-wrapped wrapper and came
         // out as narrow as its label; the wrapper takes the line, so the
@@ -14303,6 +14309,12 @@ const StyleDesigner = (function () {
         if (!path) return false;
         for (var i = 1; i < path.length; i++) {
             if (_sdPartOf(path[i])) return false;
+            // Text in a run of inline neighbours decides the space drawn
+            // between them (_sdCanvasRunGaps()), which lives in the parent.
+            if (_sdIsPhrasing(path[i])) {
+                var sibs = path[i - 1].children || [], at = sibs.indexOf(path[i]);
+                if (_sdIsPhrasing(sibs[at - 1]) || _sdIsPhrasing(sibs[at + 1])) return false;
+            }
         }
         return true;
     }
@@ -17624,6 +17636,9 @@ const StyleDesigner = (function () {
         else if (node.type === 'content' && (node.props.contentType === 'heading' || node.props.contentType === 'text')) _inlineTagCheck = node.props.tag || '';
         if (_inlineTagCheck && _inlineTags.indexOf(_inlineTagCheck.toLowerCase()) !== -1) {
             wrapper.classList.add('sd-wrap-inline');
+            // Inline text only: the wrapper is drawn inline, so its edge
+            // spaces stay (see the .sd-wrap-run rule).
+            if (_sdIsPhrasing(node)) wrapper.classList.add('sd-wrap-run');
         }
 
         // Persistent note indicator — visible whenever a node has a saved note,
@@ -17992,8 +18007,12 @@ const StyleDesigner = (function () {
                 var _stepAdd = function (i) {
                     if (_stepPlan) _sdFormStepSamples(_stepPlan, i, node.children.length, doc).forEach(function (el) { innerEl.appendChild(el); });
                 };
+                // The space the page's line break draws between two inline
+                // neighbours (_sdCanvasRunGaps()).
+                var _runGaps = node.children.length > 1 ? _sdCanvasRunGaps(node.children) : [];
                 node.children.forEach(function (child, ci) {
                     _stepAdd(ci);
+                    if (_runGaps[ci]) innerEl.appendChild(doc.createTextNode(' '));
                     innerEl.appendChild(buildNodeEl(child));
                 });
                 _stepAdd(node.children.length);
@@ -83548,6 +83567,26 @@ const StyleDesigner = (function () {
             if (prev && prev.rec) prev.rec.to -= 1;
         }
         return out;
+    }
+
+    // The canvas draws each child as its own element, with nothing between
+    // them, so the space the page's line break draws between two inline
+    // neighbours is missing there. For each child: true where a space goes
+    // before it, i.e. where _sdEmitKidsRuns() keeps the line break between
+    // it and the inline neighbour before it.
+    /* @pg-site-output */
+    function _sdCanvasRunGaps(kids) {
+        var gaps = [];
+        var prev = null;
+        kids.forEach(function (c) {
+            gaps.push(false);
+            if (!_sdIsPhrasing(c)) { prev = null; return; }
+            var alone = _sdEmitNode(c, 0, 0, null);
+            if (alone === '') return;
+            if (prev !== null && !_sdInlineJoins(prev, alone)) gaps[gaps.length - 1] = true;
+            prev = alone;
+        });
+        return gaps;
     }
 
     // "Edit content here" in the Preview (part 'recordedit') finds the

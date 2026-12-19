@@ -122,7 +122,7 @@ function inline_text_runs_js($trees)
 
 	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = '';
-	foreach (array('_sdEmitNode', '_sdIsPhrasing', '_sdInlineJoins', '_sdEmitKidsRuns', '_sdEmitPlaceKids') as $name) {
+	foreach (array('_sdEmitNode', '_sdIsPhrasing', '_sdInlineJoins', '_sdEmitKidsRuns', '_sdEmitPlaceKids', '_sdCanvasRunGaps') as $name) {
 		$from = strpos($source, "\n    function " . $name . '(');
 		pg_assert_true($from !== false, $name . '() is in the editor');
 		if ($from === false) return null;
@@ -146,6 +146,8 @@ function inline_text_runs_js($trees)
 		. "var sink = { ranges: [] }, full = _sdEmitNode(trees[0], 0, 0, sink);\n"
 		. "res.push(full === res[0]);\n"
 		. "res.push(sink.ranges.map(function (r) { return full.slice(r.from, r.to); }));\n"
+		// The canvas's spaces between the children of each tree.
+		. "res.push(trees.map(function (t) { return _sdCanvasRunGaps(t.children || []); }));\n"
 		. "console.log(JSON.stringify(res));\n";
 
 	$tmp = @tempnam(sys_get_temp_dir(), 'pgitr');
@@ -174,4 +176,27 @@ function test_designer_inline_text_runs_editor()
 		'<strong>Order</strong>',
 		"<span>: Order Number, Transaction ID</span>\n",
 	), $got[$i], 'each record covers its own markup');
+}
+
+// The canvas draws each child on its own, with no line break between them:
+// it puts a space before a child exactly where the page's line break is one
+// (_sdCanvasRunGaps()), so "a word before a bracket" and "(kept)" read with
+// their space and "Label: " stays glued to its value.
+function test_designer_inline_text_runs_canvas_gaps()
+{
+	$span = function ($t) { return inline_text_runs_span($t); };
+	$trees = array(
+		'two words' => array(inline_text_runs_sem('p', '', array($span('a word before a bracket'), $span('(kept)'))), array(false, true)),
+		'own spaces join' => array(inline_text_runs_sem('h1', '', array($span('Statement: '), $span('Our Organization'))), array(false, false)),
+		'leading space joins' => array(inline_text_runs_sem('p', '', array($span('Order'), $span(' Number'))), array(false, false)),
+		'separators' => array(inline_text_runs_sem('li', '', array($span('No language'), $span(' ('), $span('3.1.1, A'), $span('): '), $span('3 pages'))), array(false, false, false, false, false)),
+		'a block breaks the run' => array(inline_text_runs_sem('li', '', array($span('See'), inline_text_runs_sem('ul', '', array(inline_text_runs_sem('li', 'Item'))), $span('more'), inline_text_runs_sem('strong', 'this'))), array(false, false, false, true)),
+	);
+	$got = inline_text_runs_js(array_values(array_map(function ($c) { return $c[0]; }, $trees)));
+	if ($got === null) return;
+	$gaps = $got[count($got) - 1];
+	$i = 0;
+	foreach ($trees as $name => $case) {
+		pg_assert_same($case[1], $gaps[$i++], $name);
+	}
 }

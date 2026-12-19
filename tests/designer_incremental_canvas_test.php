@@ -54,6 +54,7 @@ function designer_incremental_canvas_run($script)
 		. 'var _shared = {};'
 		. 'function _resolveSharedSid(n) { return _shared[n._id] || 0; }'
 		. 'function _sdPartOf(n) { return !!(n.props && n.props.partOf); }'
+		. 'function _sdIsPhrasing(n) { return !!n && n.type === "content" && (n.props.contentType === "span" || n.props.contentType === "text"); }'
 		. 'function _sdFindNodeForEl() { return null; }'
 		. 'var opened = null;'
 		. 'function _sdCanvasOpenCapture(el) { return { from: el.name }; }'
@@ -83,7 +84,8 @@ function designer_incremental_canvas_run($script)
 
 // A page node on the page the canvas shows is redrawn alone; the root, a node
 // of another tree, a page left behind, a node in a shared component, a shared
-// reference and a placed part (or a node inside one) are not.
+// reference, a placed part (or a node inside one) and an inline part beside
+// another (the space between them is drawn in the parent) are not.
 function test_designer_incremental_canvas_scope_rules()
 {
 	$answer = designer_incremental_canvas_run(
@@ -92,7 +94,9 @@ function test_designer_incremental_canvas_scope_rules()
 		. 'var part = N("semantic", { tag: "div", partOf: { sid: 3 } }, [inPart]);'
 		. 'var ref = N("shared_ref", { sharedId: 4 });'
 		. 'var inShared = N("content", { contentType: "text" });'
-		. 'var root = N("root", {}, [N("section", {}, [text, part, ref])]);'
+		. 'var runA = N("content", { contentType: "span", text: "Label: " }), runB = N("content", { contentType: "span", text: "value" });'
+		. 'var lone = N("content", { contentType: "span", text: "Alone" });'
+		. 'var root = N("root", {}, [N("section", {}, [text, part, ref]), N("semantic", { tag: "p" }, [runA, runB]), N("semantic", { tag: "p" }, [lone])]);'
 		. '_shared[inShared._id] = 4;'
 		. 'var page = {}, other = {};'
 		. 'out({'
@@ -105,7 +109,9 @@ function test_designer_incremental_canvas_scope_rules()
 		. ' ref: _sdCanvasScopeOk(ref, root, page, page),'
 		. ' part: _sdCanvasScopeOk(part, root, page, page),'
 		. ' inPart: _sdCanvasScopeOk(inPart, root, page, page),'
-		. ' none: _sdCanvasScopeOk(null, root, page, page)'
+		. ' none: _sdCanvasScopeOk(null, root, page, page),'
+		. ' inRun: _sdCanvasScopeOk(runA, root, page, page),'
+		. ' lone: _sdCanvasScopeOk(lone, root, page, page)'
 		. '});'
 	);
 
@@ -116,7 +122,8 @@ function test_designer_incremental_canvas_scope_rules()
 	pg_assert_same(array(
 		'text' => true, 'root' => false, 'otherTree' => false, 'pageLeft' => false, 'notDrawn' => false,
 		'inShared' => false, 'ref' => false, 'part' => false, 'inPart' => false, 'none' => false,
-	), $answer, 'only a page node outside components and parts, on the page drawn, is redrawn alone');
+		'inRun' => false, 'lone' => true,
+	), $answer, 'only a page node outside components, parts and runs of inline neighbours, on the page drawn, is redrawn alone');
 }
 
 // The scope lasts for the one call: renderCanvas() reads it once, it is gone
