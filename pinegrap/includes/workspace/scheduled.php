@@ -4420,7 +4420,7 @@ function ws_scheduled_mail($to, $subject, $body, $format = 'plain_text', $market
         // A page body carries the campaigns' commercial footer already, its
         // preferences link waiting for the address; any other marketing
         // mail gets the footer here.
-        if ($marketing && (strpos((string) $body, ws_flow_mail_preferences_placeholder()) !== false)) {
+        if ($marketing && ws_flow_mail_footer_waiting($body, $format)) {
             $properties['type'] = 'campaign';
             $properties['purpose'] = 'commercial';
             $properties['body'] = str_replace(ws_flow_mail_preferences_placeholder(), pg_email_preferences_placeholder_value($address), (string) $body);

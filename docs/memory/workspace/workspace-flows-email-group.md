@@ -16,6 +16,7 @@ description: Flow e-mail box to a contact group (post-digest DG2): one campaign 
 
 ## What is in the body?
 - `ws_flow_mail_digest_html()`: a whole HTML document, 600 px card: the box's text as paragraphs, then each record with its picture, linked title and summary; every text escaped, a picture or link only an http(s) address (`ws_flow_mail_digest_items()`). `pg_email_campaign_prepare_html_body()` adds the base, `?t=` codes and the campaign footer.
+- `{{values}}`, then start `^^fields^^`, fill subject and text; contact fields wait for the campaign (`ws_flow_mail_group_action()`).
 - The records come from the run's values of the records box (`records`, the JSON list). A records box that read none: the box is done, `sent` 0, no campaign (D9).
 
 ## Whose look?

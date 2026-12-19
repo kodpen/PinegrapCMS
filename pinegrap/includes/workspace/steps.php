@@ -2416,7 +2416,8 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     } elseif ($kind === 'list_records') {
         $done = ws_step_list_records_do($owner, $action, $run);
     } elseif (($kind === 'email') && (($config['recipient'] ?? '') === 'group')) {
-        $done = ws_flow_mail_group_do($owner, $action, $config, $values);
+        // Its {{values}} are filled as any e-mail box's (ws_scheduled_do()).
+        $done = ws_flow_mail_group_do($owner, $action, $config, $values, $step_context + array('viewer' => $owner, 'row' => $row));
     } else {
         $done = ws_scheduled_do($owner, $row, $action, $step_context);
     }

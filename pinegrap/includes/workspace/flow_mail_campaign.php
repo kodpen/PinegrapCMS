@@ -105,6 +105,19 @@ function ws_flow_mail_sender_properties($sender)
  */
 function ws_flow_mail_fields($start, $contact)
 {
+    return array_merge(ws_flow_mail_start_fields($start), pg_mail_merge_contact_fields($contact));
+}
+
+/**
+ * The ^^fields^^ the run's start values fill: each scalar value under a name
+ * of letters, digits and underscores; a list or a missing value is left
+ * out. Pure.
+ *
+ * @param array $start the run's start values (WS_STEP_TRIGGER)
+ * @return array replace_variables() fields
+ */
+function ws_flow_mail_start_fields($start)
+{
     $fields = array();
 
     foreach ((array) $start as $name => $value) {
@@ -113,7 +126,7 @@ function ws_flow_mail_fields($start, $contact)
         }
     }
 
-    return array_merge($fields, pg_mail_merge_contact_fields($contact));
+    return $fields;
 }
 
 /**
@@ -336,6 +349,21 @@ function ws_flow_mail_before_body_end($body, $html)
 function ws_flow_mail_preferences_placeholder()
 {
     return '<email_address_id></email_address_id>';
+}
+
+/**
+ * Whether a marketing body carries the commercial footer already, its
+ * preferences link waiting for the address: only a page body (HTML) does. A
+ * plain text body holding the placeholder's text (a visitor's words filled
+ * in) is no page, and still gets the footer. Pure.
+ *
+ * @param string $body
+ * @param string $format plain_text | html
+ * @return bool
+ */
+function ws_flow_mail_footer_waiting($body, $format)
+{
+    return ((string) $format === 'html') && (strpos((string) $body, ws_flow_mail_preferences_placeholder()) !== false);
 }
 
 /* ---------------------------------------------------------------------------
@@ -611,6 +639,56 @@ function ws_flow_mail_group_records($config, $values)
 }
 
 /**
+ * A group e-mail's subject and text with the run's start values in their
+ * ^^fields^^, filled once for every recipient; the recipient's own ^^name^^,
+ * ^^first_name^^ and ^^last_name^^ (and their [[...||...]] blocks) are left
+ * for the campaign to fill per contact. The campaign fills no start value,
+ * so a field one names was mailed as written. Plain text: the card escapes
+ * it when drawn (ws_flow_mail_digest_html()). Pure.
+ *
+ * @param string $subject
+ * @param string $body
+ * @param array  $start the run's start values (WS_STEP_TRIGGER)
+ * @return array subject, body
+ */
+function ws_flow_mail_group_texts($subject, $body, $start)
+{
+    $fields = ws_flow_mail_start_fields($start);
+    $fill = function ($text) use ($fields) {
+        return $fields ? (string) replace_variables(array('content' => (string) $text, 'fields' => $fields, 'format' => 'plain_text')) : (string) $text;
+    };
+
+    return array('subject' => $fill($subject), 'body' => $fill($body));
+}
+
+/**
+ * A group e-mail's action made ready to draw: in a run its {{values}}
+ * ({{date}}, {{record}} and the rest) filled and cut as any e-mail box's
+ * (Try's texts have them already), then the start values' ^^fields^^.
+ *
+ * @param array      $action  the filled action
+ * @param array      $values  ws_step_run_values()
+ * @param array|null $context ws_scheduled_fill() context of the run, null
+ *                            for Try
+ * @return array the action
+ */
+function ws_flow_mail_group_action($action, $values, $context = null)
+{
+    $subject = (string) ($action['subject'] ?? '');
+    $body = (string) ($action['body'] ?? '');
+
+    if (is_array($context)) {
+        $limits = ws_scheduled_text_limits();
+        $subject = ws_scheduled_fill_cut(ws_scheduled_fill($subject, $context), $limits['email_subject']);
+        $body = ws_scheduled_fill_cut(ws_scheduled_fill($body, $context), $limits['email_body']);
+    }
+
+    $texts = ws_flow_mail_group_texts($subject, $body, is_array($values[WS_STEP_TRIGGER] ?? null) ? $values[WS_STEP_TRIGGER] : array());
+
+    return array('subject' => $texts['subject'], 'body' => $texts['body']) + $action;
+}
+
+/**
  * The campaign row an e-mail to a contact group is written as: the box's
  * sender or the site's, its subject, the body made ready as a campaign
  * stores it, sent now; commercial for marketing (opted-in contacts only),
@@ -666,9 +744,10 @@ function ws_flow_mail_group_purpose($config)
  * @param array $action the filled action
  * @param array $config the box's settings
  * @param array $values ws_step_run_values()
+ * @param array $context ws_scheduled_fill() context of the run
  * @return array ok, text, data (sent, campaign_id)
  */
-function ws_flow_mail_group_do($owner, $action, $config, $values)
+function ws_flow_mail_group_do($owner, $action, $config, $values, $context = array())
 {
     // The campaigns' create path is loaded only where campaigns are made.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
@@ -695,6 +774,7 @@ function ws_flow_mail_group_do($owner, $action, $config, $values)
         return array('ok' => true, 'text' => lang('Nobody in the contact group may get this e-mail: none was sent.'), 'data' => array('sent' => 0));
     }
 
+    $action = ws_flow_mail_group_action($action, $values, (array) $context);
     $html = ws_flow_mail_digest_html((string) $action['subject'], (string) ($action['body'] ?? ''), $records['items']);
     $campaign = ws_flow_mail_group_campaign($action, $config, $html);
     $id = pg_email_campaign_insert($campaign, $picked, (int) $owner['id']);
@@ -786,6 +866,7 @@ function ws_flow_mail_group_try($viewer, $owner, $action, $config, $values, $gra
         return array('outcome' => 'done', 'said' => $said . ' ' . lang(array('string' => 'No test was mailed: a user may send {var:1} tests an hour.', 'vars' => pg_campaign_test_hourly_limit())));
     }
 
+    $action = ws_flow_mail_group_action($action, $values);
     $campaign = ws_flow_mail_group_campaign($action, $config, ws_flow_mail_digest_html((string) $action['subject'], (string) ($action['body'] ?? ''), $records['items']));
     $sent = pg_campaign_test_send($campaign, array($to), (int) $viewer['id']);
 
