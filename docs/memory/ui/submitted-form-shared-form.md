@@ -7,8 +7,7 @@ description: The submitted form create and edit screens share includes/forms/sub
 - `includes/forms/submitted_form_form.php` (gate `PG_FUNCTIONS_DIR`). `add_submitted_form.php` and `edit_submitted_form.php` stay at the root and `require_once` it.
 - `pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use_only_access, $form_id)` returns `fields`, `wysiwyg_javascript` and `enctype` of the "Form Data" card. `$form_id` `''` = new: signature pad (and its script), plain upload with the required note. An id = existing: signature shown with its seal (never redrawn), stored file with Replace and Delete File. Choice groups: `form-record-choice-fields.md`.
 - `pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls, $form_id)` marks blocked upload names, invalid date / date and time / e-mail / time, and a title whose address name another form of the same custom form uses (`$form_id` is excluded).
-- `pg_submitted_form_store_upload($field, $user_id)` copies the upload under a free name and returns the `files.id`; `pg_submitted_form_save_value($liveform, $form_id, $field, $visitor)` writes the `form_data` rows (one per value; date types keep their type, rich text is `html`, filtered with the visitor profile when `$visitor`: Edit passes it for anyone not a forms manager).
-- A refusal names a field by `pg_submitted_form_field_caption()`: its label, else its name.
+- `pg_submitted_form_store_upload($field, $user_id)` copies the upload under a free name and returns the `files.id`; `pg_submitted_form_save_value()` (a visitor's rich text filtered) writes the `form_data` rows (one per value; date types keep their type, rich text is `html`).
 
 ## What stays in the screens?
 - Create: the custom form pick list, the required checks (only on Complete), the signature check and store, the `forms` insert, notifications, redirects.
