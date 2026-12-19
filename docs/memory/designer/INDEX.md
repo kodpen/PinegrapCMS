@@ -31,6 +31,7 @@
 - assistant-tab-show-earlier.md: "Show earlier" in the Studio's Assistant tab: the quiet row above the oldest line of the talk, ai_earlier reads the 20 lines before it with their cards, the row stays while more are left [decision: decisions-made-product-215.md]
 - assistant-talk-page-design.md: A page's content or design asked in the panel's or the Workspace's talk runs as the Studio's request; its card there with Apply, Open in the Studio, Dismiss, Take back
 - attrs-panel-undo.md: Undo steps of the designer's Attributes panel text fields (id, prop-bound attributes, custom attribute name and value) and when its style row is written
+- audience-conditions-hunt.md: Bug hunt of the audience conditions on page elements (2026-12-19, #16959): what was fixed, what read clean (tokens, cache copies, editor list), what was left
 - audience-conditions.md: Audience conditions on page elements: the __audience_* tokens, the pg_ret cookie, personal or per country/device copies in the page cache, the editor list [decision: decisions-made-product-23.md]
 - bg-layers-corner-gradient.md: Background layers: a linear gradient toward a corner (to top right) is read with its nearest angle but written back as the corner until the angle is typed
 - billing-information-widget.md: The Billing Information widget (third classic checkout step): handler and page row, prefill from order and contact, parts the page turns off, helpers shared with step 1.
@@ -189,9 +190,10 @@
 - content-proposals-compare-markup.md: Compare on Waiting Content Changes when a text's HTML changes (link address, bold, style), alone or with its words, or past the 600-character cut: differing values never print the same [decision: here]
 - content-proposals-deleted-page.md: An editor's waiting change whose page is deleted or in the Recycle Bin: stale and told on Apply, or refused and still waiting; the count skips a gone page; "Deleted page" in the list (#10219)
 - content-proposals-designer-side.md: Waiting content changes, the designer's side: the list screen, Compare, apply through the gate with one revision, stale, dismiss with a reason, take back
-- content-proposals-dismiss-take-back.md: Waiting content changes: Dismiss with a reason, Take back by the designer who applied it, and the change's lock that Apply and Dismiss hold so a double press decides it once (#13592)
+- content-proposals-dismiss-take-back.md: Waiting content changes: Dismiss with a reason, Take back by the designer who applied it, and the change's lock every decision and the editor's save hold (#13592, #16958)
 - content-proposals-editor-side.md: Waiting content changes, the editor's side in the Page Design Studio: the tab's mark, the waiting change laid on the canvas, the answer shown to the editor, the designers' tab count
 - content-proposals-editor-strip.md: Waiting content changes on the Page Design Studio's page strip: the tab's mark, its sizes, a folded page's mark climbing to a chip or the Pages button, the mark in every list of pages
+- content-proposals-hunt.md: Bug hunt of waiting content changes (#16958): the lock on save, Withdraw and Take back, a deleted page on Take back and in the bell; what read clean, what was left
 - content-proposals-overview.md: Start file of waiting content changes (publish approval, card "Content Approval"): what it is, the owner's and architect's decisions that bind it, what is left out, which file holds each part [decision: here]
 - content-proposals-workspace.md: Waiting content changes asked in the Workspace: when and as whom, who is asked, what a yes or no does, a withdrawn or replaced change taking its request back [decision: here]
 - content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows [decision: here]
@@ -500,6 +502,7 @@
 - designer-activity-audit-trail.md: The designer's events that leave no page version go to the audit trail (audit_log), no new table or column: the record types and the writers AC5 added [decision: here]
 - designer-activity-drawing-choosers.md: Drawing of the designer's History "Activity" tab, boards A3 to A5: the three choosers person, page and kind, the row that opens Compare on two versions, more rows, an empty design, narrow [decision: here]
 - designer-activity-drawing.md: Drawing of the designer's History "Activity" tab, boards A1 and A2: the two tabs "This page" and "Activity", a day's rows, the count of changes on a version's row, the marks [decision: here]
+- designer-activity-hunt.md: Bug hunt of the designer's History "Activity" tab (includes/fn/designer_activity.php, the part activity, #16952): the faults fixed, what read clean, what was left
 - designer-activity-page-search.md: History's Activity tab, the Page chooser's search: Turkish i letters folded, so a page named with a capital İ is found
 - designer-activity-reader.md: The reader behind the designer's History "Activity" tab (AC2, #11599): which rows become events, their sentences, the cursor and pages of fifty, who sees which event, the panel action
 - designer-activity-tab.md: History's Activity tab as built (AC3, #11715): the two tabs, the part activity, the rows and their count, the three choosers, the row that opens Compare
