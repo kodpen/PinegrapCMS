@@ -328,9 +328,43 @@ function pg_xero_page_tax_rates($state, $connection)
 }
 
 /**
+ * The Xero tax types posted for the site's rates. A rate whose field was not
+ * posted is left out, so its match stays as it is: the list of rates is read
+ * again on save and takes in the rates of rows that began waiting after the
+ * page was drawn. '' is "Not matched". Pure.
+ *
+ * @param int[] $local_ids the site's rate ids (pg_accounting_sync_site_tax_rates())
+ * @param array $input     the posted values
+ * @param array $offered   TaxType => label (xero_tax_rates_for_sales())
+ * @return array chosen (local id => TaxType or ''), refused (the first
+ *               local id posted with a type not offered, or null)
+ */
+function pg_xero_page_tax_rate_choices(array $local_ids, array $input, array $offered)
+{
+    $chosen = array();
+
+    foreach ($local_ids as $local_id) {
+
+        $type = pg_accounting_sync_posted_choice($input, 'xero_tax_rate_' . $local_id);
+
+        if ($type === null) {
+            continue;
+        }
+
+        if (($type !== '') && !isset($offered[$type])) {
+            return array('chosen' => array(), 'refused' => $local_id);
+        }
+
+        $chosen[$local_id] = $type;
+    }
+
+    return array('chosen' => $chosen, 'refused' => null);
+}
+
+/**
  * Saves the tax rates matched under "Connection details": Xero's rates are
  * read again and only an active sales rate is kept; a rate left "Not
- * matched" forgets its pairing.
+ * matched" forgets its pairing, a rate the form did not post keeps it.
  *
  * @param array $state xero_state()
  * @param array $input the posted values
@@ -358,22 +392,16 @@ function pg_xero_page_save_tax_rates($state, $input)
         return $answer;
     }
 
-    $offered = xero_tax_rates_for_sales($read['rates']);
-    $chosen = array();
+    $choices = pg_xero_page_tax_rate_choices(pg_accounting_sync_site_tax_rates($target), $input, xero_tax_rates_for_sales($read['rates']));
 
-    foreach (pg_accounting_sync_site_tax_rates($target) as $local_id) {
+    if ($choices['refused'] !== null) {
+        $answer['messages'][] = array('error', lang(array('string' => '{var:1}: choose a tax rate from the list.',
+            'vars' => lang(array('string' => 'Site rate {var:1}', 'vars' => pg_accounting_sync_tax_label($choices['refused']))))));
 
-        $type = (isset($input['xero_tax_rate_' . $local_id]) && is_string($input['xero_tax_rate_' . $local_id])) ? trim($input['xero_tax_rate_' . $local_id]) : '';
-
-        if (($type !== '') && !isset($offered[$type])) {
-            $answer['messages'][] = array('error', lang(array('string' => '{var:1}: choose a tax rate from the list.',
-                'vars' => lang(array('string' => 'Site rate {var:1}', 'vars' => pg_accounting_sync_tax_label($local_id))))));
-
-            return $answer;
-        }
-
-        $chosen[$local_id] = $type;
+        return $answer;
     }
+
+    $chosen = $choices['chosen'];
 
     foreach ($chosen as $local_id => $type) {
 
