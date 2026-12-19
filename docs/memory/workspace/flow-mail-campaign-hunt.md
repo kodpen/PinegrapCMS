@@ -8,10 +8,11 @@ description: Bug hunt of a flow e-mail box sent as a campaign (2026-12-19): whol
 - Its callers: `ws_scheduled_do()` and `ws_scheduled_mail()` (scheduled.php), `ws_step_run()` and `ws_flow_box_try()` (steps.php), the flow save check (flows.php); `pg_mail_page_absolute_links()`, `replace_variables()` (fn/mail.php).
 
 ## What was fixed?
-- A page body's protocol-relative (`//cdn…`), `tel:`, `sms:`, `data:` and `cid:` addresses got the site put before them (`https://site//cdn…`, `https://site/tel:…`): broken links and pictures. `pg_mail_page_absolute_links()` now leaves every address that names its scheme or host whole; campaign profiles share it. Test: `tests/workspace_flow_mail_campaign_hunt_test.php`.
+- A page body's protocol-relative (`//cdn…`), `tel:`, `sms:`, `data:` and `cid:` addresses got the site put before them (`https://site//cdn…`, `https://site/tel:…`): broken links and pictures. `pg_mail_page_absolute_links()` now leaves every address that names its scheme or host whole; campaign profiles share it.
+- A quoted CSS `url('//cdn…')`, `url("https://…")` or an address after a space still got the site: the quote and spaces are now taken possessively (#16761). Tests: `tests/mail_page_absolute_links_test.php`, `tests/workspace_flow_mail_campaign_hunt_test.php`.
 - A plain text marketing mail whose body held `<email_address_id></email_address_id>` (a visitor's words filled in by a value) was taken for a page: sent with no organization line and no preferences link. `ws_flow_mail_footer_waiting()`: only an HTML body carries the waiting footer.
 - An e-mail to a contact group sent its `{{date}}`, `{{record}}` and the rest as written, while Try showed them filled. `ws_flow_mail_group_do()` now fills them as `ws_scheduled_do()` does (`ws_flow_mail_group_action()`, the run's context from `ws_step_run()`).
-- An e-mail to a contact group sent a start value's `^^field^^` as written: the campaign job fills only the contact's fields. `ws_flow_mail_group_texts()` fills the start values once before the campaign is made and leaves `^^name^^`, `^^first_name^^`, `^^last_name^^` and their `[[…||…]]` blocks for each contact.
+- An e-mail to a contact group sent a start value's `^^field^^` as written: the campaign job fills only the contact's fields. `ws_flow_mail_group_texts()` fills the start values once before the campaign is made and leaves `^^name^^`, `^^first_name^^`, `^^last_name^^` and their `[[…||…]]` blocks for each contact, also when a start value has one of those names (#16762).
 
 ## What read clean?
 - Sender: line breaks and tabs become spaces, 100 characters; each address one valid address at publish; PHPMailer encodes a name with quotes or non-ASCII letters and strips CR/LF from headers. Any From domain may be set, as on a campaign; the envelope sender follows the SMTP account (`pg_mail_envelope_sender()`).
@@ -27,4 +28,4 @@ description: Bug hunt of a flow e-mail box sent as a campaign (2026-12-19): whol
 - A `<head>` with attributes gets no base tag (`pg_mail_page_absolute_links()` matches `<head>` only); the absolute links still go in.
 
 ## What is not verified?
-- No run on a database: a page body, a group campaign and the queued mails are tried only in unit tests.
+- No database run: page body, group campaign and queued mails only in unit tests.

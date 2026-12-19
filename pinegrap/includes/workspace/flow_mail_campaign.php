@@ -642,8 +642,9 @@ function ws_flow_mail_group_records($config, $values)
  * A group e-mail's subject and text with the run's start values in their
  * ^^fields^^, filled once for every recipient; the recipient's own ^^name^^,
  * ^^first_name^^ and ^^last_name^^ (and their [[...||...]] blocks) are left
- * for the campaign to fill per contact. The campaign fills no start value,
- * so a field one names was mailed as written. Plain text: the card escapes
+ * for the campaign to fill per contact, even when a start value has one of
+ * their names. The campaign fills no start value, so a field one names was
+ * mailed as written. Plain text: the card escapes
  * it when drawn (ws_flow_mail_digest_html()). Pure.
  *
  * @param string $subject
@@ -653,7 +654,13 @@ function ws_flow_mail_group_records($config, $values)
  */
 function ws_flow_mail_group_texts($subject, $body, $start)
 {
-    $fields = ws_flow_mail_start_fields($start);
+    // A start value named as one of the contact's fields (product.updated
+    // and page.created carry a name) is left out: filled here it would put
+    // one value in every recipient's ^^name^^ and its [[...||...]] block.
+    $contact = array_column(pg_mail_merge_contact_fields(null), 'name');
+    $fields = array_values(array_filter(ws_flow_mail_start_fields($start), function ($field) use ($contact) {
+        return !in_array($field['name'], $contact, true);
+    }));
     $fill = function ($text) use ($fields) {
         return $fields ? (string) replace_variables(array('content' => (string) $text, 'fields' => $fields, 'format' => 'plain_text')) : (string) $text;
     };

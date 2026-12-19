@@ -10,7 +10,7 @@ description: Send an e-mail box as a campaign (MA9b, #9435, flow_mail_campaign.p
 - `ws_scheduled_mail()` takes the sender as its 7th argument (`ws_flow_mail_sender_properties()`: only the set ones override).
 
 ## Which ^^fields^^ are filled?
-- `ws_flow_mail_fields()`: the run's start values (`$values[WS_STEP_TRIGGER]`, scalar ones with names `[a-z0-9_]`), then `^^name^^`, `^^first_name^^`, `^^last_name^^` from the recipient's contact (`pg_mail_merge_contact_fields()` in fn/mail.php, shared with `email_campaign_job.php`). A start value of the same name wins, as a profile's action fields are filled first.
+- `ws_flow_mail_fields()`: the run's start values (`$values[WS_STEP_TRIGGER]`, scalar ones with names `[a-z0-9_]`), then `^^name^^`, `^^first_name^^`, `^^last_name^^` from the recipient's contact (`pg_mail_merge_contact_fields()` in fn/mail.php, shared with `email_campaign_job.php`). For one person, a start value of the same name wins, as a profile's action fields are filled first; a group mail never fills those three from start values (`workspace-flows-email-group.md`).
 - Contact: the record person's `contact_id`, else the first contact holding the address; a typed-address box has none, so the name fields are blank and `[[…||…]]` falls back.
 - Filled with `replace_variables()` in subject and body (plain or page) in `ws_scheduled_do()`, after the `{{…}}` values.
 

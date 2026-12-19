@@ -1015,16 +1015,21 @@ function pg_mail_page_absolute_links($body, $site)
     // mailto:, tel:, sms:, data:, cid: ...), a protocol-relative //host, or a
     // mail-merge field.
     $whole = '[a-z][a-z0-9+.\-]*:|\/\/|\^\^';
+    // The quote and the spaces before an address are taken possessively, so
+    // a refused lookahead cannot backtrack to read the quote or a space as
+    // the start of a relative address (url('//cdn...') became
+    // url(https://site/'//cdn...')).
+    $lead = '\s*+';
 
     $body = preg_replace('/<head>/i', '<head>' . "\n" . '<base href="' . $site . '/" />', $body);
     // Links.
-    $body = preg_replace('/(<\s*a\s+[^>]*href\s*=\s*["\'])(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . $site . "/$2", $body);
+    $body = preg_replace('/(<\s*a\s+[^>]*href\s*=\s*["\']' . $lead . ')(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . $site . "/$2", $body);
     // Images.
-    $body = preg_replace('/(<\s*img\s+[^>]*src\s*=\s*["\'])(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . $site . "/$2", $body);
-    // CSS background images.
-    $body = preg_replace('/(background-image\s*:\s*url\s*\(\s*(?:"|\'|))(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?(?:"|\'|).*?\))/is', "$1" . $site . "/$2", $body);
+    $body = preg_replace('/(<\s*img\s+[^>]*src\s*=\s*["\']' . $lead . ')(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?["\'].*?>)/is', "$1" . $site . "/$2", $body);
+    // CSS background images, the quote optional.
+    $body = preg_replace('/(background-image\s*:\s*url\s*\(' . $lead . '["\']?+' . $lead . ')(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?\))/is', "$1" . $site . "/$2", $body);
     // HTML background images.
-    return (string) preg_replace('/(background\s*=\s*["\'])(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?["\'])/is', "$1" . $site . "/$2", $body);
+    return (string) preg_replace('/(background\s*=\s*["\']' . $lead . ')(?!' . $whole . ')(?:\/|\.\.\/|\.\/|)(.*?["\'])/is', "$1" . $site . "/$2", $body);
 }
 
 /**
