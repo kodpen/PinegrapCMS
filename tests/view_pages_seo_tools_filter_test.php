@@ -39,7 +39,7 @@ function test_view_pages_seo_tools_filter_return_url_is_built_before_the_handler
 
 	pg_assert_true($return !== false, 'a return URL is built');
 	pg_assert_true($handler !== false && $return < $handler, 'the return URL is built before the handlers run');
-	pg_assert_contains("preg_match('/^[a-z_]+\$/', \$_GET['filter'])", $source, 'only a plain filter name is carried');
+	pg_assert_contains("preg_match('/^[a-z0-9_]+\$/', \$_GET['filter'])", $source, 'only a plain filter name is carried');
 	pg_assert_contains("'/view_pages.php?filter=' . urlencode(\$_GET['filter'])", $source, 'the filter is URL-encoded into the return URL');
 }
 
@@ -59,7 +59,7 @@ function test_view_pages_seo_tools_filter_structure_run_returns_to_the_view()
 	// carries the list's filter back the same way.
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/audit_run.php');
 
-	pg_assert_contains("preg_match('/^[a-z_]+\$/', \$_GET['filter'])", $source, 'only a plain filter name is carried');
+	pg_assert_contains("preg_match('/^[a-z0-9_]+\$/', \$_GET['filter'])", $source, 'only a plain filter name is carried');
 	pg_assert_contains("'?filter=' . urlencode(\$_GET['filter'])", $source, 'the filter is URL-encoded into the return URL');
 	pg_assert_same(0, substr_count($source, "go(PATH . SOFTWARE_DIRECTORY . '/view_pages.php');"), 'no exit drops the filter');
 }

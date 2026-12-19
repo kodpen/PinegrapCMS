@@ -47,7 +47,7 @@ if ($pass === 'a11y') {
     $return = PATH . SOFTWARE_DIRECTORY . '/view_pages.php';
     $liveform_name = 'view_pages';
 
-    if (isset($_GET['filter']) && is_string($_GET['filter']) && preg_match('/^[a-z_]+$/', $_GET['filter'])) {
+    if (isset($_GET['filter']) && is_string($_GET['filter']) && preg_match('/^[a-z0-9_]+$/', $_GET['filter'])) {
         $return .= '?filter=' . urlencode($_GET['filter']);
     }
 }
