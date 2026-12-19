@@ -7,7 +7,7 @@ module: quickbooks, accounting_sync_quickbooks
 ## What was read?
 - `includes/fn/quickbooks.php`, `quickbooks_page.php`, `accounting_sync_quickbooks.php`, the token renewal in `connect.php` (`pg_connect_refresh()`, `pg_connect_api()`) and the page's gate and token in `connections.php`. Earlier hunts of the shared queue: `commerce/accounting-sync-hunt.md`.
 
-## What was fixed? (PR #PRNUM)
+## What was fixed? (PR #16947)
 - QuickBooks answers some refusals with HTTP 200 and a Fault (Intuit's error-code page; a query it cannot run answers 4002 so). The driver read such a lookup as "no customer" or "no item" and made a second one, and a void so answered as done. `quickbooks_call_answer()` now makes a 200 with a Fault a 400 with QuickBooks' words, for the driver's calls and `quickbooks_get()` (the page's reads).
 - A customer whose name, company or given or family name had a colon, tab or line break ("Acme: Istanbul") failed for good: QuickBooks refuses them in those fields. `pg_accounting_sync_quickbooks_name_text()` makes a colon " - " and a tab or line break a space; an SKU with a tab or line break is named `pg-<id>`, as one with a colon was.
 - A product whose item name was held by an item made inactive in QuickBooks failed every sale: the name query does not find inactive items, and the create answered 6240. The item is now made once more under `<name> (pg-<id>)` (`pg_accounting_sync_quickbooks_item_name_again()`), requestid apart, and paired under it.
