@@ -202,3 +202,32 @@ function test_request_scheme_peer_offer_trusts_the_peer()
 	pg_assert_false(pg_https_peer_trusted('::1', '127.0.0.1', false), 'IPv6 loopback not covered by the IPv4 entry alone');
 }
 
+
+// The Secure Mode loop guard's 500 answer (init.php, get_file.php): every
+// panel page answers it, so it points to the test page, which reads no
+// database, and names no constant or file as the fix.
+function test_request_scheme_loop_guard_text_points_to_test_page()
+{
+	$seen = array();
+	$text = pg_secure_mode_loop_guard_text('/cms/test_secure_mode.php?a=1&b=2', function ($key) use (&$seen) {
+		$seen[] = $key;
+		return $key;
+	});
+
+	pg_assert_true(strpos($text, '<a href="/cms/test_secure_mode.php?a=1&amp;b=2">') !== false, 'the test page is a link, its address escaped');
+	pg_assert_true(strpos($text, 'Secure Mode test page</a>') !== false, 'the link names the test page');
+	pg_assert_true(strpos($text, 'list the proxy there, or turn off Secure Mode') !== false, 'the way out once the panel answers stays');
+	pg_assert_true(stripos($text, 'control panel can be reached') !== false, 'the way out is worded as what to do once the panel answers');
+
+	foreach (array('REQUIRE_SECURE_MODE', 'TRUST_PROXY_SSL_HEADERS', 'config.php') as $name) {
+		pg_assert_true(strpos($text, $name) === false, 'the text names no ' . $name);
+	}
+
+	// Each sentence is a translation key with its Turkish wording.
+	require_once(__DIR__ . '/helpers/language_map.php');
+	$turkish = pg_test_language_map('tr');
+	pg_assert_true(count($seen) >= 3, 'the sentences go through the translator');
+	foreach ($seen as $key) {
+		pg_assert_true(isset($turkish[$key]), 'Turkish for: ' . $key);
+	}
+}
