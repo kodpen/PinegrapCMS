@@ -145,6 +145,42 @@ function pg_booking_settings_policy_clean($input)
 }
 
 /**
+ * The steps Times offered lists: the usual ones and the stored one when it is
+ * none of them (an older build or a hand edit wrote it). Without it the
+ * select showed its first option and the next save of any rule reset the
+ * step to the service's length. Pure.
+ *
+ * @param mixed $stored step_minutes as pg_booking_settings_policy_clean() keeps it
+ * @return int[] ascending
+ */
+function pg_booking_settings_step_choices($stored)
+{
+    $steps = array(0, 5, 10, 15, 20, 30, 45, 60, 90, 120);
+    $stored = pg_booking_settings_policy_clean(array('step_minutes' => $stored))['step_minutes'];
+
+    if (!in_array($stored, $steps, true)) {
+        $steps[] = $stored;
+        sort($steps);
+    }
+
+    return $steps;
+}
+
+/**
+ * Whether the lead time is as long as the booking horizon or longer: no
+ * start is then both late enough and near enough, so the widget offers no
+ * time at all (pg_booking_slots()). Pure.
+ *
+ * @param int $lead_minutes
+ * @param int $horizon_days
+ * @return bool
+ */
+function pg_booking_settings_lead_beyond_horizon($lead_minutes, $horizon_days)
+{
+    return (int) $lead_minutes >= ((int) $horizon_days * 1440);
+}
+
+/**
  * The four number boxes of Booking rules as posted. An empty box keeps the
  * stored value; a minus sign, a decimal, text or a value out of the box's
  * bounds is refused (the reader would turn it into the lowest value, so a
@@ -806,7 +842,7 @@ function pg_booking_settings_hours_fields($hours)
  * The exception rows read back as day-by-day exceptions. A row is a first
  * day, an optional last day, and an optional range of hours: without hours
  * every day of the row is a day off. Days before today are dropped, and a
- * row covers a year at most. A row with an unreadable first day, a last day
+ * row covers a year at most, counted from today. A row with an unreadable first day, a last day
  * before the first or a broken range of hours is named in bad by its index.
  * A later row wins over an earlier one on the same day.
  *
@@ -859,15 +895,13 @@ function pg_booking_settings_exceptions_from_rows($from, $to, $open, $close, $to
             }
         }
 
-        $day = new DateTime($first . ' 12:00:00', new DateTimeZone('UTC'));
+        // The year a row covers at most starts at today: counted from a
+        // first day in the past, it cut the row's later days off.
+        $day = new DateTime(max($first, (string) $today) . ' 12:00:00', new DateTimeZone('UTC'));
         $stop = ($last === '') ? $first : $last;
 
         for ($count = 0; ($count < 366) && ($day->format('Y-m-d') <= $stop); $count++) {
-
-            if ($day->format('Y-m-d') >= $today) {
-                $exceptions[$day->format('Y-m-d')] = $ranges;
-            }
-
+            $exceptions[$day->format('Y-m-d')] = $ranges;
             $day->modify('+1 day');
         }
     }
@@ -962,7 +996,7 @@ function pg_booking_settings_staff()
     $staff = array();
 
     foreach ($rows as $row) {
-        $row['person'] = pg_user_display_name($row['first_name'], $row['last_name'], (string) $row['user_username']);
+        $row['person'] = pg_booking_settings_staff_person($row);
         $staff[(int) $row['user_id']] = $row;
     }
 
@@ -971,6 +1005,25 @@ function pg_booking_settings_staff()
     });
 
     return $staff;
+}
+
+/**
+ * A staff member's name in the list: the panel user's name, else their
+ * username; a member whose panel user was deleted is named by the id, as
+ * the row has no name left and drew an empty row and drawer title. Pure.
+ *
+ * @param array $row booking_staff row with user_username, first_name, last_name
+ * @return string
+ */
+function pg_booking_settings_staff_person($row)
+{
+    $name = pg_user_display_name($row['first_name'] ?? '', $row['last_name'] ?? '', (string) ($row['user_username'] ?? ''));
+
+    if (trim($name) !== '') {
+        return $name;
+    }
+
+    return lang(array('string' => 'Deleted user #{var:1}', 'vars' => (int) ($row['user_id'] ?? 0)));
 }
 
 /**
@@ -1010,32 +1063,37 @@ function pg_booking_settings_candidates($staff)
  * @param array $rows id => columns (as pg_booking_settings_service_clean() values)
  * @param array $new  list of columns
  * @param int   $now
- * @return void
+ * @return bool false when a write failed
  */
 function pg_booking_settings_save_services($rows, $new, $now)
 {
+    $written = true;
+
     // The deposit columns arrive with 11.0.169; a row cleaned without the
     // deposit boxes carries no deposit and leaves the stored one alone.
     $deposit_ready = function_exists('pg_booking_deposit_ready') && pg_booking_deposit_ready();
     $deposit = function ($id, $values) use ($deposit_ready) {
         if ($deposit_ready && ((int) $id > 0) && array_key_exists('deposit', $values)) {
-            db_q("UPDATE booking_services SET deposit = ?, deposit_product_id = ? WHERE id = ?",
+            return (bool) db_q("UPDATE booking_services SET deposit = ?, deposit_product_id = ? WHERE id = ?",
                 array((int) $values['deposit'], (int) $values['deposit_product_id'], (int) $id));
         }
+
+        return true;
     };
 
     foreach ($rows as $id => $values) {
-        db_q("UPDATE booking_services SET name = ?, description = ?, length_minutes = ?, buffer_before = ?, buffer_after = ?, price = ?, enabled = ?, sort_order = ?, updated_at = ? WHERE id = ?",
-            array($values['name'], $values['description'], $values['length_minutes'], $values['buffer_before'], $values['buffer_after'], $values['price'], $values['enabled'], $values['sort_order'], (int) $now, (int) $id));
-        $deposit($id, $values);
+        $written = db_q("UPDATE booking_services SET name = ?, description = ?, length_minutes = ?, buffer_before = ?, buffer_after = ?, price = ?, enabled = ?, sort_order = ?, updated_at = ? WHERE id = ?",
+            array($values['name'], $values['description'], $values['length_minutes'], $values['buffer_before'], $values['buffer_after'], $values['price'], $values['enabled'], $values['sort_order'], (int) $now, (int) $id))
+            && $deposit($id, $values) && $written;
     }
 
     foreach ($new as $values) {
-        if (db_q("INSERT INTO booking_services (name, description, length_minutes, buffer_before, buffer_after, price, capacity, enabled, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)",
-            array($values['name'], $values['description'], $values['length_minutes'], $values['buffer_before'], $values['buffer_after'], $values['price'], $values['enabled'], $values['sort_order'], (int) $now, (int) $now))) {
-            $deposit(mysqli_insert_id(db::$con), $values);
-        }
+        $written = db_q("INSERT INTO booking_services (name, description, length_minutes, buffer_before, buffer_after, price, capacity, enabled, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)",
+            array($values['name'], $values['description'], $values['length_minutes'], $values['buffer_before'], $values['buffer_after'], $values['price'], $values['enabled'], $values['sort_order'], (int) $now, (int) $now))
+            && $deposit(mysqli_insert_id(db::$con), $values) && $written;
     }
+
+    return $written;
 }
 
 /**
@@ -1048,19 +1106,23 @@ function pg_booking_settings_save_services($rows, $new, $now)
  * @param int[] $services enabled service ids, for the new staff member
  * @param int   $now
  * @param array $hours    the new staff member's weekly hours, as pg_booking_hours_clean()
- * @return void
+ * @return bool false when a write failed
  */
 function pg_booking_settings_save_staff($rows, $add, $services, $now, $hours = array())
 {
+    $written = true;
+
     foreach ($rows as $user_id => $values) {
-        db_q("UPDATE booking_staff SET service_ids = ?, hours = ?, exceptions = ?, enabled = ?, updated_at = ? WHERE user_id = ?",
-            array(json_encode($values['service_ids']), json_encode((object) $values['hours']), json_encode((object) $values['exceptions']), $values['enabled'], (int) $now, (int) $user_id));
+        $written = db_q("UPDATE booking_staff SET service_ids = ?, hours = ?, exceptions = ?, enabled = ?, updated_at = ? WHERE user_id = ?",
+            array(json_encode($values['service_ids']), json_encode((object) $values['hours']), json_encode((object) $values['exceptions']), $values['enabled'], (int) $now, (int) $user_id)) && $written;
     }
 
     if ((int) $add > 0) {
-        db_q("INSERT IGNORE INTO booking_staff (user_id, service_ids, hours, exceptions, enabled, created_at, updated_at) VALUES (?, ?, ?, '{}', 1, ?, ?)",
-            array((int) $add, json_encode(array_values(array_map('intval', $services))), json_encode((object) $hours), (int) $now, (int) $now));
+        $written = db_q("INSERT IGNORE INTO booking_staff (user_id, service_ids, hours, exceptions, enabled, created_at, updated_at) VALUES (?, ?, ?, '{}', 1, ?, ?)",
+            array((int) $add, json_encode(array_values(array_map('intval', $services))), json_encode((object) $hours), (int) $now, (int) $now)) && $written;
     }
+
+    return $written;
 }
 
 /**

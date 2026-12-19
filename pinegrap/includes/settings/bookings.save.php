@@ -156,6 +156,11 @@ foreach ($booking_numbers['bad'] as $key => $range) {
     $liveform->mark_error('booking_' . $key, lang(array('string' => 'Type a whole number from {var:1} to {var:2}.', 'vars' => $range)));
 }
 
+// A lead time as long as the horizon leaves the widget no time to offer.
+if (!$booking_numbers['bad'] && pg_booking_settings_lead_beyond_horizon($booking_numbers['values']['lead_minutes'], $booking_numbers['values']['horizon_days'])) {
+    $liveform->mark_error('booking_lead_minutes', lang('The lead time must be shorter than the booking horizon, or no time can be booked.'));
+}
+
 // A Reminders figure the reader would drop is refused, not saved as fewer
 // reminders.
 if (pg_booking_settings_reminders_bad((string) post_value('booking_reminder_hours'))) {
@@ -185,7 +190,9 @@ if ($liveform->check_form_errors()) {
     return;
 }
 
-pg_booking_settings_save_services($booking_service_rows, $booking_service_new, $booking_now);
+// Each write says whether it went through: a failed query returns false
+// without a word, and the screen then said Saved over unchanged rows.
+$booking_written = pg_booking_settings_save_services($booking_service_rows, $booking_service_new, $booking_now);
 
 $booking_enabled_services = array();
 
@@ -195,7 +202,11 @@ foreach ($booking_known as $service_id => $service) {
     }
 }
 
-pg_booking_settings_save_staff($booking_staff_rows, $booking_add, $booking_enabled_services, $booking_now, $booking_add_hours);
+$booking_written = pg_booking_settings_save_staff($booking_staff_rows, $booking_add, $booking_enabled_services, $booking_now, $booking_add_hours) && $booking_written;
+
+if (!$booking_written) {
+    $liveform->add_warning(lang('Some services or staff members could not be saved. Open Bookings again to see what was kept.'));
+}
 
 if (!pg_config_text_save('booking_policy', json_encode($booking_policy))
     || !pg_config_text_save('booking_texts', $booking_texts ? json_encode($booking_texts, JSON_UNESCAPED_UNICODE) : '')) {
