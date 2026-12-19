@@ -342,15 +342,22 @@ function ws_mail_triage_body($suggestion, $members, $statuses)
         $lines[] = '- ' . lang(array('string' => 'Give it to: {var:1}', 'vars' => ws_mail_triage_plain((string) $members[(int) $suggestion['member_id']])));
     }
 
+    $body = implode("\n", $lines);
+
     if ((string) $suggestion['draft'] !== '') {
-        $lines[] = '';
-        $lines[] = lang('Reply draft (not sent):');
-        $lines[] = '```';
-        $lines[] = ws_mail_triage_plain($suggestion['draft']);
-        $lines[] = '```';
+        $head = "\n\n" . lang('Reply draft (not sent):') . "\n```\n";
+        // The marks that keep its "@" words quiet lengthen the draft: it is
+        // cut to what still fits one message (WS_MESSAGE_MAX), which
+        // ws_message_send() would otherwise refuse whole.
+        $room = (defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000) - mb_strlen($body . $head . "\n```");
+        $draft = rtrim(mb_substr(ws_mail_triage_plain($suggestion['draft']), 0, max(0, $room)));
+
+        if ($draft !== '') {
+            $body .= $head . $draft . "\n```";
+        }
     }
 
-    return implode("\n", $lines);
+    return $body;
 }
 
 /**
@@ -466,6 +473,7 @@ function ws_mail_triage_run($conversation_id)
     ));
 
     if (!$sent['ok']) {
+        ws_ai_log(lang(array('string' => 'Pinegrap AI could not suggest on an e-mail conversation in #{var:1}', 'vars' => $channel['name'])));
         return false;
     }
 

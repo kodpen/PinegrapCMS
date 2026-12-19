@@ -103,3 +103,22 @@ function workspace_mail_hunt_source($name)
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
+
+function test_workspace_mail_hunt_body_fits_a_message()
+{
+	// Summary and draft are each cut, but the "@" marks lengthen the draft
+	// and the whole could pass WS_MESSAGE_MAX: ws_message_send() refused it
+	// and the run returned with nothing posted and no Site Log line.
+	$draft = mb_substr(str_repeat('@a ', 2000), 0, WS_MAIL_TRIAGE_DRAFT_MAX);
+	$body = ws_mail_triage_body(workspace_mail_hunt_suggestion(array('summary' => str_repeat('Long summary. ', 50), 'draft' => $draft)), array(), ws_mail_statuses());
+
+	pg_assert_true(mb_strlen($body) <= WS_MESSAGE_MAX, 'the message fits: ' . mb_strlen($body));
+	pg_assert_contains('@a @a', ws_mail_triage_draft_of($body), 'the draft opens, cut');
+
+	$short = ws_mail_triage_body(workspace_mail_hunt_suggestion(array('draft' => 'Hello @team')), array(), ws_mail_statuses());
+
+	pg_assert_same('Hello @team', ws_mail_triage_draft_of($short), 'a short draft is whole');
+
+	$run = workspace_mail_hunt_source('ws_mail_triage_run');
+	pg_assert_true(substr_count($run, 'ws_ai_log(') >= 2, 'a refused post writes its Site Log line too');
+}
