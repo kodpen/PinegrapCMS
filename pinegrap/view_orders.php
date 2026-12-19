@@ -353,18 +353,25 @@ if (isset($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'])
     $_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] = false;
 }
 
-// If the advanced filters are disabled or the date type is set to order date,
-// then prepare SQL filter for order date.
-if (
-    (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? '') == false)
-    || (($_SESSION['software']['ecommerce']['view_orders']['date_type'] ?? '') == 'order_date')
-) {
-    $where = "WHERE (orders.order_date >= $start_timestamp) AND (orders.order_date <= $stop_timestamp)";
+// The period reads the order date, or with the advanced filters open the
+// ship date or the delivered date the Date Type picks
+// (pg_order_list_date_type()). The delivered date keeps the orders with a
+// parcel delivered in the period: the dashboard's Delivered box counts the
+// same orders (pg_order_list_delivered_sql()).
+$delivered_date_ready = pg_schema_has('shipping_tracking_numbers', 'delivered_at');
+$order_date_type = pg_order_list_date_type(
+    $_SESSION['software']['ecommerce']['view_orders']['date_type'] ?? '',
+    (bool) ($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? false),
+    $delivered_date_ready);
 
-// Otherwise the advanced filters are enabled and the date type is ship date,
-// so prepare SQL filter for ship date.
-} else {
+if ($order_date_type === 'ship_date') {
     $where = "WHERE (ship_tos.ship_date >= '" . date('Y-m-d', $start_timestamp) . "') AND (ship_tos.ship_date <= '" . date('Y-m-d', $stop_timestamp) . "')";
+
+} elseif ($order_date_type === 'delivered_date') {
+    $where = "WHERE " . pg_order_list_delivered_sql($start_timestamp, $stop_timestamp);
+
+} else {
+    $where = "WHERE (orders.order_date >= $start_timestamp) AND (orders.order_date <= $stop_timestamp)";
 }
 
 // The same condition over the period before, of the same length: the
@@ -516,7 +523,7 @@ if (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? ''
 
     if ((ECOMMERCE_MULTICURRENCY === true) && (($_SESSION['software']['ecommerce']['view_orders']['currency_code'] ?? ''))) {$where .= " AND (orders.currency_code = '" . escape(($_SESSION['software']['ecommerce']['view_orders']['currency_code'] ?? '')) . "')";}
 
-    if (($_SESSION['software']['ecommerce']['view_orders']['date_type'] ?? '') == 'ship_date') {
+    if ($order_date_type === 'ship_date') {
         $shipping = true;
     }
 
@@ -2916,6 +2923,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         $shipping_status_shipped_selected = '';
         $date_type_order_date_selected = '';
         $date_type_ship_date_selected = '';
+        $date_type_delivered_date_selected = '';
 
         // prepare selection for payment method field
         if (($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '') == 'any') {
@@ -3006,9 +3014,16 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
 
             } elseif (($_SESSION['software']['ecommerce']['view_orders']['date_type'] ?? '') == 'ship_date') {
                 $date_type_ship_date_selected = ' selected="selected"';
+
+            } elseif ((($_SESSION['software']['ecommerce']['view_orders']['date_type'] ?? '') == 'delivered_date') && $delivered_date_ready) {
+                $date_type_delivered_date_selected = ' selected="selected"';
             }
 
-            $output_date_type_field = '<select class="pg-input" name="date_type" aria-label="' . h(lang('Date Type')) . '"><option value="order_date"' . $date_type_order_date_selected . '>' . lang('Order Date') . '</option><option value="ship_date"' . $date_type_ship_date_selected . '>' . lang('Ship Date') . '</option></select>';
+            // Delivered Date: an order with a parcel delivered in the period,
+            // offered once the parcel's delivered time is kept.
+            $output_date_type_field = '<select class="pg-input" name="date_type" aria-label="' . h(lang('Date Type')) . '"><option value="order_date"' . $date_type_order_date_selected . '>' . lang('Order Date') . '</option><option value="ship_date"' . $date_type_ship_date_selected . '>' . lang('Ship Date') . '</option>'
+                . ($delivered_date_ready ? '<option value="delivered_date"' . $date_type_delivered_date_selected . '>' . lang('Delivered Date') . '</option>' : '')
+                . '</select>';
         }
 
         // The head's count and Clear read the same fields: those the panel draws.

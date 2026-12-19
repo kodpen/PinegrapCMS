@@ -7,7 +7,7 @@ description: Advanced Filters panel: printed after the toolbar on every list; on
 - About 50 `<label class="form-label">` had no `for` and their fields no `id`. `pgInjectAriaAndRequiredMarkers()` (`backend.src.js`) ties a for-less label only to a next field that already has an id, so a screen reader read each filter as a bare "edit text" and a click on a label focused nothing.
 - Each field now has `id="filter_<name>"` (prefix so nothing clashes with other ids on the list screen) and its label (`pg-field-label` since OL2b) `for` points at it.
 
-## How is the Order Date / Ship Date select named?
+## How is the Order Date / Ship Date / Delivered Date select named?
 - It has no visible label (it sits under the Date Range heading): translated `aria-label` "Date Type".
 
 ## Why `autocomplete="pg-no-autofill"` on the person and address boxes?

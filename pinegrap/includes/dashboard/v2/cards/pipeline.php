@@ -433,8 +433,12 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
             $refunds = pg_schema_has('orders', 'refund_status')
                 ? (int) db_value("SELECT COUNT(*) FROM orders WHERE refund_status IN ('manual_required', 'failed', 'pending')")
                 : 0;
-            return pg_dashboard_v2_pipeline_box($key, lang('Delivered'),
-                pg_dashboard_v2_pipeline_spans('shipping_tracking_numbers', 'delivered_at', '', $edges),
+            $row = db_item(pg_dashboard_v2_pipeline_delivered_sql($edges, pg_dashboard_v2_pipeline_day_end($stop)));
+            $points = array();
+            for ($i = 0; $i < count($edges) - 1; $i++) {
+                $points[] = (int) ($row['s' . $i] ?? 0);
+            }
+            return pg_dashboard_v2_pipeline_box($key, lang('Delivered'), $points,
                 lang('From shipment tracking'), pg_dashboard_v2_pipeline_delivered_url($start, $stop),
                 pg_dashboard_v2_pipeline_flag($refunds, '{var:1} refund request{suffix:1}', 'bad'));
 
@@ -551,11 +555,9 @@ function pg_dashboard_v2_pipeline_carts_url($start, $stop)
 }
 
 /**
- * The Delivered box's link: a fresh view of the orders list on its
- * "Delivered" quick filter over the period, every status and type. The
- * list has no delivery-date filter, so the period is the order date: an
- * order placed before the period and delivered in it is not listed, and
- * the box counts parcels while the list counts orders. Pure.
+ * The Delivered box's link: a fresh view of the orders list with its
+ * advanced filters' Date Type on "Delivered date" over the period, every
+ * status and type, so it lists the orders the box counts. Pure.
  *
  * @param int $start
  * @param int $stop
@@ -563,7 +565,35 @@ function pg_dashboard_v2_pipeline_carts_url($start, $stop)
  */
 function pg_dashboard_v2_pipeline_delivered_url($start, $stop)
 {
-    return pg_dashboard_list_url('view_orders.php', array('reset' => 'true', 'status' => 'any', 'type' => 'any', 'quick' => 'delivered'), $start, $stop);
+    return pg_dashboard_list_url('view_orders.php', array('reset' => 'true', 'status' => 'any', 'type' => 'any', 'advanced_filters' => 'true', 'date_type' => 'delivered_date'), $start, $stop);
+}
+
+/**
+ * The Delivered box's query: the orders the list's "Delivered date" filter
+ * keeps from the first edge to $stop (pg_order_list_delivered_sql()), each
+ * counted once in the span of its first delivery there. Pure.
+ *
+ * @param int[] $edges
+ * @param int   $stop the list's last second: the end of the period's last day
+ * @return string
+ */
+function pg_dashboard_v2_pipeline_delivered_sql($edges, $stop)
+{
+    return 'SELECT ' . pg_dashboard_v2_pipeline_sums_sql(pg_order_list_delivered_first_sql($edges[0], $stop), $edges) . '
+         FROM orders
+         WHERE ' . pg_order_list_delivered_sql($edges[0], $stop);
+}
+
+/**
+ * The last second of a time's day, as the orders list ends its period.
+ * Pure.
+ *
+ * @param int $time
+ * @return int
+ */
+function pg_dashboard_v2_pipeline_day_end($time)
+{
+    return mktime(23, 59, 59, (int) date('n', $time), (int) date('j', $time), (int) date('Y', $time));
 }
 
 /**
