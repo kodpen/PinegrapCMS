@@ -60,6 +60,13 @@ $providers = array_filter(pg_connect_providers(), function ($provider) {
 	return !(isset($provider['accounts']) && ($provider['accounts'] === false));
 });
 
+// A marketplace's provider keeps the gate of System tools › Marketplaces
+// (pg_connections_provider_place()): without it, its row, drawer, search
+// hit, counts and attention line are left out, and its writes are refused.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
+
+$providers = pg_connections_screen_providers_for($providers, pg_connections_user_tools($user), ((int) $user['role'] <= 2));
+
 // Asks the provider whether one of the site's accounts still works, and says so.
 function connections_check_account($account, $liveform) {
 
@@ -1820,6 +1827,8 @@ if ($_POST) {
 
 		$provider_key = isset($_POST['provider']) ? (string) $_POST['provider'] : '';
 
+		pg_connections_provider_gate($provider_key, $user);
+
 		if (isset($providers[$provider_key])) {
 
 			$provider = $providers[$provider_key];
@@ -1939,6 +1948,8 @@ if ($_POST) {
 
 		if (is_array($account) && ($account['user_id'] === 0)) {
 
+			pg_connections_provider_gate($account['provider'], $user);
+
 			$return_provider = $account['provider'];
 			connections_check_account($account, $liveform);
 
@@ -1949,6 +1960,8 @@ if ($_POST) {
 		$account = pg_connect_account(isset($_POST['connection_id']) ? (int) $_POST['connection_id'] : 0);
 
 		if (is_array($account) && ($account['user_id'] === 0)) {
+
+			pg_connections_provider_gate($account['provider'], $user);
 
 			$return_provider = $account['provider'];
 			$ended = pg_connect_disconnect($account['id']);
@@ -2207,15 +2220,7 @@ foreach ($open_category_list as $category_key => $category) {
 	$open_categories[$category_key] = true;
 }
 
-$tool_labels = array();
-
-foreach (pg_settings_tool_groups($user) as $tool_group) {
-	foreach ((isset($tool_group['items']) ? $tool_group['items'] : array()) as $item) {
-		if (!isset($item['confirm'])) {
-			$tool_labels[(string) strtok((string) $item['url'], '?')] = (string) $item['label'];
-		}
-	}
-}
+$tool_labels = pg_connections_user_tools($user);
 
 $is_manager = ((int) $user['role'] <= 2);
 

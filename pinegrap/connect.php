@@ -31,6 +31,7 @@ $user = validate_user();
 // A provider built at run time is known once its feature has registered its
 // builder: a Workspace MCP server's sign-in (mcp_<server id>).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 
 if (!pg_connect_schema_ready()) {
 	output_error(lang('The database has not been upgraded yet. Run the software update first.'));
@@ -59,6 +60,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 	// feature's own screen, under that screen's rules (the Workspace's: an
 	// administrator), never through this form.
 	$requested = pg_connect_provider(isset($_POST['provider']) ? (string) $_POST['provider'] : '');
+
+	// A marketplace's account is connected under the gate of System tools ›
+	// Marketplaces, wherever the form came from.
+	pg_connections_provider_gate(isset($_POST['provider']) ? (string) $_POST['provider'] : '', $user);
 
 	if (is_array($requested) && !empty($requested['built'])) {
 		pg_connect_flash('error', lang('This kind of connection is not available.'));
@@ -101,6 +106,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 	header('Location: ' . $start['url']);
 	exit();
 
+}
+
+// The address called back after connecting keeps the same gate: the
+// provider is the one the pending connection was started for.
+$callback_state = (isset($_GET['state']) && is_string($_GET['state'])) ? $_GET['state'] : '';
+
+if (($callback_state !== '') && isset($_SESSION['software']['connect'][$callback_state]['provider'])) {
+	pg_connections_provider_gate((string) $_SESSION['software']['connect'][$callback_state]['provider'], $user);
 }
 
 $result = pg_connect_finish($_GET, $user);
