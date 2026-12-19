@@ -5675,7 +5675,7 @@ function pg_design_ai_ws_action($viewer, $action, $id)
 /**
  * The editor's AI calls. Answers the array api.php sends back as JSON.
  *
- * @param string $sub     ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_preview | ai_preview_page | ai_dismiss |
+ * @param string $sub     ai_tab_open | ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_preview | ai_preview_page | ai_dismiss |
  *                        ai_cancel | ai_compress | ai_earlier | ai_new_conversation | ai_set | ai_set_apply | ai_set_revert | ai_check_tree | ai_check_save
  * @param array  $request the decoded request body
  * @param array  $user
@@ -5691,7 +5691,17 @@ function pg_design_ai_panel($sub, $request, $user)
         return $error(lang('Permission denied.'));
     }
 
+    // The tab in sight counts as the Assistant open: the person's stamp is
+    // kept as the panel column keeps it, so an answer read here rings no
+    // bell and sends no push (assistant_open, includes/fn/assistant_panel.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+    pg_assistant_panel_studio_keep((int) $user['id'], $request);
+
     switch ($sub) {
+        // The tab left sight: the stamp is taken away above, nothing else.
+        case 'ai_tab_open':
+            return array('status' => 'success');
+
         case 'ai_state':
             // "May use assistants" switched off: the tab stays, with its note
             // and without the talk's lines.
