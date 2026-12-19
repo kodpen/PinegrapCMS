@@ -99,6 +99,14 @@ if ($start === 'email' && !isset($_GET['palette'])) $palette = pg_email_site_pal
 $tpl_asset = function ($key) use ($template) {
     return ($template && isset($template['assets'][$key]) && is_string($template['assets'][$key])) ? $template['assets'][$key] : '';
 };
+// The first save writes the template's inline assets and managed JSON
+// files into the files directory under their names: one this site already
+// uses gets a free name in the new design's lists, as
+// pg_design_template_install() gives it, so no file of the site is
+// overwritten.
+$tpl_asset_list = function ($key) use ($tpl_asset) {
+    return (string) pg_designer_asset_free_names($tpl_asset($key), 'pg_designer_asset_name_taken');
+};
 
 if (!$_POST) {
     if (isset($_SESSION['software']['liveforms']['add_system_style'][0]) == FALSE) {
@@ -127,8 +135,8 @@ if (!$_POST) {
             'additional_body_classes'           => $tpl_asset('body_classes'),
             'style_head'                        => $tpl_asset('head'),
             'style_empty_cell_width_percentage' => '',
-            'style_custom_css'                  => $tpl_asset('css'),
-            'style_custom_js'                   => $tpl_asset('js'),
+            'style_custom_css'                  => $tpl_asset_list('css'),
+            'style_custom_js'                   => $tpl_asset_list('js'),
             'style_custom_fonts'                => $tpl_asset('fonts'),
             'last_modified_timestamp'           => 0,
             'last_modified_username'            => '',

@@ -4648,9 +4648,15 @@ function pg_designer_sync_asset_files($custom_css_json, $custom_js_json, $user_i
             $uid  = (int)$user_id;
             $chk  = db_q("SELECT name FROM files WHERE name = ? LIMIT 1", array($nm));
             if ($chk && mysqli_num_rows($chk) === 0) {
+                // A managed JSON file is a design file the Code panel lists
+                // and the file manager shows: a new row goes into the top
+                // folder as one (a row outside any folder is hidden there).
+                // An inline asset keeps its plain row.
+                $managed = pg_designer_asset_is_managed_json($asset);
+                $folder = $managed ? (string) pg_migration_design_files_folder() : '0';
                 db_q(
-                    "INSERT INTO files (name, folder, description, type, size, user, timestamp)
-                     VALUES (?, '0', '', ?, ?, ?, UNIX_TIMESTAMP())", array($nm, (string) $ext, (string) $size, (string) $uid));
+                    "INSERT INTO files (name, folder, description, type, size, design, user, timestamp)
+                     VALUES (?, ?, '', ?, ?, ?, ?, UNIX_TIMESTAMP())", array($nm, $folder, (string) $ext, (string) $size, $managed ? '1' : '0', (string) $uid));
             } else {
                 db_q(
                     "UPDATE files SET size = ?, timestamp = UNIX_TIMESTAMP() WHERE name = ?", array((string) $size, $nm));
@@ -4667,9 +4673,11 @@ function pg_designer_sync_asset_files($custom_css_json, $custom_js_json, $user_i
  * the same name. A taken name becomes "<base>-<n>" with its extension; the
  * page prints an inline asset from the list, so the name is only the
  * file's. Two assets of the list never share a name either (case is
- * ignored). Managed file entries (`_file`) name this site's own files and
- * are left alone. $is_taken(name) says whether this site uses a name. The
- * list is returned as it came when no name changes.
+ * ignored). A managed JSON file (`_file`, type json) keeps its content in
+ * the list and is written the same way, so it is renamed too; other
+ * managed file entries (`_file`) name this site's own files or an address
+ * and are left alone. $is_taken(name) says whether this site uses a name.
+ * The list is returned as it came when no name changes.
  *
  * @param mixed    $json
  * @param callable $is_taken
@@ -4683,8 +4691,9 @@ function pg_designer_asset_free_names($json, $is_taken)
     $used = array();
     $changed = false;
     foreach ($list as $i => $asset) {
-        if (!is_array($asset) || !empty($asset['_file']) || !isset($asset['type'], $asset['name'], $asset['content'])
+        if (!is_array($asset) || !isset($asset['type'], $asset['name'], $asset['content'])
             || !in_array($asset['type'], array('css', 'js', 'json'), true)
+            || (!empty($asset['_file']) && !pg_designer_asset_is_managed_json($asset))
             || !pg_migration_design_file_name_valid($asset['name'])) {
             continue;
         }
@@ -4707,6 +4716,20 @@ function pg_designer_asset_free_names($json, $is_taken)
         }
     }
     return $changed ? json_encode($list, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : $json;
+}
+
+/**
+ * Whether an asset list entry is a managed JSON file (`_file`, type json):
+ * made in the Code panel, it keeps its content in the list and is written
+ * into the files directory from it like an inline asset, unlike a managed
+ * CSS or JS entry, which names a file or an address.
+ *
+ * @param mixed $asset
+ * @return bool
+ */
+function pg_designer_asset_is_managed_json($asset)
+{
+    return is_array($asset) && !empty($asset['_file']) && isset($asset['type']) && $asset['type'] === 'json';
 }
 
 /**
@@ -10620,7 +10643,9 @@ function pg_design_template_install($template_id, $user, $opts = array())
     // The inline assets are written into the files directory under their
     // names: one this site already uses (another design's file, an upload,
     // the file of an earlier install of this template) gets a free name in
-    // the new design's list, so no file of the site is overwritten.
+    // the new design's list, so no file of the site is overwritten. A
+    // managed JSON file carries its content in the list and is written the
+    // same way, so it is renamed too.
     foreach (array('css', 'js') as $asset_key) {
         $tp['assets'][$asset_key] = (string)pg_designer_asset_free_names((string)$tp['assets'][$asset_key], 'pg_designer_asset_name_taken');
     }

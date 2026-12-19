@@ -85,3 +85,53 @@ function test_design_template_asset_names_install_renames_before_writing()
 	$sync_body = substr($src, $sync, strpos($src, "\n}\n", $sync) - $sync);
 	pg_assert_true(strpos($sync_body, 'pg_designer_asset_free_names') === false, 'the asset sync itself never renames');
 }
+
+// A managed JSON file (`_file`, type json) keeps its content in the asset
+// list and the install writes it into the files directory under its name
+// (pg_designer_sync_asset_files()), as it does an inline asset: a name the
+// site already uses gets a free one. A managed CSS or JS entry names an
+// address and is never written by the install: it keeps its name.
+function test_design_template_asset_names_managed_json_gets_a_free_name()
+{
+	$site = array('info.json' => 1, 'app.js' => 1);
+	$taken = function ($name) use ($site) { return isset($site[strtolower($name)]); };
+	$json = json_encode(array(
+		array('id' => 'a', '_file' => true, 'type' => 'json', 'name' => 'info.json', 'content' => '{"from":"template"}'),
+		array('id' => 'b', '_file' => true, 'type' => 'external-js', 'name' => 'app.js', 'content' => '/app.js'),
+		array('id' => 'c', '_file' => true, 'type' => 'js', 'name' => 'app.js', 'content' => '1'),
+		array('id' => 'd', '_file' => true, 'type' => 'json', 'name' => 'free.json', 'content' => '{}'),
+	));
+	$list = json_decode(pg_designer_asset_free_names($json, $taken), true);
+	pg_assert_same('info-2.json', $list[0]['name'], 'the site keeps its info.json; the design names its own file');
+	pg_assert_same('{"from":"template"}', $list[0]['content']);
+	pg_assert_same('app.js', $list[1]['name'], 'a managed address is not written by the install');
+	pg_assert_same('app.js', $list[2]['name'], 'a managed JS entry names the site\'s own file');
+	pg_assert_same('free.json', $list[3]['name']);
+}
+
+// The asset sync records a new managed JSON file as a design file in the
+// top folder (the Code panel lists it, the file manager shows it); an
+// inline asset keeps its plain row.
+function test_design_template_asset_names_sync_marks_managed_json()
+{
+	pg_assert_true(pg_designer_asset_is_managed_json(array('_file' => true, 'type' => 'json', 'name' => 'a.json')));
+	pg_assert_true(!pg_designer_asset_is_managed_json(array('type' => 'json', 'name' => 'a.json')), 'an inline JSON asset');
+	pg_assert_true(!pg_designer_asset_is_managed_json(array('_file' => true, 'type' => 'js', 'name' => 'a.js')), 'a managed JS file');
+	pg_assert_true(!pg_designer_asset_is_managed_json('x'));
+	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$sync = strpos($src, 'function pg_designer_sync_asset_files(');
+	$sync_body = substr($src, $sync, strpos($src, "\n}\n", $sync) - $sync);
+	pg_assert_contains('pg_designer_asset_is_managed_json($asset)', $sync_body);
+	pg_assert_contains('pg_migration_design_files_folder()', $sync_body, 'a new managed JSON row goes into the top folder');
+}
+
+// "Use this template" in the New design window opens the editor with the
+// template's lists, and its first save writes them through the sync: the
+// names are made free when the template opens.
+function test_design_template_asset_names_new_design_window_frees_names()
+{
+	$src = file_get_contents(PG_FUNCTIONS_DIR . '/add_system_style.php');
+	pg_assert_contains("pg_designer_asset_free_names(\$tpl_asset(\$key), 'pg_designer_asset_name_taken')", $src);
+	pg_assert_contains("'style_custom_css'                  => \$tpl_asset_list('css')", $src);
+	pg_assert_contains("'style_custom_js'                   => \$tpl_asset_list('js')", $src);
+}
