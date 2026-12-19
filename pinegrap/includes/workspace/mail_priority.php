@@ -229,12 +229,17 @@ function ws_mail_priority_hours_fields($prefix, $box)
 }
 
 /**
- * The hours per priority as posted with a box form, checked. Pure.
+ * The hours per priority as posted with a box form, checked. Among the
+ * filled ones, Normal's included, a higher priority never has more hours
+ * than a lower one (Low >= Normal >= High >= Urgent); an empty field
+ * follows Normal's and is left out. Hours saved out of order before this
+ * rule are read as they are and refused at the box's next save. Pure.
  *
- * @param array $input priority_hours_1, priority_hours_3, priority_hours_4
+ * @param array $input  priority_hours_1, priority_hours_3, priority_hours_4
+ * @param int   $normal the checked "First answer within (hours)", 0 for none
  * @return array ok, error, field (the wrong field's name), hours (ws_mail_priority_hours() shape)
  */
-function ws_mail_priority_hours_input($input)
+function ws_mail_priority_hours_input($input, $normal = 0)
 {
     $hours = array();
 
@@ -255,7 +260,55 @@ function ws_mail_priority_hours_input($input)
         $hours[$priority] = (int) $value;
     }
 
+    $field = ws_mail_priority_hours_out_of_order(array(1 => $hours[1], 2 => max(0, (int) $normal), 3 => $hours[3], 4 => $hours[4]));
+
+    if ($field !== '') {
+        return array('ok' => false, 'error' => lang('A higher priority cannot have more first-answer hours than a lower one.'),
+            'field' => $field, 'hours' => array());
+    }
+
     return array('ok' => true, 'error' => '', 'field' => '', 'hours' => $hours);
+}
+
+/**
+ * The first field whose hours rise above a lower priority's filled hours,
+ * or '' when the filled ones keep Low >= Normal >= High >= Urgent. Pure.
+ *
+ * @param array $hours 1..4 => hours, 0 for an empty field
+ * @return string the box form's field name (Normal's is first_reply_hours)
+ */
+function ws_mail_priority_hours_out_of_order($hours)
+{
+    $previous = 0;
+
+    foreach (array(1, 2, 3, 4) as $priority) {
+        $value = (int) ($hours[$priority] ?? 0);
+
+        if ($value <= 0) {
+            continue;
+        }
+
+        if (($previous > 0) && ($value > $previous)) {
+            return ($priority === WS_MAIL_PRIORITY_NORMAL) ? 'first_reply_hours' : 'priority_hours_' . $priority;
+        }
+
+        $previous = $value;
+    }
+
+    return '';
+}
+
+/**
+ * Whether a box's conversations take a priority: only a support box's do,
+ * as only its screen offers the select and its list the filter. A priority
+ * stored earlier on a plain box's conversation is kept and read. Pure.
+ *
+ * @param array|null $box ws_mail_boxes row
+ * @return bool
+ */
+function ws_mail_priority_settable($box)
+{
+    return is_array($box) && ws_mail_box_is_support($box);
 }
 
 /* ---------------------------------------------------------------------------

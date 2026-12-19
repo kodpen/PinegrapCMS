@@ -1208,6 +1208,7 @@
     "Only a spreadsheet or a document is made here.": "Burada yalnızca bir tablo ya da belge oluşturulur.",
     "Only a style edited as code can be opened in the Page Design Studio.": "Sayfa Tasarım Stüdyosu'nda yalnızca kodla düzenlenen bir stil açılabilir.",
     "Only a submitted form brings a customer in.": "Müşteriyi yalnızca gönderilen bir form getirir.",
+    "Only a support mailbox's conversations have a priority.": "Yalnızca destek posta kutusunun konuşmalarının önceliği olur.",
     "Only a table fits: this table has no number column.": "Yalnızca tablo uyar: bu tabloda sayı sütunu yok.",
     "Only a table on InnoDB is rebuilt this way; a table on MyISAM gets a smaller file when it is moved to InnoDB.": "Bu yolla yalnız InnoDB'deki tablo yeniden kurulur; MyISAM'daki tablonun dosyası InnoDB'ye taşınınca küçülür.",
     "Only a team devices session can register a device for native push.": "Yerel anlık bildirime yalnızca bir ekip cihazı oturumu cihaz kaydedebilir.",

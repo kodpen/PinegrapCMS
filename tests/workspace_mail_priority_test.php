@@ -92,6 +92,44 @@ function test_workspace_mail_priority_hours_input()
 	pg_assert_true(strpos($fields, 'name="priority_hours_2"') === false, 'Normal is the first answer\'s own field');
 }
 
+function test_workspace_mail_priority_hours_order()
+{
+	$in_order = ws_mail_priority_hours_input(array('priority_hours_1' => '72', 'priority_hours_3' => '8', 'priority_hours_4' => '2'), 24);
+
+	pg_assert_true($in_order['ok'], 'Low 72, Normal 24, High 8, Urgent 2');
+
+	$equal = ws_mail_priority_hours_input(array('priority_hours_1' => '24', 'priority_hours_3' => '24', 'priority_hours_4' => '24'), 24);
+
+	pg_assert_true($equal['ok'], 'equal hours keep the order');
+
+	$urgent = ws_mail_priority_hours_input(array('priority_hours_1' => '72', 'priority_hours_3' => '8', 'priority_hours_4' => '10'), 24);
+
+	pg_assert_same(false, $urgent['ok'], 'Urgent above High');
+	pg_assert_same('priority_hours_4', $urgent['field']);
+	pg_assert_same(lang('A higher priority cannot have more first-answer hours than a lower one.'), $urgent['error']);
+
+	$high = ws_mail_priority_hours_input(array('priority_hours_3' => '48'), 24);
+
+	pg_assert_same('priority_hours_3', $high['field'], 'High above Normal');
+
+	$normal = ws_mail_priority_hours_input(array('priority_hours_1' => '12'), 24);
+
+	pg_assert_same(false, $normal['ok'], 'Normal above Low');
+	pg_assert_same('first_reply_hours', $normal['field']);
+
+	pg_assert_true(ws_mail_priority_hours_input(array('priority_hours_1' => '', 'priority_hours_3' => '', 'priority_hours_4' => '30'), 48)['ok'], 'empty fields follow Normal and are left out');
+	pg_assert_true(ws_mail_priority_hours_input(array('priority_hours_1' => '5', 'priority_hours_4' => '3'), 0)['ok'], 'no Normal target: only the filled ones');
+	pg_assert_same('priority_hours_4', ws_mail_priority_hours_input(array('priority_hours_1' => '5', 'priority_hours_4' => '9'), 0)['field'], 'Urgent above Low with Normal empty');
+}
+
+function test_workspace_mail_priority_settable()
+{
+	pg_assert_true(ws_mail_priority_settable(array('settings' => json_encode(array('support' => true)))));
+	pg_assert_true(ws_mail_priority_settable(array('settings' => '')), 'a box saved before the key is a support box');
+	pg_assert_same(false, ws_mail_priority_settable(array('settings' => json_encode(array('support' => false)))), 'a plain box has no priority');
+	pg_assert_same(false, ws_mail_priority_settable(null), 'no box');
+}
+
 function test_workspace_mail_source_label()
 {
 	pg_assert_same(array('mail', 'whatsapp', 'sms', 'form', 'chat', 'account'), ws_mail_sources());
@@ -146,7 +184,7 @@ function test_workspace_mail_priority_wiring()
 	pg_assert_contains('ws_mail_source_set($conversation_id, $transport)', $read('includes/workspace/mail_phone.php'));
 	pg_assert_contains("ws_mail_source_set(\$conversation_id, (string) \$options['source']", $read('includes/workspace/mail.php'));
 	pg_assert_contains('ws_mail_priority_hours_fields($prefix, $box)', $read('includes/workspace/mail_settings.php'));
-	pg_assert_contains('ws_mail_priority_hours_input($post)', $read('includes/workspace/mail_settings.php'));
+	pg_assert_contains('ws_mail_priority_hours_input($post, $first[\'hours\'])', $read('includes/workspace/mail_settings.php'));
 	pg_assert_contains("'priority' => is_scalar(\$request['priority']", $read('includes/workspace/actions.php'));
 	pg_assert_contains("\$state['priority'] = ws_mail_priority_of(\$conversation)", $read('includes/workspace/mail_pane.php'));
 	pg_assert_contains("t('mail_priority_' + key)", $read('assets/js/workspace_mail.js'));

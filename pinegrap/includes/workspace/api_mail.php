@@ -120,7 +120,7 @@ function ws_mail_api_routes()
                 $id,
                 array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('open', 'waiting', 'closed'), 'description' => 'The new status.'),
                 array('name' => 'assignee_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'Who holds it; 0 or null for nobody. Given to a person who is away today, it goes to their stand-in where the stand-in may answer there.'),
-                array('name' => 'priority', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 4, 'description' => '1 Low, 2 Normal, 3 High, 4 Urgent: the reading pane\'s Priority. A support mailbox may give each its own first-answer hours. 503 before the database is updated.'),
+                array('name' => 'priority', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 4, 'description' => '1 Low, 2 Normal, 3 High, 4 Urgent: the reading pane\'s Priority. A support mailbox may give each its own first-answer hours. 422 for a conversation of a plain mailbox. 503 before the database is updated.'),
             ),
         ),
 
@@ -1115,6 +1115,19 @@ function ws_api_mail_conversation_changes($params, $owner_id)
     return $changes;
 }
 
+/**
+ * Whether a priority was sent for a conversation whose box takes none (a
+ * plain box: ws_mail_priority_settable()). Pure.
+ *
+ * @param array      $changes ws_api_mail_conversation_changes()
+ * @param array|null $box     the conversation's ws_mail_boxes row
+ * @return bool
+ */
+function ws_api_mail_priority_refused($changes, $box)
+{
+    return isset($changes['priority']) && !ws_mail_priority_settable($box);
+}
+
 function ws_api_mail_conversations_update($params)
 {
     $viewer = ws_api_viewer();
@@ -1125,6 +1138,10 @@ function ws_api_mail_conversations_update($params)
     // that is said rather than answered as nothing to change.
     if (isset($changes['priority']) && !ws_mail_priority_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
+
+    if (ws_api_mail_priority_refused($changes, ws_mail_box((int) $conversation['box_id']))) {
+        api_fail_validation(lang('Only a support mailbox\'s conversations have a priority.'), 'priority');
     }
 
     $checked = ws_mail_conversation_check($viewer, (int) $conversation['id'], $changes);

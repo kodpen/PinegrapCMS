@@ -10,8 +10,7 @@ description: Mail over the API since GO1 (#14206): priority, source, resolve-by 
 - `first_reply_due_at` already followed the priority's own hours (`mail-priority-source.md`).
 
 ## How is the priority changed and filtered?
-- `priority` 1..4 on `POST /workspace/mail/conversations/{id}` goes into `ws_api_mail_conversation_changes()` and the panel's `ws_mail_conversation_check()`; error `priority` is 422 on `priority`. Sent before the step ran: 503 (the check would drop it silently).
-- `priority` on the list goes through `ws_mail_list_filters()`; 0 (every priority) before the step. The API passes no plain box ids, so a plain box's conversations are not cut out of the filter as on the screen.
+- Only in a support box's conversation; 422 on `priority` otherwise: `mail-api-priority.md`.
 
 ## How does Remind me later work over the API?
 - `POST …/{id}/remind` (`when` hour | morning | week | at, `at` ISO-8601), `DELETE …/{id}/remind` and its twin `POST …/{id}/remind/delete` (`'mcp' => false`); handler `ws_api_mail_remind_apply()`.
@@ -29,4 +28,4 @@ description: Mail over the API since GO1 (#14206): priority, source, resolve-by 
 ## Tests?
 - `tests/workspace_api_mail_test.php` (routes, tools, order gate → check → dry run → write, the presenter's new fields, remind_days, refusals, away answer), `tests/workspace_mail_remind_test.php` (`ws_mail_remind_local`). No route ran against a database.
 
-Related: docs/memory/workspace/mail-api.md, docs/memory/workspace/mail-remind-later.md, docs/memory/workspace/mail-away.md
+Related: docs/memory/workspace/mail-api-priority.md, docs/memory/workspace/mail-api.md, docs/memory/workspace/mail-remind-later.md, docs/memory/workspace/mail-away.md

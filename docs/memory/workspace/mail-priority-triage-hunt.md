@@ -20,7 +20,7 @@ description: Bug hunt of a support conversation's priority and source and of Pin
 - Triage runs once per opened conversation, re-checks the switch, Pinegrap AI and the hold at run time, sends and changes nothing, and gives the model only the sender, subject and text (no attachments, other conversations or box settings).
 
 ## What was left?
-- Urgent may be given more hours than Normal, and a plain box's conversation may get a priority over the API (the screen has no select there): product choices, not faults.
+- Urgent given more hours than Normal, and a priority set over the API on a plain box's conversation, are now refused (`mail-priority-hours.md`, `mail-api-priority.md`).
 - A failed suggestion is not retried (as `mail-triage.md` says).
 
 Related: docs/memory/workspace/mail-triage.md, docs/memory/workspace/mail-priority-source.md
