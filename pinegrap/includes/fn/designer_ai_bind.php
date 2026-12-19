@@ -302,6 +302,31 @@ function pg_design_ai_bind_node_name($node)
 }
 
 /**
+ * What an element is, for the card: heading, paragraph, link, image or text
+ * ('' for an element named by its own name). The card says it in the
+ * person's language (pg_design_ai_bind_present()).
+ *
+ * @param array $node
+ * @return array what, words
+ */
+function pg_design_ai_bind_node_kind($node)
+{
+    $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
+
+    if (!empty($props['customName']) && is_string($props['customName'])) {
+        return array('what' => '', 'words' => '');
+    }
+
+    $kinds = array('heading' => 'heading', 'paragraph' => 'paragraph', 'link' => 'link', 'image' => 'image',
+        'h1' => 'heading', 'h2' => 'heading', 'h3' => 'heading', 'h4' => 'heading', 'h5' => 'heading', 'h6' => 'heading',
+        'p' => 'paragraph', 'a' => 'link', 'img' => 'image');
+    $key = (_pg_dai_bind_word($node['type'] ?? '') === 'content') ? _pg_dai_bind_word($props['contentType'] ?? '') : strtolower(_pg_dai_bind_word($props['tag'] ?? ''));
+    $words = trim(preg_replace('/\s+/u', ' ', strip_tags(_pg_dai_bind_word($props['text'] ?? ''))));
+
+    return array('what' => isset($kinds[$key]) ? $kinds[$key] : 'text', 'words' => (mb_strlen($words) > 30) ? mb_substr($words, 0, 29) . '…' : $words);
+}
+
+/**
  * The operation bind_list, its collections read from the site.
  *
  * @param array $tree
@@ -442,7 +467,7 @@ function pg_design_ai_bind_list_op($tree, $index, $op, $catalog)
 
         $bindings[$el][$as] = $field['name'];
         $links = $links || ($field['own'] && ($field['name'] === 'form_item_view'));
-        $shown[] = array('node' => $el, 'name' => pg_design_ai_bind_node_name($node), 'as' => $as, 'field' => $field['label']);
+        $shown[] = array('node' => $el, 'name' => pg_design_ai_bind_node_name($node), 'as' => $as, 'field' => $field['label']) + pg_design_ai_bind_node_kind($node);
     }
 
     // The filters and the order, as the list widget's panel writes them.
@@ -604,6 +629,8 @@ function pg_design_ai_bind_present($bound)
         'is greater than or equal to' => lang('is greater than or equal to'),
     );
 
+    $kinds = array('heading' => lang('Heading'), 'paragraph' => lang('Paragraph'), 'link' => lang('Link'), 'image' => lang('Image'), 'text' => lang('Text'));
+
     foreach ((array) $bound as $one) {
         if (!is_array($one) || !isset($one['collection'])) {
             continue;
@@ -611,8 +638,13 @@ function pg_design_ai_bind_present($bound)
 
         $values = array();
 
+        // An element by what it is in the person's language, with its first
+        // words; one with its own name, or of a proposal stored before, by
+        // its name.
         foreach ((array) $one['fields'] as $f) {
-            $values[] = array('label' => (string) $f['name'], 'value' => (string) $f['field']);
+            $what = isset($f['what'], $kinds[$f['what']]) ? $kinds[$f['what']] : '';
+            $label = ($what === '') ? (string) $f['name'] : $what . ((($f['words'] ?? '') !== '') ? ' “' . $f['words'] . '”' : '');
+            $values[] = array('label' => $label, 'value' => (string) $f['field']);
         }
 
         $out[] = array('line' => lang(array('string' => 'List bound to “{var:1}”', 'vars' => array((string) $one['collection']))), 'values' => $values);

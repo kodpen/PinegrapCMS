@@ -183,8 +183,8 @@ function test_designer_ai_bind_list_card_lines()
 	$lines = pg_design_ai_bind_present(array($r['bound']));
 
 	pg_assert_same('List bound to “Blog posts”', $lines[0]['line']);
-	pg_assert_same(array('label' => 'heading “First post”', 'value' => 'Title'), $lines[0]['values'][0]);
-	pg_assert_same(array('label' => 'link “Read”', 'value' => 'Form Item View URL'), $lines[0]['values'][3]);
+	pg_assert_same(array('label' => 'Heading “First post”', 'value' => 'Title'), $lines[0]['values'][0]);
+	pg_assert_same(array('label' => 'Link “Read”', 'value' => 'Form Item View URL'), $lines[0]['values'][3]);
 	pg_assert_same('Only records whose Category is equal to “news”', $lines[1]['line']);
 	pg_assert_same('Ordered by Date, ascending', $lines[2]['line']);
 	pg_assert_same('At most 6 records', $lines[3]['line']);
