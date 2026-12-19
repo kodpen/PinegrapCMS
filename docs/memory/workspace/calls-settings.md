@@ -25,7 +25,7 @@ description: The Calls card of Workspace settings (CL6, #10608): off until turne
 ## How are the credentials renewed during a long call?
 - The browser sends `ice_until` (the expiry in its TURN username, `iceUntil()`, 0 without a relay) with every `ws_call_sync` / guest `call_sync`; when `ws_call_ice_renew_due()` says it is within `WS_CALL_TURN_RENEW` (1 hour) of now and the reader is a live member (`member_id` of the live part), the answer carries a new `ice`.
 - The browser (`iceRenew()`) puts it in `mine.ice` for new connections and calls `setConfiguration()` on the ones already made, so their next ICE restart uses it.
-- Fixed (#16776, PR #PRNUM): after 6 hours a new member or an ICE restart needing the relay failed with "The connection was lost.". Not tried with a real relay; unit test: `tests/workspace_calls_settings_test.php`.
+- Fixed (#16776, PR #16831): after 6 hours a new member or an ICE restart needing the relay failed with "The connection was lost.". Not tried with a real relay; unit test: `tests/workspace_calls_settings_test.php`.
 
 ## Is the secret ever shown?
 - No. The box is drawn empty with "A secret is stored. Type a new one to replace it."; empty keeps it, "Remove the stored secret" clears it. No API or MCP route, Site Log line or audit row holds it: the audit `after` says `turn_secret` kept, removed or replaced.
