@@ -218,7 +218,7 @@ function api_customer_select() {
 			contacts.business_address_1, contacts.business_city,
 			contacts.business_state, contacts.business_zip_code, contacts.business_country,
 			contacts.lead_source,
-			" . api_customer_suppressed_sql(pg_mail_bounces_ready()) . " AS email_suppressed,
+			" . api_customer_suppressed_sql(pg_mail_bounces_ready(), pg_mail_bounce_idn_aliases()) . " AS email_suppressed,
 			" . api_customer_score_sql(api_customer_scores_ready());
 
 }
@@ -246,10 +246,12 @@ function api_customer_score_sql($ready) {
 
 // Whether the contact's address is suppressed (a hard bounce, a complaint, a
 // manual block or the soft limit), as the suppressed badge of the contact
-// screens shows it; 0 before the mail_bounces table exists. Pure.
-function api_customer_suppressed_sql($ready) {
+// screens shows it; 0 before the mail_bounces table exists. $aliases are
+// the other spellings of suppressed IDN addresses
+// (pg_mail_bounce_idn_aliases()). Pure.
+function api_customer_suppressed_sql($ready, array $aliases = array()) {
 
-	return $ready ? pg_mail_bounce_suppressed_sql('contacts.email_address') : '0';
+	return $ready ? pg_mail_bounce_suppressed_sql('contacts.email_address', $aliases) : '0';
 
 }
 
@@ -1272,7 +1274,7 @@ function api_customers_allow_mail($params) {
 
 	$id = (int)$params['id'];
 
-	$row = api_customer_reachable_or_fail($id, 'contacts.id, contacts.email_address, ' . api_customer_suppressed_sql(pg_mail_bounces_ready()) . ' AS email_suppressed');
+	$row = api_customer_reachable_or_fail($id, 'contacts.id, contacts.email_address, ' . api_customer_suppressed_sql(pg_mail_bounces_ready(), pg_mail_bounce_idn_aliases()) . ' AS email_suppressed');
 
 	$refusal = api_customer_allow_mail_refusal($row);
 

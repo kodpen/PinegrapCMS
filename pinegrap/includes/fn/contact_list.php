@@ -698,7 +698,7 @@ function pg_contact_list_view($filter)
 
         case 'suppressed':
             // Before the bounce record exists nobody is suppressed.
-            $view['condition'] = pg_mail_bounces_ready() ? pg_mail_bounce_suppressed_sql('contacts.email_address') : '(1 = 0)';
+            $view['condition'] = pg_mail_bounces_ready() ? pg_mail_bounce_suppressed_sql('contacts.email_address', pg_mail_bounce_idn_aliases()) : '(1 = 0)';
             $view['heading'] = lang('Suppressed Addresses');
             $view['subheading'] = lang('All my contacts whose e-mail address bounced, complained or was blocked, so no e-mail is sent to them.');
             break;

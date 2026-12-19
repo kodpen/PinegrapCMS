@@ -25,7 +25,10 @@ function test_mail_bounce_hunt_address_key_lowers_non_ascii()
 		return;
 	}
 
-	pg_assert_same('ali@şirket.com.tr', pg_mail_bounce_address(' Ali@ŞIRKET.com.tr '));
+	// The domain is keyed in punycode where intl is there
+	// (mail_bounces_spelling_test.php); without it, in Unicode.
+	pg_assert_same(pg_mail_bounce_address('ali@şirket.com.tr'), pg_mail_bounce_address(' Ali@ŞIRKET.com.tr '));
+	pg_assert_same('ali@' . pg_mail_bounce_domain_ascii('şirket.com.tr'), pg_mail_bounce_address(' Ali@ŞIRKET.com.tr '));
 	pg_assert_same(pg_mail_bounce_address('özgür@example.com'), pg_mail_bounce_address('ÖZGÜR@Example.com'));
 	pg_assert_same('ann@example.com', pg_mail_bounce_address('Ann@Example.COM'));
 
@@ -49,8 +52,10 @@ function test_mail_bounce_hunt_address_key_dotted_capital_i()
 		return;
 	}
 
-	pg_assert_same('ali@şirket.com.tr', pg_mail_bounce_address('ali@ŞİRKET.com.tr'));
-	pg_assert_same('ali@şirket.com.tr', pg_mail_bounce_address(' ALİ@ŞİRKET.COM.TR '));
+	$key = 'ali@' . pg_mail_bounce_domain_ascii('şirket.com.tr');
+
+	pg_assert_same($key, pg_mail_bounce_address('ali@ŞİRKET.com.tr'));
+	pg_assert_same($key, pg_mail_bounce_address(' ALİ@ŞİRKET.COM.TR '));
 	pg_assert_same(pg_mail_bounce_address('ali@şirket.com.tr'), pg_mail_bounce_address('ali@ŞIRKET.com.tr'));
 
 	$split = pg_mail_bounce_split(array('ali@ŞİRKET.com.tr', 'ann@example.com'), array(pg_mail_bounce_address('ali@şirket.com.tr') => true));

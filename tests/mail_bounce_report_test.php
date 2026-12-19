@@ -167,5 +167,6 @@ function test_mail_bounce_privacy_export_and_erasure()
 
 	pg_assert_true(isset($tables['mail_bounces']), 'erased');
 	pg_assert_same('delete', $tables['mail_bounces']['action']);
-	pg_assert_same(array('address' => 'emails'), $tables['mail_bounces']['find']);
+	// Found by both spellings of an IDN domain (pg_mail_bounce_spellings_of()).
+	pg_assert_same(array('address' => 'bounce_keys'), $tables['mail_bounces']['find']);
 }

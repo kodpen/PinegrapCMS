@@ -265,16 +265,31 @@ function ws_mail_suggest_bounced($addresses)
         return array();
     }
 
-    $quoted = array();
+    // Looked up in both spellings of an IDN domain (the record keys it in
+    // punycode, an old row may hold it in Unicode) and answered by the
+    // address as it was given.
+    $given = array();
 
     foreach ($addresses as $address) {
-        $quoted[] = "'" . e(pg_mail_bounce_address($address)) . "'";
+        $key = pg_mail_bounce_address($address);
+
+        if ($key !== '') {
+            $given[$key][] = (string) $address;
+        }
+    }
+
+    $spellings = pg_mail_bounce_spellings_of(array_keys($given));
+
+    if (!$spellings) {
+        return array();
     }
 
     $out = array();
 
-    foreach ((array) db_values("SELECT address FROM mail_bounces WHERE suppressed = 1 AND address IN (" . implode(',', $quoted) . ")") as $address) {
-        $out[mb_strtolower((string) $address, 'UTF-8')] = true;
+    foreach ((array) db_values("SELECT address FROM mail_bounces WHERE suppressed = 1 AND address IN (" . pg_mail_bounce_in_list($spellings) . ")") as $address) {
+        foreach ($given[pg_mail_bounce_address((string) $address)] ?? array() as $original) {
+            $out[mb_strtolower($original, 'UTF-8')] = true;
+        }
     }
 
     return $out;

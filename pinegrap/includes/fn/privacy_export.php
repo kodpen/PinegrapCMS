@@ -1407,7 +1407,7 @@ function pg_privacy_export_collect(array $found)
     // The bounce record of the person's addresses: whether mail to them is
     // stopped and why (includes/fn/mail_bounces.php).
     if (pg_schema_has('mail_bounces', 'suppressed')) {
-        $sections['mail_bounces'] = _pg_privacy_export_select("SELECT id, address, kind, source, soft_count, first_at, last_at, message_id, campaign_id, suppressed, cleared_at FROM mail_bounces WHERE " . _pg_privacy_export_in('address', $emails) . " ORDER BY id", $emails);
+        $sections['mail_bounces'] = _pg_privacy_export_select("SELECT id, address, kind, source, soft_count, first_at, last_at, message_id, campaign_id, suppressed, cleared_at FROM mail_bounces WHERE " . _pg_privacy_export_in('address', pg_mail_bounce_spellings_of($emails)) . " ORDER BY id", $emails);
     }
 
     // The person's own mobile numbers, as the erasure takes them: not an
