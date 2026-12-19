@@ -96,10 +96,11 @@ function pg_security_content_builtin_hosts()
 }
 
 /**
- * The host a URL points to, lower case, without port or trailing dot (a
- * backslash read as a slash, as browsers do); '' for
- * a URL on the site itself (a relative path), a data: or other non-web URL,
- * or one that is not a URL at all.
+ * The host a URL points to, read as a browser reads it: lower case, without
+ * user part, port or trailing dot, %-escapes decoded, an international name
+ * in its xn-- form where the intl extension is loaded, an IPv6 address in
+ * brackets. '' for a URL on the site itself (a relative path), a data: or
+ * other non-web URL, or one that is not a URL at all.
  *
  * @param mixed $url
  * @return string
@@ -110,18 +111,43 @@ function pg_security_content_url_host($url)
         return '';
     }
 
-    // A JSON-escaped slash first; then a browser reads a backslash as a
-    // slash in an http or https address, and any run of two or more slashes
-    // as the start of the host.
-    $url = str_replace('\\', '/', str_replace('\\/', '/', trim($url)));
+    // A browser drops tabs and line breaks anywhere in an address and reads
+    // a backslash as a slash (after a JSON-escaped slash is undone).
+    $url = str_replace(array("\t", "\n", "\r"), '', $url);
+    $url = str_replace('\\', '/', str_replace('\\/', '/', trim($url, " \0\x0B\x0C")));
 
-    if (preg_match('#^(?:https?:)?/{2,}(?:[^/?\#@]*@)?([^/?\#:]+)#i', $url, $match) !== 1) {
+    // After http: or https: any number of slashes, even none, leads to the
+    // host; without a scheme two or more do.
+    if (preg_match('#^(?:https?:/*|/{2,})([^/?\#]*)#i', $url, $match) !== 1) {
         return '';
     }
 
-    $host = rtrim(strtolower($match[1]), '.');
+    // The last "@" ends the user part.
+    $authority = $match[1];
+    $at = strrpos($authority, '@');
 
-    return (preg_match('/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/', $host) === 1) ? $host : '';
+    if ($at !== false) {
+        $authority = substr($authority, $at + 1);
+    }
+
+    if (preg_match('/^\[([0-9a-f:.]+)\]/i', $authority, $ipv6) === 1) {
+        return '[' . strtolower($ipv6[1]) . ']';
+    }
+
+    $host = explode(':', $authority, 2);
+    $host = rtrim(strtolower(rawurldecode($host[0])), '.');
+
+    if ((preg_match('/[\x80-\xff]/', $host) === 1) && function_exists('idn_to_ascii')) {
+        $ascii = defined('INTL_IDNA_VARIANT_UTS46') ? @idn_to_ascii($host, 0, INTL_IDNA_VARIANT_UTS46) : @idn_to_ascii($host);
+
+        if (is_string($ascii) && ($ascii !== '')) {
+            $host = strtolower($ascii);
+        }
+    }
+
+    // Letters, digits, "-" and "_" in two or more labels; a label with other
+    // bytes is an international name the intl extension could not convert.
+    return (preg_match('/^(?:[a-z0-9_-]|[\x80-\xff])+(?:\.(?:[a-z0-9_-]|[\x80-\xff])+)+$/', $host) === 1) ? $host : '';
 }
 
 /**
@@ -230,11 +256,34 @@ function pg_security_content_normalise($text)
  */
 function pg_security_content_script_text($text)
 {
-    if (preg_match_all('#<script\b[^>]*>(.*?)(?:</script\s*>|$)#is', $text, $matches) > 0) {
-        return implode("\n", $matches[1]);
+    // The body runs from the end of each opening tag to the next closing
+    // tag, or to the end of the text; found with stripos(), as a lazy
+    // pattern over a long body stops at PCRE's backtrack limit.
+    $pattern = '#<script(?![\w-])(?:[^>="\']++|["\']|=\s*+(?:"[^"]*+"?|\'[^\']*+\'?|[^\s>]*+))*+>#i';
+
+    if (preg_match_all($pattern, $text, $tags, PREG_OFFSET_CAPTURE) > 0) {
+        $bodies = array();
+        $after = 0;
+
+        foreach ($tags[0] as $tag) {
+            $start = $tag[1] + strlen($tag[0]);
+
+            if ($start <= $after) {
+                continue;
+            }
+
+            $end = stripos($text, '</script', $start);
+            $end = ($end === false) ? strlen($text) : $end;
+            $bodies[] = (string) substr($text, $start, $end - $start);
+            $after = $end;
+        }
+
+        return implode("\n", $bodies);
     }
 
-    return (preg_match('#<[a-z!/]#i', $text) === 1) ? '' : $text;
+    // Markup is a tag name followed by a space, "/" or ">", a closing tag or
+    // a comment; "i<n;" in plain code is a comparison.
+    return (preg_match('#<(?:[a-z][a-z0-9-]*+(?:[\s/>]|$)|/[a-z]|!)#i', $text) === 1) ? '' : $text;
 }
 
 /**
@@ -249,7 +298,7 @@ function pg_security_content_frame_hidden($attributes)
 {
     // The bare attribute, with quoted values blanked so overflow: hidden
     // inside a style does not read as one.
-    $bare = preg_replace('/(["\']).*?\1/s', '""', $attributes);
+    $bare = (string) preg_replace('/"[^"]*+"|\'[^\']*+\'/', '""', $attributes);
 
     if (preg_match('/(?:^|\s)hidden(?:[\s=\/]|$)/i', $bare) === 1) {
         return true;
@@ -282,15 +331,125 @@ function pg_security_content_frame_hidden($attributes)
  */
 function pg_security_content_attribute($attributes, $name)
 {
-    $pattern = '/(?<![\w-])' . preg_quote($name, '/') . '\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>"\']+))/i';
+    $values = pg_security_content_attributes($attributes);
+    $name = strtolower((string) $name);
 
-    if (preg_match($pattern, $attributes, $match) !== 1) {
+    return isset($values[$name]) ? $values[$name] : '';
+}
+
+/**
+ * A tag's attributes as the browser reads them, name (lower case) => value
+ * with its character references decoded; the first of a repeated name
+ * counts, and a name inside another attribute's quoted value is no
+ * attribute.
+ *
+ * @param string $attributes
+ * @return array<string, string>
+ */
+function pg_security_content_attributes($attributes)
+{
+    $pattern = '#([^\s"\'>/=][^\s>/=]*+)(?:\s*+=\s*+(?:"([^"]*+)"?|\'([^\']*+)\'?|([^\s>]*+)))?#';
+    $values = array();
+
+    if (preg_match_all($pattern, (string) $attributes, $matches, PREG_SET_ORDER) > 0) {
+        foreach ($matches as $match) {
+            $name = strtolower($match[1]);
+
+            if (!isset($values[$name])) {
+                // The browser decodes character references in a value before
+                // it reads the address: src="https&#58;//host/" loads from
+                // that host.
+                $values[$name] = html_entity_decode(implode('', array_slice($match, 2)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+        }
+    }
+
+    return $values;
+}
+
+/**
+ * The tags of one name in a text: the attributes of each, a ">" inside a
+ * quoted value not ending the tag, a tag cut at the end of the text kept.
+ *
+ * @param string $text
+ * @param string $name Tag name, or a regular expression alternation of names
+ * @return string[]
+ */
+function pg_security_content_tags($text, $name)
+{
+    $pattern = '#<(?:' . $name . ')(?![\w-])((?:[^>="\']++|["\']|=\s*+(?:"[^"]*+"?|\'[^\']*+\'?|[^\s>]*+))*+)(?:>|$)#i';
+
+    return (preg_match_all($pattern, $text, $tags) > 0) ? $tags[1] : array();
+}
+
+/**
+ * The JavaScript of the event handlers that run without a visitor's click:
+ * onload, onerror and the like, on any tag.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_security_content_handler_code($text)
+{
+    if (stripos($text, 'on') === false) {
         return '';
     }
 
-    // The browser decodes character references in a value before it reads
-    // the address: src="https&#58;//host/" loads from that host.
-    return html_entity_decode(implode('', array_slice($match, 1)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $code = array();
+
+    foreach (pg_security_content_tags($text, '[a-z][a-z0-9-]*') as $attributes) {
+        foreach (pg_security_content_attributes($attributes) as $name => $value) {
+            if (preg_match('/^on(?:load|error|pageshow|readystatechange|begin|end|focus|focusin|toggle|animation(?:start|iteration|end)|transition(?:run|start|end))$/', $name) === 1) {
+                $code[] = $value;
+            }
+        }
+    }
+
+    return implode("\n", $code);
+}
+
+/**
+ * A design's asset list (page_custom_js, style_custom_js: a JSON list of
+ * entries with a type and content) as the page prints it: the addresses of
+ * its external scripts and the code of its inline ones. Null when the text
+ * is no such list.
+ *
+ * @param string $text
+ * @return array|null array('urls' => string[], 'code' => string)
+ */
+function pg_security_content_asset_list($text)
+{
+    if (!preg_match('/^\s*\[/', $text)) {
+        return null;
+    }
+
+    $list = json_decode($text, true);
+
+    if (!is_array($list)) {
+        return null;
+    }
+
+    $urls = array();
+    $code = array();
+
+    foreach ($list as $entry) {
+        // A turned-off entry is not printed; a sentinel prints the
+        // software's own CDN script.
+        if (!is_array($entry) || (isset($entry['enabled']) && ($entry['enabled'] === false)) || !empty($entry['meta'])
+            || !isset($entry['content']) || !is_string($entry['content'])) {
+            continue;
+        }
+
+        $type = isset($entry['type']) ? (string) $entry['type'] : 'js';
+
+        if ($type === 'external-js') {
+            $urls[] = $entry['content'];
+        } elseif ($type !== 'json') {
+            $code[] = $entry['content'];
+        }
+    }
+
+    return array('urls' => $urls, 'code' => implode("\n", $code));
 }
 
 /**
@@ -307,47 +466,68 @@ function pg_security_content_rules($text, array $known)
         return array();
     }
 
-    $text = pg_security_content_normalise($text);
-    $script = pg_security_content_script_text($text);
     $urls = array_fill_keys(array_keys(pg_security_content_kinds()), array());
+    $assets = pg_security_content_asset_list($text);
 
-    if (preg_match_all('#<script\b([^>]*)(?:>|$)#i', $text, $tags) > 0) {
-        foreach ($tags[1] as $attributes) {
-            $urls['content_script_host'][] = pg_security_content_attribute($attributes, 'src');
-        }
+    if ($assets !== null) {
+        // A design's asset list: the page prints each external script as a
+        // <script src> and the inline code inside a script element.
+        $urls['content_script_host'] = $assets['urls'];
+        $text = $assets['code'];
+        $script = $text;
+    } else {
+        $text = pg_security_content_normalise($text);
+        $script = pg_security_content_script_text($text);
+    }
+
+    // Code that runs without a click, and string literals joined with "+"
+    // read as one ('<scr' + 'ipt', 'https://ev' + 'il.example').
+    $script = trim($script . "\n" . pg_security_content_handler_code($text));
+    $script = (string) preg_replace('/(["\'`])\s*+\+\s*+\1/', '', $script);
+    $markup = ($script !== '') ? $text . "\n" . $script : $text;
+
+    foreach (pg_security_content_tags($markup, 'script') as $attributes) {
+        $urls['content_script_host'][] = pg_security_content_attribute($attributes, 'src');
     }
 
     // A script element made by code: an address ending in .js given to a
-    // src property.
-    if (($script !== '') && (preg_match_all('#\.src\s*=\s*(["\'])([^"\']+)\1#i', $script, $assigned) > 0)) {
-        foreach ($assigned[2] as $url) {
-            if (preg_match('#\.js(?:[?\#]|$)#i', $url) === 1) {
-                $urls['content_script_host'][] = $url;
+    // src property or attribute.
+    if ($script !== '') {
+        $assigned = array(
+            '#\.src\s*=\s*(["\'`])([^"\'`]+)\1#i',
+            '#\.setAttribute\s*\(\s*(["\'`])src\1\s*,\s*(["\'`])([^"\'`]+)\2#i',
+        );
+
+        foreach ($assigned as $pattern) {
+            if (preg_match_all($pattern, $script, $matches) > 0) {
+                foreach (end($matches) as $url) {
+                    if (preg_match('#\.js(?:[?\#]|$)#i', $url) === 1) {
+                        $urls['content_script_host'][] = $url;
+                    }
+                }
             }
         }
     }
 
-    if (preg_match_all('#<iframe\b([^>]*)(?:>|$)#i', $text, $tags) > 0) {
-        foreach ($tags[1] as $attributes) {
-            if (pg_security_content_frame_hidden($attributes)) {
-                $urls['content_iframe_hidden'][] = pg_security_content_attribute($attributes, 'src');
-            }
+    foreach (pg_security_content_tags($markup, 'iframe') as $attributes) {
+        if (pg_security_content_frame_hidden($attributes)) {
+            $urls['content_iframe_hidden'][] = pg_security_content_attribute($attributes, 'src');
         }
     }
 
-    if (preg_match_all('#<meta\b([^>]*)(?:>|$)#i', $text, $tags) > 0) {
-        foreach ($tags[1] as $attributes) {
-            if ((strcasecmp(trim(pg_security_content_attribute($attributes, 'http-equiv')), 'refresh') === 0)
-                && (preg_match('/url\s*=\s*["\']?([^"\'\s>]+)/i', pg_security_content_attribute($attributes, 'content'), $match) === 1)) {
-                $urls['content_redirect'][] = $match[1];
-            }
+    // A refresh's content is a delay, ";" or ",", an optional "url=" and the
+    // address, quoted or not.
+    foreach (pg_security_content_tags($markup, 'meta') as $attributes) {
+        if ((strcasecmp(trim(pg_security_content_attribute($attributes, 'http-equiv')), 'refresh') === 0)
+            && (preg_match('/^\s*[\d.]*\s*[;,\s]\s*(?:url\s*=\s*)?["\']?\s*([^"\'\s]+)/i', pg_security_content_attribute($attributes, 'content'), $match) === 1)) {
+            $urls['content_redirect'][] = $match[1];
         }
     }
 
     if ($script !== '') {
         $redirects = array(
-            '#(?<![\w$])location(?:\.href)?\s*=\s*(["\'])([^"\']+)\1#i',
-            '#(?<![\w$])location\.(?:replace|assign)\s*\(\s*(["\'])([^"\']+)\1#i',
+            '#(?<![\w$])location(?:\.href)?\s*=\s*(["\'`])([^"\'`]+)\1#i',
+            '#(?<![\w$])location\.(?:replace|assign)\s*\(\s*(["\'`])([^"\'`]+)\1#i',
         );
 
         foreach ($redirects as $pattern) {

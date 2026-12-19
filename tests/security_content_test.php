@@ -320,3 +320,12 @@ function test_security_content_rules_read_a_custom_javascript_field()
 	pg_assert_same(array('content_script_host' => array('evil.example'), 'content_redirect' => array('away.example')), pg_security_content_rules($list, $known));
 	pg_assert_same(array(), pg_security_content_rules('[]', $known));
 }
+
+function test_security_content_rules_read_a_long_script_body()
+{
+	// Over a megabyte of code before the redirect: a lazy pattern stops at
+	// PCRE's backtrack limit and reads nothing.
+	$html = '<script>' . str_repeat('var a = "x" + "y"; if (a<b) {}', 40000) . 'location = "https://evil.example/";</script>';
+
+	pg_assert_same(array('content_redirect' => array('evil.example')), pg_security_content_rules($html, array('mysite.example')));
+}
