@@ -3434,6 +3434,7 @@
     "The change was not made: the approval request “{var:1}” expired without a decision.": "Değişiklik yapılmadı: “{var:1}” onay isteğinin süresi karar verilmeden doldu.",
     "The change was not made: the approval request “{var:1}” was closed without a decision.": "Değişiklik yapılmadı: “{var:1}” onay isteği karar verilmeden kapatıldı.",
     "The change was not made: the approval request “{var:1}” was rejected.": "Değişiklik yapılmadı: “{var:1}” onay isteği reddedildi.",
+    "The change was not saved, so the switch was turned back. Try again.": "Değişiklik kaydedilmedi, bu yüzden anahtar eski hâline döndürüldü. Yeniden deneyin.",
     "The change was refused": "Değişiklik reddedildi",
     "The change was taken back.": "Değişiklik geri alındı.",
     "The change was undone": "Değişiklik geri alındı",
