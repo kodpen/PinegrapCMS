@@ -32,3 +32,24 @@ function test_designer_ai_picture_hunt_doc_that_cannot_be_kept_is_refused()
 	$fine = pg_design_ai_picture_doc(400, 200, '#ffffff', null, array(array('type' => 'text', 'text' => "مرحبا \u{1F600}")), array('roboto' => 'Roboto'));
 	pg_assert_same('', $fine['error'], 'right-to-left text and emoji are kept');
 }
+
+function test_designer_ai_picture_hunt_card_shows_the_picture_placed()
+{
+	// Drawn twice for one place in a request: Apply places the second, so
+	// the card shows the second; a later src of another address wins too.
+	$ops = array(
+		array('op' => 'update', 'node' => 'n1', 'attrs' => array('src' => '/a.png')),
+		array('op' => 'update', 'node' => 'n2', 'attrs' => array('src' => '/c.png')),
+		array('op' => 'update', 'node' => 'n1', 'attrs' => array('src' => '/b.png', 'alt' => 'B')),
+		array('op' => 'update', 'node' => 'n2', 'attrs' => array('alt' => 'only words')),
+		array('op' => 'remove', 'node' => 'n3'),
+		array('op' => 'update', 'node' => 'n3', 'attrs' => array('src' => '/d.png')),
+	);
+
+	pg_assert_same(array(
+		array('node' => 'n3', 'src' => '/d.png'),
+		array('node' => 'n1', 'src' => '/b.png'),
+		array('node' => 'n2', 'src' => '/c.png'),
+	), pg_design_ai_picture_placed_srcs($ops), 'the src each place ends with, newest first');
+	pg_assert_same(array(), pg_design_ai_picture_placed_srcs(array('x', array('op' => 'css'))), 'none');
+}

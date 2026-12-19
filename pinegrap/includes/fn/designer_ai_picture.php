@@ -489,9 +489,43 @@ function pg_design_ai_picture_file_name($url)
 }
 
 /**
- * The picture a proposal places, for its card: the first update that sets
- * a src to a file whose newest version is an assistant's canvas. Null for
- * any other proposal.
+ * The src each place of a proposal ends with, newest first: a place drawn
+ * twice in one request is applied with its last picture, so the card shows
+ * that one. Pure.
+ *
+ * @param array $ops
+ * @return array[] node, src
+ */
+function pg_design_ai_picture_placed_srcs($ops)
+{
+    $last = array();
+
+    foreach (array_values((array) $ops) as $i => $op) {
+        $src = (is_array($op) && (($op['op'] ?? '') === 'update') && is_array($op['attrs'] ?? null) && array_key_exists('src', $op['attrs'])) ? trim((string) $op['attrs']['src']) : null;
+
+        if ($src !== null) {
+            $node = (string) ($op['node'] ?? '');
+            unset($last[$node]);
+
+            if ($src !== '') {
+                $last[$node] = $src;
+            }
+        }
+    }
+
+    $out = array();
+
+    foreach (array_reverse($last, true) as $node => $src) {
+        $out[] = array('node' => (string) $node, 'src' => $src);
+    }
+
+    return $out;
+}
+
+/**
+ * The picture a proposal places, for its card: the newest place whose last
+ * src is a file whose newest version is an assistant's canvas. Null for any
+ * other proposal.
  *
  * @param array $ops
  * @return array|null file_id, url, name, node, width, height, layers,
@@ -500,9 +534,9 @@ function pg_design_ai_picture_file_name($url)
  */
 function pg_design_ai_picture_present($ops)
 {
-    foreach ((array) $ops as $op) {
-        $src = (is_array($op) && (($op['op'] ?? '') === 'update') && is_array($op['attrs'] ?? null)) ? (string) ($op['attrs']['src'] ?? '') : '';
-        $name = ($src !== '') ? pg_design_ai_picture_file_name($src) : '';
+    foreach (pg_design_ai_picture_placed_srcs($ops) as $op) {
+        $src = $op['src'];
+        $name = pg_design_ai_picture_file_name($src);
         $file = ($name !== '') ? db_item("SELECT files.id, files.timestamp, folder.folder_name FROM files LEFT JOIN folder ON folder.folder_id = files.folder WHERE files.name = '" . e($name) . "' LIMIT 1") : null;
         $newest = ($file && pg_file_versions_ready()) ? pg_file_versions_newest((int) $file['id']) : null;
         $doc = $newest ? json_decode((string) $newest['doc_json'], true) : null;
@@ -517,7 +551,7 @@ function pg_design_ai_picture_present($ops)
             'file_id' => (int) $file['id'],
             'url'     => $src . '?v=' . (int) $file['timestamp'],
             'name'    => $name,
-            'node'    => (string) ($op['node'] ?? ''),
+            'node'    => $op['node'],
             'folder'  => (string) $file['folder_name'],
             'version' => (int) $newest['version_no'],
             // What the person's browser draws while the file is blank.
