@@ -459,6 +459,53 @@ function quickbooks_error_message($status, $data, $fallback)
 }
 
 /**
+ * Whether a decoded answer carries a Fault with errors. QuickBooks answers
+ * some refusals (a query it could not run, among them) with HTTP 200 and a
+ * Fault in the body. Pure.
+ *
+ * @param mixed $data the decoded answer
+ * @return bool
+ */
+function quickbooks_answer_fault($data)
+{
+    if (!is_array($data)) {
+        return false;
+    }
+
+    $fault = isset($data['Fault']) ? $data['Fault'] : (isset($data['fault']) ? $data['fault'] : null);
+    $errors = is_array($fault) ? (isset($fault['Error']) ? $fault['Error'] : (isset($fault['error']) ? $fault['error'] : array())) : array();
+
+    return is_array($errors) && ($errors !== array());
+}
+
+/**
+ * A call's answer as the callers read it: a 200 carrying a Fault is a
+ * refusal of the request (400), so a query that failed never reads as
+ * "nothing found" and a write that failed never reads as done. Pure.
+ *
+ * @param array $result ok, status, data, error, headers (pg_connect_api())
+ * @return array ok, status, data, error (QuickBooks' words, clipped), headers
+ */
+function quickbooks_call_answer($result)
+{
+    $status = (int) ($result['status'] ?? 0);
+    $data = $result['data'] ?? null;
+    $ok = !empty($result['ok']) && !quickbooks_answer_fault($data);
+
+    if (!$ok && ($status >= 200) && ($status < 300)) {
+        $status = 400;
+    }
+
+    return array(
+        'ok'      => $ok,
+        'status'  => $status,
+        'data'    => $data,
+        'error'   => $ok ? '' : quickbooks_error_message($status, $data, (string) ($result['error'] ?? '')),
+        'headers' => (isset($result['headers']) && is_array($result['headers'])) ? $result['headers'] : array(),
+    );
+}
+
+/**
  * The stored state, every key present and typed. Pure.
  *
  * @param mixed $stored
@@ -738,12 +785,10 @@ function quickbooks_get($connection_id, $state, $path)
         'max_body' => 4194304,
     ));
 
-    return array(
-        'ok'     => !empty($result['ok']),
-        'status' => (int) $result['status'],
-        'data'   => $result['data'],
-        'error'  => !empty($result['ok']) ? '' : quickbooks_error_message((int) $result['status'], $result['data'], (string) $result['error']),
-    );
+    $answer = quickbooks_call_answer($result);
+    unset($answer['headers']);
+
+    return $answer;
 }
 
 /**

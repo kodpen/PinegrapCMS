@@ -5,8 +5,8 @@ module: accounting_sync_quickbooks
 ---
 
 ## Where is it?
-- `includes/fn/accounting_sync_quickbooks.php`, `pg_accounting_sync_send_quickbooks($row, $target)`, found by `pg_accounting_sync_driver('quickbooks')` (`accounting-sync-queue.md`). It reads the environment, realm and accounts from `quickbooks_state()`; another realm answers 401 (the pass stops). No income account chosen: the row waits.
-- It reuses the Xero driver's readers (orders, ERP invoices, buyers, refund shares), so both books get the same lines (`xero-sync-driver.md`).
+- `includes/fn/accounting_sync_quickbooks.php`, `pg_accounting_sync_send_quickbooks($row, $target)` (`accounting-sync-queue.md`). It reads the environment, realm and accounts from `quickbooks_state()`; another realm answers 401 (the pass stops). No income account chosen: the row waits.
+- It reuses the Xero driver's readers, so both books get the same lines (`xero-sync-driver.md`).
 
 ## What does each row become?
 - Sale, ERP off: a SalesReceipt of the order's lines, dated `paid_at`, CurrencyRef charged currency, into the bank (`Offline Payment`) or clearing account, cards' part a negative line (`accounting-sync-gift-cards.md`); PrivateNote "Order <number>", numbered by QuickBooks. Totals that disagree are refused. The order's payment row ends sent with no call.
@@ -21,15 +21,16 @@ module: accounting_sync_quickbooks
 - Elsewhere: TaxCodeRef the code matched on the Connections page (unmatched: waits 15 minutes), GlobalTaxCalculation TaxExcluded, and one TaxLine per rate (TaxRateRef, TaxPercent, NetAmountTaxable, the site's tax) when every code has a single sales rate; else QuickBooks works it out. A code's rate is read once a run.
 
 ## How are customers and items found?
-- Customer: pairing `customer`, else `select Id from Customer where PrimaryEmailAddr = '…'`, else made. A DisplayName taken (6240) is tried again with " (pg-contact-<id>)" or the e-mail. Guests are not paired.
-- Item: pairing `item` (remote_id the Id, sync_token the name), else by Name, else made NonInventory on the income account (gift card products: Gift cards). Name is the SKU when it fits 100 characters with no colon or quote, else `pg-<product id>`. Lines without a product (shipping, surcharges) use item `pg-charges`, paired as product 0.
+- Customer: pairing `customer`, else `select Id from Customer where PrimaryEmailAddr = '…'`, else made; a DisplayName taken (6240) again with " (pg-contact-<id>)" or the e-mail. Guests not paired.
+- Item: pairing `item` (remote_id the Id, sync_token the name), else by Name, else made NonInventory on the income account (gift card products: Gift cards). Name is the SKU (100 characters, no colon, quote, tab or line break), else `pg-<product id>`; one an inactive item holds (6240) gets ` (pg-<id>)` (`quickbooks-hunt.md`). Lines without a product (shipping, surcharges) use item `pg-charges`, paired as product 0.
 
 ## What keeps a retry from booking twice?
+- A 200 with a Fault is a refusal (`quickbooks_call_answer()`).
 - Every write carries `requestid` = `pg_accounting_sync_key($row, operation)` (`create`, `void`, `contact`, `contact-2`, `item-<id>`); QuickBooks answers a repeat with the first write.
 - The row keeps the record's Id and SyncToken. A cancelled ERP invoice or receipt is voided, a cancelled return's CreditMemo deleted, each after reading the current SyncToken.
 
 ## How are QuickBooks' limits kept?
-- Calls 120 ms apart (10 a second allowed), at most 400 a minute a run (500 allowed); past that a call answers 429, the pass stops. A 429 waits Retry-After, a minute at least. `pg_accounting_sync_quickbooks_pause()`.
+- Calls 120 ms apart, at most 400 a minute a run; past that a call answers 429, the pass stops. A 429 waits Retry-After, a minute at least. `pg_accounting_sync_quickbooks_pause()`.
 
 ## What was not tried live?
-- No call to an Intuit sandbox; shapes from `quickbooks-service-facts.md`. Not verified: the PrimaryEmailAddr query, US TotalTax kept without TxnTaxCodeRef, CreditMemo delete. Tests: `accounting_sync_quickbooks_test.php`.
+- No Intuit sandbox call (`quickbooks-service-facts.md`): the PrimaryEmailAddr query, US TotalTax without TxnTaxCodeRef, CreditMemo delete. Tests: `accounting_sync_quickbooks_test.php`, `quickbooks_hunt_test.php`.

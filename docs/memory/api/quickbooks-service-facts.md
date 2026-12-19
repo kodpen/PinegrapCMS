@@ -23,6 +23,8 @@ description: What QuickBooks Online asks of the accounting sync (2026-11): sign-
 ## What does a sale take?
 - Paid at once: SalesReceipt; paid later: Invoice then Payment (`Line.LinkedTxn`). Refund: RefundReceipt (`DepositToAccountRef`) or CreditMemo. Create and update are POST; delete adds `?operation=delete`.
 - Customers and items exist before the sale. Customer `DisplayName` unique across customers, vendors and employees (repeat: 6240). Item `Name` unique, up to 100; inventory tracking cannot be turned back.
+- Customer DisplayName, GivenName, FamilyName and Item Name take no colon, tab or newline (Customer business rules; integrators' notes, 2026-12-19). A query does not return inactive records, yet their names stay taken.
+- Some refusals come as HTTP 200 with a Fault in the body (error-code page: "the response body may contain a Fault").
 - `DocNumber` up to 21, no guard against a repeat (6140). An update carries `SyncToken` (stale: 5010).
 
 ## How are tax and currency given?
