@@ -20,5 +20,5 @@ description: Bug hunt of ERP account prices (erp_account_prices.php and the line
 - Phone (390 px) and 1,440 px, light and dark: no horizontal scroll, no PHP notice, no console error.
 
 ## What was left?
-- Changing the account on an invoice or quote after lines were filled keeps the old account's terms on those lines (only the zone tax rate follows the account). Not changed: whether lines should be repriced is a product decision.
+- Changing the account on an invoice or quote after lines were filled keeps the old account's terms on those lines (only the zone tax rate follows the account). Owner (2026-12-19, `workflow/decisions-made-product-255.md`): a price the system wrote follows the new account. Given out as one job, not in the code on 2026-12-19; its PR removes this line.
 - A discount typed below 0.0005 is stored as 0.000 and the row stays on the list with no term; not an ordinary step.
