@@ -64,7 +64,12 @@ function pg_whatsapp_window_text($seconds)
     }
 
     $hours = intdiv($seconds, 3600);
-    $minutes = max(1, intdiv($seconds % 3600, 60));
+    // Rounded down, as the time left is; only the last minute reads 1 min.
+    $minutes = intdiv($seconds % 3600, 60);
+
+    if ($hours === 0) {
+        $minutes = max(1, $minutes);
+    }
 
     return ($hours > 0)
         ? lang(array('string' => 'WhatsApp takes a written answer for {var:1} h {var:2} min more.', 'vars' => array($hours, $minutes)))
@@ -408,6 +413,15 @@ function pg_whatsapp_reply_template_fill($template, $values)
                 'error' => lang(array('string' => 'Fill {var:1}.', 'vars' => array('{{' . $slot['name'] . '}}'))));
         }
 
+        // pg_whatsapp_message_value() would cut a longer value short, so the
+        // customer would read less than the preview showed: refused instead.
+        $max = ($slot['part'] === 'header') ? PG_WHATSAPP_MESSAGE_HEADER_VALUE : PG_WHATSAPP_MESSAGE_VALUE;
+
+        if (mb_strlen((string) preg_replace('/\s+/u', ' ', $value), 'UTF-8') > $max) {
+            return array('ok' => false, 'components' => array(), 'text' => '', 'slot' => $slot['key'],
+                'error' => lang(array('string' => '{var:1} holds at most {var:2} characters.', 'vars' => array('{{' . $slot['name'] . '}}', $max))));
+        }
+
         $vars[$slot['key']] = $slot['key'];
         $taken[$slot['key']] = $value;
     }
@@ -462,6 +476,22 @@ function pg_whatsapp_enqueue_reply($number, $text, $options)
 }
 
 /**
+ * The queue row an outcome names on the item: the row itself, or, when
+ * nothing was queued (the queue refused the attempt), the row the item named
+ * before. Naming no row would give the next Send again the first attempt's
+ * reference, which the queue already holds, and lose the template that row
+ * carries. Pure.
+ *
+ * @param int $outbox_id 0 when nothing was queued
+ * @param int $previous  pg_whatsapp_reply_ref_parse()'s previous
+ * @return int
+ */
+function pg_whatsapp_reply_outcome_row($outbox_id, $previous)
+{
+    return ((int) $outbox_id > 0) ? (int) $outbox_id : max(0, (int) $previous);
+}
+
+/**
  * The queue's outcome of an answer, written on its Workspace item: sent, or
  * not sent with the reason (its writer is told), by the e-mail answer's own
  * rules (ws_mail_send_outcome_change()). A message whose outcome is unknown
@@ -488,7 +518,7 @@ function pg_whatsapp_reply_outcome($outbox_id, $ref, $status, $error)
     }
 
     $item = db_item("SELECT * FROM ws_mail_items WHERE id = '" . $parsed['item'] . "'");
-    $change = ws_mail_send_outcome_change(is_array($item) ? $item : null, (int) $outbox_id, $parsed['previous'],
+    $change = ws_mail_send_outcome_change(is_array($item) ? $item : null, pg_whatsapp_reply_outcome_row($outbox_id, $parsed['previous']), $parsed['previous'],
         ($status === 'sent') ? 'sent' : 'failed', (string) $error, time());
 
     if (!$change) {

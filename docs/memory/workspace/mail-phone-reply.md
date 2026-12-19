@@ -22,6 +22,7 @@ module: whatsapp_reply
 
 ## Send again and the badge?
 - `ws_mail_resend()` hands a WhatsApp item to `ws_mail_phone_resend()` (what it sends: `mail-phone-reply-files.md`). One press counts, the new row's reference names the previous row. A refusal says its own reason (error `phone`).
+- A refused new attempt keeps the row before on the item (`pg_whatsapp_reply_outcome_row()`, `whatsapp-reply-hunt.md`).
 - `ws_mail_send_badge_html()` reads "Sent by WhatsApp" for a phone item.
 
 ## Status and holder?

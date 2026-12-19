@@ -32,6 +32,25 @@ function test_whatsapp_reply_window()
 	pg_assert_same(lang(array('string' => 'WhatsApp takes a written answer for {var:1} h {var:2} min more.', 'vars' => array(5, 30))), pg_whatsapp_window_text(5 * 3600 + 30 * 60), 'hours and minutes');
 	pg_assert_same(lang(array('string' => 'WhatsApp takes a written answer for {var:1} min more.', 'vars' => array(1))), pg_whatsapp_window_text(20), 'at least a minute');
 	pg_assert_contains('24', pg_whatsapp_window_text(0), 'closed');
+
+	// Exactly two hours left reads 2 h 0 min, not a minute more than is left.
+	pg_assert_same(lang(array('string' => 'WhatsApp takes a written answer for {var:1} h {var:2} min more.', 'vars' => array(2, 0))), pg_whatsapp_window_text(7200), 'whole hours');
+	pg_assert_same(lang(array('string' => 'WhatsApp takes a written answer for {var:1} h {var:2} min more.', 'vars' => array(1, 0))), pg_whatsapp_window_text(3659), 'under a minute past the hour');
+}
+
+function test_whatsapp_reply_outcome_keeps_the_previous_row_when_nothing_was_queued()
+{
+	// A Send again the queue refused (WhatsApp off, consent withdrawn) names
+	// no new row: the item keeps the row it named, so the next Send again
+	// gets a fresh reference and still finds the template it sent.
+	pg_assert_same(7, pg_whatsapp_reply_outcome_row(0, 7), 'nothing queued: the previous row');
+	pg_assert_same(9, pg_whatsapp_reply_outcome_row(9, 7), 'a queue row\'s own outcome');
+	pg_assert_same(0, pg_whatsapp_reply_outcome_row(0, 0), 'the first attempt names none');
+
+	$item = array('direction' => 'out', 'send_state' => 'queued', 'outbox_id' => 7);
+	$change = ws_mail_send_outcome_change($item, pg_whatsapp_reply_outcome_row(0, 7), 7, 'failed', 'WhatsApp is not set up.', 1000);
+	pg_assert_same(7, $change['set']['outbox_id'], 'the item still names row 7');
+	pg_assert_same(pg_whatsapp_reply_ref(1, 7), pg_whatsapp_reply_ref(1, $change['set']['outbox_id']), 'the next Send again is wsr:1:7, not the first attempt\'s wsr:1:0');
 }
 
 function test_whatsapp_reply_ref()
