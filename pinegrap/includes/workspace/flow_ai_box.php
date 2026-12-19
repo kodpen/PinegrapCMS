@@ -457,7 +457,8 @@ function ws_step_ai_json($content)
 
 /**
  * Whether the model said yes: true, a number other than 0, or "true",
- * "yes", "1" written as text; "false", "no", 0 and null are no. Pure.
+ * "yes", "1", "evet" written as text; "false", "no", "hayır", 0 and null
+ * are no. Pure.
  *
  * @param mixed $value
  * @return bool
@@ -472,7 +473,8 @@ function ws_step_ai_true($value)
         return $value != 0;
     }
 
-    return is_string($value) && in_array(strtolower(trim($value)), array('true', 'yes', '1'), true);
+    // The model may answer in the site's language: Turkish "evet" is yes too.
+    return is_string($value) && in_array(strtolower(trim($value)), array('true', 'yes', '1', 'evet'), true);
 }
 
 /**
@@ -486,8 +488,10 @@ function ws_step_ai_true($value)
 function ws_step_ai_number_in($value)
 {
     // Thousands set apart by spaces ("1 234,56") come first, so the figure
-    // is not cut at its first space.
-    if (!preg_match('/(?<![\p{L}\p{N}])[-+]?[0-9]{1,3}(?:[ \x{00A0}\x{202F}][0-9]{3})+(?:[.,][0-9]+)?(?![0-9])|(?<![\p{L}\p{N}])[-+]?\p{N}[0-9.,]*|[0-9][0-9.,]*/u', (string) $value, $match)) {
+    // is not cut at its first space. Every group after the first has exactly
+    // three digits and no further digit group follows, so a phone number
+    // ("532 123 4567") is not read as one figure.
+    if (!preg_match('/(?<![\p{L}\p{N}])[-+]?[0-9]{1,3}(?:[ \x{00A0}\x{202F}][0-9]{3})+(?:[.,][0-9]+)?(?![0-9]|[ \x{00A0}\x{202F}][0-9])|(?<![\p{L}\p{N}])[-+]?\p{N}[0-9.,]*|[0-9][0-9.,]*/u', (string) $value, $match)) {
         return '';
     }
 
