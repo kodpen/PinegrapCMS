@@ -61,6 +61,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *   CF-Visitor         {"scheme":"https"} (Cloudflare).
  *   X-Forwarded-Port   443: some proxies rewrite the port, not the scheme.
  *
+ * A header a proxy sets to one value (X-Forwarded-Ssl, Front-End-Https,
+ * X-Forwarded-Port) arrives as a list when a second hop sets it again, as
+ * the web server joins repeated headers with a comma ("on, on", "443, 80"):
+ * its first value is read, the visitor's, as in X-Forwarded-Proto.
+ *
  * Pure: reads only the array it is given, so the matrix is testable.
  *
  * @param array $server $_SERVER, or an array shaped like it
@@ -68,41 +73,62 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_forwarded_https($server)
 {
+    return (pg_forwarded_https_header($server) !== '');
+}
+
+/**
+ * The name of the first header, in pg_forwarded_https()'s reading order,
+ * that says the visitor's connection is HTTPS, or '' when none does. The
+ * Secure Mode test page names it, so the name it shows is the parser's own
+ * answer rather than a second reading of the headers.
+ *
+ * Pure.
+ *
+ * @param array $server $_SERVER, or an array shaped like it
+ * @return string
+ */
+function pg_forwarded_https_header($server)
+{
     if (!is_array($server)) {
-        return false;
+        return '';
     }
 
     $header = function ($name) use ($server) {
         return (isset($server[$name]) && is_scalar($server[$name])) ? strtolower(trim((string) $server[$name])) : '';
     };
 
-    $first = explode(',', $header('HTTP_X_FORWARDED_PROTO'));
+    // The left-most value of a comma-separated list: the visitor's hop.
+    $first = function ($name) use ($header) {
+        $values = explode(',', $header($name));
 
-    if (trim($first[0]) === 'https') {
-        return true;
+        return trim($values[0]);
+    };
+
+    if ($first('HTTP_X_FORWARDED_PROTO') === 'https') {
+        return 'X-Forwarded-Proto';
     }
 
     if (pg_forwarded_first_hop_https($header('HTTP_FORWARDED'))) {
-        return true;
+        return 'Forwarded';
     }
 
-    if ($header('HTTP_X_FORWARDED_SSL') === 'on') {
-        return true;
+    if ($first('HTTP_X_FORWARDED_SSL') === 'on') {
+        return 'X-Forwarded-Ssl';
     }
 
-    if ($header('HTTP_FRONT_END_HTTPS') === 'on') {
-        return true;
+    if ($first('HTTP_FRONT_END_HTTPS') === 'on') {
+        return 'Front-End-Https';
     }
 
     if ($header('HTTP_X_ARR_SSL') !== '') {
-        return true;
+        return 'X-ARR-SSL';
     }
 
     if (strpos($header('HTTP_CF_VISITOR'), '"scheme":"https"') !== false) {
-        return true;
+        return 'CF-Visitor';
     }
 
-    return ($header('HTTP_X_FORWARDED_PORT') === '443');
+    return ($first('HTTP_X_FORWARDED_PORT') === '443') ? 'X-Forwarded-Port' : '';
 }
 
 /**

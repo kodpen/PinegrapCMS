@@ -71,6 +71,44 @@ function test_request_scheme_forwarded_chain()
 	pg_assert_true(pg_forwarded_https(array('HTTP_X_FORWARDED_PROTO' => 'http', 'HTTP_FORWARDED' => 'proto=https')), 'Forwarded kept');
 }
 
+// A header a proxy sets to one value arrives as a list when a second hop
+// sets it again: the web server joins repeated headers with a comma. The
+// left-most value is the visitor's, as in X-Forwarded-Proto.
+function test_request_scheme_single_value_headers_joined()
+{
+	pg_assert_true(pg_forwarded_https(array('HTTP_X_FORWARDED_SSL' => 'on, on')), 'X-Forwarded-Ssl set by two hops');
+	pg_assert_true(pg_forwarded_https(array('HTTP_FRONT_END_HTTPS' => 'On,On')), 'Front-End-Https set by two hops');
+	pg_assert_true(pg_forwarded_https(array('HTTP_X_FORWARDED_PORT' => '443, 80')), 'visitor port 443, inner hop 80');
+	pg_assert_false(pg_forwarded_https(array('HTTP_X_FORWARDED_PORT' => '80, 443')), 'visitor port 80, inner hop 443');
+	pg_assert_false(pg_forwarded_https(array('HTTP_X_FORWARDED_SSL' => 'off, on')), 'visitor off, inner hop on');
+}
+
+// The test page names the header that decided, so it is the parser's own
+// answer: every header that makes pg_forwarded_https() true has a name, and
+// none is named when it is false.
+function test_request_scheme_forwarded_header_named()
+{
+	$named = array(
+		'X-Forwarded-Proto' => array('HTTP_X_FORWARDED_PROTO' => 'https, http'),
+		'Forwarded' => array('HTTP_FORWARDED' => 'proto=https'),
+		'X-Forwarded-Ssl' => array('HTTP_X_FORWARDED_SSL' => 'on, on'),
+		'Front-End-Https' => array('HTTP_FRONT_END_HTTPS' => 'on'),
+		'X-ARR-SSL' => array('HTTP_X_ARR_SSL' => '0'),
+		'CF-Visitor' => array('HTTP_CF_VISITOR' => '{"scheme":"https"}'),
+		'X-Forwarded-Port' => array('HTTP_X_FORWARDED_PORT' => ' 443 '),
+	);
+
+	foreach ($named as $name => $server) {
+		pg_assert_same($name, pg_forwarded_https_header($server), $name);
+		pg_assert_true(pg_forwarded_https($server), $name . ' decides');
+	}
+
+	pg_assert_same('X-Forwarded-Proto', pg_forwarded_https_header(array('HTTP_X_FORWARDED_PROTO' => 'https', 'HTTP_CF_VISITOR' => '{"scheme":"https"}')), 'the first in reading order');
+	pg_assert_same('CF-Visitor', pg_forwarded_https_header(array('HTTP_X_FORWARDED_PROTO' => 'http', 'HTTP_CF_VISITOR' => '{"scheme":"https"}')), 'Cloudflare Flexible to nginx');
+	pg_assert_same('', pg_forwarded_https_header(array('HTTP_X_FORWARDED_PROTO' => 'http')), 'nothing says https');
+	pg_assert_same('', pg_forwarded_https_header('not an array'), 'no server array');
+}
+
 // Forwarded (RFC 7239) lists one element per hop as well, and the left-most
 // is the visitor's: an https leg between two proxies does not make a plain
 // http visitor's request https.
