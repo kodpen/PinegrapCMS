@@ -362,14 +362,15 @@ function pg_application_fix_find($token)
  * answers stored now.
  *
  * @param array $fix pg_application_fix_find()
- * @return array list of array('id', 'name', 'label', 'type', 'upload_folder_id',
- *               'options' => value => label, 'values' => list, 'file' => name)
+ * @return array list of array('id', 'name', 'label', 'type', 'multiple',
+ *               'upload_folder_id', 'options' => value => label,
+ *               'values' => list, 'file' => name)
  */
 function pg_application_fix_form_fields(array $fix)
 {
     $fields = array();
 
-    foreach (_pg_application_rows("SELECT id, name, label, type, upload_folder_id FROM form_fields WHERE page_id = ? AND type != 'information' ORDER BY sort_order", array((int) $fix['program']['page_id'])) as $row) {
+    foreach (_pg_application_rows("SELECT id, name, label, type, multiple, upload_folder_id FROM form_fields WHERE page_id = ? AND type != 'information' ORDER BY sort_order", array((int) $fix['program']['page_id'])) as $row) {
         if (!in_array((string) $row['name'], $fix['fields'], true)) {
             continue;
         }
@@ -398,10 +399,25 @@ function pg_application_fix_form_fields(array $fix)
 }
 
 /**
+ * Whether a form field holds several answers, as the site form stores it
+ * (one form_data row per value): a check box group, or a pick list with
+ * form_fields.multiple set.
+ *
+ * @param array $field a form_fields row with its type and multiple columns
+ * @return bool
+ */
+function pg_application_fix_field_multiple(array $field)
+{
+    $type = (string) ($field['type'] ?? '');
+
+    return ($type === 'check box') || (($type === 'pick list') && !empty($field['multiple']));
+}
+
+/**
  * The answers posted on the correction page, field id => list of values;
  * a choice not among the field's options is dropped, and an empty answer
- * is no answer, and only a check box group keeps more than one. A file is
- * not read here.
+ * is no answer, and only a check box group or a multiple pick list keeps
+ * more than one. A file is not read here.
  *
  * @param array $fields pg_application_fix_form_fields()
  * @param array $post   field id => value or list of values
@@ -427,10 +443,11 @@ function pg_application_fix_input(array $fields, array $post)
             }
         }
 
-        // Only a check box group holds several answers; a pick list, a
-        // radio button or a text box holds one, whatever was posted.
+        // A check box group or a multiple pick list holds several answers;
+        // a single pick list, a radio button or a text box holds one,
+        // whatever was posted.
         $values = array_values(array_unique($values));
-        $answers[$id] = ((string) $field['type'] === 'check box') ? $values : array_slice($values, 0, 1);
+        $answers[$id] = pg_application_fix_field_multiple($field) ? $values : array_slice($values, 0, 1);
     }
 
     return $answers;

@@ -226,3 +226,27 @@ function test_application_juror_send_refuses_a_closed_link()
 
 	pg_assert_contains('pg_application_juror_link_state(', $send, 'no mail of a link that only says it expired');
 }
+
+function test_application_fix_input_keeps_every_answer_of_a_multiple_pick_list()
+{
+	$fields = array(
+		array('id' => 5, 'type' => 'pick list', 'multiple' => 1, 'options' => array('a' => 'A', 'b' => 'B')),
+		array('id' => 6, 'type' => 'pick list', 'multiple' => 0, 'options' => array('a' => 'A', 'b' => 'B')),
+	);
+	$answers = pg_application_fix_input($fields, array(5 => array('a', 'b', 'z', 'a'), 6 => array('a', 'b')));
+
+	pg_assert_same(array(5 => array('a', 'b'), 6 => array('a')), $answers, 'a multiple pick list keeps every allowed answer, a single one keeps one');
+	pg_assert_same(true, pg_application_fix_field_multiple(array('type' => 'check box')));
+	pg_assert_same(true, pg_application_fix_field_multiple(array('type' => 'pick list', 'multiple' => '1')));
+	pg_assert_same(false, pg_application_fix_field_multiple(array('type' => 'pick list', 'multiple' => '0')));
+	pg_assert_same(false, pg_application_fix_field_multiple(array('type' => 'radio button', 'multiple' => '1')));
+	pg_assert_contains('multiple', pg_test_function_source('pg_application_fix_form_fields'), 'the field list reads form_fields.multiple');
+}
+
+function test_application_fix_page_draws_a_multiple_pick_list_as_a_multiple_select()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/application_fix.php');
+
+	pg_assert_contains('pg_application_fix_field_multiple($field)', $page);
+	pg_assert_contains('[]" multiple', $page, 'the select allows several choices, posted as a list');
+}
