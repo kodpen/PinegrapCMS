@@ -7,6 +7,7 @@
 - accessibility-report-check-rules.md: What each server-side accessibility check reads and leaves alone: alt, link text, pop-up templates, noscript, hidden markup, contrast and target size sizes
 - accessibility-report-hunt.md: Bug hunt in the accessibility report checks (includes/fn/a11y.php) and the readers of their findings: what was fixed, what read clean, what was left
 - accessibility-report.md: Accessibility report (seo_a11y_job.php, includes/fn/a11y.php, view_accessibility.php): server-side WCAG 2.2 checks, a11y_ codes in seo_issue, the resumable pass, screen, PDF, API filter
+- accessibility-statement-hunt.md: Bug hunt of the accessibility statement (2026-12-18): widget claimed no limitations before the first check, missing Assessment section, ISO dates, lost line breaks; what read clean
 - accessibility-statement.md: Accessibility statement (system widget accessibility_statement, view_accessibility.php?statement=1): settings card, conformance verdict from the nightly report, known limitations, W3C structure
 - activitypub-actor.md: The Fediverse actor: settings and keys in config_text, the addresses router.php hands to activitypub.php, the documents, HTTP Signatures (window, key cache, rotation). [decision: decisions-made-product-19.md]
 - activitypub-comments.md: Fediverse replies as comments: which inReplyTo addresses find a thread, how a note becomes a comments row, moderation and mails, a Delete of the note, a site reply sent back as a Note.
@@ -556,6 +557,7 @@
 - whatsapp-connection.md: WhatsApp account (WA1, #9067): its six steps on WhatsApp's page of Connections (CX11d), connect_apps storage, the save check with Meta, the test message, whatsapp_webhook.php verify and signature
 - whatsapp-form-messages.md: A custom form's WhatsApp message to its sender (WA6, #9374): number field, template, a field per variable, connect_apps whatsapp_forms, sent with the e-mails, off by default
 - whatsapp-hunt.md: Bug hunt of WhatsApp (2026-12-17): a reinstated template, a stop word tapped as a button, untranslated not-queued log lines; what read clean, what was left [decision: decisions-made-workspace-23.md]
+- whatsapp-offer-codes-hunt.md: Bug hunt of WhatsApp template offer codes (2026-12-18): ended offer sent, renamed offer code, long shared code in a copy-code button, deleted queued row's key; read clean, left
 - whatsapp-offer-codes.md: WhatsApp offer codes (WA10, #9414): the offer column, shared code or a key per recipient made at enqueue, copy-code button, consent gate at queue and send, SMS box naming WhatsApp [decision: decisions-made-product-48.md]
 - whatsapp-order-messages.md: WhatsApp order moments (WA5, #9347): the WhatsApp Messages card, one approved template per event and a value per variable, connect_apps whatsapp_messages, where each is queued, off by default
 - whatsapp-outbox-queue.md: WhatsApp queue (whatsapp_outbox, step 11.0.196, WA2): pg_whatsapp_enqueue() and its refusals, the general job's pass on the SMS queue's rules, consent asked again at the send, erasure [decision: decisions-made-product-48.md]
