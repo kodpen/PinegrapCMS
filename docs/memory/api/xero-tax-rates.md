@@ -21,6 +21,7 @@ module: xero, xero_page, accounting_sync
 
 ## How is a match kept?
 - One `accounting_sync` row: kind `tax`, local_table `tax_rate`, local_id the rate id, remote_id the Xero TaxType, status sent, through `pg_accounting_sync_pair_save()`. Keyed by organisation, so another organisation starts unmatched.
+- A rate whose field was not posted keeps its match on QuickBooks' save (`pg_accounting_sync_posted_choice()`): the list is read again on save, and a rate whose sale began waiting after the page was drawn lost its match (hunt 2026-12-19). Xero's save still drops it: left open.
 - "Not matched" deletes the row (`pg_accounting_sync_pair_drop()`, which drops only pairing kinds customer, item, tax). So a tax row present always has a TaxType; the driver reads it with `pg_accounting_sync_pair()` and answers `wait` when it is missing.
 
 ## What was not tried live?

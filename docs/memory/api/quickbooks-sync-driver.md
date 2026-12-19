@@ -9,7 +9,7 @@ module: accounting_sync_quickbooks
 - It reuses the Xero driver's readers (orders, ERP invoices, buyers, refund shares), so both books get the same lines (`xero-sync-driver.md`).
 
 ## What does each row become?
-- Sale, ERP off: a SalesReceipt of the order's lines, dated `paid_at`, CurrencyRef the base currency, into the bank (`Offline Payment`) or clearing account, cards' part a negative line (`accounting-sync-gift-cards.md`); PrivateNote "Order <number>", numbered by QuickBooks. Totals that disagree are refused. The order's payment row ends sent with no call.
+- Sale, ERP off: a SalesReceipt of the order's lines, dated `paid_at`, CurrencyRef charged currency, into the bank (`Offline Payment`) or clearing account, cards' part a negative line (`accounting-sync-gift-cards.md`); PrivateNote "Order <number>", numbered by QuickBooks. Totals that disagree are refused. The order's payment row ends sent with no call.
 - Sale, ERP on: an Invoice of `erp_invoice_items`, DocNumber `full_number` when it fits 21 characters (else in PrivateNote), its currency and due date. Withholding or a second tax is refused.
 - Payment, ERP on: the receipt's settlement as a Payment linked to the Invoice; the invoice is read for its CustomerRef and CurrencyRef. A receipt paying a return fails with the reason: QuickBooks takes a credit memo's payout only in its own screens.
 - Refund, ERP off: once the sale is sent (else waits), a RefundReceipt out of the payment's account; store credit and gift card refunds a CreditMemo (credit stays on the customer). Lines are the refund shared by the sale's rates, tax taken out. Refund, ERP on: the return invoice as a CreditMemo.

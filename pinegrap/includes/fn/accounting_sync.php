@@ -718,6 +718,22 @@ function pg_accounting_sync_site_tax_rates($target = null)
 }
 
 /**
+ * A tax rate's choice as a Connections page posted it: null when the field
+ * was not posted, so the save leaves that rate's match as it is. The list
+ * of rates is read again on save and takes in the rates of rows that began
+ * waiting since the page was drawn; treated as "Not matched", such a rate
+ * lost a match made earlier. Pure.
+ *
+ * @param array  $input the posted fields
+ * @param string $field
+ * @return string|null '' for Not matched
+ */
+function pg_accounting_sync_posted_choice(array $input, $field)
+{
+    return (isset($input[$field]) && is_string($input[$field])) ? trim($input[$field]) : null;
+}
+
+/**
  * The site's rate ids with the rates of waiting lines added, each once:
  * 10, 10.00 and 10.000 are one id. Smallest first, 0 always; empty values,
  * non-numbers and rates outside 0..100 are left out. Pure.

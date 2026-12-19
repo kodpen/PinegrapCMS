@@ -109,6 +109,21 @@ function pg_accounting_sync_gift_card_split($grand_total, $paid, $cards)
 }
 
 /**
+ * The currency an order's sale and refunds are sent in: the one it was
+ * charged in, as its amounts are kept in it (a marketplace order in euros),
+ * the base currency for a home order. Needs includes/erp/order_bridge.php.
+ * Pure.
+ *
+ * @param array  $order orders row: charged_currency (optional)
+ * @param string $base  erp_base_currency()
+ * @return string
+ */
+function pg_accounting_sync_order_currency(array $order, $base)
+{
+    return erp_order_invoice_currency($order, $base)['currency'];
+}
+
+/**
  * Why an order with a gift card waits: the Gift cards account is not
  * chosen. Pure but for lang().
  *
@@ -381,43 +396,104 @@ function pg_accounting_sync_xero_line(array $line, array $tax_types, $account_id
  */
 function pg_accounting_sync_xero_refund_shares($amount, array $lines)
 {
-    $amount = max(0, (int) $amount);
     $totals = array();
 
     foreach ($lines as $line) {
         $id = pg_accounting_sync_tax_local_id($line['tax_rate'] ?? 0);
-        $gross = (int) ($line['line_total'] ?? 0) - (int) ($line['discount_amount'] ?? 0) + (int) ($line['tax_total'] ?? 0);
-        $totals[$id] = ($totals[$id] ?? 0) + max(0, $gross);
+        $totals[$id] = ($totals[$id] ?? 0) + pg_accounting_sync_line_gross($line);
     }
 
+    return pg_accounting_sync_share_out($amount, $totals);
+}
+
+/**
+ * What a sale's line came to, tax included, never below 0. Pure.
+ *
+ * @param array $line line_total, discount_amount, tax_total
+ * @return int
+ */
+function pg_accounting_sync_line_gross(array $line)
+{
+    return max(0, (int) ($line['line_total'] ?? 0) - (int) ($line['discount_amount'] ?? 0) + (int) ($line['tax_total'] ?? 0));
+}
+
+/**
+ * An amount shared over parts in proportion to what each came to, largest
+ * remainder first, so the shares add up to the amount; with nothing to share
+ * by, the first part takes it all. Parts left with 0 are dropped. Pure.
+ *
+ * @param int   $amount minor units
+ * @param array $totals key => what the part came to
+ * @return array key => share
+ */
+function pg_accounting_sync_share_out($amount, array $totals)
+{
+    $amount = max(0, (int) $amount);
     $sum = array_sum($totals);
 
     if (($sum <= 0) || ($amount === 0)) {
         reset($totals);
 
-        return ($amount > 0) ? array((int) (key($totals) ?? 0) => $amount) : array();
+        return ($amount > 0) ? array((key($totals) ?? 0) => $amount) : array();
     }
 
     $shares = array();
     $remainders = array();
 
-    foreach ($totals as $id => $total) {
+    foreach ($totals as $key => $total) {
         $exact = $amount * $total / $sum;
-        $shares[$id] = (int) floor($exact);
-        $remainders[$id] = $exact - $shares[$id];
+        $shares[$key] = (int) floor($exact);
+        $remainders[$key] = $exact - $shares[$key];
     }
 
     arsort($remainders);
 
-    foreach (array_keys($remainders) as $id) {
+    foreach (array_keys($remainders) as $key) {
         if (array_sum($shares) >= $amount) {
             break;
         }
 
-        $shares[$id]++;
+        $shares[$key]++;
     }
 
     return array_filter($shares);
+}
+
+/**
+ * A refund recorded without lines (order_refunds) shared over the sale's
+ * tax rates and, within a rate, over the account each line was booked to:
+ * a gift card product's part goes back off the Gift cards account it was
+ * sold onto, the rest off income. Before, the whole refund came off income
+ * while the card's sale stayed owed on the Gift cards account. Pure.
+ *
+ * @param int   $amount             refund, minor units, tax included
+ * @param array $lines              the sale's lines: product_id, line_total, discount_amount,
+ *                                  tax_total, tax_rate
+ * @param array $gift_card_products product ids of gift card products
+ * @return array[] tax_rate_id, gift_card (bool), amount; in the order the parts first come
+ */
+function pg_accounting_sync_refund_parts($amount, array $lines, array $gift_card_products)
+{
+    $totals = array();
+
+    foreach ($lines as $line) {
+        $key = pg_accounting_sync_tax_local_id($line['tax_rate'] ?? 0) . '|'
+            . (in_array((int) ($line['product_id'] ?? 0), $gift_card_products, true) ? '1' : '0');
+        $totals[$key] = ($totals[$key] ?? 0) + pg_accounting_sync_line_gross($line);
+    }
+
+    if (!$totals) {
+        $totals['0|0'] = 0;
+    }
+
+    $parts = array();
+
+    foreach (pg_accounting_sync_share_out($amount, $totals) as $key => $share) {
+        list($rate_id, $gift_card) = explode('|', (string) $key);
+        $parts[] = array('tax_rate_id' => (int) $rate_id, 'gift_card' => ($gift_card === '1'), 'amount' => (int) $share);
+    }
+
+    return $parts;
 }
 
 /**
@@ -589,8 +665,8 @@ function pg_accounting_sync_xero_not_ready($reason)
 }
 
 /**
- * Whether an order's refund waits for the order's sale: until the service
- * has the sale, as the order's payment waits. A refund sent without it took
+ * Whether an order's refund or payment waits for the order's sale: until
+ * the service has the sale. A refund sent without it took
  * money out of a sale the books never had. Pure but for lang().
  *
  * @param array|null $sale     the order's sale row
@@ -602,6 +678,15 @@ function pg_accounting_sync_refund_waits_for_sale($sale, $id_valid, $name)
 {
     if (is_array($sale) && call_user_func($id_valid, (string) ($sale['remote_id'] ?? ''))) {
         return null;
+    }
+
+    // A sale that failed waits for Try again on its own row; said here, the
+    // refund or payment held behind it is not taken for one on its way.
+    if (is_array($sale) && ((string) ($sale['status'] ?? '') === 'failed')) {
+        return pg_accounting_sync_xero_not_ready(lang(array(
+            'string' => 'The sale was not sent to {var:1}: choose Try again on its row, and this follows it.',
+            'vars'   => (string) $name,
+        )));
     }
 
     return pg_accounting_sync_xero_not_ready(lang(array('string' => 'The sale is not in {var:1} yet.', 'vars' => (string) $name)));
@@ -1111,10 +1196,7 @@ function pg_accounting_sync_xero_sale(array $context, array $row)
         }
 
         if ($sale['totals']['grand_total'] !== $sale['expected']) {
-            return pg_accounting_sync_xero_refused(lang(array(
-                'string' => 'The invoice total ({var:1}) does not match the order total ({var:2}). The invoice was not created.',
-                'vars'   => array(erp_money_out($sale['totals']['grand_total']), erp_money_out($sale['expected'])),
-            )));
+            return pg_accounting_sync_xero_refused(erp_order_invoice_total_mismatch($sale['totals']['grand_total'], $sale['expected'], $sale['order']));
         }
 
         $order = $sale['order'];
@@ -1126,7 +1208,7 @@ function pg_accounting_sync_xero_sale(array $context, array $row)
         return pg_accounting_sync_xero_send_document($context, $row, 'ACCREC', pg_accounting_sync_xero_order_buyer($order), $sale['lines'], array(
             'date'               => pg_accounting_sync_xero_date(!empty($order['paid_at']) ? $order['paid_at'] : ($order['order_date'] ?? 0)),
             'due_date'           => '',
-            'currency'           => erp_base_currency(),
+            'currency'           => pg_accounting_sync_order_currency($order, erp_base_currency()),
             'reference'          => (string) $order['order_number'],
             'number'             => '',
             'gift_card_products' => $sale['gift_card_products'],
@@ -1202,8 +1284,10 @@ function pg_accounting_sync_xero_payment_row(array $context, array $row)
 
         $sale = pg_accounting_sync_pair($context['target'], 'sale', 'orders', $row['local_id']);
 
-        if (!is_array($sale) || !xero_uuid_valid($sale['remote_id'])) {
-            return pg_accounting_sync_xero_not_ready(lang('The sale is not in Xero yet.'));
+        $waits = pg_accounting_sync_refund_waits_for_sale($sale, 'xero_uuid_valid', 'Xero');
+
+        if ($waits !== null) {
+            return $waits;
         }
 
         $order = pg_accounting_sync_xero_order($row['local_id']);
@@ -1419,21 +1503,29 @@ function pg_accounting_sync_xero_refund(array $context, array $row)
         }
 
         $lines = array();
+        $parts = pg_accounting_sync_refund_parts((int) $refund['amount_cents'], $order['lines'], $order['gift_card_products']);
 
-        foreach (pg_accounting_sync_xero_refund_shares((int) $refund['amount_cents'], $order['lines']) as $rate_id => $gross) {
+        if (in_array(true, array_column($parts, 'gift_card'), true) && ($context['accounts']['gift_card']['id'] === '')) {
+            return pg_accounting_sync_xero_not_ready(pg_accounting_sync_gift_card_account_missing('Xero'));
+        }
+
+        foreach ($parts as $part) {
             $lines[] = array(
+                // A gift card product's part goes back off the Gift cards account.
+                'product_id'  => $part['gift_card'] ? (int) $order['gift_card_products'][0] : 0,
                 'description' => lang(array('string' => 'Refund of order {var:1}', 'vars' => (string) $order['order']['order_number'])),
                 'quantity'    => 1,
-                'unit_price'  => $gross,
-                'tax_rate'    => $rate_id / 1000,
-                'tax_total'   => pg_accounting_sync_xero_tax_inside($gross, $rate_id),
+                'unit_price'  => $part['amount'],
+                'tax_rate'    => $part['tax_rate_id'] / 1000,
+                'tax_total'   => pg_accounting_sync_xero_tax_inside($part['amount'], $part['tax_rate_id']),
             );
         }
 
         $sent = pg_accounting_sync_xero_send_document($context, $row, 'ACCRECCREDIT', pg_accounting_sync_xero_order_buyer($order['order']), $lines, array(
-            'date'      => $date,
-            'currency'  => erp_base_currency(),
-            'inclusive' => true,
+            'date'               => $date,
+            'currency'           => pg_accounting_sync_order_currency($order['order'], erp_base_currency()),
+            'inclusive'          => true,
+            'gift_card_products' => $order['gift_card_products'],
         ));
 
         if (empty($sent['ok'])) {

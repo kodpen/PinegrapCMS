@@ -29,7 +29,7 @@ module: accounting_sync
 - Gift cards (architect, 2026-12-18, decided, not yet built): a fourth account takes a gift card product's line and the part gift cards paid (Xero a second payment, QuickBooks a negative line), so clearing gets only the payment service's money (`workflow/decisions-made-product-250.md`).
 
 ## Which currency and tax?
-- A sale goes in its own currency. When the books lack it the send fails with the service's reason; the site never turns multicurrency on there (neither service can turn it off).
+- A sale goes in its own currency: an order (ERP off) in `orders.charged_currency`, the base for a home order (`pg_accounting_sync_order_currency()`; base for all before the hunt of 2026-12-19). When the books lack it the send fails with the service's reason; the site never turns multicurrency on there (neither service can turn it off).
 - The site's tax is sent as it is: each local rate matched once to the service's tax code on its Connections page; a sale with an unmatched rate waits. A US QuickBooks company: TAX or NON and the site's total.
 
 ## How are refunds found?

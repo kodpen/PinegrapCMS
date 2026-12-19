@@ -356,7 +356,12 @@ function pg_quickbooks_page_save_tax_codes($state, $connection, $input)
 
     foreach (pg_accounting_sync_site_tax_rates($target) as $local_id) {
 
-        $code = (isset($input['quickbooks_tax_code_' . $local_id]) && is_string($input['quickbooks_tax_code_' . $local_id])) ? trim($input['quickbooks_tax_code_' . $local_id]) : '';
+        $code = pg_accounting_sync_posted_choice($input, 'quickbooks_tax_code_' . $local_id);
+
+        // A rate the page did not draw keeps its match.
+        if ($code === null) {
+            continue;
+        }
 
         if (($code !== '') && !isset($read['codes'][$code])) {
             $answer['messages'][] = array('error', lang(array('string' => '{var:1}: choose a tax code from the list.',
