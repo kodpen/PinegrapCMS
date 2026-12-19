@@ -6702,7 +6702,9 @@ const StyleDesigner = (function () {
                     // Filter out delete-protected nodes (loop_area) and emit one toast if blocked
                     var _had_protected = selectedNodes.some(_isDeleteProtected);
                     if (_had_protected && typeof sdToast === 'function') {
-                        sdToast(_sdT('A loop area cannot be deleted — the other selected elements were removed.'), 'warning');
+                        sdToast(selectedNodes.some(_subtreeContainsLoopArea)
+                            ? _sdT('A loop area cannot be deleted — the other selected elements were removed.')
+                            : _sdT('The part the Data widget draws its chart or table in cannot be deleted — the other selected elements were removed.'), 'warning');
                     }
                     saveState();
                     selectedNodes.filter(function(n) {
@@ -14727,9 +14729,7 @@ const StyleDesigner = (function () {
             if (_isDeleteProtected(node)) {
                 delBtn.style.opacity = '0.4';
                 delBtn.style.cursor = 'not-allowed';
-                delBtn.title = (node.type === 'loop_area')
-                    ? _sdT('A loop area cannot be deleted')
-                    : _sdT('This element cannot be deleted (it contains a loop area)');
+                delBtn.title = _sdDeleteRefusal(node, true);
                 delBtn.addEventListener('click', function (e) { e.stopPropagation(); _blockDeleteWithToast(node); });
             } else {
                 delBtn.addEventListener('click', function(e) { e.stopPropagation(); if (!node.props._locked && !hasLockedAncestor(node)) onDelete(node); });
@@ -17883,9 +17883,7 @@ const StyleDesigner = (function () {
                 if (_isDeleteProtected(node)) {
                     delBtn.style.opacity = '0.4';
                     delBtn.style.cursor = 'not-allowed';
-                    delBtn.title = (node.type === 'loop_area')
-                        ? _sdT('A loop area cannot be deleted')
-                        : _sdT('This element cannot be deleted (it contains a loop area)');
+                    delBtn.title = _sdDeleteRefusal(node, true);
                     delBtn.addEventListener('click', function (e) { e.stopPropagation(); _blockDeleteWithToast(node); });
                 } else {
                     delBtn.addEventListener('click', function (e) { e.stopPropagation(); if (!node.props._locked && !hasLockedAncestor(node)) onDelete(node); });
@@ -18119,6 +18117,8 @@ const StyleDesigner = (function () {
                     comment_watchers:     _sdT('Watcher list (filled by the backend — only for who may manage the watchers)'),
                     comment_reply_place:  _sdT('Reply box place (the form opens here when the widget\'s Reply box is Under the comment)'),
                     calendar_picker:      _sdT('Calendar and view picker (filled by the backend)'),
+                    // Data widget: the chart or table is drawn here.
+                    data_view:            _sdT('Data view (filled from the chosen Data table)'),
                     month_grid:           _sdT('Month grid (filled by the backend — the events of each day)'),
                     reserve_form:         _sdT('Reserve button (filled by the backend — hidden when reservations are closed)'),
                     order_history:        _sdT('Order history (filled by the backend — the member\'s orders, each linking to the order page)'),
@@ -18238,7 +18238,14 @@ const StyleDesigner = (function () {
                     var _opSample = _sdOrderPreviewSectionSample(_sec, doc);
                     if (_opSample) _hint = _opSample;
                 }
-                if (_hint) innerEl.appendChild(_hint);
+                if (_hint) {
+                    // Canvas decoration: never part of a text edit, never
+                    // read back into the node's text.
+                    _hint.setAttribute('data-sd-section-hint', '');
+                    _hint.setAttribute('contenteditable', 'false');
+                    _hint.style.userSelect = 'none';
+                    innerEl.appendChild(_hint);
+                }
             }
         }
 
@@ -21362,7 +21369,21 @@ const StyleDesigner = (function () {
     // holds the child's label — "Image", "Icon"), the virtual button label,
     // drop zones and badges. None of it is the element's own text.
     var _SD_INLINE_CHROME_SEL = ':scope > .sd-wrap, :scope > [data-sd-id], :scope > [data-sd-virtual], ' +
-        ':scope > .sd-tb, :scope > .sd-dz, :scope > .sd-issue-badge, :scope > .sd-persistent-note';
+        ':scope > .sd-tb, :scope > .sd-dz, :scope > .sd-issue-badge, :scope > .sd-persistent-note, ' +
+        ':scope > [data-sd-section-hint], :scope > .sd-ghost';
+
+    // An empty part bound to a section the server fills when the page is
+    // drawn (the Data widget's view, a cart's offers): text typed into it
+    // would print before what the server puts there, so it takes none.
+    // A part whose children the page keeps, and a step break (its text is
+    // the step's title), stay editable.
+    function _sdSectionFilledPart(node) {
+        var sec = node && node.props && node.props._bindings && node.props._bindings.section;
+        if (!sec || sec === 'form_step') return false;
+        if (_SD_SECTION_KEEPS_CHILDREN[sec] || _SD_BOOKING_KEEPS_CHILDREN[sec]) return false;
+        if (node.children && node.children.length) return false;
+        return String(node.props.text || '') === '';
+    }
 
     function _sdInlineChrome(el) {
         try { return Array.prototype.slice.call(el.querySelectorAll(_SD_INLINE_CHROME_SEL)); }
@@ -21524,6 +21545,18 @@ const StyleDesigner = (function () {
                 innerEl.title = _sdT('Double-click to change the icon');
             }
             innerEl.style.cursor = 'pointer';
+            return;
+        }
+
+        // A part the server fills: a double click selects it and says why
+        // nothing is typed there, instead of opening its hint to the caret.
+        if (_sdSectionFilledPart(node)) {
+            innerEl.addEventListener('dblclick', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                _sdInlineSelect(node);
+                sdToast(_sdT('The site fills this part when the page is drawn — nothing is typed into it here.'), 'info');
+            });
             return;
         }
 
@@ -22741,7 +22774,7 @@ const StyleDesigner = (function () {
         // system widget. Otherwise we'd orphan the loop slot or carry it out of
         // its widget context. Toast fires once at drop time (not on every dragover
         // tick) — see handleDrop counterpart.
-        if (data.source === 'node' && data.node && _subtreeContainsLoopArea(data.node)) {
+        if (data.source === 'node' && data.node && (_subtreeContainsLoopArea(data.node) || _sdRequiredSectionIn(data.node))) {
             // A loop (or its wrapper) cannot go inside itself. handleDrop
             // refuses it anyway, but accepting it here lit up the element
             // under the cursor as a valid target and the drop then did
@@ -28934,25 +28967,50 @@ const StyleDesigner = (function () {
         }
         return false;
     }
+    // Sections a widget's layout cannot do without. The Data widget's view
+    // is drawn into its part: deleted, the canvas showed an empty layout
+    // with nothing saying why (the site puts the view after the layout).
+    var _SD_REQUIRED_SECTIONS = { data_view: 1 };
+    // True when the node, or anything inside it, is a required section part.
+    function _sdRequiredSectionIn(node) {
+        if (!node) return false;
+        var sec = node.props && node.props._bindings && node.props._bindings.section;
+        if (sec && _SD_REQUIRED_SECTIONS[sec]) return true;
+        return (node.children || []).some(_sdRequiredSectionIn);
+    }
     // Delete protection: loop_area itself + any ancestor wrapper that contains a loop_area
-    // in its subtree. Toolbar/keyboard delete paths consult this and surface a toast.
+    // in its subtree, and a required section part with its wrappers likewise.
+    // Toolbar/keyboard delete paths consult this and surface a toast.
     function _isDeleteProtected(node) {
-        return !!(node && _subtreeContainsLoopArea(node));
+        return !!(node && (_subtreeContainsLoopArea(node) || _sdRequiredSectionIn(node)));
+    }
+    // The words a refused delete is told with: the toast (`title` false)
+    // or the toolbar's Delete button title.
+    function _sdDeleteRefusal(node, title) {
+        if (!_subtreeContainsLoopArea(node) && _sdRequiredSectionIn(node)) {
+            var self = !!(node.props && node.props._bindings && _SD_REQUIRED_SECTIONS[node.props._bindings.section]);
+            return self
+                ? _sdT('The Data widget draws its chart or table in this part — it cannot be deleted.')
+                : _sdT('This area cannot be deleted because it holds the part the Data widget draws its chart or table in.');
+        }
+        if (title) {
+            return (node.type === 'loop_area')
+                ? _sdT('A loop area cannot be deleted')
+                : _sdT('This element cannot be deleted (it contains a loop area)');
+        }
+        return (node.type === 'loop_area')
+            ? _sdT('A loop area is a required part of the system widget — it cannot be deleted.')
+            : _sdT('This area cannot be deleted because it contains a loop area.');
     }
     function _blockDeleteWithToast(node) {
         if (!_isDeleteProtected(node)) return false;
-        if (typeof sdToast === 'function') {
-            var msg = (node.type === 'loop_area')
-                ? _sdT('A loop area is a required part of the system widget — it cannot be deleted.')
-                : _sdT('This area cannot be deleted because it contains a loop area.');
-            sdToast(msg, 'warning');
-        }
+        if (typeof sdToast === 'function') sdToast(_sdDeleteRefusal(node, false), 'warning');
         return true;
     }
     // Loop_area is a singleton inside its system widget — duplicating it
     // would orphan tokens and break the per-row render.
     function _blockDuplicateWithToast(node) {
-        if (!_isDeleteProtected(node)) return false;
+        if (!_subtreeContainsLoopArea(node)) return false;
         if (typeof sdToast === 'function') {
             sdToast(node.type === 'loop_area'
                 ? _sdT('A loop area is a required part of the system widget — it cannot be copied.')
@@ -52743,8 +52801,6 @@ const StyleDesigner = (function () {
         } else if (type === 'shipping_address_and_arrival') {
             out.push(['custom_shipping_form', _sdT('Custom shipping form fields (hidden when the page has none)')]);
             out.push(['verified_addresses',   _sdT('Verified shipping address pick lists and the Use This Address button')]);
-        } else if (type === 'data_view') {
-            out.push(['data_view',            _sdT('Data view (filled from the chosen Data table)')]);
         } else if (type === 'comments') {
             out.push(['comment_captcha',      _sdT('CAPTCHA (depends on the site setting; hidden for staff)')]);
             out.push(['comment_rating_input', _sdT('Star rating input (hidden when stars are off for the page)')]);

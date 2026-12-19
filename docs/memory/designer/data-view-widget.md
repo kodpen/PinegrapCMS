@@ -11,6 +11,7 @@ module: widgets_data_view
 
 ## What does the layout hold?
 - One part bound `_bindings.section = 'data_view'` (starter: `div.pg-data-view-place`, named "Data view"). The renderer replaces that part's children with the view; a layout without the part gets the view after it.
+- On the canvas the part takes no typed text and cannot be deleted (Delete gives a toast); its hint reads "Data view (filled from the chosen Data table)" (`bound-section-part-canvas.md`, #16651).
 - A view that prints nothing prints no layout either (`pg_data_view_widget_place()`): a visitor of a closed or refused table sees no heading around an empty box.
 - Nothing in an e-mail. The widget only shows: it holds no rows and writes nothing.
 - Its colours and number form: `data-view-widget-look.md`.
@@ -31,4 +32,4 @@ module: widgets_data_view
 ## Licence
 - `widgets_data_view.php` is of the Pinegrap Artifacts family (`core/artifacts-family-licence.md`), listed in `license-editors.txt`.
 
-Related: docs/memory/designer/data-view-widget-canvas.md, docs/memory/workspace/data-view.md, docs/memory/designer/data-view-widget-panel.md, docs/memory/workspace/data-site-overview.md, docs/memory/designer/system-widget-change-checklist.md
+Related: docs/memory/designer/data-view-widget-canvas.md, docs/memory/designer/bound-section-part-canvas.md, docs/memory/workspace/data-view.md, docs/memory/designer/data-view-widget-panel.md, docs/memory/workspace/data-site-overview.md, docs/memory/designer/system-widget-change-checklist.md
