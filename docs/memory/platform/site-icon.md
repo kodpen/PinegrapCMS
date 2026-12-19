@@ -24,7 +24,7 @@ module: site_icon
 
 ## When does a page get the links?
 - `get_page_content()` adds them before `</head>` (`pg_site_icon_page_head()`), not in e-mail and not for an output without `</head>`. What the page's own head already declares (`icon`, `apple-touch-icon`, `manifest`: `pg_site_icon_declared()`) is not added again: the design's links win. Hrefs carry `?v=<stamp>` so a long-cached icon is asked again when the picture changes.
-- The panel's own icons (`includes/fn/output.php`) and the installed panel's manifest (`app-manifest-name-icon.md`) are separate.
+- The panel's own favicon (`ui/panel-favicon.md`) and the installed panel's manifest (`app-manifest-name-icon.md`) are separate.
 
 ## How is it tested?
 - `tests/site_icon_test.php`: kinds, addresses, head links, declared links, manifest, drawing with GD on temp paths (a palette PNG, the failure mark, `pg_image_engine_no_gain()`), router and save wiring.

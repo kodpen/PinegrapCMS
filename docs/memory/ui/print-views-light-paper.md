@@ -13,7 +13,7 @@ description: The order print view and packing slip force the light theme, carry 
 - `print_packing_slip.php` also keeps its own white body and black text.
 
 ## Window title and icon?
-- Both print views pass `'icon' => 'store'`: without `icon` the favicon links point at icon files that do not exist.
+- Both print views still pass `'icon' => 'store'`, no longer read: signed in they show the Dashboard tile (`panel-favicon.md`).
 - `print_packing_slip.php` passes `'title' => lang('Packing Slip')`. It used to echo a second `<title>` inside `<body>`; `document.title` reads the first one, so the window read "Pinegrap <version> | host".
 - The two `send_email_campaign.php` screens (progress and finished) were titled `lang('Modify Pages')` with the page icon; they use `lang('Send E-mail Campaign')` and the `campaign` icon.
 

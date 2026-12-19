@@ -2611,10 +2611,6 @@ function output_header_secure($properties = false)
         $output_body_class = ' class="' . $properties['extra classes'] . '"';
     }
 
-    $output_fav_icon = '';
-    if (isset($properties['icon'])) {
-        $output_fav_icon = $properties['icon'];
-    }
 
     // The update search index job prints this header from the command line
     // too, where there is no Host header. HOSTNAME is the request's host on
@@ -2630,11 +2626,7 @@ function output_header_secure($properties = false)
     <title>' . $software_page_title . $software_title . h($output_host) . '</title>
     <meta name="application-name" content="Pinegrap CMS">
     <meta name="color-scheme" content="light dark">
-    <link rel="icon" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/icons/ico/big/' . $output_fav_icon . '.ico" sizes="16x16 32x32 48x48 64x64 128x128 256x256" type="image/x-icon">
-    <link rel="icon" type="image/png" sizes="75x75" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/icons/png/075/' . $output_fav_icon . '.png">
-    <link rel="icon" type="image/png" sizes="100x100" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/icons/png/100/' . $output_fav_icon . '.png">
-    <link rel="icon" type="image/png" sizes="150x150" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/icons/png/150/' . $output_fav_icon . '.png">
-    <link rel="icon" type="image/png" sizes="200x200" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/icons/png/200/' . $output_fav_icon . '.png">
+    ' . pg_panel_favicon_secure_links(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', pg_panel_favicon_staff(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY) . '
     <meta name="theme-color" content="#111111" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)">
     ' . output_control_panel_header_includes(false) . '
@@ -3039,10 +3031,6 @@ function output_header($properties = false)
                 </a>';
     }
 
-    $output_fav_icon = '';
-    if (isset($properties['icon'])) {
-        $output_fav_icon = $properties['icon'];
-    }
 
 
 
@@ -3412,6 +3400,19 @@ function output_header($properties = false)
         </div>';
     }
 
+    // The favicon: the tile of the row the menu marks (output_menu() records
+    // it), with the dot when the menu as drawn counts something unread; the
+    // Pinegrap Premium screen keeps the app icon.
+    if (isset($properties['favicon']) && ($properties['favicon'] === 'app')) {
+        $output_favicon = pg_panel_favicon_app_links(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY);
+    } else {
+        $output_favicon = pg_panel_favicon_links(
+            pg_panel_favicon_row(),
+            isset($output_menu) && (strpos($output_menu, 'pg-menu-badge') !== false),
+            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY
+        );
+    }
+
     $output = '<!DOCTYPE html>
     <html lang="' . h(lang(array('info' => ''))) . '">
     <head>
@@ -3422,11 +3423,7 @@ function output_header($properties = false)
         <meta name="color-scheme" content="light dark">
         ' . $output_software_metanames . '
         <link rel="help" type="text/markdown" href="' . h(pg_agent_guide_url(isset($properties['agent_guide']) ? (string) $properties['agent_guide'] : '')) . '">
-        <link rel="icon" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/icons/ico/big/' . $output_fav_icon . '.ico" sizes="16x16 32x32 48x48 64x64 128x128 256x256" type="image/x-icon">
-        <link rel="icon" type="image/png" sizes="75x75" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/icons/png/075/' . $output_fav_icon . '.png">
-        <link rel="icon" type="image/png" sizes="100x100" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/icons/png/100/' . $output_fav_icon . '.png">
-        <link rel="icon" type="image/png" sizes="150x150" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/icons/png/150/' . $output_fav_icon . '.png">
-        <link rel="icon" type="image/png" sizes="200x200" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/icons/png/200/' . $output_fav_icon . '.png">
+        ' . $output_favicon . '
         <meta name="theme-color" content="#111111" media="(prefers-color-scheme: light)">
         <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)">
         ' . output_control_panel_header_includes(true, $help_topic) . '
@@ -5824,6 +5821,9 @@ function output_menu($properties = false)
             break;
     }
 
+    // The panel's favicon draws the row this switch marks (panel_favicon.php).
+    pg_panel_favicon_row(pg_panel_favicon_slot_row($active_menu, $menu_items));
+
     // PAGE DESIGN STUDIO > Other: the last entry of the row's panel, shut
     // until opened, drawn only when one of its own entries is there
     // (pg_menu_other_markup()). On the screens of its entries it is marked,
@@ -7078,6 +7078,7 @@ function license_check($properties = false)
                     'title' => lang('Pinegrap Premium™'),
                     'extra classes' => 'setting',
                     'icon' => 'setting',
+                    'favicon' => 'app',
                     'heading' => lang('Pinegrap Premium™'),
                     'cancel' => true
                 ]) . '
