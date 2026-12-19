@@ -25,7 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The longest address a link may have.
+ * The longest address a link may have, in characters.
  */
 define('PG_OFFICE_DOCX_LINK_MAX', 2048);
 
@@ -64,11 +64,13 @@ function pg_office_docx_link_namespace($strict)
  */
 function pg_office_docx_link_value($value)
 {
-    if (!is_string($value) || ($value === '') || (strlen($value) > PG_OFFICE_DOCX_LINK_MAX)) {
+    // At most PG_OFFICE_DOCX_LINK_MAX characters, as the link window counts
+    // them: a letter of two or more bytes is one (no character is over four).
+    if (!is_string($value) || ($value === '') || (strlen($value) > 4 * PG_OFFICE_DOCX_LINK_MAX)) {
         return null;
     }
 
-    if (!mb_check_encoding($value, 'UTF-8') || preg_match('/[\x00-\x20\x7F]|\xC2[\x80-\xA0]|\xE2\x80[\xA8\xA9]/', $value)) {
+    if (!mb_check_encoding($value, 'UTF-8') || (mb_strlen($value, 'UTF-8') > PG_OFFICE_DOCX_LINK_MAX) || preg_match('/[\x00-\x20\x7F]|\xC2[\x80-\xA0]|\xE2\x80[\xA8\xA9]/', $value)) {
         return null;
     }
 
