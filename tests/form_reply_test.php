@@ -199,7 +199,7 @@ function test_form_reply_readers_leave_replies_out()
 	}
 
 	pg_assert_contains('pg_form_reply_out_sql()', form_reply_test_function('includes/fn/comment_list_edit.php', 'pg_comment_list_sql'), 'Comments and its quick edit');
-	pg_assert_contains('pg_form_reply_out_sql()', form_reply_test_function('includes/dashboard/widgets/widget_7.php', 'pg_dashboard_activity_comments'), 'Activity card');
+	pg_assert_contains('pg_form_reply_out_sql()', form_reply_test_function('includes/dashboard/widgets/widget_7.php', 'pg_dashboard_activity_kinds'), 'Activity card (count and list share $comment_where)');
 	pg_assert_contains('pg_form_reply_out_sql()', form_reply_test_function('includes/api/resources/comments.php', 'api_comment_load_or_fail'), 'API by id');
 	pg_assert_contains('$where = array(pg_form_reply_out_sql());', form_reply_test_function('includes/api/resources/comments.php', 'api_comments_list'), 'API list');
 	pg_assert_contains("' AND ' . pg_form_reply_out_sql() . pg_comment_live_page_sql(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/pipeline.php'), 'pipeline spans and count');

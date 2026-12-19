@@ -203,9 +203,12 @@ function pg_dashboard_activity_kinds($user, $limit)
     // scoped through the commented page's folder; the Comment Moderation
     // card does that, and the feed leaves those readers to it. Comments on
     // pages in the Recycle Bin are not on the site and are left out of the
-    // count and the list, as the Comment Moderation card does.
+    // count and the list, as the Comment Moderation card does; so are the
+    // replies to form submissions, which are not comments of the site.
     if ($user['role'] < 3) {
-        $comment_where = pg_comment_live_page_sql(pg_recycle_bin_folder_ids());
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+        $comment_where = ' AND ' . pg_form_reply_out_sql() . pg_comment_live_page_sql(pg_recycle_bin_folder_ids());
 
         $kinds['comment'] = $kind(lang('Comments'), 'bi-chat-square-quote', '#f59e0b',
             pg_dashboard_activity_comments($comment_where, $limit),
@@ -226,7 +229,7 @@ function pg_dashboard_activity_kinds($user, $limit)
 
         $kinds['campaign'] = $kind(lang('Campaigns'), 'bi-megaphone', '#e11d48',
             pg_dashboard_activity_campaigns($limit),
-            pg_activity_daily('email_campaigns', 'email_campaigns.created_timestamp'),
+            pg_activity_daily('email_campaigns', 'email_campaigns.last_modified_timestamp'),
             'view_email_campaigns.php', lang('All campaigns'));
 
         $kinds['log'] = $kind(lang('Site Logs'), 'bi-journal-text', '#64748b',
@@ -512,6 +515,12 @@ function pg_dashboard_activity_update_row($item)
     $icon = 'bi-file-earmark';
     $type_name = '';
 
+    // A page, folder or file sent to the Recycle Bin is renamed
+    // pgbin_<id>_<name> and its timestamp moves, so it lands at the top of
+    // the feed: it is named as it was and the row says where it went.
+    $name = pg_comment_page_label($item['name'], $id);
+    $binned = in_array($type, array('page', 'folder', 'file', 'design'), true) && ($name !== (string) $item['name']);
+
     // The two kinds of common region and the two kinds of design file share
     // a table; the row says which one it is.
     if ($type === 'cregion') {
@@ -637,8 +646,9 @@ function pg_dashboard_activity_update_row($item)
         'sort'  => $type . ':' . $id,
         'href'  => $href,
         'badge' => '<i class="bi ' . $icon . '"></i>',
-        'name'  => h($item['name']),
-        'meta'  => h($type_name) . (!empty($item['username']) ? ' &middot; ' . h($item['username']) : ''),
+        'name'  => h($name),
+        'meta'  => h($type_name) . ($binned ? ' &middot; ' . h(lang('Recycle Bin')) : '')
+            . (!empty($item['username']) ? ' &middot; ' . h($item['username']) : ''),
     );
 }
 
@@ -825,13 +835,11 @@ function pg_dashboard_activity_contacts($where, $limit)
 
 // Comments as they are posted, published or not; the ones still waiting say
 // so, because that is the one thing about a comment worth acting on. $where
-// is the Recycle Bin fragment from pg_comment_live_page_sql(), already safe.
+// is the condition pg_dashboard_activity_kinds() builds for the count too:
+// form replies and pages in the Recycle Bin left out, already safe.
 function pg_dashboard_activity_comments($where, $limit)
 {
     $items = array();
-
-    // A reply to a form submission is not a comment of the site.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
     foreach (db_items("SELECT
             comments.id,
@@ -842,7 +850,7 @@ function pg_dashboard_activity_comments($where, $limit)
             page.page_name
         FROM comments
         LEFT JOIN page ON comments.page_id = page.page_id
-        WHERE 1 = 1" . $where . " AND " . pg_form_reply_out_sql() . "
+        WHERE 1 = 1" . $where . "
         ORDER BY comments.created_timestamp DESC
         LIMIT " . (int) $limit) as $row) {
 

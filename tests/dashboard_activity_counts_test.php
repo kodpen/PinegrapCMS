@@ -82,11 +82,57 @@ function test_dashboard_activity_counts_comments_leave_out_recycle_bin()
 	$source = dashboard_activity_counts_test_source();
 	$kinds = dashboard_activity_counts_test_function($source, 'pg_dashboard_activity_kinds');
 
-	pg_assert_contains('$comment_where = pg_comment_live_page_sql(pg_recycle_bin_folder_ids());', $kinds);
+	pg_assert_contains("\$comment_where = ' AND ' . pg_form_reply_out_sql() . pg_comment_live_page_sql(pg_recycle_bin_folder_ids());", $kinds);
 	pg_assert_contains('pg_dashboard_activity_comments($comment_where, $limit),', $kinds);
 	pg_assert_contains("pg_activity_daily('comments LEFT JOIN page ON comments.page_id = page.page_id', 'comments.created_timestamp', \$comment_where)", $kinds);
 
 	$list = dashboard_activity_counts_test_function($source, 'pg_dashboard_activity_comments');
 	pg_assert_contains('LEFT JOIN page ON comments.page_id = page.page_id', $list);
 	pg_assert_contains('WHERE 1 = 1" . $where . "', $list);
+}
+
+// Comments: a reply to a form submission is left out of the count as it is
+// of the list; the tile counted replies the list never showed.
+function test_dashboard_activity_counts_comments_leave_out_form_replies()
+{
+	$source = dashboard_activity_counts_test_source();
+	$kinds = dashboard_activity_counts_test_function($source, 'pg_dashboard_activity_kinds');
+
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');", $kinds);
+	pg_assert_contains("\$comment_where = ' AND ' . pg_form_reply_out_sql() . pg_comment_live_page_sql(pg_recycle_bin_folder_ids());", $kinds);
+
+	$list = dashboard_activity_counts_test_function($source, 'pg_dashboard_activity_comments');
+	pg_assert_true(strpos($list, 'pg_form_reply_out_sql') === false, 'the list takes the reply condition from $where only');
+}
+
+// Campaigns: the list is ordered and dated by the last change, so the tile
+// counts by the last change too; it counted by creation, so a campaign made
+// earlier and sent today was listed under today but not counted.
+function test_dashboard_activity_counts_campaigns_count_last_change()
+{
+	$source = dashboard_activity_counts_test_source();
+	$kinds = dashboard_activity_counts_test_function($source, 'pg_dashboard_activity_kinds');
+
+	pg_assert_contains("pg_activity_daily('email_campaigns', 'email_campaigns.last_modified_timestamp')", $kinds);
+	pg_assert_true(strpos($kinds, 'email_campaigns.created_timestamp') === false, 'not: email_campaigns.created_timestamp');
+
+	$list = dashboard_activity_counts_test_function($source, 'pg_dashboard_activity_campaigns');
+	pg_assert_contains('ORDER BY email_campaigns.last_modified_timestamp DESC', $list);
+	pg_assert_contains("'ts'    => (int) \$row['last_modified_timestamp'],", $list);
+}
+
+// Content: a page, folder or file sent to the Recycle Bin is renamed
+// pgbin_<id>_<name> and its timestamp moves, so it tops the feed; the row
+// names it as the person knows it and says where it went.
+function test_dashboard_activity_content_binned_name()
+{
+	$source = dashboard_activity_counts_test_source();
+	$row = dashboard_activity_counts_test_function($source, 'pg_dashboard_activity_update_row');
+
+	pg_assert_contains("\$name = pg_comment_page_label(\$item['name'], \$id);", $row);
+	pg_assert_contains("lang('Recycle Bin')", $row);
+	pg_assert_contains("'name'  => h(\$name),", $row);
+
+	pg_assert_same('about-us', pg_comment_page_label('pgbin_12_about-us', 12));
+	pg_assert_same('pgbin_7_about-us', pg_comment_page_label('pgbin_7_about-us', 12));
 }
