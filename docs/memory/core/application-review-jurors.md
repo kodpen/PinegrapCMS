@@ -25,7 +25,7 @@ module: application_jurors
 
 ## Where does the manager get the link?
 - Reviewers tab, an outside juror's row menu: "Copy the link" (`data-pg-copy`, the panel's copy listener) and "Send the link again" (`submit_juror_send`), before Remove.
-- Adding an outside juror mails the link at once (`pg_application_juror_send()`, plain text, queued, `audit_log` line `juror_link` on the programme).
+- Adding an outside juror mails the link at once (`pg_application_juror_send()`, plain text, queued, `audit_log` line `juror_link` on the programme). A link that is not `open` (removed, or the round over) is not mailed: "The link could not be sent." (#16687).
 
 ## How do reminders reach jurors?
 - `pg_application_reminders_run()` takes every active reviewer: a panel user's `user_email` with "My reviews", a juror's own `email` with their page (`pg_application_reminder_recipient()`). A deleted user, or a juror with no link, is not mailed.
