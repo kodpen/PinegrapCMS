@@ -9,7 +9,7 @@ module: launch_summary
 
 ## Where does the drawer open?
 - The set-up card's menu "Agency summary"; the button "Agency summary" in Site Settings › General › Organization (role 0, under the card's switch), drawn whether the card is open, hidden or closed; `#launch-summary` on any panel screen, on arrival or hash change. Tests `tests/launch_summary_site_settings_test.php`.
-- Owner (2026-12-19): the summary also opens from Site Settings. Reason: once "Set up your site" was hidden or closed itself, the answers could not be read and the link not withdrawn while it stayed open (#16645, PR #PRNUM).
+- Owner (2026-12-19): the summary also opens from Site Settings. Reason: once "Set up your site" was hidden or closed itself, the answers could not be read and the link not withdrawn while it stayed open (#16645, PR #16691).
 - The drawer's ✕ on a line answered or holding files asks first (`remove_ask`); an unanswered line goes at once.
 - Lines are rows of `launch_summary_lines` (`launch-summary-lines.md`), at most 50, a line at most 500 characters, an answer 5,000.
 
