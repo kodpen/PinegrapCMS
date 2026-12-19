@@ -43,7 +43,9 @@ if (!isset($_POST['submit'])) {
     include_once('liveform.class.php');
     $liveform = new liveform('affiliate_sign_up_form');
     
-    // get user information that we will use below in several places
+    // The signed-in account, by the session's user id: the session's
+    // username is a copy taken at sign-in, and after a rename it names no
+    // account or another account that took the old name.
     $query =
         "SELECT
             user.user_id,
@@ -53,8 +55,8 @@ if (!isset($_POST['submit'])) {
             contacts.affiliate_code
         FROM user
         LEFT JOIN contacts ON user.user_contact = contacts.id
-        WHERE user.user_username = ?";
-    $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed.');
+        WHERE user.user_id = ?";
+    $result = db_q($query, array((int) pg_session_user_id($_SESSION))) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     $user_id = $row['user_id'];
     $contact_id = $row['contact_id'];
