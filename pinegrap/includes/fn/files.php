@@ -2852,6 +2852,40 @@ function pg_name_too_long($name, $limit = null)
     return mb_strlen((string) $name, 'UTF-8') > (int) $limit;
 }
 
+// True when one of the sibling names is the folder name, compared without
+// case and surrounding spaces: two folders of one parent that differ only so
+// cannot be told apart in the tree or a folder picker. Compared as text, so
+// "10" is not "010". Pure.
+function pg_folder_name_taken($name, $sibling_names)
+{
+    $name = mb_strtolower(trim((string) $name), 'UTF-8');
+
+    foreach ((array) $sibling_names as $sibling_name) {
+        if (mb_strtolower(trim((string) $sibling_name), 'UTF-8') === $name) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// The names of a folder's child folders, leaving out one folder (the one
+// being renamed or moved).
+function pg_folder_sibling_names($parent_id, $except_id = 0)
+{
+    $names = array();
+
+    foreach ((array) db_items(
+        "SELECT folder_name FROM folder
+        WHERE
+            (folder_parent = '" . e((int) $parent_id) . "')
+            AND (folder_id != '" . e((int) $except_id) . "')") as $row) {
+        $names[] = (string) $row['folder_name'];
+    }
+
+    return $names;
+}
+
 // "600 × 600 px", the way the File Manager writes an image's size; '' when
 // either side is unknown or not a positive number.
 function pg_image_dimensions_label($width, $height)
