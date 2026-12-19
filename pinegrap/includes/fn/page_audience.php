@@ -33,17 +33,17 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// The first-party cookie that tells a returning visitor: the time of the
-// first page drawn for the browser. Strictly functional, listed in
-// pg_consent_catalogue().
+// The first-party cookie that tells a returning visitor: three times, the
+// first page drawn for the browser, the start of its current visit and its
+// last page drawn, joined by dots (pg_audience_returning_next()). Strictly
+// functional, listed in pg_consent_catalogue().
 define('PG_AUDIENCE_RETURNING_COOKIE', 'pg_ret');
 
 // How long the returning cookie lives, in days.
 define('PG_AUDIENCE_RETURNING_DAYS', 365);
 
-// A browser first seen less than this many seconds ago is on its first
-// visit still (a visit ends after half an hour without a page, as visitor
-// tracking counts them).
+// A visit ends after this many seconds without a page, as visitor tracking
+// counts them: the browser's next page starts a returning visit.
 define('PG_AUDIENCE_VISIT_GAP', 1800);
 
 /**
@@ -164,9 +164,60 @@ function pg_audience_country_value($code)
 }
 
 /**
- * Whether the returning cookie's value says the browser was first seen
- * before this visit: '1' or ''. A value from the future, or one that is no
- * time, reads as a first visit. Pure.
+ * The returning cookie's value read: first sight, start of the current
+ * visit, last page, each a time; null when it is none of them. A value of
+ * one time alone (the cookie before it kept the visit) is the first sight,
+ * a visit and a page all at that time. Pure.
+ *
+ * @param mixed $value the cookie
+ * @param int   $now
+ * @return array|null first, visit, last
+ */
+function pg_audience_returning_parse($value, $now)
+{
+    if (!is_string($value) || !preg_match('/^([1-9][0-9]{0,10})(?:\.([1-9][0-9]{0,10})\.([1-9][0-9]{0,10}))?$/', $value, $m)) {
+        return null;
+    }
+
+    $first = (int) $m[1];
+    $visit = isset($m[2]) ? (int) $m[2] : $first;
+    $last = isset($m[3]) ? (int) $m[3] : $first;
+
+    if (($first > $visit) || ($visit > $last) || ($last > (int) $now)) {
+        return null;
+    }
+
+    return array('first' => $first, 'visit' => $visit, 'last' => $last);
+}
+
+/**
+ * The returning cookie's value once a page is drawn for the browser at
+ * $now: no value starts it at $now; a page within the visit gap of the last
+ * one keeps the visit; a page after a longer pause starts a new visit. Pure.
+ *
+ * @param mixed $value the cookie
+ * @param int   $now
+ * @return string
+ */
+function pg_audience_returning_next($value, $now)
+{
+    $now = (int) $now;
+    $seen = pg_audience_returning_parse($value, $now);
+
+    if ($seen === null) {
+        return $now . '.' . $now . '.' . $now;
+    }
+
+    $visit = ($now - $seen['last'] >= PG_AUDIENCE_VISIT_GAP) ? $now : $seen['visit'];
+
+    return $seen['first'] . '.' . $visit . '.' . $now;
+}
+
+/**
+ * Whether the page drawn at $now belongs to a visit after the one the
+ * browser was first seen on: '1' or ''. A first visit lasts as long as its
+ * pages come within the visit gap of each other. A value that is no time,
+ * or one from the future, reads as a first visit. Pure.
  *
  * @param mixed $value the cookie
  * @param int   $now
@@ -174,21 +225,24 @@ function pg_audience_country_value($code)
  */
 function pg_audience_returning($value, $now)
 {
-    if (!is_string($value) || !preg_match('/^[1-9][0-9]{0,10}$/', $value)) {
+    $seen = pg_audience_returning_parse($value, $now);
+
+    if ($seen === null) {
         return '';
     }
 
-    $first = (int) $value;
+    $parts = explode('.', pg_audience_returning_next($value, $now));
 
-    return (($first <= (int) $now) && ($first <= (int) $now - PG_AUDIENCE_VISIT_GAP)) ? '1' : '';
+    return ((int) $parts[1] > $seen['first']) ? '1' : '';
 }
 
 /**
- * Sends the returning cookie when the browser does not have one yet: the
- * time now, for a year, path /, HttpOnly, SameSite Lax, Secure over https.
- * Once a request. The page cache leaves it out of the cookies that make an
- * answer personal; a cacheable answer drops it, so a browser that only
- * ever gets kept copies is told on the first page drawn for it.
+ * Sends the returning cookie with this page drawn (pg_audience_returning_next()):
+ * for a year, path /, HttpOnly, SameSite Lax, Secure over https. Once a
+ * request. The page cache leaves it out of the cookies that make an answer
+ * personal; a cacheable answer drops it, so a browser that only ever gets
+ * kept copies is told on the first page drawn for it, and the pages it got
+ * from kept copies do not move its last page on.
  *
  * @return void
  */
@@ -202,14 +256,10 @@ function pg_audience_returning_touch()
 
     $done = true;
 
-    if (isset($_COOKIE[PG_AUDIENCE_RETURNING_COOKIE]) && is_string($_COOKIE[PG_AUDIENCE_RETURNING_COOKIE])
-        && preg_match('/^[1-9][0-9]{0,10}$/', $_COOKIE[PG_AUDIENCE_RETURNING_COOKIE])) {
-        return;
-    }
-
+    $now = time();
+    $value = pg_audience_returning_next(isset($_COOKIE[PG_AUDIENCE_RETURNING_COOKIE]) ? $_COOKIE[PG_AUDIENCE_RETURNING_COOKIE] : null, $now);
     $secure = function_exists('pg_request_is_https') && pg_request_is_https();
-    $expires = time() + PG_AUDIENCE_RETURNING_DAYS * 86400;
-    $value = (string) time();
+    $expires = $now + PG_AUDIENCE_RETURNING_DAYS * 86400;
 
     if (PHP_VERSION_ID >= 70300) {
         setcookie(PG_AUDIENCE_RETURNING_COOKIE, $value, array(
