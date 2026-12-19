@@ -304,9 +304,11 @@ function ws_digest_check($input, $stored, $writers, $channels, $offered)
 
     // On as stored, with the same writer and channel: the row's line already
     // says what is missing, and refusing would refuse every other card of
-    // the pane's one Save, Pinegrap AI's own switch among them.
+    // the pane's one Save, Pinegrap AI's own switch among them. A channel
+    // since archived or deleted is not listed, so its select posts 0: that
+    // keeps the stored one, as the digest below does.
     $kept_on = !empty($stored['on']) && ($writer === (string) $stored['writer'])
-        && ((int) $input['channel_id'] === (int) $stored['channel_id']);
+        && in_array((int) $input['channel_id'], array(0, (int) $stored['channel_id']), true);
 
     if ($input['on']) {
         if (!$kept_on && !isset($writers[$writer])) {

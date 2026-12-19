@@ -85,3 +85,23 @@ function test_workspace_digest_hunt_start_refusal()
 	pg_assert_same(lang('The daily digest was moved to another channel after it was asked for.'), ws_digest_ai_start_refusal($row, array('channel_id' => 7) + $digest, $channel, true), 'moved');
 	pg_assert_same(lang('The digest cannot be posted in its channel: Pinegrap AI may not write there any more.'), ws_digest_ai_start_refusal($row, $digest, array('archived_at' => 1700000000) + $channel, false), 'nobody may write there: archived');
 }
+
+// The digest on in a channel since archived or deleted: the card cannot
+// list it, so its select posts "Choose a channel" (0), and the pane's one
+// Save was refused for every card on it, Pinegrap AI's own switch among
+// them. Posted with no channel while on, the stored one is kept as when it
+// is posted unchanged; the row's line says it is missing.
+function test_workspace_digest_hunt_channel_gone_keeps_save()
+{
+	$stored = ws_digest_normalize(array('on' => true, 'writer' => 'ai', 'hour' => 8, 'channel_id' => 4, 'topics' => array('mail'), 'by' => 5));
+	$input = array('on' => true, 'writer' => 'ai', 'hour' => '8', 'channel_id' => 0, 'topics' => array('mail'));
+	$writers = array('ai' => 'Pinegrap AI');
+	$channels = array('ai' => array(7 => 'shop'));
+
+	$checked = ws_digest_check($input, $stored, $writers, $channels, array('mail'));
+	pg_assert_same(array(), $checked['refused'], 'the pane\'s Save is not refused');
+	pg_assert_same(4, $checked['digest']['channel_id'], 'the stored channel stays');
+	pg_assert_false(ws_digest_changed(array('by' => 5) + $checked['digest'], $stored), 'nothing is written');
+
+	pg_assert_same(array('channel'), array_keys(ws_digest_check($input, array('on' => false) + $stored, $writers, $channels, array('mail'))['refused']), 'switched on with no channel is refused');
+}
