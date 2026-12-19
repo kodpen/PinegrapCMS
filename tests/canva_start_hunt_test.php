@@ -157,3 +157,27 @@ function test_canva_hunt_drop_beside_the_place()
 	pg_assert_same(1, $r['sent'], 'one file a request: the first is sent, the others wait');
 	pg_assert_same('2.png', $r['first'], 'the file dropped on the tiles is the one sent');
 }
+
+// "Next" answered with an error (the session ended, the token is stale)
+// says so and stays on the pages; before, the colours card opened with
+// "No colour was found" and "Create design" went on as if it were true.
+function test_canva_hunt_colours_refused()
+{
+	$r = pg_canva_hunt_node(
+		"fire(el.drop, ev('drop', { dataTransfer: files(['1.png']) }));\n"
+		. "answerUpload(sent[0], { status: 'success', page: page(5, '1.png') });\n"
+		. "answer = { status: 'error', message: 'Your session has ended.' };\n"
+		. "var next = { disabled: false, getAttribute: function () { return 'next'; } };\n"
+		. "el.foot.onclick({ target: { closest: function () { return next; } } });\n"
+		. "setTimeout(function () {\n"
+		. " out({ ask: calls[0].sub_action, colours: !el.colors.hidden, rows: el.rows.innerHTML, again: !next.disabled });\n"
+		. "}, 10);"
+	);
+	if ($r === null) {
+		return;
+	}
+	pg_assert_same('canva_colors', $r['ask'], 'the colours were asked');
+	pg_assert_same(false, $r['colours'], 'the colours card stays closed');
+	pg_assert_contains('Your session has ended.', $r['rows'], 'the server\'s reason is shown');
+	pg_assert_true($r['again'], 'Next can be pressed again');
+}

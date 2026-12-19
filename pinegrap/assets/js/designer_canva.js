@@ -423,7 +423,7 @@
 
         s.bad.forEach(function (row) {
             html += '<div class="sd-cv-row is-bad" role="alert"><i class="bi bi-file-earmark-x" aria-hidden="true"></i>'
-                + '<span class="sd-cv-row-text"><strong>' + esc(row.name) + '</strong><span>' + esc(row.message) + '</span></span>'
+                + '<span class="sd-cv-row-text">' + (row.name ? '<strong>' + esc(row.name) + '</strong>' : '') + '<span>' + esc(row.message) + '</span></span>'
                 + '<button type="button" class="pg-icon-button pg-icon-button-sm" data-cv-clear="' + row.id + '" aria-label="' + esc(s.T.clear) + '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>';
         });
 
@@ -584,8 +584,22 @@
     function showColors(s, btn) {
         btn.disabled = true;
 
+        var refused = function (message) {
+            btn.disabled = false;
+            s.bad.push({ id: ++seq, name: '', message: message || s.T.network });
+            drawRows(s);
+        };
+
         api({ sub_action: 'canva_colors', lists: s.pages.map(function (p) { return p.colors || []; }) }).then(function (answer) {
-            s.found = (answer && answer.status === 'success' && Array.isArray(answer.colors)) ? answer.colors : [];
+            // A refusal (an ended session, a stale token) is no "no colour
+            // found": it is shown and the pages stay, so Next can be pressed
+            // again.
+            if (!answer || answer.status !== 'success') {
+                refused(answer && answer.message);
+                return;
+            }
+
+            s.found = Array.isArray(answer.colors) ? answer.colors : [];
             s.brand = s.found[0] || '';
             s.second = s.found[1] || '';
             s.view = 'colors';
@@ -596,9 +610,7 @@
                 title.focus();
             }
         }).catch(function () {
-            btn.disabled = false;
-            s.bad.push({ id: ++seq, name: '', message: s.T.network });
-            drawRows(s);
+            refused('');
         });
     }
 
