@@ -208,10 +208,13 @@ function pg_lead_became_lock_name($contact_id, $kind, $database)
  * @param int|null $at         the act's time when it is not now (an imported
  *                             marketplace order is dated by the marketplace):
  *                             the row's time, and only visits up to it touch
+ * @param bool     $first      the caller found this act to be the contact's
+ *                             first of its kind (pg_lead_repair_first()), so
+ *                             the later acts are not read as earlier ones
  * @return string the verdict, 'not_ready' before the journey's tables, 'busy'
  *                when another request held the contact's lock too long
  */
-function pg_lead_became($act, $contact_id, $ref_id, $at = null)
+function pg_lead_became($act, $contact_id, $ref_id, $at = null, $first = false)
 {
     if (!function_exists('pg_lead_ready') || !pg_lead_ready()) {
         return 'not_ready';
@@ -240,7 +243,7 @@ function pg_lead_became($act, $contact_id, $ref_id, $at = null)
         $facts['staff'] = pg_lead_journey_contact_is_staff($contact_id);
         $facts['marked'] = !$facts['staff']
             && ((int) db_value("SELECT COUNT(*) FROM contact_journey WHERE contact_id = '" . $contact_id . "' AND kind = '" . $kind . "'") > 0);
-        $facts['earlier'] = !$facts['staff'] && !$facts['marked'] && pg_lead_touch_earlier($kind, $contact_id, (string) $act, (int) $ref_id);
+        $facts['earlier'] = !$first && !$facts['staff'] && !$facts['marked'] && pg_lead_touch_earlier($kind, $contact_id, (string) $act, (int) $ref_id);
     }
 
     if (pg_lead_touch_verdict(array('touches' => array(1)) + $facts) === 'mark') {
@@ -265,6 +268,215 @@ function pg_lead_became($act, $contact_id, $ref_id, $at = null)
     }
 
     return $verdict;
+}
+
+/**
+ * One record as the repair of the contacts passed over reads it: the act it
+ * is, the kind it makes and its moment, or null when it makes neither a lead
+ * nor a customer. A lead act is a complete form or a booking the person made
+ * in a counting status (pg_lead_touch_booking_statuses(),
+ * pg_lead_touch_booking_sources()), at the time it was made, a deposit
+ * booking at the time its deposit was paid; a customer act is a complete or
+ * exported order at its date, or a paid sales invoice at its last
+ * settlement (its last change when none is known). Pure.
+ *
+ * @param array $row act (form, booking, order, invoice), id and the act's own
+ *                   fields: complete, at (form); status, source, created_at,
+ *                   paid_at (booking); status, at (order); direction,
+ *                   doc_type, status, settled_at, updated_at (invoice)
+ * @return array|null act, id, kind, at
+ */
+function pg_lead_repair_act(array $row)
+{
+    $act = (string) ($row['act'] ?? '');
+    $at = 0;
+
+    if ($act === 'form') {
+        $at = empty($row['complete']) ? 0 : (int) ($row['at'] ?? 0);
+    } elseif ($act === 'booking') {
+        $counts = in_array((string) ($row['status'] ?? ''), pg_lead_touch_booking_statuses(), true)
+            && in_array((string) ($row['source'] ?? ''), pg_lead_touch_booking_sources(), true);
+        $at = !$counts ? 0 : (((int) ($row['paid_at'] ?? 0) > 0) ? (int) $row['paid_at'] : (int) ($row['created_at'] ?? 0));
+    } elseif ($act === 'order') {
+        $at = in_array((string) ($row['status'] ?? ''), array('complete', 'exported'), true) ? (int) ($row['at'] ?? 0) : 0;
+    } elseif ($act === 'invoice') {
+        $counts = ((string) ($row['direction'] ?? '') === 'sales') && ((string) ($row['doc_type'] ?? '') === 'invoice') && ((string) ($row['status'] ?? '') === 'paid');
+        $at = !$counts ? 0 : (((int) ($row['settled_at'] ?? 0) > 0) ? (int) $row['settled_at'] : (int) ($row['updated_at'] ?? 0));
+    }
+
+    return ($at > 0) ? array('act' => $act, 'id' => (int) ($row['id'] ?? 0), 'kind' => pg_lead_touch_act_kind($act), 'at' => $at) : null;
+}
+
+/**
+ * A contact's first act of a kind among its records (pg_lead_repair_act()):
+ * the earliest; at the same second a form before a booking and an order
+ * before an invoice, then the lower id. Pure.
+ *
+ * @param int     $kind PG_LEAD_JOURNEY_LEAD or PG_LEAD_JOURNEY_CUSTOMER
+ * @param array[] $rows the contact's records, raw or already read
+ * @return array|null act, id, kind, at
+ */
+function pg_lead_repair_first($kind, array $rows)
+{
+    $order = array('form' => 0, 'booking' => 1, 'order' => 0, 'invoice' => 1);
+    $first = null;
+
+    foreach ($rows as $row) {
+        $act = pg_lead_repair_act($row);
+
+        if (($act === null) || ($act['kind'] !== (int) $kind)) {
+            continue;
+        }
+
+        $place = array($act['at'], $order[$act['act']], $act['id']);
+
+        if (($first === null) || ($place < array($first['at'], $order[$first['act']], $first['id']))) {
+            $first = $act;
+        }
+    }
+
+    return $first;
+}
+
+/**
+ * The next contacts with a tied visit, in contact id order, and which of
+ * their two rows they still lack: one read of lead_visits (idx_contact_started)
+ * and one of contact_journey (idx_contact_at).
+ *
+ * @param int $after the last contact id of the batch before
+ * @param int $limit
+ * @return array last (the batch's last contact id, 0 at the end), wanted (contact id => kind => true)
+ */
+function pg_lead_repair_wanted($after, $limit)
+{
+    $ids = array_map('intval', (array) db_values("SELECT DISTINCT contact_id FROM lead_visits
+        WHERE contact_id > '" . (int) $after . "' ORDER BY contact_id ASC LIMIT " . max(1, (int) $limit)));
+    $wanted = array();
+
+    foreach ($ids as $id) {
+        $wanted[$id] = array(PG_LEAD_JOURNEY_LEAD => true, PG_LEAD_JOURNEY_CUSTOMER => true);
+    }
+
+    if ($ids) {
+        foreach ((array) db_items("SELECT contact_id, kind FROM contact_journey WHERE contact_id IN (" . implode(',', $ids) . ")
+            AND kind IN ('" . PG_LEAD_JOURNEY_LEAD . "', '" . PG_LEAD_JOURNEY_CUSTOMER . "')") as $row) {
+            unset($wanted[(int) $row['contact_id']][(int) $row['kind']]);
+        }
+    }
+
+    return array('last' => $ids ? max($ids) : 0, 'wanted' => array_filter($wanted));
+}
+
+/**
+ * The complete forms or the complete and exported orders with a contact in
+ * one window of ids, read by the primary key: neither table has an index on
+ * its contact, so the repair walks each once in windows instead of asking
+ * per contact.
+ *
+ * @param string $act  form or order
+ * @param int    $from the window's first id less one
+ * @param int    $to   the window's last id
+ * @return array[] contact_id and the record's fields for pg_lead_repair_act()
+ */
+function pg_lead_repair_slice($act, $from, $to)
+{
+    $range = "id > '" . (int) $from . "' AND id <= '" . (int) $to . "' AND contact_id > 0";
+
+    if ($act === 'form') {
+        $sql = "SELECT id, contact_id, complete, submitted_timestamp AS at, 'form' AS act FROM forms WHERE " . $range . " AND complete = 1";
+    } else {
+        $sql = "SELECT id, contact_id, status, order_date AS at, 'order' AS act FROM orders WHERE " . $range . " AND status IN ('complete', 'exported')";
+    }
+
+    return (array) db_items($sql);
+}
+
+/**
+ * The contacts' bookings and sales invoices, each contact's records for
+ * pg_lead_repair_act(): accounts by user.user_contact, bookings by
+ * bookings.idx_user, ledger accounts by erp_accounts.idx_contact, invoices by
+ * erp_invoices.idx_account and their last settlement by
+ * erp_settlements.idx_invoice.
+ *
+ * @param int[] $contact_ids
+ * @return array contact id => records
+ */
+function pg_lead_repair_rows(array $contact_ids)
+{
+    $contact_ids = array_values(array_filter(array_map('intval', $contact_ids)));
+    $out = array();
+
+    if (!$contact_ids) {
+        return $out;
+    }
+
+    $in = implode(',', $contact_ids);
+
+    if (function_exists('pg_booking_ready') && pg_booking_ready()) {
+        $users = array();
+
+        foreach ((array) db_items("SELECT user_id, user_contact FROM user WHERE user_contact IN (" . $in . ")") as $user) {
+            $users[(int) $user['user_id']] = (int) $user['user_contact'];
+        }
+
+        if ($users) {
+            $paid = pg_schema_has('bookings', 'paid_at') ? 'paid_at' : '0 AS paid_at';
+
+            foreach ((array) db_items("SELECT id, user_id, status, source, created_at, " . $paid . " FROM bookings
+                WHERE user_id IN (" . implode(',', array_keys($users)) . ")") as $booking) {
+                $out[$users[(int) $booking['user_id']]][] = array('act' => 'booking') + $booking;
+            }
+        }
+    }
+
+    if (pg_schema_has('erp_accounts', 'contact_id')) {
+        $accounts = array();
+
+        foreach ((array) db_items("SELECT id, contact_id FROM erp_accounts WHERE contact_id IN (" . $in . ")") as $account) {
+            $accounts[(int) $account['id']] = (int) $account['contact_id'];
+        }
+
+        $invoices = $accounts ? (array) db_items("SELECT id, account_id, direction, doc_type, status, updated_at FROM erp_invoices
+            WHERE account_id IN (" . implode(',', array_keys($accounts)) . ") AND direction = 'sales' AND doc_type = 'invoice' AND status = 'paid'") : array();
+        $settled = array();
+
+        if ($invoices && pg_schema_has('erp_settlements', 'created_at')) {
+            foreach ((array) db_items("SELECT invoice_id, MAX(created_at) AS settled_at FROM erp_settlements
+                WHERE invoice_id IN (" . implode(',', array_map('intval', array_column($invoices, 'id'))) . ") GROUP BY invoice_id") as $row) {
+                $settled[(int) $row['invoice_id']] = (int) $row['settled_at'];
+            }
+        }
+
+        foreach ($invoices as $invoice) {
+            $out[$accounts[(int) $invoice['account_id']]][] = array('act' => 'invoice', 'settled_at' => $settled[(int) $invoice['id']] ?? 0) + $invoice;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The repair of one contact passed over: for each row it still lacks, its
+ * first act of that kind is judged as of that act's moment and the row
+ * written with it (pg_lead_became()): not a panel user, a tied visit started
+ * at or before it, the first and last visit up to it. A contact that already
+ * has the row gets 'already', so a second run writes nothing.
+ *
+ * @param int     $contact_id
+ * @param array   $kinds   kind => true, the rows it lacks
+ * @param array[] $records its records (pg_lead_repair_act())
+ * @return array kind => verdict, 'no_act' when it has no act of the kind
+ */
+function pg_lead_repair_contact($contact_id, array $kinds, array $records)
+{
+    $verdicts = array();
+
+    foreach (array_keys($kinds) as $kind) {
+        $first = pg_lead_repair_first((int) $kind, $records);
+        $verdicts[(int) $kind] = ($first === null) ? 'no_act' : pg_lead_became($first['act'], (int) $contact_id, $first['id'], $first['at'], true);
+    }
+
+    return $verdicts;
 }
 
 /**

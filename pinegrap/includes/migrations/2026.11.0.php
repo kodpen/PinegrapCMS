@@ -322,6 +322,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_currency_rate_decimals(); // 11.0.333
 	upgrade_2026_11_0_bell_rows_record_gone();   // 11.0.334
 	upgrade_2026_11_0_bell_rows_reference_gone(); // 11.0.335
+	upgrade_2026_11_0_lead_repair();             // 11.0.336
 
 }
 
@@ -11299,5 +11300,221 @@ function upgrade_2026_11_0_bell_rows_reference_gone() {
 	} else {
 		install_skipped(lang('Notifications: no bell row of a deleted booking, bundle, page, prototype comment or summary line left'));
 	}
+
+}
+
+// 11.0.336 - The lead and customer rows of the contacts passed over before
+// the first act rules were fixed (includes/fn/lead_touch.php): a form a
+// staff booking or an unpaid deposit booking had refused, which now counts
+// as an earlier act of its own, and the customer whose first order was a
+// counter sale or a marketplace order, which never asked. For each contact
+// with a tied visit and no lead row or no customer row, its first act of
+// that kind is judged as of that act's moment and the row written with it
+// (pg_lead_repair_contact()). Rows only, no schema change; a second run
+// finds every row in place.
+//
+// forms and orders have no index on their contact, so each is walked once
+// by its primary key in windows, keeping every wanted contact's first form
+// or order; bookings and invoices are read per batch of contacts by their
+// indexes. The walk keeps its place across pauses as the 11.0.32 step does.
+function upgrade_2026_11_0_lead_repair() {
+
+	if (!install_table_exists('lead_visits') || !install_table_exists('contact_journey') || !function_exists('pg_lead_repair_contact')) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'lead_visits')));
+
+		return;
+
+	}
+
+	// The contacts still lacking a row, read in batches of contact ids.
+	$wanted = array();
+	$after = 0;
+
+	do {
+
+		$batch = pg_lead_repair_wanted($after, 1000);
+		$wanted += $batch['wanted'];
+		$after = $batch['last'];
+
+	} while ($after > 0);
+
+	$progress = &upgrade_2026_11_0_lead_repair_progress();
+
+	if (!$wanted) {
+
+		@unlink(upgrade_2026_11_0_lead_repair_progress_file());
+
+		install_skipped(lang('Lead sources: no contact with a tied visit lacks its lead or customer row'));
+
+		return;
+
+	}
+
+	$kinds = array('form' => PG_LEAD_JOURNEY_LEAD, 'order' => PG_LEAD_JOURNEY_CUSTOMER);
+
+	foreach (array('form' => 'forms', 'order' => 'orders') as $act => $table) {
+
+		$max = (int) db_value("SELECT MAX(id) FROM `$table`");
+
+		while ($progress['walk'][$act] < $max) {
+
+			$from = $progress['walk'][$act];
+
+			foreach (pg_lead_repair_slice($act, $from, $from + 20000) as $row) {
+
+				$contact_id = (int) $row['contact_id'];
+
+				if (empty($wanted[$contact_id][$kinds[$act]])) {
+
+					continue;
+
+				}
+
+				$kept = $progress['found'][$contact_id][$act] ?? null;
+
+				$first = pg_lead_repair_first($kinds[$act], $kept ? array($kept, $row) : array($row));
+
+				if ($first !== null) {
+
+					$progress['found'][$contact_id][$act] = array('act' => $act, 'id' => $first['id'], 'status' => 'complete', 'complete' => 1, 'at' => $first['at']);
+
+				}
+
+			}
+
+			$progress['walk'][$act] = $from + 20000;
+
+			if (install_pass_seconds() >= install_pause_budget()) {
+
+				upgrade_2026_11_0_lead_repair_progress_save();
+
+				install_pause(lang(array('string' => 'Lead sources: reading the contacts\' first acts, {var:1} up to id {var:2}', 'vars' => array($table, $progress['walk'][$act]))));
+
+			}
+
+		}
+
+	}
+
+	// Each contact judged and written, in batches of contacts.
+	$ids = array_keys($wanted);
+	sort($ids);
+
+	foreach (array_chunk(array_values(array_filter($ids, function ($id) use ($progress) { return $id > $progress['done']; })), 200) as $chunk) {
+
+		$records = pg_lead_repair_rows($chunk);
+
+		foreach ($chunk as $contact_id) {
+
+			foreach (pg_lead_repair_contact($contact_id, $wanted[$contact_id], array_merge($records[$contact_id] ?? array(), array_values($progress['found'][$contact_id] ?? array()))) as $kind => $verdict) {
+
+				if ($verdict === 'mark') {
+
+					$progress['marked'][$kind]++;
+
+				}
+
+			}
+
+			$progress['done'] = $contact_id;
+
+		}
+
+		if (install_pass_seconds() >= install_pause_budget()) {
+
+			upgrade_2026_11_0_lead_repair_progress_save();
+
+			install_pause(lang(array('string' => 'Lead sources: writing the rows of the contacts passed over, up to contact {var:1}', 'vars' => $progress['done'])));
+
+		}
+
+	}
+
+	$leads = $progress['marked'][PG_LEAD_JOURNEY_LEAD];
+	$customers = $progress['marked'][PG_LEAD_JOURNEY_CUSTOMER];
+
+	@unlink(upgrade_2026_11_0_lead_repair_progress_file());
+
+	if (($leads + $customers) > 0) {
+
+		install_ran(lang(array('string' => 'Lead sources: {var:1} lead rows and {var:2} customer rows of contacts passed over written', 'vars' => array($leads, $customers))));
+
+		install_note('Lead sources: contacts that a staff booking, a deposit booking, a counter sale or a marketplace order had kept out of the report now count from their first act.');
+
+	} else {
+
+		install_skipped(lang('Lead sources: no contact with a tied visit lacks its lead or customer row'));
+
+	}
+
+}
+
+// Where the step got to: each table's walk, the first form and order found
+// per wanted contact, the last contact written and the rows written. Kept in
+// memory within a request and in a data/temp file named after the database
+// between requests, read only while under ten minutes old; without it the
+// step starts over and finds the rows it already wrote in place.
+function upgrade_2026_11_0_lead_repair_progress_file() {
+
+	return dirname(__FILE__) . '/../../data/temp/upgrade_lead_repair_' . substr(md5(defined('DB_DATABASE') ? (string) DB_DATABASE : ''), 0, 8) . '.json';
+
+}
+
+function &upgrade_2026_11_0_lead_repair_progress() {
+
+	static $progress = null;
+
+	if ($progress === null) {
+
+		$progress = array('walk' => array('form' => 0, 'order' => 0), 'found' => array(), 'done' => 0, 'marked' => array(PG_LEAD_JOURNEY_LEAD => 0, PG_LEAD_JOURNEY_CUSTOMER => 0));
+
+		$saved = @json_decode((string) @file_get_contents(upgrade_2026_11_0_lead_repair_progress_file()), true);
+
+		if (is_array($saved) && isset($saved['time'], $saved['walk']['form'], $saved['walk']['order'], $saved['done']) && is_array($saved['found'] ?? null) && ((time() - (int) $saved['time']) < 600)) {
+
+			$progress['walk'] = array('form' => (int) $saved['walk']['form'], 'order' => (int) $saved['walk']['order']);
+
+			$progress['done'] = (int) $saved['done'];
+
+			foreach (array(PG_LEAD_JOURNEY_LEAD, PG_LEAD_JOURNEY_CUSTOMER) as $kind) {
+
+				$progress['marked'][$kind] = (int) ($saved['marked'][$kind] ?? 0);
+
+			}
+
+			foreach ($saved['found'] as $contact_id => $acts) {
+
+				foreach (array('form', 'order') as $act) {
+
+					if (isset($acts[$act]['id'], $acts[$act]['at'])) {
+
+						$progress['found'][(int) $contact_id][$act] = array('act' => $act, 'id' => (int) $acts[$act]['id'], 'status' => 'complete', 'complete' => 1, 'at' => (int) $acts[$act]['at']);
+
+					}
+
+				}
+
+			}
+
+		}
+
+	}
+
+	return $progress;
+
+}
+
+function upgrade_2026_11_0_lead_repair_progress_save() {
+
+	$file = upgrade_2026_11_0_lead_repair_progress_file();
+
+	if (!is_dir(dirname($file))) {
+
+		@mkdir(dirname($file), 0755, true);
+
+	}
+
+	@file_put_contents($file, json_encode(array('time' => time()) + upgrade_2026_11_0_lead_repair_progress()), LOCK_EX);
 
 }
