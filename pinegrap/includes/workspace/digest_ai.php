@@ -181,15 +181,20 @@ function ws_digest_ai_instruction($topics, $language)
 /**
  * The digest's words as posted: mentions taken out (a person's, a
  * department's, an application's, @everyone), empty lines dropped, at most
- * WS_DIGEST_AI_LINES lines. Pure.
+ * WS_DIGEST_AI_LINES lines. ws_message_send() turns a typed @name into a
+ * person's or an agent's tag after this, so the @ of a typed word becomes
+ * the full-width ＠ (as ws_approval_note_unmentioned() does): the word still
+ * reads and nobody is mentioned; an e-mail address keeps its @. Pure.
  *
  * @param string $text
  * @return string
  */
 function ws_digest_ai_text($text)
 {
-    $text = preg_replace('/<@(user|dept|app):[0-9]{1,10}>/', '', (string) $text);
+    $text = preg_replace('/<@[a-z_]+:[^>]*>/i', '', (string) $text);
     $text = preg_replace('/(^|[^\w@.-])@(herkes|everyone)(?![\w-])/iu', '$1', (string) $text);
+    // The boundary of ws_mentions_typed(): not after a letter, a digit, @, ., < or -.
+    $text = preg_replace('/(?<![\p{L}\p{N}@.<-])@(?=[\p{L}\p{N}_])/u', '＠', (string) $text);
     $out = array();
 
     foreach (preg_split('/\r\n|\r|\n/', (string) $text) as $line) {
