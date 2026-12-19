@@ -1249,6 +1249,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/claude-plugin-tool-check.md: The site's MCP tools checked against Claude's directory rules (2026-11-14): name length, annotations, and the routes that move money or issue stored value, by route id and scope
 - api/connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (92 + 12 MCP connectors), the difference from the census's 79, adding a service
 - api/design-replace-text.md: The proposal operation replace_text: an agent changes a page's words without the element's whole text; what it reads, letter case, whole word, the refusal design_text_not_found, the dry run's steps
+- api/mail-account-token-hosts.md: A connected Google or Microsoft account's mail token goes only to its provider's own IMAP and SMTP hosts: fixed lists, the save's refusal, a stored box that stops, the filtered select
 - api/mail-one-account.md: One Google or Microsoft account sends the site's e-mail and reads mailboxes (EM4): "Connected for a mailbox", Allow reading mail, Disconnect naming both uses
 - api/mailchimp-site-opt-out.md: MailChimp sync opt-out step (#13968): an address whose contacts are all opted out is set to unsubscribed in the audience once per opt-out; the sent record in config_text rows; the batch
 - api/mailchimp-sync-lists-and-orders.md: MailChimp sync: lists read page by page, a title for every product, orders without lines or already sent marked synced, opt_in_status from the order's own box
@@ -1274,9 +1275,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/cart-recovery-touches.md: Recovered carts record (cart_recovery_touch, PR #9778): the touch row, its writers, the 6-hour left and 7-day recovered rule, the no-touch row, readiness, what was left out
 - commerce/cart-recovery-whatsapp-page.md: Recovered carts: a WhatsApp single-use offer key as a touch and its use as clicked/restored, a pop-up taken up on a page (channel page, source popup), the left-cart test of 6 hours to 30 days
 - commerce/checkout-contact-card-update.md: What a checkout writes on the contact card: the "Update my contact info" box, tax fields only when on the form, a typed tax number filling an empty card
-- commerce/course-enrolment-day.md: A course's enrolment day: the first counting order granting the course folder or a parent of it, else the first open; one reader for gate, blocks and learners
+- commerce/course-enrolment-day.md: A course's enrolment day: the earlier of the first counting order granting the course folder (or a parent) and the first open; one reader for gate, blocks and learners
 - commerce/course-gate.md: The course gate in get_page.php: a lesson not open yet sends the member to the classroom page with a one-time notice; the "Courses" switch reader; the first-open row
 - commerce/course-screen.md: The Courses screen (view_courses.php, edit_course.php): switch and menu link, who opens it, lessons and their save, problems named (Z17), learners, CSV, Reset progress
+- commerce/course-student-hunt-2.md: Second bug hunt of the courses' student side (2026-12-19): a stale token after "Remember me" fixed, refusal words, right-to-left names on the certificate; what read clean; the enrolment day question
 - commerce/course-student-hunt.md: Bug hunt of the courses' student side (architect, 2026-11-20, agent channel message 10214): files read, the lesson outside its folder fixed (#10601), the parent-folder enrolment day left as #10603
 - commerce/course-tables.md: Courses' data (2026.11.0, step 11.0.234): the course, course_lesson and course_progress tables, the open-lesson rule, rows written once, the certificate code
 - commerce/currency-form-rules.md: What the currency create/edit screens refuse (the base, a market's currency, codes), how a new base rebases the rates, how the currency list sorts
@@ -1406,6 +1408,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/account-email-proven.md: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it
 - core/admin-new-account-email-link.md: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link
 - core/application-review-my-reviews.md: "My reviews" (AR3b): opened by programme membership with no Forms right, the queue, the scoring screen, blind review, "I know this applicant", reminders 3 and 1 days before a round's end
+- core/application-review-next-round.md: "Start round N" on the application review desk: which shortlisted entries move on (undecided and waitlisted only), the confirmation's count and leave-behind sentence, the round guard
 - core/application-review.md: Application review desk, the binding rules and what it covers (owner 2026-11-20, poll 196): V1 to V16 with the PR of each, what is left out, the words on screen
 - core/artifacts-family-licence.md: Which licence a file of the Pinegrap Artifacts family carries (owner 2026-11-28): the editors' licence for a file written from that day on, MIT for the files of Notes and Data tables written before
 - core/assistant-right.md: The right "May use assistants" (user.use_assistants): the one function every place asks, its row on the user screens, the import column, what a person with it off meets in each place
@@ -1756,6 +1759,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/feedback-stop-erased.md: A personal data erasure takes a survey's "Don't ask me again" with it (architect, 2026-12-18, hunt #16220): why no mark is kept, what an erased person who returns gets
 - platform/feedback-store.md: Satisfaction survey tables feedback_surveys and feedback_responses (11.0.263, FD1b): defaults, NULL token_hash, person_hash of a number, personal data erasure, export and inventory of the answers
 - platform/ffmpeg-host.md: The host's ffmpeg (includes/fn/ffmpeg.php, PS4 #14715): where it is found, the call without a shell, the file,pipe whitelist, time and size limits, the probe kept in data/temp, the System Status line
+- platform/get-file-error-page-language.md: get_file.php's Secure Mode loop guard 500 page speaks one language, chosen without the database (config file's language, else the browser's), title and "Error:" label included
 - platform/image-editor-jpeg-start-quality.md: A JPEG turned, flipped or cropped (Artifact Canvas, rotate buttons, Optimize) starts at the lower of 92 and its own quality, so a save is not heavier (#9118)
 - platform/import-decisions.md: Why the content importers (WordPress, WooCommerce, Shopify, Squarespace, Webflow, Wix) are built as they are: tables, nothing overwritten, readers on fixtures, reused writers, authors, what stays out
 - platform/import-squarespace.md: Squarespace import (2026.11.0, kind squarespace, 11.0.282): site XML through the WordPress reader, products and customers CSV, both old product addresses, weight unit asked, no subscribed customers
@@ -2020,7 +2024,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/page-form-number-ranges.md: Page form Page Type Settings number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask
 - ui/panel-drawer-backdrop.md: A drawer's backdrop only dims the page with --pg-scrim and never blurs it (backdrop-filter none, no filter in the transition); the main menu's phone drawer uses the same scrim; where the rules sit
 - ui/panel-drawer-default.md: Every panel drawer's default: 12 px gap (8 under 576 px), 20 px corner, the card's surface, paddings, the bottom sheet's safe area and height; where the rules sit
-- ui/panel-favicon.md: Panel favicon (tab icon): the open menu row's drawing on its category tile, light and dark in one SVG, the red unread dot, the site icon on visitor screens
+- ui/panel-favicon-visitor-screens.md: Which screens of output_header_secure() show the site's own icon instead of the panel's favicon tile, and why
+- ui/panel-favicon.md: Panel favicon (tab icon): the menu row's drawing in bold white on a full-colour category tile, one colour set for light and dark tab strips, the red unread dot top right
 - ui/panel-phone-screen-name.md: Below 768px a screen names itself in a line under the breadcrumb strip (pg_header_phone_name()), its back arrow on that line; what the hidden bar heading asks of a screen; the tour's phone step
 - ui/panel-screenshots.md: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/phone) on a setup_sandbox.sh instance with sample records: running it, adding a screen, the private page
 - ui/panel-shell-foot.md: Panel foot at the window's bottom, none on the Workspace channel view; top bar description ends 16px before the search field; no Ctrl+K there on Workspace screens
@@ -2269,6 +2274,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/calls-notification.md: A Workspace call's notification (#15825): the `call` inbox line for the person a call rings, sent to their devices at once, its words while it rings and once missed, read on Accept or Decline
 - workspace/calls-overview.md: Start here for Workspace voice and video calls (three rounds, the last closed 2026-12-17): what is built, the rules every change keeps, what is left out, which file answers what
 - workspace/calls-ring-everywhere.md: A Workspace call reaches the person on every screen and phone: the call's notification, its card on every panel screen, a group's silent card with Join; rules, which file holds what
+- workspace/calls-settings-addresses.md: The Calls card's boxes (calls_settings.php): which STUN and TURN lines are taken, the default STUN, the relay that needs a secret, how the typed secret and the relay user are kept
 - workspace/calls-share.md: Screen sharing in a Workspace call (CL4 #10908, CN4 #11392): several shares at once, one a member, by share/unshare marks, a share ends when its sharer leaves, the screen line, the share button
 - workspace/canvas-card.md: The joined card of a canvas with a drawing and a page (CO7c, #9274): file.joined, part chips, the Drawing / Page switch, one Versions drawer with Show and Put back, which file each panel action reads
 - workspace/canvas-data-views.md: A Data table on a canvas as a chart or table (data layer, DV1-DV6): owner decisions, where it follows its rows or is a still, its rules, which file holds each part
@@ -2355,6 +2361,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/personal-calendar-census-privacy.md: PC1 census (2026-11-14): export, erasure, account deletion and leaving the team today, and what each does with private plans (architect's answer)
 - workspace/personal-calendar-census-tables.md: PC1 proposal (2026-11-14), shaped by the architect and approved by the owner (decisions-made-schema-18): the tables and columns a person's private plans need, each with its reason and step
 - workspace/personal-calendar-census-words.md: PC1 census (2026-11-14): words taken beside "plan" (Plan item, Planning Board, /workspace/plan, "#plan") and the names proposed for a private plan
+- workspace/personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean
 - workspace/plan-board-grid.md: Planning Board (workspace_board.php) Turkish name, grid columns, why .ws-board's min-width equals the grid minimum (#3815), its toolbar wrapping on a phone
 - workspace/poll-question-picture-box.md: A question's own picture in the poll box (#9964): the question shape, thumbnails, answered; the viewer's distinct pictures and count mark (#10023); the New poll form's "Question picture" field
 - workspace/poll-question-picture.md: A poll question's own picture (poll_picture.php, #9948): carried by the question's message, the image check, ask again carries it, change while unanswered, the API routes, ws_poll.php --file
@@ -2501,7 +2508,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-personal-plan-customer.md: A person's own plan made for a customer (PC6): contact_id, the drawer field, Roadmaps on the card and history, New roadmap, merge and erasure, not in the API
 - workspace/workspace-personal-plan-export.md: A contact's data export lists the person's own plans naming them only when shared with the whole team (PC6b, owner 3361): title, days, owner, roadmap steps
 - workspace/workspace-personal-plan-mail.md: Add to my calendar on a mail (PC7): the button, the filled New plan drawer, one plan a person, the invitation column 11.0.204 and its card states
-- workspace/workspace-personal-plan-repeat.md: Repeating plans on My calendar (#9565, #9611): the Repeat field, step 11.0.209, times worked out on read, This one / This and the following, a reminder each time
+- workspace/workspace-personal-plan-repeat.md: Repeating plans on My calendar (#9565, #9611): the Repeat field, step 11.0.209, times worked out on read, This one / This and the following; reminders in the edges file
 - workspace/workspace-personal-plans-api.md: A person's own plans in the external API and MCP (PC8): /workspace/personal-plans, scope workspace:personal_plans, only the person's own device or OAuth connection, own plans only
 - workspace/workspace-plan-drawers-look.md: "Add to the plan" (eventForm) and "New plan" (planDrawer) look the same, built from the kit's form parts (#9887, #9909): the rule, one order and wording, own fields, stores apart
 - workspace/workspace-read-all-scope.md: The Workspace list's Mark all as read reads every row Unread lists, direct messages and assistant talks too (architect, 2026-12-18, asked from #16258): why, what stays out

@@ -207,7 +207,7 @@
 - calls-ring-everywhere.md: A Workspace call reaches the person on every screen and phone: the call's notification, its card on every panel screen, a group's silent card with Join; rules, which file holds what [decision: decisions-made-workspace-74.md]
 - calls-screen.md: Workspace calls of two people on the channel screen (CL2, #10522): head buttons, the ring and Decline, the call window kept across channels, ws_call_sync each second, STUN default
 - calls-server.md: Workspace calls on the server (CL1, #10499, step 11.0.243): tables, start/join/leave/end, signals read by their member only, the 2-minute end, who may, limits, read-only API [decision: decisions-made-schema-29.md]
-- calls-settings-addresses.md: The Calls card's boxes (calls_settings.php): which STUN and TURN lines are taken, the default STUN, the relay that needs a secret, how the typed secret and the relay user are kept
+- calls-settings-addresses.md: The Calls card's boxes (calls_settings.php): which STUN and TURN lines are taken, the default STUN, the relay that needs a secret, how the typed secret and the relay user are kept [decision: here]
 - calls-settings-hunt.md: Bug hunt of the Workspace Calls settings (#16770): what was fixed (STUN transport, trimmed secret, sixth address, case, user length), what read clean, what was left (#16776)
 - calls-settings.md: The Calls card of Workspace settings (CL6, #10608): off until turned on, STUN addresses, the TURN relay with its sealed secret, member-only time-limited credentials, the browser's connection test
 - calls-share-stage.md: How a Workspace call shows shared screens (CL4 #10908, CN4 #11392): the stage, the tile rail, other shares as rail tiles a click swaps, phone layout, smaller and full screen, the sharer's notice
@@ -487,7 +487,7 @@
 - personal-calendar-census-readers.md: PC1 census (2026-11-14): every reader of the Work Calendar's rows (ws_events) and of Today, which one asks whose row it is, and what each must do with a person's private plan
 - personal-calendar-census-tables.md: PC1 proposal (2026-11-14), shaped by the architect and approved by the owner (decisions-made-schema-18): the tables and columns a person's private plans need, each with its reason and step [decision: here]
 - personal-calendar-census-words.md: PC1 census (2026-11-14): words taken beside "plan" (Plan item, Planning Board, /workspace/plan, "#plan") and the names proposed for a private plan [decision: here]
-- personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean
+- personal-plan-repeat-hunt.md: Bug hunt of repeating plans on My calendar (2026-12-19): skipped times came back after a series moved; what read clean [decision: here]
 - personal-plan-steps-hunt.md: The bug hunt of a personal plan's roadmap steps and customer (2026-12-08): a deleted task's step tick and the card and history losing plans to the limit fixed
 - plan-board-grid.md: Planning Board (workspace_board.php) Turkish name, grid columns, why .ws-board's min-width equals the grid minimum (#3815), its toolbar wrapping on a phone [decision: here]
 - poll-agent-question-box.md: The agent question's box (agentQuestionNode() in workspace.js, AQ4b #9722): who it asks, the click or one Send, "Other" as a words field, the answered state, taken back; the Decisions tab line
@@ -1130,8 +1130,8 @@
 - workspace-personal-plan-customer.md: A person's own plan made for a customer (PC6): contact_id, the drawer field, Roadmaps on the card and history, New roadmap, merge and erasure, not in the API [decision: here]
 - workspace-personal-plan-export.md: A contact's data export lists the person's own plans naming them only when shared with the whole team (PC6b, owner 3361): title, days, owner, roadmap steps [decision: decisions-made-workspace-28.md]
 - workspace-personal-plan-mail.md: Add to my calendar on a mail (PC7): the button, the filled New plan drawer, one plan a person, the invitation column 11.0.204 and its card states [decision: here]
-- workspace-personal-plan-repeat-edges.md: Repeating plans on My calendar at clock changes and when a series has no time left (#13673)
-- workspace-personal-plan-repeat.md: Repeating plans on My calendar (#9565, #9611): the Repeat field, step 11.0.209, times worked out on read, This one / This and the following, a reminder each time [decision: here]
+- workspace-personal-plan-repeat-edges.md: Repeating plans on My calendar: a reminder each time, clock changes, a series with no time left (#13673), skipped days when a series moves or changes its rule
+- workspace-personal-plan-repeat.md: Repeating plans on My calendar (#9565, #9611): the Repeat field, step 11.0.209, times worked out on read, This one / This and the following; reminders in the edges file [decision: here]
 - workspace-personal-plan-roadmap.md: The roadmap of a person's own plan (PC5): dated steps in ws_personal_plan_steps, the bar and its progress, "Make a task" and a step that follows its task
 - workspace-personal-plan-sharing.md: Who can see a person's plan (PC4): Only me, chosen team members, the whole team; what the others see and may not do
 - workspace-personal-plans-api.md: A person's own plans in the external API and MCP (PC8): /workspace/personal-plans, scope workspace:personal_plans, only the person's own device or OAuth connection, own plans only [decision: here]

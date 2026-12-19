@@ -453,7 +453,8 @@
 - image-editor-assistant-steps.md: The assistant's steps on the open Artifact Canvas: an answer's operations run at once, one undo step each, rows under the answer, the quiet line with Undo [decision: here]
 - image-editor-assistant.md: The Artifact Canvas's Assistant tab: the panel's tab holder Layers | Assistant, the talk in it, the scope Selection or Canvas, the outline a line carries
 - image-editor-attach.md: Artifact Canvas Attach to and Detach: l.att on the follower, the target's motion under its own keys, the rest carry, circles refused; menu, More, Path tab first, layers list mark [decision: decisions-made-product-80.md]
-- image-editor-blend.md: Artifact Canvas blend modes on a blank canvas (ML3): l.blend and a group's gfx blend, M.blendTree(), stage mix-blend-mode, canvas globalCompositeOperation, the Blend row, the server
+- image-editor-blend-photo.md: A blend mode over a photo on the Artifact Canvas (ML4): blendHere(), the base fetched before the save, the premixed overlay, the measured differences
+- image-editor-blend.md: Artifact Canvas blend modes (ML3; over a photo ML4): l.blend and a group's gfx blend, M.blendTree(), stage mix-blend-mode, canvas globalCompositeOperation, the Blend row, the server
 - image-editor-builder.md: The Artifact Canvas's Shape builder: pathfinder buttons, the drag that merges or removes overlap regions, and the model's own path booleans (flatten, Martinez-Rueda, refit)
 - image-editor-callers.md: Who opens the Artifact Canvas and how (#4609): the openImageEditor alias, data-pg-image-edit buttons, the live site's copy into content, Workspace's save.url, the redirect [decision: decisions-made-product-15.md]
 - image-editor-canvas-adjust.md: Adjust on an Artifact Canvas (PP3): the selected picture layer or filled frame coloured through its fields adjust and filter, stage and save from one matrix; tests
@@ -466,6 +467,7 @@
 - image-editor-clip-effects.md: A video clip's effects (l.fx) and its transition into the next clip on its row (l.transition), V5 #8667: numbers, stage and save, held frame, layer order, split, panel
 - image-editor-clip-export.md: A video layer in an animation's export (V7b): each frame waits for the clip's own frame of that moment from a decoder of its own, nothing off its span; a still save keeps the source in
 - image-editor-clip-keys.md: Quick clip edits in the Animate tool: the play bar's Split button, the S key, the scissors chip on a clip row, I and O trimming to the playhead, which clip Split takes
+- image-editor-clip-mask-draw.md: Artifact Canvas clipping mask drawn (stage, SVG, canvas), masks found in the drawn list (closed scene cards, design tiles), copies kept in the group, bracket file names
 - image-editor-clip-mask.md: Artifact Canvas clipping mask: a group whose top layer (l.clipMask) clips the others; Make and Release, picking, the layers list mark, stage, PNG/JPEG, SVG <clipPath>, server draw [decision: here]
 - image-editor-clip-over.md: Layers over a video (V6, #8733): a layer's own end on the timeline (anim.out.at), picture in picture with corners and border (M.clipFrame()), drawn the same on the stage and in a save
 - image-editor-clip-timeline.md: Editing clips on the tracks (V3): one row per source cut, trim, split, move, snapping, ripple, the length following the clips but never cutting another layer's motion (V3b) [decision: decisions-made-product-42.md]
@@ -863,7 +865,8 @@
 - panel-drawer-store-drawers.md: Store and operations drawers (sale, pack, pick waves, queues, volunteers, delivery problems, markets, marketplaces, feeds, programmes) on the floating default: faults fixed, what stays
 - panel-drawer-workspace-drawers.md: Workspace drawers and the ones PD1-PD3 left (Designer components) on the floating default: faults fixed, the closed-details focus fault, what stays
 - panel-ease-round-rules.md: Ease round rules: a panel screen made easier with nothing saved changing; used first for a job, cards named by content, lists searched, long help in a drawer, posted names pinned [decision: decisions-made-product-209.md, decisions-made-product-211.md, decisions-made-product-217.md]
-- panel-favicon.md: Panel favicon (tab icon): the open menu row's drawing on its category tile, light and dark in one SVG, the red unread dot, the site icon on visitor screens [decision: here]
+- panel-favicon-visitor-screens.md: Which screens of output_header_secure() show the site's own icon instead of the panel's favicon tile, and why [decision: here]
+- panel-favicon.md: Panel favicon (tab icon): the menu row's drawing in bold white on a full-colour category tile, one colour set for light and dark tab strips, the red unread dot top right [decision: here]
 - panel-field-title-override.md: A labelled panel field carries no title: Bootstrap 6 copies a popover title into aria-label, replacing the label as its name; what replaces the title, the scan test, what is left
 - panel-focus-ring.md: The panel's focus ring on Bootstrap 6's tokens and shape (B9k colour, B10 sizes): the --pg-focus-ring-* tokens, why colour and offset are not aliases, inset rings, what was checked
 - panel-forced-colors.md: The panel in Windows High Contrast (forced colours): the one @media (forced-colors: active) block in backend.src.css, what it draws, how to add a new state to it, how it was checked
