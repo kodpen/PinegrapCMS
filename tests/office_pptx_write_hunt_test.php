@@ -101,3 +101,19 @@ function test_office_pptx_write_hunt_letter_spacing_in_range()
 	$xml = pg_pptx_write_boxes_xml(pg_pptx_write_boxes_clean(office_pptx_write_hunt_test_text(40, 0.1), 1920, 1080), PG_PPTX_WRITE_EMU_PX, 1);
 	pg_assert_true(strpos($xml['tree'], ' spc="300"') !== false, 'an ordinary spacing is unchanged (0.1 x 30 pt)');
 }
+
+function test_office_pptx_write_hunt_outline_width_in_range()
+{
+	// a:ln w is ST_LineWidth, at most 20116800 EMU (1584 pt); the canvas
+	// takes an outline up to ten times the board's long side.
+	$boxes = pg_pptx_write_boxes_clean(array('background' => '#ffffff', 'items' => array(
+		array('kind' => 'rect', 'x' => 0, 'y' => 0, 'w' => 4000, 'h' => 4000, 'fill' => '', 'line' => '#000000', 'lineWidth' => 3000),
+		array('kind' => 'ellipse', 'x' => 0, 'y' => 0, 'w' => 400, 'h' => 400, 'fill' => '#ff0000', 'line' => '#000000', 'lineWidth' => 4),
+	)), 8000, 8000);
+	$xml = pg_pptx_write_boxes_xml($boxes, PG_PPTX_WRITE_EMU_PX, 1);
+
+	preg_match_all('/<a:ln w="(\d+)"/', $xml['tree'], $found);
+	pg_assert_same(2, count($found[1]), 'both outlines are written');
+	pg_assert_true((int) $found[1][0] <= 20116800, 'a very wide outline stays in ST_LineWidth (' . $found[1][0] . ')');
+	pg_assert_same('38100', $found[1][1], 'an ordinary outline is unchanged (4 px)');
+}

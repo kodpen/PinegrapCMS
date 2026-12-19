@@ -33,6 +33,8 @@ define('PG_PPTX_WRITE_MAX_BOXES', 500);
 define('PG_PPTX_WRITE_MAX_TEXT', 20000);
 // A run's letter spacing in hundredths of a point (ST_TextPoint).
 define('PG_PPTX_WRITE_SPC_MAX', 400000);
+// An outline's widest in EMU, 1584 points (ST_LineWidth).
+define('PG_PPTX_WRITE_LINE_MAX', 20116800);
 
 /**
  * A slide's size in EMU for a picture of width x height pixels: a pixel is
@@ -546,7 +548,7 @@ function pg_pptx_write_boxes_xml($boxes, $emu, $n)
 
             $fill = ($item['fill'] !== '') ? pg_pptx_write_fill($item['fill'], $item['fillAlpha'] * $item['opacity']) : '<a:noFill/>';
             $line = (($item['line'] !== '') && ($item['lineWidth'] > 0))
-                ? '<a:ln w="' . max(1, pg_pptx_write_emu($item['lineWidth'], $emu)) . '">' . pg_pptx_write_fill($item['line'], $item['opacity']) . '<a:round/></a:ln>'
+                ? '<a:ln w="' . max(1, min(PG_PPTX_WRITE_LINE_MAX, pg_pptx_write_emu($item['lineWidth'], $emu))) . '">' . pg_pptx_write_fill($item['line'], $item['opacity']) . '<a:round/></a:ln>'
                 : '<a:ln><a:noFill/></a:ln>';
 
             $tree .= '<p:sp><p:nvSpPr><p:cNvPr id="' . $id . '" name="Shape ' . $id . '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
