@@ -163,12 +163,12 @@
 - country-names-in-addresses.md: The order view's address blocks and the address book name the stored country code in the site language; the country tokens keep the code
 - course-blocks.md: The course blocks on the site: pg_course.js, course_action.php (view and the "Mark as done" press), the checks in order, quiz score, rates
 - course-certificate.md: The course certificate (certificate.php): the member's printable page, the public code check and its rate, refusals in order, and the course.completed event for webhooks and flows (#10487)
-- course-enrolment-day.md: A course's enrolment day: the first counting order granting the course folder or a parent of it, else the first open; one reader for gate, blocks and learners [decision: decisions-made-product-34.md]
+- course-enrolment-day.md: A course's enrolment day: the first counting order granting the course folder or a parent of it, else the first open; one reader for gate, blocks and learners [decision: decisions-made-product-261.md, decisions-made-product-34.md]
 - course-gate.md: The course gate in get_page.php: a lesson not open yet sends the member to the classroom page with a one-time notice; the "Courses" switch reader; the first-open row [decision: here]
 - course-learners.md: The course's learners list (edit_course.php view=learners): who is listed (grants on the folder or a parent), the "n of m" count over the counted lessons, CSV, Reset progress
 - course-screen.md: The Courses screen (view_courses.php, edit_course.php): switch and menu link, who opens it, lessons and their save, problems named (Z17), learners, CSV, Reset progress [decision: here]
 - course-student-hunt-2.md: Second bug hunt of the courses' student side (2026-12-19): a stale token after "Remember me" fixed, refusal words, right-to-left names on the certificate; what read clean; the enrolment day question
-- course-student-hunt.md: Bug hunt of the courses' student side (architect, 2026-11-20, agent channel message 10214): files read, the lesson outside its folder fixed (#10601), the parent-folder enrolment day left as #10603 [decision: here]
+- course-student-hunt.md: Bug hunt of the courses' student side (architect, 2026-11-20, agent channel message 10214): files read, the lesson outside its folder fixed (#10601), the parent-folder enrolment day left as #10603 [decision: decisions-made-product-261.md]
 - course-tables.md: Courses' data (2026.11.0, step 11.0.234): the course, course_lesson and course_progress tables, the open-lesson rule, rows written once, the certificate code [decision: here]
 - courses-admin-hunt.md: Bug hunt of the courses' admin side (#16086): files read, a folder no longer private kept in the editor, a deleted course left as a volunteer training (#16090)
 - cross-sell-hunt.md: The cross-sell items bug hunt (2026-12-06, PR #13980): six faults fixed in the cards of products bought together and the public action, what read clean
@@ -259,7 +259,7 @@
 - form-fields-zero-id-query-trap.md: Product-form reads must pin form_type = 'product' (template rows have page_id and product_id 0); the deleted-product receipt bug and the empty-id rule.
 - form-list-view-screen-hunt.md: Second bug hunt of the Edit Form List View screen (2026-12-06): the page id its save writes to, the Day(s) Ago count, the filter count; what read clean and what was left
 - gateway-masked-keys.md: Legacy gateway keys kept plain, never drawn back on their Connections pages; a blank box keeps them; the Givex password kept only for its saved hostnames
-- geliver-basitkargo-drivers-hunt.md: Bug hunt of the Geliver and Basit Kargo label drivers (2026-12-19): the Basit Kargo address cut to 200 characters, what read clean against both public references, what was left
+- geliver-basitkargo-drivers-hunt.md: Bug hunt of the Geliver and Basit Kargo label drivers (2026-12-19): the Basit Kargo address cut to 200 characters, what read clean against both public references, what was left [decision: decisions-made-product-258.md]
 - gift-card-balance-edit.md: The gift card screen (edit_gift_card.php) writes the balance only when it was changed there, and only over the balance it opened with; why, and what a stale save sees
 - gift-card-code-in-site-log.md: Site Log lines name a gift card by its last four characters (pg_gift_card_log_code()), never the full spendable code.
 - gift-card-email-variables.md: The product screen's Email Gift Card variable buttons (^^code^^, ^^amount^^ …): where the list lives, how it stays in step with the sender (#4449), what ^^amount^^ prints, the starter dumps' texts
@@ -313,7 +313,7 @@
 - marketplace-line-cancel-hunt.md: Bug hunt of marketplace line cancels (2026-12-17): the row a drop picks when two lines share a product, a warning whose units drop later, the order in the warning's log
 - marketplace-line-cancel-row.md: The order row a marketplace line drop takes (the one the import wrote, order_item_id in lines_json) and a drop that finds none (#15912): order unchanged, units marked unmatched, a warning [decision: here]
 - marketplace-listing-recycle-bin.md: Why a product in the Recycle Bin is never listed on a marketplace: the queries that leave it out, a line queued before binning closed failed with its reason, Try again after a restore
-- marketplace-listing-view-hunt.md: Bug hunt of the Listings view of marketplace_products.php (2026-12-19): Turkish ı in the category search, refusals naming their article, what read clean and was left
+- marketplace-listing-view-hunt.md: Bug hunt of the Listings view of marketplace_products.php (2026-12-19): Turkish ı in the category search, refusals naming their article, what read clean and was left [decision: decisions-made-schema-77.md]
 - marketplace-listing-view.md: Listings view of marketplace_products.php (#2066): article cards with pictures, category search by path words, one category for many articles, required attributes first
 - marketplace-listings.md: Rules for opening products on a marketplace (listings.php): product_group as article, category/attribute caching and unread attributes, SET order, Recycle Bin, stock tracking, n11 VAT.
 - marketplace-matching-hunt.md: Bug hunt of the marketplace bulk matching (#13333): read ceiling and stale run, Remove match and sure, code search case, suggestions of gone products, bulk accept message

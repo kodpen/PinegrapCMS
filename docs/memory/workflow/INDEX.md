@@ -248,7 +248,15 @@
 - decisions-made-product-253.md: Decisions made, product part 253 (2026-12-18): the score buttons of a survey's test e-mail open a test of the answer page that saves nothing (poll 305)
 - decisions-made-product-254.md: Decisions made, product part 254 (2026-12-18): the Artifact Canvas's Photo item on every canvas with a free photos section and examples; the assistants reach the free photos
 - decisions-made-product-255.md: Decisions made, product part 255 (2026-12-19): on an ERP sales invoice or quote a price the system wrote follows a changed account; typed, template and copied prices stay
+- decisions-made-product-256.md: Decisions made, product part 256 (2026-12-19): the Maintenance scan no longer counts a newly made application key as a problem; one information line names the count and opens Application Access
+- decisions-made-product-257.md: Decisions made, product part 257 (2026-12-19): a booking is marked No-show or Done only after its start; cancelling a booking that is over sends the customer no mail
+- decisions-made-product-258.md: Decisions made, product part 258 (2026-12-19): the Geliver driver supports cash on delivery; an order paid on delivery is collected at the door for its unpaid remainder
+- decisions-made-product-259.md: Decisions made, product part 259 (2026-12-19): an unpaid bank transfer order is not in the dashboard To ship lane or its count until its payment is marked
 - decisions-made-product-26.md: Decisions list, product part 26 (2026-11-04 on): the starter dumps stay deletable in the Backup Manager, with a confirmation that names the consequence
+- decisions-made-product-260.md: Decisions made, product part 260 (2026-12-19): a page address in another letter case or with an unknown part after it keeps answering as today; only the page cache keeps one copy
+- decisions-made-product-261.md: Decisions made, product part 261 (2026-12-19): a course's enrolment day is the earlier of the first counting order and the first open, so lessons opened before a purchase stay open
+- decisions-made-product-262.md: Decisions made, product part 262 (2026-12-19): starting the next round of an application review carries only shortlisted entries with no decision or on the reserve
+- decisions-made-product-263.md: Decisions made, product part 263 (2026-12-19): a prototype share link made by an account that was later disabled keeps opening; whoever wants it closed revokes it
 - decisions-made-product-27.md: Decisions list, product part 27 (2026-11-04 midday on): image editor rail groups, Import, SVG layer, context menu; group-join triggers; no Delete for a store credit card on the gift card screen
 - decisions-made-product-28.md: Decisions list, product part 28 (2026-11-04 afternoon on): expense repeats, duplicated campaign profiles, the new logo, the image editor's selection bar and Cut to a layer
 - decisions-made-product-29.md: Decisions list, product part 29 (2026-11-04 evening on): the external API does not delete a store credit card; a gift card line takes at most 100 units
@@ -403,6 +411,7 @@
 - decisions-made-schema-74.md: Decisions list, schema part 74 (2026-12-16): the comment_likes table and comments.like_count for a member's like of a comment, as the owner allowed them
 - decisions-made-schema-75.md: Decisions list, schema part 75 (2026-12-17): five site access columns on ws_wtables and the table ws_wtable_site_people for a Data table's site access, as the owner allowed them
 - decisions-made-schema-76.md: Decisions made, schema part 76 (2026-12-18): currencies.exchange_rate is widened from DECIMAL(10,5) to DECIMAL(18,8), as the rate table and the ERP documents keep it (poll 303)
+- decisions-made-schema-77.md: Decisions made, schema part 77 (2026-12-19): marketplace_categories gets one column for the moment a category's attributes were read, so "read, none" differs from "not read yet" (poll 318)
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
 - decisions-made-schema.md: Decisions list, schema part: steps approved in advance (ENUM appends in the 4.48 shape), the tables and columns approved on 2026-10-27 and 2026-10-28, who decides schema
@@ -491,6 +500,9 @@
 - decisions-made-workspace-81.md: Decisions made, workspace part 81 (2026-12-18): a Data table's Site access tab gets ready set-ups, a summary sentence, an access grid of reach scales and one column list; nothing stored changes
 - decisions-made-workspace-82.md: Decisions made, workspace part 82 (2026-12-19): a channel's open items line shows an agent question only to the people it asks
 - decisions-made-workspace-83.md: Decisions made, workspace part 83 (2026-12-19): at no width does the Send later clock share a pill with Send or stand beside it; Send alone and wider
+- decisions-made-workspace-84.md: Decisions made, workspace part 84 (2026-12-19): the conditions of a flow on a Data table ignore accents, as sorting and the Workspace search do
+- decisions-made-workspace-85.md: Decisions made, workspace part 85 (2026-12-19): an agent needs a person's approval to change a contact's member link or expiry date and a product's stock tracking or backorder setting
+- decisions-made-workspace-86.md: Decisions made, workspace part 86 (2026-12-19): an assistant job narrowed to a folder or a form is limited in its changes only; it may still read any record by its id
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
 - decisions-made.md: The decisions list: places reviewed and kept as they are on purpose; how to treat it and who adds to it, then the code and files that look dead or wrong but stay.

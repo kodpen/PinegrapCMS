@@ -17,7 +17,7 @@
 - geo-db-leftover-sweep.md: A location database refresh first sweeps data/geo of what a stopped refresh left: downloads, temporary meta files, pairs meta.json does not name (#16243)
 - geo-list-hunt.md: Second bug hunt of the IP to country list (2026-12-18, #16243): two faults fixed, the issue opened (#16244), what read clean, what was left
 - rate-limits-ip-lists-hunt.md: Firewall rate limits and IP lists hunt (#15932): script names compared without case, wildcard parts past 255 refused at save, what read clean, issue #15933
-- security-scan-accounts-settings.md: Security Scan rules on accounts and settings: new staff account or key, world-writable core folder, risky PHP settings, PHP security fixes, public System Info page; places, severities [decision: decisions-made-product-205.md]
+- security-scan-accounts-settings.md: Security Scan rules on accounts and settings: new staff account or key, world-writable core folder, risky PHP settings, PHP security fixes, public System Info page; places, severities [decision: decisions-made-product-205.md, decisions-made-product-256.md]
 - security-scan-api.md: GET /security-scan and its MCP tool security_scan_read: is the site at risk, the findings and the last run of the Security Scan, read only under system:read
 - security-scan-build-reference.md: Security Scan reference - a tree counts only if it is the build on disk (no working copy, at most 10 files off); Quarantine guard; stale findings closed (#15868, #15883, #16601) [decision: here]
 - security-scan-card.md: Security Scan part of the new dashboard Firewall card (last scan, open findings by severity, Scan now) and the ops alert security_finding, told once for a new critical or high finding [decision: decisions-made-product-231.md]

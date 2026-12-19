@@ -57,7 +57,7 @@
 - bell-states-and-foot.md: The bell drawer's list states (BR3 #11154): skeleton rows, failed, empty, all read, no match, each with its button; the foot as a switch row and its refused line [decision: decisions-made-panel-16.md]
 - bell-titles.md: A bell row's short title says what happened and with what ("New order #SP-1044"), the brief text under it; a Workspace title's name and verb; the push banner keeps the sentence (#8897) [decision: decisions-made-panel-4.md]
 - binned-folder-kept-on-edit.md: Edit Page and Edit Theme keep a page or theme in a binned folder when another field changes; the Folder select marks it "(in the Recycle Bin)"
-- booking-agenda-hunt.md: Bug hunt of the bookings staff agenda (2026-12-19): a stale or second save refused, a failed save's message; what read clean, what was left
+- booking-agenda-hunt.md: Bug hunt of the bookings staff agenda (2026-12-19): a stale or second save refused, a failed save's message; what read clean, what was left [decision: decisions-made-product-257.md]
 - booking-agenda.md: Booking agenda (view_bookings.php, edit_booking.php, #6231): views, who sees what, staff-made bookings, status moves, cancel reason, audit, search
 - booking-edit-form-fields.md: The booking screen (edit_booking.php, new and existing) draws every field as a labelled form-field box; the help texts are form-text the fields name (step B11)
 - booking-edit-unknown-id.md: The booking screen (edit_booking.php) opens an existing booking for any id but 0; a negative or unknown id ends on Record not found (404), 0 or no id is a new booking
@@ -220,7 +220,7 @@
 - dashboard-list-links.md: Dashboard greeting and card links open their list on the period and filters they counted; dashboard day windows step calendar days [decision: decisions-made-product-140.md]
 - dashboard-module-switches.md: The dashboard and the Users list follow the Site Settings module switches (CALENDARS, FORMS, ECOMMERCE) and the greeting's feature lines link only to screens the reader can open
 - dashboard-old-new-parts.md: The old dashboard's widgets against the new dashboard's cards (compared 2026-11-29): the parts that came back and where, where out-of-stock products are, what is left out on purpose [decision: here]
-- dashboard-operations-desk-hunt.md: Operations Desk bug hunt (widget 9, ops card, 2026-12-19): refund wait from the cancellation, the parcels lane's "All Orders" link, what read clean, what was left
+- dashboard-operations-desk-hunt.md: Operations Desk bug hunt (widget 9, ops card, 2026-12-19): refund wait from the cancellation, the parcels lane's "All Orders" link, what read clean, what was left [decision: decisions-made-product-259.md]
 - dashboard-percent-and-empty-text.md: Dashboard wording: '{var:1}%' percentage figures and the whole-sentence empty states of each card
 - dashboard-pill-contrast.md: Dashboard cards: tinted pills mixed 50% toward the text colour, zero-count rows on .fg-2 instead of opacity, the headline arrow's direction in words
 - dashboard-sales-map-data.md: Dashboard sales map widget 1 data side: files, map assets, adding a country, region-name resolution, matching, opening view, number definition, quantile steps.
@@ -1066,7 +1066,7 @@
 - settings-maintenance-scan-fix-database.md: Maintenance scan Database Health fix checks and repairs only the tables found broken; the Tools row's table scan reads every table and its confirm says writes wait on MyISAM/Aria (#16600) [decision: here]
 - settings-maintenance-scan-fix.md: Site Settings › Maintenance scan, Fix the selected: tick boxes, the bar, the confirm with its effects, api.php maintenance_scan_fix, each line's result, refusals, the time budget, the shared fix jobs
 - settings-maintenance-scan-pane.md: Site Settings › Maintenance scan pane: head and Scan now, the Problems row (read only), Tools and Quarantine and ignored moved in, the old places, anchors, api.php maintenance_scan_step
-- settings-maintenance-scan-problem-rule.md: Maintenance scan, the rule its list keeps: what counts as a problem line (only what a check found wrong, never a tool with nothing wrong), its fields, its fix kind, what is one line [decision: decisions-made-product-229.md]
+- settings-maintenance-scan-problem-rule.md: Maintenance scan, the rule its list keeps: what counts as a problem line (only what a check found wrong, never a tool with nothing wrong), its fields, its fix kind, what is one line [decision: decisions-made-product-229.md, decisions-made-product-256.md]
 - settings-maintenance-scan-schedule.md: Maintenance scan schedule: the Schedule row and its save, maintenance_scan_job (took security_scan_job's place), when a run is due, the operations alert maintenance_scan told once, "No scheduled scan" [decision: decisions-made-product-231.md]
 - settings-maintenance-scan-ways.md: Maintenance scan Problems line ways out: "Open the setting" in the dialog, "Open Software Update", Backups, Database Engine; the list under a line; visitor records trimmed in place; dashboard links [decision: here]
 - settings-maintenance-scan.md: Maintenance scan model (Site Settings "Maintenance scan"): problem lines from checks, tools and findings, the fix-kind map, the joined run, the config_text row maintenance_scan [decision: decisions-made-product-228.md]
