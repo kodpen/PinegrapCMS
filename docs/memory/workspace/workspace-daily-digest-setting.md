@@ -20,7 +20,9 @@ description: The daily digest's setting (DD1): its row in Site Settings › Assi
 
 ## What does a Save refuse?
 - Only when on: no ready writer, a channel the writer may not be asked in, no hour, no topic offered ticked (`ws_digest_check()`, marked on `ws_digest_writer`, `_channel`, `_hour`, `_topic`). Off is never refused and keeps what is valid.
-- A writer and channel posted as stored while on are not checked: the pane has one Save, so refusing a writer no longer ready refused every card, Pinegrap AI's own switch among them (bug hunt 2026-12-11). The row's line says what is missing. Written only when it differs (`ws_digest_changed()`), with the Site Log line "the daily digest of the workspace was changed".
+- A writer and channel posted as stored while on are not checked: the pane has one Save, so refusing a writer no longer ready refused every card, Pinegrap AI's own switch among them (bug hunt 2026-12-11). The row's line says what is missing (`ws_digest_fold()`, with `ws_digest_problem()`: a channel closed to the writer, an asker who left).
+- A channel since archived or deleted is not listed, so its select posts 0: while on, that keeps the stored channel too (`workspace-daily-digest-hunt.md`).
+- Written only when it differs (`ws_digest_changed()`), with the Site Log line "the daily digest of the workspace was changed".
 - The topics' boxes post as a list: `ws_digest_topic` is in the category's `lists` (`includes/settings/registry.php`), or the pane's save is refused.
 
 ## Who reads it?
