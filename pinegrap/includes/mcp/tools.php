@@ -1279,6 +1279,16 @@ function pg_mcp_compact_target($routes, $tool, $arguments, $closed = null) {
 
 	}
 
+	// An assistant job's token (the argument job, pg_mcp_arguments()) sent
+	// beside name and arguments is the run tool's: dropped here, the call
+	// would run as the application's own, past the job's gate, and the
+	// job's change route would refuse it for want of its token.
+	if (isset($arguments['job']) && is_string($arguments['job']) && !array_key_exists('job', $call) && !in_array('job', array_column(isset($route['params']) ? (array)$route['params'] : array(), 'name'), true)) {
+
+		$call['job'] = $arguments['job'];
+
+	}
+
 	if ($tool === 'tools_read') {
 
 		if ($route['method'] !== 'GET') {
