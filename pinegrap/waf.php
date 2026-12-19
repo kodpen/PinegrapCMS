@@ -319,11 +319,26 @@ function waf_client_ip_resolve()
 {
     static $ip = null;
 
-    if ($ip !== null) {
-        return $ip;
+    if ($ip === null) {
+        $ip = waf_client_ip_resolve_with($_SERVER, waf_setting('waf_trusted_proxies', ''));
     }
 
-    $remote = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
+    return $ip;
+}
+
+/**
+ * The visitor's address a request states under a given Trusted Proxies list,
+ * before normalisation. waf_client_ip_resolve() asks it with the stored list;
+ * the Settings › Firewall save asks it with the list it is about to store, so
+ * its own-address guard judges the address the next request will come from.
+ *
+ * @param array  $server  the request's server variables ($_SERVER)
+ * @param string $proxies the Trusted Proxies list as stored
+ * @return string
+ */
+function waf_client_ip_resolve_with(array $server, $proxies)
+{
+    $remote = isset($server['REMOTE_ADDR']) ? (string) $server['REMOTE_ADDR'] : '';
     $ip = $remote;
 
     if ($remote === '') {
@@ -332,21 +347,20 @@ function waf_client_ip_resolve()
 
     // Cloudflare (and other CDNs that copy its header) - only when the peer
     // really is a Cloudflare edge address.
-    if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])
+    if (!empty($server['HTTP_CF_CONNECTING_IP'])
         && waf_ip_in_any($remote, waf_cloudflare_ranges())
     ) {
-        $candidate = trim($_SERVER['HTTP_CF_CONNECTING_IP']);
+        $candidate = trim($server['HTTP_CF_CONNECTING_IP']);
 
         if (waf_is_ip($candidate)) {
-            $ip = $candidate;
-            return $ip;
+            return $candidate;
         }
     }
 
     // Operator-declared trusted proxies (load balancer, Varnish, nginx,
     // Sucuri, a hosting edge...). Empty by default: no header is trusted
     // unless the operator explicitly says which peer may set it.
-    $proxies = waf_setting('waf_trusted_proxies', '');
+    $proxies = (string) $proxies;
     $trusted = waf_proxy_ranges($proxies);
 
     if (!$trusted || !waf_ip_in_any($remote, $trusted)) {
@@ -370,18 +384,17 @@ function waf_client_ip_resolve()
     // passes a bogus XFF through when the visitor supplies one (cloudflared
     // issue #1426).
     foreach (waf_proxy_client_headers($proxies, $remote) as $header) {
-        if (!empty($_SERVER[$header])) {
-            $candidate = trim($_SERVER[$header]);
+        if (!empty($server[$header])) {
+            $candidate = trim($server[$header]);
 
             if (waf_is_ip($candidate)) {
-                $ip = $candidate;
-                return $ip;
+                return $candidate;
             }
         }
     }
 
-    if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-        $candidate = waf_forwarded_for_client((string) $_SERVER['HTTP_X_FORWARDED_FOR'], $trusted);
+    if (!empty($server['HTTP_X_FORWARDED_FOR'])) {
+        $candidate = waf_forwarded_for_client((string) $server['HTTP_X_FORWARDED_FOR'], $trusted);
 
         if ($candidate !== '') {
             $ip = $candidate;
