@@ -13,7 +13,7 @@ module: office_docx_kind
 - A save's `paragraphs` entry may hold `kind` beside or without `text` and `format` (`office-paragraph-edits.md`); another word: `none`. Kinds are written after text and format, in document order. A paragraph that already has the kind is not written.
 
 ## Which styles and numbering are used?
-- Heading N: the document's style whose built-in name is "heading N" (Word writes it in English whatever the id or the shown name: "Balk1", "a2"), else one whose id reads as the heading; else the product adds `HeadingN` (or `HeadingNPgM` when the id is taken), based on the default paragraph style, bold, 16/14/12 pt, outline level.
+- Heading N: the document's style whose built-in name is "heading N" (Word writes it in English whatever the id: "Balk1", "a2"), else one whose id reads as the heading; else the product adds `HeadingN` (or `HeadingNPgM` when the id is taken), based on the default paragraph style, bold, 16/14/12 pt, outline level.
 - The preview draws a paragraph as `<hN>` by that built-in name too (`pg_office_docx_state()` `heads`).
 - List: the num of the paragraph just before (else after; marks between passed over) when it is the same kind; a bullet else the document's first bulleted num; a numbered list else a new num on the document's decimal numbering with `startOverride` 1; else the product's nine-level numbering. Style: List Paragraph when there, a plain own style kept.
 - Never the headings' numbering (a heading style's num, or a level naming a heading style). The level: its own when the list gives it the kind, else the joined neighbour's, else 0.
@@ -21,10 +21,12 @@ module: office_docx_kind
 
 ## How are the parts written?
 - `word/document.xml` as for text (DOM); pPr children put in CT_PPr order (`pg_office_docx_ppr_put()`).
-- Styles and numbering are written only when something is added, as text inserted before the root's end (an empty self-closed root opened; abstract numberings before the first `num`): the bytes before stay. A part the document lacked (numbering.xml often) is written new and named in `word/_rels/document.xml.rels` and `[Content_Types].xml`, with the standard relationship type (never a Microsoft extension's), among the links' and pictures' (`pg_office_docx_rel_add()`).
+- Styles and numbering are written only when something is added, as text inserted before the root's end (an empty self-closed root opened; abstract numberings before the first `num`): the bytes before stay.
+- A part the document lacked (numbering.xml often) is written new, named in `[Content_Types].xml` and in `word/_rels/document.xml.rels` by the standard type (never a Microsoft extension's), with the links' and pictures' (`pg_office_docx_rel_add()`), under an id none has.
+- A relationship already naming the missing part is reused; a main part without a prefix gets added elements with `w:` (`office-docx-kind-hunt.md`).
 
 ## What is refused?
 - `kind_unusual` ("The styles or the list numbering of this document cannot be changed here..."): the styles or numbering part elsewhere than the relationships name, or present without a relationship, too large, not UTF-8, a DOCTYPE, a root without the main namespace's prefix, no relationship type to name an added part with. Only saves with a kind read these parts; a text or format save is not refused by them.
 
 ## What was checked?
-- `tests/office_docx_kind_test.php`: kinds read, a save on a document with its own headings and numbering (styles byte for byte, numbering kept up to the new num), one that adds a heading, both numberings, relationship and content type, untouched paragraphs and parts byte for byte, refusals leaving the file as it was. Not opened in Word or LibreOffice; the select tried in Chromium with OD3 (`office-docx-add-delete.md`).
+- `tests/office_docx_kind_test.php`: kinds read; saves using the document's own headings and numbering, or adding a heading, both numberings, relationship and content type; untouched parts byte for byte; refusals writing nothing. Not in Word; the select tried in Chromium with OD3.
