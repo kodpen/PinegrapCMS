@@ -10,12 +10,12 @@ module: whatsapp_offer
 
 ## Where does the code go in a design?
 - Where the chip "Offer code" (`pg_whatsapp_offer_label()`, a preset of Add variable) sits; `pg_whatsapp_design_posted()` takes its number, so moving chips keeps it right.
-- A copy-code button (kind Copy code: no text, a sample code of at most 20 letters and digits, one per template) carries it too. The check refuses a copy-code button without an offer, a shared code longer than 20 or with a space in one, an offer with nowhere to go, a variable the body lost, and an offer on a type other than Marketing. The designer marks "nowhere to go" under the offer's choice.
+- A copy-code button (kind Copy code: no text, a sample code, one per template) carries it too. The check refuses a copy-code button without an offer, a shared code that is not 1–20 of `A-Za-z0-9_-`, an offer with nowhere to go, a variable the body lost, and an offer on a type other than Marketing. The designer marks "nowhere to go" under the offer's choice.
 
 ## How is the code filled at the send?
 - The senders never choose it: `pg_whatsapp_message_slots($components, $offer)` leaves the offer's places out (so the flow box's v1… stay unchanged) and `pg_whatsapp_message_components()` puts `PG_WHATSAPP_OFFER_PLACEHOLDER` there (body text, or a button of sub_type `COPY_CODE` with a `coupon_code` parameter, as Meta's send reads it). A copy-code button without an offer stays unsupported.
-- `pg_whatsapp_enqueue()` sees the placeholder, reads the template's offer by `template_id` and calls `pg_whatsapp_offer_code_for_send()`: shared gives the offer's code; key makes a `key_codes` row (10 letters of `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, unique against key codes and offer codes, single use, report `offer_code`, expiration today + days, notes "WhatsApp template … to +…"). The offer must exist, be enabled and not be over, else the enqueue is refused.
-- Over: end date before today (`pg_whatsapp_offer_usable()`). A changed offer code moves its templates (`pg_whatsapp_offer_rename()`).
+- `pg_whatsapp_enqueue()` sees the placeholder, reads the template's offer by `template_id` and calls `pg_whatsapp_offer_code_for_send()`: shared gives the offer's code; key makes a `key_codes` row (10 letters of `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, unique against key codes and offer codes, single use, report `offer_code`, expiration today + days, notes "WhatsApp template … to +…"). The offer must exist, be on and not over, else the enqueue is refused.
+- Over: end date before today (`pg_whatsapp_offer_usable()`). A changed offer code moves its templates (`pg_whatsapp_offer_rename()`); a code it makes unfit: `whatsapp-offer-codes-hunt.md`.
 - The code goes into the stored payload, so a retry sends the same one; the key's id into `key_code_id`. A key sent to a left cart is a touch (`commerce/cart-recovery-touches.md`). A duplicate reference returns the queued row before any key is made; a failed insert disables the key.
 
 ## Which consent gate applies?

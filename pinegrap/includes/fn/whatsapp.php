@@ -1198,7 +1198,7 @@ function pg_whatsapp_enqueue($to, $template, $options = array())
 
         $code = pg_whatsapp_offer_code_for_send(
             pg_whatsapp_offer_read($row['template_id'] ? db_value("SELECT offer FROM whatsapp_templates WHERE id = '" . (int) $row['template_id'] . "'") : ''),
-            $row['template_name'], $row['recipient']);
+            $row['template_name'], $row['recipient'], $components);
 
         if (!$code['ok']) {
             $refused['error'] = $code['error'];

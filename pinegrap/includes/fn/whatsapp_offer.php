@@ -131,6 +131,91 @@ function pg_whatsapp_offer_label()
 }
 
 /**
+ * Whether a code fits a copy-code button: 1 to PG_WHATSAPP_OFFER_COPY_MAX
+ * letters, digits, - or _. Meta refuses the send of any other.
+ *
+ * @param string $code
+ * @return bool
+ */
+function pg_whatsapp_offer_copy_fits($code)
+{
+    return (bool) preg_match('/^[A-Za-z0-9_-]{1,' . PG_WHATSAPP_OFFER_COPY_MAX . '}$/D', (string) $code);
+}
+
+/**
+ * Whether components hold a copy-code button: a template's as Meta reads it
+ * (BUTTONS with a COPY_CODE button) or a send's (a button component of
+ * sub_type COPY_CODE).
+ *
+ * @param array $components
+ * @return bool
+ */
+function pg_whatsapp_offer_copy_button($components)
+{
+    foreach ((is_array($components) ? $components : array()) as $component) {
+        if (!is_array($component)) {
+            continue;
+        }
+
+        $type = isset($component['type']) ? strtoupper((string) $component['type']) : '';
+
+        if (($type === 'BUTTON') && isset($component['sub_type']) && (strtoupper((string) $component['sub_type']) === 'COPY_CODE')) {
+            return true;
+        }
+
+        if (($type === 'BUTTONS') && isset($component['buttons']) && is_array($component['buttons'])) {
+            foreach ($component['buttons'] as $button) {
+                if (is_array($button) && isset($button['type']) && (strtoupper((string) $button['type']) === 'COPY_CODE')) {
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a template's offer puts a shared code too long or spaced for its
+ * copy-code button. A key is always short enough; a shared code is the
+ * offer's own, which may hold up to 50 characters and spaces.
+ *
+ * @param array $offer      pg_whatsapp_offer_read()
+ * @param array $components a template's or a send's components
+ * @return bool
+ */
+function pg_whatsapp_offer_copy_refused($offer, $components)
+{
+    return (($offer['mode'] ?? '') === 'shared') && ((string) ($offer['code'] ?? '') !== '')
+        && !pg_whatsapp_offer_copy_fits($offer['code']) && pg_whatsapp_offer_copy_button($components);
+}
+
+/**
+ * What the offer card says of a shared code that does not fit the
+ * copy-code button.
+ *
+ * @return string
+ */
+function pg_whatsapp_offer_copy_message()
+{
+    return lang(array('string' => 'A copy-code button copies at most {var:1} characters without spaces: letters, digits, - and _. Choose an offer with a shorter code, or a key for each person.', 'vars' => array(PG_WHATSAPP_OFFER_COPY_MAX)));
+}
+
+/**
+ * The template's offer card on load: the message for a stored shared code
+ * that no longer fits the copy-code button (an offer renamed since), '' when
+ * it fits.
+ *
+ * @param array $offer      pg_whatsapp_offer_read()
+ * @param array $components
+ * @return string
+ */
+function pg_whatsapp_offer_copy_warning($offer, $components)
+{
+    return pg_whatsapp_offer_copy_refused($offer, $components) ? pg_whatsapp_offer_copy_message() : '';
+}
+
+/**
  * Whether an offer setting fits a template's components (pure but for
  * lang()): an offer chosen, a validity for a key, a variable the message
  * holds, somewhere for the code to go, and an offer for a copy-code button.
@@ -142,7 +227,7 @@ function pg_whatsapp_offer_label()
 function pg_whatsapp_offer_check($offer, $components)
 {
     $variables = array();
-    $copy = false;
+    $copy = pg_whatsapp_offer_copy_button($components);
 
     foreach ((is_array($components) ? $components : array()) as $component) {
         $type = (is_array($component) && isset($component['type'])) ? strtoupper((string) $component['type']) : '';
@@ -150,10 +235,6 @@ function pg_whatsapp_offer_check($offer, $components)
         if ($type === 'BODY') {
             preg_match_all('/\{\{\s*([a-z0-9_]{1,64})\s*\}\}/', isset($component['text']) ? (string) $component['text'] : '', $matches);
             $variables = $matches[1];
-        } elseif (($type === 'BUTTONS') && isset($component['buttons']) && is_array($component['buttons'])) {
-            foreach ($component['buttons'] as $button) {
-                $copy = $copy || (is_array($button) && isset($button['type']) && (strtoupper((string) $button['type']) === 'COPY_CODE'));
-            }
         }
     }
 
@@ -167,11 +248,8 @@ function pg_whatsapp_offer_check($offer, $components)
         $errors['offer_code'] = lang('Choose the offer whose code the message carries.');
     }
 
-    // A key is always short enough; a shared code is the offer's own, which
-    // may hold up to 50 characters and spaces.
-    if (($offer['mode'] === 'shared') && ($offer['code'] !== '') && $copy
-        && !preg_match('/^[A-Za-z0-9_-]{1,' . PG_WHATSAPP_OFFER_COPY_MAX . '}$/D', $offer['code'])) {
-        $errors['offer_code'] = lang(array('string' => 'A copy-code button copies at most {var:1} letters and digits without spaces: choose an offer with a shorter code, or a key for each person.', 'vars' => array(PG_WHATSAPP_OFFER_COPY_MAX)));
+    if (pg_whatsapp_offer_copy_refused($offer, $components)) {
+        $errors['offer_code'] = pg_whatsapp_offer_copy_message();
     }
 
     if (($offer['mode'] === 'key') && (($offer['days'] < 1) || ($offer['days'] > PG_WHATSAPP_OFFER_DAYS_MAX))) {
@@ -281,6 +359,38 @@ function pg_whatsapp_offer_renamed($raw, $old, $new)
 }
 
 /**
+ * The templates an offer's new code no longer fits: those that follow the
+ * rename (pg_whatsapp_offer_renamed()) and put the shared code in a
+ * copy-code button that cannot copy it.
+ *
+ * @param array  $rows templates: name, offer (column), components (JSON or array)
+ * @param string $old
+ * @param string $new
+ * @return array the templates' names
+ */
+function pg_whatsapp_offer_rename_unfit($rows, $old, $new)
+{
+    $names = array();
+
+    foreach ((array) $rows as $row) {
+        $json = is_array($row) ? pg_whatsapp_offer_renamed($row['offer'] ?? '', $old, $new) : null;
+
+        if ($json === null) {
+            continue;
+        }
+
+        $components = $row['components'] ?? array();
+        $components = is_array($components) ? $components : json_decode((string) $components, true);
+
+        if (pg_whatsapp_offer_copy_refused(pg_whatsapp_offer_read($json), $components)) {
+            $names[] = (string) ($row['name'] ?? '');
+        }
+    }
+
+    return array_values(array_unique($names));
+}
+
+/**
  * A send's components with the offer code in its places.
  *
  * @param array  $components
@@ -339,16 +449,21 @@ function pg_whatsapp_offer_enabled($code)
  * as the offer's key codes are moved; otherwise every message of those
  * templates is refused as carrying a missing offer.
  *
+ * The rename is kept even where the new code does not fit a template's
+ * copy-code button (the code serves the cart too): those templates are
+ * returned, so the offer screen names them, and the send refuses them.
+ *
  * @param string $old
  * @param string $new
- * @return void
+ * @return array names of the templates the new code no longer fits
  */
 function pg_whatsapp_offer_rename($old, $new)
 {
-    $result = db_q("SELECT id, offer FROM whatsapp_templates WHERE offer <> ''");
+    $result = db_q("SELECT id, name, offer, components FROM whatsapp_templates WHERE offer <> ''");
+    $rows = array();
 
     if ($result === false) {
-        return;
+        return array();
     }
 
     while ($row = mysqli_fetch_assoc($result)) {
@@ -356,8 +471,11 @@ function pg_whatsapp_offer_rename($old, $new)
 
         if ($json !== null) {
             db_q("UPDATE whatsapp_templates SET offer = ? WHERE id = '" . (int) $row['id'] . "'", array($json));
+            $rows[] = $row;
         }
     }
+
+    return pg_whatsapp_offer_rename_unfit($rows, $old, $new);
 }
 
 /**
@@ -367,9 +485,10 @@ function pg_whatsapp_offer_rename($old, $new)
  * @param array  $offer    pg_whatsapp_offer_read()
  * @param string $template the template's name, for the key's notes
  * @param string $number   E.164 digits, for the key's notes
+ * @param array  $components the send's components, for its copy-code button
  * @return array ok, code, key_code_id (0 for a shared code), error
  */
-function pg_whatsapp_offer_code_for_send($offer, $template, $number)
+function pg_whatsapp_offer_code_for_send($offer, $template, $number, $components = array())
 {
     $fail = function ($error) {
         return array('ok' => false, 'code' => '', 'key_code_id' => 0, 'error' => $error);
@@ -377,6 +496,12 @@ function pg_whatsapp_offer_code_for_send($offer, $template, $number)
 
     if (($offer['mode'] === '') || ($offer['code'] === '')) {
         return $fail(lang('The template has an offer code, but no offer is set for it.'));
+    }
+
+    // Meta refuses the send of a copy code it cannot copy; a template saved
+    // before the check, or whose offer was renamed since, still holds one.
+    if (pg_whatsapp_offer_copy_refused($offer, $components)) {
+        return $fail(lang(array('string' => 'The offer code {var:1} of the template does not fit its copy-code button: at most {var:2} characters without spaces, letters, digits, - and _.', 'vars' => array($offer['code'], PG_WHATSAPP_OFFER_COPY_MAX))));
     }
 
     if (!pg_whatsapp_offer_enabled($offer['code'])) {

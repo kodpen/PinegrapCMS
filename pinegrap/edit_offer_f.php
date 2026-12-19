@@ -1141,8 +1141,9 @@ function _pg_offer_action_users($action_id, $except_offer_id)
 // $username and $activity work as for _pg_offer_delete(): the screen leaves
 // them out and the session names the operator; the API passes the account
 // that owns the application and its own activity line.
-function _pg_offer_save($clean, $user, $username = null, $activity = null)
+function _pg_offer_save($clean, $user, $username = null, $activity = null, &$warnings = null)
 {
+    $warnings = array();
     $who = ($username === null) ? ($_SESSION['sessionusername'] ?? '') : (string) $username;
     $offer = $clean['offer'];
     $offer_id = $offer['id'];
@@ -1229,9 +1230,14 @@ function _pg_offer_save($clean, $user, $username = null, $activity = null)
         db("UPDATE key_codes SET offer_code = '" . e($offer['code']) . "' WHERE offer_code = '" . e($old_code) . "'");
         $moved_key_codes = max(0, (int) mysqli_affected_rows(db::$con));
 
-        // WhatsApp templates name their offer by its code too.
+        // WhatsApp templates name their offer by its code too. The rename
+        // stands (the code serves the cart), but a template whose copy-code
+        // button cannot copy the new code is named: its sends are refused.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_offer.php');
-        pg_whatsapp_offer_rename($old_code, $offer['code']);
+        $unfit = pg_whatsapp_offer_rename($old_code, $offer['code']);
+        if ($unfit) {
+            $warnings[] = _pg_offer_whatsapp_unfit_warning($unfit);
+        }
     }
     foreach ($action_ids as $action_id) {
         db("INSERT INTO offers_offer_actions_xref (offer_id, offer_action_id)
@@ -1265,6 +1271,14 @@ function _pg_offer_save($clean, $user, $username = null, $activity = null)
     }
 
     return $offer_id;
+}
+
+// What the offer screen says when its new code no longer fits the copy-code
+// button of WhatsApp templates that use it: those templates are named, as
+// their messages are refused until another offer or a key is chosen.
+function _pg_offer_whatsapp_unfit_warning($names)
+{
+    return lang(array('string' => 'These WhatsApp templates can no longer send the offer code, as their copy-code button copies at most {var:1} characters without spaces (letters, digits, - and _): {var:2}. Choose an offer with a shorter code, or a key for each person, on each template.', 'vars' => array(PG_WHATSAPP_OFFER_COPY_MAX, implode(', ', $names))));
 }
 
 // The conditions the offer_rules row can hold. The other types are stored per
@@ -2204,7 +2218,7 @@ function pg_offer_editor_handle($request)
                     'message' => lang('Some entries cannot be saved; the reason is written under each one.')));
             }
             $was_new = (isset($checked['clean']['offer']['id']) && ((int) $checked['clean']['offer']['id'] > 0)) ? false : true;
-            $offer_id = _pg_offer_save($checked['clean'], $user);
+            $offer_id = _pg_offer_save($checked['clean'], $user, null, null, $save_warnings);
             if ($offer_id <= 0) {
                 respond(array('status' => 'error', 'message' => lang('The offer could not be found.')));
             }
@@ -2216,6 +2230,9 @@ function pg_offer_editor_handle($request)
             $liveform_view_offers->add_notice($was_new
                 ? lang('The offer has been created.')
                 : lang('The offer has been saved.'));
+            foreach ($save_warnings as $save_warning) {
+                $liveform_view_offers->add_warning(h($save_warning));
+            }
             $state = _pg_offer_load($offer_id);
             respond(array(
                 'status'  => 'success',
