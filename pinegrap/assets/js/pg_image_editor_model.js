@@ -1917,19 +1917,20 @@
     // measured over the line up to it so kerning stays.
     // Answers the box size (w, h), the padding and, per line, its text, x
     // from the box's left, baseline y and width, and chars [[c, x]] when
-    // spaced.
+    // spaced. A curved text (textArc()) gets chars [[c, x, w]] on every
+    // line, its letters bent by textCurve() as curve, and the curve's box.
     function textLayout(l, measure, metrics) {
         var size = Math.max(0.5, Number(l.size) || 1), font = textFont(l);
         var lh = size * (Number(l.lineHeight) || 1.25), spacing = (Number(l.spacing) || 0) * size;
         var pad = l.bg ? Math.max(0, Number(l.pad) || 0) * size : 0;
         var m = metrics ? metrics(font, size) : null;
         var asc = (m && m.ascent > 0) ? m.ascent : size * 0.8, desc = (m && m.descent >= 0) ? m.descent : size * 0.2;
-        var lines = String(l.text || '').split('\n'), widest = 0;
+        var lines = String(l.text || '').split('\n'), widest = 0, arc = textArc(l.arc);
 
         var out = lines.map(function (text, i) {
             var chars = null, width;
 
-            if (spacing && text.length) {
+            if ((spacing || arc) && text.length) {
                 var list = Array.from(text), at = '';
 
                 chars = list.map(function (c, j) {
@@ -1937,7 +1938,7 @@
 
                     at += c;
 
-                    return [c, textRound(x)];
+                    return arc ? [c, textRound(x), textRound(measure(font, c))] : [c, textRound(x)];
                 });
                 width = measure(font, text) + (list.length - 1) * spacing;
             } else {
@@ -1962,7 +1963,88 @@
 
         var lay = { w: textRound(inner + 2 * pad), h: textRound(lines.length * lh + 2 * pad), pad: textRound(pad), lineHeight: textRound(lh), size: size, font: font, lines: out };
 
+        if (arc) {
+            lay = textCurve(lay, arc);
+
+            // A typing curve keeps the finished curve's box and places.
+            if (typeof l.typed === 'number') {
+                lay.curve.letters = lay.curve.letters.filter(function (c) { return c.n < Math.max(0, Math.floor(l.typed) || 0); });
+            }
+
+            return lay;
+        }
+
         return (typeof l.typed === 'number') ? textTyped(lay, l.typed, measure, spacing) : lay;
+    }
+
+    // A text's bend in degrees, -360 to 360; 0 (straight) for none.
+    function textArc(arc) {
+        var a = Number(arc);
+
+        return (isFinite(a) && a) ? clamp(a, -360, 360) : 0;
+    }
+
+    // A layout (textLayout(), its chars [[c, x, w]] on every line) bent
+    // through arc degrees: the widest line is the arc of a circle, a plus
+    // bending upward round a centre below the text, a minus downward round
+    // one above it; the next lines lie on circles one line height inside
+    // (upward) or outside (downward). Each letter keeps its place along
+    // its line's baseline and turns with the circle there. Answers the
+    // layout with its box (w, h) the bounds of the letters' cells and
+    // curve: { arc, cx, cy, letters: [{ c, x, y, a, w, n }] }: a letter's
+    // baseline middle and angle in degrees in the new box, its width, and
+    // n its count in the text (a new line counts as one, as typing counts
+    // them). null for a straight text.
+    function textCurve(lay, arc) {
+        arc = textArc(arc);
+
+        if (!arc || !lay) {
+            return null;
+        }
+
+        var turn = arc * Math.PI / 180, up = arc > 0, inner = Math.max(1, lay.w - 2 * lay.pad), lh = lay.lineHeight;
+        var radius = inner / Math.abs(turn), base0 = lay.lines.length ? lay.lines[0].base : 0, cx = inner / 2, cy = up ? base0 + radius : base0 - radius;
+        var letters = [], x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, n = 0;
+
+        lay.lines.forEach(function (line, i) {
+            var r = Math.max(lay.size * 0.25, up ? radius - i * lh : radius + i * lh);
+            var top = lay.pad + i * lh - line.base, bottom = top + lh;
+
+            n += i ? 1 : 0;
+            (line.chars || []).forEach(function (ch) {
+                var w = ch[2] || 0, u = line.x - lay.pad + ch[1] + w / 2 - inner / 2, phi = u / r;
+                var x = cx + r * Math.sin(phi), y = up ? cy - r * Math.cos(phi) : cy + r * Math.cos(phi), a = up ? phi : -phi;
+                var cos = Math.cos(a), sin = Math.sin(a);
+
+                [[-w / 2, top], [w / 2, top], [w / 2, bottom], [-w / 2, bottom]].forEach(function (p) {
+                    var px = x + p[0] * cos - p[1] * sin, py = y + p[0] * sin + p[1] * cos;
+
+                    x0 = Math.min(x0, px);
+                    x1 = Math.max(x1, px);
+                    y0 = Math.min(y0, py);
+                    y1 = Math.max(y1, py);
+                });
+                letters.push({ c: ch[0], x: x, y: y, a: a * 180 / Math.PI, w: w, n: n++ });
+            });
+        });
+
+        // No letter: the straight box keeps room for the caret.
+        if (!letters.length) {
+            x0 = 0;
+            y0 = 0;
+            x1 = lay.w;
+            y1 = lay.h;
+        }
+
+        return Object.assign({}, lay, {
+            w: textRound(x1 - x0), h: textRound(y1 - y0),
+            curve: {
+                arc: arc, cx: textRound(cx - x0), cy: textRound(cy - y0),
+                letters: letters.map(function (c) {
+                    return { c: c.c, x: textRound(c.x - x0), y: textRound(c.y - y0), a: textRound(c.a), w: textRound(c.w), n: c.n };
+                })
+            }
+        });
     }
 
     // A typing text with its first n characters shown (a new line counts as
@@ -1999,11 +2081,12 @@
     }
 
     // The layer's box for a new layout, kept where it was: the side the
-    // text is aligned to stays (the middle for centred text), the top too.
+    // text is aligned to stays (the middle for centred text, and for a
+    // curved one, even round its middle), the top too.
     function textFit(l, layout) {
         var w0 = Number(l.w) || 0, x = Number(l.x) || 0;
 
-        if (w0 && (l.align === 'center')) {
+        if (w0 && ((l.align === 'center') || textArc(l.arc))) {
             x += (w0 - layout.w) / 2;
         } else if (w0 && (l.align === 'right')) {
             x += w0 - layout.w;
@@ -2070,7 +2153,7 @@
     var TEXT = {
         TEXT_FONTS: TEXT_FONTS, TEXT_WEIGHTS: TEXT_WEIGHTS, textDefaults: textDefaults, textFamilyName: textFamilyName,
         textFamily: textFamily, textFont: textFont, textFontLetters: textFontLetters, textLayout: textLayout, textTyped: textTyped, textFit: textFit, textShown: textShown, textMiddleX: textMiddleX, textResize: textResize,
-        textEffects: textEffects
+        textEffects: textEffects, textArc: textArc, textCurve: textCurve
     };
 
     // -- stickers and frames (pg_image_editor_sticker.js) --
