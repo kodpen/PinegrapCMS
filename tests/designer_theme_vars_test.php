@@ -71,6 +71,19 @@ function designer_theme_vars_test_css()
 		'inside @media print after the dark block' => "[data-bs-theme=\"dark\"] { --bs-body-bg: #111; }\n@media print { :root, [data-bs-theme=\"light\"] { --bs-body-font-size: 10pt } }",
 		'inside a media query beside a light block' => ":root:not([data-bs-theme=\"dark\"]), [data-bs-theme=\"light\"] { --bs-body-bg: #new; }\n@media (min-width: 768px) { :root, [data-bs-theme=\"light\"] { --bs-body-bg: #eee } }",
 		'whitespace before the variables' => ":root,\xEF\xBB\xBF[data-bs-theme=\"light\"] {\xEF\xBB\xBF--bs-body-bg:#fdf6e3;\xC2\x85--bs-body-color:#333;\xE1\xA0\x8E--bs-link-color:#00f;\xEF\xBB\xBF--bs-border-radius: 0\xEF\xBB\xBF}",
+		// A variable named in a comment or a string, a comment glued to a
+		// declaration, braces, `/*` and `;` in strings or comments.
+		'a variable named in a comment' => ":root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {\n  --bs-link-color: #00f; /* was --bs-link-color: #0f0 */\n  --bs-body-bg: #fff;\n}\n[data-bs-theme=\"dark\"] {\n  --bs-body-bg: #000 /* was --bs-body-bg: #111 */\n}\n",
+		'a line per declaration' => ":root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {\n  --bs-body-color: #111;\n  --bs-link-color: #00f;\n}\n\n[data-bs-theme=\"dark\"] {\n  --bs-body-color: #eee;\n  --bs-body-bg: #000\n}\n",
+		'a comment glued to a declaration' => ":root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {\n  /* brand */--bs-link-color: #00f;\n}\n[data-bs-theme=\"dark\"] {/* page */--bs-body-bg: #000;}\n",
+		'a brace in a string before the blocks' => ".i::before { content: \"{\"; }\n:root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {\n  --bs-link-color: #00f;\n}\n[data-bs-theme=\"dark\"] { --bs-body-bg: #000; }\n",
+		'a comment opener in a string' => "a[href$=\"/*\"] { color: red; }\n:root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {\n  --bs-link-color: #00f;\n}\n[data-bs-theme=\"dark\"] { --bs-body-bg: #000; }\n",
+		'a closing brace in a comment in the block' => ":root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {\n  /* } */\n  --bs-body-color: #111;\n}\n[data-bs-theme=\"dark\"] {\n  /* old: } */\n  --bs-body-color: #eee;\n}\n",
+		'semicolons in strings' => ":root, [data-bs-theme=\"light\"] { --bs-body-font-family: \"A;B\", serif; --hero: url(\"data:image/png;base64,AAA\"); --bs-link-color: url('a;b') #00f; --bs-border-radius: 0; }\n[data-bs-theme=\"dark\"] { --bs-body-bg: url(\"x;y\") #000; --bs-body-color: #eee; }",
+		'a variable named in a string' => ":root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] { --x: \"a --bs-link-color: red\"; --bs-link-color: #00f; }\n[data-bs-theme=\"dark\"] { --y: 'a --bs-body-bg: red'; --bs-body-bg: #000; }",
+		'a semicolon in a comment in an old block' => ":root, [data-bs-theme=\"light\"] { /* page; light */ --bs-body-bg: #fdf6e3; --bs-border-radius: 0; }\n[data-bs-theme=\"dark\"] { --bs-body-bg: #111; }",
+		// A rule whose selector only ends in one of the panel's.
+		'selectors ending in the panel\'s' => ".hero[data-bs-theme=\"dark\"] { --bs-body-bg: #222; }\n.card [data-bs-theme=\"light\"] { --bs-link-color: #333; }\n.a :root, [data-bs-theme=\"light\"] { --bs-body-bg: red; }\nhtml:root { --x: 1; }\n/* page */ [data-bs-theme=\"dark\"] {\n  --bs-body-color: #eee;\n}\n",
 	);
 }
 
@@ -292,7 +305,7 @@ function test_designer_theme_vars_hunt_faults()
 	pg_assert_same($css['an old block commented out'], pg_theme_vars_upgrade_light_selector($css['an old block commented out']), 'a commented-out block stays');
 	pg_assert_same("/* [data-bs-theme=\"dark\"] { --bs-body-bg: #000; } */\n:root, [data-bs-theme=\"light\"] { --bs-body-font-family: Georgia, serif; }\n\n:root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {\n  --bs-body-bg: #fff;\n}\n[data-bs-theme=\"dark\"] { --bs-body-bg: #111; }",
 		pg_theme_vars_upgrade_light_selector($css['a dark block commented out']), 'the shared block is not put into a comment');
-	pg_assert_same("/* [data-bs-theme=\"dark\"] { --bs-body-bg: #000; } */\n[data-bs-theme=\"dark\"] {--bs-body-bg: red; }",
+	pg_assert_same("/* [data-bs-theme=\"dark\"] { --bs-body-bg: #000; } */\n[data-bs-theme=\"dark\"] { --bs-body-bg: red; }",
 		pg_theme_vars_set_decl("/* [data-bs-theme=\"dark\"] { --bs-body-bg: #000; } */\n[data-bs-theme=\"dark\"] { --bs-body-bg: #111; }", 'dark', '--bs-body-bg', 'red'), 'a panel write goes to the live dark block');
 
 	// A block inside `@media` stays inside it.
@@ -301,6 +314,100 @@ function test_designer_theme_vars_hunt_faults()
 		pg_theme_vars_upgrade_light_selector($css['inside a media query beside a light block']), 'a wide-screen colour is renamed in place, not dropped');
 	pg_assert_same("@media print { [data-bs-theme=\"dark\"] { --bs-body-bg: #000; } }\n\n[data-bs-theme=\"dark\"] {\n  --bs-body-bg: red;\n}\n",
 		pg_theme_vars_set_decl("@media print { [data-bs-theme=\"dark\"] { --bs-body-bg: #000; } }", 'dark', '--bs-body-bg', 'red'), 'a panel write goes to the page, not to print');
+}
+
+// The faults the bug hunt of the Themes panel's variable blocks fixed: a
+// comment or quoted string is text to the panel, never CSS it reads or
+// writes, and a write keeps the line breaks and comments around it.
+function test_designer_theme_vars_blocks_hunt_faults()
+{
+	$css = designer_theme_vars_test_css();
+	$light = ":root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"]";
+
+	// A variable named in a comment is not rewritten: the comment keeps its
+	// `*/` and the rest of the stylesheet stays CSS.
+	pg_assert_same($light . " {\n  --bs-link-color: #123; /* was --bs-link-color: #0f0 */\n  --bs-body-bg: #fff;\n}\n[data-bs-theme=\"dark\"] {\n  --bs-body-bg: #000 /* was --bs-body-bg: #111 */\n}\n",
+		pg_theme_vars_set_decl($css['a variable named in a comment'], 'light', '--bs-link-color', '#123'), 'a comment naming the variable keeps its end');
+	pg_assert_same($light . " { /* was --bs-link-color: #0f0 */\n  --bs-body-bg: #fff;\n}\n[data-bs-theme=\"dark\"] {\n  --bs-body-bg: #000 /* was --bs-body-bg: #111 */\n}\n",
+		pg_theme_vars_set_decl($css['a variable named in a comment'], 'light', '--bs-link-color', ''), 'a removed variable leaves the comment closed');
+	pg_assert_same($light . " {\n  --bs-link-color: #00f; /* was --bs-link-color: #0f0 */\n  --bs-body-bg: #fff;\n}\n[data-bs-theme=\"dark\"] {\n  --bs-body-bg: red;\n}\n",
+		pg_theme_vars_set_decl($css['a variable named in a comment'], 'dark', '--bs-body-bg', 'red'), 'a trailing comment of the value is replaced whole, never cut');
+
+	// The line break in front of a rewritten declaration stays.
+	pg_assert_same($light . " {\n  --bs-body-color: #111;\n  --bs-link-color: #123;\n}\n\n[data-bs-theme=\"dark\"] {\n  --bs-body-color: #eee;\n  --bs-body-bg: #000\n}\n",
+		pg_theme_vars_set_decl($css['a line per declaration'], 'light', '--bs-link-color', '#123'), 'a line per declaration');
+	pg_assert_same($light . " {\n  --bs-body-color: #111;\n  --bs-link-color: #00f;\n}\n\n[data-bs-theme=\"dark\"] {\n  --bs-body-color: #eee;\n  --bs-body-bg: red;\n}\n",
+		pg_theme_vars_set_decl($css['a line per declaration'], 'dark', '--bs-body-bg', 'red'), 'the line break before `}` stays');
+	pg_assert_same($light . " {\n  --bs-body-color: #111;\n  --bs-link-color: #00f;\n}\n\n[data-bs-theme=\"dark\"] {\n  --bs-body-color: #eee;\n}\n",
+		pg_theme_vars_set_decl($css['a line per declaration'], 'dark', '--bs-body-bg', ''), 'a removed last declaration keeps the line break');
+
+	// A comment glued to a declaration is whitespace: the declaration is
+	// rewritten, not written a second time.
+	pg_assert_same($light . " {\n  /* brand */--bs-link-color: #123;\n}\n[data-bs-theme=\"dark\"] {/* page */--bs-body-bg: red;}\n",
+		pg_theme_vars_set_decl(pg_theme_vars_set_decl($css['a comment glued to a declaration'], 'light', '--bs-link-color', '#123'), 'dark', '--bs-body-bg', 'red'), 'one declaration behind a glued comment');
+
+	// A brace or `/*` in a string elsewhere does not hide the panel's
+	// blocks: the write goes into them, no second block is added.
+	foreach (array('a brace in a string before the blocks', 'a comment opener in a string') as $name) {
+		$written = pg_theme_vars_set_decl($css[$name], 'light', '--bs-link-color', '#123');
+		pg_assert_same(str_replace('#00f', '#123', $css[$name]), $written, $name);
+		pg_assert_same(str_replace('#000', 'red', $css[$name]), pg_theme_vars_set_decl($css[$name], 'dark', '--bs-body-bg', 'red'), 'dark: ' . $name);
+	}
+
+	// A `}` in a comment inside the block does not end the block.
+	pg_assert_same($light . " {\n  /* } */\n  --bs-body-color: #111;\n  --bs-link-color: #123;\n}\n[data-bs-theme=\"dark\"] {\n  /* old: } */\n  --bs-body-color: #eee;\n}\n",
+		pg_theme_vars_set_decl($css['a closing brace in a comment in the block'], 'light', '--bs-link-color', '#123'), 'a new variable is written into the block, not the comment');
+	pg_assert_same(array('--bs-body-color' => '#eee'), pg_theme_vars_parse_decls(pg_theme_vars_find_block($css['a closing brace in a comment in the block'], 'dark')['body']), 'the dark block is read whole');
+
+	// A `;` in a quoted string is part of the value.
+	$block = pg_theme_vars_find_block($css['semicolons in strings'], 'shared');
+	pg_assert_same(array('--bs-body-font-family' => '"A;B", serif', '--hero' => 'url("data:image/png;base64,AAA")', '--bs-link-color' => "url('a;b') #00f", '--bs-border-radius' => '0'),
+		pg_theme_vars_parse_decls($block['body']), 'values with a `;` in a string');
+	pg_assert_same("[data-bs-theme=\"dark\"] { --bs-body-bg: red; --bs-body-color: #eee; }",
+		substr(pg_theme_vars_set_decl($css['semicolons in strings'], 'dark', '--bs-body-bg', 'red'), strlen($block['full']) + 1), 'the whole value is replaced, no tail is left');
+	pg_assert_same(":root, [data-bs-theme=\"light\"] { --bs-body-font-family: \"A;B\", serif; --hero: url(\"data:image/png;base64,AAA\"); --bs-border-radius: 0; }\n\n:root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {\n  --bs-link-color: url('a;b') #00f;\n}\n[data-bs-theme=\"dark\"] { --bs-body-bg: url(\"x;y\") #000; --bs-body-color: #eee; }",
+		pg_theme_vars_upgrade_light_selector($css['semicolons in strings']), 'the split moves a value with a `;` in a string whole');
+
+	// A variable named in a string value is not rewritten.
+	pg_assert_same($light . " { --x: \"a --bs-link-color: red\"; --bs-link-color: #123; }\n[data-bs-theme=\"dark\"] { --y: 'a --bs-body-bg: red'; --bs-body-bg: #000; }",
+		pg_theme_vars_set_decl($css['a variable named in a string'], 'light', '--bs-link-color', '#123'), 'a string naming the variable stays');
+
+	// A `;` in a comment of an old block does not keep a colour from the
+	// light block.
+	pg_assert_same(":root, [data-bs-theme=\"light\"] { --bs-border-radius: 0; }\n\n:root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {\n  /* page; light */ --bs-body-bg: #fdf6e3;\n}\n[data-bs-theme=\"dark\"] { --bs-body-bg: #111; }",
+		pg_theme_vars_upgrade_light_selector($css['a semicolon in a comment in an old block']), 'the colour behind a comment with a `;` moves');
+
+	// A rule whose selector only ends in the panel's selector (a section,
+	// a card) is not the page's block: the panel writes to its own.
+	$ending = $css['selectors ending in the panel\'s'];
+	pg_assert_same(str_replace("--bs-body-color: #eee;\n", "--bs-body-color: #eee;\n  --bs-body-bg: #000;\n", $ending),
+		pg_theme_vars_set_decl($ending, 'dark', '--bs-body-bg', '#000'), 'a dark value goes to the page, not to .hero');
+	pg_assert_same($ending . "\n:root:not([data-bs-theme=\"dark\"]),\n[data-bs-theme=\"light\"] {\n  --bs-link-color: #123;\n}\n",
+		pg_theme_vars_set_decl($ending, 'light', '--bs-link-color', '#123'), 'a light value goes to the page, not to .card');
+	pg_assert_same($ending, pg_theme_vars_upgrade_light_selector($ending), 'a rule for `.a :root` is not split');
+
+	// What the editor reads is what PHP reads, value for value.
+	$js = designer_theme_vars_test_js();
+
+	if ($js === null) {
+		return;
+	}
+
+	foreach ($css as $name => $text) {
+		$read = array();
+
+		foreach (array('shared', 'light') as $kind) {
+			$found = pg_theme_vars_find_block($text, $kind);
+
+			foreach (($found !== null) ? pg_theme_vars_parse_decls($found['body']) : array() as $var => $value) {
+				$read[$var] = $value;
+			}
+		}
+
+		$dark = pg_theme_vars_find_block($text, 'dark');
+		pg_assert_same((array) $js['css'][$name]['read'][0], $read, 'light read: ' . $name);
+		pg_assert_same((array) $js['css'][$name]['read'][1], ($dark !== null) ? pg_theme_vars_parse_decls($dark['body']) : array(), 'dark read: ' . $name);
+	}
 }
 
 // "Save these colours as a theme" writes the same stylesheet as the editor.
