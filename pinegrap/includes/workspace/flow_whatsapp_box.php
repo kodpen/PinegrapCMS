@@ -355,19 +355,27 @@ function ws_step_whatsapp_queue_options($category, $reference, $now)
  * person's address (marketing only with their consent), or the typed
  * addresses. Pure but for the consent, given.
  *
- * @param array    $action   the box's settings (recipient, fallback_to,
- *                           category); its values filled
- * @param string   $email    the record's person's address, '' for none
- * @param callable $refusal  address => why no marketing e-mail may go, ''
+ * @param array    $action      the box's settings (recipient, fallback_to,
+ *                              category); its values filled
+ * @param string   $email       the record's person's address, '' for none
+ * @param callable $refusal     address => why no marketing e-mail may go, ''
+ * @param string   $email_error why the record's person has no address
+ *                              (ws_flow_mail_person()), '' when not known
  * @return array to (addresses), marketing, error ('' when it may go)
  */
-function ws_step_whatsapp_fallback_to($action, $email, $refusal)
+function ws_step_whatsapp_fallback_to($action, $email, $refusal, $email_error = '')
 {
     $marketing = (strtoupper((string) ($action['category'] ?? '')) === 'MARKETING');
 
     if ((string) ($action['recipient'] ?? '') === 'record_person') {
         if ((string) $email === '') {
-            return array('to' => array(), 'marketing' => $marketing, 'error' => lang('The person of the record the run is about has no e-mail address either.'));
+            // No record, or one the owner may not read: the number's reason
+            // already says so, and the person may well have an address.
+            $no_address = ((string) $email_error === '') || ((string) $email_error === lang('The person of the record the run is about has no e-mail address.'));
+
+            return array('to' => array(), 'marketing' => $marketing, 'error' => $no_address
+                ? lang('The person of the record the run is about has no e-mail address either.')
+                : lang('No e-mail could go in its place either.'));
         }
 
         $refused = $marketing ? (string) call_user_func($refusal, (string) $email) : '';
@@ -394,15 +402,16 @@ function ws_step_whatsapp_fallback_to($action, $email, $refusal)
  * @param array  $context what the placeholders read (ws_scheduled_fill())
  * @param string $email   the record's person's address, '' for none
  * @param string $why     why no WhatsApp message went
+ * @param string $email_error why the record's person has no address
  * @return array ok, text, data (sent 0, emailed)
  */
-function ws_step_whatsapp_fallback($action, $context, $email, $why)
+function ws_step_whatsapp_fallback($action, $context, $email, $why, $email_error = '')
 {
     if (empty($action['fallback'])) {
         return array('ok' => true, 'text' => $why, 'data' => array('sent' => 0, 'emailed' => 0));
     }
 
-    $to = ws_step_whatsapp_fallback_to($action, $email, 'ws_flow_mail_marketing_refusal');
+    $to = ws_step_whatsapp_fallback_to($action, $email, 'ws_flow_mail_marketing_refusal', $email_error);
 
     if ($to['error'] !== '') {
         return array('ok' => true, 'text' => $why . ' ' . $to['error'], 'data' => array('sent' => 0, 'emailed' => 0));
@@ -437,12 +446,13 @@ function ws_step_whatsapp_do($action, $context, $reference, $person = array())
 {
     ws_step_whatsapp_load();
     $email = (string) ($person['email'] ?? '');
+    $email_error = (string) ($person['email_error'] ?? '');
     $number = pg_sms_number((string) $action['to']);
 
     if ($number === '') {
         $why = ((string) ($person['error'] ?? '') !== '') ? (string) $person['error'] : lang('This is not a mobile number a WhatsApp message can be sent to.');
 
-        return ws_step_whatsapp_fallback($action, $context, $email, $why);
+        return ws_step_whatsapp_fallback($action, $context, $email, $why, $email_error);
     }
 
     // The scheduled actions' words ({{customer}}, {{date}} …) in each variable.
@@ -464,7 +474,7 @@ function ws_step_whatsapp_do($action, $context, $reference, $person = array())
     $filled = ($problem === '') ? ws_step_whatsapp_components($template, $action) : array('ok' => false, 'error' => $problem);
 
     if (!$filled['ok']) {
-        return ws_step_whatsapp_fallback($action, $context, $email, lang(array('string' => 'The WhatsApp message was not queued: {var:1}', 'vars' => (string) $filled['error'])));
+        return ws_step_whatsapp_fallback($action, $context, $email, lang(array('string' => 'The WhatsApp message was not queued: {var:1}', 'vars' => (string) $filled['error'])), $email_error);
     }
 
     $category = $action['category'];
@@ -478,7 +488,7 @@ function ws_step_whatsapp_do($action, $context, $reference, $person = array())
 
     if (!$queued['ok']) {
         return ws_step_whatsapp_fallback($action, $context, $email,
-            lang(array('string' => 'The WhatsApp message was not queued: {var:1}', 'vars' => (string) $queued['error'])));
+            lang(array('string' => 'The WhatsApp message was not queued: {var:1}', 'vars' => (string) $queued['error'])), $email_error);
     }
 
     return array('ok' => true, 'text' => lang(array('string' => 'WhatsApp message queued to {var:1}.', 'vars' => ws_step_sms_number_shown($number))),
@@ -500,7 +510,30 @@ function ws_step_whatsapp_person($owner, $run, $fallback)
     $phone = ws_step_sms_person($owner, $run);
     $mail = $fallback ? ws_flow_mail_person($owner, $run) : array('email' => '', 'error' => '');
     $email = ((string) ($mail['error'] ?? '') === '') ? (string) ($mail['email'] ?? '') : '';
-    return array('number' => $phone['number'], 'email' => $email, 'error' => $phone['error'], 'email_error' => (string) ($mail['error'] ?? ''));
+
+    return array('number' => $phone['number'], 'email' => $email, 'error' => ws_step_whatsapp_person_error($phone['error']),
+        'email_error' => (string) ($mail['error'] ?? ''));
+}
+
+/**
+ * Why the record's person has no number, as the WhatsApp box says it: the
+ * number is read as the SMS box reads it (ws_step_sms_person()), whose
+ * reasons name an SMS. A reason that names no channel stays. Pure but for
+ * lang().
+ *
+ * @param string $error ws_step_sms_person() error
+ * @return string
+ */
+function ws_step_whatsapp_person_error($error)
+{
+    $words = array(
+        lang('The flow\'s owner may not read the record the run is about, so no SMS was sent.')
+            => lang('The flow\'s owner may not read the record the run is about, so no WhatsApp message was sent.'),
+        lang('The person of the record the run is about has no mobile number an SMS can be sent to.')
+            => lang('The person of the record the run is about has no mobile number a WhatsApp message can be sent to.'),
+    );
+
+    return $words[(string) $error] ?? (string) $error;
 }
 
 /**
