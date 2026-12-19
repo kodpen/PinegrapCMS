@@ -2748,6 +2748,7 @@
     "Claude is on it. It usually answers in one to three minutes; you can go on working.": "Claude üzerinde çalışıyor. Genellikle bir ile üç dakika içinde yanıtlar; çalışmaya devam edebilirsiniz.",
     "Claude is paused: {var}": "Claude duraklatıldı: {var}",
     "Claude is set up in the Workspace module, which this site has not switched on.": "Claude, bu sitede açık olmayan Workspace modülünde kurulur.",
+    "Claude is switched off on its own card, not deleted.": "Claude silinmez; kendi kartında kapatılır.",
     "Claude is switched off.": "Claude kapalı.",
     "Claude is working on it": "Claude üzerinde çalışıyor",
     "Claude is working on it…": "Claude üzerinde çalışıyor…",

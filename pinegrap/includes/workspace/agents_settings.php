@@ -28,6 +28,54 @@ function ws_agents_settings_apps()
 }
 
 /**
+ * The applications an agent's form offers: those not revoked and, for an
+ * application agent, its own one even when it was revoked or deleted since,
+ * so its drawer shows what it has and a save that leaves it (a pause, a new
+ * name) is not refused. Pure but for lang().
+ *
+ * @param array[]    $apps        ws_agents_settings_apps()
+ * @param array|null $agent       ws_agent_shape(), null for a new agent
+ * @param string     $stored_name the agent's application's name, '' once deleted
+ * @return array id => label, 0 first
+ */
+function ws_agents_settings_app_options($apps, $agent, $stored_name = '')
+{
+    $options = array(0 => lang('Choose an application'));
+
+    foreach ((array) $apps as $app) {
+        $options[(int) $app['id']] = $app['name'] . (($app['status'] !== 'active') ? ' (' . lang('not active') . ')' : '');
+    }
+
+    $own = ($agent && ((string) ($agent['kind'] ?? '') === 'app')) ? (int) ($agent['app_id'] ?? 0) : 0;
+
+    if (($own > 0) && !isset($options[$own])) {
+        $options[$own] = (((string) $stored_name !== '') ? (string) $stored_name : '#' . $own) . ' (' . lang('not active') . ')';
+    }
+
+    return $options;
+}
+
+/**
+ * The application ids an agent may be saved with: the offered ones and the
+ * agent's own, kept though revoked. Pure.
+ *
+ * @param array[]    $apps    ws_agents_settings_apps()
+ * @param array|null $current ws_agent_shape(), null for a new agent
+ * @return int[]
+ */
+function ws_agents_settings_app_ids($apps, $current)
+{
+    $ids = array_map('intval', array_column((array) $apps, 'id'));
+    $own = ($current && ((string) ($current['kind'] ?? '') === 'app')) ? (int) ($current['app_id'] ?? 0) : 0;
+
+    if (($own > 0) && !in_array($own, $ids, true)) {
+        $ids[] = $own;
+    }
+
+    return $ids;
+}
+
+/**
  * An agent form's values, each a scalar string: the Workspace Settings form
  * posts them as agent_<field>, the Site Settings dialog as
  * ws_agent[<id>][<field>]; each caller hands the fields over by their bare
@@ -121,7 +169,7 @@ function ws_agents_settings_check($viewer, $id, $input)
     }
 
     $agent_apps = (array) db_items("SELECT id, kind, app_id FROM ws_agents WHERE kind = 'app'");
-    $check = ws_agent_save_check($fields, $current, $taken, $user_names, array_column(ws_agents_settings_apps(), 'id'), ws_agent_apps_taken($agent_apps, $id));
+    $check = ws_agent_save_check($fields, $current, $taken, $user_names, ws_agents_settings_app_ids(ws_agents_settings_apps(), $current), ws_agent_apps_taken($agent_apps, $id));
 
     if (!$check['ok']) {
         $field = (string) $check['field'];
@@ -234,6 +282,14 @@ function ws_agents_settings_act($viewer, $action, $id, $liveform, $refuse)
     }
 
     if ($action === 'agent_delete') {
+        // Claude's row is never deleted here: its card switches it off.
+        if ($current['kind'] === 'claude') {
+            $refuse(lang('Claude is switched off on its own card, not deleted.'));
+            return;
+        }
+
+        ws_agents_settings_close_requests($current);
+
         if (ws_agent_delete($current)) {
             log_activity(lang(array('string' => 'the agent @{var:1} was deleted', 'vars' => $current['handle'])), $_SESSION['sessionusername'] ?? '');
             $liveform->add_notice(lang('The agent was deleted.'));
@@ -246,6 +302,42 @@ function ws_agents_settings_act($viewer, $action, $id, $liveform, $refuse)
         $result = ws_model_agent_test($current['id']);
         $result['ok'] ? $liveform->add_notice(h($result['message'])) : $refuse(h($result['message']));
     }
+}
+
+/**
+ * Cancels a deleted agent's open requests: nobody would take them, and
+ * until the daily sweep they stood "waiting" under their messages and held
+ * a flow's agent box waiting on them.
+ *
+ * @param array $agent ws_agent_shape()
+ * @return int how many were cancelled
+ */
+function ws_agents_settings_close_requests($agent)
+{
+    $keys = function_exists('ws_agent_activity_keys') ? ws_agent_activity_keys($agent) : array();
+
+    if (empty($keys)) {
+        return 0;
+    }
+
+    $count = 0;
+    $rows = db_items("SELECT id, message_id FROM ws_ai_requests WHERE agent IN ('" . implode("', '", array_map('e', $keys)) . "')
+        AND status IN ('queued', 'sent', 'running') LIMIT 500");
+
+    foreach ((array) $rows as $row) {
+        if (!ws_agent_request_cancel((int) $row['id'], lang('The agent was deleted.'))) {
+            continue;
+        }
+
+        $count++;
+
+        // The line under the message is drawn again without the request.
+        if ((int) $row['message_id'] > 0) {
+            ws_message_touch((int) $row['message_id']);
+        }
+    }
+
+    return $count;
 }
 
 /**
@@ -363,11 +455,9 @@ function ws_agents_settings_form($self_url, $agent, $apps, $admin, $form = null)
         return '<div class="col-12"' . (($when !== '') ? ' data-ws-agent-when="' . h($when) . '"' : '') . '><fieldset class="ws-cha-choices"><legend class="pg-field-label">' . h(lang('Door')) . '</legend>' . $out . '</fieldset></div>';
     };
 
-    $app_options = array(0 => lang('Choose an application'));
-
-    foreach ($apps as $app) {
-        $app_options[(int) $app['id']] = $app['name'] . (($app['status'] !== 'active') ? ' (' . lang('not active') . ')' : '');
-    }
+    $own_app = ($agent && ($agent['kind'] === 'app')) ? (int) $agent['app_id'] : 0;
+    $own_missing = ($own_app > 0) && !in_array($own_app, array_map('intval', array_column((array) $apps, 'id')), true);
+    $app_options = ws_agents_settings_app_options($apps, $agent, $own_missing ? (string) db_value("SELECT name FROM api_apps WHERE id = '" . $own_app . "'") : '');
 
     $rows = '';
     $advanced = '';
@@ -698,7 +788,9 @@ function ws_agents_settings_summary($agent)
     $parts = array();
 
     if ((string) $agent['kind'] === 'model') {
-        $parts[] = trim(ws_model_provider_name((string) $agent['provider']) . ' · ' . (string) $agent['model'], ' ·');
+        // Joined, not trimmed: trim()'s list is bytes, and the second byte of
+        // "·" ends other letters too (Cyrillic "з").
+        $parts[] = implode(' · ', array_filter(array(trim(ws_model_provider_name((string) $agent['provider'])), trim((string) $agent['model'])), 'strlen'));
     } else {
         // Keys of their own: "Poll" is a vote and "Handle" a user name elsewhere.
         $door = ($agent['door_kind'] === 'push') ? lang('Push door') : lang('Poll door');
