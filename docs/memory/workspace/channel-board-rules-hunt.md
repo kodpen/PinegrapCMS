@@ -19,9 +19,9 @@ description: Bug hunt of a channel board's rules (Automations, includes/workspac
 - Runs: the week's counts are one grouped query; the week starts on Monday at midnight in the site's zone (noon-based, so a clock change keeps the day), as the dashboard's week does.
 
 ## What was left open?
+- An archived channel's Automations: decided and done, read-only and not run (`workspace-channel-board-rules.md`).
 - The week always starts on Monday, while My Tasks follows the language's first day (`pg_list_period_week_first_day()`); a product choice, not changed here.
 - A flow at home in another channel but narrowed to this one is listed only for its owner (the query reads home or own flows).
 - The last runs read at most 20 runs before the access filter: when most are runs the person may not read, fewer than five lines show.
-- An archived channel still shows "Automations" (`ws_board_rules_gate()` does not look at the archive state); whether its rules may be set there is a product question.
 - The approver precheck refuses a mixed approver list (some in the channel, some not) as a whole, while the flow's approval box itself only drops the approver who is not eligible; the two disagree.
 - A rule's flow that is made and binned at once (publish refused) writes a Site Log "deleted" line for a flow the person never saw.

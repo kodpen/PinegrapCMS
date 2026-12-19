@@ -6228,11 +6228,11 @@ function api_schema() {
 			'returns' => 'DesignBundle',
 			'summary' => 'Publish a release bundle',
 			'description' => 'Every waiting page goes live at once, as the Bundles screen\'s Publish: a new page leaves Drafts; a replacement is saved onto its live page as one revision (source bundle). All pages are checked first; a write failure takes back what was written (409 bundle_publish_failed); only if that fails too is the bundle partial, and a new call publishes the rest. A live page published by hand since its copy goes in replace or leave (409 bundle_changed_since). Other 409s: page_open_in_editor, bundle_page_refused, bundle_empty, bundle_state, bundle_busy.',
-			'details' => 'A replacement\'s design, title and description are saved onto its live page, and the used replacement goes to the recycle bin. After a taken-back failure the bundle is as it was, with failed_reason on it. A refusal lists the pages in error.errors (field the bundle page\'s id, code locked, refused or changed): 409 page_open_in_editor while somebody has one of the pages open in the editor, 409 bundle_page_refused when the page save refuses a page, 409 bundle_changed_since, 409 bundle_empty with no page to publish, 409 bundle_state unless the bundle is open, scheduled or partial, 409 bundle_busy while it is being published. The dry run lists the checks: detail.pages with each page\'s state (ready, left_out), detail.write and detail.leave. 422 for an id in replace or leave that is not a waiting page of this bundle. When the bundle is published or taken back by somebody else while the request waits, 409 bundle_state; deleted, 404.',
+			'details' => 'A replacement\'s design, title and description are saved onto its live page, and the used replacement goes to the recycle bin. After a taken-back failure the bundle is as it was, with failed_reason on it. A refusal lists the pages in error.errors (field the bundle page\'s id, code locked, refused or changed): 409 page_open_in_editor while somebody has one of the pages open in the editor, 409 bundle_page_refused when the page save refuses a page, 409 bundle_changed_since, 409 bundle_empty with no page to publish, 409 bundle_state unless the bundle is open, scheduled or partial, 409 bundle_busy while it is being published. The dry run lists the checks: detail.pages with each page\'s state (ready, left_out), detail.write and detail.leave. 422 for an id in replace or leave that is not a waiting page of this bundle, or that is one not changed since its copy (changed_since false): error.field names replace or leave and the message the id. When the bundle is published or taken back by somebody else while the request waits, 409 bundle_state; deleted, 404.',
 			'params'  => array(
 				array('name' => 'id',      'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'replace', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 250, 'description' => 'Bundle page ids changed since, to replace anyway.'),
-				array('name' => 'leave',   'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 250, 'description' => 'Bundle page ids changed since, to leave out: they stay drafts.')
+				array('name' => 'replace', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 250, 'description' => 'Bundle page ids changed since, to replace anyway; any other id is 422.'),
+				array('name' => 'leave',   'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 250, 'description' => 'Bundle page ids changed since, to leave out: they stay drafts; any other id is 422.')
 			)
 		),
 
@@ -7223,7 +7223,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'Booking',
 			'summary' => 'Change a booking\'s status',
-			'description' => 'confirmed (a request or a visitor\'s live hold), no_show or done, as the agenda offers it: cancelled, no_show and done are final, and a hold that ran out can only be cancelled. 409 booking_state when the booking cannot move there, or was changed meanwhile; 409 slot_taken when a request without its slot (a deposit paid after its hold ran out) is confirmed while another booking sits on its start. A booking becoming confirmed announces booking.confirmed and mails the customer. To cancel, use POST /bookings/{id}/cancel.',
+			'description' => 'confirmed (a request or a visitor\'s live hold), no_show or done, as the agenda offers it: cancelled, no_show and done are final, a hold that ran out can only be cancelled, and no_show and done wait for the booking\'s start. 409 booking_state when the booking cannot move there (yet), or was changed meanwhile; 409 slot_taken when a request without its slot (a deposit paid after its hold ran out) is confirmed while another booking sits on its start. A booking becoming confirmed announces booking.confirmed and mails the customer. To cancel, use POST /bookings/{id}/cancel.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('confirmed', 'no_show', 'done'), 'required' => true)
@@ -7239,7 +7239,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'Booking',
 			'summary' => 'Cancel a booking',
-			'description' => 'The booking is cancelled and its time is free again; the row is kept. A reason is added to the notes as "Cancelled: <reason>". Announces booking.cancelled and tells the customer, except for a visitor\'s hold. 409 booking_state when it is already in a final status, or was changed meanwhile.',
+			'description' => 'The booking is cancelled and its time is free again; the row is kept. A reason is added to the notes as "Cancelled: <reason>". Announces booking.cancelled and tells the customer, except for a visitor\'s hold and a booking already past its end (a record correction: no mail or text). 409 booking_state when it is already in a final status, or was changed meanwhile.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'reason', 'in' => 'body', 'type' => 'string', 'max_length' => 500)

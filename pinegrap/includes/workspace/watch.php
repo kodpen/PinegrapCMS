@@ -1247,6 +1247,11 @@ function ws_events_start($event_id, $event, $payload)
             continue;
         }
 
+        // A rule of an archived channel's board does not run.
+        if (function_exists('ws_board_rule_stopped') && ws_board_rule_stopped($event, $item['rule'], $item['flow_id'], $payload)) {
+            continue;
+        }
+
         // A mention starts only the flow it names.
         if (function_exists('ws_flow_mention_other_flow') && ws_flow_mention_other_flow($item['rule'], $payload, $item['flow_id'])) {
             continue;

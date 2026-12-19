@@ -291,10 +291,8 @@ function test_booking_settings_exceptions_round_trip()
 		array('from' => '2026-12-28', 'to' => '2026-12-31', 'open' => '', 'close' => ''),
 	), $rows);
 
-	// A past day is dropped from the list; a long range is cut at a year.
+	// A past day is dropped from the list.
 	pg_assert_same(array(), pg_booking_settings_exception_rows(array('2026-10-01' => array()), '2026-11-03'));
-	$long = pg_booking_settings_exceptions_from_rows(array('2027-01-01'), array('2029-01-01'), array(''), array(''), '2026-11-03');
-	pg_assert_same(366, count($long['exceptions']));
 }
 
 // The grid follows the week start of the panel language.
@@ -502,7 +500,9 @@ function test_booking_settings_staff_rows_and_drawers()
 	pg_assert_contains('data-pg-booking-hours="', $pane);
 	pg_assert_same(false, strpos($pane, '<fieldset'), 'no open block per member');
 
-	foreach (array("[seen]", "[enabled]", "[services][]", "[h' . \$day . \$box . ']", "[x_from][]", "[x_to][]", "[x_open][]", "[x_close][]") as $box) {
+	pg_assert_contains("\$name . '[' . pg_booking_settings_box_key(\$day, \$position) . ']", $pane, 'posts as booking_staff[..][h<day><letter>]');
+
+	foreach (array("[seen]", "[enabled]", "[services][]", "[x_from][]", "[x_to][]", "[x_open][]", "[x_close][]") as $box) {
 		pg_assert_contains("\$name . '" . $box, $pane, 'posts as booking_staff[..]' . $box);
 	}
 
@@ -603,10 +603,113 @@ function test_booking_settings_exception_started_in_past()
 	pg_assert_true(isset($answer['exceptions']['2027-09-30']), 'the last day is off');
 	pg_assert_true(!isset($answer['exceptions']['2026-12-18']), 'yesterday is dropped');
 	pg_assert_same(286, count($answer['exceptions']));
+	pg_assert_same(array(), $answer['long']);
+}
 
-	$long = pg_booking_settings_exceptions_from_rows(array('2025-01-01'), array('2029-01-01'), array(''), array(''), '2026-12-19');
-	pg_assert_same(366, count($long['exceptions']));
-	pg_assert_true(isset($long['exceptions']['2026-12-19']), 'the year starts today');
+// A row covering more than a year from today is refused, not cut short: a
+// longer time off kept only its first year without a word.
+function test_booking_settings_long_time_off_refused()
+{
+	$year = pg_booking_settings_exceptions_from_rows(array('2027-01-01'), array('2028-01-01'), array(''), array(''), '2026-12-19');
+
+	pg_assert_same(366, count($year['exceptions']), '366 days are a year');
+	pg_assert_same(array(), $year['long']);
+
+	$long = pg_booking_settings_exceptions_from_rows(
+		array('2026-12-24', '2027-01-01', '2025-01-01'),
+		array('', '2028-01-02', '2029-01-01'),
+		array('', '', ''),
+		array('', '', ''),
+		'2026-12-19'
+	);
+
+	pg_assert_same(array(1, 2), $long['long'], 'a row of 367 days and one begun in the past are refused');
+	pg_assert_same(array(), $long['bad']);
+	pg_assert_same(array('2026-12-24' => array()), $long['exceptions'], 'a refused row writes no day');
+
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.save.php');
+
+	pg_assert_contains("\$exceptions['long']", $save, 'the save refuses a long row');
+}
+
+// Every weekly range of a day is drawn: a third range gets boxes e and f, in
+// a row of its own under the day, and posts back unchanged.
+function test_booking_settings_every_weekly_range()
+{
+	$stored = array('1' => array(array('08:00', '10:00'), array('11:00', '13:00'), array('14:00', '16:00')), '2' => array(array('09:00', '17:00')));
+	$fields = pg_booking_settings_hours_fields($stored);
+
+	pg_assert_same(array('08:00', '10:00', '11:00', '13:00', '14:00', '16:00'), $fields[1]);
+	pg_assert_same(array('09:00', '17:00', '', ''), $fields[2]);
+
+	$posted = array();
+
+	foreach ($fields as $day => $boxes) {
+		foreach ($boxes as $position => $value) {
+			$posted[pg_booking_settings_box_key($day, $position)] = $value;
+		}
+	}
+
+	pg_assert_same('h1e', pg_booking_settings_box_key(1, 4));
+
+	$again = pg_booking_settings_hours_from_fields($posted);
+
+	pg_assert_same($stored, $again['hours']);
+	pg_assert_same(array(), $again['bad']);
+
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.php');
+
+	pg_assert_contains('data-pg-booking-more="', $pane, 'a day\'s further ranges have rows of their own');
+}
+
+// Every dated range is drawn: a day with two ranges is two rows over the same
+// days, and rows over the same days with hours join their ranges again.
+function test_booking_settings_every_dated_range()
+{
+	$stored = array(
+		'2026-12-24' => array(array('09:00', '12:00'), array('14:00', '17:00')),
+		'2026-12-25' => array(array('09:00', '12:00'), array('14:00', '17:00')),
+		'2026-12-26' => array(array('10:00', '12:00')),
+	);
+	$rows = pg_booking_settings_exception_rows($stored, '2026-12-19');
+
+	pg_assert_same(array(
+		array('from' => '2026-12-24', 'to' => '2026-12-25', 'open' => '09:00', 'close' => '12:00'),
+		array('from' => '2026-12-24', 'to' => '2026-12-25', 'open' => '14:00', 'close' => '17:00'),
+		array('from' => '2026-12-26', 'to' => '', 'open' => '10:00', 'close' => '12:00'),
+	), $rows);
+
+	$again = pg_booking_settings_exceptions_from_rows(array_column($rows, 'from'), array_column($rows, 'to'), array_column($rows, 'open'), array_column($rows, 'close'), '2026-12-19');
+
+	pg_assert_same($stored, $again['exceptions']);
+
+	// A later row over other days still wins over an earlier one.
+	$wins = pg_booking_settings_exceptions_from_rows(array('2026-12-24', '2026-12-25'), array('2026-12-26', ''), array('09:00', '14:00'), array('12:00', '17:00'), '2026-12-19');
+
+	pg_assert_same(array(array('14:00', '17:00')), $wins['exceptions']['2026-12-25']);
+}
+
+// A member whose panel account is gone or switched off says so in the list,
+// and only such a member can be removed.
+function test_booking_settings_account_state()
+{
+	pg_assert_same('deleted', pg_booking_settings_account_state(array('account_user_id' => null, 'user_disabled_at' => null)));
+	pg_assert_same('disabled', pg_booking_settings_account_state(array('account_user_id' => 4, 'user_disabled_at' => 1766000000)));
+	pg_assert_same('', pg_booking_settings_account_state(array('account_user_id' => 4, 'user_disabled_at' => 0)));
+	pg_assert_same('', pg_booking_settings_account_state(array('account_user_id' => 4)), 'before the column');
+
+	$member = array('enabled' => 1, 'service_ids' => '[3]', 'hours' => '{"1":[["09:00","17:00"]]}');
+
+	pg_assert_same('Panel account deleted · 1 service · Mon', pg_booking_settings_staff_line($member + array('account' => 'deleted'), array(3)));
+	pg_assert_same('Panel account switched off · 1 service · Mon', pg_booking_settings_staff_line($member + array('account' => 'disabled'), array(3)));
+	pg_assert_same('Takes bookings · 1 service · Mon', pg_booking_settings_staff_line($member + array('account' => ''), array(3)));
+
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.php');
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.save.php');
+
+	pg_assert_contains("\$name . '[remove]", $pane, 'a gone member\'s row has Remove');
+	pg_assert_contains('pg_booking_settings_remove_staff(', $save);
+	pg_assert_contains('pg_booking_settings_upcoming_bookings(', $save, 'a member with bookings ahead is not removed');
 }
 
 // A lead time as long as the horizon or longer leaves no time to offer.

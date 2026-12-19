@@ -1,6 +1,6 @@
 ---
 name: canvas-chart-hunt
-description: Bug hunt of the chart canvas operation (canvas_chart.php, canvas_guide.php, #16783): eight faults fixed, what read clean, what was left
+description: Bug hunt of the chart canvas operation (canvas_chart.php, canvas_guide.php, #16783): faults fixed, what read clean, what was left
 ---
 
 ## Which area?
@@ -19,6 +19,8 @@ description: Bug hunt of the chart canvas operation (canvas_chart.php, canvas_gu
 - #16842: a head at its allowed lengths (120 / 160 / 160) on the square board left the plot upside down and a donut a negative radius; lines are now cut with an ellipsis to keep the plot's room, and a donut's size is clamped.
 - #16843: every character was measured as 0.56 em, so CJK titles and labels ran off the board; a wide character now counts as two (about 1 em). Latin and Turkish words measure as before (`tests/workspace_canvas_chart_hunt_test.php`).
 
+- A line or area chart ignored `highlight` and always wrote its last value; it now writes the highlighted value (`agent-canvas-chart.md`).
+
 ## What read clean?
 - Every kind's checks and refusals (missing, empty, string, negative, NAN, INF, over 1e15 values; lengths that differ; six series; a donut of seven slices or two series; a line of one label; a highlight by text that matches nothing or out of range; unknown board, theme or format), and each refusal's `lang()` text in `ws_canvas_edit_error_text()`.
 - Numbers: K / M / B / T and the tr forms, the carry at 999,950 → 1M, 9,999.95 → 10K, 1e15, en and tr separators, axis decimals for 0..0.3; a string value such as "1.500" is refused.
@@ -26,6 +28,5 @@ description: Bug hunt of the chart canvas operation (canvas_chart.php, canvas_gu
 - A donut of one 100% slice or with 0 slices, a bar of 0, a stacked bar with a 0 part, every board's size and viewBox, unique ids of the parts.
 
 ## What was left?
-- A line or area chart ignores `highlight`: it always writes the last value, though the operation's text says the highlighted label's value is written. Behaviour, left as is.
 - Values below about 1e-15 are written 0.0, and an axis of values below 1e-6 reads 0 on each gridline: no real data is that small.
 - A multi-series legend entry of an empty name draws a key with no words; a tile's `values: []` is refused while leaving it out is not.

@@ -22,6 +22,9 @@ description: What reads a Workspace notification so its count on a channel or di
 - A bell read or delete answers `notices` (`pg_notification_notice_count()`) and `menu_notices` (`pg_notification_menu_count()`); `PGWsSide.notices(count, menu)` (`setNotices()`) paints the row and asks a drawn list again.
 - `menu_notices` is the menu row's whole count (`ws_notice_menu_count()`: `ws_notice_count()` plus `ws_notice_row_rest()`, direct messages and chat). On a page whose list is not loaded the row is painted from it alone; before #12783 it was the notifications alone, and the direct messages and chat dropped out until a reload.
 
+## And a discussion the reader is not in?
+- Staff open its line from the list's row or the bell, joining first; the bell no longer marks it read unseen (`workspace-notice-bell-join.md`).
+
 ## What is never read here?
 - A line the reader may no longer see: `ws_inbox_reach_lost()` reads it when the reach goes, else the bell; the cell checks nothing itself. A note the reader lost stays counted until read in the bell.
 

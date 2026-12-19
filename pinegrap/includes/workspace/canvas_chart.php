@@ -161,7 +161,7 @@ function ws_canvas_chart_tone($channel, $palette)
  */
 function ws_canvas_chart_op_text()
 {
-    return 'chart (kind bar, stacked_bar, line, area, donut, sparkline or figure_tile; theme dark or light, light when left out; board card (the default), slide, square, portrait or story; title, subtitle and note; labels and values for one series, or series of up to five {name, values}, a value of 0 or more per label; highlight, the label (its text, or its place from 0) whose value is written, the highest when left out; format en or tr for the numbers; a sparkline or a figure tile takes label, value and values, a tile also delta such as +12% and vs): the whole canvas drawn anew by the drawing guide (on a canvas of two scenes or more the open scene alone, fitted to the board it keeps and centred), every text a text layer and every mark its own layer. A chart of one series takes the channel\'s colour at a tone that reads on its board; send it again with changed data to redraw it.';
+    return 'chart (kind bar, stacked_bar, line, area, donut, sparkline or figure_tile; theme dark or light, light when left out; board card (the default), slide, square, portrait or story; title, subtitle and note; labels and values for one series, or series of up to five {name, values}, a value of 0 or more per label; highlight, the label (its text, or its place from 0) whose value is written, on a line or area beside or above its dot, the highest bar or the end of a line or area when left out; format en or tr for the numbers; a sparkline or a figure tile takes label, value and values, a tile also delta such as +12% and vs): the whole canvas drawn anew by the drawing guide (on a canvas of two scenes or more the open scene alone, fitted to the board it keeps and centred), every text a text layer and every mark its own layer. A chart of one series takes the channel\'s colour at a tone that reads on its board; send it again with changed data to redraw it.';
 }
 
 /**
@@ -597,6 +597,13 @@ class WsCanvasChartDraw
             . (($stroke !== '') ? ' stroke="' . $stroke . '" stroke-width="' . ($width ?: $this->v['marks']['line']) . '" stroke-linejoin="round" stroke-linecap="round"' : '') . '/>';
     }
 
+    // The place of the label whose value a bar, line or area chart writes: the highlight, or the kind's own default
+    // (the highest bar, the end of a line) when the chart has none.
+    private function marked($chart, $fallback)
+    {
+        return ($chart['highlight'] !== null) ? $chart['highlight'] : $fallback;
+    }
+
     private function dot($name, $x, $y, $colour)
     {
         $m = $this->v['marks'];
@@ -825,7 +832,7 @@ class WsCanvasChartDraw
         $k = $stacked ? 1 : count($chart['series']);
         $bw = min($mk['bar_max'], $band * $mk['bar_band'] / 100 / $k);
         $r = min($mk['bar_radius'], $bw / 2);
-        $mark = ($chart['highlight'] !== null) ? $chart['highlight'] : array_search(max($totals), $totals);
+        $mark = $this->marked($chart, array_search(max($totals), $totals));
         $xs = array();
 
         for ($i = 0; $i < $count; $i++) {
@@ -900,6 +907,7 @@ class WsCanvasChartDraw
             return $bot - ($bot - $top) * $value / $peak;
         };
         $under = $this->under($chart['labels'], array_map($X, range(0, $n - 1)), $w, max(1, (int) ceil($n / 12)));
+        $mark = $this->marked($chart, $n - 1);
 
         foreach ($under as $i => $x) {
             if ($x !== null) {
@@ -919,9 +927,18 @@ class WsCanvasChartDraw
             }
 
             $this->path('line', $d, 'none', $colours[$j]);
-            $end = $one['values'][$n - 1];
-            $this->dot('end', $X($n - 1), $Y($end), $colours[$j]);
-            $this->text('value', $X($n - 1) + 18, $Y($end) + 7, ws_canvas_chart_number($end, $this->format), 'label', $this->p['ink']);
+            $value = $one['values'][$mark];
+            $words = ws_canvas_chart_number($value, $this->format);
+
+            // The end's value sits beside its dot in the room kept right of the plot; any other point's sits above
+            // its dot, as a bar's value sits above its bar.
+            if ($mark === $n - 1) {
+                $this->dot('end', $X($mark), $Y($value), $colours[$j]);
+                $this->text('value', $X($mark) + 18, $Y($value) + 7, $words, 'label', $this->p['ink']);
+            } else {
+                $this->dot('mark', $X($mark), $Y($value), $colours[$j]);
+                $this->text('value', $X($mark), $Y($value) - $this->v['marks']['dot'] - $this->v['marks']['ring'] - 10, $words, 'label', $this->p['ink'], 'middle');
+            }
         }
     }
 

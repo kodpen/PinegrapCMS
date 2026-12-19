@@ -19,5 +19,5 @@ description: Bug hunt of the Site API's conditional requests (ETag, 304, If-Matc
 - Discovery's switches: `device_signin` false when the Team devices switch leaves no usable device application; with the API off `.well-known` answers and `integration.php/discovery` answers 503 `api_disabled`. Both send `private, max-age=300` and `Access-Control-Allow-Origin: *`; through integration.php the route is outside `api_current_route()`, so `fields=` leaves it whole, and it gets ETag and 304.
 
 ## What was left?
-- A GET twin that answers 5xx makes the update answer 412 (the rule reads every non-200 as no record). A 5xx would say more; it changes the documented answer, so it was not changed.
+- Architect (2026-12-19, agent channel note 39): a GET twin that answers 5xx no longer makes the update answer 412; the update answers that 5xx and its error object (`api-if-match.md`).
 - `.well-known/pinegrap.json` carries no ETag; at 300 s caching it needs none.

@@ -6023,15 +6023,22 @@ body.toolbar {
     display: none;
   }
 }
+/* The about line is a flex item of its own above the talk's scroller, never
+   laid over it. It ends with room and an edge, as the head does: without
+   them its last line sat flush on the scroller's top, and a talk scrolled
+   to its newest line read as running under the strip. The tag and Remove
+   keep to the first line however many lines the words take. */
 .pg-assistant-about {
   flex: none;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   min-width: 0;
-  padding: 9px 10px 0 16px;
+  padding: 9px 10px 8px 16px;
+  box-shadow: inset 0 -1px 0 var(--pg-border-color);
   color: var(--pg-fg-2);
   font-size: var(--pg-text-2);
+  line-height: var(--pg-leading);
 }
 .pg-assistant-about-tag {
   display: inline-flex;
@@ -6040,14 +6047,36 @@ body.toolbar {
   gap: 6px;
   font-weight: var(--pg-weight-strong);
 }
-.pg-assistant-about-name {
+.pg-assistant-about > .pg-icon-button {
+  flex: none;
+  margin-top: -3px;
+}
+/* The words and their More / Less (the look's .pg-gather-toggle). */
+.pg-assistant-about-text {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
   min-width: 0;
+}
+.pg-assistant-about-text .pg-gather-toggle {
+  margin-top: 2px;
+}
+.pg-assistant-about-name {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--pg-fg-body);
   font-weight: var(--pg-weight-strong);
+}
+/* A line past three lines folds to three, so the talk keeps its room;
+   More shows the rest (drawAbout() in pg_assistant_talk.js). */
+.pg-assistant-about-name.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 /* Positioned so the talk's visually hidden live region (absolute) stays
    inside this scroller; otherwise it escapes to the nearest positioned
@@ -45103,6 +45132,15 @@ textarea.pg-campaign-text {
     margin-bottom: .25rem;
     font-size: var(--pg-text-meta);
     color: var(--pg-fg-3);
+  }
+}
+
+/* From 576 px the tables keep their columns inside the drawer: in an
+   automatic layout each time and date box asks for its natural width, and
+   the table grew past the drawer and scrolled sideways. */
+@media (min-width: 576px) {
+  .pg-embedded-table.pg-booking-hours {
+    table-layout: fixed;
   }
 }
 

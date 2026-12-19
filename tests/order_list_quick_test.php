@@ -338,3 +338,80 @@ function test_order_list_quick_labels_share_sentence_case_in_turkish()
 		pg_assert_contains("lang('" . $key . "')", $source, 'the quick filter ' . $key . ' is drawn from this key');
 	}
 }
+
+/**
+ * The Orders list's "Delivered date" filter and the dashboard's Delivered
+ * box read one condition (pg_order_list_delivered_sql()): over the same
+ * period the box counts the orders the filtered list shows. Run on SQLite.
+ */
+function test_order_list_delivered_date_filter_matches_the_delivered_box()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/pipeline.php');
+
+	$start = strtotime('2026-11-20 00:00:00');
+	$now = strtotime('2026-12-19 15:00:00');
+	$stop = strtotime('2026-12-19 23:59:59');
+	$in = strtotime('2026-12-01 10:00:00');
+
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, order_date INT)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, delivered_at INT)');
+
+	// order id => parcels as number => delivered_at; the order date is
+	// always before the period, as an order delivered in it often is.
+	$orders = array(
+		1 => array('A1' => $in),
+		2 => array('A2' => $in, 'B2' => $in + 86400),
+		3 => array('A3' => $start - 1),
+		4 => array('A4' => 0),
+		5 => array('' => $in),
+		6 => array('A6' => $start - 86400, 'B6' => $in),
+		7 => array('A7' => $start),
+		8 => array(),
+	);
+
+	foreach ($orders as $id => $parcels) {
+		$db->prepare('INSERT INTO orders VALUES (?, ?, ?)')->execute(array($id, ($id === 7) ? 'cancelled' : 'complete', $start - 30 * 86400));
+
+		foreach ($parcels as $number => $delivered_at) {
+			$db->prepare('INSERT INTO shipping_tracking_numbers (order_id, ship_to_id, number, delivered_at) VALUES (?, ?, ?, ?)')->execute(array($id, $id * 10, (string) $number, $delivered_at));
+		}
+	}
+
+	// A parcel of an order that is gone is in no list.
+	$db->prepare('INSERT INTO shipping_tracking_numbers (order_id, ship_to_id, number, delivered_at) VALUES (?, ?, ?, ?)')->execute(array(99, 990, 'Z99', $in));
+
+	$list = $db->query('SELECT orders.id FROM orders WHERE ' . pg_order_list_delivered_sql($start, $stop) . ' ORDER BY orders.id');
+	pg_assert_true($list !== false, 'the filter runs');
+	$listed = $list ? array_map('intval', $list->fetchAll(PDO::FETCH_COLUMN)) : array();
+	pg_assert_same(array(1, 2, 6, 7), $listed, 'orders with a numbered parcel delivered in the period, each once');
+
+	$edges = pg_dashboard_v2_pipeline_window(2, 0, $now)['edges'];
+	pg_assert_same($start, $edges[0], 'the box\'s period starts where the list\'s does');
+	$box = $db->query(pg_dashboard_v2_pipeline_delivered_sql($edges, $stop));
+	pg_assert_true($box !== false, 'the box query runs');
+	$row = $box ? $box->fetch(PDO::FETCH_ASSOC) : array();
+	$spans = array();
+	for ($i = 0; $i < count($edges) - 1; $i++) {
+		$spans[] = (int) ($row['s' . $i] ?? 0);
+	}
+	pg_assert_same(count($listed), array_sum($spans), 'the box counts what the list shows');
+	pg_assert_same(1, $spans[0], 'an order counts in the span of its first delivery in the period');
+
+	pg_assert_false(strpos(pg_order_list_delivered_sql("1' OR 1=1 --", 2), 'OR 1=1') !== false, 'a time that is not one is not written');
+}
+
+function test_order_list_date_type_value()
+{
+	pg_assert_same('order_date', pg_order_list_date_type('', true, true));
+	pg_assert_same('ship_date', pg_order_list_date_type('ship_date', true, true));
+	pg_assert_same('delivered_date', pg_order_list_date_type('delivered_date', true, true));
+	pg_assert_same('order_date', pg_order_list_date_type('delivered_date', true, false), 'no delivered date before its column');
+	pg_assert_same('order_date', pg_order_list_date_type('ship_date', false, true), 'no ship or delivered date with the advanced filters closed');
+	pg_assert_same('order_date', pg_order_list_date_type('bogus', true, true));
+}

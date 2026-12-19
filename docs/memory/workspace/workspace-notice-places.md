@@ -9,7 +9,7 @@ description: Where a Workspace notification counts in the main menu's Workspace 
 
 ## Which line counts on which row?
 - A line with `channel_id` above zero: on that channel's row, or the discussion's row when the channel is a discussion. `ws_notice_lines($user_id)` reads them in one grouped query.
-- A discussion "My discussions" does not list (closed, past 50, reader not in it) gets its own row while its line stands (`ws_notice_thread_rows()`, `ws_notice_thread_order()`, #12828; the architect's answer to the hunt's question, #12783), when its parent is a channel row and it is not archived. A non-member's row (`mine` false, `can_join`) is staff-only; opening it joins first (`threadGo()`). Its parent counts only its own lines.
+- A discussion "My discussions" does not list (closed, past 50, reader not in it) gets its own row while its line stands (`ws_notice_thread_rows()`, `ws_notice_thread_order()`, #12828; architect's answer, #12783), when its parent is a channel row and it is not archived. A non-member's row (`mine` false, `can_join`) is staff-only; opening it joins first (`threadGo()`); the bell shows its line too (`workspace-notice-bell-join.md`).
 
 ## Which line counts on which cell?
 - A line with no channel: on the cell of the tool its bell row opens, by kind (`ws_notice_tool_kinds()`; cell keys in `ws_notice_tool_cells()`): `tasks`, `notes`, `flows`, `wtables` (Data), `calendar` (Work Calendar), `my_calendar`. `scheduled_failed` goes on Flows only where Flows lists the reader's scheduled actions.

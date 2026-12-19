@@ -591,7 +591,9 @@ function pg_booking_settings_new_member_hours($own, $workweek)
 }
 
 /**
- * A staff member's line in their row: whether they take bookings, how many
+ * A staff member's line in their row: whether they take bookings (or that
+ * their panel account was deleted or switched off, $member['account'] as
+ * pg_booking_settings_account_state()), how many
  * of the known services they take, and the days of their weekly hours in
  * the order the week starts on, a run of three days or more as "Mon–Fri" (in
  * a week starting on Sunday, "Sun–Thu"). Pure.
@@ -646,8 +648,20 @@ function pg_booking_settings_staff_line($member, $known, $first_day = 1)
         $services = lang(array('string' => '{var:1} services', 'vars' => $count));
     }
 
+    // A member whose panel account is gone or switched off is offered for no
+    // booking whatever their switch says, so the line names that state.
+    $account = (string) ($member['account'] ?? '');
+
+    if ($account === 'deleted') {
+        $state = lang('Panel account deleted');
+    } elseif ($account === 'disabled') {
+        $state = lang('Panel account switched off');
+    } else {
+        $state = !empty($member['enabled']) ? lang('Takes bookings') : lang('Takes no bookings');
+    }
+
     return implode(' · ', array(
-        !empty($member['enabled']) ? lang('Takes bookings') : lang('Takes no bookings'),
+        $state,
         $services,
         $parts ? implode(', ', $parts) : lang('No weekly hours'),
     ));
@@ -746,11 +760,28 @@ function pg_booking_settings_week_days($first_day)
 }
 
 /**
+ * The name of a weekly grid box: h<day> and a letter, a-b the first range of
+ * an ISO weekday, c-d the second, e-f the third and so on; past z, z and the
+ * position. Pure.
+ *
+ * @param int $day      ISO weekday
+ * @param int $position 0 for the first range's start
+ * @return string
+ */
+function pg_booking_settings_box_key($day, $position)
+{
+    $position = (int) $position;
+
+    return 'h' . (int) $day . (($position < 26) ? chr(97 + $position) : 'z' . $position);
+}
+
+/**
  * The weekly hours grid read back: h<day>a-h<day>b is the first range of an
- * ISO weekday and h<day>c-h<day>d the second. A day with both boxes of a
- * range empty has no such range; a range with one box, an unreadable time or
- * an end not after the start is named in bad (its box that is wrong). An
- * end of 00:00 is the end of the day (24:00).
+ * ISO weekday, h<day>c-h<day>d the second, and further pairs (e-f, ...) the
+ * ranges the grid drew past two (pg_booking_settings_box_key()). A day with
+ * both boxes of a range empty has no such range; a range with one box, an
+ * unreadable time or an end not after the start is named in bad (its box
+ * that is wrong). An end of 00:00 is the end of the day (24:00).
  *
  * @param array $fields
  * @return array hours => as pg_booking_hours_clean(), bad => box keys
@@ -761,14 +792,20 @@ function pg_booking_settings_hours_from_fields($fields)
     $hours = array();
     $bad = array();
 
+    $value = function ($key) use ($fields) {
+        return (isset($fields[$key]) && is_scalar($fields[$key])) ? trim((string) $fields[$key]) : '';
+    };
+
     for ($day = 1; $day <= 7; $day++) {
 
-        foreach (array(array('a', 'b'), array('c', 'd')) as $pair) {
+        // The first two ranges are always read; a further pair only while
+        // the grid posted it, as it draws every stored range.
+        for ($position = 0; ($position < 4) || array_key_exists(pg_booking_settings_box_key($day, $position), $fields) || array_key_exists(pg_booking_settings_box_key($day, $position + 1), $fields); $position += 2) {
 
-            $from_key = 'h' . $day . $pair[0];
-            $to_key = 'h' . $day . $pair[1];
-            $from = (isset($fields[$from_key]) && is_scalar($fields[$from_key])) ? trim((string) $fields[$from_key]) : '';
-            $to = (isset($fields[$to_key]) && is_scalar($fields[$to_key])) ? trim((string) $fields[$to_key]) : '';
+            $from_key = pg_booking_settings_box_key($day, $position);
+            $to_key = pg_booking_settings_box_key($day, $position + 1);
+            $from = $value($from_key);
+            $to = $value($to_key);
 
             if (($from === '') && ($to === '')) {
                 continue;
@@ -810,8 +847,9 @@ function pg_booking_settings_box_end($end)
 
 /**
  * The weekly hours as the grid's boxes: ISO weekday => array(from 1, to 1,
- * from 2, to 2). A day with more than two ranges (never written by this
- * screen) shows its first two.
+ * from 2, to 2, ...), four boxes at least and two more for each range past
+ * two, so a day with more ranges (from another writer or a hand edit) shows
+ * every one and a save keeps them.
  *
  * @param mixed $hours
  * @return array
@@ -823,16 +861,16 @@ function pg_booking_settings_hours_fields($hours)
 
     for ($day = 1; $day <= 7; $day++) {
 
-        $ranges = isset($hours[$day]) ? $hours[$day] : array();
+        $boxes = array();
 
         // A time box cannot show 24:00 and would come back empty: the end
         // of the day is shown as 00:00, which the save reads as 24:00.
-        $fields[$day] = array(
-            isset($ranges[0]) ? $ranges[0][0] : '',
-            isset($ranges[0]) ? pg_booking_settings_box_end($ranges[0][1]) : '',
-            isset($ranges[1]) ? $ranges[1][0] : '',
-            isset($ranges[1]) ? pg_booking_settings_box_end($ranges[1][1]) : '',
-        );
+        foreach ((isset($hours[$day]) ? $hours[$day] : array()) as $range) {
+            $boxes[] = $range[0];
+            $boxes[] = pg_booking_settings_box_end($range[1]);
+        }
+
+        $fields[$day] = array_pad($boxes, 4, '');
     }
 
     return $fields;
@@ -841,17 +879,20 @@ function pg_booking_settings_hours_fields($hours)
 /**
  * The exception rows read back as day-by-day exceptions. A row is a first
  * day, an optional last day, and an optional range of hours: without hours
- * every day of the row is a day off. Days before today are dropped, and a
- * row covers a year at most, counted from today. A row with an unreadable first day, a last day
- * before the first or a broken range of hours is named in bad by its index.
- * A later row wins over an earlier one on the same day.
+ * every day of the row is a day off. Days before today are dropped. A row
+ * with an unreadable first day, a last day before the first or a broken
+ * range of hours is named in bad by its index; a row covering more than 366
+ * days from today on is named in long and writes nothing (it was cut at a
+ * year without a word). A later row wins over an earlier one on the same
+ * day, but rows with hours over exactly the same days join their ranges:
+ * that is how pg_booking_settings_exception_rows() draws a day of several.
  *
  * @param array  $from  first days 'YYYY-MM-DD'
  * @param array  $to    last days, '' for one day
  * @param array  $open  start of the hours, '' for a day off
  * @param array  $close end of the hours
  * @param string $today 'YYYY-MM-DD' in the site's zone
- * @return array exceptions => as pg_booking_exceptions_clean(), bad => row indexes
+ * @return array exceptions => as pg_booking_exceptions_clean(), bad => row indexes, long => row indexes
  */
 function pg_booking_settings_exceptions_from_rows($from, $to, $open, $close, $today)
 {
@@ -860,7 +901,10 @@ function pg_booking_settings_exceptions_from_rows($from, $to, $open, $close, $to
     };
 
     $exceptions = array();
+    $owner = array();
     $bad = array();
+    $long = array();
+    $utc = new DateTimeZone('UTC');
 
     foreach (array_keys(is_array($from) ? $from : array()) as $index) {
 
@@ -895,24 +939,40 @@ function pg_booking_settings_exceptions_from_rows($from, $to, $open, $close, $to
             }
         }
 
-        // The year a row covers at most starts at today: counted from a
-        // first day in the past, it cut the row's later days off.
-        $day = new DateTime(max($first, (string) $today) . ' 12:00:00', new DateTimeZone('UTC'));
+        // The days counted start at today: a first day in the past does not
+        // make a row long, only the days still ahead do.
         $stop = ($last === '') ? $first : $last;
+        $day = new DateTime(max($first, (string) $today) . ' 12:00:00', $utc);
 
-        for ($count = 0; ($count < 366) && ($day->format('Y-m-d') <= $stop); $count++) {
-            $exceptions[$day->format('Y-m-d')] = $ranges;
-            $day->modify('+1 day');
+        if (($stop >= $day->format('Y-m-d')) && ((int) $day->diff(new DateTime($stop . ' 12:00:00', $utc))->days >= 366)) {
+            $long[] = $index;
+            continue;
+        }
+
+        $span = $first . '|' . $stop;
+
+        for (; $day->format('Y-m-d') <= $stop; $day->modify('+1 day')) {
+
+            $date = $day->format('Y-m-d');
+
+            if ($ranges && isset($owner[$date]) && ($owner[$date] === $span)) {
+                $exceptions[$date] = pg_booking_ranges_clean(array_merge($exceptions[$date], $ranges));
+            } else {
+                $exceptions[$date] = $ranges;
+            }
+
+            $owner[$date] = $ranges ? $span : '';
         }
     }
 
-    return array('exceptions' => pg_booking_exceptions_clean($exceptions), 'bad' => $bad);
+    return array('exceptions' => pg_booking_exceptions_clean($exceptions), 'bad' => $bad, 'long' => $long);
 }
 
 /**
  * The stored exceptions from today on as the screen's rows: following days
- * with the same hours become one row (to '' when it is one day), a day with
- * several ranges shows its first.
+ * with the same hours become one row (to '' when it is one day); a day with
+ * several ranges is one row per range over the same days, so every range is
+ * shown and a save keeps it.
  *
  * @param mixed  $exceptions
  * @param string $today 'YYYY-MM-DD'
@@ -920,7 +980,7 @@ function pg_booking_settings_exceptions_from_rows($from, $to, $open, $close, $to
  */
 function pg_booking_settings_exception_rows($exceptions, $today)
 {
-    $rows = array();
+    $groups = array();
     $previous = '';
 
     foreach (pg_booking_exceptions_clean($exceptions) as $date => $ranges) {
@@ -929,19 +989,31 @@ function pg_booking_settings_exception_rows($exceptions, $today)
             continue;
         }
 
-        $open = isset($ranges[0]) ? $ranges[0][0] : '';
-        $close = isset($ranges[0]) ? pg_booking_settings_box_end($ranges[0][1]) : '';
-        $last = count($rows) - 1;
+        $last = count($groups) - 1;
 
         if (($last >= 0) && ($previous !== '')
             && (gmdate('Y-m-d', strtotime($previous . ' 12:00:00 UTC') + 86400) === $date)
-            && ($rows[$last]['open'] === $open) && ($rows[$last]['close'] === $close)) {
-            $rows[$last]['to'] = $date;
+            && ($groups[$last]['ranges'] === $ranges)) {
+            $groups[$last]['to'] = $date;
         } else {
-            $rows[] = array('from' => $date, 'to' => '', 'open' => $open, 'close' => $close);
+            $groups[] = array('from' => $date, 'to' => '', 'ranges' => $ranges);
         }
 
         $previous = $date;
+    }
+
+    $rows = array();
+
+    foreach ($groups as $group) {
+
+        if (!$group['ranges']) {
+            $rows[] = array('from' => $group['from'], 'to' => $group['to'], 'open' => '', 'close' => '');
+            continue;
+        }
+
+        foreach ($group['ranges'] as $range) {
+            $rows[] = array('from' => $group['from'], 'to' => $group['to'], 'open' => $range[0], 'close' => pg_booking_settings_box_end($range[1]));
+        }
     }
 
     return $rows;
@@ -980,14 +1052,16 @@ function pg_booking_settings_services()
 }
 
 /**
- * Every staff member with the name of the panel user, in the order of names.
+ * Every staff member with the name of the panel user and the state of their
+ * panel account, in the order of names.
  *
- * @return array user id => row (+ person)
+ * @return array user id => row (+ person, account)
  */
 function pg_booking_settings_staff()
 {
     $rows = (array) db_items(
-        "SELECT booking_staff.*, user.user_username, contacts.first_name, contacts.last_name
+        "SELECT booking_staff.*, user.user_id AS account_user_id, user.user_username"
+            . (pg_user_has_disabled_at() ? ', user.user_disabled_at' : '') . ", contacts.first_name, contacts.last_name
         FROM booking_staff
         LEFT JOIN user ON user.user_id = booking_staff.user_id
         LEFT JOIN contacts ON contacts.id = user.user_contact
@@ -997,6 +1071,7 @@ function pg_booking_settings_staff()
 
     foreach ($rows as $row) {
         $row['person'] = pg_booking_settings_staff_person($row);
+        $row['account'] = pg_booking_settings_account_state($row);
         $staff[(int) $row['user_id']] = $row;
     }
 
@@ -1024,6 +1099,52 @@ function pg_booking_settings_staff_person($row)
     }
 
     return lang(array('string' => 'Deleted user #{var:1}', 'vars' => (int) ($row['user_id'] ?? 0)));
+}
+
+/**
+ * The state of a staff member's panel account: 'deleted' when the user row
+ * is gone (account_user_id NULL from the LEFT JOIN), 'disabled' when it is
+ * switched off (user_disabled_at > 0), '' when it can take bookings. Only a
+ * member in one of the two states can be removed. Pure.
+ *
+ * @param array $row booking_staff row with account_user_id, user_disabled_at
+ * @return string
+ */
+function pg_booking_settings_account_state($row)
+{
+    if (array_key_exists('account_user_id', $row) && ($row['account_user_id'] === null)) {
+        return 'deleted';
+    }
+
+    return pg_user_is_disabled($row) ? 'disabled' : '';
+}
+
+/**
+ * How many bookings of a staff member (booking_staff.id) are still ahead and
+ * not cancelled, done or missed: a member with any is not removed, so no
+ * booking to come loses its staff member.
+ *
+ * @param int $staff_id
+ * @param int $now
+ * @return int
+ */
+function pg_booking_settings_upcoming_bookings($staff_id, $now)
+{
+    return (int) db_value("SELECT COUNT(*) FROM bookings
+        WHERE staff_id = '" . (int) $staff_id . "'
+            AND status IN ('held', 'requested', 'confirmed')
+            AND end_at > '" . (int) $now . "'");
+}
+
+/**
+ * Remove a staff member, by panel user id.
+ *
+ * @param int $user_id
+ * @return bool false when the delete failed
+ */
+function pg_booking_settings_remove_staff($user_id)
+{
+    return (bool) db_q("DELETE FROM booking_staff WHERE user_id = ?", array((int) $user_id));
 }
 
 /**

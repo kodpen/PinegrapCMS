@@ -6,6 +6,7 @@ description: Bug hunt of where Workspace notifications count in the main menu's 
 ## What was fixed?
 - A discussion with no row of its own still counted its unread lines on its parent channel's row and in the menu's Workspace count: one concluded (closing sets its `archived_at`), or one the reader is not in and may not join (not staff). Opening the parent reads only the parent's own lines (`ws_channel_notices_condition()`), so the number never fell; only the bell cleared it.
 - Such a discussion is now no place at all, as an archived channel is: `ws_notice_apply()` takes the parents from `ws_notice_thread_parents()` (open, and the reader is in it or is staff), and `ws_notice_count()` reads its count from `ws_notice_channel_count_sql()`, which adds `c.archived_at = 0` and, for non-staff, membership of the discussion. The bell still shows the line.
+- The bell hid a staff line of a joinable discussion and marked it read unseen; fixed by the architect's decision of 2026-12-19 (`workspace-notice-bell-join.md`).
 - PR #16803. Tests: `tests/workspace_notice_thread_rows_test.php`, red first.
 
 ## What read clean?

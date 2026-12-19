@@ -105,6 +105,40 @@ function test_page_bundle_publish_plan_changed_since_asks()
 	pg_assert_same(array(2), $plan['ask'], 'an unknown choice is no choice');
 }
 
+// A choice is taken only for a page changed since: the plan lists the pages
+// checked and found unchanged, a locked or refused page is not judged.
+function test_page_bundle_publish_plan_lists_unchanged_pages()
+{
+	$checks = array(2 => array('changed' => true), 3 => array('locked' => true));
+	$plan = pg_page_bundle_publish_plan(pg_test_bundle_items(), $checks, array());
+	pg_assert_same(array(1), $plan['unchanged'], 'the new page; the changed and the locked one are not listed');
+
+	$checks = array(1 => array('errors' => array('Refused.')));
+	$plan = pg_page_bundle_publish_plan(pg_test_bundle_items(), $checks, array());
+	pg_assert_same(array(2, 3), $plan['unchanged'], 'a refused page is not judged');
+}
+
+function test_page_bundle_unchanged_choice()
+{
+	pg_assert_same(null, pg_page_bundle_unchanged_choice(array(), array(1, 3)), 'no choice sent');
+	pg_assert_same(null, pg_page_bundle_unchanged_choice(array(2 => 'replace', 4 => 'leave'), array(1, 3)), 'choices for changed pages only');
+	pg_assert_same(array('field' => 'leave', 'id' => 3),
+		pg_page_bundle_unchanged_choice(array(2 => 'replace', 3 => 'leave'), array(1, 3)), 'an unchanged page in leave is named with its field');
+	pg_assert_same(array('field' => 'replace', 'id' => 1),
+		pg_page_bundle_unchanged_choice(array(1 => 'replace', 3 => 'leave'), array(1, 3)), 'the first one sent');
+	pg_assert_same(array('field' => 'replace', 'id' => 1),
+		pg_page_bundle_unchanged_choice(array('1' => 'replace'), array('1')), 'ids compared as integers');
+}
+
+// The screen and the API both publish through pg_page_bundle_publish_check(),
+// which refuses such a choice before any write.
+function test_page_bundle_publish_check_refuses_unchanged_choice()
+{
+	$src = pg_test_function_source('pg_page_bundle_publish_check');
+	pg_assert_contains('pg_page_bundle_unchanged_choice(', $src, 'the shared check runs');
+	pg_assert_contains("'choice' =>", $src, 'and is returned to the caller');
+}
+
 function test_page_bundle_publish_plan_nothing_to_write()
 {
 	$items = array_slice(pg_test_bundle_items(), 1, 1);

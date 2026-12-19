@@ -184,3 +184,112 @@ function test_marketplace_listing_articles_refusal_names_the_article()
 	pg_assert_same('Brand is missing.', mp_articles_refusal_text(array(7 => 'Brand is missing.'), $articles), 'one article needs no name');
 	pg_assert_same('', mp_articles_refusal_text(array(), $articles));
 }
+
+/* -------------------------------- when a category's attributes were read */
+
+function marketplace_listing_articles_test_attribute_rows()
+{
+	return array(
+		array('category_id' => '10', 'attribute_id' => '2', 'name' => 'Brand', 'mandatory' => '1', 'is_variant' => '0', 'values_json' => '[]'),
+		array('category_id' => '10', 'attribute_id' => '1', 'name' => 'Material', 'mandatory' => '0', 'is_variant' => '0', 'values_json' => '["Cotton"]'),
+	);
+}
+
+function test_marketplace_listing_articles_category_read_with_attributes()
+{
+	$definitions = mp_articles_definitions_group(marketplace_listing_articles_test_attribute_rows(), array('10'));
+
+	pg_assert_same(1, count($definitions));
+	pg_assert_true(isset($definitions['10']), 'keyed by the category id as the article holds it');
+	pg_assert_same(array('Brand', 'Material'), array_column($definitions['10'], 'name'));
+	pg_assert_same(array('Cotton'), $definitions['10'][1]['values'], 'values are decoded');
+
+	$article = array('last_error' => '', 'remote_category_id' => '10', 'attributes_json' => '');
+
+	pg_assert_same('missing', mp_articles_state($article, $definitions['10']));
+}
+
+function test_marketplace_listing_articles_category_read_with_none_leaves_both_states()
+{
+	$definitions = mp_articles_definitions_group(array(), array('20'));
+
+	pg_assert_true(isset($definitions['20']) && ($definitions['20'] === array()), 'read with nothing asked is an empty list, not absent');
+
+	$article = array('last_error' => '', 'remote_category_id' => '20', 'attributes_json' => '');
+
+	$state = mp_articles_state($article, $definitions['20']);
+
+	pg_assert_same('ready', $state, 'not "Attributes not read yet"');
+	pg_assert_true(!in_array($state, mp_articles_filter_states('missing'), true), 'not under "Answers needed"');
+	pg_assert_same(array(), mp_articles_missing($definitions['20'], array()));
+}
+
+function test_marketplace_listing_articles_category_never_read_stays_unread()
+{
+	$definitions = mp_articles_definitions_group(array(), array());
+
+	pg_assert_same(array(), $definitions);
+
+	$article = array('last_error' => '', 'remote_category_id' => '30', 'attributes_json' => '');
+
+	$state = mp_articles_state($article, isset($definitions['30']) ? $definitions['30'] : null);
+
+	pg_assert_same('unread', $state);
+	pg_assert_true(in_array($state, mp_articles_filter_states('missing'), true), 'under "Answers needed"');
+}
+
+function test_marketplace_listing_articles_attribute_cache_answers_once_read()
+{
+	pg_assert_same(false, mp_category_attributes_cached(array(), 0), 'never read: the marketplace is asked');
+	pg_assert_same(true, mp_category_attributes_cached(array(), 1766000000), 'read with none: not asked again');
+	pg_assert_same(true, mp_category_attributes_cached(marketplace_listing_articles_test_attribute_rows(), 0), 'rows cached before the column existed still answer');
+}
+
+function test_marketplace_listing_articles_read_time_reset_rule()
+{
+	$reader = pg_test_function_source('mp_category_attributes');
+
+	pg_assert_contains('mp_category_attributes_mark_read($key, $category_id, $now);', $reader, 'a successful read, forced or not, writes the time');
+	pg_assert_true(strpos($reader, 'mp_category_attributes_mark_read') > strpos($reader, "if (!\$result['ok'])"), 'a failed read writes no time');
+
+	$mark = pg_test_function_source('mp_category_attributes_mark_read');
+
+	pg_assert_contains('attributes_read_timestamp', $mark);
+	pg_assert_contains("pg_schema_has('marketplace_categories', 'attributes_read_timestamp')", $mark, 'nothing is written before the upgrade adds the column');
+
+	$refresh = pg_test_function_source('mp_categories_refresh');
+
+	pg_assert_true(strpos($refresh, 'attributes_read_timestamp') === false, 'a tree refresh keeps the time, as it keeps the cached attributes');
+
+	pg_assert_true(strpos(pg_test_function_source('mp_articles_set_category'), 'attributes_read_timestamp') === false, 'an article moved to another category resets nothing: the time belongs to the category');
+}
+
+function marketplace_listing_articles_test_step()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+
+	if (!preg_match('/^function upgrade_2026_11_0_mp_category_attributes_read\(\) \{\n(.*?)\n\}\n/ms', $source, $match)) {
+		return '';
+	}
+
+	return $match[1];
+}
+
+function test_marketplace_listing_articles_schema_step_is_called_once_under_its_label()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+
+	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_mp_category_attributes_read(); // 11.0.337\n"), 'called once from upgrade_to_2026_11_0()');
+	pg_assert_same(1, substr_count($source, '// 11.0.337'), 'the label is its own');
+}
+
+function test_marketplace_listing_articles_schema_step_adds_the_read_time_column()
+{
+	$step = marketplace_listing_articles_test_step();
+
+	pg_assert_true($step !== '', 'the step function is found');
+	pg_assert_contains("install_add_column('marketplace_categories', 'attributes_read_timestamp', \"INT UNSIGNED NOT NULL DEFAULT 0\");", $step, 'the table\'s time columns are INT UNSIGNED, 0 is never read');
+	pg_assert_contains('install_note(', $step);
+	pg_assert_true(stripos($step, 'ALTER TABLE') === false, 'only the idempotent helper');
+	pg_assert_true(stripos($step, 'DELETE') === false && stripos($step, 'UPDATE ') === false, 'running sites start empty and lose nothing');
+}

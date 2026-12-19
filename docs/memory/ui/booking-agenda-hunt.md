@@ -1,6 +1,6 @@
 ---
 name: booking-agenda-hunt
-description: Bug hunt of the bookings staff agenda (2026-12-19): a stale or second save refused, a failed save's message; what read clean, what was left
+description: Bug hunt of the bookings staff agenda (2026-12-19): a stale or second save refused, a failed save's message; what read clean, what was left; the owner's answer on No-show, Done and late cancels
 module: booking_agenda
 ---
 
@@ -18,7 +18,7 @@ module: booking_agenda
 - Escaping: option labels are escaped before liveform (which prints them raw); the panel search draws its sub line with `.text()`; the list view's contact cell is escaped.
 
 ## What was left?
-- Product question: a booking whose start is still ahead can be marked No-show or Done (Done announces `booking.completed`), and a booking already over can be cancelled, which mails the customer a cancellation. Should these moves wait for the start, or stop after the end?
+- Owner (2026-12-19): No-show and Done wait for the booking's start; a booking already over can still be cancelled, without a message to the customer. Done in the PR below: `ui/booking-agenda-start-rules.md`.
 - A double press of Create booking: the second post finds the start taken and says so while the first one made the booking.
 - Unchecking the last status chip brings back the four default chips: no choice means the default.
 - The list view prints the month whole (browser paging and search); a very busy month is one page load.

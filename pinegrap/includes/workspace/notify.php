@@ -1114,6 +1114,32 @@ function ws_inbox_kind_outlives_reach($kind)
 }
 
 /**
+ * The address a line opens: for a discussion the reader is not in but may
+ * join, its parent channel with the discussion joined first
+ * (ws_notice_thread_join_url()), since only its people read it; else the
+ * address the line was described with.
+ *
+ * @param array  $viewer
+ * @param array  $row ws_inbox row
+ * @param string $url ws_inbox_describe()'s address
+ * @return string
+ */
+function ws_inbox_join_url($viewer, $row, $url)
+{
+    if ((int) ($row['channel_id'] ?? 0) <= 0) {
+        return $url;
+    }
+
+    $channel = ws_channel($row['channel_id']);
+
+    if (!$channel || ws_can_read_channel($viewer, $channel) || !ws_notice_thread_joinable($viewer, $channel)) {
+        return $url;
+    }
+
+    return ws_notice_thread_join_url(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/', (int) ws_thread_parent_channel($channel)['id'], (int) $channel['id']);
+}
+
+/**
  * May the person still see what the row is about?
  *
  * @param array $viewer
@@ -1129,7 +1155,10 @@ function ws_inbox_row_visible($viewer, $row)
     if ((int) $row['channel_id'] > 0) {
         $channel = ws_channel($row['channel_id']);
 
-        if (ws_inbox_kind_outlives_reach((string) $row['kind']) ? !$channel : !ws_can_read_channel($viewer, $channel)) {
+        // A discussion the reader is not in but may join is shown as the
+        // list draws its row (ws_notice_thread_joinable()); opening it joins.
+        if (ws_inbox_kind_outlives_reach((string) $row['kind']) ? !$channel
+            : (!ws_can_read_channel($viewer, $channel) && !ws_notice_thread_joinable($viewer, $channel))) {
             return false;
         }
     }
@@ -1670,6 +1699,7 @@ function ws_bell_describe($inbox_id, $user_id)
     }
 
     $described = ws_inbox_describe($viewer, $row);
+    $described['url'] = ws_inbox_join_url($viewer, $row, $described['url']);
     $kind = (string) ($row['kind'] ?? '');
     $short = ws_bell_title($kind, (string) ($described['who'] ?? ''), $described['place'] ?? null);
 
@@ -1909,7 +1939,7 @@ function ws_push_pending($user, $limit = 3)
             'id'        => 'ws-' . (int) $row['id'],
             'title'     => $describe['title'],
             'body'      => $describe['body'],
-            'url'       => $describe['url'],
+            'url'       => ws_inbox_join_url($viewer, $row, $describe['url']),
             'icon'      => 'assets/images/notification-chat.png',
             'badge'     => 'assets/images/notification-chat-badge.png',
             'tag'       => 'pg-ws-' . (int) $row['id'],

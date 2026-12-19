@@ -403,9 +403,8 @@ function test_page_cache_store_check_reasons()
 	}
 }
 
-// Every address that draws a page gets its own copy (/About beside /about, any
-// segment after a designed page's name), so only the free space on the disk
-// stops copies from filling it before the sweep removes them.
+// Copies of many pages can still fill a small disk before the sweep removes
+// them, so the free space on the disk stops a copy that would cross the floor.
 function test_page_cache_store_check_keeps_disk_room()
 {
 	$floor = PG_PAGE_CACHE_MIN_FREE_BYTES;

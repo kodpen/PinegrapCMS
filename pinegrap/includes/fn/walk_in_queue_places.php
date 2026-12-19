@@ -313,6 +313,11 @@ function pg_waiting_place_input($post, $place, $today)
         $errors[] = lang('A row of days off has a wrong day or hour.');
     }
 
+    // A row longer than a year is refused, not cut at a year without a word.
+    if ($exceptions['long']) {
+        $errors[] = lang('A row of days off covers a year at most: split a longer one into rows of up to a year.');
+    }
+
     $priority = array();
 
     foreach (array_keys(is_array($post['priority_name'] ?? null) ? $post['priority_name'] : array()) as $i) {

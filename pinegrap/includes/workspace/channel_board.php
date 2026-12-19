@@ -1253,6 +1253,7 @@ function ws_channel_board_js_strings()
         'cb_auto_owner'    => lang('Only its owner can turn it on or off.'),
         'cb_auto_runs'     => lang('Last runs'),
         'cb_auto_no_runs'  => lang('No rule has run yet.'),
+        'cb_auto_archived' => lang('This channel is archived: its automations are shown here, do not run and cannot be changed.'),
     );
 
     foreach (ws_channel_board_groupings() as $key => $label) {

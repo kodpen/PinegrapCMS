@@ -133,7 +133,7 @@ function pg_security_section_sort(array $rows)
 {
     $rank = array(PG_SECURITY_STATE_OPEN => 0, PG_SECURITY_STATE_QUARANTINED => 1, PG_SECURITY_STATE_IGNORED => 2);
     $rows = array_values(array_filter($rows, function ($row) use ($rank) {
-        return isset($rank[(int) $row['state']]);
+        return isset($rank[(int) $row['state']]) && pg_security_kind_is_problem(isset($row['kind']) ? $row['kind'] : '');
     }));
 
     usort($rows, function ($a, $b) use ($rank) {
@@ -438,7 +438,7 @@ function pg_security_scan_close_kinds(array $kinds, $started, array $unread = ar
 function pg_security_open_counts()
 {
     $rows = pg_security_finding_ready()
-        ? db_items("SELECT severity, COUNT(*) AS total FROM security_finding WHERE state = '" . PG_SECURITY_STATE_OPEN . "' GROUP BY severity")
+        ? db_items("SELECT severity, COUNT(*) AS total FROM security_finding WHERE state = '" . PG_SECURITY_STATE_OPEN . "' AND " . pg_security_problem_kinds_sql() . " GROUP BY severity")
         : array();
 
     return pg_security_open_count_map(is_array($rows) ? $rows : array());
@@ -550,7 +550,7 @@ function pg_security_section_rows()
 
     $rows = db_items(
         "SELECT id, kind, place, severity, state, detail, note, acted_at, first_seen, last_seen FROM security_finding
-        WHERE state <> '" . PG_SECURITY_STATE_GONE . "' ORDER BY state, severity DESC, last_seen DESC LIMIT " . PG_SECURITY_SECTION_MAX
+        WHERE state <> '" . PG_SECURITY_STATE_GONE . "' AND " . pg_security_problem_kinds_sql() . " ORDER BY state, severity DESC, last_seen DESC LIMIT " . PG_SECURITY_SECTION_MAX
     );
 
     return pg_security_section_sort(is_array($rows) ? $rows : array());

@@ -74,10 +74,32 @@ $booking_staff = pg_booking_settings_staff();
 $booking_service_ids = array_map('intval', array_keys($booking_known));
 $booking_posted = (isset($_POST['booking_staff']) && is_array($_POST['booking_staff'])) ? $_POST['booking_staff'] : array();
 $booking_staff_rows = array();
+$booking_staff_remove = 0;
 
 foreach ($booking_posted as $user_id => $row) {
 
     if (!is_array($row) || empty($row['seen']) || (preg_match('/^[1-9]\d*$/', (string) $user_id) !== 1) || !isset($booking_staff[(int) $user_id])) {
+        continue;
+    }
+
+    // Remove, on the row of a member whose panel account was deleted or
+    // switched off: refused while a booking of theirs is still ahead, so no
+    // booking to come loses its staff member. The rest of the save goes on.
+    if (!empty($row['remove'])) {
+
+        $member = $booking_staff[(int) $user_id];
+
+        if ($member['account'] === '') {
+            continue;
+        }
+
+        if (pg_booking_settings_upcoming_bookings((int) $member['id'], $booking_now) > 0) {
+            $liveform->mark_error('booking_staff[' . (int) $user_id . '][enabled]', lang('This staff member still has bookings ahead: cancel or move them in Bookings, then remove the member.'));
+            pg_settings_drawer_refused(pg_booking_settings_error_drawer('booking_staff', (int) $user_id, 'enabled'));
+        } else {
+            $booking_staff_remove = (int) $user_id;
+        }
+
         continue;
     }
 
@@ -97,6 +119,10 @@ foreach ($booking_posted as $user_id => $row) {
 
     if ($exceptions['bad']) {
         $liveform->mark_error($name . '[x_from][]', lang('A day off or special hours row is not right: the first day must be a date, the last day not before it, and the hours must end after they start.'));
+        pg_settings_drawer_refused(pg_booking_settings_error_drawer('booking_staff', (int) $user_id, 'x_from'));
+    } elseif ($exceptions['long']) {
+        // A longer time off was cut at a year without a word; it is refused.
+        $liveform->mark_error($name . '[x_from][]', lang('A day off or special hours row covers a year at most. Split a longer time off into rows of up to a year, or switch off Takes bookings.'));
         pg_settings_drawer_refused(pg_booking_settings_error_drawer('booking_staff', (int) $user_id, 'x_from'));
     }
 
@@ -203,6 +229,10 @@ foreach ($booking_known as $service_id => $service) {
 }
 
 $booking_written = pg_booking_settings_save_staff($booking_staff_rows, $booking_add, $booking_enabled_services, $booking_now, $booking_add_hours) && $booking_written;
+
+if ($booking_staff_remove > 0) {
+    $booking_written = pg_booking_settings_remove_staff($booking_staff_remove) && $booking_written;
+}
 
 if (!$booking_written) {
     $liveform->add_warning(lang('Some services or staff members could not be saved. Open Bookings again to see what was kept.'));

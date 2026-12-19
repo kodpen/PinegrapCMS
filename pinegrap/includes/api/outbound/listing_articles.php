@@ -268,9 +268,36 @@ function mp_articles_category_label($path) {
 
 /* ------------------------------------------------------------- reads */
 
+// Attribute rows grouped by category, with an empty list for each category
+// in $read_ids that has no row: read, and asks for nothing. A category in
+// neither is absent, never read.
+function mp_articles_definitions_group($rows, $read_ids) {
+
+	$definitions = array();
+
+	foreach (mp_category_attributes_decode((array) $rows) as $row) {
+
+		$definitions[(string) $row['category_id']][] = $row;
+
+	}
+
+	foreach ((array) $read_ids as $category_id) {
+
+		if (!isset($definitions[(string) $category_id])) {
+
+			$definitions[(string) $category_id] = array();
+
+		}
+
+	}
+
+	return $definitions;
+
+}
+
 // The cached attributes of some categories, keyed by category; a category
-// whose attributes were never read is absent. $provider is the cache's key
-// (mp_category_key()).
+// read with no attributes has an empty list, one never read is absent.
+// $provider is the cache's key (mp_category_key()).
 function mp_articles_definitions($provider, $category_ids) {
 
 	$category_ids = array_values(array_unique(array_filter(array_map('strval', (array) $category_ids), 'strlen')));
@@ -286,15 +313,14 @@ function mp_articles_definitions($provider, $category_ids) {
 		  AND (category_id IN ('" . implode("','", array_map('e', $category_ids)) . "'))
 		ORDER BY sort_order ASC, id ASC");
 
-	$definitions = array();
+	$read_ids = pg_schema_has('marketplace_categories', 'attributes_read_timestamp')
+		? array_column((array) db_items("SELECT remote_id FROM marketplace_categories
+			WHERE (provider = '" . e((string) $provider) . "')
+			  AND (remote_id IN ('" . implode("','", array_map('e', $category_ids)) . "'))
+			  AND (attributes_read_timestamp > 0)"), 'remote_id')
+		: array();
 
-	foreach (mp_category_attributes_decode($rows) as $row) {
-
-		$definitions[(string) $row['category_id']][] = $row;
-
-	}
-
-	return $definitions;
+	return mp_articles_definitions_group($rows, $read_ids);
 
 }
 
