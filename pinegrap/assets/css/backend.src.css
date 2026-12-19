@@ -45135,6 +45135,15 @@ textarea.pg-campaign-text {
   }
 }
 
+/* From 576 px the tables keep their columns inside the drawer: in an
+   automatic layout each time and date box asks for its natural width, and
+   the table grew past the drawer and scrolled sideways. */
+@media (min-width: 576px) {
+  .pg-embedded-table.pg-booking-hours {
+    table-layout: fixed;
+  }
+}
+
 }
 
 /* ==========================================================================

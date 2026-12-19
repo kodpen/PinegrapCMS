@@ -5,7 +5,7 @@ module: widgets_booking, booking_agenda
 ---
 
 ## Who is offered for a new booking?
-- A `booking_staff` row switched on whose user exists and is not disabled (`user.user_disabled_at` = 0). A member who left the business is switched off on the user screen ("Account enabled" off) and leaves every new-booking path at once, with no change on Settings › Bookings.
+- A `booking_staff` row switched on whose user exists and is not disabled (`user.user_disabled_at` = 0). A member who left the business is switched off on the user screen ("Account enabled" off) and leaves every new-booking path at once, with no change on Settings › Bookings; that screen names the state and offers Remove (`ui/booking-settings-gone-staff.md`).
 
 ## Where is it checked?
 - The booking widget: `pg_booking_widget_data()` adds `pg_user_enabled_sql('user')` to its staff query. The same list feeds the meeting link screens and the manage page's move engine (`pg_booking_manage_engine()`).
