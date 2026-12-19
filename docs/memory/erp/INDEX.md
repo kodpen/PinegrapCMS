@@ -10,7 +10,7 @@
 - erp-account-csv-import-reading.md: How the ERP accounts CSV import reads a file (empty rows, sep= line, UTF-16) and matches rows: the e-mail rule across tax numbers, two rows of one file, TL/TRL currency, Turkish headings
 - erp-account-fc-position-side.md: An ERP account kept in another currency writes its own-currency position with its own side when it runs against the base balance, on the panel screens and in the reconciliation letter.
 - erp-account-lead-days.md: erp_accounts.lead_days (11.0.251, #10654): the supplier's typed lead time, saved on every account save, clamped 0 to 365; the account card's Lead time field
-- erp-account-prices.md: ERP account prices (4.94) in the line editor and, with erp_storefront_account_prices (10.59), in the store: the two layers, the campaign rule (erp_storefront_price), where the shop applies them.
+- erp-account-prices.md: ERP account prices (4.94) in the line editor and, with erp_storefront_account_prices (10.59), in the store: the two layers, the campaign rule (erp_storefront_price), where the shop applies them. [decision: decisions-made-product-255.md]
 - erp-account-save-partial-writes.md: Which columns erp_account_save() writes only when given and which it always writes, the full-row rule for every partial update (API PATCH, account sync), the CSV optional-column rule.
 - erp-account-vat-check.md: The ERP account card's tax number checked against VIES on save: when it runs, what each answer does, why an unknown id only warns [decision: decisions-made-product-26.md]
 - erp-accountant-access-row.md: Accounting › Accountant, "The accountant" row: who is listed, the invitation (role 3, ERP read-only), Send again, Remove access, the Site Log lines, where the accountant lands
@@ -25,6 +25,7 @@
 - erp-api-reports-hunt.md: The bug hunt of the ERP reports through the API (2026-12-10): profit, cash flow, cash forecast, late fee and dashboard routes; what it fixed, read clean and left
 - erp-api-seam.md: ERP's only door into the external API, includes/erp/api.php: five hooks, load chain, name clashes, schema pairs, paging, scope groups, owner ceiling, error codes, drafts, wire rules.
 - erp-api-stock-levels.md: GET /erp/stock/levels and POST /erp/stock/minimums: what low means (on sale, minimum set, count at or under it), the Recycle Bin left out, the one rule the Minimum stock screen shares (#14008) [decision: decisions-made-product-179.md]
+- erp-audit-trail-hunt.md: Bug hunt of the ERP audit trail (erp_audit.php, includes/erp/audit.php), 2026-12-18: the followed record's id across a Record filter change, the phone layout, and what read clean
 - erp-audit-trail.md: ERP audit trail (erp_audit_log, 4.90): its two writers (events and ERP log lines), the calling-file rule, why it is never deleted, what a line carries, who may read it.
 - erp-auto-invoice-edocument.md: An automatic invoice and the e-document: nothing sent until a queue worker exists; internet-sale fields read by the drivers from erp_invoices; ubl.php only reads; POS sales carry none
 - erp-auto-invoice-hunt.md: The bug hunt of the automatic invoice from an order and its e-document (PR #15909): two faults fixed, one issue (#15913), what read clean, what was left
@@ -187,7 +188,7 @@
 - erp-percent-shares.md: Whole-percent shares of a set of amounts (erp_percent_shares()) add up to 100; the dashboard's Receivables by age card reads them once for its bar and legend.
 - erp-period-lock-hunt.md: The bug hunt of the ERP period lock and the accountant pack (architect, 2026-11-26, request 3141): what it fixed, what was read clean, what was left [decision: here]
 - erp-period-lock.md: ERP period lock (config.erp_lock_date, 4.79): what it refuses, the two checks every ledger or till write meets, which date a cancel, return or payment is judged by, who moves the lock.
-- erp-price-terms-hunt.md: Bug hunt of ERP account prices (erp_account_prices.php and the line editor's use of them, 2026-12-18): what was fixed, what read clean, what was left
+- erp-price-terms-hunt.md: Bug hunt of ERP account prices (erp_account_prices.php and the line editor's use of them, 2026-12-18): what was fixed, what read clean, what was left [decision: decisions-made-product-255.md]
 - erp-product-suggestion-list.md: Invoice/waybill line editors: the product suggestion list leaves the lines table for the overlay host while open, fixed placement, keyboard, why (.table-responsive clipping).
 - erp-profit-hunt.md: The bug hunt of the ERP Profit and loss screen (2026-12-08): what it fixed, what it read clean, what was left
 - erp-profit-report-rows.md: ERP profit and loss rows (#14519): no margin on a negative revenue, the By account row of an uninvoiced order, and costing a bundle line without a move or with a move of cost 0
@@ -201,7 +202,7 @@
 - erp-quote-link-accept-lock.md: Guest link Sign and accept under the quote's row lock (#11860): one transaction, a refused move rolls back, a used link reads accepted only while the quote is accepted or invoiced
 - erp-quote-panel-sign-lock.md: Edit Sales Quote's Sign is kept and accepted under the quote's row lock, as the guest link's Sign and accept; a refused move rolls the signature back
 - erp-quote-screen-layout.md: edit_erp_quote.php toolbar, two-column layout and where the messages of the signature, guest link and e-mail cards are drawn.
-- erp-quote-template-fill.md: What "Fill the lines" of a quote template does with a product deleted since it was kept, with prices kept in another currency (#13176), and that it does not apply the account's own prices. [decision: here]
+- erp-quote-template-fill.md: What "Fill the lines" of a quote template does with a product deleted since it was kept, with prices kept in another currency (#13176), and that it does not apply the account's own prices. [decision: decisions-made-product-255.md]
 - erp-quote-templates-api.md: The external API routes of sales quote templates (#3921): list, read, save with the optional currency (#13176), delete, and the ErpQuoteTemplate object.
 - erp-quote-templates.md: Sales quote templates (#3717, step 11.0.63; API #3921): table, who sees and writes one, what it keeps, shared checks, events, the panel box; the API routes are in erp-quote-templates-api.md. [decision: decisions-made-product-9.md]
 - erp-quotes-hunt.md: The bug hunt of the ERP quote screens (2026-12-11): five phone faults fixed on the list, Edit Sales Quote and the guest link page; what was read clean and what was left
@@ -210,6 +211,7 @@
 - erp-receipt-corrections-and-gift-card.md: ERP receipt cancel, settlement removal/late allocation, FX reversal, and the gift card as the only automatic settlement.
 - erp-receipt-not-for-return.md: A receipt is never allocated to a return document: erp_post_receipt() and POST /erp/receipts refuse it (#1063, PR #1132), and the bank statement suggestion offers only invoices (PR #1228).
 - erp-receipt-rate-and-invoice-lock.md: A receipt locks the invoice it closes; a panel transfer between foreign-currency tills without a recorded rate is refused, not written one to one; receipt and transfer rates are bounded
+- erp-receipts-hunt.md: Bug hunt of Record a Receipt / Record a Payment and the receipt screen (2026-12-19): the blank-currency till, a payment's own words, what read clean, what was left
 - erp-reconciliation-hunt.md: Bug hunt of the ERP reconciliation letter (2026-12-18): what was fixed (intro wording, signature lines, phone preview) and what read clean
 - erp-reconciliation-letter.md: ERP account reconciliation letter (cari mutabakat): as-of balance from the ledger, option sanitizing, reference, row cap, e-mail attachments, screen pattern.
 - erp-recurring-documents.md: Repeating ERP expenses (4.96) and invoices (4.93): what may repeat, how a run claims a date, lock and error handling, where runs start, draft or issue mode, stop and restart.
@@ -233,12 +235,15 @@
 - erp-stock-plan-bell-api.md: Stock plan low stock bell and GET /erp/stock-plan (PR #10687): products announced, the once-per-drop stamp, minimum notice for unplanned products, API fields and filters, MCP tool
 - erp-stock-plan-dead-stock.md: When Stock Planning calls a product dead stock (erp_stock_plan_dead()): only days in stock count, from the last sale or the first night in the record; the first-night row; limits (#12713, PR #12757) [decision: here]
 - erp-stock-plan-forecast.md: Stock plan forecast (erp_stock_plan, 11.0.251, #10654): units a day, season, supplier, lead time, days left, order-by day, quantity, states, dead stock, the nightly rebuild, erp_accounts.lead_days
-- erp-stock-plan-hunt.md: Bug hunt of ERP Stock Planning (2026-12-18): the two faults fixed (back-ordered units, untracked products on the screen), what read clean, what was left
+- erp-stock-plan-hunt.md: Bug hunt of ERP Stock Planning (2026-12-18): the two faults fixed (back-ordered units, untracked products on the screen), what read clean, what was left [decision: here]
+- erp-stock-plan-owed-units.md: Where Stock Planning reads the units sold on back order and still owed to customers: order lines' quantity less stock_taken, goods not yet left, 90 days, no new column [decision: here]
+- erp-stock-plan-returns.md: Why a customer's return is not taken off the units sold in Stock Planning: the speed is demand, a return puts nothing back into the count, and no mark says a unit sells again [decision: here]
 - erp-stock-plan-screen.md: Stock Planning screen (erp_stock_plan.php, #10693): filters, columns, dead stock value, settings card in config_text, the account card's Lead time, New purchase order per supplier by POST
 - erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687 [decision: decisions-made-product-80.md, decisions-made-schema-30.md]
 - erp-stock-return-cost-rounding.md: A line returned in parts takes back exactly the cost and quantity its stock move recorded: each return's share is the difference of rounded running totals.
 - erp-storefront-hunt.md: Bug hunt of My Invoices (storefront.php) and the ERP code read beside it (2026-12-15): a future-dated invoice read Paid; what read clean, what was left
 - erp-tax-names-zones-and-second-tax.md: ERP tax captions (erp_tax_label, config.erp_tax_name), the zone rate for store and account sales, and the second tax (4.75): columns, SQL helpers, captions, the e-document limit.
+- erp-taxpayer-lookup-hunt.md: Bug hunt of the account form's taxpayer lookup (Query button, erp_taxpayer_lookup.php): what was fixed, what read clean
 - erp-taxpayer-lookup.md: Asking GİB about a tax number from the account form and the New account dialog (Query button, erp_taxpayer_lookup.php): e-Invoice user, mailboxes, registered name, what is kept on the card [decision: here]
 - erp-till-back-dated-outflow.md: A payment, transfer or expense payment dated back is held against what the cash till held on its own date and every later day (#15948); the sentence that names the day; entry order [decision: decisions-made-product-15.md, decisions-made-product-20.md]
 - erp-till-below-zero.md: A cash till (drawer, received-cheque portfolio) never goes below zero on any day of its book on a transfer, payment or expense: the one check, where it is asked, who skips it, back-dated outflows [decision: decisions-made-product-15.md, decisions-made-product-20.md]

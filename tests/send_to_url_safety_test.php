@@ -59,3 +59,23 @@ function test_send_to_url_keeps_paths_on_this_site()
 	pg_assert_same('/pinegrap/view_folders.php', send_to_url_safety_with('  /pinegrap/view_folders.php  '), 'surrounding spaces are trimmed');
 	pg_assert_same('fallback', send_to_url_safety_with(''), 'empty gives the fallback');
 }
+
+// ?send_to[]=x or a missing field: the fallback, without the "Array to
+// string conversion" warning a cast would raise.
+function test_send_to_url_ignores_a_non_string_value()
+{
+	$warnings = array();
+	set_error_handler(function ($errno, $errstr) use (&$warnings) {
+		$warnings[] = $errstr;
+		return true;
+	});
+
+	try {
+		pg_assert_same('fallback', send_to_url_safety_with(array('/pinegrap/view_folders.php')), 'an array');
+		pg_assert_same('fallback', send_to_url_safety_with(null), 'null');
+	} finally {
+		restore_error_handler();
+	}
+
+	pg_assert_same(array(), $warnings, 'no warning');
+}

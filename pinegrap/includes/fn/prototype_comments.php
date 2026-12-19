@@ -706,8 +706,20 @@ function pg_proto_comment_delete($comment_id)
         : "DELETE FROM prototype_comments WHERE id = '" . $id . "'";
 
     db($sql);
+    $deleted = max(0, (int) mysqli_affected_rows(db::$con));
+    pg_proto_comments_bell_forget();
 
-    return max(0, (int) mysqli_affected_rows(db::$con));
+    return $deleted;
+}
+
+/**
+ * Deletes the bell rows of comments that are gone (one, a thread or many
+ * deleted by a condition), with their read marks.
+ */
+function pg_proto_comments_bell_forget()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_record_gone('prototype_comment');
 }
 
 /**
@@ -731,8 +743,10 @@ function pg_proto_comments_delete_link($link_id)
     }
 
     db("DELETE FROM prototype_comments WHERE link_id = '" . (int) $link_id . "'");
+    $deleted = max(0, (int) mysqli_affected_rows(db::$con));
+    pg_proto_comments_bell_forget();
 
-    return max(0, (int) mysqli_affected_rows(db::$con));
+    return $deleted;
 }
 
 /**
@@ -877,8 +891,10 @@ function pg_proto_comments_delete_design($style_ids)
     }
 
     db($sql);
+    $deleted = max(0, (int) mysqli_affected_rows(db::$con));
+    pg_proto_comments_bell_forget();
 
-    return max(0, (int) mysqli_affected_rows(db::$con));
+    return $deleted;
 }
 
 /**

@@ -52,7 +52,7 @@ function test_message_values_erp_are_escaped()
 		array('erp_inbox.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 1),
 		array('erp_inbox_document.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 4),
 		array('erp_receipt.php', '$liveform->mark_error(\'_error\', h($error));', 1),
-		array('erp_receipt.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 1),
+		array('erp_receipt.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 2),
 		array('erp_reconciliation.php', '$liveform->add_notice(lang(array(\'string\' => \'The reconciliation letter was e-mailed to {var:1}.\', \'vars\' => h($to))));', 1),
 	);
 

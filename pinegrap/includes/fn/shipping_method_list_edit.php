@@ -281,7 +281,7 @@ function pg_shipping_method_quick_value($method, $field)
 /**
  * One quick edit checked the way the method screen checks the same box
  * (pg_shipping_method_form_errors(), pg_shipping_method_form_columns()), as
- * the columns to write. A real-time rate needs a USPS or UPS service or a carrier service link, and a
+ * the columns to write. A real-time rate needs a USPS or UPS service or a link to a carrier service that gives prices, and a
  * service without one turns it off, as the screen saves them. Pure but for
  * lang().
  *
@@ -355,7 +355,7 @@ function pg_shipping_method_quick_change($method, $field, $value, array $ready)
             $service = (string) ($method['service'] ?? '');
 
             if (($value === '1') && !pg_shipping_method_has_realtime_rate($service, (string) ($method['label_driver'] ?? ''))) {
-                return $refuse(lang('A real-time rate needs a USPS or UPS service, or a carrier service.'));
+                return $refuse(lang('A real-time rate needs a USPS or UPS service, or a carrier service that gives prices.'));
             }
 
             $columns['realtime_rate'] = ($value === '1') ? '1' : '0';

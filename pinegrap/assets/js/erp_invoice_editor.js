@@ -903,7 +903,7 @@
         if (terms && terms.price > 0 && unitPrice) {
             unitPrice.value = inBase ? formatPrice(terms.price) : '';
             termsText = inBase
-                ? fill(texts.accountPrice, formatPrice(product.price))
+                ? fill(texts.accountPrice, formatMoney(product.price, baseCurrency))
                 : fill(texts.accountPriceBase, formatMoney(terms.price, baseCurrency));
         } else if (terms && terms.discount_rate > 0 && discount) {
             discount.value = trimNumber(Number(terms.discount_rate).toFixed(3));

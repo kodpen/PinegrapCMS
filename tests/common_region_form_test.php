@@ -76,7 +76,7 @@ function test_common_region_form_screens_use_shared_form()
 function test_common_region_delete_refused_while_its_component_exists()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_common_region.php');
-	$branch = strpos($source, "if ((\$_POST['submit_delete'] ?? '') == 'Delete') {");
+	$branch = strpos($source, 'if ($deleted) {');
 	$refusal = strpos($source, "'This common region is the shared component \"{var:1}\". Delete the component first; its content comes back here, then the region can be deleted.'");
 
 	pg_assert_true($branch !== false, 'delete branch');
@@ -122,7 +122,7 @@ function test_common_region_form_type_labels_and_status_row()
 function test_common_region_delete_logs_the_stored_name()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_common_region.php');
-	$branch = strpos($source, "if ((\$_POST['submit_delete'] ?? '') == 'Delete') {");
+	$branch = strpos($source, 'if ($deleted) {');
 	$end = strpos($source, "} else {", (int) $branch);
 	$delete = ($branch !== false && $end !== false) ? substr($source, $branch, $end - $branch) : '';
 
@@ -150,4 +150,36 @@ function test_common_region_save_refused_for_a_designer_region()
 	pg_assert_contains("\$liveform_designer = new liveform('edit_designer_region');", $source, 'the message waits on the designer region screen');
 	pg_assert_contains("lang('This region was made a designer region after the screen was opened, so your changes were not saved. It is edited here.')", $source, 'the message');
 	pg_assert_contains("/edit_designer_region.php?id=' . \$id);", substr($source, (int) $guard, 1200), 'which is opened');
+}
+
+function test_common_region_posted_type_is_common_or_designer()
+{
+	pg_assert_same('designer', pg_common_region_posted_type(array('type' => 'designer')), 'designer');
+	pg_assert_same('common', pg_common_region_posted_type(array('type' => 'common')), 'common');
+	pg_assert_same('common', pg_common_region_posted_type(array()), 'a missing field is the type the screen edits');
+	pg_assert_same('common', pg_common_region_posted_type(array('type' => array('designer'))), 'an array');
+	pg_assert_same('common', pg_common_region_posted_type(array('type' => 'x')), 'any other value');
+}
+
+function test_common_region_send_to_is_text_or_empty()
+{
+	pg_assert_same('/pinegrap/view_regions.php', pg_common_region_send_to(' /pinegrap/view_regions.php '), 'trimmed text');
+	pg_assert_same('', pg_common_region_send_to(null), 'missing');
+	pg_assert_same('', pg_common_region_send_to(array('/x')), 'an array');
+}
+
+// The save and the delete read type through the helper and go back to the
+// right list: a delete to All Common Regions, a save to the list of the type
+// saved, with a notice naming that type; redirects use HOSTNAME.
+function test_common_region_screens_return_to_the_right_list()
+{
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_common_region.php');
+	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_common_region.php');
+
+	pg_assert_false(strpos($edit, "\$_POST['type']") !== false, 'no bare posted type');
+	pg_assert_false(strpos($edit, 'HTTP_HOST') !== false, 'edit uses HOSTNAME');
+	pg_assert_false(strpos($add, 'HTTP_HOST') !== false, 'create uses HOSTNAME');
+	pg_assert_contains('$type = pg_common_region_posted_type($_POST);', $edit, 'type read once');
+	pg_assert_contains("/view_regions.php?filter=all_' . (\$deleted ? 'common' : \$type) . '_regions'", $edit, 'the list a delete or a save returns to');
+	pg_assert_contains("((\$type === 'designer') ? lang('Designer Region') : lang('Common Region'))", $edit, 'the save notice names the type saved');
 }

@@ -621,6 +621,10 @@ function pg_page_bundle_delete_locked($bundle)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
     pg_proto_links_revoke_bundle($id);
 
+    // Its "did not go out" bell rows and their read marks.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_delete_for_record('bundle', $id);
+
     return array('ok' => true, 'error' => '');
 }
 

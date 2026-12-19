@@ -71,6 +71,26 @@ function test_contact_list_filter_default_view()
 	pg_assert_same(lang('All My Contacts'), $list['heading']);
 }
 
+// Suppressed is the address's state today, whenever the contact last
+// changed: like the hot and duplicates views it reads no date range, or a
+// contact edited before the period on screen was missing from it.
+function test_contact_list_suppressed_view_reads_no_period()
+{
+	pg_assert_true(pg_contact_list_reads_period('default'));
+	pg_assert_true(pg_contact_list_reads_period('my_members'));
+	pg_assert_false(pg_contact_list_reads_period('suppressed'));
+	pg_assert_false(pg_contact_list_reads_period('hot_contacts'));
+	pg_assert_false(pg_contact_list_reads_period('all_duplicate_contacts'));
+
+	contact_list_test_state(array());
+	$list = pg_contact_list_filter(array('role' => 0, 'id' => 1), 'suppressed', array());
+	pg_assert_false(strpos($list['where'], 'contacts.timestamp') !== false, 'no date range');
+	pg_assert_same(array(), $list['params']);
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	pg_assert_contains('if (pg_contact_list_reads_period($filter)) {', $screen, 'the period bar follows');
+}
+
 function test_contact_list_filter_user_role_keeps_to_its_groups()
 {
 	contact_list_test_state(array());

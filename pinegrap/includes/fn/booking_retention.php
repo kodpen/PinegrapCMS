@@ -169,6 +169,14 @@ function pg_booking_retention_run($seconds = 5)
         $result['through'] = ($affected < $limits['batch']);
     }
 
+    // The "move not kept" bell rows of the bookings removed, with their read
+    // marks; a booking is removed here only by its condition, so the rows are
+    // found by their booking being gone.
+    if ($result['removed'] > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+        pg_notification_delete_record_gone('booking');
+    }
+
     if ($result['through']) {
         @file_put_contents(pg_booking_retention_state_file(), json_encode(array('done_at' => $now)), LOCK_EX);
     }

@@ -397,6 +397,12 @@ function pg_messages_template_email_card(array $own, $designs, $self, array $cop
         foreach ($copies as $copy) {
             $from = ($copy['kind'] === 'template') ? lang('From the template') : lang('From a campaign');
 
+            // The design a template's page is in: two designs made from one
+            // template bring the same pages under the same names.
+            if ($copy['kind'] === 'template' && isset($copy['design']) && trim((string) $copy['design']) !== '') {
+                $from .= ' · ' . trim((string) $copy['design']);
+            }
+
             if ($copy['stamp'] > 0) {
                 $from .= ' · ' . get_relative_time(array('timestamp' => (int) $copy['stamp'], 'format' => 'plain_text'));
             }

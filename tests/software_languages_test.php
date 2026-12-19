@@ -17,6 +17,19 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+// A page that reads no database (test_secure_mode.php) speaks the config
+// file's language, else the browser's, as the installer does: a Turkish
+// site keeps its language in the database only.
+function test_software_languages_without_database()
+{
+	pg_assert_same('tr', pg_software_language_without_database('', '', 'tr-TR,tr;q=0.9,en;q=0.8'), 'the browser on a site with no constant');
+	pg_assert_same('de', pg_software_language_without_database('de', '', 'tr-TR'), 'the enforced language first');
+	pg_assert_same('de', pg_software_language_without_database('', 'de', 'tr-TR'), 'the config default before the browser');
+	pg_assert_same('tr', pg_software_language_without_database('undefined', 'xx', 'tr'), 'a constant with no wording is skipped');
+	pg_assert_same('en', pg_software_language_without_database('', '', ''), 'English when nothing names one');
+	pg_assert_same('en', pg_software_language_without_database('../tr', '', 'fr'), 'no path from a constant');
+}
+
 // A throwaway includes/local with the given language folders, each holding
 // one shard ('' for an empty folder).
 function pg_test_software_languages_local($folders)

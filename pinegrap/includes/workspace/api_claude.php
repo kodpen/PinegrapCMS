@@ -243,10 +243,10 @@ function ws_claude_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudeCanvasSteps',
             'summary'     => 'Change the canvas a talk line was asked from',
-            'description' => 'For a request asked from the Assistant tab of an open Artifact Canvas (its brief carries the canvas block): the steps are kept for the answer and applied to that open canvas when the answer arrives, each one step the person can undo; nothing is saved until they press Save. The same checks and limits as Pinegrap AI\'s change_canvas: a known op with its own fields, colours as #rrggbb, with the scope of chosen layers only those, at most 20 a call and 60 an answer; one fault refuses the whole call (422 on operations). 409 when the request is closed or not of a talk, not_canvas when it was not asked from an open canvas (draw or change a design of the talk with POST /workspace/claude/requests/{id}/canvas).',
+            'description' => 'For a request asked from the Assistant tab of an open Artifact Canvas (its brief carries the canvas block): the steps are kept for the answer and applied to that open canvas when the answer arrives, each one step the person can undo; nothing is saved until they press Save. Checked before they are kept: a known op with its own fields, colours as #rrggbb, a style the layer\'s kind shows, an svg through the sanitizer, a picture the person may add from Files, with the scope of chosen layers only those, at most 20 a call and 60 an answer; one fault, or a call past the answer\'s 60, refuses the whole call (422 on operations). 409 when the request is closed or not of a talk, not_canvas when it was not asked from an open canvas (draw or change a design of the talk with POST /workspace/claude/requests/{id}/canvas).',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'type' => 'string', 'layer' => 'string', 'text' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'rot' => 'number', 'size' => 'number', 'font' => 'string', 'weight' => 'number', 'italic' => 'boolean', 'align' => 'string', 'color' => 'string', 'fill' => 'string', 'opacity' => 'number', 'to' => 'string', 'name' => 'string', 'locked' => 'boolean'), 'max_items' => 20, 'required' => true, 'description' => 'In order: add (type text with text, x, y, size, font, weight, color, align, name; type shape with shape rectangle or ellipse, x, y, w, h, color), remove (layer), text (layer, text, color), box (layer, x, y, w, h, rot), style (layer, font, size, weight, italic, align, color, fill, opacity), order (layer, to front, back, forward or backward), name (layer, name), lock (layer, locked), background (color), scene (name: adds a scene). A layer by its id or name from the canvas block; numbers in the board\'s pixels.'),
+                array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'of' => array('op' => 'string', 'type' => 'string', 'layer' => 'string', 'text' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x2' => 'number', 'y2' => 'number', 'rot' => 'number', 'size' => 'number', 'font' => 'string', 'weight' => 'number', 'italic' => 'boolean', 'align' => 'string', 'color' => 'string', 'fill' => 'string', 'stroke' => 'number', 'radius' => 'number', 'opacity' => 'number', 'to' => 'string', 'name' => 'string', 'locked' => 'boolean', 'svg' => 'string', 'file_id' => 'integer'), 'max_items' => 20, 'required' => true, 'description' => 'In order: add (type text with text, x, y, w: a box width its lines wrap to and align works in, size, font, weight, color, align, name; type shape with shape rectangle, ellipse or line, x, y, w, h, color: filled, fill #rrggbb or none for an outline, stroke, radius: a rectangle\'s corners; a line with x, y, x2, y2; type svg with svg, a whole <svg> element cleaned as Import cleans it, x, y, w; type image with file_id, a picture of Files the person may add, x, y, w), remove (layer), text (layer, text, color), box (layer, x, y, w, h, rot), style (layer, font, size, weight, italic, align, color, fill, stroke, radius, opacity: what the layer\'s kind shows; an svg or image layer opacity alone), order (layer, to front, back, forward or backward), name (layer, name), lock (layer, locked), size (w, h: the board, 16 to 8000), background (color), scene (name: adds a scene). A layer by its id or name from the canvas block; numbers in the board\'s pixels.'),
             ),
         ),
 
@@ -1523,6 +1523,13 @@ function ws_api_claude_picture_schema()
 function ws_api_claude_talk_request($viewer, $id, $refusal)
 {
     $row = ws_api_claude_request_or_404($id);
+    $device = ws_api_claude_session_device();
+
+    // Another person's request is a 404 to a connection, closed or open:
+    // the closed answer would tell that it exists.
+    if ($device && !ws_api_is_claude() && ((int) $row['requested_by'] !== (int) $viewer['id'])) {
+        api_fail_not_found(lang('Request'));
+    }
 
     if (!in_array($row['status'], array('queued', 'sent', 'running'), true)) {
         api_fail(409, 'closed', lang('This request is already closed.'));
@@ -1616,6 +1623,8 @@ function ws_api_claude_canvas($params)
     if (isset($result['error'])) {
         $error = (string) $result['error'];
 
+        $error = ws_api_claude_canvas_error_text($error, (int) $row['id']);
+
         if (strpos($error, 'The canvas changed since') === 0) {
             api_fail(409, 'conflict', $error);
         }
@@ -1635,6 +1644,20 @@ function ws_api_claude_canvas($params)
         'note'       => (string) ($result['note'] ?? ''),
         'canvas'     => $read,
     ));
+}
+
+/**
+ * A refusal of Pinegrap AI's canvas runner told to Claude: the runner names
+ * its own tool (read_canvas), which Claude does not have; Claude reads again
+ * with this route's action read. Pure.
+ *
+ * @param string $error
+ * @param int    $request_id
+ * @return string
+ */
+function ws_api_claude_canvas_error_text($error, $request_id)
+{
+    return str_replace('Read it again with read_canvas.', 'Read it again with POST /workspace/claude/requests/' . (int) $request_id . '/canvas (action read, message_id) and send the edit with the version it gives.', (string) $error);
 }
 
 /**

@@ -13,7 +13,7 @@ Tills made before foreign currency kept a blank default. The check used to skip 
 
 ## Is this the same rule elsewhere?
 
-Yes. The API transfer (`erp_api_cash_till_currency()`), the cheque bank step (`erp_cheque_bank_till_id_refusal()`) and bank import (`erp_bank_line_currency()`) already read a blank till as the base currency. With foreign currency off, no till currency is read and the transfer is in the base currency.
+Yes. A receipt or payment (`erp_receipt_till_currency_refusal()`, asked by `erp_post_receipt_check()` since the receipts hunt), the API transfer (`erp_api_cash_till_currency()`), the cheque bank step (`erp_cheque_bank_till_id_refusal()`) and bank import (`erp_bank_line_currency()`) already read a blank till as the base currency. With foreign currency off, no till currency is read and the transfer is in the base currency.
 
 ## How is it tested?
 

@@ -29,7 +29,7 @@
 - lead-sources-report.md: First and last touch of a lead or customer (LJ5): the contact_journey rows kind 3 and 4, the four save paths, once per contact, and the Lead sources report under Visitors with its Excel
 - lead-tell.md: What the visitor journey's scores tell (LJ4): customer.hot and customer.returned from the scoring pass, their payload, the flow start boxes, the daily contacts_hot ops alert
 - lead-touch-hunt.md: Bug hunt of the first and last touch (lead_touch.php, its save paths) and the Lead sources screen (PR #16393): what was fixed, what read clean, what was left and why
-- lead-touch-save-paths.md: Where a contact becomes a lead or a customer (first and last touch): the form, order, payment callback, booking, deposit booking and paid invoice save paths that call pg_lead_became()
+- lead-touch-save-paths.md: The save paths that call pg_lead_became(): form, site order, payment callback, counter sale, marketplace order, booking, deposit booking, paid invoice
 - page-canonical-robots-directives.md: A page's own canonical address and noarchive / max-snippet (page.canonical_url, noarchive, max_snippet; 11.0.22, #802): storage, where it applies, languages, editors, PHP/JS twin.
 - page-clicks-designer-layer.md: The designer's Clicks layer (part clicks #10056, wired #10715): View menu row, palette row and panel, the read page_clicks, sdDesign.clicks, badges, tenth lines, side list, empty state [decision: here]
 - page-clicks-hunt.md: Bug hunt of Visitors › Clicks and scrolling (2026-12-18, #16504): section, Turn on button, script, page_clicks.php, the API route; what was fixed, read clean, left

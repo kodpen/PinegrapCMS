@@ -202,19 +202,22 @@ function pg_lead_became_lock_name($contact_id, $kind, $database)
  * or customer act and visits were tied to the contact before it, one
  * journey row keeps its first and last touch (pg_lead_touch_verdict()).
  *
- * @param string $act        form, booking, order or invoice
- * @param int    $contact_id
- * @param int    $ref_id     the act's record
+ * @param string   $act        form, booking, order or invoice
+ * @param int      $contact_id
+ * @param int      $ref_id     the act's record
+ * @param int|null $at         the act's time when it is not now (an imported
+ *                             marketplace order is dated by the marketplace):
+ *                             the row's time, and only visits up to it touch
  * @return string the verdict, 'not_ready' before the journey's tables, 'busy'
  *                when another request held the contact's lock too long
  */
-function pg_lead_became($act, $contact_id, $ref_id)
+function pg_lead_became($act, $contact_id, $ref_id, $at = null)
 {
     if (!function_exists('pg_lead_ready') || !pg_lead_ready()) {
         return 'not_ready';
     }
 
-    $now = time();
+    $now = ((int) $at > 0) ? min((int) $at, time()) : time();
     $contact_id = (int) $contact_id;
     $kind = pg_lead_touch_act_kind($act);
     $facts = array('kind' => $kind, 'contact_id' => $contact_id, 'staff' => false, 'marked' => false, 'earlier' => false, 'touches' => null);

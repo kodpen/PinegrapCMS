@@ -24765,48 +24765,19 @@
             });
             parts.push(command);
 
-            // Bold, italic, strikethrough, lists, undo and redo of the box
-            // itself (PGWsEditor.toolbar()); the stylesheet leaves them out
-            // where the row has no room for them, the bar over a selection
-            // still formats there.
-            parts.push(['bold', 'italic', 'strike'], ['bullets', 'numbers', 'quote'], ['undo', 'redo']);
-
-            self.aiRewrite = self.rich ? self.aiRewriteButton(wrap, box) : null;
-
-            if (self.aiRewrite) {
-                parts.push(self.aiRewrite);
-            }
-
-            // Send, the microphone and the count stand at the row's end. The
-            // space before them says which keys send while the box is
-            // expanded ("Aa", workspace_editor.js), and nothing otherwise.
-            parts.push(el('span', 'ws-grow ws-composer-hint'));
-
-            // The count near the message limit (drawMeter()), empty while
-            // the text is short; the hidden region beside it speaks only when
-            // the count appears or crosses the limit.
-            self.meter = el('span', 'ws-composer-meter');
-            self.meterLive = el('span', 'visually-hidden');
-            self.meterLive.setAttribute('aria-live', 'polite');
-            self.meterState = 'none';
-            parts.push(self.meter, self.meterLive);
-
-            // The round filled Send: its word is its name (title, aria-label).
-            var send = button('pg-button pg-button-fill pg-button-sm ws-send', '', 'bi-send', t('send'));
-            send.addEventListener('click', function () { self.send(); });
-            self.sendButton = send;
-
-            // Beside it, the times the message can wait for instead
-            // (scheduled_messages.php): one split button, Send its main half
-            // and the clock flush on its right (.pg-button-split). A direct
+            // The times the message can wait for instead of going out now
+            // (scheduled_messages.php): a plain round tool just before "Aa"
+            // (the toolbar puts "Aa" before the first group of marks), never
+            // beside Send, where a thumb aiming at Send landed on it. Under
+            // 576 px it waits with the other tools and its line in the "+"
+            // sheet clicks it: the times menu then stands by "+". A direct
             // message takes messages only, so nothing waits for a time there
             // (ws_scheduled_message_save is an item, direct.php).
-            if (CFG.scheduled_messages && !self.era && !direct) {
-                var sendGroup = el('span', 'pg-button-split ws-send-group');
-                var later = menuButton(button('pg-button pg-button-fill pg-button-sm pg-button-split-more ws-send-later', '', 'bi-clock', t('sm_send_later')));
+            var later = null;
 
-                // Under 576 px the clock is hidden and its line in the "+"
-                // sheet clicks it: the times menu then stands by "+".
+            if (CFG.scheduled_messages && !self.era && !direct) {
+                later = menuButton(button('pg-icon-button pg-icon-button-sm ws-send-later', '', 'bi-clock', t('sm_send_later')));
+
                 later.addEventListener('click', function (event) {
                     var at = shownTool(later);
                     var place = at.getBoundingClientRect();
@@ -24839,20 +24810,49 @@
                     } });
 
                     ctxFollow(at);
-                    ctxMenu(Math.max(8, (at === later) ? place.right - 240 : place.left), place.top - 6, items, true);
+                    ctxMenu(place.left, place.top - 6, items, true);
                 });
 
-                sendGroup.appendChild(send);
-                sendGroup.appendChild(later);
-                parts.push(sendGroup);
-            } else {
-                parts.push(send);
+                parts.push(later);
             }
 
+            // Bold, italic, strikethrough, lists, undo and redo of the box
+            // itself (PGWsEditor.toolbar()); the stylesheet leaves them out
+            // where the row has no room for them, the bar over a selection
+            // still formats there.
+            parts.push(['bold', 'italic', 'strike'], ['bullets', 'numbers', 'quote'], ['undo', 'redo']);
+
+            self.aiRewrite = self.rich ? self.aiRewriteButton(wrap, box) : null;
+
+            if (self.aiRewrite) {
+                parts.push(self.aiRewrite);
+            }
+
+            // Send, the microphone and the count stand at the row's end. The
+            // space before them says which keys send while the box is
+            // expanded ("Aa", workspace_editor.js), and nothing otherwise.
+            parts.push(el('span', 'ws-grow ws-composer-hint'));
+
+            // The count near the message limit (drawMeter()), empty while
+            // the text is short; the hidden region beside it speaks only when
+            // the count appears or crosses the limit.
+            self.meter = el('span', 'ws-composer-meter');
+            self.meterLive = el('span', 'visually-hidden');
+            self.meterLive.setAttribute('aria-live', 'polite');
+            self.meterState = 'none';
+            parts.push(self.meter, self.meterLive);
+
+            // The round filled Send: its word is its name (title, aria-label).
+            var send = button('pg-button pg-button-fill pg-button-sm ws-send', '', 'bi-send', t('send'));
+            send.addEventListener('click', function () { self.send(); });
+            self.sendButton = send;
+
+            parts.push(send);
+
             // A voice message (assets/js/workspace_voice.js): the microphone
-            // stands where Send (with its second half) is while the box is
-            // empty; voiceSwap() trades them.
-            self.sendNode = sendGroup || send;
+            // stands where Send is while the box is empty; voiceSwap() trades
+            // them.
+            self.sendNode = send;
             self.voiceMic = null;
             self.voiceBox = null;
 

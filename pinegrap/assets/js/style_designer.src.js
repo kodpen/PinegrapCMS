@@ -20756,13 +20756,15 @@ const StyleDesigner = (function () {
         },
         accessibility_statement: function () {
             var site = _sdSiteWord('site_name') || _sdT('Sample Store');
-            var day = _sdIsoDate();
+            var day = _sdStatementDate();
             return {
                 __a11y_organisation: site, __a11y_scope: site, __a11y_standard: 'WCAG 2.2 AA, EN 301 549',
                 __a11y_conformance: _sdT('Partially conformant: some parts of the content do not fully conform to the standard.'),
                 __a11y_contact: 'accessibility@example.com',
                 __a11y_feedback: _sdT('Write to us at the address above; we answer within five working days.'),
                 __a11y_enforcement: _sdT('If our answer does not satisfy you, you may contact the enforcement body.'),
+                __a11y_assessment: _sdT('Self-evaluation with an automatic check of {var:1} published pages every night.').replace('{var:1}', '24')
+                    + ' ' + _sdT('An automatic check covers only part of each criterion; the rest is reviewed by people.'),
                 __a11y_date: day, __a11y_last_check: day, __a11y_pages: '24', __limit_total: '1',
                 __limit_label: _sdT('The page does not state its language'),
                 __limit_criterion: '3.1.1 ' + _sdT('Language of Page'), __limit_level: 'A', __limit_pages: '3'
@@ -20809,10 +20811,14 @@ const StyleDesigner = (function () {
                       __ad_content_html: _sdT('The autumn collection is in.'), __ad_caption_html: _sdT('New Arrivals') }];
         }
     };
-    // Today as the accessibility statement writes a date (Y-m-d).
-    function _sdIsoDate() {
+    // Today as the accessibility statement writes a date, with the month's
+    // name (pg_a11y_statement_date_text(); the page puts day and month in the
+    // site's order).
+    function _sdStatementDate() {
         var d = new Date();
-        return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+        var month = [_sdT('January'), _sdT('February'), _sdT('March'), _sdT('April'), _sdT('May'), _sdT('June'), _sdT('July'),
+            _sdT('August'), _sdT('September'), _sdT('October'), _sdT('November'), _sdT('December')][d.getMonth()];
+        return d.getDate() + ' ' + month + ' ' + d.getFullYear();
     }
     // The sample event's values that _SD_SHORT_LABEL_TOKENS leaves out.
     function _sdEventSample() {
@@ -51955,6 +51961,7 @@ const StyleDesigner = (function () {
             ['__a11y_contact',      _sdT('Contact address')],
             ['__a11y_feedback',     _sdT('Feedback mechanism')],
             ['__a11y_enforcement',  _sdT('Enforcement procedure')],
+            ['__a11y_assessment',   _sdT('Assessment approach, from the report')],
             ['__a11y_date',         _sdT('Date the statement was prepared')],
             ['__a11y_last_check',   _sdT('Date of the last full automatic check')],
             ['__a11y_pages',        _sdT('Pages the check covers')],
@@ -56511,6 +56518,7 @@ const StyleDesigner = (function () {
             ['a11y_assessed',   _sdT('A full accessibility check has finished')],
             ['has_limitations', _sdT('The report lists a known limitation')],
             ['no_limitations',  _sdT('The report lists no known limitation')],
+            ['a11y_unchecked',  _sdT('The first full accessibility check has not finished')],
             ['has_contact',     _sdT('A contact address is set')],
             ['has_feedback',    _sdT('A feedback mechanism is set')],
             ['has_enforcement', _sdT('An enforcement procedure is set')],
@@ -81118,8 +81126,9 @@ const StyleDesigner = (function () {
 
             case 'accessibility_statement': {
                 // The statement in the W3C structure: commitment, conformance,
-                // known limitations (one row per check with findings), feedback,
-                // assessment, enforcement and date. The texts come from Site
+                // known limitations (one row per check with findings, or a note
+                // until the first full check), feedback, assessment approach,
+                // enforcement and date. The texts come from Site
                 // Settings, the conformance and the rows from the nightly
                 // report. Mirrors _render_system_widget_accessibility_statement().
                 var asText = function (tag, cls, txt, name, token, flag) {
@@ -81166,13 +81175,18 @@ const StyleDesigner = (function () {
                                     ])
                                 ])
                             ]),
-                            asPlain('p', 'text-body-secondary', _sdT('The automatic check found no known limitations.'), _sdT('No limitations'), 'no_limitations')
+                            asPlain('p', 'text-body-secondary', _sdT('The automatic check found no known limitations.'), _sdT('No limitations'), 'no_limitations'),
+                            asPlain('p', 'text-body-secondary', _sdT('Known limitations are listed once the first full check has finished.'), _sdT('Not checked yet'), 'a11y_unchecked')
                         ]),
                         asSection(_sdT('Feedback'), '', [
                             asPlain('h2', 'h4', _sdT('Feedback'), _sdT('Heading')),
                             asPlain('p', '', _sdT('We welcome your feedback on the accessibility of this site. Please let us know if you meet accessibility barriers.'), _sdT('Invitation')),
                             asText('p', '', _sdT('Contact address'), _sdT('Contact'), '__a11y_contact', 'has_contact'),
                             asText('p', '', _sdT('Feedback mechanism'), _sdT('Feedback mechanism'), '__a11y_feedback', 'has_feedback')
+                        ]),
+                        asSection(_sdT('Assessment approach'), '', [
+                            asPlain('h2', 'h4', _sdT('Assessment approach'), _sdT('Heading')),
+                            asText('p', '', _sdT('How the conformance was assessed'), _sdT('Assessment approach'), '__a11y_assessment')
                         ]),
                         asSection(_sdT('Enforcement procedure'), 'has_enforcement', [
                             asPlain('h2', 'h4', _sdT('Enforcement procedure'), _sdT('Heading')),
@@ -81182,12 +81196,12 @@ const StyleDesigner = (function () {
                             asPlain('h2', 'h4', _sdT('Date'), _sdT('Heading')),
                             createNode('semantic', { tag: 'p', cssClass: 'mb-1', customName: _sdT('Prepared') }, [
                                 asPlain('span', '', _sdT('Prepared on') + ' ', _sdT('Label')),
-                                asText('span', '', '2026-11-02', _sdT('Date'), '__a11y_date')
+                                asText('span', '', '2 November 2026', _sdT('Date'), '__a11y_date')
                             ]),
                             createNode('semantic', { tag: 'p', cssClass: 'text-body-secondary small', customName: _sdT('Last check'),
                                 _bindings: { eo_visible_if: 'has_last_check' } }, [
                                 asPlain('span', '', _sdT('Last automatic check') + ' ', _sdT('Label')),
-                                asText('span', '', '2026-11-01', _sdT('Date'), '__a11y_last_check')
+                                asText('span', '', '1 November 2026', _sdT('Date'), '__a11y_last_check')
                             ])
                         ])
                     ])

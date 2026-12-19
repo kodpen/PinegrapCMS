@@ -426,6 +426,24 @@ function erp_tax_id_label($country_code = '')
 }
 
 /**
+ * Whether two tax numbers are different numbers, separators and case aside
+ * (734.512.8907 and 7345128907 are one number, as
+ * erp_account_by_tax_number() reads them). Pure.
+ *
+ * @param string $old
+ * @param string $new
+ * @return bool
+ */
+function erp_account_tax_number_changed($old, $new)
+{
+    $key = function ($number) {
+        return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $number));
+    };
+
+    return $key($old) !== $key($new);
+}
+
+/**
  * Create or update an account.
  *
  * @param array $data  id (0 to create), title, kind, is_person, tax_number, ...
@@ -527,6 +545,21 @@ function erp_account_save($data)
     }
 
     if ($id > 0) {
+        // GİB's e-Invoice answer kept on the card (erp_edoc_account_check_taxpayer())
+        // belongs to the number it was asked about. Left in place after the
+        // number changed, it sent the next invoice as an e-Invoice to the
+        // old number's mailbox.
+        $stored_number = db_value("SELECT tax_number FROM erp_accounts WHERE id = '" . $id . "' LIMIT 1");
+
+        if (($stored_number !== null) && ($stored_number !== false)
+            && erp_account_tax_number_changed((string) $stored_number, $columns['tax_number'])
+            && function_exists('waf_table_has_column') && waf_table_has_column('erp_accounts', 'einvoice_checked_at')) {
+            $pairs[] = "einvoice_user = '0'";
+            $pairs[] = "einvoice_alias = ''";
+            $pairs[] = 'einvoice_aliases = NULL';
+            $pairs[] = "einvoice_checked_at = '0'";
+        }
+
         $pairs[] = "updated_at = '" . time() . "'";
         $ok = erp_query("UPDATE erp_accounts SET " . implode(', ', $pairs) . " WHERE id = '" . $id . "'");
 

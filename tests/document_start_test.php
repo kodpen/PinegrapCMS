@@ -96,6 +96,37 @@ function test_document_start_refusals()
 	pg_assert_same(null, pg_document_start_refusal('a.txt', 10, array('ok' => true, 'paragraphs' => array(), 'text' => 'Hello')), 'a text');
 }
 
+// On a server that takes less than 8 MB a file over its limit is told
+// that limit, not 8 MB; the form's line names it too.
+function test_document_start_server_limit()
+{
+	pg_assert_same(8 * 1024 * 1024, pg_document_start_max_bytes(0), 'an unknown server limit: 8 MB');
+	pg_assert_same(8 * 1024 * 1024, pg_document_start_max_bytes(64 * 1024 * 1024), 'a larger server: 8 MB');
+	pg_assert_same(2 * 1024 * 1024, pg_document_start_max_bytes(2 * 1024 * 1024), 'a 2 MB server: 2 MB');
+	pg_assert_same('The file is larger than 2 MB', pg_document_start_refusal('brief.docx', 3 * 1024 * 1024, null, 2 * 1024 * 1024)['title'], 'a 3 MB file on a 2 MB server');
+	pg_assert_same('The file is larger than 2 MB', pg_document_start_size_refusal(2 * 1024 * 1024)['title'], 'the refusal of an upload the server cut');
+	pg_assert_same('8 MB', pg_document_start_size_words(8 * 1024 * 1024), 'a whole unit whole');
+	pg_assert_same('512 KB', pg_document_start_size_words(512 * 1024), 'kilobytes');
+	pg_assert_same(1, preg_match('/^\.docx, \.md or \.txt · up to \d/u', pg_document_start_texts()['dropLimits']), 'the form names the limit');
+}
+
+// A picture Word placed twice is one part: stored once, each place given
+// its address; unknown numbers are left out.
+function test_document_start_store_parts()
+{
+	$pictures = array(
+		array('part' => 'word/media/image1.png', 'alt' => ''),
+		array('part' => 'word/media/image2.jpg', 'alt' => 'Lake'),
+		array('part' => 'word/media/image1.png', 'alt' => 'Logo'),
+	);
+
+	pg_assert_same(array('word/media/image1.png' => array(0, 2), 'word/media/image2.jpg' => array(1)),
+		pg_document_start_store_parts($pictures, array(0, 1, 2, 2, 9, '1')), 'the logo once, for both places');
+	pg_assert_same(array(), pg_document_start_store_parts($pictures, array()), 'nothing asked');
+	pg_assert_same('Logo', pg_document_start_store_alt($pictures, array(0, 2)), 'the first alternative text one of its places has');
+	pg_assert_same('', pg_document_start_store_alt($pictures, array(0)), 'none');
+}
+
 // A file taken from the file manager is read only when the picker offers
 // it: no attachment (a team chat's or a form's upload), nothing in the
 // Recycle Bin, only the start's kinds, and only the granted folders.

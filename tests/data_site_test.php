@@ -506,3 +506,22 @@ function test_data_site_the_tab_says_closed_only_while_nothing_is_open()
 	pg_assert_contains('pg_data_site_summary_card(', $module, 'the summary card says closed or open in place of the state line');
 	pg_assert_contains('drawSummary(', data_site_test_source('assets/js/pg_data_site_tab.js'), 'the tab\'s script turns it as the levels are chosen');
 }
+
+function test_data_site_fixed_value_fits_its_column()
+{
+	$columns = array(
+		'1' => array('id' => 1, 'type' => 'text', 'options' => array()),
+		'2' => array('id' => 2, 'type' => 'number', 'options' => array()),
+		'3' => array('id' => 3, 'type' => 'status', 'options' => array('choices' => array(array('key' => 'open', 'label' => 'Open')))),
+		'4' => array('id' => 4, 'type' => 'date', 'options' => array()),
+		'5' => array('id' => 5, 'type' => 'money', 'options' => array()),
+	);
+
+	pg_assert_same(array(), pg_data_site_fixed_cells_check(array(1 => 'web', 2 => '12', 3 => 'open', 4 => 'now', 5 => '1050'), $columns), 'values their columns hold, and the moment');
+	pg_assert_same(array(), pg_data_site_fixed_cells_check(array(2 => 'elapsed', 1 => ''), $columns), 'the seconds, and an empty value');
+	pg_assert_same(array('fixed:2'), pg_data_site_fixed_cells_check(array(2 => 'abc'), $columns), 'a number column does not hold a word');
+	pg_assert_same(array('fixed:3'), pg_data_site_fixed_cells_check(array(3 => 'Closed'), $columns), 'a status only its choices');
+	pg_assert_same(array('fixed:4'), pg_data_site_fixed_cells_check(array(4 => '18.12.2026'), $columns), 'a date as YYYY-MM-DD');
+	pg_assert_same(array('fixed:5'), pg_data_site_fixed_cells_check(array(5 => '10.50'), $columns), 'money in minor units');
+	pg_assert_same(lang('A fixed value does not fit its column, or the site also writes that column.'), pg_data_site_problem_text(array('fixed:2')), 'the tab says it in its alert');
+}

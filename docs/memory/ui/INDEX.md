@@ -50,7 +50,8 @@
 - bell-head.md: The bell drawer's head (BR1, BR3): N new pill, Search, More actions and Close at the right edge, the menu always standing with disabled items, the search in the head's place [decision: decisions-made-panel-16.md]
 - bell-read-rule.md: When a bell row is read: not on opening the bell; its button, title or Mark as read reads it, a fold head its runs; Mark all as read reads only rows the caller sees [decision: decisions-made-panel-4.md]
 - bell-refusals.md: What the bell panel shows when loading, marking read or unread or Delete All Notifications is refused or fails (the failed state with Try again, refused rows put back)
-- bell-row-deleted-record.md: A deleted record takes its bell rows and their read marks with it, on every path that deletes it; a record in the Recycle Bin keeps them; orphans cleared by one upgrade step [decision: here]
+- bell-row-deleted-record-paths.md: Which delete paths call pg_notification_delete_for_record() or pg_notification_delete_record_gone() for each bell row kind, and which kinds have no path
+- bell-row-deleted-record.md: A deleted record takes its bell rows and their read marks with it; a record in the Recycle Bin keeps them; orphans cleared by steps 11.0.334 and 11.0.335 [decision: here]
 - bell-row-time-and-tint.md: A bell row's short time (pg_notification_short_time(), BR2 #11134), the full time as its title, the unread tint, the phone's head order with the 32 px menu button, sticky day headings
 - bell-row.md: A bell row in look A (#8897): tone tile, one-line title and time, two lines of text, a button only when asked, the unread dot, quick actions on hover; a fold in notifications-one-inbox.md [decision: decisions-made-panel-16.md, decisions-made-panel-4.md]
 - bell-states-and-foot.md: The bell drawer's list states (BR3 #11154): skeleton rows, failed, empty, all read, no match, each with its button; the foot as a switch row and its refused line [decision: decisions-made-panel-16.md]
@@ -126,6 +127,7 @@
 - commission-list-paging.md: The commission lists searched on the server, on the list table driver since #6380; issue #2038 (search found only the page PHP printed); what the screens keep
 - common-dynamic-regions-hunt.md: Bug hunt of the common and dynamic regions (2026-12-06, PR #13918): the inline region save's refusals, status codes and repeated page region saves fixed; one issue (#13924); what read clean [decision: decisions-made-product-175.md, decisions-made-product-227.md]
 - common-region-edit-save-guards.md: Edit Common Region's Save and Delete: a region made a designer region after the screen opened is not saved, and the delete log names the stored region
+- common-region-request-fields.md: Edit Common Region reads the posted type and send_to through pure helpers, returns to the right list, and pg_send_to_url() ignores an array send_to
 - common-region-shared-form.md: The common region create and edit screens share includes/forms/common_region_form.php: what it holds, the label fixes, what stays in the screens
 - communication-settings-fold-hunt.md: Bug hunt of Site Settings › Communication's folded rows (2026-12-09): what was read, the WhatsApp and İYS rows' switched-off and unusable states fixed, what was left and why
 - confirm-button-panel-dialog.md: A control's data-confirm-content question asked in the panel's dialog via pgConfirmClick(): the three handlers, the button's label and look, the click resent after a yes, the fallback
@@ -444,6 +446,7 @@
 - image-editor-attach.md: Artifact Canvas Attach to and Detach: l.att on the follower, the target's motion under its own keys, the rest carry, circles refused; menu, More, Path tab first, layers list mark [decision: decisions-made-product-80.md]
 - image-editor-builder.md: The Artifact Canvas's Shape builder: pathfinder buttons, the drag that merges or removes overlap regions, and the model's own path booleans (flatten, Martinez-Rueda, refit)
 - image-editor-callers.md: Who opens the Artifact Canvas and how (#4609): the openImageEditor alias, data-pg-image-edit buttons, the live site's copy into content, Workspace's save.url, the redirect [decision: decisions-made-product-15.md]
+- image-editor-canvas-crop-keys.md: Crop on an Artifact Canvas: the stage takes the focus so Enter applies; Ctrl+Z / Ctrl+Y step through the crop's own changes and stop at its first state; no selection bar
 - image-editor-canvas-crop.md: Crop on an Artifact Canvas (PP2): the Photo item's Crop mode cuts the one selected picture layer; Apply makes it a rectangle photo frame; the line when nothing is cropped; the zoom limit; tests
 - image-editor-canvas-save-conflict.md: The Artifact Canvas's Save over a canvas someone (an agent, a colleague) saved since it was opened: the version sent as after, the 409 conflict, the dialog's three buttons (#16055) [decision: here]
 - image-editor-canvas-save.md: How a photo's grown or trimmed canvas and an outward frame are saved (extend step), pictures from the computer as files rows, a canvas file keeping and reopening its document
@@ -508,7 +511,7 @@
 - image-editor-parts.md: The Artifact Canvas in parts: core, model, one file per tool; the hooks a tool hangs on the editor (panels, pointers, layer types), its model section, labels, API actions, styles and tests
 - image-editor-paste.md: Ctrl+V on the Artifact Canvas (#12721): pasted files through importFile() in order, a same-site item's address taken (CD2), refusals said, text fields kept [decision: decisions-made-panel-22.md]
 - image-editor-phone-rows.md: The Animate tool on a phone with a video (V10): the rows in the sheet under the play bar, names above lanes, tall clip row with finger-size grips, folded sounds, Split in the selection bar [decision: decisions-made-product-49.md]
-- image-editor-photos-mode.md: The Artifact Canvas Photo item's Photos mode (PP1): Free photos with topics and eight examples kept for the session, Your pictures, the states, a tile's press
+- image-editor-photos-mode.md: The Artifact Canvas Photo item's Photos mode (PP1): Free photos with topics and eight examples kept for the session, Your pictures, the states, a tile's press [decision: here]
 - image-editor-picture-layer.md: A photo's picture as the bottom layer (E30, #6470): doc.canvas.picture, unlocking, move, resize and delete like a layer, the extend step's pw and ph [decision: decisions-made-product-24.md, decisions-made-product-49.md]
 - image-editor-picture-to-layer.md: Convert to a layer in the Artifact Canvas (#9198): the photo as a picture layer at the bottom of a canvas, so layers can go under it; what goes into its pixels, where offered, saving [decision: decisions-made-product-49.md]
 - image-editor-present-bar.md: Present's bar (Previous, "{n} / {total}", Next, Play or Pause, Options, Close), when it hides, P, and the play options kept in the canvas as doc.present (auto, stay, loop), validated on save (CP4)
@@ -1130,6 +1133,7 @@
 - system-status-gauge-flow.md: System Status gauge's flow, the animation of its bar on both dashboards (pg_health_flow.js): data drifting under a slit, pace by score, red on a failed security check, light by card style, cost [decision: decisions-made-product-150.md]
 - system-status-gauge-layers.md: System Status gauge (widget 2) as five stacked SVGs: paint order, which layer animates, will-change, the off-screen pause and its redraw guard, reduced motion [decision: decisions-made-product-150.md]
 - system-status-hunt.md: Bug hunt of the System Status gauge, its chips and the checks behind them (2026-12-17): SSL read in a scheduled run, switched-off jobs read Off, what read clean, what was left
+- system-styles-hunt.md: Bug hunt of the System Styles screens (add, edit, list, View Source) and their save and delete (2026-12-18): a name cut by the column, Delete of a classic style, what read clean, what is left
 - tax-zone-no-country-mark.md: Tax zone form: fields named Countries and States; a zone with no country is marked No country on the form, warned once on All Tax Zones after a save and pilled on the list
 - tax-zone-overlap-notice.md: The tax zone form warns of a country or state another tax zone covers on the same level, and which is charged; the list's notices after Create, Save and Delete [decision: decisions-made-product-147.md]
 - tax-zone-shared-form.md: The tax zone screens share includes/forms/tax_zone_form.php: wide layout with a Summary, options, links; a blank name is refused and redrawn; states under the country's shown name

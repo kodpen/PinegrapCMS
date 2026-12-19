@@ -734,6 +734,19 @@ function pg_contact_list_view($filter)
 }
 
 /**
+ * Whether a view is cut to the date range on screen (the contact's last
+ * change). The duplicates, hot and suppressed views show a state of today,
+ * whenever the contact last changed, so they read none. Pure.
+ *
+ * @param string $filter pg_contact_list_filter_name()'s answer
+ * @return bool
+ */
+function pg_contact_list_reads_period($filter)
+{
+    return !in_array((string) $filter, array('all_duplicate_contacts', 'hot_contacts', 'suppressed'), true);
+}
+
+/**
  * The list's FROM, WHERE and ORDER BY for one view, from the session
  * filters, with their values in the order the placeholders take them.
  *
@@ -759,9 +772,7 @@ function pg_contact_list_filter($user, $filter, $groups)
         $conditions[] = $view['condition'];
     }
 
-    // A contact is hot today whenever it was last changed, so the hot view
-    // reads no date range, as the duplicates view.
-    if (!$duplicates && ($filter != 'hot_contacts')) {
+    if (pg_contact_list_reads_period($filter)) {
         $start = mktime(0, 0, 0, (int) $state['start_month'], (int) $state['start_day'], (int) $state['start_year']);
         $stop = mktime(23, 59, 59, (int) $state['stop_month'], (int) $state['stop_day'], (int) $state['stop_year']);
         $conditions[] = '(contacts.timestamp >= ?) AND (contacts.timestamp <= ?)';

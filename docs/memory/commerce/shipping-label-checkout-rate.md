@@ -11,7 +11,8 @@ module: shipping_label_rates
 - Every line ships free → 0, no call.
 
 ## Which callers pass the link?
-- All six: `update_shipping_cost_for_ship_to()` and `get_shipping_methods()` in `shipping.php`, `shipping_method.php`, `shopping_cart.php`, `get_shipping_method.php` (two). Each selects the columns through `pg_shipping_label_rate_select($table, $prefix)`, which reads `'' AS label_driver` on a site that has not run step 11.0.177 yet (files land first), and passes `label_driver`, `label_service`, `country` (and `city` where known; with `ship_to_id` the missing ones are read from `ship_tos`).
+- All five: `update_shipping_cost_for_ship_to()` and `get_shipping_methods()` in `shipping.php`, `shipping_method.php`, `get_shipping_method.php` (two).
+- Each selects the columns through `pg_shipping_label_rate_select($table, $prefix)`, which reads `'' AS label_driver` on a site that has not run step 11.0.177 yet (files land first), and passes `label_driver`, `label_service`, `country` (and `city` where known; with `ship_to_id` the missing ones are read from `ship_tos`). `shopping_cart.php` goes through `update_shipping_cost_for_ship_to()`.
 
 ## What parcel is asked for?
 - `pg_shipment_label_parcel()` (`shipment_labels.php`), the one the label uses (`pg_shipment_label_shipment()` calls it): kg and cm, weights summed by quantity, the largest size of a line, 1 kg / 10 cm when missing. Lines: those not shipping free (`pg_shipping_label_rate_lines()`).

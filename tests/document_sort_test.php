@@ -82,6 +82,18 @@ function test_document_sort_input()
 	pg_assert_same('There are no sections to sort.', pg_document_sort_input(array())['error'], 'nothing to sort');
 }
 
+// The reader's words are plain text: a "<" that opens no tag keeps the
+// words after it; a tag goes.
+function test_document_sort_plain_keeps_less_than()
+{
+	pg_assert_same("Çocuklar <6 yaş ücretsiz.\n\nİkinci paragraf.", pg_document_sort_plain("Çocuklar <6 yaş ücretsiz.\n\nİkinci paragraf.", 100), 'the words after a "<"');
+	pg_assert_same('x<y ve y>z', pg_document_sort_plain('x<y ve y>z', 100), 'a comparison kept');
+	pg_assert_same('Fiyat < 100 TL & KDV', pg_document_sort_plain('Fiyat < 100 TL &amp; KDV', 100), 'an entity read');
+	pg_assert_same('Bold words', pg_document_sort_plain('<p><strong>Bold</strong> words</p>', 100), 'tags go');
+	$in = pg_document_sort_input(array(array('id' => 'p0', 'kind' => 'text', 'text' => 'Kids <6 go free. Adults pay 10 euros.')));
+	pg_assert_same(8, $in['sections']['p0']['words'], 'every word counted');
+}
+
 // The prompt ends with the answer's shape, the shared rules before it;
 // the sections go as a data block.
 function test_document_sort_messages()

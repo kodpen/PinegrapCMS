@@ -385,7 +385,10 @@ function pg_shipping_method_label_link_decide($link, $code, $drivers, $known)
 
 /**
  * Whether a method can charge a real-time rate: a legacy USPS or UPS
- * service (FedEx gives none) or a carrier label service link. Pure.
+ * service (FedEx gives none) or a link to a carrier label service that
+ * gives prices (its driver has rate()). A linked method with the switch on
+ * is priced by the link alone (get_shipping_realtime_rate()), so a service
+ * without a price call would leave the method out of checkout for good.
  *
  * @param string $service      shipping_methods.service
  * @param string $label_driver shipping_methods.label_driver
@@ -394,7 +397,7 @@ function pg_shipping_method_label_link_decide($link, $code, $drivers, $known)
 function pg_shipping_method_has_realtime_rate($service, $label_driver)
 {
     if ((string) $label_driver !== '') {
-        return true;
+        return pg_label_can((string) $label_driver, 'rate');
     }
 
     $service = (string) $service;

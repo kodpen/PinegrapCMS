@@ -69,6 +69,10 @@ function pg_idt_remove_starter($page_ids, $style_ids, $style_id, $start_page_id)
         db("DELETE FROM page WHERE page_id IN ($pages)");
         $removed['pages'] = (int)mysqli_affected_rows(db::$con);
 
+        // The pages' "content change waiting" bell rows and their read marks.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+        pg_notification_delete_for_record('page', $page_ids);
+
         // What hangs on a page goes with it: every row below whose page is
         // not there any more, which also takes the rows the starter data
         // carries for pages it never had. 0 is no page (a product form's

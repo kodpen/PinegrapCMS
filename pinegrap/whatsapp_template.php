@@ -94,7 +94,7 @@ if ($_POST) {
         $errors = pg_whatsapp_offer_check($offer, $design['components']);
 
         if (!$errors && ($offer['mode'] !== '') && !pg_whatsapp_offer_enabled($offer['code'])) {
-            $errors['offer_code'] = lang('Choose an offer that is switched on.');
+            $errors['offer_code'] = lang('Choose an offer that is switched on and not over.');
         }
 
         if (!$errors && pg_whatsapp_offer_save($id, $offer)) {
@@ -114,7 +114,7 @@ if ($_POST) {
         $errors = pg_whatsapp_design_check($design);
 
         if (!$errors && ($design['offer']['mode'] !== '') && !pg_whatsapp_offer_enabled($design['offer']['code'])) {
-            $errors['offer_code'] = lang('Choose an offer that is switched on.');
+            $errors['offer_code'] = lang('Choose an offer that is switched on and not over.');
         }
 
         if (!$errors) {
@@ -441,7 +441,7 @@ $offer_found = false;
 foreach (pg_whatsapp_offer_offers() as $row) {
     $offer_found = $offer_found || ($row['code'] === $offer['code']);
     $output_offer_options .= '<option value="' . h($row['code']) . '"' . (($row['code'] === $offer['code']) ? ' selected' : '') . '>'
-        . h($row['code'] . (((string) $row['description'] !== '') ? ' · ' . $row['description'] : '') . (($row['status'] !== 'enabled') ? ' (' . lang('off') . ')' : '')) . '</option>';
+        . h($row['code'] . (((string) $row['description'] !== '') ? ' · ' . $row['description'] : '') . (($row['status'] !== 'enabled') ? ' (' . lang('off') . ')' : (!pg_whatsapp_offer_usable(array($row), date('Y-m-d')) ? ' (' . lang('over') . ')' : ''))) . '</option>';
 }
 
 if (($offer['code'] !== '') && !$offer_found) {

@@ -295,8 +295,9 @@ $show_hide_date_range = '';
 // has already put the date range in shape).
 $oldest_timestamp = pg_contact_list_year_start(db_value("SELECT MIN(timestamp) FROM contacts"), time());
 
-// The duplicates and hot views read no date range (pg_contact_list_filter()).
-if (($filter != 'all_duplicate_contacts') && ($filter != 'hot_contacts')) {
+// The duplicates, hot and suppressed views read no date range
+// (pg_contact_list_reads_period()).
+if (pg_contact_list_reads_period($filter)) {
     $decrease_year['start_month'] = '01';
     $decrease_year['start_day'] = '01';
    $decrease_year['start_year'] = (int)($_SESSION['software']['view_contacts']['start_year'] ?? '') - 1;

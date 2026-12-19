@@ -371,6 +371,59 @@ function erp_audit_day_bounds($from, $to)
 }
 
 /**
+ * The screen's filters from its address.
+ *
+ * Every filter is one value; one sent as an array (?from[]=x) counts as not
+ * given: it wrote "Array to string conversion" into the log, and a record
+ * number (?id[]=x) cast to 1 narrowed the trail to the first record. The
+ * filter form sends the kind the followed id belongs to (id_type): once the
+ * Record filter names another kind, the id is dropped. Without it, invoice
+ * #5 followed from its screen and Record set to Accounts showed account #5's
+ * lines under "Only the entries for this record", and All records carried
+ * the id on to the next search.
+ *
+ * @param array $get  The request's query values
+ * @return array  from, to (Y-m-d or ''), user, type, id (int), search
+ */
+function erp_audit_filters($get)
+{
+    $get = (array) $get;
+    $text = function ($key) use ($get) {
+        return (isset($get[$key]) && is_string($get[$key])) ? trim($get[$key]) : '';
+    };
+    $date = function ($key) use ($text) {
+        $value = $text($key);
+
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? $value : '';
+    };
+
+    $types = erp_audit_object_types();
+    $type = $text('type');
+    $type = (isset($types[$type]) || ($type === 'log')) ? $type : '';
+    $id = (isset($get['id']) && is_scalar($get['id'])) ? max(0, (int) $get['id']) : 0;
+
+    if (isset($get['id_type']) && (!is_string($get['id_type']) || ($get['id_type'] !== $type))) {
+        $id = 0;
+    }
+
+    $filters = array(
+        'from' => $date('from'),
+        'to' => $date('to'),
+        'user' => mb_substr($text('user'), 0, 100),
+        'type' => $type,
+        'id' => isset($types[$type]) ? $id : 0,
+        'search' => mb_substr($text('search'), 0, 100),
+    );
+
+    // A range given the wrong way round is read the right way round.
+    if (($filters['from'] !== '') && ($filters['to'] !== '') && ($filters['from'] > $filters['to'])) {
+        list($filters['from'], $filters['to']) = array($filters['to'], $filters['from']);
+    }
+
+    return $filters;
+}
+
+/**
  * The WHERE clause for the screen's filters.
  *
  * @param array $filters  from, to (Y-m-d), user, type, id, search

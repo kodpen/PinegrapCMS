@@ -400,3 +400,30 @@ function test_prototype_phone_panel_ends_a_found_link_whose_start_page_does_not_
 	pg_assert_true($keeps !== false, 'the found link is checked');
 	pg_assert_true(($shown !== false) && ($keeps < $shown), 'before the page being edited is answered team_only');
 }
+
+// A press on a page for signed-in visitors finds the person's team link of
+// the design again, as any later press shows the same code while the link
+// lives: the lock and "Make a team link" are drawn only while there is none.
+function test_prototype_phone_team_found_again_on_a_page_for_signed_in_visitors()
+{
+	$now = 1900000100;
+	$drafts = array(11, 12, 13);
+	$rows = array(
+		prototype_phone_test_row(array('id' => 9, 'audience' => 'team', 'created_by' => 6)),
+		prototype_phone_test_row(array('id' => 8, 'audience' => 'team', 'start_page_id' => 13)),
+		prototype_phone_test_row(array('id' => 7)),
+	);
+
+	pg_assert_same(8, (int) pg_proto_phone_team_found($rows, 5, $drafts, $now)['id'], 'the person\'s live team link');
+	pg_assert_same(null, pg_proto_phone_team_found($rows, 4, $drafts, $now), 'nobody else\'s');
+	pg_assert_same(null, pg_proto_phone_team_found(array($rows[2]), 5, $drafts, $now), 'a link for anyone is no team link');
+	pg_assert_same(null, pg_proto_phone_team_found($rows, 5, array(11, 12), $now), 'its start page is no longer a draft');
+	pg_assert_same(null, pg_proto_phone_team_found(array(prototype_phone_test_row(array('audience' => 'team', 'revoked_at' => $now - 5))), 5, $drafts, $now), 'ended');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/prototype_phone.php');
+	$panel = substr($source, strpos($source, 'function pg_proto_phone_panel('));
+	$team = strpos($panel, 'pg_proto_phone_team_found(');
+
+	pg_assert_true($team !== false, 'the endpoint looks for it');
+	pg_assert_true($team < strpos($panel, "'team_only' => true"), 'before it answers team_only');
+}

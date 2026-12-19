@@ -263,3 +263,47 @@ function test_data_site_cols_php_and_script_answer_the_same()
 		pg_assert_same(pg_data_site_advanced_lines($case['fixed'], $case['checks'], $case['limits'], $case['words']), $answers['lines'][$index], 'sub-lines #' . $index . ': the same');
 	}
 }
+
+function test_data_site_rules_drawn_keep_only_what_the_tab_shows()
+{
+	$columns = array(
+		31 => array('name' => 'Title', 'type' => 'text'),
+		32 => array('name' => 'Count', 'type' => 'number'),
+		34 => array('name' => 'Published', 'type' => 'date'),
+		36 => array('name' => 'Commission', 'type' => 'formula'),
+		37 => array('name' => 'Owner', 'type' => 'person'),
+	);
+	$stored = array_merge(pg_data_site_rules_read(null), array(
+		'columns' => array(31, 36, 37, 99),
+		'write'   => array(31, 32, 99),
+		'fixed'   => array(34 => 'elapsed', 37 => 5, 99 => 'x', 32 => 'now'),
+		'checks'  => array(31 => array('min' => 1, 'max_length' => 20), 32 => array('pattern' => 'a'), 99 => array('max' => 3)),
+		'limits'  => array('rows' => 10),
+		'captcha' => true,
+	));
+	$drawn = pg_data_site_rules_drawn($stored, $columns);
+
+	pg_assert_same(array(31, 36), $drawn['columns'], 'a deleted column and a closed kind are not counted as seen');
+	pg_assert_same(array(31, 32), $drawn['write'], 'nor written');
+	pg_assert_same(array(), $drawn['fixed'], 'a fixed mode its kind no longer offers, a closed kind and a deleted column draw no pin');
+	pg_assert_same(array(31 => array('max_length' => 20)), $drawn['checks'], 'only the fields its kind shows');
+	pg_assert_same(array('rows' => 10), $drawn['limits'], 'the limits stay');
+	pg_assert_true($drawn['captcha'], 'the captcha stays');
+
+	$fixed = pg_data_site_rules_drawn(array_merge($stored, array('fixed' => array(34 => 'now', 32 => 'elapsed', 31 => 'web'), 'write' => array(31))), $columns);
+	pg_assert_same(array(34 => 'now', 32 => 'elapsed', 31 => 'web'), $fixed['fixed'], 'a fitting fixed value is kept');
+	pg_assert_same(array(), $fixed['write'], 'a fixed column is not counted as written');
+}
+
+function test_data_site_tab_counts_no_deleted_column()
+{
+	$table = array('id' => '4', 'revision' => '2', 'site_view' => '3', 'site_add' => '0', 'site_update' => '0', 'site_delete' => '0',
+		'site_rules' => json_encode(array('columns' => array(12), 'fixed' => array(11 => 'now'))));
+	$columns = array(11 => array('name' => 'Title', 'type' => 'text'));
+	$html = pg_data_site_access_pane($table, $columns, array('view' => array(), 'add' => array(), 'update' => array(), 'delete' => array()), 'workspace_wtables.php?id=4', '');
+
+	pg_assert_contains('data-ws-site-goto="sees"', $html, 'a column deleted after it was chosen leaves View missing its columns');
+	pg_assert_contains('pg-icon-tile pg-icon-tile-lg pg-tone-amber', $html, 'the card is amber, as the script draws it');
+	pg_assert_true(strpos($html, 'data-ws-site-fixed-pin="11" title=""') !== false, 'no pin for a mode the text column does not offer');
+	pg_assert_true(strpos($html, 'name="site_write[]" value="11"') !== false && strpos($html, 'value="11" id="ws_wt_site_write_11" aria-label="Title: a visitor fills in" hidden') === false, 'its box shows');
+}

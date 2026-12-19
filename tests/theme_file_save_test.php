@@ -56,3 +56,32 @@ function test_theme_file_save_brings_a_stored_theme_home()
 
 	pg_assert_contains('pg_file_storage_bring_home(array($audit_id))', $source, 'a theme an earlier fetch left in the object store comes back to the disk');
 }
+
+function test_theme_file_folder_options_keep_a_binned_folder()
+{
+	$offered = '<option value="3">Pages</option><option value="4">Styles</option>';
+	$kept = pg_theme_file_folder_options($offered, 10, 'Old <Themes>', array(9, 10));
+
+	pg_assert_same(0, strpos($kept, $offered), 'the offered folders come first, unchanged');
+	pg_assert_contains('<option value="10" selected>', $kept, 'the binned folder the theme is in is offered and selected');
+	pg_assert_contains(h('Old <Themes>') . ' ' . lang('(in the Recycle Bin)'), $kept, 'its name is escaped and marked');
+	pg_assert_same($offered, pg_theme_file_folder_options($offered, 4, 'Styles', array(9, 10)), 'an offered folder adds nothing');
+	pg_assert_same($offered, pg_theme_file_folder_options($offered, 7, 'Gone', array(9, 10)), 'a folder outside the bin adds nothing');
+	pg_assert_same($offered, pg_theme_file_folder_options($offered, 0, '', array(9, 10)), 'no folder adds nothing');
+}
+
+function test_edit_theme_offers_the_binned_folder()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_file.php');
+
+	pg_assert_contains('pg_theme_file_folder_options(select_folder($file_folder)', $source, 'Edit Theme keeps the folder the theme is in');
+}
+
+function test_theme_file_save_reads_missing_after_bringing_home()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/theme_file_form.php');
+	$home = strpos($source, 'pg_file_storage_bring_home(array($audit_id))');
+	$again = strpos($source, "\$theme_file_missing = !is_file(FILE_DIRECTORY_PATH . '/' . \$name);");
+
+	pg_assert_same(true, ($home !== false) && ($again !== false) && ($home < $again), 'the missing flag is read again once the theme came home');
+}

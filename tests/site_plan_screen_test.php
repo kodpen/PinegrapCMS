@@ -102,6 +102,28 @@ function test_site_plan_screen_check_rows()
 	pg_assert_same(array('pages' => 'many'), $r['many'], 'more pages than a plan holds');
 }
 
+// A repeated address keeps the limit with its ending, as on the server;
+// rows() gives each row the address "Make my site" makes it with.
+function test_site_plan_screen_unique_address()
+{
+	$limits = _site_plan_screen_limits();
+	$long = str_repeat('a', 60);
+	$rows = array(
+		array('name' => 'One', 'address' => $long, 'sections' => array('x'), 'auto' => false),
+		array('name' => 'Two', 'address' => $long, 'sections' => array('x'), 'auto' => false),
+		array('name' => 'New page', 'address' => '', 'sections' => array(), 'auto' => true),
+		array('name' => 'New page', 'address' => '', 'sections' => array(), 'auto' => true),
+	);
+	$r = _site_plan_screen_node('var L = ' . json_encode($limits) . ";\n"
+		. 'console.log(JSON.stringify({made: d.checkPlan(' . json_encode($rows) . ', L).pages.map(function (p) { return p.address; }),'
+		. ' u: [d.unique("ab", {ab: true}, 60), d.unique("a-b", {"a-b": true}, 4)]}));');
+	if ($r === null) {
+		return;
+	}
+	pg_assert_same(array($long, str_repeat('a', 58) . '-2', 'new-page', 'new-page-2'), $r['made'], 'cut to make room for the ending');
+	pg_assert_same(array(pg_site_plan_unique('ab', array('ab' => true), 60), pg_site_plan_unique('a-b', array('a-b' => true), 4)), $r['u'], 'the twin of pg_site_plan_unique()');
+}
+
 // The sketch the new design opens with: one empty frame a page, side by
 // side as the Canva start places them, its address in the page's details;
 // the theme's answers given only.

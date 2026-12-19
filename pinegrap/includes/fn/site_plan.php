@@ -75,6 +75,20 @@ function pg_site_plan_menus()
  */
 function pg_site_plan_address($text)
 {
+    $text = pg_site_plan_fold($text);
+
+    return ($text === '') ? 'page' : $text;
+}
+
+/**
+ * Text folded as pg_site_plan_address() folds it, '' when nothing is left.
+ * Pure.
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_site_plan_fold($text)
+{
     $text = is_scalar($text) ? mb_strtolower(trim((string) $text), 'UTF-8') : '';
     $text = strtr($text, array(
         'ı' => 'i', 'ğ' => 'g', 'ü' => 'u', 'ş' => 's', 'ö' => 'o', 'ç' => 'c',
@@ -85,30 +99,56 @@ function pg_site_plan_address($text)
     // The dotted capital I lowers to "i" with a combining dot.
     $text = str_replace("i\xCC\x87", 'i', $text);
     $text = trim((string) preg_replace('/[^a-z0-9]+/', '-', $text), '-');
-    $text = rtrim(substr($text, 0, pg_site_plan_limits()['address']), '-');
 
-    return ($text === '') ? 'page' : $text;
+    return rtrim(substr($text, 0, pg_site_plan_limits()['address']), '-');
+}
+
+/**
+ * $base, or when it is taken, $base with -2, -3, … that is not; the base
+ * is cut so the ending stays within $max characters. The plan screen's
+ * twin is sdStartParts.describe.unique(). Pure.
+ *
+ * @param string $base  pg_site_plan_address()
+ * @param array  $taken address => true
+ * @param int    $max   the address's length limit
+ * @return string
+ */
+function pg_site_plan_unique($base, $taken, $max)
+{
+    $address = (string) $base;
+
+    for ($n = 2; isset($taken[$address]); $n++) {
+        $end = '-' . $n;
+        $cut = rtrim(substr((string) $base, 0, max(1, (int) $max - strlen($end))), '-');
+        $address = ($cut === '' ? 'page' : $cut) . $end;
+    }
+
+    return $address;
 }
 
 /**
  * The pages of a plan's answer, checked and cut: a page needs a name and
- * one section at least; its address comes from the answer or else the
- * name and is never used twice (a second one gets -2, -3, …); an unknown
- * menu place is the main menu. At most PG_SITE_PLAN_PAGES pages of
+ * one section at least; its address comes from the answer, or from the
+ * name when the answer's folds to nothing (the home page's "/"), and is
+ * never used twice (a second one gets -2, -3, …); an unknown menu place is
+ * the main menu. At most $most pages (the brief's count: the plan holds no
+ * page the brief did not ask for), never past PG_SITE_PLAN_PAGES, of
  * PG_SITE_PLAN_SECTIONS sections each. Pure.
  *
  * @param mixed $answer {"pages": [{name, address, purpose, sections, menu}]}
+ * @param int   $most   the brief's pages, 0 for PG_SITE_PLAN_PAGES
  * @return array
  */
-function pg_site_plan_pages($answer)
+function pg_site_plan_pages($answer, $most = 0)
 {
     $limits = pg_site_plan_limits();
     $menus = pg_site_plan_menus();
     $out = array();
     $taken = array();
+    $most = ((int) $most > 0) ? min((int) $most, PG_SITE_PLAN_PAGES) : PG_SITE_PLAN_PAGES;
 
     foreach ((is_array($answer) && isset($answer['pages']) && is_array($answer['pages'])) ? $answer['pages'] : array() as $p) {
-        if (count($out) >= PG_SITE_PLAN_PAGES) {
+        if (count($out) >= $most) {
             break;
         }
 
@@ -131,13 +171,10 @@ function pg_site_plan_pages($answer)
             continue;
         }
 
-        $address = pg_site_plan_address((isset($p['address']) && is_scalar($p['address']) && trim((string) $p['address']) !== '') ? $p['address'] : $name);
-        $base = $address;
-
-        for ($n = 2; isset($taken[$address]); $n++) {
-            $address = $base . '-' . $n;
-        }
-
+        // An address with no letter or digit left ("/" for the home page,
+        // a word in another script) would be "page": the name is used.
+        $address = pg_site_plan_fold(isset($p['address']) ? $p['address'] : '');
+        $address = pg_site_plan_unique($address !== '' ? $address : pg_site_plan_address($name), $taken, $limits['address']);
         $taken[$address] = true;
         $menu = (isset($p['menu']) && is_string($p['menu']) && in_array($p['menu'], $menus, true)) ? $p['menu'] : $menus[0];
 
@@ -155,8 +192,9 @@ function pg_site_plan_pages($answer)
 
 /**
  * The plan's theme as the answers to the design variables' five questions
- * (pg_design_variables_answers()): an unknown choice is skipped (''). The
- * brief's brand colour, when given, wins over the model's. Pure.
+ * (pg_design_variables_answers()): an unknown choice is skipped (''); a
+ * colour may come without its #. The brief's brand colour, when given,
+ * wins over the model's. Pure.
  *
  * @param mixed  $answer {"theme": {brand, accent, look, type, room}}
  * @param string $colour the brief's brand colour, '' for none
@@ -165,6 +203,13 @@ function pg_site_plan_pages($answer)
 function pg_site_plan_theme($answer, $colour)
 {
     $theme = (is_array($answer) && isset($answer['theme']) && is_array($answer['theme'])) ? $answer['theme'] : array();
+
+    // A colour written without its # is read as the brief's field reads it.
+    foreach (array('brand', 'accent') as $key) {
+        if (isset($theme[$key]) && is_string($theme[$key]) && pg_site_brief_colour($theme[$key]) !== '') {
+            $theme[$key] = pg_site_brief_colour($theme[$key]);
+        }
+    }
 
     if ((string) $colour !== '') {
         $theme['brand'] = (string) $colour;
@@ -381,7 +426,7 @@ function pg_site_plan_request($request, $user)
     }
 
     $answer = pg_sketch_ai_json($reply['text']);
-    $pages = pg_site_plan_pages($answer);
+    $pages = pg_site_plan_pages($answer, count($in['brief']['pages']));
 
     if (!$pages) {
         return pg_site_plan_unread(!empty($reply['cut']));

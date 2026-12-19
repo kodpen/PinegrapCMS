@@ -66,6 +66,11 @@ function test_shipping_method_has_realtime_rate()
 	pg_assert_false(pg_shipping_method_has_realtime_rate('fedex_ground', ''), 'FedEx gives none');
 	pg_assert_false(pg_shipping_method_has_realtime_rate('', ''), 'nothing');
 	pg_assert_true(pg_shipping_method_has_realtime_rate('', 'geliver'), 'a carrier service link');
+	// A service without a price call (Basit Kargo, Aras, Kargonomi) keeps the
+	// method's fixed rates: switched on, checkout would never offer it.
+	pg_assert_false(pg_shipping_method_has_realtime_rate('', 'basitkargo'), 'a carrier service that gives no price');
+	pg_assert_false(pg_shipping_method_has_realtime_rate('ups_ground', 'aras'), 'a link without a price wins over the legacy service');
+	pg_assert_false(pg_shipping_method_has_realtime_rate('', 'no_such_driver'), 'an unknown driver');
 }
 
 function test_shipping_method_label_field()
@@ -78,19 +83,23 @@ function test_shipping_method_label_field()
 	);
 
 	$html = pg_shipping_method_label_field($drivers, 'geliver', 'YURTICI_STANDART');
-	pg_assert_contains('<option value="geliver:YURTICI_STANDART" selected="selected">', $html, 'the stored service is selected');
-	pg_assert_contains('<option value="geliver:">', $html, 'the cheapest offer');
-	pg_assert_contains('<option value="sendcloud:" data-pg-service-code="1">', $html, 'a driver without a list takes a typed code');
+	pg_assert_contains('<option value="geliver:YURTICI_STANDART" data-pg-rate="1" selected="selected">', $html, 'the stored service is selected');
+	pg_assert_contains('<option value="geliver:" data-pg-rate="1">', $html, 'the cheapest offer');
+	pg_assert_contains('<option value="sendcloud:" data-pg-service-code="1" data-pg-rate="1">', $html, 'a driver without a list takes a typed code');
 
 	$html = pg_shipping_method_label_field($drivers, 'sendcloud', 'postnl:standard');
-	pg_assert_contains('<option value="sendcloud:" data-pg-service-code="1" selected="selected">', $html, 'the typed service selects its driver');
+	pg_assert_contains('<option value="sendcloud:" data-pg-service-code="1" data-pg-rate="1" selected="selected">', $html, 'the typed service selects its driver');
 	pg_assert_contains('value="postnl:standard"', $html, 'and fills the code box');
 
 	$html = pg_shipping_method_label_field($drivers, 'geliver', 'OLD_CODE');
-	pg_assert_contains('<option value="geliver:OLD_CODE" selected="selected">', $html, 'a stored service the list lost is offered back');
+	pg_assert_contains('<option value="geliver:OLD_CODE" data-pg-rate="1" selected="selected">', $html, 'a stored service the list lost is offered back');
 
 	$html = pg_shipping_method_label_field(array(), 'shippo', 'usps_priority');
-	pg_assert_contains('<option value="shippo:usps_priority" selected="selected">', $html, 'a link of a driver not set up now is offered back');
+	pg_assert_contains('<option value="shippo:usps_priority" data-pg-rate="1" selected="selected">', $html, 'a link of a driver not set up now is offered back');
+
+	// The Real-Time Rate switch shows only for a service that gives prices.
+	$html = pg_shipping_method_label_field(array('basitkargo' => array('name' => 'Basit Kargo', 'services' => array())), '', '');
+	pg_assert_contains('<option value="basitkargo:" data-pg-service-code="1">', $html, 'a service without a price call carries no rate mark');
 }
 
 function test_shipment_label_method_driver_and_service()

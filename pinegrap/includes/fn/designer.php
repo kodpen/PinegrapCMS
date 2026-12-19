@@ -3009,12 +3009,19 @@ function pg_designer_delete_design($style_id, $user, $collab_key = '')
     $out = array('ok' => false, 'error' => '', 'binned' => 0, 'home' => 0, 'folders' => 0, 'name' => '', 'recycled' => false,
                  'components' => 0, 'tpl_folders' => 0);
 
-    $style = $style_id > 0 ? db_item("SELECT style_id, style_name FROM style WHERE style_id = '$style_id' LIMIT 1") : null;
+    $style = $style_id > 0 ? db_item("SELECT style_id, style_name, style_layout FROM style WHERE style_id = '$style_id' LIMIT 1") : null;
     if (!$style) {
         $out['error'] = lang('The style could not be found.');
         return $out;
     }
     $out['name'] = (string)$style['style_name'];
+    // A classic style is not a design: every page naming it would go to the
+    // bin with it. The editor shows its Delete on a classic style opened to
+    // be moved (?classic=1), and its POST names any id.
+    if ((string)$style['style_layout'] !== 'visual_designer') {
+        $out['error'] = lang('Only designs made in the Page Design Studio can be deleted here.');
+        return $out;
+    }
 
     // The design is the designer's: a content-level operator never sees the
     // button, and this is what refuses the POST that does not need it.
@@ -3172,6 +3179,28 @@ function pg_designer_design_name_clean($name)
     $name = trim($name);
     if (mb_strlen($name, 'UTF-8') > 100) $name = rtrim(mb_substr($name, 0, 100, 'UTF-8'));
     return $name;
+}
+
+/**
+ * The name a design is saved under: the cleaned name ($n below 2), or the
+ * name with " [n]" when it is taken. style.style_name holds 100 characters
+ * and the database cuts a longer value without an error, so the end of the
+ * name gives way to the number: cut afterwards, "Name [2]" and "Name [3]"
+ * would both be stored as the same name. Pure.
+ *
+ * @param mixed $name
+ * @param int   $n
+ * @return string
+ */
+function pg_design_name_variant($name, $n)
+{
+    $name   = pg_designer_design_name_clean($name);
+    $suffix = ((int)$n >= 2) ? ' [' . (int)$n . ']' : '';
+    $room   = 100 - mb_strlen($suffix, 'UTF-8');
+    if (mb_strlen($name, 'UTF-8') > $room) {
+        $name = rtrim(mb_substr($name, 0, $room, 'UTF-8'));
+    }
+    return $name . $suffix;
 }
 
 /**

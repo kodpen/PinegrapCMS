@@ -83,10 +83,13 @@ function test_secure_mode_offer_test_page_opens_no_database()
 	pg_assert_same(false, strpos($source, 'db::'), 'no db class');
 	pg_assert_same(false, strpos($source, 'functions.php\')'), 'no functions.php');
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/request_scheme.php');", $source, 'the scheme module');
-	pg_assert_contains('$proxy_tls         = pg_forwarded_https($_SERVER);', $source, 'the parser decides');
+	pg_assert_contains('$proxy_header      = pg_forwarded_https_header($_SERVER);', $source, 'the parser decides and names the header');
+	pg_assert_same(false, strpos($source, 'tsm_detect_proxy_ssl_header'), 'no second reading of the headers');
 	pg_assert_contains('pg_https_peer_offer($peer)', $source, 'the peer offer');
 	pg_assert_contains("pg_https_peer_trusted(\$peer, '')", $source, 'trusted without the stored list');
-	pg_assert_contains("return 'X-ARR-SSL';", $source, 'names the IIS ARR header');
+	pg_assert_contains("'X-ARR-SSL'", $source, 'shows the IIS ARR header');
+	pg_assert_contains('pg_software_language_without_database(', $source, 'the config file\'s language, else the browser\'s');
 	pg_assert_same(false, strpos($source, "define('TRUST_PROXY_SSL_HEADERS', true);"), 'no config line to copy');
 	pg_assert_contains("define('REQUIRE_SECURE_MODE', false);", $source, 'the lockout release stays');
+	pg_assert_contains('<?php if ($secure_if_listed || (!$direct_tls && !$proxy_tls)) { ?>', $source, 'the release is shown over plain HTTP too');
 }

@@ -1,6 +1,6 @@
 ---
 name: claude-talk-canvas
-description: Claude and the Artifact Canvas in a talk, tried on the dev site: what failed on 2026-12-18, what the trials showed once its routes landed, and what the next step and a screen block fix take from them
+description: Claude and the Artifact Canvas in a talk, tried on the dev site: what failed on 2026-12-18, the wider open-canvas steps that answered the trials, and the free-photo step still left
 ---
 
 ## What failed first, and what answered it?
@@ -8,25 +8,25 @@ description: Claude and the Artifact Canvas in a talk, tried on the dev site: wh
 - Architect (2026-12-18, agent channel message 3661), under the owner's decision of 2026-12-14 that both first assistants have the Artifact Canvas (`workflow/decisions-made-product-234.md`): Claude gets the request's own routes; the channel routes stay shut for a talk's channel. Built in #16419: `assistant-claude-canvas-routes.md`.
 
 ## What did the trials show after #16419?
-- Run again the same day on the dev site (1280 wide, dark), the live routine, all three drew.
-- Products list: an A4 design card (1240 x 1754) with Open, Download (PNG, PDF) and Send to channel. Edit Product: a 1080 x 1080 card with the product's name, code and price. Nothing was downloaded.
-- The open canvas, scope Canvas: three steps applied and listed, the unsaved mark shown, "Undo" took all three back; closed without saving.
+- Run again the same day on the dev site (1280 wide, dark), all three drew.
+- Faults seen: "a green circle" came as a ring (Fill: None) with unreadable white text on it; a text meant for the circle's centre stood half outside it; a style step on an svg layer was listed as applied but changed nothing (#16473); a call of 20 steps past the answer's 60 was cut to 9 and answered 200.
 
-## What do the next step's operations take from it?
-- Architect (2026-12-18, agent channel message 3727), for both assistants, in the step that widens the open canvas's operations (`ws_talk_canvas_op_fields()`, `ws_talk_canvas_tool()`, `M.assistApply()`):
-- A shape added with `color` is filled. Seen: "a green circle" came as a ring (Fill: None) and its white text could not be read, while the answer said a green circle was added. The operation text named only `color` for a shape, `make.shape()` took the Draw tool's unfilled default, and only `fill` filled. The text names `fill` for a shape as well, "none" for an outline.
-- An added text takes `w`: with it the text is a box of that width and `align` works inside it; without it as before. Seen: a text meant for the circle's centre stood half outside it, since a text had no width to centre in.
-- The step also widens the operations as decided in message 3661: the board's size, an svg layer read and cleaned as Import's reader does, a picture from a site file the asker may attach, a line, a corner radius.
-- Seen once, not tried by hand: with the canvas full screen, scrolling an Assistant line into view by script moved the window up and showed the page behind it. The step's worker looks at it on a sandbox.
+## What did the widening step change?
+- Architect (2026-12-18, agent channel message 3727), for both assistants. The steps now: the board's size, an svg layer, a picture of Files, a line, a corner radius, a shape's stroke (`assistant-talk-canvas.md`, `ui/image-editor-assistant-steps.md`).
+- A shape added with `color` comes filled; `fill: "none"` keeps it an outline. The outline tells an unfilled shape's fill as `none`.
+- An added text with `w` is a box of that width: the canvas wraps its lines between words to fit and places it by `align` inside the box. Without `w`, as before.
+- The work file's `canvas_asked` keeps each layer's kind (`kinds`); a style field the kind does not show (a colour on an svg or a picture) or a text step on a non-text layer is refused with the call (#16473). The canvas also refuses such a step ("nofit", row "Not done: Logo does not take this change.").
+- A call that does not fit the answer's 60 steps is refused whole, saying how many still fit.
+- Claude is told its own routes: the brief lists the steps without naming change_canvas, and a 409 conflict of the design route says to read again with `POST /workspace/claude/requests/{id}/canvas` (action read) instead of read_canvas.
+- `GET /workspace/messages/{id}/canvas` on a talk's message, called by Claude with an open request there, answers 409 `talk` as the edit does. With no open request it is still the route's own answer.
+- Through an OAuth connection another person's request answers 404 on both canvas routes before its closed state is told (it answered 409 `closed` first).
 
-## What does the screen block take from it?
-- Asked for "the first eight products on this screen", Claude again took the first eight of the API's default order, and said so. The routine's text asks for the same filters, sort and page, but the block carries only `Shows:` and `Filters:` (`assistant-screen-block.md`).
-- Architect (same message): a list screen's block carries `Sort:` (column and direction) and the page. Where the reading tool cannot read in that order, the answer says which order it used. Its own small step; the worker first reads whether `search_records` and `GET /products` take that order.
+## Fullscreen scroll: seen?
+- Not reproduced on the sandbox (1280 x 720 and 1440 x 900): with the canvas filling the window, keyboard Home/End on the talk's lines and a scripted `scrollIntoView` moved only the talk's own list. Headless Chromium refuses the Fullscreen API, so the browser's real full screen stays untried; nothing was changed for it.
 
-## What stays a person's step?
-- A picture or design put on an existing product by the assistant is step AR5 of the plan assistant-reach; until then it is a card and the person places it.
-
-## Where does it stand?
-- The widening step and the screen block step are not in the code on 2026-12-18. After the widening step lands the three trials are run again on the dev site; its PR removes this section and the section on its operations.
+## What is left?
+- Free photos for both assistants (plan `canvas-photo-panel.md`, "What do the assistants get?"): an add step by source + id checked with `ws_canvas_photo_find()`, Pinegrap AI's photo search tool over `ws_canvas_photo_search_read()`, and Claude's search through its route. Not in this step; `canvas_photos.php` is only called, never edited.
+- The screen block's `Sort:` and page are their own step (`assistant-screen-block.md`). A picture put on an existing product stays AR5 (plan assistant-reach).
+- The third run of the trials: `claude-talk-canvas-third-run.md`.
 
 Related: docs/memory/workspace/assistant-claude-canvas-routes.md, docs/memory/workspace/assistant-talk-canvas.md, docs/memory/workspace/assistant-screen-block.md, docs/memory/ui/image-editor-assistant-steps.md

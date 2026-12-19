@@ -110,16 +110,15 @@ function pg_proto_phone_shell_html($view)
     $watch = ($body === 'frame') && isset($view['watch_url']) ? (string) $view['watch_url'] : '';
     $name = $design;
 
-    foreach ($rows as $row) {
-        if (!empty($row['current'])) {
+    // A page asked for that is gone keeps no name of its own here (the
+    // script puts back the one the line had before the redraw), and the list
+    // ticks no row: the page the viewer fell back to is not drawn either.
+    foreach ($rows as $i => $row) {
+        if ($body === 'gone') {
+            $rows[$i]['current'] = false;
+        } elseif (!empty($row['current'])) {
             $name = (string) $row['label'];
         }
-    }
-
-    // A page asked for that is gone keeps no name of its own here; the
-    // script puts back the one the line had before the redraw.
-    if ($body === 'gone') {
-        $name = $design;
     }
 
     $list = '';

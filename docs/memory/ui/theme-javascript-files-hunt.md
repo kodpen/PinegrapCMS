@@ -9,6 +9,9 @@ module: files
 - `pg_theme_file_form_validate()` now refuses a changed folder with "The folder you selected no longer exists. Please select another folder." or "A folder in the recycle bin cannot be used here.", as Create Theme does (`pg_theme_file_folder_refusal()`, pure). A theme already in such a folder keeps it when only another field changes.
 - A failed record update after a rename (`pg_theme_file_form_save()`) ended in "Query failed." with the file already under its new name, so the theme named a file that was not on the disk. The file is now renamed back first, as the design file quick edit does.
 - A theme an earlier fetch left in the object store showed "The file is recorded here but is not on the disk." on Edit Theme. Its Save now calls `pg_file_storage_bring_home()` (`platform/object-storage-unmovable-come-home.md`).
+- Edit Theme's Folder select left out a folder in the Recycle Bin (`select_folder()` skips the bin), so a Save that changed only the description moved a theme in a binned folder to "All Pages and Files". `pg_theme_file_folder_options()` (pure) now appends that folder, selected, as "<name> (in the Recycle Bin)"; choosing another binned folder is still refused (#16533).
+- The All Themes notice after a Save that fetched the theme home from the object store still said "The file is recorded here but is not on the disk.": `pg_theme_file_form_save()` read 'missing' before `pg_file_storage_bring_home()`. It reads it again after (#16534).
+- Edit JS has no folder select; Create Theme and Upload Design Files start with no stored folder. Edit Page draws its own picker (`pg_page_select_folder()`), which keeps only a Workspace folder: a page in a binned folder was not checked.
 - Test: `tests/theme_file_save_test.php`.
 
 ## What read clean?
