@@ -12,13 +12,13 @@ description: What Pinegrap AI and Claude are told of a person's talk with them: 
 
 ## What is the limit?
 - Tokens at four characters a token. Unset: a quarter of the window (Pinegrap AI 131,072 → 32,768; Claude 200,000 → 50,000).
-- Ceiling: the window less 40,000 for the brief, the tools and the answer (`ws_talk_limit_view()`); `ws_talk_site_cap()` lowers it. A higher value is cut to it; the answer says "The most allowed here is … tokens; set to that."
+- Ceiling: the window less 40,000 for the brief, the tools and the answer (`ws_talk_limit_view()`); `ws_talk_site_cap()` lowers it. A higher value is cut to it; a value just set answers "The most allowed here is … tokens; set to that."
 - Over the limit the oldest whole turn becomes a line until it fits; with all lines, the oldest lines go. No model summarises; nothing is deleted. A retried Pinegrap AI call gets half the limit.
 
 ## How is the rest read?
 - Pinegrap AI: tool `read_talk` (words, place words, before a line id), offered in place of `read_channel` on a talk's request; `read_channel` there answers "use read_talk".
 - Claude: `GET /workspace/claude/requests/{id}/talk` (`ws_api_claude_talk()`, Claude's key only, not MCP, not the asker's session); its brief names it, not `channels/{id}/context`.
-- Both: 20 lines a read, newest first, since the last New conversation, as the asker; only for an open request of its asker's own talk (`ws_talk_read_refused()`: 404 / tool error otherwise, 409 once closed), or a channel's after Remember (`assistant-talk-channel-consent.md`).
+- Both: 20 lines a read (newest first, from 200 rows; a full page answers `more`, `ws_talk_read_next()`), since the last New conversation, as the asker; only for an open request of its asker's own talk (`ws_talk_read_refused()`: 404 / tool error otherwise, 409 once closed), or a channel's after Remember (`assistant-talk-channel-consent.md`).
 
 ## What do Compress, New conversation and the limit do?
 - Actions `ws_talk_compress`, `ws_talk_new`, `ws_talk_limit` (`ws_handle_action()`, panel list with the token): classed `message` for a talk, `manage` (refused) for a direct message; `ws_talk_action()` keeps them to the talk's person. Each answers `context`; AT5 draws them.
@@ -30,4 +30,4 @@ description: What Pinegrap AI and Claude are told of a person's talk with them: 
 - `ws_talk_context($talk, $viewer, $screen)`: Conversation (the block), This screen (given by the caller), Tools (Pinegrap AI's tool definitions; 0 with Claude) against the limit, percent capped at 100, amber from 80, `shortened`; `usage` is `pg_design_ai_usage()` with Pinegrap AI, null with Claude.
 
 ## Where is it tested?
-- `tests/workspace_assistant_talk_told_test.php`. Tried on a sandbox: both briefs carried the block, the reads, Compress twice, the cut limit, New conversation twice.
+- `tests/workspace_assistant_talk_told_test.php` and `…_hunt_test.php`; tried on a sandbox once.

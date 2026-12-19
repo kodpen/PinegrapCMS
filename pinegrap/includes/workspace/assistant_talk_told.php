@@ -59,6 +59,9 @@ define('WS_TALK_COMPRESS_KEEP', 2);
 /** The talk's lines a read answers at most. */
 define('WS_TALK_READ_MAX', 20);
 
+/** The talk's rows one read looks through, newest first. */
+define('WS_TALK_READ_ROWS', 200);
+
 /** The talk's newest lines a request is built from. */
 define('WS_TALK_TOLD_ROWS_READ', 600);
 
@@ -831,11 +834,39 @@ function ws_talk_read_lines($asker, $channel, $args)
         $where .= " AND body LIKE '%" . e(addcslashes($words, '%_\\')) . "%'";
     }
 
-    $picked = ws_talk_read_pick(ws_talk_lines($asker, $channel, $where, 'DESC', 200), (int) $channel['created_by'],
+    $rows = ws_talk_lines($asker, $channel, $where, 'DESC', WS_TALK_READ_ROWS);
+    $picked = ws_talk_read_pick($rows, (int) $channel['created_by'],
         is_scalar($args['place'] ?? null) ? mb_substr((string) $args['place'], 0, 100) : '');
-    $last = end($picked['lines']);
 
-    return array('lines' => $picked['lines'], 'more' => $picked['more'], 'before' => ($picked['more'] && $last) ? (int) $last['id'] : 0);
+    return ws_talk_read_next($picked, array_column($rows, 'id'), WS_TALK_READ_ROWS);
+}
+
+/**
+ * Where a read goes on from. Lines picked to the most: before the last of
+ * them. Fewer, but a full page of rows read (a place's words or other
+ * lines left most of them out): before the oldest row read, so a match
+ * older than the page is still reached. Pure.
+ *
+ * @param array $picked   ws_talk_read_pick(): lines, more
+ * @param int[] $row_ids  the ids of the rows read, newest first
+ * @param int   $page     the rows a read takes at most
+ * @return array lines, more, before (the id to read on from, 0 for none)
+ */
+function ws_talk_read_next($picked, $row_ids, $page)
+{
+    $lines = (array) ($picked['lines'] ?? array());
+    $row_ids = array_values(array_map('intval', (array) $row_ids));
+    $last = end($lines);
+
+    if (!empty($picked['more']) && $last) {
+        return array('lines' => $lines, 'more' => true, 'before' => (int) $last['id']);
+    }
+
+    if ($row_ids && (count($row_ids) >= (int) $page)) {
+        return array('lines' => $lines, 'more' => true, 'before' => min($row_ids));
+    }
+
+    return array('lines' => $lines, 'more' => false, 'before' => 0);
 }
 
 /**
@@ -956,7 +987,9 @@ function ws_talk_limit_set($viewer, $channel, $value)
         db("UPDATE ws_channels SET assistant_compact_tokens = '" . (int) $keep . "' WHERE id = '" . (int) $channel['id'] . "' AND kind = 'assistant'");
     }
 
-    if ($view['cut']) {
+    // Only a value just set is said to be cut: shown, a value kept from
+    // before a lower site cap reads as the limit in use.
+    if ($view['cut'] && ($parsed['do'] === 'set')) {
         $text = lang(array('string' => 'The most allowed here is {var:1} tokens; set to that.', 'vars' => number_format($view['ceiling'])));
     } elseif (($parsed['do'] === 'off') || ($view['set'] === 0)) {
         $text = lang(array('string' => 'Compresses by itself at the usual size, {var:1} tokens.', 'vars' => number_format($view['default'])));
