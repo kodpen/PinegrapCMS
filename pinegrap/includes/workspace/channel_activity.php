@@ -41,6 +41,12 @@ define('WS_CHANNEL_ACTIVITY_WAITING_SHOWN', 5);
 define('WS_CHANNEL_ACTIVITY_DECISIONS_SHOWN', 3);
 
 /**
+ * The open polls, and the open approvals, read for the list; a kind read to
+ * this limit is counted, so "n more" covers every open item.
+ */
+define('WS_CHANNEL_ACTIVITY_WAITING_READ', 100);
+
+/**
  * The agent states in the order the tab lists them. Pure.
  *
  * @return string[]
@@ -169,13 +175,15 @@ function ws_channel_activity_age($since, $now)
 /**
  * The polls and approvals waiting for a person, oldest first, at most
  * WS_CHANNEL_ACTIVITY_WAITING_SHOWN, with each one's age; more counts the
- * rest. Pure but for lang().
+ * rest, every open item when a kind was read only to its limit. Pure but
+ * for lang().
  *
- * @param array[] $items kind, message_id, text, created_at
- * @param int     $now
+ * @param array[]  $items kind, message_id, text, created_at
+ * @param int      $now
+ * @param int|null $total every open item, read or not; null counts the items
  * @return array items (kind, message_id, text, age, created_at), more
  */
-function ws_channel_activity_waiting_people($items, $now)
+function ws_channel_activity_waiting_people($items, $now, $total = null)
 {
     $items = array_values((array) $items);
 
@@ -197,7 +205,9 @@ function ws_channel_activity_waiting_people($items, $now)
         );
     }
 
-    return array('items' => $out, 'more' => max(0, count($items) - WS_CHANNEL_ACTIVITY_WAITING_SHOWN));
+    $all = max(count($items), (int) $total);
+
+    return array('items' => $out, 'more' => max(0, $all - WS_CHANNEL_ACTIVITY_WAITING_SHOWN));
 }
 
 /**
@@ -363,29 +373,34 @@ function ws_channel_activity_request_line($row, $channel_id, $people)
 
 /**
  * The polls (agent questions among them) and approvals of a channel still
- * waiting for a person: kind, message_id, text, created_at.
+ * waiting for a person: kind, message_id, text, created_at; with total, every
+ * open one, counted where a kind had more than WS_CHANNEL_ACTIVITY_WAITING_READ.
  *
  * @param array $viewer
  * @param array $channel
  * @param int   $now
- * @return array[]
+ * @return array items (kind, message_id, text, created_at), total
  */
 function ws_channel_activity_waiting_rows($viewer, $channel, $now)
 {
     $channel_id = (int) $channel['id'];
     $floor = function_exists('ws_channel_floor') ? (int) ws_channel_floor($channel_id) : 0;
     $items = array();
+    $total = 0;
 
     if (ws_interact_ready()) {
         $question_ready = ws_agent_question_ready();
-
-        foreach ((array) db_items("SELECT p.*, m.body, m.created_at AS message_at FROM ws_polls p
+        $from = "FROM ws_polls p
             INNER JOIN ws_messages m ON m.id = p.message_id AND m.deleted_at = 0
             WHERE p.channel_id = '" . $channel_id . "' AND p.closed_at = 0
                 AND (p.closes_at = 0 OR p.closes_at > '" . (int) $now . "')
                 AND p.message_id > '" . $floor . "'"
-            . (ws_poll_again_ready() ? ' AND p.withdrawn_at = 0' : '') . "
-            ORDER BY p.id ASC LIMIT 100") as $row) {
+            . (ws_poll_again_ready() ? ' AND p.withdrawn_at = 0' : '');
+        $rows = (array) db_items("SELECT p.*, m.body, m.created_at AS message_at " . $from . "
+            ORDER BY p.id ASC LIMIT " . WS_CHANNEL_ACTIVITY_WAITING_READ);
+        $total += (count($rows) < WS_CHANNEL_ACTIVITY_WAITING_READ) ? count($rows) : (int) db_value("SELECT COUNT(*) " . $from);
+
+        foreach ($rows as $row) {
             $items[] = array(
                 'kind'       => ($question_ready && ws_agent_question_is($row)) ? 'question' : 'poll',
                 'message_id' => (int) $row['message_id'],
@@ -396,12 +411,16 @@ function ws_channel_activity_waiting_rows($viewer, $channel, $now)
     }
 
     if (ws_approvals_ready()) {
-        foreach ((array) db_items("SELECT a.message_id, a.title, m.created_at AS message_at FROM ws_approvals a
+        $from = "FROM ws_approvals a
             INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0
             WHERE a.channel_id = '" . $channel_id . "' AND a.closed_at = 0
                 AND (a.closes_at = 0 OR a.closes_at > '" . (int) $now . "')
-                AND a.message_id > '" . $floor . "'
-            ORDER BY a.id ASC LIMIT 100") as $row) {
+                AND a.message_id > '" . $floor . "'";
+        $rows = (array) db_items("SELECT a.message_id, a.title, m.created_at AS message_at " . $from . "
+            ORDER BY a.id ASC LIMIT " . WS_CHANNEL_ACTIVITY_WAITING_READ);
+        $total += (count($rows) < WS_CHANNEL_ACTIVITY_WAITING_READ) ? count($rows) : (int) db_value("SELECT COUNT(*) " . $from);
+
+        foreach ($rows as $row) {
             $items[] = array(
                 'kind'       => 'approval',
                 'message_id' => (int) $row['message_id'],
@@ -411,7 +430,22 @@ function ws_channel_activity_waiting_rows($viewer, $channel, $now)
         }
     }
 
-    return $items;
+    return array('items' => $items, 'total' => $total);
+}
+
+/**
+ * An answered agent question as a decision of the day: the question, its
+ * answer and who gave it, as the Decisions tab's card and the brief's line
+ * tell it (ws_agent_question_decision_line()), cut short. Pure.
+ *
+ * @param string $question as plain text
+ * @param array  $answer   ws_agent_question_answer()
+ * @param string $who      the name of who answered
+ * @return string
+ */
+function ws_channel_activity_answered_text($question, $answer, $who)
+{
+    return ws_open_items_short(ws_agent_question_decision_line($question, ws_agent_question_answer_text($answer), $who));
 }
 
 /**
@@ -464,11 +498,14 @@ function ws_channel_activity_decisions($viewer, $channel, $day_start)
         $question_where = "p.channel_id = '" . $channel_id . "' AND p.agent_question = 1 AND p.closed_at >= '" . (int) $day_start . "'"
             . (ws_poll_again_ready() ? ' AND p.withdrawn_at = 0' : '') . ' AND m.deleted_at = 0';
 
-        foreach ((array) db_items("SELECT m.id, m.body, p.closed_at FROM ws_polls p
+        // At most three, each with its answer (two reads a question).
+        foreach ((array) db_items("SELECT m.id, m.body, p.id AS poll_id, p.closed_at, p.closed_by FROM ws_polls p
             INNER JOIN ws_messages m ON m.id = p.message_id
             WHERE " . $question_where . "
             ORDER BY p.closed_at DESC, p.id DESC LIMIT " . WS_CHANNEL_ACTIVITY_DECISIONS_SHOWN) as $row) {
-            $answered[] = array('message_id' => (int) $row['id'], 'text' => ws_open_items_short(ws_plain_text($viewer, (string) $row['body'])), 'marked_at' => (int) $row['closed_at']);
+            $answer = ws_agent_question_answer_of((int) $row['poll_id']);
+            $who = ws_person_name(!empty($answer['by']) ? (int) $answer['by'] : (int) $row['closed_by']);
+            $answered[] = array('message_id' => (int) $row['id'], 'text' => ws_channel_activity_answered_text(ws_plain_text($viewer, (string) $row['body']), $answer, $who), 'marked_at' => (int) $row['closed_at']);
         }
 
         $answered_count = $answered ? (int) db_value("SELECT COUNT(*) FROM ws_polls p INNER JOIN ws_messages m ON m.id = p.message_id WHERE " . $question_where) : 0;
@@ -593,6 +630,7 @@ function ws_channel_activity($viewer, $channel, $now)
     }
 
     $out_agents = ws_channel_activity_order($out_agents);
+    $waiting = ws_channel_activity_waiting_rows($viewer, $channel, $now);
 
     return array(
         'channel_id' => (int) $channel['id'],
@@ -600,7 +638,7 @@ function ws_channel_activity($viewer, $channel, $now)
         'project'    => ws_channel_activity_project($reports, ws_channel_activity_link_name($viewer, $channel)),
         'agents'     => $out_agents,
         'requests'   => ws_channel_activity_requests($counts, $values, $channel['id'], $now),
-        'waiting'    => ws_channel_activity_waiting_people(ws_channel_activity_waiting_rows($viewer, $channel, $now), $now),
+        'waiting'    => ws_channel_activity_waiting_people($waiting['items'], $now, $waiting['total']),
         'decisions'  => ws_channel_activity_decisions($viewer, $channel, (int) strtotime('today', $now)),
         'usage'      => ws_channel_activity_windows($agents, $now),
         'usage_tip'  => lang('As the agent reported it; the site cannot check it.'),

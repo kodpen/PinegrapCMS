@@ -472,3 +472,25 @@ function test_workspace_channel_activity_js_strings()
 	pg_assert_false(isset($strings['act_agents']) || isset($strings['act_asked_by']), 'the old lists\' texts are gone');
 	pg_assert_contains('ws_channel_activity_js_strings()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'), 'the screen sends them');
 }
+
+function test_workspace_channel_activity_js_requests_shown()
+{
+	$fn = workspace_channel_activity_js_test_function('activityRequestsShown');
+
+	pg_assert_true($fn !== '', 'activityRequestsShown() is in the tab\'s script');
+	pg_assert_true(strpos(workspace_channel_activity_js_test_function('drawRequests'), 'activityRequestsShown(data)') !== false, 'drawRequests() asks it');
+
+	$out = workspace_channel_activity_js_test_node($fn . 'console.log(JSON.stringify(['
+		. 'activityRequestsShown({ requests: { waiting: 0 }, agents: [] }),'
+		. 'activityRequestsShown({ requests: { waiting: 0 }, agents: [{ id: 1 }] }),'
+		. 'activityRequestsShown({ requests: null, agents: [{ id: 1 }] }),'
+		. 'activityRequestsShown({ requests: { waiting: 0 } })'
+		. ']));');
+
+	if ($out === null) {
+		pg_assert_true(true, 'Node is not here: the behaviour is not run');
+		return;
+	}
+
+	pg_assert_same(array(false, true, false, false), $out, 'a channel with only a repository link draws no Requests block of zeros');
+}
