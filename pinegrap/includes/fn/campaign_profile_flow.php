@@ -546,6 +546,16 @@ function pg_profile_flow_convert($profiles, $facts)
 
         if (is_array($graph) && (count($graph['nodes']) > (int) $limits['max_nodes'])) {
             $reasons[$head] = array('string' => 'The flow would hold more boxes than a flow may.');
+        } elseif (is_array($graph) && function_exists('ws_flow_problems')) {
+            // What the publish refuses (a box without its subject or text,
+            // a sender that is no address) stays, as the switch would leave
+            // it; the reason is the flow's own sentence naming the box.
+            $problems = ws_flow_problems($graph);
+
+            if (!empty($problems)) {
+                $box = preg_match('/^(?:sent|wait|mail)_(\d+)$/', (string) ($problems[0]['node'] ?? ''), $match) ? (int) $match[1] : $head;
+                $reasons[isset($profiles[$box]) ? $box : $head] = (string) $problems[0]['text'];
+            }
         }
 
         if (!empty($reasons)) {

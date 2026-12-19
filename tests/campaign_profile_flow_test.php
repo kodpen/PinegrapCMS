@@ -407,3 +407,23 @@ function test_campaign_profile_flow_text_cut()
 	pg_assert_contains('longer than', pg_profile_flow_reason_text($plan['left'][2]));
 }
 
+// What the switch writer's publish would refuse (the flow's problems: a
+// plain text profile without a subject or text, a sender that is no
+// address) the dry run says too: the chain stays with that reason, never
+// "becomes a flow" in the report and fails at the switch.
+function test_campaign_profile_flow_publish_problems()
+{
+	$profiles = array(
+		1 => campaign_profile_flow_test_row(1, array('name' => 'No subject', 'subject' => '')),
+		2 => campaign_profile_flow_test_row(2, array('name' => 'Bad sender', 'from_email_address' => 'info@')),
+		3 => campaign_profile_flow_test_row(3, array('name' => 'After it', 'action' => 'email_campaign_sent', 'action_item_id' => 2)),
+		4 => campaign_profile_flow_test_row(4, array('name' => 'Fine')),
+	);
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+	pg_assert_same(array(4), array_keys($plan['flows']));
+	pg_assert_contains('subject', pg_profile_flow_reason_text($plan['left'][1]));
+	pg_assert_contains('From address', pg_profile_flow_reason_text($plan['left'][2]));
+	pg_assert_contains('Bad sender', pg_profile_flow_reason_text($plan['left'][3]), 'its follower stays with it');
+	pg_assert_same(array(), ws_flow_problems($plan['flows'][4]['graph']), 'what becomes a flow publishes');
+}
