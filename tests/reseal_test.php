@@ -624,6 +624,20 @@ function test_reseal_run_keeps_running_to_the_end()
 	pg_assert_false(strpos($run, 'db_items(') !== false, 'a failed read does not end the request');
 }
 
+// A read of an entry that fails leaves its values under the old key, which
+// is gone. It was only logged: the notice said the reset went through and
+// named nothing to enter again. It now counts as a failure of its area.
+function test_reseal_run_counts_a_failed_read()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/reseal.php');
+	$run = substr($source, (int) strpos($source, 'function pg_reseal_run('));
+	$run = substr($run, 0, (int) strpos($run, "\n}\n"));
+	$log = strpos($run, "could not read");
+
+	pg_assert_true($log !== false, 'the failed read is logged');
+	pg_assert_true(strpos(substr($run, (int) $log), "\$counts[\$area]['failed']++") !== false, 'and counted as failed');
+}
+
 // The save's notice names each area by its label: an area without one was
 // shown by its code name ("event_tickets: 1"), untranslated.
 function test_reseal_every_area_has_a_label()

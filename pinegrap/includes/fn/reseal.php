@@ -607,8 +607,9 @@ function pg_reseal_keep_running()
  *
  * Runs after pg_write_config_file() wrote the new key. A table or column an
  * older schema lacks counts as nothing sealed; a row whose write fails is
- * counted as failed and keeps its old value. A read that fails is logged and
- * the run goes on with the next entry.
+ * counted as failed and keeps its old value. A read that fails is logged,
+ * counted as one failure of its area, and the run goes on with the next
+ * entry.
  *
  * @param string     $old_key
  * @param string     $new_key
@@ -638,8 +639,11 @@ function pg_reseal_run($old_key, $new_key, $registry = null)
         // with the areas after it still under the old key.
         $rows = db_q(pg_reseal_select_sql($entry));
 
+        // Its values stay under the old key, which is gone: the area is named
+        // in the save's warning instead of the reset reading as complete.
         if (!($rows instanceof mysqli_result)) {
             error_log('Pinegrap: the key re-seal could not read ' . $table . '.' . $column);
+            $counts[$area]['failed']++;
             continue;
         }
 

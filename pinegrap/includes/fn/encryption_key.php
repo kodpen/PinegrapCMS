@@ -13,8 +13,8 @@
 // Reset Encryption Key (Settings > Accounts and sign-in) seals again, in the
 // same save, every value pg_reseal_registry() lists. The card counts the
 // sealed values per area and splits them into those the registry carries over
-// and those it does not; HMACs keyed with the key (signed-in devices) cannot
-// be carried over at all. The save asks for a confirmation only when the
+// and those it does not; HMACs keyed with the key (signed-in devices, API
+// application and OAuth client secrets) cannot be carried over at all. The save asks for a confirmation only when the
 // second list is not empty.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
@@ -49,7 +49,8 @@ function pg_encryption_key_reset_feed_tokens($json)
  * The sealed values per area, from the raw counts the database gave.
  *
  * Pure: $source holds the row counts (connect_accounts, connect_apps,
- * marketplace_accounts, edoc_providers, mfa_keys, devices) and the config row's
+ * marketplace_accounts, edoc_providers, mfa_keys, personal_calendars,
+ * api_apps, oauth_clients, ebay_apps, devices) and the config row's
  * sealed columns (config). Areas with nothing sealed are left out; the
  * order is the order the card lists them in.
  *
@@ -77,6 +78,10 @@ function pg_encryption_key_reset_counts(array $source)
         'product_feeds' => pg_encryption_key_reset_feed_tokens(isset($config['product_feeds']) && is_string($config['product_feeds']) ? $config['product_feeds'] : ''),
         'google'        => $filled('oauth_google_client_secret'),
         'mfa'           => $rows('mfa_keys'),
+        'personal_calendars' => $rows('personal_calendars'),
+        'api_apps'      => $rows('api_apps'),
+        'oauth_clients' => $rows('oauth_clients'),
+        'ebay_deletion' => min(1, $rows('ebay_apps')),
         'devices'       => $rows('devices'),
     );
 
@@ -101,6 +106,10 @@ function pg_encryption_key_reset_labels()
         'product_feeds' => lang('Product feed tokens'),
         'google'        => lang('Google sign-in client secret'),
         'mfa'           => lang('Two-step verification keys'),
+        'personal_calendars' => lang('Personal calendar addresses'),
+        'api_apps'      => lang('API application secrets'),
+        'oauth_clients' => lang('OAuth client secrets'),
+        'ebay_deletion' => lang('eBay account deletion verification token'),
         'devices'       => lang('Signed-in devices'),
         'cards'         => lang('Card numbers kept with orders'),
         'gateway'       => lang('Payment gateway secrets'),
@@ -228,6 +237,15 @@ function pg_encryption_key_config_content($content, $old_key, $new_key, $defined
 
     $pattern = "/define\\s*\\(\\s*'ENCRYPTION_KEY'\\s*,\\s*" . pg_config_define_value_pattern() . "\\s*\\);/i";
 
+    // Another reset wrote its key after this request started (a save sent
+    // twice): writing over it would leave every value that run sealed under
+    // a key that exists nowhere.
+    $current = pg_encryption_key_config_key($content);
+
+    if (($current !== null) && ($current !== $old_key)) {
+        return '';
+    }
+
     if (preg_match_all($pattern, $content) === 1) {
         return (string) preg_replace($pattern, addcslashes(pg_config_define_line('ENCRYPTION_KEY', $new_key), '\\$'), $content);
     }
@@ -237,6 +255,39 @@ function pg_encryption_key_config_content($content, $old_key, $new_key, $defined
     }
 
     return '';
+}
+
+/**
+ * The key a config.php text holds in its single-quoted ENCRYPTION_KEY define.
+ *
+ * Pure. null when the define is not there once in that shape (double quotes,
+ * missing, twice), so nothing can be said about the key on disk.
+ *
+ * @param string $content the file as read
+ * @return string|null
+ */
+function pg_encryption_key_config_key($content)
+{
+    $pattern = "/define\\s*\\(\\s*'ENCRYPTION_KEY'\\s*,\\s*(" . pg_config_define_value_pattern() . ")\\s*\\);/i";
+
+    if (preg_match_all($pattern, (string) $content, $matches) !== 1) {
+        return null;
+    }
+
+    // Between single quotes only \\ and \' are escapes.
+    return (string) preg_replace("/\\\\([\\\\'])/", '$1', substr($matches[1][0], 1, -1));
+}
+
+/**
+ * The name of the lock a key reset runs under. GET_LOCK names belong to the
+ * whole database server, so the database's name is in it.
+ *
+ * @param string $database
+ * @return string
+ */
+function pg_encryption_key_reset_lock($database)
+{
+    return 'pg_key_reset_' . md5((string) $database);
 }
 
 /**
@@ -264,6 +315,30 @@ function pg_encryption_key_reset_source()
 
     if (pg_schema_has('user_mfa', 'totp_secret')) {
         $source['mfa_keys'] = (int) db_value("SELECT COUNT(*) FROM user_mfa WHERE enabled_at > 0 AND totp_secret <> ''");
+    }
+
+    // A person's calendar address is sealed with the key and not carried
+    // over (ws_personal_ical_open()): it is added again after a reset.
+    if (pg_schema_has('ws_holiday_feeds', 'user_id')) {
+        $source['personal_calendars'] = (int) db_value("SELECT COUNT(*) FROM ws_holiday_feeds WHERE user_id > 0 AND url <> ''");
+    }
+
+    // API applications and OAuth clients holding a secret: only its HMAC
+    // keyed with the key is stored (api_secret_hash()), so after a reset the
+    // secret no longer matches and each needs a new one issued.
+    if (pg_schema_has('api_apps', 'api_secret_hash')) {
+        $source['api_apps'] = (int) db_value("SELECT COUNT(*) FROM api_apps WHERE api_secret_hash <> '' AND status = 'active' AND (expires_at = 0 OR expires_at > " . (int) time() . ")");
+    }
+
+    if (pg_schema_has('oauth_clients', 'secret_hash')) {
+        $source['oauth_clients'] = (int) db_value("SELECT COUNT(*) FROM oauth_clients WHERE secret_hash <> '' AND status = 'active'");
+    }
+
+    // eBay's production application: its account deletion verification
+    // token is an HMAC of the key (pg_ebay_deletion_token()), entered in
+    // eBay's developer program, and has to be entered there again.
+    if (pg_schema_has('connect_apps', 'client_id')) {
+        $source['ebay_apps'] = (int) db_value("SELECT COUNT(*) FROM connect_apps WHERE provider = 'ebay' AND client_id <> ''");
     }
 
     // Devices whose refresh token still runs; their tokens are HMACs keyed

@@ -21,7 +21,7 @@ description: Values sealed at rest with the site's encryption key: each sealed f
 - Not checked: the plain `iv` strings: the MFA secrets, the Google client secret, the translation key, the calls relay secret, the voice keys, the flow web secrets, a model agent's key and door secret, `ws_claude_token`, the calendar feed and prototype link tokens, the subscriptions' `card_ref`.
 
 ## Which sealed copies does the reset run not reach?
-- `ws_holiday_feeds.url` (`ical`): left out on purpose; after a key change the address is added again (`ws_personal_ical_open()`).
+- `ws_holiday_feeds.url` (`ical`): left out on purpose; after a key change the address is added again (`ws_personal_ical_open()`). The key card lists the count among the losses (area `personal_calendars`).
 - `erp_edoc_providers.settings`, its `session_enc` (`iv`): a provider session that expires by itself.
 - `mail_outbox.properties`, `smtp.secret` (`connect`): a queued message's copy of its mailbox password; a message queued before a reset fails to sign in.
 - The sign-up form's card number in the PHP session (`liveform.class.php`, `card`) and the Connections screen's `cloudflare_checked` field (`connect`, posted back with a time): never stored in the database.

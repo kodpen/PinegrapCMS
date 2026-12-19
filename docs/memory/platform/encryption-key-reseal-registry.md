@@ -19,7 +19,7 @@ module: reseal
 ## What do the counts mean?
 - `pg_reseal_value()` answers `done`, `skipped` (does not open with the old key: unreadable already, left as it is) or `failed` (opened, could not be sealed); a `fields` entry counts each value inside.
 - The write is `UPDATE … WHERE column = <value read> [AND key = …]`; a failed write counts as failed. One that changes no row reads the row again and reseals it, three tries at most (`pg_reseal_row()`, #13871).
-- The run never stops halfway (the new key is on disk): a card under an old key over 32 characters is skipped (#13322); time limit and user abort are lifted, a failed read is logged (#13871).
+- The run never stops halfway (the new key is on disk): a card under an old key over 32 characters is skipped (#13322); time limit and user abort are lifted, a failed read is logged (#13871) and counted as one failure of its area, so the save's warning names it (#16946).
 - `pg_reseal_run()` returns `areas` => area => done/skipped/failed and `seconds` (the plan's request-budget question). The notice shows the done counts, a warning the failed ones. A missing table or column counts as nothing.
 
 ## Is the save request enough for a big site?

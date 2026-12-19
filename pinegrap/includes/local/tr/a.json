@@ -4569,6 +4569,7 @@
     "API application ({var:1}) was created.": "API uygulaması ({var:1}) oluşturuldu.",
     "API application ({var:1}) was deleted.": "API uygulaması ({var:1}) silindi.",
     "API application ({var:1}) was given the permission Page design for {var:2}.": "API uygulamasına ({var:1}) {var:2} için Sayfa tasarımı izni verildi.",
+    "API application secrets": "API uygulama gizli anahtarları",
     "API console": "API konsolu",
     "API documentation": "API belgeleri",
     "API event subscription ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "API olay aboneliği ({var:1}), {var:2} uygulaması tarafından API üzerinden değiştirildi (anahtar {var:3}).",
