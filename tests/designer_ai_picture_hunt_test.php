@@ -53,3 +53,18 @@ function test_designer_ai_picture_hunt_card_shows_the_picture_placed()
 	), pg_design_ai_picture_placed_srcs($ops), 'the src each place ends with, newest first');
 	pg_assert_same(array(), pg_design_ai_picture_placed_srcs(array('x', array('op' => 'css'))), 'none');
 }
+
+function test_designer_ai_picture_hunt_tool_gives_a_line_its_ends()
+{
+	// The shape enum offers a line, which the layer writer draws only from
+	// x1, y1, x2 and y2: a model held to the schema could not name them.
+	$tool = pg_design_ai_picture_tool();
+	$layer = (array) $tool['function']['parameters']['properties']->layers['items']['properties'];
+
+	foreach (array('x1', 'y1', 'x2', 'y2') as $key) {
+		pg_assert_same('number', $layer[$key]['type'] ?? null, $key . ' offered');
+	}
+
+	$made = pg_design_ai_picture_doc(400, 200, '#ffffff', null, array(array('type' => 'shape', 'shape' => 'line', 'x1' => 0, 'y1' => 100, 'x2' => 400, 'y2' => 100)), array());
+	pg_assert_same('line', $made['doc']['layers'][0]['type'] ?? null, 'drawn from its ends');
+}
