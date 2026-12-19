@@ -170,6 +170,9 @@
 
         var body = mailText(h, view, draft || '', t('mail_reply_text'), false);
         var text = body.input;
+        // The ; list fills {customer} and {order} for this conversation's
+        // sender (PGWsReplies.cached()), not for the box's channel.
+        body.node.setAttribute('data-ws-reply-conversation', String(parseInt(conversation, 10) || 0));
         text.id = h.nextId('ws-mail-reply-');
 
         var box = el('div', 'ws-mail-reply-box position-relative');
@@ -187,7 +190,7 @@
 
         // The writing box offers them itself; the text area's own list.
         if (!body.rich) {
-            savedReplies(text, box, view, h);
+            savedReplies(text, box, view, h, conversation);
         }
 
         // Send later (mail_later.php).
@@ -618,8 +621,9 @@
     // channel's composer (window.PGWsReplies): ";" and the start of a
     // shortcut suggest them, a pick puts the reply in as plain text in
     // place of ";word". Arrows move, Enter or Tab picks, Escape leaves
-    // that ";" alone.
-    function savedReplies(text, box, view, h) {
+    // that ";" alone. {customer} and {order} are filled for the sender of
+    // the conversation answered.
+    function savedReplies(text, box, view, h, conversation) {
         var R = window.PGWsReplies;
 
         if (!R || !h.cfg || !h.cfg.saved_replies) {
@@ -711,7 +715,7 @@
                 return;
             }
 
-            var replies = R.cached(channelId, h.api, check);
+            var replies = R.cached(channelId, h.api, check, conversation || 0);
             var found = R.match(replies || [], semi.word, 8);
 
             if (!found.length) {
@@ -839,7 +843,7 @@
         form.appendChild(el('div', 'small fg-secondary mb-3', data.window));
 
         if (open) {
-            post = whatsappText(form, data, view, h, sms);
+            post = whatsappText(form, data, view, h, sms, conversation);
         } else if (templates.length) {
             post = whatsappTemplate(form, templates, h);
         } else {
@@ -876,7 +880,7 @@
     // panel's file field (pg_picker_field(), its markup from the server).
     // An SMS answer has no file field and counts its length and parts.
     // Returns what the send posts, or null after pointing at what is missing.
-    function whatsappText(form, data, view, h, sms) {
+    function whatsappText(form, data, view, h, sms, conversation) {
         var t = h.t;
         var el = h.el;
         var text = el('textarea', 'pg-input');
@@ -889,7 +893,7 @@
         var box = el('div', 'ws-mail-reply-box position-relative');
         box.appendChild(text);
         form.appendChild(h.formRow(t('wa_reply_text'), box, t(sms ? 'sms_reply_hint' : 'wa_reply_hint')));
-        savedReplies(text, box, view, h);
+        savedReplies(text, box, view, h, conversation);
 
         if (sms) {
             var count = el('div', 'small fg-secondary mb-1');

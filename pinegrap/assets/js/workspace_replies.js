@@ -94,10 +94,24 @@
         return (text.length > length) ? text.slice(0, length - 1) + '…' : text;
     }
 
+    // The e-mail, WhatsApp or SMS conversation a box answers, named by
+    // data-ws-reply-conversation on the box or around it; 0 for any other.
+    function conversationOf(node) {
+        var holder = (node && node.closest) ? node.closest('[data-ws-reply-conversation]') : null;
+
+        return holder ? (parseInt(holder.getAttribute('data-ws-reply-conversation'), 10) || 0) : 0;
+    }
+
     // The list for a channel, or null while it is read; done() is called
-    // once a list read for the first time is in.
-    function cached(channelId, api, done) {
-        var key = String(channelId || 0);
+    // once a list read for the first time is in. An answer to a box's
+    // conversation is filled for that conversation's sender, not for the
+    // box's channel, whose own customer is somebody else: the conversation
+    // is given, or read from the box being written (conversationOf()).
+    function cached(channelId, api, done, conversationId) {
+        var conversation = (conversationId === undefined)
+            ? conversationOf((typeof document !== 'undefined') ? document.activeElement : null)
+            : (parseInt(conversationId, 10) || 0);
+        var key = conversation ? 'conversation:' + conversation : String(channelId || 0);
         var entry = cache[key];
 
         if (entry && entry.items && (Date.now() - entry.at < KEEP_MS)) {
@@ -107,7 +121,7 @@
         if (!entry || !entry.loading) {
             cache[key] = { at: 0, items: entry ? entry.items : null, loading: true };
 
-            api('ws_saved_replies', { channel_id: channelId || 0 }).then(function (data) {
+            api('ws_saved_replies', conversation ? { conversation_id: conversation } : { channel_id: channelId || 0 }).then(function (data) {
                 cache[key] = { at: Date.now(), items: data.items || [], loading: false };
 
                 if (done) {
@@ -327,5 +341,5 @@
         h.showOffcanvas(node);
     }
 
-    window.PGWsReplies = { at: at, match: match, meta: meta, preview: preview, cached: cached, forget: forget, drawer: drawer };
+    window.PGWsReplies = { at: at, match: match, meta: meta, preview: preview, cached: cached, conversationOf: conversationOf, forget: forget, drawer: drawer };
 }());
