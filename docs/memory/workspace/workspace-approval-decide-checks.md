@@ -38,3 +38,8 @@ deadline not passed. Before, a request whose deadline went by stayed listed
 and counted until `ws_approvals_run()` let it expire, and its Approve was
 refused as closed (test: `tests/approvals_waiting_test.php`). The channel's
 open-items line already left such requests out.
+
+## And taking a request back after its deadline?
+`ws_approval_close_check()` refuses it as closed with `expired` true, and
+`ws_approval_close()` (and the API's close) let it expire, so a flow box
+leaves on expired, not withdrawn (`approvals-hunt.md`).

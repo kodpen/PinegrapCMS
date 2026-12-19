@@ -2783,6 +2783,11 @@ function ws_message_delete($viewer, $message, $as_app = 0)
     // A checklist a task carries moves into the task before the text goes.
     ws_checklist_tasks_detach($message);
 
+    // An approval request it carries closes without a decision (approvals.php).
+    if (function_exists('ws_approval_message_deleted')) {
+        ws_approval_message_deleted((int) $message['id'], (int) $viewer['id']);
+    }
+
     db("UPDATE ws_messages SET body = '', file_id = 0, file_name = '', deleted_at = '" . time() . "' WHERE id = '" . (int) $message['id'] . "'");
     db("DELETE FROM ws_refs WHERE source_type = 'message' AND source_id = '" . (int) $message['id'] . "'");
 
