@@ -5585,7 +5585,7 @@ foreach ($order as $group_key => $ids) {
 
 			// The provider's application is set up on its service's page.
 			$group_rows .= '
-			<a class="pg-card-inner-row connections-row" href="' . h(pg_connections_screen_page_url($page_service)) . '"' . $hidden . '>'
+			<a class="pg-card-inner-row connections-row" href="' . h(pg_connections_screen_row_url($page_service, $query, $filter)) . '"' . $hidden . '>'
 				. $inner . '
 			</a>';
 
@@ -5622,7 +5622,7 @@ foreach ($order as $group_key => $ids) {
 
 			// A service opens its own page.
 			$group_rows .= '
-			<a class="pg-card-inner-row connections-row" href="' . h(pg_connections_screen_page_url($id)) . '"' . $hidden . '>'
+			<a class="pg-card-inner-row connections-row" href="' . h(pg_connections_screen_row_url($id, $query, $filter)) . '"' . $hidden . '>'
 				. $inner . '
 			</a>';
 
@@ -5775,7 +5775,7 @@ if ($provider_page !== '') {
 		'heading_description' => $group_labels['providers'] . (($page_row['uses'] !== '') ? ' · ' . $page_row['uses'] : ''),
 		'breadcrumb'          => array(
 			array('label' => lang('System tools'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/system_tools.php'),
-			array('label' => lang('Connections'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/connections.php'),
+			array('label' => lang('Connections'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_screen_list_url($query, $filter, 'providers')),
 			array('label' => $page_row['name']),
 		),
 		'back'                => $back_shell,
@@ -5868,7 +5868,7 @@ if ($provider_page !== '') {
 		'heading_description' => $group_labels[$page_group] . ' · ' . $page_row['uses'],
 		'breadcrumb'          => array(
 			array('label' => lang('System tools'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/system_tools.php'),
-			array('label' => lang('Connections'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/connections.php'),
+			array('label' => lang('Connections'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_screen_list_url($query, $filter, $page_group)),
 			array('label' => $page_row['name']),
 		),
 		'back'                => $back_shell,

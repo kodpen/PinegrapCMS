@@ -712,6 +712,64 @@ function pg_connections_screen_page_url($id)
 }
 
 /**
+ * The list's own query: its search and its state filter, each left out when
+ * empty, an unknown filter dropped. Pure.
+ *
+ * @param string $query  the search as typed
+ * @param string $filter attention, connected, not_connected or ''
+ * @return array name => value
+ */
+function pg_connections_screen_list_params($query, $filter)
+{
+    $params = array();
+
+    if (trim((string) $query) !== '') {
+        $params['q'] = (string) $query;
+    }
+
+    if (in_array($filter, array('attention', 'connected', 'not_connected'), true)) {
+        $params['state'] = $filter;
+    }
+
+    return $params;
+}
+
+/**
+ * The list as a page left it: its search, its state filter and the group
+ * of the row the page was opened from. Pure.
+ *
+ * @param string $query  the search as typed
+ * @param string $filter attention, connected, not_connected or ''
+ * @param string $group  a group key, '' for the top of the list
+ * @return string
+ */
+function pg_connections_screen_list_url($query, $filter, $group)
+{
+    $params = pg_connections_screen_list_params($query, $filter);
+
+    return 'connections.php'
+        . ($params ? '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986) : '')
+        . (preg_match('/^[a-z_]{1,40}$/D', (string) $group) ? '#connections-group-' . $group : '');
+}
+
+/**
+ * The address a row of the list opens a service's page at, carrying the
+ * list's search and state filter so the page leads back to the list as it
+ * was left. Pure.
+ *
+ * @param string $id     the page's key
+ * @param string $query  the search as typed
+ * @param string $filter attention, connected, not_connected or ''
+ * @return string
+ */
+function pg_connections_screen_row_url($id, $query, $filter)
+{
+    $params = pg_connections_screen_list_params($query, $filter);
+
+    return pg_connections_screen_page_url($id) . ($params ? '&' . http_build_query($params, '', '&', PHP_QUERY_RFC3986) : '');
+}
+
+/**
  * The ready-made MCP connector a page is of: the catalogue key its
  * registry row covers (ws_mcp_catalogue()), '' for any other page. Pure.
  *
