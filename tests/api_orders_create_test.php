@@ -200,3 +200,51 @@ function test_api_orders_create_handler_order()
 	pg_assert_same(0, substr_count($code, "pg_announce('order.created'"), 'order.created comes from the completion, once');
 	pg_assert_same(0, substr_count($code, 'INSERT INTO'), 'no write of its own');
 }
+
+// A refusal names the product of the line at fault. The completion reads the
+// written lines, whose ids are order_items rows, not the 1..n the handler
+// gave its rows before the write: each stage passes its own line map.
+function test_api_orders_create_refusal_names_product()
+{
+	$rows = array(
+		array('id' => 1, 'product_id' => 41),
+		array('id' => 2, 'product_id' => 57),
+	);
+
+	pg_assert_same(array(1 => 41, 2 => 57), api_local_sale_line_products($rows));
+
+	// Before the write: line 2 of the handler's rows.
+	$early = api_local_sale_refusal(array('line_errors' => array(2 => 'Only 1 in stock.'), 'field' => '', 'code' => '', 'message' => 'x'), api_local_sale_line_products($rows), 'cash');
+	pg_assert_same(422, $early['status']);
+	pg_assert_same('items', $early['field']);
+	pg_assert_true(strpos($early['message'], '57') !== false, 'the product, not the line');
+
+	// At the completion: order_items row 9001 holds product 57.
+	$written = array(
+		array('id' => 9000, 'product_id' => 41),
+		array('id' => 9001, 'product_id' => 57),
+	);
+	$late = api_local_sale_refusal(array('line_errors' => array(9001 => 'Only 1 in stock.'), 'field' => '', 'code' => '', 'message' => 'x'), api_local_sale_line_products($written), 'cash');
+	pg_assert_true(strpos($late['message'], '57') !== false, 'the product of the written line');
+	pg_assert_true(strpos($late['message'], '9001') === false, 'never the order_items row id');
+}
+
+// The order number not taken (the table lock refused) is the server's
+// moment, not a fault in the lines: 503 to try again, not 422 on items.
+function test_api_orders_create_number_refusal_is_503()
+{
+	$out = api_local_sale_refusal(array('line_errors' => array(), 'field' => '', 'code' => 'order_number', 'message' => 'The order number could not be taken. Try again.'), array(), 'cash');
+	pg_assert_same(503, $out['status']);
+	pg_assert_same('service_unavailable', $out['code']);
+	pg_assert_same(null, $out['field']);
+
+	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
+	pg_assert_true(strpos($code, "lang('The order number could not be taken. Try again.'), array('code' => 'order_number')") !== false, 'the completion names the refusal');
+
+	$split = api_local_sale_refusal(array('line_errors' => array(), 'field' => '', 'code' => '', 'message' => 'Enter the amount of at least one part.'), array(), 'split');
+	pg_assert_same(422, $split['status']);
+	pg_assert_same('payment_parts', $split['field']);
+
+	$cash = api_local_sale_refusal(array('line_errors' => array(), 'field' => 'received', 'code' => '', 'message' => 'short'), array(), 'cash');
+	pg_assert_same('received', $cash['field']);
+}
