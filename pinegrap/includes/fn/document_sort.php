@@ -75,6 +75,7 @@ function pg_document_sort_words($text)
  * the spaces inside them made one; at most $max characters. Only a tag
  * goes: the reader's words are plain text, and strip_tags() would take
  * everything after a "<" that opens no tag ("children <6 go free") away.
+ * See pg_document_sort_untag() for what counts as a tag.
  *
  * @param mixed $text
  * @param int   $max
@@ -83,7 +84,7 @@ function pg_document_sort_words($text)
 function pg_document_sort_plain($text, $max)
 {
     $text = is_scalar($text) ? (string) $text : '';
-    $text = (string) preg_replace('#</?(?:a|b|strong|i|em|u|s|p|br|hr|span|div|font|small|mark|sup|sub|code|pre|blockquote|ul|ol|li|h[1-6]|table|thead|tbody|tr|td|th)(?:\s[^<>]*)?/?>#iu', ' ', $text);
+    $text = pg_document_sort_untag($text);
     $text = html_entity_decode($text, ENT_QUOTES, 'UTF-8');
     $parts = array();
 
@@ -95,6 +96,56 @@ function pg_document_sort_plain($text, $max)
     }
 
     return mb_substr(implode("\n\n", $parts), 0, max(0, (int) $max));
+}
+
+/**
+ * The text with its HTML tags taken out and every other "<" kept. The
+ * reader's words come from a .docx (the text of its runs), a paste box or
+ * a .md/.txt file: plain text, where markup is only what someone typed. So
+ * a tag is a known name followed by ">", "/>" or attributes that each have
+ * a value ("<a href=...>"), and an opening tag right after a letter or
+ * digit is one only when its closing tag follows: "a<b and c>d", "i<j>k",
+ * "a<b>c" and "x <a and b> y" are comparisons, "Line<br>" and
+ * "<b>bold</b>" are tags.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_document_sort_untag($text)
+{
+    $names = 'a|b|strong|i|em|u|s|p|br|hr|span|div|font|small|mark|sup|sub|code|pre|blockquote|ul|ol|li|h[1-6]|table|thead|tbody|tr|td|th';
+    $attr = '\s+[a-z][a-z0-9:_-]*\s*=\s*(?:"[^"<>]*"|\'[^\'<>]*\'|[^\s"\'<>=`]+)';
+    // Group 1 is set when a letter or digit stands right before the "<".
+    $pattern = '#(?:(?<=[\p{L}\p{N}])())?<(/?)(' . $names . ')((?:' . $attr . ')*)\s*(/?)>#iu';
+
+    $text = (string) $text;
+    if (!preg_match_all($pattern, $text, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+        return $text;
+    }
+
+    // Where each name is closed last.
+    $closed = array();
+    foreach ($found as $m) {
+        if ($m[2][0] === '/') {
+            $closed[strtolower($m[3][0])] = $m[0][1];
+        }
+    }
+
+    $out = '';
+    $from = 0;
+    foreach ($found as $m) {
+        $tag = $m[0][0];
+        $at = $m[0][1];
+        $name = strtolower($m[3][0]);
+        $drop = $m[2][0] === '/' || $m[5][0] === '/' || in_array($name, array('br', 'hr'), true)
+            || !isset($m[1]) || $m[1][1] < 0
+            // Right after a letter: a tag only when it is closed later on.
+            || (isset($closed[$name]) && $closed[$name] > $at);
+        $out .= substr($text, $from, $at - $from) . ($drop ? ' ' : $tag);
+        $from = $at + strlen($tag);
+    }
+
+    return $out . substr($text, $from);
 }
 
 /**

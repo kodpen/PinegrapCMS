@@ -14,6 +14,11 @@ module: document_sort
 - Kept from the answer (`pg_document_sort_proposals()`): a kind only from the section's fits and not its own; a shorter text only for a text or intro over 300 words sent whole, at most four fifths of its words. An answer without `proposals` is "Pinegrap AI did not answer"; `off: true` (Pinegrap AI not set up any more) takes the button away.
 - The prompt (`pg_document_sort_messages()`) ends with the shared writer rules and the answer's shape; the sections go as a `pg_ai_data_block()`.
 
+## Which "<" is taken out of the words sent?
+- Only HTML tags (`pg_document_sort_untag()`, called by `pg_document_sort_plain()`), never with `strip_tags()`. The words are plain text (a .docx run's text, the paste box, a .md/.txt file) and the page escapes them, so markup is only what someone typed.
+- A tag is a known name (a, b, p, br, span, td…) followed by ">", "/>" or attributes that each have a value (`<a href=…>`). An opening tag right after a letter or digit counts only when its closing tag comes later; `<br>`/`<hr>` always count. Entities are read after.
+- Kept: "Kids <6", "x<y", "<3", "<=", "<info@example.com>", "a<b and c>d", "x <a and b> y", "i<j>k", "a<b>c", "&lt;b&gt;" (sent as "<b>"). Before PR for issue #16588, "a<b and c>d" was sent as "a d".
+
 ## How are the proposals shown and taken?
 - While it works the button reads "Sorting…" and the rows stay usable; a row whose kind or words changed since the press (`sig()`) gets no proposal (`takeProposals()`).
 - A proposal is a tinted line under its row, the head's pill "N proposals" in place of "N to check". A kind: "Proposed: Prices instead of Cards", "Accept" (`choose()`, the mark gone) and "Leave". A shorter text: "A shorter text: 96 words in place of 420", "Show"/"Hide" (yours beside the proposed one), "Use the shorter text" (`shorten()`: its paragraphs become the row's), "Keep mine". No button takes all; choosing a kind from the list drops that row's kind proposal.

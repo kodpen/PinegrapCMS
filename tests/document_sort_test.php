@@ -94,6 +94,23 @@ function test_document_sort_plain_keeps_less_than()
 	pg_assert_same(8, $in['sections']['p0']['words'], 'every word counted');
 }
 
+// A comparison written with letters is not a tag: only a known tag name
+// followed by ">", "/" or attributes with values goes, and an opening tag
+// right after a letter only when its closing tag follows.
+function test_document_sort_plain_keeps_letter_comparisons()
+{
+	pg_assert_same('If a<b and c>d, the lower price applies.', pg_document_sort_plain('If a<b and c>d, the lower price applies.', 200), 'a<b and c>d');
+	pg_assert_same('Compare x <a and b> y.', pg_document_sort_plain('Compare x <a and b> y.', 200), 'words between <a and >');
+	pg_assert_same('i<j>k and a<b>c', pg_document_sort_plain('i<j>k and a<b>c', 200), 'letters on both sides');
+	pg_assert_same('Kids <6 go free, x<y, <3, <= 5, <info@example.com>', pg_document_sort_plain('Kids <6 go free, x<y, <3, <= 5, <info@example.com>', 200), 'the kept cases');
+	pg_assert_same('Write <b> for bold', pg_document_sort_plain('Write &lt;b&gt; for bold', 200), 'an escaped tag is words');
+	pg_assert_same('bold and link and words', pg_document_sort_plain('<b>bold</b> and <a href="https://example.com" target=_blank>link</a> and <p>words', 200), 'real tags go');
+	pg_assert_same('Line one next and bold', pg_document_sort_plain('Line one<br>next and<b>bold</b>', 200), 'a tag after a letter goes when it is one');
+	$in = pg_document_sort_input(array(array('id' => 'p0', 'kind' => 'text', 'text' => 'If a<b and c>d, the lower price applies.')));
+	$messages = pg_document_sort_messages($in['sections'], 'English');
+	pg_assert_true(strpos($messages[1]['content'], 'If a<b and c>d, the lower price applies.') !== false, 'the words sent whole');
+}
+
 // The prompt ends with the answer's shape, the shared rules before it;
 // the sections go as a data block.
 function test_document_sort_messages()

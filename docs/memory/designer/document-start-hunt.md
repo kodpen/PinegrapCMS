@@ -5,7 +5,7 @@ module: document_start
 ---
 
 ## What was fixed?
-- "Sort it for me" lost a section's words after a "<" that opens no tag ("Kids <6 go free…"): `pg_document_sort_plain()` used `strip_tags()`, which drops everything to the next ">" or to the end. It now takes out only HTML tags by name; the words, their count and a proposed shorter text keep them.
+- "Sort it for me" lost a section's words after a "<" that opens no tag ("Kids <6 go free…"): `pg_document_sort_plain()` used `strip_tags()`, which drops everything to the next ">" or to the end. It now takes out only real HTML tags (rule in `document-sort.md`); the words, their count and a proposed shorter text keep them.
 - A picture Word places more than once (one media part) was written to the File Manager once per place (`logo.png`, `logo-1.png`, …). It is stored once, every place gets the same address, the file's description is the first alternative text one place has.
 - On a server whose `upload_max_filesize` or `post_max_size` is under 8 MB, a 3 MB file was refused as "The file is larger than 8 MB" and the drop place promised "up to 8 MB". Both name the lower limit now (`pg_document_start_max_bytes()`, `pg_document_start_size_refusal()`).
 
