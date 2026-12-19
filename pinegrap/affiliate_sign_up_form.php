@@ -28,7 +28,11 @@ if (AFFILIATE_PROGRAM != true) {
 
 // if user is not logged in, send user to registration entrance screen to login or register
 if (pg_session_signed_in() == false) {
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(get_request_uri()));
+    // A post from a designed page whose sign-in ended comes back to that
+    // page once signed in, not to this file's classic screen.
+    $sign_in_page_id = (isset($_POST['current_page_id']) && is_scalar($_POST['current_page_id'])) ? (int) $_POST['current_page_id'] : 0;
+    $send_to = pg_aff_sign_in_send_to(PATH, ($sign_in_page_id > 0) ? get_page_name($sign_in_page_id) : '', get_request_uri());
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode($send_to));
     exit();
 }
 

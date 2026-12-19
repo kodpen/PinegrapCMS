@@ -34,6 +34,19 @@ function test_affiliate_sign_up_handler_finds_account_by_session_user_id()
 	pg_assert_contains('pg_session_user_id($_SESSION)', $source, 'the session\'s user id');
 }
 
+// A post whose sign-in ended goes to sign in and then back to the page the
+// form was on, not to the classic screen of the handler.
+function test_affiliate_sign_up_sign_in_send_to()
+{
+	pg_assert_same('/apply', pg_aff_sign_in_send_to('/', 'apply', '/pg/affiliate_sign_up_form.php'), 'the designed page');
+	pg_assert_same('/site/my%20page', pg_aff_sign_in_send_to('/site/', 'my page', '/x'), 'under the site path, encoded');
+	pg_assert_same('/pg/affiliate_sign_up_form.php', pg_aff_sign_in_send_to('/', '', '/pg/affiliate_sign_up_form.php'), 'no page: the request');
+	pg_assert_same('/pg/affiliate_sign_up_form.php', pg_aff_sign_in_send_to('/', null, '/pg/affiliate_sign_up_form.php'), 'a page that is gone');
+
+	$source = _affiliate_sign_up_handler_source();
+	pg_assert_contains('pg_aff_sign_in_send_to(PATH,', $source, 'the handler asks it');
+}
+
 // An approved affiliate keeps its code whatever is posted; a kept code set
 // before the 50-character and referral-shape rules, or by staff, is not
 // refused, or the affiliate could never change the address again.

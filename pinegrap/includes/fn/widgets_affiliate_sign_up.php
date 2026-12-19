@@ -173,6 +173,24 @@ function pg_aff_code_is_kept($stored, $approved)
 }
 
 /**
+ * Where the sign-in a signed-out post is sent to brings the visitor back:
+ * the page the form was posted from, else the request (the classic screen).
+ * Before, a designed page's post whose sign-in had ended came back to the
+ * classic screen instead of the page. Pure.
+ *
+ * @param string      $path      PATH
+ * @param string|null $page_name the posting page's name, '' or null for none
+ * @param string      $request   the request's address
+ * @return string
+ */
+function pg_aff_sign_in_send_to($path, $page_name, $request)
+{
+    $page_name = (string) $page_name;
+
+    return ($page_name !== '') ? (string) $path . encode_url_path($page_name) : (string) $request;
+}
+
+/**
  * Why the sign-up form refuses a posted affiliate code, '' when it may be
  * stored (an empty code is the required check's). 'too_long' past 50
  * characters: the group offer's key code (key_codes.code) holds 50, and a
