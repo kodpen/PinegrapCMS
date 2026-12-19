@@ -9,7 +9,7 @@ module: application_programs
 - Eligibility never refuses: a failing entry is saved and marked not eligible.
 
 ## Which paths enter a completed record?
-- Every staff path that completes a record, and the site form. Architect (2026-12-19, agent channel message 4431): records typed in by staff on Add Submitted Form or imported never reached the review list, so they enter too.
+- Every staff path that completes a record, and the site form. Architect (2026-12-19, agent channel message 4431): records typed in by staff on Add Submitted Form or imported never reached the review list, so they enter too (#16964).
 - The site form: `custom_form.php`.
 - Edit's "Convert Complete", the list's Status and the designer's Publish: `pg_submitted_form_completed_actions()` (`includes/fn/submitted_form_list_edit.php`).
 - Add Submitted Form's "Save and Complete", the Site API's create of a completed submission (`includes/api/resources/forms.php`) and the designer's new record saved complete (`includes/fn/record_new.php`): `pg_submitted_form_create()` (`includes/fn/submitted_form_writes.php`), after every answer and signature is stored.
