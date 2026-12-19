@@ -368,3 +368,25 @@ function test_campaign_profile_flow_item_never_fired()
 	pg_assert_true(!pg_profile_flow_item_fires(array('action' => 'contact_group_joined', 'action_item_id' => 0)));
 	pg_assert_true(pg_profile_flow_item_fires(array('action' => 'calendar_event_reserved', 'action_item_id' => 5)));
 }
+
+// A profile counted from its action but set "before" it with a send time
+// (a row from before the form forced "after") moves its moment to that time
+// on the action's day or the day before, always past: it makes no campaign.
+// Its flow would wait for the send time and mail every action, so it stays.
+// Before with no send time sends at once, as after does.
+function test_campaign_profile_flow_before_action_send_time()
+{
+	$row = array('schedule_length' => 0, 'schedule_unit' => 'days', 'schedule_time' => '10:00:00', 'schedule_period' => 'before', 'schedule_base' => 'action');
+	$never = pg_profile_flow_wait($row, 129600);
+
+	pg_assert_false($never['ok'], 'a send time before its action never comes');
+	pg_assert_contains('sends nothing today', $never['reason']['string'] ?? '');
+	pg_assert_same(array('ok' => true, 'config' => null, 'minutes' => 0, 'reason' => ''), pg_profile_flow_wait(array('schedule_time' => '00:00:00') + $row, 129600), 'before with no send time: at once');
+
+	$profiles = array(1 => campaign_profile_flow_test_row(1, $row), 2 => campaign_profile_flow_test_row(2, array('action' => 'email_campaign_sent', 'action_item_id' => 1)));
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+	pg_assert_same(array(), $plan['flows'], 'no flow mails what the profile never sent');
+	pg_assert_contains('Profile 1', pg_profile_flow_reason_text($plan['left'][2]));
+}
+

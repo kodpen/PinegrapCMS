@@ -150,6 +150,13 @@ function pg_profile_flow_wait($profile, $max)
         return $refuse(array('string' => 'It sends before its action, which no Wait box can do.'));
     }
 
+    // Counted back from its action and then moved to a time of day on that
+    // day or the day before, its moment has always passed: the profile makes
+    // no campaign, while a Wait box would move on to the time and send.
+    if ($before && ($time !== '')) {
+        return $refuse(array('string' => 'Its send time falls before its action, so it sends nothing today.'));
+    }
+
     if ($minutes > (int) $max) {
         return $refuse(array('string' => 'It waits longer than a flow\'s Wait box may.'));
     }
