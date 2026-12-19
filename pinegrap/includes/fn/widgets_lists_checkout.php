@@ -351,12 +351,14 @@ function pg_sw_list_checkout_rows($data)
 // The express order's lines in the cart list's item shape
 // (pg_sw_list_cart_rows()): $items the widget's lines (item_id,
 // product_name, short_description, quantity, price, image_name,
-// address_name, ship_to_id); $fmt formats minor units; $remove_url maps a
-// line id to its remove address.
-function pg_sw_list_checkout_cart_items($items, $fmt, $remove_url)
+// address_name, ship_to_id, product_enabled when read); $fmt formats minor
+// units; $remove_url maps a line id to its remove address; $detail the page
+// product links open (null: the catalog detail page the site resolves). A
+// line links as an order line does (pg_sw_order_item_url()): nowhere for a
+// switched-off product or without a detail page.
+function pg_sw_list_checkout_cart_items($items, $fmt, $remove_url, $detail = null)
 {
     $base   = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
-    $detail = null;
     $out    = array();
     foreach ((array)$items as $it) {
         if (!is_array($it)) continue;
@@ -374,7 +376,7 @@ function pg_sw_list_checkout_cart_items($items, $fmt, $remove_url)
             'unit_price'        => $fmt($unit),
             'line_total'        => $fmt($unit * $qty),
             'image'             => !empty($it['image_name']) ? $base . encode_url_path((string)$it['image_name']) : '',
-            'url'               => ($slug === '') ? '' : $base . (($detail !== '') ? encode_url_path($detail) . '/' : '') . encode_url_path($slug),
+            'url'               => pg_sw_order_item_url($slug, !isset($it['product_enabled']) || !empty($it['product_enabled']), (string)$detail, $base),
             'remove_url'        => (string)$remove_url((int)$it['item_id']),
             'ship_to_id'        => isset($it['ship_to_id']) ? (int)$it['ship_to_id'] : 0,
         );

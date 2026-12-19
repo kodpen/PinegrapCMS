@@ -11,10 +11,11 @@ module: widgets_lists_cart
 
 ## Which key and tokens?
 - Key `__ship_to_key`, as the order lists ([[widget-lists-order]]): both renderers fill it `0` (the whole cart); rows are filed under 0 and under each line's recipient, ready for a recipients list.
-- Tokens are the cart loop's names: `__item_id`, `__item_name`, `__item_short_description`, `__item_qty`, `__item_price`, `__item_total`, `__item_image`, `__item_image_alt` (short description, else the name), `__item_url` (`#` without a detail page), `__item_remove_url` (remove_item_from_cart.php back to the page, with the CSRF token). No quantity input, no HTML blocks: list rows are escaped.
+- Tokens are the cart loop's names: `__item_id`, `__item_name`, `__item_short_description`, `__item_qty`, `__item_price`, `__item_total`, `__item_image`, `__item_image_alt` (short description, else the name).
+- `__item_url`: `#` for a removed or switched-off product or without a detail page: mini cart and express order build it with `pg_sw_order_item_url()`. `__item_remove_url`: remove_item_from_cart.php back to the page without `cart_added`, with the CSRF token. No quantity input, no HTML blocks: list rows are escaped.
 
 ## Where are the rows read?
-- The cart widget publishes from its own `$items` (no query), before its static values. The cart link reads them only when its tree drew the list (`pg_sw_list_cart_read()`: one query, the catalog detail page the site resolves, prices with the link's currency symbol).
+- The cart widget publishes from its own `$items` (no query), before its static values. The cart link reads them only when its tree drew the list (`pg_sw_list_cart_read()`: one query, mapped by the pure `pg_sw_list_cart_read_items()`, prices with the link's currency symbol).
 - A cart in a market prints its mini cart and the link's Subtotal as they are, in its currency: the cart link runs `pg_order_display_begin()` around both, as the cart widget runs `pg_market_cart_drawn()`; before, they were converted a second time.
 
 ## What does the editor give?
