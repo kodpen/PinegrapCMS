@@ -1276,7 +1276,9 @@ function install_shutdown_guard() {
 
 	if (is_array($last) && in_array($last['type'], array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR, E_RECOVERABLE_ERROR))) {
 
-		$message = $last['message'] . ' (' . basename($last['file']) . ':' . $last['line'] . ')';
+		install_log('fatal error: ' . $last['message'] . ' (' . $last['file'] . ':' . $last['line'] . ')');
+
+		$message = install_error_text($last['message']) . ' (' . basename($last['file']) . ':' . $last['line'] . ')';
 
 	}
 
@@ -1308,10 +1310,58 @@ function install_run_end() {
 
 }
 
+// A PHP message as the screen, data/temp/upgrade_last.json and the progress file show it:
+// the first line only (a fatal error of an uncaught exception carries its stack trace), and
+// the directory of the software and the one above it (the site) cut from every path, so
+// /home/user/public_html/pinegrap/includes/fn/core.php reads includes/fn/core.php. The
+// error log keeps the whole message.
+function install_error_text($text) {
+
+	$text = (string) $text;
+
+	$cut = strpos($text, "\nStack trace:");
+
+	if ($cut !== false) {
+
+		$text = substr($text, 0, $cut);
+
+	}
+
+	$software = realpath(dirname(__FILE__) . '/../..');
+
+	if ($software === false) {
+
+		return trim($text);
+
+	}
+
+	// the software's directory before the site's, so its paths keep only what is inside it
+	foreach (array($software, dirname($software)) as $root) {
+
+		$root = rtrim(str_replace('\\', '/', $root), '/');
+
+		if (strlen($root) < 2) {
+
+			continue;
+
+		}
+
+		foreach (array($root, str_replace('/', '\\', $root)) as $spelling) {
+
+			$text = str_replace(array($spelling . '/', $spelling . '\\'), '', $text);
+
+		}
+
+	}
+
+	return trim($text);
+
+}
+
 // What a failed step is reported as: the message, and for a query failure the statement.
 function install_describe_error($e) {
 
-	$description = array('message' => $e->getMessage(), 'statement' => '');
+	$description = array('message' => install_error_text($e->getMessage()), 'statement' => '');
 
 	if ($e instanceof InstallQueryException) {
 
@@ -1338,6 +1388,34 @@ function install_run_deadline_passed($deadline, $now = null) {
 	}
 
 	return ((($now === null) ? microtime(true) : (float) $now) >= (float) $deadline);
+
+}
+
+// The key to start from once the lock is held: the version config.version holds when it
+// is a later version of the list than $from_key, else $from_key. Only ever forward: a
+// number the list does not hold, an earlier one (a database from before 5.5.0, whose
+// steps do not write it) or a read that fails keep the key the caller worked out.
+function install_locked_from_key($versions, $from_key) {
+
+	try {
+
+		$stored = db_value("SELECT version FROM config LIMIT 1");
+
+	} catch (Throwable $e) {
+
+		return $from_key;
+
+	}
+
+	if ((!is_string($stored)) || ($stored === '')) {
+
+		return $from_key;
+
+	}
+
+	$key = install_version_key($stored, $versions);
+
+	return (($key !== false) && ($key > $from_key)) ? $key : $from_key;
 
 }
 
@@ -1448,6 +1526,18 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 		$result['error'] = $e->getMessage();
 
 		return $result;
+
+	}
+
+	// The caller read config.version before it had the lock; another request may have
+	// applied versions since and let the lock go. The run starts from what is held now.
+	$locked_key = install_locked_from_key($versions, $from_key);
+
+	if ($locked_key != $from_key) {
+
+		$from_key = $locked_key;
+
+		$result['last'] = (($last !== null) && (isset($versions[$from_key + 1])) && ($last['version'] == $versions[$from_key + 1]['number'])) ? $last : null;
 
 	}
 
@@ -1572,6 +1662,17 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 				}
 
+				// The version is written here, before any output, so a browser that goes
+				// away while the step is reported cannot leave the schema ahead of the
+				// number. Inside the try: a write that fails (the connection went away
+				// under a long step) is this version's failure, reported like any other,
+				// and the version runs again next time.
+				if (($pause === null) && (($key_5_5_0 === false) || ($key >= $key_5_5_0))) {
+
+					db("UPDATE config SET version = '" . e($number) . "'");
+
+				}
+
 			} catch (Throwable $e) {
 
 				$description = install_describe_error($e);
@@ -1610,14 +1711,6 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 				}
 
 				break;
-
-			}
-
-			// The version is written here, before any output, so a browser that goes away
-			// while the step is reported cannot leave the schema ahead of the number.
-			if (($key_5_5_0 === false) || ($key >= $key_5_5_0)) {
-
-				db("UPDATE config SET version = '" . e($number) . "'");
 
 			}
 
