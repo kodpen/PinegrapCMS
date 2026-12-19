@@ -58,6 +58,11 @@ define('WS_APPROVAL_MAX_PEOPLE', 10);
 define('WS_APPROVAL_REMIND_BEFORE', 86400);
 
 /**
+ * The latest deadline ws_approvals.closes_at (INT UNSIGNED) keeps.
+ */
+define('WS_APPROVAL_CLOSES_LAST', 4294967295);
+
+/**
  * Are the tables there (2026.4.8, 8.87)?
  *
  * @return bool
@@ -154,6 +159,44 @@ function ws_approval_outcome($rule, $decisions, $now, $closes_at)
     }
 
     return 'open';
+}
+
+/**
+ * What is wrong with a deadline, '' when nothing: 'past' when it is not at
+ * least a minute away, 'far' when the table cannot keep it (a date in the
+ * year 9999, or a big number over the API, failed the insert after the
+ * request's message was posted). 0 is no deadline. Pure.
+ *
+ * @param int $closes_at
+ * @param int $now
+ * @return string '' | past | far
+ */
+function ws_approval_deadline_problem($closes_at, $now)
+{
+    $closes_at = (int) $closes_at;
+
+    if ($closes_at === 0) {
+        return '';
+    }
+
+    if ($closes_at <= (int) $now + 60) {
+        return 'past';
+    }
+
+    return ($closes_at > WS_APPROVAL_CLOSES_LAST) ? 'far' : '';
+}
+
+/**
+ * Has an open request's deadline come? It refuses answers, taking back and
+ * closing from then on; the clock or the next answer lets it expire. Pure.
+ *
+ * @param array $approval
+ * @param int   $now
+ * @return bool
+ */
+function ws_approval_due($approval, $now)
+{
+    return ((int) ($approval['closes_at'] ?? 0) > 0) && ((int) $approval['closes_at'] <= (int) $now);
 }
 
 /**
@@ -437,9 +480,14 @@ function ws_approval_input($viewer, $channel, $data, $strict = true, $app_id = 0
 
     $rule = ((string) ($data['rule'] ?? 'any') === 'all') ? 'all' : 'any';
     $closes_at = max(0, (int) ($data['closes_at'] ?? 0));
+    $deadline = ws_approval_deadline_problem($closes_at, time());
 
-    if (($closes_at > 0) && ($closes_at <= time() + 60)) {
+    if ($deadline === 'past') {
         return $fail(lang('The deadline has to be later than now.'), 'closes_at');
+    }
+
+    if ($deadline === 'far') {
+        return $fail(lang('The deadline is too far away.'), 'closes_at');
     }
 
     return array('ok' => true, 'error' => '', 'field' => '', 'title' => $title, 'text' => $text, 'approvers' => $approvers, 'agents' => $agents, 'guests' => $guests, 'rule' => $rule, 'closes_at' => $closes_at);
@@ -549,6 +597,9 @@ function ws_approvals_map($message_ids, $viewer)
     foreach ($rows as $row) {
         $approval_id = (int) $row['id'];
         $open = ((int) $row['closed_at'] === 0);
+        // Its deadline came and the clock has not settled it yet: no answer,
+        // Take back or Close is offered, as none would be taken.
+        $answerable = $open && !ws_approval_due($row, time());
         $channel = ws_channel($row['channel_id']);
         $can_post = !$guest && $channel && ws_can_post_channel($viewer, $channel)
             && !ws_message_in_past(array('id' => (int) $row['message_id'], 'channel_id' => (int) $row['channel_id']));
@@ -603,7 +654,7 @@ function ws_approvals_map($message_ids, $viewer)
                 'decision'    => $decision,
                 'note'        => (string) $answer['note'],
                 'time'        => ((int) $answer['decided_at'] > 0) ? ws_time_label($answer['decided_at']) : '',
-                'can_resend'  => $open && $can_post && ($decision === 'pending') && ws_approval_can_ask_guests($viewer),
+                'can_resend'  => $answerable && $can_post && ($decision === 'pending') && ws_approval_can_ask_guests($viewer),
             );
         }
 
@@ -643,9 +694,9 @@ function ws_approvals_map($message_ids, $viewer)
             'people'      => $list,
             'counts'      => $counts,
             'mine'        => $mine,
-            'can_decide'  => $open && $can_post && ($mine === 'pending'),
-            'can_withdraw' => $open && !$guest && ((int) $row['created_by'] === (int) $viewer['id']) && ($channel !== null) && ws_can_read_channel($viewer, $channel),
-            'can_close'   => $open && !$guest && ((int) $row['created_by'] !== (int) $viewer['id']) && ((int) ($viewer['role'] ?? 3) < 3)
+            'can_decide'  => $answerable && $can_post && ($mine === 'pending'),
+            'can_withdraw' => $answerable && !$guest && ((int) $row['created_by'] === (int) $viewer['id']) && ($channel !== null) && ws_can_read_channel($viewer, $channel),
+            'can_close'   => $answerable && !$guest && ((int) $row['created_by'] !== (int) $viewer['id']) && ((int) ($viewer['role'] ?? 3) < 3)
                 && ($channel !== null) && ws_can_read_channel($viewer, $channel),
             'result_id'   => (int) $row['result_message_id'],
             'answer'      => (string) ($asked[$approval_id]['answer'] ?? 'none'),
@@ -821,7 +872,7 @@ function ws_approval_decide_check($viewer, $approval, $decision, $note = null)
         return array('ok' => false, 'error' => lang('The approval request is closed.'), 'expired' => false);
     }
 
-    if (((int) $approval['closes_at'] > 0) && ((int) $approval['closes_at'] <= time())) {
+    if (ws_approval_due($approval, time())) {
         return array('ok' => false, 'error' => lang('The approval request is closed.'), 'expired' => true);
     }
 
@@ -965,25 +1016,34 @@ function ws_approval_evaluate($approval, $actor_id = 0)
  *
  * @param array $viewer
  * @param array $approval
- * @return array ok, error, refusal ('' | closed | missing | forbidden)
+ * A request whose deadline came is refused as closed with expired set:
+ * it expires, it is not taken back (a flow waiting on it leaves on expired).
+ *
+ * @param array $viewer
+ * @param array $approval
+ * @return array ok, error, refusal ('' | closed | missing | forbidden), expired
  */
 function ws_approval_close_check($viewer, $approval)
 {
     if ((int) $approval['closed_at'] > 0) {
-        return array('ok' => false, 'error' => lang('The approval request is closed.'), 'refusal' => 'closed');
+        return array('ok' => false, 'error' => lang('The approval request is closed.'), 'refusal' => 'closed', 'expired' => false);
     }
 
     $channel = ws_channel($approval['channel_id']);
 
     if (!$channel || !ws_can_read_channel($viewer, $channel)) {
-        return array('ok' => false, 'error' => lang('That approval request could not be found.'), 'refusal' => 'missing');
+        return array('ok' => false, 'error' => lang('That approval request could not be found.'), 'refusal' => 'missing', 'expired' => false);
     }
 
     if (((int) $approval['created_by'] !== (int) $viewer['id']) && ((int) $viewer['role'] >= 3)) {
-        return array('ok' => false, 'error' => lang('Only the person who asked, or staff, can close the approval request.'), 'refusal' => 'forbidden');
+        return array('ok' => false, 'error' => lang('Only the person who asked, or staff, can close the approval request.'), 'refusal' => 'forbidden', 'expired' => false);
     }
 
-    return array('ok' => true, 'error' => '', 'refusal' => '');
+    if (ws_approval_due($approval, time())) {
+        return array('ok' => false, 'error' => lang('The approval request is closed.'), 'refusal' => 'closed', 'expired' => true);
+    }
+
+    return array('ok' => true, 'error' => '', 'refusal' => '', 'expired' => false);
 }
 
 /**
@@ -999,12 +1059,35 @@ function ws_approval_close($viewer, $approval)
     $checked = ws_approval_close_check($viewer, $approval);
 
     if (!$checked['ok']) {
+        // Its time ran out before it was taken back: it expires now.
+        if ($checked['expired']) {
+            ws_approval_evaluate($approval);
+        }
+
         return array('ok' => false, 'error' => $checked['error']);
     }
 
     ws_approval_settle($approval, 'withdrawn', (int) $viewer['id']);
 
     return array('ok' => true, 'error' => '');
+}
+
+/**
+ * A request message deleted for everyone closes its request without a
+ * decision, as Take back or Close does: with the message gone nobody can
+ * answer it, so it would wait for ever (a flow box with no deadline among
+ * them) or expire under a deleted message.
+ *
+ * @param int $message_id
+ * @param int $actor_id whoever deleted it
+ */
+function ws_approval_message_deleted($message_id, $actor_id)
+{
+    $approval = ws_approval_of_message($message_id);
+
+    if ($approval && ((int) $approval['closed_at'] === 0)) {
+        ws_approval_settle($approval, 'withdrawn', (int) $actor_id);
+    }
 }
 
 /**

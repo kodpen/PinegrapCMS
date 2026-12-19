@@ -167,6 +167,12 @@ function ws_api_approvals_close($params)
     }
 
     if (!$checked['ok']) {
+        // Its deadline came: it expires rather than being taken back, as in
+        // the panel; a dry run leaves that to the clock.
+        if (!empty($checked['expired']) && !api_dry_run_requested()) {
+            ws_approval_evaluate($approval);
+        }
+
         api_fail_validation($checked['error']);
     }
 
