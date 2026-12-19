@@ -11,6 +11,7 @@ description: The conversation timeline's card: head, the decision or note line, 
 ## What is a row?
 - `button.ws-ctl-row`, 30 px, the whole row the link: a 22 px icon tile, the kind as a quiet word, the name cut with three dots, what came of it at the right, a chevron. Four at most, then "N more, in the message", which opens the message.
 - The read (`ws_conversation_timeline_tools()`) gives each row its kind, name, result and where it leads (`go`, `id`, `url`); only what the reader may open is a row.
+- A task row: a task still in the message's channel, or one moved elsewhere that `ws_can_see_task()` lets the reader see. A name written by a person (a task's or approval's title, a poll's option, a check-in's question) reads as plain words with the reader's tags, never a raw token (`conversation-timeline-hunt.md`).
 - Results: a task's status, a file's size, a voice message's length, "N rows" for a table, a poll's or an agent question's votes or winner, an approval's "1 / 3", an agent request's state.
 
 ## Which rows come from where? (architect, 2026-11-21, request 2404)

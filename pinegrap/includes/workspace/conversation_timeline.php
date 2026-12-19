@@ -261,6 +261,35 @@ function ws_conversation_timeline_tools($viewer, $rows, $bodies = array(), $refs
     }
 
     $in = implode(',', $ids);
+    $channels = array();
+
+    foreach ($rows as $row) {
+        $channels[(int) $row['id']] = (int) $row['channel_id'];
+    }
+
+    // Words written into a record (a task's title, a poll's option, an
+    // approval's title, a check-in's question) read as the conversation
+    // reads them: a tag named by this reader's rights, never left as its
+    // raw token, and the markdown off. Tags not among the messages' own are
+    // resolved once a kind.
+    $resolve = function ($texts) use ($viewer, &$refs) {
+        $tokens = array();
+
+        foreach ((array) $texts as $text) {
+            foreach (ws_tokens((string) $text) as $token) {
+                if (!isset($refs[$token['type'] . ':' . $token['id']])) {
+                    $tokens[] = $token;
+                }
+            }
+        }
+
+        if (!empty($tokens)) {
+            $refs = (array) $refs + (array) ws_refs_resolve($viewer, $tokens);
+        }
+    };
+    $plain = function ($text) use ($viewer, &$refs) {
+        return ws_plain_line($viewer, (string) $text, (array) $refs);
+    };
 
     // Notes shared in the channel, each only for a reader who may read it
     // and none behind a closed lock (locking takes a note's shares back; the
@@ -291,14 +320,10 @@ function ws_conversation_timeline_tools($viewer, $rows, $bodies = array(), $refs
         }
     }
 
-    // A task made of a message, and a task's card; one row a task.
-    $seen = array();
-
-    foreach ((array) db_items("SELECT id, title, status, source_message_id FROM ws_tasks WHERE source_message_id IN (" . $in . ") ORDER BY id") as $task) {
-        $seen[(int) $task['source_message_id'] . ':' . (int) $task['id']] = true;
-        $out[(int) $task['source_message_id']][] = ws_conversation_timeline_task($task);
-    }
-
+    // A task made of a message, and a task's card; one row a task. A task
+    // still in the message's channel is as readable as the channel (the
+    // caller's gate); one moved to another channel or to none is a row only
+    // for a reader who may see it there.
     $cards = array();
 
     foreach ($rows as $row) {
@@ -307,13 +332,29 @@ function ws_conversation_timeline_tools($viewer, $rows, $bodies = array(), $refs
         }
     }
 
-    if (!empty($cards)) {
-        foreach ((array) db_items("SELECT id, title, status FROM ws_tasks WHERE id IN (" . implode(',', array_keys($cards)) . ")") as $task) {
-            $message_id = $cards[(int) $task['id']];
+    $made = (array) db_items("SELECT id, title, status, source_message_id, channel_id, creator_id, department_id FROM ws_tasks WHERE source_message_id IN (" . $in . ") ORDER BY id");
+    $carded = empty($cards) ? array() : (array) db_items("SELECT id, title, status, source_message_id, channel_id, creator_id, department_id FROM ws_tasks WHERE id IN (" . implode(',', array_keys($cards)) . ")");
+    $resolve(array_map(function ($task) { return $task['title']; }, array_merge($made, $carded)));
+    $seen = array();
 
-            if (!isset($seen[$message_id . ':' . (int) $task['id']])) {
-                $out[$message_id][] = ws_conversation_timeline_task($task);
-            }
+    $readable = function ($task, $message_id) use ($viewer, $channels) {
+        return ((int) $task['channel_id'] === ($channels[$message_id] ?? -1)) || ws_can_see_task($viewer, $task);
+    };
+
+    foreach ($made as $task) {
+        $message_id = (int) $task['source_message_id'];
+        $seen[$message_id . ':' . (int) $task['id']] = true;
+
+        if ($readable($task, $message_id)) {
+            $out[$message_id][] = ws_conversation_timeline_task(array('title' => $plain($task['title'])) + $task);
+        }
+    }
+
+    foreach ($carded as $task) {
+        $message_id = $cards[(int) $task['id']];
+
+        if (!isset($seen[$message_id . ':' . (int) $task['id']]) && $readable($task, $message_id)) {
+            $out[$message_id][] = ws_conversation_timeline_task(array('title' => $plain($task['title'])) + $task);
         }
     }
 
@@ -423,6 +464,22 @@ function ws_conversation_timeline_tools($viewer, $rows, $bodies = array(), $refs
             $options[(int) $option['poll_id']][] = array('label' => (string) $option['label'], 'votes' => (int) $option['votes']);
         }
 
+        $labels = array();
+
+        foreach ($options as $list) {
+            foreach ($list as $option) {
+                $labels[] = $option['label'];
+            }
+        }
+
+        $resolve($labels);
+
+        foreach ($options as $poll_id => $list) {
+            foreach ($list as $index => $option) {
+                $options[$poll_id][$index]['label'] = $plain($option['label']);
+            }
+        }
+
         foreach ($polls as $poll) {
             $question = !empty($poll['agent_question']);
             $result = $question
@@ -444,9 +501,11 @@ function ws_conversation_timeline_tools($viewer, $rows, $bodies = array(), $refs
             $counts[(int) $count['approval_id']][(string) $count['decision']] = (int) $count['n'];
         }
 
+        $resolve(array_map(function ($approval) { return $approval['title']; }, $approvals));
+
         foreach ($approvals as $approval) {
             $result = ws_conversation_timeline_approval_result((string) $approval['outcome'], $counts[(int) $approval['id']] ?? array());
-            $out[(int) $approval['message_id']][] = ws_conversation_timeline_tool('approval', (string) $approval['title'], $result['result'], $result['state']);
+            $out[(int) $approval['message_id']][] = ws_conversation_timeline_tool('approval', $plain($approval['title']), $result['result'], $result['state']);
         }
     }
 
@@ -474,8 +533,11 @@ function ws_conversation_timeline_tools($viewer, $rows, $bodies = array(), $refs
     }
 
     if (pg_schema_has('ws_checkins', 'question')) {
-        foreach ((array) db_items("SELECT message_id, question FROM ws_checkins WHERE message_id IN (" . $in . ")") as $checkin) {
-            $out[(int) $checkin['message_id']][] = ws_conversation_timeline_tool('checkin', (string) $checkin['question']);
+        $checkins = (array) db_items("SELECT message_id, question FROM ws_checkins WHERE message_id IN (" . $in . ")");
+        $resolve(array_map(function ($checkin) { return $checkin['question']; }, $checkins));
+
+        foreach ($checkins as $checkin) {
+            $out[(int) $checkin['message_id']][] = ws_conversation_timeline_tool('checkin', $plain($checkin['question']));
         }
     }
 
@@ -686,7 +748,10 @@ function ws_conversation_timeline_total($total, $hidden, $shown)
 }
 
 /**
- * Text cut to a length on a word, an ellipsis after it. Pure.
+ * Text cut to a length on a word, an ellipsis after it. The cut never
+ * splits a letter drawn of several code points (an emoji with a skin tone
+ * or a joiner, a flag, a letter and its accent): it falls before the whole
+ * cluster. Pure.
  *
  * @param string $text
  * @param int    $max
@@ -694,13 +759,42 @@ function ws_conversation_timeline_total($total, $hidden, $shown)
  */
 function ws_conversation_timeline_cut($text, $max = WS_CONVERSATION_TIMELINE_TEXT)
 {
-    $text = trim(preg_replace('/\s+/u', ' ', (string) $text));
+    $text = trim((string) preg_replace('/\s+/u', ' ', (string) $text));
 
     if (mb_strlen($text) <= $max) {
         return $text;
     }
 
     $cut = mb_substr($text, 0, $max - 1);
+
+    // The cluster the cut fell inside goes whole. An older PCRE (PHP 7.1)
+    // ends a cluster at a zero-width joiner and before a skin tone, so those
+    // are joined here as the newer rules join them.
+    if (preg_match_all('/\X/u', mb_substr($text, 0, $max + 15), $found)) {
+        $clusters = array();
+
+        foreach ($found[0] as $cluster) {
+            $last = count($clusters) - 1;
+
+            if (($last >= 0) && (preg_match('/\x{200D}$/u', $clusters[$last]) || preg_match('/^[\x{1F3FB}-\x{1F3FF}\x{FE0F}\x{200D}]/u', $cluster))) {
+                $clusters[$last] .= $cluster;
+            } else {
+                $clusters[] = $cluster;
+            }
+        }
+
+        $kept = '';
+
+        foreach ($clusters as $cluster) {
+            if (mb_strlen($kept . $cluster) > $max - 1) {
+                break;
+            }
+
+            $kept .= $cluster;
+        }
+
+        $cut = $kept;
+    }
     $space = mb_strrpos($cut, ' ');
 
     // On the last space, when it leaves most of the words.
