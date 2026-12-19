@@ -421,7 +421,7 @@ function pg_design_ai_hash($tree)
  */
 function pg_design_ai_island_kind($node)
 {
-    $type = isset($node['type']) ? (string) $node['type'] : '';
+    $type = (isset($node['type']) && is_scalar($node['type'])) ? (string) $node['type'] : '';
     $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
 
     if (in_array($type, array('region', 'shared_ref', 'loop_area', 'recipient_loop_area'), true)) {
@@ -433,7 +433,7 @@ function pg_design_ai_island_kind($node)
     }
 
     if ($type === 'content') {
-        $ct = isset($props['contentType']) ? (string) $props['contentType'] : '';
+        $ct = (isset($props['contentType']) && is_scalar($props['contentType'])) ? (string) $props['contentType'] : '';
 
         if (!in_array($ct, array('heading', 'paragraph', 'link', 'span', 'text', 'image', 'icon'), true)) {
             return ($ct !== '') ? $ct : 'content';
