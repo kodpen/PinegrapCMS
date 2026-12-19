@@ -507,6 +507,21 @@ function pg_oauth_connection_scopes($app, $owner, $connection) {
 
 }
 
+// Whether the site keeps a connection from working whatever it was allowed:
+// OAuth is off for the whole site ($app null), or its client was turned off
+// on Application Access or is gone (status not 'active'). Pure.
+function pg_oauth_connection_turned_off($app, $connection) {
+
+	if (!is_array($app)) {
+
+		return true;
+
+	}
+
+	return !is_array($connection) || !isset($connection['status']) || ((string)$connection['status'] !== 'active');
+
+}
+
 /* ---------------------------------------------------------------------------
    Discovery documents
    --------------------------------------------------------------------------- */

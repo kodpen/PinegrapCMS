@@ -61,6 +61,11 @@ if ($_POST) {
 
 		$count = 0;
 
+		// A code the consent screen issued a moment ago and the application
+		// has not yet exchanged would otherwise open a new connection after
+		// every connection was ended.
+		pg_oauth_codes_forget_user($user_id);
+
 		foreach (pg_oauth_connections_of_user($user_id) as $connection) {
 
 			if (pg_oauth_connection_end($user_id, (int)$connection['id']) !== null) {
@@ -145,7 +150,9 @@ foreach ($connections as $connection) {
 
 	$name = ((string)$connection['name'] !== '') ? (string)$connection['name'] : lang('Unnamed application');
 
-	$client_on = ((string)$connection['status'] === 'active');
+	// Off while OAuth is off for the whole site, or its client was turned off
+	// on Application Access: no token of it works, whatever it was allowed.
+	$client_on = !pg_oauth_connection_turned_off($oauth_app, $connection);
 
 	$identity = ((string)$connection['client_id'] !== '')
 		? pg_oauth_client_identity_host($connection)
@@ -193,7 +200,9 @@ foreach ($connections as $connection) {
 					<p class="pg-group-label mb-1">' . h(lang('It may:')) . '</p>
 					' . (($lines !== '')
 						? '<ul class="pg-text-2 mb-3 ps-5">' . $lines . '</ul>'
-						: '<p class="pg-text-2 mb-3">' . h(lang('Nothing any more: the permissions it was given were taken away.')) . '</p>') . '
+						: '<p class="pg-text-2 mb-3">' . h($client_on
+							? lang('Nothing any more: the permissions it was given were taken away.')
+							: lang('Nothing while the site keeps it turned off.')) . '</p>') . '
 					<p class="pg-text-meta mb-5">' . h(implode(' · ', $meta)) . '</p>
 					<button type="button" class="pg-button pg-button-danger pg-button-sm connected-apps-end"
 						data-id="' . (int)$connection['id'] . '"
