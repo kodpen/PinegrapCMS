@@ -46,6 +46,8 @@
         remove: ['delete', function () { this.removeLayers(); }, true],
         group: ['groupLayers', function () { this.groupLayers(); }],
         ungroup: ['ungroupLayers', function () { this.ungroupLayers(); }],
+        clipMaskMake: ['clipMaskMake', function () { this.clipMaskMake(); }],
+        clipMaskRelease: ['clipMaskRelease', function () { this.clipMaskRelease(); }],
         attach: ['attachTo'],
         attachTo: [null, function (ctx, it) { this.attachLayer(this.sel[0], it.att); }],
         detach: ['detach', function () { this.attachLayer(this.sel[0], ''); }],
@@ -186,6 +188,8 @@
         s.clip = !!(this.clip && this.clip.length);
         s.group = !!(picked.length > 1 && this.groupState && this.groupState().group);
         s.ungroup = !!(picked.length > 1 && this.groupState && this.groupState().ungroup);
+        s.clipMake = !!(picked.length > 1 && this.clipMaskState && this.clipMaskState().make);
+        s.clipRelease = !!(picked.length && this.clipMaskState && this.clipMaskState().release);
         s.attach = this.attachOffer ? this.attachOffer() : [];
         s.attached = !!(one && M.attachOf(one));
         // Opened on a clip's row: its own commands first.

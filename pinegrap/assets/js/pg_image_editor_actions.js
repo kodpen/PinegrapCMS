@@ -31,6 +31,9 @@
 
     X.icons.more = 'M5 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0zM10.5 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0zM16 12a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0z';
     X.icons.invert = 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 3.5v17M12 8.5l6.6-3.4M12 13l8.3-4.2M12 17.5l7.4-3.8';
+    // Make clipping mask: a shape over a picture; Release: the two apart.
+    X.icons.clipMaskMake = 'M4 4h11v11H4zM9 9.5a5.5 5.5 0 1 0 11 0 5.5 5.5 0 1 0-11 0z';
+    X.icons.clipMaskRelease = 'M3.5 3.5h9v9h-9zM11.5 14.5a4.5 4.5 0 1 0 9 0 4.5 4.5 0 1 0-9 0z';
     X.icons.nudgeLeft = 'M19 12H5M11 6l-6 6 6 6';
     X.icons.nudgeRight = 'M5 12h14M13 6l6 6-6 6';
     X.icons.nudgeUp = 'M12 19V5M6 11l6-6 6 6';
@@ -60,6 +63,9 @@
         // Ctrl/Cmd+Shift+G do.
         group: ['group', 'groupLayers', function () { this.groupLayers(); }],
         ungroup: ['ungroup', 'ungroupLayers', function () { this.ungroupLayers(); }],
+        // Make and Release clipping mask (pg_image_editor_layers.js).
+        clipMaskMake: ['clipMaskMake', 'clipMaskMake', function () { this.clipMaskMake(); }],
+        clipMaskRelease: ['clipMaskRelease', 'clipMaskRelease', function () { this.clipMaskRelease(); }],
         duplicate: ['duplicate', 'duplicate', function () { this.addLayers(this.selected(), 10); }],
         remove: ['trash', 'delete', function () { this.removeLayers(); }, true],
         lockPicture: ['lock', 'lock', function () { this.lockPicture(true); }],
@@ -121,6 +127,10 @@
             // Group for several layers, Ungroup for a picked group.
             group: (picked.length > 1) && !!this.groupState && this.groupState().group,
             ungroup: (picked.length > 1) && !!this.groupState && this.groupState().ungroup,
+            // Make clipping mask for several layers with a shape, a path or
+            // a text on top; Release inside a clipping group.
+            clipMake: (picked.length > 1) && !!this.clipMaskState && this.clipMaskState().make,
+            clipRelease: (picked.length > 0) && !!this.clipMaskState && this.clipMaskState().release,
             // The ones a nudge moves: an erased or adjusted area stays.
             move: picked.filter(function (l) { return !l.locked && !(Editor.layerTypes[l.type] || {}).fixed; }).length,
             picture: !!(this.board && this.board.pic && this.pictureOn && this.pictureOn()),

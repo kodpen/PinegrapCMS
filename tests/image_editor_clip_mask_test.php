@@ -1,0 +1,197 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the Artifact Canvas's clipping mask (the CLIPMASK section of
+ * assets/js/pg_image_editor_model.js, run under Node): Make clipping mask
+ * marking the topmost layer of a new group, Release putting the layers
+ * back, the mark following tidy, copy and delete, a press passing through
+ * what a mask hides, the layers list's rows, the bars' and the menu's
+ * commands, and the server leaving a clipped document to a browser.
+ * Skipped where there is no Node.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php';
+
+// Runs $script with the model as M, L(id, type, n, grp) a 50 x 50 layer at
+// x = 10 * n and marks(list) each layer's [id, grp, clipMask]. Answers the
+// script's JSON, null without Node.
+function image_editor_clip_mask_node($script)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgieclm');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$head = 'global.window = global;' . "\n"
+		. 'var M = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js') . ');' . "\n"
+		. 'function L(id, type, n, grp) { var o = { id: id, type: type, x: 10 * (n || 0), y: 10, w: 50, h: 50, rot: 0, opacity: 1 }; if (grp) { o.grp = grp; } return o; }' . "\n"
+		. 'function marks(list) { return list.map(function (l) { return [l.id, l.grp || null, l.clipMask || null]; }); }' . "\n";
+
+	file_put_contents($file, $head . $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
+}
+
+// Make groups the selection and marks its topmost layer as the mask; only a
+// shape, a path or a text on top makes one; Release puts the layers back
+// as they were.
+function test_image_editor_clip_mask_make_and_release()
+{
+	$r = image_editor_clip_mask_node(
+		'var a = [L("pic", "image", 0), L("x", "rect", 1), L("shape", "ellipse", 2)], out = {};' . "\n"
+		. 'var c = M.clipMake(a, ["pic", "shape"], "g1"); out.made = marks(c);' . "\n"
+		. 'out.text = !!M.clipMake([L("p", "image"), L("t", "text", 1)], ["p", "t"], "g1");' . "\n"
+		. 'out.path = !!M.clipMake([L("p", "image"), L("v", "path", 1)], ["p", "v"], "g1");' . "\n"
+		. 'out.imageTop = M.clipMake([L("s", "rect"), L("p", "image", 1)], ["s", "p"], "g1");' . "\n"
+		. 'out.lineTop = M.clipMake([L("p", "image"), L("l", "line", 1)], ["p", "l"], "g1");' . "\n"
+		. 'out.one = M.clipMake(a, ["shape"], "g1");' . "\n"
+		. 'out.masks = M.clipMasks(c, c[1]).map(function (l) { return l.id; }); out.maskOfMask = M.clipMasks(c, c[2]).length;' . "\n"
+		. 'out.isMask = [M.clipIsMask(c[2]), M.clipIsMask(c[1]), M.clipIsMask(c[0])];' . "\n"
+		. 'out.of = [M.clipOfSelection(c, ["pic", "shape"]), M.clipOfSelection(c, ["pic"]), M.clipOfSelection(c, ["x"])];' . "\n"
+		. 'out.can = [M.clipCan(a, ["pic", "shape"]), M.clipCan(c, ["pic", "shape"]), M.clipCan(c, ["pic"])];' . "\n"
+		. 'out.released = marks(M.clipRelease(c, "g1")); out.ungrouped = marks(M.groupBreak(c, "g1"));' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(array('x', null, null), array('pic', array('g1'), null), array('shape', array('g1'), 'g1')), $r['made'], 'the picture and the shape grouped where the shape lay, the shape marked');
+	pg_assert_true($r['text'], 'a text masks');
+	pg_assert_true($r['path'], 'a path masks');
+	pg_assert_same(null, $r['imageTop'], 'a picture on top makes no mask');
+	pg_assert_same(null, $r['lineTop'], 'a line on top makes no mask');
+	pg_assert_same(null, $r['one'], 'one layer makes no mask');
+	pg_assert_same(array('shape'), $r['masks'], 'the picture is drawn inside the shape');
+	pg_assert_same(0, $r['maskOfMask'], 'the mask clips no layer of its own');
+	pg_assert_same(array(true, false, false), $r['isMask'], 'only the shape is a mask');
+	pg_assert_same(array('g1', 'g1', ''), $r['of'], 'Release from the group or a member of it');
+	pg_assert_same(array(array('make' => true, 'release' => false), array('make' => false, 'release' => true), array('make' => false, 'release' => true)), $r['can'], 'what is offered');
+	pg_assert_same(array(array('x', null, null), array('pic', null, null), array('shape', null, null)), $r['released'], 'Release puts the layers back unmarked');
+	pg_assert_same($r['released'], $r['ungrouped'], 'Ungroup releases the mask too');
+}
+
+// The mark follows its group: a copy gets the copied group's id, a delete
+// that ends the group drops it, a nested mask clips inside the outer one.
+function test_image_editor_clip_mask_copy_delete_nest()
+{
+	$r = image_editor_clip_mask_node(
+		'var c = M.clipMake([L("pic", "image"), L("shape", "rect", 1)], ["pic", "shape"], "g1"), out = {};' . "\n"
+		. 'out.copy = marks(M.groupCopy({ layers: c }, c));' . "\n"
+		. 'out.copyMask = marks(M.groupCopy({ layers: c }, [c[1]]));' . "\n"
+		. 'out.picGone = marks(M.groupTidy([c[1]]));' . "\n"
+		. 'out.maskGone = marks(M.groupTidy([c[0]]));' . "\n"
+		. 'var n = M.clipMake(c.concat([L("star", "star", 2)]), ["pic", "shape", "star"], "g2");' . "\n"
+		. 'out.nest = marks(n); out.nestMasks = M.clipMasks(n, n[0]).map(function (l) { return l.id; });' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(array('pic', array('g2'), null), array('shape', array('g2'), 'g2')), $r['copy'], 'a copy is a clipping group of its own');
+	pg_assert_same(array(array('shape', null, null)), $r['copyMask'], 'the mask copied alone is a plain shape');
+	pg_assert_same(array(array('shape', null, null)), $r['picGone'], 'the shape left alone is drawn again');
+	pg_assert_same(array(array('pic', null, null)), $r['maskGone'], 'the picture left alone is not clipped');
+	pg_assert_same(array(array('pic', array('g2', 'g1'), null), array('shape', array('g2', 'g1'), 'g1'), array('star', array('g2'), 'g2')), $r['nest'], 'a clipping group clipped again');
+	pg_assert_same(array('star', 'shape'), $r['nestMasks'], 'the picture inside both masks, the outermost first');
+}
+
+// A press passes through the mask and what it hides; the layers list
+// marks the mask's row and the clipping group's.
+function test_image_editor_clip_mask_hit_and_rows()
+{
+	$r = image_editor_clip_mask_node(
+		'var c = M.clipMake([L("pic", "image", 0), L("shape", "rect", 3)], ["pic", "shape"], "g1"), out = {};' . "\n"
+		. 'var hit = function (x, y) { var l = M.hitLayer({ layers: c }, x, y, 0); return l ? l.id : null; };' . "\n"
+		. 'out.hits = [hit(40, 30), hit(10, 30), hit(70, 30)];' . "\n"
+		. 'out.rows = M.groupRows(c, { g1: true });' . "\n"
+		. 'out.plain = M.groupRows(M.groupMake([L("a", "rect"), L("b", "rect", 1)], ["a", "b"], "g1"), { g1: true });' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('pic', null, null), $r['hits'], 'inside both: the picture; the picture outside the shape or the shape alone: nothing');
+	pg_assert_same(array(
+		array('group' => 'g1', 'depth' => 0, 'count' => 2, 'open' => true, 'clip' => true),
+		array('id' => 'shape', 'depth' => 1, 'mask' => true),
+		array('id' => 'pic', 'depth' => 1),
+	), $r['rows'], 'the clipping group and its mask marked');
+	pg_assert_false(isset($r['plain'][0]['clip']), 'a plain group is no clipping group');
+}
+
+// The bars and the context menu offer Make and Release as the state says.
+function test_image_editor_clip_mask_commands()
+{
+	$r = image_editor_clip_mask_node(
+		'var names = function (list) { return list.map(function (a) { return a.name; }); }, out = {};' . "\n"
+		. 'out.object = names(M.actionList({ place: "object", layers: 2, free: 2, clipMake: true }));' . "\n"
+		. 'out.objectRelease = names(M.actionList({ place: "object", layers: 2, free: 2, ungroup: true, clipRelease: true }));' . "\n"
+		. 'out.phone = names(M.actionList({ place: "stage", layers: 2, free: 2, clipMake: true }));' . "\n"
+		. 'out.menu = M.menuList({ layers: 2, free: 2, can: {}, clipMake: true }).filter(function (i) { return /^clipMask/.test(i.name || ""); }).map(function (i) { return [i.name, !!i.off]; });' . "\n"
+		. 'out.none = M.menuList({ layers: 2, free: 2, can: {} }).filter(function (i) { return /^clipMask/.test(i.name || ""); }).length;' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('clipMaskMake', 'duplicate', 'remove', 'lock', 'more'), $r['object'], 'over the object');
+	pg_assert_same(array('ungroup', 'clipMaskRelease', 'duplicate', 'remove', 'lock', 'more'), $r['objectRelease'], 'over a clipping group');
+	pg_assert_true(in_array('clipMaskMake', $r['phone'], true), 'on the phone\'s bar');
+	pg_assert_same(array(array('clipMaskMake', false), array('clipMaskRelease', true)), $r['menu'], 'the menu, Release off');
+	pg_assert_same(0, $r['none'], 'not in the menu when neither works');
+}
+
+// A save's document carries the mark; the server leaves it to a browser,
+// with the mask hidden too.
+function test_image_editor_clip_mask_server_draw()
+{
+	$rect = array('type' => 'rect', 'x' => 10, 'y' => 10, 'w' => 30, 'h' => 20, 'color' => '#ff0000', 'fill' => 'solid', 'stroke' => 0);
+	$can = array('shapes' => true, 'text' => true, 'icons' => true, 'svg' => true, 'pictures' => array('png', 'jpeg', 'webp'), 'paused' => 0, 'engine' => 'test');
+	$doc = function ($layers) {
+		return array('artboard' => array('width' => 100, 'height' => 60, 'background' => '#ffffff'), 'layers' => $layers);
+	};
+	$member = array_merge($rect, array('grp' => array('g1')));
+	$mask = array_merge($rect, array('x' => 20, 'grp' => array('g1'), 'clipMask' => 'g1'));
+
+	pg_assert_same('kind', pg_image_draw_plan($doc(array($member, $mask)), $can)['error'], 'a clipped document is a browser\'s');
+	pg_assert_same('kind', pg_image_draw_plan($doc(array($member, array_merge($mask, array('hidden' => true)))), $can)['error'], 'a hidden mask still clips');
+	pg_assert_same('', pg_image_draw_plan($doc(array($member, array_merge($mask, array('clipMask' => '')))), $can)['error'], 'no mark: drawn by the server');
+}

@@ -1142,6 +1142,7 @@
     "Release bundle not published": "Yayın paketi yayınlanmadı",
     "Release bundle partly published": "Yayın paketi kısmen yayınlandı",
     "Release bundles are not available yet. Please run the upgrade.": "Yayın paketleri henüz kullanılamıyor. Lütfen güncellemeyi çalıştırın.",
+    "Release clipping mask": "Kırpma maskesini kaldır",
     "Release date": "Yayın tarihi",
     "Release not found": "Yayın bulunamadı",
     "Release notes": "Sürüm notları",
