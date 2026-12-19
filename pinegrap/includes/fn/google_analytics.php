@@ -348,12 +348,24 @@ function pg_ga_state_parse($stored)
 
 // Why the last reading failed, as the cards say it; '' after a good one. A
 // failed reading keeps the report before it, so the cards draw this beside
-// those figures too. Pure but for lang().
-function pg_ga_failure_text($state)
+// those figures too. With $has_account false (pg_ga_connection() found no
+// Google account) it says the account is gone at once, before the next
+// reading records it. Pure but for lang().
+function pg_ga_failure_text($state, $has_account = true)
 {
     $error = (is_array($state) && isset($state['fetch_error'])) ? (string) $state['fetch_error'] : '';
 
+    if (!$has_account) {
+        $error = pg_ga_account_gone_text();
+    }
+
     return ($error === '') ? '' : lang(array('string' => 'The Google Analytics figures could not be read: {var:1}', 'vars' => $error));
+}
+
+// The error of a chosen property whose Google account is no longer there.
+function pg_ga_account_gone_text()
+{
+    return lang('The Google account connected for Google Analytics is no longer there.');
 }
 
 /* ---------------------------------------------------------------------------
@@ -559,17 +571,26 @@ function pg_ga_refresh($force = false)
 {
     $state = pg_ga_state();
 
-    if (!pg_ga_linked($state) || (!$force && !pg_ga_due($state['fetched_at'], time()))) {
+    if (!pg_ga_linked($state)) {
         return array('ok' => true, 'ran' => false, 'error' => '');
     }
 
+    // An account disconnected since the last reading is recorded on the next
+    // run, not once the cache window ends; only once, not every hour.
     $connection = pg_ga_connection($state);
 
     if (!is_array($connection)) {
-        $error = lang('The Google account connected for Google Analytics is no longer there.');
-        pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => $error), $state['property']);
+        $error = pg_ga_account_gone_text();
+
+        if ($state['fetch_error'] !== $error) {
+            pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => $error), $state['property']);
+        }
 
         return array('ok' => false, 'ran' => true, 'error' => $error);
+    }
+
+    if (!$force && !pg_ga_due($state['fetched_at'], time())) {
+        return array('ok' => true, 'ran' => false, 'error' => '');
     }
 
     $period = pg_ga_period(date('Y-m-d'));

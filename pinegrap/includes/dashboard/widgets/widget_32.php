@@ -39,6 +39,10 @@ function pg_dashboard_widget_32($request, $user)
 
     $report = $state['report'];
 
+    // Said at once when the Google account was disconnected since the last
+    // reading: its figures are no longer current.
+    $failure = pg_ga_failure_text($state, is_array(pg_ga_connection($state)));
+
     // Settings are for managers and above; below that the link is left out.
     $footer = ($user['role'] < 3) ? '
     <div class="card-footer border-0 bg-reset py-1 text-center">
@@ -47,8 +51,8 @@ function pg_dashboard_widget_32($request, $user)
     </div>' : '';
 
     if (!$report) {
-        $text = (pg_ga_failure_text($state) !== '')
-            ? pg_ga_failure_text($state)
+        $text = ($failure !== '')
+            ? $failure
             : lang('No figures yet. They are read from Google Analytics within the hour.');
 
         return array(
@@ -62,8 +66,8 @@ function pg_dashboard_widget_32($request, $user)
     }
 
     // A failed reading keeps the report before it: say so above its figures.
-    $failed = (pg_ga_failure_text($state) !== '')
-        ? '<p class="fg-danger px-5 pt-3 mb-0" role="status" style="font-size:.6875rem">' . h(pg_ga_failure_text($state)) . '</p>'
+    $failed = ($failure !== '')
+        ? '<p class="fg-danger px-5 pt-3 mb-0" role="status" style="font-size:.6875rem">' . h($failure) . '</p>'
         : '';
 
     $against = h(lang('Against the 28 days before'));

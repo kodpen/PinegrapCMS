@@ -56,3 +56,45 @@ function test_google_analytics_hunt_receipt_prints_the_order_currency()
 	pg_assert_contains('charged_currency', $source, 'with the order\'s charged currency read');
 	pg_assert_false(strpos($source, "currency: \\'' . BASE_CURRENCY_CODE") !== false, 'never the base currency for every order');
 }
+
+// The Google account the property was chosen through was disconnected: the
+// cards say so at once beside the last figures, rather than drawing them as
+// current until the next reading hours later.
+function test_google_analytics_hunt_failure_text_says_the_account_is_gone()
+{
+	$state = pg_ga_state_parse(array('connection_id' => 7, 'property' => '123', 'fetched_at' => 100, 'report' => array('now' => array('activeUsers' => 1), 'daily' => array())));
+
+	pg_assert_same('', pg_ga_failure_text($state), 'a good reading with its account says nothing');
+	pg_assert_contains('no longer there', pg_ga_failure_text($state, false), 'without the account it says so');
+
+	$state['fetch_error'] = 'HTTP 503: Backend Error';
+	pg_assert_contains('HTTP 503', pg_ga_failure_text($state, true), 'Google\'s own error with the account there');
+}
+
+function test_google_analytics_hunt_cards_ask_for_the_account()
+{
+	foreach (array('includes/dashboard/widgets/widget_32.php', 'includes/dashboard/v2/cards/ga.php') as $file) {
+		$source = google_analytics_hunt_test_source($file);
+		pg_assert_contains('pg_ga_failure_text($state, is_array(pg_ga_connection($state)))', $source, $file . ' reads whether the account is still there');
+		pg_assert_false(strpos($source, 'pg_ga_failure_text($state)') !== false, $file . ' has no call that leaves it out');
+	}
+}
+
+// The page keeps "Stop using this property" while the account is gone, so
+// the dashboard's card can be let go without connecting a new account.
+function test_google_analytics_hunt_page_keeps_stop_without_the_account()
+{
+	$source = google_analytics_hunt_test_source('connections.php');
+
+	pg_assert_contains("if (!pg_ga_ready() || (!is_array(\$ga_connection) && (\$ga_state['property'] === '')))", $source, 'the connect line only while no property is chosen');
+	pg_assert_contains("lang('The Google account connected for Google Analytics is no longer there.')", $source, 'the chosen property says its account is gone');
+}
+
+// The job writes the account's absence without waiting for the cache window.
+function test_google_analytics_hunt_refresh_checks_the_account_before_the_window()
+{
+	$source = google_analytics_hunt_test_source('includes/fn/google_analytics.php');
+	$refresh = substr($source, strpos($source, 'function pg_ga_refresh('), 1500);
+
+	pg_assert_true(strpos($refresh, 'pg_ga_connection($state)') < strpos($refresh, 'pg_ga_due('), 'the account is looked for before the window is read');
+}

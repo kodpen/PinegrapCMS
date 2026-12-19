@@ -3984,7 +3984,9 @@ function connections_ga_page($page, $may_manage) {
 
 	if ($may_manage && in_array('details', $page['cards'], true)) {
 
-		if (!pg_ga_ready() || !is_array($ga_connection)) {
+		// A property chosen through an account disconnected since keeps its
+		// block below, so "Stop using this property" stays within reach.
+		if (!pg_ga_ready() || (!is_array($ga_connection) && ($ga_state['property'] === ''))) {
 
 			$figures = '<p class="pg-text-2 mb-0">' . ((pg_ga_ready() && pg_connect_app_ready(pg_connect_app('google')))
 				? h(lang('Connect a Google account under Status, then choose the property here.'))
@@ -4014,7 +4016,9 @@ function connections_ga_page($page, $may_manage) {
 
 		} else {
 
-			if ($ga_state['fetch_error'] !== '') {
+			if (!is_array($ga_connection)) {
+				$read = '<div class="alert theme-warning small py-3 mb-0 text-break">' . h(lang('The Google account connected for Google Analytics is no longer there.')) . ' ' . h(lang('Connect a Google account under Status, or stop using this property.')) . '</div>';
+			} elseif ($ga_state['fetch_error'] !== '') {
 				$read = '<div class="alert theme-warning small py-3 mb-0 text-break">' . h(lang(array('string' => 'The Google Analytics figures could not be read: {var:1}', 'vars' => $ga_state['fetch_error']))) . '</div>';
 			} elseif ($ga_state['fetched_at'] > 0) {
 				$read = '<p class="pg-text-2 mb-0">' . h(lang(array('string' => 'The figures were read {var:1}; they are read again every few hours.', 'vars' => get_relative_time(array('timestamp' => $ga_state['fetched_at'], 'format' => 'plain_text'))))) . '</p>';
