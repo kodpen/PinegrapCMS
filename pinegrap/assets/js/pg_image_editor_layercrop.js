@@ -123,7 +123,9 @@
 
     // The button that opened the mode (the Crop item, a layer row) would
     // take Enter for itself; the stage takes the focus, so Enter applies
-    // and Ctrl+Z reaches the crop's own steps.
+    // and Ctrl+Z reaches the crop's own steps. Also called when Crop is
+    // pressed again while the mode already holds the layer (modeAgain()),
+    // and when a press starts a drag on the box: neither makes a new crop.
     Editor.prototype.layerCropFocus = function () {
         var st = this.stage, a = (typeof document !== 'undefined') ? document.activeElement : null;
 
@@ -316,6 +318,7 @@
 
         e.preventDefault();
         e.stopPropagation();
+        this.layerCropFocus();
         p = this.toDoc(e.clientX, e.clientY);
         this.layerCropDrag = { id: e.pointerId, handle: e.target.getAttribute('data-h') || '', box: M.clone(c.box), at: M.cropPoint(c.photo, p[0], p[1]), was: this.layerCropState() };
 
@@ -390,6 +393,19 @@
         }
 
         return pickTool.apply(this, arguments);
+    };
+
+    // Crop pressed again in the mode bar while the mode holds the layer
+    // (Photo had already opened it): the press focused that button, so the
+    // stage takes the focus back.
+    var modeAgain = Editor.prototype.modeAgain;
+
+    Editor.prototype.modeAgain = function (id) {
+        if ((id === 'crop') && this.layerCropping()) {
+            this.layerCropFocus();
+        } else if (modeAgain) {
+            modeAgain.call(this, id);
+        }
     };
 
     ['save', 'sendTo'].forEach(function (name) {

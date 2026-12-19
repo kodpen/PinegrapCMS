@@ -175,13 +175,15 @@
     // The outlines of the selected layers on the stage; one unlocked layer
     // gets eight handles and the turning handle; guides while a move snaps.
     // A tool that does not select shows them while Ctrl or Cmd is held
-    // (selectShown()) or a press it made Select's runs.
+    // (selectShown()) or a press it made Select's runs. None while
+    // cropping, an opened photo or a picture layer on a canvas: the crop
+    // box has its own handles.
     Editor.prototype.renderSelection = function () {
         var self = this, box = this.selEl, v = this.view, vr = this.viewRect(), k = v.k, picked = this.selected();
 
         box.textContent = '';
 
-        if (!this.ready || this.cropping() || ((Editor.selectTools.indexOf(this.tool) < 0) && !this.selectShown() && !(this.press && this.drag))) {
+        if (!this.ready || this.cropping() || (!!this.layerCropping && this.layerCropping()) || ((Editor.selectTools.indexOf(this.tool) < 0) && !this.selectShown() && !(this.press && this.drag))) {
             return;
         }
 

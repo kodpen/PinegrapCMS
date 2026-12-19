@@ -143,10 +143,13 @@
     // The bar: drawn again only when its commands change, placed on every
     // redraw of the stage above what covers the stage's bottom or right (an
     // open sheet, the Animate tool's bar), hidden while something is being
-    // dragged or typed. Outside the small-screen layout the stylesheet keeps
-    // it hidden: the panel shows the same buttons there.
+    // dragged or typed. Outside the small-screen layout it is drawn over the
+    // selected object instead. No commands while cropping (an opened photo,
+    // or a picture layer on a canvas): Ctrl held for Ctrl+Z draws the
+    // selection in the crop tool, and the bar would stand over the box.
     Editor.prototype.renderActions = function () {
-        var self = this, list = (this.failed || this.textEdit || this.areaPoly || this.cropping()) ? [] : M.actionList(this.actionState());
+        var cropping = this.cropping() || (!!this.layerCropping && this.layerCropping());
+        var self = this, list = (this.failed || this.textEdit || this.areaPoly || cropping) ? [] : M.actionList(this.actionState());
         var key = JSON.stringify(list);
 
         if (!this.actWrap) {

@@ -342,3 +342,66 @@ function test_image_editor_canvas_crop_keys()
 	pg_assert_same(array('undos' => 0, 'steps' => 0, 'layer' => true), $r['kept'], 'the document and its history are not touched');
 	pg_assert_same(array(true, 'select', 1, 'frame'), $r['enter'], 'Enter applies after the mode took the focus');
 }
+
+// Crop pressed again in the mode bar while the mode already holds the layer
+// (Photo opened it): the stage takes the focus back from the Crop button, and a press on
+// the box takes it too, so Enter applies. Ctrl held for Ctrl+Z draws the
+// selection in a tool that does not show it; neither the selection bar nor
+// the layer's outline and handles are drawn over the crop box.
+function test_image_editor_canvas_crop_refocus_and_bar()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.navigator = { platform: "Linux" }; global.Path2D = function () {};' . "\n"
+		. 'function N(tag) { var on = {}, n = { tagName: String(tag).toUpperCase(), kids: [], attrs: {}, style: { setProperty: function () {} },'
+		. ' classList: { add: function (c) { on[c] = true; }, remove: function (c) { delete on[c]; }, contains: function (c) { return !!on[c]; },'
+		. ' toggle: function (c, v) { if (v === undefined ? !on[c] : v) { on[c] = true; } else { delete on[c]; } } },'
+		. ' setAttribute: function (k, v) { n.attrs[k] = v; }, getAttribute: function (k) { return (k in n.attrs) ? n.attrs[k] : null; },'
+		. ' appendChild: function (c) { n.kids.push(c); return c; }, ons: {}, addEventListener: function (type, fn) { n.ons[type] = fn; }, querySelectorAll: function () { return []; },'
+		. ' getBoundingClientRect: function () { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; } };'
+		. ' Object.defineProperty(n, "textContent", { set: function () { n.kids = []; }, get: function () { return ""; } }); return n; }' . "\n"
+		. 'var button = { tagName: "BUTTON", type: "button", getAttribute: function () { return null; } };' . "\n"
+		. 'global.document = { activeElement: button, addEventListener: function () {}, createElement: N, createElementNS: function (ns, tag) { return N(tag); }, createTextNode: function () { return N("#text"); } };' . "\n"
+		. 'window.matchMedia = function () { return { matches: false }; };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_crop', '_layers', '_sticker', '_svg', '_glyph', '_elements', '_frames', '_layercrop', '_actions') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_canvas_crop_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {}, out = {};' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["select", "crop"] }; e.tool = "crop"; e.ready = true;' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'var focused = 0; e.stage = { focus: function () { focused++; document.activeElement = e.stage; }, contains: function (n) { return n === e.stage; } };' . "\n"
+		. 'var pic = { id: "l1", type: "image", src: "/a.jpg", x: 0, y: 0, w: 400, h: 200 };' . "\n"
+		. 'e.doc = { layers: [pic] }; e.sel = ["l1"]; e.history = { key: null }; e.pictures = {};' . "\n"
+		. 'e.render = e.renderView = e.renderPanel = e.fit = none;' . "\n"
+		. 'e.layer = function (id) { return this.doc.layers.filter(function (l) { return l.id === id; })[0] || null; };' . "\n"
+		. 'e.layerCropSync(); out.first = [focused, e.layerCropping()];' . "\n"
+		. 'e.tools.list = ["select", "photos", "crop"]; e.railItems = M.railItems(e.tools.list); var modes = e.modeSwitch(), crop = modes.kids.filter(function (b) { return b.className === "on"; })[0];' . "\n"
+		. 'document.activeElement = crop; crop.ons.click({}); out.again = [focused, document.activeElement === e.stage, e.tool];' . "\n"
+		. 'document.activeElement = button; e.toDoc = function () { return [0, 0]; }; e.cropEl = { setPointerCapture: none };' . "\n"
+		. 'e.startLayerCropDrag({ button: 0, pointerId: 1, clientX: 0, clientY: 0, preventDefault: none, stopPropagation: none, target: N("span") });' . "\n"
+		. 'out.drag = [focused, document.activeElement === e.stage];' . "\n"
+		. 'e.stage = N("div"); e.selEl = N("div"); e.selectKey = true;' . "\n"
+		. 'out.shown = e.selectShown(); e.renderActions(); out.bar = [e.actBar.kids.length, e.actWrap.classList.contains("on")];' . "\n"
+		. 'e.view = { x: 0, y: 0, k: 1 }; e.viewRect = function () { return { x: 0, y: 0 }; }; e.renderSelection(); out.outline = e.selEl.kids.length;' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(1, true), $r['first'], 'the mode takes the layer and the stage the focus');
+	pg_assert_same(array(2, true, 'crop'), $r['again'], 'Crop pressed again gives the focus back to the stage');
+	pg_assert_same(array(3, true), $r['drag'], 'a press on the crop box focuses the stage');
+	pg_assert_true($r['shown'], 'Ctrl held asks for the selection in the crop tool');
+	pg_assert_same(array(0, false), $r['bar'], 'Ctrl held in the mode leaves the selection bar empty and hidden');
+	pg_assert_same(0, $r['outline'], 'nor are the layer\'s outline and handles drawn over the crop box');
+}
