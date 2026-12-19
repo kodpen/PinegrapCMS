@@ -116,6 +116,11 @@
         };
     }
 
+    // Whether a drag carries files from outside the page.
+    function hasFiles(event) {
+        return !!(event.dataTransfer && Array.prototype.indexOf.call(event.dataTransfer.types || [], 'Files') !== -1);
+    }
+
     var state = null;
     var seq = 0;
 
@@ -168,20 +173,35 @@
             s.input.value = '';
         });
 
-        s.drop.addEventListener('dragover', function (event) {
-            if (event.dataTransfer && Array.prototype.indexOf.call(event.dataTransfer.types || [], 'Files') !== -1) {
+        // Files are taken anywhere on the pane, not only on the drop place:
+        // once there are pages the place is a small strip under the tiles,
+        // and a file dropped beside it was opened by the browser in place
+        // of the panel, leaving the window and the pages it had stored.
+        // A tile moved among the tiles carries no files and is left to the
+        // tiles' own handlers.
+        pane.addEventListener('dragover', function (event) {
+            if (hasFiles(event)) {
                 event.preventDefault();
                 s.drop.classList.add('is-over');
             }
         });
-        s.drop.addEventListener('dragleave', function () {
-            s.drop.classList.remove('is-over');
+        pane.addEventListener('dragleave', function (event) {
+            if (!event.relatedTarget || !pane.contains(event.relatedTarget)) {
+                s.drop.classList.remove('is-over');
+            }
         });
-        s.drop.addEventListener('drop', function (event) {
+        pane.addEventListener('drop', function (event) {
             s.drop.classList.remove('is-over');
 
-            if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length) {
-                event.preventDefault();
+            if (!hasFiles(event)) {
+                return;
+            }
+
+            event.preventDefault();
+
+            // The colours card has no place to add to: the drop is only
+            // kept from leaving the panel.
+            if (s.view === 'add' && event.dataTransfer.files && event.dataTransfer.files.length) {
                 add(s, event.dataTransfer.files);
             }
         });
