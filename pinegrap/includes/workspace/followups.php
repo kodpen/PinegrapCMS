@@ -236,30 +236,64 @@ function ws_followup_task_open($viewer, $input, $once = false, $dry = false)
         }
     }
 
+    // One open follow-up per record is a look-up and then an insert: two
+    // requests at once (a button pressed twice, two runs of a job) would both
+    // find none. Both run under a lock named after the record.
+    $lock = ($once && !$dry) ? ws_followup_task_lock_sql($data['refs'][0]) : '';
+
+    if (($lock !== '') && ((int) db_value("SELECT GET_LOCK(" . $lock . ", 10)") !== 1)) {
+        return $fail(lang('The follow-up is being opened already. Try again in a moment.'), '');
+    }
+
+    $result = null;
+
     if ($once) {
         // The channel asked for even when it was left out above: an open
         // follow-up there is still the record's one.
         $found = ws_followup_task_find($data['refs'][0], $asked_channel_id, $data['assignees']);
 
         if ($found > 0) {
-            return array('ok' => true, 'error' => '', 'field' => '', 'task_id' => $found, 'existing' => true);
+            $result = array('ok' => true, 'error' => '', 'field' => '', 'task_id' => $found, 'existing' => true);
         }
     }
 
-    if ($dry) {
+    if (($result === null) && $dry) {
         $checked = ws_task_create_check($viewer, $data);
-
-        return $checked['ok'] ? array('ok' => true, 'error' => '', 'field' => '', 'task_id' => 0, 'existing' => false)
+        $result = $checked['ok'] ? array('ok' => true, 'error' => '', 'field' => '', 'task_id' => 0, 'existing' => false)
             : $fail($checked['error'], $checked['field']);
     }
 
-    $made = ws_task_create($viewer, $data);
-
-    if (!$made['ok']) {
-        return $fail($made['error'], $made['field']);
+    if ($result === null) {
+        $made = ws_task_create($viewer, $data);
+        $result = $made['ok'] ? array('ok' => true, 'error' => '', 'field' => '', 'task_id' => (int) $made['task_id'], 'existing' => false)
+            : $fail($made['error'], $made['field']);
     }
 
-    return array('ok' => true, 'error' => '', 'field' => '', 'task_id' => (int) $made['task_id'], 'existing' => false);
+    if ($lock !== '') {
+        db("SELECT RELEASE_LOCK(" . $lock . ")");
+    }
+
+    return $result;
+}
+
+/**
+ * The name of the lock ws_followup_task_open() takes around finding and
+ * opening one open follow-up of a record, as an SQL expression for
+ * GET_LOCK(): the record's tag and the database, since lock names belong to
+ * the whole database server. Pure.
+ *
+ * @param string $ref the record's tag, '<#type:id>'
+ * @return string '' when there is no record
+ */
+function ws_followup_task_lock_sql($ref)
+{
+    $tokens = ws_tokens($ref);
+
+    if (empty($tokens) || ((int) $tokens[0]['id'] <= 0)) {
+        return '';
+    }
+
+    return "CONCAT('pg_ws_followup_', MD5(CONCAT(DATABASE(), ':', '" . e($tokens[0]['type'] . ':' . (int) $tokens[0]['id']) . "')))";
 }
 
 /**
