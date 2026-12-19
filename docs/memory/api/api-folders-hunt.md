@@ -11,11 +11,13 @@ description: Bug hunt of the external API folders resource (includes/api/resourc
 - `GET /folders/{id}` reported a folder inside the recycle bin with its own type (public stayed public); the site serves the bin as private. `api_folder_access_walk()` takes the bin ids.
 - `DELETE /folders/{id}` deleted a folder a draft page returns to (`page_drafts.folder_id`); the draft was then published into the top folder, served to everyone. Now 409 `folder_not_empty`.
 
+## Can two sibling folders share a name?
+- No. `POST /folders` and `PATCH /folders/{id}` (a new `name`, a new `parent_id` or both) answer 422 `validation_failed` "That name is already in use." when a folder of the destination parent already has the name, compared without case (`pg_folder_name_taken()`), as the File Manager's Rename and Move refuse it (PR #16712). The name is refused, not numbered as New Folder numbers it.
+
 ## What read clean?
 - The type rank and its unknown-type rule, the cycle check, levels after a move, the system folders (top, drafts, bin) refused, the dry-run stop after every check, the empty-folder rule, the owner's edit rights on folder and destination, `max_length` 100 within `folder_name` varchar(100), `''` for inherit as the File Manager's own NULL reads.
 
 ## What was left?
-- Folder names are not made unique on create (the File Manager's `get_unique_name()` does, its rename does not): no behaviour relies on it.
 - The folder list is not narrowed for a user-role owner, as `GET /pages` is not.
 
 Related: docs/memory/api/api-folder-access-widening.md, docs/memory/workflow/bug-hunt.md
