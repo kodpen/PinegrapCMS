@@ -216,7 +216,13 @@
         }
 
         if (l.bg) {
-            g.appendChild(svg('rect', { x: 0, y: 0, width: lay.w, height: lay.h, rx: fx.radius || null, fill: l.bg }));
+            var bgGrad = M.gradNorm(l.bgGrad), paint = bgGrad ? X.gradNode({ w: lay.w, h: lay.h }, bgGrad) : null;
+
+            if (paint) {
+                g.appendChild(paint);
+            }
+
+            g.appendChild(svg('rect', { x: 0, y: 0, width: lay.w, height: lay.h, rx: fx.radius || null, fill: paint ? 'url(#' + paint.getAttribute('id') + ')' : l.bg }));
         }
 
         lay.lines.forEach(function (line) {
@@ -267,7 +273,7 @@
         };
 
         if (l.bg) {
-            g.fillStyle = l.bg;
+            g.fillStyle = M.gradNorm(l.bgGrad) ? X.gradPaint(g, { w: lay.w, h: lay.h }, M.gradNorm(l.bgGrad)) : l.bg;
             g.beginPath();
 
             if (fx.radius && g.roundRect) {
@@ -494,7 +500,7 @@
         s.letterSpacing = ((Number(l.spacing) || 0) * lay.size * k) + 'px';
         s.textAlign = l.align || 'left';
         s.color = l.color || '#000000';
-        s.background = l.bg || 'transparent';
+        s.background = (l.bg && M.gradNorm(l.bgGrad)) ? M.gradCss(l.bgGrad) : (l.bg || 'transparent');
         s.borderRadius = (fx.radius * k) + 'px';
         s.transform = l.rot ? 'rotate(' + l.rot + 'deg)' : '';
         s.webkitTextStroke = fx.outline ? (fx.outline.width * k) + 'px ' + fx.outline.color : '';
@@ -573,7 +579,14 @@
                 ids.forEach(function (id) {
                     var l = find(doc, id);
 
-                    Object.keys(patch).forEach(function (k) { l[k] = M.clone(patch[k]); });
+                    // A gradient background taken away leaves no field.
+                    Object.keys(patch).forEach(function (k) {
+                        if ((k === 'bgGrad') && !patch[k]) {
+                            delete l[k];
+                        } else {
+                            l[k] = M.clone(patch[k]);
+                        }
+                    });
                 });
             }, key || null, viewOnly);
         } else if (!viewOnly) {
@@ -665,9 +678,24 @@
             }))
         ])]));
 
-        body.appendChild(X.swatches(t('textBackground'), l.bg || 'transparent', function (c, live) {
-            set({ bg: colorOrNone(c) }, live ? 'text-bg' : null, live);
-        }, { transparent: true }));
+        // The background is the Fill part (pg_image_editor_fill.js): none,
+        // a colour or a gradient (bgGrad over the colour kept in bg).
+        var bgGrad = l.bg ? M.gradNorm(l.bgGrad) : null;
+
+        this.fillPart(t('textBackground'), { fill: bgGrad ? 'gradient' : (l.bg ? 'solid' : 'none'), color: l.bg || '#ffffff', grad: bgGrad }, function (field, value, live) {
+            if (field === 'grad') {
+                set({ bgGrad: M.clone(value) }, live ? 'text-bg-grad' : null, live);
+            } else if (value === 'none') {
+                set({ bg: null, bgGrad: null });
+            } else {
+                set({ bg: l.bg || '#ffffff', bgGrad: (value === 'gradient') ? M.clone(M.gradNorm(self.textStyle.bgGrad) || M.GRAD_DEFAULT) : null });
+            }
+        }, {
+            kinds: [['none', t('fillNone')], ['solid', t('fillSolid')], ['gradient', t('fillGradient')]],
+            solid: function () {
+                return X.swatches(t('fillSolid'), l.bg, function (c, live) { set({ bg: colorOrNone(c) || '#ffffff' }, live ? 'text-bg' : null, live); });
+            }
+        }).forEach(function (node) { body.appendChild(node); });
 
         body.appendChild(part(null, [el('button', { type: 'button', class: 'pgie-fold' + (this.textMore ? ' on' : ''), 'aria-expanded': this.textMore ? 'true' : 'false', onclick: function () {
             self.textMore = !self.textMore;

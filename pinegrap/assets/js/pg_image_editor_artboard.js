@@ -278,7 +278,54 @@
             body.appendChild(X.part(t('boardPresets'), [X.ratioTiles(t('boardPresets'), tiles, true)], chosen));
         }
 
-        body.appendChild(X.part(null, [X.swatches(t('boardBackground'), this.boardFill(), function (color, live) { self.setBoardBackground(color, live); }, { transparent: true })]));
+        // A blank canvas's ground is the Fill part (pg_image_editor_fill.js);
+        // a photo's canvas fill stays a colour, as the server paints it.
+        if (!this.doc.artboard) {
+            body.appendChild(X.part(null, [X.swatches(t('boardBackground'), this.boardFill(), function (color, live) { self.setBoardBackground(color, live); }, { transparent: true })]));
+            return;
+        }
+
+        this.groundPart().forEach(function (node) { body.appendChild(node); });
+    };
+
+    // The ground's Fill part: Transparent, Color, Gradient or Blobs. The
+    // colour stays under a gradient (doc.artboard.background) and the last
+    // gradient and blobs come back when their tile is pressed again.
+    Editor.prototype.groundPart = function () {
+        var self = this, a = this.doc.artboard, g = M.groundGrad(a), bg = a.background || '#ffffff';
+        var shown = { fill: g ? ((g.kind === 'blobs') ? 'blobs' : 'gradient') : ((bg === 'transparent') ? 'clear' : 'solid'), color: (bg === 'transparent') ? '#ffffff' : bg, grad: g };
+        var last = this.groundLast = this.groundLast || {};
+        var set = function (field, value, live) {
+            var grad = (field === 'grad') ? M.clone(value) : null;
+
+            if (field === 'fill') {
+                grad = (value === 'gradient') ? M.clone(last.gradient || M.GRAD_DEFAULT) : ((value === 'blobs') ? M.clone(last.blobs || M.BLOBS_DEFAULT) : null);
+            }
+
+            if (grad) {
+                last[(grad.kind === 'blobs') ? 'blobs' : 'gradient'] = M.clone(grad);
+            }
+
+            self.change(function (doc) {
+                if (grad) {
+                    doc.artboard.grad = grad;
+                } else {
+                    delete doc.artboard.grad;
+                    doc.artboard.background = (value === 'clear') ? 'transparent' : shown.color;
+                }
+            }, live ? 'board-grad' : null, !!live);
+
+            if (!live) {
+                self.history.key = null;
+            }
+        };
+
+        return this.fillPart(t('boardBackground'), shown, set, {
+            kinds: [['clear', t('colorTransparent')], ['solid', t('fillSolid')], ['gradient', t('fillGradient')], ['blobs', t('colorBlobs')]],
+            solid: function () {
+                return X.swatches(t('fillSolid'), shown.color, function (color, live) { self.setBoardBackground(color, live); });
+            }
+        });
     };
 
     Editor.panels.artboard = function (body) {
@@ -1467,6 +1514,7 @@
             a.width = p ? p[1] : M.boardSide(s.w);
             a.height = p ? p[2] : M.boardSide(s.h);
             a.background = s.bg;
+            delete a.grad;
         }
 
         if (s) {

@@ -25,7 +25,7 @@
     var fonts = {};
 
     // A text layer's own fields, which a path does not have.
-    var TEXT_FIELDS = ['text', 'font', 'size', 'weight', 'italic', 'align', 'lineHeight', 'spacing', 'bg', 'pad', 'radius', 'outline', 'shadow'];
+    var TEXT_FIELDS = ['text', 'font', 'size', 'weight', 'italic', 'align', 'lineHeight', 'spacing', 'bg', 'bgGrad', 'pad', 'radius', 'outline', 'shadow'];
 
     // A Google or site family's file through the editor's action font
     // (the server keeps the TrueType file Google serves to non-browsers).
