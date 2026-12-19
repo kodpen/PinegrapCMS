@@ -331,3 +331,70 @@ JS
 	pg_assert_same(array('error' => '#REF!'), $result['H2'], 'each cell of that circle');
 	pg_assert_same(7.0, (float) $result['H3'], 'IFERROR over a cell of a circle');
 }
+
+function test_office_formula_twin_long_formula_in_a_cold_browser()
+{
+	// 4096 terms in 8191 characters, under Excel's 8192: a fresh page's
+	// interpreter worked a left-leaning chain out one call level a term and
+	// threw "Maximum call stack size exceeded" past about 2700 terms.
+	$texts = array(
+		'=' . str_repeat('1+', 4095) . '1',
+		'=' . str_repeat('A1*', 2729) . '1',
+		'=' . str_repeat('1-', 2000) . '1/0-' . str_repeat('1-', 2000) . 'A1',
+		'=' . str_repeat('2^', 4095) . '1',
+	);
+	$result = office_formula_twin_test_node($texts, <<<'JS'
+console.log(JSON.stringify(CASES.map(function (text) {
+    try {
+        return F.value(F.parse(text, 'en'), { 1: { 0: 1 } });
+    } catch (e) {
+        return 'thrown: ' + e.message;
+    }
+})));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	foreach ($texts as $place => $text) {
+		$tree = pg_office_formula_parse($text);
+
+		pg_assert_true($tree !== null, 'simple: ' . substr($text, 0, 20));
+		pg_assert_same(office_formula_twin_test_plain(pg_office_formula_value($tree, array(1 => array(0 => 1.0)))), office_formula_twin_test_plain($result[$place]), substr($text, 0, 20) . '…');
+	}
+
+	pg_assert_same(4096.0, (float) $result[0], 'the sum of 4096 ones');
+	pg_assert_same(array('error' => '#DIV/0!'), $result[2], 'the error met first in the chain');
+}
+
+function test_office_formula_twin_running_total_in_time()
+{
+	// A running total down 5000 rows (D2 =D1+B2 …) beside a sum of each
+	// row (E1 =SUM(B1:C1) …): every range was read by visiting every row of
+	// the sheet, and every formula looked through every formula row, so a
+	// change froze the grid for seconds.
+	$result = office_formula_twin_test_node(array(), <<<'JS'
+var formulas = {};
+var values = {};
+for (var row = 1; row <= 5000; row++) {
+    values[row] = { 1: row, 2: 1 };
+    formulas['D' + row] = [row, 3, F.parse(row === 1 ? '=B1' : '=D' + (row - 1) + '+B' + row, 'en')];
+    formulas['E' + row] = [row, 4, F.parse('=SUM(B' + row + ':C' + row + ')+D' + row, 'en')];
+}
+var started = Date.now();
+var out = F.results(formulas, values, {});
+console.log(JSON.stringify([Date.now() - started, out.D5000, out.E5000, out.D2]));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(12502500.0, (float) $result[1], 'the running total of 1 to 5000');
+	pg_assert_same(12507501.0, (float) $result[2], 'the row sum and the running total');
+	pg_assert_same(3.0, (float) $result[3], 'the running total of the second row');
+	pg_assert_true($result[0] < 1000, 'worked out in ' . $result[0] . ' ms');
+}

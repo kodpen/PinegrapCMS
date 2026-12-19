@@ -13,5 +13,5 @@ module: office_formula
 - `tests/office_formula_twin_test.php` runs fixed cases through both. The hunt also ran 40000 random formulas (atoms, operators, nested functions on a 3×3 sheet of mixed values) through both and compared tree, English and Turkish text, cells and value: only the no-break space differed. A pattern class (`\s`, `\d`, `\w`) means different things in PHP without `u` and in JavaScript: write the characters out.
 
 ## What was read and left as it is?
-- The dependency order and circles (`results()` and `pg_office_xlsx_formula_results()`) agree; a chain of 5000 formulas works out in the browser in under a second (Node), the area scan is formulas × formula rows.
+- The dependency order and circles (`results()` and `pg_office_xlsx_formula_results()`) agree. The twin's area scan visits only the formula rows inside each area (#16986, `office-formula-hunt.md`); the save's is still formulas × formula rows (#16987).
 - `office_size.php` (widths, heights, Freeze top row) read clean; its tests pass.

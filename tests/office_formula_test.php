@@ -693,3 +693,33 @@ function test_office_formula_saved_workbooks_give_the_stored_result()
 	pg_assert_same(null, pg_office_formula_parse('"A"&"B"'), 'a joined text is not simple');
 	pg_assert_same(null, pg_office_formula_parse('TRUE()'), 'TRUE() is not simple');
 }
+
+function test_office_formula_small_range_of_a_large_sheet_in_time()
+{
+	// 20000 rows of 10 cells, the size of sheet a save works out: a range
+	// of two cells was read by visiting every row of the sheet, so 5000
+	// row sums (=SUM(A1:B1) …) took seconds.
+	$cells = array();
+
+	for ($row = 1; $row <= 20000; $row++) {
+		for ($column = 0; $column < 10; $column++) {
+			$cells[$row][$column] = (float) $row;
+		}
+	}
+
+	$cells[3][1] = 'abc';
+	$cells[4][0] = '';
+	$started = microtime(true);
+	$total = 0.0;
+
+	for ($row = 1; $row <= 5000; $row++) {
+		$total += pg_office_formula_value(pg_office_formula_parse('=SUM(A' . $row . ':B' . $row . ')'), $cells);
+	}
+
+	$seconds = microtime(true) - $started;
+
+	pg_assert_same(25005000.0 - 3.0 - 4.0, $total, 'the row sums, text and an empty cell left out');
+	pg_assert_true($seconds < 0.8, 'worked out in ' . round($seconds, 2) . ' s');
+	pg_assert_same(array(1.0, 2.0, 3.0, 4.0, 5.0), pg_office_formula_area_values(array(2 => array(1 => 3.0, 0 => 2.0), 1 => array(4 => 'x', 0 => 1.0), 3 => array(1 => 5.0, 0 => 4.0)), array(1, 0, 3, 1)), 'row by row, left to right');
+	pg_assert_same(array(1.0, 2.0), pg_office_formula_area_values(array(5 => array(16383 => 2.0), 1 => array(0 => 1.0)), array(1, 0, 1048576, 16383)), 'a whole sheet: only the cells given');
+}

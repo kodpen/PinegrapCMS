@@ -804,21 +804,51 @@
         return error('#VALUE!');
     }
 
+    // As pg_office_formula_area_keys(): the whole-number keys of an object
+    // from the first to the last, in order; counted through when the span
+    // is no longer than the object's keys, else picked out and sorted. An
+    // object's size costs a walk over its keys, so a short span (a row's
+    // two cells) is counted through without asking it.
+    function areaKeys(object, first, last) {
+        var list = [];
+
+        if (last - first >= 4096) {
+            var keys = Object.keys(object);
+
+            if (keys.length <= last - first) {
+                return keys.map(Number).filter(function (key) {
+                    return key === Math.floor(key) && key >= first && key <= last;
+                }).sort(function (a, b) { return a - b; });
+            }
+        }
+
+        for (var key = first; key <= last; key++) {
+            if (own(object, key)) {
+                list.push(key);
+            }
+        }
+
+        return list;
+    }
+
     // The values given inside an area, row by row, left to right, empty
-    // ones left out.
+    // ones left out; only the rows and columns inside it when they are the
+    // smaller part (a running total reads each row's range at its own
+    // cost, not the whole sheet's).
     function areaValues(sheet, part) {
         var list = [];
-        var rows = Object.keys(sheet || {}).map(Number).filter(function (row) {
-            return row === Math.floor(row) && row >= part[0] && row <= part[2] && sheet[row] && typeof sheet[row] === 'object';
-        }).sort(function (a, b) { return a - b; });
 
-        rows.forEach(function (row) {
-            Object.keys(sheet[row]).map(Number).filter(function (column) {
+        areaKeys(sheet || {}, part[0], part[2]).forEach(function (row) {
+            if (!sheet[row] || typeof sheet[row] !== 'object') {
+                return;
+            }
+
+            areaKeys(sheet[row], part[1], part[3]).forEach(function (column) {
                 var value = sheet[row][column];
 
-                return column === Math.floor(column) && column >= part[1] && column <= part[3] && value !== null && value !== '' && value !== undefined;
-            }).sort(function (a, b) { return a - b; }).forEach(function (column) {
-                list.push(sheet[row][column]);
+                if (value !== null && value !== '' && value !== undefined) {
+                    list.push(value);
+                }
             });
         });
 
@@ -1206,23 +1236,9 @@
         return number(result(node, sheet));
     }
 
-    // As pg_office_formula_binary(): + - * / ^ over numbers, a comparison
-    // over the values as they are; the first error met is the value.
-    function binary(node, sheet) {
-        var comparing = own(COMPARE, node.op);
-        var left = comparing ? result(node.left, sheet) : evaluate(node.left, sheet);
-
-        if (isError(left)) {
-            return left;
-        }
-
-        var right = comparing ? result(node.right, sheet) : evaluate(node.right, sheet);
-
-        if (isError(right)) {
-            return right;
-        }
-
-        switch (node.op) {
+    // One of + - * / ^ over two numbers.
+    function arithmetic2(op, left, right) {
+        switch (op) {
             case '+':
                 return finite(left + right);
             case '-':
@@ -1231,8 +1247,49 @@
                 return finite(left * right);
             case '/':
                 return (right === 0) ? error('#DIV/0!') : finite(left / right);
-            case '^':
-                return power(left, right);
+        }
+
+        return power(left, right);
+    }
+
+    // As pg_office_formula_binary(): + - * / ^ over numbers, a comparison
+    // over the values as they are; the first error met is the value. A
+    // left-leaning chain of + - * / ^ (=1+1+…+1, up to 4096 terms) is
+    // folded in a loop from its first term: one call level a term overflows
+    // a fresh page's stack past about 2700 terms.
+    function binary(node, sheet) {
+        var comparing = own(COMPARE, node.op);
+
+        if (!comparing) {
+            var chain = [];
+            var at = node;
+
+            while (at.type === 'binary' && !own(COMPARE, at.op)) {
+                chain.push(at);
+                at = at.left;
+            }
+
+            var total = evaluate(at, sheet);
+
+            for (var link = chain.length - 1; link >= 0 && !isError(total); link--) {
+                var term = evaluate(chain[link].right, sheet);
+
+                total = isError(term) ? term : arithmetic2(chain[link].op, total, term);
+            }
+
+            return total;
+        }
+
+        var left = result(node.left, sheet);
+
+        if (isError(left)) {
+            return left;
+        }
+
+        var right = result(node.right, sheet);
+
+        if (isError(right)) {
+            return right;
         }
 
         var order = compare(left, right);
@@ -1320,41 +1377,28 @@
             var order = [];
             var dark = false;
 
+            // Only the formula rows and columns inside each area are
+            // visited (areaKeys()), so a sheet of row formulas is not
+            // formulas times formula rows.
             cells(formulas[ref][2]).forEach(function (part) {
-                Object.keys(byRow).forEach(function (row) {
-                    row = Number(row);
-
-                    if (row < part[0] || row > part[2]) {
-                        return;
-                    }
-
-                    Object.keys(byRow[row]).forEach(function (column) {
-                        column = Number(column);
-
+                areaKeys(byRow, part[0], part[2]).forEach(function (row) {
+                    areaKeys(byRow[row], part[1], part[3]).forEach(function (column) {
                         var other = byRow[row][column];
 
-                        if (column >= part[1] && column <= part[3] && !own(found, other)) {
+                        if (!own(found, other)) {
                             found[other] = true;
                             order.push(other);
                         }
                     });
                 });
 
-                Object.keys(unknown || {}).forEach(function (row) {
-                    row = Number(row);
-
-                    if (dark || row < part[0] || row > part[2]) {
-                        return;
-                    }
-
-                    Object.keys(unknown[row]).forEach(function (column) {
-                        column = Number(column);
-
-                        if (column >= part[1] && column <= part[3]) {
+                if (!dark) {
+                    areaKeys(unknown || {}, part[0], part[2]).forEach(function (row) {
+                        if (unknown[row] && typeof unknown[row] === 'object' && areaKeys(unknown[row], part[1], part[3]).length) {
                             dark = true;
                         }
                     });
-                });
+                }
             });
 
             readsOf[ref] = order;
