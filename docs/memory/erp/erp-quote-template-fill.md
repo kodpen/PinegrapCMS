@@ -17,7 +17,7 @@ description: What "Fill the lines" of a quote template does with a product delet
 
 ## Are the account's own prices laid over a template's lines?
 - No: the template's unit prices and discounts stand, even for an account with prices of its own (`erp-account-prices.md`). "Fill the lines" replaces the editor's lines, nothing else.
-- Architect (2026-12-05, #13176): the editor applies an account's terms only when a product is picked (`fillFromProduct()`), never when the account changes, a quote is copied or lines arrive another way; a fill that did would depend on whether the account was chosen first and would silently override a price kept on purpose.
-- Owner (2026-12-19, `workflow/decisions-made-product-255.md`): on a changed account a price the system wrote follows the new account. Not in the code on 2026-12-19; its PR rewrites this line and the one above.
+- Architect (2026-12-05, #13176): "Fill the lines" and a copied quote do not apply an account's terms; a fill that did would depend on whether the account was chosen first and would silently override a price kept on purpose.
+- Owner (2026-12-19, `workflow/decisions-made-product-255.md`): on a changed account a price the system wrote at a pick follows the new account (PR #16593, `erp-price-account-change.md`). A line filled from a template carries no pick mark, so its price and discount stay; the note under the lines counts it when they differ from the new account's terms. Picking a product on such a line afterwards applies the terms as usual.
 
-Related: docs/memory/erp/erp-quote-templates.md, docs/memory/erp/erp-account-prices.md
+Related: docs/memory/erp/erp-quote-templates.md, docs/memory/erp/erp-account-prices.md, docs/memory/erp/erp-price-account-change.md
