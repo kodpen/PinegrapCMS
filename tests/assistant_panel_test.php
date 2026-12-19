@@ -134,7 +134,7 @@ function test_assistant_panel_studio_tab_keeps_the_stamp()
 	$gate = strpos($panel, 'if (!pg_design_ai_user_may($user)) {');
 	$keep = strpos($panel, 'pg_assistant_panel_studio_keep((int) $user[\'id\'], $request);');
 	pg_assert_true(($gate !== false) && ($keep !== false) && ($keep > $gate), 'kept after the designer\'s gate');
-	pg_assert_contains("case 'ai_tab_open':", $panel, 'the tab leaving sight has its call');
+	pg_assert_contains("case 'ai_tab_open':", $panel, 'the tab coming into or leaving sight has its call');
 	pg_assert_contains("'ai_tab_open'", file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php'), 'routed');
 
 	// The script says it with every call while the tab is in sight, and
@@ -142,6 +142,7 @@ function test_assistant_panel_studio_tab_keeps_the_stamp()
 	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
 	pg_assert_contains('extra.assistant_open = 1;', $js, 'every call while in sight');
 	pg_assert_contains("post('ai_tab_open', { assistant_open: 0 })", $js, 'leaving sight takes the stamp away');
+	pg_assert_contains("if (!wasOpen) {\n                post('ai_tab_open').catch(", $js, 'coming into sight with the tab read already writes it at once');
 }
 
 function test_assistant_panel_answer_rings_the_bell_only_while_shut()

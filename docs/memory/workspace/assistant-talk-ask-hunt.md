@@ -1,6 +1,6 @@
 ---
 name: assistant-talk-ask-hunt
-description: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question
+description: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered
 ---
 
 ## What was read?
@@ -18,5 +18,8 @@ description: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap 
 - Ringing: one unread bell line per talk (`ws_notify()` folds message 0); a failure line rings as an answer does; New conversation cancels the talk's open requests.
 
 ## What is left open?
-- Question for the architect: an answer to a line asked in the Page Design Studio's Assistant tab rings the bell and sends a push while the person reads it in the tab: only the panel column refreshes the open stamp (`pg_assistant_panel_mark()`), the Studio's `ai_status` poll does not. Should the Studio's tab count as the Assistant open?
 - Open in one tab and shut in another: shutting removes the stamp at once; the open tab writes it again at its next read, so an answer in between rings once.
+
+## Does an answer read in the Studio's Assistant tab ring the bell?
+- Asked by the hunt: only the panel column refreshed the open stamp, so an answer to a line asked in the Page Design Studio's Assistant tab rang the bell and sent a push while the person read it there.
+- Architect (2026-12-19, agent channel note 39): B. The Studio's tab in sight counts as the Assistant open: no bell and no push for the answers while it is, with the column's stamp and time. Done in #16917; the rule: `assistant-talk-ask.md`.

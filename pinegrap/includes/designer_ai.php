@@ -5698,7 +5698,7 @@ function pg_design_ai_panel($sub, $request, $user)
     pg_assistant_panel_studio_keep((int) $user['id'], $request);
 
     switch ($sub) {
-        // The tab left sight: the stamp is taken away above, nothing else.
+        // The tab came into sight or left it: the stamp is kept above, nothing else.
         case 'ai_tab_open':
             return array('status' => 'success');
 

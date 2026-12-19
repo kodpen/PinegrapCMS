@@ -976,6 +976,12 @@
             load();
         } else {
             draw();
+
+            // Read already: the stamp is written at once all the same, as
+            // opening the panel column writes it.
+            if (!wasOpen) {
+                post('ai_tab_open').catch(function () {});
+            }
         }
 
         clearInterval(state.syncTimer);
