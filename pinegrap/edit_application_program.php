@@ -212,7 +212,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             go($ap_self . '?id=' . $ap_id . '&view=reviewers');
         }
 
-        $liveform->add_error(h(lang('The shortlist cannot move on: close the programme, set up the next round and shortlist entries first.')));
+        $liveform->add_error(h(lang('The shortlist cannot move on: close the programme, set up the next round and shortlist entries with no decision or on the waitlist first.')));
         go($ap_back);
     }
 
@@ -564,8 +564,12 @@ if ($ap_program['status'] === 0) {
     $ap_state_button = '<button type="submit" form="aprog_state_form" name="submit_close" value="1" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang('The form stops taking entries. Drafts saved for later can no longer be finished.')) . '">' . h(lang('Close')) . '</button>';
 } elseif (isset($ap_program['rounds'][$ap_program['round']])) {
     // Closed with a next round set up: the round's own button.
-    $ap_next_shortlist = (int) db_value("SELECT COUNT(*) FROM application_entries WHERE program_id = '" . $ap_id . "' AND round = '" . max(1, $ap_program['round']) . "' AND shortlisted = 1");
-    $ap_state_button = '<button type="submit" form="aprog_state_form" name="submit_next_round" value="1" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang(array('string' => 'The {var:1} shortlisted entries move to round {var:2}, to be scored on its criteria by its reviewers. The others stay where they are.', 'vars' => array($ap_next_shortlist, max(1, $ap_program['round']) + 1)))) . '"'
+    $ap_next_set = pg_application_round_move_rows($ap_program);
+    $ap_next_shortlist = count($ap_next_set['move']);
+    $ap_next_stay = pg_application_round_stay_text($ap_next_set['stay']);
+    $ap_next_confirm = lang(array('string' => 'The {var:1} shortlisted entries with no decision or on the waitlist move to round {var:2}, to be scored on its criteria by its reviewers. The others stay where they are.', 'vars' => array($ap_next_shortlist, max(1, $ap_program['round']) + 1)))
+        . ($ap_next_stay === null ? '' : ' ' . lang($ap_next_stay));
+    $ap_state_button = '<button type="submit" form="aprog_state_form" name="submit_next_round" value="1" class="pg-button pg-button-quiet" data-confirm-content="' . h($ap_next_confirm) . '"'
         . (pg_application_next_round_ready($ap_program, $ap_next_shortlist) ? '' : ' disabled') . '>' . h(lang(array('string' => 'Start round {var:1}', 'vars' => array(max(1, $ap_program['round']) + 1)))) . '</button>';
 }
 

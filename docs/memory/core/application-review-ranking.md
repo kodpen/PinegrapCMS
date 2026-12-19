@@ -1,6 +1,6 @@
 ---
 name: application-review-ranking
-description: A programme's Entries tab (AR5): combined scores of the current round, the consensus flag and Settle, ranking per category, the shortlist cut, "Start round N"
+description: A programme's Entries tab (AR5): combined scores of the current round, the consensus flag and Settle, ranking per category, the shortlist cut
 module: application_ranking
 ---
 
@@ -29,6 +29,6 @@ module: application_ranking
 - Needs a note (1000 chars): `consensus` 2, the scores stay as sent; the note is only in the entry's `audit_log` line `consensus`.
 
 ## How does the next round start?
-- The head's button "Start round N" shows on a closed programme with a next round set up, disabled with no shortlist (`pg_application_next_round_ready()`). It moves the shortlisted entries to the next round with scores, flags and `shortlisted` cleared, raises the programme's `round`, and writes `next_round` on the programme. The others stay in the round they ended in; reviews keep their round. Then "Give out entries" on Reviewers gives them to the round's pools.
+- "Start round N" in the head: `application-review-next-round.md`.
 
 Related: docs/memory/core/application-review-rules.md, docs/memory/core/application-review-reviewers.md, docs/memory/core/application-review-my-reviews.md, docs/memory/core/application-review.md
