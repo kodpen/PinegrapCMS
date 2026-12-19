@@ -1236,23 +1236,9 @@
         return number(result(node, sheet));
     }
 
-    // As pg_office_formula_binary(): + - * / ^ over numbers, a comparison
-    // over the values as they are; the first error met is the value.
-    function binary(node, sheet) {
-        var comparing = own(COMPARE, node.op);
-        var left = comparing ? result(node.left, sheet) : evaluate(node.left, sheet);
-
-        if (isError(left)) {
-            return left;
-        }
-
-        var right = comparing ? result(node.right, sheet) : evaluate(node.right, sheet);
-
-        if (isError(right)) {
-            return right;
-        }
-
-        switch (node.op) {
+    // One of + - * / ^ over two numbers.
+    function arithmetic2(op, left, right) {
+        switch (op) {
             case '+':
                 return finite(left + right);
             case '-':
@@ -1261,8 +1247,49 @@
                 return finite(left * right);
             case '/':
                 return (right === 0) ? error('#DIV/0!') : finite(left / right);
-            case '^':
-                return power(left, right);
+        }
+
+        return power(left, right);
+    }
+
+    // As pg_office_formula_binary(): + - * / ^ over numbers, a comparison
+    // over the values as they are; the first error met is the value. A
+    // left-leaning chain of + - * / ^ (=1+1+…+1, up to 4096 terms) is
+    // folded in a loop from its first term: one call level a term overflows
+    // a fresh page's stack past about 2700 terms.
+    function binary(node, sheet) {
+        var comparing = own(COMPARE, node.op);
+
+        if (!comparing) {
+            var chain = [];
+            var at = node;
+
+            while (at.type === 'binary' && !own(COMPARE, at.op)) {
+                chain.push(at);
+                at = at.left;
+            }
+
+            var total = evaluate(at, sheet);
+
+            for (var link = chain.length - 1; link >= 0 && !isError(total); link--) {
+                var term = evaluate(chain[link].right, sheet);
+
+                total = isError(term) ? term : arithmetic2(chain[link].op, total, term);
+            }
+
+            return total;
+        }
+
+        var left = result(node.left, sheet);
+
+        if (isError(left)) {
+            return left;
+        }
+
+        var right = result(node.right, sheet);
+
+        if (isError(right)) {
+            return right;
         }
 
         var order = compare(left, right);

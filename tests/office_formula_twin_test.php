@@ -332,6 +332,43 @@ JS
 	pg_assert_same(7.0, (float) $result['H3'], 'IFERROR over a cell of a circle');
 }
 
+function test_office_formula_twin_long_formula_in_a_cold_browser()
+{
+	// 4096 terms in 8191 characters, under Excel's 8192: a fresh page's
+	// interpreter worked a left-leaning chain out one call level a term and
+	// threw "Maximum call stack size exceeded" past about 2700 terms.
+	$texts = array(
+		'=' . str_repeat('1+', 4095) . '1',
+		'=' . str_repeat('A1*', 2729) . '1',
+		'=' . str_repeat('1-', 2000) . '1/0-' . str_repeat('1-', 2000) . 'A1',
+		'=' . str_repeat('2^', 4095) . '1',
+	);
+	$result = office_formula_twin_test_node($texts, <<<'JS'
+console.log(JSON.stringify(CASES.map(function (text) {
+    try {
+        return F.value(F.parse(text, 'en'), { 1: { 0: 1 } });
+    } catch (e) {
+        return 'thrown: ' + e.message;
+    }
+})));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	foreach ($texts as $place => $text) {
+		$tree = pg_office_formula_parse($text);
+
+		pg_assert_true($tree !== null, 'simple: ' . substr($text, 0, 20));
+		pg_assert_same(office_formula_twin_test_plain(pg_office_formula_value($tree, array(1 => array(0 => 1.0)))), office_formula_twin_test_plain($result[$place]), substr($text, 0, 20) . '…');
+	}
+
+	pg_assert_same(4096.0, (float) $result[0], 'the sum of 4096 ones');
+	pg_assert_same(array('error' => '#DIV/0!'), $result[2], 'the error met first in the chain');
+}
+
 function test_office_formula_twin_running_total_in_time()
 {
 	// A running total down 5000 rows (D2 =D1+B2 …) beside a sum of each
