@@ -1,6 +1,6 @@
 ---
 name: canvas-answer-runs-on-sender-only
-description: An assistant answer's canvas operations run only on the Artifact Canvas that sent the line it answers, never on a second canvas open on the same talk (#16619)
+description: An assistant answer's canvas operations run only on the Artifact Canvas that sent the line it answers, never on a second canvas open on the same talk (#16619, PR #16680)
 module: image_editor
 ---
 
