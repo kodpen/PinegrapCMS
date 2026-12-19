@@ -36,3 +36,22 @@ function test_photo_gallery_where_used_asks_the_photo_rule()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_usage.php');
 	pg_assert_contains('if (pg_gal_file_is_photo($usage_file)) {', $source, 'the gallery group asks pg_gal_file_is_photo()');
 }
+
+// The classic page sizes a thumbnail from the file row
+// (pg_file_image_dimensions(): the cached size, else the local file or its
+// copy), never by opening the name in the file directory: a photo moved to
+// the object store has no file there, getimagesize() gave false, each
+// thumbnail raised a warning and drew at full size.
+function test_photo_gallery_classic_sizes_from_the_file_row()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_photo_gallery.php');
+	pg_assert_same(0, substr_count($source, 'getimagesize('), 'no getimagesize() of the file directory');
+	pg_assert_same(2, substr_count($source, 'pg_file_image_dimensions('), 'an album picture and a photo');
+	pg_assert_same(1, substr_count($source, "                    image_width,\n                    image_height\n                FROM files"), 'the system layout reads the cached size');
+}
+
+// A row with its size cached is sized without the file.
+function test_photo_gallery_cached_size_needs_no_file()
+{
+	pg_assert_same(array(800, 600), pg_file_image_dimensions(array('id' => 0, 'name' => 'gone.jpg', 'image_width' => '800', 'image_height' => '600')), 'the cached size');
+}
