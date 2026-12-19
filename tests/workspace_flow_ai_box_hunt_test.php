@@ -100,6 +100,29 @@ function test_workspace_flow_ai_box_hunt_number_spaces()
 	pg_assert_same('-1234.5', ws_step_ai_number_in('-1 234,5'));
 	pg_assert_same('1042', ws_step_ai_number_in('PG-1042'), 'a code is unchanged');
 	pg_assert_same('12', ws_step_ai_number_in('12 kg'), 'a figure before a word');
+	pg_assert_same('10200300', ws_step_ai_number_in('10 200 300'));
+}
+
+// Space-set groups that do not all fit thousands are not one number.
+function test_workspace_flow_ai_box_hunt_number_phone()
+{
+	pg_assert_same('532', ws_step_ai_number_in('532 123 4567'), 'a phone number is not 532123');
+	pg_assert_same('532', ws_step_ai_number_in('532 123 45 67'));
+	pg_assert_same('12', ws_step_ai_number_in('12 345 6'));
+}
+
+// A found flag in the site's language counts as yes.
+function test_workspace_flow_ai_box_hunt_true_words()
+{
+	pg_assert_same(true, ws_step_ai_true('evet'));
+	pg_assert_same(true, ws_step_ai_true(' Evet '));
+	pg_assert_same(true, ws_step_ai_true('yes'));
+	pg_assert_same(true, ws_step_ai_true(true));
+	pg_assert_same(false, ws_step_ai_true('false'));
+	pg_assert_same(false, ws_step_ai_true('no'));
+	pg_assert_same(false, ws_step_ai_true('hayır'));
+	pg_assert_same(false, ws_step_ai_true(0));
+	pg_assert_same(false, ws_step_ai_true(null));
 }
 
 // A bare name in a code fence with a language names its outcome.

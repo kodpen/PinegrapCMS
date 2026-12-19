@@ -18,7 +18,7 @@ description: The Pinegrap AI box of flows (kind ai, B2): modes, settings, classi
 
 ## How does it read the answer? (`ws_step_ai_parse()`, pure)
 - write, summarize: the words, cut to 8,000 → `answer`.
-- extract: JSON `{found, value, number}` only; `found` by `ws_step_ai_true()` ("false" is no); `number` from the model, else the value's first figure through `ws_calc_number()` (a minus only where it starts a word: PG-1042 → 1042; 1 234,56 → 1234.56) → `answer`, `number` (decimals kept as text), `found` 1/0. No JSON reads as no answer.
+- extract: JSON `{found, value, number}` only; `found` by `ws_step_ai_true()` ("evet" yes, "false" no); `number` from the model, else the value's first figure through `ws_calc_number()` (PG-1042 → 1042; 1 234,56 → 1234.56; phone 532 123 4567 → 532) → `answer`, `number` (decimals kept as text), `found` 1/0. No JSON reads as no answer.
 - classify: `{"class": …}` or a bare name, any case, Turkish rule too (`ws_step_ai_class_index()`, never a blank or `other` slot) → `class_N`, `answer` the name; else `other`.
 
 ## How does it wait?
