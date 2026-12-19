@@ -40,17 +40,20 @@ function ws_change_tier3_types()
 
 /**
  * The fields that make a change of their kind irreversible: an order's
- * status (a cancellation, a completed order) and its reason, and a product's
- * stock count, which buyers meet at once (sold out, or sold past what is on
- * the shelf). Pure.
+ * status (a cancellation, a completed order) and its reason; a product's
+ * stock count, stock tracking and backorder, which buyers meet at once (sold
+ * out, or sold past what is on the shelf); and a contact's membership link
+ * and expiry, which open or end a person's access to member pages. Pure.
  *
  * @return array kind => field names
  */
 function ws_change_tier3_fields()
 {
     return array(
-        'order' => array('status', 'cancellation_reason'),
-        'stock' => array('quantity'),
+        'order'   => array('status', 'cancellation_reason'),
+        'stock'   => array('quantity'),
+        'product' => array('track_stock', 'backorder'),
+        'contact' => array('member_id', 'expiration_date'),
     );
 }
 
@@ -67,7 +70,7 @@ function ws_change_money_kinds()
 
 /**
  * The tier of one record change. A deletion, any money field, a field of
- * ws_change_tier3_fields() (an order's status, a stock count) and every change of the kinds of
+ * ws_change_tier3_fields() (an order's status, stock, a membership) and every change of the kinds of
  * ws_change_tier3_types() are tier 3; any other change of a known kind is
  * tier 2, but for a field its kind lists under tier3. An unknown kind or
  * action counts as tier 3, so nothing new runs
