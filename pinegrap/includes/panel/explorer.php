@@ -893,7 +893,7 @@ function pg_panel_picture_file($request, $action)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_file_actions.php');
 
-    $do = (string) ($request['do'] ?? '');
+    $do = is_string($request['do'] ?? null) ? $request['do'] : '';
     $name = is_string($request['name'] ?? null) ? trim($request['name']) : '';
 
     if (!in_array($do, pg_picture_file_actions(), true) || ($name === '')) {
@@ -929,7 +929,35 @@ function pg_panel_picture_file($request, $action)
         respond(array('status' => 'error', 'action' => $do, 'reason' => $reason, 'message' => pg_picture_file_refusal_message($reason, $name)));
     }
 
-    $result = pg_picture_file_run($do, $row, (int) $user['id']);
+    // Reading the facts again changes nothing and waits for nothing.
+    if ($do === 'facts') {
+        respond(pg_picture_file_answer($do, array('status' => 'success', 'changed' => false), $row));
+    }
 
-    respond(pg_picture_file_answer($do, $result, $read()));
+    // One change of a file at a time: a second request (a second click,
+    // another tab) while the first re-encodes would write over it, and the
+    // size columns could end up from the other one's picture. Only a plain
+    // 0 means another request holds it; a server that cannot answer runs
+    // without the lock.
+    $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value('SELECT DATABASE()');
+    $lock = pg_picture_file_lock_name((int) $row['id'], $database);
+    $got = db_value("SELECT GET_LOCK('" . e($lock) . "', 0)");
+
+    if (($got !== null) && ($got !== false) && ((string) $got === '0')) {
+        respond(array('status' => 'error', 'action' => $do, 'reason' => 'busy', 'message' => pg_picture_file_refusal_message('busy', $name)));
+    }
+
+    $before = (int) $row['timestamp'];
+    $result = pg_picture_file_run($do, $row, (int) $user['id']);
+    $answer = pg_picture_file_answer($do, $result, $read());
+    $version = pg_picture_file_next_version($before, $answer);
+
+    if ($version > 0) {
+        db_q("UPDATE files SET timestamp = ? WHERE id = ? AND timestamp < ?", array((string) $version, (string) (int) $row['id'], (string) $version));
+        $answer['version'] = $version;
+    }
+
+    db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+    respond($answer);
 }

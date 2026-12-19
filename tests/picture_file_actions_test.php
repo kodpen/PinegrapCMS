@@ -133,3 +133,64 @@ function test_picture_file_scale_uses_the_product_ceiling()
 	pg_assert_contains("function optimize_image(\$file_id, \$mode = 'optimize', \$limits = array())", $optimize);
 	pg_assert_contains("isset(\$limits['max_dimension'])", $optimize, 'a caller\'s ceiling replaces the setting');
 }
+
+// Scale down of a picture whose long edge is already within the ceiling
+// leaves the file alone: the engine would otherwise re-encode it at the
+// resize quality and the line would say it was scaled down.
+function test_picture_file_scale_only_above_the_ceiling()
+{
+	pg_assert_same(true, pg_picture_file_scale_needed(array('image_width' => 4000, 'image_height' => 3000), 2400), 'above the ceiling');
+	pg_assert_same(false, pg_picture_file_scale_needed(array('image_width' => 2400, 'image_height' => 1800), 2400), 'at the ceiling');
+	pg_assert_same(false, pg_picture_file_scale_needed(array('image_width' => '1200', 'image_height' => '1600'), 2400), 'below it, sides as strings');
+	pg_assert_same(true, pg_picture_file_scale_needed(array('image_width' => 0, 'image_height' => 0), 2400), 'a size not measured: the engine decides');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/picture_file_actions.php');
+
+	pg_assert_contains('pg_picture_file_scale_needed($row, $ceiling)', $source, 'the run asks before optimize_image()');
+}
+
+// A change in the same second as the one before still moves the version,
+// or the card asks for the same ?v= address and the browser shows the
+// picture it cached after the first turn.
+function test_picture_file_version_moves_on_every_change()
+{
+	pg_assert_same(1764676801, pg_picture_file_next_version(1764676800, array('status' => 'success', 'changed' => true, 'version' => 1764676800)), 'the same second: one on');
+	pg_assert_same(0, pg_picture_file_next_version(1764676800, array('status' => 'success', 'changed' => true, 'version' => 1764676805)), 'a later second: kept');
+	pg_assert_same(0, pg_picture_file_next_version(1764676800, array('status' => 'success', 'changed' => false, 'version' => 1764676800)), 'nothing changed: kept');
+	pg_assert_same(0, pg_picture_file_next_version(1764676800, array('status' => 'error', 'message' => 'x')), 'an error: kept');
+
+	pg_assert_contains('pg_picture_file_next_version(', picture_file_actions_handler_body(), 'the handler moves it');
+}
+
+// One action per file at a time: a second request while the first runs is
+// refused, not written over the first.
+function test_picture_file_one_action_per_file_at_a_time()
+{
+	$name = pg_picture_file_lock_name(12, 'shop@localhost');
+
+	pg_assert_true(strlen($name) <= 64, 'within the 64 characters of a lock name');
+	pg_assert_true($name !== pg_picture_file_lock_name(13, 'shop@localhost'), 'per file');
+	pg_assert_true($name !== pg_picture_file_lock_name(12, 'other@localhost'), 'per database');
+	pg_assert_contains('lamp.jpg', pg_picture_file_refusal_message('busy', 'lamp.jpg'), 'the busy line names the file');
+
+	$body = picture_file_actions_handler_body();
+
+	pg_assert_contains('GET_LOCK(', $body, 'the handler takes the lock');
+	pg_assert_contains('RELEASE_LOCK(', $body, 'and gives it back');
+	pg_assert_true(strpos($body, 'GET_LOCK(') < strpos($body, 'pg_picture_file_run('), 'before the action');
+}
+
+// A turn refused on an animated picture says it was a turn.
+function test_picture_file_rotate_animated_sentence_names_the_turn()
+{
+	$line = pg_image_rotate_failure_message('animated', 'spin.gif');
+
+	pg_assert_contains('spin.gif', $line);
+	pg_assert_true(stripos($line, 'Optimizing') === false, 'not the Optimize sentence: ' . $line);
+}
+
+// A request's action that is not a string is refused without a warning.
+function test_picture_file_action_read_as_a_string_only()
+{
+	pg_assert_contains("is_string(\$request['do'] ?? null)", picture_file_actions_handler_body());
+}
