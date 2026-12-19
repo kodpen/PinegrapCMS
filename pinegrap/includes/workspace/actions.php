@@ -5486,14 +5486,15 @@ function ws_handle_action($action, $request)
                 }
             }
 
-            // The expiry comes as the date field's day, kept to its end.
+            // The expiry comes as the date field's day, kept to its end;
+            // a day left as it was keeps the stored moment.
             $expires = trim((string) ($request['expires'] ?? ''));
             $input = array(
                 'title'      => (string) ($request['title'] ?? ''),
                 'text'       => (string) ($request['text'] ?? ''),
                 'tags'       => (string) ($request['tags'] ?? ''),
                 'pinned'     => !empty($request['pinned']),
-                'expires_at' => ($expires === '') ? 0 : (int) strtotime($expires . ' 23:59:59'),
+                'expires_at' => ws_memory_panel_expiry($expires, !empty($request['expires_kept']), $current),
             );
 
             if (array_key_exists('project', $request)) {

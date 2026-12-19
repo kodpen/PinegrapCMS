@@ -783,3 +783,24 @@ function test_workspace_memory_digest_pinned_lines_fit_first()
 	pg_assert_false(strpos($digest, '#2 Loose note') !== false, 'an unpinned line waits behind the ones before it');
 	pg_assert_contains('more not shown: list them with workspace.memory.general.list, ', $digest);
 }
+
+// Saving an entry from the Memory tab with its expiry day untouched keeps
+// the stored moment: the form sends only a day, and an expiry an agent set
+// to a time (10:00) moved to 23:59:59 of that day on every edit, and an
+// expired entry could not be saved at all without clearing its day.
+function test_workspace_memory_panel_expiry()
+{
+	$current = array('id' => 4, 'expires_at' => '1766224800');
+
+	pg_assert_same(1766224800, ws_memory_panel_expiry('2025-12-20', true, $current), 'the untouched day keeps the stored moment');
+	pg_assert_same(0, ws_memory_panel_expiry('', false, $current), 'an emptied day takes the expiry off');
+	pg_assert_same((int) strtotime('2030-01-02 23:59:59'), ws_memory_panel_expiry('2030-01-02', false, $current), 'a new day runs to its end');
+	pg_assert_same((int) strtotime('2030-01-02 23:59:59'), ws_memory_panel_expiry('2030-01-02', true, null), 'a new entry has nothing to keep');
+	pg_assert_same(0, ws_memory_panel_expiry('', true, null));
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
+	pg_assert_contains('fields.expires_kept = (entry && expires.value === expiresStart) ? 1 : 0;', $js, 'the form says when the day was left as it was');
+
+	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	pg_assert_contains("ws_memory_panel_expiry(\$expires, !empty(\$request['expires_kept']), \$current)", $actions, 'the save action keeps it');
+}

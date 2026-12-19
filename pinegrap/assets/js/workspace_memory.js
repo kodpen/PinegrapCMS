@@ -415,6 +415,8 @@
             add(t('mem_tags'), tags, t('mem_tags_help'), 'tags');
 
             var expires = part.input('date', (entry && entry.expires_at) ? day(entry.expires_at) : '');
+            // The field holds a day only: left as it was, the stored moment stays.
+            var expiresStart = expires.value;
             add(t('mem_expires'), expires, t('mem_expires_help'), 'expires_at');
 
             var pinned = part.switchRow(t('mem_pinned'), !!(entry && entry.pinned));
@@ -478,6 +480,7 @@
                 fields.text = text.value;
                 fields.tags = tags.value;
                 fields.expires = expires.value;
+                fields.expires_kept = (entry && expires.value === expiresStart) ? 1 : 0;
                 fields.pinned = pinned.input.checked ? 1 : 0;
 
                 h.api('ws_memory_save', fields).then(function (data) {

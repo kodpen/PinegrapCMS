@@ -788,6 +788,29 @@ function ws_memory_panel_line($text, $terms)
 }
 
 /**
+ * The expiry a save of the Memory tab's form stores. The form's date field
+ * holds a day only, run to its end; a day left as the form opened it keeps
+ * the moment stored, so an expiry set to a time through the API is not moved
+ * to the day's end by an edit of the title, and an expired entry is saved
+ * without its past day being refused. Pure but for strtotime().
+ *
+ * @param string     $day     the date field (YYYY-MM-DD), '' for none
+ * @param bool       $kept    the field still holds the day it opened with
+ * @param array|null $current the entry changed, null for a new one
+ * @return int 0 for never
+ */
+function ws_memory_panel_expiry($day, $kept, $current)
+{
+    $day = trim((string) $day);
+
+    if ($kept && is_array($current) && ($day !== '')) {
+        return (int) ($current['expires_at'] ?? 0);
+    }
+
+    return ($day === '') ? 0 : (int) strtotime($day . ' 23:59:59');
+}
+
+/**
  * One part of the Memory tab: a memory's records with their text and the
  * line a row shows, under their project headings (ws_memory_groups()).
  * With a search only the records holding every word, the expired ones too,
