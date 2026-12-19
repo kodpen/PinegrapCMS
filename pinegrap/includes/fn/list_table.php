@@ -571,9 +571,27 @@ function pg_list_table_cursor_encode(array $source, array $values, $id)
         return ($value === null) ? null : (string) $value;
     }, array_values($values));
 
-    $json = json_encode(array('s' => pg_list_table_sort_key($source), 'v' => $values, 'i' => (string) $id));
+    // Letters stay as they are (a Turkish letter written as \u00e7 takes six
+    // bytes), so a long sort value (the Site Log's description) keeps under
+    // pg_list_table_cursor_max().
+    $json = json_encode(array('s' => pg_list_table_sort_key($source), 'v' => $values, 'i' => (string) $id), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
     return rtrim(strtr(base64_encode((string) $json), '+/', '-_'), '=');
+}
+
+/**
+ * The longest cursor read back. A sort value is a whole column value (the
+ * Site Log sorts by its LONGTEXT description), so the cursor is as long as
+ * the last row's value: at 4,096 a description of a few thousand letters
+ * made the next batch restart, and the list jumped back to its first row
+ * on every scroll. The cursor comes in the request body the server has
+ * already read whole; this only bounds what is decoded.
+ *
+ * @return int bytes
+ */
+function pg_list_table_cursor_max()
+{
+    return 1048576;
 }
 
 /**
@@ -587,7 +605,7 @@ function pg_list_table_cursor_encode(array $source, array $values, $id)
  */
 function pg_list_table_cursor_decode(array $source, $cursor)
 {
-    if (!is_string($cursor) || ($cursor === '') || (strlen($cursor) > 4096) || !preg_match('/^[A-Za-z0-9_-]+$/', $cursor)) {
+    if (!is_string($cursor) || ($cursor === '') || (strlen($cursor) > pg_list_table_cursor_max()) || !preg_match('/^[A-Za-z0-9_-]+$/', $cursor)) {
         return null;
     }
 
