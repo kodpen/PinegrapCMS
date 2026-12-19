@@ -53,7 +53,7 @@ function test_print_order_parity_on_account_unpaid_and_cancelled()
 	pg_assert_contains("\$order_on_account ? lang('Put on account') : lang(\$payment_method)", $source, 'the payment card names an order put on account');
 	pg_assert_contains("\$order_on_account ? lang('Put on account') : lang(h(\$payment_method))", $source, 'the header payment names an order put on account');
 	pg_assert_contains("isset(\$row['paid_at']) && pg_order_awaiting_payment(\$row)", $source, 'the unpaid state only with paid_at');
-	pg_assert_contains("lang('Awaiting bank transfer')", $source, 'the unpaid state named');
+	pg_assert_contains('pg_order_offline_unpaid_label($row)', $source, 'the unpaid state named by the shared label');
 	pg_assert_contains("lang('Cancellation reason')", $source, 'the cancellation reason printed');
 	pg_assert_contains("' . lang(ucwords(\$status)) . \$output_status_note . '", $source, 'the note beside the status');
 }
