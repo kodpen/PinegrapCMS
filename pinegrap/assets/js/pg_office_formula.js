@@ -804,21 +804,51 @@
         return error('#VALUE!');
     }
 
+    // As pg_office_formula_area_keys(): the whole-number keys of an object
+    // from the first to the last, in order; counted through when the span
+    // is no longer than the object's keys, else picked out and sorted. An
+    // object's size costs a walk over its keys, so a short span (a row's
+    // two cells) is counted through without asking it.
+    function areaKeys(object, first, last) {
+        var list = [];
+
+        if (last - first >= 4096) {
+            var keys = Object.keys(object);
+
+            if (keys.length <= last - first) {
+                return keys.map(Number).filter(function (key) {
+                    return key === Math.floor(key) && key >= first && key <= last;
+                }).sort(function (a, b) { return a - b; });
+            }
+        }
+
+        for (var key = first; key <= last; key++) {
+            if (own(object, key)) {
+                list.push(key);
+            }
+        }
+
+        return list;
+    }
+
     // The values given inside an area, row by row, left to right, empty
-    // ones left out.
+    // ones left out; only the rows and columns inside it when they are the
+    // smaller part (a running total reads each row's range at its own
+    // cost, not the whole sheet's).
     function areaValues(sheet, part) {
         var list = [];
-        var rows = Object.keys(sheet || {}).map(Number).filter(function (row) {
-            return row === Math.floor(row) && row >= part[0] && row <= part[2] && sheet[row] && typeof sheet[row] === 'object';
-        }).sort(function (a, b) { return a - b; });
 
-        rows.forEach(function (row) {
-            Object.keys(sheet[row]).map(Number).filter(function (column) {
+        areaKeys(sheet || {}, part[0], part[2]).forEach(function (row) {
+            if (!sheet[row] || typeof sheet[row] !== 'object') {
+                return;
+            }
+
+            areaKeys(sheet[row], part[1], part[3]).forEach(function (column) {
                 var value = sheet[row][column];
 
-                return column === Math.floor(column) && column >= part[1] && column <= part[3] && value !== null && value !== '' && value !== undefined;
-            }).sort(function (a, b) { return a - b; }).forEach(function (column) {
-                list.push(sheet[row][column]);
+                if (value !== null && value !== '' && value !== undefined) {
+                    list.push(value);
+                }
             });
         });
 
@@ -1320,41 +1350,28 @@
             var order = [];
             var dark = false;
 
+            // Only the formula rows and columns inside each area are
+            // visited (areaKeys()), so a sheet of row formulas is not
+            // formulas times formula rows.
             cells(formulas[ref][2]).forEach(function (part) {
-                Object.keys(byRow).forEach(function (row) {
-                    row = Number(row);
-
-                    if (row < part[0] || row > part[2]) {
-                        return;
-                    }
-
-                    Object.keys(byRow[row]).forEach(function (column) {
-                        column = Number(column);
-
+                areaKeys(byRow, part[0], part[2]).forEach(function (row) {
+                    areaKeys(byRow[row], part[1], part[3]).forEach(function (column) {
                         var other = byRow[row][column];
 
-                        if (column >= part[1] && column <= part[3] && !own(found, other)) {
+                        if (!own(found, other)) {
                             found[other] = true;
                             order.push(other);
                         }
                     });
                 });
 
-                Object.keys(unknown || {}).forEach(function (row) {
-                    row = Number(row);
-
-                    if (dark || row < part[0] || row > part[2]) {
-                        return;
-                    }
-
-                    Object.keys(unknown[row]).forEach(function (column) {
-                        column = Number(column);
-
-                        if (column >= part[1] && column <= part[3]) {
+                if (!dark) {
+                    areaKeys(unknown || {}, part[0], part[2]).forEach(function (row) {
+                        if (unknown[row] && typeof unknown[row] === 'object' && areaKeys(unknown[row], part[1], part[3]).length) {
                             dark = true;
                         }
                     });
-                });
+                }
             });
 
             readsOf[ref] = order;

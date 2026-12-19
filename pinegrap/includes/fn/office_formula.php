@@ -1775,8 +1775,10 @@ function pg_office_formula_logical($node, $cells)
 
 /**
  * The values of the cells given inside an area, row by row, left to right;
- * empty cells are left out. Only the cells given are visited, so a large
- * range costs no more than the sheet's cells.
+ * empty cells are left out. Only the cells given are visited, and of those
+ * only the rows and columns inside the area when it is the smaller part:
+ * a running total down a long sheet reads each row's range at the cost of
+ * its own cells, not of the whole sheet.
  *
  * @param array $cells
  * @param array $area [first row, first column, last row, last column]
@@ -1785,31 +1787,55 @@ function pg_office_formula_logical($node, $cells)
 function pg_office_formula_area_values($cells, $area)
 {
     $values = array();
-    $rows = array();
 
-    foreach ($cells as $row => $columns) {
-        if (is_int($row) && ($row >= $area[0]) && ($row <= $area[2]) && is_array($columns)) {
-            $rows[] = $row;
+    foreach (pg_office_formula_area_keys($cells, $area[0], $area[2]) as $row) {
+        if (!is_array($cells[$row])) {
+            continue;
         }
-    }
 
-    sort($rows);
+        foreach (pg_office_formula_area_keys($cells[$row], $area[1], $area[3]) as $column) {
+            $value = $cells[$row][$column];
 
-    foreach ($rows as $row) {
-        $columns = array();
-
-        foreach ($cells[$row] as $column => $value) {
-            if (is_int($column) && ($column >= $area[1]) && ($column <= $area[3]) && ($value !== null) && ($value !== '')) {
-                $columns[$column] = $value;
+            if (($value !== null) && ($value !== '')) {
+                $values[] = $value;
             }
-        }
-
-        ksort($columns);
-
-        foreach ($columns as $value) {
-            $values[] = $value;
         }
     }
 
     return $values;
+}
+
+/**
+ * The whole-number keys of a list from the first to the last, in order:
+ * counted through when the span is no longer than the list, else picked
+ * from the list and sorted.
+ *
+ * @param array $list
+ * @param int   $first
+ * @param int   $last
+ * @return array
+ */
+function pg_office_formula_area_keys($list, $first, $last)
+{
+    $keys = array();
+
+    if (($last - $first) < count($list)) {
+        for ($key = $first; $key <= $last; $key++) {
+            if (array_key_exists($key, $list)) {
+                $keys[] = $key;
+            }
+        }
+
+        return $keys;
+    }
+
+    foreach ($list as $key => $unused) {
+        if (is_int($key) && ($key >= $first) && ($key <= $last)) {
+            $keys[] = $key;
+        }
+    }
+
+    sort($keys);
+
+    return $keys;
 }
