@@ -767,11 +767,25 @@ function ws_conversation_timeline_cut($text, $max = WS_CONVERSATION_TIMELINE_TEX
 
     $cut = mb_substr($text, 0, $max - 1);
 
-    // The cluster the cut fell inside goes whole.
-    if (preg_match_all('/\X/u', mb_substr($text, 0, $max + 15), $clusters)) {
+    // The cluster the cut fell inside goes whole. An older PCRE (PHP 7.1)
+    // ends a cluster at a zero-width joiner and before a skin tone, so those
+    // are joined here as the newer rules join them.
+    if (preg_match_all('/\X/u', mb_substr($text, 0, $max + 15), $found)) {
+        $clusters = array();
+
+        foreach ($found[0] as $cluster) {
+            $last = count($clusters) - 1;
+
+            if (($last >= 0) && (preg_match('/\x{200D}$/u', $clusters[$last]) || preg_match('/^[\x{1F3FB}-\x{1F3FF}\x{FE0F}\x{200D}]/u', $cluster))) {
+                $clusters[$last] .= $cluster;
+            } else {
+                $clusters[] = $cluster;
+            }
+        }
+
         $kept = '';
 
-        foreach ($clusters[0] as $cluster) {
+        foreach ($clusters as $cluster) {
             if (mb_strlen($kept . $cluster) > $max - 1) {
                 break;
             }
