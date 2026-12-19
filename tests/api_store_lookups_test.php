@@ -301,7 +301,8 @@ function test_api_store_lookups_screens_share_the_write_path()
 	$express = api_store_lookups_test_source('get_express_order.php');
 	pg_assert_same(2, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = /', $express), 'express order escapes the referral source names');
 	pg_assert_same(1, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = \(string\) \$\w+\[\'code\'\];/', $express), 'express order leaves the drawn select\'s code to output_field()');
-	pg_assert_same(1, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = h\(\$\w+\[\'code\'\]\);/', $express), 'express order escapes the template select\'s code');
+	pg_assert_same(1, preg_match_all('/\$referral_source_options\[h\(\$\w+\[\'name\'\]\)\] = array\(\s*\'value\' => \(string\) \$\w+\[\'code\'\],\s*\'escape\' => true,/', $express), 'express order hands the template select the raw code, escaped once on output');
+	pg_assert_same(0, preg_match_all('/= h\(\$\w+\[\'code\'\]\)/', $express), 'express order escapes no referral source code itself');
 
 	// The shipping page hands verified addresses to an inline script: every
 	// text the API can write goes through escape_javascript().
