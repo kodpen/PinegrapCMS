@@ -164,7 +164,8 @@ function ws_canvas_box_apply($layer, $op)
 /**
  * The box operation of a new picture layer with one side only completed
  * from the picture's own ratio (the layer's default box), rounded to a
- * whole pixel as the open canvas does; with both sides, neither, or a side
+ * whole pixel as the open canvas does; a derived side past the 100000 limit
+ * takes the limit and the given side shrinks with it; with both sides, neither, or a side
  * that is no number above 0, the operation is returned as given and
  * ws_canvas_box_apply() checks it. Pure.
  *
@@ -188,7 +189,15 @@ function ws_canvas_box_keep_ratio($layer, $op)
     }
 
     $other = ($given === 'w') ? $value * $lh / $lw : $value * $lw / $lh;
-    $op[($given === 'w') ? 'h' : 'w'] = (int) max(1, min(100000, round($other)));
+
+    // A derived side past the limit would be cut to it and lose the ratio:
+    // that side takes the limit and the given side shrinks with it.
+    if (round($other) > 100000) {
+        $op[$given] = (int) max(1, round($value * 100000 / $other));
+        $other = 100000;
+    }
+
+    $op[($given === 'w') ? 'h' : 'w'] = (int) max(1, round($other));
 
     return $op;
 }
