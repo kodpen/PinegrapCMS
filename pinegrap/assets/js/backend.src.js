@@ -870,12 +870,6 @@ window.pgSettingsFoldOpenKeys = function (scope) {
 
         // Push the resolved theme to every code editor on the page.
         updateCodeEditorTheme(resolvedTheme);
-
-        // The favicon follows the panel's theme where it differs from the
-        // browser's.
-        if (window.pgFaviconRefresh) {
-            window.pgFaviconRefresh();
-        }
     };
 
     // The code editors (pg_code_editor_attach() and the screens that build
@@ -4729,11 +4723,10 @@ function pg_push_message($text) {
 
 //::::::::::::::::::FAVICON::::::::::::::::::
 // The panel's favicon (includes/fn/panel_favicon.php) is the open row's tile
-// as an SVG data address holding a light and a dark set. It gets the red dot
-// while anything unread is counted (the bell, chat, any count on the main
-// menu, the Workspace's rows included) and loses it when all reach zero; when
-// the panel's own theme differs from the browser's, the colour rule is forced
-// to the panel's set. The server printed the starting state.
+// as an SVG data address, one colour set for a light and a dark tab strip. It
+// gets the red dot while anything unread is counted (the bell, chat, any count
+// on the main menu, the Workspace's rows included) and loses it when all reach
+// zero. The server printed the starting state.
 var pgFaviconBellUnread = 0;
 var pgFaviconBase = null;
 var pgFaviconFrame = 0;
@@ -4746,7 +4739,6 @@ window.pgFaviconRefresh = function () {
     }
 
     var dot = link.getAttribute('data-pg-favicon-dot') || '';
-    var media = link.getAttribute('data-pg-favicon-media') || '';
 
     if (pgFaviconBase === null) {
         var href = link.getAttribute('href') || '';
@@ -4759,17 +4751,7 @@ window.pgFaviconRefresh = function () {
     }
 
     var unread = (pgFaviconBellUnread > 0) || !!document.querySelector('#menu .pg-menu-badge');
-    var theme = document.documentElement.getAttribute('data-bs-theme');
-    var browserDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     var svg = pgFaviconBase;
-
-    if (media !== '') {
-        if ((theme === 'dark') && !browserDark) {
-            svg = svg.replace(media, '@media all');
-        } else if ((theme === 'light') && browserDark) {
-            svg = svg.replace(media, '@media not all');
-        }
-    }
 
     if (unread && (dot !== '')) {
         svg = svg.replace('</svg>', dot + '</svg>');
@@ -4806,7 +4788,6 @@ function pg_favicon_init() {
         new MutationObserver(schedule).observe(menu, {childList: true, subtree: true, characterData: true});
     }
 
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', schedule);
     window.pgFaviconRefresh();
 }
 
