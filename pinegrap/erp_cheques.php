@@ -124,7 +124,7 @@ foreach (erp_accounts(array('status' => 'active')) as $account) {
 }
 $tills = array(lang('Choose a till or bank account') => '');
 foreach ((array) db_items("SELECT id, name, currency FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, id ASC") as $till) {
-    $tills[h($till['name'] . ' (' . $till['currency'] . ')')] = (string) (int) $till['id'];
+    $tills[h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), true))] = (string) (int) $till['id'];
 }
 
 if (!$liveform->field_in_session('doc_date')) {

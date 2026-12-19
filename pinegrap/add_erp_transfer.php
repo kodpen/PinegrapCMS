@@ -46,7 +46,7 @@ if (!$_POST) {
     $balance_rows = '';
 
     foreach ((array) db_items("SELECT id, name, currency, balance FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC") as $till) {
-        $till_options[h($till['name'] . ($fx_on ? (' (' . strtoupper(trim((string) $till['currency'])) . ')') : ''))] = (string) (int) $till['id'];
+        $till_options[h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), $fx_on))] = (string) (int) $till['id'];
         $till_count++;
 
         $balance = (int) $till['balance'];

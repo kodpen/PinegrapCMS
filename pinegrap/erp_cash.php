@@ -53,7 +53,9 @@ $money_typed = !erp_fx_enabled() || erp_list_one_currency(array_column($cash_acc
 foreach ($cash_accounts as $till) {
     $id = (int) $till['id'];
     $balance = (int) $till['balance'];
-    $till_currency = strtoupper(trim((string) $till['currency']));
+    // A till made before foreign currency has a blank column and holds the
+    // store currency, as the save checks read it.
+    $till_currency = erp_transfer_till_currency($till['currency'], erp_base_currency());
 
     // A till's balance is in its own currency. The total across tills only
     // means something in one currency, so a till kept in another is shown but
@@ -73,7 +75,7 @@ foreach ($cash_accounts as $till) {
             'kind' => pg_list_cell(h($kind_labels[$till['kind']] ?? $till['kind'])),
             'bank' => pg_list_cell(h($till['bank_name'])),
             'iban' => pg_list_cell(h($till['iban']), 'align-middle text-wrap text-break'),
-            'currency' => pg_list_cell(h($till['currency'])),
+            'currency' => pg_list_cell(h($till_currency)),
             'movements' => pg_list_cell(pg_format_number($movements, 0), 'align-middle', array('data-pg-sort-value' => $movements)),
             'balance' => pg_list_cell(h(erp_fx_enabled() ? erp_money_out_currency($balance, $till_currency) : erp_money_out($balance)), 'align-middle fw-bold' . (($balance < 0) ? ' fg-danger' : ''), array('data-pg-sort-value' => $balance)),
         ), $till, $movements, $money_typed),

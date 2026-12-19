@@ -268,6 +268,26 @@ function erp_transfer_till_currency($stored, $base)
 }
 
 /**
+ * The label of a till in a till picker: its name, and the currency it holds
+ * in brackets when the picker shows one. A blank stored currency is the
+ * store currency (erp_transfer_till_currency()), as every save check reads
+ * it, so the picker never prints empty brackets. Plain text, for callers to
+ * escape.
+ *
+ * @param string      $name           erp_cash_accounts.name
+ * @param string|null $stored         erp_cash_accounts.currency
+ * @param string      $base           the store's base currency code
+ * @param bool        $show_currency  whether the picker names the currency
+ * @return string
+ */
+function erp_till_option_label($name, $stored, $base, $show_currency)
+{
+    $name = (string) $name;
+
+    return $show_currency ? ($name . ' (' . erp_transfer_till_currency($stored, $base) . ')') : $name;
+}
+
+/**
  * Why a receipt's rate cannot be written, or '': a rate the rate column
  * cannot store, or an amount whose base figure at that rate is no longer a
  * true integer (a mistyped rate wrote a base figure nobody can read back).
