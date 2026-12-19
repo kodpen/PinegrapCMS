@@ -332,6 +332,45 @@ function pg_js_error_compare($a, $b)
 }
 
 /**
+ * The signatures shown or kept when there are more than $limit: a fifth of
+ * the places (at least one) go to the newest faults by first seen, the rest
+ * to the most counted (pg_js_error_compare()). The result is in
+ * pg_js_error_compare() order and keeps the keys. Without the newest share,
+ * a fault seen for the first time could never pass 50 older ones seen twice.
+ * Pure.
+ *
+ * @param array[] $entries
+ * @param int     $limit
+ * @return array[]
+ */
+function pg_js_error_pick(array $entries, $limit)
+{
+    $limit = max(0, (int) $limit);
+
+    if (count($entries) > $limit) {
+        $newest = $entries;
+
+        uasort($newest, function ($a, $b) {
+            $first_a = (int) (isset($a['f']) ? $a['f'] : (isset($a['l']) ? $a['l'] : 0));
+            $first_b = (int) (isset($b['f']) ? $b['f'] : (isset($b['l']) ? $b['l'] : 0));
+
+            return ($first_a !== $first_b) ? $first_b - $first_a : pg_js_error_compare($a, $b);
+        });
+
+        $kept = array_slice($newest, 0, ($limit > 0) ? max(1, intdiv($limit, 5)) : 0, true);
+        $rest = array_diff_key($entries, $kept);
+
+        uasort($rest, 'pg_js_error_compare');
+
+        $entries = $kept + array_slice($rest, 0, $limit - count($kept), true);
+    }
+
+    uasort($entries, 'pg_js_error_compare');
+
+    return $entries;
+}
+
+/**
  * Count one record into a store: a known signature adds one and takes the
  * record's line and screen as the latest; signatures not seen for thirty
  * days go, and past 200 the least seen.
@@ -366,15 +405,11 @@ function pg_js_error_merge($store, array $record, $now)
         }
     }
 
-    // Past 200 the least seen go, but never the signature just counted: in a
-    // store full of faults seen twice a new one would otherwise go at once
-    // and never be shown.
+    // Past 200 the store keeps what pg_js_error_pick() keeps: the newest
+    // faults hold a fifth of the places, so in a store full of faults seen
+    // twice a new one, and the new one before it, are not dropped at once.
     if (count($store['entries']) > 200) {
-        $current = $store['entries'][$key];
-        unset($store['entries'][$key]);
-        uasort($store['entries'], 'pg_js_error_compare');
-        $store['entries'] = array_slice($store['entries'], 0, 199, true);
-        $store['entries'][$key] = $current;
+        $store['entries'] = pg_js_error_pick($store['entries'], 200);
     }
 
     return $store;

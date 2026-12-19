@@ -22,11 +22,11 @@ module: js_errors
 
 ## How is it counted?
 - Signature `sha1(kind|message|script|function)` (`pg_js_error_signature()`); the line and screen are kept beside it as the latest seen, so a rebuilt bundle counts the same fault once.
-- `data/temp/js_errors.json` under a lock, like `csp_reports.json`: 200 signatures, 30 days, the least seen go first but never the signature just counted (`pg_js_error_merge()`). `pg_js_error_read()` reads under a shared lock, so a write in progress never reads as no reports.
+- `data/temp/js_errors.json` under a lock, like `csp_reports.json`: 200 signatures, 30 days; past 200 `pg_js_error_merge()` keeps what `pg_js_error_pick()` keeps, so two new faults in a row in a full store both stay (`panel-js-errors-pick.md`). `pg_js_error_read()` reads under a shared lock, so a write in progress never reads as no reports.
 - The script's host is compared without the port: on a site served on one (`localhost:8080`, HTTP_HOST keeps it) its own scripts keep their path. No table. The Cleanup tool keeps the file (`pg_clean_up_temp_keep()`).
 
 ## Where is it shown?
-- Site Log (`view_log.php`), administrators only (role 0), under the list whatever the range: card "Panel JavaScript Errors" with Message, Script (function below), Screen, Count, Last seen; the first 50. Its Clear button deletes the file and writes a Site Log line; it leaves the "Show Error Logs" switch as it is.
+- Site Log (`view_log.php`), administrators only (role 0), under the list whatever the range: card "Panel JavaScript Errors" with Message, Script (function below), Screen, Count, Last seen; 50 picked by `pg_js_error_pick()` (`panel-js-errors-pick.md`). Its Clear button deletes the file and writes a Site Log line; it leaves the "Show Error Logs" switch as it is.
 
 ## Does the problem report carry them?
 - Yes: the `js_errors` section of the site problem report (`platform/problem-report-js-errors.md`) reads `pg_js_error_read()`, keeps the signatures last seen in its period and folds every field again.

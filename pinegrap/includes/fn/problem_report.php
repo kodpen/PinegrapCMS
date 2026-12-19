@@ -591,7 +591,7 @@ function pg_problem_report_source_php_errors($since, $now)
  * @param array[]  $entries
  * @param int      $since
  * @param string[] $roots
- * @param int      $limit signatures kept, the most seen first
+ * @param int      $limit signatures kept (pg_js_error_pick()), the most seen first
  * @param string[] $hosts the site's own names (pg_problem_report_site_hosts())
  * @return array reports (counts summed), signatures, more (signatures left out)
  */
@@ -605,8 +605,6 @@ function pg_problem_report_js_signatures(array $entries, $since, array $roots, $
         }
     }
 
-    usort($seen, 'pg_js_error_compare');
-
     $reports = 0;
 
     foreach ($seen as $entry) {
@@ -615,7 +613,7 @@ function pg_problem_report_js_signatures(array $entries, $since, array $roots, $
 
     $kept = array();
 
-    foreach (array_slice($seen, 0, max(0, (int) $limit)) as $entry) {
+    foreach (pg_js_error_pick($seen, $limit) as $entry) {
         $script = isset($entry['s']) ? (string) $entry['s'] : '';
 
         // A host (a script from another address) is folded like a message,

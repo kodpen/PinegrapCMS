@@ -545,7 +545,7 @@ if (!$_POST) {
     if ($js_error_entries) {
         $js_error_rows = '';
 
-        foreach (array_slice($js_error_entries, 0, 50) as $entry) {
+        foreach (pg_js_error_pick($js_error_entries, 50) as $entry) {
             $js_error_where = (string) ($entry['s'] ?? '');
 
             if (($js_error_where !== '') && (($entry['ln'] ?? '') !== '')) {
@@ -584,7 +584,7 @@ if (!$_POST) {
                             <tbody>' . $js_error_rows . '</tbody>
                         </table></div>'
                         . ((count($js_error_entries) > 50) ? '<p class="fg-secondary small mt-3 mb-0">' . lang(array(
-                            'string' => 'Showing {var:1} of {var:2} errors: the most counted, and the most recently seen among equal counts.',
+                            'string' => 'Showing {var:1} of {var:2} errors: the most counted, and the newest faults even when seen once.',
                             'vars'   => array(pg_format_number(50, 0), pg_format_number(count($js_error_entries), 0)),
                         )) . '</p>' : '') . '
                     </div>

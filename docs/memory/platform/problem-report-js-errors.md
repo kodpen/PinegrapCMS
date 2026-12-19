@@ -6,7 +6,7 @@ module: problem_report
 
 ## What does the js_errors section hold?
 - `pg_problem_report_source_js_errors()` reads `pg_js_error_read()` (`core/panel-js-errors.md`) into `pg_problem_report_js_signatures()` (`includes/fn/problem_report.php`).
-- The signatures last seen in the report's period, most seen first (newest among equals), at most 50; `more` counts the rest; `reports` sums the counts of all of them.
+- The signatures last seen in the report's period, at most 50 picked by `pg_js_error_pick()` (`core/panel-js-errors.md`: 10 places for the newest faults, the rest the most seen), most seen first (newest among equals); `more` counts the rest; `reports` sums the counts of all of them.
 - Each: id (12 hex), kind, message, script, function, line, screen, count, first, last. `count` is since first seen (the file keeps 30 days), not within the period.
 
 ## Why is it folded again, when the collector folds?

@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report.php');
+
 // Numbers, quoted values and Chrome's "Uncaught " fold away.
 function test_js_errors_fold_numbers_quotes_and_uncaught()
 {
@@ -292,4 +294,71 @@ function test_js_errors_merge_full_store_keeps_new_signature()
 
 	pg_assert_same(200, count($store['entries']), 'still capped');
 	pg_assert_true(isset($store['entries'][pg_js_error_signature($new)]), 'the new fault is counted');
+}
+
+// A full store of faults each seen twice: two new faults in a row both stay,
+// and both reach the Site Log card and the problem report, which show 50.
+function test_js_errors_full_store_two_new_faults_are_kept_and_shown()
+{
+	$record = array('k' => 'error', 'm' => 'TypeError: a', 's' => 'x.js', 'fn' => 'f', 'ln' => '1:2', 'sc' => 'a.php');
+	$store = array('entries' => array());
+
+	for ($i = 0; $i < 200; $i++) {
+		$store = pg_js_error_merge($store, array('m' => 'Error: e' . $i) + $record, 5000 + $i);
+		$store = pg_js_error_merge($store, array('m' => 'Error: e' . $i) + $record, 5000 + $i);
+	}
+
+	$first = array('m' => 'Error: new one') + $record;
+	$second = array('m' => 'Error: new two') + $record;
+	$store = pg_js_error_merge($store, $first, 9000);
+	$store = pg_js_error_merge($store, $second, 9001);
+
+	pg_assert_same(200, count($store['entries']), 'still capped');
+	pg_assert_true(isset($store['entries'][pg_js_error_signature($first)]), 'the first new fault stays');
+	pg_assert_true(isset($store['entries'][pg_js_error_signature($second)]), 'the second new fault stays');
+
+	$entries = array_values($store['entries']);
+	usort($entries, 'pg_js_error_compare');
+
+	$card = array_map(function ($entry) {
+		return $entry['m'];
+	}, array_values(pg_js_error_pick($entries, 50)));
+
+	pg_assert_same(50, count($card), 'the card shows 50');
+	pg_assert_true(in_array('Error: new one', $card, true), 'the first new fault is on the card');
+	pg_assert_true(in_array('Error: new two', $card, true), 'the second new fault is on the card');
+	pg_assert_same('Error: e199', $card[0], 'the most counted, newest among equals, still lead');
+
+	$report = array_map(function ($signature) {
+		return $signature['message'];
+	}, pg_problem_report_js_signatures($entries, 0, array(), 50)['signatures']);
+
+	pg_assert_same(50, count($report), 'the report keeps 50');
+	pg_assert_true(in_array('Error: new one', $report, true), 'the first new fault is in the report');
+	pg_assert_true(in_array('Error: new two', $report, true), 'the second new fault is in the report');
+}
+
+// The pick: the newest faults (first seen) hold a fifth of the places, the
+// most counted the rest, in the card's order; a short list is only sorted.
+function test_js_errors_pick()
+{
+	$entry = function ($message, $count, $first) {
+		return array('m' => $message, 'n' => $count, 'f' => $first, 'l' => $first + 10);
+	};
+
+	$entries = array(
+		$entry('old big', 9, 100),
+		$entry('old mid', 5, 200),
+		$entry('old small', 3, 300),
+		$entry('old least', 2, 400),
+		$entry('new', 1, 900),
+	);
+
+	pg_assert_same(array('old big', 'old mid', 'old small', 'new'), array_map(function ($kept) {
+		return $kept['m'];
+	}, array_values(pg_js_error_pick($entries, 4))));
+	pg_assert_same(array('old big', 'old mid', 'old small', 'old least', 'new'), array_map(function ($kept) {
+		return $kept['m'];
+	}, array_values(pg_js_error_pick($entries, 10))));
+	pg_assert_same(array(), pg_js_error_pick($entries, 0));
 }
