@@ -122,6 +122,39 @@ function test_api_product_attributes_option_changes_that_cannot_be_made()
 	pg_assert_same('twice', $kind(array(array('id' => 11, 'label' => 'M')), array()), 'renamed to another option\'s label');
 }
 
+// The attribute screen folds a label the English and the Turkish way
+// (pg_product_attribute_form_label_keys()): KIRMIZI is Kırmızı, IVORY is
+// ivory, while Kirmizi and Kırmızı stay two words.
+function test_api_product_attributes_labels_fold_as_on_the_attribute_screen()
+{
+	$problem = function ($labels) {
+		$raw = array();
+		foreach ($labels as $label) {
+			$raw[] = array('label' => $label);
+		}
+		$read = api_product_attribute_options_from($raw, false);
+		return ($read['problem'] === null) ? null : $read['problem']['kind'];
+	};
+
+	pg_assert_same('twice', $problem(array('Kırmızı', 'KIRMIZI')), 'a Turkish capital I twin');
+	pg_assert_same('twice', $problem(array('İnce', 'ince')), 'a dotted capital I twin');
+	pg_assert_same('twice', $problem(array('ivory', 'IVORY')), 'an English capital I twin');
+	pg_assert_same(null, $problem(array('Kirmizi', 'Kırmızı')), 'two words');
+
+	$current = array(array('id' => '21', 'label' => 'Kırmızı', 'no_value' => '0'));
+	$plan = api_product_attribute_option_plan($current, array(array('id' => 0, 'label' => 'KIRMIZI')), array());
+
+	pg_assert_same('twice', ($plan['problem'] === null) ? null : $plan['problem']['kind'], 'a new option reading like a stored one');
+}
+
+// The Site Log line of a rename names the old name too, as the attribute
+// screen writes it, so a search for either finds the change.
+function test_api_product_attributes_log_name()
+{
+	pg_assert_same('size', api_product_attribute_log_name('size', 'size'));
+	pg_assert_same('size → beden', api_product_attribute_log_name('size', 'beden'));
+}
+
 function test_api_product_attributes_option_object()
 {
 	$option = api_product_attribute_option_present(array('id' => '12', 'label' => 'M', 'no_value' => '1'));

@@ -126,3 +126,47 @@ function explorer_handle_items_test_body($name)
 
 	return substr($source, $start, (($end === false) ? strlen($source) : $end) - $start);
 }
+
+// A page renamed in the File Manager is cleaned as the page screens clean
+// it (pg_page_form_clean_name()): its name is its address, so a space, a
+// leading slash or a ".." part never reaches the page row.
+function test_explorer_rename_page_name_cleaned_as_page_screens()
+{
+	pg_assert_same(array('name' => 'About_us', 'error' => ''), pg_explorer_rename_page_name('About us', 'standard'), 'space');
+	pg_assert_same(array('name' => 'evil.example', 'error' => ''), pg_explorer_rename_page_name('//evil.example', 'standard'), 'leading slashes');
+	pg_assert_same(array('name' => 'a/__/b', 'error' => ''), pg_explorer_rename_page_name('a/../b', 'standard'), 'dot-dot part');
+	pg_assert_same(array('name' => 'Hakkımızda', 'error' => ''), pg_explorer_rename_page_name('Hakkımızda', 'standard'), 'Turkish letters kept, as the page screens keep them');
+
+	$catalog = pg_explorer_rename_page_name('shop/item', 'catalog');
+	pg_assert_true($catalog['error'] !== '', 'a catalog page name has no slash');
+
+	$blank = pg_explorer_rename_page_name('///', 'standard');
+	pg_assert_true($blank['error'] !== '', 'nothing left');
+}
+
+// The Recycle Bin and the root folder stay where they are; any other folder
+// may be moved (the rights and the subtree are checked beside it).
+function test_explorer_move_folder_refusal()
+{
+	pg_assert_same('root', pg_explorer_move_folder_refusal(1, 0, 9), 'root');
+	pg_assert_same('bin', pg_explorer_move_folder_refusal(9, 1, 9), 'the bin itself');
+	pg_assert_same('', pg_explorer_move_folder_refusal(12, 9, 9), 'a binned folder is dragged out of the bin');
+	pg_assert_same('', pg_explorer_move_folder_refusal(12, 1, 0), 'no bin yet');
+}
+
+// What the rename handler keeps to: a name compared as text ("010" is not
+// "10"), a folder name no sibling has, and a new file whose row failed
+// leaves nothing on the disk.
+function test_explorer_items_rename_and_create_guards()
+{
+	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
+
+	pg_assert_false(strpos($handler, "\$name != \$page['page_name']") !== false, 'page name compared as text');
+	pg_assert_false(strpos($handler, "\$name == \$file['name']") !== false, 'file name compared as text');
+	pg_assert_false(strpos($handler, "\$name != \$file['name']") !== false, 'file name compared as text before the upload rule');
+	pg_assert_contains('folder_parent = \'" . e($folder[\'folder_parent\']) . "\'', $handler, 'a sibling folder holds the name');
+	pg_assert_contains("pg_explorer_rename_page_name(\$name, \$page['page_type'])", $handler, 'the page rename cleans the name');
+
+	$create = substr($handler, strpos($handler, 'function pg_explorer_handle_create_file('), 2500);
+	pg_assert_contains('@unlink($file_path);', $create, 'a failed row removes the written file');
+}

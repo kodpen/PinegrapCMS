@@ -155,6 +155,7 @@
 - api-pick-pack-routes.md: GET /pick-waves, GET /pick-waves/{id} (the pick list), GET /orders/{id}/packs and POST /products/{id}/shelf (PUT too): scopes, fields, status words, MCP tools, what is not built
 - api-plugin-scopes.md: The 'moves_money' route mark and its per-path form: no money move for an OAuth connection over MCP, own-name only on the compact address, kept out of api_plugin_scopes(); the tests [decision: decisions-made-product-202.md, decisions-made-product-210.md]
 - api-privacy-routes.md: The read-only privacy API (KV6, #10897): GET /privacy/inventory, /privacy/requests and /privacy/requests/{id}, the privacy:read scope, views, cursor, steps [decision: here]
+- api-product-attributes-hunt.md: Bug hunt of the Site API product attribute routes (/product-attributes): what was fixed, what read clean against the attribute screens, what was left
 - api-product-bundles.md: Product bundles in the external API: the bundle block on Product, the bundle fields POST /products/{id} writes, what it refuses, the price batch and inventory answers for a bundle
 - api-product-question-answer.md: POST /comments/{id}/answer writes, changes or removes the staff answer to a product question through the comment screen's save (comments:write, dry_run); refusals, the asker's mail
 - api-refusals-report.md: Refused calls report: the Refused calls card of Application Access and GET /reports/api-refusals, read from api_request_log by route, error code and application with each code's guide section

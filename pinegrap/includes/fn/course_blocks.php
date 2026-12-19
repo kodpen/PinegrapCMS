@@ -82,6 +82,8 @@ function pg_course_blocks_labels()
         'Complete'     => lang('Course complete'),
         'Quiz'         => lang(array('string' => 'Pass the quiz with {var:1}% or more to finish this lesson.', 'vars' => '%1')),
         'Closed'       => lang('This lesson is not open yet.'),
+        'Sign in'      => lang('Sign in again to mark this lesson done.'),
+        'Access'       => lang('Your access to this course has ended.'),
         'Rate'         => lang('Too many tries. Please wait a moment.'),
         'Failed'       => lang('Something went wrong. Please try again.'),
         'None'         => lang('You have no courses yet.'),

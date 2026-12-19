@@ -389,16 +389,22 @@ function pg_explorer_handle_create_file($type, $request, $user)
             '" . e($user['id']) . "',
             UNIX_TIMESTAMP())");
 
-    $file_id = mysqli_insert_id(db::$con);
+    $file_id = (int) mysqli_insert_id(db::$con);
 
-    pg_audit_record('create', 'files', (int) $file_id);
+    // A file on the disk with no row is on no list and holds its name.
+    if ($file_id <= 0) {
+        @unlink($file_path);
+        respond(array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.')));
+    }
+
+    pg_audit_record('create', 'files', $file_id);
 
     log_activity(lang(array('string' => 'file ({var:1}) was created', 'vars' => $name)), $_SESSION['sessionusername']);
 
     respond(array(
         'status' => 'success',
         'request' => $type,
-        'file' => array('id' => (int) $file_id, 'name' => $name),
+        'file' => array('id' => $file_id, 'name' => $name),
         'message' => lang('The file was created successfully.')));
 }
 
@@ -497,6 +503,21 @@ function pg_explorer_rename_preview_names($names)
     return $prepared;
 }
 
+// A page name typed in the File Manager as the page screens store it
+// (pg_page_form_clean_name()): the name is the page's address, so spaces and
+// the characters an address cannot carry become underscores, leading slashes
+// go and a "." or ".." part is defused. Pure.
+//
+// @return array('name' => the cleaned name, 'error' => '' or the refusal)
+function pg_explorer_rename_page_name($name, $page_type)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+
+    $clean = pg_page_form_clean_name(trim((string) $name), (string) $page_type);
+
+    return array('name' => $clean['name'], 'error' => $clean['error']);
+}
+
 function pg_explorer_handle_rename($type, $request, $user)
 {
     // A preview writes nothing: it answers the names as a file rename would
@@ -523,7 +544,7 @@ function pg_explorer_handle_rename($type, $request, $user)
 
         case 'folder':
 
-            $folder = db_item("SELECT folder_id, folder_name FROM folder WHERE folder_id = '" . e($item_id) . "'");
+            $folder = db_item("SELECT folder_id, folder_name, folder_parent FROM folder WHERE folder_id = '" . e($item_id) . "'");
 
             if (!$folder) {
                 respond(array('status' => 'error', 'message' => lang('Sorry, the folder could not be found.')));
@@ -540,6 +561,19 @@ function pg_explorer_handle_rename($type, $request, $user)
                 respond(array('status' => 'error', 'message' => pg_recycle_binned_message($folder['folder_name'], $item_id)));
             }
 
+            // Two folders of one name side by side cannot be told apart in
+            // the tree or a folder picker. The column's collation compares
+            // without case, so "Images" beside "images" is taken too.
+            if (db_value(
+                "SELECT folder_id FROM folder
+                WHERE
+                    (folder_parent = '" . e($folder['folder_parent']) . "')
+                    AND (folder_name = '" . e($name) . "')
+                    AND (folder_id != '" . e($item_id) . "')
+                LIMIT 1") !== null) {
+                respond(array('status' => 'error', 'message' => lang('That name is already in use. Please choose a different name.')));
+            }
+
             db(
                 "UPDATE folder SET
                     folder_name = '" . e($name) . "',
@@ -554,7 +588,7 @@ function pg_explorer_handle_rename($type, $request, $user)
 
         case 'page':
 
-            $page = db_item("SELECT page_id, page_name, page_folder FROM page WHERE page_id = '" . e($item_id) . "'");
+            $page = db_item("SELECT page_id, page_name, page_folder, page_type FROM page WHERE page_id = '" . e($item_id) . "'");
 
             if (!$page) {
                 respond(array('status' => 'error', 'message' => lang('Sorry, the page could not be found.')));
@@ -569,7 +603,18 @@ function pg_explorer_handle_rename($type, $request, $user)
                 respond(array('status' => 'error', 'message' => pg_recycle_binned_message($page['page_name'], $item_id)));
             }
 
-            if ($name != $page['page_name']) {
+            // Cleaned as Create Page and Edit Page clean it: "About us"
+            // stored as typed is an address no link reaches.
+            $clean = pg_explorer_rename_page_name($name, $page['page_type']);
+
+            if ($clean['error'] !== '') {
+                respond(array('status' => 'error', 'message' => $clean['error']));
+            }
+
+            $name = $clean['name'];
+
+            // Compared as text: "010" and "10" are two addresses.
+            if ($name !== (string) $page['page_name']) {
 
                 // Pages and files share the web root namespace, so a
                 // page may not take a name that any page or file
@@ -626,12 +671,12 @@ function pg_explorer_handle_rename($type, $request, $user)
             // Renaming "photo.jpg" to "photo.php" is uploading a
             // PHP file with an extra step, so the rename keeps the
             // upload rule.
-            if (($name != $file['name']) && pg_upload_name_blocked($name)) {
+            if (($name !== (string) $file['name']) && pg_upload_name_blocked($name)) {
                 respond(array('status' => 'error', 'message' => pg_upload_blocked_message($name)));
             }
 
             // Under another name the signing key would be served.
-            if (($name != $file['name']) && pg_file_withheld($file['name'])) {
+            if (($name !== (string) $file['name']) && pg_file_withheld($file['name'])) {
                 respond(array('status' => 'error', 'message' => lang('Access denied')));
             }
 
@@ -639,7 +684,8 @@ function pg_explorer_handle_rename($type, $request, $user)
             // conversion, reserved names, length and character rules.
             $name = prepare_file_name($name);
 
-            if ($name == $file['name']) {
+            // Compared as text: "010" and "10" are two names.
+            if ($name === (string) $file['name']) {
                 respond(array('status' => 'success', 'request' => $type, 'name' => $name));
             }
 
@@ -702,6 +748,22 @@ function pg_explorer_move_page_refusal($page_folder, $target_id, $draft_folder)
 
     if ((int) $target_id === $draft_folder) {
         return 'into_drafts';
+    }
+
+    return '';
+}
+
+// Why a folder may not be moved, '' when it may: the root folder has no
+// parent to leave, and the Recycle Bin stays where Restore and the bin's
+// screens look for it. A folder inside the bin is dragged out of it. Pure.
+function pg_explorer_move_folder_refusal($folder_id, $folder_parent, $bin_id)
+{
+    if ((int) $folder_parent === 0) {
+        return 'root';
+    }
+
+    if (((int) $bin_id > 0) && ((int) $folder_id === (int) $bin_id)) {
+        return 'bin';
     }
 
     return '';
@@ -836,8 +898,15 @@ function pg_explorer_handle_move($type, $request, $user)
                     break;
                 }
 
-                if ((int) $folder['folder_parent'] == 0) {
+                $refusal = pg_explorer_move_folder_refusal($item_id, $folder['folder_parent'], pg_recycle_folder_id(false));
+
+                if ($refusal === 'root') {
                     $errors[] = lang('The root folder cannot be moved.');
+                    break;
+                }
+
+                if ($refusal === 'bin') {
+                    $errors[] = lang('The Recycle Bin cannot be moved.');
                     break;
                 }
 

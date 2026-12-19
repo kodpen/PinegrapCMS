@@ -657,7 +657,7 @@ function erp_api_routes()
             'returns' => 'ErpInvoice',
             'status' => 201,
             'summary' => 'Raise a return against an invoice',
-            'description' => 'Issues a return invoice (its own number, in the return series) for the lines and quantities given: the account is credited for a sale or debited for a purchase, and the goods go back to stock. Only undone by cancelling the return. Name each line by its id on the invoice (lines[].id) with its quantity, or send all true. Never more than was sold and not yet returned. A draft answers 409 invoice_is_draft, a cancelled invoice 409 invoice_cancelled; 422 period_locked for a locked date. The answer is the return.',
+            'description' => 'Issues a return invoice (its own number, in the return series) for the lines and quantities given: the account is credited for a sale or debited for a purchase, and the goods go back to stock. Only undone by cancelling the return. Name each line by its id on the invoice (lines[].line_id) with its quantity, or send all true. Never more than was sold and not yet returned. A draft answers 409 invoice_is_draft, a cancelled invoice 409 invoice_cancelled; 422 period_locked for a locked date. The answer is the return.',
             'details' => 'The goods go back to stock the way the invoice moved them. A full return copies the invoice\'s figures to the kurus.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),

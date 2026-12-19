@@ -95,3 +95,45 @@ function test_page_cache_scheduled_comments_mark_dirty()
 	pg_assert_true($start > 0, 'the scheduled comments block');
 	pg_assert_contains('pg_page_cache_mark_dirty()', $block, 'marks the cache');
 }
+
+// The one save of a designed page marks the cache itself: a release bundle
+// the general job publishes at its time and a page change an assistant
+// proposed, applied from a Workspace answer through api.php, pass no request
+// rule, and the stored page kept its old text for up to twice the lifetime.
+function test_page_cache_designer_save_marks_dirty()
+{
+	$body = pg_test_pcbw_function_body('includes/fn/designer.php', 'pg_designer_save_page');
+	$dry = strpos($body, 'if ($dry_run) {');
+	$mark = strpos($body, 'pg_page_cache_mark_dirty()');
+
+	pg_assert_true($dry !== false, 'the dry run return');
+	pg_assert_true($mark !== false, 'marks the cache');
+	pg_assert_true(($mark !== false) && ($dry !== false) && ($mark > $dry), 'after the dry run, so a check marks nothing');
+}
+
+// A shared component an assistant's proposal rewrites from the Workspace
+// shows on every page that places it.
+function test_page_cache_design_ai_component_write_marks_dirty()
+{
+	$body = pg_test_pcbw_function_body('includes/designer_ai.php', 'pg_design_ai_write_component');
+
+	pg_assert_contains('pg_page_cache_mark_dirty()', $body, 'marks the cache');
+}
+
+// A release bundle the general job publishes moves drafts live and pages to
+// the Recycle Bin too, which are no designer saves.
+function test_page_cache_bundle_job_marks_dirty()
+{
+	$body = pg_test_pcbw_function_body('includes/fn/page_bundles.php', 'pg_page_bundle_job_run');
+
+	pg_assert_contains('pg_page_cache_mark_dirty()', $body, 'marks the cache');
+}
+
+// The daily pass that takes old calendar events off the site.
+function test_page_cache_unpublish_events_marks_dirty()
+{
+	$body = pg_test_pcbw_function_body('job.php', 'unpublish_events');
+
+	pg_assert_true($body !== '', 'the function');
+	pg_assert_contains('pg_page_cache_mark_dirty()', $body, 'marks the cache');
+}

@@ -7336,6 +7336,12 @@ function pg_design_ai_write_component($user, $component, $tree)
         pg_tr_owner_saved('shared', $id);
     }
 
+    // Every page that places the component shows the change. Applied from a
+    // Workspace answer through api.php, no request rule catches the write.
+    if (function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
+    }
+
     $stored = pg_design_ai_tree($json);
 
     return array('ok' => true, 'error' => '', 'code' => '', 'hash' => $stored ? pg_design_ai_hash($stored) : '');

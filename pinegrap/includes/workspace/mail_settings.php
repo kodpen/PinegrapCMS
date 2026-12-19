@@ -2604,6 +2604,20 @@ function ws_mail_settings_rows($viewer, $boxes, $list, $form)
 }
 
 /**
+ * Which of a box's ws_mail_items rows "Last e-mail" counts: neither a draft
+ * nor a mail waiting for its Send later time, which has not gone out yet.
+ * Once drafts are kept the send state is there to read; before, every row
+ * counts. Pure.
+ *
+ * @param string $drafts_out ws_mail_drafts_excluded_sql('i')
+ * @return string SQL condition on the alias i
+ */
+function ws_mail_settings_last_mail_where($drafts_out)
+{
+    return ($drafts_out === '1 = 1') ? $drafts_out : $drafts_out . " AND i.send_state <> 'later'";
+}
+
+/**
  * The mailboxes, each with the time of its newest e-mail (last_mail_at).
  *
  * @return array[]
@@ -2615,7 +2629,7 @@ function ws_mail_settings_boxes()
     $drafts_out = function_exists('ws_mail_drafts_excluded_sql') ? ws_mail_drafts_excluded_sql('i') : '1 = 1';
 
     // A WhatsApp or SMS account's box is kept by its own card, not here.
-    return array_values(array_filter((array) db_items("SELECT b.*, (SELECT MAX(i.created_at) FROM ws_mail_items i WHERE i.box_id = b.id AND " . $drafts_out . ") AS last_mail_at
+    return array_values(array_filter((array) db_items("SELECT b.*, (SELECT MAX(i.created_at) FROM ws_mail_items i WHERE i.box_id = b.id AND " . ws_mail_settings_last_mail_where($drafts_out) . ") AS last_mail_at
         FROM ws_mail_boxes b ORDER BY b.name"), function ($box) {
             return !ws_mail_box_is_phone($box);
         }));

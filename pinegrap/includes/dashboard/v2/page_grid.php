@@ -108,6 +108,8 @@ function pg_dashboard_v2_config($user, $row = null, $look = null)
             'icon'     => $card['icon'],
             'category' => $card['category'],
             'period'   => $card['period'],
+            // Its own period names where they differ from the common ones.
+            'periods'  => ($card['period'] === null) ? null : pg_dashboard_v2_card_periods($id),
             'compare'  => $card['compare'],
             'width'    => $card['width'],
             'desc'     => isset($gallery[$id]) ? $gallery[$id]['desc'] : '',

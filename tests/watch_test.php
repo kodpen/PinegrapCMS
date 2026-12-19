@@ -176,3 +176,43 @@ function test_watch_booking_events()
 	pg_assert_false(ws_events_checks_creator('order.created'), 'a shop event asks only its right');
 	pg_assert_same(array('booking', 0), ws_events_record_of('booking.created', array()), 'no id');
 }
+
+// Every member may wait for a walk-in queue number, a guest's answer on a
+// prototype or an item due for review, but each one starts an action only
+// for a creator who reaches it: the desk's place, the Share prototype
+// dialog's people, the items they may edit (ws_events_creator_sees()).
+function test_watch_member_events_are_checked_against_the_creator()
+{
+	foreach (array('queue.joined', 'queue.called', 'queue.served', 'queue.no_show',
+		'prototype.approved', 'prototype.changes_requested', 'prototype.commented', 'content.review_due') as $event) {
+		pg_assert_true(ws_events_checks_creator($event), $event . ': checked against the creator');
+	}
+
+	pg_assert_true(ws_events_checks_creator('page.updated'), 'a page as before');
+	pg_assert_false(ws_events_checks_creator('stock.low'), 'a shop event asks only its right');
+	pg_assert_false(ws_events_checks_creator('customer.updated'), 'a contact event asks only its right');
+}
+
+// A burst of the same event leaves one line; a record that moves back to
+// what an older line said is told again, or the channel would show the
+// status between as the last word.
+function test_watch_repeat_is_only_the_newest_line_about_the_record()
+{
+	$a = 'The status of <#order:5> is now Paid';
+	$b = 'The status of <#order:5> is now Shipped';
+
+	pg_assert_true(ws_watch_is_repeat($a, array($a)), 'the same line again');
+	pg_assert_false(ws_watch_is_repeat($a, array($b, $a)), 'back to an older status');
+	pg_assert_true(ws_watch_is_repeat($b, array($b, $a)), 'the newest said it');
+	pg_assert_false(ws_watch_is_repeat($a, array()), 'nothing said yet');
+}
+
+// The quiet window reads the channel's newest system line about the record
+// and lays the new line against it.
+function test_watch_write_reads_the_newest_line_about_the_record()
+{
+	$source = pg_test_function_source('ws_watch_write');
+
+	pg_assert_contains('ws_watch_is_repeat(', $source);
+	pg_assert_contains('ORDER BY id DESC', $source);
+}

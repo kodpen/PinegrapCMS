@@ -1572,9 +1572,16 @@ function mp_sync_orders_account($account, &$summary) {
 // Only while the account accepts orders by itself. Switching that on also
 // accepts what came in during the last day and is still Created, whichever
 // way it came in.
+//
+// The account is read again first (mp_sync_approve_account()): the job loads
+// every account before its first pull, and a pull walks pages for minutes, so
+// auto-accept switched off or the account paused in between would otherwise
+// still accept up to fifty packages on the marketplace.
 function mp_sync_approve_pending($account) {
 
-	if (empty($account['auto_approve']) || !mp_can($account['provider'], 'approve_lines')) {
+	$account = mp_sync_approve_account(isset($account['id']) ? mp_account((int)$account['id']) : null);
+
+	if (($account === null) || !mp_can($account['provider'], 'approve_lines')) {
 
 		return;
 
@@ -1601,6 +1608,22 @@ function mp_sync_approve_pending($account) {
 		mp_sync_approve($account, mp_sync_package_from_row($row), (int)$row['order_id']);
 
 	}
+
+}
+
+// The account row the acceptance pass may accept for, as it is now, or null:
+// gone, not switched on, or not accepting orders by itself. Pure.
+function mp_sync_approve_account($current) {
+
+	if (!is_array($current)
+		|| ((isset($current['status']) ? (string)$current['status'] : '') !== 'active')
+		|| empty($current['auto_approve'])) {
+
+		return null;
+
+	}
+
+	return $current;
 
 }
 

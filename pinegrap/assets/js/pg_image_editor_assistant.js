@@ -23,7 +23,10 @@
  * reading a running request, so its answer reaches the canvas.
  *
  * An answer to a line sent from this canvas may carry operations
- * (change_canvas, assistant_talk_canvas.php). They run at once on the
+ * (change_canvas, assistant_talk_canvas.php). Only the canvas that sent
+ * the line runs them: the talk tells it each line it sent (opts.sent) and
+ * an answer names the line it answers (asked), so a second canvas open on
+ * the same talk draws the answer but never runs it. They run at once on the
  * document as it stands now, each through editor.change() as one undo
  * step (M.assistApply()); nothing is saved until Save, and closing
  * without Save drops them with the person's own. Under the answer each
@@ -277,6 +280,12 @@
                 // the canvas alone.
                 placeId: function () { return self.opts.fileId || 0; },
                 extra: function () { return self.assistExtra(); },
+                // The lines this canvas sent: only their answers run here.
+                sent: function (id) {
+                    if (id > 0) {
+                        self.assistSent[id] = true;
+                    }
+                },
                 // Lines asked in the panel, the Studio or the Workspace fold.
                 here: 'canvas',
                 // Under an answer: the steps it ran on this canvas.
@@ -558,13 +567,21 @@
         return true;
     };
 
+    // Whether an answer is to a line this canvas sent: another canvas open
+    // on the same talk reads the same answer and must not run it.
+    Editor.prototype.assistMine = function (item) {
+        var asked = Number(item && item.asked) || 0;
+
+        return (asked > 0) && !!this.assistSent[asked];
+    };
+
     // What stands under an answer in the talk: run the first time an
     // answer to a line sent from here is drawn, then its rows and the quiet
     // line, drawn again with every redraw of the talk.
     Editor.prototype.assistUnder = function (item) {
         var self = this, id = Number(item && item.id) || 0, job = this.assistJobs[id], box, steps, quiet, undo;
 
-        if (!job && item && Array.isArray(item.canvas) && item.canvas.length && this.assistAsked && (id > this.assistSeen)) {
+        if (!job && item && Array.isArray(item.canvas) && item.canvas.length && this.assistAsked && (id > this.assistSeen) && this.assistMine(item)) {
             if (item.canvas.some(stepWaits)) {
                 // Its photos' pixels and its pictures' sizes first; the job
                 // runs once they are read.
@@ -704,9 +721,10 @@
         this.assistChosen = '';
         this.assistBox = null;
         this.assistAsked = null;
-        // The newest line read when the talk was drawn, and the jobs run, by
-        // their answer's line.
+        // The newest line read when the talk was drawn, the lines this
+        // canvas sent (by id) and the jobs run, by their answer's line.
         this.assistSeen = 0;
+        this.assistSent = {};
         this.assistJobs = {};
     });
 }(window.PgImageEditor.parts));

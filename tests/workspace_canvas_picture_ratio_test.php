@@ -5,7 +5,8 @@
  * Tests for a picture added by a canvas edit with one side only
  * (ws_canvas_box_keep_ratio(), ws_canvas_edit_apply()): the other side
  * follows the picture's own ratio, rounded to a whole pixel as the open
- * canvas does; both sides given are kept as given.
+ * canvas does; when that side would pass the 100000 limit, both sides are
+ * scaled down together; both sides given are kept as given.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -31,6 +32,9 @@ function test_workspace_canvas_picture_ratio_pure()
 	pg_assert_same(array('w' => 'big'), ws_canvas_box_keep_ratio($picture, array('w' => 'big')), 'no number: left for the box check');
 	pg_assert_same(array('w' => -5), ws_canvas_box_keep_ratio($picture, array('w' => -5)), 'not above 0: left for the box check');
 	pg_assert_same(array('w' => 1, 'h' => 1), ws_canvas_box_keep_ratio(array('type' => 'image', 'w' => 1000, 'h' => 10), array('w' => 1)), 'never below one pixel');
+	pg_assert_same(array('h' => 66750, 'w' => 100000), ws_canvas_box_keep_ratio($picture, array('h' => 100000)), 'h only, w past the limit: both scaled down, ratio kept');
+	pg_assert_same(array('w' => 66750, 'h' => 100000), ws_canvas_box_keep_ratio(array('type' => 'image', 'w' => 288.36, 'h' => 432), array('w' => 100000)), 'w only, h past the limit: both scaled down, ratio kept');
+	pg_assert_same(array('w' => 100000, 'h' => 66750), ws_canvas_box_keep_ratio($picture, array('w' => 100000)), 'w only, h within the limit: as before');
 	pg_assert_same(array('w' => 500), ws_canvas_box_keep_ratio(array('type' => 'rect', 'w' => 80, 'h' => 40), array('w' => 500)), 'not a picture: untouched');
 }
 

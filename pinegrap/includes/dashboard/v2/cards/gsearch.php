@@ -72,24 +72,44 @@ function pg_dashboard_v2_position_change($now, $before)
 }
 
 /**
- * The change notes of the clicks, impressions and position tiles. $before is
+ * The span under the tiles: one date for the latest day alone, else the
+ * first and the last day.
+ *
+ * @param array $range from, to (Y-m-d), as pg_gsc_period() gives them
+ * @return string
+ */
+function pg_dashboard_v2_gsearch_range($range)
+{
+    $to = prepare_form_data_for_output($range['to'], 'date', false);
+
+    if ($range['from'] === $range['to']) {
+        return $to;
+    }
+
+    return prepare_form_data_for_output($range['from'], 'date', false) . ' – ' . $to;
+}
+
+/**
+ * The change notes of the four tiles, the click rate's in percent as on the
+ * Search Console screen. $before is
  * null when the download does not reach back to the period before: its
  * missing days would count as zero and read as a large growth, so no tile
  * shows a change then.
  *
- * @param array      $now    clicks, impressions, position
+ * @param array      $now    clicks, impressions, ctr, position
  * @param array|null $before the same, or null when not comparable
- * @return array clicks, impressions, position: each array|null
+ * @return array clicks, impressions, ctr, position: each array|null
  */
 function pg_dashboard_v2_gsearch_changes($now, $before)
 {
     if (!is_array($before)) {
-        return array('clicks' => null, 'impressions' => null, 'position' => null);
+        return array('clicks' => null, 'impressions' => null, 'ctr' => null, 'position' => null);
     }
 
     return array(
         'clicks'      => pg_dashboard_v2_change($now['clicks'], $before['clicks']),
         'impressions' => pg_dashboard_v2_change($now['impressions'], $before['impressions']),
+        'ctr'         => pg_dashboard_v2_change($now['ctr'], $before['ctr']),
         'position'    => pg_dashboard_v2_position_change($now['position'], $before['position']),
     );
 }
@@ -135,7 +155,7 @@ function pg_dashboard_v2_card_gsearch($user, $period, $compare)
     $tiles = array(
         $tile(lang('Clicks'), pg_format_number($now['clicks'], 0), $changes['clicks']),
         $tile(lang('Impressions'), pg_format_number($now['impressions'], 0), $changes['impressions']),
-        $tile(lang('Click rate'), lang(array('string' => '{var:1}%', 'vars' => pg_format_number($now['ctr'] * 100, 1))), null),
+        $tile(lang('Click rate'), lang(array('string' => '{var:1}%', 'vars' => pg_format_number($now['ctr'] * 100, 1))), $changes['ctr']),
         $tile(lang('Average position'), ($now['impressions'] > 0) ? pg_format_number($now['position'], 1) : '–', $changes['position']),
     );
 
@@ -151,7 +171,7 @@ function pg_dashboard_v2_card_gsearch($user, $period, $compare)
 
     return array('status' => 'success', 'data' => array(
         'tiles'      => $tiles,
-        'range'      => prepare_form_data_for_output($range['from'], 'date', false) . ' – ' . prepare_form_data_for_output($range['to'], 'date', false),
+        'range'      => pg_dashboard_v2_gsearch_range($range),
         'rows_title' => lang('Top searches'),
         'rows'       => $rows,
         'none'       => lang('No search brought a click in this period.'),

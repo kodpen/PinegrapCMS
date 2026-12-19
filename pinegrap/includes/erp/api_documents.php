@@ -350,6 +350,35 @@ function erp_api_document_header($params, $kept, $due_param, $due_column)
 }
 
 /**
+ * What a draft's save or issue refuses about its due date and its total in
+ * the home currency, asked by the API before a rehearsal stops. Pure.
+ *
+ * A rate of 0 is a draft saved without one: the issue looks it up, and is
+ * asked again then.
+ *
+ * @param string    $issue_date
+ * @param string    $due_date     '' or 0000-00-00 for none
+ * @param string    $currency
+ * @param string    $base         The store currency
+ * @param float     $exchange_rate
+ * @param int       $grand_total  In the document's currency
+ * @return array  [message, field]; ['', ''] when nothing is refused
+ */
+function erp_api_document_total_refusal($issue_date, $due_date, $currency, $base, $exchange_rate, $grand_total)
+{
+    if (erp_invoice_due_before_issue((string) $issue_date, (string) $due_date)) {
+        return array(lang('The invoice cannot fall due before its date.'), 'due_date');
+    }
+
+    if (((string) $currency !== (string) $base)
+        && ((erp_exchange_rate_refusal($exchange_rate) !== '') || !erp_base_amount_fits($grand_total, $exchange_rate))) {
+        return array(lang('The total is too large in the home currency.'), 'exchange_rate');
+    }
+
+    return array('', '');
+}
+
+/**
  * Check a typed document the way the save will, and answer 422 with the
  * field where it would refuse.
  *
@@ -373,6 +402,14 @@ function erp_api_document_check($data, $names = array())
 
     if (empty($built['lines'])) {
         api_fail_validation(lang('Enter at least one line.'), 'lines');
+    }
+
+    $kept = $header['header'];
+    $refusal = erp_api_document_total_refusal($kept['issue_date'], $kept['due_date'], $kept['currency'],
+        erp_base_currency(), $kept['exchange_rate'], (int) $built['totals']['grand_total']);
+
+    if ($refusal[0] !== '') {
+        api_fail_validation($refusal[0], erp_api_document_field($refusal[1], $names));
     }
 
     return $built;
@@ -525,9 +562,22 @@ function erp_api_invoices_update($params)
 
     // What erp_invoice_draft_save() refuses for a draft opened from a
     // delivery note, asked before a rehearsal stops.
-    if (function_exists('erp_waybills_for_invoice')
-        && (($refusal = erp_waybill_account_refusal(erp_waybills_for_invoice((int) $kept['id']), (int) $data['account_id'])) !== '')) {
-        api_fail_validation($refusal, 'account_id');
+    if (function_exists('erp_waybills_for_invoice')) {
+        $waybills = erp_waybills_for_invoice((int) $kept['id']);
+
+        if (($refusal = erp_waybill_account_refusal($waybills, (int) $data['account_id'])) !== '') {
+            api_fail_validation($refusal, 'account_id');
+        }
+
+        if (($refusal = erp_invoice_waybill_direction_refusal($waybills, (string) $data['direction'])) !== '') {
+            api_fail_validation($refusal, 'direction');
+        }
+    }
+
+    // A draft made from a purchase order stays a purchase, a late fee
+    // draft a sale.
+    if (($refusal = erp_invoice_source_direction_check($kept, (string) $data['direction'])) !== '') {
+        api_fail_validation($refusal, 'direction');
     }
 
     api_dry_run_stop('updated', 'erp_invoice', array(
@@ -594,13 +644,25 @@ function erp_api_invoices_issue($params)
         api_fail_validation(lang('That account is passive. Make it active before invoicing it.'), 'account_id');
     }
 
-    if (function_exists('erp_waybills_for_invoice')
-        && (($refusal = erp_waybill_account_refusal(erp_waybills_for_invoice((int) $invoice['id']), (int) $invoice['account_id'])) !== '')) {
-        api_fail_validation($refusal, 'account_id');
+    if (function_exists('erp_waybills_for_invoice')) {
+        $waybills = erp_waybills_for_invoice((int) $invoice['id']);
+
+        if (($refusal = erp_waybill_account_refusal($waybills, (int) $invoice['account_id'])) !== '') {
+            api_fail_validation($refusal, 'account_id');
+        }
+
+        if (($refusal = erp_invoice_waybill_direction_refusal($waybills, (string) $invoice['direction'])) !== '') {
+            api_fail_validation($refusal, 'direction');
+        }
     }
 
     if (($refusal = erp_invoice_source_direction_check($invoice, (string) $invoice['direction'])) !== '') {
         api_fail_validation($refusal, 'direction');
+    }
+
+    // A draft saved before its due date was checked against its date.
+    if (erp_invoice_due_before_issue((string) $invoice['issue_date'], (string) $invoice['due_date'])) {
+        api_fail_validation(lang('The invoice cannot fall due before its date.'), 'due_date');
     }
 
     $edoc_missing = erp_edoc_invoice_party_missing(erp_invoice_issue_party_row($invoice));
@@ -631,9 +693,20 @@ function erp_api_invoices_issue($params)
         api_fail(422, 'period_locked', $refusal, 'issue_date');
     }
 
+    $series = erp_invoice_series(((string) $invoice['direction'] === 'purchase') ? 'purchase' : 'sales');
+
+    if (($series === '') || ($series === ERP_DRAFT_SERIES)) {
+        api_fail_validation(lang('No invoice series is set.'));
+    }
+
     $base = erp_base_currency();
     $currency = strtoupper(trim((string) $invoice['currency']));
     $rate = ($currency === $base) ? 1.0 : (float) $invoice['exchange_rate'];
+
+    // A currency taken off the ERP's list after the draft was saved.
+    if (!erp_fx_currency_allowed($currency)) {
+        api_fail_validation(lang('That currency is not enabled for the ERP.'), 'currency');
+    }
 
     if (($currency !== $base) && ($rate <= 0)) {
         $recorded = erp_fx_rate_for($currency, (string) $invoice['issue_date']);
@@ -646,6 +719,14 @@ function erp_api_invoices_issue($params)
         }
 
         $rate = (float) $recorded['rate'];
+    }
+
+    // A draft stored before the rate was bounded, or a recorded rate, has
+    // to convert to an integer in the home currency.
+    $refusal = erp_api_document_total_refusal((string) $invoice['issue_date'], '', $currency, $base, $rate, (int) $built['totals']['grand_total']);
+
+    if ($refusal[0] !== '') {
+        api_fail_validation($refusal[0], $refusal[1]);
     }
 
     $grand_total_base = ($currency === $base) ? (int) $built['totals']['grand_total'] : erp_to_base((int) $built['totals']['grand_total'], $rate);
@@ -665,6 +746,12 @@ function erp_api_invoices_issue($params)
     $issued = erp_invoice_issue((int) $invoice['id'], erp_api_owner()['id']);
 
     if (empty($issued['success'])) {
+        // Another request issued it meanwhile: the same 409 as when it
+        // came in issued, not a 422 a client would read as its own fault.
+        if ((string) db_value("SELECT status FROM erp_invoices WHERE id = '" . (int) $invoice['id'] . "' LIMIT 1") !== 'draft') {
+            api_fail(409, 'invoice_not_draft', lang('Only a draft can be issued.'));
+        }
+
         api_fail_validation((string) $issued['error']);
     }
 
@@ -721,6 +808,11 @@ function erp_api_invoices_cancel($params)
     $cancelled = erp_invoice_cancel((int) $invoice['id'], erp_api_owner()['id']);
 
     if (empty($cancelled['success'])) {
+        // Another request cancelled it meanwhile.
+        if ((string) db_value("SELECT status FROM erp_invoices WHERE id = '" . (int) $invoice['id'] . "' LIMIT 1") === 'cancelled') {
+            api_fail(409, 'invoice_cancelled', lang('That invoice has been cancelled.'));
+        }
+
         api_fail_validation((string) $cancelled['error'], 'id');
     }
 
@@ -933,6 +1025,11 @@ function erp_api_orders_invoice($params)
     $made = erp_invoice_from_order((int) $order['id'], array('created_by' => erp_api_owner()['id']));
 
     if (empty($made['success'])) {
+        // Another request invoiced it meanwhile.
+        if (erp_invoice_for_order((int) $order['id']) > 0) {
+            api_fail(409, 'order_already_invoiced', lang('This order has already been invoiced.'));
+        }
+
         api_fail_validation((string) $made['error'], 'order_id');
     }
 
@@ -991,6 +1088,20 @@ function erp_api_order_invoice_check($order, $field = null)
 
     if ((int) $built['totals']['grand_total'] !== $expected) {
         api_fail_validation(erp_order_invoice_total_mismatch($built['totals']['grand_total'], $expected, $order), $field);
+    }
+
+    // The order's own currency and rate, as the writer reads them.
+    $money = erp_order_invoice_currency($order, erp_base_currency());
+
+    if ($money['error'] === 'no_rate') {
+        api_fail_validation(lang(array(
+            'string' => 'The order was charged in {var:1} and its rate to the home currency is not known, so it cannot be invoiced.',
+            'vars' => array($money['currency']),
+        )), $field);
+    }
+
+    if (!erp_base_amount_fits($built['totals']['grand_total'], $money['rate'])) {
+        api_fail_validation(lang('The total is too large in the home currency.'), $field);
     }
 
     if (($refusal = erp_lock_refusal(date('Y-m-d'))) !== '') {
@@ -1409,13 +1520,20 @@ function erp_api_quotes_invoice($params)
             : lang('A rejected or cancelled quote is not invoiced. Open it again first.'));
     }
 
-    if (!is_array(json_decode((string) $quote['form_data'], true))) {
-        api_fail_validation(lang('The quote\'s lines could not be read.'), 'id');
-    }
-
     if (!is_array(erp_account((int) $quote['account_id']))) {
         api_fail_validation(lang('Choose an account.'), 'id');
     }
+
+    // The draft the quote becomes, checked as its save will check it: a
+    // currency taken off the list, or a total today's rate cannot convert,
+    // is refused on a rehearsal too.
+    $draft = erp_quote_invoice_data($quote, (int) erp_api_owner()['id']);
+
+    if (!is_array($draft)) {
+        api_fail_validation(lang('The quote\'s lines could not be read.'), 'id');
+    }
+
+    $built = erp_api_document_check($draft, array('account_id' => 'id', 'currency' => 'id', 'exchange_rate' => 'id', 'due_date' => 'id', 'lines' => 'id'));
 
     api_dry_run_stop('created', 'erp_invoice', array('status' => 'draft', 'quote_id' => (int) $quote['id'], 'issue_date' => date('Y-m-d')));
 

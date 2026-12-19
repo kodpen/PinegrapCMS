@@ -1,10 +1,10 @@
 <?php
 /**
- * PineGrap - Enterprise Website Platform
+ * Pinegrap - Enterprise Website Platform
  *
  * Originally developed as LiveSite by Camelback Web Architects.
- * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name PineGrap.
- * The final LiveSite update (2019) has been integrated into PineGrap.
+ * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name Pinegrap.
+ * The final LiveSite update (2019) has been integrated into Pinegrap.
  * LiveSite remains available as a separate downloadable legacy version.
  *
  * @author      Camelback Web Architects
@@ -503,6 +503,10 @@ if ($action != 'import') {
     // one's bytes.
     $imported_file_ids = array();
 
+    // Set once a file did not fit on the disk: the files after it are not
+    // downloaded only to be refused the same way.
+    $disk_full = false;
+
     // Loop through the scanned items in order to create them.
     foreach ($scanned_items as $item) {
 
@@ -522,6 +526,11 @@ if ($action != 'import') {
             continue;
         }
 
+        if (($type != 'html') && $disk_full) {
+            $skipped_items[] = array('url' => $url, 'reason' => 'disk');
+            continue;
+        }
+
         import_design_too_large(false);
 
         $response = fetch_url_response($url);
@@ -532,6 +541,15 @@ if ($action != 'import') {
         // to the next item.
         if ($content === false) {
             $skipped_items[] = array('url' => $url, 'reason' => (import_design_too_large() ? 'size' : 'download'));
+            continue;
+        }
+
+        // A file is written to the disk the data folder is on; with too
+        // little room left it is skipped before an old file is backed up,
+        // rather than filling the disk the site and its database run on.
+        if (($type != 'html') && !pg_explorer_disk_has_room(strlen($content))) {
+            $disk_full = true;
+            $skipped_items[] = array('url' => $url, 'reason' => 'disk');
             continue;
         }
 
@@ -605,26 +623,30 @@ if ($action != 'import') {
                 'name' => $name,
                 'type' => 'style'));
 
-            // Create style.
-            db(
+            // Create style. db() ends the request on a failed query (a page
+            // larger than max_allowed_packet), which left the items before
+            // it with their links to the old site and said only "Query
+            // failed."; the item is reported as not saved instead.
+            $saved = db_q(
                 "INSERT INTO style (
                     style_name,
                     style_type,
                     style_code,
                     style_user,
                     style_timestamp)
-                VALUES (
-                    '" . escape($style_name) . "',
-                    'custom',
-                    '" . escape($content) . "',
-                    '" . USER_ID . "',
-                    UNIX_TIMESTAMP())");
+                VALUES (?, 'custom', ?, ?, UNIX_TIMESTAMP())",
+                array((string) $style_name, (string) $content, (int) USER_ID));
+
+            if ($saved === false) {
+                $skipped_items[] = array('url' => $url, 'reason' => 'save');
+                continue;
+            }
 
             $style_id = mysqli_insert_id(db::$con);
 
             // Create the page. The keywords scraped out of the imported markup go into
             // the promote on keyword field, because that is the one a page still reads.
-            db(
+            $saved = db_q(
                 "INSERT INTO page (
                     page_name,
                     page_folder,
@@ -635,16 +657,23 @@ if ($action != 'import') {
                     page_user,
                     page_timestamp,
                     comments_disallow_new_comment_message)
-                VALUES (
-                    '" . escape($page_name) . "',
-                    '$folder_id',
-                    '$style_id',
-                    '" . escape($title) . "',
-                    '" . escape($meta_description) . "',
-                    '" . escape(merge_keyword_lists($meta_keywords, '')) . "',
-                    '" . USER_ID . "',
-                    UNIX_TIMESTAMP(),
-                    'We\'re sorry. New comments are no longer being accepted.')");
+                VALUES (?, ?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP(), ?)",
+                array(
+                    (string) $page_name,
+                    (int) $folder_id,
+                    (int) $style_id,
+                    (string) $title,
+                    (string) $meta_description,
+                    (string) merge_keyword_lists($meta_keywords, ''),
+                    (int) USER_ID,
+                    'We\'re sorry. New comments are no longer being accepted.'));
+
+            // Without its page the style is no part of the site.
+            if ($saved === false) {
+                db_q("DELETE FROM style WHERE style_id = ?", array((int) $style_id));
+                $skipped_items[] = array('url' => $url, 'reason' => 'save');
+                continue;
+            }
 
             $page_id = mysqli_insert_id(db::$con);
             // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
@@ -775,7 +804,7 @@ if ($action != 'import') {
                 continue;
             }
 
-            db(
+            $saved = db_q(
                 "INSERT INTO files (
                     name,
                     folder,
@@ -785,15 +814,29 @@ if ($action != 'import') {
                     design,
                     user,
                     timestamp)
-                VALUES (
-                    '" . escape($name) . "',
-                    '" . e($sql_folder_id) . "',
-                    '" . e($sql_description) . "',
-                    '" . escape($extension) . "',
-                    '" . escape(filesize(FILE_DIRECTORY_PATH . '/' . $name)) . "',
-                    '" . e($sql_design) . "',
-                    '" . USER_ID . "',
-                    UNIX_TIMESTAMP())");
+                VALUES (?, ?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP())",
+                array(
+                    (string) $name,
+                    (int) $sql_folder_id,
+                    (string) $sql_description,
+                    (string) $extension,
+                    (int) filesize(FILE_DIRECTORY_PATH . '/' . $name),
+                    (int) $sql_design,
+                    (int) USER_ID));
+
+            // A file with no row is in no folder and no list: it goes, and an
+            // old file backed up for it takes its name back.
+            if ($saved === false) {
+                @unlink(FILE_DIRECTORY_PATH . '/' . $name);
+
+                if ($old_file_backed_up) {
+                    import_design_restore_backup($name, $backup_name, $old_file['id']);
+                }
+
+                $skipped_items[] = array('url' => $url, 'reason' => 'save');
+
+                continue;
+            }
 
             $file_id = mysqli_insert_id(db::$con);
             $imported_file_ids[(int) $file_id] = true;
@@ -845,7 +888,7 @@ if ($action != 'import') {
 
 // The summary the final Import ends with. $imported_count is how many items
 // were created; $skipped lists the left-out items as array('url' => …,
-// 'reason' => 'name'|'download'|'write'|'size'). Answers 'failed' (nothing was imported),
+// 'reason' => 'name'|'download'|'write'|'size'|'disk'|'save'). Answers 'failed' (nothing was imported),
 // 'message' (plain text for the notice or the error), 'warning' (HTML naming
 // up to $limit escaped addresses, then "and N more"; '' when nothing was
 // skipped) and 'text' (the command-line summary listing every address).
@@ -865,6 +908,8 @@ function import_design_import_summary($imported_count, $skipped, $limit = 5)
         'download' => lang('download failed'),
         'write' => lang('could not be written to disk'),
         'size' => lang('larger than the upload limit'),
+        'disk' => lang('not enough free disk space'),
+        'save' => lang('could not be saved'),
     );
 
     $warning = '';
@@ -899,6 +944,28 @@ function import_design_import_summary($imported_count, $skipped, $limit = 5)
         'warning' => $warning,
         'text' => $text,
     );
+}
+
+// Give an old file backed up for an import item its own name back, when the
+// item was not imported after all. The disk file first, so the row never
+// names a file that is not there.
+function import_design_restore_backup($name, $backup_name, $old_file_id)
+{
+    if (@rename(FILE_DIRECTORY_PATH . '/' . $backup_name, FILE_DIRECTORY_PATH . '/' . $name)) {
+        db_q("UPDATE files SET name = ? WHERE id = ?", array((string) $name, (int) $old_file_id));
+    }
+}
+
+// A page name taken from an address or a tag, made one that opens at its
+// own address: "?" would start the query string, "%" and "+" are refused by
+// IIS request filtering (pg_designer_page_name_error()), "/" and "\" make
+// a path of it, control characters are no part of a name. Each becomes a
+// hyphen; an empty name is "home". Pure.
+function import_design_page_name_safe($name)
+{
+    $name = preg_replace('/[?%+\\/\\\\\x00-\x1f\x7f]/', '-', (string) $name);
+
+    return ($name === '') ? 'home' : $name;
 }
 
 function get_filetype_icon($extension) {
@@ -1109,7 +1176,7 @@ function scan($properties) {
 
     // Prepare name for item as it will appear in our system.
 
-    $name = basename($url_parts['path']);
+    $name = pg_basename($url_parts['path']);
 
     $name = rawurldecode($name);
 
@@ -1195,9 +1262,11 @@ function scan($properties) {
             $base_url = $url;
         }
 
+        // The page name is the page's address: characters an address cannot
+        // carry (decoded from %3F, %2F, or typed in the tag) are replaced.
         // Cut to the 100-character page column before the uniqueness check,
         // or the check never matches the cut name already stored.
-        $name = pg_import_name_fit($name);
+        $name = pg_import_name_fit(import_design_page_name_safe($name));
 
         // Store a new name, before we create a unique version of the name,
         // so we can store the new name in the array and won't have to generate
