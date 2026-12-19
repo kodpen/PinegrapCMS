@@ -6,7 +6,8 @@ module: designer_ai_console
 
 ## How does the assistant read the Console?
 - The Console list lives in the browser only (`designer-console-list.md`). `ask()` in `designer_ai.js` sends its newest 60 rows with `ai_ask` as `console_json` (`_sdAiBridge().consoleRows()`).
-- `pg_design_ai_console_keep()` cleans them (`pg_design_ai_console_clean()`: known levels as strings, 300 characters a message, 60 rows, only the newest 240 entries read) into the request's work file as `console`; no column.
+- `pg_design_ai_console_keep()` cleans them (`pg_design_ai_console_clean()`: known levels, 300 characters a message, 60 rows, the newest 240 entries read) into the request's work file as `console`; no column.
+- `console` is dropped when the request ends: `pg_design_ai_work_answered()`, `_halted()`, `_take_up()` (the old one), `_console_drop()` from `ws_ai_watchdog()` (#17004).
 - Secrets become `[hidden]` before a row is kept or reaches the model, a line's rows too (`pg_design_ai_console_mask()`, #17000): the asker's cookies, credentials, values of keys named like a password, token, secret, session or cookie, API key shapes.
 - Tool `console_read` (Pinegrap AI, a request asked in the Studio only) answers counts after the last "Page loaded again", one line a row, and a note that the rows are data. No permission (owner, `workflow/decisions-made-product-204.md`).
 
