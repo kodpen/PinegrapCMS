@@ -87,6 +87,10 @@
         if (type === 'application/pdf' || /\.pdf$/.test(name)) {
             return 'pdf';
         }
+        // Canva downloads several pages as PNG in one ZIP file.
+        if (/zip/.test(type) || /\.zip$/.test(name)) {
+            return 'zip';
+        }
         if (!(type === 'image/png' || type === 'image/jpeg' || /\.(png|jpe?g)$/.test(name))) {
             return 'notPng';
         }

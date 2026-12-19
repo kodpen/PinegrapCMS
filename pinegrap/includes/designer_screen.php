@@ -2074,6 +2074,7 @@ function pg_designer_canva_pane($from_pages)
         'clear'      => lang('Clear'),
         'notPng'     => lang('{var:1} is not a PNG. Download the page from Canva as PNG.'),
         'pdf'        => lang('{var:1} is a PDF, which this site cannot turn into pictures. Download the pages from Canva as PNG.'),
+        'zip'        => lang('{var:1} is a ZIP file. Unzip it and add the PNG files inside.'),
         'tooBig'     => lang(array('string' => '{var:1} is larger than {var:2}, the biggest single file this server accepts.', 'vars' => array('{var:1}', convert_bytes_to_string($limits['file_max'], 1)))),
         'tooMany'    => lang(array('string' => 'One design takes {var:1} pictures; {var:2} and the files after it were not added.', 'vars' => array(pg_canva_max_pages(), '{var:2}'))),
         'failed'     => lang('The server could not accept {var:1}. Please try again.'),
@@ -2106,7 +2107,7 @@ function pg_designer_canva_pane($from_pages)
         . '<div class="sd-cv-head" hidden></div>'
         . '<div class="sd-cv-tiles" role="list" aria-label="' . h(lang('Pages')) . '" hidden></div>'
         . '<label class="sd-cv-drop" data-big="' . h($place(false)) . '" data-small="' . h($place(true)) . '">' . $place(false)
-        .   '<input type="file" class="visually-hidden" accept="image/png,image/jpeg,.png,.jpg,.jpeg,application/pdf,.pdf" multiple>'
+        .   '<input type="file" class="visually-hidden" accept="image/png,image/jpeg,.png,.jpg,.jpeg,application/pdf,.pdf,application/zip,.zip" multiple>'
         . '</label>'
         . '<div class="sd-cv-rows" aria-live="polite"></div>'
         . '<div class="sd-cv-colors" hidden></div>'

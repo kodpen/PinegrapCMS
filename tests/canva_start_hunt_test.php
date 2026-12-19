@@ -181,3 +181,31 @@ function test_canva_hunt_colours_refused()
 	pg_assert_contains('Your session has ended.', $r['rows'], 'the server\'s reason is shown');
 	pg_assert_true($r['again'], 'Next can be pressed again');
 }
+
+// Canva downloads several pages as PNG in one ZIP file. A ZIP was refused
+// with "is not a PNG. Download the page from Canva as PNG", which is what
+// the person had done; it now says to unzip it, in the browser and on the
+// server.
+function test_canva_hunt_zip_has_its_reason()
+{
+	pg_assert_same('zip', pg_canva_file_kind("PK\x03\x04\x14\0\0\0"), 'a ZIP from its bytes');
+	$zip = pg_canva_kind_refusal('zip', 'Brand deck.zip');
+	pg_assert_contains('Brand deck.zip', $zip, 'the refusal names the file');
+	pg_assert_true($zip !== pg_canva_kind_refusal('', 'Brand deck.zip'), 'a ZIP has its own reason');
+	pg_assert_contains('Unzip', $zip, 'the reason says what to do');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	$pane = pg_designer_canva_pane(false);
+	pg_assert_contains('.zip', $pane, 'a ZIP can be chosen, to be told why it is refused');
+	pg_assert_true(preg_match('/data-texts="[^"]*&quot;zip&quot;:/', $pane) === 1, 'the browser has the reason');
+
+	$r = pg_canva_hunt_node(
+		"out([c.refusalOf({ name: 'Brand deck.zip', type: 'application/zip', size: 5 }, { bytes: 10 }),"
+		. " c.refusalOf({ name: 'Brand deck.ZIP', type: '', size: 5 }, { bytes: 10 }),"
+		. " c.refusalOf({ name: 'x', type: 'application/x-zip-compressed', size: 5 }, { bytes: 10 })]);"
+	);
+	if ($r === null) {
+		return;
+	}
+	pg_assert_same(array('zip', 'zip', 'zip'), $r, 'the browser refuses a ZIP with its reason');
+}

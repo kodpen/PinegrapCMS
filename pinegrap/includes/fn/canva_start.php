@@ -48,7 +48,7 @@ function pg_canva_max_colors()
 
 /**
  * The kind of a file from its first bytes, never from its name: 'png',
- * 'jpg', 'pdf' or '' for anything else. Pure.
+ * 'jpg', 'pdf', 'zip' or '' for anything else. Pure.
  *
  * @param string $head at least the first 8 bytes
  * @return string
@@ -64,6 +64,10 @@ function pg_canva_file_kind($head)
     }
     if (strncmp($head, '%PDF-', 5) === 0) {
         return 'pdf';
+    }
+    // Canva downloads several pages as PNG in one ZIP file.
+    if (strncmp($head, "PK\x03\x04", 4) === 0) {
+        return 'zip';
     }
     return '';
 }
@@ -299,6 +303,9 @@ function pg_canva_kind_refusal($kind, $name)
     }
     if ($kind === 'pdf') {
         return lang(array('string' => '{var:1} is a PDF, which this site cannot turn into pictures. Download the pages from Canva as PNG.', 'vars' => array($name)));
+    }
+    if ($kind === 'zip') {
+        return lang(array('string' => '{var:1} is a ZIP file. Unzip it and add the PNG files inside.', 'vars' => array($name)));
     }
     return lang(array('string' => '{var:1} is not a PNG. Download the page from Canva as PNG.', 'vars' => array($name)));
 }
