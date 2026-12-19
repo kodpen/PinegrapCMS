@@ -190,9 +190,9 @@ function pg_course_certificate_html(array $view, $site, $logo)
         . (($site !== '') ? '<div class="pg-certificate-site">' . h($site) . '</div>' : '')
         . '<h1 class="pg-certificate-title">' . h(lang('Certificate of Completion')) . '</h1>'
         . '<p class="pg-certificate-lead">' . h(lang('This certifies that')) . '</p>'
-        . '<p class="pg-certificate-name">' . h($view['name']) . '</p>'
+        . '<p class="pg-certificate-name" dir="auto">' . h($view['name']) . '</p>'
         . '<p class="pg-certificate-lead">' . h(lang('has completed the course')) . '</p>'
-        . '<p class="pg-certificate-course">' . h($view['course']) . '</p>'
+        . '<p class="pg-certificate-course" dir="auto">' . h($view['course']) . '</p>'
         . '<p class="pg-certificate-day">' . h(lang(array('string' => 'Completed on {var:1}', 'vars' => pg_course_certificate_day($view['completed_at'])))) . '</p>'
         . '<footer class="pg-certificate-foot">'
         . (($qr !== '') ? '<img class="pg-certificate-qr" src="' . h($qr) . '" alt="' . h(lang('Check this certificate')) . '">' : '')

@@ -129,3 +129,17 @@ function test_course_certificate_link_in_progress_block()
 	pg_assert_contains('showCertificate(block, count || bar, course.certificate)', $script);
 	pg_assert_contains("text(labels, 'Certificate')", $script);
 }
+
+// A name or course written right to left reads in its own direction: a
+// trailing full stop or bracket of an Arabic or Hebrew name stays at its
+// end, on the certificate and on the public check.
+function test_course_certificate_names_keep_their_direction()
+{
+	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/course_certificate.php');
+	pg_assert_contains("'<p class=\"pg-certificate-name\" dir=\"auto\">' . h(\$view['name'])", $fn, 'the name keeps its direction');
+	pg_assert_contains("'<p class=\"pg-certificate-course\" dir=\"auto\">' . h(\$view['course'])", $fn, 'the course keeps its direction');
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/certificate.php');
+	pg_assert_contains("'<dt>' . h(lang('Name')) . '</dt><dd dir=\"auto\">'", $page, 'the public check shows the name in its direction');
+	pg_assert_contains("'<dt>' . h(lang('Course')) . '</dt><dd dir=\"auto\">'", $page, 'and the course');
+}

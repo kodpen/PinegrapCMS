@@ -1,0 +1,92 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the learner's course blocks script (assets/js/pg_course.js),
+ * run in Node: the words a refused "Mark as done" shows and the one retry
+ * with a fresh token after the session was renewed.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/course_blocks.php');
+
+// Runs `$code` in Node with pg_course.js's helpers loaded as C; its `out`
+// comes back decoded. Null when Node cannot run.
+function course_blocks_js_test_node($code)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$status = 1;
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	$file = PG_FUNCTIONS_DIR . '/assets/js/pg_course.js';
+	$tmp = @tempnam(sys_get_temp_dir(), 'pgcb');
+
+	if ($tmp === false) {
+		return null;
+	}
+
+	file_put_contents($tmp, 'var C = require(' . json_encode($file) . "), out = null;\n" . $code . "\nconsole.log(JSON.stringify(out));");
+	$out = array();
+	@exec('node ' . escapeshellarg($tmp) . ' 2>&1', $out, $status);
+	@unlink($tmp);
+
+	pg_assert_same(0, $status, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// A member whose session ended, or whose access ended, is told why the
+// press was refused: "Please try again" cannot help them.
+function test_course_blocks_js_refusal_words()
+{
+	$labels = array('Quiz' => 'Q %1', 'Closed' => 'closed', 'Sign in' => 'sign in', 'Access' => 'access', 'Rate' => 'rate', 'Failed' => 'failed');
+	$res = course_blocks_js_test_node('var L = ' . json_encode($labels) . '; out = typeof C.refusal !== "function" ? "missing" : ['
+		. ' C.refusal(L, {error: "sign_in"}, 401), C.refusal(L, {error: "access"}, 403), C.refusal(L, {error: "quiz", need: 70}, 403),'
+		. ' C.refusal(L, {error: "closed"}, 403), C.refusal(L, null, 429), C.refusal(L, {error: "token"}, 403), C.refusal(L, null, 500)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('sign in', 'access', 'Q 70', 'closed', 'rate', 'failed', 'failed'), $res);
+}
+
+// A press refused for its token (the session was renewed by "Remember me"
+// while the lesson stayed open) is sent once more with a fresh token, and
+// only once; no other refusal is sent again.
+function test_course_blocks_js_retry_with_new_token()
+{
+	$res = course_blocks_js_test_node('out = typeof C.retryWithNewToken !== "function" ? "missing" : ['
+		. ' C.retryWithNewToken({error: "token"}, false), C.retryWithNewToken({error: "token"}, true),'
+		. ' C.retryWithNewToken({error: "sign_in"}, false), C.retryWithNewToken({error: "quiz"}, false), C.retryWithNewToken(null, false)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, false, false, false), $res);
+}
+
+// The page gives the script the words of both new refusals.
+function test_course_blocks_js_refusal_labels()
+{
+	$labels = pg_course_blocks_labels();
+	pg_assert_true(isset($labels['Sign in']), 'the sign-in refusal has its words');
+	pg_assert_true(isset($labels['Access']), 'the ended access has its words');
+}
