@@ -2867,25 +2867,31 @@
     // (sendTo()), { folder } writes it as a new file into that folder of
     // Files (saveToFiles()); either way the editor stays open.
     Editor.prototype.send = function (mode, to) {
-        var self = this, body;
-
-        // A copy (to.doc) is drawn and described instead of the open document.
-        if (to && to.doc && (to.doc !== this.doc)) {
-            body = this.withDoc(to.doc, function () { return self.sendBody(mode, to); });
-        } else {
-            body = this.sendBody(mode, to);
-        }
-
-        if (!body) {
-            return;
-        }
-
-        this.request(body, to ? (to.url || '') : ((mode === 'url') ? this.opts.save.url : '')).then(function (r) {
-            self.sent(r, to, mode);
-        }, function () {
+        var self = this, copy = (to && to.doc && (to.doc !== this.doc)) ? to.doc : null;
+        var fail = function () {
+            self.premixBase = null;
             self.setSaving(false);
             self.showMessage(t('saveError'), true);
-        });
+        };
+        // A copy (to.doc) is drawn and described instead of the open document.
+        var own = function (fn) { return copy ? self.withDoc(copy, fn) : fn(); };
+
+        // A blend over a photo first fetches the base its overlay is
+        // premixed against (premixReady(), the layers part); a failed fetch
+        // stops the save.
+        Promise.resolve(this.premixReady ? own(function () { return self.premixReady(); }) : null).then(function () {
+            var body = own(function () { return self.sendBody(mode, to); });
+
+            self.premixBase = null;
+
+            if (!body) {
+                return;
+            }
+
+            self.request(body, to ? (to.url || '') : ((mode === 'url') ? self.opts.save.url : '')).then(function (r) {
+                self.sent(r, to, mode);
+            }, fail);
+        }, fail);
     };
 
     // The body of a save: the document, the picture or overlay drawn here,

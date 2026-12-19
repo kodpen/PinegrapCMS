@@ -120,8 +120,8 @@
         this.layerGroups = {};
 
         // A layer is drawn with its groups' opacity on its own (M.groupLook()).
-        // Its blend goes on that <g>, outside the motion's fade; over a photo
-        // none, as the server lays the layers on with plain alpha.
+        // Its blend goes on that <g>, outside the motion's fade; none where a
+        // save could not keep it (blendHere()).
         this.blendNodes(this.doc.layers, function (l) {
             var n = l.hidden ? null : self.layerNode(M.groupLook(l)), g = null;
 
@@ -132,7 +132,15 @@
             }
 
             return g;
-        }, !this.doc.artboard).forEach(function (n) { svg.appendChild(n); });
+        }, !this.blendHere()).forEach(function (n) { svg.appendChild(n); });
+    };
+
+    // Whether a blend mode is drawn and offered: on a blank canvas, and on
+    // a photo whose save can fetch its base from the server to premix the
+    // overlay (premixReady()). Elsewhere the server would lay the layers on
+    // with plain alpha, so they draw plain.
+    Editor.prototype.blendHere = function () {
+        return !!this.doc.artboard || !!((this.opts || {}).fileId && (window.pgImageEditorConfig || {}).api);
     };
 
     // A drawn node's blend mode, and for a group drawn as one its own
@@ -1280,7 +1288,7 @@
             body.appendChild(X.part(null, [X.slideRow({ label: label, min: 0, max: 100, step: 1, value: opacity, unit: '%',
                 input: function (n) { self.setOpacity(picked, n / 100); },
                 // Letting go ends the undo step: the next drag is one of its own.
-                change: function () { self.history.key = null; } })].concat(this.doc.artboard ? [this.blendRow(picked, gid)] : [])));
+                change: function () { self.history.key = null; } })].concat(this.blendHere() ? [this.blendRow(picked, gid)] : [])));
             body.appendChild(X.part(null, [row(t('duplicate') + ', ' + t('delete'), [
                 ['duplicate', t('duplicate'), function () { self.addLayers(self.selected(), 10); }],
                 ['trash', t('delete'), function () { self.removeLayers(); }, !free.length]
@@ -1582,31 +1590,118 @@
     };
 
     // The layers over a picture, drawn at its output size into a clear PNG
-    // the server lays over the pixels it makes; null without layers.
-    Editor.prototype.drawOverlay = function () {
-        if (!this.doc.layers.some(function (l) { return !l.hidden; })) {
+    // the server lays over the pixels it makes with plain alpha; null
+    // without layers or extra. extra(g, box, w, h) paints over them (the
+    // frame). With the base a save fetched (premixReady()) a blend is
+    // premixed into it (premix()); without one every layer is normal.
+    Editor.prototype.drawOverlay = function (extra) {
+        if (!extra && !this.doc.layers.some(function (l) { return !l.hidden; })) {
             return null;
         }
 
-        var out = M.saveSize(this.doc), canvas = document.createElement('canvas');
+        var out = M.saveSize(this.doc), box = M.saveBox(this.doc), canvas = document.createElement('canvas'), g;
 
         canvas.width = out.w;
         canvas.height = out.h;
-        this.paintLayers(canvas.getContext('2d'), M.saveBox(this.doc), out.w, out.h);
+        g = canvas.getContext('2d');
+        this.paintLayers(g, box, out.w, out.h, null, true);
+
+        if (extra) {
+            extra.call(this, g, box, out.w, out.h);
+        }
+
+        if (this.premixBase && M.premixNeeded(this.doc)) {
+            this.premix(canvas, box, extra);
+        }
 
         return canvas.toDataURL('image/png');
+    };
+
+    // Before a photo's save whose layers blend (M.premixNeeded()): the
+    // base as the server draws it without layers, for this document's
+    // recipe, as a PNG (fetchBase(), the render part) in this.premixBase;
+    // a promise, rejected when the fetch fails. Fetched for every such
+    // save, so a turned or cropped picture never meets an older base.
+    Editor.prototype.premixReady = function () {
+        var self = this;
+
+        this.premixBase = null;
+
+        if (!this.blendHere() || !M.premixNeeded(this.doc) || !this.fetchBase) {
+            return Promise.resolve();
+        }
+
+        return this.fetchBase(true, t('saveError')).then(function (img) {
+            self.premixBase = img;
+        });
+    };
+
+    // Rows a premix works at a time (M.premixRows()).
+    var PREMIX_ROWS = 256;
+
+    // The overlay n (the layers drawn plain) premixed in place: the base
+    // as the server lays it (premixBaseOn()) and that base with the layers
+    // in their modes (and extra) are drawn on canvases of n's size, and
+    // each pixel takes the colour that, laid on the base with plain alpha,
+    // gives the blended one (M.premixPixel()).
+    Editor.prototype.premix = function (n, box, extra) {
+        var w = n.width, h = n.height, base = document.createElement('canvas'), full = document.createElement('canvas');
+        var gb, gf, gn = n.getContext('2d'), strip = null;
+
+        base.width = full.width = w;
+        base.height = full.height = h;
+        gb = base.getContext('2d');
+        gf = full.getContext('2d');
+        this.premixBaseOn(gb);
+        this.premixBaseOn(gf);
+        this.paintLayers(gf, box, w, h);
+
+        if (extra) {
+            extra.call(this, gf, box, w, h);
+        }
+
+        M.premixRows(function (y0, y1) {
+            strip = gn.getImageData(0, y0, w, y1 - y0);
+
+            return { base: gb.getImageData(0, y0, w, y1 - y0).data, plain: strip.data, full: gf.getImageData(0, y0, w, y1 - y0).data };
+        }, function (y0) {
+            gn.putImageData(strip, 0, y0);
+        }, h, PREMIX_ROWS);
+
+        base.width = base.height = full.width = full.height = 0;
+    };
+
+    // The base the server draws without layers (this.premixBase, at the
+    // output size) on g as a save lays it: on a grown canvas the fill, then
+    // the picture at its place (M.saveLayout(), the server's extend step).
+    Editor.prototype.premixBaseOn = function (g) {
+        var layout = M.saveLayout(this.doc), size = M.outputSize(this.doc);
+
+        if (!layout) {
+            g.drawImage(this.premixBase, 0, 0, size.w, size.h);
+            return;
+        }
+
+        if (layout.fill !== 'transparent') {
+            g.fillStyle = layout.fill;
+            g.fillRect(0, 0, layout.w, layout.h);
+        }
+
+        g.drawImage(this.premixBase, layout.x, layout.y, layout.pw || size.w, layout.ph || size.h);
     };
 
     // Each visible layer onto g, the box of the rotated space drawn at w x h:
     // its type paints it in rotated-space units, its opacity set. With a
     // time (ms) each layer is painted as it moves then (paintMoving(), the
-    // render part); without one, at rest. On a blank canvas a blended
+    // render part); without one, at rest. Where blendHere() a blended
     // layer or group is painted on a canvas of its own and put on g in its
-    // mode (M.blendTree()), as the stage's mix-blend-mode mixes it; over a
-    // photo every layer is plain (renderLayers()).
-    Editor.prototype.paintLayers = function (g, box, w, h, time) {
+    // mode (M.blendTree()), as the stage's mix-blend-mode mixes it. plain:
+    // every layer normal (a premixed overlay's alpha, a photo whose save
+    // cannot keep a blend: blendHere()).
+    Editor.prototype.paintLayers = function (g, box, w, h, time, plain) {
         var self = this, sx = w / box.w, sy = h / box.h, timed = (time !== undefined) && (time !== null) && !!this.paintMoving;
-        var plain = !this.doc.artboard;
+
+        plain = !!plain || !this.blendHere();
 
         // Each with its groups' opacity on its own (M.groupLook()).
         // A clipping mask is not painted; the layers it clips are painted

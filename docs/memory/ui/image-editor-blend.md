@@ -1,6 +1,6 @@
 ---
 name: image-editor-blend
-description: Artifact Canvas blend modes on a blank canvas (ML3): l.blend and a group's gfx blend, M.blendTree(), stage mix-blend-mode, canvas globalCompositeOperation, the Blend row, the server
+description: Artifact Canvas blend modes (ML3; over a photo ML4): l.blend and a group's gfx blend, M.blendTree(), stage mix-blend-mode, canvas globalCompositeOperation, the Blend row, the server
 module: image_editor
 ---
 
@@ -17,8 +17,8 @@ module: image_editor
 
 ## Where is the Blend row?
 - Select's panel, a row under the opacity slider: "Blend mode" and the editor's select with Normal, Multiply, Screen, Overlay blend, Soft light. Several layers chosen: their one value, or a dash when they differ. One undo step a choice.
-- Only on a blank canvas (`doc.artboard`): over a photo the server lays the layers on with plain alpha (ML4 premixes). A blend set on a blank canvas stays in the document.
-- Over a photo both renderers draw every layer plain (`blendNodes(…, plain)`, `paintLayers()`), so a blended layer pasted there shows on the stage as it saves; its field is kept.
+- Where `blendHere()`: a blank canvas, and a photo opened from Files, whose save premixes the overlay (`image-editor-blend-photo.md`).
+- Elsewhere both renderers draw every layer plain (`blendNodes(…, plain)`, `paintLayers()`), so a blended layer shows on the stage as it saves; its field is kept.
 
 ## What does the server draw?
 - `pg_image_draw_known()` does not know `blend`, and refuses a `gfx` entry with a blend: such a document is drawn by a browser.
@@ -30,4 +30,4 @@ module: image_editor
 ## Where did it come from?
 - Plan `plans/canvas-modern-looks.md`, step ML3.
 
-Related: docs/memory/ui/image-editor-fill.md, docs/memory/ui/image-editor-groups-look.md, docs/memory/ui/image-editor-clip-mask.md, docs/memory/plans/canvas-modern-looks-premix.md
+Related: docs/memory/ui/image-editor-blend-photo.md, docs/memory/ui/image-editor-fill.md, docs/memory/ui/image-editor-groups-look.md, docs/memory/ui/image-editor-clip-mask.md, docs/memory/plans/canvas-modern-looks-premix.md
