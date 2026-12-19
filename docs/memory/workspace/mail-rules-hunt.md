@@ -9,6 +9,9 @@ description: Bug hunt of a support box's incoming mail rules (mail_rules.php and
 - That check first took only letters, marks and digits, so a Persian domain with ZERO WIDTH NON-JOINER (xn--mgbn2ecje63gr19l.ir) and a symbol label (a@xn--i-7iq.com) were refused in both spellings, and rules already kept for them vanished from the card on read (#16810). The IDNA test now lets them through; without intl an xn-- value is ASCII and passes.
 - A kept rule is read with `ws_mail_rule_value(…, true)`: the host check does not drop it, so a value kept before a stricter check stays as it was (deletable on the card) instead of being lost at the next Add rule or Delete (#16810).
 - A rule typed "müşteri.com" never fitted a sender at xn--mteri-kva70e.com, nor the other way round. `xn--` labels are read back to letters on both sides (intl's `idn_to_utf8()`; without intl both stay as written).
+- Since kept rules heal when read, an old "İNFO@shop.test" rule read the same as a plain "info@shop.test" one: both were listed, both counted against the 20-rule limit, and only the first ran. Now two rules the same when read count as one (`ws_mail_rules_read()`, the pure part of `ws_mail_rules()`): the earlier stays and runs, the later is not listed and does not count; the next Add rule or Delete writes the merged list (#16902).
+- "The same" is what `ws_mail_rule_taken()` refuses on Add rule: the same condition kind and the same value after folding (words through `ws_fold()`), whatever each rule does. The first rule that fits wins, so a later one with the same condition but another action never ran anyway; dropping it changes no mail's handling.
+- Architect (2026-12-19, agent channel note 39): two rules the same when read count as one; the earlier in the list stays and runs, the later is not listed and does not count against the limit.
 - Tests: `tests/workspace_mail_rules_hunt_test.php`.
 
 ## What read clean?

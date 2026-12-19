@@ -203,12 +203,34 @@ function ws_mail_rule_host_ok($domain)
 function ws_mail_rules($box)
 {
     $settings = ws_mail_box_settings($box);
+
+    return ws_mail_rules_read((array) ($settings['rules'] ?? array()));
+}
+
+/**
+ * Kept rules cleaned, in their order, at most WS_MAIL_RULES_MAX. Two rules
+ * that are the same when read (same condition after folding, as
+ * ws_mail_rule_taken() compares them, an old "İNFO@…" and a plain "info@…")
+ * count as one: the earlier stays, whatever either does, since the first
+ * rule that fits wins and the later one would never run. The later is not
+ * listed and does not count against the limit; the next write keeps the
+ * merged list. Pure.
+ *
+ * @param array $kept the settings' rules
+ * @return array[] ws_mail_rule_clean() rows
+ */
+function ws_mail_rules_read($kept)
+{
     $out = array();
 
-    foreach ((array) ($settings['rules'] ?? array()) as $rule) {
+    foreach ((array) $kept as $rule) {
+        if (count($out) >= WS_MAIL_RULES_MAX) {
+            break;
+        }
+
         $clean = ws_mail_rule_clean($rule);
 
-        if ($clean && (count($out) < WS_MAIL_RULES_MAX)) {
+        if ($clean && !ws_mail_rule_taken($out, $clean)) {
             $out[] = $clean;
         }
     }

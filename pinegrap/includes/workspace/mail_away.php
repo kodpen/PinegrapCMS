@@ -285,10 +285,11 @@ function ws_mail_away_timezone($user_id)
 
 /**
  * Who should hold a conversation given to this person in this channel: the
- * stand-in while the person is away and the stand-in is on the team and may
- * answer there, else the person. A stand-in away too passes it on to their
- * own stand-in (ws_mail_away_chain()). Asked when a conversation is given
- * by hand, by the API or by an incoming mail rule.
+ * first person along the stand-in chain who is not away today, each
+ * stand-in on the team and allowed to answer there (ws_mail_away_chain()).
+ * When the chain reaches nobody like that, the person it was given to keeps
+ * it. Asked when a conversation is given by hand, by the API or by an
+ * incoming mail rule: the one place this rule is read.
  *
  * @param int   $user_id
  * @param array $channel ws_channels row
@@ -302,10 +303,11 @@ function ws_mail_away_stand_in($user_id, $channel)
 }
 
 /**
- * One step of the chain: this person's stand-in when the person is away
- * today and the stand-in may hold the conversation, else 0. A disabled
- * account keeps its role, so ws_rights() still calls it a member: the
- * team's own list is asked as well.
+ * One step of the chain: 0 when this person is not away today (they hold
+ * the conversation), their stand-in when away and the stand-in may hold it,
+ * -1 when away with no stand-in who may. A disabled account keeps its role,
+ * so ws_rights() still calls it a member: the team's own list is asked as
+ * well.
  *
  * @param int   $user_id
  * @param array $channel ws_channels row
@@ -315,7 +317,7 @@ function ws_mail_away_stand_in_next($user_id, $channel)
 {
     $away = ws_mail_away((int) $user_id);
 
-    if (!$away || ((int) $away['stand_in'] <= 0) || ((int) $away['stand_in'] === (int) $user_id)) {
+    if (!$away) {
         return 0;
     }
 
@@ -325,21 +327,26 @@ function ws_mail_away_stand_in_next($user_id, $channel)
         return 0;
     }
 
+    if (((int) $away['stand_in'] <= 0) || ((int) $away['stand_in'] === (int) $user_id)) {
+        return -1;
+    }
+
     $person = ws_change_viewer_for_id((int) $away['stand_in']);
     $ok = is_array($person) && !empty($person['member']) && ws_is_team_member((int) $away['stand_in'])
         && is_array($channel) && ws_mail_can_answer($person, $channel);
 
-    return $ok ? (int) $away['stand_in'] : 0;
+    return $ok ? (int) $away['stand_in'] : -1;
 }
 
 /**
- * Follows the stand-ins from a person: while the one reached has a usable
- * stand-in, it goes on to them. A chain that comes back to somebody it met
- * (A and B standing in for each other, both away) stops at the last person
- * before the loop; a long one is cut after WS_MAIL_AWAY_CHAIN steps. Pure.
+ * Follows the stand-ins from a person to the first one who is not away.
+ * When the chain reaches nobody like that (an away person with no usable
+ * stand-in, a loop such as A and B standing in for each other, or more than
+ * WS_MAIL_AWAY_CHAIN steps), the person it started from keeps it: a
+ * conversation never goes to an away person in the middle. Pure.
  *
  * @param int      $user_id
- * @param callable $next    function (int $id): int, the usable stand-in or 0
+ * @param callable $next    function (int $id): int; 0 not away, the usable stand-in, or -1 away with none
  * @return int
  */
 function ws_mail_away_chain($user_id, $next)
@@ -347,10 +354,14 @@ function ws_mail_away_chain($user_id, $next)
     $current = (int) $user_id;
     $seen = array($current => true);
 
-    for ($step = 0; $step < WS_MAIL_AWAY_CHAIN; $step++) {
+    for ($step = 0; $step <= WS_MAIL_AWAY_CHAIN; $step++) {
         $stand_in = (int) $next($current);
 
-        if (($stand_in <= 0) || isset($seen[$stand_in])) {
+        if ($stand_in === 0) {
+            return $current;
+        }
+
+        if (($stand_in < 0) || isset($seen[$stand_in]) || ($step === WS_MAIL_AWAY_CHAIN)) {
             break;
         }
 
@@ -358,7 +369,7 @@ function ws_mail_away_chain($user_id, $next)
         $current = $stand_in;
     }
 
-    return $current;
+    return (int) $user_id;
 }
 
 /**
