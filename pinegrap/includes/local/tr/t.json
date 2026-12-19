@@ -3984,6 +3984,8 @@
     "The customers whose payment is late.": "Ödemesi geciken müşteriler.",
     "The cut was applied: {var:1} entries are shortlisted.": "Eşik uygulandı: {var:1} başvuru kısa listede.",
     "The daily bake by kind with its prices, celebration cakes with their sizes, sponges and fillings, and how ordering ahead and collecting work.": "Türüne göre fiyatlarıyla günün ürünleri, boyutları, kekleri ve dolgularıyla kutlama pastaları; önceden sipariş ve teslim almanın işleyişi.",
+    "The daily digest was moved to another channel after it was asked for.": "Günlük özet istendikten sonra başka bir kanala taşındı.",
+    "The daily digest was switched off or given to another writer after it was asked for.": "Günlük özet istendikten sonra kapatıldı ya da başka bir yazara verildi.",
     "The daily limit of e-mails is a whole number from {var:1} to {var:2}.": "Günlük e-posta sınırı {var:1} ile {var:2} arasında bir tam sayıdır.",
     "The daily stock record could not be written; the next run tries again.": "Günlük stok kaydı yazılamadı; bir sonraki çalışma yeniden dener.",
     "The daily summary is answered with text only: no tasks, no changes.": "Günlük özet yalnızca metinle yanıtlanır: görev yok, değişiklik yok.",

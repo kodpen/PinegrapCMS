@@ -67,3 +67,21 @@ function test_workspace_digest_hunt_fold_says_why_none_comes()
 	pg_assert_same('', ws_digest_problem(array('writer' => 'claude') + $on, array('id' => 4, 'kind' => 'public', 'ai_access' => 0), false), 'Claude is asked as its own application\'s owner');
 	pg_assert_same('', ws_digest_problem($on, null, false), 'no channel: the row already says so');
 }
+
+// A digest request waits while the licence's daily tokens are held, and was
+// run whatever happened to the setting meanwhile: switched off, moved to
+// Claude or to another channel, it still posted in the old channel; with
+// the channel archived, the run spent its tokens before the answer was
+// refused.
+function test_workspace_digest_hunt_start_refusal()
+{
+	$digest = ws_digest_normalize(array('on' => true, 'writer' => 'ai', 'hour' => 8, 'channel_id' => 4, 'by' => 5));
+	$row = array('channel_id' => 4);
+	$channel = array('id' => 4, 'kind' => 'public', 'archived_at' => 0);
+
+	pg_assert_same('', ws_digest_ai_start_refusal($row, $digest, $channel, true), 'as it was asked');
+	pg_assert_same(lang('The daily digest was switched off or given to another writer after it was asked for.'), ws_digest_ai_start_refusal($row, array('on' => false) + $digest, $channel, true), 'switched off');
+	pg_assert_same(lang('The daily digest was switched off or given to another writer after it was asked for.'), ws_digest_ai_start_refusal($row, array('writer' => 'claude') + $digest, $channel, true), 'given to Claude');
+	pg_assert_same(lang('The daily digest was moved to another channel after it was asked for.'), ws_digest_ai_start_refusal($row, array('channel_id' => 7) + $digest, $channel, true), 'moved');
+	pg_assert_same(lang('The digest cannot be posted in its channel: Pinegrap AI may not write there any more.'), ws_digest_ai_start_refusal($row, $digest, array('archived_at' => 1700000000) + $channel, false), 'nobody may write there: archived');
+}
