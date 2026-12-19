@@ -46,7 +46,7 @@ function pg_document_start_texts()
         'placeholder' => lang('Paste the text here'),
         'help' => lang('Plain text or Markdown. A text copied from Word or a web page keeps its headings and lists. Up to 600,000 characters.'),
         'drop' => lang('Or drop a file here'),
-        'dropLimits' => lang('.docx, .md or .txt · up to 8 MB'),
+        'dropLimits' => lang(array('string' => '.docx, .md or .txt · up to {var:1}', 'vars' => array(pg_document_start_size_words(pg_document_start_max_bytes(pg_upload_limits()['file_max']))))),
         'choose' => lang('Choose a file'),
         'manager' => lang('From the file manager'),
         'pasteInstead' => lang('Paste text instead'),
@@ -119,21 +119,57 @@ function pg_document_start_texts()
 }
 
 /**
+ * The largest file the form takes on this server: PG_DOCUMENT_START_MAX_BYTES,
+ * or the server's own single-file limit when that is lower, so a 3 MB file
+ * refused by a 2 MB server is not told it is larger than 8 MB. Pure.
+ *
+ * @param int $file_max bytes, pg_upload_limits()['file_max'] (0: not known)
+ * @return int
+ */
+function pg_document_start_max_bytes($file_max)
+{
+    $file_max = (int) $file_max;
+
+    return ($file_max > 0) ? min(PG_DOCUMENT_START_MAX_BYTES, $file_max) : PG_DOCUMENT_START_MAX_BYTES;
+}
+
+/**
+ * A limit in words: a whole unit whole ("8 MB"), else to a tenth. Pure.
+ *
+ * @param int $bytes
+ * @return string
+ */
+function pg_document_start_size_words($bytes)
+{
+    $bytes = max(1, (int) $bytes);
+
+    foreach (array(3 => 'GB', 2 => 'MB', 1 => 'KB') as $power => $unit) {
+        $step = (int) pow(1024, $power);
+        if (($bytes >= $step) && (($bytes % $step) === 0)) {
+            return intdiv($bytes, $step) . ' ' . $unit;
+        }
+    }
+
+    return convert_bytes_to_string($bytes, 'floor');
+}
+
+/**
  * Why a file is not read, in the form's words: null when it can be. Pure.
  *
  * @param string     $name its name
  * @param int        $size its bytes
  * @param array|null $read pg_document_paragraphs(), null before it ran
+ * @param int        $max  the largest file taken, pg_document_start_max_bytes()
  * @return array|null title, text
  */
-function pg_document_start_refusal($name, $size, $read = null)
+function pg_document_start_refusal($name, $size, $read = null, $max = PG_DOCUMENT_START_MAX_BYTES)
 {
     if (pg_document_kind($name) === '') {
         return array('title' => lang('This file cannot be read'), 'text' => lang('Only .docx, .md and .txt files are read. An older .doc can be saved as .docx in Word.'));
     }
 
-    if ((int) $size > PG_DOCUMENT_START_MAX_BYTES) {
-        return array('title' => lang('The file is larger than 8 MB'), 'text' => lang('Save a shorter part of it, or paste its text.'));
+    if ((int) $size > (int) $max) {
+        return pg_document_start_size_refusal($max);
     }
 
     if (is_array($read) && empty($read['ok'])) {
@@ -145,6 +181,20 @@ function pg_document_start_refusal($name, $size, $read = null)
     }
 
     return null;
+}
+
+/**
+ * The refusal of a file over the limit, naming the limit. Pure.
+ *
+ * @param int $max bytes, pg_document_start_max_bytes()
+ * @return array title, text
+ */
+function pg_document_start_size_refusal($max)
+{
+    return array(
+        'title' => lang(array('string' => 'The file is larger than {var:1}', 'vars' => array(pg_document_start_size_words($max)))),
+        'text' => lang('Save a shorter part of it, or paste its text.'),
+    );
 }
 
 /**
@@ -251,6 +301,49 @@ function pg_document_start_keep($path, $pictures)
 }
 
 /**
+ * The asked pictures by their part in the package: Word keeps a picture
+ * placed twice (a logo on each card) as one part, so it is stored once and
+ * each place gets the same address. Unknown numbers are left out; at most
+ * 200 numbers are taken. Pure.
+ *
+ * @param array $pictures the kept pictures, n => [part, alt, …]
+ * @param array $numbers  the asked numbers
+ * @return array part => [n, …] in the order asked
+ */
+function pg_document_start_store_parts($pictures, $numbers)
+{
+    $parts = array();
+
+    foreach (array_slice(array_values(array_unique(array_map('intval', (array) $numbers))), 0, 200) as $n) {
+        if (isset($pictures[$n]['part']) && is_string($pictures[$n]['part']) && ($pictures[$n]['part'] !== '')) {
+            $parts[$pictures[$n]['part']][] = $n;
+        }
+    }
+
+    return $parts;
+}
+
+/**
+ * The file manager's description of a picture placed more than once: the
+ * first alternative text one of its places has. Pure.
+ *
+ * @param array $pictures the kept pictures
+ * @param int[] $all      its numbers
+ * @return string
+ */
+function pg_document_start_store_alt($pictures, $all)
+{
+    foreach ($all as $n) {
+        $alt = trim((string) ($pictures[$n]['alt'] ?? ''));
+        if ($alt !== '') {
+            return $alt;
+        }
+    }
+
+    return '';
+}
+
+/**
  * Stores the asked pictures of a kept document in the file manager's top
  * folder and answers the address of each by its number; the document is
  * let go after. A picture that cannot be stored is left out.
@@ -271,12 +364,8 @@ function pg_document_start_store($token, $numbers, $stem, $user_id)
         return $out;
     }
 
-    foreach (array_slice(array_unique(array_map('intval', (array) $numbers)), 0, 200) as $n) {
-        if (!isset($kept['pictures'][$n])) {
-            continue;
-        }
-
-        $picture = pg_document_picture($path, $kept['pictures'][$n]['part']);
+    foreach (pg_document_start_store_parts($kept['pictures'], $numbers) as $part => $all) {
+        $picture = pg_document_picture($path, $part);
 
         if ($picture === null) {
             continue;
@@ -290,8 +379,11 @@ function pg_document_start_store($token, $numbers, $stem, $user_id)
         }
 
         db_q("INSERT INTO files (name, folder, description, type, size, user, design, timestamp) VALUES (?, '0', ?, ?, ?, ?, '0', UNIX_TIMESTAMP())",
-            array($name, (string) $kept['pictures'][$n]['alt'], substr($ext, 0, 4), (string) strlen($picture['bytes']), (string) (int) $user_id));
-        $out[$n] = OUTPUT_PATH . $name;
+            array($name, pg_document_start_store_alt($kept['pictures'], $all), substr($ext, 0, 4), (string) strlen($picture['bytes']), (string) (int) $user_id));
+
+        foreach ($all as $n) {
+            $out[$n] = OUTPUT_PATH . $name;
+        }
     }
 
     @unlink($path);

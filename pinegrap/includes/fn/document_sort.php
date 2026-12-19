@@ -72,7 +72,9 @@ function pg_document_sort_words($text)
 
 /**
  * A text without markup, its paragraphs kept apart by one blank line and
- * the spaces inside them made one; at most $max characters.
+ * the spaces inside them made one; at most $max characters. Only a tag
+ * goes: the reader's words are plain text, and strip_tags() would take
+ * everything after a "<" that opens no tag ("children <6 go free") away.
  *
  * @param mixed $text
  * @param int   $max
@@ -81,7 +83,8 @@ function pg_document_sort_words($text)
 function pg_document_sort_plain($text, $max)
 {
     $text = is_scalar($text) ? (string) $text : '';
-    $text = html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8');
+    $text = (string) preg_replace('#</?(?:a|b|strong|i|em|u|s|p|br|hr|span|div|font|small|mark|sup|sub|code|pre|blockquote|ul|ol|li|h[1-6]|table|thead|tbody|tr|td|th)(?:\s[^<>]*)?/?>#iu', ' ', $text);
+    $text = html_entity_decode($text, ENT_QUOTES, 'UTF-8');
     $parts = array();
 
     foreach (preg_split('/\n\s*\n/u', str_replace("\r", '', $text)) as $part) {
