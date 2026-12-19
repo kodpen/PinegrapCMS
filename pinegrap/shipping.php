@@ -82,10 +82,10 @@ function update_shipping_cost_for_ship_to($ship_to_id) {
     $zone_secondary_weight_rate = $row['zone_secondary_weight_rate'];
     $zone_item_rate = $row['zone_item_rate'];
 
-    // A pickup at a location is free: it takes no zone rate (the zone still
-    // decides where it is offered).
+    // A pickup at a location is free: it takes no zone rate and no extra
+    // shipping cost (the zone still decides where it is offered).
     $pickup_locations = pg_stock_pickup_method_locations(array($shipping_method_id));
-    list($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate) = pg_stock_pickup_zone_rates(
+    list($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate) = pg_stock_pickup_charged_rates(
         array($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate),
         $pickup_locations[(int) $shipping_method_id] ?? 0);
 
@@ -199,6 +199,7 @@ function update_shipping_cost_for_ship_to($ship_to_id) {
         $shipping_method_cost = ($order_item['primary_weight_points'] * $shipping_method_primary_weight_rate * $shipping_method_primary_weight_rate_quantity) + ($order_item['secondary_weight_points'] * $shipping_method_secondary_weight_rate * $shipping_method_secondary_weight_rate_quantity) + ($shipping_method_item_rate * $shipping_method_item_rate_quantity);
         $zone_cost = ($order_item['primary_weight_points'] * $zone_primary_weight_rate * $order_item['quantity']) + ($order_item['secondary_weight_points'] * $zone_secondary_weight_rate * $order_item['quantity']) + ($zone_item_rate * $order_item['quantity']);
         $extra_shipping_cost = $order_item['extra_shipping_cost'] * $order_item['quantity'];
+        list($extra_shipping_cost) = pg_stock_pickup_charged_rates(array($extra_shipping_cost), $pickup_locations[(int) $shipping_method_id] ?? 0);
         $shipping_cost_for_item = $shipping_method_cost + $zone_cost + $extra_shipping_cost;
         $shipping_cost = $shipping_cost + $shipping_cost_for_item;
         
@@ -2051,10 +2052,10 @@ function get_shipping_methods($properties) {
             }
         }
 
-        // A pickup at a location is free: it takes no zone rate (the zone still
-        // decides where it is offered).
+        // A pickup at a location is free: it takes no zone rate and no extra
+        // shipping cost (the zone still decides where it is offered).
         $pickup_locations = pg_stock_pickup_method_locations(array($shipping_method_id));
-        list($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate) = pg_stock_pickup_zone_rates(
+        list($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate) = pg_stock_pickup_charged_rates(
             array($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate),
             $pickup_locations[(int) $shipping_method_id] ?? 0);
 
@@ -2104,6 +2105,7 @@ function get_shipping_methods($properties) {
             $secondary_weight_points = $items[$key]['secondary_weight_points'];
             $free_shipping = $items[$key]['free_shipping'];
             $extra_shipping_cost = $items[$key]['extra_shipping_cost'];
+            list($extra_shipping_cost) = pg_stock_pickup_charged_rates(array($extra_shipping_cost), $pickup_locations[(int) $shipping_method_id] ?? 0);
 
             // if this is not a free shipping product, calculate shipping cost for product
             if ($free_shipping == 0) {

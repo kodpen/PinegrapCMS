@@ -176,10 +176,10 @@ if ($liveform->check_form_errors() == false) {
         }
     }
 
-    // A pickup at a location is free: it takes no zone rate (the zone still
-    // decides where it is offered).
+    // A pickup at a location is free: it takes no zone rate and no extra
+    // shipping cost (the zone still decides where it is offered).
     $pickup_locations = pg_stock_pickup_method_locations(array($shipping_method_id));
-    list($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate) = pg_stock_pickup_zone_rates(
+    list($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate) = pg_stock_pickup_charged_rates(
         array($zone_base_rate, $zone_primary_weight_rate, $zone_secondary_weight_rate, $zone_item_rate),
         $pickup_locations[(int) $shipping_method_id] ?? 0);
 
@@ -245,6 +245,7 @@ if ($liveform->check_form_errors() == false) {
         $secondary_weight_points = $order_items[$key]['secondary_weight_points'];
         $free_shipping = $order_items[$key]['free_shipping'];
         $extra_shipping_cost = $order_items[$key]['extra_shipping_cost'];
+        list($extra_shipping_cost) = pg_stock_pickup_charged_rates(array($extra_shipping_cost), $pickup_locations[(int) $shipping_method_id] ?? 0);
 
         // if this is not a free shipping product, calculate shipping cost for product
         if (($free_shipping == 0)) {

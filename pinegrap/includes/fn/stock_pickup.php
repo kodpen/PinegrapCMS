@@ -190,18 +190,19 @@ function pg_stock_pickup_location($method_id, $enabled_only = true)
 }
 
 /**
- * The zone rates a shipping method takes: none for a pickup at a location,
- * which is free, the zone's own for any other method. The zone still decides
- * where the method is offered. Every copy of the rate formula passes its
- * zone rates through here, so a pickup never pays a zone. Pure.
+ * The rates a shipping method takes on top of its own: none for a pickup at
+ * a location, which is free, the given ones for any other method. Every copy
+ * of the rate formula passes its zone rates (base, weight, item) and each
+ * line's product extra shipping cost through here, so a pickup never pays a
+ * zone or a carriage surcharge; the zone still decides where the method is
+ * offered. Pure.
  *
- * @param array $rates       the zone's base, primary weight, secondary weight
- *                           and item rates, in any order
+ * @param array $rates       amounts in any order or keys
  * @param mixed $location_id shipping_methods.stock_location_id, 0 or null
  *                           for no pickup
- * @return array the same keys, every rate 0 for a pickup
+ * @return array the same keys, every amount 0 for a pickup
  */
-function pg_stock_pickup_zone_rates(array $rates, $location_id)
+function pg_stock_pickup_charged_rates(array $rates, $location_id)
 {
     if (!is_scalar($location_id) || ((int) $location_id <= 0)) {
         return $rates;

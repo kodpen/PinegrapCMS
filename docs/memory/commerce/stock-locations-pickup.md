@@ -7,6 +7,8 @@ module: stock_pickup
 ## What makes a shipping method a pickup?
 - `shipping_methods.stock_location_id` > 0 (column from 11.0.162, `stock-locations-model.md`); no separate kind column. The form's "Pickup at a location" select shows only on a site with locations (`pg_stock_pickup_location_options()`).
 - Saved through `pg_stock_pickup_columns()` (pure): an unknown or forged id stores 0; a location also zeroes every rate, clears the service and the real-time rate, and allows street and PO box addresses, so the method is never charged or hidden by the address. Zones, days and times still apply. Without locations the column is not written.
+- The rate formula charges it no zone rate and no extra shipping cost (PR #16943, `shipping-rate-paths.md`).
+- Architect (2026-12-19, agent channel message 4426): no extra shipping cost on a pickup; it pays for carriage.
 - The external API (`POST /store/shipping-methods/{id}`) lays the same pickup columns over what it is sent when the stored method has a location, and `GET /store/shipping-methods` names it as `pickup_location_id` (null for delivery); it cannot set the location (PR #13613).
 - The order takes its units from that location through `pg_stock_order_location()` (the first recipient's method location), so completion and `check_inventory()` already count there (`stock-locations-completion.md`).
 
@@ -14,7 +16,7 @@ module: stock_pickup
 - `pg_stock_pickup_methods_filter($ids, $order_id)` drops a pickup method whose location is off or does not hold every unit of the cart: the active lines of tracked, non-backorder products summed per product over all recipients, a bundle line by its tracked components (quantity per bundle × line), never the bundle's own rows (`pg_stock_pickup_cart_needs()`, `pg_stock_pickup_line_needs()`, `pg_stock_pickup_covers()`, units read with `pg_stock_available_at()`).
 - Units other checkouts hold there (`pg_stock_hold_held_for()`) come off first, as in `check_inventory()` (`stock-pickup-hunt.md`).
 - A bundle whose cached `backorder` is 0 needs a component with back orders on too, as the cart check limits it (#12945).
-- Before the 2026-11-20 hunt a bundle counted by its own rows, which are never kept up: a cart with a bundle saw no pickup but at the default location. Nothing counts from another location (#5042 question 2).
+- Nothing counts from another location (#5042 question 2).
 - Called in both layouts of `get_shipping_method.php`, in `get_shipping_methods()` (express order, widgets, panel, API: an emptied list answers an error) and in `check_shipping_method()` (a chosen pickup that no longer fits is refused on submit).
 - A site without locations: the filter answers the list unchanged without a query.
 
@@ -25,4 +27,4 @@ module: stock_pickup
 - order_shipped gets `^^pickup_place^^` (`pg_stock_pickup_mail_fields()`, empty for a delivery). There is no ready-for-pickup status: a pickup order marked shipped gets the shipped mail's text until a later plan adds its own mail.
 
 ## What guards it?
-- `tests/stock_pickup_test.php`: the location pick, the cart cover, the place text and escaping, the saved columns and forged ids, the options, source pins of every caller. `tests/stock_pickup_hunt_test.php`: holds, turned-off places, the list without the column, the quick edit's locked rates. Not run in a browser.
+- `tests/stock_pickup_test.php`: the location pick, the cart cover, the place text and escaping, the saved columns and forged ids, the options, source pins of every caller. `stock_pickup_zone_rate_test.php`: the free rate. `stock_pickup_hunt_test.php`: holds, turned-off places, the list without the column, the quick edit's locked rates. Not run in a browser.

@@ -9,7 +9,7 @@ module: stock_pickup
 - A placed pickup order lost its place on the receipt, the plain-text receipt (confirmation mails), the order screen and `^^pickup_place^^` once its location was turned off. Order documents read every location now; the checkout still offers enabled ones.
 - The All Shipping Methods list named `shipping_methods.stock_location_id` unguarded: on a site whose 11.0.162 step had not run the screen stopped with "Query failed.".
 - The list's quick edit let a pickup method's weight rates and item rate be typed in, so a pickup was charged per unit until the method was saved on its screen (`list-table-quick-edit-shipping-methods.md`).
-- A pickup paid the zone's base, weight and item rates although its own rates are 0; every copy of the rate formula drops them now through `pg_stock_pickup_zone_rates()` (PR #16943, issue #16920, `shipping-rate-paths.md`, tests `tests/stock_pickup_zone_rate_test.php`).
+- A pickup paid the zone's base, weight and item rates and the products' extra shipping cost although its own rates are 0; every copy of the rate formula drops them now through `pg_stock_pickup_charged_rates()` (PR #16943, issue #16920, `shipping-rate-paths.md`, tests `tests/stock_pickup_zone_rate_test.php`).
 - Tests: `tests/stock_pickup_hunt_test.php`.
 
 ## What read clean?
@@ -21,7 +21,6 @@ module: stock_pickup
 - A site without locations: no query, every function answers what the caller had.
 
 ## What was left?
-- A product's extra shipping cost is still added to a pickup; whether it should be is a product question.
 - The place is read from the method today: a method moved to another location or deleted changes or drops the place on old orders. Keeping it needs a stored place per recipient (a schema question).
 - Two recipients picking up at two locations: the order takes every unit from the first one's location (`pg_stock_pick_order_location()`); a product question.
 - The method screen still shows the rate and address fields while a location is chosen; the save zeroes them silently.
