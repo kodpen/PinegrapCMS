@@ -233,7 +233,7 @@ function test_data_view_panel_json_controls()
 	pg_assert_contains("_sdDataViewWrite(sidOf(el), function (cfg) { cfg.json = on ? 1 : 0; });", $js, 'it writes json');
 	pg_assert_contains("_sdDataViewSample(doc, cfg.show === 'json')", $js, 'the canvas says Only JSON draws nothing');
 
-	foreach (array('Only JSON', 'Also add as JSON', 'Anyone who opens the page can read these rows in its source and copy them; a cached page keeps them as old as the cache.', 'This Data view is added to the page as JSON only.') as $en) {
+	foreach (array('Only JSON', 'Also add as JSON', 'Anyone can copy these rows from the page\'s source; a cached page keeps them as old as the cache.', 'This Data view is added to the page as JSON only.') as $en) {
 		pg_assert_true(isset(pg_lang_map('tr')[$en]), 'Turkish for: ' . $en);
 	}
 }

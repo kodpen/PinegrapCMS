@@ -20157,12 +20157,12 @@ const StyleDesigner = (function () {
                     return '<button type="button" class="sd-seg' + (on ? ' sd-seg-on' : '') + '" data-seg-val="' + p[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(p[1]) + '</button>';
                 }).join('') + '</div>';
         };
-        var risk = _sdT('Anyone who opens the page can read these rows in its source and copy them; a cached page keeps them as old as the cache.');
+        var risk = _sdT('Anyone can copy these rows from the page\'s source; a cached page keeps them as old as the cache.');
         body += wide(_sdT('Show as'), seg('show', isJson ? 'json' : (isTable ? 'table' : 'chart'), [['chart', _sdT('As a chart')], ['table', _sdT('As a table')], ['json', _sdT('Only JSON')]]) +
-            (isJson ? hint(esc(_sdT('The rows are added to the page as JSON for tools to read; nothing is drawn.')) + ' ' + esc(risk)) : ''));
+            (isJson ? hint(esc(_sdT('Added to the page\'s source as JSON for tools; nothing is drawn.')) + ' ' + esc(risk)) : ''));
         if (!isJson) {
             var jsonOn = cfg.json === 1 || cfg.json === true || cfg.json === '1';
-            body += row(_sdT('Also add as JSON'),
+            body += wide(_sdT('Also add as JSON'),
                 '<div class="form-field m-0"><div class="switch"><input type="checkbox" role="switch" data-sw-id="' + sid + '" data-sw-dv-json="1" aria-label="' + esc(_sdT('Also add as JSON')) + '"' + (jsonOn ? ' checked' : '') + '></div></div>' +
                 hint(esc(risk)));
         }
