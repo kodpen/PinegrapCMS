@@ -271,6 +271,10 @@ function pg_canva_measure($path, $kind, $width, $height)
     $small = imagecreatetruecolor($w, $h);
     imagealphablending($small, false);
     imagesavealpha($small, true);
+    // GD skips a palette picture's see-through colour when it copies, and
+    // a new true-colour picture is opaque black: the copy starts clear, so
+    // those pixels stay see-through and are left out below.
+    imagefilledrectangle($small, 0, 0, $w - 1, $h - 1, imagecolorallocatealpha($small, 0, 0, 0, 127));
     // Nearest pixels, not resampled: a blend of two colours at an edge is
     // no colour of the picture.
     imagecopyresized($small, $src, 0, 0, 0, 0, $w, $h, $width, $height);

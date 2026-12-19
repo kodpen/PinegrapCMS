@@ -209,3 +209,27 @@ function test_canva_hunt_zip_has_its_reason()
 	}
 	pg_assert_same(array('zip', 'zip', 'zip'), $r, 'the browser refuses a ZIP with its reason');
 }
+
+// The see-through pixels of a palette PNG (an exported logo or a page with
+// a transparent ground) are left out as a true-colour PNG's are; before,
+// the copy turned them into black and they counted in the share, so such a
+// picture's colours weighed half against the others' in the colours card.
+function test_canva_hunt_palette_transparency()
+{
+	if (!function_exists('imagecreate') || !function_exists('imagepng')) {
+		return;
+	}
+	$path = @tempnam(sys_get_temp_dir(), 'pgcvp');
+	$img = imagecreate(64, 64);
+	$clear = imagecolorallocate($img, 0, 0, 0);
+	imagecolortransparent($img, $clear);
+	$blue = imagecolorallocate($img, 0x25, 0x63, 0xEB);
+	imagefilledrectangle($img, 0, 0, 31, 63, $blue);
+	imagepng($img, $path);
+	pg_image_destroy($img);
+	$colors = pg_canva_measure($path, 'png', 64, 64);
+	@unlink($path);
+	pg_assert_same(1, count($colors), 'one colour');
+	pg_assert_same('#2563eb', $colors[0]['hex'], 'the blue');
+	pg_assert_same(1.0, (float) $colors[0]['w'], 'the whole of what can be seen');
+}
