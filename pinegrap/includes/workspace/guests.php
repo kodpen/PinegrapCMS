@@ -2630,7 +2630,7 @@ function ws_guest_state($context, $signature = '', $call_after = 0)
  * browser already has, if any. state (signature, call_after), send (text,
  * parent_id), react (message_id, emoji), vote (poll_id, option_ids), check
  * (message_id, item, checked), call_join (call_id), call_leave (call_id),
- * call_signal (call_id, to_member_id, kind, body), call_sync (call_after):
+ * call_signal (call_id, to_member_id, kind, body), call_sync (call_after, ice_until):
  * with the session and its csrf.
  *
  * @param string $action
@@ -2732,9 +2732,18 @@ function ws_guest_handle($action, $request)
 
         // The look of a guest in the call, every second: the room's call
         // and the signals sent to the guest, nothing of the conversation.
+        // A live member's relay credentials are renewed before they expire,
+        // as on the panel (ws_call_sync).
         case 'call_sync':
-            return array('status' => 'ok', 'call' => function_exists('ws_call_live_part')
-                ? ws_call_live_part(ws_call_party_guest($context), (int) $context['channel']['id'], (int) ($request['call_after'] ?? 0)) : null);
+            $part = function_exists('ws_call_live_part')
+                ? ws_call_live_part(ws_call_party_guest($context), (int) $context['channel']['id'], (int) ($request['call_after'] ?? 0)) : null;
+            $answer = array('status' => 'ok', 'call' => $part);
+
+            if ($part && !empty($part['member_id']) && ws_call_ice_renew_due((int) ($request['ice_until'] ?? 0), time())) {
+                $answer['ice'] = ws_call_member_ice();
+            }
+
+            return $answer;
 
         case 'call_leave':
             $left = ws_call_leave(ws_call_party_guest($context), (int) ($request['call_id'] ?? 0), (int) ($request['member_id'] ?? 0));

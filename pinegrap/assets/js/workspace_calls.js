@@ -242,6 +242,24 @@
         return (now - lastRead) > READ_LOST_AFTER;
     }
 
+    // The expiry (seconds) of the relay credentials an ICE server list
+    // holds: the TURN REST username starts with it ("<expiry>:<user>"). 0
+    // when the list has no relay with credentials; the earliest of several.
+    function iceUntil(servers) {
+        var until = 0;
+
+        (servers || []).forEach(function (server) {
+            var match = /^(\d+):/.exec((server && (typeof server.username === 'string')) ? server.username : '');
+            var at = match ? parseInt(match[1], 10) : 0;
+
+            if ((at > 0) && (!until || (at < until))) {
+                until = at;
+            }
+        });
+
+        return until;
+    }
+
     // What becomes of a call left with nobody else in it: a conversation of
     // two ends once the other one was there; a group's waits, up to
     // ALONE_FOR; nobody coming while a call of two rings ends it unanswered.
@@ -1241,9 +1259,14 @@
             return;
         }
 
-        h().api('ws_call_sync', { call_id: mine.id, call_after: mine.after }).then(function (data) {
+        h().api('ws_call_sync', { call_id: mine.id, call_after: mine.after, ice_until: iceUntil(mine.ice) }).then(function (data) {
             if (call === mine) {
                 mine.readAt = Date.now();
+
+                if (data.ice) {
+                    iceRenew(mine, data.ice);
+                }
+
                 heard(mine, data.call);
             }
         }).catch(function (error) {
@@ -1255,6 +1278,21 @@
         }).then(function () {
             if (call === mine) {
                 mine.timer = setTimeout(look, LOOK_EVERY);
+            }
+        });
+    }
+
+    // The relay's credentials renewed by the server before they expire: new
+    // connections are made with them, and the ones already made take them
+    // for their next ICE restart (a call may outlast the first ones).
+    function iceRenew(mine, ice) {
+        mine.ice = ice;
+
+        Object.keys(mine.peers).forEach(function (id) {
+            try {
+                mine.peers[id].pc.setConfiguration({ iceServers: ice });
+            } catch (error) {
+                // A closed connection takes no configuration; it is not used again.
             }
         });
     }

@@ -157,9 +157,35 @@ function test_workspace_calls_settings_credentials_for_members_only()
 	pg_assert_true(strpos($screen_list, "ws_call_ice_servers_from(ws_calls_settings(), '', time())") !== false, 'the screen config (every Workspace reader) gets STUN only');
 
 	$actions = workspace_calls_settings_test_source('includes/workspace/actions.php');
-	pg_assert_same(1, substr_count($actions, 'ws_call_member_ice()'), 'one place in the panel actions hands the credentials');
+	pg_assert_same(2, substr_count($actions, 'ws_call_member_ice()'), 'two places in the panel actions hand the credentials: a granted start or join, and the renewal of a live member (below)');
 	pg_assert_true((bool) preg_match("/if \\(!\\\$result\\['ok'\\]\\) \\{\n\s+return ws_action_error\\(\\\$result\\['error'\\]\\)[^\n]*;\n\s+\\}\n\n(\s+\\/\\/[^\n]*\n)*\s+return ws_action_ok\\(array\\('call_id' => \\\$result\\['call_id'\\], 'member_id' => \\\$result\\['member_id'\\], 'ice' => ws_call_member_ice\\(\\)(, 'away' => !empty\\(\\\$result\\['away'\\]\\))?\\)\\);/", $actions), 'only after a granted start or join');
 
 	$guests = workspace_calls_settings_test_source('includes/workspace/guests.php');
 	pg_assert_true(strpos($guests, "\$joined['ok'] ? array('status' => 'ok', 'call_id' => \$joined['call_id'], 'member_id' => \$joined['member_id'], 'ice' => ws_call_member_ice())") !== false, 'a guest gets them only with a granted join');
+}
+
+function test_workspace_calls_settings_relay_credentials_renewed_during_a_long_call()
+{
+	$now = 100000;
+	pg_assert_same(3600, WS_CALL_TURN_RENEW, 'renewed in the last hour of the credentials');
+	pg_assert_false(ws_call_ice_renew_due(0, $now), 'no relay credentials held: nothing to renew');
+	pg_assert_false(ws_call_ice_renew_due(-5, $now), 'a broken expiry reads as none held');
+	pg_assert_false(ws_call_ice_renew_due($now + WS_CALL_TURN_LIFE, $now), 'fresh credentials are kept');
+	pg_assert_false(ws_call_ice_renew_due($now + WS_CALL_TURN_RENEW + 1, $now), 'more than an hour left: kept');
+	pg_assert_true(ws_call_ice_renew_due($now + WS_CALL_TURN_RENEW, $now), 'an hour left: renewed');
+	pg_assert_true(ws_call_ice_renew_due($now + 10, $now), 'about to expire: renewed');
+	pg_assert_true(ws_call_ice_renew_due($now - 10, $now), 'already expired: renewed');
+
+	// The panel's and the guest page's read of a live call hand fresh
+	// credentials only to a live member of the call.
+	$panel = workspace_calls_settings_test_source('includes/workspace/actions.php');
+	pg_assert_true(preg_match("/if \\(\\\$action === 'ws_call_sync'\\) \\{.*?!empty\\(\\\$part\\['member_id'\\]\\) && ws_call_ice_renew_due\\(\\(int\\) \\(\\\$request\\['ice_until'\\] \\?\\? 0\\), time\\(\\)\\).*?ws_call_member_ice\\(\\)/s", $panel) === 1,
+		'ws_call_sync renews for a live member only');
+	$guest = workspace_calls_settings_test_source('includes/workspace/guests.php');
+	pg_assert_true(preg_match("/case 'call_sync':.*?!empty\\(\\\$part\\['member_id'\\]\\) && ws_call_ice_renew_due\\(\\(int\\) \\(\\\$request\\['ice_until'\\] \\?\\? 0\\), time\\(\\)\\).*?ws_call_member_ice\\(\\).*?case 'call_leave':/s", $guest) === 1,
+		'the guest page\'s call_sync renews for a live member only');
+
+	$js = workspace_calls_settings_test_source('assets/js/workspace_calls.js');
+	pg_assert_true(strpos($js, "ice_until: iceUntil(mine.ice)") !== false, 'the browser says when its credentials expire');
+	pg_assert_true(strpos($js, 'setConfiguration(') !== false, 'the renewed servers reach the connections already made');
 }

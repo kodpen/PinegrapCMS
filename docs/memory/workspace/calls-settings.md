@@ -18,9 +18,14 @@ description: The Calls card of Workspace settings (CL6, #10608): off until turne
 - The checks of the boxes, the default STUN, the typed secret and the relay user: `calls-settings-addresses.md`.
 
 ## Who gets the relay's credentials?
-- Only a call's member: the answer of a granted `ws_call_start` / `ws_call_join` (panel) and `call_join` (guest page) carries `ice` from `ws_call_member_ice()`; the browser uses it for its connections (`mine.ice` in `workspace_calls.js`).
+- Only a call's member: the answer of a granted `ws_call_start` / `ws_call_join` (panel) and `call_join` (guest page) carries `ice` from `ws_call_member_ice()`, and a live member's read renews it (below); the browser uses it for its connections (`mine.ice` in `workspace_calls.js`).
 - The screen config's `calls.ice` (every Workspace reader) is STUN only (`ws_call_ice_servers()`).
 - TURN REST scheme: username `<now + WS_CALL_TURN_LIFE>:<user or "pinegrap">`, credential base64(HMAC-SHA1(secret, username)); `WS_CALL_TURN_LIFE` 6 hours. Fits coturn's `use-auth-secret` / `static-auth-secret`.
+
+## How are the credentials renewed during a long call?
+- The browser sends `ice_until` (the expiry in its TURN username, `iceUntil()`, 0 without a relay) with every `ws_call_sync` / guest `call_sync`; when `ws_call_ice_renew_due()` says it is within `WS_CALL_TURN_RENEW` (1 hour) of now and the reader is a live member (`member_id` of the live part), the answer carries a new `ice`.
+- The browser (`iceRenew()`) puts it in `mine.ice` for new connections and calls `setConfiguration()` on the ones already made, so their next ICE restart uses it.
+- Fixed (#16776, PR #PRNUM): after 6 hours a new member or an ICE restart needing the relay failed with "The connection was lost.". Not tried with a real relay; unit test: `tests/workspace_calls_settings_test.php`.
 
 ## Is the secret ever shown?
 - No. The box is drawn empty with "A secret is stored. Type a new one to replace it."; empty keeps it, "Remove the stored secret" clears it. No API or MCP route, Site Log line or audit row holds it: the audit `after` says `turn_secret` kept, removed or replaced.

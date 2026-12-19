@@ -19,7 +19,7 @@ description: Bug hunt of the Workspace Calls settings (#16770): what was fixed (
 - Credentials: `<now + 6 h>:<user>`, HMAC-SHA1 base64, only with a granted start or join, the screen config STUN only.
 
 ## What was left?
-- #16776: a call longer than 6 hours keeps the credentials of its join, so a later connection that needs the relay is refused. The renewal belongs to `ws_call_sync` and `workspace_calls.js`.
+- #16776: a call longer than 6 hours kept the credentials of its join, so a later connection that needed the relay was refused. Fixed: the live call's read renews them (`calls-settings.md`).
 - Firefox's reading of `stuns:` and of a host with an empty label (`a..b`) could not be tried; Chromium accepts both.
 
 Related: docs/memory/workspace/calls-settings.md, docs/memory/workspace/calls-hunt.md
