@@ -32,9 +32,9 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 
 - `agent-canvas-*`: 22 files; start at `agent-canvas-overview.md`.
 - `assistant-reach-*`: 6 files.
-- `assistant-talk-*`: 10 files; start at `assistant-talk-overview.md`.
+- `assistant-talk-*`: 12 files; start at `assistant-talk-overview.md`.
 - `automation-flows-*`: 6 files.
-- `channel-memory-*`: 6 files; start at `channel-memory.md`.
+- `channel-memory-*`: 7 files; start at `channel-memory.md`.
 - `channel-note-*`: 6 files.
 - `data-site-*`: 20 files; start at `data-site-overview.md`.
 - `direct-messages-*`: 9 files; start at `direct-messages.md`.
