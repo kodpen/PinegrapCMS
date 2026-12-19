@@ -30,6 +30,6 @@ module: image_editor
 - A .pptx scene with a gradient-filled shape stays one picture (`slideBox()` in the model answers null).
 
 ## Where did it come from?
-- Plan `plans/canvas-modern-looks.md`, step ML1, PR #16612.
+- Plan `plans/canvas-modern-looks.md`, step ML1, PR #16622.
 
 Related: docs/memory/ui/image-editor-fill-drawing.md, docs/memory/ui/image-editor-draw.md, docs/memory/platform/image-server-draw.md
