@@ -155,6 +155,16 @@ function test_assistant_cards_bulk_row()
 	$design = array_merge($waiting, array('id' => 'design-7'));
 	pg_assert_same(null, ws_talk_bulk(array($waiting, $design, $design)), 'a design proposal\'s card is decided on its own');
 
+	// A site settings change is applied by itself: never in the row.
+	$alone = ws_talk_change_card(pg_test_talk_change(array('alone' => true)), '');
+	pg_assert_true($alone['alone'], 'the card says it goes alone');
+	pg_assert_same(null, ws_talk_bulk(array($waiting, $alone, $alone)), 'a settings card is not counted');
+	pg_assert_same(array('apply' => 2, 'dismiss' => 2), ws_talk_bulk(array($waiting, $alone, $waiting)), 'Apply all (2) beside a settings card');
+	pg_assert_false(ws_talk_bulk_takes($alone), 'Apply all does not take a settings card');
+	pg_assert_true(ws_talk_bulk_takes($waiting));
+	pg_assert_false(ws_talk_bulk_takes($design), 'nor a design proposal');
+	pg_assert_false(ws_talk_bulk_takes($applied), 'nor a decided card');
+
 	pg_assert_same('9 applied.', ws_talk_bulk_sentence('apply', 9, 0));
 	pg_assert_same('7 applied, 2 could not be applied.', ws_talk_bulk_sentence('apply', 7, 2));
 	pg_assert_same('3 dismissed.', ws_talk_bulk_sentence('dismiss', 3, 0));
@@ -170,7 +180,8 @@ function test_assistant_cards_decided_together()
 	pg_assert_contains("(\$channel <= 0) || (\$channel !== (int) \$talk['id'])", $all, 'an answer of another channel is refused');
 	pg_assert_contains("array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss')", $all, 'no Undo all');
 	pg_assert_contains('ws_handle_action($actions[$decision], array(\'change_id\' => (int) $card[\'id\']))', $all);
-	pg_assert_contains("((string) \$card['status'] !== 'pending') || empty(\$card[\$key])", $all, 'only a card still waiting with that button');
+	pg_assert_contains("!ws_talk_bulk_takes(\$card) || empty(\$card[\$key])", $all, 'only a card still waiting with that button, the set the row counts');
+	pg_assert_contains('ws_talk_answer_design_cards((int) $message_id)', $all, 'the answer\'s design proposals stay in its list after Apply all');
 	pg_assert_false(strpos($all, 'UPDATE ') !== false, 'nothing written here');
 	pg_assert_false(strpos($all, 'break;') !== false || strpos($all, 'return array(\'ok\' => false', strpos($all, 'foreach')) !== false, 'a failure does not stop the rest');
 	pg_assert_contains("'trouble'", $all, 'what failed keeps its sentence on its card');
