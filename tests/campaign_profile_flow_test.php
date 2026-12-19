@@ -368,3 +368,62 @@ function test_campaign_profile_flow_item_never_fired()
 	pg_assert_true(!pg_profile_flow_item_fires(array('action' => 'contact_group_joined', 'action_item_id' => 0)));
 	pg_assert_true(pg_profile_flow_item_fires(array('action' => 'calendar_event_reserved', 'action_item_id' => 5)));
 }
+
+// A profile counted from its action but set "before" it with a send time
+// (a row from before the form forced "after") moves its moment to that time
+// on the action's day or the day before, always past: it makes no campaign.
+// Its flow would wait for the send time and mail every action, so it stays.
+// Before with no send time sends at once, as after does.
+function test_campaign_profile_flow_before_action_send_time()
+{
+	$row = array('schedule_length' => 0, 'schedule_unit' => 'days', 'schedule_time' => '10:00:00', 'schedule_period' => 'before', 'schedule_base' => 'action');
+	$never = pg_profile_flow_wait($row, 129600);
+
+	pg_assert_false($never['ok'], 'a send time before its action never comes');
+	pg_assert_contains('sends nothing today', $never['reason']['string'] ?? '');
+	pg_assert_same(array('ok' => true, 'config' => null, 'minutes' => 0, 'reason' => ''), pg_profile_flow_wait(array('schedule_time' => '00:00:00') + $row, 129600), 'before with no send time: at once');
+
+	$profiles = array(1 => campaign_profile_flow_test_row(1, $row), 2 => campaign_profile_flow_test_row(2, array('action' => 'email_campaign_sent', 'action_item_id' => 1)));
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+	pg_assert_same(array(), $plan['flows'], 'no flow mails what the profile never sent');
+	pg_assert_contains('Profile 1', pg_profile_flow_reason_text($plan['left'][2]));
+}
+
+// The e-mail box keeps a subject of 250 characters and a text of 20,000;
+// a profile's subject (255) or plain text (no limit) beyond them would be
+// cut without a word, so the chain stays.
+function test_campaign_profile_flow_text_cut()
+{
+	$long = array(
+		1 => campaign_profile_flow_test_row(1, array('body' => str_repeat('Line of text. ', 1500))),
+		2 => campaign_profile_flow_test_row(2, array('subject' => str_repeat('y', 253))),
+		3 => campaign_profile_flow_test_row(3, array('body' => "Kept whole\r\n\r\n", 'subject' => '  Spaced  subject ')),
+	);
+	$plan = pg_profile_flow_convert($long, campaign_profile_flow_test_facts($long));
+
+	pg_assert_same(array(3), array_keys($plan['flows']), 'spaces and line ends are no cut');
+	pg_assert_contains('longer than', pg_profile_flow_reason_text($plan['left'][1]));
+	pg_assert_contains('longer than', pg_profile_flow_reason_text($plan['left'][2]));
+}
+
+// What the switch writer's publish would refuse (the flow's problems: a
+// plain text profile without a subject or text, a sender that is no
+// address) the dry run says too: the chain stays with that reason, never
+// "becomes a flow" in the report and fails at the switch.
+function test_campaign_profile_flow_publish_problems()
+{
+	$profiles = array(
+		1 => campaign_profile_flow_test_row(1, array('name' => 'No subject', 'subject' => '')),
+		2 => campaign_profile_flow_test_row(2, array('name' => 'Bad sender', 'from_email_address' => 'info@')),
+		3 => campaign_profile_flow_test_row(3, array('name' => 'After it', 'action' => 'email_campaign_sent', 'action_item_id' => 2)),
+		4 => campaign_profile_flow_test_row(4, array('name' => 'Fine')),
+	);
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+	pg_assert_same(array(4), array_keys($plan['flows']));
+	pg_assert_contains('subject', pg_profile_flow_reason_text($plan['left'][1]));
+	pg_assert_contains('From address', pg_profile_flow_reason_text($plan['left'][2]));
+	pg_assert_contains('Bad sender', pg_profile_flow_reason_text($plan['left'][3]), 'its follower stays with it');
+	pg_assert_same(array(), ws_flow_problems($plan['flows'][4]['graph']), 'what becomes a flow publishes');
+}

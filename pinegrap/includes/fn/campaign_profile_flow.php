@@ -150,6 +150,13 @@ function pg_profile_flow_wait($profile, $max)
         return $refuse(array('string' => 'It sends before its action, which no Wait box can do.'));
     }
 
+    // Counted back from its action and then moved to a time of day on that
+    // day or the day before, its moment has always passed: the profile makes
+    // no campaign, while a Wait box would move on to the time and send.
+    if ($before && ($time !== '')) {
+        return $refuse(array('string' => 'Its send time falls before its action, so it sends nothing today.'));
+    }
+
     if ($minutes > (int) $max) {
         return $refuse(array('string' => 'It waits longer than a flow\'s Wait box may.'));
     }
@@ -186,6 +193,28 @@ function pg_profile_flow_email($profile)
         'reply_to'   => (string) ($profile['reply_email_address'] ?? ''),
         'bcc'        => (string) ($profile['bcc_email_address'] ?? ''),
     );
+}
+
+/**
+ * Whether the Send an e-mail box would cut its subject or plain text: the
+ * box keeps them shorter than a profile may (ws_step_config_normalize()).
+ * Spaces and line ends the box tidies are no cut. Pure.
+ *
+ * @param array $email pg_profile_flow_email()
+ * @return bool
+ */
+function pg_profile_flow_email_cut($email)
+{
+    if (!function_exists('ws_step_config_normalize')) {
+        return false;
+    }
+
+    $kept = ws_step_config_normalize('email', $email);
+    $subject = (string) ($email['subject'] ?? '');
+    $body = (string) ($email['body'] ?? '');
+
+    return ($kept['subject'] !== ws_flow_line($subject, max(1, mb_strlen($subject))))
+        || ($kept['body'] !== ws_flow_lines($body, max(1, mb_strlen($body))));
 }
 
 /**
@@ -502,6 +531,8 @@ function pg_profile_flow_convert($profiles, $facts)
                 $reasons[$id] = array('string' => 'No value of its start fills {var:1}.', 'vars' => '^^' . implode('^^, ^^', $missing) . '^^');
             } elseif ((($profiles[$id]['format'] ?? '') === 'html') && ((int) ($profiles[$id]['page_id'] ?? 0) <= 0)) {
                 $reasons[$id] = array('string' => 'Its page is gone.');
+            } elseif (pg_profile_flow_email_cut($boxes[$id]['email'])) {
+                $reasons[$id] = array('string' => 'Its subject or text is longer than a flow\'s e-mail box keeps.');
             } else {
                 $limit = pg_profile_flow_limit_reason($facts['stats'][$head] ?? array(), $held[$id], $limits);
 
@@ -515,6 +546,16 @@ function pg_profile_flow_convert($profiles, $facts)
 
         if (is_array($graph) && (count($graph['nodes']) > (int) $limits['max_nodes'])) {
             $reasons[$head] = array('string' => 'The flow would hold more boxes than a flow may.');
+        } elseif (is_array($graph) && function_exists('ws_flow_problems')) {
+            // What the publish refuses (a box without its subject or text,
+            // a sender that is no address) stays, as the switch would leave
+            // it; the reason is the flow's own sentence naming the box.
+            $problems = ws_flow_problems($graph);
+
+            if (!empty($problems)) {
+                $box = preg_match('/^(?:sent|wait|mail)_(\d+)$/', (string) ($problems[0]['node'] ?? ''), $match) ? (int) $match[1] : $head;
+                $reasons[isset($profiles[$box]) ? $box : $head] = (string) $problems[0]['text'];
+            }
         }
 
         if (!empty($reasons)) {
