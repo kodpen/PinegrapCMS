@@ -65,8 +65,10 @@ function ws_canvas_key_limits()
 }
 
 /**
- * A number as JavaScript's Number() reads it, or the fallback (keyNumber()).
- * Pure.
+ * A number as JavaScript's Number() reads it, or the fallback (keyNumber()):
+ * blank text is 0, JavaScript's own spaces are trimmed, 0x, 0b and 0o are
+ * read, and a list is read as its text (one element; [] is 0). An object
+ * is no number. Pure.
  *
  * @param mixed     $value
  * @param int|float $fallback
@@ -78,15 +80,90 @@ function ws_canvas_key_number($value, $fallback)
         return $value ? 1 : 0;
     }
 
-    if (($value === null) || ($value === '')) {
+    if ($value === null) {
         return 0;
     }
 
-    if ((is_int($value) || is_float($value) || (is_string($value) && is_numeric(trim($value)))) && is_finite((float) $value)) {
-        return ws_canvas_key_plain($value + 0);
+    if (is_int($value) || is_float($value)) {
+        return is_finite((float) $value) ? ws_canvas_key_plain($value + 0) : $fallback;
     }
 
-    return $fallback;
+    if (is_array($value)) {
+        if (array_values($value) !== $value) {
+            return $fallback;
+        }
+
+        $value = ws_canvas_key_string($value);
+    }
+
+    if (!is_string($value)) {
+        return $fallback;
+    }
+
+    // The spaces String.prototype.trim() takes away, beside the ASCII ones.
+    $text = preg_replace('/^[\s\x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]+|[\s\x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]+$/u', '', $value);
+    $text = ($text === null) ? trim($value, " \t\n\r\v\f") : $text;
+
+    if ($text === '') {
+        return 0;
+    }
+
+    if (preg_match('/^0(?:x([0-9a-f]+)|b([01]+)|o([0-7]+))$/i', $text, $m)) {
+        $n = (($m[1] ?? '') !== '') ? hexdec($m[1]) : ((($m[2] ?? '') !== '') ? bindec($m[2]) : octdec($m[3]));
+    } elseif (preg_match('/^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:e[+-]?[0-9]+)?$/i', $text)) {
+        $n = (float) $text;
+    } else {
+        return $fallback;
+    }
+
+    return is_finite((float) $n) ? ws_canvas_key_plain((float) $n) : $fallback;
+}
+
+/**
+ * A value as JavaScript's String() writes it: a list joined with commas
+ * (null as nothing), an object as [object Object]. Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function ws_canvas_key_string($value)
+{
+    if (is_bool($value)) {
+        return $value ? 'true' : 'false';
+    }
+
+    if ($value === null) {
+        return 'null';
+    }
+
+    if (is_float($value)) {
+        $value = ws_canvas_key_plain($value);
+
+        return is_float($value) ? (string) json_encode($value) : (string) $value;
+    }
+
+    if (is_array($value)) {
+        if (array_values($value) !== $value) {
+            return '[object Object]';
+        }
+
+        return implode(',', array_map(function ($v) {
+            return ($v === null) ? '' : ws_canvas_key_string($v);
+        }, $value));
+    }
+
+    return is_scalar($value) ? (string) $value : '';
+}
+
+/**
+ * String(value || '') of JavaScript: a falsy value is ''. Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function ws_canvas_key_text($value)
+{
+    return in_array($value, array(null, false, '', 0, 0.0), true) ? '' : ws_canvas_key_string($value);
 }
 
 /**
@@ -1527,7 +1604,7 @@ function ws_canvas_sound_list($doc, $origin)
         $to = ws_canvas_sound_number($s, 'to', $from, $length, $length);
 
         return array(
-            'id' => (string) $s['id'], 'fileId' => (int) ws_canvas_sound_number($s, 'fileId', -PHP_INT_MAX, PHP_INT_MAX, 0), 'name' => (string) ($s['name'] ?? ''),
+            'id' => ws_canvas_key_string($s['id']), 'fileId' => (int) ws_canvas_sound_number($s, 'fileId', -PHP_INT_MAX, PHP_INT_MAX, 0), 'name' => ws_canvas_key_text($s['name'] ?? null),
             'src' => (string) $s['src'], 'length' => $length, 'start' => ws_canvas_sound_number($s, 'start', 0, 3600000, 0), 'from' => $from, 'to' => $to,
             'volume' => ws_canvas_sound_number($s, 'volume', 0, 1, 1), 'fadeIn' => ws_canvas_sound_number($s, 'fadeIn', 0, $to - $from, 0),
             'fadeOut' => ws_canvas_sound_number($s, 'fadeOut', 0, $to - $from, 0), 'muted' => !empty($s['muted']),
@@ -1573,13 +1650,14 @@ function ws_canvas_sound_offset($doc)
 
     foreach (ws_canvas_board_scenes_read($doc) as $scene) {
         if ($scene['open']) {
-            break;
+            return $start;
         }
 
         $start += $scene['duration'];
     }
 
-    return $start;
+    // No scene open: sceneStartAt() at index -1 counts none before it.
+    return 0;
 }
 
 /**
@@ -1596,8 +1674,8 @@ function ws_canvas_sound_of_clip($layer, $id, $offset)
     $c = ws_canvas_clip($layer);
 
     return array(
-        'id' => $id, 'fileId' => (int) ws_canvas_sound_number($layer, 'fileId', -PHP_INT_MAX, PHP_INT_MAX, 0), 'name' => (string) ($layer['name'] ?? ''),
-        'src' => (string) ($layer['src'] ?? ''), 'length' => $c['length'], 'start' => $c['start'] + $offset, 'from' => $c['from'], 'to' => $c['to'],
+        'id' => $id, 'fileId' => (int) ws_canvas_sound_number($layer, 'fileId', -PHP_INT_MAX, PHP_INT_MAX, 0), 'name' => ws_canvas_key_text($layer['name'] ?? null),
+        'src' => ws_canvas_key_text($layer['src'] ?? null), 'length' => $c['length'], 'start' => $c['start'] + $offset, 'from' => $c['from'], 'to' => $c['to'],
         'volume' => $c['volume'], 'fadeIn' => 0, 'fadeOut' => 0, 'muted' => false,
     );
 }
