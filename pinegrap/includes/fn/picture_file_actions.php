@@ -47,7 +47,7 @@ function pg_image_rotate_failure_message($reason, $name)
             return lang('Sorry, that type of file cannot be rotated here.');
 
         case 'animated':
-            return lang(array('string' => 'Sorry, {var:1} is an animated image. Optimizing it would leave only the first frame, so it was left alone.', 'vars' => $name));
+            return lang(array('string' => 'Sorry, {var:1} is an animated image. Turning it would leave only the first frame, so it was left alone.', 'vars' => $name));
 
         case 'orientation_unreadable':
             return lang(array('string' => 'Sorry, {var:1} has a rotation tag this server cannot read. Changing it here could leave the picture on its side, so it was left alone.', 'vars' => $name));
@@ -207,7 +207,8 @@ function pg_picture_file_refusal($name, $row, $may_edit_folder, $role, $erp_docu
 /**
  * The sentence of a refusal, naming the file where it has one.
  *
- * @param string $reason pg_picture_file_refusal()
+ * @param string $reason pg_picture_file_refusal(), or 'busy' (another
+ *                       action holds the file)
  * @param string $name   the tile's stored name
  * @return string
  */
@@ -218,6 +219,8 @@ function pg_picture_file_refusal_message($reason, $name)
             return lang('This picture is kept as an address, so there is no file here to change.');
         case 'missing':
             return lang(array('string' => 'Sorry, {var:1} is no longer in the File Manager.', 'vars' => $name));
+        case 'busy':
+            return lang(array('string' => 'Sorry, {var:1} is being changed already. Please wait a moment and try again.', 'vars' => $name));
         case 'erp':
         case 'bin':
             return lang(array('string' => 'Sorry, {var:1} cannot be changed here.', 'vars' => $name));
@@ -298,8 +301,74 @@ function pg_picture_file_run($action, $row, $user_id)
 
         $ceiling = (int) pg_image_settings()['product_max_dimension'];
 
+        // Within the ceiling already (a tile drawn before the file was
+        // scaled elsewhere): the engine would re-encode it at the resize
+        // quality with nothing to scale, so the file is left alone.
+        if (!pg_picture_file_scale_needed($row, $ceiling)) {
+            $bytes = (int) ($row['size'] ?? 0);
+
+            return array('status' => 'success', 'message' => '', 'changed' => false, 'bytes_before' => $bytes, 'bytes_after' => $bytes);
+        }
+
         return optimize_image((int) $row['id'], 'resize', array('max_dimension' => $ceiling, 'resize_trigger' => $ceiling));
     }
 
     return array('status' => 'success', 'message' => '', 'changed' => false);
+}
+
+
+/**
+ * Whether Scale down has anything to do: the long edge of the files row is
+ * above the ceiling, the engine's own test (pg_process_image_file()'s
+ * resize_trigger). A size not measured yet leaves it to the engine. Pure.
+ *
+ * @param array $row     the files row: image_width, image_height
+ * @param int   $ceiling the shop's product ceiling
+ * @return bool
+ */
+function pg_picture_file_scale_needed($row, $ceiling)
+{
+    $width = (int) ($row['image_width'] ?? 0);
+    $height = (int) ($row['image_height'] ?? 0);
+
+    if (($width < 1) || ($height < 1)) {
+        return true;
+    }
+
+    return max($width, $height) > max(1, (int) $ceiling);
+}
+
+/**
+ * The version a changed file must be given when its change time did not
+ * move: files.timestamp counts seconds, so a second turn in the same second
+ * as the first would answer the same version, and the card would ask for
+ * the same ?v= address and show the picture the browser cached after the
+ * first. Pure.
+ *
+ * @param int   $before the row's timestamp before the action
+ * @param array $answer pg_picture_file_answer()
+ * @return int the timestamp to write, 0 when the answer's holds
+ */
+function pg_picture_file_next_version($before, $answer)
+{
+    if ((($answer['status'] ?? '') !== 'success') || empty($answer['changed'])) {
+        return 0;
+    }
+
+    return ((int) ($answer['version'] ?? 0) <= (int) $before) ? (int) $before + 1 : 0;
+}
+
+/**
+ * The name of the lock one file's action runs under, so a second request
+ * (a second click, another tab) does not write the file while the first
+ * does. GET_LOCK names belong to the whole database server, so the
+ * database is part of the name; hashed, within 64 characters. Pure.
+ *
+ * @param int    $file_id
+ * @param string $database the database and its host
+ * @return string
+ */
+function pg_picture_file_lock_name($file_id, $database)
+{
+    return 'pg_picture_file_' . md5((string) $database) . '_' . (int) $file_id;
 }
