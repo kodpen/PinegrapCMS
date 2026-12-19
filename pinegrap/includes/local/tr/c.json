@@ -5819,6 +5819,7 @@
     "could not be checked": "denetlenemedi",
     "could not be reached": "ulaşılamadı",
     "could not be saved": "kaydedilemedi",
+    "could not be saved: too large for the database": "kaydedilemedi: veritabanı için çok büyük",
     "could not be written to disk": "diske yazılamadı",
     "council": "meclis",
     "council meeting, agenda, attend, public": "meclis toplantısı, gündem, katıl, halka açık",

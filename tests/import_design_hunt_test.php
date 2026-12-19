@@ -73,6 +73,7 @@ _test_idh_load(array(
 	'import_design_page_markup',
 	'import_design_import_summary',
 	'import_design_page_name_safe',
+	'import_design_save_failure',
 ));
 
 function test_import_design_take_chunk_keeps_pieces_within_limit()
@@ -170,4 +171,33 @@ function test_import_summary_names_disk_and_save_reasons()
 
 	pg_assert_contains('not enough free disk space', $summary['text'], 'disk');
 	pg_assert_contains('could not be saved', $summary['text'], 'save');
+}
+
+function test_import_design_save_failure_reconnects_when_connection_is_gone()
+{
+	// 1153: the server refuses a packet over max_allowed_packet and closes
+	// the connection; the item is named as too large for the database.
+	pg_assert_same(array('reason' => 'packet', 'reconnect' => true), import_design_save_failure(1153), 'packet too large');
+
+	// 2006 / 2013: server gone, connection lost during the query.
+	pg_assert_same(array('reason' => 'save', 'reconnect' => true), import_design_save_failure(2006), 'server gone');
+	pg_assert_same(array('reason' => 'save', 'reconnect' => true), import_design_save_failure(2013), 'lost during query');
+
+	// No error number to read: the connection is checked.
+	pg_assert_same(array('reason' => 'save', 'reconnect' => true), import_design_save_failure(0), 'unknown');
+}
+
+function test_import_design_save_failure_keeps_an_open_connection()
+{
+	// Strict mode and a lock timeout leave the connection open.
+	pg_assert_same(array('reason' => 'save', 'reconnect' => false), import_design_save_failure(1406), 'data too long');
+	pg_assert_same(array('reason' => 'save', 'reconnect' => false), import_design_save_failure(1364), 'no default');
+	pg_assert_same(array('reason' => 'save', 'reconnect' => false), import_design_save_failure(1205), 'lock timeout');
+}
+
+function test_import_summary_names_packet_reason()
+{
+	$summary = import_design_import_summary(1, array(array('url' => 'https://example.com/big', 'reason' => 'packet')));
+
+	pg_assert_contains('https://example.com/big (could not be saved: too large for the database)', $summary['text'], 'packet');
 }

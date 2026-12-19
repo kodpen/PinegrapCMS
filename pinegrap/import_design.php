@@ -626,7 +626,8 @@ if ($action != 'import') {
             // Create style. db() ends the request on a failed query (a page
             // larger than max_allowed_packet), which left the items before
             // it with their links to the old site and said only "Query
-            // failed."; the item is reported as not saved instead.
+            // failed."; the item is reported as not saved instead, on a
+            // connection opened again when the failure closed it.
             $saved = db_q(
                 "INSERT INTO style (
                     style_name,
@@ -638,7 +639,7 @@ if ($action != 'import') {
                 array((string) $style_name, (string) $content, (int) USER_ID));
 
             if ($saved === false) {
-                $skipped_items[] = array('url' => $url, 'reason' => 'save');
+                $skipped_items[] = array('url' => $url, 'reason' => import_design_after_failed_save());
                 continue;
             }
 
@@ -670,8 +671,9 @@ if ($action != 'import') {
 
             // Without its page the style is no part of the site.
             if ($saved === false) {
+                $reason = import_design_after_failed_save();
                 db_q("DELETE FROM style WHERE style_id = ?", array((int) $style_id));
-                $skipped_items[] = array('url' => $url, 'reason' => 'save');
+                $skipped_items[] = array('url' => $url, 'reason' => $reason);
                 continue;
             }
 
@@ -827,13 +829,15 @@ if ($action != 'import') {
             // A file with no row is in no folder and no list: it goes, and an
             // old file backed up for it takes its name back.
             if ($saved === false) {
+                $reason = import_design_after_failed_save();
+
                 @unlink(FILE_DIRECTORY_PATH . '/' . $name);
 
                 if ($old_file_backed_up) {
                     import_design_restore_backup($name, $backup_name, $old_file['id']);
                 }
 
-                $skipped_items[] = array('url' => $url, 'reason' => 'save');
+                $skipped_items[] = array('url' => $url, 'reason' => $reason);
 
                 continue;
             }
@@ -888,7 +892,7 @@ if ($action != 'import') {
 
 // The summary the final Import ends with. $imported_count is how many items
 // were created; $skipped lists the left-out items as array('url' => …,
-// 'reason' => 'name'|'download'|'write'|'size'|'disk'|'save'). Answers 'failed' (nothing was imported),
+// 'reason' => 'name'|'download'|'write'|'size'|'disk'|'save'|'packet'). Answers 'failed' (nothing was imported),
 // 'message' (plain text for the notice or the error), 'warning' (HTML naming
 // up to $limit escaped addresses, then "and N more"; '' when nothing was
 // skipped) and 'text' (the command-line summary listing every address).
@@ -910,6 +914,7 @@ function import_design_import_summary($imported_count, $skipped, $limit = 5)
         'size' => lang('larger than the upload limit'),
         'disk' => lang('not enough free disk space'),
         'save' => lang('could not be saved'),
+        'packet' => lang('could not be saved: too large for the database'),
     );
 
     $warning = '';
@@ -944,6 +949,55 @@ function import_design_import_summary($imported_count, $skipped, $limit = 5)
         'warning' => $warning,
         'text' => $text,
     );
+}
+
+// What a failed INSERT of an import item means, from the error number the
+// connection gave: 'reason' for the summary ('packet' when the row was over
+// max_allowed_packet, else 'save') and 'reconnect' when the connection may
+// be gone. A packet over max_allowed_packet (1153) makes the server close
+// the connection, so the next query answers 2006 "server has gone away";
+// 2006 and 2013 are the connection lost, 0 is no number to read. Strict-mode
+// errors and a lock timeout leave the connection open.
+function import_design_save_failure($errno)
+{
+    $errno = (int) $errno;
+
+    return array(
+        'reason' => ($errno === 1153) ? 'packet' : 'save',
+        'reconnect' => in_array($errno, array(0, 1153, 2006, 2013), true),
+    );
+}
+
+// Called right after a failed INSERT of an import item, before any cleanup
+// query: reads the error number and, when the connection may be gone, lets
+// db_connect() ping it and open a new one, so the cleanup, the items after
+// it and update_imported_items() run instead of db() ending the request
+// with "Query failed." on the dead connection. Answers the summary reason.
+function import_design_after_failed_save()
+{
+    $errno = 0;
+
+    try {
+        if (isset(db::$con) && db::$con) {
+            $errno = (int) @mysqli_errno(db::$con);
+        }
+    } catch (Throwable $e) {
+        $errno = 0;
+    }
+
+    $failure = import_design_save_failure($errno);
+
+    if ($failure['reconnect']) {
+        db_connect();
+
+        // A new connection starts on the server's time zone; init.php set
+        // the site's on the first one.
+        if (isset(db::$con) && db::$con) {
+            @mysqli_query(db::$con, "SET time_zone='" . date('P') . "'");
+        }
+    }
+
+    return $failure['reason'];
 }
 
 // Give an old file backed up for an import item its own name back, when the

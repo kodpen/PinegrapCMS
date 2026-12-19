@@ -11,6 +11,7 @@ description: Bug hunt of Import My Site (import_design.php), 2026-12-19: three f
 - Nothing checked free disk space: up to 2,500 files, each up to the upload limit, could fill the disk the site and its database run on. A file is now skipped with reason `disk` when `pg_explorer_disk_has_room()` says no (64 MB margin), before an old file is backed up; the files after it are skipped without being fetched.
 - A failed INSERT of a style, page or file row (a page over `max_allowed_packet`) went through `db()`, which ends the request with "Query failed.": the items before it kept their links to the old site, since `update_imported_items()` never ran.
 - The three INSERTs now run with `db_q()`; a failure skips the item with reason `save`, deletes a style left without its page, unlinks a file left without its row and gives a backed-up old file its name back (`import_design_restore_backup()`). See `import-design-summary.md`.
+- A page over `max_allowed_packet` also closed the connection, so the next query still ended the import on "Query failed."; it is now reported as too large and the import goes on (#16704, `import-design-packet-reconnect.md`).
 
 ## What read clean?
 - Gates on the file: `validate_user()` + designer area outside the command line, `pg_hosted()` refused for a direct call too, the command-line mode told by `PHP_SAPI === 'cli'` (not a missing Host header), `validate_token_field()` on scan and import.
