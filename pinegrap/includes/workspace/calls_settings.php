@@ -118,10 +118,30 @@ function ws_calls_turn_allowed($viewer)
 }
 
 /**
+ * A STUN row without its query part: a STUN URI has none (RFC 7064, the
+ * ?transport= parameter belongs to TURN) and Chromium refuses to build an
+ * RTCPeerConnection with one. The row keeps its host and port, so a site's
+ * own server stays in use. Any other row is returned as given. Pure.
+ *
+ * @param string $line
+ * @return string
+ */
+function ws_call_stun_line_trim($line)
+{
+    $line = (string) $line;
+
+    if (!preg_match('/^stuns?:/i', $line) || (strpos($line, '?') === false)) {
+        return $line;
+    }
+
+    return substr($line, 0, strpos($line, '?'));
+}
+
+/**
  * The addresses of one box, one a line (commas and spaces split too),
  * checked against the scheme(s) allowed: host[:port], and for turn:/turns:
- * an optional ?transport=udp|tcp. A STUN URI has no query part (RFC 7064):
- * Chromium refuses to build an RTCPeerConnection with one. Pure.
+ * an optional ?transport=udp|tcp. A STUN row's query part is dropped
+ * (ws_call_stun_line_trim()), on the save and on the read alike. Pure.
  *
  * @param string   $text
  * @param string[] $schemes e.g. array('stun', 'stuns')
@@ -142,7 +162,7 @@ function ws_call_ice_lines($text, $schemes)
 
         // Scheme, host and transport are case-insensitive: one case, so the
         // same address in another case is no second entry.
-        $line = strtolower($line);
+        $line = ws_call_stun_line_trim(strtolower($line));
 
         $port = preg_match('/:([0-9]{1,5})(\?|$)/', $line, $match) ? (int) $match[1] : 1;
 
