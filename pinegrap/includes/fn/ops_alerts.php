@@ -568,10 +568,56 @@ function pg_ops_alert_detail_roots()
  */
 function pg_ops_alert_scrub($text, array $roots)
 {
+    // Any scheme. The user info runs to the last '@' before the host and may
+    // hold '(', ')', "'" or '@' (RFC 3986 sub-delims, or a careless password);
+    // it never holds a space, '/', '?' or '#'. No /u flag: a text that is not
+    // valid UTF-8 would make the match fail and the whole detail vanish.
     $text = (string) preg_replace_callback(
-        '~\b(?:https?|ftps?|sftp|ssh|s3|mysql)://[^\s"\'<>()]+~i',
+        '~\b([a-z][a-z0-9+.\-]*)://([^\s/?#]*@)?(\[[0-9a-f:.]*\]|[a-z0-9._\~%\x80-\xff\-]*)(:[0-9]*)?([/?#][^\s"<>]*)?~i',
         function ($match) {
-            return pg_ops_alert_mask_url($match[0]);
+            $userinfo = isset($match[2]) ? $match[2] : '';
+            $host = isset($match[3]) ? $match[3] : '';
+            $port = isset($match[4]) ? $match[4] : '';
+            $rest = isset($match[5]) ? $match[5] : '';
+
+            // A scheme alone ('https://') is a word, not an address.
+            if (($userinfo === '') && ($host === '')) {
+                return $match[0];
+            }
+
+            // What ends the sentence or closes a bracket opened before the
+            // address is not part of it.
+            $tail = '';
+
+            while ($rest !== '') {
+
+                $last = substr($rest, -1);
+
+                $closes = (($last === ')') && (substr_count($rest, ')') > substr_count($rest, '(')))
+                    || (($last === ']') && (substr_count($rest, ']') > substr_count($rest, '[')));
+
+                if (!$closes && (strpos('.,;:!?\'"', $last) === false)) {
+                    break;
+                }
+
+                $tail = $last . $tail;
+                $rest = substr($rest, 0, -1);
+            }
+
+            // A colon with no port after the host ends a sentence part.
+            if (($port === ':') && ($rest === '')) {
+                $port = '';
+                $tail = ':' . $tail;
+            }
+
+            // A user info with no host after it: nothing of it goes out.
+            if ($host === '') {
+                return strtolower($match[1]) . '://…' . $tail;
+            }
+
+            return pg_ops_alert_mask_url(
+                $match[1] . '://' . $host . $port . ((($rest !== '') && ($rest !== '/')) ? '/…' : '')
+            ) . $tail;
         },
         (string) $text
     );
@@ -584,8 +630,13 @@ function pg_ops_alert_scrub($text, array $roots)
             continue;
         }
 
-        // The root followed by a separator: the path below it stays.
-        $text = (string) preg_replace('~' . preg_quote($root, '~') . '[/\\\\]~', '', $text);
+        // The root where a path starts (not inside '/srv/home/…'), followed
+        // by a separator: the path below it stays.
+        $text = (string) preg_replace(
+            '~(?<![\w.\~\-])(?<![\w.\~\-][/\\\\])' . preg_quote($root, '~') . '[/\\\\]~',
+            '',
+            $text
+        );
     }
 
     return $text;
