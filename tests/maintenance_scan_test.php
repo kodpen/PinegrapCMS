@@ -299,13 +299,13 @@ function test_maintenance_scan_seven_findings_of_one_kind_are_one_line()
 	$findings = array();
 
 	for ($i = 1; $i <= 7; $i++) {
-		$findings[] = maintenance_scan_test_finding($i, 'api_key_new', 'key:' . $i, 0, 3, 1000 + $i);
+		$findings[] = maintenance_scan_test_finding($i, 'account_new_designer', 'user:' . $i, 0, 3, 1000 + $i);
 	}
 
 	$lines = maintenance_scan_test_merge(array(), array(), array(), $findings);
 
 	pg_assert_same(1, count($lines), 'one line');
-	pg_assert_same('security:api_key_new', $lines[0]['id'], 'the kind\'s id');
+	pg_assert_same('security:account_new_designer', $lines[0]['id'], 'the kind\'s id');
 	pg_assert_same(7, $lines[0]['count'], 'with the count');
 	pg_assert_same(7, count($lines[0]['items']), 'opened to the single findings');
 	pg_assert_same(1001, $lines[0]['found_at'], 'the oldest');

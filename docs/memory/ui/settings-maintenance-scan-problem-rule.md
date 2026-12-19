@@ -13,11 +13,17 @@ priority: 6
 - A System Status check in fail or warn (`get_system_status_checks()`), never a healthy one.
 - A tool only through its check: server rules with missing rules, folders or files that refuse a write, a missing or old CA bundle, a table the deep check found broken.
 - Clean Up only while a retired release file exists on the disk (`pg_clean_up_file_list()`). Files in `data/temp` alone are never a problem: they are always there.
-- An open Security Scan finding (`security_finding`, state open). Quarantined and ignored ones are not problems.
+- An open Security Scan finding (`security_finding`, state open). Quarantined and ignored ones are not problems, nor is a finding of an info kind (below).
+
+## Is a new application key a problem?
+- No. `api_key_new` is an info kind (`pg_security_info_kinds()`): no line, no count in the head, the Problems row, the warning or the Firewall card, no checkbox, no Ignore.
+- The head says it instead in one quiet line, "{N} application keys were created in the last 30 days" ("1 application key was created…" for one), a link to Application Access (`api_settings.php`); no key, no line. Counted from `api_apps` (`pg_security_new_key_count_now()`), shown to roles 0-2.
+- Owner (2026-12-19): "Do not count it as a problem, make it an info line": a key the team created is expected work, not a fault; it stays visible as information (agent channel message 4314, PR #16876).
+- The new Administrator or Designer account stays a problem.
 
 ## What is one line?
 - A check and the tool that repairs it are one line: the check's words, the tool's fix.
-- More than three open findings of one kind are one line with their count ("7 application keys were created"), opened to the single findings.
+- More than three open findings of one kind are one line with their count ("7 Designer accounts were created"), opened to the single findings.
 - The count in the head, the row and the alert is the number of lines, the same number everywhere.
 
 ## Which fields does a line carry?

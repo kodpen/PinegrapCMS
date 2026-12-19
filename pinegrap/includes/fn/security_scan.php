@@ -124,6 +124,41 @@ function pg_security_kind_valid($kind)
 }
 
 /**
+ * The kinds a scan records as information, never as a problem: a new
+ * application key is expected work of the team. Their findings are left out
+ * of every list, count, warning and mail of findings (rows already stored
+ * included); the Maintenance scan says them in one info line instead.
+ *
+ * @return string[]
+ */
+function pg_security_info_kinds()
+{
+    return array('api_key_new');
+}
+
+/**
+ * Is a finding of this kind a problem (listed, counted, told)?
+ *
+ * @param mixed $kind
+ * @return bool
+ */
+function pg_security_kind_is_problem($kind)
+{
+    return !in_array((string) $kind, pg_security_info_kinds(), true);
+}
+
+/**
+ * The SQL condition that keeps only problem kinds, for a query on
+ * security_finding.
+ *
+ * @return string
+ */
+function pg_security_problem_kinds_sql()
+{
+    return "(kind NOT IN ('" . implode("', '", pg_security_info_kinds()) . "'))";
+}
+
+/**
  * The place of a file: relative to the software folder, forward slashes, no
  * leading "./" or "/", no empty or "." segments. '' when nothing is left,
  * when a ".." segment is in it or when it is longer than the column's 500
