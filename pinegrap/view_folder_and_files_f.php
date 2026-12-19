@@ -677,7 +677,7 @@ function pg_explorer_page_payload($page, $user)
     $map = pg_explorer_folder_map();
     $page_folder_id = (int) $page['page_folder'];
 
-    $url = PATH . $page['page_name'];
+    $url = pg_explorer_item_address(PATH, $page['page_name']);
 
     // Some system page types error out without their reference data unless
     // they know the visit comes from the control panel.
@@ -872,6 +872,16 @@ function pg_explorer_file_type($file)
     return ($extension !== '') ? $extension : mb_strtolower((string) ($file['type'] ?? ''));
 }
 
+// The address of a file or page as Files sends it: the stored name encoded
+// with encode_url_path(), or a # cuts it, a % reads as an escape and brackets
+// or a space hang on the browser's leniency. It is what a thumbnail, Quick
+// Look, Open in a new tab and Copy address use as is; whatever goes back to
+// the server (rename, move, delete) sends the stored name or the id instead.
+function pg_explorer_item_address($path, $name)
+{
+    return $path . encode_url_path($name);
+}
+
 function pg_explorer_file_payload($file, $user)
 {
     $access_control_type = get_access_control_type($file['folder']);
@@ -921,7 +931,7 @@ function pg_explorer_file_payload($file, $user)
         'modified_exact' => pg_explorer_exact_time($file['timestamp']),
         'username' => (string) $file['user_username'],
         'editor' => pg_explorer_editor_name($file['user_username']),
-        'url' => PATH . $file['name'],
+        'url' => pg_explorer_item_address(PATH, $file['name']),
         'can_edit' => $can_edit,
         // The right-click menu's "Edit in Artifact Canvas" for a
         // presentation, under the file window's rule

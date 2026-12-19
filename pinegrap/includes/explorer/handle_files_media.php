@@ -179,7 +179,7 @@ function pg_explorer_office_canvas_door($office_file, $office_erp)
         'id'        => (int) $office_file['id'],
         'folder_id' => (int) $office_file['folder'],
         'name'      => (string) $office_file['name'],
-        'url'       => PATH . $office_file['name'],
+        'url'       => pg_explorer_item_address(PATH, $office_file['name']),
         'document'  => pg_image_editor_canvas_open_doc((int) $office_file['id']) !== null,
     );
 }
