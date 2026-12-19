@@ -181,15 +181,20 @@ function ws_digest_ai_instruction($topics, $language)
 /**
  * The digest's words as posted: mentions taken out (a person's, a
  * department's, an application's, @everyone), empty lines dropped, at most
- * WS_DIGEST_AI_LINES lines. Pure.
+ * WS_DIGEST_AI_LINES lines. ws_message_send() turns a typed @name into a
+ * person's or an agent's tag after this, so the @ of a typed word becomes
+ * the full-width ＠ (as ws_approval_note_unmentioned() does): the word still
+ * reads and nobody is mentioned; an e-mail address keeps its @. Pure.
  *
  * @param string $text
  * @return string
  */
 function ws_digest_ai_text($text)
 {
-    $text = preg_replace('/<@(user|dept|app):[0-9]{1,10}>/', '', (string) $text);
+    $text = preg_replace('/<@[a-z_]+:[^>]*>/i', '', (string) $text);
     $text = preg_replace('/(^|[^\w@.-])@(herkes|everyone)(?![\w-])/iu', '$1', (string) $text);
+    // The boundary of ws_mentions_typed(): not after a letter, a digit, @, ., < or -.
+    $text = preg_replace('/(?<![\p{L}\p{N}@.<-])@(?=[\p{L}\p{N}_])/u', '＠', (string) $text);
     $out = array();
 
     foreach (preg_split('/\r\n|\r|\n/', (string) $text) as $line) {
@@ -278,6 +283,37 @@ function ws_digest_ai_system_prompt($asker, $readable)
 }
 
 /**
+ * Why a queued digest is not run, '' when it is: the request waits while
+ * the licence's daily tokens are held, and the setting may have changed
+ * since (switched off, given to Claude, moved to another channel), or
+ * nobody may write in the channel any more (archived, closed to the owner
+ * and to the asker), which ws_digest_ai_deliver() would find only after the
+ * run had spent its tokens. Pure but for lang().
+ *
+ * @param array $row      ws_ai_requests row
+ * @param array $digest   ws_digest_config()
+ * @param array $channel  ws_channel() of the request's channel
+ * @param bool  $can_post ws_assistant_writer() found somebody to post as
+ * @return string
+ */
+function ws_digest_ai_start_refusal($row, $digest, $channel, $can_post)
+{
+    if (empty($digest['on']) || (($digest['writer'] ?? '') !== 'ai')) {
+        return lang('The daily digest was switched off or given to another writer after it was asked for.');
+    }
+
+    if ((int) ($digest['channel_id'] ?? 0) !== (int) ($row['channel_id'] ?? 0)) {
+        return lang('The daily digest was moved to another channel after it was asked for.');
+    }
+
+    if (!$can_post || ((int) ($channel['archived_at'] ?? 0) > 0)) {
+        return lang('The digest cannot be posted in its channel: Pinegrap AI may not write there any more.');
+    }
+
+    return '';
+}
+
+/**
  * The conversation a digest run starts with: who it is and the rules of a
  * reading run, then the instruction built from the topics. No channel's
  * words go with it.
@@ -296,6 +332,12 @@ function ws_digest_ai_start($row, $asker)
 
     if (!ws_ai_loop_channel_allowed($channel)) {
         return array('ok' => false, 'error' => ws_ai_loop_sentence('channel'), 'state' => null);
+    }
+
+    $refusal = ws_digest_ai_start_refusal($row, ws_digest_config(), $channel, (bool) ws_assistant_writer(ws_ai_owner(), $asker, $channel));
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal, 'state' => null);
     }
 
     // Only the topics whose tool the person may use: a topic Pinegrap AI

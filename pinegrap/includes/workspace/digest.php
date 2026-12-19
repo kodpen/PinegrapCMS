@@ -304,9 +304,11 @@ function ws_digest_check($input, $stored, $writers, $channels, $offered)
 
     // On as stored, with the same writer and channel: the row's line already
     // says what is missing, and refusing would refuse every other card of
-    // the pane's one Save, Pinegrap AI's own switch among them.
+    // the pane's one Save, Pinegrap AI's own switch among them. A channel
+    // since archived or deleted is not listed, so its select posts 0: that
+    // keeps the stored one, as the digest below does.
     $kept_on = !empty($stored['on']) && ($writer === (string) $stored['writer'])
-        && ((int) $input['channel_id'] === (int) $stored['channel_id']);
+        && in_array((int) $input['channel_id'], array(0, (int) $stored['channel_id']), true);
 
     if ($input['on']) {
         if (!$kept_on && !isset($writers[$writer])) {
@@ -375,15 +377,17 @@ function ws_digest_changed($digest, $stored)
 
 /**
  * The row's line of state: "Off", or "Every day at 08:00 · Pinegrap AI ·
- * #channel"; on with a writer that is not ready or no channel, what is
+ * #channel"; on with a writer that is not ready, no channel, a channel the
+ * writer may not be asked in or a person to ask for who has left, what is
  * missing, with attention. Pure but for lang().
  *
  * @param array  $digest       ws_digest_config()
  * @param bool   $writer_ready
  * @param string $channel_name '' when the channel is gone
+ * @param string $problem      ws_digest_problem()
  * @return array line, pill, attention
  */
-function ws_digest_fold($digest, $writer_ready, $channel_name)
+function ws_digest_fold($digest, $writer_ready, $channel_name, $problem = '')
 {
     if (empty($digest['on'])) {
         return array('line' => lang('Off'), 'pill' => array(lang('Off'), 'pg-tone-gray'), 'attention' => false);
@@ -399,11 +403,46 @@ function ws_digest_fold($digest, $writer_ready, $channel_name)
         return array('line' => lang('Choose the channel the digest is written in.'), 'pill' => array(lang('Not ready'), 'pg-tone-amber'), 'attention' => true);
     }
 
+    // No request is queued (Claude) or every one fails (Pinegrap AI): the
+    // row says why, as the card on the dashboard does.
+    if ($problem === 'channel') {
+        return array('line' => lang(array('string' => '{var:1} may not be asked in #{var:2}, so no digest is written.', 'vars' => array($writer, $channel_name))), 'pill' => array(lang('Not ready'), 'pg-tone-amber'), 'attention' => true);
+    }
+
+    if ($problem === 'asker') {
+        return array('line' => lang('The person who switched the digest on is no longer a member: switch it off and on again.'), 'pill' => array(lang('Not ready'), 'pg-tone-amber'), 'attention' => true);
+    }
+
     return array(
         'line'      => lang(array('string' => 'Every day at {var:1}', 'vars' => sprintf('%02d:00', (int) $digest['hour']))) . ' · ' . $writer . ' · #' . $channel_name,
         'pill'      => array(lang('On'), 'pg-tone-teal'),
         'attention' => false,
     );
+}
+
+/**
+ * What keeps a digest that is on, ready and in a channel from being
+ * written: 'channel' when its writer may not be asked there (a channel made
+ * private, or closed to the writer), 'asker' when Pinegrap AI writes it and
+ * the person it is asked for is no longer a member (ws_ai_start() fails
+ * every request); '' otherwise. Pure.
+ *
+ * @param array      $digest       ws_digest_config()
+ * @param array|null $channel      ws_channel() of the digest's channel
+ * @param bool       $asker_member ws_ai_viewer() of ws_digest_ai_asker_id() is not null
+ * @return string
+ */
+function ws_digest_problem($digest, $channel, $asker_member)
+{
+    if (empty($digest['on']) || !is_array($channel)) {
+        return '';
+    }
+
+    if (!ws_digest_channel_allowed((string) $digest['writer'], $channel)) {
+        return 'channel';
+    }
+
+    return ((string) $digest['writer'] === 'ai') && !$asker_member ? 'asker' : '';
 }
 
 /**
@@ -441,6 +480,14 @@ function ws_digest_settings_values()
     $offered = ws_digest_topics_offered(function_exists('ws_ai_tool_names') ? ws_ai_tool_names() : array());
 
     $channel_name = ws_digest_channel_name($digest);
+    $problem = '';
+
+    if ($digest['on'] && ($channel_name !== '') && isset($writers[$digest['writer']])) {
+        $app = (($digest['writer'] === 'ai') && function_exists('ws_ai_app')) ? ws_ai_app() : null;
+        $asker = (($digest['writer'] === 'ai') && function_exists('ws_digest_ai_asker_id'))
+            ? ws_digest_ai_asker_id($digest, $app ? (int) $app['owner_user_id'] : 0) : 0;
+        $problem = ws_digest_problem($digest, ws_channel((int) $digest['channel_id']), ($asker > 0) && (bool) ws_ai_viewer($asker));
+    }
 
     return $values[$key] = array(
         'digest'       => $digest,
@@ -448,7 +495,7 @@ function ws_digest_settings_values()
         'channels'     => $channels,
         'channel_name' => $channel_name,
         'offered'      => $offered,
-        'fold'         => ws_digest_fold($digest, isset($writers[$digest['writer']]), $channel_name),
+        'fold'         => ws_digest_fold($digest, isset($writers[$digest['writer']]), $channel_name, $problem),
     );
 }
 
