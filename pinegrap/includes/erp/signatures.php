@@ -110,10 +110,13 @@ function erp_signature_document_hash_quote($quote)
  * ENCRYPTION_KEY never leaves the server, so a seal cannot be recomputed by
  * someone who only has the database.
  *
- * @param array $record
+ * @param array       $record
+ * @param string|null $key  null is ENCRYPTION_KEY; Reset Encryption Key
+ *                          passes the old key to check a seal and the new one
+ *                          to seal it again
  * @return string  64 hex characters
  */
-function erp_signature_seal($record)
+function erp_signature_seal($record, $key = null)
 {
     $material = array(
         (string) ($record['doc_type'] ?? ''),
@@ -128,7 +131,11 @@ function erp_signature_seal($record)
         (int) ($record['user_id'] ?? 0),
     );
 
-    return hash_hmac('sha256', implode("\n", $material), defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+    if ($key === null) {
+        $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    }
+
+    return hash_hmac('sha256', implode("\n", $material), (string) $key);
 }
 
 /**
