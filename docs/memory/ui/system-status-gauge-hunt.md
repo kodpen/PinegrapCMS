@@ -9,7 +9,7 @@ module: health_gauge
 
 ## Which links does a chip drop, and for whom?
 - `pg_system_status_href_for($href, $role, $hosted)` (pure) is the one gate: Repair Software only for an administrator off hosting, the Backup Manager for the roles of `pg_backup_role_allowed()`, Software Update (`software_update.php`) for no hosted site. `pg_system_status_chips()` passes `pg_hosted()`.
-- Fixed (#PRNUM): on a hosted site the new card's Software Update chip, and its "Open it" under the one-signature row, opened "Software updates are managed by the hosting platform."
+- Fixed (#17041): on a hosted site the new card's Software Update chip, and its "Open it" under the one-signature row, opened "Software updates are managed by the hosting platform."
 
 ## What read clean?
 - Score: `pg_system_status_score()` clamps to 0–100 and reads 100 when no scored check ran; each weighed title counts once in `$possible`; the Scheduled Tasks extra charge adds to `$possible` too.
