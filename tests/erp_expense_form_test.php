@@ -69,6 +69,28 @@ function test_erp_expense_screens_cancel_send_to_and_repeat()
 	pg_assert_true(strpos($recurring, "'stopped' : 'active'") === false, 'a new repeat is never saved stopped');
 }
 
+// The exchange rate box is read with erp_fx_rate_in(), which drops every
+// character that is not a digit or a separator: 1e3 became 13, -35 became 35
+// and a word fell back to the recorded rate. The form refuses those first.
+function test_erp_expense_form_refuses_a_rate_that_is_not_a_number()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+
+	foreach (array('', '36,5123', '36.5123', ' 1 036,50 ') as $value) {
+		pg_assert_true(erp_typed_number_ok($value), 'a rate reads: ' . $value);
+	}
+	foreach (array('1e3', '-35', 'otuz', '3O,5') as $value) {
+		pg_assert_true(!erp_typed_number_ok($value), 'a rate is refused: ' . $value);
+	}
+
+	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_expense.php');
+	$check = strpos($form, "erp_typed_number_ok(\$liveform->get_field_value('exchange_rate'))");
+	$read = strpos($form, "erp_fx_rate_in(\$liveform->get_field_value('exchange_rate'))");
+
+	pg_assert_true($check !== false, 'the form checks the typed exchange rate');
+	pg_assert_true(($check !== false) && ($read !== false) && ($check < $read), 'the check comes before the rate is read');
+}
+
 function test_erp_expense_categories_blank_row_is_found_before_any_write()
 {
 	$rows = array(
