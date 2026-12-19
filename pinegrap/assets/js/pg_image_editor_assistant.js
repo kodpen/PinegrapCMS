@@ -646,6 +646,35 @@
         return box;
     };
 
+    // Whether what the Layers tab shows was pressed between two panel
+    // drawings: another tool (the rail, a menu item), Versions or the layers
+    // list opened, or the panel asked for (Options, a tool's own panel).
+    // before, after: { tool, versionsOpen, layersOpen, sheetOpen }. Layers
+    // chosen on the stage, a redraw and a closing change nothing.
+    Editor.assistLeaves = function (before, after) {
+        if (!before || !after) {
+            return false;
+        }
+
+        return (after.tool !== before.tool) || (after.versionsOpen && !before.versionsOpen) || (after.layersOpen && !before.layersOpen)
+            || (after.sheetOpen && !before.sheetOpen);
+    };
+
+    // At every panel drawing: while the Assistant tab is open, a press that
+    // belongs to the Layers tab brings that tab back, kept for next time.
+    // Before, the panel stayed on the talk and the person switched by hand.
+    Editor.prototype.assistFollow = function () {
+        var now = { tool: this.tool, versionsOpen: !!this.versionsOpen, layersOpen: !!this.layersOpen, sheetOpen: !!this.sheetOpen };
+        var leave = (this.assistTab === 'assistant') && Editor.assistLeaves(this.assistSeenPanel, now);
+
+        this.assistSeenPanel = now;
+
+        if (leave) {
+            this.assistTab = 'layers';
+            keep('layers');
+        }
+    };
+
     // The panel: the tab holder over Layers' panel as it was, or the
     // holder put back as it stands.
     var renderPanel = Editor.prototype.renderPanel;
@@ -661,6 +690,7 @@
 
         var parts = this.assistParts();
 
+        this.assistFollow();
         this.assistMarkTabs();
 
         if (this.assistTab !== 'assistant') {
@@ -721,6 +751,9 @@
         this.assistChosen = '';
         this.assistBox = null;
         this.assistAsked = null;
+        // What the Layers tab showed at the last panel drawing
+        // (assistFollow()).
+        this.assistSeenPanel = null;
         // The newest line read when the talk was drawn, the lines this
         // canvas sent (by id) and the jobs run, by their answer's line.
         this.assistSeen = 0;

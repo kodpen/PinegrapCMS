@@ -679,9 +679,17 @@
     };
 
     // Copies of layers with new ids, moved by offset, on top and selected.
-    // Groups among them are copied as new groups (M.groupCopy()).
+    // Groups among them are copied as new groups (M.groupCopy()). A panel
+    // tile dropped on the stage (tileDrop, taken once) centres the layers
+    // it adds on the drop point.
     Editor.prototype.addLayers = function (list, offset) {
-        var added = [];
+        var self = this, added = [], drop = this.tileDrop;
+
+        this.tileDrop = null;
+
+        if (drop && !(drop.until >= Date.now())) {
+            drop = null;
+        }
 
         this.change(function (doc) {
             var copies = M.groupCopy(doc, list), map = {};
@@ -698,12 +706,121 @@
                 doc.layers.push(l);
                 added.push(l.id);
             });
+            tileMove(self, copies, drop);
             // A target copied with its follower: the copies hold together.
             M.attachRemap(copies, map);
             doc.layers = M.groupTidy(doc.layers);
         });
         this.select(added);
     };
+
+    // The layers a dropped tile added, moved together so their box is
+    // centred on the drop point (dropPlace(): kept inside what the stage
+    // shows); an erased or adjusted area keeps its place.
+    function tileMove(self, copies, drop) {
+        var free = copies.filter(function (l) { return !kind(l).fixed; }), b, p;
+
+        if (!drop || !free.length || !self.dropPlace) {
+            return;
+        }
+
+        b = M.bounds(free);
+        p = self.dropPlace({ at: drop.at, n: 0 }, b.w, b.h);
+        free.forEach(function (l) {
+            l.x += p.x - b.x;
+            l.y += p.y - b.y;
+        });
+    }
+
+    // The side panel's tiles that add a layer when pressed: Free photos and
+    // the site's pictures, stickers, elements and picture frames.
+    var DRAG_TILES = '.pgie-stkfile, .pgie-stb, .pgie-elb';
+    // How long a drop waits for the layer its tile adds (a photo's full
+    // size is fetched first).
+    var TILE_WAIT = 30000;
+
+    function tileOf(node) {
+        var tile = (node && node.closest) ? node.closest(DRAG_TILES) : null;
+
+        return (tile && !tile.disabled && !tile.classList.contains('pgie-busy')) ? tile : null;
+    }
+
+    // Such a tile dragged onto the stage adds its layer where it is dropped:
+    // the drop presses the tile, and the layer its press adds, at once or
+    // once its picture has loaded, is centred on the drop point. Dropped
+    // anywhere else it adds nothing. bindDrop() leaves a drag started in
+    // the window alone, so the two never meet.
+    Editor.prototype.bindTileDrag = function () {
+        var self = this, panel = this.panel, stage = this.stage, dragged = null;
+
+        if (!panel || !stage || this.tileDragBound) {
+            return;
+        }
+
+        this.tileDragBound = true;
+
+        // A tile drawn later (a search's answer) is made draggable as the
+        // pointer comes over it.
+        panel.addEventListener('pointerover', function (e) {
+            var tile = tileOf(e.target);
+
+            if (tile && !tile.draggable) {
+                tile.draggable = true;
+            }
+        });
+        panel.addEventListener('dragstart', function (e) {
+            var tile = tileOf(e.target), pic = tile ? tile.querySelector('img, svg') : null, r;
+
+            if (!tile || !e.dataTransfer || (self.dropOpen && !self.dropOpen())) {
+                return;
+            }
+
+            dragged = tile;
+            e.dataTransfer.effectAllowed = 'copy';
+            e.dataTransfer.setData('text/plain', tile.getAttribute('aria-label') || '');
+
+            if (pic && e.dataTransfer.setDragImage) {
+                r = pic.getBoundingClientRect();
+                e.dataTransfer.setDragImage(pic, r.width / 2, r.height / 2);
+            }
+        });
+        panel.addEventListener('dragend', function () {
+            dragged = null;
+        });
+        // A person pressing a tile while a dropped one still loads places
+        // that one in the middle.
+        panel.addEventListener('click', function (e) {
+            if (e.isTrusted && tileOf(e.target)) {
+                self.tileDrop = null;
+            }
+        }, true);
+        stage.addEventListener('dragover', function (e) {
+            if (dragged) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'copy';
+            }
+        });
+        stage.addEventListener('drop', function (e) {
+            var tile = dragged, at;
+
+            if (!tile) {
+                return;
+            }
+
+            e.preventDefault();
+            dragged = null;
+            at = self.dropPoint(e);
+
+            if (at && (!self.dropOpen || self.dropOpen())) {
+                self.tileDrop = { at: at, until: Date.now() + TILE_WAIT };
+                tile.click();
+            }
+        });
+    };
+
+    Editor.views.push(function () {
+        this.bindTileDrag();
+    });
 
     // The selected layers but locked ones deleted; a group left with one
     // layer ends (M.groupTidy()).
@@ -1270,6 +1387,10 @@
     Editor.inits.push(function () {
         this.layersOpen = false;
         this.groupsOpen = {};
+        // A panel tile dropped on the stage and waiting for its layer
+        // ({ at, until }), and whether the panel's drag listeners are on.
+        this.tileDrop = null;
+        this.tileDragBound = false;
     });
 
     Editor.escapes.unshift(function () {
