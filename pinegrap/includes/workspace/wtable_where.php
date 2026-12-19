@@ -9,7 +9,8 @@
  * condition is a column, a comparison and a value, compared by the column's
  * type: a number, money (in minor units) and a formula by size, a date as
  * its ISO text, a status by its key, a checkbox as 1 or 0, a person, a
- * record link and a row link by their numbers, a text without case (ws_fold()).
+ * record link and a row link by their numbers, a text without case (ws_fold())
+ * or marks (pg_transliterate_to_ascii()).
  *
  * The cells are JSON per row, so all of it is worked out in PHP over the
  * rows a read gives (ws_wtable_rows(), formulas worked out); the table's
@@ -432,13 +433,14 @@ function ws_wtable_where_holds($column, $cell, $op, $value)
     }
 
     // A list holds an item when one of them is the value: a text without
-    // case, a number by size. An empty list holds none.
+    // case or marks, a number by size. An empty list holds none.
     if ($type === 'list') {
         $of = ws_wtable_list_of($column);
         $found = false;
+        $plain = ($of === 'number') ? null : pg_transliterate_to_ascii((string) $wanted);
 
         foreach ((array) $here as $item) {
-            if (($of === 'number') ? (ws_wtable_where_order('number', $item, $wanted) === 0) : ((string) $item === (string) $wanted)) {
+            if (($of === 'number') ? (ws_wtable_where_order('number', $item, $wanted) === 0) : (pg_transliterate_to_ascii((string) $item) === $plain)) {
                 $found = true;
                 break;
             }
@@ -447,9 +449,13 @@ function ws_wtable_where_holds($column, $cell, $op, $value)
         return ($op === 'contains') ? $found : (($op === 'not_contains') ? !$found : false);
     }
 
-    // A text equal to nothing is an empty one.
+    // A text equal to nothing is an empty one. Both sides are compared
+    // without marks (pg_transliterate_to_ascii(), as the sort orders them):
+    // "seker" finds "Şeker" and "ŞEKER" finds "Seker". The folded text keeps
+    // case and the Turkish i letters as one before that.
     if ($type === 'text') {
-        $here = ($here === null) ? '' : (string) $here;
+        $here = pg_transliterate_to_ascii(($here === null) ? '' : (string) $here);
+        $wanted = pg_transliterate_to_ascii((string) $wanted);
 
         switch ($op) {
             case 'eq':
