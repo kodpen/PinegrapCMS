@@ -22,7 +22,7 @@ module: record_files, notification_records
 
 ## What was left?
 - A page, a style or rich text that links an upload by `/files/<name>`: ownership is by id (`record-file-ownership.md`); a record's upload linked by name goes with the record.
-- The starter removal deletes submissions (`form_data`, `forms`), signatures and comments of its pages without their uploads: orphan files, issue filed.
+- The starter removal deletes submissions (`form_data`, `forms`), signatures and comments of its pages without their uploads: orphan files, issue #16784.
 - Comment attachments (`edit_comment.php`, the comments API, `comment_own.php`, page deletes) ask only other comments before deleting the file, not `pg_record_file_id_uses()`.
 - `privacy_request` bell rows name the request only in the title; no record kind covers them.
 
