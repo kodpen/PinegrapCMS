@@ -21,4 +21,8 @@ description: Bug hunt of the Workspace e-mail drafts and Remind me later (2026-1
 - The Drafts view showed Open draft and Delete on a reply draft of a channel the person reads but may not answer in; both then answered "This draft cannot be …". Now the row has neither, and says "Only those who may answer in its channel can open or delete it." (`ws_mail_draft_row_actions()`, the actions' own rule `ws_mail_draft_reached(…, true)`).
 - A draft whose mailbox was removed showed an empty mailbox name (`ws_mail_box_remove_write()` deletes the box row, never its drafts). Now the row has a "Removed mailbox" pill (`ws_mail_draft_box_gone()`).
 - A new mail's draft of a removed box still opens: From starts on another box and the form says so (`box_note`); Send uses the box chosen. A reply's draft of one has only Delete, as its reply form refuses a conversation whose box is gone ("no_box").
-- Tests: `test_workspace_mail_drafts_screen_row_actions`, `test_workspace_mail_drafts_screen_removed_box`.
+- "Last e-mail" on a mailbox's card also counted a mail waiting for its Send later time; it now counts neither drafts nor `later` rows (`ws_mail_settings_last_mail_where()`).
+- Tests: `test_workspace_mail_drafts_screen_row_actions`, `test_workspace_mail_drafts_screen_removed_box`, `test_workspace_mail_drafts_screen_last_mail_skips_send_later`.
+
+## What is still open?
+- Two people pressing Send on the same reply draft at the same moment can both pass `ws_mail_draft_sent_gone()`: it reads the draft without claiming it (found by reading code). A claim needs a state the draft returns to when the send fails before the mail is stored.

@@ -212,3 +212,12 @@ function test_workspace_mail_drafts_screen_removed_box()
 	pg_assert_same('', $fields['box_note'], 'no note for a box there is');
 	pg_assert_contains('server.box_note', workspace_mail_drafts_screen_test_source('assets/js/workspace_mail.js'), 'the New e-mail form shows it');
 }
+
+function test_workspace_mail_drafts_screen_last_mail_skips_send_later()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+
+	pg_assert_same('1 = 1', ws_mail_settings_last_mail_where('1 = 1'), 'before drafts are kept, every row counts');
+	pg_assert_same("i.send_state <> 'draft' AND i.send_state <> 'later'", ws_mail_settings_last_mail_where(ws_mail_drafts_excluded_sql('i', true)), 'neither a draft nor a mail waiting to be sent later');
+	pg_assert_contains('ws_mail_settings_last_mail_where($drafts_out)', workspace_mail_drafts_screen_test_source('includes/workspace/mail_settings.php'), 'the mailbox card reads it');
+}
