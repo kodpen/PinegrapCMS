@@ -4,7 +4,8 @@
  *
  * Tests for the likeness test between design templates
  * (includes/fn/design_template_likeness.php): how a section, a class and a
- * sentence are read, what two profiles share, when two templates are alike,
+ * sentence are read, the three profiles of a template (its home page, its
+ * signature pages, both), what two profiles share, when two templates are alike,
  * and every pair of the shipped templates (includes/design_templates/*.php)
  * compared, with the pairs alike when the test came in on a list that may
  * only shrink.
@@ -20,9 +21,9 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 // The pairs of shipped templates that were alike when the list was last
-// taken, each as "<id>|<id>" in name order: with every template's home and
-// signature pages compared, none. The list may only shrink: a pair that is
-// no longer alike leaves it, and no pair is ever added.
+// taken, each as "<id>|<id>" in name order, alike by the home page alone,
+// the signature pages alone or both together. The list may only shrink: a
+// pair that is no longer alike leaves it, and no pair is ever added.
 function _test_dtl_known_pairs()
 {
 	return array();
@@ -34,7 +35,7 @@ function _test_dtl_known_pairs_start()
 	return 0;
 }
 
-// The profile of every shipped template, keyed by id, read one file at a
+// The three profiles of every shipped template, keyed by id, read one file at a
 // time so the run never holds them all. Read once per run.
 function _test_dtl_profiles()
 {
@@ -50,10 +51,11 @@ function _test_dtl_profiles()
 		foreach ($tpl['pages'] as $page) {
 			if (isset($page['key'])) $keys[] = (string)$page['key'];
 		}
-		$profile = pg_design_template_likeness_profile($tpl);
-		$profile['page_keys'] = $keys;
-		$profile['signature_pages'] = isset($tpl['signature_pages']) ? $tpl['signature_pages'] : null;
-		$profiles[basename($file, '.php')] = $profile;
+		$profiles[basename($file, '.php')] = array(
+			'profiles'        => pg_design_template_likeness_profiles($tpl),
+			'page_keys'       => $keys,
+			'signature_pages' => isset($tpl['signature_pages']) ? $tpl['signature_pages'] : null,
+		);
 		unset($tpl);
 	}
 	return $profiles;
@@ -150,6 +152,75 @@ function test_design_template_likeness_signature_pages_add_runs()
 	pg_assert_same(array('class:map > class:route > class:climb'), $profile['runs'], 'runs never cross pages');
 }
 
+// A page keyed $key whose <main> holds one section per class in $classes.
+function _test_dtl_page($key, $classes)
+{
+	$sections = array();
+	foreach ($classes as $class) $sections[] = _test_dtl_section(array(_test_dtl_text('x', $class)));
+	return array('key' => $key, 'tree' => array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'main'), 'children' => $sections),
+	)));
+}
+
+// A template of a home page and signature pages, each given as its
+// section classes keyed by page key ('home' first).
+function _test_dtl_paged($pages)
+{
+	$tpl = array('name' => 'Sample', 'pages' => array(), 'signature_pages' => array());
+	foreach ($pages as $key => $classes) {
+		$tpl['pages'][] = _test_dtl_page($key, $classes);
+		if ($key !== 'home') $tpl['signature_pages'][] = $key;
+	}
+	return $tpl;
+}
+
+function test_design_template_likeness_three_profiles()
+{
+	$tpl = _test_dtl_paged(array('home' => array('a-hero', 'a-list', 'a-ask'), 'rides' => array('a-map', 'a-route', 'a-climb')));
+	$tpl['pages'][] = _test_dtl_page('about', array('a-x', 'a-y', 'a-z'));
+	$profiles = pg_design_template_likeness_profiles($tpl, array());
+	pg_assert_same(array('home', 'signature', 'all'), array_keys($profiles), 'three profiles, in this order');
+	pg_assert_same(array('home'), $profiles['home']['pages'], 'the home page alone');
+	pg_assert_same(array('rides'), $profiles['signature']['pages'], 'the signature pages alone');
+	pg_assert_same(array('home', 'rides'), $profiles['all']['pages'], 'both together; a page not named is never read');
+	pg_assert_same(array('class:hero > class:list > class:ask'), $profiles['home']['runs'], 'home runs');
+	pg_assert_same(array('class:map > class:route > class:climb'), $profiles['signature']['runs'], 'signature runs');
+	pg_assert_same(2, count($profiles['all']['runs']), 'both');
+
+	$bare = pg_design_template_likeness_profiles(array('pages' => array(_test_dtl_page('home', array('a-a', 'a-b', 'a-c')))), array());
+	pg_assert_same(array(), $bare['signature']['pages'], 'no signature_pages: the signature profile is empty');
+	pg_assert_same(array('home'), $bare['all']['pages'], 'and the joined one is the home page');
+}
+
+function test_design_template_likeness_alike_in_any_profile()
+{
+	// A copied home page of five sections beside big, different signature pages.
+	$home = array('h-one', 'h-two', 'h-three', 'h-four', 'h-five');
+	$big_a = array();
+	$big_b = array();
+	for ($i = 0; $i < 12; $i++) {
+		$big_a[] = 'a-p' . $i;
+		$big_b[] = 'b-q' . $i;
+	}
+	$a = pg_design_template_likeness_profiles(_test_dtl_paged(array('home' => $home, 'tours' => $big_a)), array());
+	$b = pg_design_template_likeness_profiles(_test_dtl_paged(array('home' => $home, 'menu' => $big_b)), array());
+	pg_assert_false(pg_design_template_likeness_alike(pg_design_template_likeness_compare($a['all'], $b['all'])), 'the joined profile thins the copied home out');
+	$found = pg_design_template_likeness_alike_in($a, $b);
+	pg_assert_same('home', $found['profile'], 'the home profile finds it');
+	pg_assert_same(1.0, $found['compared']['home']['run_share'], 'every home run shared');
+	pg_assert_same(array('home', 'signature', 'all'), array_keys($found['compared']), 'all three compared');
+
+	// A copied signature page behind big, different home pages.
+	$sig = array('s-one', 's-two', 's-three', 's-four');
+	$c = pg_design_template_likeness_profiles(_test_dtl_paged(array('home' => $big_a, 'rooms' => $sig)), array());
+	$d = pg_design_template_likeness_profiles(_test_dtl_paged(array('home' => $big_b, 'suites' => $sig)), array());
+	pg_assert_same('signature', pg_design_template_likeness_alike_in($c, $d)['profile'], 'the signature profile finds it');
+
+	$e = pg_design_template_likeness_profiles(_test_dtl_paged(array('home' => $big_a)), array());
+	$f = pg_design_template_likeness_profiles(_test_dtl_paged(array('home' => $big_b)), array());
+	pg_assert_same('', pg_design_template_likeness_alike_in($e, $f)['profile'], 'two different templates are alike in none');
+}
+
 function test_design_template_likeness_compare_and_alike()
 {
 	$a = array('runs' => array('r1', 'r2', 'r3', 'r4'), 'sentences' => array('s1', 's2'));
@@ -180,8 +251,8 @@ function test_design_template_likeness_signature_pages_exist()
 function test_design_template_likeness_every_template_is_read()
 {
 	foreach (_test_dtl_profiles() as $id => $profile) {
-		pg_assert_contains('home', $profile['pages'], $id . ': has a home page');
-		pg_assert_true(count($profile['runs']) > 0, $id . ': its home page reads as sections');
+		pg_assert_same(array('home'), $profile['profiles']['home']['pages'], $id . ': has a home page');
+		pg_assert_true(count($profile['profiles']['home']['runs']) > 0, $id . ': its home page reads as sections');
 	}
 }
 
@@ -194,11 +265,12 @@ function test_design_template_likeness_no_two_templates_alike()
 	for ($i = 0; $i < count($ids); $i++) {
 		for ($j = $i + 1; $j < count($ids); $j++) {
 			$pair = $ids[$i] . '|' . $ids[$j];
-			$c = pg_design_template_likeness_compare($profiles[$ids[$i]], $profiles[$ids[$j]]);
-			if (!pg_design_template_likeness_alike($c)) continue;
+			$found = pg_design_template_likeness_alike_in($profiles[$ids[$i]]['profiles'], $profiles[$ids[$j]]['profiles']);
+			if ($found['profile'] === '') continue;
 			$alike[$pair] = true;
 			if (isset($known[$pair])) continue;
-			pg_test_record(false, $ids[$i] . ' and ' . $ids[$j] . ' are alike',
+			$c = $found['compared'][$found['profile']];
+			pg_test_record(false, $ids[$i] . ' and ' . $ids[$j] . ' are alike by the ' . $found['profile'] . ' profile',
 				'runs ' . count($c['runs']) . ' (' . $c['run_share'] . '): ' . implode('; ', $c['runs'])
 				. ' | sentences ' . count($c['sentences']) . ' (' . $c['sentence_share'] . '): ' . implode('; ', $c['sentences']));
 		}
