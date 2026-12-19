@@ -186,8 +186,10 @@
     };
 
     // One layer as SVG in the rotated space, drawn by its type
-    // (Editor.layerTypes); null for a type no tool file knows.
-    Editor.prototype.layerNode = function (l) {
+    // (Editor.layerTypes); null for a type no tool file knows. layers is the
+    // list l is drawn from, where its masks are found (a closed scene's, a
+    // design page's); the open scene's when left out.
+    Editor.prototype.layerNode = function (l, layers) {
         var type = kind(l), n;
 
         // A clipping mask is drawn only as the shape its group shows
@@ -198,7 +200,7 @@
 
         n = type.node ? type.node.call(this, l) : null;
 
-        return n ? this.clipNode(l, n) : null;
+        return n ? this.clipNode(l, n, layers) : null;
     };
 
     // What a clipPath may hold of a mask's drawing: the shapes with an
@@ -238,11 +240,13 @@
     // Layer l's node n inside the masks clipping it (M.clipMasks()), the
     // innermost nearest: a <clipPath> of each mask's shapes beside a group
     // that holds n, so the stage and the saved SVG clip alike. n alone
-    // when nothing clips l.
-    Editor.prototype.clipNode = function (l, n) {
+    // when nothing clips l. The masks are looked for in layers, the list l
+    // is drawn from (the open scene's when left out): a closed scene's card
+    // or a design page's tile clips as the stage does.
+    Editor.prototype.clipNode = function (l, n, layers) {
         var self = this;
 
-        M.clipMasks(this.doc.layers, l).reverse().forEach(function (m) {
+        M.clipMasks(layers || this.doc.layers, l).reverse().forEach(function (m) {
             var type = kind(m), drawn = type.node ? type.node.call(self, M.clone(m)) : null, cp, outer, inner, id;
 
             if (!drawn) {
@@ -888,7 +892,9 @@
     };
 
     // Copies of layers with new ids, moved by offset, on top and selected.
-    // Groups among them are copied as new groups (M.groupCopy()). The
+    // Groups among them are copied as new groups (M.groupCopy()); copies
+    // made inside a clipping group stay in it, under its mask
+    // (M.clipCopyInto()), so they are still clipped. The
     // layers a tile dropped on the stage adds are centred on its drop
     // point: drop, taken at the tile's press (takeTileDrop()) by a tile
     // whose layer comes later, else the drop of the press running now.
@@ -898,7 +904,9 @@
         drop = drop || this.takeTileDrop();
 
         this.change(function (doc) {
-            var copies = M.groupCopy(doc, list), map = {};
+            var copies = M.groupCopy(doc, list), map = {}, into = M.clipCopyInto(doc.layers, list);
+            var mask = into.length ? M.clipMaskLayer(doc.layers, into[into.length - 1]) : null;
+            var at = mask ? doc.layers.indexOf(mask) : -1;
 
             copies.forEach(function (l, i) {
                 // A copy of an erased or adjusted area keeps its place on the
@@ -909,7 +917,19 @@
                     l.x += offset;
                     l.y += offset;
                 }
-                doc.layers.push(l);
+                if (at >= 0) {
+                    // In the groups it stays in, with their look.
+                    l.grp = into.concat(l.grp || []);
+                    into.forEach(function (g) {
+                        if (list[i].gfx && list[i].gfx[g]) {
+                            l.gfx = Object.assign({}, l.gfx || {});
+                            l.gfx[g] = M.clone(list[i].gfx[g]);
+                        }
+                    });
+                    doc.layers.splice(at++, 0, l);
+                } else {
+                    doc.layers.push(l);
+                }
                 added.push(l.id);
             });
             tileMove(self, copies, drop);

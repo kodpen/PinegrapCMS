@@ -136,8 +136,10 @@
         bg.setAttribute('fill', (design.background === 'transparent') ? '#ffffff' : design.background);
         svg.appendChild(bg);
 
-        this.blendNodes(this.startDocument(design).layers, function (l) {
-            return self.layerNode(l);
+        var layers = this.startDocument(design).layers;
+
+        this.blendNodes(layers, function (l) {
+            return self.layerNode(l, layers);
         }).forEach(function (n) { svg.appendChild(n); });
 
         return svg;

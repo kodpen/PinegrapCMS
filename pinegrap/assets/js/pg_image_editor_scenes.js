@@ -366,7 +366,7 @@
         }
 
         this.blendNodes(s.layers, function (l) {
-            return l.hidden ? null : self.layerNode(M.groupLook(l));
+            return l.hidden ? null : self.layerNode(M.groupLook(l), s.layers);
         }).forEach(function (n) { svg.appendChild(n); });
 
         if (!s.open) {

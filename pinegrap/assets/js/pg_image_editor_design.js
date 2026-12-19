@@ -310,8 +310,10 @@
         bg.setAttribute('fill', (a.background && (a.background !== 'transparent')) ? a.background : '#ffffff');
         svg.appendChild(bg);
 
-        this.blendNodes(designThumbDoc(M, doc).layers, function (l) {
-            return l.hidden ? null : self.layerNode(M.groupLook(l));
+        var layers = designThumbDoc(M, doc).layers;
+
+        this.blendNodes(layers, function (l) {
+            return l.hidden ? null : self.layerNode(M.groupLook(l), layers);
         }).forEach(function (n) { svg.appendChild(n); });
 
         return svg;
