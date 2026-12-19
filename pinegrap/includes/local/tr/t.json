@@ -11267,6 +11267,7 @@
     "This job could not be found. It may have been filled or taken off the list.": "Bu ilan bulunamadı. Doldurulmuş ya da listeden kaldırılmış olabilir.",
     "This job has reached its limit of {var:1} changes.": "Bu iş {var:1} değişiklik sınırına ulaştı.",
     "This job is already closed.": "Bu iş zaten kapanmış.",
+    "This job is busy with another call. Try again in a moment.": "Bu iş başka bir çağrıyla meşgul. Biraz sonra yeniden deneyin.",
     "This job token is not valid for this application.": "Bu iş anahtarı bu uygulama için geçerli değil.",
     "This join request could not be found, or it is not yours to see.": "Bu katılım talebi bulunamadı ya da onu görme yetkiniz yok.",
     "This kind of box cannot run yet.": "Bu tür bir kutu henüz çalıştırılamıyor.",

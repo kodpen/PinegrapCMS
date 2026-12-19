@@ -763,6 +763,20 @@ function ws_assist_api_changes_left($max, $proposed, $waiting)
 }
 
 /**
+ * The name of the lock a job's changes are counted and kept under, as SQL.
+ * GET_LOCK names belong to the whole database server, so the database is
+ * part of the name; hashed, so it stays within the 64 characters a name may
+ * have. Pure.
+ *
+ * @param int $job_id
+ * @return string an SQL expression
+ */
+function ws_assist_api_changes_lock_sql($job_id)
+{
+    return "CONCAT('pg_ws_assist_job_', MD5(CONCAT(DATABASE(), ':', " . (int) $job_id . ")))";
+}
+
+/**
  * POST /workspace/assist-jobs/{id}/changes: the changes of an outside
  * assistant's job, each proposed or applied as the job's gate answers, with
  * its item and its line in the job's log.
@@ -814,6 +828,15 @@ function ws_assist_api_changes_propose($params)
     // further request may also replace the changes waiting from before it.
     // Every change sent counts, one for a record already changed too: each
     // is kept as a change of its own.
+    // Two calls of the job at once would each count the changes before the
+    // other's are kept and pass the limit together: the count and the store
+    // are made under the job's lock.
+    $lock = ws_assist_api_changes_lock_sql((int) $job['id']);
+
+    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", 10)") !== 1) {
+        api_fail(503, 'service_unavailable', lang('This job is busy with another call. Try again in a moment.'));
+    }
+
     $config = json_decode((string) $job['config'], true);
     $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
     $max = ws_assist_changes_cap((int) (is_array($config) ? ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT) : WS_ASSIST_CHANGES_DEFAULT), $proposed);
@@ -827,8 +850,13 @@ function ws_assist_api_changes_propose($params)
         : 0;
 
     if (count($checked['rows']) > ws_assist_api_changes_left($max, $proposed, $waiting)) {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
         ws_assist_log((int) $job['id'], 'stopped', array('why' => 'changes'));
         api_fail(422, 'limit_reached', lang(array('string' => 'This job has reached its limit of {var:1} changes.', 'vars' => array($max))), 'changes');
+    }
+
+    if (api_dry_run_requested()) {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
     }
 
     api_dry_run_stop('proposed', 'workspace_assist_job_changes', array('job_id' => (int) $job['id'], 'changes' => count($checked['rows'])));
@@ -844,6 +872,7 @@ function ws_assist_api_changes_propose($params)
     // proposals (assist_trial.php), with no card, never applied.
     if (!empty($job['trial'])) {
         ws_assist_api_trial_keep($request, $job, $checked['rows']);
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
 
         $out = array();
 
@@ -855,6 +884,7 @@ function ws_assist_api_changes_propose($params)
     }
 
     ws_changes_store($request, (int) $job['message_id'], $checked['rows']);
+    db_value("SELECT RELEASE_LOCK(" . $lock . ")");
 
     $out = array();
 
