@@ -555,6 +555,9 @@ function ws_flow_condition_value_holds($rule, $values, $graph = array(), $field 
         // A figure past what a float holds (1e999) is no number.
         $a = (($a === null) || is_finite($a)) ? $a : null;
         $b = ws_flow_typed_number($value);
+        // A share (12%) has a size only beside another share: beside a bare
+        // number it could mean 12 or 0.12.
+        $a = (ws_flow_condition_percent($current) === ws_flow_condition_percent($value)) ? $a : null;
         $holds = ($a !== null) && ($b !== null) && ws_scheduled_compare(ws_flow_derived_number($a), $op, ws_flow_derived_number($b), 'text');
         $shown = ($b === null) ? $value : ws_flow_typed_number_shown($b);
     } else {
@@ -579,9 +582,9 @@ function ws_flow_condition_value_holds($rule, $values, $graph = array(), $field 
 /**
  * Whether a run's value and a typed value are the same number: the run's a
  * machine number (1500, 1500.00), the typed one read the way the site
- * writes it (ws_flow_typed_number()); null when either is no number, or
- * starts with a zero before a digit (a code such as 007, compared as a
- * text). Pure but for the site's language.
+ * writes it (ws_flow_typed_number()); null when either is no number,
+ * starts with a zero before a digit (a code such as 007) or carries a %
+ * (a share), each compared as a text. Pure but for the site's language.
  *
  * @param string $current the run's value
  * @param string $value   the rule's value as typed
@@ -593,7 +596,8 @@ function ws_flow_condition_same_number($current, $value)
     $value = trim((string) $value);
     $lead = '/^[+-]?0[0-9]/';
 
-    if (preg_match($lead, $current) || preg_match($lead, $value)) {
+    // A share (12%) is neither 12 nor 0.12: it is compared as a text.
+    if (preg_match($lead, $current) || preg_match($lead, $value) || ws_flow_condition_percent($current) || ws_flow_condition_percent($value)) {
         return null;
     }
 
@@ -608,6 +612,18 @@ function ws_flow_condition_same_number($current, $value)
     }
 
     return ws_flow_derived_number($run) === ws_flow_derived_number($typed);
+}
+
+/**
+ * Whether a value a condition compares is written as a share (12%, %12).
+ * Pure.
+ *
+ * @param string $text
+ * @return bool
+ */
+function ws_flow_condition_percent($text)
+{
+    return strpos((string) $text, '%') !== false;
 }
 
 /**
