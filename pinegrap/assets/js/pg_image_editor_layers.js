@@ -1713,9 +1713,12 @@
     // layer or group is painted on a canvas of its own and put on g in its
     // mode (M.blendTree()), as the stage's mix-blend-mode mixes it. plain:
     // every layer normal (a premixed overlay's alpha, a photo whose save
-    // cannot keep a blend: blendHere()).
+    // cannot keep a blend: blendHere()). Glass (the glass part) blurs what
+    // g holds so far into its shape; in a premixed overlay's alpha it is
+    // its shape opaque, so the premix gives the blurred pixels.
     Editor.prototype.paintLayers = function (g, box, w, h, time, plain) {
         var self = this, sx = w / box.w, sy = h / box.h, timed = (time !== undefined) && (time !== null) && !!this.paintMoving, textured;
+        var glassy = !!this.glassPaint && this.glassHere(), glassMode = !plain ? 'full' : (this.premixBase ? 'cut' : '');
 
         plain = !!plain || !this.blendHere();
         textured = !plain && !!this.texturedPaint && this.textureHere();
@@ -1726,30 +1729,36 @@
         // of its own whose pixels cut its texture (texturedPaint()); plain,
         // the texture is left out as a blend is.
         var one = function (to, o) {
-            var type = kind(o), l = M.groupLook(o), masks, paint, draw, tx, sh, clipped;
+            var type = kind(o), l = M.groupLook(o), masks, paint, draw, tx, sh, clipped, gl;
 
             if (l.hidden || !type.paint || M.clipIsMask(o)) {
                 return;
             }
 
             masks = M.clipMasks(self.doc.layers, o);
-            paint = function (c) {
+            // as: another layer painted the same way (glass's cut shape).
+            paint = function (c, as) {
                 if (timed) {
-                    self.paintMoving(c, l, time, type);
+                    self.paintMoving(c, as || l, time, type);
                 } else {
-                    type.paint.call(self, c, l);
+                    type.paint.call(self, c, as || l);
                 }
             };
             to.save();
             to.setTransform(sx, 0, 0, sy, -box.x * sx, -box.y * sy);
             to.globalAlpha = (l.opacity === undefined) ? 1 : l.opacity;
-            draw = function (c) {
+            draw = function (c, as) {
                 if (masks.length) {
-                    self.clipPaint(c, masks, paint);
+                    self.clipPaint(c, masks, function (cc) { paint(cc, as); });
                 } else {
-                    paint(c);
+                    paint(c, as);
                 }
             };
+            gl = (glassy && glassMode) ? M.glassOf(o) : null;
+
+            if (gl) {
+                self.glassPaint(to, gl, glassMode, timed ? null : l, function (c) { draw(c, M.glassCut(l)); });
+            }
             sh = self.layerShadow ? self.layerShadow(o) : null;
 
             // A shadow a type does not draw itself (the shadow part): the

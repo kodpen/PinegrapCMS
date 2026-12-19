@@ -332,6 +332,8 @@ function test_image_draw_plan_refusals()
 	$grad = array('kind' => 'linear', 'angle' => 90, 'stops' => array(array('at' => 0, 'color' => '#000000'), array('at' => 1, 'color' => '#ffffff')));
 	pg_assert_same('kind', $error(image_draw_test_doc(array('fill' => 'gradient', 'grad' => $grad) + $rect)), 'a gradient fill is left to a browser');
 	pg_assert_same('kind', $error(image_draw_test_doc(array('fill' => 'gradient') + $rect)), 'a fill value it does not know, without its gradient');
+	pg_assert_same('kind', $error(image_draw_test_doc(array('fill' => 'glass', 'glass' => array('blur' => 12, 'tint' => array('color' => '#ffffff', 'amount' => 20), 'edge' => true)) + $rect)), 'a glass fill is left to a browser');
+	pg_assert_same('kind', $error(image_draw_test_doc(array('fill' => 'solid', 'glass' => array('blur' => 12)) + $rect)), 'a glass value it does not know, under a fill it does');
 	$ground = image_draw_test_doc($rect);
 	$ground['artboard']['grad'] = $grad;
 	pg_assert_same('board', $error($ground), 'a gradient ground is left to a browser');

@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'shadow', 'menu');
 }
 
 /**
@@ -2077,6 +2077,24 @@ function pg_image_editor_strings_texture()
         'textureDots'     => lang('Dots'),
         'textureStrength' => lang('Strength'),
         'textureSize'     => lang('Size'),
+    );
+}
+
+// -- Glass (pg_image_editor_glass.js) --
+
+/**
+ * Glass on a drawn rect or ellipse: the Fill part's tile and its rows.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_glass()
+{
+    return array(
+        'fillGlass'     => lang('Glass'),
+        'glassBlur'     => lang('Blurriness'),
+        'glassTint'     => lang('Glass tint'),
+        'glassStrength' => lang('Strength'),
+        'glassEdge'     => lang('Edge light'),
     );
 }
 
