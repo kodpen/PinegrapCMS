@@ -93,7 +93,16 @@ if (!empty($_SERVER['HTTP_HOST'])) {
         // Redirect loop guard - see the matching block in init.php.
         } elseif (pg_forwarded_https($_SERVER) === TRUE) {
             initialize_url_constants();
-            output_error(pg_secure_mode_loop_guard_message(PATH . SOFTWARE_DIRECTORY . '/test_secure_mode.php'), 500);
+            // The whole page in the language chosen without the database,
+            // its title and "Error:" label included.
+            $loop_guard_language = pg_secure_mode_loop_guard_language();
+            http_response_code(500);
+            echo pg_secure_mode_loop_guard_page(
+                PATH . SOFTWARE_DIRECTORY . '/test_secure_mode.php',
+                $loop_guard_language,
+                pg_secure_mode_loop_guard_translator($loop_guard_language)
+            );
+            exit();
         } else {
             initialize_url_constants();
             // Temporary redirect - a 301 would be cached by the browser and would keep
