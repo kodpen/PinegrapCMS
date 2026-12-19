@@ -9,7 +9,7 @@ description: Every writer that changes a visual design and the row the History "
 - Rows written outside the save with no source of their own (read as `publish`): Find and replace (`tree_search.php`), the classic-to-design move and the Bootstrap move (`legacy_to_classic.php`, `legacy_bootstrap_move.php`).
 - Share links: `prototype_links` (`created_by`, `created_at`, `revoked_at`); answers in `prototype_verdicts` and prototype comments (`prototype-approval-store.md`).
 - A page sent to the Recycle Bin, brought back or deleted for good: `recycle_bin` keeps only the binned row, so the tab reads the audit trail's `recycle`, `restore` and `delete` lines of type `page` (`designer-activity-reader.md`).
-- The design files (theme, look, palette, CSS, JS, JSON, variables): audit trail lines of type `file`.
+- The design files (theme, look, palette, CSS, JS, JSON, variables): audit trail lines of type `file`, the Recycle Bin's `recycle` and `restore` lines included.
 - Since AC5 (#11627), audit trail lines too: a shared component's create, save, rename, settings and delete; the design's save, rename, duplicate, bin and delete; the whole-design draft switch and the scheduled job, one line per page moved (`designer-activity-audit-trail.md`).
 
 ## Which writers leave only a Site Log line?

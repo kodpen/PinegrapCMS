@@ -31,7 +31,7 @@ description: Drawing of the designer's History "Activity" tab, boards A1 and A2:
 - Published `cloud-arrow-up`, restored `arrow-counterclockwise`, imported `box-arrow-in-down`, assistant `stars`, change applied `pencil-square`, bundle `box-seam`.
 - Bin `trash`, brought back `reply`, deleted for good `x-circle`; put on the site `eye`, taken off `eye-slash`.
 - Share link `link-45deg`, revoked `slash-circle`, approved `check-circle`, changes asked `arrow-repeat`, comment `chat-left-text`.
-- Design `palette` (a copy `copy`), shared component `puzzle`, design file `file-earmark-code`.
+- Design `palette` (a copy `copy`), shared component `puzzle`, design file `file-earmark-code` (its bin lines too).
 
 ## What is only an example?
 - The design "Northwood", its pages, the people, the hours and the counts.

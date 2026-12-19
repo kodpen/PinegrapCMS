@@ -8,7 +8,9 @@ module: designer_activity
 - `pg_designer_activity_from_audit($row, $context)` (`style_id`, `draft_folder`). Changed fields come from both sides (`pg_designer_activity_line_fields()`; a side too large keeps `fields`).
 - Page `update`: into the drafts folder `page_unpublish` "took X off the site", out of it `page_publish` "put X on the site"; any other page edit is no event. No drafts folder: none read.
 - Style (kind `design`): `style_save`, `style_rename` (only `style_name` changed; the label is the new name), `style_create`, `style_copy` (a copy's line in its original's list: "duplicated the design as X"), `style_recycle`, `style_delete`.
-- Shared component (kind `component`): `component_create`, `component_save` (`tree_json` changed), `component_rename` (only `name`), `component_settings` (anything else), `component_delete`.
+- Shared component (kind `component`): `component_create`, `component_save` (`tree_json` changed), `component_rename` (only `name`), `component_settings` (anything else), `component_delete`, `component_recycle` (the design clean-up keeps it in the design's restore record, `pg_design_leftovers_drop()`).
+- Design file (kind `file`): also `file_recycle` "moved the design file X to the Recycle Bin" and `file_restore` "brought the design file X back from the Recycle Bin" (#16952; before, those lines were dropped).
+- A page deleted for good keeps its earlier lines (bin, on and off the site): read by the ids the design's delete lines name (#16952).
 - A line with source `job` names "The schedule" as the person (`user_id` 0).
 
 ## Who sees which line?

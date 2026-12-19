@@ -10,7 +10,9 @@ module: designer_activity
 
 ## Which rows become events?
 - `revision`: `page_revisions` of the design's pages (and `style_id` the design), kind `version`, action the source (`publish`, `restore`, `import`, `ai`, `bundle`; an unknown label reads `publish`). A version written by applying a content change is `applied`, with `editor` named by `pg_page_revisions_editor()`. Carries `page_id` and `revision_no` for Compare.
-- `audit`: `audit_log` type `page` `recycle`, `restore` (by the design's page ids) and `delete` (found by `"page_style":"<id>"` in `before_json`, the page row being gone); kind `page`, actions `page_recycle`, `page_restore`, `page_delete`. Type `file` of a design file (`files.design = 1`, or a delete line whose row had it): kind `file`, `file_create`, `file_update`, `file_delete`. Design files are the site's, so they show in every design's list. Name: the line's `label`.
+- `audit`: `audit_log` type `page` `recycle`, `restore` (by the ids of the design's pages, live or deleted for good) and `delete` (by `"page_style":"<id>"` in `before_json`); kind `page`, actions `page_<action>`.
+- Type `file` of a design file (`files.design = 1`, or a delete line whose row had it): kind `file`, `file_create`, `_update`, `_delete`, `_recycle`, `_restore`; in every design's list. Name: the line's `label`.
+- Query rules and parked page names: `designer-activity-hunt.md`.
 - `link` / `revoke`: `prototype_links` made (`created_at`, `created_by`) and revoked (`revoked_at`, `revoked_by`); kind `share`, named by the start page.
 - `verdict`: `prototype_verdicts`, `approved` or `changes_requested`; `comment`: the first comment of a thread (`parent_id = 0`). Kind `share`.
 - Also from `audit_log` since AC5: a page taken off the site or put on it, the design's own lines and a copy's, shared components (`designer-activity-audit-trail.md`). Not read: the Site Log (`designer-activity-writers.md`).
@@ -29,6 +31,6 @@ module: designer_activity
 - Designer roles: every event. A content editor: only kinds `version` and `page` of pages they may edit (a binned or deleted page by its line's folder), `pg_designer_activity_visible()`; verdicts and comments are not read for them (#11762).
 
 ## Tests?
-- `tests/designer_activity_test.php`: cursor, SQL bound, merge and a walk over every page, sentences, the person, each store's event, rights. The SQL runs only on a database.
+- `tests/designer_activity_test.php`: cursor, SQL bound, merge and a walk over every page, sentences, the person, each store's event, rights. SQL only on a database.
 
 Related: docs/memory/designer/designer-activity-writers.md, docs/memory/designer/designer-activity-audit-trail.md, docs/memory/designer/page-revisions-history-panel.md

@@ -12,10 +12,10 @@
  *             its editor from design_proposals (pg_page_revisions_editor())
  *   audit     audit_log: a page moved to the Recycle Bin, brought back,
  *             deleted for good, taken off the site or put on it (type
- *             page); a design file made, saved or deleted (type file); the
- *             design saved, renamed, duplicated, binned or deleted (type
- *             style); a shared component made, saved, renamed, set or
- *             deleted (type shared_component)
+ *             page); a design file made, saved, binned, brought back or
+ *             deleted (type file); the design saved, renamed, duplicated,
+ *             binned or deleted (type style); a shared component made,
+ *             saved, renamed, set, binned or deleted (type shared_component)
  *   link      prototype_links: a share link made
  *   revoke    prototype_links: a share link revoked
  *   verdict   prototype_verdicts: the customer approved a page or asked
@@ -299,6 +299,10 @@ function pg_designer_activity_sentence($action, $name)
             return lang(array('string' => 'changed the design file {var:1}', 'vars' => array($name)));
         case 'file_delete':
             return lang(array('string' => 'deleted the design file {var:1}', 'vars' => array($name)));
+        case 'file_recycle':
+            return lang(array('string' => 'moved the design file {var:1} to the Recycle Bin', 'vars' => array($name)));
+        case 'file_restore':
+            return lang(array('string' => 'brought the design file {var:1} back from the Recycle Bin', 'vars' => array($name)));
         case 'page_unpublish':
             return lang(array('string' => 'took {var:1} off the site', 'vars' => array($name)));
         case 'page_publish':
@@ -325,6 +329,8 @@ function pg_designer_activity_sentence($action, $name)
             return lang(array('string' => 'changed the settings of the shared component {var:1}', 'vars' => array($name)));
         case 'component_delete':
             return lang(array('string' => 'deleted the shared component {var:1}', 'vars' => array($name)));
+        case 'component_recycle':
+            return lang(array('string' => 'moved the shared component {var:1} to the Recycle Bin', 'vars' => array($name)));
     }
 
     return '';
@@ -345,6 +351,28 @@ function pg_designer_activity_who($user_id, $username)
     }
 
     return ((string) $username === '') ? lang('A removed user') : (string) $username;
+}
+
+/**
+ * A page's name as the person knows it. A page in the Recycle Bin keeps its
+ * row under a parked name, "pgbin_<id>_<name>" (PG_RECYCLE_PARK_PREFIX); the
+ * prefix built from the page's own id is taken off, as the audit trail's
+ * label does (pg_audit_label_of()). Pure.
+ *
+ * @param string $name    the page row's name
+ * @param int    $page_id
+ * @return string
+ */
+function pg_designer_activity_page_name($name, $page_id)
+{
+    $name   = (string) $name;
+    $prefix = (defined('PG_RECYCLE_PARK_PREFIX') ? PG_RECYCLE_PARK_PREFIX : 'pgbin_') . (int) $page_id . '_';
+
+    if (strpos($name, $prefix) === 0 && strlen($name) > strlen($prefix)) {
+        return (string) substr($name, strlen($prefix));
+    }
+
+    return $name;
 }
 
 /**
@@ -533,7 +561,9 @@ function _pg_designer_activity_component_action($row)
     $action = (string) $row['action'];
 
     if ($action !== 'update') {
-        return in_array($action, array('create', 'delete'), true) ? 'component_' . $action : '';
+        // The design clean-up sends a component it finds unused to the
+        // Recycle Bin (pg_design_leftovers): a 'recycle' line.
+        return in_array($action, array('create', 'delete', 'recycle'), true) ? 'component_' . $action : '';
     }
 
     $fields = pg_designer_activity_line_fields($row['before_json'], $row['after_json']);
@@ -614,7 +644,8 @@ function pg_designer_activity_from_audit($row, $context = array())
         ));
     }
 
-    if ($type === 'file' && in_array($action, array('create', 'update', 'delete'), true)) {
+    // The Recycle Bin writes 'recycle' and 'restore' lines of a file.
+    if ($type === 'file' && in_array($action, array('create', 'update', 'delete', 'recycle', 'restore'), true)) {
         return _pg_designer_activity_event('audit', $row['id'], $fields + array(
             'kind'   => 'file',
             'action' => 'file_' . $action,
@@ -957,14 +988,24 @@ function pg_designer_activity_read($style_id, $user, $before = '', $filter = nul
     };
 
     $page_of = function ($page_id, $field) use ($pages) {
-        return isset($pages[$page_id][$field]) ? $pages[$page_id][$field] : '';
+        if (!isset($pages[$page_id][$field])) {
+            return '';
+        }
+
+        return ($field === 'page_name') ? pg_designer_activity_page_name($pages[$page_id][$field], $page_id) : $pages[$page_id][$field];
     };
 
-    $own_in = _pg_designer_activity_in(array_keys($own));
-    $all_in = _pg_designer_activity_in(array_keys($pages));
+    $own_in  = _pg_designer_activity_in(array_keys($own));
+    $all_in  = _pg_designer_activity_in(array_keys($pages));
+    // The design's pages deleted for good: their row is gone, the trail's
+    // delete line keeps the design. Their earlier lines (the bin, on and
+    // off the site) are read by these ids.
+    $gone_in = pg_audit_ready() ? _pg_designer_activity_in((array) db_values(
+        "SELECT DISTINCT entity_id FROM audit_log WHERE entity_type = 'page' AND action = 'delete'
+           AND before_json LIKE '" . e('%"page_style":"' . $style_id . '"%') . "'")) : '0';
 
-    $read = function ($before) use ($style_id, $full, $own, $own_in, $all_in, $over, $page_of, $where) {
-        return _pg_designer_activity_page($style_id, $full, $own, $own_in, $all_in,
+    $read = function ($before) use ($style_id, $full, $own, $own_in, $all_in, $gone_in, $over, $page_of, $where) {
+        return _pg_designer_activity_page($style_id, $full, $own, $own_in, $all_in . ',' . $gone_in,
             pg_designer_activity_cursor_parse($before), $over, $page_of, $where);
     };
     $visible = $full ? null : function ($events) use ($may_page) {
@@ -1115,6 +1156,58 @@ function _pg_designer_activity_revisions($style_id, $own_in, $cursor, $over, $pa
 }
 
 /**
+ * The audit trail's queries for one design: each the part it reads (for the
+ * choosers), the stored sides it selects and its condition. Pure.
+ *
+ * Every condition names the actions pg_designer_activity_from_audit() turns
+ * into events: a store reads one line over the page size, and lines it
+ * dropped after the read would make the merge think the trail had ended.
+ *
+ * @param int    $style_id
+ * @param string $page_in      the design's page ids, a comma list
+ * @param string $gone_in      more page ids (deleted for good), '' for none
+ * @param bool   $full         a designer role: the design, file and component lines too
+ * @param int    $draft_folder the drafts folder's id, 0 for none
+ * @return array list of array(part, columns, condition)
+ */
+function pg_designer_activity_audit_queries($style_id, $page_in, $gone_in, $full, $draft_folder)
+{
+    $style_id = (int) $style_id;
+    $draft    = (int) $draft_folder;
+    $ids      = array_merge(explode(',', (string) $page_in), explode(',', (string) $gone_in));
+    $pages    = _pg_designer_activity_in(array_filter(array_map('intval', $ids)));
+    $json     = 'a.before_json, NULL AS after_json';
+    $none     = 'NULL AS before_json, NULL AS after_json';
+    $sides    = 'a.before_json, a.after_json';
+    $folder   = '%"page_folder":"' . $draft . '"%';
+
+    $queries = array(
+        array('audit_page', $json, "a.entity_type = 'page' AND a.entity_id IN ($pages) AND a.action IN ('recycle', 'restore')"),
+        array('audit_page', $json, "a.entity_type = 'page' AND a.action = 'delete' AND a.before_json LIKE '"
+                                   . e('%"page_style":"' . $style_id . '"%') . "'"),
+    );
+
+    if ($draft > 0) {
+        $queries[] = array('audit_page', $sides, "a.entity_type = 'page' AND a.entity_id IN ($pages) AND a.action = 'update'
+                                                  AND (a.after_json LIKE '" . e($folder) . "' OR a.before_json LIKE '" . e($folder) . "')");
+    }
+
+    if ($full) {
+        $file = "a.action IN ('create', 'update', 'delete', 'recycle', 'restore')";
+        $queries[] = array('audit_file', $none, "a.entity_type = 'file' AND $file AND a.entity_id IN (SELECT id FROM files WHERE design = 1)");
+        $queries[] = array('audit_file', $none, "a.entity_type = 'file' AND a.action = 'delete' AND a.before_json LIKE '%\"design\":\"1\"%'");
+        $queries[] = array('audit_style', $sides, "a.entity_type = 'style' AND a.entity_id = '" . $style_id . "'"
+                                              . " AND a.action IN ('create', 'update', 'recycle', 'delete')");
+        $queries[] = array('audit_style', $sides, "a.entity_type = 'style' AND a.action = 'create' AND a.after_json LIKE '"
+                                              . e('%"copied_from":"' . $style_id . '"%') . "'");
+        $queries[] = array('audit_component', $sides, "a.entity_type = 'shared_component'"
+                                                  . " AND a.action IN ('create', 'update', 'delete', 'recycle')");
+    }
+
+    return $queries;
+}
+
+/**
  * The audit trail's lines of the design: its pages binned, brought back,
  * deleted for good, taken off the site or put on it, and, for the designer
  * roles, the design's own lines, the lines of copies made from it, the
@@ -1129,7 +1222,7 @@ function _pg_designer_activity_revisions($style_id, $own_in, $cursor, $over, $pa
  * @param callable|null $where function (string part): string|false, the choosers' condition
  * @return array events
  */
-function _pg_designer_activity_audit($style_id, $all_in, $full, $cursor, $over, $page_of, $where = null)
+function _pg_designer_activity_audit($style_id, $page_in, $full, $cursor, $over, $page_of, $where = null)
 {
     $after  = pg_designer_activity_after_sql('audit', $cursor, 'a.created_at', 'a.id');
     $select = "SELECT a.id, a.created_at, a.user_id, a.source, a.action, a.entity_type, a.entity_id, a.label,
@@ -1139,33 +1232,8 @@ function _pg_designer_activity_audit($style_id, $all_in, $full, $cursor, $over, 
                WHERE %s AND $after
                ORDER BY a.created_at DESC, a.id DESC
                LIMIT $over";
-    $json   = 'a.before_json, NULL AS after_json';
-    $none   = 'NULL AS before_json, NULL AS after_json';
-    $style  = '%"page_style":"' . $style_id . '"%';
-
-    $sides  = 'a.before_json, a.after_json';
     $draft  = pg_page_draft_ready() ? (int) pg_page_draft_folder_id(false) : 0;
-    $folder = '%"page_folder":"' . $draft . '"%';
-
-    // Each query with the part of the trail it reads, for the choosers.
-    $queries = array(
-        array('audit_page', $json, "a.entity_type = 'page' AND a.entity_id IN ($all_in) AND a.action IN ('recycle', 'restore')"),
-        array('audit_page', $json, "a.entity_type = 'page' AND a.action = 'delete' AND a.before_json LIKE '" . e($style) . "'"),
-    );
-
-    if ($draft > 0) {
-        $queries[] = array('audit_page', $sides, "a.entity_type = 'page' AND a.entity_id IN ($all_in) AND a.action = 'update'
-                                               AND (a.after_json LIKE '" . e($folder) . "' OR a.before_json LIKE '" . e($folder) . "')");
-    }
-
-    if ($full) {
-        $queries[] = array('audit_file', $none, "a.entity_type = 'file' AND a.entity_id IN (SELECT id FROM files WHERE design = 1)");
-        $queries[] = array('audit_file', $none, "a.entity_type = 'file' AND a.action = 'delete' AND a.before_json LIKE '%\"design\":\"1\"%'");
-        $queries[] = array('audit_style', $sides, "a.entity_type = 'style' AND a.entity_id = '" . (int) $style_id . "'");
-        $queries[] = array('audit_style', $sides, "a.entity_type = 'style' AND a.action = 'create' AND a.after_json LIKE '"
-                                              . e('%"copied_from":"' . (int) $style_id . '"%') . "'");
-        $queries[] = array('audit_component', $sides, "a.entity_type = 'shared_component'");
-    }
+    $queries = pg_designer_activity_audit_queries($style_id, $page_in, '', $full, $draft);
 
     $context = array('style_id' => (int) $style_id, 'draft_folder' => $draft);
 

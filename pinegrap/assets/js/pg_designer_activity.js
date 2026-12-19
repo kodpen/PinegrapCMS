@@ -51,8 +51,9 @@
         style_save: 'palette', style_rename: 'palette', style_create: 'palette', style_copy: 'copy',
         style_recycle: 'palette', style_delete: 'palette',
         component_create: 'puzzle', component_save: 'puzzle', component_rename: 'puzzle',
-        component_settings: 'puzzle', component_delete: 'puzzle',
-        file_create: 'file-earmark-code', file_update: 'file-earmark-code', file_delete: 'file-earmark-code'
+        component_settings: 'puzzle', component_delete: 'puzzle', component_recycle: 'puzzle',
+        file_create: 'file-earmark-code', file_update: 'file-earmark-code', file_delete: 'file-earmark-code',
+        file_recycle: 'file-earmark-code', file_restore: 'file-earmark-code'
     };
 
     var KINDS = ['version', 'page', 'share', 'design', 'component', 'file'];
