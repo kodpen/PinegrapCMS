@@ -509,7 +509,10 @@ function api_bookings_move_check($params, $status, $scope) {
 
 	if (!in_array($status, pg_booking_agenda_moves_now($row, time()), true)) {
 
-		api_fail(409, 'booking_state', lang('This status cannot be chosen for the booking.'));
+		// No-show and Done before the start say why they wait.
+		$wait = pg_booking_agenda_move_wait($row, $status, time());
+
+		api_fail(409, 'booking_state', ($wait !== '') ? $wait : lang('This status cannot be chosen for the booking.'));
 
 	}
 
@@ -561,13 +564,8 @@ function api_bookings_move_write($row, $status, $reason, $scope) {
 
 	pg_booking_agenda_audit(($status === 'cancelled') ? 'cancel' : 'update', $row['id'], $row, (array)api_row("SELECT * FROM bookings WHERE id = '" . (int)$row['id'] . "'"));
 
-	$event = api_booking_move_event((string)$row['status'], $status);
-
-	if ($event !== '') {
-
-		pg_booking_changed((int)$row['id'], $event);
-
-	}
+	// A cancel after the booking's end announces the event but mails nobody.
+	pg_booking_agenda_move_announce($row, $status, $now);
 
 	api_booking_answer($row['id'], $scope);
 

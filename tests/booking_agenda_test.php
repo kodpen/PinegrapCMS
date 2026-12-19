@@ -224,7 +224,7 @@ function test_booking_agenda_expired_hold_only_cancels()
 
 	pg_assert_same(array('confirmed', 'cancelled'), pg_booking_agenda_moves_now(array('status' => 'held', 'hold_until' => $now + 60), $now));
 	pg_assert_same(array('cancelled'), pg_booking_agenda_moves_now(array('status' => 'held', 'hold_until' => $now - 60), $now));
-	pg_assert_same(array('cancelled', 'no_show', 'done'), pg_booking_agenda_moves_now(array('status' => 'confirmed', 'hold_until' => 0), $now));
+	pg_assert_same(array('cancelled', 'no_show', 'done'), pg_booking_agenda_moves_now(array('status' => 'confirmed', 'hold_until' => 0, 'start_at' => $now - 60), $now));
 }
 
 function test_booking_agenda_audit_fields_leave_the_customer_out()
@@ -467,4 +467,51 @@ function test_booking_agenda_write_error()
 
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
 	pg_assert_contains('pg_booking_agenda_write_error(mysqli_errno(db::$con))', $page, 'the screen uses it');
+}
+
+// No-show and Done wait for the start: one minute before it they are not
+// offered and the reason is given; one minute after they are.
+function test_booking_agenda_finish_moves_wait_for_start()
+{
+	$zone = 'Europe/Istanbul';
+	$start = booking_agenda_test_at('2026-12-20 10:00', $zone);
+	$booking = array('status' => 'confirmed', 'hold_until' => 0, 'start_at' => $start, 'end_at' => $start + 2700);
+
+	pg_assert_same(array('cancelled'), pg_booking_agenda_moves_now($booking, $start - 60));
+	pg_assert_same(array('no_show', 'done'), array_keys(pg_booking_agenda_moves_waiting($booking, $start - 60)));
+
+	foreach (array('no_show', 'done') as $to) {
+		pg_assert_true(pg_booking_agenda_move_wait($booking, $to, $start - 60) !== '');
+		pg_assert_same('', pg_booking_agenda_move_wait($booking, $to, $start));
+		pg_assert_same('', pg_booking_agenda_move_wait($booking, $to, $start + 60));
+	}
+
+	pg_assert_same(array('cancelled', 'no_show', 'done'), pg_booking_agenda_moves_now($booking, $start + 60));
+	pg_assert_same(array(), pg_booking_agenda_moves_waiting($booking, $start + 60));
+	pg_assert_same('', pg_booking_agenda_move_wait($booking, 'cancelled', $start - 60));
+}
+
+// The start is an instant: the same rule holds on a day the clock changes.
+function test_booking_agenda_finish_moves_across_clock_change()
+{
+	$zone = 'Europe/Berlin';
+	$start = booking_agenda_test_at('2026-10-25 02:30', $zone);
+	$booking = array('status' => 'confirmed', 'hold_until' => 0, 'start_at' => $start, 'end_at' => $start + 3600);
+
+	pg_assert_same(array('cancelled'), pg_booking_agenda_moves_now($booking, $start - 60));
+	pg_assert_same(array('cancelled', 'no_show', 'done'), pg_booking_agenda_moves_now($booking, $start + 60));
+}
+
+// A booking cancelled before its end tells the customer; one already over
+// is a record correction and sends nothing.
+function test_booking_agenda_cancel_tells_customer_until_end()
+{
+	$zone = 'Europe/Istanbul';
+	$start = booking_agenda_test_at('2026-12-20 10:00', $zone);
+	$booking = array('status' => 'confirmed', 'start_at' => $start, 'end_at' => $start + 2700);
+
+	pg_assert_true(pg_booking_cancel_tells_customer($booking, $start - 60));
+	pg_assert_true(pg_booking_cancel_tells_customer($booking, $start + 2700 - 60));
+	pg_assert_true(!pg_booking_cancel_tells_customer($booking, $start + 2700));
+	pg_assert_true(!pg_booking_cancel_tells_customer($booking, $start + 2700 + 60));
 }

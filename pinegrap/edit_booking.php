@@ -161,7 +161,8 @@ if ($_POST) {
     $notes = rtrim((string) $liveform->get_field_value('notes'));
 
     if (($status !== $booking['status']) && !in_array($status, pg_booking_agenda_moves_now($booking, $booking_now), true)) {
-        $liveform->mark_error('status', lang('This status cannot be chosen for the booking.'));
+        $status_wait = pg_booking_agenda_move_wait($booking, $status, $booking_now);
+        $liveform->mark_error('status', ($status_wait !== '') ? $status_wait : lang('This status cannot be chosen for the booking.'));
     }
 
     // The same rule as a new booking: a name, a valid address, and an
@@ -218,16 +219,16 @@ if ($_POST) {
 
     // A request confirmed or a booking cancelled here tells the customer and
     // announces booking.confirmed / booking.cancelled; one marked done
-    // announces booking.completed.
-    $status_event = pg_booking_status_event((string) $booking['status'], $status);
-
-    if ($status_event !== '') {
-        pg_booking_changed($booking_id, $status_event);
-    }
+    // announces booking.completed. A booking cancelled after its end is a
+    // record correction: announced, but no message to the customer.
+    pg_booking_agenda_move_announce($booking, $status, $booking_now);
+    $cancel_quiet = $cancel && !pg_booking_cancel_tells_customer($booking, $booking_now);
 
     $liveform->remove_form();
     $notice = new liveform('edit_booking');
-    $notice->add_notice($cancel ? lang('The booking has been cancelled.') : lang('The booking has been saved.'));
+    $notice->add_notice($cancel
+        ? ($cancel_quiet ? lang('The booking has been cancelled. It had already ended, so the customer was sent no message.') : lang('The booking has been cancelled.'))
+        : lang('The booking has been saved.'));
     go($back);
 }
 
@@ -483,6 +484,14 @@ foreach (pg_booking_agenda_moves_now($booking, $booking_now) as $to) {
     $status_options[h($badges[$to][0])] = $to;
 }
 
+// No-show and Done before the start: drawn disabled, the reason under the
+// field (the server refuses them too).
+$waiting_moves = pg_booking_agenda_moves_waiting($booking, $booking_now);
+
+foreach (array_keys($waiting_moves) as $to) {
+    $status_options[h($badges[$to][0])] = $to;
+}
+
 $final = (count($status_options) === 1);
 $service_name = isset($booking_services[(int) $booking['service_id']]) ? $booking_services[(int) $booking['service_id']]['name'] : '';
 $staff_name = isset($booking_staff[(int) $booking['staff_id']]) ? $booking_staff[(int) $booking['staff_id']]['name'] : '';
@@ -522,16 +531,28 @@ if ($deposit['state'] !== 'none') {
             : '');
 }
 
+// The status select; a move that waits is a disabled option (liveform has
+// no option attributes) with its reason as the field's help.
+$status_field = $booking_field('status', lang('Status'), 'select', array('options' => $status_options), implode(' ', array_unique($waiting_moves)));
+
+foreach (array_keys($waiting_moves) as $to) {
+    $status_field = preg_replace('/<option value="' . preg_quote(h($to), '/') . '"/', '$0 disabled', $status_field, 1);
+}
+
 $facts_html = '';
 
 foreach ($facts as $label => $value) {
     $facts_html .= '<dt class="col-5 fw-normal fg-secondary">' . h($label) . '</dt><dd class="col-7 text-break">' . $value . '</dd>';
 }
 
+// A booking already over is cancelled without a message to the customer.
+$cancel_help = lang('Kept in the notes when the status becomes Cancelled.')
+    . (pg_booking_cancel_tells_customer($booking, $booking_now) ? '' : ' ' . lang('The booking has ended: cancelling corrects the record and sends the customer no message.'));
+
 // The reason is kept only by a cancel, so it shows only while Cancelled is
 // the chosen status.
 $cancel_field = in_array('cancelled', $status_options, true) && ($booking['status'] !== 'cancelled')
-    ? '<div id="booking_cancel_reason"' . (($liveform->get_field_value('status') === 'cancelled') ? '' : ' hidden') . '>' . $booking_field('cancel_reason', lang('Reason for cancelling'), 'textarea', array('rows' => '2'), lang('Kept in the notes when the status becomes Cancelled.')) . '</div>
+    ? '<div id="booking_cancel_reason"' . (($liveform->get_field_value('status') === 'cancelled') ? '' : ' hidden') . '>' . $booking_field('cancel_reason', lang('Reason for cancelling'), 'textarea', array('rows' => '2'), $cancel_help) . '</div>
                             <script>
                                 document.getElementById("status").addEventListener("change", function () {
                                     document.getElementById("booking_cancel_reason").hidden = (this.value !== "cancelled");
@@ -589,7 +610,7 @@ pg_page_shell(array(
                         <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center"><h2 class="pg-title-status">' . h(lang('Booking')) . '</h2>' . pg_booking_agenda_badge($booking['status']) . '</div>
                         <div class="card-body">
                             <dl class="row small mb-5">' . $facts_html . '</dl>
-                            ' . ($final ? '<p class="small fg-secondary mb-0">' . h(lang('This status is final.')) . '</p>' : $booking_field('status', lang('Status'), 'select', array('options' => $status_options)) . $cancel_field) . '
+                            ' . ($final ? '<p class="small fg-secondary mb-0">' . h(lang('This status is final.')) . '</p>' : $status_field . $cancel_field) . '
                         </div>
                     </div>
                 </div>
