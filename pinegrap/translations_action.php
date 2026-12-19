@@ -353,6 +353,9 @@ if (!$translations_is_import && !$translations_is_export) {
                     case 'markup':
                         $message = lang('The translation has to carry the same inline tags as the source text.');
                         break;
+                    case 'empty':
+                        $message = lang('The translation shows nothing: it has only spaces or invisible characters. Write the translation, or empty the box to take it away.');
+                        break;
                     default:
                         $message = lang('The translation was not accepted.');
                 }
