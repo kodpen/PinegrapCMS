@@ -163,11 +163,16 @@ function test_widget_placement_editor_twin()
 		return substr($source, $from, $to + 7 - $from);
 	};
 	$kinds = array('form_list_view', 'blog_list', 'catalog_listing', 'calendar_view', 'menu_region', 'ad_region', 'login_form', 'catalog_item_view', '');
-	$script = $fn('_swPlacementKeys') . $fn('_swPlacementSet')
+	$script = $fn('_swPlacementKeys') . $fn('_swNotSetWritten') . $fn('_swPlacementSet')
 		. 'var r = {}; ' . json_encode($kinds) . '.forEach(function (k) { r[k] = _swPlacementKeys(k); });'
 		. 'var n = { type: "shared_ref", props: { sharedId: 7 } };'
 		. '_swPlacementSet(n, "max_results", 3); _swPlacementSet(n, "menu_name", "Main"); r.set = JSON.parse(JSON.stringify(n.props));'
 		. '_swPlacementSet(n, "max_results", 0); _swPlacementSet(n, "menu_name", ""); r.cleared = n.props;'
+		. 'var m = { type: "shared_ref", props: { placement: { not_set: ["product_group_id", "calendar_ids"] } } };'
+		. '_swPlacementSet(m, "product_group_id", 4); r.chosen = JSON.parse(JSON.stringify(m.props.placement));'
+		. '_swPlacementSet(m, "calendar_ids", []); r.emptied = m.props.placement;'
+		. 'var c = { product_group_id: 0, not_set: ["product_group_id"] }; var was = JSON.parse(JSON.stringify(c)); c.view = "grid"; _swNotSetWritten(c, was); r.other = JSON.parse(JSON.stringify(c));'
+		. 'c.product_group_id = 9; _swNotSetWritten(c, was); r.written = c;'
 		. 'console.log(JSON.stringify(r));';
 	$file = tempnam(sys_get_temp_dir(), 'pgplacement');
 	file_put_contents($file, $script);
@@ -181,4 +186,8 @@ function test_widget_placement_editor_twin()
 	}
 	pg_assert_same(array('sharedId' => 7, 'placement' => array('max_results' => 3, 'menu_name' => 'Main')), $r['set'], 'values set');
 	pg_assert_same(array('sharedId' => 7), $r['cleared'], 'an empty placement is removed');
+	pg_assert_same(array('not_set' => array('calendar_ids'), 'product_group_id' => 4), $r['chosen'], 'a group chosen on the placement drops its not-set mark');
+	pg_assert_same(array('product_group_id' => 4), $r['emptied'], 'a list the person empties is theirs: its mark goes, so it means the widget\'s own again');
+	pg_assert_same(array('product_group_id' => 0, 'not_set' => array('product_group_id'), 'view' => 'grid'), $r['other'], 'another setting written keeps the mark');
+	pg_assert_same(array('product_group_id' => 9, 'view' => 'grid'), $r['written'], 'the setting written drops the mark');
 }

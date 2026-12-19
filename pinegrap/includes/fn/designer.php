@@ -1007,6 +1007,9 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // A widget whose site feature is switched off (Calendars, the
             // shop) draws nothing (pg_sw_feature_off()).
             if (pg_sw_feature_off($region_type) !== '') return '';
+            // A product group or calendar list a carried design left not set
+            // would read as "every one": nothing until it is chosen again.
+            if (pg_sw_not_set_holds($cfg) || pg_sw_not_set_holds($placement)) return '';
 
             // The widget points at a custom form via page.page_id. Field name evolved:
             //   custom_form_page_id  ← current (matches Pinegrap's existing convention)

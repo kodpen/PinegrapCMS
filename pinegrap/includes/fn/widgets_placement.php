@@ -110,6 +110,15 @@ function pg_sw_placement_clean($values)
         }
         if ($rows) $out['filters'] = $rows;
     }
+    // The settings a carried design left not set (pg_sw_not_set_holds()):
+    // only the placement's own record keys, and only while still empty.
+    if (isset($values['not_set']) && is_array($values['not_set'])) {
+        $unset = array();
+        foreach ($values['not_set'] as $k) {
+            if (in_array($k, array('product_group_id', 'calendar_ids'), true) && !isset($out[$k])) $unset[$k] = $k;
+        }
+        if ($unset) $out['not_set'] = array_values($unset);
+    }
     foreach (array('menu_name', 'ad_region_name') as $k) {
         // 100 characters, as the names are stored: a byte count dropped a
         // Turkish name.
@@ -174,6 +183,33 @@ function pg_sw_placement_narrow($kind, array $cfg, $values, $group_within = null
         }
     }
     return $cfg;
+}
+
+/**
+ * True when a widget's settings or a placement's values hold a setting a
+ * carried design left not set and nobody has chosen since: the source
+ * site's product group or calendars were dropped (Migration screen), and an
+ * empty value would show every product or calendar. Such a widget draws
+ * nothing. A site's own empty setting carries no mark and keeps its meaning.
+ *
+ * @param mixed $cfg  system_region_config or props.placement
+ * @return bool
+ */
+function pg_sw_not_set_holds($cfg)
+{
+    if (!is_array($cfg) || !isset($cfg['not_set']) || !is_array($cfg['not_set'])) return false;
+    foreach ($cfg['not_set'] as $k) {
+        if (!is_string($k) || $k === '') continue;
+        $v = isset($cfg[$k]) ? $cfg[$k] : null;
+        if (is_array($v)) {
+            $set = false;
+            foreach ($v as $item) if (is_numeric($item) && (int)$item > 0) $set = true;
+        } else {
+            $set = is_numeric($v) && (int)$v > 0;
+        }
+        if (!$set) return true;
+    }
+    return false;
 }
 
 /**
