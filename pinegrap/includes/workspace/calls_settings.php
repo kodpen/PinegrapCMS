@@ -134,6 +134,10 @@ function ws_call_ice_lines($text, $schemes)
             continue;
         }
 
+        // Scheme, host and transport are case-insensitive: one case, so the
+        // same address in another case is no second entry.
+        $line = strtolower($line);
+
         $port = preg_match('/:([0-9]{1,5})(\?|$)/', $line, $match) ? (int) $match[1] : 1;
 
         $query_ok = (strpos($line, '?') === false) || (stripos($line, 'turn') === 0);

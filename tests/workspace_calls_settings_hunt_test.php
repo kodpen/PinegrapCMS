@@ -78,3 +78,14 @@ function test_workspace_calls_settings_hunt_one_address_too_many_says_so()
 	$test = ws_calls_test_ice($admin, array('stun' => $six));
 	pg_assert_true(!$test['ok'] && (strpos($test['error'], 'Not a STUN address') === false), 'the test says the same');
 }
+
+function test_workspace_calls_settings_hunt_duplicates_in_another_case()
+{
+	// Scheme and host are case-insensitive: the same address in another case
+	// took a second place of the five.
+	$lines = ws_call_ice_lines("STUN:Stun.Example.com:3478\nstun:stun.example.com:3478\nstun:[2001:DB8::1]", array('stun', 'stuns'));
+	pg_assert_same(array('stun:stun.example.com:3478', 'stun:[2001:db8::1]'), $lines['list'], 'kept once, in small letters');
+
+	$turn = ws_call_ice_lines('turn:Relay.example.com?transport=TCP turn:relay.example.com?transport=tcp', array('turn', 'turns'));
+	pg_assert_same(array('turn:relay.example.com?transport=tcp'), $turn['list'], 'a relay with its transport too');
+}
