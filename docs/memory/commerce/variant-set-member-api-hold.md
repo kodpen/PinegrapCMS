@@ -10,18 +10,20 @@ module: variant_set_members
 - `POST /products` with `group_ids` naming a variant set: the new product's `attributes` are held against each set's members (#15184). 422 on `attributes` when they were sent, else on `group_ids`; nothing written, the check runs before the dry-run stop.
 - A product with no options at all is refused into a set that varies on anything.
 - The group screens refuse a group switched to `select` with clashing members: `variant-set-group-switch.md`.
-- The sentences are the product screen's (`pg_variant_set_fit_sentence()`); the add route's sentence does not name which product of the list failed.
+- The sentences are the product screen's (`pg_variant_set_fit_sentence()`); the add route's starts with the name of the product of the list that failed (`pg_variant_set_member_sentence()`, #17021).
 
 ## Where is the check?
 - `includes/fn/variant_set_members.php`: `pg_variant_set_member_fit()` (pure, same answers as the screen's `pg_pb_variant_set_clash()`), `pg_variant_set_member_check()`, `pg_variant_set_new_members_problem()`, `pg_variant_set_new_product_problem()` (a product not yet written, against several sets), readers `pg_variant_set_group_ids()`, `pg_variant_set_shape()`, `pg_variant_set_product_options()` taking `api_rows` / `db_items` as the reader.
-- Callers: `api_products_variant_set_hold()` and `api_products_create_variant_set_hold()` (`includes/api/resources/products.php`), `api_product_groups_products()` (`product_groups.php`).
+- `pg_variant_set_sets_to_hold()` (pure): every set the product is in after the save, but one it was already in with an unchanged choice.
+- Callers: `api_products_variant_set_hold()` and `api_products_create_variant_set_hold()` (`includes/api/resources/products.php`), `api_product_groups_products()` (`product_groups.php`), `pg_pb_variant_set_problem()` (`product_builder.php`).
 
 ## Why?
 - Before #15098 both calls wrote any combination: of two members with one combination the storefront picker sold only the first, and a member short of an attribute could never be picked.
 - Architect (2026-12-12): refuse with 422 and the screen's sentences, the check in a new `includes/fn/` module, `product_builder.php` left untouched.
 
 ## What remains?
-- Edit Product still uses its own `pg_pb_variant_set_problem()` / `pg_pb_variant_set_clash()` in `product_builder.php`; the next PR that shows that screen to the owner moves it onto this module. Until then `tests/variant_set_members_test.php` holds both to the same answers.
+- Edit and Create Product hold through this module since #17021 (`product-screen-save-checks.md`); `pg_pb_variant_set_clash()` is no longer called and stays only for the test that holds it to the same answers.
+- The catalog explorer's bulk "add to group", its paste and the Workspace group add skip the check: #17015.
 - `POST /product-groups` with `product_ids` cannot make a set: the route has no `display_type` field and `pg_catalog_group_insert_sql()` always writes `browse` (`tests/catalog_group_writer_test.php` holds it). Such a group becomes a set only by the switch below.
 - `PATCH /product-groups/{id}` has no `display_type` field, so the API cannot switch a group; the screens are the only switch.
 

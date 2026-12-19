@@ -29,16 +29,14 @@ must lie between them. `check_quantity()` applies the two limits one after
 the other, so min 10 / max 2 moved the cart line between 10 and 2 on every
 check (#5271).
 
-## What does editing one member of a variant set check?
+## What does a product save check against a variant set?
 
-`pg_pb_variant_set_problem()` → `pg_pb_variant_set_clash()`: when the posted
-attribute choice changed, every attribute must be one of the set's
-(`product_groups_attributes_xref`, when it names any) and no other member may
-hold the same combination. Two members of one combination cannot be told
-apart by the picker and the replaced one could no longer be bought (#5272).
-An unchanged choice is not checked, so a set holding an old clash still saves.
-A member leaving out one set attribute (`missing`) or all of them is
-refused: the picker could no longer reach it (#10368).
+`pg_pb_variant_set_problem()` (Edit, and Create without a matrix) holds the
+product against every variant set it is in after the save, the posted group
+box included, with `variant-set-member-api-hold.md`'s module. A set joined
+is held whatever the choice; a set kept only on a changed choice, so an old
+clash still saves (#5272). No options at all is refused (#10368). Before
+#17021 a set joined through the group box was not held.
 
 ## What does unticking every option on the edit screen save?
 
