@@ -239,10 +239,12 @@ function ws_mail_conversation_check($viewer, $conversation_id, $changes)
     $assign = (string) ($changes['assign'] ?? '');
 
     // Somebody else holds it only where they may answer it, and only with
-    // an account that can still sign in.
+    // an account that can still sign in. The current holder sent back is no
+    // change, so a since-disabled account does not block the rest of it.
     if (ctype_digit($assign) && ((int) $assign > 0) && ((int) $assign !== (int) $viewer['id'])) {
         $person = ws_change_viewer_for_id((int) $assign);
-        $refusal = ws_mail_holder_refusal($person, ws_disabled_ids(array((int) $assign)) !== array(), is_array($person) && ws_mail_can_answer($person, $channel));
+        $current = ((int) $assign === (int) $conversation['assignee_id']);
+        $refusal = ws_mail_holder_refusal($person, ws_disabled_ids(array((int) $assign)) !== array(), is_array($person) && ws_mail_can_answer($person, $channel), $current);
 
         if ($refusal !== '') {
             return array_merge($out, array('error' => $refusal));
@@ -277,15 +279,18 @@ function ws_mail_conversation_check($viewer, $conversation_id, $changes)
  * @param array|null $person     ws_change_viewer_for_id()
  * @param bool       $disabled   the account is disabled
  * @param bool       $may_answer ws_mail_can_answer() in the channel
+ * @param bool       $current    they already hold it: sending them back
+ *                               changes nothing, so their account's state
+ *                               is not asked
  * @return string '', 'assignee' or 'assignee_disabled'
  */
-function ws_mail_holder_refusal($person, $disabled, $may_answer)
+function ws_mail_holder_refusal($person, $disabled, $may_answer, $current = false)
 {
     if (!is_array($person) || empty($person['member']) || !$may_answer) {
         return 'assignee';
     }
 
-    return $disabled ? 'assignee_disabled' : '';
+    return ($disabled && !$current) ? 'assignee_disabled' : '';
 }
 
 /**
