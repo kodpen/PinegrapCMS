@@ -112,6 +112,35 @@ function pg_ap_host($url)
 }
 
 /**
+ * An actor address in the form an actor block compares: lower-case (the
+ * database compares the stored addresses without regard to case), without
+ * its fragment, the host's trailing dot or the scheme's default port. A
+ * server that writes its actor's host in capitals, with a dot or with :443
+ * names the same account.
+ *
+ * @param string $url
+ * @return string
+ */
+function pg_ap_actor_block_form($url)
+{
+    $url = strtolower(preg_replace('/#.*$/', '', trim((string) $url)));
+
+    if (!preg_match('~^(https?)://([^/?#]*)(.*)$~s', $url, $match)) {
+        return $url;
+    }
+
+    $authority = preg_replace('~^[^@]*@~', '', $match[2]);
+    $port = '';
+
+    if (preg_match('~^(.*):([0-9]+)$~', $authority, $parts)) {
+        $authority = $parts[1];
+        $port = (($match[1] === 'https') && ($parts[2] === '443')) || (($match[1] === 'http') && ($parts[2] === '80')) ? '' : ':' . (int) $parts[2];
+    }
+
+    return $match[1] . '://' . rtrim($authority, '.') . $port . $match[3];
+}
+
+/**
  * Whether an actor is blocked: listed itself, or its host is a blocked
  * domain or under one.
  *
@@ -123,6 +152,7 @@ function pg_ap_blocked($actor_id, $blocks)
 {
     $actor_id = preg_replace('/#.*$/', '', (string) $actor_id);
     $host = pg_ap_host($actor_id);
+    $actor_form = pg_ap_actor_block_form($actor_id);
 
     foreach ((array) $blocks as $block) {
         $value = isset($block['value']) ? trim((string) $block['value']) : '';
@@ -132,7 +162,7 @@ function pg_ap_blocked($actor_id, $blocks)
         }
 
         if ($block['kind'] === 'actor') {
-            if ($value === $actor_id) {
+            if (($actor_form !== '') && (pg_ap_actor_block_form($value) === $actor_form)) {
                 return true;
             }
         } else {

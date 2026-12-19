@@ -447,3 +447,19 @@ function test_ap_inbox_log_line_is_bounded()
 	pg_assert_true(strlen($line) <= 1000, 'a long actor address is cut in the log');
 	pg_assert_same(0, strpos($line, '202 Like https://mastodon.example/users/aaa'));
 }
+
+function test_ap_inbox_actor_block_matches_the_same_address_written_otherwise()
+{
+	$blocks = array(array('kind' => 'actor', 'value' => 'https://mastodon.example/users/bob'));
+
+	pg_assert_true(pg_ap_blocked('https://Mastodon.Example/users/bob', $blocks), 'host case');
+	pg_assert_true(pg_ap_blocked('https://mastodon.example./users/bob', $blocks), 'trailing dot');
+	pg_assert_true(pg_ap_blocked('https://mastodon.example:443/users/bob#main-key', $blocks), 'default port');
+	pg_assert_true(pg_ap_blocked('HTTPS://mastodon.example/users/Bob', $blocks), 'scheme and path case, as the database compares');
+	pg_assert_false(pg_ap_blocked('https://mastodon.example/users/bobby', $blocks), 'another account');
+	pg_assert_false(pg_ap_blocked('https://mastodon.example:8443/users/bob', $blocks), 'another port is another server');
+
+	// A block typed with a capital host covers the address as servers send it.
+	$typed = array(array('kind' => 'actor', 'value' => 'https://MASTODON.example:443/users/bob'));
+	pg_assert_true(pg_ap_blocked('https://mastodon.example/users/bob', $typed), 'typed with capitals and the default port');
+}
