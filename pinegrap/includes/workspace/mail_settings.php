@@ -269,7 +269,8 @@ function ws_mail_box_input($input)
  * for a token when it holds none fresh; talks to no IMAP server.
  *
  * @param array $box ws_mail_boxes row
- * @return array ok, error (no_password | no_account), detail, password, token
+ * @return array ok, error (no_password | no_account | foreign_server), detail,
+ *               password, token
  */
 function ws_mail_box_credentials($box)
 {
@@ -283,6 +284,16 @@ function ws_mail_box_credentials($box)
 
         if (!is_array($account) || !in_array('mail_read', (array) $account['purposes'], true) || !isset($purpose['imap_scopes'][$account['provider']])) {
             return array_merge($out, array('error' => 'no_account'));
+        }
+
+        if (!function_exists('pg_mail_box_account_fit')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_accounts.php');
+        }
+
+        // The token goes only to the provider's own servers: a box saved
+        // before that rule, on another server, stops here and sends none.
+        if (pg_mail_box_account_fit((string) ($settings['provider'] ?? ''), (string) $account['provider'], (string) ($settings['host'] ?? '')) !== '') {
+            return array_merge($out, array('error' => 'foreign_server'));
         }
 
         $token = pg_connect_access_token($connection_id, $purpose['imap_scopes'][$account['provider']]);
@@ -343,20 +354,44 @@ function ws_mail_box_accounts()
 }
 
 /**
+ * Whether a box's "Connected account" select offers an account under a mail
+ * service: Gmail offers Google accounts, Microsoft 365 Microsoft ones, and
+ * every other service none (pg_mail_box_account_provider()), so it never
+ * offers what the save refuses. Pure.
+ *
+ * @param array  $account  pg_connect_account()
+ * @param string $provider ws_mail_providers() key of the box, '' for none
+ * @return bool
+ */
+function ws_mail_box_account_fits_service($account, $provider)
+{
+    $needs = pg_mail_box_account_provider($provider);
+
+    return ($needs !== '') && ((string) ($account['provider'] ?? '') === $needs);
+}
+
+/**
  * One account of a box's "Connected account" select. A sending account that
  * does not read yet says so and carries data-ws-mail-ask, which shows its
- * Allow reading mail (ws_mail_box_account_ask_html()). Pure.
+ * Allow reading mail (ws_mail_box_account_ask_html()). An account another
+ * service reads with is hidden and disabled (the card's script redoes it as
+ * the service changes), except the box's own, kept named so the save says
+ * why it no longer fits. Pure.
  *
- * @param array $account       pg_connect_account()
- * @param int   $connection_id the box's account
+ * @param array  $account       pg_connect_account()
+ * @param int    $connection_id the box's account
+ * @param string $provider      ws_mail_providers() key of the box
  * @return string HTML
  */
-function ws_mail_box_account_option($account, $connection_id)
+function ws_mail_box_account_option($account, $connection_id, $provider)
 {
     $id = (int) $account['id'];
     $asks = pg_mail_box_account_asks($account);
+    $selected = ($id === (int) $connection_id);
+    $hidden = !$selected && !ws_mail_box_account_fits_service($account, $provider);
 
-    return '<option value="' . $id . '"' . (($id === (int) $connection_id) ? ' selected' : '') . ($asks ? ' data-ws-mail-ask="' . $id . '"' : '') . '>'
+    return '<option value="' . $id . '"' . ($selected ? ' selected' : '') . ($asks ? ' data-ws-mail-ask="' . $id . '"' : '')
+        . ' data-ws-mail-account="' . h((string) ($account['provider'] ?? '')) . '"' . ($hidden ? ' hidden disabled' : '') . '>'
         . h((string) $account['label']
             . ($asks ? ' (' . lang('sends the site\'s e-mail') . ')' : '')
             . (((string) $account['status'] !== 'active') ? ' (' . lang('connect again') . ')' : '')) . '</option>';
@@ -792,6 +827,7 @@ function ws_mail_error_text($error, $detail, $host)
         'no_server'     => lang('Enter the mailbox\'s IMAP server first.'),
         'no_password'   => lang('Enter the mailbox\'s password again; the kept one cannot be read.'),
         'no_account'    => lang('The connected account is gone, no longer serves Reading mailboxes, or must be connected again.'),
+        'foreign_server' => lang('The connected account signs in only on its provider\'s own server, and this mailbox names another: nothing was sent. Choose the service\'s own server, or sign in with a password.'),
         'connect'       => lang('The server could not be reached on its port.'),
         'tls'           => lang('The server\'s certificate could not be verified.'),
         'timeout'       => lang('The server did not answer in time.'),
@@ -1070,10 +1106,11 @@ function ws_mail_box_save_check($viewer, $box, $post)
     }
 
     // A connected account (purpose mail_read) the box signs in with: only
-    // one that serves reading mailboxes.
+    // one that serves reading mailboxes, of the provider its service reads
+    // with, on that provider's own server (its token goes nowhere else).
     if ($values['connection_id'] > 0) {
         $account = function_exists('pg_connect_account') ? pg_connect_account($values['connection_id']) : null;
-        $mismatch = is_array($account) ? pg_mail_box_account_mismatch($values['provider'], $account) : '';
+        $mismatch = is_array($account) ? pg_mail_box_account_mismatch($values['provider'], $account, $values['host']) : '';
 
         if ($mismatch !== '') {
             return $fail($mismatch, 'connection_id');
@@ -1720,7 +1757,7 @@ function ws_mail_box_server_fields($prefix, $box, $settings, $sheet = false)
 
     foreach (ws_mail_box_accounts() as $account) {
         $listed = $listed || ((int) $account['id'] === $connection_id);
-        $accounts .= ws_mail_box_account_option($account, $connection_id);
+        $accounts .= ws_mail_box_account_option($account, $connection_id, $provider);
 
         if (pg_mail_box_account_asks($account)) {
             $asks .= ws_mail_box_account_ask_html($account, $may_connect, (int) $account['id'] === $connection_id);
@@ -2321,7 +2358,7 @@ function ws_mail_box_state($box)
         return array('key' => 'reading', 'words' => lang('Reading'), 'tone' => 'pg-tone-teal', 'error' => $first);
     }
 
-    if (in_array($error, array('auth', 'auth_disabled', 'no_password', 'no_account'), true)) {
+    if (in_array($error, array('auth', 'auth_disabled', 'no_password', 'no_account', 'foreign_server'), true)) {
         return array('key' => 'sign_in', 'words' => lang('Sign-in needed'), 'tone' => 'pg-tone-amber', 'error' => $first);
     }
 
@@ -2781,7 +2818,7 @@ function ws_mail_settings_script()
             // tab for another server and fold under Advanced for a service
             // that fills them; the connected account is required when
             // answers are sent through it.
-            function sync(form) {
+            function sync(form, changed) {
                 form.querySelectorAll(\'[data-ws-mail-when]\').forEach(function (part) {
                     var rule = part.getAttribute(\'data-ws-mail-when\');
                     var not = rule.indexOf(\'!=\') !== -1;
@@ -2809,6 +2846,29 @@ function ws_mail_settings_script()
 
                 var via = field(form, \'reply_via\');
                 var account = field(form, \'connection_id\');
+
+                // The select offers only the accounts the service reads
+                // with (ws_mail_box_account_option()); a chosen one that no
+                // longer fits is let go when the service changes.
+                if (account && account.options) {
+                    var needs = {gmail: \'google\', microsoft: \'microsoft\'}[provider] || \'\';
+
+                    Array.prototype.forEach.call(account.options, function (option) {
+                        var kind = option.getAttribute(\'data-ws-mail-account\');
+
+                        if (kind === null) {
+                            return;
+                        }
+
+                        var off = (kind !== needs);
+
+                        if (off && option.selected && changed && (changed.name === \'provider\' || /\\[provider\\]$/.test(changed.name || \'\'))) {
+                            account.value = \'\';
+                        }
+
+                        option.hidden = option.disabled = off && !option.selected;
+                    });
+                }
 
                 // A sending account that does not read yet shows its Allow
                 // reading mail while it is the one chosen.
@@ -2975,7 +3035,7 @@ function ws_mail_settings_script()
 
                 if (form) {
                     startPlain(form, event.target);
-                    sync(form);
+                    sync(form, event.target);
                 }
             });
 

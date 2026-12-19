@@ -7,7 +7,7 @@ module: mail_accounts
 ## What was fixed?
 - A Gmail mailbox could be saved with a Microsoft account, and a Microsoft 365 mailbox with a Google one: the box's "Connected account" select lists every reading account and every site sending account. Reading then asked the wrong provider for its IMAP token and the box was never read; a Google sending account chosen for a Microsoft box even offered Allow reading mail for Google.
 - Now the box's save refuses it on the account select, before Allow reading mail is asked for: "… is not a Google account: a Gmail mailbox reads with a Google account, or with an app password." / "… is not a Microsoft account: a Microsoft 365 mailbox reads with a Microsoft account." (`pg_mail_box_account_mismatch()`, called by `ws_mail_box_save_check()`).
-- A box on another server or with no service names no provider, so any account stays its owner's choice. The select still lists every account (no client-side filter).
+- A box on another server or with no service takes no account since the token fix (`mail-account-token-hosts.md`); the select now shows only the accounts the box's service reads with.
 
 ## What read clean?
 - Connecting the same account from both tabs: `pg_connect_finish()` finds the row by provider, owner and external id and merges the purposes; Google's `include_granted_scopes` keeps the earlier grants, so Backups on the same row keeps working.
