@@ -27,6 +27,8 @@ $user = validate_user();
 pg_request_single_values(array('page_id', 'product_id', 'product_group_id'));
 
 $output_layout_buttons = '';
+// Only a page form has a page type.
+$page_type = '';
 $output_product_id_to_url = '';
 $output_preview_button  = '';
 $output_designer_form_notice = '';
@@ -368,6 +370,7 @@ if (pg_list_edit_requested() && $quick_edit) {
         'form_type' => $form_type,
         'filter' => $form_type_filter,
         'page_id' => $_GET['page_id'] ?? 0,
+        'page_type' => $page_type,
         'product_id' => $_GET['product_id'] ?? 0,
         'product_group_id' => $_GET['product_group_id'] ?? 0,
         'user_id' => (int) $edit['user']['id'],

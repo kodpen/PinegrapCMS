@@ -19,6 +19,7 @@
 include('init.php');
 include_once('product_builder.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/field_list.php');
 
 $user = validate_user();
 
@@ -43,7 +44,12 @@ if ((isset($_POST['page_id'])) && ($_POST['page_id'] != '')) {
         WHERE page_id = ?";
     $result = db_q($query, array((string) ($_POST['page_id'] ?? ''))) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
-    
+
+    // A page deleted while its list was open has no row to read.
+    if (!$row) {
+        output_error(lang('Sorry, the page could not be found.'), 404);
+    }
+
     $page_type = $row['page_type'];
     $folder_id = $row['page_folder'];
     $page_name = $row['page_name'];
@@ -214,8 +220,10 @@ $form_field_filter = pg_field_form_filter($form_type_identifier_id, $_POST[$form
 
 $liveform = new liveform('view_fields');
 
-// Delete with no box ticked posts no list at all.
-$selected_fields = (isset($_POST['fields']) && is_array($_POST['fields'])) ? $_POST['fields'] : array();
+// Delete with no box ticked posts no list at all. A field id posted twice
+// is taken once: the second pass found it gone and called it a field of
+// another form.
+$selected_fields = pg_field_list_selected_ids($_POST['fields'] ?? null);
 
 // if at least one field was selected
 if ($selected_fields) {

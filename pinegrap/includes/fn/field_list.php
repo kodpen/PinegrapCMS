@@ -45,6 +45,56 @@ function pg_field_list_rss_options()
 }
 
 /**
+ * The field ids Delete Selected posted (fields[]): each whole number above
+ * zero once, in the order posted. A value sent as an array or as anything
+ * but digits is left out, and a single value is no list.
+ *
+ * @param mixed $posted
+ * @return array of id strings
+ */
+function pg_field_list_selected_ids($posted)
+{
+    if (!is_array($posted)) {
+        return array();
+    }
+
+    $ids = array();
+
+    foreach ($posted as $value) {
+        if (!is_scalar($value)) {
+            continue;
+        }
+
+        $value = trim((string) $value);
+
+        if ((preg_match('/^[0-9]{1,10}$/', $value) === 1) && ((int) $value > 0)) {
+            $ids[(string) (int) $value] = true;
+        }
+    }
+
+    return array_map('strval', array_keys($ids));
+}
+
+/**
+ * Collects the warnings pg_field_form_layout_warning() gives, which writes
+ * them to a liveform: a value changed on the list answers in JSON and says
+ * them in its notice.
+ *
+ * @return object with add_warning($text) and the texts it was given
+ */
+function pg_field_list_warnings()
+{
+    return new class {
+        public $texts = array();
+
+        public function add_warning($text)
+        {
+            $this->texts[] = (string) $text;
+        }
+    };
+}
+
+/**
  * The field columns that change in place: name, label and required, and for
  * a custom form the RSS element and Office Use Only.
  *
@@ -200,7 +250,7 @@ function pg_field_list_rows($form_type_filter, $id = 0)
  * @param string $field   a pg_field_edit_columns() field
  * @param mixed  $value   pg_list_edit_parse()'s value
  * @param array  $context form_type, filter (pg_field_form_filter()), page_id,
- *                        product_id, product_group_id, user_id, form_name,
+ *                        page_type, product_id, product_group_id, user_id, form_name,
  *                        url (the field screen's address up to the id)
  * @return array the answer pg_list_edit_reply() sends
  */
@@ -244,6 +294,18 @@ function pg_field_quick_update($id, $field, $value, array $context)
         pg_pb_apply_form_template((int) $context['product_group_id']);
     }
 
+    // As Edit Field's Save: a page that draws its own layout file names its
+    // fields there, and the page's form goes to translate on save.
+    $warnings = pg_field_list_warnings();
+
+    if ((int) $context['page_id'] > 0) {
+        pg_field_form_layout_warning($warnings, (string) ($context['page_type'] ?? ''), $context['page_id']);
+
+        if (function_exists('pg_tr_owner_auto_saved')) {
+            pg_tr_owner_auto_saved('form', (int) $context['page_id'], (int) $context['user_id']);
+        }
+    }
+
     log_activity(lang(array('string' => '{var:1} field ({var:2}) on {var:1} ({var:3}) was modified', 'vars' => array((pg_field_form_type_name($context['form_type']) ?: 'product form'), ($field === 'name') ? $value : $row['name'], (string) ($context['form_name'] ?? '')))), $_SESSION['sessionusername'] ?? '');
 
     $rows = pg_field_list_rows($context['filter'], $id);
@@ -251,7 +313,7 @@ function pg_field_quick_update($id, $field, $value, array $context)
     $cell = $cells[$field];
     unset($cells[$field], $cells['position']);
 
-    return array(
+    $answer = array(
         'ok' => true,
         'value' => (string) ($cell['attributes']['data-pg-edit-value'] ?? ''),
         'html' => $cell['html'],
@@ -260,4 +322,10 @@ function pg_field_quick_update($id, $field, $value, array $context)
             return array('html' => $other['html'], 'class' => $other['class']);
         }, $cells),
     );
+
+    if ($warnings->texts) {
+        $answer['notice'] = implode(' ', $warnings->texts);
+    }
+
+    return $answer;
 }

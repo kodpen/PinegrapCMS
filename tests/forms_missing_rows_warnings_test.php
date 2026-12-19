@@ -112,7 +112,7 @@ function test_nothing_chosen_reads_defaults()
 {
 	$delete = forms_missing_rows_test_source('delete_fields.php');
 
-	pg_assert_true(strpos($delete, "\$selected_fields = (isset(\$_POST['fields']) && is_array(\$_POST['fields'])) ? \$_POST['fields'] : array();") !== false, 'selected fields');
+	pg_assert_true(strpos($delete, "\$selected_fields = pg_field_list_selected_ids(\$_POST['fields'] ?? null);") !== false, 'selected fields');
 	pg_assert_same(0, substr_count($delete, "\$_POST['fields'] as"), 'loop over the checked list');
 
 	pg_assert_true(strpos(forms_missing_rows_test_source('add_field.php'), "prepare_rich_text_editor_content_for_input(\$_POST['information'] ?? '')") !== false, 'information may be absent');
