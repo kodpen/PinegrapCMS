@@ -190,6 +190,33 @@ function test_marketplace_webhook_trendyol_reads_a_bare_package_and_skips_the_re
 	pg_assert_true(mp_trendyol_webhook_packages(webhook_test_account(), array())['ok'], 'nothing to import is not an error');
 }
 
+// A bare package under the older field name (id, not shipmentPackageId) and a
+// body that is a list of packages are read as well; a list entry that is no
+// package is left out.
+function test_marketplace_webhook_trendyol_reads_an_older_bare_package_and_a_list()
+{
+	$page = json_decode(webhook_test_fixture('webhook-package.json'), true);
+
+	$older = $page['content'][0];
+	unset($older['shipmentPackageId']);
+	$older['id'] = 3330111144;
+
+	$bare = mp_trendyol_webhook_packages(webhook_test_account(), $older);
+
+	pg_assert_same(array('3330111144'), array_column($bare['data']['packages'], 'remote_package_id'), 'older field name');
+
+	$second = $page['content'][0];
+	$second['shipmentPackageId'] = 3330111145;
+
+	$list = mp_trendyol_webhook_packages(webhook_test_account(), array($page['content'][0], $second, array('id' => 5)));
+
+	pg_assert_same(array('3330111144', '3330111145'), array_column($list['data']['packages'], 'remote_package_id'), 'a list of packages');
+
+	pg_assert_same(array(), mp_trendyol_webhook_packages(webhook_test_account(), array('id' => 5))['data']['packages'],
+		'an id without lines is no package');
+	pg_assert_false(mp_trendyol_webhook_is_package('x'));
+}
+
 function test_marketplace_webhook_trendyol_registers_with_an_api_key_for_every_status()
 {
 	$calls = array();
@@ -309,6 +336,19 @@ function test_marketplace_webhook_package_rebuilt_from_the_map_row()
 
 	pg_assert_same(array(), mp_sync_package_from_row(array('lines_json' => 'not json'))['lines']);
 	pg_assert_same(array(), mp_sync_package_from_row(array('lines_json' => null))['lines']);
+}
+
+// The acceptance pass works on the account as it is now: paused, switched
+// off or no longer accepting by itself in the meantime, it accepts nothing.
+function test_marketplace_webhook_acceptance_pass_reads_the_account_as_it_is_now()
+{
+	$account = webhook_test_account(array('auto_approve' => 1));
+
+	pg_assert_same($account, mp_sync_approve_account($account));
+	pg_assert_same(null, mp_sync_approve_account(null), 'deleted during the pull');
+	pg_assert_same(null, mp_sync_approve_account(webhook_test_account(array('auto_approve' => 0))), 'auto-accept switched off');
+	pg_assert_same(null, mp_sync_approve_account(webhook_test_account(array('auto_approve' => 1, 'status' => 'paused'))), 'paused');
+	pg_assert_same(null, mp_sync_approve_account(webhook_test_account()), 'never asked to accept');
 }
 
 /* ------------------------------------------------- firewall and screen */
