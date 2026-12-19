@@ -1341,6 +1341,34 @@ function install_run_deadline_passed($deadline, $now = null) {
 
 }
 
+// The key to start from once the lock is held: the version config.version holds when it
+// is a later version of the list than $from_key, else $from_key. Only ever forward: a
+// number the list does not hold, an earlier one (a database from before 5.5.0, whose
+// steps do not write it) or a read that fails keep the key the caller worked out.
+function install_locked_from_key($versions, $from_key) {
+
+	try {
+
+		$stored = db_value("SELECT version FROM config LIMIT 1");
+
+	} catch (Throwable $e) {
+
+		return $from_key;
+
+	}
+
+	if ((!is_string($stored)) || ($stored === '')) {
+
+		return $from_key;
+
+	}
+
+	$key = install_version_key($stored, $versions);
+
+	return (($key !== false) && ($key > $from_key)) ? $key : $from_key;
+
+}
+
 // Applies every version after $from_key, in order.
 //
 // $options:
@@ -1448,6 +1476,18 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 		$result['error'] = $e->getMessage();
 
 		return $result;
+
+	}
+
+	// The caller read config.version before it had the lock; another request may have
+	// applied versions since and let the lock go. The run starts from what is held now.
+	$locked_key = install_locked_from_key($versions, $from_key);
+
+	if ($locked_key != $from_key) {
+
+		$from_key = $locked_key;
+
+		$result['last'] = (($last !== null) && (isset($versions[$from_key + 1])) && ($last['version'] == $versions[$from_key + 1]['number'])) ? $last : null;
 
 	}
 
