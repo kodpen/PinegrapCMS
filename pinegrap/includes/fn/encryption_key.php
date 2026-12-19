@@ -122,6 +122,7 @@ function pg_encryption_key_reset_labels()
         'prototype_links' => lang('Prototype link addresses'),
         'event_tickets' => lang('Event tickets key'),
         'ad_conversions' => lang('Ad conversion access tokens'),
+        'erp_signatures' => lang('ERP document signatures'),
     );
 }
 

@@ -184,6 +184,7 @@
     "ERP delivery note {var:1} was cancelled through the API.": "ERP irsaliyesi {var:1} API üzerinden iptal edildi.",
     "ERP delivery note {var:1} was created through the API.": "ERP irsaliyesi {var:1} API üzerinden oluşturuldu.",
     "ERP delivery note {var:1} was invoiced through the API.": "ERP irsaliyesi {var:1} API üzerinden faturalandı.",
+    "ERP document signatures": "ERP belge imzaları",
     "ERP documents are read-only here. They are changed, cancelled or returned on their own screens.": "ERP belgeleri burada salt okunurdur. Düzenleme, iptal ve iade belgenin kendi ekranından yapılır.",
     "ERP documents are read-only in the file manager.": "ERP belgeleri Dosya Yöneticisi'nde salt okunurdur.",
     "ERP expense #{var:1} was cancelled through the API: {var:2}": "ERP gideri #{var:1} API üzerinden iptal edildi: {var:2}",

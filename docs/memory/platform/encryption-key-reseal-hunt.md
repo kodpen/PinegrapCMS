@@ -15,6 +15,6 @@ module: encryption_key
 - `pg_encryption_key_config_content()`, `pg_write_config_file()` (temp file, rename, OPcache dropped), the save's order (config.php first, re-seal last), the token check and the Manager gate of the settings screen, the error log (table and column only, never a value).
 
 ## What was left?
-- ERP signatures: `erp_signature_seal()` is an HMAC of the key and is not re-sealed, so after a reset every signed quote's PDF drops its signature silently (issue #16945).
+- ERP signatures (issue #16945, #16968): their HMAC seals are now carried over (`encryption-key-reseal-erp-signatures.md`).
 - A first-form gateway secret too long for the new form goes plain on a reset (documented in `commerce/payment-gateway-secrets.md`) and is counted as sealed again in the notice.
 - Links mailed with an HMAC of the key (support requests, form subscriptions, bookings) stop working after a reset; not listed on the card.

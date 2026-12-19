@@ -23,7 +23,10 @@ module: reseal
 - `pg_reseal_run()` returns `areas` => area => done/skipped/failed and `seconds` (the plan's request-budget question). The notice shows the done counts, a warning the failed ones. A missing table or column counts as nothing.
 
 ## Is the save request enough for a big site?
-- Not measured yet (`seconds` gives it); the time limit is lifted. Moving the re-seal to the general job would be a decision question.
+- Not measured (`seconds` gives it); the time limit is lifted. Moving it to the general job is a decision question.
+
+## What runs after the registry?
+- ERP signature seals (HMACs, area `erp_signatures`): `encryption-key-reseal-erp-signatures.md`.
 
 ## How is a value under the wrong key told apart?
 - `platform/encryption-key-reseal-wrong-key.md`.
