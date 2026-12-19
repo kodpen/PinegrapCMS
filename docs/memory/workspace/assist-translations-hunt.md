@@ -8,7 +8,7 @@ description: Bug hunt of the translations an assistant's job writes (2026-12-19)
 - Callers for how values arrive: `ws_changes_input()`, `ws_change_apply_record_check()` (the stale check), `ws_agent_undo_reverse()` / `ws_agent_change_undo()`, the tool in `assist_jobs.php`, the gate and "Do not touch" in `assist_areas.php`, the trial's adding up.
 
 ## What was fixed?
-- A translation of nothing but an ideographic, no-break or zero-width space passed `pg_tr_result_check()` (it trims ASCII spaces only) and hid the text on the live page in that language. `ws_assist_tr_check()` now asks `ws_assist_tr_text_error()`: a text that shows nothing (`ws_assist_tr_blank()`: no character but `\p{Z}`/`\p{C}` once tags are left out) where its source shows words is refused as `empty`, in words. Test: `tests/workspace_assist_translation_hunt_test.php`.
+- A translation of nothing but an ideographic, no-break or zero-width space passed `pg_tr_result_check()` (it trimmed ASCII spaces only) and hid the text on the live page in that language. Since #16822 `pg_tr_result_check()` itself refuses a text that shows nothing where its source shows words (`pg_tr_text_blank()`, `core/content-translation-result-check.md`), for every writer; `ws_assist_tr_text_error()` only calls it. Test: `tests/workspace_assist_translation_hunt_test.php`.
 
 ## What was read clean?
 - Merge: ids the record does not use are refused; texts are cleaned as the store writes them, so Undo's stale check passes; length is counted in characters (`mb_strlen`).

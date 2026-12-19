@@ -1146,7 +1146,7 @@ function pg_tr_csv_import_reason($error)
             return lang('the translation does not keep the tags of the text');
 
         case 'empty':
-            return lang('the translation is empty once unsafe markup is removed');
+            return lang('the translation shows nothing: it is empty, or has only spaces or invisible characters, once unsafe markup is removed');
     }
 
     return lang('the translation was refused');

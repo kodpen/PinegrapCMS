@@ -407,8 +407,28 @@ function pg_tr_runs_join($pieces, $answers, $format = 'text')
 }
 
 /**
+ * Does a text show nothing: no character but spaces of any script and
+ * invisible ones (\p{Z}, \p{C}), once its tags are left out and its
+ * entities read? PHP's trim() knows ASCII spaces only, so an ideographic or
+ * no-break space, `&nbsp;`, a zero-width space, a BOM, a word joiner or a
+ * direction mark passed as text. Pure.
+ *
+ * @param string $text
+ * @return bool
+ */
+function pg_tr_text_blank($text)
+{
+    $shown = html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $left = preg_replace('/[\p{Z}\p{C}\s]+/u', '', $shown);
+
+    // Not UTF-8: only the ASCII spaces are known.
+    return ($left === null) ? (trim($shown) === '') : ($left === '');
+}
+
+/**
  * Whether an engine's answer may be written: the tokens of the source are all
- * there, the same number of times, and nothing came back empty. Also whether
+ * there, the same number of times, and nothing came back empty (or showing
+ * nothing where the source shows words, pg_tr_text_blank()). Also whether
  * it is worth a second look: a length out of proportion (shorter than a fifth
  * or longer than five times the source).
  *
@@ -422,7 +442,7 @@ function pg_tr_result_check($source, $translated, $format = 'text', $keep_terms 
 {
     $translated = (string) $translated;
 
-    if (trim($translated) === '') {
+    if ((trim($translated) === '') || (pg_tr_text_blank($translated) && !pg_tr_text_blank((string) $source))) {
         return array('ok' => false, 'suspicious' => false, 'error' => 'empty');
     }
 

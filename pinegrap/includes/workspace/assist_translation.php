@@ -448,10 +448,8 @@ function ws_assist_tr_check($record, $values)
 
 /**
  * Why one translated text cannot be written, '' when it can: the check
- * every engine's answer passes (pg_tr_result_check()), and a text that
- * shows nothing where its source shows words. The store's check trims
- * ASCII spaces only, so a text of an ideographic, no-break or zero-width
- * space passed and hid the text on the page. Pure.
+ * every engine's answer passes (pg_tr_result_check()), which also refuses a
+ * text that shows nothing where its source shows words. Pure.
  *
  * @param string $source     the source text
  * @param string $text       the translation, as given
@@ -462,30 +460,9 @@ function ws_assist_tr_check($record, $values)
 function ws_assist_tr_text_error($source, $text, $format, $keep_terms = array())
 {
     $clean = pg_tr_sanitize_incoming((string) $text, (string) $format);
-
-    if (ws_assist_tr_blank($clean) && !ws_assist_tr_blank((string) $source)) {
-        return 'empty';
-    }
-
     $check = pg_tr_result_check((string) $source, $clean, (string) $format, $keep_terms);
 
     return empty($check['ok']) ? (string) $check['error'] : '';
-}
-
-/**
- * Does a text show nothing: no character but spaces of any script and
- * invisible ones, once its tags are left out and its entities read? Pure.
- *
- * @param string $text
- * @return bool
- */
-function ws_assist_tr_blank($text)
-{
-    $shown = html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    $left = preg_replace('/[\p{Z}\p{C}\s]+/u', '', $shown);
-
-    // Not UTF-8: only the ASCII spaces are known.
-    return ($left === null) ? (trim($shown) === '') : ($left === '');
 }
 
 /**
