@@ -676,8 +676,14 @@
         var self = this, a = this.doc.artboard, nodes = [], saved = [];
 
         this.doc.layers.forEach(function (l) {
-            // With its groups' opacity on its own (M.groupLook()).
+            // With its groups' opacity on its own (M.groupLook()); an svg
+            // layer inside the masks clipping it, as layerNode() puts the
+            // others (clipNode()).
             var n = l.hidden ? null : ((l.type === 'svg') ? svgSaveNode(M.groupLook(l)) : self.layerNode(M.groupLook(l)));
+
+            if (n && (l.type === 'svg') && self.clipNode) {
+                n = self.clipNode(l, n);
+            }
 
             if (n) {
                 nodes.push(n);

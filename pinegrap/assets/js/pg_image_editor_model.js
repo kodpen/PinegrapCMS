@@ -13514,8 +13514,11 @@
     // the layers alone, so a scene, a copy and undo carry it; groupTidy()
     // drops the mark once its group ends, groupCopy() renames it.
 
-    // What may be a mask: a closed shape, a path or a text.
-    var CLIP_MASK_KINDS = CLOSED_KINDS.concat(['path', 'text']);
+    // Whether l may be a mask: a closed shape or path (an open one has no
+    // area to show through), or a text.
+    function clipMaskable(l) {
+        return !!l && (isClosed(l) || (l.type === 'text'));
+    }
 
     // Whether l, whose groups are path, is the mask of its own innermost
     // group (a mask is a direct member of the group it clips).
@@ -13567,13 +13570,12 @@
     }
 
     // The selected ids made a clipping mask under group id gid: the topmost
-    // selected layer (a shape, a path or a text, not inside a selected
-    // group) becomes the mask of a new group of the selection (groupMake()).
+    // selected layer (clipMaskable(), not inside a selected group) becomes the mask of a new group of the selection (groupMake()).
     // Null when that cannot be: fewer than two items, another kind on top.
     function clipMake(layers, ids, gid) {
         var picked = pickedLayers(layers, ids), top = picked[picked.length - 1], made;
 
-        if ((picked.length < 2) || (CLIP_MASK_KINDS.indexOf(top.type) < 0) || (groupPath(top).length !== groupScope(layers, picked).length)) {
+        if ((picked.length < 2) || !clipMaskable(top) || (groupPath(top).length !== groupScope(layers, picked).length)) {
             return null;
         }
 
@@ -13613,14 +13615,37 @@
         return groupBreak(layers, gid);
     }
 
+    // The mask as a save's canvas cuts with it: its shape drawn solid and
+    // fully opaque, without line, gradient, shadow, eraser's strokes or
+    // motion, as an SVG <clipPath> takes only the shape's area. A text
+    // keeps its letters and its background box.
+    function clipSolid(l) {
+        var c = clone(l);
+
+        ['clipMask', 'grp', 'gfx', 'hidden', 'shadow', 'grad', 'bgGrad', 'erase', 'ink', 'outline', 'anim', 'att'].forEach(function (k) { delete c[k]; });
+        c.opacity = 1;
+        c.color = '#000000';
+
+        if (c.type === 'text') {
+            if (c.bg) {
+                c.bg = '#000000';
+            }
+        } else {
+            c.fill = 'solid';
+            c.stroke = 0;
+        }
+
+        return c;
+    }
+
     // Whether Make clipping mask and Release clipping mask are offered.
     function clipCan(layers, ids) {
         return { make: !!clipMake(layers, ids, 'g0'), release: !!clipOfSelection(layers, ids) };
     }
 
     var CLIPMASK = {
-        CLIP_MASK_KINDS: CLIP_MASK_KINDS, clipIsMask: clipIsMask, clipMaskLayer: clipMaskLayer, clipMasks: clipMasks, clipShows: clipShows,
-        clipMake: clipMake, clipOfSelection: clipOfSelection, clipRelease: clipRelease, clipCan: clipCan
+        clipMaskable: clipMaskable, clipIsMask: clipIsMask, clipMaskLayer: clipMaskLayer, clipMasks: clipMasks, clipShows: clipShows,
+        clipMake: clipMake, clipOfSelection: clipOfSelection, clipRelease: clipRelease, clipCan: clipCan, clipSolid: clipSolid
     };
 
     // ---- ATTACH (pg_image_editor_layers.js, the menu, the Path tab) ----

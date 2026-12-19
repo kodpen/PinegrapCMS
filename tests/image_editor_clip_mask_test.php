@@ -23,9 +23,10 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php';
 
 // Runs $script with the model as M, L(id, type, n, grp) a 50 x 50 layer at
-// x = 10 * n and marks(list) each layer's [id, grp, clipMask]. Answers the
-// script's JSON, null without Node.
-function image_editor_clip_mask_node($script)
+// x = 10 * n and marks(list) each layer's [id, grp, clipMask]; with $editor
+// the core, the layers part and the menu loaded and fake(layers) a bare
+// editor on them. Answers the script's JSON, null without Node.
+function image_editor_clip_mask_node($script, $editor = false)
 {
 	if (!function_exists('exec')) {
 		return null;
@@ -45,10 +46,28 @@ function image_editor_clip_mask_node($script)
 		return null;
 	}
 
-	$head = 'global.window = global;' . "\n"
-		. 'var M = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js') . ');' . "\n"
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'var M = require(' . json_encode($js . 'pg_image_editor_model.js') . '); window.PgImageEditorModel = window.PgImageEditorModel || M;' . "\n"
 		. 'function L(id, type, n, grp) { var o = { id: id, type: type, x: 10 * (n || 0), y: 10, w: 50, h: 50, rot: 0, opacity: 1 }; if (grp) { o.grp = grp; } return o; }' . "\n"
 		. 'function marks(list) { return list.map(function (l) { return [l.id, l.grp || null, l.clipMask || null]; }); }' . "\n";
+
+	if ($editor) {
+		foreach (array('', '_layers', '_menu') as $part) {
+			$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+		}
+
+		$head .= 'var Editor = window.PgImageEditor.parts.Editor, none = function () {};' . "\n"
+			. 'function fake(layers) {' . "\n"
+			. ' var e = Object.create(Editor.prototype);' . "\n"
+			. ' Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+			. ' e.doc = M.newDocument({ width: 200, height: 100 }); e.doc.layers = layers;' . "\n"
+			. ' e.tool = "select"; e.sel = []; e.view = { k: 1, x: 0, y: 0 }; e.ready = true; e.steps = 0; e.tools = { list: ["select"] };' . "\n"
+			. ' e.render = e.renderView = e.renderPanel = none; e.change = function (fn) { this.steps++; fn(this.doc); };' . "\n"
+			. ' e.actionState = function () { return { layers: this.sel.length, free: this.sel.length, picture: false, area: false, can: {} }; };' . "\n"
+			. ' return e;' . "\n"
+			. '}' . "\n";
+	}
 
 	file_put_contents($file, $head . $script);
 	$out = array();
@@ -67,7 +86,8 @@ function test_image_editor_clip_mask_make_and_release()
 		'var a = [L("pic", "image", 0), L("x", "rect", 1), L("shape", "ellipse", 2)], out = {};' . "\n"
 		. 'var c = M.clipMake(a, ["pic", "shape"], "g1"); out.made = marks(c);' . "\n"
 		. 'out.text = !!M.clipMake([L("p", "image"), L("t", "text", 1)], ["p", "t"], "g1");' . "\n"
-		. 'out.path = !!M.clipMake([L("p", "image"), L("v", "path", 1)], ["p", "v"], "g1");' . "\n"
+		. 'var v = L("v", "path", 1); v.closed = true; out.path = !!M.clipMake([L("p", "image"), v], ["p", "v"], "g1");' . "\n"
+		. 'out.openPath = M.clipMake([L("p", "image"), L("o", "path", 1)], ["p", "o"], "g1");' . "\n"
 		. 'out.imageTop = M.clipMake([L("s", "rect"), L("p", "image", 1)], ["s", "p"], "g1");' . "\n"
 		. 'out.lineTop = M.clipMake([L("p", "image"), L("l", "line", 1)], ["p", "l"], "g1");' . "\n"
 		. 'out.one = M.clipMake(a, ["shape"], "g1");' . "\n"
@@ -86,7 +106,8 @@ function test_image_editor_clip_mask_make_and_release()
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
 	pg_assert_same(array(array('x', null, null), array('pic', array('g1'), null), array('shape', array('g1'), 'g1')), $r['made'], 'the picture and the shape grouped where the shape lay, the shape marked');
 	pg_assert_true($r['text'], 'a text masks');
-	pg_assert_true($r['path'], 'a path masks');
+	pg_assert_true($r['path'], 'a closed path masks');
+	pg_assert_same(null, $r['openPath'], 'an open path makes no mask');
 	pg_assert_same(null, $r['imageTop'], 'a picture on top makes no mask');
 	pg_assert_same(null, $r['lineTop'], 'a line on top makes no mask');
 	pg_assert_same(null, $r['one'], 'one layer makes no mask');
@@ -152,6 +173,26 @@ function test_image_editor_clip_mask_hit_and_rows()
 		array('id' => 'pic', 'depth' => 1),
 	), $r['rows'], 'the clipping group and its mask marked');
 	pg_assert_false(isset($r['plain'][0]['clip']), 'a plain group is no clipping group');
+}
+
+// What a save's canvas cuts with: the mask's shape solid and opaque, its
+// own look left out; a text keeps its letters and its box.
+function test_image_editor_clip_mask_solid()
+{
+	$r = image_editor_clip_mask_node(
+		'var s = L("s", "star", 0, ["g1"]); s.clipMask = "g1"; s.fill = "none"; s.color = "#ff0000"; s.stroke = 6; s.opacity = 0.4; s.shadow = { color: "#000" }; s.grad = { kind: "linear" }; s.erase = [{ w: 1, h: 1, r: 1, pts: [[0, 0]] }];' . "\n"
+		. 'var t = L("t", "text", 0, ["g1"]); t.clipMask = "g1"; t.text = "Hi"; t.color = "#00ff00"; t.bg = "#ffffff"; t.outline = { color: "#000", width: 0.1 };' . "\n"
+		. 'console.log(JSON.stringify({ shape: M.clipSolid(s), text: M.clipSolid(t), kept: s.fill }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('id' => 's', 'type' => 'star', 'x' => 0, 'y' => 10, 'w' => 50, 'h' => 50, 'rot' => 0, 'opacity' => 1, 'fill' => 'solid', 'color' => '#000000', 'stroke' => 0), $r['shape'], 'the shape solid, nothing else of its look');
+	pg_assert_same(array('id' => 't', 'type' => 'text', 'x' => 0, 'y' => 10, 'w' => 50, 'h' => 50, 'rot' => 0, 'opacity' => 1, 'text' => 'Hi', 'color' => '#000000', 'bg' => '#000000'), $r['text'], 'the text\'s letters and box solid');
+	pg_assert_same('none', $r['kept'], 'the layer itself is left as it was');
 }
 
 // The bars and the context menu offer Make and Release as the state says.
