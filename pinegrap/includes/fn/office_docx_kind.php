@@ -240,9 +240,11 @@ function pg_office_docx_kind_context($zip, $document)
     // named under that address is not found by Word.
     $base = '';
     $targets = array();
+    $ids = array();
 
     foreach (pg_office_rels($zip, 'word/_rels/document.xml.rels') as $id => $relationship) {
         $targets[$relationship['type']] = $relationship['external'] ? '' : pg_office_part_name('word/', $relationship['target']);
+        $ids[(string) $id] = true;
     }
 
     if (preg_match('~\sType\s*=\s*"(http://schemas\.openxmlformats\.org/officeDocument/2006/relationships/|http://purl\.oclc\.org/ooxml/officeDocument/relationships/)[^"/]*"~', $rels, $type)) {
@@ -261,6 +263,7 @@ function pg_office_docx_kind_context($zip, $document)
         'base'      => $base,
         'parts'     => array(),
         'changed'   => array(),
+        'ids'       => $ids,
     );
 
     // The styles and the numbering are each read where the document's
@@ -274,7 +277,9 @@ function pg_office_docx_kind_context($zip, $document)
             return 'kind_unusual';
         }
 
-        $context[$kind] = array('xml' => null, 'prefix' => '', 'added' => '');
+        // A relationship may name a part the package lacks: the part is then
+        // written there, and no second relationship of the type is added.
+        $context[$kind] = array('xml' => null, 'prefix' => '', 'added' => '', 'named' => ($named !== null));
 
         if (!$there) {
             continue;
@@ -292,7 +297,7 @@ function pg_office_docx_kind_context($zip, $document)
             return 'kind_unusual';
         }
 
-        $context[$kind] = array('xml' => $xml, 'prefix' => $prefix, 'added' => '');
+        $context[$kind] = array('xml' => $xml, 'prefix' => $prefix, 'added' => '', 'named' => true);
     }
 
     // Styles by id: their type, name, whether they are the default
@@ -766,11 +771,20 @@ function pg_office_docx_kind_parts($zip, $context, &$links = null)
         $texts['word/' . $kind . '.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
             . '<w:' . $kind . ' xmlns:w="' . $attr($context['namespace']) . '">' . $pieces . $part['added'] . '</w:' . $kind . '>';
 
-        if (is_array($links)) {
+        // A relationship already naming the part is kept as the only one.
+        if (!$part['named'] && is_array($links)) {
             pg_office_docx_rel_add($links, $context['base'] . $kind, $kind . '.xml');
-        } else {
-            preg_match_all('/\sId\s*=\s*"rId(\d+)"/', $rels, $ids);
-            $id = 'rId' . (empty($ids[1]) ? 1 : max(array_map('intval', $ids[1])) + 1);
+        } elseif (!$part['named']) {
+            // An id no relationship has, read as the package reads them
+            // (either quote).
+            $number = count($context['ids']) + 1;
+
+            while (isset($context['ids']['rId' . $number])) {
+                $number++;
+            }
+
+            $id = 'rId' . $number;
+            $context['ids'][$id] = true;
             $rels = pg_office_sheets_append($rels, 'Relationships', '<Relationship Id="' . $id . '" Type="' . $attr($context['base'] . $kind) . '" Target="' . $kind . '.xml"/>');
         }
 
