@@ -32,3 +32,31 @@ function test_stock_pickup_hunt_covers_counts_holds()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/stock_pickup.php');
 	pg_assert_true(strpos($source, 'pg_stock_hold_held_for(array_keys($needs), $location_id, $order_id)') !== false, 'the filter reads the holds at each location for the cart');
 }
+
+// An order placed for pickup keeps naming its place after the location is
+// turned off: the receipt, the order screen and the shipped mail tell the
+// customer where to collect it. The checkout still offers enabled ones only.
+function test_stock_pickup_hunt_placed_order_names_a_turned_off_location()
+{
+	$locations = array(
+		array('id' => 3, 'name' => 'Shop', 'address' => '', 'enabled' => 1),
+		array('id' => 5, 'name' => 'Closed shop', 'address' => '', 'enabled' => 0),
+	);
+
+	pg_assert_same(null, pg_stock_pickup_location_of(5, $locations), 'the checkout: a turned-off location is not offered');
+	pg_assert_same('Closed shop', pg_stock_pickup_location_of(5, $locations, false)['name'], 'a placed order: the turned-off location still named');
+	pg_assert_same(null, pg_stock_pickup_location_of(99, $locations, false), 'an unknown location is never named');
+
+	$source = function ($relative) {
+		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $relative);
+	};
+
+	pg_assert_true(strpos($source('includes/fn/stock_pickup.php'), '$location = pg_stock_pickup_location($method_id, false);') !== false, 'the shipped mail names a turned-off location');
+	pg_assert_true(strpos($source('view_order.php'), "pg_stock_pickup_location(\$recipient['shipping_method_id'], false)") !== false, 'the order screen names a turned-off location');
+
+	foreach (array('get_order_receipt.php', 'get_order_receipt_in_plain_text.php') as $file) {
+		pg_assert_same(0, substr_count($source($file), "pg_stock_pickup_describe(\$row['shipping_method_id'], \$row['shipping_method_description'])")
+			+ substr_count($source($file), "pg_stock_pickup_describe(\$row['shipping_method_id'], \$row['shipping_method_description'], true)")
+			+ substr_count($source($file), "pg_stock_pickup_describe(\$pickup_ship_to['shipping_method_id'], \$pickup_ship_to['shipping_method_description'])"), $file . ': every call names a turned-off location');
+	}
+}

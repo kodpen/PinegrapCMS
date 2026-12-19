@@ -1249,8 +1249,9 @@ if (!$_POST) {
                             h($recipient['shipping_method_name']) . ' (' . h($recipient['shipping_method_code']) . ')' .
                         '</a>';
 
-                    // The place a pickup order is collected at.
-                    $pickup_location = pg_stock_pickup_location($recipient['shipping_method_id']);
+                    // The place a pickup order is collected at, also when the location
+                    // was turned off after the order was placed.
+                    $pickup_location = pg_stock_pickup_location($recipient['shipping_method_id'], false);
 
                     if ($pickup_location) {
                         $shipping_method .= '<div class="small fg-secondary">' . h(lang('Pickup at') . ': ' . pg_stock_pickup_place($pickup_location)) . '</div>';

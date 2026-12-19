@@ -23,13 +23,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The enabled location a pickup method names, or null.
+ * The location a pickup method names, or null. The checkout asks for an
+ * enabled one; a placed order's documents name the place also after it was
+ * turned off ($enabled_only false), since the order is still collected there.
  *
- * @param int   $location_id shipping_methods.stock_location_id
- * @param array $locations   rows with id, enabled (pg_stock_locations())
+ * @param int   $location_id  shipping_methods.stock_location_id
+ * @param array $locations    rows with id, enabled (pg_stock_locations())
+ * @param bool  $enabled_only
  * @return array|null
  */
-function pg_stock_pickup_location_of($location_id, array $locations)
+function pg_stock_pickup_location_of($location_id, array $locations, $enabled_only = true)
 {
     $location_id = (int) $location_id;
 
@@ -38,7 +41,7 @@ function pg_stock_pickup_location_of($location_id, array $locations)
     }
 
     foreach ($locations as $location) {
-        if (((int) $location['id'] === $location_id) && (!isset($location['enabled']) || ((int) $location['enabled'] === 1))) {
+        if (((int) $location['id'] === $location_id) && (!$enabled_only || !isset($location['enabled']) || ((int) $location['enabled'] === 1))) {
             return $location;
         }
     }
@@ -166,13 +169,16 @@ function pg_stock_pickup_method_locations(array $method_ids)
 }
 
 /**
- * The enabled location a shipping method lets the customer collect at, or
- * null when it is not a pickup method (or the site has no locations).
+ * The location a shipping method lets the customer collect at, or null when
+ * it is not a pickup method (or the site has no locations). The checkout
+ * asks for an enabled one; a placed order's documents pass false to name a
+ * location turned off since.
  *
- * @param int $method_id
+ * @param int  $method_id
+ * @param bool $enabled_only
  * @return array|null row with id, name, address
  */
-function pg_stock_pickup_location($method_id)
+function pg_stock_pickup_location($method_id, $enabled_only = true)
 {
     $map = pg_stock_pickup_method_locations(array($method_id));
 
@@ -180,7 +186,7 @@ function pg_stock_pickup_location($method_id)
         return null;
     }
 
-    return pg_stock_pickup_location_of($map[(int) $method_id], pg_stock_locations(true));
+    return pg_stock_pickup_location_of($map[(int) $method_id], pg_stock_locations($enabled_only), $enabled_only);
 }
 
 /**
@@ -333,11 +339,13 @@ function pg_stock_pickup_methods_filter(array $method_ids, $order_id)
  * @param int    $method_id
  * @param string $description
  * @param bool   $html
+ * @param bool   $enabled_only false for a placed order: its place is named
+ *                             also when the location was turned off since
  * @return string
  */
-function pg_stock_pickup_describe($method_id, $description, $html = false)
+function pg_stock_pickup_describe($method_id, $description, $html = false, $enabled_only = true)
 {
-    $location = pg_stock_pickup_location($method_id);
+    $location = pg_stock_pickup_location($method_id, $enabled_only);
 
     return pg_stock_pickup_description($description, $location ? pg_stock_pickup_place($location) : '', $html);
 }
@@ -356,7 +364,9 @@ function pg_stock_pickup_mail_fields($ship_to_ids)
 
     if ($ids && pg_stock_has_locations()) {
         foreach (db_values("SELECT shipping_method_id FROM ship_tos WHERE id IN (" . implode(',', $ids) . ") ORDER BY id") as $method_id) {
-            $location = pg_stock_pickup_location($method_id);
+            // A placed order is collected where it was ordered, also when
+            // that location was turned off since.
+            $location = pg_stock_pickup_location($method_id, false);
 
             if ($location) {
                 $places[] = pg_stock_pickup_place($location);
