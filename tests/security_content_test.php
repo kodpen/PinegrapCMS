@@ -321,6 +321,56 @@ function test_security_content_rules_read_a_custom_javascript_field()
 	pg_assert_same(array(), pg_security_content_rules('[]', $known));
 }
 
+// The asset list is read as get_page_content.php prints it: only the two
+// sentinels are skipped, any JSON that decodes to an array is a list, and a
+// json entry is printed with its `</` escaped, so it cannot load a script.
+function test_security_content_rules_read_an_asset_list_as_the_page_prints_it()
+{
+	$known = pg_security_content_known_hosts('own.example', '');
+	$finding = array('content_script_host' => array('evil.example'));
+
+	pg_assert_same($finding, pg_security_content_rules('[{"type":"external-js","content":"https://evil.example/a.js","meta":"x"}]', $known), 'a meta value that is no sentinel is printed');
+	pg_assert_same($finding, pg_security_content_rules('{"0":{"type":"external-js","content":"https://evil.example/a.js"}}', $known), 'a JSON object decodes to an array too');
+	pg_assert_same($finding, pg_security_content_rules(" \n{\"a\":{\"type\":\"external-js\",\"content\":\"https://evil.example/a.js\"}}", $known));
+
+	// The sentinels print the software's own script, a turned-off entry nothing.
+	pg_assert_same(array(), pg_security_content_rules('[{"type":"external-js","content":"https://evil.example/a.js","meta":"bootstrap-js"},{"type":"external-js","content":"https://evil.example/b.js","meta":"jquery-js"}]', $known));
+	pg_assert_same(array(), pg_security_content_rules('[{"type":"external-js","content":"https://evil.example/a.js","meta":"x","enabled":false}]', $known));
+	pg_assert_same(array(), pg_security_content_rules('[{"type":"json","name":"data","content":"{}</script><script src=\\"https://evil.example/a.js\\"></script>"}]', $known), 'a json entry is printed escaped');
+}
+
+function test_design_asset_list_takes_what_the_printer_takes()
+{
+	pg_assert_same(array(array('type' => 'js')), pg_design_asset_list('[{"type":"js"}]'));
+	pg_assert_same(array('a' => 1), pg_design_asset_list(' {"a":1}'));
+	pg_assert_same(null, pg_design_asset_list('alert(1);'));
+	pg_assert_same(null, pg_design_asset_list('"text"'));
+	pg_assert_same(null, pg_design_asset_list('[1,'));
+	pg_assert_same(null, pg_design_asset_list(null));
+
+	pg_assert_same(true, pg_design_asset_is_sentinel(array('meta' => 'bootstrap-js')));
+	pg_assert_same(true, pg_design_asset_is_sentinel(array('meta' => 'jquery-js')));
+	pg_assert_same(false, pg_design_asset_is_sentinel(array('meta' => 'x')));
+	pg_assert_same(false, pg_design_asset_is_sentinel(array('meta' => '')));
+	pg_assert_same(false, pg_design_asset_is_sentinel(array('type' => 'js')));
+	pg_assert_same(false, pg_design_asset_is_sentinel('bootstrap-js'));
+}
+
+function test_design_asset_json_block_cannot_close_its_script()
+{
+	$block = pg_design_asset_json_block('data', '{}</script><script src="https://evil.example/a.js"></script><script type="application/json">{}');
+
+	pg_assert_same(1, substr_count(strtolower($block), '</script'), 'only the block\'s own end tag');
+	pg_assert_same(0, preg_match('~<script[^>]*\ssrc=~i', $block));
+	pg_assert_same(true, strpos($block, '<script type="application/json" id="data">') === 0);
+
+	// Still the same value for a reader of the data block.
+	$block = pg_design_asset_json_block('a"b', '{"html":"</p></SCRIPT>"}');
+	pg_assert_same(true, strpos($block, 'id="a&quot;b"') !== false);
+	$json = trim(preg_replace('~^<script[^>]*>|</script>\s*$~', '', $block));
+	pg_assert_same(array('html' => '</p></SCRIPT>'), json_decode($json, true));
+}
+
 function test_security_content_rules_read_a_long_script_body()
 {
 	// Over a megabyte of code before the redirect: a lazy pattern stops at
