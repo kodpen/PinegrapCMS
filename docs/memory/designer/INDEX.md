@@ -271,6 +271,7 @@
 - design-template-bakery-home.md: Bakery template's home and celebration cakes on the Bakery blocks (1.1.0, #8715): sections, the oven data, motion, what the editor cannot do yet, tests
 - design-template-bakery-ratings-workshops.md: Bakery template 1.2.0 (TR22): reviews with stars under every product, the Workshop Calendar page (upcoming dates of the site's calendars) with a page per date, its links and motion, its features
 - design-template-bakery.md: Bakery template (pinegrap-bakery): daily bake and cakes as page content, cake orders and wholesale enquiries as requests, baking classes collection, pickup shop, pbk- look, tests.
+- design-template-bikeshop-account.md: Bike Shop template's account part (pinegrap-bikeshop/account.php): sign-in, My Account, settings, staff and account e-mail pages, the widget each places, the forms and what assembly must list
 - design-template-blog-cover.md: A design template's blog or article Cover Image input takes image/* and carries _cf.kind = image; templates whose $file helper defaults to documents pass it explicitly (#7513)
 - design-template-booking.md: A template's `booking` key (TF2): sample services and weekly hours, Publish making them when Settings › Bookings has no service, the publisher as staff, the journey's "Booking hours" step [decision: decisions-made-product-154.md]
 - design-template-bookshop-events.md: Bookshop template (1.3.0) events as records of a collection form, the Café way: New Event page, sample events dated from today, home and events lists from today on, no fixed dates [decision: here]
@@ -375,7 +376,7 @@
 - design-template-library-pages.md: Public Library 2.0.0 (#8846): home, visit, Central Library and catalogue drawn on the Library blocks and the general hours and floor blocks; the data behind them, motion, browser fixes, tests
 - design-template-library-refresh.md: Public Library 2.1.0 (TR34): library calendar, Friends of the Library membership products, accessibility statement, volunteering page, branches on the contact page's map, features
 - design-template-library.md: Public Library template (pinegrap-library): branches as data, catalogue and events as collections, card, reservation, place and room requests, no shop, plb- look, tests.
-- design-template-likeness.md: The likeness test between design templates (TG1): what is compared, the thresholds and why, the list of alike pairs, how a pair leaves it [decision: here]
+- design-template-likeness.md: The likeness test between design templates (TG1, TG7): the three profiles compared (home page, signature pages, both), the thresholds and why, the list of alike pairs, how a pair leaves it [decision: here]
 - design-template-look-wins.md: data-pg-look on <html> (site, canvas, preview); a design template's fonts only under [data-pg-look], no rounded-pill or rounded-0 on a btn; test and pending list [decision: here]
 - design-template-magazine-a11y.md: Magazine accessibility: ink focus rings on links, buttons, fields and the shelf, headings that never repeat, e-mail frames light in the dark theme, the core items left open.
 - design-template-magazine-issues.md: Magazine issues: office pick list with the stored default Online only, ?issue= contents, index of live Editor's letters, value links, plain names, launching one.

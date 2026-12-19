@@ -953,6 +953,7 @@
 - picker-upload.md: The picker dialog's Upload (picker.php request upload), its Recently used list kept in the browser, and several picks (multiple): rules, keys, where each is checked
 - picker-user-folders.md: What the picker tells a User (role 3) about folders: the folder line kept to their own folders, a binned pick checked in the folder it came from (#12520)
 - picture-file-actions-hunt.md: Bug hunt of a picture's file actions (Rotate, Optimize, Scale down, the facts read again) behind api.php picture_file: what was fixed, what read clean, what was left
+- picture-tiles-busy-state.md: Pictures card: which request dims a tile (aria-busy) and lifts it again; a quiet facts read after the Artifact Canvas never ends a running Rotate or Optimize (#17022)
 - picture-tiles-card.md: The Pictures card as picture tiles (PT1, #12924): pg_pb_render_image_picker(), the options sheet and its Compress and scale down switch (PT5), the tile's two twins, the Small mark
 - picture-tiles-file-actions.md: A picture's file actions on the Pictures card (PT4, #13005): Edit in Artifact Canvas, Optimize/Optimized, Scale down to the product ceiling, Rotate; api.php picture_file and its File Manager gate
 - picture-tiles-menu.md: A picture's menu on the Pictures card (PT3): facts printed with each tile, entries by state, View, Replace, Show in File Manager (?file=), Address and File is gone marks, phone sheet
