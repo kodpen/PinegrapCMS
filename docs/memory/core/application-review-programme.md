@@ -21,8 +21,7 @@ module: application_programs
 - A draft saved for later is completed in `edit_submitted_form.php`; the submitter may finish it until the close, a forms manager always.
 
 ## What happens after the save?
-- A completed submission (`complete` 1, in `custom_form.php` or when a draft is completed) gets its `application_entries` row in the open programme: category from the category field's first answer, `eligible` 1 or 2 with `{reasons}` in `eligibility_note`. `INSERT IGNORE` on the unique `form_id`.
-- Eligibility never refuses: a failing entry is saved and marked not eligible.
+- A completed submission gets its `application_entries` row in the open programme, whichever path completes it (`application-entry-paths.md`). Eligibility never refuses: a failing entry is saved and marked not eligible.
 
 ## How is a not eligible entry let in?
 - The submitted form's screen shows an "Application" card to forms managers: pill Eligible, Not eligible (amber), Let in, with the reasons in words (`pg_application_reason_text()`).
