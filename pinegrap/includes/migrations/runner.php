@@ -1276,7 +1276,9 @@ function install_shutdown_guard() {
 
 	if (is_array($last) && in_array($last['type'], array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR, E_RECOVERABLE_ERROR))) {
 
-		$message = $last['message'] . ' (' . basename($last['file']) . ':' . $last['line'] . ')';
+		install_log('fatal error: ' . $last['message'] . ' (' . $last['file'] . ':' . $last['line'] . ')');
+
+		$message = install_error_text($last['message']) . ' (' . basename($last['file']) . ':' . $last['line'] . ')';
 
 	}
 
@@ -1308,10 +1310,58 @@ function install_run_end() {
 
 }
 
+// A PHP message as the screen, data/temp/upgrade_last.json and the progress file show it:
+// the first line only (a fatal error of an uncaught exception carries its stack trace), and
+// the directory of the software and the one above it (the site) cut from every path, so
+// /home/user/public_html/pinegrap/includes/fn/core.php reads includes/fn/core.php. The
+// error log keeps the whole message.
+function install_error_text($text) {
+
+	$text = (string) $text;
+
+	$cut = strpos($text, "\nStack trace:");
+
+	if ($cut !== false) {
+
+		$text = substr($text, 0, $cut);
+
+	}
+
+	$software = realpath(dirname(__FILE__) . '/../..');
+
+	if ($software === false) {
+
+		return trim($text);
+
+	}
+
+	// the software's directory before the site's, so its paths keep only what is inside it
+	foreach (array($software, dirname($software)) as $root) {
+
+		$root = rtrim(str_replace('\\', '/', $root), '/');
+
+		if (strlen($root) < 2) {
+
+			continue;
+
+		}
+
+		foreach (array($root, str_replace('/', '\\', $root)) as $spelling) {
+
+			$text = str_replace(array($spelling . '/', $spelling . '\\'), '', $text);
+
+		}
+
+	}
+
+	return trim($text);
+
+}
+
 // What a failed step is reported as: the message, and for a query failure the statement.
 function install_describe_error($e) {
 
-	$description = array('message' => $e->getMessage(), 'statement' => '');
+	$description = array('message' => install_error_text($e->getMessage()), 'statement' => '');
 
 	if ($e instanceof InstallQueryException) {
 
