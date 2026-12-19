@@ -13,6 +13,7 @@ module: designer_ai_console
 - Every entry of a huge list was read and each huge text measured whole: now the newest 240 entries, a field's head only.
 - Two requests whose model gives no call ids shared a wait id; the Studio answers each id once, so the second line was never asked and timed out after 600 s. A wait now has its own id.
 - A line that ran but answered after the wait ended was told "Nothing was run for it.".
+- The rows stayed in the work file after the request ended (#17004): now dropped when it ends.
 
 ## Which fault did SA9 fix on the way?
 - Pinegrap AI's router (`ws_ai_tool_run()`) sent only `read_page`, `page_*` and the site tools to the editor; it now routes every name of the page, site and Console lists.
@@ -20,8 +21,5 @@ module: designer_ai_console
 ## What read clean?
 - Data marking: `console_read` and a line's result are JSON with a note that the rows are data; the run card escapes the line and the why (`esc()`).
 - Who answers: only the asker, a Designer or above, the running request, the wait's id, before its end, compared against the `ai_state` read. A held step returns before the model call, so the one-call lock is never held while waiting.
-
-## What was left?
-- Issue #17004: the rows stay in the work file after the request ends.
 
 Related: docs/memory/designer/designer-console-assistant.md, docs/memory/workspace/agent-browser-wait.md

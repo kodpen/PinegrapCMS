@@ -440,3 +440,15 @@ function test_designer_ai_console_rows_dropped_when_request_taken_up()
 		pg_assert_same(1, count(pg_design_ai_work_read(990000105)['console']), 'the new request keeps its own');
 	});
 }
+
+function test_designer_ai_console_rows_dropped_for_a_request_never_sent()
+{
+	designer_ai_console_with_work(array(990000106), function () {
+		pg_design_ai_work_console_drop(990000106);
+
+		pg_assert_true(!array_key_exists('console', pg_design_ai_work_read(990000106)), 'a request cancelled before it was sent keeps no rows');
+	});
+
+	pg_design_ai_work_console_drop(990000107);
+	pg_assert_true(!is_file(pg_design_ai_work_path(990000107)), 'a request with no work file gets none');
+}

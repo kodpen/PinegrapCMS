@@ -336,7 +336,8 @@ function pg_design_ai_work_transcript($messages)
 /**
  * Keeps a request's transcript when it stops or is refused before an
  * answer; Pinegrap AI's conversation is on the request (ai_state), Claude's
- * is in its own cloud and leaves the list alone.
+ * is in its own cloud and leaves the list alone. The Console rows it was
+ * asked with are dropped: console_read reads them only while it runs.
  *
  * @param array $row the request as it was before it closed
  */
@@ -351,13 +352,15 @@ function pg_design_ai_work_halted($row)
 
     pg_design_ai_work_change((int) $row['id'], function ($work) use ($talk) {
         $work['transcript'] = $talk;
+        unset($work['console']);
 
         return $work;
     });
 }
 
 /**
- * Drops what an answered request no longer needs: the transcripts.
+ * Drops what an answered request no longer needs: the transcripts and the
+ * Console rows it was asked with.
  *
  * @param int $id
  */
@@ -369,10 +372,30 @@ function pg_design_ai_work_answered($id)
 
     pg_design_ai_work_change($id, function ($work) {
         $work['transcript'] = null;
+        unset($work['console']);
 
         if (is_array($work['before'])) {
             $work['before']['transcript'] = null;
         }
+
+        return $work;
+    });
+}
+
+/**
+ * Drops the Console rows a request was asked with, for a request that ends
+ * without pg_design_ai_work_halted() or pg_design_ai_work_answered().
+ *
+ * @param int $id
+ */
+function pg_design_ai_work_console_drop($id)
+{
+    if (!is_file(pg_design_ai_work_path($id)) || !array_key_exists('console', pg_design_ai_work_read($id))) {
+        return;
+    }
+
+    pg_design_ai_work_change($id, function ($work) {
+        unset($work['console']);
 
         return $work;
     });
@@ -399,7 +422,8 @@ function pg_design_ai_work_resumable($row, $user_id, $work)
 /**
  * Ties a new request to the one it takes up. "Go on" carries the list and
  * the transcript over; "Start again" carries nothing. Either way the old
- * request's transcript is dropped and it cannot be taken up twice.
+ * request's transcript and Console rows are dropped (the new request is
+ * asked with the Console as it is now) and it cannot be taken up twice.
  *
  * @param int    $new_id
  * @param int    $old_id
@@ -422,6 +446,7 @@ function pg_design_ai_work_take_up($new_id, $old_id, $mode)
 
     pg_design_ai_work_change($old_id, function ($work) use ($new_id) {
         $work['transcript'] = null;
+        unset($work['console']);
         $work['continued_by'] = (int) $new_id;
 
         return $work;

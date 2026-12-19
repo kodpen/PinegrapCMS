@@ -1248,6 +1248,11 @@ function ws_ai_watchdog()
         db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(lang('It could not be sent to Pinegrap AI within a day.')) . "', ai_state = NULL
             WHERE id = '" . (int) $row['id'] . "'");
         ws_message_touch($row['message_id']);
+
+        // A Studio request never sent keeps no Console rows.
+        if (ws_design_ai() && pg_design_ai_is_design_request($row)) {
+            pg_design_ai_work_console_drop((int) $row['id']);
+        }
     }
 }
 
