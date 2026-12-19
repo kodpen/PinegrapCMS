@@ -8725,6 +8725,39 @@ function pg_design_asset_address($content, $path, $software_directory)
     return (filter_var($url, FILTER_VALIDATE_URL) || strpos($url, '/') === 0) ? $url : '';
 }
 
+// A design's script list (page_custom_js / style_custom_js) as the page reads
+// it: whatever JSON decodes to an array, an object included; null for legacy
+// plain code. The page printer and the Security Scan both call this, so the
+// scan reads the entries the page prints. A JSON text that decodes to an
+// array starts with `[` or `{`, so other text (a long region) is refused
+// without decoding.
+function pg_design_asset_list($json)
+{
+    if (!is_string($json)) return null;
+    $start = ltrim($json, " \t\n\r");
+    if ($start === '' || ($start[0] !== '[' && $start[0] !== '{')) return null;
+    $list = json_decode($json, true);
+    return is_array($list) ? $list : null;
+}
+
+// Whether a script list entry is a sentinel row: it prints the software's own
+// CDN script (Bootstrap's bundle, jQuery) at its position, not its content.
+// Every other `meta` value is printed by its type like any entry.
+function pg_design_asset_is_sentinel($entry)
+{
+    return is_array($entry) && isset($entry['meta'])
+        && in_array($entry['meta'], array('bootstrap-js', 'jquery-js'), true);
+}
+
+// A script list's `json` entry as the page prints it: a data block. `</` in
+// the content is written `<\/` (the same JSON value), so `</script>` in it
+// cannot end the block and open a script of its own.
+function pg_design_asset_json_block($name, $content)
+{
+    return '<script type="application/json" id="' . htmlspecialchars((string) $name, ENT_QUOTES, 'UTF-8') . '">' . "\n"
+        . str_replace('</', '<\\/', (string) $content) . "\n</script>\n";
+}
+
 // The design's asset list (style_custom_css / style_custom_js JSON) with its
 // page references moved to new pages: `$prefix<key>` becomes the page id
 // $ids[<key>]. The editor's save turns `tab:<key>` into the ids it has just

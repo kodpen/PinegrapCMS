@@ -85220,7 +85220,10 @@ const StyleDesigner = (function () {
             if (f.type === 'external-js') {
                 if (f.content && f.content.trim()) _pvExtJs += '    <script' + (f.module ? ' type="module"' : '') + ' src="' + f.content.trim() + '"><\/script>\n';
             } else if (f.type === 'json') {
-                if (f.content) _pvJsonJs += '    <script type="application/json" id="' + f.name.replace(/"/g, '') + '">\n' + f.content + '\n    <\/script>\n';
+                // `</` written `<\/` (the same JSON value), as the page
+                // prints it (pg_design_asset_json_block()): a `</script>` in
+                // the data cannot end the block and open a script.
+                if (f.content) _pvJsonJs += '    <script type="application/json" id="' + f.name.replace(/"/g, '') + '">\n' + f.content.replace(/<\//g, '<\\/') + '\n    <\/script>\n';
             } else if (f.module) {
                 if (f.content) _pvModuleJs += '    <script type="module">\n/* ' + f.name.replace(/\*\//g, '') + ' */\n' + f.content.replace(/<\/script/gi, '<\\/script') + '\n    <\/script>\n';
             } else {

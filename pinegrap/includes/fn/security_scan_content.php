@@ -409,23 +409,20 @@ function pg_security_content_handler_code($text)
 }
 
 /**
- * A design's asset list (page_custom_js, style_custom_js: a JSON list of
- * entries with a type and content) as the page prints it: the addresses of
- * its external scripts and the code of its inline ones. Null when the text
- * is no such list.
+ * A design's asset list (page_custom_js, style_custom_js: JSON entries with
+ * a type and content) as the page prints it (get_page_content.php, through
+ * the same pg_design_asset_list() and pg_design_asset_is_sentinel()): the
+ * addresses of its external scripts and the code of its inline ones. Null
+ * when the text is no such list.
  *
  * @param string $text
  * @return array|null array('urls' => string[], 'code' => string)
  */
 function pg_security_content_asset_list($text)
 {
-    if (!preg_match('/^\s*\[/', $text)) {
-        return null;
-    }
+    $list = pg_design_asset_list($text);
 
-    $list = json_decode($text, true);
-
-    if (!is_array($list)) {
+    if ($list === null) {
         return null;
     }
 
@@ -435,7 +432,7 @@ function pg_security_content_asset_list($text)
     foreach ($list as $entry) {
         // A turned-off entry is not printed; a sentinel prints the
         // software's own CDN script.
-        if (!is_array($entry) || (isset($entry['enabled']) && ($entry['enabled'] === false)) || !empty($entry['meta'])
+        if (!is_array($entry) || (isset($entry['enabled']) && ($entry['enabled'] === false)) || pg_design_asset_is_sentinel($entry)
             || !isset($entry['content']) || !is_string($entry['content'])) {
             continue;
         }
@@ -447,6 +444,8 @@ function pg_security_content_asset_list($text)
         } elseif ($type !== 'json') {
             $code[] = $entry['content'];
         }
+        // A json entry is data: pg_design_asset_json_block() prints it with
+        // its `</` escaped, so no script tag in it can run.
     }
 
     return array('urls' => $urls, 'code' => implode("\n", $code));
