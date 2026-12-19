@@ -19,17 +19,17 @@ description: Asking in a person's talk with an assistant: the talk's own assista
 - No mention means no inbox line, bell or push; the bell's line while the panel is shut: `ui/assistant-panel-talk.md`.
 
 ## Are two questions of a talk answered at once?
-- No. Pinegrap AI answers one request at a time site-wide. Claude's list and dispatch leave out a talk's request while an earlier one of the same talk is queued, sent or running (`ws_talk_queue_free_sql()`), and its claim answers 409 held (`ws_talk_request_waits()`).
+- No. Pinegrap AI's queued pick (`ws_ai_kick()`) leaves out a talk's request while an earlier one of it is open (`ws_talk_queue_free_sql()`); a held one is passed by otherwise (`assistant-talk-ask-hunt.md`). Claude's list and dispatch leave out a talk's request while an earlier one of the same talk is queued, sent or running (`ws_talk_queue_free_sql()`), and its claim answers 409 held (`ws_talk_request_waits()`).
 - A talk's request is always the routine's, never the asker's own Claude session (`ws_talk_request_ids()` in `ws_claude_request_holders()`): a session writes as the asker.
 
 ## What place does a line carry?
 - `ws_messages.asked_place`, a tag the server builds (`ws_talk_place_for()` from `ws_send`'s `place`, `place_screen`, `place_kind`, `place_id`): `panel[:<screen file>][ <#kind:id>]`, `studio[:<page id>]`, `canvas[:<file id>]`, `workspace`, `dashboard`. At most 100 characters.
-- A screen is kept only when the server knows it (`ws_talk_place_screens()`: the panel search's screens, `pg_assistant_panel_kinds()`, `_view_screens()`); a record only of a kind a panel screen names, and only when the asker may open it. A tag sent whole is no place; `ws_message_send()` keeps only a tag `ws_talk_place_parse()` reads.
-- A list screen's filter line stays in the line's words, as the drawer sends it: it is the browser's text and does not fit the column.
+- A screen is kept only when the server knows it (`ws_talk_place_screens()`); a record only of a kind a panel screen names, and only when the asker may open it. A tag sent whole is no place; `ws_message_send()` keeps only a tag `ws_talk_place_parse()` reads.
+- A list screen's filter line stays in the line's words: it is the browser's text.
 
 ## What words does a place show?
 - `ws_talk_place_label($tag, $viewer)`: "Orders" for a panel screen, "Order · <label>" for a record the viewer may open, its kind alone when they may not, "Studio · <page>", "Artifact Canvas · <file>", "Workspace", "Dashboard"; "Panel" for a screen with no name.
 - Drawn as the talk's place line (`ui/assistant-panel.md`).
 
 ## Where is it tested?
-- `tests/workspace_assistant_talk_asking_test.php`. Not tried on a database or a sandbox: the request rows, the answer through Claude's routine and the queue.
+- `tests/workspace_assistant_talk_asking_test.php`, `tests/workspace_assistant_talk_ask_hunt_test.php`; no database run.
