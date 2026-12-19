@@ -225,3 +225,44 @@ function test_api_design_bundle_checks_come_before_the_dry_run_stop()
 	pg_assert_true(strpos($add, 'pg_page_bundle_add_copy_check(') < $stop && strpos($add, 'pg_page_bundle_add_draft_check(') < $stop, 'the add checks come first');
 	pg_assert_true($stop < strpos($add, 'pg_page_bundle_add_copy('), 'the write comes after the stop');
 }
+
+function test_api_design_bundle_foreign_id()
+{
+	pg_assert_same(0, api_design_bundle_foreign_id(array(), array(4, 5)), 'nothing sent');
+	pg_assert_same(0, api_design_bundle_foreign_id(array(5, 4), array(4, 5)), 'pages of this bundle');
+	pg_assert_same(91, api_design_bundle_foreign_id(array(4, 91), array(4, 5)), 'an id of another bundle, or a page id, is named');
+	pg_assert_same(7, api_design_bundle_foreign_id(array(7), array()), 'a bundle with no such page');
+}
+
+function test_api_design_bundle_publish_failure_code()
+{
+	$refused = array('code' => 'page_open_in_editor', 'pages' => array());
+	$empty = array('code' => 'bundle_empty', 'pages' => array());
+
+	pg_assert_same('bundle_publish_failed', api_design_bundle_publish_failure_code('taken_back', $refused, true), 'a write that failed');
+	pg_assert_same('bundle_publish_failed', api_design_bundle_publish_failure_code('partial', null, false), 'partly published');
+	pg_assert_same('page_open_in_editor', api_design_bundle_publish_failure_code('', $refused, true), 'a page opened between the check and the lock');
+	pg_assert_same('bundle_state', api_design_bundle_publish_failure_code('', $empty, false), 'published by somebody else meanwhile: not bundle_empty');
+}
+
+function test_api_design_bundle_take_back_failure()
+{
+	if (!function_exists('pg_page_bundle_take_back_allowed')) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_bundles.php');
+	}
+
+	$none = array('can' => array(), 'cannot' => array());
+	$state = api_design_bundle_take_back_failure(array('check' => array('error' => 'Only a published bundle can be taken back.', 'plan' => $none), 'run' => null), array());
+	pg_assert_same('bundle_state', $state['code'], 'taken back by somebody else meanwhile');
+
+	$plan = array('can' => array(3), 'cannot' => array(array('item_id' => 4, 'name' => 'about', 'reason' => 'changed')));
+	$kept = api_design_bundle_take_back_failure(array('check' => array('error' => '', 'plan' => $plan), 'run' => null), array());
+	pg_assert_same('bundle_pages_kept', $kept['code'], 'a page published again between the check and the lock');
+	pg_assert_same('4', $kept['errors'][0]['field'], 'with the page');
+
+	$failed = api_design_bundle_take_back_failure(array('check' => array('error' => '', 'plan' => $plan), 'run' => array('done' => array(), 'failed' => array(3))), array(4));
+	pg_assert_same('bundle_take_back_failed', $failed['code'], 'a page that could not be written back');
+	pg_assert_same(null, $failed['errors'], 'with no list');
+
+	pg_assert_same('bundle_take_back_failed', api_design_bundle_take_back_failure(array('check' => null), array())['code'], 'no check read');
+}

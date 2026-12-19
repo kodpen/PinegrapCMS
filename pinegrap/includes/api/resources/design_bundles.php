@@ -133,6 +133,64 @@ function api_design_bundle_choices($replace, $leave) {
 
 }
 
+// The first id sent that is not one of the bundle's pages $item_ids, 0 when
+// every one is: an id of another bundle, or a page id sent for a bundle
+// page's id, is a 422 instead of being passed over in silence. Pure.
+function api_design_bundle_foreign_id($sent, $item_ids) {
+
+	$known = array_map('intval', (array)$item_ids);
+
+	foreach ((array)$sent as $id) {
+
+		if (!in_array((int)$id, $known, true)) {
+			return (int)$id;
+		}
+
+	}
+
+	return 0;
+
+}
+
+// The 409 code of a publish that the bundle's lock refused after the API's
+// own checks passed: a write that failed is bundle_publish_failed; a bundle
+// that no longer holds drafts (published or taken back meanwhile) is
+// bundle_state; otherwise the refusal of the plan read under the lock. Pure.
+function api_design_bundle_publish_failure_code($outcome, $refusal, $holds) {
+
+	if ((string)$outcome !== '') {
+		return 'bundle_publish_failed';
+	}
+
+	if (!$holds) {
+		return 'bundle_state';
+	}
+
+	return ($refusal !== null) ? (string)$refusal['code'] : 'bundle_publish_failed';
+
+}
+
+// The 409 of a take-back refused under the bundle's lock: a status that can
+// no longer be taken back is bundle_state, a page that cannot come back any
+// more and was not sent in kept is bundle_pages_kept with the pages, and a
+// page that could not be written back is bundle_take_back_failed. $done is
+// pg_page_bundle_take_back()'s answer. Pure but for the reason texts.
+function api_design_bundle_take_back_failure($done, $kept) {
+
+	$check = isset($done['check']) && is_array($done['check']) ? $done['check'] : null;
+
+	if ($check !== null && (string)$check['error'] !== '') {
+		return array('code' => 'bundle_state', 'errors' => null);
+	}
+
+	if ($check !== null && empty($done['run']) && !pg_page_bundle_take_back_allowed($check['plan'], $kept)) {
+		return array('code' => 'bundle_pages_kept', 'errors' => api_design_bundle_kept_errors($check['plan']['cannot']));
+	}
+
+	return array('code' => 'bundle_take_back_failed', 'errors' => null);
+
+}
+
 // What stops a publish plan (pg_page_bundle_publish_plan()): the status, code
 // and pages of its refusal, or null when it may be written. A page open in
 // the editor comes first, then a page the save refuses, then a page changed
@@ -461,6 +519,21 @@ function api_design_bundles_pages_remove($params) {
 
 	if (!$done['ok']) {
 
+		// Removed by somebody else meanwhile, or the bundle was published.
+		$now = pg_page_bundle_get($bundle['id']);
+
+		if (!$now) {
+
+			api_fail_not_found(lang('Release bundle'));
+
+		}
+
+		if (pg_page_bundle_may_change($now['status'])) {
+
+			api_fail_not_found(lang('Page of the bundle'));
+
+		}
+
 		api_fail(409, 'bundle_state', $done['error']);
 
 	}
@@ -495,6 +568,22 @@ function api_design_bundles_publish($params) {
 
 	$check = pg_page_bundle_publish_check($bundle, $user, $sent['choices']);
 
+	// Every waiting page is in the plan, so its ids are the ones a choice
+	// may name.
+	$waiting = array_column($check['plan']['pages'], 'item_id');
+
+	foreach (array('replace', 'leave') as $field) {
+
+		$foreign = api_design_bundle_foreign_id(isset($params[$field]) ? $params[$field] : array(), $waiting);
+
+		if ($foreign > 0) {
+
+			api_fail_validation(lang(array('string' => '{var:1} is not a waiting page of this bundle: send the id of one of the bundle\'s pages (pages[].id), not a page id.', 'vars' => array((string)$foreign))), $field);
+
+		}
+
+	}
+
 	$refusal = api_design_bundle_publish_refusal($check['plan']);
 
 	if ($refusal !== null) {
@@ -526,9 +615,20 @@ function api_design_bundles_publish($params) {
 		// Somebody opened a page or saved one between the check and the write.
 		$refusal = isset($done['check']['plan']) ? api_design_bundle_publish_refusal($done['check']['plan']) : null;
 
-		$pages = ($refusal !== null) ? api_design_bundle_page_errors($refusal['pages']) : null;
+		// Or it was published, taken back or deleted by somebody else.
+		$now = pg_page_bundle_get($bundle['id']);
 
-		api_fail(409, ($done['outcome'] === '') && ($refusal !== null) ? $refusal['code'] : 'bundle_publish_failed', $done['error'], null, $pages);
+		if (!$now) {
+
+			api_fail_not_found(lang('Release bundle'));
+
+		}
+
+		$code = api_design_bundle_publish_failure_code($done['outcome'], $refusal, pg_page_bundle_holds($now['status']));
+
+		$pages = (($code !== 'bundle_state') && ($code !== 'bundle_publish_failed') && ($refusal !== null)) ? api_design_bundle_page_errors($refusal['pages']) : null;
+
+		api_fail(409, $code, $done['error'], null, $pages);
 
 	}
 
@@ -553,6 +653,14 @@ function api_design_bundles_take_back($params) {
 	}
 
 	$kept = array_values(array_map('intval', isset($params['kept']) ? (array)$params['kept'] : array()));
+
+	$foreign = api_design_bundle_foreign_id($kept, array_keys($check['items']));
+
+	if ($foreign > 0) {
+
+		api_fail_validation(lang(array('string' => '{var:1} is not a published page of this bundle: send the id of one of the bundle\'s pages (pages[].id), not a page id.', 'vars' => array((string)$foreign))), 'kept');
+
+	}
 
 	if (!pg_page_bundle_take_back_allowed($check['plan'], $kept)) {
 
@@ -602,7 +710,9 @@ function api_design_bundles_take_back($params) {
 
 	if (!$done['ok']) {
 
-		api_fail(409, 'bundle_take_back_failed', $done['error']);
+		$failure = api_design_bundle_take_back_failure($done, $kept);
+
+		api_fail(409, $failure['code'], $done['error'], ($failure['code'] === 'bundle_pages_kept') ? 'kept' : null, $failure['errors']);
 
 	}
 
