@@ -17,7 +17,7 @@ description: A picture of Files added by a talk's design edit with only w or onl
 ## What was the symptom?
 - Before #16628 (bug #16618), `ws_canvas_box_apply()` copied `w` and `h` one by one, so a picture given `w` 500 kept the default box's height: 500 × 320 on a 1080 board, squeezed.
 
-- Before the follow-up to #16628, the derived side was only clamped to 100000, so `h` 100000 on a landscape picture gave a square box.
+- Before #16685, the derived side was only clamped to 100000, so `h` 100000 on a landscape picture gave a square box.
 
 Tests: `tests/workspace_canvas_picture_ratio_test.php`.
 
