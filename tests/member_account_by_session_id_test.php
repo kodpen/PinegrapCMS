@@ -95,3 +95,25 @@ function test_member_account_confirmation_screens_look_up_by_user_id()
 			$file . ' does not read the session user id');
 	}
 }
+
+// The classic Affiliate Sign Up Form page prefills from the account of the
+// session's user id; a session without an id finds no account and keeps the
+// blank form.
+function test_member_account_affiliate_sign_up_form_screen_looks_up_by_user_id()
+{
+	$file = 'get_affiliate_sign_up_form_screen_content.php';
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+	pg_assert_false(
+		(bool) preg_match('/user_username\s*=\s*\?/', $source),
+		$file . ' still finds the account by its username');
+	pg_assert_false(
+		strpos($source, "\$_SESSION['sessionusername']") !== false,
+		$file . ' still reads the session username');
+	pg_assert_true(
+		(bool) preg_match('/WHERE\s+user_id\s*=\s*\?/', $source),
+		$file . ' does not find the account by its user id');
+	pg_assert_true(
+		strpos($source, 'pg_session_user_id($_SESSION)') !== false,
+		$file . ' does not read the session user id');
+}
