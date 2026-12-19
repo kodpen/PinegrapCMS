@@ -70,3 +70,42 @@ function test_workspace_flow_disabled_owner_trials()
 		pg_assert_contains('ws_flow_owner_disabled(', pg_test_function_source($function), $function);
 	}
 }
+
+// Try on one box acts as the owner: a disabled owner's box is not tried.
+function test_workspace_flow_disabled_owner_box_try()
+{
+	$source = pg_test_function_source('ws_flow_box_try');
+
+	pg_assert_contains('ws_flow_owner_disabled($flow[\'owner_id\'])', $source);
+	pg_assert_true(strpos($source, 'ws_flow_owner_disabled(') < strpos($source, 'ws_flow_member_box_refusal('), 'asked before the box is looked at');
+}
+
+// A scheduled action of its own (no flow's anchor) of a disabled creator
+// is not taken by the timed run: the row is left as it is, so enabling
+// the account brings it back. An anchor is asked by ws_flow_anchor_start().
+function test_workspace_scheduled_disabled_creator_where()
+{
+	pg_assert_true(function_exists('ws_scheduled_creator_enabled_where'));
+	pg_assert_same('', ws_scheduled_creator_enabled_where(false, true), 'no column, no condition');
+	pg_assert_same(" AND (flow_id > 0 OR created_by NOT IN (SELECT user_id FROM user WHERE user_disabled_at > 0))", ws_scheduled_creator_enabled_where(true, true));
+	pg_assert_same(" AND (a.flow_id > 0 OR a.created_by NOT IN (SELECT user_id FROM user WHERE user_disabled_at > 0))", ws_scheduled_creator_enabled_where(true, true, 'a'));
+	pg_assert_same(" AND created_by NOT IN (SELECT user_id FROM user WHERE user_disabled_at > 0)", ws_scheduled_creator_enabled_where(true, false), 'before flows every row is an action');
+
+	foreach (array('ws_scheduled_due', 'ws_scheduled_run') as $function) {
+		pg_assert_contains('ws_scheduled_creator_enabled_only()', pg_test_function_source($function), $function);
+	}
+}
+
+// A start by hand or from a chain or an event skips it and keeps its status
+// and time; the role is asked after, as before.
+function test_workspace_scheduled_disabled_creator_execute()
+{
+	$source = pg_test_function_source('ws_scheduled_execute');
+
+	pg_assert_contains('ws_scheduled_creator_disabled($row)', $source);
+	pg_assert_true(strpos($source, 'ws_scheduled_creator_disabled(') < strpos($source, 'ws_scheduled_do('), 'asked before the action runs');
+
+	pg_assert_same(array('active', 1700000000), ws_scheduled_held_finish(array('status' => 'active', 'next_run_at' => 1700000000)));
+	pg_assert_same(array('paused', 0), ws_scheduled_held_finish(array('status' => 'paused')));
+	pg_assert_same(array('active', 0), ws_scheduled_held_finish(array('status' => 'running?')), 'an unknown status reads as active');
+}

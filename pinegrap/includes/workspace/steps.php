@@ -2516,7 +2516,8 @@ function ws_flow_box_try($viewer, $flow, $data)
     // The boxes act with the rights the flow's owner holds when they run.
     $owner = ws_change_viewer_for_id((int) $flow['owner_id']);
 
-    if (!is_array($owner) || !ws_flow_builder($owner)) {
+    // A disabled account acts in no box, as its flows run on no start path.
+    if (!is_array($owner) || !ws_flow_builder($owner) || ws_flow_owner_disabled($flow['owner_id'])) {
         return ws_flow_refusal(lang('The owner of the flow is no longer on the staff, so the box did not run.'));
     }
 
