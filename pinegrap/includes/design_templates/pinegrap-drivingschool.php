@@ -259,6 +259,12 @@ return array(
 
     'pages'       => $pages,
 
+    // The sector's own pages, compared beside home by the likeness test
+    // (pg_design_template_likeness_pages()).
+    'signature_pages' => array('licences', 'licence_car', 'licence_automatic', 'licence_motorcycle',
+        'licence_light_truck', 'licence_trailer', 'theory', 'practical_test', 'courses',
+        'instructors'),
+
     'widgets'     => $widgets,
 
     'shared'      => array(

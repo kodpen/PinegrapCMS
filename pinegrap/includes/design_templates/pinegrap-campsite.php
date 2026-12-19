@@ -250,6 +250,11 @@ return array(
 
     'pages'       => $pages,
 
+    // The sector's own pages, compared beside home by the likeness test
+    // (pg_design_template_likeness_pages()).
+    'signature_pages' => array('stays', 'stay_tent', 'stay_touring', 'stay_glamping', 'stay_cabin',
+        'facilities', 'activities', 'prices'),
+
     'widgets'     => $widgets,
 
     'shared'      => array(

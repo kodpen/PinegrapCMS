@@ -19,22 +19,19 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-// The pairs of shipped templates that were alike when the test came in,
-// each as "<id>|<id>" in name order. The list may only shrink: a pair that
-// is no longer alike leaves it, and no pair is ever added.
+// The pairs of shipped templates that were alike when the list was last
+// taken, each as "<id>|<id>" in name order: with every template's home and
+// signature pages compared, none. The list may only shrink: a pair that is
+// no longer alike leaves it, and no pair is ever added.
 function _test_dtl_known_pairs()
 {
-	return array(
-		'pinegrap-courses|pinegrap-realestate',
-		'pinegrap-coworking|pinegrap-marina',
-		'pinegrap-ferry|pinegrap-florist',
-	);
+	return array();
 }
 
-// How many pairs the list held when the test came in.
+// How many pairs the list held when it was last taken.
 function _test_dtl_known_pairs_start()
 {
-	return 3;
+	return 0;
 }
 
 // The profile of every shipped template, keyed by id, read one file at a

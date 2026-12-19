@@ -223,6 +223,10 @@ return array(
 
     'pages'       => $pages,
 
+    // The sector's own pages, compared beside home by the likeness test
+    // (pg_design_template_likeness_pages()).
+    'signature_pages' => array('programme', 'speakers', 'venue', 'tickets'),
+
     'widgets'     => $widgets,
 
     'shared'      => array(

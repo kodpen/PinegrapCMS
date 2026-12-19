@@ -268,6 +268,12 @@ return array(
 
     'pages'       => $pages,
 
+    // The sector's own pages, compared beside home by the likeness test
+    // (pg_design_template_likeness_pages()).
+    'signature_pages' => array('services', 'service_building', 'service_roads', 'service_waste',
+        'service_social', 'service_culture', 'service_parks', 'service_civil', 'council', 'mayor',
+        'departments'),
+
     'widgets'     => $widgets,
 
     'shared'      => array(

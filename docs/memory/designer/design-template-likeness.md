@@ -1,6 +1,6 @@
 ---
 name: design-template-likeness
-description: The likeness test between design templates (TG1): what is compared, the thresholds and why, the pairs that started on its list, how a pair leaves it
+description: The likeness test between design templates (TG1): what is compared, the thresholds and why, the list of alike pairs, how a pair leaves it
 module: design_template_likeness
 ---
 
@@ -9,7 +9,7 @@ module: design_template_likeness
 - Functions: `includes/fn/design_template_likeness.php` (`pg_design_template_likeness_profile()`, `_compare()`, `_alike()`, `_limits()`), pure but for the palette block classes it reads when none are given.
 
 ## What is compared?
-- The home page and the pages the template's `signature_pages` names ([[design-templates-file-format]]); without the key, the home page alone. When the test came in no template had the key: all 56 are compared by their home page.
+- The home page and the pages the template's `signature_pages` names ([[design-templates-file-format]]), all in one profile; without the key, the home page alone. Since TG6 every shipped template has the key; which pages go in it: [[design-template-signature-pages]].
 - Sections: the children of the page's `<main>`; a shared part placed there is read from `shared`, the header and footer outside `<main>` are not sections.
 - A section reads as `block:<class>` (the first palette block class in it, `_pg_designer_block_css_source()`), else `widget:<regionType>` (the first system widget in it), else `class:<families>`, else `plain:<tag>`.
 - A class family (`pg_design_template_likeness_class_family()`): Bootstrap utilities and icons say nothing; a Bootstrap component is itself (`card-body` is `card`); any other class loses its prefix, so `pbw-eyebrow` and `pcf-eyebrow` are both `eyebrow`.
@@ -20,9 +20,10 @@ module: design_template_likeness
 - Why (measured on the 56 home pages, 1,540 pairs, 2026-12-19): 1,481 pairs shared no run, 56 one, 2 two, 1 three. One shared run is the system's ordinary order (Google Reviews beside a list widget) and is never enough; two or three out of five to seven is a copied order. Sentences: 324 pairs shared one (a stock phrase such as "five out of five stars"), one pair two at 0.04, none more.
 - The minimum of 2 keeps a short page (News has 3 sentences, Forum 4 runs) from failing on one chance match.
 
-## Which pairs started on the list?
-- `pinegrap-courses|pinegrap-realestate` (3 runs, 0.43), `pinegrap-coworking|pinegrap-marina` (2 runs, 0.40), `pinegrap-ferry|pinegrap-florist` (2 runs, 0.40). No pair was alike by sentences.
-- The list is `_test_dtl_known_pairs()` in the test; it may only shrink, and the test refuses more pairs than it started with.
+## Which pairs are on the list?
+- None. When the test came in (home pages only) three pairs were alike: `pinegrap-courses|pinegrap-realestate` (3 runs, 0.43), `pinegrap-coworking|pinegrap-marina` (2 runs, 0.40), `pinegrap-ferry|pinegrap-florist` (2 runs, 0.40).
+- TG6 took the list again with every template's signature pages: no new pair, and the three fell under the run share while they still share the same home runs (0.23, 0.20, 0.15), because the share is of all runs of the smaller template. The list is now empty and `_test_dtl_known_pairs_start()` is 0.
+- The list is `_test_dtl_known_pairs()` in the test; it may only shrink, and the test refuses more pairs than its start count.
 
 ## How does a pair leave the list?
 - One of the two templates gets its own section order on the home page (its polishing, or its signature pages named and rebuilt). The test then fails with "is no longer alike: take it off": the same PR removes the pair and lowers `_test_dtl_known_pairs_start()` to the new count.

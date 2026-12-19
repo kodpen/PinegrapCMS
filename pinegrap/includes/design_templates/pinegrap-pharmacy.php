@@ -281,6 +281,12 @@ return array(
 
     'pages'       => $pages,
 
+    // The sector's own pages, compared beside home by the likeness test
+    // (pg_design_template_likeness_pages()).
+    'signature_pages' => array('services', 'service_prescriptions', 'service_vaccinations',
+        'service_health_checks', 'service_medicine_review', 'service_travel_health',
+        'service_delivery', 'on_duty', 'health_checks'),
+
     'widgets'     => $widgets,
 
     'shared'      => array(

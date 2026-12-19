@@ -4503,6 +4503,11 @@ return array(
 
     'pages'       => $pages,
 
+    // The sector's own pages, compared beside home by the likeness test
+    // (pg_design_template_likeness_pages()).
+    'signature_pages' => array('us', 'world', 'politics', 'economy', 'tech', 'science', 'health',
+        'sports', 'arts', 'opinion'),
+
     'widgets'     => $widgets,
 
     'catalog'     => $sub_part['catalog'],
