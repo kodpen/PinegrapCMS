@@ -299,7 +299,7 @@ function designer_paste_target_test_run($cases, $history = false)
 	// declaration replaces the first here exactly as it does in the editor.
 	$names = array('findParent', '_findParentInShared', '_sdAnyParent', '_sdPasteSpot', '_sdPasteRepeats', '_sdPasteShape', '_sdPasteFits', '_sdPasteNodes',
 		'isLockedEffective', 'hasLockedAncestor', 'lockedAncestorOf', 'isDescendantOf', '_nodeInTree', '_resolveSharedSid',
-		'_sdSharedOwnerOf', 'collectSharedIds', '_sdDragSharedIds', '_sdSharedChildIds', '_sdSharedReaches', '_subtreeContainsLoopArea',
+		'_sdSharedOwnerOf', 'collectSharedIds', '_sdDragSharedIds', '_sdSharedChildIds', '_sdSharedReaches', '_subtreeContainsLoopArea', '_sdRequiredSectionIn',
 		'_sdListIsSourced', '_sdDragIsList', '_sdListsAbove',
 		'_sdHandlePaste', '_sdNodeFromEventTarget', '_sdFindNodeForEl', 'findNodeById', '_sdIsTextSink', '_sdPasteAsText', '_sdLooksLikeMarkup',
 		'_sdNodeObjects', '_sdTreeObjects', '_sdCoEntries', '_sdCoNewFieldId', '_sdCoCopyFields', '_sdCopyFreshIds', '_sdIdsInUse', '_sdNodeElementId');
@@ -326,6 +326,7 @@ function designer_paste_target_test_run($cases, $history = false)
 
 	pg_assert_true((bool) preg_match('/\n    var _SD_TEXT_SINK_TAGS = [^\n]+\n/', $source, $match), 'the designer lists its text elements');
 	pg_assert_true((bool) preg_match('/\n    var _SD_CLIP_TAG = [^\n]+\n/', $source, $tag), 'the designer marks its own nodes on the clipboard');
+	pg_assert_true((bool) preg_match('/\n    var _SD_REQUIRED_SECTIONS = [^\n]+\n/', $source, $required), 'the designer lists the section parts a widget needs');
 
 	// canDrop() with the helpers it is written next to.
 	$from = strpos($source, '// ── Semantic HTML validation helpers');
@@ -351,7 +352,7 @@ function designer_paste_target_test_run($cases, $history = false)
 		. 'function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }'
 		. 'var apiKids = null; function _pgApiPost() { posts++; var kids = apiKids ? apiKids() : null;'
 		. ' return { then: function (f) { if (kids) f({ status: "success", children: kids }); return { catch: function () {} }; } }; }'
-		. $match[0] . $tag[0] . $code
+		. $match[0] . $tag[0] . $required[0] . $code
 		. 'function N(id, type, props, kids) { return { _id: id, type: type, props: props || {}, children: kids || [] }; }'
 		. 'function txt(id, text) { return N(id, "content", { contentType: "paragraph", text: text }); }'
 		. 'var A = N("A", "content", { contentType: "heading", tag: "h2", text: "A" }), B = txt("B", "B"), C1 = txt("C1", "C1"),'
