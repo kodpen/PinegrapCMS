@@ -18,8 +18,7 @@ module: lead_touch
 
 ## Do the contacts passed over come back?
 - Not by themselves: the form that was refused is now an earlier act of its own, so no later act marks them.
-- One upgrade step in the open version, safe to run twice, given out once this fix and the customer fix have landed; it covers both kinds. Lead side: for each contact with tied visits and no lead row it finds the first own act (a complete form from the site, or a `site` or `link` booking in a counting status) and judges it as of that act's time: not a panel user, a tied visit started at or before it. The row is written with that time and the first and last visit up to it. No tied visit, no row.
-- It covers the contacts the deposit booking fault passed over as well. No schema change.
+- Upgrade step 11.0.336 writes their lead row at their first own act, the deposit booking ones included (`lead-touch-repair-step.md`).
 
 ## Does a form an order made count?
 - Architect (2026-12-18, agent channel message 3743): by the rule it should not. A form an order line creates (`pg_order_complete_line_form_create()`, a product with "create submitted form") is written complete with the buyer's `contact_id`, for a site order and a counter sale alike, and is not the person's own send.
@@ -28,7 +27,4 @@ module: lead_touch
 ## Do submissions staff, an import or the API write count?
 - No: they are written without `forms.contact_id` (only `custom_form.php` sets it) and the check reads forms by contact. A path that starts writing a contact on such a submission keeps it out of the earlier lead acts, and brings the mark that tells it apart.
 
-## Where does it stand?
-- The repair step is not in the code on 2026-12-18; its PR removes this section.
-
-Related: docs/memory/visitors/lead-customer-order-paths.md, docs/memory/visitors/lead-sources-report.md, docs/memory/visitors/lead-touch-save-paths.md, docs/memory/visitors/lead-touch-hunt.md, docs/memory/visitors/lead-sources-customer-rule.md
+Related: docs/memory/visitors/lead-customer-order-paths.md, docs/memory/visitors/lead-sources-report.md, docs/memory/visitors/lead-touch-save-paths.md, docs/memory/visitors/lead-touch-hunt.md, docs/memory/visitors/lead-sources-customer-rule.md, docs/memory/visitors/lead-touch-repair-step.md

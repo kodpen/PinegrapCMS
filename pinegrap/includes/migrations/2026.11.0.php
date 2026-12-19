@@ -11401,7 +11401,19 @@ function upgrade_2026_11_0_lead_repair() {
 	$ids = array_keys($wanted);
 	sort($ids);
 
+	$written = false;
+
 	foreach (array_chunk(array_values(array_filter($ids, function ($id) use ($progress) { return $id > $progress['done']; })), 200) as $chunk) {
+
+		// A pass that has written a batch and used its budget stops before
+		// the next one.
+		if ($written && (install_pass_seconds() >= install_pause_budget())) {
+
+			upgrade_2026_11_0_lead_repair_progress_save();
+
+			install_pause(lang(array('string' => 'Lead sources: writing the rows of the contacts passed over, up to contact {var:1}', 'vars' => $progress['done'])));
+
+		}
 
 		$records = pg_lead_repair_rows($chunk);
 
@@ -11421,13 +11433,7 @@ function upgrade_2026_11_0_lead_repair() {
 
 		}
 
-		if (install_pass_seconds() >= install_pause_budget()) {
-
-			upgrade_2026_11_0_lead_repair_progress_save();
-
-			install_pause(lang(array('string' => 'Lead sources: writing the rows of the contacts passed over, up to contact {var:1}', 'vars' => $progress['done'])));
-
-		}
+		$written = true;
 
 	}
 
@@ -11444,7 +11450,7 @@ function upgrade_2026_11_0_lead_repair() {
 
 	} else {
 
-		install_skipped(lang('Lead sources: no contact with a tied visit lacks its lead or customer row'));
+		install_skipped(lang('Lead sources: every contact with a tied visit before its first act already has its row'));
 
 	}
 
