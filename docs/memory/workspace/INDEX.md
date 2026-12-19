@@ -512,6 +512,7 @@
 - reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too [decision: here]
 - saved-replies-hunt.md: Second bug hunt of Workspace saved replies (2026-12-19): the e-mail/WhatsApp/SMS answer filled {customer}/{order} from the box's channel; fixed; what read clean and what was left
 - scheduled-actions-hunt.md: The bug hunt in scheduled actions (2026-12-01, PR #12707): scheduled.php and scheduled_draft.php, when one runs, its rules, one started by another; the two faults fixed, what read clean
+- scheduled-disabled-creator.md: A disabled creator's own scheduled action or message: left out of the timed run and event watcher, skipped on other starts, row kept for re-enabling
 - server-drawn-canvas-hunt.md: Bug hunt of an agent's canvas drawn by the server (includes/fn/image_draw.php, includes/workspace/canvas_draw.php): no fault found, what was compared with the editor and read clean
 - share-links-api.md: Share links of agent channel items (SL1, SL2): ws_share_links (11.0.275), make, find, state, take back, sweep, the API routes and MCP tools, the workspace_share.php address [decision: decisions-made-schema-48.md]
 - share-links-channel-sharing.md: The channel head's share mark and menu and Channel info's Sharing part (SL4): what the server sends, the two parts, who sees Stop sharing, the phone entry, what redraws them

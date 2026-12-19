@@ -567,6 +567,7 @@
 - image-editor-tabler.md: Tabler Icons beside Bootstrap Icons in the Artifact Canvas's Sticker tool (AC12): the set switch, the shipped file and its MIT licence, the svg path layer, its colour and stroke width
 - image-editor-text-styles.md: The Artifact Canvas's text styles and font pairs at the top of the Text panel (AC5): the three Add buttons, the twelve pairs file, their sizes, the group a pair makes, the textstyles part
 - image-editor-text.md: The Artifact Canvas's text layers: fields, the one line layout the stage and the save share, typing in place, system and site fonts, resize scaling the letters, the panel
+- image-editor-texture.md: Artifact Canvas texture (ML5): l.texture, doc.artboard.texture, M.textureTile() from a seed, soft light cut to the layer's shape, the premix, the Texture part
 - image-editor-touch.md: The Artifact Canvas on touch: two-finger twist, 44 px targets, the finger's reach (M.touchReach()), nudge arrows, groups and Attach to, a typed text Animate did not pick [decision: here]
 - image-editor-tracks.md: The Animate tool's tracks: a row per layer, bars from M.trackBars(), dragging (M.trackEdit()), snapping, a row's Motion button, the dock hook, no tracks on a phone [decision: decisions-made-product-67.md]
 - image-editor-unsplash.md: From Unsplash in the Artifact Canvas's Import (AC11): the item, the editor's dialog, a picture layer keeping the returned address and credit, its panel line, CORS for the save [decision: here]

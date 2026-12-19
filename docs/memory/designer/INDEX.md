@@ -50,6 +50,7 @@
 - campaign-email-body-mail-programs.md: MA4 (2026-11-13): what an HTML e-mail body must be for Gmail, Outlook and Apple Mail: width, tables, inline styles, head style, pictures, the 102 KB clip, the parts it keeps
 - campaign-email-body-today.md: MA4 census (2026-11-13): how a campaign's HTML body and the designed e-mails (account, form, comment, receipt) are made today, what the e-mail render leaves in, and who may design one
 - campaign-email-body-way.md: MA4 proposal (2026-11-13, kept on #9083): a campaign's e-mail body as an e-mail design page (600 px canvas, mail blocks), the mail pass, ready designs, pasted HTML, test send
+- canva-start-hunt.md: Bug hunt of the Canva start of the New design window (#16930): seven faults fixed, what read clean, what was left
 - canva-start.md: The Canva start of the New design window (ST6): exported PNG pages uploaded, kept as reference pictures under sketch pages, their colours offered for the variables; no Canva call, no PDF [decision: here]
 - canvas-answer-runs-on-sender-only.md: An assistant answer's canvas operations run only on the Artifact Canvas that sent the line it answers, never on a second canvas open on the same talk (#16619, PR #16680)
 - canvas-assistant-tab-follows-press.md: Artifact Canvas right panel: with the Assistant tab open, pressing a tool, Versions, Layers or Options brings the Layers tab back; choosing layers on the stage keeps the Assistant
