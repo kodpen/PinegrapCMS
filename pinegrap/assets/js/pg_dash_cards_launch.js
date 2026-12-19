@@ -409,7 +409,9 @@
             note.hidden = false;
         }
 
-        function call(request, button) {
+        // undo, when given, puts back what a field shows once the change
+        // was refused.
+        function call(request, button, undo) {
             if (button) {
                 button.disabled = true;
             }
@@ -417,6 +419,9 @@
             summaryCall(request, draw, function (text) {
                 if (button) {
                     button.disabled = false;
+                }
+                if (undo) {
+                    undo();
                 }
                 failed(text);
             });
@@ -491,7 +496,9 @@
                         }) : Promise.resolve(window.confirm(labels.kind_ask)));
                         ask.then(function (yes) {
                             if (yes) {
-                                call({op: "kind", id: line.id, kind: chosen}, kind);
+                                call({op: "kind", id: line.id, kind: chosen}, kind, function () {
+                                    kind.value = line.kind;
+                                });
                             } else {
                                 kind.value = line.kind;
                             }

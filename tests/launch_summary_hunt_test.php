@@ -70,3 +70,15 @@ function test_launch_summary_hunt_remove_answered_line_asks()
 	$labels = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/launch.php');
 	pg_assert_contains("'remove_ask'   => lang(", $labels, 'the question is the card\'s label');
 }
+
+// A change of a line's "Answer" select that the server refused showed the
+// error note but left the select on the kind that was not saved, so the
+// drawer said the line asked for files while it still asked for text. The
+// select goes back to the stored kind.
+function test_launch_summary_hunt_failed_kind_change_reverts()
+{
+	$js = launch_summary_hunt_test_js();
+
+	pg_assert_true((bool) preg_match('/function call\(request, button, undo\) \{[\s\S]*?if \(undo\) \{\s*undo\(\);\s*\}\s*failed\(text\);/', $js), 'a failed call can undo what the field shows');
+	pg_assert_contains('call({op: "kind", id: line.id, kind: chosen}, kind, function () {', $js, 'the kind change passes its undo');
+}
