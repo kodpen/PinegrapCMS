@@ -316,7 +316,10 @@ $booking_week = pg_booking_settings_week_days($booking_first_day);
 $booking_service_ids = array_map('intval', array_keys($booking_services));
 
 // The weekly hours grid of $name (booking_staff[<user id>] or
-// booking_staff[new]); $fields as pg_booking_settings_hours_fields().
+// booking_staff[new]); $fields as pg_booking_settings_hours_fields(). A day
+// with more than two stored ranges draws each further pair in a row of its
+// own under the day (data-pg-booking-more), so every range is shown and the
+// save keeps it.
 $booking_hours_grid = function ($name, $fields, $caption) use ($booking_week, $booking_day_names, $booking_joins) {
 
     $labels = array(lang('Opens'), lang('Closes'), lang('Opens again'), lang('Closes again'));
@@ -324,17 +327,37 @@ $booking_hours_grid = function ($name, $fields, $caption) use ($booking_week, $b
 
     foreach ($booking_week as $day) {
 
-        $cells = '';
+        $boxes = array_values($fields[$day]);
 
-        foreach (array('a', 'b', 'c', 'd') as $position => $box) {
-            $cells .= '
-                                            <td data-label="' . h($labels[$position]) . '"><input type="time" data-pg-time="hh:mm" name="' . $name . '[h' . $day . $box . ']"' . $booking_joins . ' class="form-control form-control-sm" value="' . h($fields[$day][$position]) . '" aria-label="' . h($booking_day_names[$day] . ', ' . $labels[$position]) . '"/></td>';
-        }
+        for ($part = 0; $part * 4 < count($boxes); $part++) {
 
-        $grid .= '
+            $cells = '';
+
+            for ($position = $part * 4; $position < ($part + 1) * 4; $position++) {
+
+                $value = isset($boxes[$position]) ? $boxes[$position] : null;
+
+                // A last row with one more range than it can fill keeps its
+                // cells, empty and without a box.
+                if ($value === null) {
+                    $cells .= '
+                                            <td></td>';
+                    continue;
+                }
+
+                $label = $labels[$position % 4];
+                $cells .= '
+                                            <td data-label="' . h($label) . '"><input type="time" data-pg-time="hh:mm" name="' . $name . '[' . pg_booking_settings_box_key($day, $position) . ']"' . $booking_joins . ' class="form-control form-control-sm" value="' . h($value) . '" aria-label="' . h($booking_day_names[$day] . ', ' . $label) . '"/></td>';
+            }
+
+            $grid .= ($part === 0) ? '
                                         <tr data-pg-booking-day="' . $day . '">
                                             <th scope="row" class="fw-normal">' . $booking_day_names[$day] . '</th>' . $cells . '
+                                        </tr>' : '
+                                        <tr data-pg-booking-more="' . $day . '">
+                                            <th scope="row" class="fw-normal"><span class="visually-hidden">' . $booking_day_names[$day] . '</span></th>' . $cells . '
                                         </tr>';
+        }
     }
 
     return '
@@ -404,6 +427,21 @@ foreach ($booking_staff as $user_id => $member) {
 
     $exceptions .= $booking_exception_row($user_id, array('from' => '', 'to' => '', 'open' => '', 'close' => ''));
 
+    // A member whose panel account was deleted or switched off can be
+    // removed: a submit button of the form, so the save posts it as its
+    // pressed button and removes that one member.
+    $remove = '';
+
+    if ($member['account'] !== '') {
+        $remove = '
+                                <span class="pg-menu-wrap">
+                                    <button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" aria-expanded="false" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('More actions'), $member['person'])))) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                                    <ul class="menu pg-menu-end">
+                                        <li><button type="submit" name="' . $name . '[remove]" value="1" class="menu-item fg-emphasis-danger" onclick="return confirm(' . h(json_encode(lang('Remove this staff member from Bookings? Bookings already made stay in Bookings.'))) . ');"><i class="bi bi-trash me-3" aria-hidden="true"></i>' . h(lang('Remove')) . '</button></li>
+                                    </ul>
+                                </span>';
+    }
+
     // The seen marker stays in the pane, so a save tells a member drawn
     // with every switch off from one that was not drawn.
     $output_booking_staff .= '
@@ -414,7 +452,7 @@ foreach ($booking_staff as $user_id => $member) {
                                 <div class="pg-list-row-text">' . h(pg_booking_settings_staff_line($member, $booking_service_ids, $booking_first_day)) . '</div>
                             </div>
                             <div class="d-flex align-items-center gap-1 align-self-center">
-                                <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . $drawer . '" aria-controls="' . $drawer . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), $member['person'])))) . '"><span class="pg-btn-label">' . h(lang('Edit')) . '</span></button>
+                                <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . $drawer . '" aria-controls="' . $drawer . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), $member['person'])))) . '"><span class="pg-btn-label">' . h(lang('Edit')) . '</span></button>' . $remove . '
                             </div>
                             <input type="hidden" name="' . $name . '[seen]" value="1"/>
                         </div>';
@@ -569,6 +607,18 @@ $pg_settings_scripts[] = '
                             setValue(input, first[position].value);
                         });
                     }
+
+                    // A further range of another day is emptied: those days
+                    // now have the two ranges of the first day.
+                    var firstDay = rows[0].getAttribute("data-pg-booking-day");
+
+                    block.querySelectorAll("[data-pg-booking-more]").forEach(function (row) {
+                        if (row.getAttribute("data-pg-booking-more") !== firstDay) {
+                            row.querySelectorAll("input[data-pg-time]").forEach(function (input) {
+                                setValue(input, "");
+                            });
+                        }
+                    });
                     return;
                 }
 
