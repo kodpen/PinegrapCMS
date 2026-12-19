@@ -258,3 +258,36 @@ function test_image_editor_canvas_adjust_panel()
 	pg_assert_same(array(false, false), $r['reset'], 'Reset leaves the layer as it was drawn before');
 	pg_assert_same(array('l1'), $r['pressed'], 'a press on a picture in the mode selects it');
 }
+
+// A reopened canvas has no loaded picture yet: the Filters tab asks for it
+// once and draws the panel again when it arrives (not the stage), only while
+// the same layer is still picked under Filters; then the tiles are filled.
+function test_image_editor_canvas_adjust_thumbs_load()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$r = image_editor_canvas_adjust_node(image_editor_canvas_adjust_head()
+		. 'var plain = document.createElement; document.createElement = function (name) { var n = plain(name); if (name === "canvas") { var g = n.getContext(); g.createImageData = function () { return { data: new Uint8ClampedArray(4) }; };'
+		. ' n.getContext = function () { return g; }; n.toDataURL = function () { return "data:x"; }; } return n; };' . "\n"
+		. 'var run = function (after, done) { var e = editor([{ id: "l1", type: "image", src: "/b.jpg", x: 0, y: 0, w: 400, h: 200 }, { id: "l2", type: "image", src: "/c.jpg", x: 0, y: 300, w: 40, h: 40 }], ["l1"]), res;' . "\n"
+		. ' e.pictures = {}; e.adjustTab = "filters"; e.asked = []; e.panels = 0; e.renderPanel = function () { this.panels++; this.filterThumbs(); }; e.render = function () { throw new Error("stage painted"); };' . "\n"
+		. ' e.picture = function (src) { var self = this; this.asked.push(src); if (!this.pictures[src]) { this.pictures[src] = new Promise(function (ok) { res = function () { self.pictures[src] = { naturalWidth: 4, naturalHeight: 2, complete: true }; ok(self.pictures[src]); }; }); } return Promise.resolve(this.pictures[src]); };' . "\n"
+		. ' var first = e.filterThumbs(); e.filterThumbs(); after(e); if (res) { res(); } setTimeout(function () { done({ first: Object.keys(first).length, asked: e.asked, panels: e.panels, tiles: Object.keys(e.filterThumbs()).length }); }, 5); };' . "\n"
+		. 'var out = {};' . "\n"
+		. 'run(none, function (a) { out.same = a; run(function (e) { e.sel = ["l2"]; }, function (b) { out.other = b; run(function (e) { e.adjustTab = "adjust"; }, function (c) { out.tab = c; console.log(JSON.stringify(out)); }); }); });'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(0, $r['same']['first'], 'before the picture loads the tiles are empty');
+	pg_assert_same(array('/b.jpg'), $r['same']['asked'], 'the tiles ask for the layer\'s picture once');
+	pg_assert_same(1, $r['same']['panels'], 'its arrival draws the panel again once, not the stage');
+	pg_assert_same(9, $r['same']['tiles'], 'then the nine tiles show the picture');
+	pg_assert_same(0, $r['other']['panels'], 'another layer picked meanwhile: no redraw');
+	pg_assert_same(0, $r['tab']['panels'], 'Adjustments open meanwhile: no redraw');
+}
