@@ -5,8 +5,9 @@ module: mail_bounces
 ---
 
 ## What is recorded?
-- `mail_bounces` (2026.11.0, step `11.0.146`, decided in #5036): one row per address (`address` VARCHAR(191), unique, trimmed and lower-cased by `pg_mail_bounce_address()`), `kind` hard/soft/complaint/manual, `source` (dsn, a transport key, manual), `soft_count`, `first_at`, `last_at`, `message_id`, `campaign_id`, `suppressed`, `cleared_at`. Nothing recorded, nothing gated (legacy unchanged). A suppressed address is never deleted from `contacts` and keeps its consent rows; SMS is not gated.
-- `pg_mail_bounce_record($address, $kind, $source, $ref)` writes it through the pure `pg_mail_bounce_next()`: hard, complaint and manual suppress at once; soft suppresses at `PG_MAIL_BOUNCE_SOFT_LIMIT` (3) within `PG_MAIL_BOUNCE_SOFT_WINDOW` (30 days, counted from `first_at`; older ones restart the count). A soft bounce never lowers a suppressing hard/complaint/manual row, it only moves `last_at`.
+- `mail_bounces` (2026.11.0, step `11.0.146`, decided in #5036): one row per address (`address` VARCHAR(191), unique, trimmed and lower-cased by `pg_mail_bounce_address()`, Unicode too: `mail-bounces-hunt.md`), `kind` hard/soft/complaint/manual, `source`, `soft_count`, `first_at`, `last_at`, `message_id`, `campaign_id`, `suppressed`, `cleared_at`.
+- Nothing recorded, nothing gated. A suppressed address is never deleted from `contacts` and keeps its consent rows; SMS is not gated.
+- `pg_mail_bounce_record($address, $kind, $source, $ref)` writes it through the pure `pg_mail_bounce_next()`: hard, complaint and manual suppress at once; soft suppresses at `PG_MAIL_BOUNCE_SOFT_LIMIT` (3) within `PG_MAIL_BOUNCE_SOFT_WINDOW` (30 days from `first_at`). A soft bounce never lowers a suppressing hard/complaint/manual row, it only moves `last_at` (`pg_mail_bounce_columns()`); first insert `INSERT IGNORE`.
 - Announces `mail.bounced` (hard, soft) or `mail.complained` (`pg_announce()`, webhook catalogue); manual is not. The first suppression writes an activity line.
 
 ## What does a complaint do besides?
@@ -31,6 +32,6 @@ module: mail_bounces
 - `mail-bounce-screens.md` (campaign counts, Suppressed view, "Allow again", export, erasure).
 
 ## How was it verified?
-- `tests/mail_bounces_test.php` (pure parts and clear call sites). No database run.
+- `tests/mail_bounces_test.php`, `tests/mail_bounces_hunt_test.php`. No database run.
 
 Related: mail-queue-permanent-errors.md, email-campaign-send.md, consent-log-writers.md

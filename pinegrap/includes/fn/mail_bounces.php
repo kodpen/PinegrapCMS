@@ -47,7 +47,14 @@ function pg_mail_bounce_address($address)
         return '';
     }
 
-    $address = strtolower(trim($address));
+    $address = trim($address);
+
+    // Lower-cased as MySQL's utf8mb4_unicode_ci compares, non-ASCII letters
+    // included: the gate looks the keys up in SQL and then matches the rows
+    // by key in PHP, so "Ş" and "ş" must give one key there too.
+    $address = (function_exists('mb_strtolower') && mb_check_encoding($address, 'UTF-8'))
+        ? mb_strtolower($address, 'UTF-8')
+        : strtolower($address);
 
     if (($address === '') || (strlen($address) > 191)) {
         return '';
@@ -268,7 +275,9 @@ function pg_mail_bounce_blocked_among(array $keys)
     $blocked = array();
 
     foreach (db_items("SELECT address FROM mail_bounces WHERE (suppressed = 1) AND (address IN (" . implode(',', $quoted) . "))") as $row) {
-        $blocked[(string) $row['address']] = true;
+        // Keyed again: a row stored before the key lower-cased non-ASCII
+        // letters still meets its key in SQL, and the split looks it up by key.
+        $blocked[pg_mail_bounce_address((string) $row['address'])] = true;
     }
 
     return $blocked;
@@ -298,58 +307,110 @@ function pg_mail_bounce_record($address, $kind, $source, $ref = array())
 
     $now = time();
     $row = pg_mail_bounce_row($key);
-    $next = pg_mail_bounce_next($row, $kind, $now);
+    $columns = pg_mail_bounce_columns($row, $kind, $source, $ref, $now);
 
-    if ($next === null) {
+    if ($columns === null) {
         return false;
     }
 
-    $ref = (array) $ref;
+    if (!$row) {
+        db("INSERT IGNORE INTO mail_bounces SET address = '" . e($key) . "', " . pg_mail_bounce_set_sql($columns));
 
-    $columns = $next + array(
-        'source'      => substr((string) $source, 0, 40),
-        'message_id'  => substr(isset($ref['message_id']) ? (string) $ref['message_id'] : '', 0, 255),
-        'campaign_id' => isset($ref['campaign_id']) ? max(0, (int) $ref['campaign_id']) : 0,
-    );
+        // Another report of the address made the row in between: this one
+        // is added to that row as to any stored one. Written over it, a soft
+        // bounce read before a hard one was stored would lift the hard block.
+        if (mysqli_affected_rows(db::$con) < 1) {
+            $row = pg_mail_bounce_row($key);
+            $columns = $row ? pg_mail_bounce_columns($row, $kind, $source, $ref, $now) : null;
 
-    $set = array();
-
-    foreach ($columns as $column => $value) {
-        $set[] = $column . " = '" . e((string) $value) . "'";
+            if ($columns === null) {
+                return false;
+            }
+        }
     }
 
     if ($row) {
-        db("UPDATE mail_bounces SET " . implode(', ', $set) . " WHERE id = '" . (int) $row['id'] . "'");
-    } else {
-        // Two reports of one address at once: the second insert meets the
-        // unique key and updates the row the first one made.
-        db("INSERT INTO mail_bounces SET address = '" . e($key) . "', " . implode(', ', $set) . "
-            ON DUPLICATE KEY UPDATE " . implode(', ', $set));
+        db("UPDATE mail_bounces SET " . pg_mail_bounce_set_sql($columns) . " WHERE id = '" . (int) $row['id'] . "'");
     }
 
     if ((string) $kind === 'complaint') {
         pg_mail_bounce_withdraw_consent($key);
     }
 
-    if (($next['suppressed'] === 1) && !pg_mail_bounce_blocks($row)) {
+    if (($columns['suppressed'] === 1) && !pg_mail_bounce_blocks($row)) {
         log_activity(pg_log_lang(array(
             'string' => 'E-mail to {var:1} is stopped: {var:2}',
-            'vars'   => array($key, $next['kind']),
+            'vars'   => array($key, $columns['kind']),
         )), 'UNKNOWN');
     }
 
     if (function_exists('pg_announce') && in_array((string) $kind, array('hard', 'soft', 'complaint'), true)) {
+        $ref = (array) $ref;
+
         pg_announce(((string) $kind === 'complaint') ? 'mail.complained' : 'mail.bounced', array(
             'address'     => $key,
             'kind'        => (string) $kind,
-            'source'      => $columns['source'],
-            'suppressed'  => (bool) $next['suppressed'],
-            'message_id'  => $columns['message_id'],
-            'campaign_id' => $columns['campaign_id'],
+            'source'      => substr((string) $source, 0, 40),
+            'suppressed'  => (bool) $columns['suppressed'],
+            'message_id'  => substr(isset($ref['message_id']) ? (string) $ref['message_id'] : '', 0, 255),
+            'campaign_id' => isset($ref['campaign_id']) ? max(0, (int) $ref['campaign_id']) : 0,
         ));
     }
 
-    return (bool) $next['suppressed'];
+    return (bool) $columns['suppressed'];
+}
+
+/**
+ * The columns one more bounce writes to an address's record. Pure.
+ *
+ * A soft bounce on an address a stronger record (hard, complaint, manual)
+ * still stops moves last_at only: the record keeps the source, message and
+ * campaign that stopped the address, so that campaign's bounced count does
+ * not move to the soft bounce's message.
+ *
+ * @param array|null $row     the stored row, or null when there is none
+ * @param string     $kind    hard, soft, complaint, manual
+ * @param string     $source  dsn, a transport key, manual
+ * @param array      $ref     optional message_id, campaign_id
+ * @param int        $now
+ * @return array|null  column => value; null for an unknown kind
+ */
+function pg_mail_bounce_columns($row, $kind, $source, $ref, $now)
+{
+    $next = pg_mail_bounce_next($row, $kind, $now);
+
+    if ($next === null) {
+        return null;
+    }
+
+    if ($next['kind'] !== (string) $kind) {
+        return $next;
+    }
+
+    $ref = (array) $ref;
+
+    return $next + array(
+        'source'      => substr((string) $source, 0, 40),
+        'message_id'  => substr(isset($ref['message_id']) ? (string) $ref['message_id'] : '', 0, 255),
+        'campaign_id' => isset($ref['campaign_id']) ? max(0, (int) $ref['campaign_id']) : 0,
+    );
+}
+
+/**
+ * The SET list of these columns. Pure.
+ *
+ * @param array $columns column => value
+ * @return string
+ */
+function pg_mail_bounce_set_sql(array $columns)
+{
+    $set = array();
+
+    foreach ($columns as $column => $value) {
+        $set[] = $column . " = '" . e((string) $value) . "'";
+    }
+
+    return implode(', ', $set);
 }
 
 /**
