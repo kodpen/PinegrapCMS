@@ -6077,15 +6077,18 @@
     // it: http and https with a host, mailto and tel as they are; an e-mail
     // address or a phone number given its scheme, a bare web address
     // https. null when it cannot be a link's (the server checks the same:
-    // pg_office_docx_link_value()).
+    // pg_office_docx_link_value()). A host and port (example.com:8080,
+    // localhost:3000) is a bare web address, not a scheme: the text has a
+    // scheme only when what follows its colon is not a port.
     function linkAddress(text) {
         var value = String(text || '').replace(/^\s+|\s+$/g, '');
+        var scheme = /^[a-z][a-z0-9+.\-]*:(?![0-9]{1,5}([\/?#]|$))/i.test(value);
 
-        if (/^tel:/i.test(value) || (!/^[a-z][a-z0-9+.\-]*:/i.test(value) && /^\+?[0-9][0-9 ().\-]{3,}$/.test(value))) {
+        if (/^tel:/i.test(value) || (!scheme && /^\+?[0-9][0-9 ().\-]{3,}$/.test(value))) {
             value = 'tel:' + value.replace(/^tel:/i, '').replace(/\s+/g, '');
-        } else if (!/^[a-z][a-z0-9+.\-]*:/i.test(value) && /^[^\s@\/:]+@[^\s@\/]+\.[^\s@\/]+$/.test(value)) {
+        } else if (!scheme && /^[^\s@\/:]+@[^\s@\/]+\.[^\s@\/]+$/.test(value)) {
             value = 'mailto:' + value;
-        } else if (!/^[a-z][a-z0-9+.\-]*:/i.test(value) && /^[^\s\/:@#?]+\.[^\s\/:@#?]+/.test(value)) {
+        } else if (!scheme && (/^[^\s\/:@#?]+\.[^\s\/:@#?]+/.test(value) || /^[^\s\/:@#?]+:[0-9]{1,5}([\/?#]|$)/.test(value))) {
             value = 'https://' + value;
         }
 
