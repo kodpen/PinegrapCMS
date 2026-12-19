@@ -513,6 +513,26 @@ function test_assistant_panel_about_line_shown_whole()
 	pg_assert_contains('field.maxLength = Math.max(1, (data.max || 4000) - (line ? line.length + 3 : 0));', $talk, 'room for the list\'s line');
 }
 
+function test_assistant_panel_about_strip_takes_its_own_height()
+{
+	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$words = pg_assistant_panel_words();
+
+	// The strip is a flex item above the scroller; it ends with room and an
+	// edge of its own, so the scrolled talk never runs flush under its last
+	// line and reads as lying beneath it.
+	pg_assert_true((bool) preg_match('/\.pg-assistant-about\s*\{[^}]*padding:\s*9px 10px 8px 16px;[^}]*box-shadow:\s*inset 0 -1px 0 var\(--pg-border-color\);/', $css), 'its own bottom room and edge');
+	pg_assert_true((bool) preg_match('/\.pg-assistant-about\s*\{[^}]*align-items:\s*flex-start;/', $css), 'tag and close on the first line');
+	// A long line is clamped to three lines with More / Less, so the talk
+	// keeps its room.
+	pg_assert_true((bool) preg_match('/\.pg-assistant-about-name\.is-clamped\s*\{[^}]*-webkit-line-clamp:\s*3;/', $css), 'clamped to three lines');
+	pg_assert_contains('more.setAttribute("aria-expanded", aboutWhole ? "true" : "false");', $talk, 'the toggle says its state');
+	pg_assert_contains('name.scrollHeight > name.clientHeight + 1', $talk, 'the toggle only when the line overflows');
+	pg_assert_same('More', $words['about_more'], 'More');
+	pg_assert_same('Less', $words['about_less'], 'Less');
+}
+
 function test_assistant_panel_answer_said_as_text()
 {
 	$talk = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');

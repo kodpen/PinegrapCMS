@@ -292,6 +292,9 @@ function pg_assistant_panel_words()
         // Not "About", whose Turkish is a site's "About us".
         'about'      => lang('Asking about'),
         'remove'     => lang('Remove'),
+        // The about line's toggle when its words pass three lines.
+        'about_more' => lang('More'),
+        'about_less' => lang('Less'),
         'earlier'    => lang('Show earlier'),
         'empty'      => lang('What shall we look at?'),
         'empty_line' => lang('Ask about this screen, a record or your site. Only you see the talk; it goes on in the panel, the Studio, the Artifact Canvas and the Workspace.'),
