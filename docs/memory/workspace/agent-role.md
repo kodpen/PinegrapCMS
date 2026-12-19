@@ -17,8 +17,8 @@ description: An agent's role from a fixed list (ws_agents.role, step 11.0.195, #
 - `ws_agent_save_check()` refuses a key not on the list (field `role`, "Choose a role from the list."). `ws_agent_save()` writes the role only when `pg_schema_has('ws_agents', 'role')`; the form shows the select only then, so files landed before the upgrade keep working.
 
 ## Where is it shown?
-- The agent's form, under Name ("Role", "No role" first), on Workspace Settings and in the Site Settings dialog's drawer (`ws_agents_settings_form()`).
-- The Agents card's line: a badge after the name (`ws_agents_settings_line_html()`).
+- The agent's form, under Name ("Role", "No role" first), in the Site Settings dialog's drawer (`ws_agents_settings_form()`).
+- The Agents card's row: a pill after the name (`ws_agents_settings_row_html()`).
 - A channel's member list (Channel info): `ws_channel_member_agent()` `role` (the label), drawn after the name in `workspace.js`.
 - In a channel: a violet pill on the agent card, after its name in a message (in place of "(application)") and in the @ menu, and in "Agents in this channel" (`agent-state-marks.md`).
 - The API: `role` (the key, '' for none) in every channel-agent row (`ws_api_channel_agent_present()`, schema `WorkspaceChannelAgent`), so an agent can find who holds one.

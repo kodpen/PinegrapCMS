@@ -38,7 +38,7 @@ function test_workspace_agents_card_heading()
 	$lines = file($reflection->getFileName());
 	$card = implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 
-	pg_assert_same(1, preg_match("~<h2 [^>]*>.*?h\(lang\('([^']+)'\)\)~s", $card, $heading), 'the card has a heading');
+	pg_assert_same(1, preg_match("~<span class=\"pg-title-section[^\"]*\">' \\. h\\(lang\\('([^']+)'\\)\\)~", $card, $heading), 'the card has a heading');
 
 	$turkish = pg_test_language_map('tr');
 	$key = (string) ($heading[1] ?? '');

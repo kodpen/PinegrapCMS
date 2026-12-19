@@ -56,8 +56,6 @@ function pg_list_table_definitions()
         'view_stock_moves' => array('file' => 'includes/fn/stock_moves.php', 'source' => 'pg_stock_move_list_source'),
         'view_commissions' => array('file' => 'includes/fn/commission_list.php', 'source' => 'pg_commission_list_source'),
         'view_recurring_commission_profiles' => array('file' => 'includes/fn/commission_list.php', 'source' => 'pg_commission_profile_list_source'),
-        'mail_queue' => array('file' => 'includes/fn/mail_queue_list.php', 'source' => 'pg_mail_queue_list_source'),
-        'mail_queue_sms' => array('file' => 'includes/fn/mail_queue_list.php', 'source' => 'pg_sms_queue_list_source'),
         'messages_sends' => array('file' => 'includes/fn/messages_sends.php', 'source' => 'pg_messages_sends_list_source'),
         'view_content_review' => array('file' => 'includes/fn/content_review_list.php', 'source' => 'pg_content_review_list_source'),
         'marketplace_repricing' => array('file' => 'includes/fn/marketplace_repricing.php', 'source' => 'mp_repricing_product_list_source'),

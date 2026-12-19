@@ -70,14 +70,7 @@ function test_settings_workspace_agents_names_read_alike()
 		'wake_note' => 'Look at the board', 'key' => 'sk-1', 'key_clear' => '', 'door_secret' => '', 'door_secret_clear' => '1', 'token_limit' => '5000',
 		'context_size' => '250000',
 	);
-	$old = array('ws_action' => 'agent_save', 'agent_id' => '3', 'token' => 'csrf');
-
-	foreach ($fields as $field => $value) {
-		$old['agent_' . $field] = $value;
-	}
-
 	pg_assert_same($fields, ws_agents_settings_input($fields), 'the dialog\'s fields');
-	pg_assert_same($fields, ws_agents_settings_old_input($old), 'the old screen\'s fields read alike');
 
 	$odd = ws_agents_settings_input(array('handle' => array('x'), 'name' => 7));
 	pg_assert_same('', $odd['handle'], 'a list is no value');
@@ -105,15 +98,18 @@ function test_settings_workspace_agents_form_shows_the_kind_fields()
 	pg_assert_contains("h(lang('Advanced'))", $form, 'a closed Advanced part');
 	pg_assert_false(strpos($form, ' required') !== false, 'nothing required: the pane\'s Save would be blocked');
 
-	// The dialog's form: no form of its own, fields by id, named buttons.
-	pg_assert_contains("return \$dialog ? 'ws_agent[' . \$id . '][' . \$field . ']' : 'agent_' . \$field;", $form, 'the names');
-	pg_assert_contains("if (\$dialog) {\n        return '<div class=\"ws-agent-form\">' . \$body . '</div>';", $form, 'no form in the dialog');
+	// No form of its own: fields by id, named buttons in the drawer's foot.
+	pg_assert_contains("return 'ws_agent[' . \$id . '][' . \$field . ']';", $form, 'the names');
+	pg_assert_contains("return '<div class=\"ws-agent-form\">' . \$body . '</div>';", $form, 'no form of its own');
+	pg_assert_false(strpos($form, '<form') !== false, 'never a form');
+	pg_assert_false(strpos($form, 'ws_agents_settings_buttons($agent') !== false, 'the buttons stand in the drawer\'s foot');
 	$buttons = settings_workspace_agents_test_function('includes/workspace/agents_settings.php', 'ws_agents_settings_buttons');
 	pg_assert_contains("'<button type=\"submit\" name=\"ws_' . \$action . '\" value=\"' . \$id . '\" form=\"' . h(\$form) . '\"", $buttons, 'a named button of the settings form');
-	pg_assert_contains("(\$admin && !\$dialog) ? '<div class=\"d-flex gap-3 mt-5\">' . ws_agents_settings_buttons(\$agent, \$admin)", $form, 'the old screen keeps them under its form; the dialog\'s stand in the drawer\'s foot');
+	pg_assert_false(strpos($buttons, 'ws_action') !== false, 'no button of a form of its own');
 
 	$activity = settings_workspace_agents_test_function('includes/workspace/agent_activity.php', 'ws_agent_activity_block');
 	pg_assert_contains("'<button type=\"submit\" name=\"ws_' . \$action . '\" value=\"' . (int) \$row['id'] . '\" form=\"' . h(\$form) . '\"", $activity, 'a request row\'s button carries the request');
+	pg_assert_false(strpos($activity, '<form') !== false, 'the rows have no form of their own');
 }
 
 function test_settings_workspace_agents_save_module()
@@ -130,10 +126,4 @@ function test_settings_workspace_agents_save_module()
 	}
 
 	pg_assert_contains('ws_agent_activity_post($ws_viewer, $ws_action, $liveform, (int) $ws_value, true);', $save, 'a request row after the save');
-
-	// The old screen's case checks and writes through the same functions.
-	$post = settings_workspace_agents_test_function('includes/workspace/agents_settings.php', 'ws_agents_settings_post');
-	pg_assert_contains('ws_agents_settings_check($viewer, $id, ws_agents_settings_old_input($_POST));', $post, 'the old screen\'s check');
-	pg_assert_contains('ws_agents_settings_write($viewer, $checked);', $post, 'the old screen\'s write');
-	pg_assert_false(strpos($post, 'ws_agent_save(') !== false, 'no write of its own');
 }

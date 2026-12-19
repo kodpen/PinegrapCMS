@@ -30,4 +30,4 @@ module: mail_queue
 
 ## Why?
 - The queue told nobody how a message ended; the outcome stayed in `mail_outbox`. The Workspace mail screen's send path needs it to mark an item sent or failed and to show Not sent and Send again (`workspace/mail-send.md`).
-- The Mail queue screen lists type `workspace` as "Workspace" (`pg_mail_queue_list_types()`).
+- Communication › Sends names type `workspace` "Workspace" (`pg_messages_sends_sources()`).

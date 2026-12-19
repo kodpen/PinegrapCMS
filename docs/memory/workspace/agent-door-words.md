@@ -4,7 +4,7 @@ description: The agent form's "Door" field as two described choices, the door's 
 ---
 
 ## What does the "Door" field say?
-- In an application agent's form (Site Settings › "Assistants and agents" › Edit, and the Workspace Settings card) "Door" is two radio choices with a line each (`ws_agents_settings_form()`, `$doors`):
+- In an application agent's form (Site Settings › "Assistants and agents" › Edit) "Door" is two radio choices with a line each (`ws_agents_settings_form()`, `$doors`):
 - "Poll: it waits on its queue" (Turkish "Yoklama: kendi kuyruğunu bekler"): for a session that stays open, a cloud session too; it reads its requests itself (value `poll`).
 - "Push: the site knocks at an address" (Turkish "Dürtme: site bir adrese haber gönderir"): "For an agent with an address the site can reach: a routine starts a new run on each knock, a receiver on the agent's own computer wakes its open session." (value `push`).
 - Why: a routine run is new on each knock, but a receiver and listener of an open session do wake it (`agent-push-door-guide.md`); a cloud session with no reachable address stays on the poll door (`agent-door-routine-double.md`). Owner (2026-11-15): the agents' settings say plainly what each door is for (`workflow/decisions-made-panel-9.md`).

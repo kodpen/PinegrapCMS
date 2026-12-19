@@ -132,33 +132,6 @@ function list_view_export_rows_waf()
 	return array('columns' => pg_waf_log_list_columns(), 'cells' => pg_waf_log_list_row(list_view_export_rows_waf_event(), list_view_export_rows_time() + 120)['cells']);
 }
 
-function list_view_export_rows_mail_record($values = array())
-{
-	return array_merge(array(
-		'id' => '7', 'created_at' => list_view_export_rows_time(), 'send_after' => '0', 'status' => 'sent', 'attempts' => '2',
-		'last_error' => '', 'sent_at' => list_view_export_rows_time() + 60, 'mail_type' => 'system', 'recipient' => 'a@example.com', 'subject' => 'Order #1172',
-	), $values);
-}
-
-function list_view_export_rows_mail_queue()
-{
-	return array('columns' => pg_mail_queue_list_columns(), 'cells' => pg_mail_queue_list_row(list_view_export_rows_mail_record(), list_view_export_rows_time() + 120)['cells']);
-}
-
-function list_view_export_rows_sms_record($values = array())
-{
-	return array_merge(array(
-		'id' => '3', 'created_at' => list_view_export_rows_time(), 'send_after' => '0', 'expires_at' => '0', 'status' => 'sent',
-		'attempts' => '1', 'last_error' => '', 'sent_at' => list_view_export_rows_time() + 60, 'kind' => 'order', 'recipient' => '905551112233',
-		'body' => 'Your order', 'reference' => '', 'provider' => '', 'provider_id' => '',
-	), $values);
-}
-
-function list_view_export_rows_sms_queue()
-{
-	return array('columns' => pg_sms_queue_list_columns(), 'cells' => pg_sms_queue_list_row(list_view_export_rows_sms_record(), list_view_export_rows_time() + 120)['cells']);
-}
-
 function list_view_export_rows_messages_sends()
 {
 	$record = array('sid' => pg_messages_sends_sid(9, 3), 'at' => list_view_export_rows_time(), 'channel' => 'whatsapp', 'row_kind' => 'message', 'recipient' => '905321234567',
@@ -299,8 +272,6 @@ function list_view_export_rows_builders()
 		'view_stock_moves' => 'list_view_export_rows_stock_moves',
 		'view_commissions' => 'list_view_export_rows_commissions',
 		'view_recurring_commission_profiles' => 'list_view_export_rows_commission_profiles',
-		'mail_queue' => 'list_view_export_rows_mail_queue',
-		'mail_queue_sms' => 'list_view_export_rows_sms_queue',
 		'messages_sends' => 'list_view_export_rows_messages_sends',
 		'view_content_review' => 'list_view_export_rows_content_review',
 		'marketplace_repricing' => 'list_view_export_rows_repricing',

@@ -115,9 +115,6 @@ function test_workspace_agent_report_words_on_the_card()
 
 	$model = ws_agent_shape(array('id' => 3, 'kind' => 'model', 'model' => 'gpt-x', 'report_model' => 'other', 'report_at' => $now));
 	pg_assert_same('', ws_agent_report_words($model, $now)['text'], 'a model assistant\'s model is the one on its form');
-
-	$line = ws_agents_settings_line_html(array('report_at' => time() - 60) + $agent + array('door_kind' => 'poll', 'status' => 'active', 'handle' => 'a', 'name' => 'A'));
-	pg_assert_contains('model-&lt;b&gt;', $line, 'escaped on the card');
 }
 
 function test_workspace_agent_report_labels_and_route()

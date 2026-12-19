@@ -10,7 +10,7 @@ description: An agent's duty text (AF1 #9785, AF3 #9821): the "Duty" box on the 
 - Written only once the column exists (`pg_schema_has('ws_agents', 'duty')`), like the role: files can land before the upgrade.
 
 ## Where is it set?
-- Site Settings › "Assistants and agents" › Edit (and the Workspace Settings card): a "Duty" box under Role (Turkish "Görev tanımı", on the form and the card: it reads better than "Görev" beside the tasks later steps bring), named `ws_agent[<id>][duty]`, for an application or a model agent. Claude's row has no box: its routine has instructions of its own.
+- Site Settings › "Assistants and agents" › Edit: a "Duty" box under Role (Turkish "Görev tanımı", on the form and the card: it reads better than "Görev" beside the tasks later steps bring), named `ws_agent[<id>][duty]`, for an application or a model agent. Claude's row has no box: its routine has instructions of its own.
 - The field's look and its label were the architect's call, not a look of the owner.
 
 ## Where does the agent read it?
