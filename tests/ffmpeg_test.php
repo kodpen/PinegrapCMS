@@ -170,6 +170,32 @@ function test_ffmpeg_run_fake()
 	ffmpeg_test_fake_clear($fake);
 }
 
+// A process that closes its output and goes on running is killed at the
+// limit too: the wait for its end is not left without one.
+function test_ffmpeg_run_closed_output_killed()
+{
+	if ((DIRECTORY_SEPARATOR === '\\') || !pg_ffmpeg_allowed() || !is_file('/bin/sh')) {
+		pg_assert_true(true, 'no shell script runs here');
+
+		return;
+	}
+
+	$dir = sys_get_temp_dir() . '/pgffmpegc' . bin2hex(random_bytes(4));
+	@mkdir($dir, 0700);
+	$script = $dir . '/ffmpeg';
+	file_put_contents($script, "#!/bin/sh\nexec 1>&- 2>&-\nexec sleep 5\n");
+	chmod($script, 0700);
+
+	$start = microtime(true);
+	$run = pg_ffmpeg_run($script, array(), 0.5);
+
+	pg_assert_true(microtime(true) - $start < 3, 'it did not wait for the end');
+	pg_assert_true($run['timeout'], 'killed at its limit');
+	pg_assert_same(-1, $run['code'], 'no exit code');
+
+	ffmpeg_test_fake_clear($script);
+}
+
 // The probe through the stand-in: the version line, the format whose
 // encoders are listed made, the other not even tried; its files cleared.
 function test_ffmpeg_probe_fake()
