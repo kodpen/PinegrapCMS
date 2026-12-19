@@ -89,3 +89,16 @@ function test_oauth_connection_scopes_empty_without_app_or_owner()
 	pg_assert_same(array(), pg_oauth_connection_scopes(null, oauth_connected_apps_test_owner(true), $connection), 'no OAuth application');
 	pg_assert_same(array(), pg_oauth_connection_scopes(oauth_connected_apps_test_app(), null, $connection), 'no owner');
 }
+
+// A connection the site keeps from working: its client turned off, its client
+// gone, or OAuth switched off for the whole site. The card says so instead of
+// "the permissions it was given were taken away".
+function test_oauth_connection_turned_off_by_the_site()
+{
+	$on = array('status' => 'active');
+
+	pg_assert_same(false, pg_oauth_connection_turned_off(oauth_connected_apps_test_app(), $on), 'client on, OAuth on');
+	pg_assert_same(true, pg_oauth_connection_turned_off(oauth_connected_apps_test_app(), array('status' => 'disabled')), 'client turned off');
+	pg_assert_same(true, pg_oauth_connection_turned_off(oauth_connected_apps_test_app(), array('status' => null)), 'client row gone');
+	pg_assert_same(true, pg_oauth_connection_turned_off(null, $on), 'OAuth switched off for the site');
+}
