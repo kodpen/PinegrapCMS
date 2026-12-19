@@ -21,7 +21,7 @@ description: The tables bound to a canvas (ws_canvas_tables, 11.0.190, #8960): w
 ## What does a page read?
 - Through the bridge (`canvas-bridge.md`): `tables` lists the bound tables the reader reaches with their columns (id, name, type) and the access for the reader (`write` only for a write binding they may write, else `read`); `rows` {table (id), where, join, sort, dir, limit, from, totals}.
 - `rows` answers `not_bound` for a table the canvas does not bind, `forbidden` when the reader may not read it (`ws_wtable_for(…, 'view')`), `invalid` with the query's words (`ws_wtable_query_refusal()`, `workspace/workflow-tables-query.md`).
-- It reads every row (5000 at most), keeps the query's, pages by offset (100 by default, 500 at most), works lookups and rollups out for the reader (`ws_wtable_joined_fill()`) and gives `total`, `next` and, asked, `totals` (`ws_wtable_rows_totals()` over the rows kept).
+- It reads every row (5000 at most), keeps the query's, pages by offset (100 by default, 1 to 500; `from` 0 to 5000; a fraction cut off, a word or `true` the default, `ws_page_bridge_bounded()`, page-bridge hunt), works lookups and rollups out for the reader (`ws_wtable_joined_fill()`) and gives `total`, `next` and, asked, `totals` (`ws_wtable_rows_totals()` over the rows kept).
 
 ## How does a data layer read a table?
 - `ws_canvas_data_rows()`: the reader's rights, 5000 rows, no binding check of its own (`platform/image-server-draw-data.md`).
