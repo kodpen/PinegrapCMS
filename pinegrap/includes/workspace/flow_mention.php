@@ -303,7 +303,9 @@ function ws_flow_mention_after_send($viewer, $channel, $message_id, $body)
         return 0;
     }
 
-    $text = ws_plain_text($viewer, (string) $body);
+    // The event's text goes on to the flow and wherever it writes: a message
+    // tag reads as its number, as the webhooks read it (PR #14449).
+    $text = ws_plain_text($viewer, ws_message_refs_as_numbers((string) $body));
     $flow_id = ws_flow_mention_pick($text, ws_flow_mention_waiting((int) $channel['id']));
 
     if (($flow_id <= 0) || ws_flow_mention_recent((int) $viewer['id'])) {
