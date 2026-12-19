@@ -20520,7 +20520,7 @@
 
                         save.disabled = true;
 
-                        api('ws_file_text_save', { message_id: message.id, text: area.value, as: data.can_replace ? 'replace' : 'send' }).then(function (result) {
+                        api('ws_file_text_save', { message_id: message.id, file_id: data.file_id, text: area.value, as: data.can_replace ? 'replace' : 'send' }).then(function (result) {
                             instance.hide();
                             toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
 
