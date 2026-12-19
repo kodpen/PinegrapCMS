@@ -96,7 +96,10 @@ foreach ($af_fields as $field) {
                 . '<label for="af_' . $id . '_' . md5($value) . '">' . h($option) . '</label></div>';
         }
     } elseif ($field['options']) {
-        $control = '<select class="pg-input" id="af_' . $id . '" name="' . $name . '"><option value=""></option>';
+        // A multiple pick list is drawn as the site form draws it: a select
+        // that takes several choices, posted as a list.
+        $multiple = pg_application_fix_field_multiple($field);
+        $control = '<select class="pg-input" id="af_' . $id . '" name="' . $name . ($multiple ? '[]" multiple size="' . min(max(count($field['options']), 2), 8) . '">' : '"><option value=""></option>');
 
         foreach ($field['options'] as $value => $option) {
             $control .= '<option value="' . h($value) . '"' . (in_array((string) $value, $field['values'], true) ? ' selected' : '') . '>' . h($option) . '</option>';

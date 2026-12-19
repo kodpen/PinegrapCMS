@@ -41569,6 +41569,16 @@ select.pg-input {
 [data-bs-theme="dark"] select.pg-input {
   background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23ffffff80' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
 }
+/* A list that is always open (multiple, size above 1) shows its rows: the
+   field's fixed height would cut it to one line, and it has no chevron. */
+select.pg-input:is([multiple], [size]:not([size="1"])),
+[data-bs-theme="dark"] select.pg-input:is([multiple], [size]:not([size="1"])) {
+  display: block;
+  height: auto;
+  padding: 6px 12px;
+  background-image: none;
+  cursor: default;
+}
 /* In a settings pane every field is a row's field, 32px (.pg-input-sm);
    a drawer keeps the look's 36px. */
 :is(.pg-settings-body, #pg_settings_sections) .pg-input:not(textarea, .drawer *, .pg-set-drawer *) {

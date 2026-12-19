@@ -9,7 +9,7 @@ module: application_jurors
 
 ## What was fixed? (#16687)
 - A declined or otherwise decided entry that was still not eligible kept an open correction link: a fix turned it eligible behind the decision. The link now says "A decision was made on your entry, so it can no longer be changed." (state `decided`, 410), and the save never moves a decided entry.
-- The correction page took every value posted for a pick list or radio button, so a hand-made post stored two answers in a single-choice field. Only a check box group keeps several now.
+- The correction page took every value posted for a pick list or radio button, so a hand-made post stored two answers in a single-choice field. Only a check box group and a multiple pick list keep several now (the multiple pick list was cut to one at first, #16725).
 - "Give out entries" gave entries to a panel reviewer whose account was deleted or disabled; nobody could open them. Such a reviewer is in no pool now.
 - "Send the link again" mailed a link whose round was over, which only opens "This link has expired". It is refused now.
 - The `fix` audit line named only the eligibility change; it now lists the fields written.

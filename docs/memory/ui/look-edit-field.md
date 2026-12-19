@@ -7,6 +7,7 @@ description: Add and edit screens in look A: .form-label and .form-control in th
 - Block "Look A: the field of add and edit screens" in `assets/css/backend.src.css`, after the add and edit block. Selector root: `body.pg-measure-edit main .card`, so a full-width card under the columns (Edit User's Store Credit) takes it too.
 - `.form-label`: 13 px (`--pg-text-2`), weight 550 (`--pg-weight-strong`), 6 px over its field: the values of `.pg-field-label`.
 - `.form-control` (input, `select.form-control`, textarea, a `.form-adorn` wrapper): 36 px high, 12 px across, 14 px text, corners 10, `--pg-field-bg`, `--pg-field-line`, `--pg-field-shadow`: the values of `.pg-input`. A textarea gets 9 px top and bottom and line height 1.5.
+- A `select.pg-input` that is always open (`multiple`, `size` above 1) drops the 36 px height and the chevron and shows its rows, 6 px top and bottom (`backend.src.css`, after the `select.pg-input` chevron rule). Without it the list was cut to one line (correction page of an application entry, #16725).
 - `.form-control-sm` (a field in a row): 32 px, corners 9, 13 px, as `.pg-input-sm`.
 - Focus: the accent border and a 4 px ring (`--pg-accent` 24 %), as `.pg-input:focus`. A field with `.is-invalid` or `.is-valid` keeps the panel's rose or green ring.
 
