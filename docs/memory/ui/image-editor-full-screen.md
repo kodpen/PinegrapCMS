@@ -12,13 +12,13 @@ description: The Artifact Canvas full screen button: window class, browser full 
 - The button is hidden at phone width (under 768 px or under 500 px high), where the dialog always fills the window.
 
 ## Why the inner box and not the dialog?
-- The Fullscreen API refuses `<dialog>` elements: Chromium rejected `dialog.requestFullscreen()` with "TypeError: Dialog elements are invalid" and fired `fullscreenerror`, so Chrome and Edge never reached real full screen, only the window class (issue #16580).
+- The Fullscreen API refuses `<dialog>` elements: Chromium rejected `dialog.requestFullscreen()` with "TypeError: Dialog elements are invalid" and fired `fullscreenerror`, so Chrome and Edge never reached real full screen, only the window class (issue #16580, fixed by #16602).
 - `.pgie` is a child of the modal dialog: it is not inert, its keys still reach the dialog's listeners, and the editor's colours sit on `.pgie` itself, so it draws the same in full screen. Every layer of the editor (menus, confirm boxes, Present's box) is inside `.pgie` or asks full screen itself.
 
 ## Why did the dialog scroll when the talk scrolled?
 - The talk (`pg_assistant_talk.js`) ends with an empty polite live region `div.visually-hidden` (absolute). `.pg-assistant-talk` was not positioned, so the region's containing block was `.pgie-body`: it escaped the talk's scroller, stood at the foot of the unscrolled lines and made `.pgie` taller than the dialog.
 - `scrollIntoView()` on a talk line then also scrolled the dialog (overflow hidden is still scrollable): the stage moved up by the overflow (6 px in the trials, 134 px with 12 long lines at 1280 x 720).
-- Now `.pg-assistant-talk` has `position: relative` (`backend.src.css`), so the region stays inside the scroller; the dialog's `scrollHeight` equals its height with any number of lines. The panel's Assistant column shares the rule.
+- Now `.pg-assistant-talk` has `position: relative` (`backend.src.css`, #16602), so the region stays inside the scroller; the dialog's `scrollHeight` equals its height with any number of lines. The panel's Assistant column shares the rule.
 
 ## Tests?
 - `tests/image_editor_fullscreen_test.php` (Node): the button asks `.pgie`, never the dialog; pressing again exits; a browser exit only follows.
