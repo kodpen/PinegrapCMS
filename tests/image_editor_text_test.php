@@ -372,3 +372,117 @@ function test_image_editor_text_typed_shared_by_stage_and_painter()
 	pg_assert_true(strpos($render, '{ typed: st.chars }') !== false, 'the painter cuts with typed');
 	pg_assert_true(strpos($motion . $render, '.slice(0, st.chars)') === false, 'neither cuts the text itself');
 }
+
+// A curved text (arc, degrees): each letter's place and angle on the
+// circle whose arc is the line's width, from the one layout; the box is
+// the curve's bounds. 0, absent or no number is straight.
+function test_image_editor_text_curve_places_letters_on_the_arc()
+{
+	$result = image_editor_text_node(image_editor_text_measure() . '
+		var base = { text: "abcd", size: 20, align: "left" };
+		var lay = function (arc) { return M.textLayout(Object.assign({}, base, { arc: arc }), measure); };
+		var up = lay(90), down = lay(-90), full = lay(360);
+		console.log(JSON.stringify({
+			straight: [lay(0).curve || null, lay(undefined).curve || null, lay("x").curve || null, M.textCurve(lay(0), 0)],
+			up: up, down: down, full: full, over: lay(900).curve.arc, under: lay(-900).curve.arc
+		}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the curve runs: ' . (isset($result['error']) ? $result['error'] : ''));
+	pg_assert_same(array(null, null, null, null), $result['straight'], 'no arc, 0 or no number: a straight text');
+
+	$up = $result['up']['curve']['letters'];
+	pg_assert_same(4, count($up), 'a letter each');
+	pg_assert_same(array('a', 'b', 'c', 'd'), array_column($up, 'c'), 'the letters in order');
+	// The line is 40 wide, bent through 90 degrees: the radius is 40 / (pi / 2);
+	// the letters' middles at -15, -5, 5 and 15 along it.
+	pg_assert_same(array(-33.75, -11.25, 11.25, 33.75), array_column($up, 'a'), 'each letter turned by its place on the arc');
+	pg_assert_same(round($result['up']['w'], 2), round($up[0]['x'] + $up[3]['x'], 2), 'the letters mirror round the box\'s middle');
+	pg_assert_true($up[1]['y'] < $up[0]['y'], 'a plus bends upward: the middle letters stand higher');
+
+	$down = $result['down']['curve']['letters'];
+	pg_assert_same(array(33.75, 11.25, -11.25, -33.75), array_column($down, 'a'), 'a minus turns the other way');
+	pg_assert_true($down[1]['y'] > $down[0]['y'], 'a minus bends downward');
+
+	$c = $result['up']['curve'];
+	$r = sqrt(pow($up[2]['x'] - $c['cx'], 2) + pow($up[2]['y'] - $c['cy'], 2));
+	pg_assert_same(round(40 / (M_PI / 2), 1), round($r, 1), 'the baseline lies on the circle whose arc is the line\'s width');
+
+	pg_assert_same(array(-135.0, -45.0, 45.0, 135.0), array_map('floatval', array_column($result['full']['curve']['letters'], 'a')), '360: the line goes round the whole circle');
+	pg_assert_true($result['up']['h'] > 25, 'the box is the curve\'s bounds: taller than one straight line');
+
+	foreach ($up as $letter) {
+		pg_assert_true($letter['x'] > 0 && $letter['x'] < $result['up']['w'] && $letter['y'] > 0 && $letter['y'] < $result['up']['h'], 'the letter ' . $letter['c'] . ' lies inside the box');
+	}
+	pg_assert_same(array(360, -360), array((int) $result['over'], (int) $result['under']), 'the arc is kept within -360 and 360');
+}
+
+// Several lines lie on circles one inside the other; a typing text shows
+// its first letters where the finished curve has them.
+function test_image_editor_text_curve_lines_and_typed_letters()
+{
+	$result = image_editor_text_node(image_editor_text_measure() . '
+		var l = { text: "abcd\nab", size: 20, lineHeight: 1.5, align: "center", arc: 60 };
+		var full = M.textLayout(l, measure), typed = M.textLayout(Object.assign({}, l, { typed: 6 }), measure);
+		var down = M.textLayout(Object.assign({}, l, { arc: -60 }), measure);
+		console.log(JSON.stringify({ full: full, typed: typed, down: down }));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the curve runs: ' . (isset($result['error']) ? $result['error'] : ''));
+
+	foreach (array('full' => -1, 'down' => 1) as $key => $sign) {
+		$c = $result[$key]['curve'];
+		$radius = function ($p) use ($c) {
+			return round(sqrt(pow($p['x'] - $c['cx'], 2) + pow($p['y'] - $c['cy'], 2)), 1);
+		};
+		$r0 = $radius($c['letters'][0]);
+		$r1 = $radius($c['letters'][4]);
+
+		pg_assert_same($r0, $radius($c['letters'][3]), $key . ': one line, one circle');
+		pg_assert_same(round($r0 + $sign * 30, 1), $r1, $key . ': the second line 1.5 times the size ' . (($sign < 0) ? 'inside' : 'outside') . ' the first');
+	}
+
+	pg_assert_same(array(0, 1, 2, 3, 5, 6), array_column($result['full']['curve']['letters'], 'n'), 'each letter counts as the motion counts, a new line as one');
+	pg_assert_same(array('a', 'b', 'c', 'd', 'a'), array_column($result['typed']['curve']['letters'], 'c'), 'six typed: the first line and the new line\'s first letter');
+	pg_assert_same(array($result['full']['w'], $result['full']['h']), array($result['typed']['w'], $result['typed']['h']), 'the box stays the finished curve\'s');
+	pg_assert_same($result['full']['curve']['letters'][4], $result['typed']['curve']['letters'][4], 'a typed letter sits where the finished curve has it');
+}
+
+// A curved text keeps its middle when its box changes (the curve is even
+// round it), whatever its alignment.
+function test_image_editor_text_curve_keeps_the_middle()
+{
+	$result = image_editor_text_node('
+		var l = { x: 100, y: 10, w: 200, align: "left", arc: 120 };
+		console.log(JSON.stringify([M.textFit(l, { w: 100, h: 50 }), M.textFit(Object.assign({}, l, { arc: 0 }), { w: 100, h: 50 })]));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(150, $result[0]['x'], 'curved: the middle stays');
+	pg_assert_same(100, $result[1]['x'], 'straight: the left side stays');
+}
+
+// The server's drawing does not bend text: a curved one is left to a
+// browser, a straight one (arc 0) is still drawn there.
+function test_image_editor_text_curve_left_to_a_browser()
+{
+	$can = array('shapes' => true, 'text' => true, 'icons' => true, 'svg' => true, 'pictures' => array('png'), 'paused' => 0, 'engine' => 'test');
+	$text = array('type' => 'text', 'text' => 'Merhaba', 'font' => 'sans', 'weight' => 400, 'size' => 20, 'color' => '#000000', 'x' => 1, 'y' => 1, 'w' => 1, 'h' => 1);
+	$plan = function ($layer) use ($can) {
+		$out = pg_image_draw_plan(array('artboard' => array('width' => 100, 'height' => 60, 'background' => '#ffffff'), 'layers' => array($layer)), $can);
+
+		return isset($out['error']) ? $out['error'] : '';
+	};
+
+	pg_assert_same('text', $plan(array('arc' => 90) + $text), 'a curved text waits for a browser');
+	pg_assert_same('text', $plan(array('arc' => -360) + $text), 'bent downward too');
+	pg_assert_true($plan(array('arc' => 0) + $text) !== 'text', 'an arc of 0 is straight and drawn');
+}

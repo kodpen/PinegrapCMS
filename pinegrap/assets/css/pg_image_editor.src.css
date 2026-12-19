@@ -1833,10 +1833,11 @@
 }
 
 /* The slider: a row of name, track and value; the fill runs from zero. The
-   range input lies over the track, unseen, and keeps the keys. */
+   range input lies over the track, unseen, and keeps the keys. The value
+   column holds a signed three-digit angle with its unit (+360°). */
 .pgie-slide {
   display: grid;
-  grid-template-columns: 78px minmax(0, 1fr) 52px;
+  grid-template-columns: 78px minmax(0, 1fr) 58px;
   gap: 10px;
   align-items: center;
   min-height: 32px;

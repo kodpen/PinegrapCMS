@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## What is a text layer?
-- `type: 'text'` with the layer box (`x, y, w, h, rot, opacity`) and `text`, `font` (`sans`, `serif`, `hand`, `display`, `mono` or `g:<family>`), `size` (px of the rotated space), `weight` (300-900), `italic`, `align`, `lineHeight` (times the size), `color`, `bg` (a colour or `''`). `spacing`, `pad`, `radius`, `outline.width` and the `shadow`'s `blur, dx, dy` are em (times the size), so a resize scales them with the letters.
+- `type: 'text'` with the layer box (`x, y, w, h, rot, opacity`) and `text`, `font` (`sans`, `serif`, `hand`, `display`, `mono` or `g:<family>`), `size` (px of the rotated space), `weight` (300-900), `italic`, `align`, `lineHeight` (times the size), `color`, `bg` (a colour or `''`). `spacing`, `pad`, `radius`, `outline.width` and the `shadow`'s `blur, dx, dy` are em (times the size), so a resize scales them with the letters. `arc`: `image-editor-text-curve.md`
 - `w` and `h` follow the layout: the stage's `node()` fits them in place (no undo step) when a face loads later or another computer measures other widths; the aligned side stays (`textFit()`: left, the middle, or right; the top always).
 
 ## How do the stage and the save draw the same text?
@@ -15,7 +15,7 @@ module: image_editor
 ## How does typing work?
 - The Text tool: a press on a text or a handle moves, sizes and turns it as Select does; elsewhere a `<textarea>` opens there in the layer's letters at the view's zoom. The layer joins the document with the first letter and the whole typing is one undo step; ending with an empty text removes it.
 - Double click (Select or Text) or Enter on one selected text types into it. Escape or Ctrl+Enter ends; Enter is a new line; a press on the stage ends it, and so does another tool (`pickTool()`; in any tool but Text a stage press ends it before the tool takes the press, #10500). A press on the panel keeps the typing on and gives the caret back after a button. While typing, the selection handles hide (`.pgie-typing`).
-- Till a letter is typed the box measures the hint "Type here" (`M.textShown()`); Add text centres it in the view (`M.textMiddleX()`, #16383; the hint ran out of it before).
+- Till a letter is typed the box measures the hint "Type here" (`M.textShown()`); Add text centres it in the view (`M.textMiddleX()`, #16383).
 - A new text takes the style last chosen (`editor.textStyle`); its size, until one is chosen, is a twelfth of the picture's shorter side.
 
 ## Which fonts are offered?
