@@ -6,7 +6,7 @@ description: The sheet grid draws numbers with the panel's decimal mark (a comma
 ## How does the grid draw a number?
 - With the panel's decimal mark, `number_decimal` of `pg_office_format_view_strings()` (from `pg_number_separators()`): `27,5` in a Turkish panel, `27.5` in an English one. No thousands grouping under General, as Excel.
 - `decimalText()` in `pg_office_view.js` turns a plain number with a point into the mark; a date, a time, words and text cells (`row.tx`) stay as they are.
-- It is used for a file's number with no format text (`row.show`, which the server already writes the site's way), a typed number under General, and a formula result worked out in the grid (`formulaDraw()`). A view-only sheet (Quick Look) too when its strings carry the mark.
+- It is used for a file's number with no format text (`row.show`, which the server already writes the site's way), a typed number under General, and a formula's number result worked out in the grid (`resultDrawn()`). A formula's text result reading like a number (`=A1` on the text "2.5") is drawn as it is, as the text cell (#16988; before, `2,5` until the save). A view-only sheet (Quick Look) too when its strings carry the mark.
 - The file, the save and a formula's stored text keep the point: a cell opened for typing shows `20.5`. A formula's editor text and figures typed in a formula follow the mark (`office-formula-site-figures.md`).
 
 ## What does a typed "20,5" do?
