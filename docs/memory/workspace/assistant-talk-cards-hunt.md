@@ -17,7 +17,9 @@ module: assistant_panel
 - Work list: request id 0 or less has no file; a broken file reads as empty; writes are under `flock`; past 40 rows the oldest go; an unknown tool reads "Used a tool"; rows are drawn as text. Only a report key is kept from the args, and only on a successful read.
 - Links: report screens only for reports read with the person's rights, the page report's days and page are checked; record buttons only for tags the reader resolves; never an address from the answer's words.
 
+- A card still waiting after "Apply all" or a single decision lost its leave line "This cannot be undone, so it is asked." until the talk was reopened: `asks` was set only in `ws_talk_extras()`. Now `ws_talk_answer_cards()` sets it too, through the same `ws_talk_cards_asks()` (#16853, `ui/assistant-panel-cards-all.md`).
+
 ## What is left?
-- A card still waiting after "Apply all" (or a single decision) loses its leave line "This cannot be undone, so it is asked." until the talk is reopened: `asks` is set only in `ws_talk_extras()`.
+- Nothing from this hunt.
 
 Related: docs/memory/ui/assistant-panel-cards.md, docs/memory/ui/assistant-panel-cards-all.md

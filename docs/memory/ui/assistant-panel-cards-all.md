@@ -16,6 +16,7 @@ module: assistant_panel
 - One request: `api.php assistant_talk_decide` with `message_id`, `all: 1`, `decision` apply or dismiss, to `ws_talk_decide_all()`. It refuses an answer that is not a line of the person's own talk, then sends each waiting card through the Workspace's own `ws_ai_change_apply` / `ws_ai_change_dismiss` via `ws_handle_action()`, with the person's rights. No second road writes a change; no new action, table or column.
 - The answer's cards come back whole: its changes and, for a page's request, its design proposals' cards (`ws_talk_answer_design_cards()`). Before, "Apply all" dropped the design cards from the answer until the talk was opened again.
 - A change that fails does not stop the rest. The answer is the cards as they stand after (one still waiting carries `trouble`, its failure's sentence, shown on the card), the row, and one sentence from `ws_talk_bulk_sentence()`: "9 applied." or "7 applied, 2 could not be applied." ("3 dismissed." for Dismiss all).
+- A card the leave left to the person keeps "This cannot be undone, so it is asked." while it waits after any decision: `ws_talk_answer_cards()` and `ws_talk_extras()` set `asks` through `ws_talk_cards_asks()`; a decided card loses it (#16853).
 - While it runs every button under the answer is off.
 - A change the record moved under (status `stale`) now has its card line too: "The record changed after the proposal, so it was not applied.", with the failure's triangle (`is-trouble`, the sentence wraps beside it). Before, such a card showed neither a line nor buttons.
 
@@ -25,6 +26,6 @@ module: assistant_panel
 - `ws_talk_last_line()` (the dashboard card) reads a page of `WS_TALK_LINES` rows, so a run of decisions does not leave it empty.
 
 ## Tests?
-- `tests/assistant_panel_cards_test.php` (`test_assistant_cards_bulk_row`, `_decided_together`, `_decision_line_left_out`).
+- `tests/assistant_panel_cards_test.php` (`test_assistant_cards_bulk_row`, `_decided_together`, `_decision_line_left_out`); `tests/workspace_assistant_talk_cards_asks_test.php` (the leave line).
 
 Related: docs/memory/ui/assistant-panel-cards.md
