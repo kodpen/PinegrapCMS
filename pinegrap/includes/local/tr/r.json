@@ -1399,6 +1399,7 @@
     "Removed from the account, and can be added again later: {var:1}.": "Hesaptan kaldırılanlar (daha sonra yeniden eklenebilir): {var:1}.",
     "Removed from this group. It is now in no group, and only the All Products view will show it.": "Bu gruptan çıkarıldı. Artık hiçbir grupta değil; yalnızca Tüm Ürünler görünümünde çıkar.",
     "Removed from this group. It is still in {var:1} other group(s).": "Bu gruptan çıkarıldı. Hâlâ {var:1} grupta daha bulunuyor.",
+    "Removed mailbox": "Kaldırılmış posta kutusu",
     "Removed role": "Kaldırılmış rol",
     "Removed the pages and page styles of the starter site": "Başlangıç sitesinin sayfaları ve sayfa stilleri kaldırıldı",
     "Removed the tables of an unfinished restore": "Yarım kalmış bir geri yüklemenin tabloları kaldırıldı",

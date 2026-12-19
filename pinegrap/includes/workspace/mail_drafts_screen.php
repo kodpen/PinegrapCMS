@@ -72,9 +72,23 @@ function ws_mail_drafts_view($viewer)
         return (int) ($row['draft_app_id'] ?? 0);
     }, $rows));
 
+    // Whether the person may open and delete each draft, by the rule the
+    // actions apply (ws_mail_draft_reached() for a change), read once per
+    // conversation: a reply's draft of a channel they read but may not
+    // answer in is listed without Open draft and Delete.
+    $changes = array();
+
     foreach ($rows as $index => $row) {
         $rows[$index]['app_name'] = ws_mail_draft_app_label((int) ($row['draft_app_id'] ?? 0), $apps);
         $conversation = $conversations[(int) $row['conversation_id']] ?? null;
+        $key = ((int) $row['conversation_id'] > 0) ? (int) $row['conversation_id'] : 'new' . (int) $row['id'];
+
+        if (!array_key_exists($key, $changes)) {
+            $changes[$key] = ws_mail_draft_reached($viewer, $row, true);
+        }
+
+        $rows[$index]['can_change'] = $changes[$key];
+        $rows[$index]['box_gone'] = ws_mail_draft_box_gone((int) $row['box_id'], $boxes);
         $rows[$index]['box_name'] = (string) ($boxes[(int) $row['box_id']] ?? '');
         $rows[$index]['conversation_subject'] = $conversation ? (string) $conversation['subject'] : '';
         $rows[$index]['customer'] = $conversation
@@ -83,6 +97,86 @@ function ws_mail_drafts_view($viewer)
     }
 
     return $rows;
+}
+
+/**
+ * Whether a draft's mailbox was removed (ws_mail_box_remove_write() deletes
+ * the box's row and leaves its drafts). Pure.
+ *
+ * @param int   $box_id the draft's box_id
+ * @param array $boxes  ws_mail_boxes id => name, every box there is
+ * @return bool
+ */
+function ws_mail_draft_box_gone($box_id, $boxes)
+{
+    return !array_key_exists((int) $box_id, (array) $boxes);
+}
+
+/**
+ * The mailbox part of a draft's meta line: the box's name, or "Removed
+ * mailbox" as a pill for a box since removed, so the row never shows an
+ * empty name. Pure but for the words.
+ *
+ * @param array $row ws_mail_drafts_view() row (box_name, box_gone)
+ * @return string HTML
+ */
+function ws_mail_draft_box_html($row)
+{
+    if (!empty($row['box_gone'])) {
+        $title = ((int) ($row['conversation_id'] ?? 0) > 0)
+            ? lang('Its mailbox was removed, so this reply can no longer be sent.')
+            : lang('Its mailbox was removed. Open it to send it from another mailbox, or delete it.');
+
+        return '<span class="pg-pill pg-tone-amber" data-ws-mail-draft-box-gone title="' . h($title) . '">'
+            . h(lang('Removed mailbox')) . '</span>';
+    }
+
+    return '<span>' . h((string) ($row['box_name'] ?? '')) . '</span>';
+}
+
+/**
+ * Which of Open draft and Delete a draft's row offers, by the rule the
+ * actions apply: neither to someone who may not change it (a reply's draft
+ * of a channel they read but may not answer in); no Open draft for a
+ * reply's draft whose mailbox was removed, as its form refuses a
+ * conversation with no mailbox. A new mail's draft of a removed box still
+ * opens: the person chooses another mailbox in From. Pure.
+ *
+ * @param array $row ws_mail_drafts_view() row (conversation_id, can_change, box_gone)
+ * @return array open, remove (bool)
+ */
+function ws_mail_draft_row_actions($row)
+{
+    $change = !empty($row['can_change']);
+    $reply = ((int) ($row['conversation_id'] ?? 0) > 0);
+
+    return array(
+        'open'   => $change && !($reply && !empty($row['box_gone'])),
+        'remove' => $change,
+    );
+}
+
+/**
+ * The end of a draft's meta line: the buttons ws_mail_draft_row_actions()
+ * offers, else a short reason, so the screen never offers what the actions
+ * refuse. Pure but for the words.
+ *
+ * @param array $row ws_mail_drafts_view() row
+ * @return string HTML
+ */
+function ws_mail_draft_row_actions_html($row)
+{
+    $id = (int) $row['id'];
+    $actions = ws_mail_draft_row_actions($row);
+
+    if (!$actions['remove']) {
+        return '<span class="ms-auto fg-secondary" data-ws-mail-draft-read-only>' . h(lang('Only those who may answer in its channel can open or delete it.')) . '</span>';
+    }
+
+    return '<span class="ms-auto d-inline-flex gap-2">'
+        . ($actions['open'] ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-mail-draft-open="' . $id . '">' . h(lang('Open draft')) . '</button>' : '')
+        . '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-mail-draft-remove="' . $id . '">' . h(lang('Delete')) . '</button>'
+        . '</span>';
 }
 
 /**
@@ -176,14 +270,12 @@ function ws_mail_drafts_view_html($rows)
             . '<span class="ws-mail-time">' . h(ws_time_label((int) $row['created_at'])) . '</span></span>'
             . '<span class="ws-mail-subject">' . h($subject) . '</span>'
             . (($words !== '') ? '<span class="ws-mail-snippet">' . h(mb_substr($words, 0, 160)) . '</span>' : '')
-            . '<span class="ws-mail-row-meta"><span>' . h((string) $row['box_name']) . '</span>'
+            . '<span class="ws-mail-row-meta">' . ws_mail_draft_box_html($row)
             . ((trim((string) ($row['app_name'] ?? '')) !== '')
                 ? ws_mail_draft_app_pill(lang(array('string' => 'Kept by {var:1}', 'vars' => (string) $row['app_name'])))
                 : '')
-            . '<span class="ms-auto d-inline-flex gap-2">'
-            . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-mail-draft-open="' . $id . '">' . h(lang('Open draft')) . '</button>'
-            . '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-mail-draft-remove="' . $id . '">' . h(lang('Delete')) . '</button>'
-            . '</span></span></div>';
+            . ws_mail_draft_row_actions_html($row)
+            . '</span></div>';
     }
 
     return $intro . '<div class="ws-mail-rows ws-mail-drafts">' . $html . '</div>';
@@ -389,8 +481,9 @@ function ws_mail_draft_open($viewer, $id)
 
     $conversation_id = (int) $draft['conversation_id'];
     $channel_id = ($conversation_id > 0) ? (int) db_value("SELECT channel_id FROM ws_mail_conversations WHERE id = '" . $conversation_id . "'") : 0;
+    $box_gone = !db_value("SELECT id FROM ws_mail_boxes WHERE id = '" . (int) $draft['box_id'] . "'");
 
-    return array('ok' => true, 'error' => '', 'draft' => ws_mail_draft_form_fields($draft, $channel_id, ws_mail_draft_form_files($viewer, $draft)));
+    return array('ok' => true, 'error' => '', 'draft' => ws_mail_draft_form_fields($draft, $channel_id, ws_mail_draft_form_files($viewer, $draft), $box_gone));
 }
 
 /**
@@ -425,9 +518,10 @@ function ws_mail_draft_form_files($viewer, $draft)
  * @param array   $draft      ws_mail_items row
  * @param int     $channel_id the reply's conversation's channel, 0 for a new mail
  * @param array[] $files      ws_mail_draft_form_files()
+ * @param bool    $box_gone   its mailbox was removed: box_note asks for another
  * @return array
  */
-function ws_mail_draft_form_fields($draft, $channel_id, $files = array())
+function ws_mail_draft_form_fields($draft, $channel_id, $files = array(), $box_gone = false)
 {
     $reply = ((int) $draft['conversation_id'] > 0);
 
@@ -445,6 +539,7 @@ function ws_mail_draft_form_fields($draft, $channel_id, $files = array())
         'files'           => array_values((array) $files),
         'html_note'       => ((string) ($draft['body_html'] ?? '') !== '')
             ? lang('This draft has a formatted body. It is sent as kept while you leave the text as it is; a changed text is sent as you write it.') : '',
+        'box_note'        => $box_gone ? lang('This draft\'s mailbox was removed. Choose the mailbox to send it from.') : '',
     );
 }
 

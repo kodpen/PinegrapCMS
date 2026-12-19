@@ -30,7 +30,7 @@ function workspace_mail_drafts_screen_test_row($fields)
 	return array_merge(array(
 		'id' => 4, 'conversation_id' => 0, 'box_id' => 2, 'to_list' => 'ali@example.com', 'cc_list' => '', 'bcc_list' => '',
 		'subject' => 'Price list', 'body_text' => "Hello,\n\nthe list is attached.", 'created_at' => time(),
-		'box_name' => 'Support', 'conversation_subject' => '', 'customer' => '',
+		'box_name' => 'Support', 'conversation_subject' => '', 'customer' => '', 'can_change' => true, 'box_gone' => false,
 	), $fields);
 }
 
@@ -61,7 +61,7 @@ function test_workspace_mail_drafts_screen_form_fields()
 {
 	$fields = ws_mail_draft_form_fields(workspace_mail_drafts_screen_test_row(array('cc_list' => 'a@b.test', 'bcc_list' => 'c@d.test')), 0);
 	pg_assert_same(array('id' => 4, 'kind' => 'new', 'conversation_id' => 0, 'channel_id' => 0, 'box_id' => 2, 'to' => 'ali@example.com', 'cc' => 'a@b.test', 'bcc' => 'c@d.test',
-		'subject' => 'Price list', 'text' => "Hello,\n\nthe list is attached.", 'files' => array(), 'html_note' => ''), $fields, 'a new mail\'s form');
+		'subject' => 'Price list', 'text' => "Hello,\n\nthe list is attached.", 'files' => array(), 'html_note' => '', 'box_note' => ''), $fields, 'a new mail\'s form');
 
 	$fields = ws_mail_draft_form_fields(workspace_mail_drafts_screen_test_row(array('conversation_id' => 9)), 3);
 	pg_assert_same(array('reply', 9, 3, '', ''), array($fields['kind'], $fields['conversation_id'], $fields['channel_id'], $fields['to'], $fields['subject']),
@@ -171,4 +171,44 @@ function test_workspace_mail_pane_sent_app_pill()
 	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
 	pg_assert_contains("pg_schema_has('ws_mail_items', 'sent_app_id') ? ', sent_app_id' : ''", $pane, 'read once the column is there');
 	pg_assert_contains("ws_mail_draft_app_label((int) (\$item['sent_app_id'] ?? 0), \$apps)", $pane, 'named as called now');
+}
+
+function test_workspace_mail_drafts_screen_row_actions()
+{
+	$row = 'workspace_mail_drafts_screen_test_row';
+
+	pg_assert_same(array('open' => true, 'remove' => true), ws_mail_draft_row_actions($row(array())), 'a new mail the person may change');
+	pg_assert_same(array('open' => true, 'remove' => true), ws_mail_draft_row_actions($row(array('conversation_id' => 9))), 'a reply the person may answer');
+	pg_assert_same(array('open' => false, 'remove' => false), ws_mail_draft_row_actions($row(array('conversation_id' => 9, 'can_change' => false))), 'a reply of a channel read but not answered in');
+	pg_assert_same(array('open' => false, 'remove' => false), ws_mail_draft_row_actions(array('id' => 3, 'conversation_id' => 9)), 'no can_change offers nothing');
+	pg_assert_same(array('open' => true, 'remove' => true), ws_mail_draft_row_actions($row(array('box_gone' => true))), 'a new mail of a removed box opens to choose another');
+	pg_assert_same(array('open' => false, 'remove' => true), ws_mail_draft_row_actions($row(array('conversation_id' => 9, 'box_gone' => true))), 'a reply of a removed box is only deleted');
+
+	$html = ws_mail_drafts_view_html(array($row(array('id' => 7, 'conversation_id' => 9, 'can_change' => false, 'customer' => 'Ayşe'))));
+	pg_assert_true(strpos($html, 'data-ws-mail-draft-open') === false, 'no Open draft when it cannot be changed');
+	pg_assert_true(strpos($html, 'data-ws-mail-draft-remove') === false, 'no Delete when it cannot be changed');
+	pg_assert_contains('data-ws-mail-draft-read-only', $html, 'the reason instead');
+
+	$html = ws_mail_drafts_view_html(array($row(array('id' => 8, 'conversation_id' => 9, 'box_gone' => true, 'box_name' => ''))));
+	pg_assert_true(strpos($html, 'data-ws-mail-draft-open') === false, 'a removed box\'s reply cannot be opened');
+	pg_assert_contains('data-ws-mail-draft-remove="8"', $html, 'but can be deleted');
+}
+
+function test_workspace_mail_drafts_screen_removed_box()
+{
+	pg_assert_true(ws_mail_draft_box_gone(5, array(2 => 'Support')), 'a box with no row');
+	pg_assert_true(!ws_mail_draft_box_gone(2, array(2 => 'Support')), 'a box there is');
+	pg_assert_true(!ws_mail_draft_box_gone(2, array(2 => '')), 'a box with an empty name is still there');
+
+	$html = ws_mail_drafts_view_html(array(workspace_mail_drafts_screen_test_row(array('box_gone' => true, 'box_name' => ''))));
+	pg_assert_contains('data-ws-mail-draft-box-gone', $html, 'the removed box is marked');
+	pg_assert_contains('Removed mailbox', $html, 'and named');
+	pg_assert_true(strpos($html, '<span class="ws-mail-row-meta"><span></span>') === false, 'never an empty name');
+	pg_assert_contains('data-ws-mail-draft-open="4"', $html, 'a new mail of a removed box opens');
+
+	$fields = ws_mail_draft_form_fields(workspace_mail_drafts_screen_test_row(array()), 0, array(), true);
+	pg_assert_contains('mailbox was removed', $fields['box_note'], 'the form says the box is gone');
+	$fields = ws_mail_draft_form_fields(workspace_mail_drafts_screen_test_row(array()), 0);
+	pg_assert_same('', $fields['box_note'], 'no note for a box there is');
+	pg_assert_contains('server.box_note', workspace_mail_drafts_screen_test_source('assets/js/workspace_mail.js'), 'the New e-mail form shows it');
 }

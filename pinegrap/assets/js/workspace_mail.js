@@ -3082,6 +3082,15 @@
         from.name = 'box_id';
         form.appendChild(h.formRow(t('mail_new_from'), from));
 
+        // A draft whose mailbox was removed: From starts on another box,
+        // and the server's note says so (mail_drafts_screen.php).
+        if (server && server.box_note) {
+            var boxNote = el('p', 'pg-field-help mb-3', server.box_note);
+
+            boxNote.setAttribute('data-ws-mail-draft-box-note', '');
+            form.appendChild(boxNote);
+        }
+
         var where = el('select', 'pg-input pg-input-sm');
         where.name = 'channel_id';
         form.appendChild(h.formRow(t('mail_new_channel'), where, t('mail_new_channel_hint')));

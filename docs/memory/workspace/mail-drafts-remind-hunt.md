@@ -1,6 +1,6 @@
 ---
 name: mail-drafts-remind-hunt
-description: Bug hunt of the Workspace e-mail drafts and Remind me later (2026-12-19): the draft sent twice, "Last e-mail" moved by a draft; what read clean and what was left
+description: Bug hunt of the Workspace e-mail drafts and Remind me later (2026-12-19): the draft sent twice, "Last e-mail" moved by a draft, the Drafts view's buttons and removed mailbox; what read clean
 ---
 
 ## What was fixed?
@@ -17,6 +17,8 @@ description: Bug hunt of the Workspace e-mail drafts and Remind me later (2026-1
 - A reminder comes back only to its own person (`ws_notify()` of the row's `user_id`), after a claim on `woken_at`, and is dropped silently when the person can no longer read the channel or the conversation is gone (its channel is then not found). A deleted conversation (first mail undone) leaves nothing that is ever told.
 - The set-aside condition is in the list and the unread count but not in a search; Mark all as read and opening the conversation end a woken reminder.
 
-## What was left?
-- The Drafts view shows Open draft and Delete on a reply draft of a channel the person reads but may not answer in; both then answer "This draft cannot be …". Hiding them is a screen change (needs its screen check).
-- A new-mail draft of a removed mailbox stays in Drafts with an empty mailbox name; Send then refuses the box.
+## What was fixed after the hunt?
+- The Drafts view showed Open draft and Delete on a reply draft of a channel the person reads but may not answer in; both then answered "This draft cannot be …". Now the row has neither, and says "Only those who may answer in its channel can open or delete it." (`ws_mail_draft_row_actions()`, the actions' own rule `ws_mail_draft_reached(…, true)`).
+- A draft whose mailbox was removed showed an empty mailbox name (`ws_mail_box_remove_write()` deletes the box row, never its drafts). Now the row has a "Removed mailbox" pill (`ws_mail_draft_box_gone()`).
+- A new mail's draft of a removed box still opens: From starts on another box and the form says so (`box_note`); Send uses the box chosen. A reply's draft of one has only Delete, as its reply form refuses a conversation whose box is gone ("no_box").
+- Tests: `test_workspace_mail_drafts_screen_row_actions`, `test_workspace_mail_drafts_screen_removed_box`.
