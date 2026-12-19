@@ -1594,7 +1594,7 @@
         var q = [l.mirror ? l.w - p[0] : p[0], p[1]], reach = (l.stroke || 1) / 2 + slack, i, j;
 
         // A path with more contours (outlined letters) is inside any of them.
-        if ((l.fill === 'solid' || l.fill === 'soft') && isClosed(l) && (l.subs ? lines : [lines[0]]).some(function (line) { return inside(q, line); })) {
+        if ((l.fill === 'solid' || l.fill === 'soft' || l.fill === 'gradient') && isClosed(l) && (l.subs ? lines : [lines[0]]).some(function (line) { return inside(q, line); })) {
             return true;
         }
 
@@ -8836,7 +8836,8 @@
             return (typeof l.src === 'string') && l.src ? Object.assign(box, { kind: 'picture', src: l.src }) : null;
         }
 
-        if (slideSet(l.dash) && (l.dash !== 'solid')) {
+        // A gradient fill is more than a slide's box says: the scene stays a picture.
+        if ((slideSet(l.dash) && (l.dash !== 'solid')) || (l.fill === 'gradient')) {
             return null;
         }
 
@@ -16656,6 +16657,171 @@
     var PANEL = { RULER_PX: RULER_PX, stepRound: stepRound, slideFill: slideFill, numParse: numParse, numText: numText, numStep: numStep, numScrub: numScrub,
         rulerOffset: rulerOffset, rulerAngle: rulerAngle, tileShape: tileShape, hexParse: hexParse, hexText: hexText };
 
+    // ---- fill: a gradient on a drawn layer (docs/memory/ui/image-editor-fill.md) ----
+
+    // A gradient is { kind: 'linear' | 'radial', angle (degrees, as CSS:
+    // 0 runs up, 90 to the right), stops: [{ at 0-1, color '#rrggbb' }] }.
+    var GRAD_KINDS = ['linear', 'radial'], GRAD_MAX = 5;
+
+    // What a new gradient fill starts with.
+    var GRAD_DEFAULT = { kind: 'linear', angle: 135, stops: [{ at: 0, color: '#7c3aed' }, { at: 0.55, color: '#ec4899' }, { at: 1, color: '#f59e0b' }] };
+
+    // The stops sorted by place, each cut to 0-1 (four decimals) with its
+    // colour in lower case; a stop without a hex colour is left out, five
+    // at most. null when fewer than two are left.
+    function gradStops(stops) {
+        var list = [];
+
+        if (!Array.isArray(stops)) {
+            return null;
+        }
+
+        stops.forEach(function (s, i) {
+            var at = s ? Number(s.at) : NaN;
+
+            if (!s || !/^#[0-9a-f]{6}$/i.test(String(s.color || '')) || !isFinite(at)) {
+                return;
+            }
+
+            list.push({ at: Math.round(clamp(at, 0, 1) * 10000) / 10000, color: String(s.color).toLowerCase(), i: i });
+        });
+
+        list.sort(function (a, b) { return (a.at - b.at) || (a.i - b.i); });
+        list = list.slice(0, GRAD_MAX).map(function (s) { return { at: s.at, color: s.color }; });
+
+        return (list.length >= 2) ? list : null;
+    }
+
+    // A gradient as it is drawn: a known kind (else linear), the angle in
+    // 0-359 (missing: 180, as CSS), the stops of gradStops(); null when it
+    // has no stops to draw.
+    function gradNorm(grad) {
+        var stops = grad ? gradStops(grad.stops) : null, angle = grad ? Number(grad.angle) : NaN;
+
+        if (!stops) {
+            return null;
+        }
+
+        angle = isFinite(angle) ? Math.round(angle * 100) / 100 : 180;
+
+        return { kind: (GRAD_KINDS.indexOf(grad.kind) >= 0) ? grad.kind : 'linear', angle: ((angle % 360) + 360) % 360, stops: stops };
+    }
+
+    // The gradient's geometry in a box's own frame ({ w, h }, origin at
+    // its top left), so it turns with the layer. Linear as CSS draws it:
+    // the line through the centre at the angle, long enough that the far
+    // corners fall on its ends ({ kind, x0, y0, x1, y1 }). Radial from the
+    // centre to the farthest corner ({ kind, cx, cy, r }).
+    function gradLine(box, grad) {
+        var g = gradNorm(grad) || { kind: 'linear', angle: 180 }, w = box.w, h = box.h, a = g.angle * Math.PI / 180;
+        var dx = Math.sin(a), dy = -Math.cos(a), half = (Math.abs(w * dx) + Math.abs(h * dy)) / 2;
+
+        if (g.kind === 'radial') {
+            return { kind: 'radial', cx: w / 2, cy: h / 2, r: Math.hypot(w, h) / 2 };
+        }
+
+        return { kind: 'linear', x0: w / 2 - dx * half, y0: h / 2 - dy * half, x1: w / 2 + dx * half, y1: h / 2 + dy * half };
+    }
+
+    // The gradient as CSS. flat paints it left to right whatever its kind
+    // and angle (the gradient bar, its tile).
+    function gradCss(grad, flat) {
+        var g = gradNorm(grad), stops;
+
+        if (!g) {
+            return 'none';
+        }
+
+        stops = g.stops.map(function (s) { return s.color + ' ' + (Math.round(s.at * 10000) / 100) + '%'; }).join(', ');
+
+        if (flat) {
+            return 'linear-gradient(90deg, ' + stops + ')';
+        }
+
+        return (g.kind === 'radial') ? 'radial-gradient(circle farthest-corner, ' + stops + ')' : 'linear-gradient(' + g.angle + 'deg, ' + stops + ')';
+    }
+
+    // The gradient bar's place (0-1) under a pointer x px from the bar's
+    // left of a bar w px wide: the stops lie 14 px in from each end, so a
+    // knob at an end stays on the bar.
+    function gradBarAt(x, w) {
+        return Math.round(clamp((x - 14) / Math.max(1, w - 28), 0, 1) * 10000) / 10000;
+    }
+
+    // The colour the stops paint at place at, as '#rrggbb'.
+    function gradColorAt(stops, at) {
+        var list = gradStops(stops) || [], i, a, b, k, mix;
+
+        if (!list.length) {
+            return '#000000';
+        }
+
+        if (at <= list[0].at) {
+            return list[0].color;
+        }
+
+        for (i = 1; i < list.length; i++) {
+            if (at <= list[i].at) {
+                a = parseInt(list[i - 1].color.slice(1), 16);
+                b = parseInt(list[i].color.slice(1), 16);
+                k = (list[i].at > list[i - 1].at) ? (at - list[i - 1].at) / (list[i].at - list[i - 1].at) : 1;
+                mix = [16, 8, 0].map(function (shift) {
+                    var x = (a >> shift) & 255, y = (b >> shift) & 255;
+
+                    return ('0' + Math.round(x + (y - x) * k).toString(16)).slice(-2);
+                });
+
+                return '#' + mix.join('');
+            }
+        }
+
+        return list[list.length - 1].color;
+    }
+
+    // A stop added at place at in the colour painted there: { stops,
+    // index } (the new stop's place in the sorted list), or null when five
+    // are there already.
+    function gradAdd(stops, at) {
+        var list = gradStops(stops) || [], stop = { at: Math.round(clamp(at, 0, 1) * 10000) / 10000, color: gradColorAt(list, at) }, index = 0;
+
+        if (list.length >= GRAD_MAX) {
+            return null;
+        }
+
+        while ((index < list.length) && (list[index].at <= stop.at)) {
+            index++;
+        }
+
+        list.splice(index, 0, stop);
+
+        return { stops: list, index: index };
+    }
+
+    // The gradient the other way round: each stop at 1 - at, the angle kept.
+    function gradReverse(grad) {
+        var g = gradNorm(grad);
+
+        if (!g) {
+            return null;
+        }
+
+        g.stops = g.stops.map(function (s) { return { at: Math.round((1 - s.at) * 10000) / 10000, color: s.color }; }).reverse();
+
+        return g;
+    }
+
+    // A drawn layer's gradient (gradNorm()) when it is a closed shape with
+    // fill 'gradient' and stops to draw; null otherwise, and the layer
+    // draws as today (its stroke keeps its colour).
+    function gradFill(l) {
+        return (l && (l.fill === 'gradient') && isClosed(l)) ? gradNorm(l.grad) : null;
+    }
+
+    var FILL = {
+        GRAD_KINDS: GRAD_KINDS, GRAD_MAX: GRAD_MAX, GRAD_DEFAULT: GRAD_DEFAULT, gradStops: gradStops, gradNorm: gradNorm, gradLine: gradLine,
+        gradCss: gradCss, gradBarAt: gradBarAt, gradColorAt: gradColorAt, gradAdd: gradAdd, gradReverse: gradReverse, gradFill: gradFill
+    };
+
     var api = {
         mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp,
         flipRot: flipRot, coverScale: coverScale, fitZoom: fitZoom, centred: centred, fitView: fitView, zoomAt: zoomAt,
@@ -16673,7 +16839,7 @@
 
     // A name taken twice would hide a function: the model refuses to load,
     // so the tests stop it.
-    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL].forEach(function (part) {
+    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL].forEach(function (part) {
         Object.keys(part).forEach(function (name) {
             if (api.hasOwnProperty(name)) {
                 throw new Error('PgImageEditorModel: ' + name + ' is named twice');

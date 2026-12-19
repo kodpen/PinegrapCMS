@@ -4476,6 +4476,165 @@ a.pgie-langthumb:focus-visible {
   display: none;
 }
 
+/* -- Fill (pg_image_editor_fill.js) -- */
+
+/* The fill's kind tiles: each draws its own fill, 68 px high so a long name
+   takes two lines. */
+.pgie-ratios.pgie-kinds4 .pgie-ratio {
+  height: 68px;
+  grid-template-rows: 28px 1fr;
+  line-height: 1.12;
+}
+
+/* A long name takes a second line instead of an ellipsis. */
+.pgie .pgie-kinds4 .pgie-ratio > span:last-child {
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.pgie-ratio-shape i.pgie-fk {
+  width: 26px;
+  height: 20px;
+  border-radius: 4px;
+}
+
+.pgie-ratio-shape i.pgie-fk-solid {
+  border: 0;
+  background: currentColor;
+}
+
+.pgie-ratio-shape i.pgie-fk-soft {
+  background: color-mix(in srgb, currentColor 28%, transparent);
+}
+
+.pgie-ratio-shape i.pgie-fk-grad {
+  border: 0;
+}
+
+/* The gradient bar: painted left to right whatever the angle; the stops lie
+   on the track 14 px in from each end. */
+.pgie-gbar {
+  position: relative;
+  height: 28px;
+  touch-action: none;
+}
+
+.pgie-gbar-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pgie-muted) 35%, transparent);
+  cursor: copy;
+}
+
+.pgie-gbar.is-full .pgie-gbar-track {
+  cursor: default;
+}
+
+.pgie .pgie-gstop {
+  position: absolute;
+  top: 6px;
+  left: calc(14px + (100% - 28px) * var(--at) - 8px);
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 2px var(--pgie-knob), var(--pgie-knob-shadow);
+  cursor: grab;
+  touch-action: none;
+}
+
+/* A touch target of 44 px around the 16 px knob. */
+.pgie .pgie-gstop::after {
+  content: "";
+  position: absolute;
+  inset: -14px;
+}
+
+.pgie .pgie-gstop.on {
+  box-shadow: 0 0 0 2px var(--pgie-knob), 0 0 0 4.5px var(--pgie-sel), var(--pgie-knob-shadow);
+}
+
+.pgie .pgie-gstop:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--pgie-knob), 0 0 0 4.5px var(--pgie-sel), 0 0 0 9px color-mix(in srgb, var(--pgie-sel) 30%, transparent);
+}
+
+.pgie .pgie-gstop.is-off {
+  top: 40px;
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+.pgie-gstop-new {
+  position: absolute;
+  top: 6px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--pgie-knob) 25%, transparent);
+  box-shadow: 0 0 0 1.5px var(--pgie-knob), var(--pgie-knob-shadow);
+  pointer-events: none;
+}
+
+.pgie-gstop-new::before,
+.pgie-gstop-new::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: var(--pgie-knob);
+  transform: translate(-50%, -50%);
+}
+
+.pgie-gstop-new::before {
+  width: 8px;
+  height: 1.5px;
+}
+
+.pgie-gstop-new::after {
+  width: 1.5px;
+  height: 8px;
+}
+
+.pgie-gbar.is-dragging {
+  margin-bottom: 34px;
+}
+
+/* Kind, angle and reverse on one row. */
+.pgie-gway {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pgie-gway .pgie-iconrow {
+  flex: none;
+}
+
+.pgie-gway .pgie-iconrow button {
+  width: 40px;
+}
+
+.pgie-gway .pgie-num {
+  flex: 1;
+  min-width: 0;
+}
+
+.pgie-num.pgie-num-word > i {
+  width: auto;
+  padding: 0 2px 0 0;
+  font-size: 12px;
+}
+
+.pgie-num.pgie-num-word > input {
+  text-align: right;
+}
+
 /* Small screens. Below 768 px wide or 500 px tall the dialog fills the
    screen and the panel becomes a sheet: over the right of the stage between
    600 and 767 px and on a phone held sideways, above a bottom tool bar below

@@ -820,7 +820,9 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
             $item['dash'] = (string) ($layer['dash'] ?? '');
             $item['radius'] = ($type === 'rect') ? pg_image_draw_number($layer, 'radius', 0, 20000, 0) : 0.0;
 
-            if (in_array(null, $item, true) || !pg_image_draw_known($layer, array('color', 'fill', 'stroke', 'dash', 'radius', 'mirror'))) {
+            // A fill it does not know (a gradient) leaves the document to a browser.
+            if (in_array(null, $item, true) || !in_array((string) ($layer['fill'] ?? ''), array('', 'none', 'solid', 'soft'), true)
+                || !pg_image_draw_known($layer, array('color', 'fill', 'stroke', 'dash', 'radius', 'mirror'))) {
                 return $fail('kind');
             }
 

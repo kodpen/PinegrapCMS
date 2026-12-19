@@ -2220,6 +2220,7 @@
     "Reverse charge note (VAT id confirmed by VIES)": "Tersine vergilendirme notu (VIES'in doğruladığı KDV numarası)",
     "Reverse charge: VAT id {var:1} confirmed by VIES on {var:2}.": "Tersine vergilendirme (reverse charge): KDV numarası {var:1}, VIES tarafından {var:2} tarihinde doğrulandı.",
     "Reverse charge: VAT id {var:1} confirmed by VIES.": "Tersine vergilendirme (reverse charge): KDV numarası {var:1}, VIES tarafından doğrulandı.",
+    "Reverse gradient": "Gradyanı ters çevir",
     "Reverse the direction": "Yönü ters çevir",
     "Reversing a trailer": "Römorkla geri manevra",
     "Reversing and coupling bays": "Geri manevra ve yanaşma alanları",

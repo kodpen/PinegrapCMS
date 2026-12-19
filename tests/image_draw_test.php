@@ -316,6 +316,10 @@ function test_image_draw_plan_refusals()
 
 	pg_assert_same('kind', $error(image_draw_test_doc(array('type' => 'brush') + $rect)), 'an unknown layer');
 	pg_assert_same('kind', $error(image_draw_test_doc(array('shadow' => array('blur' => 4)) + $rect)), 'a shadow');
+	$grad = array('kind' => 'linear', 'angle' => 90, 'stops' => array(array('at' => 0, 'color' => '#000000'), array('at' => 1, 'color' => '#ffffff')));
+	pg_assert_same('kind', $error(image_draw_test_doc(array('fill' => 'gradient', 'grad' => $grad) + $rect)), 'a gradient fill is left to a browser');
+	pg_assert_same('kind', $error(image_draw_test_doc(array('fill' => 'gradient') + $rect)), 'a fill value it does not know, without its gradient');
+	pg_assert_same('', $error(image_draw_test_doc(array('fill' => 'none') + $rect)), 'no fill is drawn');
 	pg_assert_same('kind', $error(image_draw_test_doc(array('x' => 'a') + $rect)), 'a position that is no number');
 	pg_assert_same('kind', $error(image_draw_test_doc(array('color' => 'red') + $rect)), 'a colour by name');
 	pg_assert_same('kind', $error(image_draw_test_doc(array('type' => 'glyph', 'set' => 'bi', 'code' => 1, 'color' => '#000000', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10))), 'no icon');

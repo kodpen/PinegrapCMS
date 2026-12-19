@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'langview', 'export', 'vector', 'svg', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'menu');
 }
 
 /**
@@ -1955,6 +1955,28 @@ function pg_image_editor_strings_draw()
         'dashDashed'     => lang('Dashed'),
         'dashDotted'     => lang('Dotted'),
         'drawOpacity'    => lang('Opacity'),
+    );
+}
+
+// -- Fill (pg_image_editor_fill.js) --
+
+/**
+ * The Fill part of a shape's panel and its gradient bar: labels.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_fill()
+{
+    return array(
+        'fillGradient' => lang('Gradient'),
+        'gradKind'     => lang('Gradient type'),
+        'gradLinear'   => lang('Linear'),
+        'gradRadial'   => lang('Radial'),
+        'gradAngle'    => lang('Angle'),
+        'gradReverse'  => lang('Reverse gradient'),
+        'gradStops'    => lang('Gradient stops'),
+        'gradStop'     => lang('Gradient stop'),
+        'stopColor'    => lang('Stop color'),
     );
 }
 
