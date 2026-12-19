@@ -2651,7 +2651,10 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
     ws_checklist_tasks_refresh($message['id']);
 
     $tokens = ws_tokens($body);
-    ws_refs_store('message', $message['id'], $message['channel_id'], $tokens);
+    // A channel table's card line is no word of the text: it stays
+    // (wtable_card.php), so a card whose table is deleted for good says so.
+    ws_refs_store('message', $message['id'], $message['channel_id'],
+        function_exists('ws_wtable_card_edit_tokens') ? array_merge($tokens, ws_wtable_card_edit_tokens((int) $message['id'])) : $tokens);
 
     // Another first web address is read again; none takes the preview away.
     if (function_exists('ws_link_preview_message_edited')) {

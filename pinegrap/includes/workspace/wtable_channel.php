@@ -169,6 +169,12 @@ function ws_wtable_home_set($viewer, $table, $channel_id)
     // channel writes no line: its card in the conversation tells it.
     ws_channel_tie_lines('table', (int) ($from['id'] ?? 0), $target, (int) $viewer['id'], (string) $table['name']);
 
+    // Its card in the channel it left is drawn again for whoever the table
+    // reaches now (wtable_card.php): no rows stay with a reader it left.
+    if (function_exists('ws_wtable_card_touch')) {
+        ws_wtable_card_touch($table_id);
+    }
+
     return $check + array('changed' => true);
 }
 
