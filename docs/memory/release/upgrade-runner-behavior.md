@@ -9,7 +9,8 @@ description: How the upgrade runner reacts to failing statements, locks and fata
 
 ## How does the run loop behave?
 - `install_run_upgrades($versions, $from_key, array('stream' => true))`: `GET_LOCK` (else `flock`), `ignore_user_abort(true)`, shutdown guard (a fatal error is also written to the progress file).
-- The version marker is written the moment the function returns, before anything is printed to the screen.
+- The version marker is written the moment the function returns, before anything is printed to the screen: a failed write is that version's failure.
+- Under the lock it re-reads `config.version` and starts there when later (`install_locked_from_key()`); a PHP message is reported without server paths (`install_error_text()`); #16849, `upgrade-runner-hunt.md`.
 - An interrupted upgrade resumes where it stopped via "Tekrar dene". A syntax error in a file is caught as `ParseError` and stops only that version.
 - A step may end its pass with `install_pause()`; the version is then run again instead of being written (`migration-long-steps.md`).
 
