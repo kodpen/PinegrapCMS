@@ -423,3 +423,19 @@ function test_workspace_wtable_where_list_empty_object()
 	pg_assert_same(array(), ws_wtable_where_list('[]'));
 	pg_assert_same(null, ws_wtable_query('{}')['where']);
 }
+
+// Text sorts a space before any letter, as a person reads a list of names:
+// "Ali Veli" and "Ali Zeki" before "Alican", either way round; figures in a
+// text still sort by size ("Item 2" before "Item 10").
+function test_workspace_wtable_where_sorted_spaces()
+{
+	$columns = array('1' => array('id' => 1, 'name' => 'Name', 'type' => 'text', 'options' => array()));
+	$rows = array();
+
+	foreach (array('Alican', 'Ali Zeki', 'Ali Veli', 'Item 10', 'Item 2', 'Item  3') as $place => $name) {
+		$rows[] = array('id' => $place + 1, 'cells' => array('1' => $name));
+	}
+
+	pg_assert_same(array(3, 2, 1, 5, 6, 4), array_column(ws_wtable_rows_sorted($columns, $rows, 1), 'id'));
+	pg_assert_same(array(4, 6, 5, 1, 2, 3), array_column(ws_wtable_rows_sorted($columns, $rows, 1, 'desc'), 'id'));
+}
