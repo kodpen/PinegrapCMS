@@ -244,3 +244,15 @@ function test_designer_ai_check_reads_odd_trees_without_warnings()
 	pg_assert_same('', $found['components'][0]['name'], 'a list is no name');
 	pg_assert_true(is_array($findings['problems']), 'read');
 }
+
+// In a text, <a id="top"> or <a name="top"> with no href is where a link
+// lands, not a link; data-href is no address.
+function test_designer_ai_check_text_links_leave_anchor_targets_out()
+{
+	pg_assert_same(array('/y', ''), pg_design_ai_check_text_links('<a id="top"></a><a name=old></a><a data-href="/x" href="/y">y</a><a class="c">none</a>'), 'targets left out, the real href read');
+
+	$tree = array('type' => 'root', '_id' => 'sd_1', 'props' => array(), 'children' => array(
+		array('type' => 'content', '_id' => 'sd_2', 'props' => array('contentType' => 'paragraph', 'text' => '<a name="old"></a>Text <a href="#old">up</a>'), 'children' => array()),
+	));
+	pg_assert_same(array(), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), _designer_ai_check_known())), 'an old named anchor is reached');
+}

@@ -121,7 +121,7 @@ function pg_design_ai_check_collect($tree)
                 }
             }
 
-            if (isset($props[$key]) && is_string($props[$key]) && preg_match_all('/<[a-z][^>]*?[\s"\']id\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $props[$key], $ids, PREG_SET_ORDER)) {
+            if (isset($props[$key]) && is_string($props[$key]) && preg_match_all('/<(?:[a-z][^>]*?[\s"\']id|a\b[^>]*?[\s"\']name)\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $props[$key], $ids, PREG_SET_ORDER)) {
                 foreach ($ids as $m) {
                     $name = trim(html_entity_decode($m[3] ?? (($m[2] ?? '') !== '' ? $m[2] : $m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 
@@ -268,9 +268,13 @@ function pg_design_ai_check_text_links($html)
             continue;
         }
 
-        $out[] = preg_match('/\bhref\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $inside, $m)
-            ? html_entity_decode(isset($m[4]) ? $m[4] : (isset($m[3]) && ($m[3] !== '') ? $m[3] : $m[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8')
-            : '';
+        // The attribute href itself, never data-href and the like.
+        if (preg_match('/(?<![\w\-])href\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $inside, $m)) {
+            $out[] = html_entity_decode(isset($m[4]) ? $m[4] : (isset($m[3]) && ($m[3] !== '') ? $m[3] : $m[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        } elseif (!preg_match('/(?<![\w\-])(?:id|name)\s*=/i', $inside)) {
+            // <a id="top"> with no href is where a link lands, not a link.
+            $out[] = '';
+        }
     }
 
     return $out;
