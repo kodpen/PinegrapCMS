@@ -24,9 +24,12 @@
     X.icons.gradLinear = 'M5 19L19 5M12 5h7v7';
     X.icons.gradRadial = 'M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0zM8.8 12a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0z';
     X.icons.gradReverse = 'M7 8h12l-3-3M17 16H5l3 3';
+    X.icons.shuffle = 'M3 7h3c5.5 0 5.5 10 11 10h4M18 14l3 3-3 3M3 17h3c1.6 0 2.8-.9 3.8-2.1M13.2 9.1C14.2 7.9 15.4 7 17 7h4M18 4l3 3-3 3';
 
     // A knob dragged this far (px) above or below the bar goes when let go.
     var OFF_PX = 24;
+
+    var SVGNS = X.SVGNS, blobIds = 0;
 
     // A number cut to four decimals, as the model keeps a stop's place.
     function place(v) {
@@ -35,21 +38,31 @@
 
     // The Fill part: label is the head ("Shape fill"), shown the layer (or
     // what the tool draws next) with fill, grad and color, set(field, value,
-    // live) the panel's setter: 'fill' takes the kind, 'grad' a gradient;
-    // live keeps the panel while a knob, a letter or a colour moves.
-    // Answers the part and, for a gradient, the chosen stop's colour part.
-    Editor.prototype.fillPart = function (label, shown, set) {
+    // live) the panel's setter: 'fill' takes the kind, 'grad' a gradient
+    // (blobs too); live keeps the panel while a knob, a letter or a colour
+    // moves. opts for a ground or a text's background: kinds ([value, word]
+    // of the tiles, else a shape's four) and solid (the colour's part when
+    // Color is chosen). Answers the part and, for a gradient, the chosen
+    // stop's colour and the ready gradients; for blobs, their colours and
+    // softness.
+    Editor.prototype.fillPart = function (label, shown, set, opts) {
         var self = this, kind = shown.fill || 'none', color = shown.color || '#000000';
         var grad = (kind === 'gradient') ? (M.gradNorm(shown.grad) || M.clone(M.GRAD_DEFAULT)) : null;
-        var kinds = [['none', t('fillNone')], ['solid', t('fillSolid')], ['soft', t('fillSoft')], ['gradient', t('fillGradient')]];
+        var blobs = (kind === 'blobs') ? (M.blobsNorm(shown.grad) || M.clone(M.BLOBS_DEFAULT)) : null;
+        var kinds = (opts && opts.kinds) || [['none', t('fillNone')], ['solid', t('fillSolid')], ['soft', t('fillSoft')], ['gradient', t('fillGradient')]];
         var tiles, chosen = kinds.filter(function (k) { return k[0] === kind; })[0] || kinds[0], controls, parts;
+        var looks = {
+            gradient: 'background: ' + M.gradCss(grad || M.gradNorm(shown.grad) || M.GRAD_DEFAULT),
+            blobs: 'background: ' + M.blobsCss({ w: 26, h: 20 }, blobs || M.blobsNorm(shown.grad) || M.BLOBS_DEFAULT),
+            clear: null
+        };
 
         tiles = kinds.map(function (k) {
-            var on = (k[0] === kind), look = (k[0] === 'gradient') ? 'background: ' + M.gradCss(grad || M.gradNorm(shown.grad) || M.GRAD_DEFAULT) : 'color: ' + color;
+            var on = (k[0] === kind), look = (k[0] in looks) ? looks[k[0]] : 'color: ' + color;
 
             return el('button', { type: 'button', class: 'pgie-ratio' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', 'data-fill': k[0],
                 onclick: function () { if (!on) { set('fill', k[0], false); } } }, [
-                el('span', { class: 'pgie-ratio-shape' }, [el('i', { class: 'pgie-fk pgie-fk-' + k[0], style: look })]),
+                el('span', { class: 'pgie-ratio-shape' }, [el('i', { class: 'pgie-fk pgie-fk-' + k[0] + ((k[0] === 'clear') ? ' pgie-checker' : ''), style: look })]),
                 el('span', { text: k[1] })
             ]);
         });
@@ -57,25 +70,117 @@
         controls = [X.ratioTiles(label, tiles)];
         controls[0].classList.add('pgie-kinds4');
 
-        if (!grad) {
+        if (blobs) {
+            parts = [X.part(label, controls, chosen[1])].concat(this.blobsParts(blobs, function (next, live) { set('grad', next, live); }));
+        } else if (!grad) {
             parts = [X.part(label, controls, chosen[1])];
-            parts[0].classList.add('pgie-fill');
 
-            return parts;
+            if ((kind === 'solid') && opts && opts.solid) {
+                parts.push(opts.solid());
+            }
+        } else {
+            this.fillStop = M.clamp(this.fillStop || 0, 0, grad.stops.length - 1);
+
+            var setGrad = function (next, live) {
+                grad = next;
+                set('grad', next, live);
+            };
+
+            controls.push(this.gradBar(grad, setGrad), this.gradWay(grad, setGrad));
+            parts = [X.part(label, controls, chosen[1]), this.gradStopColor(grad, setGrad), this.gradReady(grad, setGrad)];
         }
 
-        this.fillStop = M.clamp(this.fillStop || 0, 0, grad.stops.length - 1);
-
-        var setGrad = function (next, live) {
-            grad = next;
-            set('grad', next, live);
-        };
-
-        controls.push(this.gradBar(grad, setGrad), this.gradWay(grad, setGrad));
-        parts = [X.part(label, controls, chosen[1]), this.gradStopColor(grad, setGrad)];
         parts[0].classList.add('pgie-fill');
 
         return parts;
+    };
+
+    // "Ready gradients": six from the site's colours (when it has any),
+    // six fixed; a press fills the bar, whose stops can then be changed.
+    Editor.prototype.gradReady = function (grad, setGrad) {
+        var self = this, site = M.gradFromSite(X.siteColorList ? X.siteColorList() : []);
+        var swatch = function (g) {
+            var on = M.gradSame(g, grad);
+
+            return el('button', { type: 'button', class: 'pgie-grad' + (on ? ' on' : ''), style: 'background: ' + M.gradCss(g), 'aria-pressed': on ? 'true' : 'false',
+                'aria-label': t('readyGradient'), title: t('readyGradient'), onclick: function () {
+                    self.fillStop = 0;
+                    setGrad(M.clone(M.gradNorm(g)), false);
+                } });
+        };
+        var grid = el('div', { class: 'pgie-grads', role: 'group', 'aria-label': t('readyGradients') }, site.concat(M.GRAD_READY).map(swatch));
+
+        return X.part(t('readyGradients'), [X.arrowKeys(grid)], site.length ? el('span', { class: 'pgie-aside', text: t('readyFirstRow') }) : null);
+    };
+
+    // Blobs' parts: their colours (a dot each, the chosen one's colour
+    // control under them, a dot to add one and one to take the chosen one
+    // out, three to five), then Softness and Shuffle.
+    Editor.prototype.blobsParts = function (blobs, setBlobs) {
+        var self = this, i = M.clamp(this.blobStop || 0, 0, blobs.colors.length - 1), moved = false;
+        var with_ = function (patch) { return Object.assign({}, blobs, patch); };
+        var dots = blobs.colors.map(function (c, j) {
+            return el('button', { type: 'button', class: 'pgie-dot' + ((j === i) ? ' on' : ''), style: 'background: ' + c, 'aria-pressed': (j === i) ? 'true' : 'false',
+                'aria-label': c, title: c, onclick: function () {
+                    self.blobStop = j;
+                    self.render();
+                } });
+        });
+        var colorPart, soft, scrubbed = false;
+
+        if (blobs.colors.length < M.BLOBS_MAX) {
+            dots.push(el('button', { type: 'button', class: 'pgie-dot pgie-plus', 'aria-label': t('addColor'), title: t('addColor'), onclick: function () {
+                self.blobStop = blobs.colors.length;
+                setBlobs(with_({ colors: blobs.colors.concat([blobs.colors[i]]) }), false);
+            } }, [X.icon('plus')]));
+        }
+
+        if (blobs.colors.length > M.BLOBS_MIN) {
+            dots.push(el('button', { type: 'button', class: 'pgie-dot pgie-plus', 'aria-label': t('removeColor'), title: t('removeColor'), onclick: function () {
+                self.blobStop = Math.max(0, i - 1);
+                setBlobs(with_({ colors: blobs.colors.filter(function (c, j) { return j !== i; }) }), false);
+            } }, [X.icon('minus')]));
+        }
+
+        colorPart = X.swatches(t('blobColors'), blobs.colors[i], function (c, live) {
+            var next = with_({ colors: blobs.colors.map(function (o, j) { return (j === i) ? c : o; }) });
+
+            if (live) {
+                moved = true;
+                setBlobs(next, true);
+                return;
+            }
+
+            self.history.key = null;
+
+            if (moved) {
+                moved = false;
+                self.render();
+                return;
+            }
+
+            setBlobs(next, false);
+        });
+
+        // The head says how many colours it takes; the dots come first.
+        colorPart.firstChild.replaceChild(el('span', { class: 'pgie-aside', text: t('blobsCount') }), colorPart.firstChild.lastChild);
+        colorPart.insertBefore(el('div', { class: 'pgie-colors' }, [X.arrowKeys(el('div', { class: 'pgie-colors-row', role: 'group', 'aria-label': t('blobColors') }, dots))]), colorPart.firstChild.nextSibling);
+
+        soft = X.slideRow({ label: t('softness'), min: 0, max: 100, value: blobs.soft, unit: '%',
+            input: function (n) {
+                scrubbed = true;
+                setBlobs(with_({ soft: n }), true);
+            },
+            change: function () {
+                if (scrubbed) {
+                    scrubbed = false;
+                    self.history.key = null;
+                }
+            } });
+
+        return [colorPart, X.part(null, [soft, el('button', { type: 'button', class: 'pgie-rowbtn', onclick: function () {
+            setBlobs(with_({ seed: M.blobsShuffle(blobs.seed) }), false);
+        } }, [el('span', { text: t('shuffle') }), X.icon('shuffle')])])];
     };
 
     // The gradient bar: the stops painted left to right whatever the angle,
@@ -345,5 +450,83 @@
 
             setGrad(recolor(c), false);
         });
+    };
+
+    // ---- a ground: a blank canvas's background, a scene's ----
+
+    // Ground a ({ width, height, background, grad }) painted on g in board
+    // units: its colour, its gradient (M.gradLine() over the board) or its
+    // blobs (M.gradBlobs(): the base, then each circle as a radial
+    // gradient, one over the other). Transparent paints nothing.
+    Editor.prototype.paintGroundOn = function (g, a) {
+        var grad = M.groundGrad(a), box = { w: a.width, h: a.height }, b;
+
+        if (grad && (grad.kind === 'blobs')) {
+            b = M.gradBlobs(box, grad);
+            g.fillStyle = b.base;
+            g.fillRect(0, 0, box.w, box.h);
+            b.circles.forEach(function (o) {
+                var paint = g.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r);
+
+                paint.addColorStop(0, M.hexAlpha(o.color, 1));
+                paint.addColorStop(b.hold, M.hexAlpha(o.color, 1));
+                paint.addColorStop(1, M.hexAlpha(o.color, 0));
+                g.fillStyle = paint;
+                g.fillRect(0, 0, box.w, box.h);
+            });
+        } else if (grad) {
+            g.fillStyle = X.gradPaint(g, box, grad);
+            g.fillRect(0, 0, box.w, box.h);
+        } else if (a.background && (a.background !== 'transparent')) {
+            g.fillStyle = a.background;
+            g.fillRect(0, 0, box.w, box.h);
+        }
+    };
+
+    // The same ground as SVG (a scene's thumbnail, the SVG file): a group of
+    // its paint servers and rectangles, or null for transparent.
+    X.groundSvg = function (a) {
+        var grad = M.groundGrad(a), box = { w: a.width, h: a.height }, g = document.createElementNS(SVGNS, 'g'), b;
+        var rect = function (fill) {
+            var r = document.createElementNS(SVGNS, 'rect');
+
+            r.setAttribute('width', String(box.w));
+            r.setAttribute('height', String(box.h));
+            r.setAttribute('fill', fill);
+            g.appendChild(r);
+        };
+        var server = function (n) {
+            g.appendChild(n);
+            rect('url(#' + n.getAttribute('id') + ')');
+        };
+
+        if (grad && (grad.kind === 'blobs')) {
+            b = M.gradBlobs(box, grad);
+            rect(b.base);
+            b.circles.forEach(function (o) {
+                var n = document.createElementNS(SVGNS, 'radialGradient');
+
+                n.setAttribute('id', 'pgie-gb-' + (++blobIds));
+                n.setAttribute('gradientUnits', 'userSpaceOnUse');
+                [['cx', o.x], ['cy', o.y], ['r', o.r]].forEach(function (p) { n.setAttribute(p[0], String(p[1])); });
+                [[0, 1], [b.hold, 1], [1, 0]].forEach(function (p) {
+                    var stop = document.createElementNS(SVGNS, 'stop');
+
+                    stop.setAttribute('offset', String(p[0]));
+                    stop.setAttribute('stop-color', o.color);
+                    stop.setAttribute('stop-opacity', String(p[1]));
+                    n.appendChild(stop);
+                });
+                server(n);
+            });
+        } else if (grad) {
+            server(X.gradNode(box, grad));
+        } else if (a.background && (a.background !== 'transparent')) {
+            rect(a.background);
+        } else {
+            return null;
+        }
+
+        return g;
     };
 }(window.PgImageEditor.parts));

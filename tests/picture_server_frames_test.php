@@ -192,6 +192,14 @@ function test_picture_frames_film_verdict()
 	pg_assert_same('text', pg_image_draw_film($doc, picture_frames_can())['error'], 'an effect in a closed scene');
 
 	pg_assert_same('board', pg_image_draw_film(array('v' => 1, 'layers' => array()), picture_frames_can())['error'], 'a photo has no artboard');
+
+	$doc = picture_frames_doc();
+	$doc['scenes'][1]['grad'] = array('kind' => 'blobs', 'seed' => 4, 'colors' => array('#ff0000', '#00ff00', '#0000ff'));
+	pg_assert_same('board', pg_image_draw_film($doc, picture_frames_can())['error'], 'a closed scene with a gradient ground is left to a browser');
+
+	$doc = picture_frames_doc();
+	$doc['artboard']['grad'] = array('kind' => 'linear', 'stops' => array(array('at' => 0, 'color' => '#000000'), array('at' => 1, 'color' => '#ffffff')));
+	pg_assert_same('board', pg_image_draw_film($doc, picture_frames_can())['error'], 'the open scene\'s gradient ground is left to a browser');
 }
 
 // The server's plan of an animation's language: the words over every

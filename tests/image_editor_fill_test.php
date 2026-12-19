@@ -167,3 +167,145 @@ function test_image_editor_fill_layer()
 	pg_assert_same('none', $r['color'], 'no flat colour under a gradient');
 	pg_assert_true($r['hit'], 'a press inside a gradient shape hits it');
 }
+
+// Ready gradients: six from the site's colours (none without them, fewer
+// colours mixed out to three), six fixed; a chosen one is found again.
+function test_image_editor_fill_ready()
+{
+	$r = image_editor_fill_node(
+		'var one = M.gradFromSite(["#3e5c76"]), three = M.gradFromSite(["#3E5C76", "#0f766e", "#e53935", "#000000"]);'
+		. 'console.log(JSON.stringify({'
+		. ' none: M.gradFromSite([]), bad: M.gradFromSite(["red", 7]), one: one, three: three,'
+		. ' fixed: M.GRAD_READY.length, fixedOk: M.GRAD_READY.every(function (g) { return !!M.gradNorm(g); }),'
+		. ' same: M.gradSame(M.GRAD_READY[0], JSON.parse(JSON.stringify(M.GRAD_READY[0]))), other: M.gradSame(M.GRAD_READY[0], M.GRAD_READY[1])'
+		. ' }));'
+	);
+
+	if ($r === null) {
+		pg_test_skip('Node is not available');
+		return;
+	}
+
+	pg_assert_same(array(), $r['none'], 'no site colours, no row');
+	pg_assert_same(array(), $r['bad'], 'no usable colour, no row');
+	pg_assert_same(6, count($r['one']), 'one colour makes six');
+	pg_assert_same(6, count($r['three']), 'four colours make six');
+	pg_assert_same(array('kind' => 'linear', 'angle' => 135, 'stops' => array(array('at' => 0, 'color' => '#3e5c76'), array('at' => 1, 'color' => '#0f766e'))), $r['three'][0], 'the first runs from the first colour to the second');
+	pg_assert_same(array('at' => 0, 'color' => '#3e5c76'), $r['one'][0]['stops'][0], 'one colour starts its own gradient');
+	pg_assert_same('#95a5b4', $r['one'][0]['stops'][1]['color'], 'a missing second colour is the first made lighter');
+	pg_assert_same('radial', $r['three'][2]['kind'], 'the third is radial');
+	pg_assert_same(6, $r['fixed'], 'six fixed');
+	pg_assert_true($r['fixedOk'], 'each fixed one draws');
+	pg_assert_true($r['same'], 'a gradient equal to a ready one is it');
+	pg_assert_same(false, $r['other'], 'two ready ones differ');
+}
+
+// Blobs: kept as seed, three to five colours and softness; the circles
+// come from the seed alone, so the stage, a save and a frame agree.
+function test_image_editor_fill_blobs()
+{
+	$r = image_editor_fill_node(
+		'var g = { kind: "blobs", seed: 42, colors: ["#7C3AED", "#ec4899", "#f59e0b", "#22d3ee"], soft: 70 };'
+		. 'var a = M.gradBlobs({ w: 1080, h: 1350 }, g), b = M.gradBlobs({ w: 1080, h: 1350 }, JSON.parse(JSON.stringify(g)));'
+		. 'var c = M.gradBlobs({ w: 1080, h: 1350 }, Object.assign({}, g, { seed: 43 }));'
+		. 'var inside = a.circles.every(function (o) { return o.x >= 0 && o.x <= 1080 && o.y >= 0 && o.y <= 1350 && o.r > 0; });'
+		. 'console.log(JSON.stringify({'
+		. ' same: JSON.stringify(a) === JSON.stringify(b), moved: JSON.stringify(a.circles) !== JSON.stringify(c.circles),'
+		. ' count: a.circles.length, colors: a.circles.map(function (o) { return o.color; }), inside: inside, base: a.base,'
+		. ' hard: M.gradBlobs({ w: 10, h: 10 }, Object.assign({}, g, { soft: 0 })).hold, soft: M.gradBlobs({ w: 10, h: 10 }, Object.assign({}, g, { soft: 100 })).hold,'
+		. ' norm: M.blobsNorm({ kind: "blobs", seed: -3.5, colors: ["#000000", "#ffffff", "#ff0000", "#00ff00", "#0000ff", "#111111", "x"], soft: 140 }),'
+		. ' two: M.blobsNorm({ kind: "blobs", seed: 1, colors: ["#000000", "#ffffff"] }), plain: M.blobsNorm({ kind: "linear" }),'
+		. ' shuffle: [M.blobsShuffle(42) === M.blobsShuffle(42), M.blobsShuffle(42) !== 42, M.blobsShuffle(42) >= 1]'
+		. ' }));'
+	);
+
+	if ($r === null) {
+		pg_test_skip('Node is not available');
+		return;
+	}
+
+	pg_assert_true($r['same'], 'the same seed gives the same circles');
+	pg_assert_true($r['moved'], 'another seed moves them');
+	pg_assert_same(4, $r['count'], 'a circle per colour');
+	pg_assert_same(array('#7c3aed', '#ec4899', '#f59e0b', '#22d3ee'), $r['colors'], 'in the colours\' order, lower case');
+	pg_assert_true($r['inside'], 'each centre lies on the board');
+	pg_assert_same(1, preg_match('/^#[0-9a-f]{6}$/', $r['base']), 'a deep base colour under them');
+	pg_assert_true($r['hard'] > $r['soft'], 'softer blobs fade from nearer the centre');
+	pg_assert_same(0, $r['soft'], 'full softness fades from the centre');
+	pg_assert_same(array('kind' => 'blobs', 'seed' => 3, 'colors' => array('#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff'), 'soft' => 100), $r['norm'], 'five colours at most, softness 0-100, a whole positive seed');
+	pg_assert_same(null, $r['two'], 'two colours are no blobs');
+	pg_assert_same(null, $r['plain'], 'another kind is no blobs');
+	pg_assert_same(array(true, true, true), $r['shuffle'], 'Shuffle gives a new seed, the same every time');
+}
+
+// A ground: its colour as today, a gradient or blobs from doc.artboard.grad
+// as the stage's CSS; the grad travels with its scene and keeps a .pptx
+// scene one picture.
+function test_image_editor_fill_ground()
+{
+	$r = image_editor_fill_node(
+		'var lin = { kind: "linear", angle: 90, stops: [{ at: 0, color: "#000000" }, { at: 1, color: "#ffffff" }] };'
+		. 'var blobs = { kind: "blobs", seed: 7, colors: ["#ff0000", "#00ff00", "#0000ff"], soft: 50 };'
+		. 'var d = { artboard: { width: 200, height: 100, background: "#ffffff", grad: lin }, layers: [] };'
+		. 'M.sceneAdd(d, false); var second = M.sceneList(d)[1]; d.artboard.grad = blobs; delete d.artboard.grad; M.sceneOpen(d, "s1");'
+		. 'console.log(JSON.stringify({'
+		. ' color: M.groundCss({ width: 10, height: 10, background: "#ABCDEF" }), clear: M.groundCss({ width: 10, height: 10, background: "transparent" }),'
+		. ' lin: M.groundCss({ width: 10, height: 10, background: "#ffffff", grad: lin }),'
+		. ' blobs: M.groundCss({ width: 200, height: 100, background: "#ffffff", grad: blobs }),'
+		. ' badGrad: M.groundCss({ width: 10, height: 10, background: "#ffffff", grad: { kind: "linear", stops: [] } }),'
+		. ' ground: [M.groundGrad({ grad: lin }).kind, M.groundGrad({ grad: blobs }).kind, M.groundGrad({ background: "#fff" })],'
+		. ' copied: second.grad ? second.grad.kind : null, back: d.artboard.grad ? d.artboard.grad.kind : null,'
+		. ' view: M.sceneView(d, 0).artboard.grad.kind, other: M.sceneView(d, 1).artboard.grad || null,'
+		. ' slide: M.slideBoxes({ artboard: { width: 10, height: 10, background: "#ffffff", grad: lin }, layers: [] })'
+		. ' }));'
+	);
+
+	if ($r === null) {
+		pg_test_skip('Node is not available');
+		return;
+	}
+
+	pg_assert_same('#abcdef', $r['color'], 'a colour as today');
+	pg_assert_same('', $r['clear'], 'transparent paints nothing (the checker shows)');
+	pg_assert_same('linear-gradient(90deg, #000000 0%, #ffffff 100%)', $r['lin'], 'a gradient as CSS');
+	pg_assert_same(1, preg_match('/^radial-gradient\(.+, #[0-9a-f]{6}$/', $r['blobs']), 'blobs: radial gradients over the base colour');
+	pg_assert_same(3, substr_count($r['blobs'], 'radial-gradient('), 'one per colour');
+	pg_assert_same('#ffffff', $r['badGrad'], 'a gradient without stops leaves the colour');
+	pg_assert_same(array('linear', 'blobs', null), $r['ground'], 'the ground\'s gradient, or none');
+	pg_assert_same('linear', $r['copied'], 'a new scene takes the open one\'s ground');
+	pg_assert_same('linear', $r['back'], 'reopened, the scene\'s ground comes back');
+	pg_assert_same('linear', $r['view'], 'a scene drawn alone keeps its ground');
+	pg_assert_same(null, $r['other'], 'a scene without a gradient draws its colour');
+	pg_assert_same(null, $r['slide'], 'a gradient ground keeps the slide one picture');
+}
+
+// The assistant's flat colour or none takes a gradient away: a shape's
+// grad, a text's bgGrad, the ground's grad (a gradient only under a
+// gradient fill).
+function test_image_editor_fill_assistant_flat()
+{
+	$r = image_editor_fill_node(
+		'var g = { kind: "linear", angle: 90, stops: [{ at: 0, color: "#000000" }, { at: 1, color: "#ffffff" }] };'
+		. 'var doc = M.newDocument({ blank: { width: 100, height: 100, background: "#ffffff" } }); doc.artboard.grad = g;'
+		. 'doc.layers = [{ id: "r", type: "rect", x: 0, y: 0, w: 10, h: 10, rot: 0, color: "#000000", fill: "gradient", grad: g },'
+		. ' { id: "s", type: "rect", x: 0, y: 0, w: 10, h: 10, rot: 0, color: "#000000", fill: "gradient", grad: g },'
+		. ' { id: "t", type: "text", text: "A", x: 0, y: 0, w: 10, h: 10, rot: 0, color: "#000000", font: "sans", size: 20, bg: "#ffffff", bgGrad: g }];'
+		. 'var req = { scope: "canvas", sel: [] }, make = { name: function (l) { return l.type; } };'
+		. 'M.assistApply(doc, { op: "style", layer: "r", fill: "#ff0000" }, req, make);'
+		. 'M.assistApply(doc, { op: "style", layer: "s", fill: "none" }, req, make);'
+		. 'M.assistApply(doc, { op: "style", layer: "t", fill: "#00ff00" }, req, make);'
+		. 'M.assistApply(doc, { op: "background", color: "#112233" }, req, make);'
+		. 'console.log(JSON.stringify({ r: [doc.layers[0].fill, "grad" in doc.layers[0]], s: [doc.layers[1].fill, "grad" in doc.layers[1]],'
+		. ' t: [doc.layers[2].bg, "bgGrad" in doc.layers[2]], ground: [doc.artboard.background, "grad" in doc.artboard] }));'
+	);
+
+	if ($r === null) {
+		pg_test_skip('Node is not available');
+		return;
+	}
+
+	pg_assert_same(array('solid', false), $r['r'], 'a colour makes the shape solid, its gradient gone');
+	pg_assert_same(array('none', false), $r['s'], 'no fill leaves no gradient');
+	pg_assert_same(array('#00ff00', false), $r['t'], 'a text\'s flat background drops its gradient');
+	pg_assert_same(array('#112233', false), $r['ground'], 'a flat ground drops its gradient');
+}

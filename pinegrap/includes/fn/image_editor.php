@@ -1977,6 +1977,17 @@ function pg_image_editor_strings_fill()
         'gradStops'    => lang('Gradient stops'),
         'gradStop'     => lang('Gradient stop'),
         'stopColor'    => lang('Stop color'),
+        // A ground's and a text background's gradient, ready ones, blobs.
+        'readyGradients' => lang('Ready gradients'),
+        'readyGradient'  => lang('Ready gradient'),
+        'readyFirstRow'  => lang('First row: Site colours'),
+        'colorBlobs'     => lang('Color blobs'),
+        'blobColors'     => lang('Colors'),
+        'blobsCount'     => lang('3 to 5 colors'),
+        'softness'       => lang('Softness'),
+        'shuffle'        => lang('Shuffle'),
+        'addColor'       => lang('Add a color'),
+        'removeColor'    => lang('Remove the selected color'),
     );
 }
 

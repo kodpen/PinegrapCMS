@@ -17,7 +17,7 @@ module: image_editor
 
 ## How is the Fill part built?
 - `pg_image_editor_fill.js`, `Editor.prototype.fillPart(label, shown, set)`, used by Draw's panel and Select's (the drawn layers' `panel`): `div.pgie-part.pgie-fill` with the head "Shape fill" and the chosen kind's name, four tiles (`pgie-ratios pgie-kinds4`, 68 px) No fill, Color, Tint, Gradient, each drawing its own fill in the layer's colour (Gradient in the current gradient).
-- Gradient chosen: the gradient bar (`div.pgie-gbar` with `div.pgie-gbar-track` and a `button.pgie-gstop[role=slider]` per stop), the way row (`div.pgie-gway`: Linear and Radial icon row, the Angle number field 0-359, hidden for Radial, Reverse), then a part "Stop color" (the core's colour control for the chosen stop). Ready gradients come with ML2.
+- Gradient chosen: the gradient bar (`div.pgie-gbar` with `div.pgie-gbar-track` and a `button.pgie-gstop[role=slider]` per stop), the way row (`div.pgie-gway`: Linear and Radial icon row, the Angle number field 0-359, hidden for Radial, Reverse), then a part "Stop color" (the core's colour control for the chosen stop) and "Ready gradients". The same part serves a ground and a text's background with other tiles: `image-editor-fill-grounds.md`.
 - The drawing is `ui/image-editor-fill-drawing.md`; the rules sit under "Fill" in `pg_image_editor.src.css`.
 
 ## How does the gradient bar behave?

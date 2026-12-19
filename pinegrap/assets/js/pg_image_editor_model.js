@@ -8398,21 +8398,29 @@
     }
 
     // The scenes as they play, the open one filled from the document:
-    // [{ id, name, layers, background, duration, transition, open }]. One
-    // entry for a document without scenes. The layers are the document's
-    // own arrays, not copies.
+    // [{ id, name, layers, background, grad, duration, transition, open }]
+    // (grad, the ground's gradient or blobs, only when set). One entry for
+    // a document without scenes. The layers are the document's own arrays,
+    // not copies.
     function sceneList(doc) {
         var bg = (doc.artboard && (typeof doc.artboard.background === 'string')) ? doc.artboard.background : '#ffffff';
         var live = { layers: doc.layers || [], background: bg, duration: docMotion(doc).duration };
+        var withGrad = function (entry, grad) {
+            if (grad) {
+                entry.grad = grad;
+            }
+
+            return entry;
+        };
 
         if (!sceneCount(doc)) {
-            return [{ id: '', name: '', layers: live.layers, background: bg, duration: live.duration, transition: sceneTransition(null), open: true }];
+            return [withGrad({ id: '', name: '', layers: live.layers, background: bg, duration: live.duration, transition: sceneTransition(null), open: true }, doc.artboard && doc.artboard.grad)];
         }
 
         return doc.scenes.map(function (s) {
             var open = (s.id === doc.scene);
 
-            return {
+            return withGrad({
                 id: s.id,
                 name: (typeof s.name === 'string') ? s.name : '',
                 layers: open ? live.layers : (Array.isArray(s.layers) ? s.layers : []),
@@ -8420,7 +8428,7 @@
                 duration: open ? live.duration : sceneDuration(s.duration),
                 transition: sceneTransition(s.transition),
                 open: open
-            };
+            }, open ? (doc.artboard && doc.artboard.grad) : s.grad);
         });
     }
 
@@ -8469,17 +8477,29 @@
                 background: (typeof board.background === 'string') ? board.background : '#ffffff',
                 duration: motion.duration
             });
+
+            if (board.grad) {
+                doc.scenes[from].grad = board.grad;
+            }
         }
 
         doc.layers = Array.isArray(next.layers) ? next.layers : [];
 
+        // The ground's gradient goes with its scene: one without leaves none.
         if (doc.artboard) {
             doc.artboard.background = (typeof next.background === 'string') ? next.background : '#ffffff';
+
+            if (next.grad) {
+                doc.artboard.grad = next.grad;
+            } else {
+                delete doc.artboard.grad;
+            }
         }
 
         doc.motion = Object.assign({}, doc.motion || motion, { duration: sceneDuration(next.duration) });
         delete next.layers;
         delete next.background;
+        delete next.grad;
         delete next.duration;
         doc.scene = id;
 
@@ -8505,6 +8525,10 @@
             background: (typeof board.background === 'string') ? board.background : '#ffffff',
             duration: copy ? docMotion(doc).duration : SCENE_DEFAULT
         });
+
+        if (board.grad) {
+            doc.scenes[at + 1].grad = clone(board.grad);
+        }
 
         return sceneOpen(doc, id);
     }
@@ -8640,6 +8664,11 @@
 
         if (doc.artboard) {
             view.artboard = Object.assign({}, doc.artboard, { background: s.background });
+            delete view.artboard.grad;
+
+            if (s.grad) {
+                view.artboard.grad = s.grad;
+            }
         }
 
         delete view.scenes;
@@ -8862,7 +8891,7 @@
     function slideBoxes(view) {
         var a = view && view.artboard, bg = a ? (a.background || '') : null, items = [], adjust = (view && view.adjust) || {}, i, box;
 
-        if (!a || ((bg !== '') && (bg !== 'transparent') && !/^#[0-9a-f]{6}$/i.test(bg)) || slideSet(view.frame)
+        if (!a || ((bg !== '') && (bg !== 'transparent') && !/^#[0-9a-f]{6}$/i.test(bg)) || slideSet(a.grad) || slideSet(view.frame)
                 || (view.filter && (view.filter !== 'none')) || Object.keys(adjust).some(function (k) { return slideSet(adjust[k]); })) {
             return null;
         }
@@ -16275,7 +16304,7 @@
         }
 
         // A text's fill is its background; a closed shape's is its colour,
-        // filled; "none" takes either away.
+        // filled; "none" takes either away. A flat fill keeps no gradient.
         if ((text || (drawn && isClosed(l))) && ((v = assistColor(op.fill)) !== null || (op.fill === 'none'))) {
             if (text) {
                 if (v) {
@@ -16283,12 +16312,19 @@
                 } else {
                     delete l.bg;
                 }
+
+                delete l.bgGrad;
             } else if (v) {
                 l.color = v;
                 l.fill = (l.fill === 'soft') ? 'soft' : 'solid';
             } else {
                 l.fill = 'none';
             }
+
+            if (!text) {
+                delete l.grad;
+            }
+
             n++;
         }
 
@@ -16466,6 +16502,7 @@
                 }
 
                 doc.artboard.background = v;
+                delete doc.artboard.grad;
 
                 return res(true, '', op.op, '');
             }
@@ -16817,9 +16854,188 @@
         return (l && (l.fill === 'gradient') && isClosed(l)) ? gradNorm(l.grad) : null;
     }
 
+    // ---- fill: ready gradients, blobs and a ground (docs/memory/ui/image-editor-fill-grounds.md) ----
+
+    // Six fixed ready gradients, the second row of "Ready gradients".
+    var GRAD_READY = [
+        GRAD_DEFAULT,
+        { kind: 'linear', angle: 135, stops: [{ at: 0, color: '#0ea5e9' }, { at: 1, color: '#2563eb' }] },
+        { kind: 'linear', angle: 135, stops: [{ at: 0, color: '#34d399' }, { at: 1, color: '#22d3ee' }] },
+        { kind: 'linear', angle: 135, stops: [{ at: 0, color: '#fde68a' }, { at: 1, color: '#fca5a5' }] },
+        { kind: 'linear', angle: 160, stops: [{ at: 0, color: '#334155' }, { at: 1, color: '#0f172a' }] },
+        { kind: 'linear', angle: 135, stops: [{ at: 0, color: '#a78bfa' }, { at: 1, color: '#22d3ee' }] }
+    ];
+
+    // What a new ground of blobs starts with.
+    var BLOBS_DEFAULT = { kind: 'blobs', seed: 1, colors: ['#7c3aed', '#ec4899', '#f59e0b', '#22d3ee'], soft: 70 };
+    var BLOBS_MIN = 3, BLOBS_MAX = 5;
+
+    // Colour a mixed toward colour b by k (0-1), as '#rrggbb'.
+    function hexMix(a, b, k) {
+        return gradColorAt([{ at: 0, color: a }, { at: 1, color: b }], k);
+    }
+
+    // Six ready gradients made from the site's colours (M.siteColors()
+    // answers, or plain '#rrggbb' strings): [] without one. With fewer
+    // than three, the second is the first made lighter, the third the
+    // first made darker.
+    function gradFromSite(colors) {
+        var list = (Array.isArray(colors) ? colors : []).map(function (c) {
+            return String((c && (typeof c === 'object')) ? c.color : c).toLowerCase();
+        }).filter(function (c) {
+            return /^#[0-9a-f]{6}$/.test(c);
+        }), a, b, c;
+
+        if (!list.length) {
+            return [];
+        }
+
+        a = list[0];
+        b = list[1] || hexMix(a, '#ffffff', 0.45);
+        c = list[2] || hexMix(a, '#000000', 0.45);
+
+        return [
+            { kind: 'linear', angle: 135, stops: [{ at: 0, color: a }, { at: 1, color: b }] },
+            { kind: 'linear', angle: 180, stops: [{ at: 0, color: b }, { at: 1, color: c }] },
+            { kind: 'radial', angle: 180, stops: [{ at: 0, color: hexMix(a, '#ffffff', 0.45) }, { at: 1, color: a }] },
+            { kind: 'linear', angle: 90, stops: [{ at: 0, color: a }, { at: 0.5, color: b }, { at: 1, color: c }] },
+            { kind: 'linear', angle: 135, stops: [{ at: 0, color: hexMix(a, '#000000', 0.45) }, { at: 1, color: a }] },
+            { kind: 'linear', angle: 45, stops: [{ at: 0, color: c }, { at: 1, color: a }] }
+        ];
+    }
+
+    // Whether two gradients draw the same (a ready one is chosen).
+    function gradSame(a, b) {
+        var x = gradNorm(a), y = gradNorm(b);
+
+        return !!x && !!y && (JSON.stringify(x) === JSON.stringify(y));
+    }
+
+    // Blobs as they are drawn: { kind: 'blobs', seed (a whole number of
+    // 1 or more), colors (three to five '#rrggbb'), soft (0-100, missing
+    // 70) }; null when it is no blobs or has fewer than three colours.
+    function blobsNorm(grad) {
+        var colors, seed, soft;
+
+        if (!grad || (grad.kind !== 'blobs') || !Array.isArray(grad.colors)) {
+            return null;
+        }
+
+        colors = grad.colors.map(function (c) { return String(c || '').toLowerCase(); }).filter(function (c) { return /^#[0-9a-f]{6}$/.test(c); }).slice(0, BLOBS_MAX);
+        seed = Math.max(1, Math.floor(Math.abs(Number(grad.seed) || 1)));
+        soft = Number(grad.soft);
+
+        return (colors.length >= BLOBS_MIN) ? { kind: 'blobs', seed: seed, colors: colors, soft: isFinite(soft) ? Math.round(clamp(soft, 0, 100)) : 70 } : null;
+    }
+
+    // A small seeded generator (mulberry32): the same seed, the same row.
+    function seeded(seed) {
+        var a = seed >>> 0;
+
+        return function () {
+            var t;
+
+            a = (a + 0x6d2b79f5) >>> 0;
+            t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    // The seed Shuffle gives after seed.
+    function blobsShuffle(seed) {
+        var next = Math.floor(seeded(Math.max(1, Math.floor(Number(seed) || 1)) * 7919)() * 2147483646) + 1;
+
+        return (next === seed) ? next + 1 : next;
+    }
+
+    // Blobs in a box { w, h }: { base, hold, circles: [{ x, y, r, color }] }.
+    // base is the deep colour under them (the colours' mean, darkened);
+    // each circle is a radial gradient of its colour, solid to hold (0-1)
+    // of its radius, then fading out; they are painted in order, one over
+    // the other. Everything comes from the seed. null for no blobs.
+    function gradBlobs(box, grad) {
+        var g = blobsNorm(grad), rnd, n, turn, big, sum = [0, 0, 0], r2 = function (v) { return Math.round(v * 100) / 100; };
+
+        if (!g) {
+            return null;
+        }
+
+        rnd = seeded(g.seed);
+        n = g.colors.length;
+        turn = rnd() * 2 * Math.PI;
+        big = Math.max(box.w, box.h);
+
+        g.colors.forEach(function (c) {
+            var v = parseInt(c.slice(1), 16);
+
+            sum[0] += (v >> 16) & 255;
+            sum[1] += (v >> 8) & 255;
+            sum[2] += v & 255;
+        });
+
+        return {
+            base: '#' + sum.map(function (v) { return ('0' + Math.round(v / n * 0.45).toString(16)).slice(-2); }).join(''),
+            hold: Math.round((1 - g.soft / 100) * 0.6 * 1000) / 1000,
+            circles: g.colors.map(function (c, i) {
+                var a = turn + 2 * Math.PI * i / n + (rnd() - 0.5) * 0.9, d = 0.16 + 0.3 * rnd();
+
+                return {
+                    x: r2(box.w * (0.5 + Math.cos(a) * d)),
+                    y: r2(box.h * (0.5 + Math.sin(a) * d)),
+                    r: r2(big * (0.3 + 0.25 * rnd()) * (0.75 + 0.5 * g.soft / 100)),
+                    color: c
+                };
+            })
+        };
+    }
+
+    // An rgba() of a '#rrggbb' colour at alpha a.
+    function hexAlpha(c, a) {
+        var v = parseInt(c.slice(1), 16);
+
+        return 'rgba(' + ((v >> 16) & 255) + ', ' + ((v >> 8) & 255) + ', ' + (v & 255) + ', ' + a + ')';
+    }
+
+    // Blobs as CSS for a box of any size: the last circle first (on top),
+    // the base colour last; each circle in parts of the box.
+    function blobsCss(box, grad) {
+        var b = gradBlobs(box, grad), p = function (v, of) { return (Math.round(v / of * 10000) / 100) + '%'; };
+
+        if (!b) {
+            return 'none';
+        }
+
+        return b.circles.slice().reverse().map(function (o) {
+            return 'radial-gradient(' + p(o.r, box.w) + ' ' + p(o.r, box.h) + ' at ' + p(o.x, box.w) + ' ' + p(o.y, box.h) + ', '
+                + hexAlpha(o.color, 1) + ' ' + Math.round(b.hold * 100) + '%, ' + hexAlpha(o.color, 0) + ' 100%)';
+        }).concat([b.base]).join(', ');
+    }
+
+    // A ground's gradient (doc.artboard, a scene): its blobs or its
+    // gradient as drawn, else null and the ground is its colour.
+    function groundGrad(a) {
+        return (a && a.grad) ? (blobsNorm(a.grad) || gradNorm(a.grad)) : null;
+    }
+
+    // A ground as the stage's CSS background: '' for transparent (the
+    // checker shows), its colour, or its gradient or blobs over the board.
+    function groundCss(a) {
+        var g = groundGrad(a), bg = (a && (typeof a.background === 'string')) ? a.background.toLowerCase() : '#ffffff';
+
+        if (g) {
+            return (g.kind === 'blobs') ? blobsCss({ w: a.width || 1, h: a.height || 1 }, g) : gradCss(g);
+        }
+
+        return (bg === 'transparent') ? '' : bg;
+    }
+
     var FILL = {
         GRAD_KINDS: GRAD_KINDS, GRAD_MAX: GRAD_MAX, GRAD_DEFAULT: GRAD_DEFAULT, gradStops: gradStops, gradNorm: gradNorm, gradLine: gradLine,
-        gradCss: gradCss, gradBarAt: gradBarAt, gradColorAt: gradColorAt, gradAdd: gradAdd, gradReverse: gradReverse, gradFill: gradFill
+        gradCss: gradCss, gradBarAt: gradBarAt, gradColorAt: gradColorAt, gradAdd: gradAdd, gradReverse: gradReverse, gradFill: gradFill,
+        GRAD_READY: GRAD_READY, BLOBS_DEFAULT: BLOBS_DEFAULT, BLOBS_MIN: BLOBS_MIN, BLOBS_MAX: BLOBS_MAX, gradFromSite: gradFromSite, gradSame: gradSame,
+        blobsNorm: blobsNorm, blobsShuffle: blobsShuffle, gradBlobs: gradBlobs, hexAlpha: hexAlpha, blobsCss: blobsCss, groundGrad: groundGrad, groundCss: groundCss
     };
 
     var api = {

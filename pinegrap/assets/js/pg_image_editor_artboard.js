@@ -120,6 +120,15 @@
         }
     };
 
+    // The stage's frame painted as ground a (an artboard, a scene): its
+    // colour, gradient or blobs (M.groundCss()); a checker for transparent.
+    Editor.prototype.paintGround = function (a) {
+        var css = a ? M.groundCss(a) : '';
+
+        this.frame.style.background = css;
+        this.frame.classList.toggle('pgie-checker', !!a && !css);
+    };
+
     Editor.prototype.setBoardBackground = function (color, live) {
         this.change(function (doc) {
             if (doc.artboard) {
@@ -141,8 +150,7 @@
         var a = this.doc.artboard, b = this.board, box = this.boardBox(), on = !!box && (this.tool === 'artboard') && !b.dialog && !this.cropping();
 
         if (a) {
-            this.frame.style.background = (a.background === 'transparent') ? '' : a.background;
-            this.frame.classList.toggle('pgie-checker', a.background === 'transparent');
+            this.paintGround(a);
         }
 
         if (!b.el) {
@@ -270,7 +278,54 @@
             body.appendChild(X.part(t('boardPresets'), [X.ratioTiles(t('boardPresets'), tiles, true)], chosen));
         }
 
-        body.appendChild(X.part(null, [X.swatches(t('boardBackground'), this.boardFill(), function (color, live) { self.setBoardBackground(color, live); }, { transparent: true })]));
+        // A blank canvas's ground is the Fill part (pg_image_editor_fill.js);
+        // a photo's canvas fill stays a colour, as the server paints it.
+        if (!this.doc.artboard) {
+            body.appendChild(X.part(null, [X.swatches(t('boardBackground'), this.boardFill(), function (color, live) { self.setBoardBackground(color, live); }, { transparent: true })]));
+            return;
+        }
+
+        this.groundPart().forEach(function (node) { body.appendChild(node); });
+    };
+
+    // The ground's Fill part: Transparent, Color, Gradient or Blobs. The
+    // colour stays under a gradient (doc.artboard.background) and the last
+    // gradient and blobs come back when their tile is pressed again.
+    Editor.prototype.groundPart = function () {
+        var self = this, a = this.doc.artboard, g = M.groundGrad(a), bg = a.background || '#ffffff';
+        var shown = { fill: g ? ((g.kind === 'blobs') ? 'blobs' : 'gradient') : ((bg === 'transparent') ? 'clear' : 'solid'), color: (bg === 'transparent') ? '#ffffff' : bg, grad: g };
+        var last = this.groundLast = this.groundLast || {};
+        var set = function (field, value, live) {
+            var grad = (field === 'grad') ? M.clone(value) : null;
+
+            if (field === 'fill') {
+                grad = (value === 'gradient') ? M.clone(last.gradient || M.GRAD_DEFAULT) : ((value === 'blobs') ? M.clone(last.blobs || M.BLOBS_DEFAULT) : null);
+            }
+
+            if (grad) {
+                last[(grad.kind === 'blobs') ? 'blobs' : 'gradient'] = M.clone(grad);
+            }
+
+            self.change(function (doc) {
+                if (grad) {
+                    doc.artboard.grad = grad;
+                } else {
+                    delete doc.artboard.grad;
+                    doc.artboard.background = (value === 'clear') ? 'transparent' : shown.color;
+                }
+            }, live ? 'board-grad' : null, !!live);
+
+            if (!live) {
+                self.history.key = null;
+            }
+        };
+
+        return this.fillPart(t('boardBackground'), shown, set, {
+            kinds: [['clear', t('colorTransparent')], ['solid', t('fillSolid')], ['gradient', t('fillGradient')], ['blobs', t('colorBlobs')]],
+            solid: function () {
+                return X.swatches(t('fillSolid'), shown.color, function (color, live) { self.setBoardBackground(color, live); });
+            }
+        });
     };
 
     Editor.panels.artboard = function (body) {
@@ -422,8 +477,7 @@
             this.renderVersionCount();
         }
 
-        this.frame.style.background = (doc.artboard.background === 'transparent') ? '' : doc.artboard.background;
-        this.frame.classList.toggle('pgie-checker', doc.artboard.background === 'transparent');
+        this.paintGround(doc.artboard);
         this.setReady();
         this.render();
     };
@@ -1449,11 +1503,18 @@
             a.height = p.artboard.height;
             a.background = p.artboard.background;
             layers = p.layers;
+
+            if (p.artboard.grad) {
+                a.grad = M.clone(p.artboard.grad);
+            } else {
+                delete a.grad;
+            }
         } else if (s) {
             p = M.BOARD_PRESETS.filter(function (x) { return x[0] === s.preset; })[0];
             a.width = p ? p[1] : M.boardSide(s.w);
             a.height = p ? p[2] : M.boardSide(s.h);
             a.background = s.bg;
+            delete a.grad;
         }
 
         if (s) {
@@ -1659,8 +1720,7 @@
             this.img.style.display = a ? 'none' : '';
         }
 
-        this.frame.style.background = (a && (a.background !== 'transparent')) ? a.background : '';
-        this.frame.classList.toggle('pgie-checker', !!a && (a.background === 'transparent'));
+        this.paintGround(a);
 
         if (a || !M.pictureFree(this.doc)) {
             this.board.pic = false;

@@ -84,6 +84,12 @@
         });
     });
 
+    // The site's colours as they came ([] until then): the first row of
+    // "Ready gradients" is made from them.
+    X.siteColorList = function () {
+        return list || [];
+    };
+
     X.swatchRows.push(function (now, pick) {
         var holder;
 
