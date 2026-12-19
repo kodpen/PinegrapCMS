@@ -14362,18 +14362,29 @@ const StyleDesigner = (function () {
     // A redrawn element's text may change whether a space stands before it
     // or before the next child ("Label: " edited to "Label:"): the spaces on
     // both sides of its wrapper are set again from its parent's children.
+    // Inside an inline parent
+    // (an em, a strong, a link) its text is also that parent's first or
+    // last text, so the spaces around the parent's wrapper are set again
+    // too, up through every inline ancestor.
     function _sdCanvasGapSync(el, node) {
-        var parent = findParent(node, tree);
-        if (!parent || !parent.children || _SD_RUN_GAP_TYPES.indexOf(parent.type) === -1) return;
-        if (parent.type === 'semantic' && _sdIsSentence(parent)) return;
-        var i = parent.children.indexOf(node);
-        if (i < 0) return;
-        var gaps = _sdCanvasRunGaps(parent.children);
-        _sdCanvasGapSet(el, gaps[i]);
-        var next = parent.children[i + 1];
-        var sib = el.nextSibling;
-        while (sib && sib.nodeType === 3) sib = sib.nextSibling;
-        if (next && sib && sib.getAttribute && sib.getAttribute('data-sd-id') === String(next._id)) _sdCanvasGapSet(sib, gaps[i + 1]);
+        var cur = node, curEl = el;
+        for (var depth = 0; depth < 64; depth++) {
+            var parent = findParent(cur, tree);
+            if (!parent || !parent.children || !_sdCanvasDrawsGaps(parent)) return;
+            var i = parent.children.indexOf(cur);
+            if (i < 0) return;
+            var gaps = _sdCanvasRunGaps(parent.children);
+            _sdCanvasGapSet(curEl, gaps[i]);
+            var next = parent.children[i + 1];
+            var sib = curEl.nextSibling;
+            while (sib && sib.nodeType === 3) sib = sib.nextSibling;
+            if (next && sib && sib.getAttribute && sib.getAttribute('data-sd-id') === String(next._id)) _sdCanvasGapSet(sib, gaps[i + 1]);
+            if (!_sdIsPhrasing(parent)) return;
+            var up = _sdCanvasWrapsOf(parent);
+            if (up.length !== 1 || !up[0].parentNode) return;
+            cur = parent;
+            curEl = up[0];
+        }
     }
 
     // Puts the space before a child's wrapper, or takes it away.
@@ -18027,7 +18038,7 @@ const StyleDesigner = (function () {
                 };
                 // The spaces the page shows between inline children
                 // (_sdCanvasRunGaps()), where the page writer runs them.
-                var _gaps = _SD_RUN_GAP_TYPES.indexOf(node.type) !== -1 ? _sdCanvasRunGaps(node.children) : [];
+                var _gaps = _sdCanvasDrawsGaps(node) ? _sdCanvasRunGaps(node.children) : [];
                 node.children.forEach(function (child, ci) {
                     _stepAdd(ci);
                     if (_gaps[ci]) innerEl.appendChild(_sdCanvasGapText(doc));
@@ -21419,6 +21430,22 @@ const StyleDesigner = (function () {
         catch (e) { return []; }
     }
 
+    // The first run of an element's own nodes among its children, which an
+    // inline edit opens with selected: the chrome (`chrome`, its child
+    // wrappers) ends a run and the canvas's gaps are skipped, so the edit
+    // selects the element's text, never a space between two children.
+    // Null when the element has no text of its own.
+    function _sdInlineOwnRun(el, chrome) {
+        var own = null, end = null, done = false;
+        Array.prototype.forEach.call(el.childNodes, function (cn) {
+            if (chrome.indexOf(cn) !== -1) { if (own) done = true; return; }
+            if (done || _sdCanvasIsGap(cn)) return;
+            if (!own) own = cn;
+            end = cn;
+        });
+        return own ? { start: own, end: end } : null;
+    }
+
     // The value an inline edit writes back: the element's own text (or
     // markup, for rich text) with the designer-only children left out.
     // Reading textContent as-is folded a child's toolbar label into the
@@ -21434,8 +21461,15 @@ const StyleDesigner = (function () {
     // leaves in an element emptied while editing, not content.
     function _sdInlineEditValue(el, rich, markup) {
         var src = el;
-        if (_sdInlineChrome(el).length) {
+        // The canvas's spaces between the children are not the text.
+        var gapAt = [];
+        Array.prototype.forEach.call(el.childNodes || [], function (n, i) { if (_sdCanvasIsGap(n)) gapAt.push(i); });
+        if (gapAt.length) {
             src = el.cloneNode(true);
+            for (var g = gapAt.length - 1; g >= 0; g--) src.removeChild(src.childNodes[gapAt[g]]);
+        }
+        if (_sdInlineChrome(src).length) {
+            if (src === el) src = el.cloneNode(true);
             _sdInlineChrome(src).forEach(function (n) { n.parentNode.removeChild(n); });
         }
         // The mark of a picked element inside the text is the canvas's, not
@@ -21743,16 +21777,10 @@ const StyleDesigner = (function () {
                         // First run of the element's own nodes; with none,
                         // a caret where new text belongs (a link writes its
                         // text before its children, other elements after).
-                        var _own = null, _ownEnd = null, _runDone = false;
-                        Array.prototype.forEach.call(item.el.childNodes, function (cn) {
-                            if (_chrome.indexOf(cn) !== -1) { if (_own) _runDone = true; return; }
-                            if (_runDone) return;
-                            if (!_own) _own = cn;
-                            _ownEnd = cn;
-                        });
+                        var _own = _sdInlineOwnRun(item.el, _chrome);
                         if (_own) {
-                            range.setStartBefore(_own);
-                            range.setEndAfter(_ownEnd);
+                            range.setStartBefore(_own.start);
+                            range.setEndAfter(_own.end);
                         } else {
                             range.setStart(item.el, node.type === 'content' ? 0 : item.el.childNodes.length);
                             range.collapse(true);
@@ -83555,11 +83583,30 @@ const StyleDesigner = (function () {
     var _SD_RUN_GAP_TYPES = ['container', 'semantic', 'row', 'col'];
 
     // The space drawn between two inline children, marked so that a
-    // one-node redraw can find it (_sdCanvasGapSet()).
+    // one-node redraw can find it (_sdCanvasGapSet()) and every reader of
+    // the element's text leaves it out (_sdCanvasIsGap()).
     function _sdCanvasGapText(doc) {
         var t = doc.createTextNode(' ');
         t._sdGap = true;
         return t;
+    }
+
+    // A canvas gap, never part of an element's text: the inline editor's
+    // selection and the value it writes back skip it. A gap typed into is
+    // the operator's text, as any text typed between two children is.
+    function _sdCanvasIsGap(n) {
+        return !!(n && n.nodeType === 3 && n._sdGap && n.data === ' ');
+    }
+
+    // Whether the canvas draws the page's spaces among a node's children:
+    // the kinds the page writer runs through _sdEmitKidsRuns(). A sentence
+    // lays out its own text; pre, textarea and code are written on one
+    // line with nothing between their children.
+    function _sdCanvasDrawsGaps(node) {
+        if (!node || !node.props || _SD_RUN_GAP_TYPES.indexOf(node.type) === -1) return false;
+        if (node.type !== 'semantic') return true;
+        if (_sdIsSentence(node)) return false;
+        return ['pre', 'textarea', 'code'].indexOf(String(node.props.tag || '').toLowerCase()) === -1;
     }
 
     // Where the canvas draws a space between two children: entry i is true
