@@ -1997,6 +1997,10 @@ function pg_image_editor_strings_fill()
         'shuffle'        => lang('Shuffle'),
         'addColor'       => lang('Add a color'),
         'removeColor'    => lang('Remove the selected color'),
+        // A text's own fill: a picture cut to the letters, or the outline alone.
+        'fillPicture'       => lang('Picture'),
+        'fillChoosePicture' => lang('Choose a picture'),
+        'fillHollow'        => lang('Hollow'),
     );
 }
 
