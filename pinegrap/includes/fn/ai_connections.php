@@ -109,8 +109,9 @@ function pg_ai_connection_ready($provider)
 }
 
 /**
- * Could this be a provider's key? Printable characters without spaces, as
- * the assistants' form took them. Pure.
+ * Could this be a provider's key? Printable ASCII without spaces, as the
+ * assistants' form took them: every character pg_ai_connection_key_clean()
+ * drops at the edges is refused here when it sits inside. Pure.
  *
  * @param string $key
  * @return bool
@@ -123,8 +124,9 @@ function pg_ai_connection_key_shape_ok($key)
 /**
  * A pasted key without what a copy brings around it: spaces and line
  * breaks, and the invisible ones a web page or a document adds (a
- * non-breaking space, zero-width characters, a byte order mark), which
- * trim() keeps and the shape check then refuses as spaces nobody sees.
+ * non-breaking space, zero-width characters, a direction mark from a
+ * right-to-left page, a soft hyphen, a byte order mark), which trim()
+ * keeps and the shape check then refuses as spaces nobody sees.
  * A space inside the key stays. Pure.
  *
  * @param string $key
@@ -133,7 +135,11 @@ function pg_ai_connection_key_shape_ok($key)
 function pg_ai_connection_key_clean($key)
 {
     $key = (string) $key;
-    $edge = '[\s\x{00A0}\x{1680}\x{2000}-\x{200D}\x{2028}\x{2029}\x{202F}\x{205F}\x{2060}\x{3000}\x{FEFF}]+';
+    // Spaces, zero-width characters, direction marks and bidi controls
+    // (U+200E/U+200F, U+061C, U+202A-U+202E, U+2066-U+2069), the soft
+    // hyphen and the byte order mark. Only at the edges: inside the key
+    // they stay, for pg_ai_connection_key_shape_ok() to refuse.
+    $edge = '[\s\x{00A0}\x{00AD}\x{061C}\x{1680}\x{2000}-\x{200F}\x{2028}-\x{202F}\x{205F}\x{2060}\x{2066}-\x{2069}\x{3000}\x{FEFF}]+';
     $clean = preg_replace('/^' . $edge . '|' . $edge . '$/u', '', $key);
 
     // Bytes that are not UTF-8 fail the pattern: only trimmed then.

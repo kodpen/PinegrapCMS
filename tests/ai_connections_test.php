@@ -288,6 +288,26 @@ function test_ai_connections_key_clean_drops_invisible_edges()
 	pg_assert_same("\xFF\xFEsk-abc", pg_ai_connection_key_clean(" \xFF\xFEsk-abc "), 'bytes that are not UTF-8 are only trimmed');
 }
 
+function test_ai_connections_key_clean_drops_direction_marks_and_soft_hyphens()
+{
+	$lrm = "\xE2\x80\x8E";
+	$rlm = "\xE2\x80\x8F";
+	$alm = "\xD8\x9C";
+	$rle = "\xE2\x80\xAB";
+	$pdi = "\xE2\x81\xA9";
+	$shy = "\xC2\xAD";
+
+	pg_assert_same('sk-proj-abcdef123', pg_ai_connection_key_clean('sk-proj-abcdef123' . $rlm), 'a right-to-left mark at the end');
+	pg_assert_same('sk-proj-abcdef123', pg_ai_connection_key_clean($lrm . 'sk-proj-abcdef123'), 'a left-to-right mark at the start');
+	pg_assert_same('sk-proj-abcdef123', pg_ai_connection_key_clean($shy . 'sk-proj-abcdef123' . $shy), 'a soft hyphen at an edge');
+	pg_assert_same('sk-proj-abcdef123', pg_ai_connection_key_clean($alm . $rle . ' sk-proj-abcdef123' . $pdi . "\n"), 'the other bidi controls, mixed with spaces');
+
+	$inside = 'sk-proj-' . $rlm . 'abcdef123';
+	pg_assert_same($inside, pg_ai_connection_key_clean($inside), 'a mark inside the key is not silently removed');
+	pg_assert_true(!pg_ai_connection_key_shape_ok(pg_ai_connection_key_clean($inside)), 'a mark inside is refused by the shape check');
+	pg_assert_true(!pg_ai_connection_key_shape_ok('sk-proj-' . $shy . 'abcdef123'), 'a soft hyphen inside is refused by the shape check');
+}
+
 function test_ai_connections_page_saves_the_cleaned_key_and_warns_every_feature()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
