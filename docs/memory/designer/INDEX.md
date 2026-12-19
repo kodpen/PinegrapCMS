@@ -59,7 +59,9 @@
 - canvas-closed-blocks-widgets.md: Sections and HTML values inside system widgets on the canvas today, per widget kind: opened as a tree, drawn true (settings only) or kept, with the step and memory file of each
 - canvas-closed-blocks.md: Designer canvas closed blocks after their opening (CB0-CB10, 2026-11): the rules an opened block keeps, which step opened what (file, PR), what stays closed [decision: decisions-made-product-48.md, decisions-made-product-54.md]
 - canvas-drop-zone.md: Canvas drop bands (before, inside, after) by pointer height; a closed element's middle band falls back beside it; when an ancestor takes over; one insert line at a time.
-- canvas-inline-spaces.md: How the designer canvas draws the spaces the site shows between inline parts and at the edge of a span's text (sd-wrap-run, _sdCanvasRunGaps(), the gap sync on a one-node redraw; #16660, PR #16741)
+- canvas-gaps-inline-edit.md: The canvas's gap spaces between inline children are never an element's text - the inline editor's selection and the value it writes back skip them (_sdCanvasIsGap(), _sdInlineOwnRun(); #16799)
+- canvas-gaps-redraw.md: How a one-node canvas redraw sets the inline gap spaces again, up through inline ancestors such as an em or a strong (_sdCanvasGapSync(); #16798)
+- canvas-inline-spaces.md: How the designer canvas draws the spaces the site shows between inline parts and at the edge of a span's text (sd-wrap-run, _sdCanvasRunGaps(), _sdCanvasDrawsGaps(); #16660)
 - canvas-link-marks.md: Link marks on the editor canvas: red on a broken link, amber on one without a target; a click focuses its link field in Options; data from the Prototype view (canvasMarks())
 - canvas-loop-as-published.md: A loop on the designer canvas draws one line of its grid (the card and hatched copies), a listing with no record too; a bound picture is a sample photo with its field in the title (#9104, CF4)
 - canvas-panel-tile-drag.md: Artifact Canvas: a side panel tile (Free photos, site pictures, stickers, elements, picture frames) dragged onto the stage lands at the drop point; the Photos mode selects like Select
