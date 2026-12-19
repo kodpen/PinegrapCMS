@@ -312,3 +312,11 @@ function test_workspace_mail_holder_disabled_wiring()
 	pg_assert_contains("['disabled'] = true", $channels, 'a channel\'s people carry the mark');
 	pg_assert_contains('member.disabled', $js, 'the card\'s holder select skips them');
 }
+
+function test_workspace_mail_rule_holder_leaves_disabled_out()
+{
+	$rules = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');
+
+	pg_assert_contains('(u.user_disabled_at = 0)', ws_team_condition(true), 'the team leaves disabled accounts out');
+	pg_assert_contains("in_array((int) \$rule['user_id'], ws_team_ids(), true)", $rules, 'a rule\'s "Give it to" asks the team, so a disabled account is passed over');
+}
