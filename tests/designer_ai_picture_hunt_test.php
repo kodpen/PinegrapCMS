@@ -68,3 +68,17 @@ function test_designer_ai_picture_hunt_tool_gives_a_line_its_ends()
 	$made = pg_design_ai_picture_doc(400, 200, '#ffffff', null, array(array('type' => 'shape', 'shape' => 'line', 'x1' => 0, 'y1' => 100, 'x2' => 400, 'y2' => 100)), array());
 	pg_assert_same('line', $made['doc']['layers'][0]['type'] ?? null, 'drawn from its ends');
 }
+
+function test_designer_ai_picture_hunt_non_text_argument_is_refused()
+{
+	// A model may send an object where a text is asked ({"id": 7} for
+	// node): refused in words, never a PHP warning.
+	$tree = array('_id' => 'r', 'type' => 'root', 'props' => array(), 'children' => array());
+	$drawn = pg_design_ai_picture_draw(array('id' => 1), array('page_id' => 1), $tree, array('node' => array('id' => 7)));
+
+	pg_assert_contains('Nothing was drawn', (string) ($drawn['error'] ?? ''), 'refused');
+	pg_assert_same('', pg_design_ai_picture_arg(array('file' => array(7)), 'file'), 'an object reads as nothing');
+	pg_assert_same('12', pg_design_ai_picture_arg(array('file' => 12), 'file'), 'a number reads as its digits');
+	pg_assert_same('hero', pg_design_ai_picture_arg(array('name' => ' hero '), 'name'), 'trimmed');
+	pg_assert_same('', pg_design_ai_picture_arg(array(), 'alt'), 'absent');
+}

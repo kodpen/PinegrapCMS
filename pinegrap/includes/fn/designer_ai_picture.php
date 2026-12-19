@@ -314,7 +314,7 @@ function pg_design_ai_picture_doc($bw, $bh, $background, $base, $layers, $catalo
  */
 function pg_design_ai_picture_base($user, $value)
 {
-    $value = trim((string) $value);
+    $value = is_scalar($value) ? trim((string) $value) : '';
     $id = ctype_digit($value) ? (int) $value : 0;
 
     if ($id <= 0) {
@@ -343,6 +343,21 @@ function pg_design_ai_picture_base($user, $value)
 }
 
 /**
+ * A text argument of the tool, trimmed: '' when absent or not a text or a
+ * number (a model may send an object). Pure.
+ *
+ * @param array  $args
+ * @param string $key
+ * @return string
+ */
+function pg_design_ai_picture_arg($args, $key)
+{
+    $value = $args[$key] ?? null;
+
+    return (is_string($value) || is_int($value) || is_float($value)) ? trim((string) $value) : '';
+}
+
+/**
  * Draws a picture for a place of a page and saves it in the design's
  * folder (draw_picture). The page is not changed.
  *
@@ -359,7 +374,7 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
 
-    $node_id = trim((string) ($args['node'] ?? ''));
+    $node_id = pg_design_ai_picture_arg($args, 'node');
     $nodes = array();
     _pg_dai_collect($tree, $nodes);
 
@@ -387,7 +402,7 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
 
     $base = null;
 
-    if (trim((string) ($args['file'] ?? '')) !== '') {
+    if (pg_design_ai_picture_arg($args, 'file') !== '') {
         $base = pg_design_ai_picture_base($user, $args['file']);
 
         if (!$base) {
@@ -395,7 +410,7 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
         }
     }
 
-    $background = trim((string) ($args['background'] ?? ''));
+    $background = pg_design_ai_picture_arg($args, 'background');
     $made = pg_design_ai_picture_doc($bw, $bh, ($background !== '') ? $background : '#ffffff', $base, $args['layers'] ?? null, ws_canvas_split_google_fonts() + ws_canvas_split_site_fonts());
 
     if ($made['error'] !== '') {
@@ -426,7 +441,7 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
         $doc['picture'] = 'pending';
     }
 
-    $name = get_unique_name(array('name' => prepare_file_name(pg_image_editor_canvas_file_name(mb_substr(trim((string) ($args['name'] ?? '')), 0, 80), 'png', lang('Picture'))), 'type' => 'file'));
+    $name = get_unique_name(array('name' => prepare_file_name(pg_image_editor_canvas_file_name(mb_substr(pg_design_ai_picture_arg($args, 'name'), 0, 80), 'png', lang('Picture'))), 'type' => 'file'));
 
     if (pg_upload_name_blocked($name) || !pg_image_editor_put(FILE_DIRECTORY_PATH . '/' . $name, $png)) {
         return array('error' => 'The picture could not be saved.');
@@ -466,7 +481,7 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
         'height'  => $bh,
         'texts'   => $made['texts'],
         'folder'  => $folder['name'],
-        'alt'     => mb_substr(trim((string) ($args['alt'] ?? '')), 0, 250),
+        'alt'     => mb_substr(pg_design_ai_picture_arg($args, 'alt'), 0, 250),
         'node'    => $node_id,
         'pending' => $pending,
     );
