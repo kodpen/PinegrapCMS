@@ -179,6 +179,9 @@ function test_workspace_mail_blocks_value()
 	pg_assert_same('', ws_mail_block_value('a@localhost', 'domain'), 'a domain without a dot');
 	pg_assert_same('', ws_mail_block_value('a b@example.com', 'address'), 'a space');
 	pg_assert_same('', ws_mail_block_value(str_repeat('a', 250) . '@example.com', 'address'), 'longer than the column');
+	pg_assert_same('a@example.com', ws_mail_block_value('a@example.com.', 'address'), 'a trailing dot is the same address');
+	pg_assert_same('a@example.com', ws_mail_block_value('a@.Example.com', 'address'), 'so is a leading one');
+	pg_assert_same('', ws_mail_block_value('a@example..com', 'address'), 'an empty label');
 }
 
 function test_workspace_mail_blocks_domains()
@@ -206,6 +209,7 @@ function test_workspace_mail_blocks_match()
 	pg_assert_same(3, ws_mail_block_match('a@other.test', 5, $blocks)['id'], 'in its own box');
 	pg_assert_same(null, ws_mail_block_match('', 3, $blocks), 'no sender');
 	pg_assert_same(null, ws_mail_block_match('a@junk.test', 3, array()), 'no blocks');
+	pg_assert_same(1, ws_mail_block_match('spam@example.com.', 3, $blocks)['id'], 'not slipped past by a trailing dot');
 }
 
 function test_workspace_mail_blocks_input_and_decide()
@@ -232,6 +236,33 @@ function test_workspace_mail_blocks_input_and_decide()
 	pg_assert_false(ws_mail_block_decide($item, array_merge($box, array('transport' => 'whatsapp')), true, true, $box_address)['ok'], 'no phone numbers');
 	pg_assert_false(ws_mail_block_decide($item, null, true, true, $box_address)['ok'], 'no box');
 	pg_assert_false(ws_mail_block_decide(array_merge($item, array('from_email' => 'x')), $box, true, true, $box_address)['ok'], 'no usable address');
+
+	// A mailbox of the site is never blocked, nor the domain it is at.
+	$own = array('Support@Shop.test', 'sales@mail.shop.test', '');
+	$colleague = array_merge($item, array('from_email' => 'sales@mail.shop.test'));
+	pg_assert_false(ws_mail_block_decide($colleague, $box, true, true, $box_address, $own)['ok'], 'not a mailbox of the site');
+	pg_assert_false(ws_mail_block_decide($colleague, $box, true, true, $all_domain, $own)['ok'], 'not the domain of one');
+	pg_assert_false(ws_mail_block_decide(array_merge($item, array('from_email' => 'bob@shop.test')), $box, true, true, $all_domain, $own)['ok'], 'not a parent domain of one');
+	pg_assert_true(ws_mail_block_decide(array_merge($item, array('from_email' => 'bob@shop.test')), $box, true, true, $box_address, $own)['ok'], 'a colleague\'s own address may be');
+	pg_assert_true(ws_mail_block_decide(array_merge($item, array('from_email' => 'a@x.mail.shop.test')), $box, true, true, $all_domain, $own)['ok'], 'a subdomain holding no mailbox may be');
+	pg_assert_true(ws_mail_block_decide($item, $box, true, true, $all_domain, $own)['ok'], 'another domain');
+}
+
+function test_workspace_mail_blocks_hunt_wiring()
+{
+	$blocks = workspace_mail_blocks_test_source('includes/workspace/mail_blocks.php');
+
+	// A refused insert (a value equal to another's first 191 characters, or a
+	// second person's block a moment later) is never told or logged as made.
+	pg_assert_contains('$written = db_q("INSERT INTO ws_mail_blocks', $blocks, 'the insert is checked');
+	pg_assert_contains("lang('This sender could not be blocked.')", $blocks, 'and refused when nothing was written');
+	// The sweep keeps the row while its .eml could not be removed.
+	pg_assert_contains('if (is_file($file) && !@unlink($file)) {', $blocks, 'a failed unlink keeps the row');
+	pg_assert_contains('ws_mail_box_addresses()', $blocks, 'the site\'s mailboxes are passed to the decision');
+
+	// Move to the inbox is a person's choice, not a flood: the hourly hold
+	// does not refuse it.
+	pg_assert_contains("empty(\$options['past_block']) && ((int) db_value(\"SELECT COUNT(*) FROM ws_mail_items", workspace_mail_blocks_test_source('includes/workspace/mail.php'), 'the hold skips a mail brought in');
 }
 
 function test_workspace_mail_blocks_log_lines()
