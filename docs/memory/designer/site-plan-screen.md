@@ -12,8 +12,8 @@ module: site_plan
 
 ## What does a page row hold?
 - Its number, the name as a field (40 characters), a line with `/address`, the count of sections (their words in the hover title) and the purpose; the place in the menu (Main menu, Footer only, Not in a menu); Move up, Move down, Remove.
-- A renamed row's address follows its name; "Add a page" (up to 12) adds "New page" with no sections, its line "Its sections are described from its name.".
-- "Make my site" checks the rows (`checkPlan()`): an empty name is marked under its field, no page left says "Keep one page at least."; addresses are made unique with -2, -3 as the server does.
+- The line shows the address the row is made with, `-2`, `-3` included (`checkPlan()`); a renamed row's address follows its name; "Add a page" (up to 12) adds "New page" with no sections, its line "Its sections are described from its name.".
+- "Make my site" checks the rows (`checkPlan()`): an empty name is marked under its field, no page left says "Keep one page at least."; addresses are made unique with -2, -3 as the server does (`unique()`, the twin of `pg_site_plan_unique()`).
 
 ## How is the theme shown?
 - Under "Theme", the five questions' labels as value rows: Brand colour (a colour picker), Second colour ("Choose for me" or "I will pick" with a picker), Feel, Fonts, Space (selects, "Not chosen" for a skipped answer) from `pg_site_plan_theme_choices()`.

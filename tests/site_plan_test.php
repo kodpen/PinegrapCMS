@@ -88,6 +88,61 @@ function test_site_plan_pages()
 }
 
 /**
+ * An address the answer gives that folds to nothing (the home page's "/",
+ * a word in another script) is made from the page's name instead.
+ */
+function test_site_plan_pages_empty_address()
+{
+	$pages = pg_site_plan_pages(array('pages' => array(
+		array('name' => 'Ana sayfa', 'address' => '/', 'sections' => array('Intro')),
+		array('name' => 'Hakkımızda', 'address' => 'о-нас', 'sections' => array('Story')),
+		array('name' => 'Contact', 'address' => '/contact', 'sections' => array('Form')),
+	)));
+	pg_assert_same(array('ana-sayfa', 'hakkimizda', 'contact'), array_column($pages, 'address'), 'the name when the address folds to nothing');
+}
+
+/**
+ * The plan holds no page the brief did not ask for: pages past the
+ * brief's count are dropped.
+ */
+function test_site_plan_pages_brief_count()
+{
+	$answer = array('pages' => array());
+	foreach (array('Home', 'About', 'Contact', 'Blog', 'Shop') as $name) {
+		$answer['pages'][] = array('name' => $name, 'sections' => array('A band'));
+	}
+	pg_assert_same(array('Home', 'About', 'Contact'), array_column(pg_site_plan_pages($answer, 3), 'name'), 'cut to the brief\'s pages');
+	pg_assert_same(5, count(pg_site_plan_pages($answer)), 'no count given: PG_SITE_PLAN_PAGES');
+	pg_assert_same(5, count(pg_site_plan_pages($answer, 40)), 'never past PG_SITE_PLAN_PAGES');
+}
+
+/**
+ * A repeated address keeps the length limit with its -2, -3 ending.
+ */
+function test_site_plan_unique_address()
+{
+	$long = str_repeat('a', 60);
+	$pages = pg_site_plan_pages(array('pages' => array(
+		array('name' => 'One', 'address' => $long, 'sections' => array('x')),
+		array('name' => 'Two', 'address' => $long, 'sections' => array('x')),
+		array('name' => 'Three', 'address' => $long, 'sections' => array('x')),
+	)));
+	pg_assert_same(array($long, str_repeat('a', 58) . '-2', str_repeat('a', 58) . '-3'), array_column($pages, 'address'), 'cut to make room for the ending');
+	pg_assert_same('ab-2', pg_site_plan_unique('ab', array('ab' => true), 60), 'a short one keeps its name');
+	pg_assert_same('a-2', pg_site_plan_unique('a-b', array('a-b' => true), 4), 'no hyphen before the ending');
+}
+
+/**
+ * A model's colour without its # or in capitals is still read.
+ */
+function test_site_plan_theme_colour_forms()
+{
+	$theme = pg_site_plan_theme(array('theme' => array('brand' => '2563EB', 'accent' => ' 0F766E ')), '');
+	pg_assert_same('#2563eb', $theme['brand'], 'brand without #');
+	pg_assert_same('#0f766e', $theme['accent'], 'accent without #');
+}
+
+/**
  * The theme is the five questions' answers: unknown choices are skipped
  * (''), the brief's brand colour wins over the model's.
  */
