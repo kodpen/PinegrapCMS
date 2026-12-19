@@ -280,7 +280,8 @@ function pg_dashboard_v2_queue_counts($user)
             $counts['refunds'] = array(
                 'count' => $refunds['count'],
                 'owed'  => pg_dashboard_v2_money($refunds['owed']),
-                'late'  => (int) (($refunds['oldest'] > 0) && ($refunds['oldest'] < ($now - 172800))),
+                // Waiting from the cancellation, not the order date.
+                'late'  => (int) pg_dashboard_ops_refund_late($refunds['waiting_since'], $now),
                 'url'   => pg_dashboard_list_url('view_orders.php', array(
                     'reset'  => 'true',
                     'status' => 'refund_pending',

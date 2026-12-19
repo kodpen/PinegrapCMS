@@ -133,6 +133,23 @@ function pg_dashboard_ops_shipping_scope()
 }
 
 /**
+ * The orders list on its unshipped filter over the shipping lane's window:
+ * the lane's "All Orders" link on the widget and the Operations Desk card.
+ * The filter is applied only with the advanced filters on.
+ *
+ * @param int $window_days
+ * @param int $now
+ * @return string
+ */
+function pg_dashboard_ops_shipping_list_url($window_days, $now)
+{
+    return pg_dashboard_list_url('view_orders.php', array(
+        'reset'            => 'true',
+        'advanced_filters' => 'true',
+        'shipping_status'  => 'unshipped'), pg_dashboard_days_back(strtotime(date('Y-m-d', $now)), (int) $window_days), $now);
+}
+
+/**
  * The orders waiting to be sent, summed: what the lane's strip and the Next
  * up card count.
  *
@@ -306,7 +323,8 @@ function pg_dashboard_ops_shipping()
             'vars' => $window_days,
         )), 'good');
     } elseif ($more) {
-        $output_rows .= '<a class="pg-filter-more" href="view_orders.php?reset=true">' . lang('All Orders') . ' <i class="bi bi-arrow-right-short"></i></a>';
+        // The unshipped orders, not the last month of every order.
+        $output_rows .= '<a class="pg-filter-more" href="' . h(pg_dashboard_ops_shipping_list_url($window_days, time())) . '">' . lang('All Orders') . ' <i class="bi bi-arrow-right-short"></i></a>';
     }
 
     // Twelve slots is a readable meter at the narrowest column; past that the
@@ -354,10 +372,26 @@ function pg_dashboard_ops_refund_states_sql()
 }
 
 /**
+ * Whether the refunds waiting are late: the first one has waited two days
+ * since its cancellation, as each row is marked. Pure.
+ *
+ * @param int $waiting_since the earliest cancellation still owed, 0 for none
+ * @param int $now
+ * @return bool
+ */
+function pg_dashboard_ops_refund_late($waiting_since, $now)
+{
+    return ((int) $waiting_since > 0) && ((int) $waiting_since <= ((int) $now - 172800));
+}
+
+/**
  * The cancelled orders still owed money back, summed: what the lane's strip
  * and the Next up card count. The caller checks orders.refund_status exists.
  *
- * @return array count, owed (minor units, base currency), oldest
+ * @return array count, owed (minor units, base currency), oldest (the
+ *               earliest order date, where the orders list's range starts),
+ *               waiting_since (the earliest cancellation, what the wait is
+ *               measured from)
  */
 function pg_dashboard_ops_refund_summary()
 {
@@ -367,7 +401,8 @@ function pg_dashboard_ops_refund_summary()
     // market's order keeps its amounts in the currency it was charged in
     // (pg_order_base_sql()), as the orders list's To refund card sums them.
     $summary = db_item(
-        "SELECT COUNT(*) AS orders_count, SUM(" . pg_order_base_sql(pg_order_cancel_refund_owed_sql(pg_schema_has('orders', 'paid_at'), pg_schema_has('orders', 'refunded_amount'))) . ") AS orders_total, MIN(order_date) AS oldest
+        "SELECT COUNT(*) AS orders_count, SUM(" . pg_order_base_sql(pg_order_cancel_refund_owed_sql(pg_schema_has('orders', 'paid_at'), pg_schema_has('orders', 'refunded_amount'))) . ") AS orders_total, MIN(order_date) AS oldest,
+            MIN(COALESCE(NULLIF(cancelled_at, 0), order_date)) AS waiting_since
          FROM orders
          WHERE refund_status IN " . pg_dashboard_ops_refund_states_sql());
 
@@ -375,6 +410,9 @@ function pg_dashboard_ops_refund_summary()
         'count'  => (int) ($summary['orders_count'] ?? 0),
         'owed'   => (int) round((float) ($summary['orders_total'] ?? 0)),
         'oldest' => (int) ($summary['oldest'] ?? 0),
+        // A week-old order cancelled an hour ago has waited an hour: the
+        // refund is owed from the cancellation, as the rows count it.
+        'waiting_since' => (int) ($summary['waiting_since'] ?? 0),
     );
 }
 
