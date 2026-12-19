@@ -461,6 +461,10 @@ function ws_board_rule_flows($viewer, $channel)
         ORDER BY f.updated_at DESC, f.id DESC
         LIMIT 500");
 
+    // The shares of every row in one query: ws_flow_access() reads them for
+    // each flow, which is one query a flow on a channel with many.
+    ws_flow_share_rows_prime(array_column($rows, 'id'));
+
     $out = array();
 
     foreach ($rows as $row) {
@@ -565,56 +569,189 @@ function ws_board_rule_set($viewer, $channel, $data)
     }
 
     // A ready rule not made yet: off is already so; on makes its flow.
+    if (($row === null) && !$on) {
+        return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'flow_id' => 0);
+    }
+
     if ($row === null) {
-        if (!$on) {
-            return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'flow_id' => 0);
-        }
-
-        $answer = ws_board_rule_answer_check($key, $data['answer'] ?? null);
-
-        if (!$answer['ok']) {
-            return $refuse($answer['error'], 422, 'answer');
-        }
-
-        $saved = ws_flow_save($viewer, array(
-            'name'       => ws_board_rule_templates()[$key]['name'],
-            'channel_id' => (int) $channel['id'],
-            'graph'      => ws_board_rule_graph($key, (int) $channel['id'], $answer['value']),
-        ));
-
-        if (!$saved['ok']) {
-            return $refuse($saved['error'], (int) $saved['status'], (string) $saved['field']);
-        }
-
-        $row = array('flow_id' => (int) $saved['flow_id'], 'status' => 'draft', 'on' => false, 'edit' => true);
+        return ws_board_rule_make($viewer, $channel, $key, $data['answer'] ?? null);
     }
 
     $flow = ws_flow((int) $row['flow_id']);
+    $way = ws_board_rule_set_way($flow ? (string) $flow['status'] : '', $flow ? (int) $flow['version_id'] : 0, $key, (bool) $row['on'], $on);
 
-    if (!$flow || ($row['on'] === $on)) {
-        return array('ok' => (bool) $flow, 'error' => $flow ? '' : lang('There is no such rule.'), 'status' => $flow ? 200 : 404, 'field' => '', 'flow_id' => (int) $row['flow_id']);
+    if ($way === 'gone') {
+        return $refuse(lang('There is no such rule.'), 404);
+    }
+
+    if ($way === 'same') {
+        return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'flow_id' => (int) $row['flow_id']);
     }
 
     if (!$row['edit']) {
         return $refuse(lang('Only the owner of a flow can change it.'), 403);
     }
 
-    if (!$on) {
-        $result = ws_flow_pause($viewer, $flow);
-    } elseif (((string) $flow['status'] === 'paused') && ((int) $flow['version_id'] > 0)) {
-        $result = ws_flow_resume($viewer, $flow);
-    } elseif (($key !== '') && ((string) $flow['status'] === 'draft')) {
-        $result = ws_flow_publish($viewer, $flow);
-    } else {
+    if ($way === 'refuse') {
         // Another flow never published is published on its canvas.
         return $refuse(lang('Open this flow in Flows to publish it.'), 409);
     }
+
+    $result = ws_board_rule_set_run($viewer, $flow, $way);
 
     if (!$result['ok']) {
         return $refuse($result['error'], (int) $result['status'], (string) $result['field']);
     }
 
     return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'flow_id' => (int) $flow['id']);
+}
+
+/**
+ * What turning a made rule on or off does to its flow, as it is now read.
+ * Pure.
+ *
+ * @param string $status  the flow's status now ('' when it is gone)
+ * @param int    $version the flow's live version, 0 for none
+ * @param string $key     a ready rule's key, '' for another flow
+ * @param bool   $was_on  the rule as the list read it
+ * @param bool   $on      what is asked
+ * @return string gone (deleted meanwhile), same (nothing to do), pause,
+ *                resume, publish, refuse (another flow never published)
+ */
+function ws_board_rule_set_way($status, $version, $key, $was_on, $on)
+{
+    $status = (string) $status;
+
+    if (!in_array($status, array('draft', 'live', 'paused'), true)) {
+        return 'gone';
+    }
+
+    if ((bool) $was_on === (bool) $on) {
+        return 'same';
+    }
+
+    if (!$on) {
+        return 'pause';
+    }
+
+    if (($status === 'paused') && ((int) $version > 0)) {
+        return 'resume';
+    }
+
+    return ((string) $key !== '') && ($status === 'draft') ? 'publish' : 'refuse';
+}
+
+/**
+ * Pauses, resumes or publishes a rule's flow through the flows' own checks.
+ *
+ * @param array  $viewer
+ * @param array  $flow
+ * @param string $way ws_board_rule_set_way(): pause, resume or publish
+ * @return array ok, error, status, field
+ */
+function ws_board_rule_set_run($viewer, $flow, $way)
+{
+    if ($way === 'pause') {
+        return ws_flow_pause($viewer, $flow);
+    }
+
+    return ($way === 'resume') ? ws_flow_resume($viewer, $flow) : ws_flow_publish($viewer, $flow);
+}
+
+/**
+ * The name of the lock a ready rule of a channel is made under. GET_LOCK
+ * names belong to the whole database server, so the database is part of
+ * the name; hashed, so it stays within the 64 characters a name may have.
+ * Pure.
+ *
+ * @param int    $channel_id
+ * @param string $key      a ws_board_rule_templates() key
+ * @param string $database the database's name and host
+ * @return string
+ */
+function ws_board_rule_lock_name($channel_id, $key, $database)
+{
+    return 'pg_ws_board_rule_' . md5((string) $database . ':' . (int) $channel_id . ':' . (string) $key);
+}
+
+/**
+ * Makes a ready rule's flow and publishes it.
+ *
+ * Two turns at once (a double click, two people) would each find no flow
+ * and each make one, so the rules are read again under one named lock a
+ * channel and rule, and a flow made meanwhile is turned on instead. The
+ * people who approve are checked against the channel before anything is
+ * made; a flow the flows' checks then refuse to publish is deleted again,
+ * so the rule asks its answer anew instead of keeping a draft that never
+ * runs.
+ *
+ * @param array  $viewer
+ * @param array  $channel
+ * @param string $key    a ws_board_rule_templates() key
+ * @param mixed  $answer ws_board_rule_answer_check()'s input
+ * @return array ok, error, status, field, flow_id
+ */
+function ws_board_rule_make($viewer, $channel, $key, $answer)
+{
+    $refuse = function ($error, $status = 422, $field = '') {
+        return array('ok' => false, 'error' => $error, 'status' => $status, 'field' => $field, 'flow_id' => 0);
+    };
+
+    $checked = ws_board_rule_answer_check($key, $answer);
+
+    if (!$checked['ok']) {
+        return $refuse($checked['error'], 422, 'answer');
+    }
+
+    // The approval box asks only people of the channel who may write in it
+    // (ws_approval_input()); anybody else would only fail the publish.
+    if ((ws_board_rule_templates()[$key]['asks'] === 'person') && function_exists('ws_approval_eligible')
+        && (count(ws_approval_eligible($channel, $checked['value'])) !== count($checked['value']))) {
+        return $refuse(lang('Only people in the channel who may write in it can be asked to approve.'), 422, 'answer');
+    }
+
+    $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value("SELECT DATABASE()");
+    $lock = ws_board_rule_lock_name((int) $channel['id'], $key, $database);
+    $locked = ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") === 1);
+
+    try {
+        // A flow of this rule made while this turn waited is the rule now.
+        foreach (ws_board_rules((int) $channel['id'], ws_board_rule_flows($viewer, $channel), ws_task_statuses())['ready'] as $rule) {
+            if (($rule['key'] === $key) && is_array($rule['flow'])) {
+                return ws_board_rule_set($viewer, $channel, array('key' => $key, 'on' => true));
+            }
+        }
+
+        $saved = ws_flow_save($viewer, array(
+            'name'       => ws_board_rule_templates()[$key]['name'],
+            'channel_id' => (int) $channel['id'],
+            'graph'      => ws_board_rule_graph($key, (int) $channel['id'], $checked['value']),
+        ));
+
+        if (!$saved['ok']) {
+            return $refuse($saved['error'], (int) $saved['status'], (string) $saved['field']);
+        }
+
+        $flow = ws_flow((int) $saved['flow_id']);
+
+        if (!$flow) {
+            return $refuse(lang('There is no such rule.'), 404);
+        }
+
+        $result = ws_flow_publish($viewer, $flow);
+
+        if (!$result['ok']) {
+            ws_flow_bin($viewer, $flow);
+
+            return $refuse($result['error'], (int) $result['status'], (string) $result['field']);
+        }
+
+        return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'flow_id' => (int) $flow['id']);
+    } finally {
+        if ($locked) {
+            db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+        }
+    }
 }
 
 /**
