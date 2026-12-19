@@ -15,7 +15,7 @@ module: mail_bounce_report
 - The clear's activity line names the signed-in user (`USER_USERNAME`), else UNKNOWN (a visitor's answer, a job).
 
 ## Why per address, not per send?
-- `mail_bounces` holds one row per address with the campaign of its last bounce, so a campaign's bounced and complained counts are the addresses whose last bounce came from it; a later bounce from another campaign moves the address there. Suppressed is per send (the recipient rows).
+- `mail_bounces` holds one row per address with the campaign of the last event that named one, so a campaign's bounced and complained counts are the addresses whose last campaign event came from it; a later bounce from another campaign moves the address there, an event without a campaign does not (#16911, `mail-bounce-key-spelling.md`). Suppressed is per send (the recipient rows).
 
 ## Personal data?
 - Export section `mail_bounces` after `mail` (`personal-data-export.md`), by the person's addresses. Erasure deletes the rows (`pg_privacy_erase_tables()`, found by `address`): an erased person's address is mailed again if it comes back.
