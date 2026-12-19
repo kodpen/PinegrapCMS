@@ -26,8 +26,8 @@ module: panel_favicon
 - After the SVG link: `assets/images/icon-192.png` as a 192 px icon and as `apple-touch-icon`. No per-row PNGs. The Pinegrap Premium screen (`license_check()`, `'favicon' => 'app'`) shows the app icon only.
 
 ## Which screens wear the site's icon?
-- Every screen of `output_header_secure()` a visitor may see: sign-in (at any panel address while signed out), MFA, set password, device limit, OAuth consent, logout, kiosk, picker frame, the visitor forms and bookings. It is Site Settings › SEO › Site Icon without the manifest (`pg_panel_favicon_site_links()`); with no site icon set no icon link is printed. Installing prints none.
-- Signed-in staff screens of that header keep the Dashboard tile: the print views, Send E-mail Campaign, System Info, update search index (`pg_panel_favicon_visitor_screen()`).
+- Screens of `output_header_secure()` (`pg_panel_favicon_visitor_screen()`). The way in and out always: sign-in, forgotten and set password, MFA, device limit, OAuth consent, logout, kiosk, picker frame. Any other screen of that frame: the site's icon unless signed-in staff (role below 3, `pg_panel_favicon_staff()`), who see the Dashboard tile (a panel screen's error, the print views, System Info).
+- The site's icon is Site Settings › SEO › Site Icon without the manifest (`pg_panel_favicon_site_links()`); with none set no icon link is printed; installing prints none. The sign-in at a panel address is the site's login page and links the site icon itself (`site-icon.md`).
 - Owner (2026-12-19): visitor screens take the site's own icon, so a tab does not reveal the software.
 
 ## What happened to the old icons?

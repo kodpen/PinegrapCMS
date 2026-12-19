@@ -255,29 +255,48 @@ function pg_panel_favicon_data_url($svg)
 }
 
 /**
- * Whether a screen printed by output_header_secure() is one a visitor may
- * see, and so wears the site's icon. Most are: sign-in (shown at any panel
- * address while signed out), MFA, set password, device limit, OAuth consent,
- * logout, kiosk, the picker frame, the visitor forms and bookings. Only the
- * staff's own screens printed in that frame, opened signed in, keep the
- * panel's tile.
+ * Whether a screen printed by output_header_secure() wears the site's icon.
+ * The screens a visitor meets on the way in and out always do, whoever opens
+ * them: sign-in, forgotten and set password, MFA, device limit, OAuth
+ * consent, logout, kiosk, the picker frame. Any other screen of that frame
+ * (a panel screen's error, the print views, System Info) shows the panel's
+ * tile to signed-in staff, and the site's icon to everyone else: a visitor
+ * form or booking page, and the sign-in a panel address shows while signed
+ * out.
  *
- * @param string $script    the running script's file name
- * @param bool   $signed_in a panel user is signed in
+ * @param string $script the running script's file name
+ * @param bool   $staff  a panel user of role Manager or above is signed in
  * @return bool
  */
-function pg_panel_favicon_visitor_screen($script, $signed_in)
+function pg_panel_favicon_visitor_screen($script, $staff)
 {
-    $staff = array(
-        'print_order.php',
-        'print_packing_slip.php',
-        'print_pick_list.php',
-        'send_email_campaign.php',
-        'si.php',
-        'update_search_index.php',
+    $visitor = array(
+        'get_login.php',
+        'get_forgot_password.php',
+        'get_set_password.php',
+        'set_password.php',
+        'mfa.php',
+        'device_limit.php',
+        'oauth.php',
+        'logout.php',
+        'kiosk.php',
+        'picker_frame.php',
     );
 
-    return !($signed_in && in_array((string) $script, $staff, true));
+    return !$staff || in_array((string) $script, $visitor, true);
+}
+
+/**
+ * Whether the person is signed in as staff (role Manager, Designer or
+ * Administrator), for pg_panel_favicon_secure_links().
+ *
+ * @return bool
+ */
+function pg_panel_favicon_staff()
+{
+    global $user;
+
+    return defined('USER_LOGGED_IN') && USER_LOGGED_IN && is_array($user) && isset($user['role']) && ((int) $user['role'] < 3);
 }
 
 /**
@@ -325,11 +344,11 @@ function pg_panel_favicon_site_links()
  * (no site and no database yet).
  *
  * @param string $script_name $_SERVER['SCRIPT_NAME']
- * @param bool   $signed_in
+ * @param bool   $staff       pg_panel_favicon_staff()
  * @param string $base        OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY
  * @return string
  */
-function pg_panel_favicon_secure_links($script_name, $signed_in, $base)
+function pg_panel_favicon_secure_links($script_name, $staff, $base)
 {
     $script_name = str_replace('\\', '/', (string) $script_name);
 
@@ -337,7 +356,7 @@ function pg_panel_favicon_secure_links($script_name, $signed_in, $base)
         return '';
     }
 
-    if (pg_panel_favicon_visitor_screen(basename($script_name), $signed_in)) {
+    if (pg_panel_favicon_visitor_screen(basename($script_name), $staff)) {
         return pg_panel_favicon_site_links();
     }
 

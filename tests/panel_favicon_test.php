@@ -158,15 +158,19 @@ function test_panel_favicon_links()
 
 function test_panel_favicon_visitor_screens_take_the_site_icon()
 {
-	$visitor = array('get_login.php', 'view_pages.php', 'mfa.php', 'set_password.php', 'get_set_password.php', 'device_limit.php', 'oauth.php', 'logout.php', 'kiosk.php', 'picker_frame.php', 'book_with.php');
-
-	foreach ($visitor as $script) {
+	// The way in and out: the site's icon even for signed-in staff.
+	foreach (array('get_login.php', 'mfa.php', 'set_password.php', 'get_set_password.php', 'device_limit.php', 'oauth.php', 'logout.php', 'kiosk.php', 'picker_frame.php') as $script) {
 		pg_assert_true(pg_panel_favicon_visitor_screen($script, false), $script . ' signed out');
-		pg_assert_true(pg_panel_favicon_visitor_screen($script, true), $script . ' signed in');
+		pg_assert_true(pg_panel_favicon_visitor_screen($script, true), $script . ' as staff');
 	}
 
-	pg_assert_false(pg_panel_favicon_visitor_screen('print_order.php', true), 'a staff print view keeps the tile');
-	pg_assert_true(pg_panel_favicon_visitor_screen('print_order.php', false), 'its sign-in wears the site icon');
+	// Any other screen of that frame: the sign-in at a panel address and a
+	// visitor form for everyone else, the tile for staff.
+	foreach (array('view_pages.php', 'book_with.php', 'print_order.php') as $script) {
+		pg_assert_true(pg_panel_favicon_visitor_screen($script, false), $script . ' signed out');
+		pg_assert_false(pg_panel_favicon_visitor_screen($script, true), $script . ' as staff');
+	}
+
 	pg_assert_same('', pg_panel_favicon_secure_links('/pinegrap/install/index.php', false, '/pinegrap'), 'installing: no icon');
 	pg_assert_true(strpos(pg_panel_favicon_secure_links('/pinegrap/print_order.php', true, '/pinegrap'), 'data:image/svg+xml,') !== false, 'staff screen: the tile');
 

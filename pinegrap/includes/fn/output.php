@@ -2626,7 +2626,7 @@ function output_header_secure($properties = false)
     <title>' . $software_page_title . $software_title . h($output_host) . '</title>
     <meta name="application-name" content="Pinegrap CMS">
     <meta name="color-scheme" content="light dark">
-    ' . pg_panel_favicon_secure_links(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', defined('USER_LOGGED_IN') && USER_LOGGED_IN, OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY) . '
+    ' . pg_panel_favicon_secure_links(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', pg_panel_favicon_staff(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY) . '
     <meta name="theme-color" content="#111111" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)">
     ' . output_control_panel_header_includes(false) . '
