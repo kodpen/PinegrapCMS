@@ -77,14 +77,14 @@ function test_erp_expense_form_refuses_a_rate_that_is_not_a_number()
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 
 	foreach (array('', '36,5123', '36.5123', ' 1 036,50 ') as $value) {
-		pg_assert_true(erp_typed_number_ok($value), 'a rate reads: ' . $value);
+		pg_assert_true(erp_fx_rate_typed_ok($value), 'a rate reads: ' . $value);
 	}
 	foreach (array('1e3', '-35', 'otuz', '3O,5') as $value) {
-		pg_assert_true(!erp_typed_number_ok($value), 'a rate is refused: ' . $value);
+		pg_assert_true(!erp_fx_rate_typed_ok($value), 'a rate is refused: ' . $value);
 	}
 
 	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_expense.php');
-	$check = strpos($form, "erp_typed_number_ok(\$liveform->get_field_value('exchange_rate'))");
+	$check = strpos($form, "erp_fx_rate_typed_ok(\$liveform->get_field_value('exchange_rate'))");
 	$read = strpos($form, "erp_fx_rate_in(\$liveform->get_field_value('exchange_rate'))");
 
 	pg_assert_true($check !== false, 'the form checks the typed exchange rate');

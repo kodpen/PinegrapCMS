@@ -498,6 +498,13 @@ if ($preset_refusal !== '') {
         }
 
         if ($currency !== erp_base_currency()) {
+            // erp_fx_rate_in() keeps only digits and separators: 1,5,0 was
+            // read as 15, 1e3 as 13 and -35 as 35.
+            if (!erp_fx_rate_typed_ok($liveform->get_field_value('exchange_rate'))) {
+                $liveform->mark_error('exchange_rate', lang('Enter the exchange rate as a number.'));
+                go($back);
+            }
+
             $recorded = erp_fx_rate_for($currency, $doc_date_sql);
             $typed = erp_fx_rate_in($liveform->get_field_value('exchange_rate'));
 

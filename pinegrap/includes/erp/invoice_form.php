@@ -906,6 +906,12 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
             return $fail('currency', lang('That currency is not enabled for the ERP.'));
         }
 
+        // erp_fx_rate_in() keeps only digits and separators: 1,5,0 was
+        // read as 15, 1e3 as 13 and -35 as 35.
+        if (!erp_fx_rate_typed_ok($liveform->get_field_value('exchange_rate'))) {
+            return $fail('exchange_rate', lang('Enter the exchange rate as a number.'));
+        }
+
         $typed = erp_fx_rate_in($liveform->get_field_value('exchange_rate'));
         $pick = erp_invoice_form_rate($typed, erp_fx_rate_for($currency, $issue_date), $issue_date, $stored, $currency);
 
