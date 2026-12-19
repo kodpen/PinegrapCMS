@@ -221,9 +221,16 @@ function pg_visitors_section_pages(array $period, array $user)
     $site_url = pg_gsc_site_url();
 
     // Linked: the Google window, so a page's clicks and visits cover the
-    // same days. Else the period itself, today up to now.
+    // same days. Else, or when the period ends before the first day Google
+    // was read, the period itself, today up to now, without Google columns.
+    $google = false;
+
     if ($linked) {
         $window = pg_visitor_pages_window((string) $period['to'], (int) $period['days']);
+        $google = !empty($window['google']);
+    }
+
+    if ($google) {
         $from = $window['from'];
         $to = $window['to'];
         $answer = pg_visitor_pages($from, $to, true);
@@ -239,20 +246,24 @@ function pg_visitors_section_pages(array $period, array $user)
         return pg_visitors_section('pages', lang('Pages and Google'), pg_visitors_empty());
     }
 
-    $by = pg_visitors_pages_sort_key(isset($_GET['pages_sort']) ? $_GET['pages_sort'] : '', $linked);
+    $by = pg_visitors_pages_sort_key(isset($_GET['pages_sort']) ? $_GET['pages_sort'] : '', $google);
     $top = array_slice(pg_visitor_pages_sort($rows, $by), 0, PG_VISITORS_PAGES_TOP, true);
 
     $range = prepare_form_data_for_output($from, 'date', false)
         . (($from === $to) ? '' : ' – ' . prepare_form_data_for_output($to, 'date', false));
 
-    $note = $linked
-        ? lang(array('string' => 'Every figure covers {var:1}, the days Google has published.', 'vars' => array($range)))
-        : lang('The site is not linked to Search Console, so the Google columns are left out.');
+    if ($google) {
+        $note = lang(array('string' => 'Every figure covers {var:1}, the days Google has published.', 'vars' => array($range)));
+    } elseif ($linked) {
+        $note = lang(array('string' => 'Google has no figures for {var:1}, so the Google columns are left out.', 'vars' => array($range)));
+    } else {
+        $note = lang('The site is not linked to Search Console, so the Google columns are left out.');
+    }
 
     $base = rtrim($site_url !== '' ? $site_url : ((defined('URL_SCHEME') ? URL_SCHEME : '') . (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '') . (defined('PATH') ? PATH : '/')), '/') . '/';
 
-    $body = pg_visitors_pages_sort_links($period, $by, $linked)
-        . pg_visitors_pages_table($top, $linked, $ecommerce, $base)
+    $body = pg_visitors_pages_sort_links($period, $by, $google)
+        . pg_visitors_pages_table($top, $google, $ecommerce, $base)
         . '<p class="pg-visitors-pages-note">' . h($note)
         . (!$linked ? ' <a href="search_console.php">' . h(lang('Set up Search Console')) . '</a>' : '')
         . '</p>';

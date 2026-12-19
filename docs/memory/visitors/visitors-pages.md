@@ -21,6 +21,7 @@ module: visitor_pages
 ## Which window?
 - Linked with figures: the Google window (the period's length ending on `pg_gsc_latest_day()` when that is earlier, starting no earlier than `pg_gsc_oldest_day()`; `pg_visitor_pages_window_of()` is the pure part), and the visits and views read for the same days, so clicks and visits are comparable. The note under the table names the dates.
 - Not linked, or no Google figures yet: the overview period, the Google columns left out, a note with a link to `search_console.php`.
+- Linked, but the period ends before `pg_gsc_oldest_day()`: window `google => false`; drawn as not linked, note "Google has no figures for …", no setup link (#16807).
 
 ## Where do the figures come from?
 - Google: `pg_gsc_top('page', …, 1000)`. Visits, forms, orders: `pg_visitor_breakdown('landing_page_name', …, 1000)`. Page views: `visitor_content_hourly` summed by `page_name` (read per name and item, so a record address finds its record); a product or form row counts on the page name it recorded.

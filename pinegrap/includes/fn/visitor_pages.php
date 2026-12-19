@@ -339,7 +339,8 @@ function pg_visitor_pages_records(array $keys)
  *
  * @param string $to   Y-m-d, the period's last day
  * @param int    $days the period's length
- * @return array from, to (Y-m-d) and the rest of pg_gsc_period()
+ * @return array from, to (Y-m-d), the rest of pg_gsc_period() and google
+ *               (pg_visitor_pages_window_of())
  */
 function pg_visitor_pages_window($to, $days)
 {
@@ -355,7 +356,8 @@ function pg_visitor_pages_window($to, $days)
  * @param int    $days   the period's length
  * @param string $latest Y-m-d, the latest day with Google figures, '' for none
  * @param string $oldest Y-m-d, the first day with Google figures, '' for none
- * @return array from, to (Y-m-d) and the rest of pg_gsc_period()
+ * @return array from, to (Y-m-d), the rest of pg_gsc_period() and google:
+ *               false when the period ends before the first downloaded day
  */
 function pg_visitor_pages_window_of($to, $days, $latest, $oldest)
 {
@@ -364,7 +366,12 @@ function pg_visitor_pages_window_of($to, $days, $latest, $oldest)
     $end = (($latest !== '') && ($latest < (string) $to)) ? $latest : (string) $to;
     $window = pg_gsc_period($end, max(1, (int) $days));
 
-    if (($oldest !== '') && ($oldest > $window['from']) && ($oldest <= $window['to'])) {
+    // A period that ends before the first downloaded day has no Google
+    // day: it stays itself and says so, and the caller draws it without
+    // the Google columns.
+    $window['google'] = !(($oldest !== '') && ($oldest > $window['to']));
+
+    if ($window['google'] && ($oldest !== '') && ($oldest > $window['from'])) {
         $window['from'] = $oldest;
     }
 
