@@ -226,9 +226,12 @@ function pg_sms_code_on($purpose)
 }
 
 /**
- * Whether a checkout order is confirmed with a texted code (pure): an
- * offline payment, not put on the member's account, while the event is on.
- * Marketplace and ShipWorks orders never pass through the checkout.
+ * Whether a checkout order is confirmed with a texted code (pure): a
+ * cash-on-delivery order (pg_order_is_cod(), the one rule) while the code
+ * can be sent. The code keeps its own readiness check (pg_sms_code_on():
+ * the event on and SMS set up); which order is cash on delivery does not
+ * depend on the provider. Marketplace and ShipWorks orders never pass
+ * through the checkout.
  *
  * @param string $payment_method the order's method as checked
  *                               ('On Account' already read as offline)
@@ -238,7 +241,7 @@ function pg_sms_code_on($purpose)
  */
 function pg_sms_cod_applies($payment_method, $on_account, $on)
 {
-    return $on && !$on_account && ((string) $payment_method === 'Offline Payment');
+    return $on && pg_order_is_cod($payment_method, $on_account, true);
 }
 
 /**

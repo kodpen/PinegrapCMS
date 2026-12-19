@@ -5,11 +5,11 @@ description: Geliver label driver (2026.11.0, #3096): two-step flow, offers, bar
 
 ## What is it?
 - `includes/shipping/geliver.php`, key `geliver` in `pg_label_builtin_drivers()` (token: Geliver panel, API tokens). Contract: `carrier-label-drivers.md`. Reference https://docs.geliver.io (`llms-full.txt`), base `https://api.geliver.io/api/v1`, `Authorization: Bearer`, answers `{result, data}` or `{result: false, code|errorCode, message}`.
-- Fields: `api_token` (secret, required), `mode` (select live/test, default test: `"test": true` makes a free shipment), `sender_address` (a Geliver sender address id; empty = the default sender at Geliver), `service` (a service code such as `YURTICI_STANDART`; empty = the cheapest offer). Geliver keeps the sender address itself.
+- Fields: `api_token` (secret, required), `mode` (select live/test, default test: `"test": true` makes a free shipment), `sender_address` (a Geliver sender address id; empty = the default sender at Geliver), `service` (a service code such as `YURTICI_STANDART`; empty = the cheapest offer).
 
 ## How does create() work?
-- `$shipment`: see the file header (recipient `state_code` = plate, parcel cm/kg, total in minor units). `districtName` = `district`, else `city` (`tr-district-carriers.md`).
-- Phone: `pg_label_geliver_phone()`, a Turkish one as `+905051234567` (the reference's format) however typed; another as `+` and digits (#13699).
+- `$shipment`: see the file header (recipient `state_code` = plate, parcel cm/kg, total in minor units; `collect`: `carrier-label-geliver-cod.md`). `districtName` = `district`, else `city` (`tr-district-carriers.md`).
+- Phone: `pg_label_geliver_phone()`, a Turkish one as `+905051234567` (the reference's format); another as `+` and digits (#13699).
 - `POST /shipments` → offers; until `percentageCompleted` is 100 or `totalOffersCompleted` reaches `totalOffersRequested` (seen stuck at 99) it reads `GET /shipments/{id}` (`PG_LABEL_GELIVER_OFFER_READS` = 15, 2 s apart), also after the asked service's offer.
 - Offer: the asked service's (shipment's, else account's; the lower priced when offered twice, as the price list quotes, #13699), else `offers.cheapest`, else the list's lowest `totalAmount`/`amount`. Test mode ignores the service.
 - No offer → plain failure with the shipment's `lastErrorCode`/`lastErrorMessage` when `hasError`; the unpaid shipment stays at Geliver ("Teklif alındı").

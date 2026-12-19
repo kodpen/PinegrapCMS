@@ -106,6 +106,62 @@ function test_sms_codes_cod_applies()
 	pg_assert_same('', pg_sms_code_event('other'));
 }
 
+// Cash on delivery is one rule: an Offline Payment order not put on the
+// ERP account while the SMS Messages card's cod_code event is on.
+function test_sms_codes_order_is_cod()
+{
+	pg_assert_true(pg_order_is_cod('Offline Payment', false, true));
+	pg_assert_true(pg_order_is_cod('Offline Payment', 0, true), 'erp_on_account 0 as read from the row');
+	pg_assert_false(pg_order_is_cod('Offline Payment', true, true), 'on account');
+	pg_assert_false(pg_order_is_cod('Offline Payment', '1', true), 'erp_on_account 1 as read from the row');
+	pg_assert_false(pg_order_is_cod('Offline Payment', false, false), 'event off: a bank transfer');
+	pg_assert_false(pg_order_is_cod('Credit/Debit Card', false, true), 'card');
+	pg_assert_false(pg_order_is_cod('On Account', false, true), 'the checkout choice of the ERP account');
+}
+
+// The event's stored switch decides, never the provider's readiness: an SMS
+// provider that goes down must not turn waiting COD orders into bank
+// transfers. The texted code keeps its own readiness check.
+function test_sms_codes_cod_event_on_ignores_the_provider()
+{
+	$on = array('cod_code' => array('on' => true, 'text' => ''), 'signin_code' => array('on' => false, 'text' => ''));
+	$off = array('cod_code' => array('on' => false, 'text' => ''));
+
+	pg_assert_true(pg_cod_event_on($on), 'on while the provider is down');
+	pg_assert_false(pg_cod_event_on($off));
+	pg_assert_false(pg_cod_event_on(array()), 'no stored settings');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
+	pg_assert_false(strpos($source, 'pg_sms_ready('), 'the COD rule never asks the provider');
+	pg_assert_false(strpos($source, 'pg_sms_code_on('), 'nor the code\'s own switch');
+
+	// The code is still sent only while the provider is ready.
+	$codes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/sms_codes.php');
+	pg_assert_contains('pg_order_is_cod(', $codes, 'the code reads the one rule');
+	pg_assert_contains('!pg_sms_ready()', $codes);
+}
+
+// The SQL twin keeps the same orders as the pure rule.
+function test_sms_codes_order_is_cod_sql()
+{
+	pg_assert_same('(0 = 1)', pg_order_is_cod_sql(false, true));
+	pg_assert_same("((orders.payment_method = 'Offline Payment') AND (orders.erp_on_account = 0))", pg_order_is_cod_sql(true, true));
+	pg_assert_same("(o.payment_method = 'Offline Payment')", pg_order_is_cod_sql(true, false, 'o'), 'no erp_on_account column: nothing is on account');
+}
+
+// What is left to collect: the total until paid_at is set, plus what the
+// gift cards left unpaid; never below 0.
+function test_sms_codes_cod_remainder()
+{
+	pg_assert_same(15000, pg_order_cod_remainder(array('total' => 15000, 'paid_at' => 0)));
+	pg_assert_same(0, pg_order_cod_remainder(array('total' => 15000, 'paid_at' => 1765000000)), 'marked paid');
+	pg_assert_same(17550, pg_order_cod_remainder(array('total' => '15000', 'paid_at' => '0', 'gift_card_short' => '2550')), 'the gift cards\' short part');
+	pg_assert_same(2550, pg_order_cod_remainder(array('total' => 15000, 'paid_at' => 1765000000, 'gift_card_short' => 2550)));
+	pg_assert_same(1000, pg_order_cod_remainder(array('total' => '999.6', 'paid_at' => 0)), 'rounded, never cut');
+	pg_assert_same(0, pg_order_cod_remainder(array('total' => -5, 'paid_at' => 0)));
+	pg_assert_same(0, pg_order_cod_remainder(array()));
+}
+
 // A request without the session's token sends nothing.
 function test_sms_codes_token()
 {

@@ -16,7 +16,7 @@ module: shipping
 - The order screen's buttons show a driver's `error` escaped; an unclear answer has its own sentence (`shipment_label.php`, `pg_shipment_label_open()`).
 
 ## What was left?
-- Geliver lists `PTT_KAPIDA_ODEME` (PTT cash on delivery) as a service, but the driver always sends `productPaymentOnDelivery: false`; the reference says only `true` brings cash-on-delivery offers, so a method set to that service always ends "Geliver made no offer of the chosen service". Supporting it needs a decision (which orders are collected on delivery, and that `order.totalAmount` is then the amount collected): asked of the architect.
+- Geliver's cash on delivery (`PTT_KAPIDA_ODEME` and the other collecting offers) was left here; it is supported since the owner's decision 4316 and PR #16918 (`carrier-label-geliver-cod.md`).
 - Basit Kargo neither sends cash on delivery (`collect`); every order goes as PAID.
 - Geliver documents no text limits; Basit Kargo's client name needs 3 characters and the address at least 11, which cannot be made up by the driver.
 - A Basit Kargo order deleted in its own panel answers 404 to cancel, so the store's label stays active; a 404 is not read as cancelled because a token of another account answers the same.

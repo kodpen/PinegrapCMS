@@ -714,6 +714,7 @@ function pg_label_answer($operation, $answer)
         'account'         => '',
         'quotes'          => array(),
         'price'           => array(),
+        'collect'         => 0,
         'log'             => array(),
         'raw'             => array(),
     );
@@ -741,6 +742,12 @@ function pg_label_answer($operation, $answer)
 
     if (isset($answer['log']) && is_array($answer['log'])) {
         $shape['log'] = array_values(array_map('strval', array_filter($answer['log'], 'is_scalar')));
+    }
+
+    // What the carrier collects from the recipient on delivery, in minor
+    // units of the shipment's currency; 0 for none.
+    if (isset($answer['collect']) && is_numeric($answer['collect'])) {
+        $shape['collect'] = max(0, (int) round((float) $answer['collect']));
     }
 
     if (isset($answer['status_at']) && is_int($answer['status_at']) && ($answer['status_at'] > 0)) {

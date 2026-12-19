@@ -129,7 +129,7 @@ function pg_dashboard_ops_shipping_scope()
     return array(
         'window_days' => $window_days,
         'sql'         => " AND (orders.order_date >= " . (int) $since . ")" . $sql_saved_for_later
-            . pg_dashboard_ops_shipping_paid_sql(pg_schema_has('orders', 'paid_at')),
+            . pg_dashboard_ops_shipping_paid_sql(pg_schema_has('orders', 'paid_at'), pg_cod_event_on(), pg_schema_has('orders', 'erp_on_account')),
     );
 }
 
@@ -138,23 +138,28 @@ function pg_dashboard_ops_shipping_scope()
  * (Offline Payment, paid_at 0) out of the shipping lane: an order is not
  * packed before it is paid for. It joins the lane once its payment is
  * recorded (pg_order_mark_paid() sets paid_at). Every other payment method
- * counts as before. A cash-on-delivery order is an Offline Payment order
- * confirmed by the SMS code, with no mark of its own on the order, so it
- * waits here too; a separate COD payment method would be kept in by its own
- * value. Without the paid_at column (before 2026.4.4) nothing is known to be
- * unpaid, so nothing is left out. Pure.
+ * counts as before. A cash-on-delivery order (pg_order_is_cod(): the SMS
+ * Messages card's cod_code event on, not put on the ERP account) is paid on
+ * delivery, so it waits to ship unpaid; with the event off every unpaid
+ * Offline Payment order waits for its money. Without the paid_at column
+ * (before 2026.4.4) nothing is known to be unpaid, so nothing is left out.
+ * Pure.
  *
- * @param bool $paid_known orders.paid_at exists
+ * @param bool $paid_known       orders.paid_at exists
+ * @param bool $cod_on           pg_cod_event_on()
+ * @param bool $on_account_known orders.erp_on_account exists
  * @return string to append after a WHERE
  */
-function pg_dashboard_ops_shipping_paid_sql($paid_known)
+function pg_dashboard_ops_shipping_paid_sql($paid_known, $cod_on = false, $on_account_known = false)
 {
     if (!$paid_known) {
         return '';
     }
 
-    // Both columns are NOT NULL, so the NOT never meets a NULL.
-    return " AND NOT ((orders.payment_method = 'Offline Payment') AND (orders.paid_at = 0))";
+    $cod = $cod_on ? ' AND NOT ' . pg_order_is_cod_sql(true, $on_account_known) : '';
+
+    // The columns are NOT NULL, so the NOTs never meet a NULL.
+    return " AND NOT ((orders.payment_method = 'Offline Payment') AND (orders.paid_at = 0)" . $cod . ")";
 }
 
 /**
