@@ -1418,6 +1418,8 @@ function pg_csv_export_time($timestamp, $date_format = null, $time_format = null
 // deprecated since PHP 8.1, and reads the same rows on every version.
 // A leading UTF-8 byte order mark (Excel's "CSV UTF-8", the panel exports)
 // is stepped over, so the first heading reads without it.
+// A UTF-16 file with a byte order mark (Excel's "Unicode Text") is converted
+// to UTF-8 first (pg_csv_utf16_handle()).
 // A line that is not UTF-8 is read as Windows-1254 (pg_csv_utf8_handle()).
 // Returns the handle, or false when the file cannot be opened.
 function pg_csv_open($path)
@@ -1428,6 +1430,7 @@ function pg_csv_open($path)
         return false;
     }
 
+    $handle = pg_csv_utf16_handle($handle);
     $handle = pg_csv_utf8_handle($handle);
 
     $head = (string) fread($handle, 8192);
@@ -1467,6 +1470,73 @@ function pg_csv_open($path)
 
     if ($pending !== '') {
         fwrite($copy, "\n");
+    }
+
+    fclose($handle);
+    rewind($copy);
+
+    return $copy;
+}
+
+// The UTF-16 encoding a file's byte order mark names: 'UTF-16LE' for FF FE,
+// 'UTF-16BE' for FE FF, '' for anything else. FF FE 00 00 is UTF-32 LE's
+// mark, not UTF-16's, so it gives ''.
+function pg_csv_utf16_mark_encoding($head)
+{
+    $head = (string) $head;
+
+    if (substr($head, 0, 2) === "\xFE\xFF") {
+        return 'UTF-16BE';
+    }
+
+    if ((substr($head, 0, 2) === "\xFF\xFE") && (substr($head, 2, 2) !== "\x00\x00")) {
+        return 'UTF-16LE';
+    }
+
+    return '';
+}
+
+// A handle whose bytes are UTF-8 for a file that starts with a UTF-16 byte
+// order mark: Excel saves "Unicode Text" as tab separated UTF-16 LE, which
+// read byte by byte gave headings full of NUL bytes and a row of one NUL cell
+// after each line. The file is copied into a temporary stream in chunks, the
+// mark left out; a chunk never ends inside a code unit or between the two
+// halves of a surrogate pair. Any other handle is returned at its start.
+function pg_csv_utf16_handle($handle)
+{
+    $encoding = pg_csv_utf16_mark_encoding((string) fread($handle, 4));
+
+    if ($encoding === '') {
+        rewind($handle);
+        return $handle;
+    }
+
+    fseek($handle, 2);
+    $copy = fopen('php://temp', 'w+');
+    $pending = '';
+    // The byte of a code unit that holds its high bits.
+    $high = ($encoding === 'UTF-16LE') ? 1 : 0;
+
+    while (!feof($handle)) {
+        $chunk = $pending . (string) fread($handle, 65536);
+        $keep = strlen($chunk) % 2;
+
+        // A high surrogate (D800-DBFF) at the end waits for its low half.
+        $last = strlen($chunk) - $keep - 2;
+        if (($last >= 0) && ((ord($chunk[$last + $high]) & 0xFC) === 0xD8)) {
+            $keep += 2;
+        }
+
+        $pending = ($keep > 0) ? substr($chunk, -$keep) : '';
+        $chunk = ($keep > 0) ? substr($chunk, 0, -$keep) : $chunk;
+
+        if ($chunk !== '') {
+            fwrite($copy, (string) mb_convert_encoding($chunk, 'UTF-8', $encoding));
+        }
+    }
+
+    if ($pending !== '') {
+        fwrite($copy, (string) mb_convert_encoding($pending, 'UTF-8', $encoding));
     }
 
     fclose($handle);
