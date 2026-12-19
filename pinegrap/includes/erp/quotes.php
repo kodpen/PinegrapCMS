@@ -518,6 +518,47 @@ function erp_quote_invoice_refusal($quote)
 }
 
 /**
+ * The invoice draft a quote becomes, as erp_invoice_draft_save() takes it:
+ * dated today, due by the account's terms, at today's recorded rate (none
+ * yet: the issue looks again), with the quote's lines and a note naming it.
+ * Shared by erp_quote_to_invoice() and the API's rehearsal of it.
+ *
+ * @param array $quote    From erp_quote()
+ * @param int   $user_id
+ * @return array|null  Null when the quote's form cannot be read
+ */
+function erp_quote_invoice_data($quote, $user_id)
+{
+    $data = json_decode((string) $quote['form_data'], true);
+
+    if (!is_array($data)) {
+        return null;
+    }
+
+    $base = erp_base_currency();
+    $data['direction'] = 'sales';
+    $data['account_id'] = (int) $quote['account_id'];
+    $data['issue_date'] = date('Y-m-d');
+    $data['due_date'] = '';
+    $data['series'] = defined('ERP_DEFAULT_SERIES') ? ERP_DEFAULT_SERIES : 'PGF';
+    $data['created_by'] = (int) $user_id;
+    $data['lines'] = erp_quote_lines($quote);
+    $data['quote_id'] = (int) $quote['id'];
+
+    if (strtoupper((string) $quote['currency']) !== $base) {
+        $recorded = erp_fx_rate_for((string) $quote['currency'], date('Y-m-d'));
+        $data['exchange_rate'] = is_array($recorded) ? $recorded['rate'] : 0;
+        $data['exchange_rate_date'] = is_array($recorded) ? $recorded['rate_date'] : date('Y-m-d');
+        $data['exchange_rate_source'] = is_array($recorded) ? $recorded['source'] : '';
+    }
+
+    $reference = lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']));
+    $data['notes'] = trim(trim((string) ($data['notes'] ?? '')) . "\n" . $reference);
+
+    return $data;
+}
+
+/**
  * Turn the quote into an invoice draft at the prices quoted, dated today.
  *
  * A quote in another currency leaves the draft without a rate, so the rate
@@ -555,31 +596,11 @@ function erp_quote_to_invoice($quote_id, $user_id)
         return $fail($refusal);
     }
 
-    $data = json_decode((string) $quote['form_data'], true);
+    $data = erp_quote_invoice_data($quote, $user_id);
 
     if (!is_array($data)) {
         return $fail(lang('The quote\'s lines could not be read.'));
     }
-
-    $base = erp_base_currency();
-    $data['direction'] = 'sales';
-    $data['account_id'] = (int) $quote['account_id'];
-    $data['issue_date'] = date('Y-m-d');
-    $data['due_date'] = '';
-    $data['series'] = defined('ERP_DEFAULT_SERIES') ? ERP_DEFAULT_SERIES : 'PGF';
-    $data['created_by'] = (int) $user_id;
-    $data['lines'] = erp_quote_lines($quote);
-    $data['quote_id'] = (int) $quote['id'];
-
-    if (strtoupper((string) $quote['currency']) !== $base) {
-        $recorded = erp_fx_rate_for((string) $quote['currency'], date('Y-m-d'));
-        $data['exchange_rate'] = is_array($recorded) ? $recorded['rate'] : 0;
-        $data['exchange_rate_date'] = is_array($recorded) ? $recorded['rate_date'] : date('Y-m-d');
-        $data['exchange_rate_source'] = is_array($recorded) ? $recorded['source'] : '';
-    }
-
-    $reference = lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']));
-    $data['notes'] = trim(trim((string) ($data['notes'] ?? '')) . "\n" . $reference);
 
     $saved = erp_invoice_draft_save($data, 0);
 
