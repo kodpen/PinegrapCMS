@@ -1380,7 +1380,10 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
         $row = db_item("SELECT * FROM ws_ai_requests WHERE agent = 'ai' AND status IN ('sent', 'running')" . $free . " ORDER BY id LIMIT 1");
 
         if (!is_array($row)) {
-            $row = db_item("SELECT * FROM ws_ai_requests WHERE agent = 'ai' AND status = 'queued'" . $free . " ORDER BY id LIMIT 1");
+            // A question of a talk waits while an earlier one of the same
+            // talk is open: one held by an edit or a browser's answer is
+            // passed by above, and the next one would be answered first.
+            $row = db_item("SELECT * FROM ws_ai_requests WHERE agent = 'ai' AND status = 'queued'" . $free . ws_talk_queue_free_sql() . " ORDER BY id LIMIT 1");
 
             if (!is_array($row)) {
                 $status = 'idle';
