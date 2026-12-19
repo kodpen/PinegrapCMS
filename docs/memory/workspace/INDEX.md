@@ -88,6 +88,7 @@
 - agent-state-marks.md: An agent's state dot and role badge in a channel message and in the @ menu (PF4, PF5): the one .ws-agent-dot colour and shape map, the violet role pill, the 90% usage mark beside its name [decision: here]
 - agent-status-line-fit.md: How the agent status lines under a message drop the word of "since HH:MM": one ResizeObserver for every box, read all then write, held while a panel edge is dragged
 - agent-tasks.md: A task handed to an app or model agent its channel allows (agent:<id> / model:<id>): the request and its brief, answer, fail, Stop, the drawer and holder tag (AF4a #9792, AF4b #9826) [decision: decisions-made-workspace-33.md]
+- agent-tiers-hunt.md: Bug hunt of the agent risk tiers and undo (agent_tiers.php, 2026-12-19): stock count made tier 3, undo of a new contact or event refused after a person's edit; what read clean
 - agent-token-limit.md: A model assistant's monthly token limit (ws_agents.token_limit): set on its form, checked before each step, the request fails with a sentence naming the limit; the card shows used of limit [decision: decisions-made-schema-14.md]
 - agent-wake-hunt.md: Bug hunt of an app agent's scheduled wakes and its model/context report (agent_wake.php, agent_report.php, the wake brief, the usage mark): the five faults fixed, what read clean, what was left
 - agent-wakes-trial.md: The live trial of an app agent's scheduled wakes on dev (2026-11-10): /wake, the general job's wake requests, what was not tried
@@ -441,6 +442,7 @@
 - notes-screen-leaving-unsaved.md: My Notes keeps the open note while its save fails (savedToLeave() before another note, New note, My highlights, Import); deleting another note keeps its save (#13140)
 - notes-screen-opening.md: Which note My Notes opens on (address, the note last open, else the first listed), the phone opening on the list, the next after a delete, the first note's card
 - notifications-hunt.md: Bug hunt of Workspace notifications (2026-12-17): an edited direct message kept the other person's line, an agent's edit rang as its owner; what read clean, what was left
+- page-bridge-hunt.md: Bug hunt of a live page's data bridge, site end (page_bridge.php, 2026-12-19): what was fixed, what read clean, what was left
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen [decision: here]
 - person-in-call.md: Showing In a call to colleagues: in_call on the person brief read from live calls, the marks beside a name, the card, the direct message head and row, the API, the agents' People line [decision: here]
 - person-status-agents.md: A person's own status told to agents (PS3): the briefs' "People" block, the instructions' lines, status on the API person card and members, the line under an agent question
@@ -488,6 +490,7 @@
 - support-form-request.md: A custom form's "Support Request" switch (HC3): box and e-mail field in connect_apps, the record taken in as a mail by ws_mail_ingest() with its automatic answer; the reply threads back
 - support-forms-hunt.md: Bug hunt of a custom form that opens a support request (2026-12-18): files, an empty address field, office use only fields fixed; what read clean and what was left
 - support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box
+- support-requests-hunt.md: Bug hunt of a customer's own support requests (2026-12-19): a blank Unicode answer, a double click sending twice, plain boxes crowding My Account fixed; what read clean and what was left
 - support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part [decision: here]
 - table-window-sheet-paste-quotes.md: The table window and the writing box read a sheet's quoted cells on paste (#16401); a shut item of a letter's or number's menu is dimmed (#16402)
 - task-app-mark.md: Task application mark (ws_tasks.app_id, #9994): routes that write it, "Made by <application>", the "Made by agents" filter on My Tasks, created_by_app and made_by in the API [decision: decisions-made-schema-23.md]
