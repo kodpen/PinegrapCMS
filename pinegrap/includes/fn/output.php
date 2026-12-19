@@ -6438,14 +6438,29 @@ function pg_menu_panel($panel_id, $row_id, $title, $entries, $tone = '')
 
 // The address the account menu's Check License button opens: the screen it is
 // on, with that screen's own query (view_order.php?id=…) kept, and
-// check_license_again=1. A relative "?…" keeps the path.
-function pg_license_check_again_url($query)
+// check_license_again set to the moment the button was drawn
+// (pg_license_force_requested()). A relative "?…" keeps the path.
+function pg_license_check_again_url($query, $now = null)
 {
     $query = is_array($query) ? $query : array();
     unset($query['check_license_again']);
-    $query['check_license_again'] = 1;
+    $query['check_license_again'] = ($now === null) ? time() : (int) $now;
 
     return '?' . http_build_query($query);
+}
+
+// Whether check_license_again ($value, the moment Check License was drawn)
+// forces a check: only when no check has been made since ($last_check, the
+// session's last attempt). The address keeps the value, so a reload, or a
+// link of the next screen that copies the query, comes after the forced
+// check and reads the session instead of asking the server on every page.
+function pg_license_force_requested($value, $last_check)
+{
+    if (!is_string($value) || (preg_match('/\A[1-9][0-9]{0,18}\z/', $value) !== 1)) {
+        return false;
+    }
+
+    return (int) $value >= (int) $last_check;
 }
 
 // Whether license_check() should ask the license server now. $status is the
@@ -6740,15 +6755,13 @@ function license_check($properties = false)
         // Determine whether we should force-check the license (GET param) or re-check after 12 hours
         // Only manager-level and above (role <= 2) may trigger an immediate re-check;
         // this prevents lower-privilege users from hammering the license server on every request.
-        $force_check = false;
-        if (isset($_GET['check_license_again']) && $_GET['check_license_again']) {
-            if (isset($user['role']) && (int) $user['role'] <= 2) {
-                $force_check = true;
+        $last_check = isset($_SESSION['software']['settings']['license']['last_check']) ? (int) ($_SESSION['software']['settings']['license']['last_check'] ?? '') : 0;
 
-            }
+        $force_check = false;
+        if (isset($_GET['check_license_again']) && isset($user['role']) && ((int) $user['role'] <= 2)) {
+            $force_check = pg_license_force_requested($_GET['check_license_again'], $last_check);
         }
 
-        $last_check = isset($_SESSION['software']['settings']['license']['last_check']) ? (int) ($_SESSION['software']['settings']['license']['last_check'] ?? '') : 0;
         // A state the old api2 server left in the session (an update
         // installed during it) is asked again at once.
         if (($_SESSION['software']['settings']['license']['source'] ?? '') !== 'v1') {

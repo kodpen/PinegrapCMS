@@ -149,11 +149,11 @@ function test_output_license_check_due_trusts_an_answer_for_twelve_hours()
 // sent only check_license_again, so view_order.php?id=… lost its id.
 function test_output_license_check_again_url_keeps_the_query()
 {
-	pg_assert_same('?id=42&check_license_again=1', pg_license_check_again_url(array('id' => '42')), 'a record screen keeps its id');
-	pg_assert_same('?check_license_again=1', pg_license_check_again_url(array()), 'a screen without a query');
-	pg_assert_same('?id=7&check_license_again=1', pg_license_check_again_url(array('check_license_again' => '1', 'id' => '7')), 'pressed again: one check_license_again');
-	pg_assert_same('?q=a%26b&f%5B0%5D=x&check_license_again=1', pg_license_check_again_url(array('q' => 'a&b', 'f' => array('x'))), 'values and lists encoded');
-	pg_assert_same('?check_license_again=1', pg_license_check_again_url(null), 'no query array');
+	pg_assert_same('?id=42&check_license_again=1', pg_license_check_again_url(array('id' => '42'), 1), 'a record screen keeps its id');
+	pg_assert_same('?check_license_again=1', pg_license_check_again_url(array(), 1), 'a screen without a query');
+	pg_assert_same('?id=7&check_license_again=1', pg_license_check_again_url(array('check_license_again' => '1', 'id' => '7'), 1), 'pressed again: one check_license_again');
+	pg_assert_same('?q=a%26b&f%5B0%5D=x&check_license_again=1', pg_license_check_again_url(array('q' => 'a&b', 'f' => array('x')), 1), 'values and lists encoded');
+	pg_assert_same('?check_license_again=1', pg_license_check_again_url(null, 1), 'no query array');
 }
 
 // The button is drawn only for a role that may force the re-check, as a link.
@@ -206,7 +206,7 @@ function test_output_license_card_refusals_of_the_kodpen_api()
 		$html = output_test_license_card(array('status' => 'error', 'error_code' => $code));
 
 		pg_assert_contains(h(lang($text)), $html, $code . ': its own text');
-		pg_assert_contains('check_license_again=1', $html, $code . ': Check License');
+		pg_assert_contains('check_license_again=', $html, $code . ': Check License');
 	}
 
 	pg_assert_contains(lang('Suspended'), output_test_license_card(array('status' => 'error', 'error_code' => 'suspended', 'type' => 'premium', 'sites_used' => 1, 'sites_total' => 1)), 'suspended state');
@@ -216,7 +216,7 @@ function test_output_license_card_refusals_of_the_kodpen_api()
 
 	$unusable = output_test_license_card(array());
 	pg_assert_contains(h(lang('License verification failed due to technical reason. You cannot benefit from some features.')), $unusable, 'unusable: the technical text');
-	pg_assert_contains('check_license_again=1', $unusable, 'unusable: Check License');
+	pg_assert_contains('check_license_again=', $unusable, 'unusable: Check License');
 	pg_assert_contains(lang('Unavailable'), $unusable, 'unusable state');
 }
 
@@ -256,7 +256,7 @@ function test_output_license_card_asks_again_after_the_old_server()
 	pg_assert_contains('<span class="pg-lic-label">Pinegrap Premium™ · ' . lang('Unavailable') . '</span>', $old, 'asked again: no answer without a site name');
 	pg_assert_same(false, strpos($old, 'Pinegrap Premium™ · ' . lang('Active')), 'the old answer is not shown');
 	pg_assert_contains('cURL error: ' . h('The site name cannot be sent to the Kodpen API.'), $old, 'refused before the call left');
-	pg_assert_contains('check_license_again=1', $old, 'Check License');
+	pg_assert_contains('check_license_again=', $old, 'Check License');
 }
 
 // The licence check asks only the Kodpen API: a state without source 'v1'

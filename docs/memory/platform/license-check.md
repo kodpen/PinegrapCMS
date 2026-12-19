@@ -8,7 +8,7 @@ description: The panel's licence check (license_check(), includes/fn/output.php)
 - The result lives in the session (`$_SESSION['software']['settings']['license']`: `status`, `error_code`, `countdown`, `expiration_date_formatted`, `last_check`, `diag_*`; from the Kodpen API also `type`, `sites_used`, `sites_total`, `source` 'v1'). Site Settings unsets the whole array when the normalised key or the Hostname changes (`general.save.php`), so the next page asks at once.
 
 ## When does it ask the server?
-- `pg_license_check_due($force, $status, $last_check, $now)` decides: a forced check (`?check_license_again=1`, Manager or above) or a session that has not asked yet asks; an answer (any non-empty `status`, a refused key too) is trusted for 12 hours; a failed attempt (`status` `''`: no answer, not JSON, a proxy's HTML page) is retried after 15 minutes.
+- `pg_license_check_due($force, $status, $last_check, $now)` decides: a forced check (Check License, Manager or above) or a session that has not asked yet asks; an answer (any non-empty `status`, a refused key too) is trusted for 12 hours; a failed attempt (`status` `''`: no answer, not JSON, a proxy's HTML page) is retried after 15 minutes.
 - `last_check` is stamped for every attempt, answered or not.
 - Only the first call of a request may ask (a static flag in `license_check()`), so the card and the dot never cost two requests, a forced one included.
 
@@ -17,6 +17,7 @@ description: The panel's licence check (license_check(), includes/fn/output.php)
 
 ## What does the card's Check License button open?
 - Drawn for every error state, only for Manager or above (`role <= 2`, who may force a check): `pg_license_check_again_url($_GET)`, the same screen with its query kept (#996, PR #1129).
+- `check_license_again` is the moment the button was drawn; `pg_license_force_requested()` forces only when no check came after it, so a reload or a link that copies the query reads the session. (`vendor-api-client-hunt.md`).
 
 ## How does it ask the Kodpen API?
 - Only the Kodpen API since P9 (#12212, `vendor-api-client.md`): a session state without `source` 'v1' (left by the old api2 server) is asked again at once.
@@ -31,5 +32,5 @@ description: The panel's licence check (license_check(), includes/fn/output.php)
 - Mask `pgLicenseKeyMask()` (`backend.src.js`): the alphabet, any case shown upper. Save normalises the key and refuses nothing. With a key, `pg_license_site_warning()` warns under it: `local` (localhost, `.localhost`, `.test`, `.local`, private IPv4, 0/8) still spends a site right; `none` (no valid name) fails every check. The update channel card names what checks send (no erasure promised).
 
 ## What guards it?
-- `tests/output_test.php`: `test_output_license_check_due_*`, `test_output_license_check_again_url_keeps_the_query`, `test_output_license_check_button_only_for_managers`, `test_output_license_card_*`, `test_output_license_check_v1_branch_behind_the_switch`.
-- `tests/license_v1_test.php`: every vector case and its retry, the request against the vectors' block, the key alphabet, card texts, the warning against `site_host.json`.
+- `tests/output_test.php`: `test_output_license_check_*`, `test_output_license_card_*`.
+- `tests/license_v1_test.php`: vectors and retries, the request, key alphabet, card texts, the forced check, the site warning.
