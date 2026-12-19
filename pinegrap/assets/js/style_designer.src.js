@@ -69256,19 +69256,21 @@ const StyleDesigner = (function () {
 
         // Locate a CSS rule block whose selector matches `selectorRe` in the
         // given source. Returns { selStart, openIdx, bodyStart, bodyEnd, body }
-        // or null. Brace-matched parser — survives nested rules and inline
-        // braces inside string values. `from` starts the search at that
-        // offset (a /g regex), for a scan over several blocks.
+        // or null. Brace-matched parser — survives nested rules, and braces
+        // inside comments and quoted strings are not counted. `from` starts
+        // the search at that offset (a /g regex), for a scan over several
+        // blocks.
         function _findRuleBlock(source, selectorRe, from) {
             selectorRe.lastIndex = from || 0;
             var m = selectorRe.exec(source);
             if (!m) return null;
-            var openIdx = source.indexOf('{', m.index + m[0].length - 1);
+            var mask = _themeMask(source);
+            var openIdx = mask.indexOf('{', m.index + m[0].length - 1);
             if (openIdx === -1) return null;
             var depth = 1;
             var i = openIdx + 1;
-            while (i < source.length && depth > 0) {
-                var ch = source[i];
+            while (i < mask.length && depth > 0) {
+                var ch = mask[i];
                 if (ch === '{') depth++;
                 else if (ch === '}') depth--;
                 i++;
@@ -69282,6 +69284,93 @@ const StyleDesigner = (function () {
                 body: source.slice(openIdx + 1, i - 1),
                 full: source.slice(m.index, i)
             };
+        }
+
+        // Where the quoted string that opens at `i` ends: after its closing
+        // quote, at a line end (CSS ends an unclosed string there) or at the
+        // end of the text. A backslash escapes the character after it.
+        function _themeStringEnd(text, i) {
+            var q = text[i];
+            i++;
+            while (i < text.length) {
+                if (text[i] === '\\') { i += 2; continue; }
+                if (text[i] === q) return i + 1;
+                if (text[i] === '\n') return i;
+                i++;
+            }
+            return text.length;
+        }
+
+        // The text at the same length with every comment blanked to spaces
+        // and every quoted string after its opening quote to `_`, line ends
+        // kept: a brace, `;`, `/*` or variable name in a comment or string
+        // is no CSS to the panel's scans, and a comment parts what it
+        // stands between as whitespace does.
+        function _themeMask(text) {
+            // The scans ask for the same text many times in a row.
+            if (_themeMask.text === text) return _themeMask.out;
+            var out = '', i = 0, n = text.length, end;
+            while (i < n) {
+                if (text[i] === '/' && text[i + 1] === '*') {
+                    end = text.indexOf('*/', i + 2);
+                    end = (end === -1) ? n : end + 2;
+                    out += text.slice(i, end).replace(/[^\n]/g, ' ');
+                    i = end;
+                } else if (text[i] === '"' || text[i] === "'") {
+                    end = _themeStringEnd(text, i);
+                    out += text[i] + text.slice(i + 1, end).replace(/[^\n]/g, '_');
+                    i = end;
+                } else {
+                    // A run without `/` or a quote is copied in one slice.
+                    end = i + 1;
+                    while (end < n && text[end] !== '/' && text[end] !== '"' && text[end] !== "'") end++;
+                    out += text.slice(i, end);
+                    i = end;
+                }
+            }
+            _themeMask.text = text;
+            _themeMask.out = out;
+            return out;
+        }
+
+        // The text without its comments; strings stay as they are.
+        function _themeStripComments(text) {
+            var mask = _themeMask(text), out = '', i = 0, end;
+            while (i < text.length) {
+                if (text[i] === '/' && text[i + 1] === '*' && mask[i] === ' ') {
+                    end = text.indexOf('*/', i + 2);
+                    i = (end === -1) ? text.length : end + 2;
+                } else {
+                    out += text[i];
+                    i++;
+                }
+            }
+            return out;
+        }
+
+        // A rule body cut at each `;` outside comments and strings.
+        function _themeSplitDecls(body) {
+            var mask = _themeMask(body), out = [], start = 0;
+            for (var i = 0; i < mask.length; i++) {
+                if (mask[i] === ';') { out.push(body.slice(start, i)); start = i + 1; }
+            }
+            out.push(body.slice(start));
+            return out;
+        }
+
+        // Whether offset `pos` starts a rule's selector: nothing but
+        // whitespace and comments since the start of the text or the last
+        // `{`, `}` or `;`. `.hero[data-bs-theme="dark"]` only ends in the
+        // dark selector and is a section's rule, not the page's block.
+        function _themeStartsRule(content, pos) {
+            var mask = _themeMask(content), i = pos - 1;
+            while (i >= 0 && /\s/.test(mask[i])) i--;
+            return i < 0 || mask[i] === '{' || mask[i] === '}' || mask[i] === ';';
+        }
+
+        // Whether a rule body holds anything but whitespace, `;` and comments.
+        function _themeHasDecls(text) {
+            return /[^\s;]/.test(_themeMask(text));
         }
 
         // Variables Bootstrap's own `[data-bs-theme=dark]` block (5.3.8)
@@ -69349,21 +69438,27 @@ const StyleDesigner = (function () {
         }
 
         // Where the `/* */` comment around offset `pos` ends, or -1 when
-        // `pos` is outside comments. An unclosed comment runs to the end.
+        // `pos` is outside comments. An unclosed comment runs to the end; a
+        // `/*` inside a quoted string opens none.
         function _themeCommentEnd(content, pos) {
             var i = 0;
-            while (true) {
-                var open = content.indexOf('/*', i);
-                if (open === -1 || open >= pos) return -1;
-                var close = content.indexOf('*/', open + 2);
-                if (close === -1) return content.length;
-                if (close + 2 > pos) return close + 2;
-                i = close + 2;
+            while (i < pos) {
+                if (content[i] === '/' && content[i + 1] === '*') {
+                    var close = content.indexOf('*/', i + 2);
+                    if (close === -1) return content.length;
+                    if (close + 2 > pos) return close + 2;
+                    i = close + 2;
+                    continue;
+                }
+                if (content[i] === '"' || content[i] === "'") { i = _themeStringEnd(content, i); continue; }
+                i++;
             }
+            return -1;
         }
 
         // How many blocks (`@media`, `@supports`, a nesting rule) are open
-        // at offset `pos`, comments left out. The panel's blocks are at 0.
+        // at offset `pos`, comments and quoted strings left out. The panel's
+        // blocks are at 0.
         function _themeDepthAt(content, pos) {
             var depth = 0, i = 0;
             while (i < pos) {
@@ -69373,6 +69468,7 @@ const StyleDesigner = (function () {
                     i = close + 2;
                     continue;
                 }
+                if (content[i] === '"' || content[i] === "'") { i = _themeStringEnd(content, i); continue; }
                 if (content[i] === '{') depth++;
                 else if (content[i] === '}' && depth > 0) depth--;
                 i++;
@@ -69390,7 +69486,7 @@ const StyleDesigner = (function () {
             while ((blk = _findRuleBlock(content, re, from))) {
                 end = _themeCommentEnd(content, blk.selStart);
                 if (end !== -1) { from = end; continue; }
-                if (_themeDepthAt(content, blk.selStart) === 0
+                if (_themeDepthAt(content, blk.selStart) === 0 && _themeStartsRule(content, blk.selStart)
                     && (kind === 'dark' || _themeLightKind(blk.full) === kind)) return blk;
                 from = blk.bodyEnd + 1;
             }
@@ -69430,24 +69526,37 @@ const StyleDesigner = (function () {
                 }
                 return (content ? content.replace(/\s+$/, '') + '\n\n' : '') + newBlock;
             }
-            var declRe = new RegExp('(^|\\s|;)\\s*(' + varName.replace(/-/g, '\\-') + ')\\s*:\\s*([^;}\\n]*)\\s*(;?)', 'g');
-            var hasDecl = false;
-            var newBody = blk.body.replace(declRe, function (m, lead, n, oldVal, semi) {
+            // Matched in the masked body, so a variable named in a comment
+            // or a string is never taken for the declaration; the text
+            // around a match (line breaks, comments) is copied as it is.
+            var declRe = new RegExp('(^|\\s|;)(\\s*)(' + varName.replace(/-/g, '\\-') + ')\\s*:\\s*([^;}\\n]*)(\\s*)(;?)', 'g');
+            var body = blk.body, mask = _themeMask(body);
+            var hasDecl = false, newBody = '', last = 0, m;
+            while ((m = declRe.exec(mask))) {
                 hasDecl = true;
-                if (!value) return lead.replace(/[^\s;]/g, ''); // strip the decl
-                return lead + n + ': ' + value + (semi || ';');
-            });
+                var gapAt = m.index + m[1].length, nameAt = gapAt + m[2].length;
+                var space = body.slice(m.index + m[0].length - m[6].length - m[5].length, m.index + m[0].length - m[6].length);
+                if (!value) {
+                    // The declaration goes; the comments before it and the
+                    // line break before a closing `}` stay.
+                    newBody += body.slice(last, gapAt) + body.slice(gapAt, nameAt).replace(/\s+$/, '') + (m[6] ? '' : space);
+                } else {
+                    newBody += body.slice(last, nameAt) + m[3] + ': ' + value + ';' + (m[6] ? '' : space);
+                }
+                last = m.index + m[0].length;
+            }
+            newBody += body.slice(last);
             if (!hasDecl && !value) return content;
             if (!hasDecl) {
                 var trimmed = newBody.replace(/\s+$/, '');
                 // A hand-written last declaration without `;` would take
                 // the new one into its value and both would be lost.
-                var lastChar = trimmed.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+$/, '').slice(-1);
+                var lastChar = _themeMask(trimmed).replace(/\s+$/, '').slice(-1);
                 if (lastChar && lastChar !== ';' && lastChar !== '}') trimmed += ';';
                 newBody = (trimmed ? trimmed + '\n  ' : '\n  ') + varName + ': ' + value + ';\n';
             }
             // If we just emptied the block, drop the whole rule.
-            if (!/[^\s;]/.test(newBody.replace(/\/\*[\s\S]*?\*\//g, ''))) {
+            if (!_themeHasDecls(newBody)) {
                 return (content.slice(0, blk.selStart) + content.slice(blk.bodyEnd + 1)).replace(/\n{3,}/g, '\n\n').replace(/^\s+/, '').replace(/\n{2,}$/, '\n');
             }
             return content.slice(0, blk.bodyStart) + newBody + content.slice(blk.bodyEnd);
@@ -69474,7 +69583,7 @@ const StyleDesigner = (function () {
                 var commentEnd = _themeCommentEnd(content, blk.selStart);
                 if (commentEnd !== -1) { from = commentEnd; continue; }
                 from = blk.bodyEnd + 1;
-                if (!/^:root\s*,/.test(blk.full)) continue;
+                if (!/^:root\s*,/.test(blk.full) || !_themeStartsRule(content, blk.selStart)) continue;
                 // A block inside `@media` or the like is split where it is:
                 // moved before the dark block or merged into the page's
                 // light block, its values would leave their condition.
@@ -69482,13 +69591,13 @@ const StyleDesigner = (function () {
 
                 // Declarations are split on `;` as _parseThemeDecls() reads them.
                 var kept = [], taken = [];
-                blk.body.split(';').forEach(function (seg) {
+                _themeSplitDecls(blk.body).forEach(function (seg) {
                     var m = /^\s*(?:\/\*[\s\S]*?\*\/\s*)*(--[A-Za-z0-9_-]+)\s*:([\s\S]*)$/.exec(seg);
                     if (m && _themeVarHasDarkDefault(m[1])) taken.push({ name: m[1], value: m[2].trim(), text: seg.trim() });
                     else kept.push(seg);
                 });
                 var keptBody = kept.join(';');
-                var keptEmpty = !/[^\s;]/.test(keptBody.replace(/\/\*[\s\S]*?\*\//g, ''));
+                var keptEmpty = !_themeHasDecls(keptBody);
                 var dark = _themeFindBlock(content, 'dark');
                 var darkBefore = !nested && !!dark && dark.selStart < blk.selStart && !keptEmpty;
                 if (!taken.length && !darkBefore) continue;
@@ -69549,8 +69658,9 @@ const StyleDesigner = (function () {
             var out = {};
             if (!body) return out;
             // Comments out first: one between two declarations, or a `;`
-            // inside one, would hide the variable after it.
-            body.replace(/\/\*[\s\S]*?\*\//g, '').split(';').forEach(function (line) {
+            // inside one, would hide the variable after it. A `;` in a
+            // quoted string is part of the value.
+            _themeSplitDecls(_themeStripComments(body)).forEach(function (line) {
                 var c = line.indexOf(':');
                 if (c === -1) return;
                 var name = line.slice(0, c).trim();
