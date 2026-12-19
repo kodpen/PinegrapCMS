@@ -15,15 +15,14 @@ description: A channel Data table's card in the conversation (OT1): ws_wtables.c
 
 ## How does a table made in Data get a card?
 - The table screen's "⋯" › "Show in the channel" (`wt_action=card_post`, `workspace_wtables.php`), offered while `ws_wtable_card_post_check()` allows it; a notice, the screen stays.
-- Panel action `ws_wtable_card_post` (`table_id`) does the same: a live channel table, by whoever may write in it (edit, so may post in the channel), with no card in a live message of its home channel (`card_exists` 409; `not_channel_table` for a person's own table). A card left in the channel a table moved from does not count (pure `ws_wtable_card_in_home()`). It posts one and moves the column.
+- Panel action `ws_wtable_card_post` (`table_id`) does the same: a live channel table, by whoever may write in it (edit, so may post in the channel), with no card in a live message of its home channel (`card_exists` 409; `not_channel_table` for a person's own table). A card left in the channel a table moved from does not count (pure `ws_wtable_card_in_home()`). It posts one and moves the column under a lock of the table: two presses at once make one card.
 - Both actions are `item` in `ws_direct_action_classes()`.
 
 ## What does a reader get?
-- `ws_wtable_cards_map($viewer, $message_ids)`: the cards found by the column first, then the `ws_refs` lines (pure `ws_wtable_card_links()`): an edit of the words (`ws_edit`, the API) rewrites the refs and kept no card before; one read of the tables (binned too), one of the columns, one of who wrote the newest row; the first three rows per live table. Built for the viewer with `ws_wtable_access()`; pure `ws_wtable_card_build()`.
+- `ws_wtable_cards_map($viewer, $message_ids)`: the cards found by the column first, then the `ws_refs` lines (pure `ws_wtable_card_links()`): an edit of the words (`ws_message_edit()`) keeps the `wtable_card` line (`ws_wtable_card_edit_tokens()`); one read of the tables (binned too), one of the columns, one of who wrote the newest row; the first three rows per live table. Built for the viewer with `ws_wtable_access()`; pure `ws_wtable_card_build()`.
 - A card: `table_id`, `state` (live, binned, gone), `name`, `url`, `columns` (first four: id, name, type), `more_columns`, `rows` (three, each cell `text` as the grid writes it and `color` of a status chip), `row_count`, `changed_by` (newest row write), `changed_at` (the table's `updated_at`), `can_write`, `can_restore` (a binned table, for its manager).
 - A stranger the table does not reach gets no card: the message's words show. Binned: head only. Gone: state and table id only, for whoever reads the message. An older card of a table with a newer one gives nothing.
 - Payload: `table_card` in `ws_message_payload()` (`$extra['table_cards']`); the panel offers no Edit for such a message. API: `table_card` (`WorkspaceMessageTableCard`, `ws_api_message_table_card()`; `can_restore` is not shown there).
 
 ## What keeps the card in step?
-- `ws_wtable_card_touch()` touches the card's message on a row added, changed, moved, deleted or restored from the bin, a column change, a rename, the bin, a restore and the final delete: the next sync draws it again, no message is written.
-- A deleted message (`ws_message_delete()`) drops its refs and clears the column (`ws_wtable_card_message_deleted()`); the table stays in Data.
+- `channel-table-card-sync.md`: the touch on every change of the table, a deleted message, two presses at once.

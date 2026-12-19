@@ -158,6 +158,27 @@ function ws_wtable_card_links($refs, $carried)
 }
 
 /**
+ * A message's card lines (ws_refs rows of ref_type wtable_card) as the
+ * tokens ws_refs_store() writes, so that an edit of the message's words,
+ * which writes its lines again from the new words, keeps them. Pure.
+ *
+ * @param array[] $refs ws_refs rows: ref_id
+ * @return array[] type, id
+ */
+function ws_wtable_card_ref_tokens($refs)
+{
+    $tokens = array();
+
+    foreach ((array) $refs as $ref) {
+        if ((int) ($ref['ref_id'] ?? 0) > 0) {
+            $tokens[] = array('type' => WS_WTABLE_CARD_REF, 'id' => (int) $ref['ref_id']);
+        }
+    }
+
+    return $tokens;
+}
+
+/**
  * One cell of a card as the grid shows it: its text, and for a status the
  * colour of its chip ('' otherwise). Pure but for the site's figures.
  *
@@ -247,6 +268,12 @@ function ws_wtable_card_build($facts)
         $cells = array();
 
         foreach ($shown as $id => $column) {
+            // A formula that failed is written as the grid writes it: #CODE.
+            if (((string) $column['type'] === 'formula') && isset($row['formula_errors'][(string) $id])) {
+                $cells[] = array('text' => '#' . strtoupper((string) $row['formula_errors'][(string) $id]), 'color' => '');
+                continue;
+            }
+
             $cells[] = ws_wtable_card_cell($column, $row['cells'][(string) $id] ?? null, (array) ($facts['people'] ?? array()));
         }
 
@@ -489,13 +516,28 @@ function ws_wtable_card_post_check($viewer, $table)
  */
 function ws_wtable_card_post($viewer, $table)
 {
+    // Two presses at once would both find no card and post one each: the
+    // check and the write run under a lock of the table, which is read
+    // again inside it, so the second sees the first one's card. GET_LOCK
+    // names belong to the whole database server, so the database is part
+    // of the name.
+    $lock = is_array($table) ? "CONCAT('pg_wtable_card_', MD5(CONCAT(DATABASE(), ':', " . (int) $table['id'] . ")))" : '';
+    $locked = ($lock !== '') && ((int) db_value("SELECT GET_LOCK(" . $lock . ", 5)") === 1);
+
+    if (is_array($table)) {
+        $table = ws_wtable((int) $table['id']);
+    }
+
     $check = ws_wtable_card_post_check($viewer, $table);
+    $card = $check['ok'] ? ws_wtable_card_write($viewer, $check['channel'], $table) : null;
+
+    if ($locked) {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+    }
 
     if (!$check['ok']) {
         return $check + array('message_id' => 0);
     }
-
-    $card = ws_wtable_card_write($viewer, $check['channel'], $table);
 
     if (!$card['ok']) {
         return ws_wtable_refusal('message_refused', '', 422) + array('message' => $card['error'], 'message_id' => 0);
@@ -525,6 +567,25 @@ function ws_wtable_card_refusal_text($result)
     }
 
     return ws_wtable_home_refusal_text($result, true);
+}
+
+/**
+ * The card lines a message holds now, as tokens for its edit
+ * (ws_message_edit()): its words are written into ws_refs again and the
+ * line that names its table must stay, or a card whose table is deleted
+ * for good no longer says so.
+ *
+ * @param int $message_id
+ * @return array[] type, id
+ */
+function ws_wtable_card_edit_tokens($message_id)
+{
+    if (!ws_wtable_card_ready() || ((int) $message_id <= 0)) {
+        return array();
+    }
+
+    return ws_wtable_card_ref_tokens(db_items("SELECT ref_id FROM ws_refs
+        WHERE source_type = 'message' AND source_id = '" . (int) $message_id . "' AND ref_type = '" . WS_WTABLE_CARD_REF . "'"));
 }
 
 /**

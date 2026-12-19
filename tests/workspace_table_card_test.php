@@ -317,3 +317,56 @@ function test_ws_table_card_follows_row_count()
 		pg_assert_contains('ws_wtable_card_touch(', ws_table_card_test_code($function), $function);
 	}
 }
+
+// Two people pressing "Show in the channel" at once both passed the check
+// before either card was written, and the table got two cards. The check
+// and the write now run under a lock of the table, reading it again inside.
+function test_ws_table_card_post_one_at_a_time()
+{
+	$code = ws_table_card_test_code('ws_wtable_card_post');
+
+	pg_assert_contains('GET_LOCK(', $code, 'the check and the write run under a lock');
+	pg_assert_contains('RELEASE_LOCK(', $code, 'the lock is let go');
+	pg_assert_contains('ws_wtable((int) $table[\'id\'])', $code, 'the table is read again under the lock');
+	pg_assert_true(strpos($code, 'GET_LOCK(') < strpos($code, 'ws_wtable_card_post_check('), 'the lock comes before the check');
+}
+
+// An edit of a card message's words wrote its ws_refs lines again from the
+// new words alone and lost the wtable_card line: once the table was deleted
+// for good the message no longer said "This table was deleted.".
+function test_ws_table_card_edit_keeps_its_line()
+{
+	pg_assert_same(
+		array(array('type' => 'wtable_card', 'id' => 42)),
+		ws_wtable_card_ref_tokens(array(array('ref_id' => '42'), array('ref_id' => '0'))),
+		'the message\'s card line as a token, an empty id left out'
+	);
+	pg_assert_same(array(), ws_wtable_card_ref_tokens(array()));
+
+	$code = ws_table_card_test_code('ws_message_edit');
+	pg_assert_contains('ws_wtable_card_edit_tokens(', $code, 'the edit keeps the card\'s line');
+}
+
+// A table moved to another channel, or out to its owner's own tables, left
+// its card drawn as before in an open conversation of the channel it left:
+// rows stayed on the screen of a member the table no longer reached.
+function test_ws_table_card_follows_a_move()
+{
+	pg_assert_contains('ws_wtable_card_touch(', ws_table_card_test_code('ws_wtable_home_set'));
+}
+
+// A formula cell that failed showed empty on the card; the grid writes its
+// error as #CODE.
+function test_ws_table_card_formula_error()
+{
+	$facts = ws_table_card_test_facts('view');
+	$facts['columns']['13'] = array('id' => 13, 'name' => 'Value', 'type' => 'formula', 'options' => array());
+	$facts['rows'][0]['cells']['13'] = null;
+	$facts['rows'][0]['formula_errors'] = array('13' => 'div0');
+	$facts['rows'][1]['cells']['13'] = 3;
+
+	$card = ws_wtable_card_build($facts);
+
+	pg_assert_same('#DIV0', $card['rows'][0]['cells'][3]['text'], 'the error as the grid writes it');
+	pg_assert_true(strpos($card['rows'][1]['cells'][3]['text'], '#') === false, 'a cell without an error shows its figure');
+}
