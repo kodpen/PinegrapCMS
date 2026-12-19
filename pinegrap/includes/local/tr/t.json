@@ -4132,7 +4132,7 @@
     "The design \"{var:1}\" could not be saved.": "\"{var:1}\" tasarımı kaydedilemedi.",
     "The design \"{var:1}\" no longer exists.": "\"{var:1}\" tasarımı artık yok.",
     "The design \"{var:1}\" was made for the set.": "\"{var:1}\" tasarımı set için oluşturuldu.",
-    "The design \"{var:1}\" was migrated as \"{var:2}\" with {var:3} pages.": "\"{var:1}\" tasarımı {var:3} sayfayla \"{var:2}\" adıyla taşındı.",
+    "The design \"{var:1}\" was migrated as \"{var:2}\" with {var:3} page{suffix:1}.": "\"{var:1}\" tasarımı {var:3} sayfayla \"{var:2}\" adıyla taşındı.",
     "The design \"{var:1}\" was not migrated.": "\"{var:1}\" tasarımı taşınmadı.",
     "The design and its {var:1} page(s) were moved to the Recycle Bin.": "Tasarım ve {var:1} sayfası Geri Dönüşüm Kutusuna taşındı.",
     "The design as it was is kept as “{var}” in History, under Local snapshots; its Load brings the rules and the variables back.": "Tasarımın önceki hâli Geçmiş'te, Yerel anlık görüntüler altında “{var}” olarak saklandı; oradaki Yükle kuralları ve değişkenleri geri getirir.",

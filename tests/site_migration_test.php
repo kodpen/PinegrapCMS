@@ -392,6 +392,65 @@ function test_site_migration_design_source_ids()
 	pg_assert_same(4, $same['links_dropped'], 'with no classic copy every outside link is dropped');
 }
 
+// A number of a record the classic copy does not carry (a contact group, a
+// product group, a calendar, a form's fee product) never stays: it is dropped
+// so the setting reads as not set, and counted; a placeholder stays.
+function test_site_migration_design_unmapped_records()
+{
+	$tpl = array(
+		'pages' => array(
+			array('key' => 'join', 'tree' => array('type' => 'body', 'props' => array(), 'children' => array(
+				array('type' => 'shared_ref', 'props' => array('templateWidget' => 'shop', 'placement' => array('product_group_id' => 31, 'calendar_ids' => array(5, '{{calendar:main}}', 6), 'max_results' => 4)), 'children' => array()),
+			)),
+				'form' => array('contact_group_id' => 9, 'payment' => array('product_id' => 77, 'amount_source' => 'product'))),
+			array('key' => 'news', 'tree' => array('type' => 'body', 'props' => array(), 'children' => array()),
+				'form' => array('contact_group_id' => '{{contact_group:newsletter}}', 'payment' => array('product_id' => '{{product:fee}}'))),
+		),
+		'widgets' => array(
+			'signup' => array('config' => array('regionType' => 'registration', 'contact_group_id' => '14', 'max_results' => 3), 'tree' => 'starter'),
+			'shop' => array('config' => array('regionType' => 'catalog_listing', 'product_group_id' => 31, 'quick_add_product_group_id' => 32, 'catalog_listing_root_group_id' => 30, 'filter_form_id' => 12), 'tree' => 'starter'),
+			'cal' => array('config' => array('regionType' => 'calendar_view', 'calendar_ids' => array(5, 6)), 'tree' => 'starter'),
+			'keep' => array('config' => array('regionType' => 'registration', 'contact_group_id' => '{{contact_group:members}}', 'product_group_id' => 0), 'tree' => 'starter'),
+		),
+	);
+	$out = pg_migration_design_source_ids($tpl, array(12 => 512), array());
+	$pages = $out['template']['pages'];
+	$w = $out['template']['widgets'];
+	pg_assert_same(0, $pages[0]['form']['contact_group_id'], 'a form\'s contact group is dropped');
+	pg_assert_same(0, $pages[0]['form']['payment']['product_id'], 'a form\'s fee product is dropped');
+	pg_assert_same('{{contact_group:newsletter}}', $pages[1]['form']['contact_group_id'], 'a contact group placeholder stays');
+	pg_assert_same('{{product:fee}}', $pages[1]['form']['payment']['product_id'], 'a fee product placeholder stays');
+	pg_assert_same(0, $w['signup']['config']['contact_group_id'], 'a widget\'s contact group is dropped');
+	pg_assert_same(3, $w['signup']['config']['max_results'], 'a count is not a number of a record');
+	pg_assert_same(array('regionType' => 'catalog_listing', 'product_group_id' => 0, 'quick_add_product_group_id' => 0, 'catalog_listing_root_group_id' => 0, 'filter_form_id' => 512), $w['shop']['config'], 'product groups are dropped, the filter form is a page');
+	pg_assert_same(array(), $w['cal']['config']['calendar_ids'], 'a list of calendars loses its numbers');
+	pg_assert_same(array('regionType' => 'registration', 'contact_group_id' => '{{contact_group:members}}', 'product_group_id' => 0), $w['keep']['config'], 'placeholders and 0 stay');
+	$pl = $pages[0]['tree']['children'][0]['props']['placement'];
+	pg_assert_same(array('product_group_id' => 0, 'calendar_ids' => array('{{calendar:main}}'), 'max_results' => 4), $pl, 'a placement narrows to no source record');
+	pg_assert_same(2, $out['groups_dropped'], 'the dropped contact groups are counted');
+	pg_assert_same(9, $out['records_dropped'], 'the other dropped records are counted');
+	pg_assert_same(0, $out['links_dropped'], 'no link was dropped');
+}
+
+// A design's notice line names one page, link or setting in the singular
+// and more in the plural; a count of 0 adds no sentence.
+function test_site_migration_design_notice_plural()
+{
+	$r = array('style_name' => 'Shop', 'pages' => 1, 'files' => array('kept' => array()), 'warnings' => array(),
+		'links_dropped' => 1, 'groups_dropped' => 1, 'records_dropped' => 0);
+	$one = pg_migration_design_notice('Shop', $r);
+	pg_assert_true(strpos($one, 'with 1 page.') !== false, 'one page: ' . $one);
+	pg_assert_true(strpos($one, '1 link pointed') !== false, 'one link: ' . $one);
+	pg_assert_true(strpos($one, '1 setting named a contact group') !== false, 'one contact group: ' . $one);
+	pg_assert_true(strpos($one, 'calendar') === false, 'no other record dropped, no sentence');
+	$r = array_merge($r, array('pages' => 3, 'links_dropped' => 2, 'groups_dropped' => 4, 'records_dropped' => 5));
+	$many = pg_migration_design_notice('Shop', $r);
+	pg_assert_true(strpos($many, 'with 3 pages.') !== false, 'pages: ' . $many);
+	pg_assert_true(strpos($many, '2 links pointed') !== false, 'links: ' . $many);
+	pg_assert_true(strpos($many, '4 settings named a contact group') !== false, 'contact groups: ' . $many);
+	pg_assert_true(strpos($many, '5 settings named a product group') !== false, 'other records: ' . $many);
+}
+
 // The Migration's install call gives the classic copy's maps; the classic
 // copy runs before the designs, so the maps are complete by then.
 function test_site_migration_design_install_gets_the_maps()

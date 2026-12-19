@@ -526,8 +526,17 @@ function pg_migration_mark_design_files($names)
  * 'form_id', 'folder_id'; a form's e-mail and next pages; the comments
  * e-mail page.
  *
+ * A record the classic copy does not carry has no map: a contact group the
+ * export left as a number (one it could not name), a product group, a
+ * calendar, a form's fee product. Its number names another record here, or
+ * none (a form would add a person to the wrong list), so it is always
+ * dropped and the setting reads as not set; a number in a list is taken
+ * out of it. Read in widget settings, a widget placement's narrowing
+ * (props.placement) and a form's settings.
+ *
  * Returns array('template' => template, 'links_dropped' => the
- * _bindParams page numbers dropped).
+ * _bindParams page numbers dropped, 'groups_dropped' => the contact group
+ * numbers dropped, 'records_dropped' => the other unmapped numbers dropped).
  */
 function pg_migration_design_source_ids($tpl, $page_map, $folder_map)
 {
@@ -536,20 +545,27 @@ function pg_migration_design_source_ids($tpl, $page_map, $folder_map)
         'folder' => is_array($folder_map) ? $folder_map : array(),
     );
     $links = 0;
-    if (!is_array($tpl)) return array('template' => $tpl, 'links_dropped' => 0);
+    $drop = array('groups' => 0, 'records' => 0);
+    if (!is_array($tpl)) return array('template' => $tpl, 'links_dropped' => 0, 'groups_dropped' => 0, 'records_dropped' => 0);
     foreach (array('pages', 'widgets', 'shared') as $part) {
         if (empty($tpl[$part]) || !is_array($tpl[$part])) continue;
         foreach ($tpl[$part] as $k => $item) {
             if (!is_array($item)) continue;
             if (isset($item['tree']) && is_array($item['tree'])) {
-                $item['tree'] = _pg_migration_map_tree($item['tree'], $maps, $links);
+                $item['tree'] = _pg_migration_map_tree($item['tree'], $maps, $links, $drop);
             }
             if ($part === 'widgets' && isset($item['config']) && is_array($item['config'])) {
-                $item['config'] = _pg_migration_map_config($item['config'], $maps);
+                $item['config'] = _pg_migration_map_config($item['config'], $maps, $drop);
             }
             if ($part === 'pages' && isset($item['form']) && is_array($item['form'])) {
                 foreach (array('notify_page_id', 'confirm_page_id', 'confirmation_page_id') as $f) {
                     if (isset($item['form'][$f])) $item['form'][$f] = _pg_migration_map_id($item['form'][$f], $maps['page']);
+                }
+                if (isset($item['form']['contact_group_id'])) {
+                    $item['form']['contact_group_id'] = _pg_migration_map_id($item['form']['contact_group_id'], array(), $drop['groups']);
+                }
+                if (isset($item['form']['payment']['product_id'])) {
+                    $item['form']['payment']['product_id'] = _pg_migration_map_id($item['form']['payment']['product_id'], array(), $drop['records']);
                 }
             }
             if ($part === 'pages' && isset($item['comments']['email_page'])) {
@@ -558,7 +574,7 @@ function pg_migration_design_source_ids($tpl, $page_map, $folder_map)
             $tpl[$part][$k] = $item;
         }
     }
-    return array('template' => $tpl, 'links_dropped' => $links);
+    return array('template' => $tpl, 'links_dropped' => $links, 'groups_dropped' => $drop['groups'], 'records_dropped' => $drop['records']);
 }
 
 // A source number through $map: this site's number, 0 when the map does
@@ -574,26 +590,31 @@ function _pg_migration_map_id($value, $map, &$dropped = 0)
 }
 
 // A tree node and its children with their props mapped.
-function _pg_migration_map_tree($node, $maps, &$links, $depth = 0)
+function _pg_migration_map_tree($node, $maps, &$links, &$drop, $depth = 0)
 {
     if (!is_array($node) || $depth > 80) return $node;
     if (isset($node['props']) && is_array($node['props'])) {
-        $node['props'] = _pg_migration_map_props($node['props'], $maps, $links);
+        $node['props'] = _pg_migration_map_props($node['props'], $maps, $links, $drop);
     }
     if (isset($node['children']) && is_array($node['children'])) {
         foreach ($node['children'] as $i => $child) {
-            $node['children'][$i] = _pg_migration_map_tree($child, $maps, $links, $depth + 1);
+            $node['children'][$i] = _pg_migration_map_tree($child, $maps, $links, $drop, $depth + 1);
         }
     }
     return $node;
 }
 
-// The props of a node, the same places _pg_dtc_tokenize_props() writes.
-function _pg_migration_map_props($props, $maps, &$links, $depth = 0)
+// The props of a node, the same places _pg_dtc_tokenize_props() writes; a
+// widget placement's narrowing is read like widget settings.
+function _pg_migration_map_props($props, $maps, &$links, &$drop, $depth = 0)
 {
     if (!is_array($props) || $depth > 20) return $props;
     foreach ($props as $k => $v) {
         if ($k === '_bindings') continue;
+        if ($k === 'placement' && is_array($v)) {
+            $props[$k] = _pg_migration_map_config($v, $maps, $drop);
+            continue;
+        }
         if ($k === '_bindParams') {
             if (!is_array($v)) continue;
             foreach ($v as $prop => $spec) {
@@ -608,7 +629,7 @@ function _pg_migration_map_props($props, $maps, &$links, $depth = 0)
             $v['ref'] = _pg_migration_map_id($v['ref'], $maps['page']);
         }
         if (is_array($v)) {
-            $props[$k] = _pg_migration_map_props($v, $maps, $links, $depth + 1);
+            $props[$k] = _pg_migration_map_props($v, $maps, $links, $drop, $depth + 1);
         } elseif (is_string($k) && strpos($k, 'folder_id') !== false) {
             $props[$k] = _pg_migration_map_id($v, $maps['folder']);
         }
@@ -617,21 +638,66 @@ function _pg_migration_map_props($props, $maps, &$links, $depth = 0)
 }
 
 // A widget's settings, the names pg_dtc_tokenize_config() writes; a list
-// under such a name is read item by item.
-function _pg_migration_map_config($cfg, $maps, $parent_key = '', $depth = 0)
+// under such a name is read item by item. 'filter_form_id' (My Account's
+// one form) is a page too. A contact group, product group or calendar has
+// no map: its number is dropped, and taken out of a list.
+function _pg_migration_map_config($cfg, $maps, &$drop, $parent_key = '', $depth = 0)
 {
     if (!is_array($cfg) || $depth > 20) return $cfg;
+    $list = isset($cfg[0]);
     foreach ($cfg as $k => $v) {
         $name = is_int($k) ? (string)$parent_key : (string)$k;
         if (is_array($v)) {
-            $cfg[$k] = _pg_migration_map_config($v, $maps, $name, $depth + 1);
-        } elseif (strpos($name, 'page_id') !== false || $name === 'form_id') {
+            $cfg[$k] = _pg_migration_map_config($v, $maps, $drop, $name, $depth + 1);
+        } elseif (strpos($name, 'page_id') !== false || $name === 'form_id' || $name === 'filter_form_id') {
             $cfg[$k] = _pg_migration_map_id($v, $maps['page']);
         } elseif (strpos($name, 'folder_id') !== false) {
             $cfg[$k] = _pg_migration_map_id($v, $maps['folder']);
+        } elseif (strpos($name, 'contact_group_id') !== false) {
+            $cfg[$k] = _pg_migration_map_id($v, array(), $drop['groups']);
+        } elseif (strpos($name, 'product_group_id') !== false || $name === 'catalog_listing_root_group_id'
+            || strpos($name, 'calendar_id') !== false) {
+            $was = $drop['records'];
+            $cfg[$k] = _pg_migration_map_id($v, array(), $drop['records']);
+            if ($was !== $drop['records'] && is_int($k)) unset($cfg[$k]);
         }
     }
-    return $cfg;
+    return $list ? array_values($cfg) : $cfg;
+}
+
+/**
+ * The Migration screen's notice line for one installed design: its name,
+ * the pages written, the files kept and each count of dropped source numbers
+ * (pg_migration_design_source_ids()), one in the singular, more in the
+ * plural; a count of 0 adds no sentence. $result is a successful
+ * pg_migration_import_design() answer. Returns plain text.
+ */
+function pg_migration_design_notice($name, $result)
+{
+    $count = function ($key) use ($result) {
+        return isset($result[$key]) ? (int)$result[$key] : 0;
+    };
+    $s = function ($n) {
+        return $n === 1 ? '' : 's';
+    };
+    $pages = $count('pages');
+    $line = lang(array('string' => 'The design "{var:1}" was migrated as "{var:2}" with {var:3} page{suffix:1}.', 'vars' => array((string)$name, (string)$result['style_name'], number_format($pages)), 'suffix' => $s($pages)));
+    if (!empty($result['files']['kept'])) {
+        $line .= ' ' . lang(array('string' => 'These design files were not copied because this site already uses their names: {var:1}.', 'vars' => implode(', ', $result['files']['kept'])));
+    }
+    if (($n = $count('links_dropped')) > 0) {
+        $line .= ' ' . lang(array('string' => '{var:1} link{suffix:1} pointed to a page that was not carried.', 'vars' => number_format($n), 'suffix' => $s($n)));
+    }
+    if (($n = $count('groups_dropped')) > 0) {
+        $line .= ' ' . lang(array('string' => '{var:1} setting{suffix:1} named a contact group of the source site; set to no contact group.', 'vars' => number_format($n), 'suffix' => $s($n)));
+    }
+    if (($n = $count('records_dropped')) > 0) {
+        $line .= ' ' . lang(array('string' => '{var:1} setting{suffix:1} named a product group, calendar or product of the source site; left not set.', 'vars' => number_format($n), 'suffix' => $s($n)));
+    }
+    foreach ((array)(isset($result['warnings']) ? $result['warnings'] : array()) as $warning) {
+        $line .= ' ' . (string)$warning;
+    }
+    return $line;
 }
 
 /**
@@ -645,7 +711,8 @@ function _pg_migration_map_config($cfg, $maps, $parent_key = '', $depth = 0)
  * of the same run (pg_migration_design_source_ids()).
  *
  * Returns array('ok' => true, 'style_name', 'pages' => count, 'warnings',
- * 'files' => pg_migration_write_design_files(), 'links_dropped') or
+ * 'files' => pg_migration_write_design_files(), 'links_dropped',
+ * 'groups_dropped', 'records_dropped') or
  * array('ok' => false,
  * 'error' => text).
  */
@@ -705,5 +772,7 @@ function pg_migration_import_design($entry, $user, $page_map = array(), $folder_
         'warnings'   => (array)$installed['warnings'],
         'files'      => $files,
         'links_dropped' => (int)$mapped['links_dropped'],
+        'groups_dropped' => (int)$mapped['groups_dropped'],
+        'records_dropped' => (int)$mapped['records_dropped'],
     );
 }
