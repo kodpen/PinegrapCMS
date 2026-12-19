@@ -180,3 +180,37 @@ function test_lbs_twin_photo_address_escaped()
 	pg_assert_false(strpos($html, '<svg') !== false, 'written into the attribute escaped');
 	pg_assert_same(null, pg_lbs_twin_photo($holder('   ')), 'no address: kept');
 }
+
+function test_lbs_twin_sliders_alike_get_their_own_ids()
+{
+	// Two sliders with the same slides on one page: each carousel's controls
+	// move that carousel.
+	$slider = '<section class="slider-all-controls"><ul class="slides"><li>A</li><li>B</li></ul></section>';
+	$r = pg_lbs_twins(lbs_twins_tree($slider . $slider));
+	pg_assert_same(2, $r['twins']['slider']);
+	$html = lbs_twins_html($r['tree']);
+	pg_assert_same(2, preg_match_all('/<section id="(legacy-slider-[0-9a-f-]+)"/', $html, $m));
+	pg_assert_true($m[1][0] !== $m[1][1], 'two ids');
+	pg_assert_contains('data-bs-target="#' . $m[1][1] . '" data-bs-slide="next"', $html, 'the second one\'s arrows name it');
+	pg_assert_same($r['tree'], pg_lbs_twins($r['tree'])['tree'], 'a second pass changes nothing');
+}
+
+function test_lbs_twin_lightbox_caption_kept()
+{
+	// Lightbox2 shows data-title under the photo; Fancybox reads data-caption.
+	$r = pg_lbs_twins(lbs_twins_tree('<p><a href="{path}big.jpg" data-lightbox="team" data-title="Our team">x</a></p>'));
+	$html = lbs_twins_html($r['tree']);
+	pg_assert_contains('data-caption="Our team"', $html);
+	pg_assert_contains('data-fancybox="team"', $html);
+	pg_assert_same($r['tree'], pg_lbs_twins($r['tree'])['tree'], 'a second pass changes nothing');
+	$own = pg_lbs_twins(lbs_twins_tree('<p><a href="b.jpg" data-lightbox="x" data-title="T" data-caption="C">x</a></p>'));
+	pg_assert_contains('data-caption="C"', lbs_twins_html($own['tree']), 'its own caption stays');
+
+	pg_assert_same('<a href="a.jpg" data-fancybox="g" data-caption="Hello &amp; bye" data-title="Hello &amp; bye">a</a>',
+		pg_lbs_twin_html_links('<a href="a.jpg" data-lightbox="g" data-title="Hello &amp; bye">a</a>')['html'], 'in HTML text too, the value byte for byte');
+	pg_assert_same("<a data-fancybox=\"gallery\" data-caption='It is \"x\"' data-title='It is \"x\"' href=\"b\">",
+		pg_lbs_twin_html_links("<a data-lightbox data-title='It is \"x\"' href=\"b\">")['html']);
+	pg_assert_same('<a data-fancybox="g" data-caption="C" data-title="T">', pg_lbs_twin_html_links('<a data-lightbox="g" data-caption="C" data-title="T">')['html'], 'its own caption stays');
+	pg_assert_same('<p>data-lightbox="g" data-title="T"</p>', pg_lbs_twin_html_links('<p>data-lightbox="g" data-title="T"</p>')['html'], 'text outside a tag is no attribute');
+	pg_assert_same('<a title="Next >" data-fancybox="g" data-caption="T" data-title="T">', pg_lbs_twin_html_links('<a title="Next >" data-lightbox="g" data-title="T">')['html'], 'a > inside a quoted value');
+}

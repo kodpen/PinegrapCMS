@@ -143,8 +143,18 @@ function pg_lbs_theme_hsl($hex)
 }
 
 /**
+ * Whether a declaration's value is !important.
+ *
+ * Pure: no query.
+ */
+function pg_lbs_theme_important($value)
+{
+    return preg_match('/!\s*important\s*$/i', (string)$value) === 1;
+}
+
+/**
  * The rules of a stylesheet: selector list => declarations (property =>
- * value), comments left out. The rules inside @media (and @supports) are
+ * value, in the order that counts), comments left out. The rules inside @media (and @supports) are
  * read too and marked; an at-rule's own block (@font-face, @page) is no
  * rule.
  *
@@ -178,7 +188,13 @@ function pg_lbs_theme_rules($css)
             foreach (explode(';', $body) as $d) {
                 $at = strpos($d, ':');
                 if ($at === false) continue;
-                $decl[strtolower(trim(substr($d, 0, $at)))] = trim(substr($d, $at + 1));
+                $prop = strtolower(trim(substr($d, 0, $at)));
+                $value = trim(substr($d, $at + 1));
+                // A repeat wins, unless only the earlier one is !important;
+                // it moves to the end, so the order is the order that counts.
+                if (isset($decl[$prop]) && pg_lbs_theme_important($decl[$prop]) && !pg_lbs_theme_important($value)) continue;
+                unset($decl[$prop]);
+                $decl[$prop] = $value;
             }
             $selectors = array_values(array_filter(array_map(function ($s) {
                 return preg_replace('/\s+/', ' ', trim($s));
@@ -210,18 +226,38 @@ function pg_lbs_theme_read($sheets)
 {
     $out = array('primary' => '', 'secondary' => '', 'body' => '', 'heading' => '');
     $count = array();
+    // What a selector's rules give a property, as the browser picks it
+    // within one sheet: the later declaration wins, an !important one over
+    // any plain one. A page-wide rule beats one inside @media whatever
+    // their order: it is what a visitor on a computer sees.
     $pick = function ($rules, $selector, $props) {
-        foreach ($rules as $rule) {
-            if (!in_array($selector, $rule['selectors'], true)) continue;
-            foreach ($props as $p) {
-                if (!isset($rule['decl'][$p])) continue;
-                $value = $rule['decl'][$p];
-                if ($p === 'font-family') return $value;
-                foreach (preg_split('/\s+(?![^(]*\))/', $value) as $token) {
-                    $hex = pg_lbs_theme_hex($token);
-                    if ($hex !== null) return $hex;
+        foreach (array(false, true) as $media) {
+            $best = '';
+            $best_important = false;
+            foreach ($rules as $rule) {
+                if ($rule['media'] !== $media || !in_array($selector, $rule['selectors'], true)) continue;
+                foreach ($rule['decl'] as $p => $value) {
+                    if (!in_array($p, $props, true)) continue;
+                    $important = pg_lbs_theme_important($value);
+                    if ($best_important && !$important) continue;
+                    $got = '';
+                    if ($p === 'font-family') {
+                        $got = $value;
+                    } else {
+                        foreach (preg_split('/\s+(?![^(]*\))/', $value) as $token) {
+                            $hex = pg_lbs_theme_hex($token);
+                            if ($hex !== null) {
+                                $got = $hex;
+                                break;
+                            }
+                        }
+                    }
+                    if ($got === '') continue;
+                    $best = $got;
+                    $best_important = $important;
                 }
             }
+            if ($best !== '') return $best;
         }
         return '';
     };
@@ -454,10 +490,30 @@ function pg_lbs_theme_made_files($theme)
  *
  * @param int   $legacy_id
  * @param array $user  id, username
+ * Runs under the lock Make and Delete a trial design take: each reads
+ * trials.json and writes it back, so a trial made or deleted meanwhile
+ * would lose its record (a trial nobody can delete from the card).
+ *
  * @return array  'ok', 'error', 'palette', 'look' (file names), 'read'
  *                (pg_lbs_theme_read())
  */
 function pg_lbs_theme_make($legacy_id, $user)
+{
+    if (!pg_lbs_trial_lock()) {
+        return array('ok' => false, 'error' => lang('Another trial design is being made or deleted: try again in a moment.'),
+                     'palette' => '', 'look' => '', 'read' => array());
+    }
+    try {
+        return _pg_lbs_theme_make($legacy_id, $user);
+    } finally {
+        pg_lbs_trial_unlock();
+    }
+}
+
+/**
+ * pg_lbs_theme_make() under its lock.
+ */
+function _pg_lbs_theme_make($legacy_id, $user)
 {
     $out = array('ok' => false, 'error' => '', 'palette' => '', 'look' => '', 'read' => array());
     $trials = pg_lbs_trials_read();

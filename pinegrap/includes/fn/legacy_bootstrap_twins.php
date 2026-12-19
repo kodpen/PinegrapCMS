@@ -164,9 +164,12 @@ function pg_lbs_twin_photo($node)
  *
  * @param array  $node
  * @param array  $labels  'prev', 'next', 'slide' (with {var:1})
+ * @param array  $taken   ids the pass gave other carousels (id => true):
+ *                        a slider with the same slides as one of them gets
+ *                        "-2", "-3", so its controls do not move the other
  * @return array|null
  */
-function pg_lbs_twin_slider($node, $labels)
+function pg_lbs_twin_slider($node, $labels, $taken = array())
 {
     if (!is_array($node) || ($node['type'] ?? '') !== 'semantic') return null;
     $class = (string)($node['props']['cssClass'] ?? '');
@@ -194,7 +197,9 @@ function pg_lbs_twin_slider($node, $labels)
 
     $id = trim((string)($node['props']['id'] ?? ''));
     if ($id === '') {
-        $id = 'legacy-slider-' . substr(md5(json_encode($node)), 0, 8);
+        $base = 'legacy-slider-' . substr(md5(json_encode($node)), 0, 8);
+        $id = $base;
+        for ($n = 2; isset($taken[$id]); $n++) $id = $base . '-' . $n;
         $node['props']['id'] = $id;
     }
     $node['props']['cssClass'] = pg_lbs_twin_classes($class, array($trigger), array('carousel', 'slide'));
@@ -255,7 +260,9 @@ function pg_lbs_twin_html_kept($html)
 /**
  * The lightbox links of a piece of HTML (a paragraph's text) made Fancybox
  * links: data-lightbox="x" becomes data-fancybox="x" ("gallery" for
- * "true" or none), the rest byte for byte.
+ * "true" or none), and Lightbox2's caption (data-title) is given to
+ * Fancybox as data-caption unless the tag has one; the rest byte for byte.
+ * Only inside a tag, a quoted value read whole (`title="Next >"`).
  *
  * Pure: no query.
  *
@@ -264,13 +271,23 @@ function pg_lbs_twin_html_kept($html)
 function pg_lbs_twin_html_links($html)
 {
     $count = 0;
-    $out = preg_replace_callback('/(\s)data-lightbox(?:\s*=\s*(["\'])(.*?)\2)?(?=[\s\/>])/is', function ($m) use (&$count) {
-        $count++;
-        $name = isset($m[3]) ? trim($m[3]) : '';
-        if ($name === '' || $name === 'true') $name = 'gallery';
-        return $m[1] . 'data-fancybox="' . str_replace('"', '&quot;', $name) . '"';
-    }, (string)$html);
-    return array('html' => ($out === null) ? (string)$html : $out, 'count' => $count);
+    $html = (string)$html;
+    $out = preg_replace_callback('/<[a-zA-Z][^\s>\/]*(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/s', function ($tag) use (&$count) {
+        $made = 0;
+        $value = '/\sdata-title\s*=\s*("[^"]*"|\'[^\']*\'|[^\s"\'>]+)/i';
+        $caption = (preg_match($value, $tag[0], $t) && trim($t[1], '"\'') !== '' && !preg_match('/\sdata-caption\s*=/i', $tag[0])) ? $t[1] : null;
+        $done = preg_replace_callback('/(\s)data-lightbox(?:\s*=\s*(["\'])(.*?)\2)?(?=[\s\/>])/is', function ($m) use (&$made, $caption) {
+            $made++;
+            $name = isset($m[3]) ? trim($m[3]) : '';
+            if ($name === '' || $name === 'true') $name = 'gallery';
+            return $m[1] . 'data-fancybox="' . str_replace('"', '&quot;', $name) . '"'
+                . (($caption !== null && $made === 1) ? ' data-caption=' . $caption : '');
+        }, $tag[0]);
+        if ($done === null) return $tag[0];
+        $count += $made;
+        return $done;
+    }, $html);
+    return array('html' => ($out === null) ? $html : $out, 'count' => $count);
 }
 
 /**
@@ -290,7 +307,9 @@ function pg_lbs_twins($tree, $labels = array())
 {
     $labels += array('prev' => 'Previous', 'next' => 'Next', 'slide' => 'Slide {var:1}');
     $acc = array('twins' => array('photo' => 0, 'slider' => 0, 'lightbox' => 0), 'kept' => array('photo' => 0, 'slider' => 0, 'lightbox' => 0));
-    $walk = function ($node, $gallery, $video) use (&$walk, &$acc, $labels) {
+    // The carousels' ids given in this tree.
+    $ids = array();
+    $walk = function ($node, $gallery, $video) use (&$walk, &$acc, &$ids, $labels) {
         if (!is_array($node) || ($node['type'] ?? '') === 'shared_ref') return $node;
         $class = (string)($node['props']['cssClass'] ?? '');
 
@@ -306,9 +325,10 @@ function pg_lbs_twins($tree, $labels = array())
         }
         foreach (pg_lbs_twin_slider_kinds() as $name => $kind) {
             if (!pg_lbs_twin_has($class, $name)) continue;
-            $twin = pg_lbs_twin_slider($node, $labels);
+            $twin = pg_lbs_twin_slider($node, $labels, $ids);
             if ($twin !== null) {
                 $acc['twins']['slider']++;
+                $ids[(string)$twin['props']['id']] = true;
                 $node = $twin;
             } else {
                 $acc['kept']['slider']++;
@@ -327,6 +347,11 @@ function pg_lbs_twins($tree, $labels = array())
             if (!$done && ($own !== null || $gallery !== null)) {
                 $name = ($own !== null && $own !== '' && $own !== 'true') ? $own : (($gallery !== null) ? $gallery : 'gallery');
                 $node = pg_lbs_twin_set_attr(pg_lbs_twin_set_attr($node, 'data-lightbox', null), 'data-fancybox', $name);
+                // Lightbox2's caption is data-title, Fancybox's data-caption.
+                $title = pg_lbs_twin_attr($node, 'data-title');
+                if ($title !== null && $title !== '' && pg_lbs_twin_attr($node, 'data-caption') === null) {
+                    $node = pg_lbs_twin_set_attr($node, 'data-caption', $title);
+                }
                 $acc['twins']['lightbox']++;
             }
         }
