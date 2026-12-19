@@ -31,7 +31,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 function workspace_agent_tiers_test_types()
 {
 	return array(
-		'product'     => array('actions' => array('update', 'create', 'delete'), 'fields' => array('name' => array('text'), 'enabled' => array('bool'), 'price' => array('money'))),
+		'product'     => array('actions' => array('update', 'create', 'delete'), 'fields' => array('name' => array('text'), 'enabled' => array('bool'), 'price' => array('money'), 'track_stock' => array('bool'), 'backorder' => array('bool'), 'shippable' => array('bool'))),
+		'contact'     => array('actions' => array('update'), 'fields' => array('first_name' => array('text'), 'description' => array('long'), 'member_id' => array('text'), 'expiration_date' => array('date'))),
 		'order'       => array('actions' => array('update'), 'fields' => array('status' => array('enum'), 'notes' => array('long'), 'po_number' => array('text'), 'cancellation_reason' => array('long'))),
 		'task'        => array('actions' => array('update'), 'fields' => array('title' => array('text'))),
 		'note'        => array('actions' => array('create'), 'fields' => array('title' => array('text'))),
@@ -63,6 +64,18 @@ function test_workspace_change_tier()
 	pg_assert_same(3, ws_change_tier('user', 'update', array(), $t));
 	pg_assert_same(3, ws_change_tier('stock', 'update', array('quantity'), $t), 'a stock count reaches buyers at once');
 	pg_assert_same(3, ws_changes_tier(array(array('type' => 'stock', 'action' => 'update', 'fields' => array('quantity' => 0))), $t));
+
+	// A membership link or expiry reaches a person's access; stock tracking
+	// and backorder decide whether buyers can order past the shelf.
+	pg_assert_same(3, ws_change_tier('contact', 'update', array('member_id'), $t), 'a membership link reaches access');
+	pg_assert_same(3, ws_change_tier('contact', 'update', array('expiration_date'), $t), 'a membership expiry reaches access');
+	pg_assert_same(3, ws_change_tier('product', 'update', array('track_stock'), $t), 'stock tracking reaches buyers');
+	pg_assert_same(3, ws_change_tier('product', 'update', array('backorder'), $t), 'backorder reaches buyers');
+	pg_assert_same(2, ws_change_tier('contact', 'update', array('first_name', 'description'), $t), 'other contact fields stay reversible');
+	pg_assert_same(2, ws_change_tier('product', 'update', array('shippable', 'enabled'), $t), 'other product flags stay reversible');
+	pg_assert_same(3, ws_assist_change_tier('product', 'update', array('backorder'), $t), 'an assistant job reads the same map');
+	pg_assert_same(3, ws_assist_change_tier('contact', 'update', array('member_id'), $t));
+	pg_assert_same(2, ws_assist_change_tier('contact', 'update', array('first_name'), $t));
 
 	// Unknown kinds, actions and fields are never run unattended.
 	pg_assert_same(3, ws_change_tier('nothing', 'update', array(), $t));

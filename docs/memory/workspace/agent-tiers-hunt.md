@@ -1,6 +1,6 @@
 ---
 name: agent-tiers-hunt
-description: Bug hunt of the agent risk tiers and undo (agent_tiers.php, 2026-12-19): stock count made tier 3, undo of a new contact or event refused after a person's edit; what read clean
+description: Bug hunt of the agent risk tiers and undo (agent_tiers.php, 2026-12-19): stock and membership fields made tier 3, undo of a new contact or event refused after an edit; what read clean
 ---
 
 ## What was fixed?
@@ -13,5 +13,5 @@ description: Bug hunt of the agent risk tiers and undo (agent_tiers.php, 2026-12
 - The tier is read live at apply time; a removed row (`DELETE FROM ws_channel_agents`) reads 1; MAX() over two rows; an archived channel fails `ws_can_post_channel()` before the API stores anything.
 - Applying runs `ws_change_apply()` with all its checks in the person's name; the pending-to-applying claim stops a double apply. Undo claims `applied`-to-`undone` once and gives it back on a failed write; a gone record refuses "The record is gone."; a tier 3 change has no reverse and no Undo on the card.
 
-## What is left open?
-- A contact's `member_id` / `expiration_date` (ends a membership) and a product's `track_stock` / `backorder` stay tier 2; whether they reach a person's access or buyers enough for tier 3 is a product question.
+## Were membership and stock flags made tier 3 too?
+- Yes. A contact's `member_id` / `expiration_date` and a product's `track_stock` / `backorder` are in `ws_change_tier3_fields()` (`contact`, `product`); the other fields of both kinds stay tier 2. Owner (2026-12-19): they come as a card, like a stock count, because they reach a person's access or buyers at once.
