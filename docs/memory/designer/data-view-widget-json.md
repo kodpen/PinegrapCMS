@@ -9,7 +9,7 @@ module: data_view, widgets_data_view
 
 ## What does the description hold?
 - `show: 'json'` for Only JSON; `json: 1` for the switch on a chart or a table (the panel stores nothing when it is off). `pg_data_view_check()` takes `json` as 0, 1, true, false, '0' or '1' (else `data_view_json`) and returns data `json` 1 or 0, always 1 for Only JSON. A description without the keys reads as before.
-- Only JSON reads as a table view does (`pg_data_view_rowed()`): its "Columns" (the table's picker), its label from its first column, its sort, "Rows" up to 100. No column ticked: every open column, twelve at most. The panel's `_sdDataViewFit()` keeps the same rules.
+- Only JSON reads as a table view (`pg_data_view_rowed()`): its "Columns", label from its first column, sort, "Rows" up to 100. No column ticked: every open column, twelve at most; `_sdDataViewFit()` keeps the same rules.
 
 ## Where is it on the page?
 - `<script type="application/json" class="pg-data-view-json" data-pg-data-view="<widget id>">`, written by `pg_data_view_json_html()`. A chart or a table with the switch prints it right after the figure or table. Only JSON prints it alone: the renderer draws no layout around it (`pg_data_view_widget_json_only()`), so no heading stands over an empty box.
@@ -23,8 +23,10 @@ module: data_view, widgets_data_view
 
 ## Who gets it?
 - Built from `pg_data_view_rows()` only, never a query of its own: the same Site access level, filter, row limit and open columns (`pg_data_view_open_ids()`); a closed column's name or cell never reaches the page.
-- A refused visitor, a closed table or a broken description: nothing, no script element, no empty JSON. The page cache rule stays as in `data-view-widget.md`: a members or named table read signed in calls `pg_page_cache_personal('data_view')`; a table open to everyone is cached with its JSON, as old as the cache.
-- Staff (a Manager or above on a real visit, the editor's Preview, the canvas) see "This Data view is added to the page as JSON only." under Only JSON, with the script element; a visitor sees nothing. The other staff lines are unchanged.
+- A refused visitor, a closed table or a broken description: nothing, no script element, no empty JSON. Page cache as in `data-view-widget.md`: a members or named table read signed in is personal; one open to everyone is cached with its JSON.
+- Owner (2026-12-19): "This Data view is added to the page as JSON only." shows only on the Page Design Studio canvas; the site page prints the script element alone, for staff and visitors alike (#16827).
+- `pg_data_view_html()` prints it when `designing` or, for staff, `canvas` (set when `pg_data_view_widget_designer()` is), so the canvas shows it even to a person who does not read the table: never an invisible box. The Preview is the page as visitors see it: no line.
+- The other staff lines (no table, Data off, refused, closed) are unchanged.
 
 ## Where is it tested?
 - `tests/data_view_test.php` (`test_data_view_json_*`), `tests/data_view_panel_test.php` (`test_data_view_panel_fit_json`, `test_data_view_panel_json_controls`), `tests/data_view_widget_test.php` (`test_data_view_widget_json_only`).

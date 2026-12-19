@@ -492,10 +492,20 @@ function test_data_view_json_holds_only_what_the_site_reads()
 	pg_assert_same('', pg_data_view_html($cfg, 0, false, data_view_test_reader(), data_view_test_table()), 'Only JSON without the widget prints nothing');
 	pg_assert_true(strpos(pg_data_view_html(array('table' => 7, 'label' => 11, 'values' => array(12), 'json' => 1), 0, false, data_view_test_reader(), data_view_test_table()), 'pg-data-view-json') === false, 'nor a chart with the switch');
 
-	// Staff see what it is; a refused visitor gets nothing at all.
+	// The line saying what it is shows only on the canvas; a site page,
+	// for staff and visitors alike, and the Preview print the element alone.
+	$line = h(lang('This Data view is added to the page as JSON only.'));
 	$staff = pg_data_view_html($cfg, 0, true, data_view_test_reader(), data_view_test_table(), array('json' => 42));
-	pg_assert_contains(h(lang('This Data view is added to the page as JSON only.')), $staff, 'staff see the JSON line');
-	pg_assert_contains('pg-data-view-json', $staff);
+	pg_assert_true(strpos($staff, $line) === false, 'staff on the site page see no JSON line');
+	pg_assert_same(1, preg_match('~^<script type="application/json" class="pg-data-view-json" data-pg-data-view="42">.*</script>\n$~s', $staff), 'staff on the site page get the script element alone');
+	pg_assert_true(strpos(pg_data_view_html($cfg, 0, false, data_view_test_reader(), data_view_test_table(), array('json' => 42)), $line) === false, 'a visitor sees no JSON line');
+	$designing = pg_data_view_html($cfg, 0, true, data_view_test_reader(), data_view_test_table(), array('json' => 42, 'designing' => true));
+	pg_assert_contains($line, $designing, 'the canvas shows the JSON line');
+	pg_assert_contains('pg-data-view-json', $designing);
+	// On the canvas for a person who does not read the table in the
+	// Workspace the view reads as on the site: the line still marks it.
+	pg_assert_contains($line, pg_data_view_html($cfg, 0, true, data_view_test_reader(), data_view_test_table(), array('json' => 42, 'canvas' => true)), 'the canvas not designing shows the line too');
+	pg_assert_true(strpos(pg_data_view_html($cfg, 0, false, data_view_test_reader(), data_view_test_table(), array('json' => 42, 'canvas' => true)), $line) === false, 'never without staff');
 	$members = data_view_test_table(array('site_view' => '2'));
 	pg_assert_same('', pg_data_view_html($cfg, 0, false, data_view_test_reader(), $members, array('json' => 42)), 'a refused visitor gets no script element');
 	pg_assert_same('', pg_data_view_html(array('json' => 1) + array('table' => 7, 'show' => 'table', 'columns' => array(11)), 0, false, data_view_test_reader(), $members, array('json' => 42)), 'nor a refused table view with the switch');

@@ -777,7 +777,9 @@ function pg_data_view_audience_line($level)
  *                            the account behind a Preview drawn signed out,
  *                            0 none; json: the site widget's id, which
  *                            lets a description's JSON be written (no
- *                            other caller writes it)
+ *                            other caller writes it); canvas: drawn on the
+ *                            Page Design Studio canvas, where Only JSON
+ *                            carries its line even when not designing
  * @return string
  */
 function pg_data_view_html($cfg, $user_id, $staff, $reader = null, $table = null, $options = array())
@@ -817,7 +819,11 @@ function pg_data_view_html($cfg, $user_id, $staff, $reader = null, $table = null
             return '';
         }
 
-        return $json . ($staff ? '<p class="text-body-secondary small mb-0">' . h(lang('This Data view is added to the page as JSON only.')) . '</p>' . "\n" : '') . $under;
+        // The line saying what it is belongs to the canvas alone: a site
+        // page and the Preview print the script element by itself.
+        $canvas = $designing || ($staff && !empty($options['canvas']));
+
+        return $json . ($canvas ? '<p class="text-body-secondary small mb-0">' . h(lang('This Data view is added to the page as JSON only.')) . '</p>' . "\n" : '') . $under;
     }
 
     if ($d['show'] === 'table') {

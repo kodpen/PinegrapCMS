@@ -19,7 +19,8 @@
 // it is drawn as (pg_preview_as_viewer()); staff (a Manager or above, and
 // every editor's Preview and canvas) see one muted line where a visitor
 // sees nothing. Only JSON (show 'json') prints the rows as a JSON script
-// element alone, no layout; a chart or table may add them as JSON too.
+// element alone, no layout, and the line naming it only on the canvas; a
+// chart or table may add them as JSON too.
 // A view for members or named people depends on who asks, so
 // a signed-in visitor's page is marked personal for the page cache; an
 // anonymous visitor's page prints nothing of it and stays cacheable.
@@ -425,6 +426,9 @@ function _render_system_widget_data_view($tree_json, $widget_id, $cfg = array(),
             // The canvas: drawn for the person designing when they read
             // the table; its rows and open columns they already read.
             'designing' => isset($read[$table_id]),
+            // The canvas, whether or not they read the table: an Only
+            // JSON view shows its line there, never on the site.
+            'canvas'    => $designer !== null,
             // A Preview drawn signed out names the bar's "Visitor" >
             // "Signed in" when the operator would see the view.
             'operator'  => (pg_preview_as_viewer()['preview'] ?? false) && !$designer && ($viewer['user_id'] === 0) ? $operator : 0,
