@@ -28,6 +28,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /** How many waiting and failed requests an agent's block lists. */
 define('WS_AGENT_ACTIVITY_LIST', 10);
 
+/** The top of the INT UNSIGNED token columns of ws_ai_requests. */
+define('WS_AI_TOKENS_MAX', 4294967295);
+
 /* ---------------------------------------------------------------------------
    Pure helpers
    --------------------------------------------------------------------------- */
@@ -223,8 +226,14 @@ function ws_agent_activity_counts_text($counts)
  */
 function ws_ai_usage_tokens($json)
 {
+    // Each figure is held to the INT UNSIGNED columns' range: compared as a
+    // float first, so a huge or exponent figure never wraps to a negative
+    // int, and an UPDATE past the column's top is never refused.
     $number = function ($value) {
-        return is_numeric($value) ? max(0, (int) $value) : 0;
+        return is_numeric($value) ? (int) max(0, min(WS_AI_TOKENS_MAX, (float) $value)) : 0;
+    };
+    $sum = function () {
+        return (int) min(WS_AI_TOKENS_MAX, array_sum(func_get_args()));
     };
 
     if (is_array($json) && !isset($json['usage']) && isset($json['usageMetadata']) && is_array($json['usageMetadata'])) {
@@ -232,7 +241,7 @@ function ws_ai_usage_tokens($json)
 
         return array(
             'in'            => $number($meta['promptTokenCount'] ?? 0),
-            'out'           => $number($meta['candidatesTokenCount'] ?? 0) + $number($meta['thoughtsTokenCount'] ?? 0),
+            'out'           => $sum($number($meta['candidatesTokenCount'] ?? 0), $number($meta['thoughtsTokenCount'] ?? 0)),
             'cache_read'    => min($number($meta['cachedContentTokenCount'] ?? 0), $number($meta['promptTokenCount'] ?? 0)),
             'cache_written' => 0,
         );
@@ -261,7 +270,7 @@ function ws_ai_usage_tokens($json)
         $cache_read = $read(array('cache_read_input_tokens'));
         $cache_written = $read(array('cache_creation_input_tokens'));
 
-        return array('in' => $in + $cache_read + $cache_written, 'out' => $out, 'cache_read' => $cache_read, 'cache_written' => $cache_written);
+        return array('in' => $sum($in, $cache_read, $cache_written), 'out' => $out, 'cache_read' => $cache_read, 'cache_written' => $cache_written);
     }
 
     $cache_read = 0;
@@ -547,9 +556,12 @@ function ws_agent_request_message_check($row)
  * @param array       $row          channel_id, message_id
  * @param string|null $channel_name null when the channel is gone
  * @param bool        $can_read     ws_can_read_channel() for the reader
+ * @param bool        $message_here false when the message was deleted: the
+ *                                  link opens the channel, not a message
+ *                                  that is no longer there
  * @return array name ('' when hidden), url ('' when none)
  */
-function ws_agent_activity_place($row, $channel_name, $can_read)
+function ws_agent_activity_place($row, $channel_name, $can_read, $message_here = true)
 {
     $channel_id = (int) ($row['channel_id'] ?? 0);
 
@@ -557,12 +569,32 @@ function ws_agent_activity_place($row, $channel_name, $can_read)
         return array('name' => '', 'url' => '');
     }
 
-    $message_id = (int) ($row['message_id'] ?? 0);
+    $message_id = $message_here ? (int) ($row['message_id'] ?? 0) : 0;
 
     return array(
         'name' => '#' . $channel_name,
         'url'  => 'workspace.php?channel=' . $channel_id . (($message_id > 0) ? '&message=' . $message_id : ''),
     );
+}
+
+/**
+ * A request's row as its line is said to a reader: the failure or
+ * cancellation text (an application agent's own words, a provider's error)
+ * is about the conversation, so a reader who may not read the request's
+ * channel, or whose channel is gone, gets the state without it. A wake asked
+ * in no channel keeps it. Pure.
+ *
+ * @param array $row      ws_ai_requests: channel_id, error
+ * @param bool  $can_read the reader may read the request's channel, and it is there
+ * @return array the row, its error emptied when hidden
+ */
+function ws_agent_activity_shown_row($row, $can_read)
+{
+    if (((int) ($row['channel_id'] ?? 0) > 0) && !$can_read) {
+        $row['error'] = '';
+    }
+
+    return $row;
 }
 
 /* ---------------------------------------------------------------------------
@@ -656,13 +688,15 @@ function ws_ai_usage_add($response)
     }
 
     if (ws_ai_tokens_cached_ready()) {
-        db_q("UPDATE ws_ai_requests SET tokens_in = tokens_in + ?, tokens_out = tokens_out + ?, tokens_cached = tokens_cached + ? WHERE id = ?",
+        db_q("UPDATE ws_ai_requests SET tokens_in = LEAST(tokens_in + ?, " . WS_AI_TOKENS_MAX . "), tokens_out = LEAST(tokens_out + ?, " . WS_AI_TOKENS_MAX . "),
+            tokens_cached = LEAST(tokens_cached + ?, " . WS_AI_TOKENS_MAX . ") WHERE id = ?",
             array($tokens['in'], $tokens['out'], $tokens['cache_read'], $request_id));
 
         return;
     }
 
-    db_q("UPDATE ws_ai_requests SET tokens_in = tokens_in + ?, tokens_out = tokens_out + ? WHERE id = ?", array($tokens['in'], $tokens['out'], $request_id));
+    db_q("UPDATE ws_ai_requests SET tokens_in = LEAST(tokens_in + ?, " . WS_AI_TOKENS_MAX . "), tokens_out = LEAST(tokens_out + ?, " . WS_AI_TOKENS_MAX . ") WHERE id = ?",
+        array($tokens['in'], $tokens['out'], $request_id));
 }
 
 /**
@@ -976,6 +1010,34 @@ function ws_agent_activity_retry($viewer, $row, $agent)
     }
 
     // A second press, or a second person, while the first new request waits.
+    // Two presses sent at once are taken one after the other: the second
+    // finds the first one's request.
+    $lock = 'pg_ws_agent_retry_' . (int) $agent['id'] . '_' . (int) $row['message_id'];
+
+    if ((int) db_value("SELECT GET_LOCK('" . $lock . "', 5)") !== 1) {
+        return lang('The agent is already being asked about this message again.');
+    }
+
+    $error = ws_agent_activity_retry_locked($viewer, $row, $agent, $rows, $channel_row, $value);
+    db_value("SELECT RELEASE_LOCK('" . $lock . "')");
+
+    return $error;
+}
+
+/**
+ * The part of ws_agent_activity_retry() taken under its lock: the newer
+ * request looked for, the brakes, the new request written and knocked.
+ *
+ * @param array   $viewer
+ * @param array   $row         the failed request
+ * @param array   $agent       ws_agent_shape()
+ * @param array[] $rows        ws_agent_reach_rows() of the channel
+ * @param array   $channel_row the agent's row among them
+ * @param string  $value       ws_agent_request_value() of that row
+ * @return string '' when asked, else why not
+ */
+function ws_agent_activity_retry_locked($viewer, $row, $agent, $rows, $channel_row, $value)
+{
     $newer = (array) db_items("SELECT id, status, message_id FROM ws_ai_requests
         WHERE " . ws_agent_activity_where(array($agent)) . " AND message_id = '" . (int) $row['message_id'] . "' AND id > '" . (int) $row['id'] . "'
             AND status IN ('queued', 'sent', 'running')");
@@ -1079,11 +1141,16 @@ function ws_agent_activity_block($self_url, $viewer, $agent, $counts, $form = nu
     $open = ws_agent_activity_open($agent);
 
     foreach ($open as $row) {
-        $state = ws_agent_request_state($row);
         $channel = ((int) $row['channel_id'] > 0) ? ws_channel((int) $row['channel_id']) : null;
-        $place = ws_agent_activity_place($row, is_array($channel) ? (string) $row['channel_name'] : null, is_array($channel) && ws_can_read_channel($viewer, $channel));
+        $can_read = is_array($channel) && ws_can_read_channel($viewer, $channel);
+        $state = ws_agent_request_state(ws_agent_activity_shown_row($row, $can_read));
+        $message = ((int) $row['message_id'] > 0) ? ws_message((int) $row['message_id']) : null;
+        $message_here = is_array($message) && ((int) $message['deleted_at'] === 0);
+        $place = ws_agent_activity_place($row, is_array($channel) ? (string) $row['channel_name'] : null, $can_read, $message_here);
         $failed = ((string) $row['status'] === 'failed');
-        $may = ws_agent_activity_actions($viewer, $row, $agent, !$failed || (ws_agent_request_message_check($row) === ''),
+        $message_open = !$failed || (((int) $row['message_id'] > 0)
+            && (ws_agent_request_message_refusal($message, is_array($message) ? ws_channel_floor((int) $message['channel_id']) : 0) === ''));
+        $may = ws_agent_activity_actions($viewer, $row, $agent, $message_open,
             !$failed || (is_array($channel) && ws_can_post_channel($viewer, $channel)));
         $may['retry'] = $may['retry'] && !ws_agent_activity_asked_again($row, $open);
         $asker = ((int) $row['requested_by'] > 0) ? ws_person_name((int) $row['requested_by']) : '';

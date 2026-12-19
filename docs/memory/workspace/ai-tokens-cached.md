@@ -12,7 +12,7 @@ description: How an assistant answer's usage is read for each provider (OpenAI, 
 - Responses shape: `input_tokens` / `output_tokens`, with `input_tokens_details.cached_tokens` inside `input_tokens`.
 - Anthropic (kept as it came by `ws_model_anthropic_answer()`): `input_tokens` is only what came after the last cache mark, so `cache_read_input_tokens` and `cache_creation_input_tokens` are added to give `in`. Seen when either key is present.
 - Gemini's own shape (`usageMetadata` at the top, no `usage`): `promptTokenCount` holds `cachedContentTokenCount`; `out` is `candidatesTokenCount` + `thoughtsTokenCount`.
-- A cached figure above the input is held to it (Gemini's own shape too). Field names checked against each provider's documentation on 2026-12-15.
+- A cached figure above the input is held to it (Gemini's own shape too). Every figure and sum is held to INT UNSIGNED's top (`WS_AI_TOKENS_MAX`), and `ws_ai_usage_add()` adds with `LEAST()`. Field names checked against each provider's documentation on 2026-12-15.
 
 ## Where are the cached tokens kept?
 - `tokens_cached` INT UNSIGNED NOT NULL DEFAULT 0 in `ws_ai_requests` and `ws_assist_jobs`, step 11.0.327 (`upgrade_2026_11_0_ws_ai_tokens_cached()`, #15608); rows that exist read 0. Owner decision: `workflow/decisions-made-schema-70.md`.

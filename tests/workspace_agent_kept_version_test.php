@@ -106,6 +106,6 @@ function test_workspace_agent_kept_version_guards()
 	pg_assert_contains('ws_message_kept(', workspace_agent_kept_version_test_source('ws_agent_react'));
 	pg_assert_contains('ws_message_in_past(', workspace_agent_kept_version_test_source('ws_reaction_check'));
 	pg_assert_contains('ws_agent_request_message_check(', workspace_agent_kept_version_test_source('ws_agent_activity_retry'));
-	pg_assert_contains('ws_agent_request_message_check(', workspace_agent_kept_version_test_source('ws_agent_activity_block'));
+	pg_assert_contains('ws_agent_request_message_refusal(', workspace_agent_kept_version_test_source('ws_agent_activity_block'));
 	pg_assert_contains('ws_agent_request_message_refusal(', workspace_agent_kept_version_test_source('ws_agent_request_message_check'));
 }
