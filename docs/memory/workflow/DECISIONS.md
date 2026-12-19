@@ -2000,6 +2000,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/page-form-number-ranges.md: Page form Page Type Settings number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask
 - ui/panel-drawer-backdrop.md: A drawer's backdrop only dims the page with --pg-scrim and never blurs it (backdrop-filter none, no filter in the transition); the main menu's phone drawer uses the same scrim; where the rules sit
 - ui/panel-drawer-default.md: Every panel drawer's default: 12 px gap (8 under 576 px), 20 px corner, the card's surface, paddings, the bottom sheet's safe area and height; where the rules sit
+- ui/panel-favicon.md: Panel favicon (tab icon): the open menu row's drawing on its category tile, light and dark in one SVG, the red unread dot, the site icon on visitor screens
 - ui/panel-phone-screen-name.md: Below 768px a screen names itself in a line under the breadcrumb strip (pg_header_phone_name()), its back arrow on that line; what the hidden bar heading asks of a screen; the tour's phone step
 - ui/panel-screenshots.md: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/phone) on a setup_sandbox.sh instance with sample records: running it, adding a screen, the private page
 - ui/panel-shell-foot.md: Panel foot at the window's bottom, none on the Workspace channel view; top bar description ends 16px before the search field; no Ctrl+K there on Workspace screens
