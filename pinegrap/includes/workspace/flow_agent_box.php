@@ -232,6 +232,42 @@ function ws_step_agent_settlement($request, $answer, $reply_id, $failed_routed, 
 }
 
 /**
+ * Did the request close after the box's deadline? Its answer, or its
+ * failure, then counts as no answer within the box's hours, whether it or
+ * the hourly look comes first. A request with no closing time kept is taken.
+ * Pure.
+ *
+ * @param array $request  ws_ai_requests (status, answered_at)
+ * @param int   $deadline ws_step_agent_deadline()
+ * @return bool
+ */
+function ws_step_agent_late($request, $deadline)
+{
+    $closed = (int) ($request['answered_at'] ?? 0);
+
+    return in_array((string) ($request['status'] ?? ''), array('answered', 'failed', 'cancelled'), true)
+        && ($closed > 0) && ($closed > (int) $deadline);
+}
+
+/**
+ * Leaves a waiting box on failed because its agent gave no answer within
+ * its hours (done where an arrow leaves on failed).
+ *
+ * @param array $step   ws_flow_run_steps row, waiting
+ * @param array $graph  the run's graph
+ * @param array $config ws_step_agent_normalize()
+ * @return bool whether the box settled
+ */
+function ws_step_agent_timeout($step, $graph, $config)
+{
+    $end = ws_step_settlement(false, ws_flow_outcome_routed($graph, $step['node_id'], 'failed'));
+
+    return ws_flow_step_settle($step, 'waiting', $end['status'], $end['outcome'],
+        lang(array('string' => 'The agent gave no answer within {var:1} hours.', 'vars' => $config['closes_in'])),
+        array('answer' => null, 'message_id' => null));
+}
+
+/**
  * An agent the box may ask: an active application or model agent of the
  * registry, null for any other.
  *
@@ -466,6 +502,12 @@ function ws_step_agent_settle($step)
 
     $graph = ws_flow_run_graph($run);
     $node = ws_flow_graph_node($graph, $step['node_id']);
+    $config = ws_step_agent_normalize($node['config'] ?? array());
+
+    if (ws_step_agent_late($request, ws_step_agent_deadline($config, (int) $step['claimed_at']))) {
+        return ws_step_agent_timeout($step, $graph, $config);
+    }
+
     $handle = ws_step_agent_handle((int) ($node['config']['agent_id'] ?? 0));
     $reply_id = (int) ($request['reply_message_id'] ?? 0);
     $reply = ($reply_id > 0) ? ws_message($reply_id) : null;
@@ -502,11 +544,7 @@ function ws_step_agent_recheck($step)
     $now = time();
 
     if ($now >= $deadline) {
-        $end = ws_step_settlement(false, ws_flow_outcome_routed($graph, $step['node_id'], 'failed'));
-
-        return ws_flow_step_settle($step, 'waiting', $end['status'], $end['outcome'],
-            lang(array('string' => 'The agent gave no answer within {var:1} hours.', 'vars' => $config['closes_in'])),
-            array('answer' => null, 'message_id' => null));
+        return ws_step_agent_timeout($step, $graph, $config);
     }
 
     db("UPDATE ws_flow_run_steps SET wake_at = '" . min($now + WS_FLOW_RECHECK, $deadline) . "'
@@ -596,8 +634,10 @@ function ws_flow_box_tiers()
 
 /**
  * The tier of one box: a start is 1, a change box its change's
- * (ws_change_tier(): a deletion, money or an order's status is 3), any
- * other its kind's. Pure but for the catalogues.
+ * (ws_change_tier(): a deletion, money or an order's status is 3), an
+ * assistant box by what its job may write (ws_flow_assist_box_tier()), a
+ * summary mailed to addresses 3, any other its kind's. Pure but for the
+ * catalogues.
  *
  * @param array      $node  kind, config
  * @param array|null $types ws_change_types(), read when null
@@ -612,14 +652,54 @@ function ws_flow_box_tier($node, $types = null)
         return WS_TIER_READ;
     }
 
+    $config = is_array($node['config'] ?? null) ? $node['config'] : array();
+
     if ($kind === 'change') {
-        $config = is_array($node['config'] ?? null) ? $node['config'] : array();
         $fields = is_array($config['fields'] ?? null) ? array_keys($config['fields']) : array();
 
         return ws_change_tier((string) ($config['record'] ?? ''), (($config['action'] ?? '') === 'delete') ? 'delete' : 'update', $fields, $types);
     }
 
+    if ($kind === 'assist') {
+        return ws_flow_assist_box_tier($config);
+    }
+
+    // A summary mailed to addresses is an e-mail; one posted in a channel
+    // only is a message.
+    if ($kind === 'report') {
+        $to = $config['to'] ?? '';
+        $to = is_array($to) ? implode('', array_map('strval', array_filter($to, 'is_scalar'))) : (string) $to;
+
+        return (trim($to) === '') ? WS_TIER_READ : WS_TIER_IRREVERSIBLE;
+    }
+
     return ws_flow_box_tiers()[$kind] ?? WS_TIER_IRREVERSIBLE;
+}
+
+/**
+ * The tier of a "Complete with an assistant" box (flow_assist_box.php): a
+ * record change when its job writes with nobody deciding (an area at
+ * Applies, or proposals applied when the decision time ends), tier 3 when
+ * its "Changes that cannot be undone" is on as well; reading and proposals a
+ * person decides are 1. Read from the settings as saved, so a level the box
+ * no longer knows still counts. Pure.
+ *
+ * @param array $config the box's settings
+ * @return int
+ */
+function ws_flow_assist_box_tier($config)
+{
+    $levels = array_filter(is_array($config['areas'] ?? null) ? $config['areas'] : array(), 'is_string');
+    $applies = in_array('apply', $levels, true)
+        || ((($config['on_close'] ?? '') === 'apply') && in_array('propose', $levels, true));
+
+    if (!$applies) {
+        return WS_TIER_READ;
+    }
+
+    $tier3 = $config['tier3'] ?? false;
+
+    return (($tier3 === true) || ($tier3 === 1) || ($tier3 === '1')) ? WS_TIER_IRREVERSIBLE : WS_TIER_REVERSIBLE;
 }
 
 /**
@@ -679,6 +759,37 @@ function ws_flow_start_agent($app_id)
     $row = db_item("SELECT * FROM ws_agents WHERE kind = 'app' AND status = 'active' AND app_id = '" . (int) $app_id . "' ORDER BY id LIMIT 1");
 
     return is_array($row) ? $row : null;
+}
+
+/**
+ * The handle of the calling application's agent when it is a registry
+ * application agent that is not active (paused or switched off), '' for any
+ * other caller or a person's own session: such a key is no assistant any
+ * more (ws_assistants() lists active agents), and it must not start a run
+ * of any tier as an ordinary application's key would.
+ *
+ * @param int $app_id
+ * @return string
+ */
+function ws_flow_start_agent_stopped($app_id)
+{
+    if (((int) $app_id <= 0) || !function_exists('ws_agents_ready') || !ws_agents_ready()
+        || (function_exists('api_current_device') && (api_current_device() !== null))) {
+        return '';
+    }
+
+    return (string) db_value("SELECT handle FROM ws_agents WHERE kind = 'app' AND status <> 'active' AND app_id = '" . (int) $app_id . "' ORDER BY id LIMIT 1");
+}
+
+/**
+ * Why a paused or switched-off application agent may not start a run. Pure.
+ *
+ * @param string $handle
+ * @return string
+ */
+function ws_flow_agent_stopped_refusal($handle)
+{
+    return lang(array('string' => '@{var:1} is not active on the Agents card (Site Settings), so it starts no run of a flow; a person sets it back to Active there.', 'vars' => (string) $handle));
 }
 
 /**

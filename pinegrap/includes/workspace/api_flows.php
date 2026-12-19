@@ -2183,6 +2183,14 @@ function ws_api_flow_runs_start($params)
         api_fail(403, 'forbidden', lang('An assistant does not start or cancel the runs of a flow; the person does.'));
     }
 
+    // A paused or switched-off agent's key is no assistant any more: it is
+    // refused, not taken as an ordinary application's key with no tier.
+    $stopped = $agent ? '' : ws_flow_start_agent_stopped(ws_api_app_id());
+
+    if ($stopped !== '') {
+        api_fail(403, 'forbidden', ws_flow_agent_stopped_refusal($stopped));
+    }
+
     ws_api_flows_ready();
 
     $data = array_key_exists('token', $params) ? array('token' => (string) $params['token']) : array();
