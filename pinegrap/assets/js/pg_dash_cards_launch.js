@@ -36,12 +36,14 @@
     // The bell line of a customer's answer leads to
     // welcome.php#launch-summary; on the dashboard itself only the hash
     // changes, so the drawer opens here as well as when the card is drawn.
-    window.addEventListener("hashchange", function () {
-        if (current && window.pgUI && window.location.hash === "#launch-summary") {
-            summaryOpened = true;
-            summaryDrawer(current.data);
-        }
-    });
+    if (window.addEventListener) {
+        window.addEventListener("hashchange", function () {
+            if (current && window.pgUI && window.location.hash === "#launch-summary") {
+                summaryOpened = true;
+                summaryDrawer(current.data);
+            }
+        });
+    }
 
     function save(request, done, failed) {
         request.action = "launch_journey_save";
