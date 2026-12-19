@@ -72,3 +72,70 @@ function test_workspace_flow_templates_hunt_skipped_reads_the_condition()
 	pg_assert_same(5, count($graph['nodes']), 'start, two conditions, the step and one follow-up');
 	pg_assert_true(in_array('if1>then1:no', $edges, true) && in_array('if2>then1:no', $edges, true), 'one follow-up on both no arrows');
 }
+
+// Every built-in template, with the assistant ones: each box but a pure one
+// has an arrow in, each arrow joins two boxes there, each value a box reads
+// of another comes from a box before it, and its motion grows an arrow
+// only once both its boxes are in.
+function test_workspace_flow_templates_hunt_every_graph_is_whole()
+{
+	require_once(__DIR__ . '/workspace_flow_templates_test.php');
+	require_once(__DIR__ . '/workspace_flow_assist_ready_test.php');
+
+	$kinds = ws_flow_kinds();
+	$seen = 0;
+
+	foreach (array(0, 3) as $channel) {
+		$fill = ws_flow_templates_test_fill(array('channel' => $channel, 'recap_ai' => true, 'assist' => ws_flow_assist_ready_test_assist()));
+
+		foreach (ws_flow_templates($fill) as $template) {
+			$graph = $template['graph'];
+			$kind_of = array_column($graph['nodes'], 'kind', 'id');
+			$parents = array();
+			$seen++;
+
+			foreach ($graph['edges'] as $edge) {
+				pg_assert_true(isset($kind_of[$edge['from']], $kind_of[$edge['to']]), $template['key'] . ': arrow ' . $edge['from'] . '>' . $edge['to']);
+				$parents[$edge['to']][] = $edge['from'];
+			}
+
+			foreach (array_slice($graph['nodes'], 1) as $node) {
+				pg_assert_true(!empty($kinds[$node['kind']]['pure']) || !empty($parents[$node['id']]), $template['key'] . ': an arrow into ' . $node['id']);
+			}
+
+			foreach (ws_flow_template_threads($graph) as $thread) {
+				if (!empty($kinds[$kind_of[$thread['from']]]['pure']) || !empty($kinds[$kind_of[$thread['to']]]['pure'])) {
+					continue;
+				}
+
+				$before = array();
+				$queue = $parents[$thread['to']] ?? array();
+
+				while ($queue) {
+					$id = array_shift($queue);
+
+					if (!isset($before[$id])) {
+						$before[$id] = true;
+						$queue = array_merge($queue, $parents[$id] ?? array());
+					}
+				}
+
+				pg_assert_true(isset($before[$thread['from']]), $template['key'] . ': ' . $thread['to'] . ' reads ' . $thread['from'] . ' after it');
+			}
+
+			pg_assert_same(count(ws_flow_template_threads($graph)), $template['threads'], $template['key'] . ' threads');
+			$in = array();
+
+			foreach ($template['motion']['boxes'] as $box) {
+				$in[$box['id']] = $box['at'] + $box['ms'];
+			}
+
+			foreach ($template['motion']['arrows'] as $arrow) {
+				$edge = $graph['edges'][$arrow['edge']];
+				pg_assert_true($arrow['at'] >= max($in[$edge['from']], $in[$edge['to']]), $template['key'] . ': arrow after its boxes');
+			}
+		}
+	}
+
+	pg_assert_true($seen > 60, 'the templates of both fills, the assistant ones too');
+}
