@@ -5098,6 +5098,7 @@
     "The folder's style": "Klasörün stili",
     "The folders and files the web server cannot write to will be set to 0777 / 0666. On a server shared with other accounts this lets them write there too; on a server that is yours alone it costs nothing.": "Web sunucusunun yazamadığı klasör ve dosyalar 0777 / 0666 yapılacak. Başka hesaplarla paylaşılan bir sunucuda bu onların da oraya yazabilmesi demektir; yalnız size ait bir sunucuda hiçbir bedeli yoktur.",
     "The folders could not be loaded.": "Klasörler yüklenemedi.",
+    "The follow-up is being opened already. Try again in a moment.": "Takip görevi şu anda zaten açılıyor. Biraz sonra yeniden deneyin.",
     "The followers' records": "İzleyicilerin kayıtları",
     "The following copies then count from the new day, as when the due date is changed in the task.": "Sonraki kopyalar yeni günden sayılır; görev penceresinde bitiş tarihini değiştirmekle aynı.",
     "The following email could not be delivered.": "Aşağıdaki e-posta teslim edilemedi.",
