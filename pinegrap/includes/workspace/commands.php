@@ -1675,6 +1675,24 @@ function ws_command_task_labels_write($viewer, $task_id, $parsed)
 }
 
 /**
+ * The title of a task made of a reply: the answered message's words on one
+ * line, cut at 200 characters. The task's readers may not read the tagged
+ * channel, page, order or contact, so a # tag reads as a word of its kind
+ * and a message tag as its number (ws_tag_neutral_label()); an @ tag keeps
+ * its name. Only this frozen line changes: a description made of the
+ * writer's own message keeps the tags, drawn by each reader's rights.
+ *
+ * @param array      $viewer
+ * @param string     $body the answered message's body
+ * @param array|null $refs resolved @ tags (null: resolved with the viewer)
+ * @return string
+ */
+function ws_command_task_reply_title($viewer, $body, $refs = null)
+{
+    return mb_substr(ws_plain_line($viewer, (string) $body, $refs, false, true), 0, 200, 'UTF-8');
+}
+
+/**
  * The task a command points at: "T-42", "G-42", "#42", "42" or a task tag.
  *
  * @param string $text
@@ -2391,9 +2409,7 @@ function ws_command_task($viewer, $channel, $text, $options)
             return array('type' => 'error', 'error' => lang('That message could not be found.'));
         }
 
-        // A message tag in its words reads as its number: the task's readers
-        // may not read the referenced message's channel.
-        $parsed['title'] = mb_substr(ws_plain_line($viewer, ws_message_refs_as_numbers((string) $message['body'])), 0, 200, 'UTF-8');
+        $parsed['title'] = ws_command_task_reply_title($viewer, (string) $message['body']);
 
         // The menu fills the description only from the writer's own message.
         if (((string) $message['sender_kind'] === 'user') && ((int) $message['sender_id'] === (int) $viewer['id'])) {
