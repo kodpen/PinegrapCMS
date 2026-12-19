@@ -348,12 +348,38 @@ function pg_ga_state_parse($stored)
 
 // Why the last reading failed, as the cards say it; '' after a good one. A
 // failed reading keeps the report before it, so the cards draw this beside
-// those figures too. Pure but for lang().
-function pg_ga_failure_text($state)
+// those figures too. With $has_account false (pg_ga_connection() found no
+// Google account) it says the account is gone at once, before the next
+// reading records it. Pure but for lang().
+function pg_ga_failure_text($state, $has_account = true)
 {
     $error = (is_array($state) && isset($state['fetch_error'])) ? (string) $state['fetch_error'] : '';
 
+    if (!$has_account) {
+        $error = pg_ga_account_gone_text();
+    }
+
     return ($error === '') ? '' : lang(array('string' => 'The Google Analytics figures could not be read: {var:1}', 'vars' => $error));
+}
+
+// The error of a chosen property whose Google account is no longer there.
+function pg_ga_account_gone_text()
+{
+    return lang('The Google account connected for Google Analytics is no longer there.');
+}
+
+// What a reading writes into the state. A good one: its time, no error and
+// its report. A failed one only its error: the time of the last good
+// reading stays, so the hourly job tries again on its next run rather than
+// a whole cache window later, and the cards keep that report beside the
+// error. Pure.
+function pg_ga_reading_changes($ok, $error, $report, $now)
+{
+    if (!$ok) {
+        return array('fetch_error' => (string) $error);
+    }
+
+    return array('fetched_at' => (int) $now, 'fetch_error' => '', 'report' => $report);
 }
 
 /* ---------------------------------------------------------------------------
@@ -559,29 +585,38 @@ function pg_ga_refresh($force = false)
 {
     $state = pg_ga_state();
 
-    if (!pg_ga_linked($state) || (!$force && !pg_ga_due($state['fetched_at'], time()))) {
+    if (!pg_ga_linked($state)) {
         return array('ok' => true, 'ran' => false, 'error' => '');
     }
 
+    // An account disconnected since the last reading is recorded on the next
+    // run, not once the cache window ends; only once, not every hour.
     $connection = pg_ga_connection($state);
 
     if (!is_array($connection)) {
-        $error = lang('The Google account connected for Google Analytics is no longer there.');
-        pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => $error), $state['property']);
+        $error = pg_ga_account_gone_text();
+
+        if ($state['fetch_error'] !== $error) {
+            pg_ga_state_save(pg_ga_reading_changes(false, $error, null, time()), $state['property']);
+        }
 
         return array('ok' => false, 'ran' => true, 'error' => $error);
+    }
+
+    if (!$force && !pg_ga_due($state['fetched_at'], time())) {
+        return array('ok' => true, 'ran' => false, 'error' => '');
     }
 
     $period = pg_ga_period(date('Y-m-d'));
     $call = pg_ga_call($connection['id'], 'POST', PG_GA_DATA_API . '/properties/' . $state['property'] . ':batchRunReports', array('requests' => pg_ga_report_requests($period)));
 
     if (!$call['ok']) {
-        pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => $call['error']), $state['property']);
+        pg_ga_state_save(pg_ga_reading_changes(false, $call['error'], null, time()), $state['property']);
 
         return array('ok' => false, 'ran' => true, 'error' => $call['error']);
     }
 
-    pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => '', 'report' => pg_ga_report_parse($call['data'], $period)), $state['property']);
+    pg_ga_state_save(pg_ga_reading_changes(true, '', pg_ga_report_parse($call['data'], $period), time()), $state['property']);
 
     return array('ok' => true, 'ran' => true, 'error' => '');
 }
@@ -683,11 +718,55 @@ function pg_ga_tag_input($input)
     return array(
         'values' => array(
             'google_analytics'                 => $enabled,
-            'google_analytics_web_property_id' => pg_ga_tag_id($tag),
+            // Google's tag IDs are upper case; one typed in lower case
+            // would name no tag in the script address and gtag('config').
+            'google_analytics_web_property_id' => strtoupper(pg_ga_tag_id($tag)),
             'stats_url'                        => $stats_url,
         ),
         'errors' => $errors,
     );
+}
+
+// The order receipt's purchase event for the Google tag, '' for no order.
+// An order keeps its amounts in the currency it was charged in (a market
+// order may be in the market's), so the event names that currency; every
+// amount is stored in hundredths. Pure.
+function pg_ga_purchase_event($order, $items, $base, $affiliation)
+{
+    if (!is_array($order)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+
+    $amount = function ($value) {
+        return escape_javascript((string) ((int) $value / 100));
+    };
+
+    $event =
+        "\n" .
+        '    gtag(\'event\', \'purchase\', {' . "\n" .
+        '        currency: \'' . escape_javascript(pg_order_amount_currency($order, $base)) . '\',' . "\n" .
+        '        transaction_id: \'' . escape_javascript((string) $order['order_number']) . '\',' . "\n" .
+        '        affiliation: \'' . escape_javascript((string) $affiliation) . '\',' . "\n" .
+        '        value: \'' . $amount($order['total']) . '\',' . "\n" .
+        '        shipping: \'' . $amount($order['shipping']) . '\',' . "\n" .
+        '        tax: \'' . $amount($order['tax']) . '\',' . "\n" .
+        '        items: [' . "\n";
+
+    foreach ((array) $items as $item) {
+        $event .=
+            '            {' . "\n" .
+            '                item_id: \'' . escape_javascript((string) $item['product_name']) . '\',' . "\n" .
+            '                item_name: \'' . escape_javascript((string) $item['short_description']) . '\',' . "\n" .
+            '                price: \'' . $amount($item['price']) . '\',' . "\n" .
+            '                quantity: \'' . escape_javascript((string) (int) $item['quantity']) . '\'' . "\n" .
+            '            },' . "\n";
+    }
+
+    return $event .
+        '        ]' . "\n" .
+        '    });' . "\n";
 }
 
 // Stores what pg_ga_tag_input() took.

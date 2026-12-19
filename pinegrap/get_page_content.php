@@ -1378,7 +1378,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // tag would report a page view with the address the render was asked by.
         // A stored ID that is not a Google tag ID prints no tag at all: it
         // would break the script address and the inline script.
-        $google_analytics_tag_id = pg_ga_tag_id(GOOGLE_ANALYTICS_WEB_PROPERTY_ID);
+        // An ID stored in lower case before the form took it in upper case.
+        $google_analytics_tag_id = strtoupper(pg_ga_tag_id(GOOGLE_ANALYTICS_WEB_PROPERTY_ID));
 
         if ((GOOGLE_ANALYTICS == TRUE) && ($google_analytics_tag_id !== '') && !pg_seo_rendering()) {
 
@@ -1391,30 +1392,22 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 && (isset($_SESSION['ecommerce']['completed_order_id']) == TRUE)
             ) {
 
+                $completed_order_id = (int) $_SESSION['ecommerce']['completed_order_id'];
+
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
+
+                // The order's amounts are in the currency it was charged in
+                // (pg_ga_purchase_event()), so that currency is read with them.
                 $order = db_item(
                     "SELECT
                         order_number,
                         order_date,
                         total,
                         tax,
-                        shipping,
-                        billing_city,
-                        billing_state,
-                        billing_country
+                        shipping" . (pg_schema_has('orders', 'charged_currency') ? ",
+                        charged_currency" : "") . "
                     FROM orders
-                    WHERE id = '" . (int) $_SESSION['ecommerce']['completed_order_id'] . "'");
-
-                $output_ecommerce_tracking_data .=
-                    "\n" .
-                    '    gtag(\'event\', \'purchase\', {' . "\n" .
-                    '        currency: \'' . BASE_CURRENCY_CODE . '\',' . "\n" .
-                    '        transaction_id: \'' . $order['order_number'] . '\',' . "\n" .
-                    '        affiliation: \'' . escape_javascript(ORGANIZATION_NAME) . '\',' . "\n" .
-                    '        value: \'' . $order['total'] / 100 . '\',' . "\n" .
-                    '        shipping: \'' . $order['shipping'] / 100 . '\',' . "\n" .
-                    '        tax: \'' . $order['tax'] / 100 . '\',' . "\n" . 
-                    '        items: [' . "\n";
-
+                    WHERE id = '" . $completed_order_id . "'");
 
                 $sql_recurring_start_date = "";
 
@@ -1424,7 +1417,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
                     || (ECOMMERCE_PAYMENT_GATEWAY != 'ClearCommerce')
                 ) {
-                    $sql_recurring_start_date = "|| (order_items.recurring_start_date <= '" . date('Y-m-d', $order['order_date']) . "')";
+                    $sql_recurring_start_date = "|| (order_items.recurring_start_date <= '" . date('Y-m-d', (int) ($order['order_date'] ?? 0)) . "')";
                 }
                 
                 // Get order items that appear in today's charges (i.e. does not include future charges for recurring products,
@@ -1447,7 +1440,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     FROM order_items
                     LEFT JOIN products ON order_items.product_id = products.id
                     WHERE
-                        (order_items.order_id = '" . $_SESSION['ecommerce']['completed_order_id'] . "')
+                        (order_items.order_id = '" . $completed_order_id . "')
                         AND
                         (
                             (order_items.recurring_payment_period = '')
@@ -1456,22 +1449,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     GROUP BY order_items.product_id
                     ORDER BY order_items.id ASC");
 
-                // Loop through all order items in order to send data to Google Analytics.
-                foreach ($order_items as $order_item) {
-
-                    $output_ecommerce_tracking_data .=
-                        '            {' . "\n" .
-                        '                item_id: \'' . escape_javascript($order_item['product_name']) . '\',' . "\n" .
-                        '                item_name: \'' . escape_javascript($order_item['short_description']) . '\',' . "\n" .
-                        '                price: \'' . $order_item['price'] / 100 . '\',' . "\n" .
-                        '                quantity: \'' . $order_item['quantity'] . '\'' . "\n" .
-                        '            },' . "\n";
-
-                }
-
-                $output_ecommerce_tracking_data .= 
-                    '        ]' . "\n" . 
-                    '    });' . "\n";
+                $output_ecommerce_tracking_data .= pg_ga_purchase_event($order, $order_items, BASE_CURRENCY_CODE, ORGANIZATION_NAME);
             }
             $output_google_analytics =
                 '<!-- Google tag (gtag.js) -->' . "\n" .

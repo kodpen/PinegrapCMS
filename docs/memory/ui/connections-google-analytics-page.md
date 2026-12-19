@@ -8,6 +8,7 @@ module: google_analytics
 - On `connections.php?service=google_analytics` (CX11b, the Visitors and privacy group of `connections-one-place.md`), no longer on Site Settings › Visitors and privacy › Visitor Tracking.
 - "Connection details" ("Bağlantı bilgileri"), first form: the switch "Enable Google Analytics", "Web Property ID" (the Google tag ID) and "Website Analytics URL" (the Visitors menu's link), "Save" filled. `pg_ga_tag_input()` takes each in its own format, `pg_ga_tag_save()` writes the three `config` columns. Under them the switch "Measure visitors who refuse cookies, without cookies", saved by the same Save into `config_text` (`platform/ga-cookieless-measurement.md`).
 - Second form, "Google Analytics figures": the property list, or the chosen property with "Read the figures now" and "Stop using this property", through `pg_ga_save_from_screen()` as before.
+- A chosen property keeps that block after its Google account was disconnected, with "The Google account connected for Google Analytics is no longer there." (#16928); before, the page showed only the connect line and the property could not be let go.
 - "Status": the Google accounts connected for `google_analytics` with "Connect a Google account", the tag's state, "Visitors who refuse" while the tag is on, the chosen property. "Where it is used": the tag (to the Visitor Tracking card) and the figures (to the dashboard).
 
 ## Who may change it?

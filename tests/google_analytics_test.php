@@ -267,7 +267,8 @@ function test_google_analytics_failure_text()
 	// Both cards draw it while they still have a report.
 	foreach (array('includes/dashboard/widgets/widget_32.php', 'includes/dashboard/v2/cards/ga.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
-		pg_assert_true(substr_count($source, 'pg_ga_failure_text(') >= 2, $file . ': with and without a report');
+		pg_assert_true(substr_count($source, 'pg_ga_failure_text(') === 1, $file . ': read once');
+		pg_assert_true(substr_count($source, '$failure') >= 3, $file . ': with and without a report');
 	}
 }
 

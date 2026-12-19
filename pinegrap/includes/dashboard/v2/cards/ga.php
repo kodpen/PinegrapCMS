@@ -151,10 +151,14 @@ function pg_dashboard_v2_card_ga($user, $period, $compare, $parts = array())
 
     $report = $state['report'];
 
+    // Said at once when the Google account was disconnected since the last
+    // reading: its figures are no longer current.
+    $failure = pg_ga_failure_text($state, is_array(pg_ga_connection($state)));
+
     if (!$report) {
         return array('status' => 'success', 'data' => array(
-            'empty' => (pg_ga_failure_text($state) !== '')
-                ? pg_ga_failure_text($state)
+            'empty' => ($failure !== '')
+                ? $failure
                 : lang('No figures yet. They are read from Google Analytics within the hour.'),
         ));
     }
@@ -220,7 +224,7 @@ function pg_dashboard_v2_card_ga($user, $period, $compare, $parts = array())
         'url'           => ((int) $user['role'] < 3) ? 'connections.php?service=google_analytics' : '',
         'link'          => (string) $state['property_name'],
         // The last reading failed: the figures above are from the one before.
-        'failed'        => pg_ga_failure_text($state),
+        'failed'        => $failure,
     );
 
     // The Top pages part reads the same kept report: no request to Google.
