@@ -2660,6 +2660,7 @@
     "Who comes to my home?": "Evime kim gelir?",
     "Who connects": "Kim bağlanıyor",
     "Who decides": "Kim karar veriyor",
+    "Who decides on its proposals: {var:1} cannot write in #{var:2}; choose who decides again on “Limits and approval”.": "Önerileri hakkında karar verenler: {var:1}, #{var:2} kanalına yazamıyor; “Sınırlar ve onay” sekmesinde karar verecek kişileri yeniden seçin.",
     "Who decides on rows that propose": "Öneren satırlar için kim karar verir",
     "Who decides what: list the decisions that need every shareholder, and leave the rest to the board.": "Kim neye karar verir: tüm ortakların onayını gerektiren kararları sayın, gerisini yönetim kuruluna bırakın.",
     "Who did what in the ERP, when and from where: documents, receipts, accounts, expenses and every change the ERP screens record. Kept for as long as the books are, unlike the site log, which is emptied after six months.": "ERP'de kimin neyi, ne zaman ve nereden yaptığı: belgeler, tahsilat ve ödemeler, cariler, giderler ve ERP ekranlarının kaydettiği her değişiklik. Altı ayda boşaltılan site günlüğünün aksine defterler durdukça saklanır.",

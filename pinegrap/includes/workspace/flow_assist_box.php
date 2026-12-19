@@ -403,7 +403,7 @@ function ws_step_assist_problem_list($config, $name)
         $problems['assistant'] = lang(array('string' => 'The box {var:1} needs the assistant who does the job.', 'vars' => $name));
     }
 
-    if (trim($config['instruction']) === '') {
+    if (ws_step_assist_blank($config['instruction'])) {
         $problems['instruction'] = lang(array('string' => 'The box {var:1} needs the instruction that says what to do.', 'vars' => $name));
     } elseif (($config['mode'] !== 'list') && function_exists('ws_assist_ready_instructions') && ws_assist_ready_needs_records($config['instruction'], ws_assist_ready_instructions())) {
         // A ready text that speaks of one record ("Read the post") with no
@@ -427,6 +427,66 @@ function ws_step_assist_problem_list($config, $name)
     }
 
     return $problems;
+}
+
+/**
+ * Whether a text holds nothing to read: only spaces, line ends, no-break
+ * spaces and the invisible format characters (zero-width space, joiners,
+ * word joiner, byte order mark, soft hyphen). trim() keeps those, so an
+ * instruction pasted as such passed as written. Pure.
+ *
+ * @param mixed $text
+ * @return bool
+ */
+function ws_step_assist_blank($text)
+{
+    $text = (string) $text;
+
+    return (string) preg_replace('/[\s\p{Z}\p{Cf}]+/u', '', $text) === '';
+}
+
+/**
+ * Why the people chosen to decide on the box's proposals could never decide:
+ * with "Everyone approves" one of them does not write in the report channel
+ * (gone from the team, left the channel, account deleted); with "One of them
+ * is enough" none of them does. Every proposal would then wait until its
+ * decision time ends. '' when they can, and for the other kinds of decider.
+ * Pure but for lang().
+ *
+ * @param array  $deciders ws_step_assist_deciders_normalize()
+ * @param array  $writes   person id => whether they write in the channel
+ * @param array  $names    person id => name ('' for an account that is gone)
+ * @param string $channel  the report channel's name
+ * @return string
+ */
+function ws_step_assist_deciders_refusal($deciders, $writes, $names, $channel)
+{
+    $deciders = ws_step_assist_deciders_normalize($deciders);
+
+    if ($deciders['kind'] !== 'chosen') {
+        return '';
+    }
+
+    $cannot = array();
+
+    foreach ($deciders['ids'] as $id) {
+        if (empty($writes[$id])) {
+            $cannot[] = $id;
+        }
+    }
+
+    if (empty($cannot) || (($deciders['need'] === 'one') && (count($cannot) < count($deciders['ids'])))) {
+        return '';
+    }
+
+    if ($deciders['need'] === 'all') {
+        $name = (string) ($names[$cannot[0]] ?? '');
+        $name = ($name !== '') ? $name : '#' . $cannot[0];
+
+        return lang(array('string' => 'Who decides on its proposals: {var:1} cannot write in #{var:2}; choose who decides again on “Limits and approval”.', 'vars' => array($name, (string) $channel)));
+    }
+
+    return lang(array('string' => 'None of the people who decide on its proposals can write in #{var:1}: choose who decides again on “Limits and approval”.', 'vars' => (string) $channel));
 }
 
 /**
@@ -634,6 +694,25 @@ function ws_step_assist_check($viewer, $config)
 
     if (!$channel || !empty($channel['archived_at']) || !ws_can_post_channel($viewer, $channel)) {
         return $fail(lang('The channel it reports to is gone, or you cannot post in it.'));
+    }
+
+    // The people chosen to decide must write in the report channel, where
+    // the work card is decided; else every proposal waits unanswered.
+    if ($config['deciders']['kind'] === 'chosen') {
+        $writes = array();
+        $names = array();
+
+        foreach ($config['deciders']['ids'] as $id) {
+            $person = (function_exists('ws_user_in_team_now') && !ws_user_in_team_now($id)) ? null : ws_change_viewer_for_id($id);
+            $writes[$id] = $person && ws_can_post_channel($person, $channel);
+            $names[$id] = function_exists('ws_person_name') ? ws_person_name($id) : '';
+        }
+
+        $refusal = ws_step_assist_deciders_refusal($config['deciders'], $writes, $names, (string) $channel['name']);
+
+        if ($refusal !== '') {
+            return $fail($refusal);
+        }
     }
 
     // A list's records: a source the person reads, filters that fit it.
