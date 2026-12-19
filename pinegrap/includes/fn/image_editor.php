@@ -2024,6 +2024,7 @@ function pg_image_editor_strings_text()
         'textFontDisplay'     => lang('Poster'),
         'textFontMono'        => lang('Monospace'),
         'textSize'            => lang('Size'),
+        'textCurve'           => lang('Curve'),
         'textStyle'           => lang('Style and alignment'),
         'textBold'            => lang('Bold'),
         'textItalic'          => lang('Italic'),

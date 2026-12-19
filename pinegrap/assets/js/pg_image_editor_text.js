@@ -215,10 +215,11 @@
             outer.setAttribute('filter', 'url(#' + id + ')');
         }
 
-        // A typing text's background covers the letters typed so far.
+        // A typing text's background covers the letters typed so far; a
+        // curved text has none.
         var back = lay.back || { x: 0, y: 0, w: lay.w, h: lay.h };
 
-        if (l.bg && back.w) {
+        if (l.bg && back.w && !lay.curve) {
             var bgGrad = M.gradNorm(l.bgGrad), paint = bgGrad ? X.gradNode({ w: lay.w, h: lay.h }, bgGrad) : null;
 
             if (paint) {
@@ -228,19 +229,39 @@
             g.appendChild(svg('rect', { x: back.x, y: back.y, width: back.w, height: back.h, rx: fx.radius || null, fill: paint ? 'url(#' + paint.getAttribute('id') + ')' : l.bg }));
         }
 
+        var letterNode = function (extra) {
+            var n = svg('text', Object.assign({
+                'font-family': M.textFamily(l.font), 'font-size': lay.size, 'font-weight': Number(l.weight) || 400,
+                'font-style': l.italic ? 'italic' : null, fill: l.color || '#000000',
+                stroke: fx.outline ? fx.outline.color : null, 'stroke-width': fx.outline ? fx.outline.width * 2 : null,
+                'stroke-linejoin': fx.outline ? 'round' : null, 'paint-order': fx.outline ? 'stroke' : null
+            }, extra || {}));
+
+            n.style.whiteSpace = 'pre';
+
+            return n;
+        };
+
+        // A curved text: a <text> per letter turned on its own place of the
+        // arc (no textPath, which a saved SVG would not keep).
+        if (lay.curve) {
+            lay.curve.letters.forEach(function (c) {
+                var n = letterNode({ x: Math.round(-c.w * 50) / 100, y: 0, transform: 'translate(' + c.x + ' ' + c.y + ')' + (c.a ? ' rotate(' + c.a + ')' : '') });
+
+                n.textContent = c.c;
+                g.appendChild(n);
+            });
+            outer.appendChild(g);
+
+            return outer;
+        }
+
         lay.lines.forEach(function (line) {
             if (!line.text) {
                 return;
             }
 
-            var n = svg('text', {
-                'font-family': M.textFamily(l.font), 'font-size': lay.size, 'font-weight': Number(l.weight) || 400,
-                'font-style': l.italic ? 'italic' : null, fill: l.color || '#000000',
-                stroke: fx.outline ? fx.outline.color : null, 'stroke-width': fx.outline ? fx.outline.width * 2 : null,
-                'stroke-linejoin': fx.outline ? 'round' : null, 'paint-order': fx.outline ? 'stroke' : null
-            });
-
-            n.style.whiteSpace = 'pre';
+            var n = letterNode();
 
             if (line.chars) {
                 line.chars.forEach(function (c) {
@@ -268,7 +289,17 @@
     // letters.
     function drawBody(g, l, lay, fx) {
         var put = function (paint, line) {
-            if (line.chars) {
+            if (lay.curve) {
+                // A curved text's letters, each turned on its place of the
+                // arc (lay.curve, so put() is called once).
+                lay.curve.letters.forEach(function (c) {
+                    g.save();
+                    g.translate(c.x, c.y);
+                    g.rotate(c.a * Math.PI / 180);
+                    paint(c.c, -c.w / 2, 0);
+                    g.restore();
+                });
+            } else if (line.chars) {
                 line.chars.forEach(function (c) { paint(c[0], line.x + c[1], line.base); });
             } else if (line.text) {
                 paint(line.text, line.x, line.base);
@@ -278,7 +309,7 @@
         // A typing text's background covers the letters typed so far.
         var back = lay.back || { x: 0, y: 0, w: lay.w, h: lay.h };
 
-        if (l.bg && back.w) {
+        if (l.bg && back.w && !lay.curve) {
             g.fillStyle = M.gradNorm(l.bgGrad) ? X.gradPaint(g, { w: lay.w, h: lay.h }, M.gradNorm(l.bgGrad)) : l.bg;
             g.beginPath();
 
@@ -295,15 +326,17 @@
         g.textBaseline = 'alphabetic';
         g.textAlign = 'left';
 
+        var lines = lay.curve ? [null] : lay.lines;
+
         if (fx.outline) {
             g.strokeStyle = fx.outline.color;
             g.lineWidth = fx.outline.width * 2;
             g.lineJoin = 'round';
-            lay.lines.forEach(function (line) { put(function (s, x, y) { g.strokeText(s, x, y); }, line); });
+            lines.forEach(function (line) { put(function (s, x, y) { g.strokeText(s, x, y); }, line); });
         }
 
         g.fillStyle = l.color || '#000000';
-        lay.lines.forEach(function (line) { put(function (s, x, y) { g.fillText(s, x, y); }, line); });
+        lines.forEach(function (line) { put(function (s, x, y) { g.fillText(s, x, y); }, line); });
     }
 
     // A text on the save's canvas, drawn first on a canvas of its own so a
@@ -498,7 +531,9 @@
             return;
         }
 
-        var l = (ed.id && this.layer(ed.id)) || ed.layer, lay = layout(M.textShown(l, t('textPlaceholder'))), fx = M.textEffects(l), box = M.textFit(l, lay);
+        // A curved text is typed straight, its box kept round the curve's
+        // middle (M.textFit()); it bends again when the typing ends.
+        var l = (ed.id && this.layer(ed.id)) || ed.layer, lay = layout(Object.assign({}, M.textShown(l, t('textPlaceholder')), { arc: 0 })), fx = M.textEffects(l), box = M.textFit(l, lay);
         var v = this.view, vr = this.viewRect(), k = v.k, s = ed.area.style;
 
         s.left = (v.x + (box.x - vr.x) * k) + 'px';
@@ -676,7 +711,11 @@
         body.appendChild(part(t('textFont'), [
             X.arrowKeys(fonts),
             this.fontSheetButton ? this.fontSheetButton(l.font) : null,
-            this.textSlider(t('textSize'), [4, Math.max(200, Math.round(Math.max(this.viewRect().h * 0.6, size)))], Math.round(size), 'px', function (n) { return { size: n }; }, 'text-size')
+            this.textSlider(t('textSize'), [4, Math.max(200, Math.round(Math.max(this.viewRect().h * 0.6, size)))], Math.round(size), 'px', function (n) { return { size: n }; }, 'text-size'),
+            // The bend in degrees, its notch at 0 (straight); a minus bends downward.
+            slideRow({ label: t('textCurve'), min: -360, max: 360, step: 1, value: Math.round(M.textArc(l.arc)), unit: '°', signed: true,
+                input: function (n) { set({ arc: n }, 'text-curve', true); },
+                change: function () { self.history.key = null; } })
         ], chosen || (/^g:/.test(String(l.font || '')) ? String(l.font).slice(2) : '')));
 
         body.appendChild(part(t('textStyle'), [el('div', { class: 'pgie-two' }, [
