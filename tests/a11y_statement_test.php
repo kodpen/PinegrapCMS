@@ -171,3 +171,18 @@ function test_a11y_statement_widget_keeps_line_breaks()
 	pg_assert_false(strpos($html, '&amp;amp;'), 'never twice');
 	pg_assert_contains('Line one<br>', $html, 'the feedback text keeps its lines');
 }
+
+function test_a11y_statement_page_count_phrase()
+{
+	pg_assert_same('1 page', pg_a11y_pages_text(1), 'one page is singular');
+	pg_assert_same('3 pages', pg_a11y_pages_text(3), 'more pages are plural');
+
+	$data = array('summary' => array('a11y_img_alt' => array('pages' => 1, 'occurrences' => 1)), 'error_pages' => 1, 'pages' => 10, 'last_run' => 1700000000);
+	$row = pg_a11y_statement_parts(pg_a11y_statement_clean(array()), $data, _a11y_statement_test_rules(), 'example.com')['rows'][0];
+	pg_assert_same('1', $row['__limit_pages'], 'the bare number stays for trees saved before the phrase token');
+	pg_assert_same('1 page', $row['__limit_pages_text'], 'the row carries the whole phrase');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_false(strpos($js, "asPlain('span', '', ' ' + _sdT('pages')"), 'the starter adds no fixed plural label after the count');
+	pg_assert_contains("'__limit_pages_text'", $js, 'the starter and the palette use the phrase token');
+}
