@@ -20,6 +20,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// ws_canvas_key_number_any(), the twin of Number() the scene times read.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
+
 /**
  * The board sizes an agent names, as the New image dialog offers them
  * (M.BOARD_PRESETS).
@@ -90,6 +93,22 @@ function ws_canvas_board_round($value)
 function ws_canvas_board_is_number($value)
 {
     return is_int($value) || is_float($value);
+}
+
+/**
+ * Number(value) || fallback of JavaScript: a stored scene time read as
+ * the editor reads it (text and a list of one element too), Infinity
+ * kept, so the caller's clamp gives its end. Pure.
+ *
+ * @param mixed     $value
+ * @param int|float $fallback
+ * @return int|float
+ */
+function ws_canvas_board_number($value, $fallback)
+{
+    $n = ws_canvas_key_number_any($value);
+
+    return (is_nan((float) $n) || ($n == 0)) ? $fallback : $n;
 }
 
 /**
@@ -268,12 +287,12 @@ function ws_canvas_board_background($doc, $op)
 function ws_canvas_board_motion($doc)
 {
     $m = (isset($doc['motion']) && is_array($doc['motion'])) ? $doc['motion'] : array();
-    $duration = (ws_canvas_board_is_number($m['duration'] ?? null) && $m['duration']) ? ws_canvas_board_round($m['duration']) : 5000;
-    $loop = (ws_canvas_board_is_number($m['loop'] ?? null) && $m['loop']) ? ws_canvas_board_round($m['loop']) : 0;
+    $loop = ws_canvas_board_round(ws_canvas_board_number($m['loop'] ?? null, 0));
 
     return array(
-        'duration' => (int) max(1000, min(60000, $duration)),
-        'loop'     => ($loop > 0) ? (int) $loop : 0,
+        'duration' => (int) max(1000, min(60000, ws_canvas_board_round(ws_canvas_board_number($m['duration'] ?? null, 5000)))),
+        // An endless loop has no length the editor could play: none.
+        'loop'     => (($loop > 0) && is_finite($loop)) ? (int) $loop : 0,
         'base'     => in_array($m['base'] ?? null, array('none', 'zoomin', 'zoomout', 'panleft', 'panright'), true) ? $m['base'] : 'none',
     );
 }
@@ -286,9 +305,7 @@ function ws_canvas_board_motion($doc)
  */
 function ws_canvas_board_scene_duration($ms)
 {
-    $ms = (ws_canvas_board_is_number($ms) && $ms) ? ws_canvas_board_round($ms) : 3000;
-
-    return (int) max(1000, min(60000, $ms));
+    return (int) max(1000, min(60000, ws_canvas_board_round(ws_canvas_board_number($ms, 3000))));
 }
 
 /**
@@ -301,7 +318,7 @@ function ws_canvas_board_scene_duration($ms)
 function ws_canvas_board_transition($tr)
 {
     $tr = is_array($tr) ? $tr : array();
-    $ms = (ws_canvas_board_is_number($tr['ms'] ?? null) && $tr['ms']) ? $tr['ms'] : 600;
+    $ms = ws_canvas_board_number($tr['ms'] ?? null, 600);
 
     return array(
         'kind' => in_array($tr['kind'] ?? null, ws_canvas_board_transitions(), true) ? $tr['kind'] : 'none',

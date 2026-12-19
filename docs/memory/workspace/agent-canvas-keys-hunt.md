@@ -1,6 +1,6 @@
 ---
 name: agent-canvas-keys-hunt
-description: Bug hunt of an agent's animation steps on a canvas (2026-12-19): stored numbers read as Number(), sound ids and names as String(), no open scene places a detached sound at 0
+description: Hunt of an agent's canvas animation steps (2026-12-19): stored values read as Number() and String(), floats written as JavaScript does, detached sound placed as the editor places it
 ---
 
 ## What was read?
@@ -11,6 +11,12 @@ description: Bug hunt of an agent's animation steps on a canvas (2026-12-19): st
 - A sound's `id` and `name` were PHP casts: `true` gave `"1"` (the editor writes `"true"`), a name of `0` gave `"0"` (the editor `""`), and an array name threw "Array to string conversion", so the canvas read failed on such a document. `ws_canvas_key_string()` is `String()`, `ws_canvas_key_text()` is `String(v || '')`.
 - `detach_sound` in a document whose `scene` names none of its scenes put the sound after every scene; the editor's `sceneStartAt()` at index -1 counts 0. `ws_canvas_sound_offset()` gives 0 then.
 - Tests: `tests/workspace_agent_canvas_keys_test.php`, with the odd values run through the model in Node.
+
+## What did the follow-up fix (#16749–#16754)?
+- `ws_canvas_key_string()` of a float is ECMAScript Number::toString (`ws_canvas_key_float_string()`): fewest digits, exponent from 1e21 and below 1e-6, no `.0`, -0 as `0`; built on `sprintf()`, not `json_encode()`, so PHP 7.1 and 8 agree. It wrote `1.0e+21`.
+- The Number() trim set is JavaScript's WhiteSpace and LineTerminator spelled out; `\s` under `/u` also took U+0085 and U+180E.
+- A sound's `src` is `String(src || '')`: a one-element list was dropped, and `detach_sound` deleted that sound. `fileId` is `Number(x) || 0`, no `(int)`.
+- Scene durations, transition `ms` and `motion` times read as `Number()`, text such as `"2000"` too; only JSON numbers counted, so Detach sound started late (`agent-canvas-scenes.md`). A non-finite carry is refused (`finite`): `agent-canvas-attach.md`.
 
 ## What read clean?
 - Key set, move and remove (10 ms grid, the 5 ms match, the key at rest at 0, a stable sort for duplicate times, easing names and curves), group keys on every member with the opacity kept, the anim dropped only when no in, loop or out is left.

@@ -385,6 +385,12 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
         // a layer attached to a moved target goes with it (Attach to).
         if ($before !== null) {
             $doc = ws_canvas_attach_keep($before, $doc);
+
+            // A carry or a follow on geometry near the float limit gives
+            // INF or NAN, which no JSON holds: the operation is refused.
+            if (!ws_canvas_edit_finite($doc)) {
+                return $fail('finite', $i - 1);
+            }
         }
 
         $before = $doc;
@@ -692,6 +698,11 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
     }
 
     $doc = ws_canvas_attach_keep($before, $doc);
+
+    if (!ws_canvas_edit_finite($doc)) {
+        return $fail('finite', count($operations) - 1);
+    }
+
     $doc['picture'] = 'pending';
 
     return array('error' => '', 'index' => -1, 'doc' => $doc);
@@ -759,6 +770,47 @@ function ws_canvas_edit_text_refit($layer)
     $layer['x'] = ws_canvas_split_round(floor($x * 100 + 0.5) / 100);
 
     return array_merge($layer, $box);
+}
+
+/**
+ * Whether every number in a value is finite (no INF or NAN, which
+ * json_encode() refuses). Pure.
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function ws_canvas_edit_finite($value)
+{
+    if (is_float($value)) {
+        return is_finite($value);
+    }
+
+    if (!is_array($value)) {
+        return true;
+    }
+
+    foreach ($value as $v) {
+        if (!ws_canvas_edit_finite($v)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * An edited document (decoded as arrays) as the object a canvas version
+ * keeps, or null when it cannot be written as JSON. Pure.
+ *
+ * @param array $edited
+ * @return object|null
+ */
+function ws_canvas_edit_doc_object($edited)
+{
+    $json = json_encode($edited);
+    $doc = ($json === false) ? null : json_decode($json);
+
+    return is_object($doc) ? $doc : null;
 }
 
 /**
@@ -854,6 +906,8 @@ function ws_canvas_edit_error_text($error)
             return lang('A chart needs a title (a figure tile and a sparkline a label and a value); titles and words have to be short text.');
         case 'chart_data':
             return lang('The data does not fit the chart: labels, and series of at most five each with a value of 0 or more per label (a donut one series of at most six, a line or an area at least two labels).');
+        case 'finite':
+            return lang('The change would put a layer beyond the numbers a canvas can hold: give the layers a smaller place and size.');
         case 'layers':
             return ws_canvas_from_svg_error_text('layers');
         default:
