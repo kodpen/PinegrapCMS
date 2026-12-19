@@ -33,12 +33,18 @@ $pg_eap_link = pg_eap_parse($pg_eap_post ? $_POST : $_GET);
 $pg_eap_state = 'invalid';
 
 if ($pg_eap_link !== null) {
+    $pg_eap_old_contacts = pg_eap_contact_count($pg_eap_link['o']);
+    $pg_eap_new_taken = pg_eap_contact_count($pg_eap_link['n']) > 0;
+
+    // Whether the contact on the new address got it through this link is
+    // asked only when the old address is in use no more.
     $pg_eap_state = pg_eap_link_state(
         $pg_eap_link,
         pg_eap_token($pg_eap_link['o'], $pg_eap_link['n'], $pg_eap_link['t'], pg_fs_key()),
         time(),
-        pg_eap_contact_count($pg_eap_link['o']),
-        pg_eap_contact_count($pg_eap_link['n']) > 0);
+        $pg_eap_old_contacts,
+        $pg_eap_new_taken,
+        ($pg_eap_old_contacts <= 0) && $pg_eap_new_taken && pg_eap_change_made($pg_eap_link['o'], $pg_eap_link['n'], $pg_eap_link['t']));
 }
 
 if ($pg_eap_post && ($pg_eap_state === 'confirm')) {
@@ -92,7 +98,8 @@ switch ($pg_eap_state) {
 $pg_eap_content = '<p>' . h($pg_eap_message) . '</p>';
 
 // The preferences link of the new address: read here only by whoever opened
-// the link mailed to that address. "done" means a contact has it.
+// the link mailed to that address. "done" means this link moved a contact
+// to it; "gone" (another contact may hold it) shows no link.
 $pg_eap_preferences_url = '';
 
 if (in_array($pg_eap_state, array('confirmed', 'taken', 'done'), true)) {

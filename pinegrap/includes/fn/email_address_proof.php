@@ -145,11 +145,13 @@ function pg_eap_parse($source)
  *
  * invalid: not parsed, no expected signature (no key), a signature that does
  *          not match, or issued more than five minutes ahead of this clock;
- * done:    no contact has the old address any more and one has the new
- *          address (confirmed already);
- * gone:    no contact has the old address any more and none has the new
- *          one: the old address went elsewhere (another new address
- *          confirmed, the contact deleted), so this change was never made;
+ * done:    no contact has the old address any more and this change was made
+ *          (a contact holding the new address got it from the old one:
+ *          pg_eap_change_made());
+ * gone:    no contact has the old address any more and this change was not
+ *          made: the old address went elsewhere (another new address
+ *          confirmed, the contact deleted), whether or not another contact
+ *          holds the new address;
  * expired: older than pg_eap_ttl();
  * taken:   the new address is another contact's by now: nothing changes;
  * confirm: the button may give the old address's contacts the new one.
@@ -159,9 +161,10 @@ function pg_eap_parse($source)
  * @param int        $now
  * @param int        $old_contacts  contacts with the old address
  * @param bool       $new_taken     a contact has the new address
+ * @param bool       $made          this link's change was made
  * @return string
  */
-function pg_eap_link_state($parsed, $expected, $now, $old_contacts, $new_taken)
+function pg_eap_link_state($parsed, $expected, $now, $old_contacts, $new_taken, $made = false)
 {
     if (
         !is_array($parsed)
@@ -175,7 +178,7 @@ function pg_eap_link_state($parsed, $expected, $now, $old_contacts, $new_taken)
     }
 
     if ((int) $old_contacts <= 0) {
-        return $new_taken ? 'done' : 'gone';
+        return ($new_taken && $made) ? 'done' : 'gone';
     }
 
     if ((int) $now > (int) $parsed['t'] + pg_eap_ttl()) {
@@ -292,6 +295,90 @@ function pg_eap_request($old, $new)
 function pg_eap_contact_count($email)
 {
     return (int) db_value("SELECT COUNT(*) FROM contacts WHERE email_address = '" . e((string) $email) . "'");
+}
+
+/**
+ * Whether audit lines of contacts that hold the new address now show this
+ * link's change: the e-mail address was the old one before and the new one
+ * after, as pg_eap_confirm() records it. Lines of another field, of another
+ * move or that cannot be read do not count. Pure.
+ *
+ * @param array  $rows  audit_log rows: before_json, after_json
+ * @param string $old
+ * @param string $new
+ * @return bool
+ */
+function pg_eap_change_made_in($rows, $old, $new)
+{
+    $old = pg_privacy_normalize_email($old);
+    $new = pg_privacy_normalize_email($new);
+
+    if (!is_array($rows) || ($old === '') || ($new === '')) {
+        return false;
+    }
+
+    foreach ($rows as $row) {
+        if (!is_array($row) || !isset($row['before_json'], $row['after_json'])) {
+            continue;
+        }
+
+        $before = json_decode((string) $row['before_json'], true);
+        $after = json_decode((string) $row['after_json'], true);
+
+        if (
+            is_array($before) && is_array($after)
+            && isset($before['email_address'], $after['email_address'])
+            && is_string($before['email_address']) && is_string($after['email_address'])
+            && (pg_privacy_normalize_email($before['email_address']) === $old)
+            && (pg_privacy_normalize_email($after['email_address']) === $new)
+        ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether this link's change was made. The link stores only the two
+ * addresses and its time, so the contact it moved is told by the audit line
+ * pg_eap_confirm() wrote for it: a contact that holds the new address now
+ * and got it from the old one since the link was made. A contact that held
+ * the new address already, or got it another way, is somebody else. Without
+ * the audit table any contact on the new address counts, as before.
+ *
+ * @param string $old
+ * @param string $new
+ * @param int    $issued_at
+ * @return bool
+ */
+function pg_eap_change_made($old, $new, $issued_at)
+{
+    if (!function_exists('pg_audit_ready') || !pg_audit_ready()) {
+        return pg_eap_contact_count($new) > 0;
+    }
+
+    // Five minutes back for the clock skew the link is allowed. A failed
+    // read finds no line: the page then says nothing was changed.
+    $result = db_q(
+        "SELECT audit_log.before_json, audit_log.after_json
+        FROM audit_log
+        WHERE
+            audit_log.entity_type = 'contact'
+            AND audit_log.action = 'update'
+            AND audit_log.created_at >= ?
+            AND audit_log.entity_id IN (SELECT contacts.id FROM contacts WHERE contacts.email_address = ?)",
+        array(max(0, (int) $issued_at - 300), (string) $new));
+
+    $rows = array();
+
+    if ($result instanceof mysqli_result) {
+        while ($row = mysqli_fetch_assoc($result)) {
+            $rows[] = $row;
+        }
+    }
+
+    return pg_eap_change_made_in($rows, $old, $new);
 }
 
 /**
