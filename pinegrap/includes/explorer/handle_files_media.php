@@ -287,6 +287,8 @@ function pg_explorer_handle_office_copy($type, $request, $user)
 // the operator was looking at.
 function pg_explorer_handle_rotate($type, $request, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_file_actions.php');
+
     $file_id = (int) (isset($request['id']) ? $request['id'] : 0);
     $file = pg_explorer_file_row($file_id);
 
@@ -302,14 +304,14 @@ function pg_explorer_handle_rotate($type, $request, $user)
     // The formats the engine can decode and encode; svg has no pixels
     // to turn and is not offered the button either.
     if (pg_explorer_rotatable($file['name']) == false) {
-        respond(array('status' => 'error', 'message' => lang('Sorry, that type of file cannot be rotated here.')));
+        respond(array('status' => 'error', 'message' => pg_image_rotate_failure_message('type', $file['name'])));
     }
 
     // Turned in the file directory; a stored file is brought there first.
     $path = pg_file_make_local($file['name']);
 
     if (($path === '') || (is_file($path) == false)) {
-        respond(array('status' => 'error', 'message' => lang('The file is recorded here but is not on the disk.')));
+        respond(array('status' => 'error', 'message' => pg_image_rotate_failure_message('missing', $file['name'])));
     }
 
     // A large photo takes a couple of seconds to re-encode.
@@ -324,21 +326,10 @@ function pg_explorer_handle_rotate($type, $request, $user)
 
     if ($report['status'] !== 'success') {
 
-        if ($report['reason'] === 'animated') {
-            $message = lang(array('string' => 'Sorry, {var:1} is an animated image. Optimizing it would leave only the first frame, so it was left alone.', 'vars' => $file['name']));
-        } elseif ($report['reason'] === 'color_profile') {
-            $message = lang(array('string' => 'Sorry, {var:1} has a colour profile this server cannot carry over. Changing it here would wash out its colours, so it was left alone.', 'vars' => $file['name']));
-        } elseif ($report['reason'] === 'orientation_unreadable') {
-            $message = lang(array('string' => 'Sorry, {var:1} has a rotation tag this server cannot read. Changing it here could leave the picture on its side, so it was left alone.', 'vars' => $file['name']));
-        } elseif ($report['reason'] === 'missing') {
-            $message = lang(array('string' => 'Sorry, {var:1} is recorded here but is not on the disk.', 'vars' => $file['name']));
-        } elseif ($report['reason'] === 'no_library') {
-            $message = lang('No image library (Imagick or GD) is installed on this server, so images cannot be optimized or resized.');
-        } else {
-            $message = lang(array('string' => 'Sorry, we could not rotate that image ({var:1}).', 'vars' => $file['name']));
-        }
-
-        respond(array('status' => 'error', 'message' => $message));
+        // The turn's own sentences, shared with the picture menu's Rotate:
+        // an animated picture is refused because turning it, not
+        // optimizing it, would leave only the first frame.
+        respond(array('status' => 'error', 'message' => pg_image_rotate_failure_message($report['reason'], $file['name'])));
     }
 
     @clearstatcache(true, $path);

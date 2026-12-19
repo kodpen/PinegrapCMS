@@ -8,7 +8,8 @@
  * Rotate right), and the gate and answer of the picture menu's endpoint
  * (api.php action picture_file, includes/panel/explorer.php).
  *
- * Loaded where it is needed: the panel handler.
+ * Loaded where it is needed: the panel handler and the File Manager's
+ * Rotate (includes/explorer/handle_files_media.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
