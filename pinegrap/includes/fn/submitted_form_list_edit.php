@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+
 /**
  * The quick edit fields: the status (the screen's Convert Complete and
  * Convert Incomplete buttons) and the form editor's username (empty for
@@ -59,6 +61,28 @@ function pg_submitted_form_quick_value($field, array $record)
 }
 
 /**
+ * Whether a value posted for a field differs from the stored one. A form
+ * editor is a username, matched whatever its case (the screen's lookup
+ * finds 'Ed' for 'ed'), so the same user typed in another case is no
+ * change and writes no revision. Pure.
+ *
+ * @param string $field  a pg_submitted_form_quick_edit_columns() field
+ * @param array  $record a record of the list's read
+ * @param string $value  the posted value
+ * @return bool
+ */
+function pg_submitted_form_quick_changed($field, array $record, $value)
+{
+    $stored = pg_submitted_form_quick_value($field, $record);
+
+    if ($field === 'form_editor') {
+        return mb_strtolower($stored, 'UTF-8') !== mb_strtolower((string) $value, 'UTF-8');
+    }
+
+    return $stored !== (string) $value;
+}
+
+/**
  * A list row with the quick edit attributes on its field cells. Pure.
  *
  * @param array $row        pg_submitted_form_list_row()
@@ -83,7 +107,7 @@ function pg_submitted_form_quick_cells(array $row, array $record, array $quick_e
  * stored value (a file for an upload field), as the screen's Complete
  * button checks; '' when every one is filled. Pure but for lang().
  *
- * @param array $fields form_fields rows (id, label, type, required)
+ * @param array $fields form_fields rows (id, name, label, type, required)
  * @param array $stored form_field_id => stored value (file id for an upload)
  * @return string the message, '' when nothing is missing
  */
@@ -100,8 +124,11 @@ function pg_submitted_form_quick_missing(array $fields, array $stored)
             continue;
         }
 
-        return ((string) ($field['label'] ?? '') !== '')
-            ? lang(array('string' => '{var:1} is required.', 'vars' => (string) $field['label']))
+        // Named as the screen names it: its label, else its field name.
+        $caption = pg_submitted_form_field_caption($field);
+
+        return ($caption !== '')
+            ? lang(array('string' => '{var:1} is required.', 'vars' => $caption))
             : lang('A required field is empty.');
     }
 
@@ -110,7 +137,9 @@ function pg_submitted_form_quick_missing(array $fields, array $stored)
 
 /**
  * The stored values of a form's fields, for pg_submitted_form_quick_missing():
- * the values of a multi-value field joined, the file id for an upload.
+ * the first value of a multi-value field, the file id for an upload whose
+ * file is still in Files (the screen's Complete reads the file the same
+ * way, so an upload whose file was deleted is missing).
  *
  * @param int $form_id
  * @param int $page_id the custom form
@@ -119,13 +148,18 @@ function pg_submitted_form_quick_missing(array $fields, array $stored)
 function pg_submitted_form_quick_stored_fields($form_id, $page_id)
 {
     $fields = (array) db_items(
-        "SELECT id, label, type, required
+        "SELECT id, name, label, type, required
          FROM form_fields
          WHERE (page_id = '" . (int) $page_id . "') AND (type != 'information')
          ORDER BY sort_order");
 
     $stored = array();
-    $result = db_q("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = ?", array((string) (int) $form_id));
+    $result = db_q(
+        "SELECT form_data.form_field_id, form_data.data, files.id AS file_id
+         FROM form_data
+         LEFT JOIN files ON form_data.file_id = files.id
+         WHERE form_data.form_id = ?",
+        array((string) (int) $form_id));
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
         $key = (string) $row['form_field_id'];
@@ -215,6 +249,8 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
 function pg_submitted_form_quick_update(array $user, $id, $field, $value)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
     $refuse = function ($message, $code = 'invalid') {
         return array('ok' => false, 'code' => $code, 'message' => (string) $message);
@@ -230,7 +266,8 @@ function pg_submitted_form_quick_update(array $user, $id, $field, $value)
             forms.form_editor_user_id,
             page.page_folder,
             custom_form_pages.form_name,
-            form_editor_user.user_username AS form_editor_username
+            form_editor_user.user_username AS form_editor_username,
+            " . pg_form_answered_sql('forms') . " AS answered
         FROM forms
         LEFT JOIN page ON forms.page_id = page.page_id
         LEFT JOIN custom_form_pages ON forms.page_id = custom_form_pages.page_id
@@ -247,8 +284,9 @@ function pg_submitted_form_quick_update(array $user, $id, $field, $value)
 
     $id = (int) $form['id'];
     $value = (string) $value;
+    $changed = pg_submitted_form_quick_changed($field, $form, $value);
 
-    if ((pg_submitted_form_quick_value($field, $form) !== $value) && ($field === 'status') && ($value === '1')) {
+    if ($changed && ($field === 'status') && ($value === '1')) {
         $refusal = pg_submitted_form_complete($form, (int) $user['id']);
 
         if ($refusal !== '') {
@@ -256,7 +294,12 @@ function pg_submitted_form_quick_update(array $user, $id, $field, $value)
         }
 
         log_activity(lang(array('string' => 'submitted form (form name: {var:1}, reference code: {var:2}) was modified', 'vars' => array($form['form_name'], $form['reference_code']))), $_SESSION['sessionusername'] ?? '');
-    } else if (pg_submitted_form_quick_value($field, $form) !== $value) {
+
+        // Completed by someone who may edit the form's records: its texts go
+        // to the languages that translate on save, as the screen's Complete
+        // and the designer's Publish send them (includes/fn/translate.php).
+        pg_tr_records_saved((int) $form['page_id'], (int) $user['id']);
+    } else if ($changed) {
         if ($field === 'status') {
             $set = "complete = '0'";
         } else {
@@ -296,6 +339,11 @@ function pg_submitted_form_quick_update(array $user, $id, $field, $value)
         log_activity(lang(array('string' => 'submitted form (form name: {var:1}, reference code: {var:2}) was modified', 'vars' => array($form['form_name'], $form['reference_code']))), $_SESSION['sessionusername'] ?? '');
     }
 
+    // A form editor typed in another case keeps the stored spelling.
+    if (!$changed && ($field === 'form_editor')) {
+        $value = pg_submitted_form_quick_value($field, $form);
+    }
+
     // The row as the list draws it: the edited cell and Last Modified.
     $source = pg_submitted_form_list_source($user, array());
     $row = $source ? pg_list_table_record_row($source, $id) : null;
@@ -306,8 +354,9 @@ function pg_submitted_form_quick_update(array $user, $id, $field, $value)
     // Out of the list's filter now (the Incomplete view, say): the cell
     // still says what was stored.
     if (!isset($answer['html'])) {
-        $options = pg_submitted_form_quick_edit_columns()['status']['options'];
-        $answer['html'] = ($field === 'status') ? h($options[$now]) : h($now);
+        $answer['html'] = ($field === 'status')
+            ? pg_submitted_form_list_status_html($now === '1', !empty($form['answered']))
+            : h($now);
     }
 
     return $answer;
