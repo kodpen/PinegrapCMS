@@ -87,6 +87,10 @@
         if (type === 'application/pdf' || /\.pdf$/.test(name)) {
             return 'pdf';
         }
+        // Canva downloads several pages as PNG in one ZIP file.
+        if (/zip/.test(type) || /\.zip$/.test(name)) {
+            return 'zip';
+        }
         if (!(type === 'image/png' || type === 'image/jpeg' || /\.(png|jpe?g)$/.test(name))) {
             return 'notPng';
         }
@@ -114,6 +118,11 @@
                 };
             })
         };
+    }
+
+    // Whether a drag carries files from outside the page.
+    function hasFiles(event) {
+        return !!(event.dataTransfer && Array.prototype.indexOf.call(event.dataTransfer.types || [], 'Files') !== -1);
     }
 
     var state = null;
@@ -168,20 +177,35 @@
             s.input.value = '';
         });
 
-        s.drop.addEventListener('dragover', function (event) {
-            if (event.dataTransfer && Array.prototype.indexOf.call(event.dataTransfer.types || [], 'Files') !== -1) {
+        // Files are taken anywhere on the pane, not only on the drop place:
+        // once there are pages the place is a small strip under the tiles,
+        // and a file dropped beside it was opened by the browser in place
+        // of the panel, leaving the window and the pages it had stored.
+        // A tile moved among the tiles carries no files and is left to the
+        // tiles' own handlers.
+        pane.addEventListener('dragover', function (event) {
+            if (hasFiles(event)) {
                 event.preventDefault();
                 s.drop.classList.add('is-over');
             }
         });
-        s.drop.addEventListener('dragleave', function () {
-            s.drop.classList.remove('is-over');
+        pane.addEventListener('dragleave', function (event) {
+            if (!event.relatedTarget || !pane.contains(event.relatedTarget)) {
+                s.drop.classList.remove('is-over');
+            }
         });
-        s.drop.addEventListener('drop', function (event) {
+        pane.addEventListener('drop', function (event) {
             s.drop.classList.remove('is-over');
 
-            if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length) {
-                event.preventDefault();
+            if (!hasFiles(event)) {
+                return;
+            }
+
+            event.preventDefault();
+
+            // The colours card has no place to add to: the drop is only
+            // kept from leaving the panel.
+            if (s.view === 'add' && event.dataTransfer.files && event.dataTransfer.files.length) {
                 add(s, event.dataTransfer.files);
             }
         });
@@ -403,7 +427,7 @@
 
         s.bad.forEach(function (row) {
             html += '<div class="sd-cv-row is-bad" role="alert"><i class="bi bi-file-earmark-x" aria-hidden="true"></i>'
-                + '<span class="sd-cv-row-text"><strong>' + esc(row.name) + '</strong><span>' + esc(row.message) + '</span></span>'
+                + '<span class="sd-cv-row-text">' + (row.name ? '<strong>' + esc(row.name) + '</strong>' : '') + '<span>' + esc(row.message) + '</span></span>'
                 + '<button type="button" class="pg-icon-button pg-icon-button-sm" data-cv-clear="' + row.id + '" aria-label="' + esc(s.T.clear) + '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>';
         });
 
@@ -423,8 +447,10 @@
     function drawTiles(s) {
         var files = {};
 
+        // Each page is a file of its own: two files of the same name (page
+        // 1 of two Canva designs) are two, so a page counts by its stored id.
         s.pages.forEach(function (p) {
-            files[p.file] = true;
+            files[p.id || p.file] = true;
         });
 
         var fileCount = Object.keys(files).length;
@@ -533,6 +559,8 @@
         drop(s, s.pages);
         s.pages = [];
         s.queue = [];
+        // The refused files' rows belong to the start that is left.
+        s.bad = [];
 
         if (s.busy) {
             if (s.busy.sent) {
@@ -564,8 +592,22 @@
     function showColors(s, btn) {
         btn.disabled = true;
 
+        var refused = function (message) {
+            btn.disabled = false;
+            s.bad.push({ id: ++seq, name: '', message: message || s.T.network });
+            drawRows(s);
+        };
+
         api({ sub_action: 'canva_colors', lists: s.pages.map(function (p) { return p.colors || []; }) }).then(function (answer) {
-            s.found = (answer && answer.status === 'success' && Array.isArray(answer.colors)) ? answer.colors : [];
+            // A refusal (an ended session, a stale token) is no "no colour
+            // found": it is shown and the pages stay, so Next can be pressed
+            // again.
+            if (!answer || answer.status !== 'success') {
+                refused(answer && answer.message);
+                return;
+            }
+
+            s.found = Array.isArray(answer.colors) ? answer.colors : [];
             s.brand = s.found[0] || '';
             s.second = s.found[1] || '';
             s.view = 'colors';
@@ -576,9 +618,7 @@
                 title.focus();
             }
         }).catch(function () {
-            btn.disabled = false;
-            s.bad.push({ id: ++seq, name: '', message: s.T.network });
-            drawRows(s);
+            refused('');
         });
     }
 

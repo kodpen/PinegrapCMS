@@ -48,7 +48,7 @@ function pg_canva_max_colors()
 
 /**
  * The kind of a file from its first bytes, never from its name: 'png',
- * 'jpg', 'pdf' or '' for anything else. Pure.
+ * 'jpg', 'pdf', 'zip' or '' for anything else. Pure.
  *
  * @param string $head at least the first 8 bytes
  * @return string
@@ -64,6 +64,10 @@ function pg_canva_file_kind($head)
     }
     if (strncmp($head, '%PDF-', 5) === 0) {
         return 'pdf';
+    }
+    // Canva downloads several pages as PNG in one ZIP file.
+    if (strncmp($head, "PK\x03\x04", 4) === 0) {
+        return 'zip';
     }
     return '';
 }
@@ -238,7 +242,8 @@ function pg_canva_color_distance($a, $b)
  *
  * @param string $path
  * @param string $kind   'png' or 'jpg'
- * @param int    $width  as uploaded, for the memory check before opening
+ * @param int    $width  as uploaded; the stored file's own size, when it
+ *                       can be read, is the one checked
  * @param int    $height as uploaded
  * @return array
  */
@@ -249,7 +254,14 @@ function pg_canva_measure($path, $kind, $width, $height)
         return array();
     }
     // GD holds four bytes a pixel and more; a picture over 40 megapixels
-    // is stored without its colours rather than end the request.
+    // is stored without its colours rather than end the request. The
+    // stored file's own size is asked: the site's upload cap may have
+    // shrunk a larger upload under the line.
+    $stored = @getimagesize($path);
+    if (is_array($stored) && (int) $stored[0] > 0 && (int) $stored[1] > 0) {
+        $width = (int) $stored[0];
+        $height = (int) $stored[1];
+    }
     if ($width * $height > 40000000) {
         return array();
     }
@@ -267,6 +279,10 @@ function pg_canva_measure($path, $kind, $width, $height)
     $small = imagecreatetruecolor($w, $h);
     imagealphablending($small, false);
     imagesavealpha($small, true);
+    // GD skips a palette picture's see-through colour when it copies, and
+    // a new true-colour picture is opaque black: the copy starts clear, so
+    // those pixels stay see-through and are left out below.
+    imagefilledrectangle($small, 0, 0, $w - 1, $h - 1, imagecolorallocatealpha($small, 0, 0, 0, 127));
     // Nearest pixels, not resampled: a blend of two colours at an edge is
     // no colour of the picture.
     imagecopyresized($small, $src, 0, 0, 0, 0, $w, $h, $width, $height);
@@ -299,6 +315,9 @@ function pg_canva_kind_refusal($kind, $name)
     }
     if ($kind === 'pdf') {
         return lang(array('string' => '{var:1} is a PDF, which this site cannot turn into pictures. Download the pages from Canva as PNG.', 'vars' => array($name)));
+    }
+    if ($kind === 'zip') {
+        return lang(array('string' => '{var:1} is a ZIP file. Unzip it and add the PNG files inside.', 'vars' => array($name)));
     }
     return lang(array('string' => '{var:1} is not a PNG. Download the page from Canva as PNG.', 'vars' => array($name)));
 }

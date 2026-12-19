@@ -1599,6 +1599,7 @@
     "{var:1} is a Google Docs, Sheets or Slides file. Download it from Google Drive in another format and upload that.": "{var:1} bir Google Dokümanlar, E-Tablolar veya Slaytlar dosyası. Google Drive'dan başka bir biçimde indirip onu yükleyin.",
     "{var:1} is a OneNote notebook or another OneDrive item without a file of its own. Export it from OneDrive as a file and upload that.": "{var:1} bir OneNote not defteri ya da kendi dosyası olmayan başka bir OneDrive öğesi. OneDrive'dan dosya olarak dışa aktarıp onu yükleyin.",
     "{var:1} is a PDF, which this site cannot turn into pictures. Download the pages from Canva as PNG.": "{var:1} bir PDF; bu site PDF'i resme çeviremiyor. Sayfaları Canva'dan PNG olarak indirin.",
+    "{var:1} is a ZIP file. Unzip it and add the PNG files inside.": "{var:1} bir ZIP dosyası. Dosyayı açıp içindeki PNG dosyalarını ekleyin.",
     "{var:1} is a barcode of {var:2} and the product code of another product. Change one of them, then scan again.": "{var:1}, {var:2} ürününün barkodu ve başka bir ürünün ürün kodu. Birini değiştirip yeniden okutun.",
     "{var:1} is a bundle: count the products in it instead.": "{var:1} bir paket: bunun yerine içindeki ürünleri sayın.",
     "{var:1} is a day off: {var:2}.": "{var:1} tatil: {var:2}.",
