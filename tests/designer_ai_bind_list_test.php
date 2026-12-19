@@ -265,3 +265,214 @@ function test_designer_ai_bind_list_studio_layout()
 	});
 	pg_assert_same(array(), array_values(array_intersect($ids, array('sd_2', 'sd_10', 'sd_12', 'sd_14'))), 'every id new');
 }
+
+// The catalogue with a detail page for Blog posts and more of the record's
+// own fields.
+function _designer_ai_bind_catalog_more()
+{
+	$catalog = _designer_ai_bind_catalog();
+	$catalog['collections'][0]['detail'] = array(array('page_id' => 40, 'name' => 'Post'), array('page_id' => 41, 'name' => 'Post (old)'));
+	$catalog['standard'] += array('submitted_form_id' => 'Submitted Form ID', 'last_modified_date_and_time' => 'Last Modified', 'number_of_views' => 'Views');
+
+	return $catalog;
+}
+
+function _designer_ai_bind_run_more($op, $catalog = null)
+{
+	$tree = _designer_ai_bind_tree();
+
+	return pg_design_ai_bind_list_op($tree, pg_design_ai_index($tree), $op + array('op' => 'bind_list'), $catalog ?: _designer_ai_bind_catalog_more());
+}
+
+// A field is found by its exact name before another field's label: "name"
+// is the field named name, not the one labelled "Name".
+function test_designer_ai_bind_list_field_name_before_label()
+{
+	$catalog = _designer_ai_bind_catalog_more();
+	$catalog['collections'][0]['fields'] = array(
+		array('name' => 'title', 'label' => 'Name', 'kind' => 'text box'),
+		array('name' => 'name', 'label' => 'Author', 'kind' => 'text box'),
+	);
+	$r = _designer_ai_bind_run_more(array('node' => 'sd_2', 'collection' => 12, 'fields' => array('sd_12' => 'name', 'sd_13' => 'NAME')), $catalog);
+
+	pg_assert_true($r['ok'], $r['error']);
+	pg_assert_same(array('sd_12' => array('text' => 'name'), 'sd_13' => array('text' => 'name')), $r['place']['bindings'], 'the name wins over a label');
+
+	$r = _designer_ai_bind_run_more(array('node' => 'sd_2', 'collection' => 12, 'fields' => array('sd_12' => 'author', 'sd_13' => 'Submitted_Date_And_Time')), $catalog);
+	pg_assert_true($r['ok'], $r['error']);
+	pg_assert_same(array('sd_12' => array('text' => 'name'), 'sd_13' => array('text' => 'submitted_date_and_time')), $r['place']['bindings'], 'a label, and a record\'s own field in any case');
+}
+
+// A link to the record opens the collection's detail page: the widget is
+// handed it, and the card names it; with none the card says the links open
+// nothing yet.
+function test_designer_ai_bind_list_record_link_has_a_detail_page()
+{
+	$r = _designer_ai_bind_run_more(_designer_ai_bind_good());
+
+	pg_assert_true($r['ok'], $r['error']);
+	pg_assert_same(40, ((array) $r['place']['cfg'])['detail_page_id'], 'the first detail page');
+	pg_assert_same('Post', $r['bound']['detail']);
+	$lines = pg_design_ai_bind_present(array($r['bound']));
+	pg_assert_same('Links open the record on the page “Post”', $lines[count($lines) - 1]['line']);
+
+	// No link to the record: no detail page is handed over.
+	$r = _designer_ai_bind_run_more(array('node' => 'sd_2', 'collection' => 12, 'fields' => array('sd_12' => 'title')));
+	pg_assert_false(isset(((array) $r['place']['cfg'])['detail_page_id']), 'no detail page without a record link');
+	pg_assert_false(isset($r['bound']['detail']), 'nothing on the card');
+
+	// A collection no page shows.
+	$r = _designer_ai_bind_run(_designer_ai_bind_good());
+	pg_assert_true($r['ok'], $r['error']);
+	pg_assert_false(isset(((array) $r['place']['cfg'])['detail_page_id']));
+	$lines = pg_design_ai_bind_present(array($r['bound']));
+	pg_assert_same('No page shows these records yet: the links open nothing until a detail page is chosen in the list\'s settings.', $lines[count($lines) - 1]['line']);
+}
+
+// Only a field the list can order by is taken as the order: a form field,
+// the date or the record's number; a counter only with a detail page.
+function test_designer_ai_bind_list_order_the_list_can_read()
+{
+	foreach (array('last_modified_date_and_time', 'address_name', 'form_item_view') as $field) {
+		$r = _designer_ai_bind_run_more(array('order' => array('field' => $field, 'direction' => 'asc')) + _designer_ai_bind_good());
+		pg_assert_false($r['ok'], $field . ' gives no order');
+		pg_assert_contains('order: a list cannot be ordered by ' . $field, $r['error']);
+	}
+
+	$r = _designer_ai_bind_run_more(array('order' => array('field' => 'submitted_form_id', 'direction' => 'asc')) + _designer_ai_bind_good());
+	pg_assert_true($r['ok'], $r['error']);
+
+	// The views are counted on the detail page.
+	$r = _designer_ai_bind_run_more(array('order' => array('field' => 'number_of_views'), 'fields' => array('sd_12' => 'title')) + _designer_ai_bind_good());
+	pg_assert_true($r['ok'], $r['error']);
+	pg_assert_same(40, ((array) $r['place']['cfg'])['detail_page_id'], 'the counter reads the detail page');
+
+	$catalog = _designer_ai_bind_catalog_more();
+	unset($catalog['collections'][0]['detail']);
+	$r = _designer_ai_bind_run_more(array('order' => array('field' => 'number_of_views')) + _designer_ai_bind_good(), $catalog);
+	pg_assert_false($r['ok'], 'no detail page, no counter');
+	pg_assert_contains('order: number_of_views is counted on a detail page', $r['error']);
+}
+
+// A filter on a record's own field with nothing to compare would close the
+// list: it is refused.
+function test_designer_ai_bind_list_filter_the_list_can_read()
+{
+	foreach (array('form_item_view', 'submitted_form_id') as $field) {
+		$r = _designer_ai_bind_run_more(array('filters' => array(array('field' => $field, 'value' => '3'))) + _designer_ai_bind_good());
+		pg_assert_false($r['ok'], $field . ' is not filtered');
+		pg_assert_contains('filters[0] field: a list cannot be filtered by ' . $field, $r['error']);
+	}
+
+	$r = _designer_ai_bind_run_more(array('filters' => array(array('field' => 'address_name', 'value' => 'x'))) + _designer_ai_bind_good());
+	pg_assert_true($r['ok'], $r['error']);
+}
+
+// The card names each element in the person's language, by what it is.
+function test_designer_ai_bind_list_card_names_translated()
+{
+	$r = _designer_ai_bind_run(_designer_ai_bind_good());
+	$values = pg_design_ai_bind_present(array($r['bound']))[0]['values'];
+
+	pg_assert_same(array('Heading “First post”', 'Paragraph “A few words”', 'Image', 'Link “Read”'), array_column($values, 'label'));
+
+	// A proposal stored before keeps its own name.
+	$old = $r['bound'];
+	$old['fields'] = array(array('node' => 'sd_12', 'name' => 'heading “First post”', 'as' => 'text', 'field' => 'Title'));
+	pg_assert_same('heading “First post”', pg_design_ai_bind_present(array($old))[0]['values'][0]['label']);
+}
+
+// One list is bound once in a proposal: a second bind_list of it, of a list
+// inside it or of one holding it is refused.
+function test_designer_ai_bind_list_once_per_proposal()
+{
+	pg_design_ai_bind_catalog(_designer_ai_bind_catalog());
+	$tree = _designer_ai_bind_tree();
+	array_pop($tree['children']);
+	$tree['children'][] = array('type' => 'row', '_id' => 'sd_6', 'props' => array(), 'children' => array(
+		array('type' => 'col', '_id' => 'sd_7', 'props' => array(), 'children' => array(
+			array('type' => 'content', '_id' => 'sd_8', 'props' => array('contentType' => 'heading', 'text' => 'X'), 'children' => array()),
+		)),
+	));
+	$tree = pg_design_ai_tree($tree);
+	$good = array('op' => 'bind_list') + _designer_ai_bind_good();
+
+	$r = pg_design_ai_apply_ops($tree, array($good, $good));
+	pg_assert_false($r['ok'], 'the same list twice');
+	pg_assert_same(1, $r['op']);
+	pg_assert_contains('node: sd_2 is already bound by this proposal', $r['error']);
+
+	$inner = array('op' => 'bind_list', 'node' => 'sd_11', 'collection' => 12, 'fields' => array('sd_12' => 'title'));
+	$r = pg_design_ai_apply_ops($tree, array($good, $inner));
+	pg_assert_false($r['ok'], 'a list inside a bound one');
+	pg_assert_contains('node: sd_11 is inside sd_2, which this proposal already binds', $r['error']);
+
+	$r = pg_design_ai_apply_ops($tree, array($inner, $good));
+	pg_assert_false($r['ok'], 'a list holding a bound one');
+	pg_assert_contains('node: sd_2 holds sd_11, which this proposal already binds', $r['error']);
+
+	$other = array('op' => 'bind_list', 'node' => 'sd_6', 'collection' => 15, 'fields' => array('sd_8' => 'name'));
+	$r = pg_design_ai_apply_ops($tree, array($good, $other));
+	pg_assert_true($r['ok'], $r['error']);
+	pg_assert_same(2, count($r['place']), 'two lists of their own');
+}
+
+// A node whose words are a list, as a tree written over the API may carry,
+// is read without a PHP warning.
+function test_designer_ai_bind_list_list_values_no_warning()
+{
+	$tree = _designer_ai_bind_tree();
+	$tree['children'][0]['children'][0]['children'][0]['children'][0]['props']['text'] = array('a');
+	$tree['children'][0]['children'][0]['children'][0]['children'][1]['props']['tag'] = array('p');
+	$tree['children'][0]['children'][0]['children'][0]['children'][2]['props']['contentType'] = array('image');
+	$warned = array();
+	set_error_handler(function ($no, $msg) use (&$warned) {
+		$warned[] = $msg;
+		return true;
+	});
+	$r = pg_design_ai_bind_list_op($tree, pg_design_ai_index($tree), array('op' => 'bind_list', 'node' => 'sd_2', 'collection' => 12,
+		'fields' => array('sd_12' => 'title', 'sd_13' => 'title')), _designer_ai_bind_catalog());
+	restore_error_handler();
+
+	pg_assert_same(array(), $warned, 'no warning');
+	pg_assert_false($r['ok'], 'a tag that is a list shows no value');
+	pg_assert_contains('sd_13', $r['error']);
+}
+
+// The guide's line of the operation reads as a sentence.
+function test_designer_ai_bind_list_guide_line()
+{
+	$line = pg_design_ai_ops_guide()['bind_list'];
+
+	pg_assert_same(0, substr_count($line, '"') % 2, 'every quote closed');
+	pg_assert_contains('the Studio applies it', $line);
+}
+
+// The Studio hands the widget the detail page the proposal names
+// (_swBoundListConfig()).
+function test_designer_ai_bind_list_studio_config()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($source, "\n    function _swBoundListConfig(");
+	pg_assert_true($from !== false, 'the designer has _swBoundListConfig()');
+	$to = strpos($source, "\n    }\n", $from + 1);
+	$script = 'function _swTypeDefaults(c, t) { return { regionType: t }; }'
+		. substr($source, $from, $to + 7 - $from)
+		. 'console.log(JSON.stringify(_swBoundListConfig(12, { detail_page_id: 40, max_results: 6, regionType: "x" })));';
+	$file = tempnam(sys_get_temp_dir(), 'pgbindcfg');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	pg_assert_same(0, $code, implode("\n", $out));
+	pg_assert_same(array('regionType' => 'form_list_view', 'custom_form_page_id' => 12, 'max_results' => 6, 'detail_page_id' => 40), json_decode(implode("\n", $out), true));
+}
