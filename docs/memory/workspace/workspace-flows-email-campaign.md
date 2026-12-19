@@ -8,6 +8,7 @@ description: Send an e-mail box as a campaign (MA9b, #9435, flow_mail_campaign.p
 - Checked as a campaign's sender: each address given must pass `validate_email_address()`, one address, no list (`ws_flow_mail_sender_problems()` in `ws_step_config_problems()`). A From name alone keeps the site's address.
 - Canvas: a folded "Sender" part under the e-mail's text in `emailFields()` (workspace_flow.js), open when one is set. A role-3 personal flow has no e-mail box at all (`workspace-flows-member.md`), so it is never offered sender or BCC.
 - `ws_scheduled_mail()` takes the sender as its 7th argument (`ws_flow_mail_sender_properties()`: only the set ones override).
+- A marketing mail's BCC is sent as a message of its own without the person's preferences link or List-Unsubscribe headers (`core/campaign-bcc-copy.md`, #16907).
 
 ## Which ^^fields^^ are filled?
 - `ws_flow_mail_fields()`: the run's start values (`$values[WS_STEP_TRIGGER]`, scalar ones with names `[a-z0-9_]`), then `^^name^^`, `^^first_name^^`, `^^last_name^^` from the recipient's contact (`pg_mail_merge_contact_fields()` in fn/mail.php, shared with `email_campaign_job.php`). For one person, a start value of the same name wins, as a profile's action fields are filled first; a group mail never fills those three from start values (`workspace-flows-email-group.md`).
