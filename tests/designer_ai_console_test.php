@@ -387,3 +387,56 @@ function test_designer_ai_console_mask_keeps_plain_words()
 	pg_assert_same('author: Jane Doe', pg_design_ai_console_mask('author: Jane Doe'), 'an author is no auth');
 	pg_assert_same('x-auth-token: [hidden]', pg_design_ai_console_mask('x-auth-token: 0123abcd'), 'an auth token goes');
 }
+
+/**
+ * Gives a request a work file with Console rows, runs $then, and removes
+ * the work files it made.
+ */
+function designer_ai_console_with_work($ids, $then)
+{
+	foreach ($ids as $id) {
+		pg_design_ai_console_keep($id, json_encode(array(array('level' => 'error', 'text' => 'TypeError: track is null'))));
+	}
+
+	try {
+		$then();
+	} finally {
+		foreach ($ids as $id) {
+			@unlink(pg_design_ai_work_path($id));
+		}
+	}
+}
+
+function test_designer_ai_console_running_request_keeps_rows()
+{
+	designer_ai_console_with_work(array(990000101), function () {
+		$row = array('id' => 990000101, 'page_id' => 5, 'note_id' => 0, 'status' => 'running');
+		$work = pg_design_ai_work_read(990000101);
+
+		pg_assert_same(1, count($work['console']), 'a running request keeps its rows');
+
+		$out = pg_design_ai_console_tool_run($row, 'console_read');
+		pg_assert_same(array('error: TypeError: track is null'), $out['rows'], 'console_read reads them while it runs');
+	});
+}
+
+function test_designer_ai_console_rows_dropped_when_request_ends()
+{
+	designer_ai_console_with_work(array(990000102, 990000103), function () {
+		pg_design_ai_work_answered(990000102);
+		pg_assert_true(!array_key_exists('console', pg_design_ai_work_read(990000102)), 'an answered request keeps no rows');
+
+		pg_design_ai_work_halted(array('id' => 990000103, 'page_id' => 5, 'note_id' => 0, 'ai_state' => null));
+		pg_assert_true(!array_key_exists('console', pg_design_ai_work_read(990000103)), 'a cancelled or failed request keeps no rows');
+	});
+}
+
+function test_designer_ai_console_rows_dropped_when_request_taken_up()
+{
+	designer_ai_console_with_work(array(990000104, 990000105), function () {
+		pg_design_ai_work_take_up(990000105, 990000104, 'go_on');
+
+		pg_assert_true(!array_key_exists('console', pg_design_ai_work_read(990000104)), 'the request taken up keeps no rows');
+		pg_assert_same(1, count(pg_design_ai_work_read(990000105)['console']), 'the new request keeps its own');
+	});
+}
