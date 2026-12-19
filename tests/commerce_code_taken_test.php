@@ -58,7 +58,7 @@ function test_offer_save_checks_key_codes_before_writing()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
 	$check = strpos($source, "_pg_offer_code_key_code_error(\$checked['clean']['offer']['code']");
-	$save = strpos($source, '$offer_id = _pg_offer_save($checked[\'clean\'], $user);');
+	$save = strpos($source, '$offer_id = _pg_offer_save($checked[\'clean\'], $user');
 
 	pg_assert_true($check !== false, 'offer_save asks for the key code clash');
 	pg_assert_true($save !== false && $check < $save, 'the clash is checked before the offer is written');

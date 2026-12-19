@@ -147,6 +147,19 @@ if ($_POST) {
     }
 }
 
+// A stored shared code the copy-code button cannot copy (its offer was
+// renamed since it was saved) is shown on the offer card at once: the
+// queue refuses its messages until another offer or a key is chosen.
+$offer_load_warning = '';
+
+if (!$_POST && $id && !isset($errors['offer_code'])) {
+    $offer_load_warning = pg_whatsapp_offer_copy_warning($design['offer'], $editable ? pg_whatsapp_design_components($design) : $design['components']);
+
+    if ($offer_load_warning !== '') {
+        $errors['offer_code'] = $offer_load_warning;
+    }
+}
+
 // A saved Authentication template still shows its type, which is no longer
 // offered for a new template or a change of type.
 $categories = pg_whatsapp_design_category_choices($design['category']);
@@ -551,7 +564,7 @@ if ($design['status'] === 'APPROVED') {
 
 $output_form_error = isset($errors['_form']) ? '<div class="alert theme-danger" role="alert"><p class="mb-0">' . h($errors['_form']) . '</p></div>' : '';
 
-if ($errors && !isset($errors['_form'])) {
+if ($errors && !isset($errors['_form']) && ($offer_load_warning === '')) {
     $output_form_error = '<div class="alert theme-danger" role="alert"><p class="mb-0">' . h(lang('The draft was not saved. Correct the marked fields.')) . '</p></div>';
 }
 

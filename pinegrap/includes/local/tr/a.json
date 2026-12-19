@@ -719,7 +719,7 @@
     "A copy was made for {var:1}: <strong>{var:2}</strong>": "{var:1} için kopya oluşturuldu: <strong>{var:2}</strong>",
     "A copy was saved as {var:1}.": "Kopya {var:1} olarak kaydedildi.",
     "A copy you start from. To keep every place the same, make it a shared component.": "Başlangıç için bir kopya. Her yerin aynı kalması için onu ortak bileşen yapın.",
-    "A copy-code button copies at most {var:1} letters and digits without spaces: choose an offer with a shorter code, or a key for each person.": "Kod kopyalama düğmesi boşluksuz en çok {var:1} harf ve rakam kopyalar: kodu daha kısa bir kampanya ya da her kişiye ayrı bir anahtar seçin.",
+    "A copy-code button copies at most {var:1} characters without spaces: letters, digits, - and _. Choose an offer with a shorter code, or a key for each person.": "Kod kopyalama düğmesi boşluksuz en çok {var:1} karakter kopyalar: harf, rakam, - ve _. Kodu daha kısa bir kampanya ya da her kişiye ayrı bir anahtar seçin.",
     "A coral reef, a shark tunnel and the jellyfish gallery under one roof.": "Tek çatı altında bir mercan resifi, köpekbalığı tüneli ve denizanası galerisi.",
     "A corner for slow Sundays": "Ağır pazarlar için bir köşe",
     "A correction link is sent only for a not eligible entry while the programme takes entries.": "Düzeltme bağlantısı yalnızca program başvuru alırken uygun olmayan bir başvuru için gönderilir.",

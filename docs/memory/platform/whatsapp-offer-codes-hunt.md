@@ -1,6 +1,6 @@
 ---
 name: whatsapp-offer-codes-hunt
-description: Bug hunt of WhatsApp template offer codes (2026-12-18): ended offer sent, renamed offer code, long shared code in a copy-code button, deleted queued row's key; read clean, left
+description: Bug hunt of WhatsApp template offer codes (2026-12-18): ended offer sent, renamed offer code, long shared code in a copy-code button (also after a rename), deleted queued row's key; read clean, left
 module: whatsapp_offer
 ---
 
@@ -19,8 +19,12 @@ module: whatsapp_offer
 - No WhatsApp campaign exists: each sender queues one recipient per call, so one key per message.
 - Turkish text of the offer card: every string goes through `lang()` and resolves (`check_lang.php`).
 
+## What came after the rename fix (#16577)?
+- Renaming the offer to a long or spaced code slipped past the copy-code rule: the template took the bad code, its screen showed nothing on load, and every message was queued to fail at Meta.
+- Now one pure rule, `pg_whatsapp_offer_copy_refused()` (fit: `pg_whatsapp_offer_copy_fits()`), serves the template check, the send and the rename. `pg_whatsapp_offer_code_for_send()` gets the send's components and refuses such a code before a row is queued, naming it; a template saved before the check is caught the same way.
+- The offer card shows it as soon as the template opens. The rename stands (the code serves the cart); the offer editor's save and the list's in-place edit warn naming the templates (`pg_whatsapp_offer_rename_unfit()`).
+
 ## What was left?
-- A template saved before this check with a long shared code and a copy-code button still fails at Meta until Save offer code is pressed again; the send does not re-check it.
 - A key's expiration is not cut at the offer's end date; the key stops at the cart when the offer ends.
 
 Related: docs/memory/platform/whatsapp-offer-codes.md, docs/memory/platform/whatsapp-template-hunt.md

@@ -438,7 +438,7 @@ function pg_offer_quick_update($offer_id, $field, $value, $user)
         return $refuse(pg_offer_quick_error($checked['errors'], $field));
     }
 
-    if (_pg_offer_save($checked['clean'], $user) <= 0) {
+    if (_pg_offer_save($checked['clean'], $user, null, null, $warnings) <= 0) {
         return $refuse(lang('The offer could not be found.'));
     }
 
@@ -449,7 +449,12 @@ function pg_offer_quick_update($offer_id, $field, $value, $user)
         WHERE offers.id = '" . e((int) $offer_id) . "'");
     $offer = pg_offer_list_entry($row, _pg_offer_products(), _pg_offer_shipping_methods());
 
-    return pg_offer_quick_answer($offer, $field);
+    $answer = pg_offer_quick_answer($offer, $field);
+    if ($warnings) {
+        $answer['notice'] = implode(' ', $warnings);
+    }
+
+    return $answer;
 }
 
 /**

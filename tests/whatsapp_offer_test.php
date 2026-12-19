@@ -182,7 +182,7 @@ function test_whatsapp_offer_shared_code_fits_copy_button()
 	);
 	$shared = array('mode' => 'shared', 'code' => 'SUMMER-SALE-2026-FRIENDS', 'days' => 0, 'variable' => '1');
 
-	// Meta's copy-code button copies at most 20 letters and digits: a longer
+	// Meta's copy-code button copies at most 20 letters, digits, - and _: a longer
 	// or spaced shared code made every send fail at Meta.
 	pg_assert_true(isset(pg_whatsapp_offer_check($shared, $copy)['offer_code']), 'a shared code of 24 characters in a copy-code button');
 	pg_assert_true(isset(pg_whatsapp_offer_check(array('code' => 'YAZ 10') + $shared, $copy)['offer_code']), 'a shared code with a space in a copy-code button');
@@ -234,4 +234,67 @@ function test_whatsapp_offer_key_of_unsent_message_switched_off()
 
 	// A renamed offer takes its WhatsApp templates along, as it takes its key codes.
 	pg_assert_contains('pg_whatsapp_offer_rename(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer_f.php'), 'the offer screen moves the templates');
+}
+
+function test_whatsapp_offer_copy_fits()
+{
+	pg_assert_true(pg_whatsapp_offer_copy_fits('SUMMER_SALE-2026'), 'letters, digits, - and _');
+	pg_assert_true(pg_whatsapp_offer_copy_fits('ABCDEFGHIJ0123456789'), 'twenty characters');
+	pg_assert_true(!pg_whatsapp_offer_copy_fits('ABCDEFGHIJ0123456789X'), 'twenty-one characters');
+	pg_assert_true(!pg_whatsapp_offer_copy_fits('YAZ 10'), 'a space');
+	pg_assert_true(!pg_whatsapp_offer_copy_fits(''), 'no code');
+	pg_assert_true(!pg_whatsapp_offer_copy_fits('İNDİRİM'), 'a letter outside A-Z');
+}
+
+function test_whatsapp_offer_send_refuses_unfit_shared_code()
+{
+	// A send's components: the queue's placeholder in a copy-code button.
+	$send = array(
+		array('type' => 'body', 'parameters' => array(array('type' => 'text', 'text' => PG_WHATSAPP_OFFER_PLACEHOLDER))),
+		array('type' => 'button', 'sub_type' => 'COPY_CODE', 'index' => '0', 'parameters' => array(array('type' => 'coupon_code', 'coupon_code' => PG_WHATSAPP_OFFER_PLACEHOLDER))),
+	);
+	$renamed = array('mode' => 'shared', 'code' => 'WA RENAMED WITH SPACES 2026', 'days' => 0, 'variable' => '1');
+
+	pg_assert_true(pg_whatsapp_offer_copy_button($send), 'a send\'s copy-code button is seen');
+	pg_assert_true(!pg_whatsapp_offer_copy_button(array($send[0])), 'a send with the code in the body alone');
+
+	// An offer renamed after the template was saved: refused before the
+	// offer is read, so nothing is queued to fail at Meta.
+	$code = pg_whatsapp_offer_code_for_send($renamed, 'thanks_code', '905551112233', $send);
+	pg_assert_true(!$code['ok'], 'a spaced shared code in a copy-code button is not sent');
+	pg_assert_contains('WA RENAMED WITH SPACES 2026', $code['error'], 'the refusal names the code');
+	pg_assert_true(pg_whatsapp_offer_copy_refused($renamed, $send), 'the same rule as the template check');
+	pg_assert_true(!pg_whatsapp_offer_copy_refused($renamed, array($send[0])), 'only in the body it may be sent');
+	pg_assert_true(!pg_whatsapp_offer_copy_refused(array('mode' => 'key', 'days' => 14) + $renamed, $send), 'a key always fits');
+
+	// The template screen shows it on load.
+	$template = array(
+		array('type' => 'BODY', 'text' => 'Code {{1}} for you.'),
+		array('type' => 'BUTTONS', 'buttons' => array(array('type' => 'COPY_CODE', 'example' => 'A1'))),
+	);
+	pg_assert_same(pg_whatsapp_offer_copy_message(), pg_whatsapp_offer_copy_warning($renamed, $template), 'the offer card warns on load');
+	pg_assert_same('', pg_whatsapp_offer_copy_warning(array('code' => 'WA_RENAME_ME') + $renamed, $template), 'a fitting code is not warned about');
+}
+
+function test_whatsapp_offer_rename_unfit()
+{
+	$copy = json_encode(array(
+		array('type' => 'BODY', 'text' => 'Code {{1}} for you.'),
+		array('type' => 'BUTTONS', 'buttons' => array(array('type' => 'COPY_CODE', 'example' => 'A1'))),
+	));
+	$body = json_encode(array(array('type' => 'BODY', 'text' => 'Code {{1}} for you.')));
+	$rows = array(
+		array('name' => 'with_button', 'offer' => '{"mode":"shared","code":"WA_RENAME_ME","days":0,"variable":"1"}', 'components' => $copy),
+		array('name' => 'body_only', 'offer' => '{"mode":"shared","code":"WA_RENAME_ME","days":0,"variable":"1"}', 'components' => $body),
+		array('name' => 'key_button', 'offer' => '{"mode":"key","code":"WA_RENAME_ME","days":14,"variable":"1"}', 'components' => $copy),
+		array('name' => 'other_offer', 'offer' => '{"mode":"shared","code":"OTHER","days":0,"variable":"1"}', 'components' => $copy),
+	);
+
+	pg_assert_same(array('with_button'), pg_whatsapp_offer_rename_unfit($rows, 'WA_RENAME_ME', 'WA RENAMED WITH SPACES 2026'), 'only the shared code in a copy-code button is named');
+	pg_assert_same(array(), pg_whatsapp_offer_rename_unfit($rows, 'WA_RENAME_ME', 'WA_RENAMED'), 'a new code that fits names none');
+
+	// The offer screen tells the person which templates it named.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
+	pg_assert_contains('$unfit = pg_whatsapp_offer_rename(', $source, 'the offer screen reads the templates the rename leaves unfit');
+	pg_assert_contains('add_warning(', $source, 'and warns about them');
 }
