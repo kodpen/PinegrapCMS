@@ -2063,6 +2063,14 @@ function pg_office_docx_inline(&$state, $parent)
                 $rel_id = pg_office_attr($child, 'id');
                 $rel = $state['rels'][$rel_id] ?? null;
                 $href = ($rel && $rel['external']) ? (string) $rel['target'] : '';
+                $anchor = pg_office_attr($child, 'anchor');
+
+                // Word keeps the section of the page (w:anchor) apart from
+                // the relationship's address; a link to a bookmark of the
+                // document has no relationship and stays text.
+                if (($href !== '') && ($anchor !== '') && (strpos($href, '#') === false)) {
+                    $href .= '#' . $anchor;
+                }
 
                 if (($href !== '') && preg_match('#^(https?://|mailto:|tel:)#i', $href)) {
                     $html .= '<a href="' . h($href) . '" target="_blank" rel="noopener noreferrer">' . $inner . '</a>';
