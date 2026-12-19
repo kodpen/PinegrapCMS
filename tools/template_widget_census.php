@@ -11,13 +11,15 @@
  * outside any widget (catalog products drawn as cards, an event list or a
  * calendar grid drawn as plain blocks, form fields outside a form widget);
  * and which claim the feature (`features`, `booking`, `events`, a page's
- * `comments`) without placing it.
+ * `comments`) without placing it. The trees are read by
+ * includes/fn/design_template_widget_map.php, which the widget map test
+ * (tests/design_template_widget_map_test.php) uses too.
  *
  * Usage:  php tools/template_widget_census.php [--template=<id>] [--area=<area>] [--json]
  *         Without options: one block per area, the templates in each state.
  *         --template=<id>  every area of one template (e.g. pinegrap-cafe).
  *         --area=<area>    one area only.
- *         --json           the whole census as JSON (the TG3 test's input).
+ *         --json           the whole census as JSON.
  * Exit:   0; 1 when a template or area named does not exist.
  *
  * Nothing is written: the template files are only included, as the unit
@@ -37,6 +39,7 @@ if (PHP_SAPI !== 'cli') {
 error_reporting(E_ALL & ~E_DEPRECATED);
 
 require_once(dirname(__DIR__) . '/pinegrap/functions.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_widget_map.php');
 
 // Area => the widget kinds that carry it (pg_sw_widget_kind()), a kind
 // that counts only with a catalog product flag ('<kind>?<flag>'), or a block
@@ -67,244 +70,33 @@ function twc_areas()
 	);
 }
 
-// The attribute names a node carries in its _attrs list.
-function twc_attr_names($props)
-{
-	$names = array();
-	if (isset($props['_attrs']) && is_array($props['_attrs'])) {
-		foreach ($props['_attrs'] as $a) {
-			if (is_array($a) && isset($a['name']) && is_string($a['name'])) {
-				$names[$a['name']] = isset($a['value']) && is_scalar($a['value']) ? (string) $a['value'] : '';
-			}
-		}
-	}
-	return $names;
-}
-
-function twc_text($props)
-{
-	return (isset($props['text']) && is_string($props['text'])) ? trim(html_entity_decode(strip_tags($props['text']), ENT_QUOTES, 'UTF-8')) : '';
-}
-
-// A date in running text: "12 March", "Mar 12", "Saturday 4".
-function twc_is_date($text)
-{
-	$m = '(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?';
-	return (bool) preg_match('/\b(\d{1,2}(st|nd|rd|th)?\s+' . $m . '|' . $m . '\s+\d{1,2}(st|nd|rd|th)?)\b|\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\s+\d{1,2}\b/', $text);
-}
-
-function twc_is_price($text)
-{
-	return (bool) preg_match('/^(from\s+)?[\$€£₺]\s?\d|^\d+([.,]\d+)?\s?(€|₺|TL)\b/iu', $text);
-}
-
-/**
- * Walk one tree. Widget kinds and block markers are collected through
- * widget and shared references; stand-in signals only outside widget trees.
- */
-function twc_walk($node, $tpl, $kinds, &$out, $in_widget, $depth = 0)
-{
-	if (!is_array($node) || $depth > 8) {
-		return;
-	}
-	$props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
-	if (isset($props['templateWidget']) && is_string($props['templateWidget'])) {
-		$key  = $props['templateWidget'];
-		$kind = isset($kinds[$key]) ? $kinds[$key] : '?';
-		$out['kinds'][$kind] = true;
-		if (isset($tpl['widgets'][$key]['tree']) && is_array($tpl['widgets'][$key]['tree'])) {
-			twc_walk($tpl['widgets'][$key]['tree'], $tpl, $kinds, $out, true, $depth + 1);
-		}
-		return;
-	}
-	if (isset($props['templateShared']) && is_string($props['templateShared'])) {
-		$key = $props['templateShared'];
-		if (isset($tpl['shared'][$key]['tree']) && is_array($tpl['shared'][$key]['tree'])) {
-			twc_walk($tpl['shared'][$key]['tree'], $tpl, $kinds, $out, $in_widget, $depth + 1);
-		}
-		return;
-	}
-	$attrs = twc_attr_names($props);
-	foreach (array('data-pg-map', 'data-pg-push-ask', 'data-pg-course') as $marker) {
-		if (isset($attrs[$marker])) {
-			$out['kinds']['block:' . $marker] = true;
-		}
-	}
-	if (!$in_widget) {
-		$text = twc_text($props);
-		$tag  = isset($props['tag']) && is_string($props['tag']) ? $props['tag'] : '';
-		if ($text !== '') {
-			$low = function_exists('mb_strtolower') ? mb_strtolower($text, 'UTF-8') : strtolower($text);
-			if (isset($out['product_titles'][$low])) {
-				$out['signals']['product_cards'][$text] = true;
-			}
-			if (isset($out['event_names'][$low])) {
-				$out['signals']['event_list'][$text] = true;
-			}
-			if (twc_is_price($text)) {
-				$out['prices']++;
-			}
-		}
-		// Form fields that post outside a form widget. A GET search form
-		// (role=search) going to the search or catalog page, a radio or
-		// checkbox that only toggles the page, and the map's own search box
-		// are not stand-ins.
-		if (in_array($tag, array('input', 'select', 'textarea'), true)) {
-			$type = isset($attrs['type']) ? $attrs['type'] : '';
-			if (!$out['in_search_form'] && !in_array($type, array('radio', 'checkbox', 'search'), true) && !isset($attrs['data-pg-map-search'])) {
-				$out['signals']['form_fields'][$tag . ($type !== '' ? '[' . $type . ']' : '')] = true;
-			}
-		}
-		if ($tag === 'form' && !(isset($attrs['role']) && $attrs['role'] === 'search')) {
-			$out['signals']['form_fields']['form'] = true;
-		}
-		// A section about events, without a widget, that lists three dates
-		// or times or more: an event list drawn as plain blocks.
-		if ($tag === 'section' && isset($props['_label']) && is_string($props['_label'])
-			&& preg_match('/event|what.s on|programme|calendar|upcoming|line-?up|gigs|tour dates|schedule|timetable|fixtures|performances/i', $props['_label'])
-			&& !twc_has_widget($node) && twc_count_dates($node) >= 3) {
-			$out['signals']['event_list']['§ ' . $props['_label']] = true;
-		}
-		// A table headed with five weekdays or more: a calendar grid. An
-		// opening hours table is no calendar.
-		$table_label = isset($props['_label']) ? (string) $props['_label'] : '';
-		if ($tag === 'table' && !preg_match('/hours/i', $table_label) && twc_count_weekdays($node) >= 5) {
-			$out['signals']['calendar_grid'][$table_label !== '' ? $table_label : 'table'] = true;
-		}
-	}
-	$search_form = (isset($props['tag']) && $props['tag'] === 'form' && isset($attrs['role']) && $attrs['role'] === 'search');
-	if ($search_form) {
-		$out['in_search_form'] = true;
-	}
-	if (isset($node['children']) && is_array($node['children'])) {
-		foreach ($node['children'] as $child) {
-			twc_walk($child, $tpl, $kinds, $out, $in_widget, $depth);
-		}
-	}
-	if ($search_form) {
-		$out['in_search_form'] = false;
-	}
-}
-
-function twc_has_widget($node)
-{
-	if (!is_array($node)) {
-		return false;
-	}
-	if (isset($node['props']['templateWidget'])) {
-		return true;
-	}
-	if (isset($node['children']) && is_array($node['children'])) {
-		foreach ($node['children'] as $c) {
-			if (twc_has_widget($c)) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-function twc_count_dates($node)
-{
-	if (!is_array($node) || isset($node['props']['templateWidget'])) {
-		return 0;
-	}
-	$props = isset($node['props']) && is_array($node['props']) ? $node['props'] : array();
-	$n = ((isset($props['tag']) && $props['tag'] === 'time') || twc_is_date(twc_text($props))) ? 1 : 0;
-	if (isset($node['children']) && is_array($node['children'])) {
-		foreach ($node['children'] as $c) {
-			$n += twc_count_dates($c);
-		}
-	}
-	return $n;
-}
-
-function twc_count_weekdays($node)
-{
-	if (!is_array($node)) {
-		return 0;
-	}
-	$props = isset($node['props']) && is_array($node['props']) ? $node['props'] : array();
-	$n = preg_match('/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\.?$/', twc_text($props)) ? 1 : 0;
-	if (isset($node['children']) && is_array($node['children'])) {
-		foreach ($node['children'] as $c) {
-			$n += twc_count_weekdays($c);
-		}
-	}
-	return $n;
-}
-
-function twc_lower($s)
-{
-	return function_exists('mb_strtolower') ? mb_strtolower(trim($s), 'UTF-8') : strtolower(trim($s));
-}
-
 /**
  * The census of one template: per page the kinds placed and the stand-in
- * signals, and what the template claims.
+ * signs (pg_design_template_widget_map_scan()), and what the template
+ * claims.
  */
 function twc_template($tpl)
 {
-	$kinds = array();
-	foreach ((isset($tpl['widgets']) && is_array($tpl['widgets'])) ? $tpl['widgets'] : array() as $key => $w) {
-		$kinds[$key] = pg_sw_widget_kind(isset($w['config']) ? $w['config'] : null);
-	}
-	$titles = array();
-	$product_flags = array();
-	if (!empty($tpl['catalog']['groups']) && is_array($tpl['catalog']['groups'])) {
-		foreach ($tpl['catalog']['groups'] as $g) {
-			foreach ((isset($g['products']) && is_array($g['products'])) ? $g['products'] : array() as $p) {
-				if (isset($p['title']) && is_string($p['title'])) {
-					$titles[twc_lower($p['title'])] = true;
-				}
-				foreach (array('gives_tickets', 'private_folder') as $flag) {
-					if (!empty($p[$flag])) {
-						$product_flags[$flag] = true;
-					}
-				}
-			}
-		}
-	}
-	$events = array();
-	if (!empty($tpl['events']['items']) && is_array($tpl['events']['items'])) {
-		foreach ($tpl['events']['items'] as $e) {
-			if (isset($e['name']) && is_string($e['name'])) {
-				$events[twc_lower($e['name'])] = true;
-			}
-		}
-	}
+	$catalog = pg_design_template_widget_map_catalog($tpl);
 	$pages = array();
 	$page_comments = array();
 	$rating = false;
-	foreach ((isset($tpl['pages']) && is_array($tpl['pages'])) ? $tpl['pages'] : array() as $i => $page) {
-		$key = isset($page['key']) ? (string) $page['key'] : (string) $i;
-		$out = array('kinds' => array(), 'signals' => array(), 'prices' => 0, 'in_search_form' => false,
-			'product_titles' => $titles, 'event_names' => $events);
-		if (isset($page['tree']) && is_array($page['tree'])) {
-			twc_walk($page['tree'], $tpl, $kinds, $out, false);
+	foreach (pg_design_template_widget_map_scan($tpl) as $key => $page) {
+		$signals = array();
+		foreach ($page['signs'] as $s) {
+			$signals[$s['sign']][] = $s['what'];
 		}
+		$page['signals'] = $signals;
+		unset($page['signs']);
+		$pages[$key] = $page;
+	}
+	foreach ((isset($tpl['pages']) && is_array($tpl['pages'])) ? $tpl['pages'] : array() as $i => $page) {
 		if (!empty($page['comments'])) {
-			$page_comments[] = $key;
+			$page_comments[] = isset($page['key']) ? (string) $page['key'] : (string) $i;
 			if (!empty($page['comments']['rating'])) {
 				$rating = true;
 			}
 		}
-		$signals = array();
-		foreach ($out['signals'] as $name => $items) {
-			$signals[$name] = array_keys($items);
-		}
-		// One product named in a heading is a mention (a lesson naming its
-		// course); two or more, or one with a price drawn, are cards.
-		if (isset($signals['product_cards'])) {
-			if (count($signals['product_cards']) < 2 && $out['prices'] === 0) {
-				unset($signals['product_cards']);
-			} elseif ($out['prices'] > 0) {
-				$signals['product_cards'][] = '(' . $out['prices'] . ' prices drawn)';
-			}
-		}
-		$pages[$key] = array('kinds' => array_keys($out['kinds']), 'signals' => $signals,
-			'requires' => isset($page['requires']) ? (string) $page['requires'] : '',
-			'rating' => !empty($page['comments']['rating']));
 	}
 	$features = (isset($tpl['features']) && is_array($tpl['features'])) ? $tpl['features'] : array();
 	$claims = array();
@@ -317,7 +109,7 @@ function twc_template($tpl)
 		}
 	}
 	// A catalog of fee products only (a form's payment) is no shop.
-	if ($titles) {
+	if ($catalog['titles']) {
 		$claims['key:catalog'] = true;
 	}
 	if ($page_comments) {
@@ -326,7 +118,7 @@ function twc_template($tpl)
 	if ($rating) {
 		$claims['page:rating'] = true;
 	}
-	return array('features' => $features, 'claims' => array_keys($claims), 'product_flags' => array_keys($product_flags), 'pages' => $pages);
+	return array('features' => $features, 'claims' => array_keys($claims), 'product_flags' => $catalog['flags'], 'pages' => $pages);
 }
 
 /**
@@ -339,7 +131,7 @@ function twc_template($tpl)
 function twc_area_state($area, $def, $census)
 {
 	$signal_names = array(
-		'catalogue' => array('product_cards'), 'product' => array(), 'cart' => array(), 'tickets' => array(), 'courses' => array(),
+		'catalogue' => array('product_cards', 'product_price'), 'product' => array(), 'cart' => array(), 'tickets' => array(), 'courses' => array(),
 		'booking' => array(), 'calendar' => array('event_list', 'calendar_grid'), 'form' => array('form_fields'),
 	);
 	$on = array();
@@ -363,7 +155,7 @@ function twc_area_state($area, $def, $census)
 		}
 		foreach (isset($signal_names[$area]) ? $signal_names[$area] : array() as $s) {
 			if (!empty($p['signals'][$s])) {
-				$standins[$key] = $s . ': ' . implode(' | ', array_slice($p['signals'][$s], 0, 4));
+				$standins[$key] = (isset($standins[$key]) ? $standins[$key] . '; ' : '') . $s . ': ' . implode(' | ', array_slice($p['signals'][$s], 0, 4));
 			}
 		}
 	}
