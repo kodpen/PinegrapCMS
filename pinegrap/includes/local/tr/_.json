@@ -2553,6 +2553,8 @@
     "{var:1} set the topic: {var:2}": "{var:1} konuyu belirledi: {var:2}",
     "{var:1} set the wakes: {var:2}": "{var:1} uyandırmaları ayarladı: {var:2}",
     "{var:1} set {var:2} to {var:3}": "{var:1}, {var:2} görevini “{var:3}” durumuna aldı",
+    "{var:1} settings named a contact group of the source site and now have no contact group.": "{var:1} ayar kaynak sitenin bir kişi grubunu gösteriyordu ve artık kişi grubu yok.",
+    "{var:1} settings named a product group, calendar or product of the source site and are now not set.": "{var:1} ayar kaynak sitenin bir ürün grubunu, takvimini veya ürününü gösteriyordu ve artık boş.",
     "{var:1} shared a flow with you": "{var:1} sizinle bir akış paylaştı",
     "{var:1} shared a group of notes with you": "{var:1} sizinle bir not grubu paylaştı",
     "{var:1} shared a note with you": "{var:1} sizinle bir not paylaştı",
