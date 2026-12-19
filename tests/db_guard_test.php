@@ -1,0 +1,219 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the database availability guard (includes/db_guard.php): the
+ * breaker's state file in a temporary directory, the length an outage is
+ * reported with, the one-line-a-minute error log, a state file that cannot be
+ * removed, and the answer a browser, an API client and a cron run get while
+ * the breaker is open.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/db_guard.php');
+
+// A fresh, empty state directory; the guard reads it from the override.
+function db_guard_test_dir()
+{
+	$dir = sys_get_temp_dir() . '/pg_db_guard_test_' . getmypid() . '_' . mt_rand();
+	@mkdir($dir, 0700, true);
+	$GLOBALS['pg_db_guard_dir'] = $dir;
+	pg_db_guard_tripped_at(true);
+	pg_db_guard_outage(true);
+	unset($GLOBALS['pg_db_guard_recovered_from']);
+
+	return $dir;
+}
+
+function db_guard_test_done($dir)
+{
+	foreach ((array) glob($dir . '/*') as $file) {
+		@chmod($file, 0600);
+		@unlink($file);
+	}
+
+	@chmod($dir, 0700);
+	@rmdir($dir);
+	unset($GLOBALS['pg_db_guard_dir'], $GLOBALS['pg_db_guard_recovered_from']);
+	pg_db_guard_tripped_at(true);
+	pg_db_guard_outage(true);
+}
+
+// The override points every state file at the given directory.
+function test_db_guard_dir_override()
+{
+	$dir = db_guard_test_dir();
+
+	pg_assert_same($dir, pg_db_guard_dir());
+
+	pg_db_guard_trip(1040);
+	pg_assert_true(is_file($dir . '/db_unavailable'), 'the trip file is in the override');
+	pg_assert_true(pg_db_guard_is_open(), 'open after a trip');
+	pg_assert_same(1040, pg_db_guard_outage()[1], 'the error that opened it');
+
+	db_guard_test_done($dir);
+}
+
+// A re-trip of an open breaker keeps the outage's start, and the mtime the
+// window is measured from is the new write's, not the request's first stat.
+function test_db_guard_retrip_reads_the_fresh_mtime()
+{
+	$dir = db_guard_test_dir();
+	$file = $dir . '/db_unavailable';
+	$start = time() - 20;
+
+	file_put_contents($file, $start . " 1203\n");
+	touch($file, time() - 10);
+	pg_db_guard_tripped_at(true);
+	pg_db_guard_outage(true);
+
+	pg_assert_same(time() - 10, pg_db_guard_tripped_at(), 'the first stat');
+
+	pg_db_guard_trip(2006);
+
+	pg_assert_true(pg_db_guard_tripped_at() >= time() - 1, 'the window moves with the failed probe');
+	pg_assert_same(array($start, 1203), pg_db_guard_outage(), 'same outage, same start and error');
+
+	db_guard_test_done($dir);
+}
+
+// The outage's length: up to now while the breaker is open, up to the last
+// failure once it had run out with nobody asking.
+function test_db_guard_outage_seconds()
+{
+	$now = 1700000000;
+
+	pg_assert_same(40, pg_db_guard_outage_seconds($now - 40, $now - 2, $now, 30), 'a probe brought it back');
+	pg_assert_same(25, pg_db_guard_outage_seconds($now - 3600, $now - 3575, $now, 30), 'expired an hour later: up to the last failure');
+	pg_assert_same(1, pg_db_guard_outage_seconds($now - 7200, $now - 7200, $now, 30), 'one failure, then a quiet night');
+	pg_assert_same(1, pg_db_guard_outage_seconds($now, $now, $now, 30), 'never under one second');
+	pg_assert_same(5, pg_db_guard_outage_seconds($now - 5, $now + 600, $now, 30), 'a last failure in the future is not believed');
+}
+
+// Clearing an expired breaker records the outage up to its last failure,
+// not the hours nobody visited.
+function test_db_guard_clear_records_length_to_last_failure()
+{
+	$dir = db_guard_test_dir();
+	$file = $dir . '/db_unavailable';
+	$start = time() - 3600;
+
+	file_put_contents($file, $start . " 1040\n");
+	touch($file, $start + 12);
+	pg_db_guard_tripped_at(true);
+	pg_db_guard_outage(true);
+
+	pg_db_guard_clear();
+
+	pg_assert_false(is_file($file), 'the file is gone');
+	pg_assert_same(array($start, 1040, 12), $GLOBALS['pg_db_guard_recovered_from']);
+
+	db_guard_test_done($dir);
+}
+
+// A state file the request cannot remove leaves no recovery mark, or every
+// healthy request would write a firewall row.
+function test_db_guard_clear_without_removal_marks_nothing()
+{
+	if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+		return; // root removes files from a read-only directory
+	}
+
+	$dir = db_guard_test_dir();
+	$file = $dir . '/db_unavailable';
+
+	file_put_contents($file, (time() - 100) . " 1040\n");
+	touch($file, time() - 90);
+	chmod($dir, 0500);
+	pg_db_guard_tripped_at(true);
+	pg_db_guard_outage(true);
+
+	pg_db_guard_clear();
+
+	pg_assert_true(is_file($file), 'still there');
+	pg_assert_true(empty($GLOBALS['pg_db_guard_recovered_from']), 'no recovery row for a file left behind');
+
+	db_guard_test_done($dir);
+}
+
+// One error-log line a minute, decided from the stamp inside the file.
+function test_db_guard_log_due()
+{
+	$now = 1700000000;
+
+	pg_assert_true(pg_db_guard_log_due(0, $now), 'never logged');
+	pg_assert_false(pg_db_guard_log_due($now - 59, $now), 'inside the minute');
+	pg_assert_true(pg_db_guard_log_due($now - 60, $now), 'a minute on');
+	pg_assert_true(pg_db_guard_log_due($now + 3600, $now), 'a clock that moved back does not silence the log');
+}
+
+// The second line inside a minute is not written; the stamp is the content.
+function test_db_guard_log_writes_once_a_minute()
+{
+	$dir = db_guard_test_dir();
+	$log = $dir . '/php_errors_test.log';
+	$previous = ini_set('error_log', $log);
+
+	pg_db_guard_log('database unavailable (1040): first');
+	pg_db_guard_log('database unavailable (1040): second');
+
+	ini_set('error_log', (string) $previous);
+
+	$written = (string) @file_get_contents($log);
+	pg_assert_contains('first', $written);
+	pg_assert_false(strpos($written, 'second') !== false, 'the second line waits a minute');
+	pg_assert_same(1, preg_match('/^\d+$/', trim((string) file_get_contents($dir . '/db_unavailable_logged'))), 'a time stamp inside');
+
+	db_guard_test_done($dir);
+}
+
+// A browser gets HTML, an API or AJAX caller JSON, a cron run plain text.
+function test_db_guard_answer_kind()
+{
+	pg_assert_same('text', pg_db_guard_answer_kind('cli', array()));
+	pg_assert_same('html', pg_db_guard_answer_kind('fpm-fcgi', array('HTTP_ACCEPT' => 'text/html,application/xhtml+xml,*/*;q=0.8')));
+	pg_assert_same('html', pg_db_guard_answer_kind('fpm-fcgi', array()));
+	pg_assert_same('json', pg_db_guard_answer_kind('fpm-fcgi', array('HTTP_ACCEPT' => 'application/json')));
+	pg_assert_same('json', pg_db_guard_answer_kind('fpm-fcgi', array('HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest')));
+	pg_assert_same('json', pg_db_guard_answer_kind('apache2handler', array('SCRIPT_NAME' => '/pinegrap/api.php')));
+	pg_assert_same('json', pg_db_guard_answer_kind('apache2handler', array('SCRIPT_NAME' => '/pinegrap/mcp.php')));
+	pg_assert_same('html', pg_db_guard_answer_kind('apache2handler', array('SCRIPT_NAME' => '/pinegrap/api_docs.php')));
+}
+
+// Each body carries the reference and nothing about the server.
+function test_db_guard_unavailable_bodies()
+{
+	$json = json_decode(pg_db_guard_unavailable_body('json', 'ABCDEF123456', 30), true);
+	pg_assert_same('error', $json['status']);
+	pg_assert_same(30, $json['retry_after']);
+	pg_assert_same('ABCDEF123456', $json['reference']);
+
+	$text = pg_db_guard_unavailable_body('text', 'ABCDEF123456', 30);
+	pg_assert_same(1, substr_count($text, "\n"), 'one line for cron');
+	pg_assert_contains('ABCDEF123456', $text);
+
+	$html = pg_db_guard_unavailable_body('html', 'ABCDEF123456', 30);
+	pg_assert_contains('<!DOCTYPE html>', $html);
+	pg_assert_contains('Temporarily unavailable', $html);
+	pg_assert_contains('ABCDEF123456', $html);
+}
+
+// A connection error that waiting does not fix is logged for the operator
+// and its text (user name, host) stays off the public page.
+function test_db_guard_hard_failure_is_logged_not_shown()
+{
+	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
+	$router = (string) file_get_contents(PG_FUNCTIONS_DIR . '/router.php');
+
+	pg_assert_false(strpos($core, "h(\$err)") !== false, 'db_connect() prints no mysqli error text');
+	pg_assert_contains("pg_db_guard_log('database connection failed (' . \$connect_errno", $core);
+	pg_assert_contains("pg_db_guard_log('database connection failed (' . \$router_connect_errno", $router);
+}
