@@ -9,6 +9,7 @@ description: How the chart canvas operation and the data layer write numbers: th
 
 ## How is an axis label written?
 - An axis label keeps the decimals its step needs, two at most, without trailing noughts (`250K`, `1M`, `1.25M`); below 10,000 it writes the step's decimals (0.25, 0.50). Labels sit right-aligned at `x0 - 14` in the 64-unit gutter; the longest (`1.000 Tn`) stays on the board. Axis labels are thinned by the widest label so none overlap, the last always kept (#13672).
+- A chart whose values are all 0 counts its axis up to 1 (0, 0.2 … 1), so its gridlines do not all read 0; a value of -0 is kept as 0 (#16783).
 
 ## Which functions write it?
 - `ws_canvas_chart_number()` in `includes/workspace/canvas_chart.php` (the chart operation, `agent-canvas-chart.md`); its `$decimals` is the axis step's, null for a value.
