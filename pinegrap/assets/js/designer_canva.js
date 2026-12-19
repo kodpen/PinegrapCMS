@@ -447,8 +447,10 @@
     function drawTiles(s) {
         var files = {};
 
+        // Each page is a file of its own: two files of the same name (page
+        // 1 of two Canva designs) are two, so a page counts by its stored id.
         s.pages.forEach(function (p) {
-            files[p.file] = true;
+            files[p.id || p.file] = true;
         });
 
         var fileCount = Object.keys(files).length;

@@ -253,3 +253,20 @@ function test_canva_hunt_leave_clears_the_rows()
 	pg_assert_same('', $r['after'], 'the window opened again shows no row of the start it left');
 }
 
+// Two pages whose files have the same name (page 1 of two Canva designs,
+// both "1.png") are two files: the head said "2 pages from 1 file".
+function test_canva_hunt_files_counted_apart()
+{
+	$r = pg_canva_hunt_node(
+		"fire(el.drop, ev('drop', { dataTransfer: files(['1.png']) }));\n"
+		. "answerUpload(sent[0], { status: 'success', page: page(5, '1.png') });\n"
+		. "fire(el.drop, ev('drop', { dataTransfer: files(['1.png']) }));\n"
+		. "answerUpload(sent[1], { status: 'success', page: page(6, '1.png') });\n"
+		. "out(el.head.innerHTML);"
+	);
+	if ($r === null) {
+		return;
+	}
+	pg_assert_contains('2 pages', $r, 'two pages');
+	pg_assert_contains('from 2 files', $r, 'from two files');
+}
