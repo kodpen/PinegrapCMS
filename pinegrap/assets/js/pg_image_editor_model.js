@@ -13700,6 +13700,25 @@
         return c;
     }
 
+    // The group path copies of list (duplicate, paste) are kept inside: the
+    // groups around list down to the innermost clipping group that still
+    // clips in layers and whose mask is not among them, so a copy made in a
+    // clipping group stays clipped. [] when no such group holds list (the
+    // copies go on top, outside the groups, as groupCopy() makes them).
+    function clipCopyInto(layers, list) {
+        var ids = (list || []).map(function (l) { return l.id; }), scope = (list && list.length) ? groupScope(layers, list) : [];
+
+        for (var i = scope.length - 1; i >= 0; i--) {
+            var m = clipMaskLayer(layers, scope[i]);
+
+            if (m && (ids.indexOf(m.id) < 0)) {
+                return scope.slice(0, i + 1);
+            }
+        }
+
+        return [];
+    }
+
     // Whether Make clipping mask and Release clipping mask are offered.
     function clipCan(layers, ids) {
         return { make: !!clipMake(layers, ids, 'g0'), release: !!clipOfSelection(layers, ids) };
@@ -13707,7 +13726,8 @@
 
     var CLIPMASK = {
         clipMaskable: clipMaskable, clipIsMask: clipIsMask, clipMaskLayer: clipMaskLayer, clipMasks: clipMasks, clipShows: clipShows,
-        clipMake: clipMake, clipOfSelection: clipOfSelection, clipRelease: clipRelease, clipCan: clipCan, clipSolid: clipSolid
+        clipMake: clipMake, clipOfSelection: clipOfSelection, clipRelease: clipRelease, clipCan: clipCan, clipSolid: clipSolid,
+        clipCopyInto: clipCopyInto
     };
 
     // ---- ATTACH (pg_image_editor_layers.js, the menu, the Path tab) ----

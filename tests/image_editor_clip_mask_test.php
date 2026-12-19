@@ -306,3 +306,35 @@ function test_image_editor_clip_mask_drawn_list()
 	pg_assert_same($r['stage'], $r['card'], 'the card cuts as the stage does');
 	pg_assert_same(array('rect'), $r['open'], 'without the list, the open scene\'s masks are read');
 }
+
+// A copy made inside a clipping group (duplicate, copy and paste) stays in
+// it under its mask, so it is still clipped; a copy of the mask, or of the
+// whole group, goes on top outside as before.
+function test_image_editor_clip_mask_copy_stays_in()
+{
+	$r = image_editor_clip_mask_node(
+		'var start = function () { var c = M.clipMake([L("pic", "image", 0), L("pic2", "image", 1), L("shape", "rect", 2)], ["pic", "pic2", "shape"], "g1"); c[0].gfx = { g1: { opacity: 0.5 } }; c[1].gfx = { g1: { opacity: 0.5 } }; c[2].gfx = { g1: { opacity: 0.5 } }; return fake(c); }, out = {};' . "\n"
+		. 'var e = start(); e.sel = ["pic"]; e.addLayers(e.selected(), 10); out.dup = marks(e.doc.layers); out.dupMasks = M.clipMasks(e.doc.layers, e.doc.layers[2]).map(function (l) { return l.id; }); out.dupLook = e.doc.layers[2].gfx; out.sel = e.sel.length;' . "\n"
+		. 'e = start(); e.sel = ["pic"]; var clip = e.selected().map(M.clone); e.addLayers(clip, 10); out.paste = marks(e.doc.layers);' . "\n"
+		. 'e = start(); e.sel = ["shape"]; e.addLayers(e.selected(), 10); out.mask = marks(e.doc.layers);' . "\n"
+		. 'e = start(); e.sel = ["pic", "pic2", "shape"]; e.addLayers(e.selected(), 10); out.whole = marks(e.doc.layers).map(function (m) { return m[2] ? "mask" : (m[1] ? "in" : "out"); });' . "\n"
+		. 'console.log(JSON.stringify(out));',
+		true
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(4, count($r['dup']), 'one copy');
+	pg_assert_same(array('g1'), $r['dup'][2][1], 'the copy stays in the clipping group');
+	pg_assert_same(array('shape', array('g1'), 'g1'), $r['dup'][3], 'the mask stays the group\'s topmost layer');
+	pg_assert_same(array('shape'), $r['dupMasks'], 'the copy is clipped by the shape');
+	pg_assert_same(array('g1' => array('opacity' => 0.5)), $r['dupLook'], 'the copy keeps the group\'s look');
+	pg_assert_same(1, $r['sel'], 'the copy is picked');
+	pg_assert_same(array('g1'), $r['paste'][2][1], 'a pasted copy stays in the clipping group');
+	pg_assert_same(null, $r['mask'][3][1], 'a copy of the mask alone goes on top, outside the group');
+	pg_assert_same(null, $r['mask'][3][2], 'and is no mask');
+	pg_assert_same(array('in', 'in', 'mask', 'in', 'in', 'mask'), $r['whole'], 'a copy of the whole group is a new clipping group');
+}

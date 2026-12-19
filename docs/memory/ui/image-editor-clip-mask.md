@@ -10,6 +10,7 @@ module: image_editor
 ## Where does a clipping mask live?
 - On a layer group (`image-editor-groups.md`): its topmost member carries `l.clipMask = <its group id>`. That layer is the mask: it is not drawn, and every other member of the group (inner groups too) shows only inside its shape. No schema; a scene, a copy and undo carry it.
 - The mark counts only on a direct member of the group it names (`M.clipIsMask()`). `M.groupTidy()` drops it once the group ends (a delete leaving one layer, Ungroup); `M.groupCopy()` renames it with the copied group, or drops it when the mask is copied alone.
+- How it is drawn and where a copy goes: `image-editor-clip-mask-draw.md`.
 - Code: the CLIPMASK section of `pg_image_editor_model.js`; the editor side in `pg_image_editor_layers.js`; labels `clipMaskMake`, `clipMaskRelease`, `clipMaskMark` in `pg_image_editor_strings_layers()`.
 
 ## What do Make and Release do?
@@ -21,11 +22,6 @@ module: image_editor
 - As a group: a press picks the group, a second click a member (`M.groupDeeper()`), so the picture moves inside the shape; size and turn as a group's.
 - `M.hitLayer()` passes over a mask and over a member where the press lies outside a mask's box (`M.clipShows()`); the mask is picked from the layers list.
 - The layers list: the clipping group's row has the mask icon instead of the group icon (`row.clip`), the mask's row the mask icon after its name, its words as the title (`row.mask`, `clipMaskMark()`).
-
-## How is it drawn?
-- Stage and SVG save: `layerNode()` gives nothing for a mask and wraps a clipped layer in `clipNode()`: a `<clipPath>` of the shapes the mask's own node draws (paths, rects, ellipses, text; transforms carried, defs, the eraser's `<mask>` and pictures left out) beside a group with `clip-path`. An svg layer in the SVG save gets the same wrap (`svgText()`).
-- Save's canvas (PNG, JPEG, frames, thumbnails, the overlay): `paintLayers()` skips the mask and paints a clipped layer through `clipPaint()`: on a canvas of its own, then `destination-in` with the mask painted solid (`M.clipSolid()`: opaque black fill, no line, gradient, shadow, eraser or motion; a text keeps its letters and box).
-- A hidden mask still clips.
 
 ## What does the server draw?
 - `pg_image_draw_plan()` refuses (`kind`) a document with any `clipMask`, hidden mask included: a browser draws it.
