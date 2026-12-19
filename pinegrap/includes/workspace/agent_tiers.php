@@ -241,7 +241,9 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
  * @param array      $row   ws_ai_changes
  * @param array|null $types
  * @return array|null action (update | delete), fields (name, from, to: the
- *                    value the record should hold now, the one it gets back)
+ *                    value the record should hold now, the one it gets back;
+ *                    to_engines: the engines a translation's texts are
+ *                    written back with, when the change kept them)
  */
 function ws_agent_undo_reverse($row, $types = null)
 {
@@ -272,11 +274,18 @@ function ws_agent_undo_reverse($row, $types = null)
             return null;
         }
 
-        $out[] = array(
+        $back = array(
             'name' => (string) $item['name'],
             'from' => $item['to'] ?? '',
             'to'   => ($action === 'create') ? '' : ($item['from'] ?? ''),
         );
+
+        // A translation's texts go back with the engines that wrote them.
+        if (($action === 'update') && is_array($item['from_engines'] ?? null) && !empty($item['from_engines'])) {
+            $back['to_engines'] = $item['from_engines'];
+        }
+
+        $out[] = $back;
     }
 
     if (empty($out)) {

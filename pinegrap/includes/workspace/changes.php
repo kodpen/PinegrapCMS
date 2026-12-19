@@ -3209,8 +3209,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     $to = ws_pr_prices_merge($from, $to);
                 }
 
+                $engines = array();
+
                 // Translations by string id: only texts the record has,
-                // laid over the ones it holds.
+                // laid over the ones it holds; the engines of the texts it
+                // replaces are kept for an Undo.
                 if ($field[0] === 'texts') {
                     $merged = ws_assist_tr_merge($from, $to, (array) ($record['__tr_sources'] ?? array()));
 
@@ -3219,6 +3222,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     }
 
                     $to = $merged['to'];
+                    $engines = ws_assist_tr_from_engines((array) ($record['__tr_engines:' . substr($field[3], 5)] ?? array()), (array) $from, $to);
                 }
 
                 // A page's words: only the texts that change, beside what
@@ -3243,7 +3247,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     continue;
                 }
 
-                $list[] = array('name' => $name, 'from' => $from, 'to' => $to);
+                $list[] = empty($engines)
+                    ? array('name' => $name, 'from' => $from, 'to' => $to)
+                    : array('name' => $name, 'from' => $from, 'to' => $to, 'from_engines' => $engines);
             }
 
             if ($action === 'update') {
@@ -4209,6 +4215,11 @@ function ws_change_apply_record_check($viewer, $change)
         }
 
         $values[$item['name']] = $item['to'];
+    }
+
+    // An Undo of a translation writes its texts back with their engines.
+    if (isset(ws_assist_tr_kinds()[$type])) {
+        $values = ws_assist_tr_values_engines($values, $fields);
     }
 
     if ($action === 'create') {
