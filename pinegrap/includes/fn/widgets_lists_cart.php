@@ -356,22 +356,36 @@ function pg_sw_list_cart_read($order_id, $fmt_money)
     if ($order_id <= 0) return array();
     $rows = db_items(
         "SELECT oi.id AS item_id, oi.product_name, oi.quantity, oi.price, oi.ship_to_id,
-                p.address_name, p.image_name, p.short_description
+                p.address_name, p.image_name, p.short_description, p.enabled AS product_enabled
          FROM order_items oi
          LEFT JOIN products p ON oi.product_id = p.id
          WHERE oi.order_id = '" . $order_id . "'" . pg_order_item_active_sql('oi') . "
          ORDER BY oi.ship_to_id ASC, oi.id ASC"
     );
-    $base   = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
-    $detail = pg_sw_catalog_detail_page_name(0);
-    $soft   = defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software';
-    $send   = function_exists('get_request_uri') ? get_request_uri() : (isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '/');
-    $token  = isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '';
-    $items  = array();
+    if (!$rows) return array();
+    return pg_sw_list_cart_read_items($rows, $fmt_money,
+        pg_sw_catalog_detail_page_name(0),
+        defined('OUTPUT_PATH') ? OUTPUT_PATH : '/',
+        defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software',
+        function_exists('get_request_uri') ? get_request_uri() : (isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '/'),
+        isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
+}
+
+// The rows pg_sw_list_cart_read() read, in the cart widget's item shape.
+// $detail: the page product links open ('' none); $base: the site's output
+// path; $soft: the software directory; $send: the page the removal comes
+// back to; $token: the visitor's CSRF token. A line links to its product
+// as an order line does (pg_sw_order_item_url()): nowhere for a removed or
+// switched-off product or without a detail page, where a bare /<address>
+// does not resolve. Pure.
+function pg_sw_list_cart_read_items($rows, $fmt_money, $detail, $base, $soft, $send, $token)
+{
+    $send  = pg_sw_list_cart_back_uri($send);
+    $items = array();
     foreach ((array)$rows as $r) {
+        if (!is_array($r)) continue;
         $qty  = (int)$r['quantity'];
         $unit = (int)$r['price'];
-        $slug = (string)$r['address_name'];
         $items[] = array(
             'item_id'           => (int)$r['item_id'],
             'name'              => (string)$r['product_name'],
@@ -380,11 +394,36 @@ function pg_sw_list_cart_read($order_id, $fmt_money)
             'unit_price'        => $fmt_money($unit),
             'line_total'        => $fmt_money($unit * $qty),
             'image'             => ((string)$r['image_name'] !== '') ? $base . encode_url_path((string)$r['image_name']) : '',
-            'url'               => ($slug === '') ? '' : $base . (($detail !== '') ? encode_url_path($detail) . '/' : '') . encode_url_path($slug),
+            'url'               => pg_sw_order_item_url($r['address_name'], !empty($r['product_enabled']), $detail, $base),
             'remove_url'        => $base . $soft . '/remove_item_from_cart.php?order_item_id=' . (int)$r['item_id']
                                    . '&screen=shopping_cart&send_to=' . urlencode($send) . '&token=' . $token,
             'ship_to_id'        => (int)$r['ship_to_id'],
         );
     }
     return $items;
+}
+
+// The page a mini cart's removal comes back to: $uri without the
+// cart_added parameter, which shows the "added to cart" notice once
+// (pg_sw_cart_toast_script()); the rest of the address stays as written.
+// Pure.
+function pg_sw_list_cart_back_uri($uri)
+{
+    $uri = (string)$uri;
+    $q = strpos($uri, '?');
+    if ($q === false) return $uri;
+    $hash = '';
+    $h = strpos($uri, '#', $q);
+    if ($h !== false) {
+        $hash = substr($uri, $h);
+        $uri  = substr($uri, 0, $h);
+    }
+    $keep = array();
+    foreach (explode('&', substr($uri, $q + 1)) as $part) {
+        if ($part === '') continue;
+        $name = explode('=', $part, 2)[0];
+        if (rawurldecode($name) === 'cart_added') continue;
+        $keep[] = $part;
+    }
+    return substr($uri, 0, $q) . ($keep ? '?' . implode('&', $keep) : '') . $hash;
 }
