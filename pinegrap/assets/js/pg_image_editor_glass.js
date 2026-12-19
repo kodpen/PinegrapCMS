@@ -27,8 +27,6 @@
 
     var Editor = X.Editor, M = X.M, t = X.t, el = X.el, SVGNS = X.SVGNS, ids = 0;
 
-    X.icons.glassEdge = 'M4.5 7.5a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3zM7.5 15V9.5a2 2 0 0 1 2-2H15';
-
     function svg(name, attrs) {
         var n = document.createElementNS(SVGNS, name);
 
@@ -169,8 +167,9 @@
     };
 
     // The stage: after the layers are drawn, each visible glass layer,
-    // bottom first, gets its backdrop under its node.
-    var renderLayers = Editor.prototype.renderLayers;
+    // bottom first, gets its backdrop under its node. The views list holds
+    // the drawing itself, so its entry becomes this one.
+    var renderLayers = Editor.prototype.renderLayers, at = Editor.views.indexOf(renderLayers);
 
     Editor.prototype.renderLayers = function () {
         var self = this, dirty = this.layersDirty;
@@ -189,6 +188,10 @@
             }
         });
     };
+
+    if (at >= 0) {
+        Editor.views[at] = Editor.prototype.renderLayers;
+    }
 
     // ---- the canvas ----
 
@@ -304,7 +307,7 @@
         return [
             X.part(null, [slide(t('glassBlur'), now.blur, M.GLASS_BLUR_MAX, '', function (v) { return with_({ blur: v }); })]),
             tint,
-            X.part(null, [X.iconRow(t('glassEdge'), [{ label: t('glassEdge'), icon: 'glassEdge', title: t('glassEdge'), on: now.edge, onClick: function () {
+            X.part(null, [X.iconRow(t('glassEdge'), [{ label: t('glassEdge'), on: now.edge, onClick: function () {
                 set(with_({ edge: !now.edge }), false);
             } }])])
         ];

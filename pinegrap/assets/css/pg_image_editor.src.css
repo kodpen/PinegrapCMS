@@ -4538,9 +4538,15 @@ a.pgie-langthumb:focus-visible {
 
 /* -- Glass (pg_image_editor_glass.js) -- */
 
-/* A rect's or an ellipse's Fill part has five tiles, Glass the fifth. */
+/* A rect's or an ellipse's Fill part has five tiles, Glass the fifth: a
+   narrower gap, and a name breaks only between its words. */
 .pgie-ratios.pgie-kinds5 {
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.pgie .pgie-kinds5 .pgie-ratio > span:last-child {
+  overflow-wrap: normal;
 }
 
 /* Glass's tile: the layer's colour seen through a light pane with a lit
