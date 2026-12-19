@@ -16,6 +16,6 @@ module: install_starter_leftovers
 
 ## What keeps it whole?
 - `short_links` goes with its page but is not in `pg_idt_page_upload_columns()`: a short link only opens a file, the file is not its own.
-- `tests/install_starter_leftovers_test.php` fails when a table going with its page (`pg_idt_page_row_columns()`) holds a file by id (`pg_record_file_id_uses()`) and is missing from the upload list.
+- `tests/install_starter_removal_files_test.php` fails when a table going with its page (`pg_idt_page_row_columns()`) holds a file by id (`pg_record_file_id_uses()`) and is missing from the upload list.
 
 Related: docs/memory/platform/starter-removal-hunt.md, docs/memory/designer/record-file-ownership.md

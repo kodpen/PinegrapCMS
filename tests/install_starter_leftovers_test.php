@@ -164,25 +164,3 @@ function test_install_starter_takes_every_row_of_a_removed_page()
 		pg_assert_true(isset($taken[$table]), $table . '.page_id goes with its page');
 	}
 }
-
-function test_install_starter_takes_the_uploads_of_removed_rows()
-{
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_files.php');
-	// Every row going with its page that holds a file by id names its file
-	// column, so the uploads only those rows held go with them.
-	$taken = array();
-	foreach (pg_idt_page_row_columns() as $pair) $taken[$pair[0]] = $pair[1];
-	$uploads = pg_idt_page_upload_columns();
-	// A short link only opens a file; the file is not its own.
-	foreach (pg_record_file_id_uses() as $table => $columns) {
-		if (!isset($taken[$table]) || ($table === 'short_links')) continue;
-		pg_assert_true(isset($uploads[$table]), $table . ' names its upload column');
-	}
-	foreach ($uploads as $table => $column) {
-		pg_assert_true(isset($taken[$table]), $table . ' goes with its page');
-		$uses = pg_record_file_id_uses();
-		pg_assert_true(isset($uses[$table]) && in_array($column, $uses[$table], true), $table . '.' . $column . ' is a file use');
-	}
-	$src = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/install_starter_removal.php');
-	pg_assert_contains('pg_record_files_delete(pg_record_files_owned(', $src);
-}
