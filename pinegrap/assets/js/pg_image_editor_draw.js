@@ -34,6 +34,7 @@
     var FIELDS = {
         fill: M.CLOSED_KINDS.concat(['path']),
         grad: M.CLOSED_KINDS.concat(['path']),
+        glass: M.GLASS_KINDS,
         radius: ['rect', 'bubble'],
         sides: ['polygon'],
         points: ['star'],
@@ -202,6 +203,29 @@
         g.restore();
     }
 
+    var glassClips = 0;
+
+    // Glass's edge light as SVG: the outline at twice its width, clipped
+    // to the shape so only its inner half shows (M.glassEdgeWidth()).
+    function glassEdgeNode(l, d) {
+        var g = document.createElementNS(SVGNS, 'g'), clip = document.createElementNS(SVGNS, 'clipPath'), inner = document.createElementNS(SVGNS, 'path');
+        var line = document.createElementNS(SVGNS, 'path'), id = 'pgie-ge-' + (++glassClips);
+
+        clip.setAttribute('id', id);
+        inner.setAttribute('d', d);
+        clip.appendChild(inner);
+        line.setAttribute('d', d);
+        line.setAttribute('fill', 'none');
+        line.setAttribute('stroke', M.GLASS_EDGE);
+        line.setAttribute('stroke-width', 2 * M.glassEdgeWidth(l));
+        line.setAttribute('clip-path', 'url(#' + id + ')');
+        g.setAttribute('class', 'pgie-glass-edge');
+        g.appendChild(clip);
+        g.appendChild(line);
+
+        return g;
+    }
+
     // A drawn layer as SVG: its path in its box's frame, turned around the
     // box's centre and mirrored inside it. stroke 0 draws no line; ink (an
     // outlined text's outline) is a line of its own colour under the fill;
@@ -210,7 +234,7 @@
     function drawnNode(l) {
         var g = document.createElementNS(SVGNS, 'g'), shape = M.shapePath(l), path = document.createElementNS(SVGNS, 'path');
         var dash = M.dashFor(l), tf = 'translate(' + l.x + ' ' + l.y + ')', s = l.shadow, outer, filter, drop, body = g, mask;
-        var grad = M.gradFill(l), gradDef;
+        var grad = M.gradFill(l), gradDef, glass = M.glassOf(l);
 
         if (l.rot) {
             tf += ' rotate(' + l.rot + ' ' + (l.w / 2) + ' ' + (l.h / 2) + ')';
@@ -233,6 +257,12 @@
             gradDef = gradNode(l, grad);
             path.setAttribute('fill', 'url(#' + gradDef.getAttribute('id') + ')');
             g.appendChild(gradDef);
+        }
+
+        // Glass: its tint here; the blurred backdrop under it is the glass
+        // part's (pg_image_editor_glass.js).
+        if (glass) {
+            path.setAttribute('fill', M.glassTint(glass));
         }
         path.setAttribute('stroke', (l.stroke === 0) ? 'none' : (l.ink || l.color || '#000000'));
         path.setAttribute('stroke-width', l.stroke || 1);
@@ -258,6 +288,10 @@
         }
 
         body.appendChild(path);
+
+        if (glass && glass.edge) {
+            body.insertBefore(glassEdgeNode(l, shape.d), path.nextSibling);
+        }
 
         if (shape.head) {
             var head = document.createElementNS(SVGNS, 'path');
@@ -328,7 +362,7 @@
             return;
         }
 
-        var shape = M.shapePath(l), fill = M.fillFor(l), color = l.color || '#000000', path = new Path2D(shape.d), grad;
+        var shape = M.shapePath(l), fill = M.fillFor(l), color = l.color || '#000000', path = new Path2D(shape.d), grad, glass;
 
         g.translate(l.x + l.w / 2, l.y + l.h / 2);
         g.rotate((l.rot || 0) * Math.PI / 180);
@@ -354,6 +388,11 @@
         } else if ((grad = M.gradFill(l))) {
             g.fillStyle = gradPaint(g, l, grad);
             g.fill(path);
+        } else if ((glass = M.glassOf(l))) {
+            if (glass.tint.amount) {
+                g.fillStyle = M.glassTint(glass);
+                g.fill(path);
+            }
         }
 
         if ((l.stroke !== 0) && !l.ink) {
@@ -362,6 +401,16 @@
             g.setLineDash(M.dashFor(l) || []);
             g.stroke(path);
             g.setLineDash([]);
+        }
+
+        // Glass's edge light over the line, as the stage's after its path.
+        if (glass && glass.edge) {
+            g.save();
+            g.clip(path);
+            g.strokeStyle = M.GLASS_EDGE;
+            g.lineWidth = 2 * M.glassEdgeWidth(l);
+            g.stroke(path);
+            g.restore();
         }
 
         if (shape.head) {
@@ -451,11 +500,22 @@
             l.dash = s.dash;
         }
 
-        // A gradient is kept only under a gradient fill.
+        // A gradient is kept only under a gradient fill, glass only under
+        // glass; a kind glass does not take is drawn with the tint fill.
         if (l.fill !== 'gradient') {
             delete l.grad;
         } else if (l.grad) {
             l.grad = M.clone(l.grad);
+        }
+
+        if ((l.fill === 'glass') && !applies(kind, 'glass')) {
+            l.fill = 'soft';
+        }
+
+        if (l.fill !== 'glass') {
+            delete l.glass;
+        } else if (l.glass) {
+            l.glass = M.clone(l.glass);
         }
 
         return l;
@@ -823,7 +883,7 @@
             if (field === 'stroke') {
                 s.width = M.strokePreset(value, size.w, size.h);
             } else if (s.hasOwnProperty(field)) {
-                s[field] = (field === 'grad') ? M.clone(value) : value;
+                s[field] = ((field === 'grad') || (field === 'glass')) ? M.clone(value) : value;
             }
 
             if (!layers) {
@@ -849,10 +909,26 @@
                         // gradient or the last one set; another fill drops it.
                         l.fill = value;
 
+                        // Glass only on a rect or an ellipse; it keeps its own
+                        // value or takes the last one set.
+                        if ((value === 'glass') && !applies(l.type, 'glass')) {
+                            return;
+                        }
+
                         if (value === 'gradient') {
                             l.grad = M.clone(M.gradNorm(l.grad) || s.grad);
                         } else {
                             delete l.grad;
+                        }
+
+                        if (value === 'glass') {
+                            l.glass = M.clone(M.glassNorm(l.glass) || s.glass);
+                        } else {
+                            delete l.glass;
+                        }
+                    } else if (field === 'glass') {
+                        if (l.fill === 'glass') {
+                            l.glass = M.clone(value);
                         }
                     } else if (field === 'grad') {
                         if (l.fill === 'gradient') {
@@ -952,7 +1028,7 @@
         this.eraser = null;
         this.drawDefaults = {
             color: '#e53935', width: 'medium', fill: 'none', dash: 'solid', radius: 0, sides: 6, points: 5, inner: 0.48,
-            heads: 'end', head: 'fill', smooth: 4, opacity: 1, eraser: 'medium', grad: M.clone(M.GRAD_DEFAULT)
+            heads: 'end', head: 'fill', smooth: 4, opacity: 1, eraser: 'medium', grad: M.clone(M.GRAD_DEFAULT), glass: M.clone(M.GLASS_DEFAULT)
         };
     });
 

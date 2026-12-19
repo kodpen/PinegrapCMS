@@ -1662,7 +1662,7 @@
         var q = [l.mirror ? l.w - p[0] : p[0], p[1]], reach = (l.stroke || 1) / 2 + slack, i, j;
 
         // A path with more contours (outlined letters) is inside any of them.
-        if ((l.fill === 'solid' || l.fill === 'soft' || l.fill === 'gradient') && isClosed(l) && (l.subs ? lines : [lines[0]]).some(function (line) { return inside(q, line); })) {
+        if ((l.fill === 'solid' || l.fill === 'soft' || l.fill === 'gradient' || l.fill === 'glass') && isClosed(l) && (l.subs ? lines : [lines[0]]).some(function (line) { return inside(q, line); })) {
             return true;
         }
 
@@ -9128,8 +9128,8 @@
             return (typeof l.src === 'string') && l.src ? Object.assign(box, { kind: 'picture', src: l.src }) : null;
         }
 
-        // A gradient fill is more than a slide's box says: the scene stays a picture.
-        if ((slideSet(l.dash) && (l.dash !== 'solid')) || (l.fill === 'gradient')) {
+        // A gradient or glass fill is more than a slide's box says: the scene stays a picture.
+        if ((slideSet(l.dash) && (l.dash !== 'solid')) || (l.fill === 'gradient') || (l.fill === 'glass')) {
             return null;
         }
 
@@ -13808,14 +13808,14 @@
 
     // Whether a photo's save must premix its overlay: a visible layer, or a
     // group one is in, reads what lies under it (a blend mode, a texture's
-    // soft light: TEXTURE below). A blank
+    // soft light: TEXTURE below; glass: GLASS below). A blank
     // canvas never does: the browser paints its whole picture.
     function premixNeeded(doc) {
         if (!doc || doc.artboard) {
             return false;
         }
 
-        return textureAny(doc) || (doc.layers || []).some(function (l) {
+        return textureAny(doc) || glassAny(doc) || (doc.layers || []).some(function (l) {
             return !l.hidden && (!!blendOf(l) || groupPath(l).some(function (g) { return !!blendOf(fxOf(l, g)); }));
         });
     }
@@ -17917,6 +17917,194 @@
         shadowPolar: shadowPolar, shadowAt: shadowAt, shadowRegion: shadowRegion
     };
 
+    // ---- GLASS (pg_image_editor_glass.js, the draw and fill parts) ----
+
+    // Glass on a drawn rect or ellipse (fill 'glass', l.glass): what lies
+    // under the layer shows again inside its shape, blurred, then a tint
+    // and a light line inside the edge. { blur 0-40 (thousandths of the
+    // board's shorter side), tint { color, amount 0-60 % }, edge }.
+    var GLASS_KINDS = ['rect', 'ellipse'];
+
+    // A new glass: soft blur, a light white tint, the edge lit.
+    var GLASS_DEFAULT = { blur: 12, tint: { color: '#ffffff', amount: 20 }, edge: true };
+
+    var GLASS_BLUR_MAX = 40, GLASS_TINT_MAX = 60;
+
+    // The edge light's colour, drawn inside the shape.
+    var GLASS_EDGE = 'rgba(255, 255, 255, 0.55)';
+
+    // A glass value as drawn: every part cut to its range, a missing blur
+    // or tint the default's, a missing edge off; null for no object.
+    function glassNorm(g) {
+        var blur, amount, tint;
+
+        if (!g || (typeof g !== 'object')) {
+            return null;
+        }
+
+        tint = (g.tint && (typeof g.tint === 'object')) ? g.tint : {};
+        blur = Number((g.blur === undefined) ? GLASS_DEFAULT.blur : g.blur);
+        amount = Number((tint.amount === undefined) ? GLASS_DEFAULT.tint.amount : tint.amount);
+
+        return {
+            blur: isFinite(blur) ? Math.round(clamp(blur, 0, GLASS_BLUR_MAX)) : GLASS_DEFAULT.blur,
+            tint: { color: hexParse(tint.color) || GLASS_DEFAULT.tint.color, amount: isFinite(amount) ? Math.round(clamp(amount, 0, GLASS_TINT_MAX)) : GLASS_DEFAULT.tint.amount },
+            edge: g.edge === true
+        };
+    }
+
+    // The layer's glass as drawn: a rect or an ellipse filled with glass
+    // (a missing value is the default); null otherwise.
+    function glassOf(l) {
+        if (!l || (l.fill !== 'glass') || (GLASS_KINDS.indexOf(l.type) < 0)) {
+            return null;
+        }
+
+        return glassNorm((l.glass && (typeof l.glass === 'object')) ? l.glass : GLASS_DEFAULT);
+    }
+
+    // Whether a visible layer of the document is glass.
+    function glassAny(doc) {
+        return ((doc && doc.layers) || []).some(function (l) { return !l.hidden && !!glassOf(l); });
+    }
+
+    // The blur's standard deviation in board units: board is the save box.
+    function glassBlurPx(g, board) {
+        var side = Math.min(Math.abs(Number(board && board.w) || 0), Math.abs(Number(board && board.h) || 0));
+
+        return Math.round((g ? g.blur : 0) * side) / 1000;
+    }
+
+    // The tint as a fill: its colour at its amount, 'none' at 0 %.
+    function glassTint(g) {
+        return (g && g.tint.amount) ? hexAlpha(g.tint.color, g.tint.amount / 100) : 'none';
+    }
+
+    // The edge light's width in the layer's units: 1.2 % of its shorter
+    // side, at least 1; drawn inside the shape (twice as wide, clipped).
+    function glassEdgeWidth(l) {
+        return Math.max(1, Math.round(Math.min(Math.abs(l.w), Math.abs(l.h)) * 12) / 1000);
+    }
+
+    // The layer's shape alone, opaque white: what cuts the blurred pixels.
+    // Box, turn, mirror, corners and the eraser's strokes stay.
+    function glassCut(l) {
+        var c = clone(l);
+
+        ['glass', 'grad', 'shadow', 'texture', 'blend', 'ink', 'dash'].forEach(function (k) { delete c[k]; });
+        c.fill = 'solid';
+        c.color = '#ffffff';
+        c.stroke = 0;
+        c.opacity = 1;
+
+        return c;
+    }
+
+    // The radius of a box blur that, three times over, comes close to a
+    // Gaussian of standard deviation sigma (px).
+    function boxBlurRadius(sigma) {
+        var s = Math.max(0, Number(sigma) || 0);
+
+        return Math.round((Math.sqrt(4 * s * s + 1) - 1) / 2);
+    }
+
+    // One box blur of radius r over the RGBA pixels px (w x h), in place:
+    // each channel the mean of the 2r + 1 values around it, across and
+    // then down; a pixel off the picture counts as clear, as a canvas's
+    // blur takes it.
+    function boxBlur(px, w, h, r) {
+        var n, line, c, i, s, len;
+
+        r = Math.max(0, Math.floor(r) || 0);
+
+        if (!r || (w < 1) || (h < 1)) {
+            return px;
+        }
+
+        n = 2 * r + 1;
+        line = new Float64Array(Math.max(w, h) * 4);
+
+        var pass = function (count, size, at) {
+            var j, k;
+
+            for (j = 0; j < count; j++) {
+                for (k = 0; k < size; k++) {
+                    i = at(j, k);
+                    line[k * 4] = px[i];
+                    line[k * 4 + 1] = px[i + 1];
+                    line[k * 4 + 2] = px[i + 2];
+                    line[k * 4 + 3] = px[i + 3];
+                }
+
+                for (c = 0; c < 4; c++) {
+                    s = 0;
+
+                    for (k = 0; k <= Math.min(r, size - 1); k++) {
+                        s += line[k * 4 + c];
+                    }
+
+                    for (k = 0; k < size; k++) {
+                        px[at(j, k) + c] = Math.round(s / n);
+                        len = k + r + 1;
+
+                        if (len < size) {
+                            s += line[len * 4 + c];
+                        }
+
+                        if (k - r >= 0) {
+                            s -= line[(k - r) * 4 + c];
+                        }
+                    }
+                }
+            }
+        };
+
+        pass(h, w, function (j, k) { return (j * w + k) * 4; });
+        pass(w, h, function (j, k) { return (k * w + j) * 4; });
+
+        return px;
+    }
+
+    // The pixels px (w x h, RGBA as a canvas gives them) blurred as a
+    // Gaussian of sigma: premultiplied, three box blurs, then back. In
+    // place; for a canvas without filter.
+    function glassBlurPixels(px, w, h, sigma) {
+        var r = boxBlurRadius(sigma), i, a;
+
+        if (!r) {
+            return px;
+        }
+
+        for (i = 0; i < px.length; i += 4) {
+            a = px[i + 3] / 255;
+            px[i] = Math.round(px[i] * a);
+            px[i + 1] = Math.round(px[i + 1] * a);
+            px[i + 2] = Math.round(px[i + 2] * a);
+        }
+
+        boxBlur(px, w, h, r);
+        boxBlur(px, w, h, r);
+        boxBlur(px, w, h, r);
+
+        for (i = 0; i < px.length; i += 4) {
+            a = px[i + 3];
+
+            if (a) {
+                px[i] = Math.min(255, Math.round(px[i] * 255 / a));
+                px[i + 1] = Math.min(255, Math.round(px[i + 1] * 255 / a));
+                px[i + 2] = Math.min(255, Math.round(px[i + 2] * 255 / a));
+            }
+        }
+
+        return px;
+    }
+
+    var GLASS = {
+        GLASS_KINDS: GLASS_KINDS, GLASS_DEFAULT: GLASS_DEFAULT, GLASS_BLUR_MAX: GLASS_BLUR_MAX, GLASS_TINT_MAX: GLASS_TINT_MAX, GLASS_EDGE: GLASS_EDGE,
+        glassNorm: glassNorm, glassOf: glassOf, glassAny: glassAny, glassBlurPx: glassBlurPx, glassTint: glassTint, glassEdgeWidth: glassEdgeWidth,
+        glassCut: glassCut, boxBlurRadius: boxBlurRadius, boxBlur: boxBlur, glassBlurPixels: glassBlurPixels
+    };
+
     var api = {
         mul: mul, inv: inv, apply: apply, translate: translate, scale: scale, rotate: rotate, clamp: clamp,
         flipRot: flipRot, coverScale: coverScale, fitZoom: fitZoom, centred: centred, fitView: fitView, zoomAt: zoomAt,
@@ -17935,7 +18123,7 @@
 
     // A name taken twice would hide a function: the model refuses to load,
     // so the tests stop it.
-    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE, SHADOW].forEach(function (part) {
+    [DRAW, TEXT, STICKER, REDACT, VERSIONS, ARTBOARD, EXPORT, VECTOR, SVG, MOTION, KEYS, RECORD, FOLLOW, TRACKS, RENDER, ANIMSAVE, SVGMOTION, ACCESS, GFONTS, GLYPH, WARP, PUPPET, SCENES, PRESENT, OUTLINE, BUILDER, SELECTION, ACTIONS, MENU, VIDEO, SOUND, CLIP, MIX, UPLOAD, PHONE, GROUP, BLEND, CLIPMASK, ATTACH, DATA, SEND, SITECOLORS, TEXTSTYLES, ELEMENTS, TABLER, STARTS, RESIZE, FRAMES, UNSPLASH, OPENVERSE, ASSIST, PANEL, FILL, TEXTURE, SHADOW, GLASS].forEach(function (part) {
         Object.keys(part).forEach(function (name) {
             if (api.hasOwnProperty(name)) {
                 throw new Error('PgImageEditorModel: ' + name + ' is named twice');
