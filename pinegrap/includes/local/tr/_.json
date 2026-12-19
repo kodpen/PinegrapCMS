@@ -1533,6 +1533,7 @@
     "{var:1} has no value for an option the other products of the article have.": "{var:1} ürününde, ürün grubunun diğer ürünlerinde olan bir seçeneğin değeri yok.",
     "{var:1} has no value of the category's variant attributes (colour, size …), so TikTok Shop cannot tell it from the article's other products.": "{var:1} ürününde kategorinin varyant özelliklerinden (renk, beden …) bir değer yok, bu yüzden TikTok Shop onu gruptaki diğer ürünlerden ayırt edemez.",
     "{var:1} has no weight. TikTok Shop needs the package weight; type it on the product first.": "{var:1} ürününün ağırlığı yok. TikTok Shop paket ağırlığını ister; önce ürüne girin.",
+    "{var:1} has not changed on the site since it was copied into the bundle: send in {var:2} only pages whose changed_since is true.": "{var:1} pakete kopyalandığından beri sitede değişmedi: {var:2} içinde yalnızca changed_since değeri true olan sayfaları gönderin.",
     "{var:1} has not given order {var:2} a cargo tracking number yet. Try again after the next order read.": "{var:1}, {var:2} numaralı siparişe henüz bir kargo takip numarası vermedi. Bir sonraki sipariş okumasından sonra yeniden deneyin.",
     "{var:1} has not read its requests since {var:2}: the job waits in its queue until it does.": "{var:1}, {var:2} tarihinden beri isteklerini okumadı: iş, okuyana kadar kuyruğunda bekler.",
     "{var:1} has not read its requests yet: the job waits in its queue until it does.": "{var:1} isteklerini henüz okumadı: iş, okuyana kadar kuyruğunda bekler.",

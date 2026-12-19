@@ -584,6 +584,14 @@ function api_design_bundles_publish($params) {
 
 	}
 
+	// Replace anyway and Leave out are only for a page changed since; the
+	// screen's own publish goes through the same check.
+	if (!empty($check['choice'])) {
+
+		api_fail_validation(lang(array('string' => '{var:1} has not changed on the site since it was copied into the bundle: send in {var:2} only pages whose changed_since is true.', 'vars' => array((string)$check['choice']['id'], (string)$check['choice']['field']))), $check['choice']['field']);
+
+	}
+
 	$refusal = api_design_bundle_publish_refusal($check['plan']);
 
 	if ($refusal !== null) {
