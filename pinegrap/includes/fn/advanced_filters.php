@@ -139,7 +139,7 @@ function pg_advanced_filters_foot($clear_url = '')
  *
  * @param bool $affiliate      The affiliate program is on (Affiliate Code).
  * @param bool $multicurrency  Multi-currency is on (Currency).
- * @param bool $shipping       Shipping is on (Order Date / Ship Date).
+ * @param bool $shipping       Shipping is on (Order Date / Ship Date / Delivered Date).
  * @return array  Field name => empty value, in the panel's order.
  */
 function pg_order_advanced_filters_empty($affiliate, $multicurrency, $shipping)

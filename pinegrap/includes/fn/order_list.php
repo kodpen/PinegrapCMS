@@ -1008,6 +1008,64 @@ function pg_order_list_items_html($line)
 }
 
 /**
+ * The date the list's period reads, from the advanced filters' Date Type:
+ * order_date, ship_date or delivered_date. With the advanced filters closed
+ * the period is the order date; the delivered date waits for its column.
+ * Pure.
+ *
+ * @param mixed $value          the session's date_type
+ * @param bool  $advanced       the advanced filters are open
+ * @param bool  $delivered_known shipping_tracking_numbers.delivered_at exists
+ * @return string
+ */
+function pg_order_list_date_type($value, $advanced, $delivered_known)
+{
+    $value = is_string($value) ? trim($value) : '';
+
+    if (!$advanced) {
+        return 'order_date';
+    }
+
+    if (($value === 'ship_date') || (($value === 'delivered_date') && $delivered_known)) {
+        return $value;
+    }
+
+    return 'order_date';
+}
+
+/**
+ * The orders with a parcel delivered between two unix times, both kept:
+ * the list's "Delivered date" period. A parcel without a number is not one,
+ * as for the quick filters. The dashboard's Delivered box counts the orders
+ * this keeps (pg_dashboard_v2_pipeline_delivered_sql()), so the box and the
+ * list it opens show one number. Pure.
+ *
+ * @param int $start
+ * @param int $stop
+ * @return string
+ */
+function pg_order_list_delivered_sql($start, $stop)
+{
+    return "EXISTS (SELECT 1 FROM shipping_tracking_numbers AS d WHERE d.order_id = orders.id AND TRIM(d.number) <> ''"
+        . " AND d.delivered_at >= " . (int) $start . " AND d.delivered_at <= " . (int) $stop . ")";
+}
+
+/**
+ * The first time within the two times a parcel of the order was delivered,
+ * read with pg_order_list_delivered_sql(): the box places each order in the
+ * span of that time. Pure.
+ *
+ * @param int $start
+ * @param int $stop
+ * @return string
+ */
+function pg_order_list_delivered_first_sql($start, $stop)
+{
+    return "(SELECT MIN(f.delivered_at) FROM shipping_tracking_numbers AS f WHERE f.order_id = orders.id AND TRIM(f.number) <> ''"
+        . " AND f.delivered_at >= " . (int) $start . " AND f.delivered_at <= " . (int) $stop . ")";
+}
+
+/**
  * The quick filters over the orders list, in their order: code => label.
  * '' is All.
  *

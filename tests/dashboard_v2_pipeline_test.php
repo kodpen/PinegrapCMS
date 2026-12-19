@@ -153,16 +153,17 @@ function test_dashboard_v2_pipeline_carts_url_holds_the_period()
 	pg_assert_same(array('12', '02', '2026', '12', '02', '2026'), array($query['start_month'], $query['start_day'], $query['start_year'], $query['stop_month'], $query['stop_day'], $query['stop_year']));
 }
 
-// The Delivered box opens the orders list on its Delivered quick filter
-// over the same period, every status. Before, it opened every order of the
-// list's default month.
+// The Delivered box opens the orders list on its Delivered Date filter over
+// the same period, every status and type, so the list shows the orders the
+// box counts. The Delivered quick filter read the order date instead.
 function test_dashboard_v2_pipeline_delivered_url_holds_the_period()
 {
 	$url = pg_dashboard_v2_pipeline_delivered_url(strtotime('2026-11-20 00:00:00'), strtotime('2026-12-19 15:00:00'));
 	parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
 	pg_assert_same('view_orders.php', strtok($url, '?'));
-	pg_assert_same(array('true', 'any', 'any', 'delivered'), array($query['reset'], $query['status'], $query['type'], $query['quick']));
+	pg_assert_same(array('true', 'any', 'any', 'true', 'delivered_date'), array($query['reset'], $query['status'], $query['type'], $query['advanced_filters'], $query['date_type']));
+	pg_assert_false(isset($query['quick']), 'no quick filter: it would drop an order not delivered at every address');
 	pg_assert_same(array('11', '20', '2026', '12', '19', '2026'), array($query['start_month'], $query['start_day'], $query['start_year'], $query['stop_month'], $query['stop_day'], $query['stop_year']));
 }
 
