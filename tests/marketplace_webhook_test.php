@@ -351,6 +351,28 @@ function test_marketplace_webhook_acceptance_pass_reads_the_account_as_it_is_now
 	pg_assert_same(null, mp_sync_approve_account(webhook_test_account()), 'never asked to accept');
 }
 
+// The pull accepts the packages it imports on the account as it is after the
+// pages were walked, not on the row the job loaded before its first pull: a
+// row loaded with auto_approve 1 while the stored one reads 0 or paused
+// accepts nothing. The account is read once per pull, not once per package.
+function test_marketplace_webhook_pull_accepts_on_the_account_as_it_is_now()
+{
+	pg_assert_same(null, mp_sync_approve_account(webhook_test_account(array('auto_approve' => 0))), 'switched off during the pull');
+	pg_assert_same(null, mp_sync_approve_account(webhook_test_account(array('auto_approve' => 1, 'status' => 'paused'))), 'paused during the pull');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
+	$start = strpos($source, 'function mp_sync_orders_account(');
+	$end = strpos($source, "\nfunction ", $start + 10);
+	$body = substr($source, $start, $end - $start);
+	$loop = strpos($body, 'foreach (mp_order_cancellations_first(');
+	$read = strpos($body, '$accepting = $packages ? mp_sync_approve_account(mp_account($account_id)) : null;');
+
+	pg_assert_true($read !== false && $loop !== false && $read < $loop, 'the account is read again once, before the import loop');
+	pg_assert_contains('if ($accepting !== null) {', $body);
+	pg_assert_contains('mp_sync_approve($accepting, $package, (int)$outcome[\'order_id\']);', $body);
+	pg_assert_false(strpos($body, 'mp_sync_approve($account,') !== false, 'never on the row loaded before the pull');
+}
+
 /* ------------------------------------------------- firewall and screen */
 
 // The marketplace posts without a browser's user agent; the endpoint is one

@@ -6,6 +6,8 @@ description: Bug hunt of marketplace_webhook.php and the job's acceptance pass (
 ## What was fixed?
 - A Trendyol body that is one bare package under the older field name (`id` with `lines`, no `shipmentPackageId`) was answered 200 and dropped; a body that is a list of packages too. Both are read now (`mp_trendyol_webhook_is_package()`); a list entry with no package number and lines is left out.
 - `mp_sync_approve_pending()` used the account the job loaded before its first pull. Auto-accept switched off, or the account paused, during a long pull still accepted up to 50 packages on the marketplace. It reads the account again (`mp_sync_approve_account()`: gone, not `active` or no `auto_approve` → nothing accepted).
+- The same staleness was left in the pull itself: `mp_sync_orders_account()` passed the loaded row to `mp_sync_approve()`, so the packages a pull imported were still accepted (an outgoing Trendyol accept) after auto-accept was switched off or the account paused (bug #16693).
+- Fix: the account is read once after the pages are walked, before the import loop (`mp_sync_approve_account(mp_account())`; no read when the pull brought nothing), and null accepts nothing (PR #16701). Once per pull, not per package, so `mp_sync_approve()` itself still trusts the row it is given.
 
 ## What read clean?
 - Status order 405, 429, 404, 403, 401, 413, 400, 200 matches `marketplace-webhook-receiver.md`; only the 401 calls `mp_webhook_offence()`, and `waf_register_offence()` itself skips allow-listed and uncounted addresses. A retired key's 403 is not counted.
