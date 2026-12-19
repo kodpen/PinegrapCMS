@@ -242,6 +242,8 @@ function test_assistant_canvas_photos_canvas()
 	pg_assert_contains('photoCarry(doc, op);', $js);
 	pg_assert_contains("t('assistPhotoFailed')", $js);
 	pg_assert_contains('this.assistPhotos(', $js);
+	pg_assert_contains('talkToEnd(done);', $js, 'a job that waited keeps the talk\'s newest line in sight');
+	pg_assert_true(strpos($js, 'replaceChild(done, waited)') < strpos($js, 'talkToEnd(done);'), 'scrolled once its box is in place');
 
 	$strings = pg_image_editor_strings_assistant();
 	pg_assert_same(true, isset($strings['assistPhotoFailed'], $strings['assistPhotoLoading']));

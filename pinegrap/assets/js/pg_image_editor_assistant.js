@@ -439,6 +439,19 @@
         }));
     };
 
+    // The talk's scroll box holding node, scrolled to its end.
+    function talkToEnd(node) {
+        for (var at = node && node.parentNode; at && (at.nodeType === 1); at = at.parentNode) {
+            var overflow = window.getComputedStyle(at).overflowY;
+
+            if (((overflow === 'auto') || (overflow === 'scroll')) && (at.scrollHeight > at.clientHeight)) {
+                at.scrollTop = at.scrollHeight;
+
+                return;
+            }
+        }
+    }
+
     function rowText(r) {
         var key = r.ok ? DID[r.did] : WHY[r.reason];
 
@@ -566,7 +579,12 @@
                     job = self.assistJobs[id] = self.assistRun(ops);
 
                     if (waited && waited.parentNode) {
-                        waited.parentNode.replaceChild(self.assistUnder(item), waited);
+                        var done = self.assistUnder(item);
+
+                        waited.parentNode.replaceChild(done, waited);
+                        // The box grew after the talk drew it: its newest
+                        // line kept in sight, as the talk's own draw does.
+                        talkToEnd(done);
                     }
                 });
             } else {
