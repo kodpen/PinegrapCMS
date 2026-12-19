@@ -253,6 +253,9 @@ function pg_idt_page_row_columns()
         'target_options'                             => 'page_id',
         'short_links'                                => 'page_id',
         'preview_styles'                             => 'page_id',
+        'page_drafts'                                => 'page_id',
+        'page_translations'                          => 'page_id',
+        'page_item_translations'                     => 'page_id',
     );
     foreach ($by_page as $table => $column) $pairs[] = array($table, $column);
     $pairs[] = array('form_view_directories_form_list_views_xref', 'form_view_directory_page_id');

@@ -141,3 +141,26 @@ function test_install_starter_clears_every_page_setting()
 		}
 	}
 }
+
+function test_install_starter_takes_every_row_of_a_removed_page()
+{
+	// Kept on purpose: statistics (visitor and click counts, not shown per
+	// removed page), revisions (their daily sweep takes a gone page's rows,
+	// a new page forgets its id's), the designer's lock and presence rows
+	// (they time out) and records that name a page as a setting rather than
+	// hang on it; a starter site has none of the latter.
+	$kept = array(
+		'ai_fetch_daily', 'page_click_daily', 'page_vitals_hourly', 'visitor_content_hourly',
+		'page_revisions', 'designer_page_lock', 'designer_presence',
+		'application_programs', 'course_lesson', 'volunteer_programmes', 'email_campaigns',
+		'experiments', 'design_proposals', 'prototype_comments', 'prototype_verdicts',
+		'record_revisions', 'seo_record', 'form_old_address', 'ws_ai_requests',
+	);
+	$taken = array();
+	foreach (pg_idt_page_row_columns() as $pair) $taken[$pair[0]] = true;
+	foreach (pg_idt_page_setting_columns() as $table => $columns) $taken[$table] = true;
+	foreach (_idt_schema_columns() as $table => $columns) {
+		if (($table === 'page') || !in_array('page_id', $columns, true) || in_array($table, $kept, true)) continue;
+		pg_assert_true(isset($taken[$table]), $table . '.page_id goes with its page');
+	}
+}
