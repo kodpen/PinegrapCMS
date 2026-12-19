@@ -13,6 +13,7 @@ module: designer_ai_bind
 - The card named elements in English ("heading “…”"); it now says Heading, Paragraph, Link, Image or Text in the person's language.
 - Two bind_list of one list (or nested lists) in a proposal made two widget rows and failed the second at Apply; now refused.
 - A node whose type, tag or words were a list gave "Array to string conversion" warnings; read as words now.
+- #16979, in the same PR: `pg_design_ai_island_kind()` warned the same way on a list where `type` or `contentType` belongs (the Assistant's check reads every node); it reads such a value as no word.
 - The guide line of the operation carried a stray quote.
 
 ## What read clean?
