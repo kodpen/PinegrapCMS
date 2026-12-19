@@ -4544,6 +4544,15 @@ a.pgie-langthumb:focus-visible {
   background: var(--pgie-surface);
 }
 
+/* -- Text effects (pg_image_editor_text.js) -- */
+
+/* An effect's tile: "Aa" drawn in its effect (set on the tile). */
+.pgie-ratio-shape b.pgie-fx {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 /* A head's note on the right, quieter than a value. */
 .pgie-part-head .pgie-aside {
   color: var(--pgie-muted);

@@ -2191,24 +2191,119 @@
         return { x: textRound((w - pw * k) / 2), y: textRound((h - ph * k) / 2), w: textRound(pw * k), h: textRound(ph * k) };
     }
 
-    // A shadow or an outline of a layer in px of the rotated space. A
-    // hollow text always has an outline: its own colour, else the text's,
-    // and a width of 0 drawn as 0.04 em.
+    // A text's echo and splice: offsets in parts of its size, at most
+    // TEXT_EFFECT_REACH from the letters; an echo has 1 to TEXT_ECHO_MAX
+    // copies. The ready ones are what the Effects part's tiles set.
+    var TEXT_ECHO_MAX = 5, TEXT_EFFECT_REACH = 1;
+    var TEXT_EFFECT_READY = { echo: { count: 3, dx: 0.06, dy: 0.06 }, splice: { dx: 0.06, dy: 0.06 } };
+
+    function textOffset(v) {
+        return Math.round(clamp(Number(v) || 0, -TEXT_EFFECT_REACH, TEXT_EFFECT_REACH) * 10000) / 10000;
+    }
+
+    // An echo as drawn: { count, dx, dy, color } (color '#rrggbb', or ''
+    // for copies of the text's own letters); null for none (no object,
+    // no offset).
+    function textEcho(e) {
+        var dx, dy;
+
+        if (!e || (typeof e !== 'object')) {
+            return null;
+        }
+
+        dx = textOffset(e.dx);
+        dy = textOffset(e.dy);
+
+        if (!dx && !dy) {
+            return null;
+        }
+
+        return { count: clamp(Math.round(Number(e.count) || 1), 1, TEXT_ECHO_MAX), dx: dx, dy: dy, color: hexParse(String(e.color || '')) || '' };
+    }
+
+    // A splice as drawn: { dx, dy, color } (color '#rrggbb', or '' for
+    // the text's own fill moved); null for none.
+    function textSplice(s) {
+        var dx, dy;
+
+        if (!s || (typeof s !== 'object')) {
+            return null;
+        }
+
+        dx = textOffset(s.dx);
+        dy = textOffset(s.dy);
+
+        if (!dx && !dy) {
+            return null;
+        }
+
+        return { dx: dx, dy: dy, color: hexParse(String(s.color || '')) || '' };
+    }
+
+    // An echo's copies in the order drawn, the farthest first: copy i of
+    // n lies i offsets away and its opacity falls by an equal step,
+    // 1 - i / (n + 1), so the last is the faintest.
+    function textEchoCopies(echo) {
+        var out = [], i;
+
+        for (i = echo ? echo.count : 0; i >= 1; i--) {
+            out.push({ dx: textRound(echo.dx * i), dy: textRound(echo.dy * i), alpha: Math.round((1 - i / (echo.count + 1)) * 1000) / 1000 });
+        }
+
+        return out;
+    }
+
+    // The one effect a text shows, as the Effects part's tile: echo, then
+    // splice, then the shadow's kind (none, soft, hard, glow).
+    function textEffectKind(l) {
+        if (textEcho(l && l.echo)) {
+            return 'echo';
+        }
+
+        if (textSplice(l && l.splice)) {
+            return 'splice';
+        }
+
+        return shadowKind(l && l.shadow);
+    }
+
+    // A shadow, an outline, an echo or a splice of a layer in px of the
+    // rotated space; one effect at a time (textEffectKind()), so an echo
+    // or a splice drops the shadow. A hollow or spliced text always has
+    // an outline: its own colour, else the text's, and a width of 0
+    // drawn as 0.04 em.
     function textEffects(l) {
-        var size = Math.max(0.5, Number(l.size) || 1), o = l.outline, s = l.shadow;
-        var hollow = (l.hollow === true) ? { color: (o && o.color) || l.color || '#000000', width: textRound(((o && (Number(o.width) > 0)) ? Number(o.width) : 0.04) * size) } : null;
+        var size = Math.max(0.5, Number(l.size) || 1), o = l.outline, s = l.shadow, kind = textEffectKind(l);
+        var echo = (kind === 'echo') ? textEcho(l.echo) : null, splice = (kind === 'splice') ? textSplice(l.splice) : null;
+        var forced = ((l.hollow === true) || splice) ? { color: (o && o.color) || l.color || '#000000', width: textRound(((o && (Number(o.width) > 0)) ? Number(o.width) : 0.04) * size) } : null;
 
         return {
-            outline: hollow || ((o && o.color && (Number(o.width) > 0)) ? { color: o.color, width: textRound(Number(o.width) * size) } : null),
-            shadow: (s && s.color) ? { color: s.color, blur: textRound(Math.max(0, Number(s.blur) || 0) * size), dx: textRound((Number(s.dx) || 0) * size), dy: textRound((Number(s.dy) || 0) * size) } : null,
+            outline: forced || ((o && o.color && (Number(o.width) > 0)) ? { color: o.color, width: textRound(Number(o.width) * size) } : null),
+            shadow: (!echo && !splice && s && s.color) ? { color: s.color, blur: textRound(Math.max(0, Number(s.blur) || 0) * size), dx: textRound((Number(s.dx) || 0) * size), dy: textRound((Number(s.dy) || 0) * size) } : null,
+            echo: echo ? { count: echo.count, dx: textRound(echo.dx * size), dy: textRound(echo.dy * size), color: echo.color } : null,
+            splice: splice ? { dx: textRound(splice.dx * size), dy: textRound(splice.dy * size), color: splice.color } : null,
             radius: l.bg ? textRound(Math.max(0, Number(l.radius) || 0) * size) : 0
         };
+    }
+
+    // How far an echo's or a splice's letters lie past the text's own
+    // (fx of textEffects()), in px: the room a canvas of the text needs.
+    function textEffectReach(fx) {
+        var e = fx && fx.echo, s = fx && fx.splice;
+
+        if (e) {
+            return Math.max(Math.abs(e.dx), Math.abs(e.dy)) * e.count;
+        }
+
+        return s ? Math.max(Math.abs(s.dx), Math.abs(s.dy)) : 0;
     }
 
     var TEXT = {
         TEXT_FONTS: TEXT_FONTS, TEXT_WEIGHTS: TEXT_WEIGHTS, textDefaults: textDefaults, textFamilyName: textFamilyName,
         textFamily: textFamily, textFont: textFont, textFontLetters: textFontLetters, textLayout: textLayout, textTyped: textTyped, textFit: textFit, textShown: textShown, textMiddleX: textMiddleX, textResize: textResize,
-        textEffects: textEffects, textArc: textArc, textCurve: textCurve, textPic: textPic, textFill: textFill, textPicCover: textPicCover
+        textEffects: textEffects, textArc: textArc, textCurve: textCurve, textPic: textPic, textFill: textFill, textPicCover: textPicCover,
+        TEXT_ECHO_MAX: TEXT_ECHO_MAX, TEXT_EFFECT_REACH: TEXT_EFFECT_REACH, TEXT_EFFECT_READY: TEXT_EFFECT_READY, textEcho: textEcho, textSplice: textSplice,
+        textEchoCopies: textEchoCopies, textEffectKind: textEffectKind, textEffectReach: textEffectReach
     };
 
     // -- stickers and frames (pg_image_editor_sticker.js) --
@@ -9045,7 +9140,7 @@
             font = String(l.font || 'sans');
             font = (font.slice(0, 2) === 'g:') ? textFamilyName(font.slice(2)) : SLIDE_FONTS[font];
 
-            if (fx.outline || fx.shadow || slideSet(l.bg) || (textFill(l).kind !== 'color') || !font || !slideNumber(l.size) || (l.size <= 0) || !/^#[0-9a-f]{6}$/i.test(l.color || '')
+            if (fx.outline || fx.shadow || fx.echo || fx.splice || slideSet(l.bg) || (textFill(l).kind !== 'color') || !font || !slideNumber(l.size) || (l.size <= 0) || !/^#[0-9a-f]{6}$/i.test(l.color || '')
                     || (typeof l.text !== 'string') || !l.text.trim()) {
                 return null;
             }

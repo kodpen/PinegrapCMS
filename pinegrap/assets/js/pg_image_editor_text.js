@@ -3,7 +3,7 @@
  *
  * Image editor: text layers: typing in place, fonts, sizes, the letters' fill
  * (a colour, a gradient, a picture or hollow), a background box, outline and
- * shadow.
+ * one effect (a shadow, an echo or a splice).
  *
  * A part of window.PgImageEditor, bundled after pg_image_editor.js
  * (pg_js_bundles()); it hangs its code on the editor through
@@ -35,7 +35,7 @@
 
     var measureCtx = null, metricsCache = {}, linked = {}, serial = 0;
     // Fields a style change deletes when it sets them empty.
-    var CLEARED = ['bgGrad', 'grad', 'pic', 'hollow'];
+    var CLEARED = ['bgGrad', 'grad', 'pic', 'hollow', 'echo', 'splice'];
     // The site's font families: null until asked, then a list.
     var siteFamilies = null;
 
@@ -280,50 +280,130 @@
             });
         };
 
-        if (!paint) {
-            letters(g);
-            outer.appendChild(g);
+        var plain = { stroke: null, 'stroke-width': null, 'stroke-linejoin': null, 'paint-order': null };
 
-            return outer;
-        }
+        // The letters into parent: all (outline and fill), 'stroke' (the
+        // outline alone) or 'fill' (the fill alone). A gradient or a
+        // picture lies in the box's frame cut to the letters by a clip
+        // path of them, so a curved text's turned letters show one
+        // gradient or picture.
+        var body = function (parent, mode) {
+            var withStroke = !!fx.outline && (mode !== 'fill'), withFill = (mode !== 'stroke') && (fill.kind !== 'hollow');
 
-        // A gradient or a picture: the outline letters first, then the paint
-        // in the box's frame cut to the letters by a clip path of them, so
-        // a curved text's turned letters show one gradient or picture.
-        if (fx.outline) {
-            letters(g);
-        }
+            if (!paint) {
+                if (withStroke || withFill) {
+                    letters(parent, withFill ? (withStroke ? null : plain) : { fill: 'none' });
+                }
 
-        var clipId = 'pgie-tc-' + (++serial), clip = svg('clipPath', { id: clipId, clipPathUnits: 'userSpaceOnUse' }), cut = svg('g', { 'clip-path': 'url(#' + clipId + ')' });
+                return;
+            }
 
-        letters(clip, { stroke: null, 'stroke-width': null, 'stroke-linejoin': null, 'paint-order': null });
-        g.appendChild(clip);
+            if (withStroke) {
+                letters(parent, { fill: 'none' });
+            }
 
-        if (fill.kind === 'grad') {
-            var grad = X.gradNode({ w: lay.w, h: lay.h }, fill.grad);
+            if (!withFill) {
+                return;
+            }
 
-            g.appendChild(grad);
-            cut.appendChild(svg('rect', { x: -lay.size, y: -lay.size, width: lay.w + 2 * lay.size, height: lay.h + 2 * lay.size, fill: 'url(#' + grad.getAttribute('id') + ')' }));
+            var clipId = 'pgie-tc-' + (++serial), clip = svg('clipPath', { id: clipId, clipPathUnits: 'userSpaceOnUse' }), cut = svg('g', { 'clip-path': 'url(#' + clipId + ')' });
+
+            letters(clip, plain);
+            parent.appendChild(clip);
+
+            if (fill.kind === 'grad') {
+                var grad = X.gradNode({ w: lay.w, h: lay.h }, fill.grad);
+
+                parent.appendChild(grad);
+                cut.appendChild(svg('rect', { x: -lay.size, y: -lay.size, width: lay.w + 2 * lay.size, height: lay.h + 2 * lay.size, fill: 'url(#' + grad.getAttribute('id') + ')' }));
+            } else {
+                var pic = svg('image', { x: 0, y: 0, width: lay.w, height: lay.h, preserveAspectRatio: 'xMidYMid slice' });
+
+                pic.setAttribute('href', fill.pic.src);
+                cut.appendChild(pic);
+            }
+
+            parent.appendChild(cut);
+        };
+        // A group moved by dx, dy in the text's turned frame.
+        var moved = function (dx, dy, alpha) {
+            return svg('g', { transform: 'translate(' + dx + ' ' + dy + ')', opacity: (alpha !== undefined) ? alpha : null });
+        };
+
+        if (fx.echo) {
+            // The copies under the text, the farthest and faintest first:
+            // the text's own letters, or the letters in the echo's colour.
+            M.textEchoCopies(fx.echo).forEach(function (c) {
+                var copy = moved(c.dx, c.dy, c.alpha);
+
+                if (fx.echo.color) {
+                    letters(copy, { fill: (fill.kind === 'hollow') ? 'none' : fx.echo.color, stroke: fx.outline ? fx.echo.color : null });
+                } else {
+                    body(copy, 'all');
+                }
+
+                g.appendChild(copy);
+            });
+            body(g, 'all');
+        } else if (fx.splice) {
+            // The fill moved, the outline where the letters are.
+            var shift = moved(fx.splice.dx, fx.splice.dy), tint = spliceTint(l, fx, fill);
+
+            if (tint) {
+                letters(shift, Object.assign({}, plain, { fill: tint }));
+            } else {
+                body(shift, 'fill');
+            }
+
+            g.appendChild(shift);
+            body(g, 'stroke');
         } else {
-            var pic = svg('image', { x: 0, y: 0, width: lay.w, height: lay.h, preserveAspectRatio: 'xMidYMid slice' });
-
-            pic.setAttribute('href', fill.pic.src);
-            cut.appendChild(pic);
+            body(g, 'all');
         }
 
-        g.appendChild(cut);
         outer.appendChild(g);
 
         return outer;
     }
 
-    // The layout drawn on a canvas in the rotated space's units, from the
-    // box's top left: the background, the outline under the letters, the
-    // letters (none on a hollow text). A gradient or a picture (img, loaded
-    // by ready()) fills the letters on a canvas of their own, kept where
-    // they are by source-in and laid over the outline: a curved text's
-    // letters are each turned, and a canvas paint turns with the letter.
-    function drawBody(g, l, lay, fx, img) {
+    // The flat colour a splice's moved fill takes: the splice's own, the
+    // text's colour for a hollow text (which has no fill to move), else
+    // none and the text's own fill moves.
+    function spliceTint(l, fx, fill) {
+        return fx.splice.color || ((fill.kind === 'hollow') ? (l.color || '#000000') : '');
+    }
+
+    // The layout's background on a canvas in the rotated space's units,
+    // from the box's top left; a typing text's covers the letters typed
+    // so far, a curved text has none.
+    function drawBack(g, l, lay, fx) {
+        var back = lay.back || { x: 0, y: 0, w: lay.w, h: lay.h };
+
+        if (!l.bg || !back.w || lay.curve) {
+            return;
+        }
+
+        g.fillStyle = M.gradNorm(l.bgGrad) ? X.gradPaint(g, { w: lay.w, h: lay.h }, M.gradNorm(l.bgGrad)) : l.bg;
+        g.beginPath();
+
+        if (fx.radius && g.roundRect) {
+            g.roundRect(back.x, back.y, back.w, back.h, Math.min(fx.radius, back.w / 2, back.h / 2));
+        } else {
+            g.rect(back.x, back.y, back.w, back.h);
+        }
+
+        g.fill();
+    }
+
+    // The layout's letters on a canvas as drawBack() places them: mode
+    // 'all' the outline under the letters (none on a hollow text),
+    // 'stroke' the outline alone, 'fill' the letters alone. tint draws
+    // outline and letters in one flat colour (an echo's or a splice's).
+    // A gradient or a picture (img, loaded by ready()) fills the letters
+    // on a canvas of their own, kept where they are by source-in and laid
+    // over the outline: a curved text's letters are each turned, and a
+    // canvas paint turns with the letter.
+    function drawLetters(g, l, lay, fx, img, mode, tint) {
         var put = function (ctx, paint, line) {
             if (lay.curve) {
                 // A curved text's letters, each turned on its place of the
@@ -341,24 +421,8 @@
                 paint(line.text, line.x, line.base);
             }
         };
-
-        // A typing text's background covers the letters typed so far.
-        var back = lay.back || { x: 0, y: 0, w: lay.w, h: lay.h };
-
-        if (l.bg && back.w && !lay.curve) {
-            g.fillStyle = M.gradNorm(l.bgGrad) ? X.gradPaint(g, { w: lay.w, h: lay.h }, M.gradNorm(l.bgGrad)) : l.bg;
-            g.beginPath();
-
-            if (fx.radius && g.roundRect) {
-                g.roundRect(back.x, back.y, back.w, back.h, Math.min(fx.radius, back.w / 2, back.h / 2));
-            } else {
-                g.rect(back.x, back.y, back.w, back.h);
-            }
-
-            g.fill();
-        }
-
-        var lines = lay.curve ? [null] : lay.lines, fill = M.textFill(l), cover = (fill.kind === 'grad') || ((fill.kind === 'pic') && !!img);
+        var lines = lay.curve ? [null] : lay.lines, fill = M.textFill(l), cover = !tint && ((fill.kind === 'grad') || ((fill.kind === 'pic') && !!img));
+        var withStroke = !!fx.outline && (mode !== 'fill'), withFill = (mode === 'fill') || ((mode !== 'stroke') && (fill.kind !== 'hollow'));
         var fillLetters = function (ctx) {
             ctx.font = lay.font;
             ctx.textBaseline = 'alphabetic';
@@ -370,20 +434,20 @@
         g.textBaseline = 'alphabetic';
         g.textAlign = 'left';
 
-        if (fx.outline) {
-            g.strokeStyle = fx.outline.color;
+        if (withStroke) {
+            g.strokeStyle = tint || fx.outline.color;
             g.lineWidth = fx.outline.width * 2;
             g.lineJoin = 'round';
             lines.forEach(function (line) { put(g, function (s, x, y) { g.strokeText(s, x, y); }, line); });
         }
 
-        if (fill.kind === 'hollow') {
+        if (!withFill) {
             return;
         }
 
         if (!cover) {
             // A picture not loaded draws the letters in the text's colour.
-            g.fillStyle = (fill.kind === 'color') ? fill.color : (l.color || '#000000');
+            g.fillStyle = tint || ((fill.kind === 'color') ? fill.color : (l.color || '#000000'));
             fillLetters(g);
             return;
         }
@@ -412,6 +476,44 @@
         g.restore();
     }
 
+    // The whole text on a canvas: the background, then an echo's copies
+    // under the letters (the farthest and faintest first) or a splice's
+    // moved fill under the outline, as textNode() draws them.
+    function drawBody(g, l, lay, fx, img) {
+        var fill = M.textFill(l), m, copy, cg;
+
+        drawBack(g, l, lay, fx);
+
+        if (fx.echo) {
+            // The copy's letters once on a canvas of g's pixels, laid on at
+            // each copy's place (its offset turned into g's pixels).
+            copy = document.createElement('canvas');
+            copy.width = g.canvas.width;
+            copy.height = g.canvas.height;
+            cg = copy.getContext('2d');
+            m = g.getTransform();
+            cg.setTransform(m);
+            drawLetters(cg, l, lay, fx, img, 'all', fx.echo.color || '');
+            M.textEchoCopies(fx.echo).forEach(function (c) {
+                g.save();
+                g.setTransform(1, 0, 0, 1, 0, 0);
+                g.globalAlpha *= c.alpha;
+                g.drawImage(copy, m.a * c.dx + m.c * c.dy, m.b * c.dx + m.d * c.dy);
+                g.restore();
+            });
+            copy.width = copy.height = 0;
+            drawLetters(g, l, lay, fx, img, 'all', '');
+        } else if (fx.splice) {
+            g.save();
+            g.translate(fx.splice.dx, fx.splice.dy);
+            drawLetters(g, l, lay, fx, img, 'fill', spliceTint(l, fx, fill));
+            g.restore();
+            drawLetters(g, l, lay, fx, img, 'stroke', '');
+        } else {
+            drawLetters(g, l, lay, fx, img, 'all', '');
+        }
+    }
+
     // A text on the save's canvas, drawn first on a canvas of its own so a
     // shadow falls from the whole text and the opacity covers background
     // and letters as one, as on the stage. Its box is fitted to the layout
@@ -419,10 +521,11 @@
     // with no stage (a picture drawn in the background, a download) gets a
     // document whose widths were estimated elsewhere, and drawing from the
     // stored x with the measured width would move centred and right
-    // aligned texts by the difference.
+    // aligned texts by the difference. An echo's or a splice's letters
+    // past the box widen the margin.
     function textPaint(g, l) {
         var lay = layout(l), box = M.textFit(l, lay), fx = M.textEffects(l), m = g.getTransform(), k = Math.hypot(m.a, m.b) || 1;
-        var margin = lay.size + (fx.outline ? fx.outline.width : 0), fw = lay.w + 2 * margin, fh = lay.h + 2 * margin;
+        var margin = lay.size + (fx.outline ? fx.outline.width : 0) + M.textEffectReach(fx), fw = lay.w + 2 * margin, fh = lay.h + 2 * margin;
         var c = document.createElement('canvas'), cg, fill, img;
 
         c.width = Math.max(1, Math.min(Math.ceil(fw * k), 16000));
@@ -830,6 +933,8 @@
             }
         }).forEach(function (node) { body.appendChild(node); });
 
+        this.textEffectParts(l, set).forEach(function (node) { body.appendChild(node); });
+
         body.appendChild(part(null, [el('button', { type: 'button', class: 'pgie-fold' + (this.textMore ? ' on' : ''), 'aria-expanded': this.textMore ? 'true' : 'false', onclick: function () {
             self.textMore = !self.textMore;
             self.renderPanel();
@@ -950,10 +1055,154 @@
         }
 
         body.appendChild(outlinePart);
+    };
 
-        this.shadowParts(M.shadowScale(M.shadowNorm(l.shadow), size), size, function (next, live) {
-            set({ shadow: next ? M.shadowScale(next, 1 / size) : null }, live ? 'text-shadow' : null, live);
-        }).forEach(function (n) { body.appendChild(n); });
+    // The "Aa" a tile of the Effects part draws in its effect, in the
+    // panel's ink so it reads in both themes.
+    var EFFECT_LOOKS = {
+        none: '',
+        soft: 'text-shadow: 1px 2px 3px color-mix(in srgb, currentColor 55%, transparent)',
+        hard: 'text-shadow: 2px 2px 0 color-mix(in srgb, currentColor 45%, transparent)',
+        glow: 'text-shadow: 0 0 4px color-mix(in srgb, currentColor 70%, transparent)',
+        echo: 'text-shadow: 2px 2px 0 color-mix(in srgb, currentColor 60%, transparent), 4px 4px 0 color-mix(in srgb, currentColor 35%, transparent), 6px 6px 0 color-mix(in srgb, currentColor 15%, transparent)',
+        splice: 'color: transparent; -webkit-text-stroke: 1px currentColor; text-shadow: 2px 2px 0 color-mix(in srgb, currentColor 45%, transparent)'
+    };
+
+    // The Effects part: one effect at a time, as tiles None, Soft, Hard,
+    // Glow (the shadow's kinds), Echo and Splice. With one chosen, its
+    // Details fold (this.shadowMore, shared with the Shadow part): a
+    // shadow's rows from the core's Shadow part (pg_image_editor_shadow.js),
+    // an echo's Copies, Distance, Angle and colour, a splice's Distance,
+    // Angle and colour. Lengths are kept in parts of the size and shown
+    // in px; a colour left clear draws the text's own letters (an echo)
+    // or moves the text's own fill (a splice).
+    Editor.prototype.textEffectParts = function (l, set) {
+        var self = this, size = Number(l.size) || this.textSize(), kind = M.textEffectKind(l), scrubbed = false, head, tiles, out;
+        var off = { shadow: null, echo: null, splice: null };
+        var kinds = [['none', t('textEffectNone')], ['soft', t('shadowSoft')], ['hard', t('shadowHard')], ['glow', t('shadowGlow')], ['echo', t('textEcho')], ['splice', t('textSplice')]];
+        var chosen = kinds.filter(function (k) { return k[0] === kind; })[0];
+        var pick = function (k) {
+            var patch = Object.assign({}, off);
+
+            if ((k === 'echo') || (k === 'splice')) {
+                patch[k] = M.clone(M.TEXT_EFFECT_READY[k]);
+            } else if (k !== 'none') {
+                patch.shadow = M.shadowReady(k, 1);
+            }
+
+            set(patch);
+        };
+
+        tiles = X.ratioTiles(t('textEffects'), kinds.map(function (k) {
+            var on = (k[0] === kind);
+
+            return el('button', { type: 'button', class: 'pgie-ratio' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', 'data-effect': k[0],
+                onclick: function () {
+                    if (!on) {
+                        pick(k[0]);
+                    }
+                } }, [
+                el('span', { class: 'pgie-ratio-shape' }, [el('b', { class: 'pgie-fx', text: 'Aa', style: EFFECT_LOOKS[k[0]] || null, 'aria-hidden': 'true' })]),
+                el('span', { text: k[1] })
+            ]);
+        }), true);
+        head = part(t('textEffects'), [tiles], chosen[1]);
+        head.classList.add('pgie-effects-part');
+        out = [head];
+
+        if (kind === 'none') {
+            return out;
+        }
+
+        if ((kind !== 'echo') && (kind !== 'splice')) {
+            // A shadow: the Shadow part's fold and rows, its tiles left out.
+            return out.concat(this.shadowParts(M.shadowScale(M.shadowNorm(l.shadow), size), size, function (next, live) {
+                set({ shadow: next ? M.shadowScale(next, 1 / size) : null }, live ? 'text-shadow' : null, live);
+            }).map(function (n, i) {
+                var fold = i ? null : n.querySelector('.pgie-fold');
+
+                if (fold) {
+                    head.appendChild(fold);
+                }
+
+                return i ? n : null;
+            }).filter(Boolean));
+        }
+
+        head.appendChild(el('button', { type: 'button', class: 'pgie-fold' + (this.shadowMore ? ' on' : ''), 'aria-expanded': this.shadowMore ? 'true' : 'false', onclick: function () {
+            self.shadowMore = !self.shadowMore;
+            self.renderPanel();
+        } }, [el('span', { text: t('details') }), icon('chev')]));
+
+        if (!this.shadowMore) {
+            return out;
+        }
+
+        var now = (kind === 'echo') ? M.textEcho(l.echo) : M.textSplice(l.splice);
+        var polar = M.shadowPolar({ dx: now.dx * size, dy: now.dy * size }), top = Math.max(4, Math.round(size * M.TEXT_EFFECT_REACH));
+        var put = function (fields, live) {
+            var o = {};
+
+            o[kind] = Object.assign({}, now, fields);
+
+            if (!o[kind].color) {
+                delete o[kind].color;
+            }
+
+            set(o, live ? 'text-effect' : null, live);
+        };
+        var at = function (distance, angle) {
+            var p = M.shadowAt({}, distance, angle);
+
+            return { dx: Math.round(p.dx / size * 10000) / 10000, dy: Math.round(p.dy / size * 10000) / 10000 };
+        };
+        var done = function () {
+            if (scrubbed) {
+                scrubbed = false;
+                self.history.key = null;
+                self.render();
+            }
+        };
+        var slide = function (label, value, min, max, unit, next) {
+            return slideRow({ label: label, min: min, max: Math.max(max, Math.ceil(value)), step: 1, value: Math.round(value), unit: unit,
+                input: function (v) {
+                    scrubbed = true;
+                    put(next(v), true);
+                },
+                change: done });
+        };
+        var rows = [];
+
+        out.push(X.swatches(t('shadowColor'), now.color || 'transparent', function (c, live) {
+            put({ color: colorOrNone(c) || '' }, live);
+
+            if (!live) {
+                self.history.key = null;
+            }
+        }, { transparent: true }));
+
+        if (kind === 'echo') {
+            rows.push(slide(t('textEchoCopies'), now.count, 1, M.TEXT_ECHO_MAX, '', function (v) { return { count: v }; }));
+        }
+
+        rows.push(slide(t('shadowDistance'), polar.distance, 1, top, 'px', function (v) { return at(v, polar.angle); }));
+        rows.push(el('div', { class: 'pgie-slide' }, [el('span', { text: t('shadowAngle'), title: t('shadowAngle') }), el('span', { 'aria-hidden': 'true' }), X.numField({ value: polar.angle, label: t('shadowAngle'), unit: '°', min: 0, max: 359, small: true,
+            live: function (v) {
+                scrubbed = true;
+                put(at(polar.distance, v), true);
+            },
+            change: function (v) {
+                if (scrubbed) {
+                    done();
+                    return;
+                }
+
+                put(at(polar.distance, v), false);
+                self.history.key = null;
+            } })]));
+        out.push(part(null, rows));
+
+        return out;
     };
 
     // The Text tool's panel, built of parts: Add text in the title row
