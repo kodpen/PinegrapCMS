@@ -1228,6 +1228,10 @@ function _pg_offer_save($clean, $user, $username = null, $activity = null)
         && ((int) db_value("SELECT COUNT(*) FROM offers WHERE code = '" . e($old_code) . "'") == 0)) {
         db("UPDATE key_codes SET offer_code = '" . e($offer['code']) . "' WHERE offer_code = '" . e($old_code) . "'");
         $moved_key_codes = max(0, (int) mysqli_affected_rows(db::$con));
+
+        // WhatsApp templates name their offer by its code too.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_offer.php');
+        pg_whatsapp_offer_rename($old_code, $offer['code']);
     }
     foreach ($action_ids as $action_id) {
         db("INSERT INTO offers_offer_actions_xref (offer_id, offer_action_id)

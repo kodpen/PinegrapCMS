@@ -173,3 +173,65 @@ function test_whatsapp_offer_design_test_send()
 	pg_assert_same('COPY_CODE', $last['sub_type'], 'with its sample code');
 	pg_assert_same('K7M29QXA', $last['parameters'][0]['coupon_code'], 'the sample');
 }
+
+function test_whatsapp_offer_shared_code_fits_copy_button()
+{
+	$copy = array(
+		array('type' => 'BODY', 'text' => 'Code {{1}} for you.'),
+		array('type' => 'BUTTONS', 'buttons' => array(array('type' => 'COPY_CODE', 'example' => 'A1'))),
+	);
+	$shared = array('mode' => 'shared', 'code' => 'SUMMER-SALE-2026-FRIENDS', 'days' => 0, 'variable' => '1');
+
+	// Meta's copy-code button copies at most 20 letters and digits: a longer
+	// or spaced shared code made every send fail at Meta.
+	pg_assert_true(isset(pg_whatsapp_offer_check($shared, $copy)['offer_code']), 'a shared code of 24 characters in a copy-code button');
+	pg_assert_true(isset(pg_whatsapp_offer_check(array('code' => 'YAZ 10') + $shared, $copy)['offer_code']), 'a shared code with a space in a copy-code button');
+	pg_assert_same(array(), pg_whatsapp_offer_check(array('code' => 'SUMMER_SALE-2026') + $shared, $copy), 'a short shared code');
+	pg_assert_same(array(), pg_whatsapp_offer_check($shared, array($copy[0])), 'a long shared code only in the body');
+	pg_assert_same(array(), pg_whatsapp_offer_check(array('mode' => 'key', 'days' => 14) + $shared, $copy), 'a key is always short enough');
+
+	$errors = pg_whatsapp_design_check(whatsapp_offer_test_design(array('offer_mode' => 'shared', 'offer_code' => 'SUMMER-SALE-2026-FRIENDS')));
+	pg_assert_true(isset($errors['offer_code']), 'the designer marks it on the offer');
+}
+
+function test_whatsapp_offer_usable()
+{
+	$today = '2026-12-18';
+	$offer = array('status' => 'enabled', 'start_date' => '2026-12-01', 'end_date' => '2026-12-31');
+
+	pg_assert_true(pg_whatsapp_offer_usable(array($offer), $today), 'a running offer');
+	pg_assert_true(pg_whatsapp_offer_usable(array(array('end_date' => $today) + $offer), $today), 'its last day');
+	pg_assert_true(pg_whatsapp_offer_usable(array(array('start_date' => '2027-01-01', 'end_date' => '2027-01-31') + $offer), $today), 'an offer that starts later may be announced');
+	pg_assert_true(!pg_whatsapp_offer_usable(array(array('end_date' => '2026-12-17') + $offer), $today), 'an offer that ended yesterday is not sent');
+	pg_assert_true(!pg_whatsapp_offer_usable(array(array('status' => 'disabled') + $offer), $today), 'a switched-off offer');
+	pg_assert_true(!pg_whatsapp_offer_usable(array(), $today), 'no offer with the code');
+	pg_assert_true(pg_whatsapp_offer_usable(array(array('end_date' => '2026-12-17') + $offer, $offer), $today), 'one of two offers sharing the code runs');
+}
+
+function test_whatsapp_offer_renamed()
+{
+	$stored = '{"mode":"key","code":"NOV10","days":14,"variable":"2"}';
+
+	pg_assert_same('{"mode":"key","code":"DEC10","days":14,"variable":"2"}', pg_whatsapp_offer_renamed($stored, 'NOV10', 'DEC10'), 'the template follows the offer\'s new code');
+	pg_assert_same('{"mode":"key","code":"DEC10","days":14,"variable":"2"}', pg_whatsapp_offer_renamed($stored, 'nov10 ', 'DEC10'), 'matched as the database matches codes');
+	pg_assert_same(null, pg_whatsapp_offer_renamed($stored, 'OCT10', 'DEC10'), 'another offer\'s template is left alone');
+	pg_assert_same(null, pg_whatsapp_offer_renamed('', 'NOV10', 'DEC10'), 'a template without an offer');
+}
+
+function test_whatsapp_offer_key_of_unsent_message_switched_off()
+{
+	$read = function ($file, $function) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$start = strpos($source, 'function ' . $function . '(');
+		return ($start === false) ? '' : substr($source, $start, 1500);
+	};
+
+	// A message deleted from the queue before it went reached nobody: its
+	// single-use key no longer stays usable in Key Codes.
+	$delete = $read('includes/fn/messages_sends.php', 'pg_messages_sends_whatsapp_delete');
+	pg_assert_contains('key_code_id', $delete, 'the deleted row\'s key is read');
+	pg_assert_contains('pg_whatsapp_offer_key_disable(', $delete, 'and switched off');
+
+	// A renamed offer takes its WhatsApp templates along, as it takes its key codes.
+	pg_assert_contains('pg_whatsapp_offer_rename(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer_f.php'), 'the offer screen moves the templates');
+}

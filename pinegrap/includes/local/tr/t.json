@@ -6547,6 +6547,7 @@
     "The offer that you tried to add no longer exists or is no longer active.": "Eklemeye çalıştığınız teklif artık mevcut değil veya artık aktif değil.",
     "The offer {var:1} is running today. Send force=true to remove it anyway.": "{var:1} kampanyası bugün yürürlükte. Yine de silmek için force=true gönderin.",
     "The offer {var:1} of the template is missing or switched off.": "Şablonun {var:1} teklifi yok ya da kapalı.",
+    "The offer {var:1} of the template is missing, switched off or over.": "Şablonun {var:1} kampanyası yok, kapalı ya da süresi bitmiş.",
     "The offers applied to the cart, for the shopping cart widget.": "Sepete uygulanan teklifler; alışveriş sepeti widget'ı için.",
     "The office": "Kurs ofisi",
     "The office calls you within two working days.": "Ofis sizi iki iş günü içinde arar.",

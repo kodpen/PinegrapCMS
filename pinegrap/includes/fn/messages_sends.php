@@ -1214,7 +1214,9 @@ function pg_messages_sends_whatsapp_retry($id)
 /**
  * Removes a WhatsApp message from the queue, sent or not; a Workspace answer
  * that had not left is told it failed, as an SMS answer is
- * (pg_sms_queue_delete_outcome()).
+ * (pg_sms_queue_delete_outcome()). The single-use offer key of a message
+ * still waiting reached nobody, so it is switched off; one that was sent or
+ * may have been keeps working.
  *
  * @param int $id
  * @return bool whether a message was removed
@@ -1222,12 +1224,17 @@ function pg_messages_sends_whatsapp_retry($id)
 function pg_messages_sends_whatsapp_delete($id)
 {
     $id = (int) $id;
-    $row = db_item("SELECT status, kind, reference FROM whatsapp_outbox WHERE id = '" . $id . "'");
+    $row = db_item("SELECT status, kind, reference, key_code_id FROM whatsapp_outbox WHERE id = '" . $id . "'");
 
     db("DELETE FROM whatsapp_outbox WHERE id = '" . $id . "'");
 
     if (mysqli_affected_rows(db::$con) <= 0) {
         return false;
+    }
+
+    if (is_array($row) && ((string) $row['status'] === 'queued') && ((int) $row['key_code_id'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_offer.php');
+        pg_whatsapp_offer_key_disable($row['key_code_id']);
     }
 
     if (pg_sms_queue_delete_outcome($row) !== '') {
