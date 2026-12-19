@@ -55,7 +55,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 - `settings-ecommerce-*`: 8 files; start at `settings-ecommerce.md`.
 - `settings-maintenance-*`: 13 files; start at `settings-maintenance.md`.
 - `settings-modal-*`: 14 files; start at `settings-modal-overview.md`.
-- `submitted-form-*`: 12 files; start at `submitted-form-overview.md`.
+- `submitted-form-*`: 13 files; start at `submitted-form-overview.md`.
 - `translations-screen-*`: 18 files; start at `translations-screen-overview.md`.
 
 ## Files

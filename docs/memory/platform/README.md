@@ -35,7 +35,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `install-baseline-*`: 9 files.
 - `messages-area-*`: 8 files.
 - `object-storage-*`: 8 files.
-- `office-docx-*`: 28 files; start at `office-docx-overview.md`.
+- `office-docx-*`: 29 files; start at `office-docx-overview.md`.
 - `office-formula-*`: 7 files.
 - `office-pptx-*`: 9 files.
 - `office-sheet-*`: 26 files; start at `office-sheets.md`.
@@ -43,7 +43,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `problem-report-*`: 9 files; start at `problem-report.md`.
 - `sheet-reader-*`: 6 files; start at `sheet-reader.md`.
 - `short-link-*`: 8 files.
-- `vendor-api-*`: 8 files.
+- `vendor-api-*`: 9 files.
 - `visitor-push-*`: 12 files; start at `visitor-push.md`.
 - `whatsapp-template-*`: 8 files; start at `whatsapp-templates.md`.
 

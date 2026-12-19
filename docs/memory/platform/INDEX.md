@@ -316,6 +316,7 @@
 - office-docx-format-look.md: Text colour, highlight and font size on selected .docx text and a paragraph's alignment (office_docx_format.php, DA1): save entry, reader marks and aligns, how each is written
 - office-docx-format.md: Bold, italic and underline on selected text of a .docx paragraph (office_docx_format.php, OD1, PR #11152): the bar, the save's format stretch shared by colour, size and link, runs split and joined
 - office-docx-kind-hunt.md: Bug hunt of a Word paragraph's kind and of paragraphs added and deleted (office_docx_kind.php, office_docx_paragraphs.php, PR #16821): what was fixed, what read clean, what was left
+- office-docx-link-address.md: The Word document Link window's address rule (linkAddress() in pg_office_view.js): when a scheme is read, when https:// is added, a host with a port
 - office-docx-links-hunt.md: Bug hunt of links on Word text (office_docx_link.php, 2026-12-19): the address length counted in bytes fixed; what read clean (relationships, unwrap, namespaces, escaping); what was left as issues
 - office-docx-links.md: A link on selected .docx text added, changed or taken off (office_docx_link.php, DA3): the bar's Link button and window, the save's link stretch, hyperlink and relationship written, the marks' address
 - office-docx-list-anchor.md: A table or picture put in after a Word list item is drawn after the whole list and saved after the list's last paragraph (listSpot() in pg_office_view.js), so the list stays whole
@@ -551,6 +552,7 @@
 - upload-drop-area-sizes.md: Upload Design Files writes the drop-area sizes and the too-big refusal in the panel's units and decimal mark, not Dropzone's
 - upload-limits-and-empty-post.md: Why an empty $_POST is an error (post_max_size), pg_post_body_discarded(), pg_upload_limits() three ceilings, batching uploads, checking $_FILES error codes, the import screens' refusal helpers.
 - upload-refusal-answers.md: Upload Design Files answers a Dropzone refusal in JSON with a 4xx status and show it in a role=alert line; per-file upload error codes on design uploads
+- vendor-api-client-hunt.md: Bug hunt of the Kodpen API client on the site's side (vendor_api.php, license_check(), the release check): what was fixed, what read clean, what was left
 - vendor-api-client.md: Kodpen API client base (includes/fn/vendor_api.php, PR #3255): the PG_VENDOR_API_V1 line (platform only), api2 gone (P9), base URL, headers, timeouts, problem reader, canonical site name, vector sums [decision: decisions-made-product-220.md, decisions-made-product-45.md, decisions-made-product-5.md]
 - vendor-api-decisions.md: The Kodpen vendor API client's lasting decisions (licence binding, key format, signed packages, beta tags) and what is still to do before the 2026.11.0 release; the plan ended with P9 [decision: decisions-made-product-243.md, decisions-made-product-5.md]
 - vendor-api-release-keys-pq.md: The vendor's new release key pairs kp-2027a and kp-2027b (ECDSA P-384 + SLH-DSA-SHA2-192s), public halves and fingerprints, for plan release-signing-keys steps RK2 and RK5 [decision: here]

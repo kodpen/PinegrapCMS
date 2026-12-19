@@ -776,6 +776,7 @@
 - variant-set-form-template.md: Variant-set product form model: template rows on the product group, copies on each product, form_fields row shapes, pg_pb_apply_form_template rules (2026.4).
 - variant-set-group-switch.md: Add/Edit Product Group refuse a group made a variant set (display_type select) while its products clash or lack a set attribute (#15184): when, what, where [decision: here]
 - variant-set-member-api-hold.md: POST /products, PATCH /products/{id} and POST /product-groups/{id}/products hold a variant set member's options against the set (#15098, #15184): 422, module, what remains [decision: here]
+- variant-set-members-hunt.md: Bug hunt of variant set members (2026-12-19, #17021): the product screen's group box held, the API add refusal naming the product, what read clean, what was left [decision: decisions-made-product-26.md]
 - verified-shipping-address-screens.md: Verified shipping address screens: state labels via pg_geo_state_option_labels(), country sort by shown name, required state picker, state filter fit to the bar (#9080), Turkish name
 - verified-shipping-addresses-hunt.md: Bug hunt of the verified shipping addresses (2026-12-06, #13927): what was read, the one fault fixed (a deleted state saved from Create/Edit), what read clean
 - visitor-currency-zero-rate.md: init.php uses a visitor's chosen currency only while its exchange rate is above zero (pg_visitor_currency_row()); a 0 rate falls back to the base currency

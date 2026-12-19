@@ -952,6 +952,7 @@
 - picker-site-lists.md: Artifact Canvas From the site (Import, Video, Add sound) and the Workspace paperclip's "From the file manager" on the one picker (PK9b, #9256): kinds, site page fallback, refused mark
 - picker-upload.md: The picker dialog's Upload (picker.php request upload), its Recently used list kept in the browser, and several picks (multiple): rules, keys, where each is checked
 - picker-user-folders.md: What the picker tells a User (role 3) about folders: the folder line kept to their own folders, a binned pick checked in the folder it came from (#12520)
+- picture-file-actions-hunt.md: Bug hunt of a picture's file actions (Rotate, Optimize, Scale down, the facts read again) behind api.php picture_file: what was fixed, what read clean, what was left
 - picture-tiles-card.md: The Pictures card as picture tiles (PT1, #12924): pg_pb_render_image_picker(), the options sheet and its Compress and scale down switch (PT5), the tile's two twins, the Small mark
 - picture-tiles-file-actions.md: A picture's file actions on the Pictures card (PT4, #13005): Edit in Artifact Canvas, Optimize/Optimized, Scale down to the product ceiling, Rotate; api.php picture_file and its File Manager gate
 - picture-tiles-menu.md: A picture's menu on the Pictures card (PT3): facts printed with each tile, entries by state, View, Replace, Show in File Manager (?file=), Address and File is gone marks, phone sheet
@@ -1169,6 +1170,7 @@
 - submitted-forms-answered-filter.md: Submitted Forms' pill "Answered", the quiet toggle "Not answered" (never on a content form or a form that waits for no reply), the chip "Last 24 hours", the content form rule, a pressed quiet toggle [decision: here]
 - submitted-forms-export-columns.md: The Forms screen's CSV and Excel export prints each record's field values against one heading list, sort order then id (#11453)
 - submitted-forms-import-hunt.md: Bug hunt of Import Submitted Forms (2026-12-06, #14004): seven fixes (binned form, references, comma options, numbers, long cells, information blocks, spaced headings), what read clean, what is left
+- submitted-forms-quick-edit-hunt.md: Bug hunt of the Submitted Forms list's quick edit (includes/fn/submitted_form_list_edit.php), 2026-12-19, #17012: what was fixed, what read clean, what was left [decision: here]
 - suggestion-lists.md: Search-as-you-type lists the screens build themselves (ERP account contact, product bundle, Create Order, ERP lines): keyboard, focus after a pick, how an empty or failed answer is said
 - system-status-gauge-flow.md: System Status gauge's flow, the animation of its bar on both dashboards (pg_health_flow.js): data drifting under a slit, pace by score, red on a failed security check, light by card style, cost [decision: decisions-made-product-150.md]
 - system-status-gauge-layers.md: System Status gauge (widget 2) as five stacked SVGs: paint order, which layer animates, will-change, the off-screen pause and its redraw guard, reduced motion [decision: decisions-made-product-150.md]
