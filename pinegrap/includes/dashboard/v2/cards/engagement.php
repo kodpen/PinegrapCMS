@@ -39,6 +39,95 @@ function pg_dashboard_v2_minute_bars($rows, $minutes)
     return $bars;
 }
 
+// How many pages "Pages they came in on" lists, and how many landing page
+// groups it reads to fold the home page's names into one row first.
+define('PG_DASHBOARD_V2_ENTRY_PAGES', 5);
+define('PG_DASHBOARD_V2_ENTRY_PAGES_READ', 25);
+
+/**
+ * The name a landing page is shown under: the site root's aliases ('/',
+ * 'index.php', the legacy 'example.com/', as pg_home_page_group_expression()
+ * lists them) and every page marked as home are the home page, shown under
+ * the first home page's name. Pure.
+ *
+ * @param string   $name       visitors.landing_page_name
+ * @param string[] $home_names page_name of the pages marked as home, by page_id
+ * @return string
+ */
+function pg_dashboard_v2_landing_label($name, $home_names)
+{
+    $name = trim((string) $name);
+
+    if ($name === '') {
+        return '';
+    }
+
+    $home = array();
+    foreach ((array) $home_names as $home_name) {
+        $home_name = trim((string) $home_name);
+        if ($home_name !== '') {
+            $home[] = $home_name;
+        }
+    }
+
+    if (in_array($name, array('/', 'index.php', 'example.com/'), true) || in_array($name, $home, true)) {
+        return $home ? $home[0] : '/';
+    }
+
+    return $name;
+}
+
+/**
+ * "Pages they came in on": the landing page groups read, the home page's
+ * names folded into one row, most visits first, ties by name. Pure.
+ *
+ * @param array    $rows       rows of name, visits
+ * @param string[] $home_names pg_dashboard_v2_landing_label()
+ * @param int      $limit
+ * @return array[] rows of name, visits
+ */
+function pg_dashboard_v2_entry_pages($rows, $home_names, $limit)
+{
+    $pages = array();
+
+    foreach ((array) $rows as $row) {
+        $name = pg_dashboard_v2_landing_label($row['name'] ?? '', $home_names);
+
+        if ($name === '') {
+            continue;
+        }
+
+        $pages[$name] = ($pages[$name] ?? 0) + (int) ($row['visits'] ?? 0);
+    }
+
+    $out = array();
+    foreach ($pages as $name => $visits) {
+        $out[] = array('name' => (string) $name, 'visits' => $visits);
+    }
+
+    usort($out, function ($a, $b) {
+        if ($a['visits'] !== $b['visits']) {
+            return ($a['visits'] < $b['visits']) ? 1 : -1;
+        }
+
+        $by = strcasecmp($a['name'], $b['name']);
+
+        return ($by !== 0) ? $by : strcmp($a['name'], $b['name']);
+    });
+
+    return array_slice($out, 0, max(0, (int) $limit));
+}
+
+/**
+ * The page_name of the pages marked as home, the first by page_id first.
+ *
+ * @return string[]
+ */
+function pg_dashboard_v2_home_names()
+{
+    return array_column(db_items("SELECT page_name FROM page WHERE page_home = 'yes' ORDER BY page_id"), 'page_name');
+}
+
 // How many of the last visits the card lists while nobody is on the site,
 // and how many of the newest visit ids it looks through to find them: the
 // read walks the primary key down from MAX(id), never the whole table.
@@ -121,6 +210,14 @@ function pg_dashboard_v2_last_visits()
     $visits = db_items(
         "SELECT id, landing_page_name, start_timestamp, stop_timestamp FROM visitors
          WHERE id > " . max(0, $top - PG_DASHBOARD_V2_LAST_VISITS_WINDOW) . " AND id <= " . $top);
+
+    if ($visits) {
+        $home_names = pg_dashboard_v2_home_names();
+
+        foreach ($visits as $i => $visit) {
+            $visits[$i]['landing_page_name'] = pg_dashboard_v2_landing_label($visit['landing_page_name'] ?? '', $home_names);
+        }
+    }
 
     return pg_dashboard_v2_last_visit_rows($visits, PG_DASHBOARD_V2_LAST_VISITS, function ($timestamp) {
         return function_exists('get_relative_time')
@@ -295,23 +392,30 @@ function pg_dashboard_v2_card_engagement($user, $period, $compare, $parts = arra
 
     $now = time();
     $minutes = 30;
-    $from = $now - ($minutes * 60);
+    // The bars hold the starts of the last 1,800 seconds up to this one:
+    // minute 0 is from + 0 … 59, minute 29 ends on $now itself, so a visit
+    // that started this second is drawn, not left past the last bar.
+    $from = $now - ($minutes * 60) + 1;
 
     // Twenty minutes, the span widget 4 calls "active".
     $active = (int) db_value("SELECT COUNT(*) FROM visitors WHERE stop_timestamp >= " . ($now - 1200));
 
     $bars = pg_dashboard_v2_minute_bars(db_items(
         "SELECT FLOOR((start_timestamp - " . $from . ") / 60) AS minute, COUNT(*) AS visits
-         FROM visitors WHERE start_timestamp >= " . $from . "
+         FROM visitors WHERE start_timestamp >= " . $from . " AND start_timestamp <= " . $now . "
          GROUP BY minute"), $minutes);
 
     $rows = array();
 
-    foreach (db_items(
+    // The home page is recorded under the root's aliases beside its own
+    // name; the groups are read first and folded into one row in PHP.
+    $entry = db_items(
         "SELECT landing_page_name AS name, COUNT(*) AS visits FROM visitors
          WHERE stop_timestamp >= " . ($now - 1200) . " AND landing_page_name != ''
-         GROUP BY landing_page_name ORDER BY visits DESC, landing_page_name ASC LIMIT 5") as $row) {
-        $rows[] = array('text' => (string) $row['name'], 'value' => (int) $row['visits'], 'note' => pg_format_number((int) $row['visits'], 0));
+         GROUP BY landing_page_name ORDER BY visits DESC, landing_page_name ASC LIMIT " . PG_DASHBOARD_V2_ENTRY_PAGES_READ);
+
+    foreach (pg_dashboard_v2_entry_pages($entry, $entry ? pg_dashboard_v2_home_names() : array(), PG_DASHBOARD_V2_ENTRY_PAGES) as $row) {
+        $rows[] = array('text' => $row['name'], 'value' => $row['visits'], 'note' => pg_format_number($row['visits'], 0));
     }
 
     $recent = array_sum($bars);
@@ -330,14 +434,14 @@ function pg_dashboard_v2_card_engagement($user, $period, $compare, $parts = arra
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/tips.php');
     $ago = array();
     for ($i = 0; $i < $minutes; $i++) {
-        $ago[] = lang(array('string' => '{var:1} minutes ago', 'vars' => $minutes - $i));
+        $ago[] = lang(array('string' => '{var:1} minute{suffix:1} ago', 'vars' => pg_format_number($minutes - $i, 0), 'suffix' => pg_dashboard_v2_plural_suffix($minutes - $i)));
     }
     $tips = pg_dashboard_v2_tips($ago, $bars, function ($n) {
         return lang(array('string' => '{var:1} visit{suffix:1}', 'vars' => pg_format_number($n, 0), 'suffix' => pg_dashboard_v2_plural_suffix($n)));
     });
 
     $data = array(
-        'figure'     => $active,
+        'figure'     => pg_format_number($active, 0),
         'label'      => lang('On the site now'),
         'headline'   => ($active === 1)
             ? lang('One person on the site now')
