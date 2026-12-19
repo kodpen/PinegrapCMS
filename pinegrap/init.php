@@ -952,10 +952,7 @@ if (!empty($_SERVER['HTTP_HOST'])) {
             // forever - the classic Cloudflare "Flexible" SSL lockout. Stop and
             // explain instead.
         } elseif (check_proxy_ssl_headers() === true) {
-            output_error(
-                lang('Secure Mode is enabled and your connection appears to be secure, but this server cannot verify it, because SSL is terminated by a proxy or CDN (for example Cloudflare Flexible SSL) that is not listed under Trusted Proxies in the Firewall settings. List the proxy there, or turn off Secure Mode.'),
-                500
-            );
+            output_error(pg_secure_mode_loop_guard_message(PATH . SOFTWARE_DIRECTORY . '/test_secure_mode.php'), 500);
         } else {
             // Use a temporary redirect. A 301 is cached by the browser, so a
             // misconfiguration keeps looping from cache even after the server side

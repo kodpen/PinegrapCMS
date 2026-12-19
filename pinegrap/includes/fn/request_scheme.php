@@ -400,3 +400,51 @@ function pg_request_text_utf8($text)
 
     return (string) mb_convert_encoding($text, 'UTF-8', $from);
 }
+
+/**
+ * The text of the Secure Mode loop guard's 500 answer (init.php and
+ * get_file.php): a proxy says https from a peer whose word does not count,
+ * so redirecting would loop. Every panel page answers it, so the way out
+ * starts at the test page, which reads no database and says which proxy to
+ * list and how to get back in; listing the proxy or turning Secure Mode off
+ * is what to do once the panel answers again. No constant or file is named.
+ *
+ * Pure: $translate maps an English sentence to the page's language.
+ *
+ * @param string   $test_page_url address of test_secure_mode.php
+ * @param callable $translate     function (string $english): string
+ * @return string HTML
+ */
+function pg_secure_mode_loop_guard_text($test_page_url, $translate)
+{
+    $link = '<a href="' . htmlspecialchars((string) $test_page_url, ENT_QUOTES, 'UTF-8') . '">'
+        . htmlspecialchars((string) $translate('Secure Mode test page'), ENT_QUOTES, 'UTF-8') . '</a>';
+
+    return $translate('Secure Mode is enabled and your connection appears to be secure, but this server cannot verify it, because SSL is terminated by a proxy or CDN (for example Cloudflare Flexible SSL) that is not listed under Trusted Proxies in the Firewall settings.')
+        . ' ' . str_replace('{var:1}', $link, $translate('Open the {var:1} to see which proxy to add and how to get back into the control panel.'))
+        . ' ' . $translate('Once the control panel can be reached again, list the proxy there, or turn off Secure Mode.');
+}
+
+/**
+ * The loop guard's answer in the language of a page that cannot count on its
+ * settings (pg_software_language_without_database(), as the test page it
+ * links to speaks): the config file's language, else the browser's.
+ *
+ * @param string $test_page_url address of test_secure_mode.php
+ * @return string HTML
+ */
+function pg_secure_mode_loop_guard_message($test_page_url)
+{
+    require_once(dirname(__FILE__) . '/software_languages.php');
+
+    $language = pg_software_language_without_database(
+        defined('ENFORCEMENT_SOFTWARE_LANGUAGE') ? ENFORCEMENT_SOFTWARE_LANGUAGE : '',
+        defined('DEFAULT_SOFTWARE_LANGUAGE') ? DEFAULT_SOFTWARE_LANGUAGE : '',
+        isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) ? (string) $_SERVER['HTTP_ACCEPT_LANGUAGE'] : ''
+    );
+    $map = function_exists('pg_lang_map') ? pg_lang_map($language) : array();
+
+    return pg_secure_mode_loop_guard_text($test_page_url, function ($english) use ($map) {
+        return (isset($map[$english]) && is_string($map[$english]) && ($map[$english] !== '')) ? $map[$english] : $english;
+    });
+}

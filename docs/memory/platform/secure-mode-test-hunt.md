@@ -1,6 +1,6 @@
 ---
 name: secure-mode-test-hunt
-description: Bug hunt of test_secure_mode.php and the HTTPS decision (2026-12-18): joined single-value headers, the header the page names, its language, the lockout release over plain HTTP; what read clean.
+description: Bug hunt of test_secure_mode.php and the HTTPS decision (2026-12-18): joined headers, the header named, its language, the lockout release over plain HTTP; the loop guard page links the test page.
 module: request_scheme
 ---
 
@@ -17,5 +17,10 @@ module: request_scheme
 - HSTS (`waf_send_csp_header()`) and `check_ssl_status()` ask `check_if_request_is_secure()`. The test page's Turkish strings all exist.
 
 ## What was left?
-- The loop-guard 500 text says "List the proxy there, or turn off Secure Mode" while every panel page answers 500; naming the test page or the file release there touches the owner rule that no screen names a file constant as the fix (`workflow/decisions-made-product-19.md`).
+- Nothing of the loop guard: its 500 text now links the test page (below).
 - `get_file.php` sets `session.cookie_secure` from `URL_SCHEME`, `init.php` from `pg_request_is_https()`; no visible fault found.
+
+## What does the loop guard's 500 page say?
+- Architect (2026-12-19), agent channel message 3848: the page was a dead end, saying "list the proxy there, or turn off Secure Mode" while every panel page answers 500. It now links the Secure Mode test page (`test_secure_mode.php`) to see which proxy to add and how to get back into the panel, and the old way out is worded as what to do once the panel can be reached.
+- It names no constant, no file name and no `config.php` (`workflow/decisions-made-product-19.md`); the file-level release note stays on the test page only (`workflow/decisions-made-access.md`).
+- One text for `init.php` and `get_file.php`: `pg_secure_mode_loop_guard_message()` (`request_scheme.php`) in the language of `pg_software_language_without_database()`, as the test page it links to; the pure builder is `pg_secure_mode_loop_guard_text()`, tested in `request_scheme_test.php`.
