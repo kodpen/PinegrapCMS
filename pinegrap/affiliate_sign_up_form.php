@@ -158,9 +158,13 @@ if (!isset($_POST['submit'])) {
         $liveform->assign_field_value('email_address', '');
     }
     
+    // An approved affiliate's kept code is not checked again: one stored
+    // before these rules, or typed by staff, would refuse every later send.
+    $code_kept = pg_aff_code_is_kept($existing_affiliate_code, $existing_affiliate_approved);
+
     // At most the key code's 50 characters, and never a referral code's
     // shape (pg_aff_code_refusal()).
-    if ($liveform->check_field_error('affiliate_code') == false) {
+    if (!$code_kept && ($liveform->check_field_error('affiliate_code') == false)) {
         $code_refusal = pg_aff_code_refusal($liveform->get_field_value('affiliate_code'));
 
         if ($code_refusal === 'too_long') {
@@ -171,7 +175,7 @@ if (!isset($_POST['submit'])) {
     }
 
     // if there is not already an error for the affiliate code field, check if the affiliate code is already in use
-    if ($liveform->check_field_error('affiliate_code') == FALSE) {
+    if (!$code_kept && ($liveform->check_field_error('affiliate_code') == FALSE)) {
         $query =
             "SELECT id
             FROM contacts

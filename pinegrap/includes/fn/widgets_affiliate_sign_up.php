@@ -153,13 +153,23 @@ function pg_aff_sign_up_mail($automatic, $was_approved)
  */
 function pg_aff_kept_code($posted, $stored, $approved)
 {
-    $stored = trim((string) $stored);
+    return pg_aff_code_is_kept($stored, $approved) ? trim((string) $stored) : (string) $posted;
+}
 
-    if (((int) $approved === 1) && ($stored !== '')) {
-        return $stored;
-    }
-
-    return (string) $posted;
+/**
+ * Whether the sign-up form keeps the stored code (pg_aff_kept_code()): an
+ * approved affiliate with a code. A kept code is not checked again for its
+ * length, shape or owner: one stored before those checks, or typed by staff
+ * on the contact screen, would refuse every later send, and the affiliate
+ * could never change the address. Pure.
+ *
+ * @param mixed $stored   contacts.affiliate_code, null without a contact
+ * @param mixed $approved contacts.affiliate_approved
+ * @return bool
+ */
+function pg_aff_code_is_kept($stored, $approved)
+{
+    return ((int) $approved === 1) && (trim((string) $stored) !== '');
 }
 
 /**

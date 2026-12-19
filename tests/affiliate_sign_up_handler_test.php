@@ -33,3 +33,20 @@ function test_affiliate_sign_up_handler_finds_account_by_session_user_id()
 	pg_assert_contains('WHERE user.user_id = ?', $source, 'the account by its id');
 	pg_assert_contains('pg_session_user_id($_SESSION)', $source, 'the session\'s user id');
 }
+
+// An approved affiliate keeps its code whatever is posted; a kept code set
+// before the 50-character and referral-shape rules, or by staff, is not
+// refused, or the affiliate could never change the address again.
+function test_affiliate_sign_up_kept_code_not_checked()
+{
+	pg_assert_true(pg_aff_code_is_kept('LONGCODE', 1), 'an approved affiliate keeps its code');
+	pg_assert_true(pg_aff_code_is_kept(' A1 ', '1'), 'stored as a string');
+	pg_assert_false(pg_aff_code_is_kept('A1', 0), 'a pending applicant chooses again');
+	pg_assert_false(pg_aff_code_is_kept(' ', 1), 'an approved contact without a code chooses one');
+	pg_assert_false(pg_aff_code_is_kept(null, null), 'a new applicant');
+
+	$source = _affiliate_sign_up_handler_source();
+	pg_assert_contains('$code_kept = pg_aff_code_is_kept($existing_affiliate_code, $existing_affiliate_approved);', $source, 'the handler asks it');
+	pg_assert_contains("if (!\$code_kept && (\$liveform->check_field_error('affiliate_code') == false)) {", $source, 'the shape check skips a kept code');
+	pg_assert_contains("if (!\$code_kept && (\$liveform->check_field_error('affiliate_code') == FALSE)) {", $source, 'the taken check skips a kept code');
+}
