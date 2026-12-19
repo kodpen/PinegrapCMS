@@ -21786,14 +21786,16 @@ const StyleDesigner = (function () {
                     var range = canvasDoc.createRange();
                     if (_chrome.length) {
                         // First run of the element's own nodes; with none,
-                        // a caret where new text belongs (a link writes its
-                        // text before its children, other elements after).
+                        // a caret where new text belongs: before the
+                        // children, as the page writes it (a content link
+                        // too), after them for a link or button with its
+                        // label last (_sdOwnTextFirst()).
                         var _own = _sdInlineOwnRun(item.el, _chrome);
                         if (_own) {
                             range.setStartBefore(_own.start);
                             range.setEndAfter(_own.end);
                         } else {
-                            range.setStart(item.el, node.type === 'content' ? 0 : item.el.childNodes.length);
+                            range.setStart(item.el, (node.type === 'content' || (node.type === 'semantic' && _sdOwnTextFirst(node))) ? 0 : item.el.childNodes.length);
                             range.collapse(true);
                         }
                     } else {

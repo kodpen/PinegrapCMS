@@ -17,16 +17,16 @@ description: How the designer canvas draws the spaces the site shows between inl
 - Applied only where `_sdCanvasDrawsGaps(node)`: container, semantic, row and column children (`_SD_RUN_GAP_TYPES`), the kinds the writer runs through `_sdEmitKidsRuns()`; not a sentence (`_sdIsSentence()`, it lays out its own text) and not `pre`, `textarea`, `code` (written on one line with nothing between their parts).
 - The space is a text node marked `_sdGap` (`_sdCanvasGapText()`).
 
-## Is there a space before a semantic element's own text?
-- No gap is drawn there. The canvas and `generateHTML()` put the text after the children, but the page writer (`_render_tree_node()`) writes it before them for every tag but a link or button with its label last: `<p>tail <span>A</span> <span>B</span></p>` reads "tail A B" on the site, "A Btail" on the canvas. Bug #16814; a gap belongs with that order fix.
+## Is there a space beside a semantic element's own text?
+- Yes, where the page writes one: the own text comes before the children (a link's or button's label after them unless `textPosition` is `start`), and `_sdCanvasNodeGaps()` draws the gap between them (`semantic-own-text-order.md`, #16814).
 
 ## Is a gap ever part of the element's text?
 - No: the inline editor and the value it writes back skip it (`canvas-gaps-inline-edit.md`, #16799).
 
 ## What keeps the spaces right after an edit?
-- The gap sync of a one-node redraw (`canvas-gaps-redraw.md`, #16798).
+- The gap sync of a one-node redraw (`canvas-gaps-redraw.md`, #16798), from `_sdCanvasNodeGaps()`.
 
 ## Where is it tested?
 - `tests/designer_canvas_inline_gaps_test.php` runs `_sdCanvasRunGaps()` in Node on the issue's rows, the span paragraph, strong/em/a/label and a block in the run, and checks the CSS rule and the class. A second test draws trees on a small fake DOM: the redraw and the inline edit.
 
-Related: docs/memory/designer/canvas-gaps-redraw.md, docs/memory/designer/canvas-gaps-inline-edit.md, docs/memory/designer/node-text-and-whitespace.md, docs/memory/designer/designer-incremental-canvas.md, docs/memory/designer/designer-inline-text-editing.md
+Related: docs/memory/designer/semantic-own-text-order.md, docs/memory/designer/canvas-gaps-redraw.md, docs/memory/designer/canvas-gaps-inline-edit.md, docs/memory/designer/node-text-and-whitespace.md, docs/memory/designer/designer-incremental-canvas.md, docs/memory/designer/designer-inline-text-editing.md

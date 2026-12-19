@@ -107,6 +107,9 @@ function test_designer_semantic_own_text_order_editor()
 	$kids = strpos($source, 'var _gaps = _sdCanvasNodeGaps(node);');
 	pg_assert_true($own !== false && $kids !== false && $own < $kids, 'the canvas draws a semantic element\'s own text before its children');
 	pg_assert_true(strpos($source, 'if (_gaps && _gaps[node.children.length]) innerEl.appendChild(_sdCanvasGapText(doc));') !== false, 'the canvas draws the space before a label written last');
+	// An inline edit of an element with no own text puts the caret where
+	// the page writes that text.
+	pg_assert_true(strpos($source, "range.setStart(item.el, (node.type === 'content' || (node.type === 'semantic' && _sdOwnTextFirst(node))) ? 0 : item.el.childNodes.length);") !== false, 'the inline edit\'s caret goes where the own text is written');
 
 	$cases = own_text_order_cases();
 	$trees = array_values(array_map(function ($c) { return $c[0]; }, $cases));
