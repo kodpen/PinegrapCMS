@@ -154,3 +154,16 @@ function test_designer_ai_check_cut_words()
 	pg_assert_same('short', pg_design_ai_cut_words('  short ', 10), 'kept');
 	pg_assert_same('Lorem ipsum…', pg_design_ai_cut_words('Lorem ipsum dolor sit amet', 14), 'cut on a word');
 }
+
+// A page in the Recycle Bin or an archived folder answers 410 and a file in
+// the Recycle Bin asks a visitor to sign in: a link or a picture there, and
+// a link kept by the id of such a page, lead nowhere.
+function test_designer_ai_check_findings_hold_the_recycle_bin_gone()
+{
+	$known = _designer_ai_check_known();
+	$known['maps']['gone_pages'] = array(2 => true, 7 => true);
+	$known['maps']['gone_files'] = array(9 => true);
+	$findings = pg_design_ai_check_findings(pg_design_ai_check_collect(_designer_ai_check_tree()), $known);
+
+	pg_assert_same(array('links:no_page:/about', 'links:no_page:/missing', 'files:missing_file:/team.jpg', 'data:page_gone:7', 'components:place_left:Footer'), _designer_ai_check_codes($findings), 'binned page, file and bound page');
+}

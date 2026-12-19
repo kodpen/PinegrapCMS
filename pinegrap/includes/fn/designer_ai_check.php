@@ -301,7 +301,8 @@ function pg_design_ai_check_items($found, $env)
  * The verdicts on what a tree holds, read against what the site has.
  *
  * @param array $found pg_design_ai_check_collect()
- * @param array $known maps (pg_link_maps_for_items()), env
+ * @param array $known maps (pg_link_maps_for_items(), with gone_pages and
+ *                     gone_files as pg_link_seo_verdict() reads them), env
  *                     (pg_link_resolve_env()), languages (prefix =>
  *                     code), pages (page id => true: the pages a link by id
  *                     may name), components (shared component id => its
@@ -320,10 +321,19 @@ function pg_design_ai_check_findings($found, $known)
         $problems[] = array('kind' => $kind, 'code' => $code, 'value' => mb_substr((string) $value, 0, 120), 'node' => (string) $node);
     };
 
+    // Resolved as the router answers a visitor: a page in the Recycle Bin
+    // or an archived folder, or a file in the Recycle Bin, leads nowhere
+    // (pg_link_seo_verdict()).
     $resolve = function ($address) use ($maps, $env, $languages) {
         $parsed = pg_link_parse($address, $env);
 
-        return ($parsed['result'] !== null) ? $parsed['result'] : pg_link_resolve_site_item($parsed['item'], $maps, $languages);
+        if ($parsed['result'] !== null) {
+            return $parsed['result'];
+        }
+
+        $item = pg_link_split_language($parsed['item'], $languages)['item'];
+
+        return pg_link_seo_verdict(pg_link_resolve_item($item, $maps), $item, $maps);
     };
 
     foreach ($found['links'] as $one) {
@@ -369,7 +379,9 @@ function pg_design_ai_check_findings($found, $known)
     $pages = (array) ($known['pages'] ?? array());
 
     foreach ($found['data'] as $one) {
-        if (in_array('href', $one['keys'], true) && ((int) $one['page_id'] > 0) && empty($pages[(int) $one['page_id']])) {
+        if (in_array('href', $one['keys'], true) && ((int) $one['page_id'] > 0)
+            && (empty($pages[(int) $one['page_id']]) || isset($maps['gone_pages'][(int) $one['page_id']]))
+        ) {
             $add('data', 'page_gone', (int) $one['page_id'], $one['node']);
         }
     }
@@ -530,9 +542,44 @@ function pg_design_ai_check($before, $after)
         }
     }
 
+    $known['maps']['gone_pages'] = array();
+    $known['maps']['gone_files'] = array();
+
+    // Whether a folder is in the Recycle Bin, asked once per folder.
+    $binned = array();
+    $in_bin = function ($folder_id) use (&$binned) {
+        if (!isset($binned[$folder_id])) {
+            $binned[$folder_id] = function_exists('pg_folder_binned') && pg_folder_binned($folder_id);
+        }
+
+        return $binned[$folder_id];
+    };
+
+    foreach ((array) ($known['maps']['pages'] ?? array()) as $page) {
+        $page_ids[(int) $page['id']] = (int) $page['id'];
+    }
+
     if ($page_ids) {
-        foreach (db_items("SELECT page_id FROM page WHERE page_id IN (" . implode(',', array_map('intval', $page_ids)) . ")") as $row) {
+        foreach (db_items(
+            "SELECT page.page_id, page.page_folder, folder.folder_archived FROM page
+            LEFT JOIN folder ON page.page_folder = folder.folder_id
+            WHERE page.page_id IN (" . implode(',', array_map('intval', $page_ids)) . ")") as $row
+        ) {
             $known['pages'][(int) $row['page_id']] = true;
+
+            if ((((string) $row['folder_archived']) === '1') || $in_bin((int) $row['page_folder'])) {
+                $known['maps']['gone_pages'][(int) $row['page_id']] = true;
+            }
+        }
+    }
+
+    $file_ids = array_map('intval', array_values((array) ($known['maps']['files'] ?? array())));
+
+    if ($file_ids) {
+        foreach (db_items("SELECT id, folder FROM files WHERE id IN (" . implode(',', $file_ids) . ")") as $row) {
+            if ($in_bin((int) $row['folder'])) {
+                $known['maps']['gone_files'][(int) $row['id']] = true;
+            }
         }
     }
 
