@@ -121,3 +121,23 @@ function test_campaign_profiles_import_refuses_name_two_profiles_share()
 	pg_assert_same('Two or more campaign profiles have this name; rename one of them first.', $match['reason']);
 	pg_assert_true(strpos(campaign_profiles_import_hunt_test_source(), 'LIMIT 2') !== false, 'the screen reads up to two matches');
 }
+
+// A manager's row naming a calendar event, product or custom form that does
+// not exist (a typo, a deleted record, another site's id) was saved: the
+// access check let roles 0-2 through without looking the item up, and a
+// custom form id was any page. The profile never sent. The import now asks
+// as the API asks (pg_email_campaign_profile_owner_access_problem()).
+function test_campaign_profiles_import_refuses_missing_trigger_item()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+	$start = strpos($source, 'function pg_email_campaign_profile_access_problem(');
+	$end = strpos($source, "\n}\n", $start);
+	$body = substr($source, $start, $end - $start);
+
+	pg_assert_contains("SELECT COUNT(*) FROM calendar_events WHERE id = '", $body, 'the calendar event is looked up');
+	pg_assert_contains("lang('The calendar event does not exist.')", $body);
+	pg_assert_contains("page_type", $body, 'a custom form id must be a custom form page');
+	pg_assert_contains("lang('The custom form does not exist.')", $body);
+	pg_assert_contains("SELECT COUNT(*) FROM products WHERE id = '", $body, 'the product is looked up');
+	pg_assert_contains("lang('The product does not exist.')", $body);
+}
