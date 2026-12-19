@@ -4,7 +4,8 @@
  *
  * Tests for faults found in the condition box of the workspace's flows
  * (includes/workspace/flow_conditions.php): "is" between two numbers
- * written differently, a count's number typed the site's way, a task
+ * written differently or with an exponent, a count's number typed the
+ * site's way or past an integer, a task
  * field changed after the flow was published, and a number past what a
  * float holds.
  *
@@ -120,4 +121,85 @@ function test_workspace_flow_condition_hunt_overflow_is_no_number()
 	$held = ws_flow_condition_value_holds(array('type' => 'value', 'ref' => '{{trigger.total}}', 'op' => 'lt', 'value' => '5'), array(WS_STEP_TRIGGER => array('total' => '1e999')));
 
 	pg_assert_false($held['holds']);
+}
+
+// A count's number past what an integer count can hold (1e999, 1e30, a
+// money count of 1e17 in minor units) is refused, never cast to a wrong
+// or a version-dependent count. The publish check and the run check of a
+// flow's condition box both go through the scheduled rule's reader.
+function test_workspace_flow_condition_hunt_huge_count_is_refused()
+{
+	pg_assert_same(1500, ws_scheduled_count_number('1500', false));
+	pg_assert_same(150050, ws_scheduled_count_number('1500.50', true), 'money in minor units');
+	pg_assert_same(29, ws_scheduled_count_number('0.29', true), 'money is rounded, not truncated');
+	pg_assert_same(3, ws_scheduled_count_number('2,5', false), 'a comma reads as a point');
+	pg_assert_same(1000, ws_scheduled_count_number('1e3', false));
+	pg_assert_same(9007199254740991, ws_scheduled_count_number('9007199254740991', false), 'the largest count a float keeps whole');
+	pg_assert_same(-5, ws_scheduled_count_number('-5', false));
+	pg_assert_same(null, ws_scheduled_count_number('1e999', false), 'past a float');
+	pg_assert_same(null, ws_scheduled_count_number('-1e999', false));
+	pg_assert_same(null, ws_scheduled_count_number('1e30', false), 'past an integer');
+	pg_assert_same(null, ws_scheduled_count_number('9007199254740993', false));
+	pg_assert_same(null, ws_scheduled_count_number('1e17', true), 'past an integer in minor units');
+	pg_assert_same(null, ws_scheduled_count_number('abc', false));
+	pg_assert_same(null, ws_scheduled_count_number('', false));
+
+	ws_flow_conditions_hunt_test_as(true, function () {
+		pg_assert_same('1e999', ws_flow_condition_count_number('1e999'), 'left as typed for the check to refuse');
+	});
+
+	$metric = ws_flow_conditions_hunt_test_source('ws_scheduled_rule_input');
+
+	pg_assert_contains('ws_scheduled_count_number(', $metric, 'the save and the run read the count the same way');
+	pg_assert_contains("lang('The number the count is compared with is too large.')", $metric);
+}
+
+// Normalizing a rule never casts a huge or endless number to an id, a day or
+// a label.
+function test_workspace_flow_condition_hunt_normalize_refuses_huge_ids()
+{
+	$rule = ws_flow_condition_normalize(array('rule' => array('type' => 'record', 'record' => 'order', 'id' => '1e999', 'field' => 'status')))['rule'];
+
+	pg_assert_same(0, $rule['id']);
+	pg_assert_same(0, ws_flow_condition_normalize(array('rule' => array('type' => 'record', 'id' => '1e30')))['rule']['id']);
+	pg_assert_same(0, ws_flow_condition_normalize(array('rule' => array('type' => 'task_label', 'label' => 'NAN')))['rule']['label']);
+	pg_assert_same(42, ws_flow_condition_normalize(array('rule' => array('type' => 'task_label', 'label' => '42')))['rule']['label']);
+}
+
+// "Is" reads both sides the same way: a run's 1e3 is the typed 1000 as a
+// run's 1000 is the typed 1e3; "is not" and the sizes follow.
+function test_workspace_flow_condition_hunt_exponent_is_symmetric()
+{
+	$holds = function ($current, $op, $value) {
+		return ws_flow_condition_value_holds(array('type' => 'value', 'ref' => '{{trigger.total}}', 'op' => $op, 'value' => $value), array(WS_STEP_TRIGGER => array('total' => $current)))['holds'];
+	};
+
+	foreach (array(true, false) as $comma) {
+		ws_flow_conditions_hunt_test_as($comma, function () use ($holds, $comma) {
+			$pairs = array(array('1000', '1e3'), array('1e3', '1000'), array('1E3', '1000'), array('2.5e1', '25'), array('25', '2.5e1'));
+
+			foreach ($pairs as $pair) {
+				$said = $pair[0] . ' / ' . $pair[1] . ($comma ? ' (Turkish)' : '');
+
+				pg_assert_true($holds($pair[0], 'eq', $pair[1]), 'is: ' . $said);
+				pg_assert_false($holds($pair[0], 'neq', $pair[1]), 'is not: ' . $said);
+				pg_assert_true($holds($pair[0], 'gte', $pair[1]), 'at least: ' . $said);
+				pg_assert_true($holds($pair[0], 'lte', $pair[1]), 'at most: ' . $said);
+				pg_assert_false($holds($pair[0], 'gt', $pair[1]), 'greater: ' . $said);
+				pg_assert_false($holds($pair[0], 'lt', $pair[1]), 'less: ' . $said);
+			}
+
+			pg_assert_true($holds('1e3', 'neq', '1001'));
+			pg_assert_false($holds('1e999', 'eq', '1000'), 'past a float is a text');
+			pg_assert_true($holds('1e999', 'eq', '1E999'), 'two such texts compare as texts');
+			pg_assert_false($holds('007', 'eq', '7'), 'a code stays a text');
+			pg_assert_false($holds('7', 'eq', '007'));
+			pg_assert_false($holds('abc', 'eq', '0'));
+		});
+	}
+
+	ws_flow_conditions_hunt_test_as(true, function () use ($holds) {
+		pg_assert_true($holds('1500', 'eq', '1.500'), 'Turkish 1.500 is still fifteen hundred');
+		pg_assert_true($holds('1.5e3', 'eq', '1.500'));
+	});
 }
