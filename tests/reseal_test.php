@@ -727,3 +727,107 @@ function test_reseal_is_text()
 	pg_assert_false(pg_reseal_is_text("abc\x1bdef"));
 	pg_assert_false(pg_reseal_is_text("abc\xC3\x28"));
 }
+
+// An ERP document signature's seal is an HMAC of the record with the key.
+// It was not carried over: after a reset every signed quote showed as
+// unsigned. A record sealed with the old key now checks with the new one; a
+// tampered record stays as it is and still does not check.
+function reseal_test_erp_signature_record($key)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/signatures.php');
+
+	$record = array(
+		'id' => 5,
+		'doc_type' => 'quote',
+		'doc_id' => 7,
+		'file_id' => 41,
+		'image_hash' => str_repeat('a', 64),
+		'document_hash' => str_repeat('b', 64),
+		'signer_name' => 'Ayşe Yılmaz',
+		'signed_at' => 1760000000,
+		'ip_address' => '203.0.113.9',
+		'user_agent' => 'Tablet',
+		'user_id' => 1,
+	);
+	$record['seal'] = erp_signature_seal($record, $key);
+
+	return $record;
+}
+
+function test_reseal_erp_signature_carried_over()
+{
+	$record = reseal_test_erp_signature_record('old-key');
+	$result = pg_reseal_erp_signature($record, 'old-key', 'new-key');
+
+	pg_assert_same('done', $result['status']);
+	$record['seal'] = $result['seal'];
+	pg_assert_true(hash_equals(erp_signature_seal($record, 'new-key'), $record['seal']), 'checks with the new key');
+	pg_assert_false(hash_equals(erp_signature_seal($record, 'old-key'), $record['seal']), 'no longer with the old one');
+}
+
+function test_reseal_erp_signature_tampered_left_as_it_is()
+{
+	$record = reseal_test_erp_signature_record('old-key');
+	$record['signer_name'] = 'Someone else';
+	$result = pg_reseal_erp_signature($record, 'old-key', 'new-key');
+
+	pg_assert_same('skipped', $result['status']);
+	pg_assert_same($record['seal'], $result['seal']);
+	pg_assert_false(hash_equals(erp_signature_seal($record, 'new-key'), $result['seal']), 'still does not check');
+
+	// Already under the new key, empty, or the same key: nothing to do.
+	pg_assert_same('skipped', pg_reseal_erp_signature(reseal_test_erp_signature_record('new-key'), 'old-key', 'new-key')['status']);
+	pg_assert_same('skipped', pg_reseal_erp_signature(array('seal' => '') + reseal_test_erp_signature_record('old-key'), 'old-key', 'new-key')['status']);
+	pg_assert_same('skipped', pg_reseal_erp_signature(reseal_test_erp_signature_record('old-key'), 'old-key', 'old-key')['status']);
+}
+
+// Each record is written only where seal still holds the value read; a
+// write that changes no row reads the record again.
+function test_reseal_erp_signature_records_counts()
+{
+	$good = reseal_test_erp_signature_record('old-key');
+	$tampered = $good;
+	$tampered['id'] = 6;
+	$tampered['user_agent'] = 'Changed';
+	$writes = array();
+	$write = function ($record, $seal) use (&$writes) {
+		$writes[(int) $record['id']] = $seal;
+
+		return 1;
+	};
+	$unused = function () {
+		throw new Exception('not read again');
+	};
+
+	pg_assert_same(array('done' => 1, 'skipped' => 1, 'failed' => 0), pg_reseal_erp_signature_records(array($good, $tampered), 'old-key', 'new-key', $write, $unused));
+	pg_assert_same(array(5), array_keys($writes), 'only the intact record is written');
+	pg_assert_same(erp_signature_seal($good, 'new-key'), $writes[5]);
+
+	$zero = function () {
+		return 0;
+	};
+	$failed = function () {
+		return false;
+	};
+	$same = function ($record) {
+		return $record;
+	};
+	$gone = function () {
+		return null;
+	};
+
+	pg_assert_same(array('done' => 0, 'skipped' => 0, 'failed' => 1), pg_reseal_erp_signature_records(array($good), 'old-key', 'new-key', $failed, $unused));
+	pg_assert_same(array('done' => 0, 'skipped' => 0, 'failed' => 1), pg_reseal_erp_signature_records(array($good), 'old-key', 'new-key', $zero, $same));
+	pg_assert_same(array('done' => 0, 'skipped' => 0, 'failed' => 0), pg_reseal_erp_signature_records(array($good), 'old-key', 'new-key', $zero, $gone));
+}
+
+// The counts go under their own area, named in the save's notice and warning.
+function test_reseal_run_counts_erp_signatures()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/reseal.php');
+	$run = substr($source, (int) strpos($source, 'function pg_reseal_run('));
+	$run = substr($run, 0, (int) strpos($run, "\n}\n"));
+
+	pg_assert_true(strpos($run, "\$counts['erp_signatures'] = pg_reseal_erp_signatures(") !== false);
+	pg_assert_true(isset(pg_encryption_key_reset_labels()['erp_signatures']), 'the area has a label');
+}

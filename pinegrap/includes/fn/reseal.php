@@ -656,7 +656,169 @@ function pg_reseal_run($old_key, $new_key, $registry = null)
         mysqli_free_result($rows);
     }
 
+    $counts['erp_signatures'] = pg_reseal_erp_signatures($old_key, $new_key);
+
     return array('areas' => $counts, 'seconds' => round(microtime(true) - $started, 3));
+}
+
+/**
+ * The columns of an erp_signatures row its seal is computed over, with the
+ * id and the seal.
+ */
+if (!defined('PG_RESEAL_ERP_SIGNATURE_COLUMNS')) {
+    define('PG_RESEAL_ERP_SIGNATURE_COLUMNS', 'id, doc_type, doc_id, file_id, image_hash, document_hash, signer_name, signed_at, ip_address, user_agent, user_id, seal');
+}
+
+/**
+ * An ERP document signature's seal carried over to a new key.
+ *
+ * The seal is an HMAC of the record with the site's key, not a value that
+ * opens: a record whose seal checks with $old_key gets the seal under
+ * $new_key. One that does not check was changed after signing, or is
+ * already under the new key, and stays as it is, so the document still
+ * shows it as not intact.
+ *
+ * Pure but for erp_signature_seal().
+ *
+ * @param array  $record  an erp_signatures row
+ * @param string $old_key
+ * @param string $new_key
+ * @return array status ('done' or 'skipped'), seal
+ */
+function pg_reseal_erp_signature(array $record, $old_key, $new_key)
+{
+    $old_key = (string) $old_key;
+    $new_key = (string) $new_key;
+    $stored = isset($record['seal']) ? (string) $record['seal'] : '';
+    $skipped = array('status' => 'skipped', 'seal' => $stored);
+
+    if (($stored === '') || ($new_key === '') || ($old_key === $new_key)) {
+        return $skipped;
+    }
+
+    if (!hash_equals(erp_signature_seal($record, $old_key), $stored)) {
+        return $skipped;
+    }
+
+    return array('status' => 'done', 'seal' => erp_signature_seal($record, $new_key));
+}
+
+/**
+ * The ERP signature records sealed again and written back.
+ *
+ * A write goes back only where seal still holds the value read. One that
+ * changes no row reads the record again, three tries at most, as
+ * pg_reseal_row() does; a record gone meanwhile counts as nothing.
+ *
+ * @param array    $records erp_signatures rows
+ * @param string   $old_key
+ * @param string   $new_key
+ * @param callable $write   (record, new seal) => rows changed, false on a failed query
+ * @param callable $reread  (record) => the record now, null when gone
+ * @return array done, skipped, failed
+ */
+function pg_reseal_erp_signature_records(array $records, $old_key, $new_key, $write, $reread)
+{
+    $counts = array('done' => 0, 'skipped' => 0, 'failed' => 0);
+
+    foreach ($records as $record) {
+        for ($try = 1; ; $try++) {
+            $result = pg_reseal_erp_signature($record, $old_key, $new_key);
+
+            if ($result['status'] !== 'done') {
+                $counts['skipped']++;
+                break;
+            }
+
+            $written = call_user_func($write, $record, $result['seal']);
+
+            if (($written !== false) && ($written > 0)) {
+                $counts['done']++;
+                break;
+            }
+
+            if (($written === false) || ($try >= 3)) {
+                $counts['failed']++;
+                break;
+            }
+
+            $record = call_user_func($reread, $record);
+
+            if (!is_array($record)) {
+                break;
+            }
+        }
+    }
+
+    return $counts;
+}
+
+/**
+ * Carries every ERP document signature's seal over to the new key
+ * (Reset Encryption Key, after the registry). A site without the table counts
+ * nothing; a read that fails is logged and counted as one failure.
+ *
+ * @param string $old_key
+ * @param string $new_key
+ * @return array done, skipped, failed
+ */
+function pg_reseal_erp_signatures($old_key, $new_key)
+{
+    $counts = array('done' => 0, 'skipped' => 0, 'failed' => 0);
+
+    if (!pg_schema_has('erp_signatures', 'seal')) {
+        return $counts;
+    }
+
+    // The seal lives with the ERP module, which only its own screens load.
+    // A require from here is no web request, which is what the gate stops.
+    if (!function_exists('erp_signature_seal')) {
+        if (!defined('PG_ERP_ENTRY')) {
+            define('PG_ERP_ENTRY', true);
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/signatures.php');
+    }
+
+    $rows = db_q("SELECT " . PG_RESEAL_ERP_SIGNATURE_COLUMNS . " FROM erp_signatures WHERE seal <> ''");
+
+    if (!($rows instanceof mysqli_result)) {
+        error_log('Pinegrap: the key re-seal could not read erp_signatures.seal');
+        $counts['failed']++;
+
+        return $counts;
+    }
+
+    $records = array();
+
+    while ($row = mysqli_fetch_assoc($rows)) {
+        $records[] = $row;
+    }
+
+    mysqli_free_result($rows);
+
+    $write = function ($record, $seal) {
+        if (!db_q("UPDATE erp_signatures SET seal = ? WHERE id = ? AND seal = ?", array((string) $seal, (int) $record['id'], (string) $record['seal']))) {
+            return false;
+        }
+
+        return max(0, (int) mysqli_affected_rows(db::$con));
+    };
+
+    $reread = function ($record) {
+        $result = db_q("SELECT " . PG_RESEAL_ERP_SIGNATURE_COLUMNS . " FROM erp_signatures WHERE id = ? LIMIT 1", array((int) $record['id']));
+
+        if (!($result instanceof mysqli_result)) {
+            return null;
+        }
+
+        $fresh = mysqli_fetch_assoc($result);
+        mysqli_free_result($result);
+
+        return is_array($fresh) ? $fresh : null;
+    };
+
+    return pg_reseal_erp_signature_records($records, $old_key, $new_key, $write, $reread);
 }
 
 /**
