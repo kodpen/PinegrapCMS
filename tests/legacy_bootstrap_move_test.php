@@ -110,7 +110,7 @@ function test_lbs_move_wiring()
 {
 	$module = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_bootstrap_move.php');
 	pg_assert_same(true, strpos($module, "(int)\$user['role'] > 1") !== false, 'only a designer starts a move');
-	pg_assert_same(true, strpos($module, "GET_LOCK('pg_lbs_move', 0)") !== false, 'one request at a time');
+	pg_assert_same(true, strpos($module, "GET_LOCK(CONCAT('pg_lbs_move_', MD5(DATABASE())), 0)") !== false, 'one request at a time');
 	$write = strpos($module, 'function pg_lbs_move_write_page');
 	pg_assert_same(true, strpos($module, 'pg_page_revision_record(', $write) < strpos($module, 'UPDATE page SET', $write), 'the tree it had is a revision before the page is written');
 	$move = strpos($module, 'function pg_lbs_move_page(');

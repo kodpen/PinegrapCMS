@@ -21,7 +21,7 @@ module: legacy_to_designer_run
 
 ## Where is its state, who works it?
 - Cursor `data/temp/legacy_to_designer.json` (`pg_ltd_state_*()`), written after every step through a temporary file. It holds the run id, the designer's id and name, the styles, the sets, the index and step, the counts and up to `PG_LTD_REPORT_LINES` (2000) report lines.
-- `pg_ltd_run($budget)` under `GET_LOCK('pg_ltd', 0)`: the screen's POST `ajax=1`, `step=run` with the form token, session closed first, 8 s; the general job (`job.php`) 20 s per tick through `pg_ltd_job_tick()`, loading the module only when the cursor file exists. It works as the designer who started it, whose role is read each time; a role above 1 stops the run.
+- `pg_ltd_run($budget)` under `GET_LOCK('pg_ltd_<md5 of DATABASE()>', 0)`: the screen's POST `ajax=1`, `step=run` with the form token, session closed first, 8 s; the general job (`job.php`) 20 s per tick through `pg_ltd_job_tick()`, loading the module only when the cursor file exists. It works as the designer who started it, whose role is read each time; a role above 1 stops the run.
 - Ended: the cursor is kept as `data/legacy_to_designer/<run id>.json` (outside `temp`, which the clean up tool empties), one log line; the screen lists the last five runs.
 
 ## What if a request dies inside a step?

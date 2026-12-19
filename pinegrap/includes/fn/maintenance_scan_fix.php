@@ -639,7 +639,7 @@ function pg_maintenance_scan_fix_run($ids, $note, array $user, $budget)
 
     // A scan in progress holds the lock for a few seconds a call: wait that
     // long, then answer busy and let the client ask again.
-    if ((int) db_value("SELECT GET_LOCK('pg_maintenance_scan', " . (PG_MAINTENANCE_SCAN_FIX_SECONDS + 2) . ")") !== 1) {
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_maintenance_scan_', MD5(DATABASE())), " . (PG_MAINTENANCE_SCAN_FIX_SECONDS + 2) . ")") !== 1) {
         $answer['busy'] = true;
 
         return $answer;
@@ -698,7 +698,7 @@ function pg_maintenance_scan_fix_run($ids, $note, array $user, $budget)
         pg_config_text_save(PG_MAINTENANCE_SCAN_STATE, json_encode(pg_maintenance_scan_fix_state_after($now, $fixed)));
     }
 
-    db_value("SELECT RELEASE_LOCK('pg_maintenance_scan')");
+    db_value("SELECT RELEASE_LOCK(CONCAT('pg_maintenance_scan_', MD5(DATABASE())))");
 
     pg_system_status_forget();
 

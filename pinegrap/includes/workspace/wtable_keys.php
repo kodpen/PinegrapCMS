@@ -246,7 +246,7 @@ function ws_wtable_row_keyed($table_id, $value)
  */
 function ws_wtable_key_lock($table_id)
 {
-    return ((int) db_value("SELECT GET_LOCK('pg_wtable_key_" . (int) $table_id . "', 5)") === 1);
+    return ((int) db_value("SELECT GET_LOCK(CONCAT('pg_wtable_key_', MD5(CONCAT(DATABASE(), ':', " . (int) $table_id . "))), 5)") === 1);
 }
 
 /**
@@ -259,7 +259,7 @@ function ws_wtable_key_lock($table_id)
 function ws_wtable_key_unlock($table_id, $taken)
 {
     if ($taken) {
-        db("SELECT RELEASE_LOCK('pg_wtable_key_" . (int) $table_id . "')");
+        db("SELECT RELEASE_LOCK(CONCAT('pg_wtable_key_', MD5(CONCAT(DATABASE(), ':', " . (int) $table_id . "))))");
     }
 }
 

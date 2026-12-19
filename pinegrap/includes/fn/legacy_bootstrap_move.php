@@ -16,10 +16,11 @@
  * A run works as the bulk move to the Page Design Studio does
  * (legacy_to_designer_run.php): the cursor data/temp/legacy_to_bootstrap.json,
  * written after every page; the screen's short requests and the general
- * job's tick work it one at a time under GET_LOCK('pg_lbs_move', 0); a
- * finished run is kept in data/legacy_to_bootstrap/runs/. Only one move of
- * either kind runs at a time. A page held in the Page Design Studio or used
- * by an open experiment is skipped with its reason, as Back to classic does.
+ * job's tick work it one at a time under a named lock of this
+ * database (pg_lbs_move_<md5 of DATABASE()>); a finished run is kept
+ * in data/legacy_to_bootstrap/runs/. Only one move of either kind runs
+ * at a time. A page held in the Page Design Studio or used by an open
+ * experiment is skipped with its reason, as Back to classic does.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -442,13 +443,13 @@ function pg_lbs_move_start($direction, $legacy_id, $page_ids, $user)
 function pg_lbs_move_run($budget)
 {
     $answer = array('status' => 'none', 'progress' => null, 'counts' => array());
-    if ((int)db_value("SELECT GET_LOCK('pg_lbs_move', 0)") !== 1) {
+    if ((int)db_value("SELECT GET_LOCK(CONCAT('pg_lbs_move_', MD5(DATABASE())), 0)") !== 1) {
         $answer['status'] = 'busy';
         return $answer;
     }
     $state = pg_lbs_move_state_read();
     if ($state === null) {
-        db("SELECT RELEASE_LOCK('pg_lbs_move')");
+        db("SELECT RELEASE_LOCK(CONCAT('pg_lbs_move_', MD5(DATABASE())))");
         return $answer;
     }
 
@@ -492,7 +493,7 @@ function pg_lbs_move_run($budget)
     } else {
         $answer['status'] = 'running';
     }
-    db("SELECT RELEASE_LOCK('pg_lbs_move')");
+    db("SELECT RELEASE_LOCK(CONCAT('pg_lbs_move_', MD5(DATABASE())))");
     $answer['progress'] = pg_lbs_move_state_progress($state);
     $answer['counts'] = $state['counts'];
     return $answer;

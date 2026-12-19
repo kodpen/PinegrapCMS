@@ -5,7 +5,7 @@ module: legacy_to_designer_plan, widgets_region_starters
 ---
 
 ## What is decided?
-- #6251 (architect): the run has the import framework's shape, a resumable pass on a `data/temp/legacy_to_designer.json` cursor worked by the screen's short requests and a light-lane job tick under `GET_LOCK('pg_ltd', 0)`; no api.php action. Widgets only for the named `menu`, `menu_sequence`, `ad`, `tag_cloud` region nodes of the style's frame component, one per region per style. LD2a (#6252) is the twins and the dry run; LD2b (#6421) the run.
+- #6251 (architect): the run has the import framework's shape, a resumable pass on a `data/temp/legacy_to_designer.json` cursor worked by the screen's short requests and a light-lane job tick under `GET_LOCK('pg_ltd_<md5 of DATABASE()>', 0)`; no api.php action. Widgets only for the named `menu`, `menu_sequence`, `ad`, `tag_cloud` region nodes of the style's frame component, one per region per style. LD2a (#6252) is the twins and the dry run; LD2b (#6421) the run.
 
 ## Where is the dry run?
 - `legacy_to_designer.php`: a box per set or style that the designer ticks (sets: `legacy-set.md`), then Dry run (POST, form token). Dry run is the toolbar's primary button (`form="ltd_dry_run"`, hint in the grow slot); the form itself is a hidden token form in `main` that the checkboxes name; neither is drawn while a move runs (#6436). The Move button stays in the dry run card's footer: it acts on that result, not on the screen.

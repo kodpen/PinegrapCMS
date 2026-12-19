@@ -387,8 +387,8 @@ function test_subscription_checkout_record_from_either_completion()
 
 	// The visitor's return and the payment service's message may both make
 	// them: one at a time, and the second finds the rows the first made.
-	pg_assert_contains("GET_LOCK('pg_subscription_checkout_", $create);
-	pg_assert_contains("RELEASE_LOCK('pg_subscription_checkout_", $create);
+	pg_assert_contains("GET_LOCK(CONCAT('pg_subscription_checkout_', MD5(CONCAT(DATABASE(), ", $create);
+	pg_assert_contains("RELEASE_LOCK(CONCAT('pg_subscription_checkout_', MD5(CONCAT(DATABASE(), ", $create);
 	pg_assert_true(strpos($create, 'GET_LOCK') < strpos($create, 'pg_subscription_create_from_order_line('), 'the lock comes before the rows are looked for');
 
 	// The visitor's return that finds the order completed by the message

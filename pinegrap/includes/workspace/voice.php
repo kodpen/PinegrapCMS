@@ -2220,7 +2220,7 @@ function ws_voice_kick($budget = 60)
 
     // The lock goes with the database connection, so a request the web
     // server cuts off lets it go too.
-    if ((int) db_value("SELECT GET_LOCK('pg_ws_voice_run', 0)") !== 1) {
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_ws_voice_run_', MD5(DATABASE())), 0)") !== 1) {
         return 'busy';
     }
 
@@ -2257,7 +2257,7 @@ function ws_voice_kick($budget = 60)
         }
     } while (((time() - $started) < $budget) && (++$guard < 20));
 
-    db_value("SELECT RELEASE_LOCK('pg_ws_voice_run')");
+    db_value("SELECT RELEASE_LOCK(CONCAT('pg_ws_voice_run_', MD5(DATABASE())))");
 
     return $status;
 }

@@ -6,7 +6,7 @@ description: Bug hunt of "I am away" (mail_away.php): what was fixed (stand-in c
 ## What was fixed?
 - A stand-in who is away too got the conversation, and nobody answered it. Now `ws_mail_away_chain()` passes it along to the first stand-in who is not away (at most 10 steps); a loop A↔B stops at the first stand-in.
 - A stand-in whose account was disabled still got conversations: `ws_rights()` reads only the role and `excluded`, so a disabled account stays a "member". `ws_mail_away_stand_in_next()` asks `ws_is_team_member()` as well.
-- Two saves at once (the drawer twice, the drawer and the API) could both read no plan and both make one, leaving two "Away" plans on My calendar. `ws_mail_away_write()` now holds a per-person `GET_LOCK`.
+- Two saves at once (the drawer twice, the drawer and the API) could both read no plan and both make one, leaving two "Away" plans on My calendar. `ws_mail_away_write()` now holds a per-person `GET_LOCK` named `pg_ws_mail_away_<md5 of DATABASE():user id>` (#16775). The database is in the name since #16809: GET_LOCK names are server-wide, so before it user 1 of two sites on one MySQL server waited on each other up to 5 s and then saved without the lock.
 - Tests: `tests/workspace_mail_away_hunt_test.php`.
 
 ## What read clean?

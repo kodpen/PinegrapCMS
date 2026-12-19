@@ -871,12 +871,12 @@ function ws_call_party_guest($context)
  */
 function ws_call_lock($channel_id)
 {
-    return (int) db_value("SELECT GET_LOCK('pg_ws_call_" . (int) $channel_id . "', 5)") === 1;
+    return (int) db_value("SELECT GET_LOCK(CONCAT('pg_ws_call_', MD5(CONCAT(DATABASE(), ':', " . (int) $channel_id . "))), 5)") === 1;
 }
 
 function ws_call_unlock($channel_id)
 {
-    db("SELECT RELEASE_LOCK('pg_ws_call_" . (int) $channel_id . "')");
+    db("SELECT RELEASE_LOCK(CONCAT('pg_ws_call_', MD5(CONCAT(DATABASE(), ':', " . (int) $channel_id . "))))");
 }
 
 /**

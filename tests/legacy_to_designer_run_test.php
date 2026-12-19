@@ -98,7 +98,7 @@ function test_ltdr_wiring()
 	pg_assert_same(true, strpos($screen, 'session_write_close()') < strpos($screen, 'pg_ltd_run(8)'), 'the session is closed before a step');
 	pg_assert_same(true, strpos($screen, 'hash_equals(') < strpos($screen, 'pg_ltd_run(8)'), 'the token is checked before a step');
 	$run = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_to_designer_run.php');
-	pg_assert_same(true, strpos($run, "GET_LOCK('pg_ltd', 0)") !== false);
+	pg_assert_same(true, strpos($run, "GET_LOCK(CONCAT('pg_ltd_', MD5(DATABASE())), 0)") !== false);
 }
 
 function test_ltdr_set_steps()

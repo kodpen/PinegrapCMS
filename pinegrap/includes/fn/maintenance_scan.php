@@ -958,7 +958,7 @@ function pg_maintenance_scan_run($budget, $scheduled = false)
 {
     $result = array('done' => false, 'busy' => false, 'state' => pg_maintenance_scan_state(null));
 
-    if ((int) db_value("SELECT GET_LOCK('pg_maintenance_scan', 0)") !== 1) {
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_maintenance_scan_', MD5(DATABASE())), 0)") !== 1) {
         $result['busy'] = true;
         $result['state'] = pg_maintenance_scan_stored_state();
 
@@ -1051,7 +1051,7 @@ function pg_maintenance_scan_run($budget, $scheduled = false)
     }
 
     pg_config_text_save(PG_MAINTENANCE_SCAN_STATE, json_encode($state));
-    db_value("SELECT RELEASE_LOCK('pg_maintenance_scan')");
+    db_value("SELECT RELEASE_LOCK(CONCAT('pg_maintenance_scan_', MD5(DATABASE())))");
 
     $result['state'] = $state;
 
