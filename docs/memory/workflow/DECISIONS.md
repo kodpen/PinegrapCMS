@@ -1385,7 +1385,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/shipment-tracking-hunt.md: Bug hunt of the parcel status tracking (agent channel message 10333): files read, marketplace delivered notice fixed (#10661), fresh label "no status yet" stop fixed in the drivers (#10660)
 - commerce/shipping-bulk-import.md: Bulk "mark shipped" on the order list and the tracking-number CSV upload (import_shipments.php): what each writes through update_order(), what is refused and why
 - commerce/shipping-label-rate-hunt.md: Bug hunt of the checkout live rate of label-linked shipping methods and the container packing behind real-time rates: what was fixed, what read clean, what was left
+- commerce/shipping-rate-paths.md: Where a recipient's shipping cost is worked out (five copies of one formula), which one charges, how the cart's Checkout button re-checks a chosen method, and how a zone matches a state by id
 - commerce/stock-holds.md: Stock holds in short: units held 15 minutes for an order while its payment runs; what binds it, what is left out, where the detail is
+- commerce/stock-locations-pickup.md: Pickup at a location: a shipping method naming a stock location, no rate, offered only while the location holds the cart; the place on checkout, order screen, receipt, mails
 - commerce/stock-locations-total-writers.md: Stock locations (#10814): writers that change only the total go through pg_stock_total_write() at a location; tracking off deletes rows, on rebuilds from the total; the source pin
 - commerce/store-credit-points-take-back.md: An order's reward points taken back on cancel, full refund and line refund (#6256, decision #6306): recomputed from the lines, balance first, the converted rest off the newest points cards
 - commerce/store-credit-rules.md: What binds store credit (owner, 2026-11-02, #5039, #6306): a customer-bound gift card, not a payment method, never pays for a gift card product, the reward goal kept, money in minor units
@@ -2356,6 +2358,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/discussion-leave-by-application.md: Who may leave a Workspace discussion over the API: an application key as well as a device session, by POST /workspace/threads/{id}/leave or the member route
 - workspace/flow-ai-box-hunt.md: Bug hunt of the flow's Pinegrap AI box (kind ai, flow_ai_box.php), 2026-12-19: what was fixed, what read clean, what was left
 - workspace/flow-disabled-owner-hunt.md: Bug hunt of a disabled owner's flows on every start path and in open runs: ws_flow_owner_disabled(), where it is asked, what was fixed, what holds, what is left
+- workspace/mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation
 - workspace/mail-area-proposals.md: Incoming e-mail in the messages area as decided after MA10a (#9077, #9203): mail with the Workspace off, the tab's gate, who reads, what the mail card keeps beside its link, the steps
 - workspace/mail-away-hunt.md: Bug hunt of "I am away" (mail_away.php): what was fixed (stand-in chain, disabled stand-in, two plans), what read clean, what is left open
 - workspace/mail-away.md: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11.0.211), the text once per sender, the stand-in for conversations given to an away person, the team plan
@@ -2377,6 +2380,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/mail-pane-channel-pill.md: The channel as a pill "In #name" in the open conversation's head on Communication › Incoming e-mail (IM3, #10435): where it leads, when none is drawn, its words, the list row unchanged
 - workspace/mail-parse-meta-charset.md: Incoming mail, an HTML part with no charset parameter: valid UTF-8 bytes win over the meta tag's label, the meta is followed for 7-bit bytes, a UTF-16 or UTF-32 meta is read as UTF-8; why
 - workspace/mail-phone-decisions.md: Why a customer's WhatsApp message and SMS are Workspace conversations like e-mail (owner #9151), where they are kept (#9286), the rules every part keeps, the drawer's owner rules, what was left out
+- workspace/mail-priority-hours.md: A support box's first-answer hours per priority (Low, High, Urgent beside Normal's), their settings key, the order rule Low ≥ Normal ≥ High ≥ Urgent and where the target is used
 - workspace/mail-prs.md: Which PR built each slice of Workspace e-mail: incoming e-mail G1-G8, the E-mails screen WM1-WM14, a chat's mail tools MT1-MT6, a mailbox's features IB1-IB14, menu pin and dashboard card IM1-IM3
 - workspace/mail-remind-later.md: Remind me later (IB10): the pane's menu and times, ws_mail_reminders, what leaves the person's list and comes back unread, the wake, inbox kind mail_remind, step 11.0.212
 - workspace/mail-room.md: A mailbox kept in no channel (WM13, #8985): its room of kind mailbox, the box form's Kept in, who reads and answers, where the room never shows, the inventory test
