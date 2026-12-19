@@ -323,6 +323,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_bell_rows_record_gone();   // 11.0.334
 	upgrade_2026_11_0_bell_rows_reference_gone(); // 11.0.335
 	upgrade_2026_11_0_lead_repair();             // 11.0.336
+	upgrade_2026_11_0_mp_category_attributes_read(); // 11.0.337
 
 }
 
@@ -11522,5 +11523,19 @@ function upgrade_2026_11_0_lead_repair_progress_save() {
 	}
 
 	@file_put_contents($file, json_encode(array('time' => time()) + upgrade_2026_11_0_lead_repair_progress()), LOCK_EX);
+
+}
+
+// When a marketplace category's attribute list was last read. Attributes are
+// cached as rows of marketplace_category_attributes, so a category that asks
+// for nothing left no row behind and could not be told from one never read:
+// its articles waited for answers forever and the marketplace was asked again
+// at every listing. 0 means never read; rows cached before this column still
+// answer on their own, so running sites start at 0 and lose nothing.
+function upgrade_2026_11_0_mp_category_attributes_read() {
+
+	install_add_column('marketplace_categories', 'attributes_read_timestamp', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note('Marketplaces: a category that asks for no attributes no longer leaves its articles waiting for answers.');
 
 }
