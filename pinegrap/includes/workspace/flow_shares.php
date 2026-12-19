@@ -194,6 +194,20 @@ function ws_flow_share_manages($is_owner, $access)
 }
 
 /**
+ * Do a flow's shares reach anybody, given what kind of builder its owner is
+ * now (ws_flow_builder_kind())? Not once the owner is a role-3 member: their
+ * own flow is theirs alone (flow_member.php), and shares made while they were
+ * on the staff no longer show to them to be taken back. Pure.
+ *
+ * @param string $owner_kind staff | member | ''
+ * @return bool
+ */
+function ws_flow_share_reach_holds($owner_kind)
+{
+    return $owner_kind !== 'member';
+}
+
+/**
  * What is wrong with what a share names, before anything is read: '' when
  * nothing is, else the field: target_type (a person or a channel), target_id,
  * level, or channel_level (a channel is shared at view only).
@@ -353,8 +367,34 @@ function ws_flow_channel_readable($viewer, $channel_id)
 }
 
 /**
+ * What kind of builder a flow's owner is now (ws_flow_owner_builder_kind()),
+ * read once a request per owner: a list asks it for every shared flow.
+ *
+ * @param array $viewer
+ * @param array $flow
+ * @return string staff | member | ''
+ */
+function ws_flow_share_owner_kind($viewer, $flow)
+{
+    static $kinds = array();
+
+    $owner_id = (int) ($flow['owner_id'] ?? 0);
+
+    if ($owner_id === (int) ($viewer['id'] ?? 0)) {
+        return ws_flow_builder_kind($viewer);
+    }
+
+    if (!isset($kinds[$owner_id])) {
+        $kinds[$owner_id] = ws_flow_owner_builder_kind($viewer, $flow);
+    }
+
+    return $kinds[$owner_id];
+}
+
+/**
  * What the shares of a flow give the person: the level of the one made to
- * them, and whether it is shared in a channel they read.
+ * them, and whether it is shared in a channel they read. Nothing once its
+ * owner is a role-3 member (ws_flow_share_reach_holds()).
  *
  * @param array $viewer
  * @param array $flow
@@ -363,8 +403,13 @@ function ws_flow_channel_readable($viewer, $channel_id)
 function ws_flow_share_reach($viewer, $flow)
 {
     $reach = array('person' => '', 'channel' => false);
+    $rows = ws_flow_share_rows($flow['id']);
 
-    foreach (ws_flow_share_rows($flow['id']) as $share) {
+    if (!empty($rows) && !ws_flow_share_reach_holds(ws_flow_share_owner_kind($viewer, $flow))) {
+        return $reach;
+    }
+
+    foreach ($rows as $share) {
         if (((string) $share['target_type'] === 'user') && ((int) $share['target_id'] === (int) $viewer['id'])) {
             $reach['person'] = (string) $share['level'];
         } elseif (((string) $share['target_type'] === 'channel') && !$reach['channel']) {
@@ -428,7 +473,8 @@ function ws_flow_share_target_name($target_type, $target_id)
 /**
  * The shares of a flow as the person may see them, oldest first, each with
  * name (the person's or the channel's) and gives (what it gives now: a
- * person who left the team nothing). Whoever reaches the flow sees who else
+ * person who left the team nothing, and none of them once the owner is a
+ * role-3 member). Whoever reaches the flow sees who else
  * does; a channel they do not read is left out for them, and shown nameless
  * to the owner, who manages it.
  *
@@ -449,6 +495,7 @@ function ws_flow_shares_list($viewer, $flow)
     }
 
     $people = empty($user_ids) ? array() : ws_people(array_unique($user_ids));
+    $holds = empty($rows) || ws_flow_share_reach_holds(ws_flow_share_owner_kind($viewer, $flow));
     $out = array();
 
     foreach ($rows as $row) {
@@ -475,7 +522,7 @@ function ws_flow_shares_list($viewer, $flow)
             continue;
         }
 
-        $out[] = $row + array('name' => $name, 'gives' => $gives);
+        $out[] = $row + array('name' => $name, 'gives' => $holds ? $gives : '');
     }
 
     return $out;
