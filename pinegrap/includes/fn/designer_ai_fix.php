@@ -87,14 +87,19 @@ function pg_design_ai_fix_clean($input)
 
     $sources = array('access', 'audit', 'check', 'contrast', 'browser');
 
+    // A list sent where a word belongs is no value.
+    $word = function ($value) {
+        return is_scalar($value) ? (string) $value : '';
+    };
+
     foreach ($list as $one) {
-        if (!is_array($one) || !in_array((string) ($one['source'] ?? ''), $sources, true)) {
+        if (!is_array($one) || !in_array($word($one['source'] ?? ''), $sources, true)) {
             continue;
         }
 
-        $text = trim(preg_replace('/\s+/u', ' ', str_replace("\0", '', (string) ($one['text'] ?? ''))));
-        $code = preg_replace('/[^a-z0-9_:\-]/i', '', (string) ($one['code'] ?? ''));
-        $node = preg_replace('/[^a-z0-9_\-]/i', '', (string) ($one['node'] ?? ''));
+        $text = trim(preg_replace('/\s+/u', ' ', str_replace("\0", '', $word($one['text'] ?? ''))));
+        $code = preg_replace('/[^a-z0-9_:\-]/i', '', $word($one['code'] ?? ''));
+        $node = preg_replace('/[^a-z0-9_\-]/i', '', $word($one['node'] ?? ''));
 
         if ($text === '') {
             continue;
@@ -343,7 +348,7 @@ function pg_design_ai_fix_named($ops)
     $out = array();
 
     foreach ((array) $ops as $op) {
-        $id = is_array($op) ? strtoupper(trim((string) ($op['finding'] ?? ''))) : '';
+        $id = (is_array($op) && is_scalar($op['finding'] ?? null)) ? strtoupper(trim((string) $op['finding'])) : '';
 
         if (preg_match('/^F[1-9][0-9]{0,2}$/', $id) && !in_array($id, $out, true)) {
             $out[] = $id;

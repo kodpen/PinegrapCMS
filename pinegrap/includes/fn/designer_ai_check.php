@@ -57,8 +57,8 @@ function pg_design_ai_check_collect($tree)
             return;
         }
 
-        $id = isset($node['_id']) ? (string) $node['_id'] : '';
-        $type = isset($node['type']) ? (string) $node['type'] : '';
+        $id = pg_design_ai_check_word($node['_id'] ?? '');
+        $type = pg_design_ai_check_word($node['type'] ?? '');
         $props = (isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
         $attrs = pg_design_ai_check_attrs($props);
         $bindings = (isset($props['_bindings']) && is_array($props['_bindings'])) ? $props['_bindings'] : array();
@@ -71,7 +71,8 @@ function pg_design_ai_check_collect($tree)
         }
 
         if ($type === 'shared_ref') {
-            $out['components'][] = array('node' => $id, 'id' => (int) ($props['sharedId'] ?? 0), 'name' => (string) ($props['sharedName'] ?? ''), 'place' => pg_co_place_values($node));
+            $shared = $props['sharedId'] ?? 0;
+            $out['components'][] = array('node' => $id, 'id' => is_scalar($shared) ? (int) $shared : 0, 'name' => pg_design_ai_check_word($props['sharedName'] ?? ''), 'place' => pg_co_place_values($node));
 
             return;
         }
@@ -158,6 +159,18 @@ function pg_design_ai_check_collect($tree)
 }
 
 /**
+ * A value a tree gives as a word: a scalar as text, anything else (a list
+ * a model wrote where a word belongs) as ''. Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_design_ai_check_word($value)
+{
+    return is_scalar($value) ? (string) $value : '';
+}
+
+/**
  * The words of a node's own text props, tags taken off.
  *
  * @param array $props
@@ -210,7 +223,7 @@ function pg_design_ai_check_is_link($type, $props)
     }
 
     if ($type === 'semantic') {
-        return (strtolower((string) ($props['tag'] ?? '')) === 'a');
+        return (strtolower(pg_design_ai_check_word($props['tag'] ?? '')) === 'a');
     }
 
     return false;
@@ -230,7 +243,7 @@ function pg_design_ai_check_is_picture($type, $props)
     }
 
     if ($type === 'semantic') {
-        return (strtolower((string) ($props['tag'] ?? '')) === 'img');
+        return (strtolower(pg_design_ai_check_word($props['tag'] ?? '')) === 'img');
     }
 
     return false;

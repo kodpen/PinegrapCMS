@@ -221,3 +221,26 @@ function test_designer_ai_check_anchors_in_text_and_components()
 
 	pg_assert_same(array('links:no_anchor:#nope'), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), $known)), 'text and component ids reached');
 }
+
+// A tree a model wrote by hand may hold a list where a word belongs: the
+// check reads it without a PHP warning, as no value.
+function test_designer_ai_check_reads_odd_trees_without_warnings()
+{
+	$tree = array('type' => 'root', '_id' => array('y'), 'props' => array(), 'children' => array(
+		array('type' => 'semantic', '_id' => 'sd_2', 'props' => array('tag' => array('a'), 'href' => array('/x'), 'text' => array('t')), 'children' => 'none'),
+		array('type' => 'content', '_id' => 'sd_3', 'props' => array('contentType' => 'image', 'src' => array('/a.png'), 'alt' => array('x')), 'children' => array()),
+		array('type' => 'shared_ref', '_id' => 'sd_4', 'props' => array('sharedId' => array(3), 'sharedName' => array('Footer')), 'children' => array()),
+		array('type' => 'content', '_id' => 'sd_5', 'props' => array('contentType' => 'link', 'href' => '/about', '_bindings' => array('href' => '__page_link'), '_bindParams' => 'page'), 'children' => array()),
+		'not a node',
+	));
+	$warnings = array();
+	set_error_handler(function ($no, $str, $f = "", $l = 0) use (&$warnings) { $warnings[] = $str . " " . basename($f) . ":" . $l; return true; });
+	$found = pg_design_ai_check_collect($tree);
+	$findings = pg_design_ai_check_findings($found, _designer_ai_check_known());
+	restore_error_handler();
+
+	pg_assert_same(array(), $warnings, 'no warning');
+	pg_assert_same(0, $found['components'][0]['id'], 'a list is no component id');
+	pg_assert_same('', $found['components'][0]['name'], 'a list is no name');
+	pg_assert_true(is_array($findings['problems']), 'read');
+}

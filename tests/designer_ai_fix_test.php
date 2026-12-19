@@ -174,3 +174,22 @@ function test_designer_ai_fix_browser_of_the_page_as_it_is()
 	)), 'the newest applied proposal\'s result');
 	pg_assert_same(null, pg_design_ai_fix_browser_of(array()), 'none');
 }
+
+// Findings and operations sent with a list where a word belongs are read
+// without a PHP warning.
+function test_designer_ai_fix_reads_odd_input_without_warnings()
+{
+	$warnings = array();
+	set_error_handler(function ($no, $str) use (&$warnings) { $warnings[] = $str; return true; });
+	$list = pg_design_ai_fix_clean(array(
+		array('source' => array('access'), 'code' => 'a', 'text' => 'x'),
+		array('source' => 'access', 'code' => array('a'), 'text' => array('x'), 'node' => array('n')),
+		array('source' => 'access', 'code' => array('a'), 'text' => 'Kept', 'node' => array('n')),
+	));
+	$named = pg_design_ai_fix_named(array(array('finding' => array('F1')), array('finding' => 'F2')));
+	restore_error_handler();
+
+	pg_assert_same(array(), $warnings, 'no warning');
+	pg_assert_same(array(array('source' => 'access', 'code' => '', 'text' => 'Kept', 'node' => '')), $list, 'only a finding with a text');
+	pg_assert_same(array('F2'), $named, 'a list is no finding id');
+}
