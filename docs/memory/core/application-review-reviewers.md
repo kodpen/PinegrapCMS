@@ -17,6 +17,7 @@ module: application_reviewers
 ## What does Remove do?
 - In the row's "more" menu, danger, with a confirm. Unstarted and started reviews (status 0, 1) are deleted; sent ones (2) and conflicts (3) stay with the row, marked `revoked_at`; `token_hash` stays, so a juror's page says the link was withdrawn. A reviewer with neither is deleted. `audit_log` line `reviewer_remove`.
 - A row with `revoked_at` > 0 is out of every pool and not listed.
+- A panel user whose account was deleted or disabled is listed (a deleted one as "#id (deleted)") but is in no pool: "Give out entries" passes their unstarted entries on; their started and sent reviews stay (#16687; before, entries went to an account that could not open them).
 
 ## How does "Give out entries" work?
 - A quiet button in the toolbar; its confirm says how many entries go to how many reviewers, and how many cannot be filled. Disabled with no reviewers or no entries.

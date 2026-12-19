@@ -11,11 +11,11 @@ module: application_jurors
 ## What does the page show?
 - `application_fix.php?t=<token>`, in `waf_sensitive_scripts()`, no sign-in, a secure card titled with the form's name: the reasons, then only the named fields open (text, a pick list or radio as a select, a check box group as ticks, a file upload). "Only these answers can be changed".
 - Not the form's own page, as the desk was first described (`application-review.md`): drawing the site form with all but some fields locked is a change to the custom form's renderer, left out of AR4.
-- States (`pg_application_fix_link_state()`): `invalid` (404), `expired` (410: programme not open, or its `closes_at` passed), `done` (the entry is eligible or let in), `open`.
+- States (`pg_application_fix_link_state()`): `invalid` (404), `done` (the entry is eligible or let in), `decided` (410, a decision is recorded on it; until #16687 the link still corrected a declined entry into eligible), `expired` (410: programme not open, or its `closes_at` passed), `open`.
 
 ## What does saving do?
-- `pg_application_fix_save()`: a choice outside the field's options is dropped (`pg_application_fix_input()`); the field's `form_data` rows are replaced; a file is placed as `custom_form.php` does (`pg_cf_place_upload()`, a `files` row in the field's upload folder). `forms.last_modified_timestamp` is touched.
+- `pg_application_fix_save()`: a choice outside the field's options is dropped, and only a check box group keeps more than one answer (`pg_application_fix_input()`; until #16687 a pick list took every value posted); the field's `form_data` rows are replaced; a file is placed as `custom_form.php` does (`pg_cf_place_upload()`, a `files` row in the field's upload folder). `forms.last_modified_timestamp` is touched.
 - Every upload is checked before anything is written, as the site form does (`pg_application_fix_upload_refusal()`: a blocked name, a file PHP refused); a refusal saves nothing (#13880).
-- The entry is checked again (`pg_application_eligibility()`): eligible 1, or 2 with the new reasons; `audit_log` line `fix`. Its category is read again from the answers (`pg_application_fix_category()`), so a corrected category answer moves it to that pool (#13880). The link is not spent: a still failing entry is corrected again until the close.
+- The entry is checked again (`pg_application_eligibility()`): eligible 1, or 2 with the new reasons, never on a decided entry; `audit_log` line `fix` with the field names written (`fields`). Its category is read again from the answers (`pg_application_fix_category()`), so a corrected category answer moves it to that pool (#13880). The link is not spent: a still failing entry is corrected again until the close.
 
 Related: docs/memory/core/application-review-programme.md, docs/memory/core/application-review-jurors.md

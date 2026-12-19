@@ -43,6 +43,7 @@ if ($af_state !== 'open') {
     $af_words = array(
         'invalid' => array(404, lang('This link is not valid. A newer correction link may have replaced it.')),
         'expired' => array(410, lang('This link has expired: the programme no longer takes entries.')),
+        'decided' => array(410, lang('A decision was made on your entry, so it can no longer be changed.')),
         'done'    => array(200, lang('Your entry meets the programme\'s rules. Thank you, nothing more is needed.')),
     );
     set_response_code($af_words[$af_state][0]);

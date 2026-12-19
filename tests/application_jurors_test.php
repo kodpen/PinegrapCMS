@@ -188,3 +188,41 @@ function test_application_fix_keeps_the_entry_category_with_its_answer()
 	pg_assert_contains('pg_application_fix_category(', $save, 'the save writes the category again');
 	pg_assert_contains('SET eligible = ?, eligibility_note = ?, category = ?', $save);
 }
+
+function test_application_fix_link_closes_on_a_decided_entry()
+{
+	$now = 1800000000;
+
+	// A decision taken on a not eligible entry ends its correction: a fix
+	// after it would turn a declined entry eligible behind the decision.
+	pg_assert_same('decided', pg_application_fix_link_state(array('eligible' => 2, 'decision' => 2), 1, $now + 60, $now));
+	pg_assert_same('open', pg_application_fix_link_state(array('eligible' => 2, 'decision' => 0), 1, $now + 60, $now));
+	pg_assert_same('done', pg_application_fix_link_state(array('eligible' => 1, 'decision' => 1), 1, $now + 60, $now), 'an eligible entry still says so');
+	pg_assert_contains('AND eligible = 2 AND decision = 0', pg_test_function_source('pg_application_fix_save'), 'the save does not move a decided entry');
+	pg_assert_contains("'decided'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/application_fix.php'), 'the page has words for it');
+}
+
+function test_application_fix_input_takes_one_answer_for_a_single_choice()
+{
+	$fields = array(
+		array('id' => 6, 'type' => 'pick list', 'options' => array('a' => 'A', 'b' => 'B')),
+		array('id' => 4, 'type' => 'radio button', 'options' => array('a' => 'A', 'b' => 'B')),
+		array('id' => 5, 'type' => 'text box', 'options' => array()),
+		array('id' => 7, 'type' => 'check box', 'options' => array('x' => 'X', 'y' => 'Y')),
+	);
+	$answers = pg_application_fix_input($fields, array(6 => array('a', 'b'), 4 => array('b', 'a'), 5 => array('one', 'two'), 7 => array('x', 'y')));
+
+	pg_assert_same(array(6 => array('a'), 4 => array('b'), 5 => array('one'), 7 => array('x', 'y')), $answers, 'only a check box group keeps several');
+}
+
+function test_application_fix_audit_names_the_fields_written()
+{
+	pg_assert_contains("'fields' =>", pg_test_function_source('pg_application_fix_save'));
+}
+
+function test_application_juror_send_refuses_a_closed_link()
+{
+	$send = pg_test_function_source('pg_application_juror_send');
+
+	pg_assert_contains('pg_application_juror_link_state(', $send, 'no mail of a link that only says it expired');
+}
