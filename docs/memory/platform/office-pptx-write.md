@@ -19,9 +19,12 @@ module: office_pptx_write
 
 ## How big is a slide?
 - `pg_pptx_write_size()`: a pixel is 9525 EMU (1920 x 1080 is 20 x 11.25 inches), scaled as a whole when a side would leave PowerPoint's 1 to 56 inches, so the slide keeps the artboard's shape.
+- A board longer than 56:1 (the canvas takes 16 to 8000 px a side) cannot keep its shape: each side is then held inside 1 to 56 inches on its own, and `pg_pptx_write_size_kept()` false makes every scene its picture, stretched, so no box sits away from where it was drawn. 
+
+- Every value PowerPoint's schema bounds is held to it (slide sides, `spc`, `a:ln w`, `sz`, `adj`): `pptx-write-hunt.md`.
 
 ## How is it tested?
 - `tests/office_pptx_write_test.php`: the size rule, names escaped and every part well-formed, a three-slide file read back by `pg_pptx_design_read()` (count, size, order, one picture filling each slide), the names and pictures in the zip, `pg_office_read()` previewing it as a .pptx, refusals; the boxes' check, and a plain slide read back by `pg_pptx_design_read()` and `pg_pptx_canvas_slide()` to the same layers (the round trip), the slide beside it still one picture.
 - `tests/image_editor_pptx_save_test.php`: `M.slideBoxes()` under Node (what stays a picture), boxes taken with their pictures.
 
-Related: docs/memory/platform/office-new-files.md, docs/memory/ui/image-editor-canvas-save.md, docs/memory/platform/office-pptx-design-reader.md
+Related: docs/memory/platform/pptx-write-hunt.md, docs/memory/platform/office-new-files.md, docs/memory/ui/image-editor-canvas-save.md, docs/memory/platform/office-pptx-design-reader.md
