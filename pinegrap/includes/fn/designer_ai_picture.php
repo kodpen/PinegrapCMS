@@ -289,6 +289,13 @@ function pg_design_ai_picture_doc($bw, $bh, $background, $base, $layers, $catalo
         $doc['layers'][] = array('id' => 'l' . ($i + 1)) + $layer;
     }
 
+    // The document is kept as the file's canvas version, which refuses some
+    // documents (a data: address in a text, too long): refused here, before
+    // a blank picture is saved that no browser would ever draw.
+    if (pg_image_editor_canvas_doc_json(json_decode(json_encode($doc))) === '') {
+        return $fail('The layers cannot be kept as a canvas picture; a text may not hold a data: address. Nothing was drawn.');
+    }
+
     return array('error' => '', 'doc' => $doc, 'texts' => $texts);
 }
 
@@ -437,7 +444,14 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args)
 
     // Kept as an agent's version: the Artifact Canvas opens it with its
     // layers, and its texts enter the site's translation.
-    pg_image_editor_canvas_keep($file_id, json_decode(json_encode($doc)), (int) $user['id'], 'agent', true);
+    // A pending picture whose document was not kept is a blank no browser
+    // draws: it is taken away again rather than proposed for the page.
+    if (!pg_image_editor_canvas_keep($file_id, json_decode(json_encode($doc)), (int) $user['id'], 'agent', true) && $pending) {
+        db_q("DELETE FROM files WHERE id = ?", array($file_id));
+        @unlink(FILE_DIRECTORY_PATH . '/' . $name);
+
+        return array('error' => 'The picture could not be saved.');
+    }
 
     return array(
         'ok'      => true,
