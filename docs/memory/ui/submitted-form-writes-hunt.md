@@ -18,7 +18,7 @@ module: submitted_form_writes
 
 ## What was left?
 - Edit draws a radio group and a single pick list without a hidden field, so a required one left empty is not refused there (by design, `form-record-choice-fields.md`).
-- "Save and Complete" on Add sends the notification e-mails only with its switch and runs no auto e-mail campaign or application entry, which Edit's "Convert Complete" runs (`pg_submitted_form_completed_actions()`): a product question.
+- "Save and Complete" on Add sends the notification e-mails and the auto e-mail campaign only with its switch (default off). It writes the open application programme's entry whatever the switch says (`pg_submitted_form_create()`, `core/application-entry-paths.md`).
 - Staff on Add may post a value outside a choice's options, which the API refuses; staff are not held to the site rules on either screen.
 - The Time field's "Format:" hint is right-aligned under a box narrower than its column.
 

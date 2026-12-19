@@ -226,6 +226,13 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
         update_submitted_form_address_name($form_id);
     }
 
+    // A completed record enters the form's open application programme
+    // whoever made it, apart from the e-mails: the entry sends nothing, and
+    // a second call for the same record changes nothing.
+    if ($complete) {
+        pg_application_entry_record($page_id, $form_id);
+    }
+
     // Off unless asked for: the record was made by a member of staff or an
     // integration, not by a visitor waiting for a confirmation.
     if ($complete && $send_notifications) {
