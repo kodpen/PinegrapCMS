@@ -88,6 +88,13 @@ function pg_idt_remove_starter($page_ids, $style_ids, $style_id, $start_page_id)
             list($table, $column) = $pair;
             if (pg_idt_has($table, $column)) db("DELETE FROM `$table` WHERE `$column` " . sprintf($gone, "`$column`"));
         }
+        // The bell rows of the submissions and comments deleted above, with their read marks.
+        foreach (array('form_id', 'comment_id') as $kind) pg_notification_delete_record_gone($kind);
+        foreach (array('form_view_directory_page_id', 'form_list_view_page_id') as $column) {
+            if (pg_idt_has('form_view_directories_form_list_views_xref', $column)) {
+                db("DELETE FROM form_view_directories_form_list_views_xref WHERE `$column` " . sprintf($gone, "`$column`"));
+            }
+        }
         if (pg_idt_has('seo_issue', 'entity_id')) db("DELETE FROM seo_issue WHERE entity_type = 'page' AND entity_id " . sprintf($gone, 'entity_id'));
         if (pg_idt_has('seo_link', 'from_id')) db("DELETE FROM seo_link WHERE from_type = 'page' AND from_id " . sprintf($gone, 'from_id'));
         if (pg_idt_has('recycle_bin', 'item_id')) db("DELETE FROM recycle_bin WHERE item_type = 'page' AND item_id " . sprintf($gone, 'item_id'));

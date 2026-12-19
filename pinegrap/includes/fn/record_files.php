@@ -20,8 +20,9 @@
  * them go and nothing names them any more (pg_record_revision_files_unnamed()).
  *
  * The places a file is held by id are the ones the file manager's
- * "Where used" lists (includes/explorer/handle_file_usage.php) and the
- * other id columns of the schema (pg_record_file_id_uses()).
+ * "Where used" lists (includes/explorer/handle_file_usage.php), the other
+ * id columns of the schema (pg_record_file_id_uses()) and the columns that
+ * keep ids as a comma list (pg_record_file_id_list_uses()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -36,6 +37,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * The columns outside form_data that hold a files.id: table => columns. A
  * file's own versions and translations belong to the file and are no use.
+ * short_links.file_id is a VARCHAR holding the id of the file a short link
+ * opens.
  *
  * @return array<string,array<int,string>>
  */
@@ -56,7 +59,66 @@ function pg_record_file_id_uses()
         'ws_voice'               => array('file_id'),
         'ws_canvas_parts'        => array('file_id'),
         'ws_file_edits'          => array('original_file_id', 'edited_file_id'),
+        'short_links'            => array('file_id'),
     );
+}
+
+/**
+ * The columns that hold files.id values as a comma list: table => columns.
+ * A mail draft keeps the files chosen for it in draft_files, which no
+ * message names until the mail is sent.
+ *
+ * @return array<string,array<int,string>>
+ */
+function pg_record_file_id_list_uses()
+{
+    return array(
+        'ws_mail_items' => array('draft_files'),
+    );
+}
+
+/**
+ * The positive ids a comma list holds, each once (pure).
+ *
+ * @param mixed $value
+ * @return array<int,int> ascending
+ */
+function pg_record_file_id_list_ids($value)
+{
+    $ids = array();
+
+    foreach (explode(',', is_scalar($value) ? (string) $value : '') as $part) {
+        $part = trim($part);
+
+        if (ctype_digit($part) && ((int) $part > 0)) {
+            $ids[(int) $part] = (int) $part;
+        }
+    }
+
+    sort($ids);
+
+    return array_values($ids);
+}
+
+/**
+ * The REGEXP that matches a comma list naming one of the ids as a whole
+ * item, so 1 never matches 12; '' for no id (pure). Made of digits and
+ * REGEXP signs only.
+ *
+ * @param array $ids
+ * @return string
+ */
+function pg_record_file_id_list_regexp(array $ids)
+{
+    $clean = array();
+
+    foreach ($ids as $id) {
+        if ((is_int($id) || (is_string($id) && ctype_digit($id))) && ((int) $id > 0)) {
+            $clean[(int) $id] = (int) $id;
+        }
+    }
+
+    return $clean ? '(^|,) *(' . implode('|', $clean) . ') *(,|$)' : '';
 }
 
 /**
@@ -138,7 +200,9 @@ function _pg_record_files_used_elsewhere(array $ids)
         return $named;
     }
 
-    $in = implode(',', $ids);
+    // Quoted: short_links.file_id is a VARCHAR, compared as the string it
+    // holds; an INT column takes the quoted numbers as well.
+    $in = "'" . implode("','", array_map('intval', $ids)) . "'";
 
     foreach (pg_record_file_id_uses() as $table => $columns) {
         foreach ($columns as $column) {
@@ -148,6 +212,20 @@ function _pg_record_files_used_elsewhere(array $ids)
 
             foreach (db_values("SELECT DISTINCT " . $column . " FROM " . $table . " WHERE " . $column . " IN (" . $in . ")") as $id) {
                 $named[] = (int) $id;
+            }
+        }
+    }
+
+    $regexp = pg_record_file_id_list_regexp($ids);
+
+    foreach (pg_record_file_id_list_uses() as $table => $columns) {
+        foreach ($columns as $column) {
+            if (($regexp === '') || !pg_schema_has($table, $column)) {
+                continue;
+            }
+
+            foreach (db_values("SELECT " . $column . " FROM " . $table . " WHERE " . $column . " REGEXP '" . $regexp . "'") as $list) {
+                $named = array_merge($named, pg_record_file_id_list_ids($list));
             }
         }
     }

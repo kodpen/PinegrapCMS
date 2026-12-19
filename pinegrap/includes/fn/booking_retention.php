@@ -161,7 +161,7 @@ function pg_booking_retention_run($seconds = 5)
 
     while (!$result['through'] && (microtime(true) < $deadline)) {
         if (db_q("DELETE FROM bookings WHERE " . $where . " LIMIT " . (int) $limits['batch']) === false) {
-            return $result;
+            break;
         }
 
         $affected = max(0, (int) mysqli_affected_rows(db::$con));
