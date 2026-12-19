@@ -3622,19 +3622,62 @@ function pg_page_folder_left_out($folder_id, $rows, $workspace)
 }
 
 /**
+ * A folder picker's options with the stored folder kept when it is in the
+ * Recycle Bin. select_folder() leaves the bin and every folder in it out, so
+ * the browser would select the first folder and a Save that changed only
+ * another field would move the item out of the bin. The folder is appended
+ * selected and marked "(in the Recycle Bin)"; the save keeps it only while it
+ * is the stored one. Pure.
+ *
+ * @param string $options_html   the <option> tags select_folder() gave
+ * @param int    $folder_id      the stored folder, 0 for none
+ * @param string $name           that folder's name
+ * @param array  $bin_folder_ids the Recycle Bin and every folder inside it
+ * @return string
+ */
+function pg_folder_options_keep_binned($options_html, $folder_id, $name, array $bin_folder_ids)
+{
+    $folder_id = (int) $folder_id;
+
+    if (
+        ($folder_id <= 0)
+        || !in_array($folder_id, array_map('intval', $bin_folder_ids), true)
+        || (strpos($options_html, '<option value="' . $folder_id . '"') !== false)
+    ) {
+        return $options_html;
+    }
+
+    return $options_html . '<option value="' . $folder_id . '" selected>' . h(trim($name . ' ' . lang('(in the Recycle Bin)'))) . '</option>';
+}
+
+/**
  * The options of a page folder picker (Add Page, Edit Page, the Pages
  * list's move picker): select_folder() without the Workspace's folder and
  * what is below it. A page already filed there keeps its folder, added
  * selected and marked, so the stored value is shown and not rewritten.
  *
- * @param int $folder_id the stored choice, 0 for none
+ * A page already in the Recycle Bin, or in a folder inside it, keeps that
+ * folder when $stored_folder_id names it (Edit Page), so a Save that changes
+ * another field does not bring the page out of the bin.
+ *
+ * @param int $folder_id        the choice to select, 0 for none
+ * @param int $stored_folder_id the folder the page is in, 0 on a new page
  * @return string
  */
-function pg_page_select_folder($folder_id = 0)
+function pg_page_select_folder($folder_id = 0, $stored_folder_id = 0)
 {
     $folder_id = (int) $folder_id;
     $workspace = (int) pg_workspace_folder_id();
     $output = select_folder($folder_id, 0, $workspace);
+
+    if (($folder_id > 0) && ($folder_id === (int) $stored_folder_id)) {
+        $output = pg_folder_options_keep_binned(
+            $output,
+            $folder_id,
+            (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . $folder_id . "'"),
+            pg_recycle_bin_folder_ids()
+        );
+    }
 
     if (($folder_id > 0) && ($workspace > 0)) {
         $tree = pg_folder_access_tree();

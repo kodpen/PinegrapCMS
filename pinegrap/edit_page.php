@@ -302,11 +302,13 @@ if (!$_POST) {
         $form_check_boxes[] = 'noarchive';
     }
 
+    // A draft's Folder is the one it goes to when it is published.
+    $stored_form_folder = pg_page_is_draft($page_folder) ? (int) pg_page_draft_publish_folder($page_id) : (int) $page_folder;
+
     $form_values = pg_page_form_redraw_fields(
         array(
             'name' => $page_name,
-            // A draft's Folder is the one it goes to when it is published.
-            'folder' => pg_page_is_draft($page_folder) ? pg_page_draft_publish_folder($page_id) : $page_folder,
+            'folder' => $stored_form_folder,
             'style' => $page_style,
             'mobile_style_id' => $mobile_style_id,
             'layout_type' => $layout_type,
@@ -899,7 +901,7 @@ if (!$_POST) {
                                             <div class="row">
                                                 <div class="col-12 md:col-6 my-3">
                                                     <label for="folder" class="form-label">' . lang('Folder') . '</label>
-                                                    <select class="form-control" id="folder" name="folder">' . pg_page_select_folder($form_values['folder']) . '</select>
+                                                    <select class="form-control" id="folder" name="folder">' . pg_page_select_folder($form_values['folder'], $stored_form_folder) . '</select>
                                                     <div class="form-text">' . lang('Page Access Control, Design &amp; Common Content') . '</div>
                                                     ' . (pg_page_is_draft($page_folder) ? '<div class="form-text">' . lang('This page is a draft. It goes to this folder when it is published.') . '</div>' : '') . '
                                                 </div>
