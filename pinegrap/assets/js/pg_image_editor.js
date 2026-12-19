@@ -1764,7 +1764,8 @@
     // wraps (more than five modes scroll sideways); the open mode shows its
     // icon and name and takes the width left, the others their icon, their
     // name in the tooltip and for a screen reader. Null for a tool that is
-    // an item of its own.
+    // an item of its own. Pressing the open mode again picks nothing; a
+    // tool may answer it with modeAgain(mode).
     Editor.prototype.modeSwitch = function () {
         var self = this, item = M.railItemOf(this.railItems, this.tool);
 
@@ -1780,6 +1781,8 @@
             var b = el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', title: label, onclick: function () {
                 if (m !== self.tool) {
                     self.pickTool(m);
+                } else if (self.modeAgain) {
+                    self.modeAgain(m);
                 }
             } }, [ICONS[m] ? icon(m) : null, el('span', { text: label })]);
 
