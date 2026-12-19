@@ -10,6 +10,8 @@ module: designer_ai_picture
 - The layer schema offered `shape: line` without `x1`, `y1`, `x2`, `y2`, which the layer writer needs: a model held to the schema could draw no line.
 - An object sent for `node`, `file`, `background`, `alt` or `name` raised "Array to string conversion" (`pg_design_ai_picture_arg()`).
 - An `<img width="800" height="400">` keeps its sizes in `_attrs`: the picture was drawn at 1200 × 600 (`pg_design_ai_picture_own()`).
+- A call whose place an earlier call of the proposal removed drew and saved its PNG, then was refused: the file stayed unused. Now checked first (`pg_design_ai_picture_precheck()`, #16951).
+- A proposal placing pictures in two places showed one card and a second pending picture was drawn by no browser. Now a card and a draw each (#16951).
 - An outside address of the same name as a site's canvas file (`https://cdn…/hero.png`) got the picture card with Edit on the site's file (`pg_design_ai_picture_file_name()` reads this site's host only).
 
 ## What read clean?
@@ -19,7 +21,5 @@ module: designer_ai_picture
 - Rights: the design's folder needs folder edit access; `ai_picture_take` asks edit access of the file's folder and claims the version by a conditional UPDATE.
 
 ## What was left?
-- `includes/designer_ai.php` draws and saves before `pg_design_ai_apply_ops()` checks the call with the proposal's earlier operations: when that check fails (an earlier call removed the place), the PNG stays in the design's folder unused.
-- A proposal placing pictures in two places shows one card: a second pending picture is drawn by no browser.
 - A text's `w` and `h` (in the schema) are ignored by the layer writer: a long text does not wrap at a width.
 - A private Workspace file as the base keeps its gated address in the document of a picture in a public folder.

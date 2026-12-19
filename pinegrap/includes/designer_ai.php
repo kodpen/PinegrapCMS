@@ -4509,6 +4509,7 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
     $component_id = pg_design_ai_proposal_component_id($row);
     $page = ($component_id > 0) ? null : db_item("SELECT page_name, page_style FROM page WHERE page_id = '" . (int) $row['page_id'] . "' LIMIT 1");
     $ops = json_decode((string) $row['ops'], true);
+    $pictures = pg_design_ai_pictures_present(is_array($ops) ? $ops : array());
 
     $out = array(
         'id'          => (int) $row['id'],
@@ -4558,7 +4559,9 @@ function pg_design_ai_proposal_present($row, $with_ops = false)
         'browser_result' => pg_design_ai_browser_tool($steps['browser'] ?? null),
         // A picture draw_picture made (board B4): its card has Place, Edit
         // in Artifact Canvas and Draw again.
-        'picture'     => pg_design_ai_picture_present(is_array($ops) ? $ops : array()),
+        // A proposal placing pictures in two places has a card for each.
+        'pictures'    => $pictures,
+        'picture'     => $pictures ? $pictures[0] : null,
     );
 
     // A shared component: its name, the pages that show it, and the editor
@@ -6807,13 +6810,30 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         }
     }
 
+    // The calls for a page add up: each is checked together with the ones
+    // before it, against the tree the request is answered on.
+    $earlier = array();
+
+    foreach ((array) ($state['proposals']['pages'] ?? array()) as $item) {
+        if (pg_design_ai_place_key($item['page_id'] ?? 0, $item['component_id'] ?? 0) === $key) {
+            $earlier = $item['ops'];
+        }
+    }
+
     $drawn = null;
 
     // The picture is drawn and saved in the design's folder now; the page
-    // changes only by the proposal that puts it in the place.
+    // changes only by the proposal that puts it in the place. The call is
+    // checked with the proposal first, so a refused one writes no file.
     if ($name === 'draw_picture') {
         if (!pg_design_ai_is_design_request($row)) {
             return array('error' => 'draw_picture belongs to a request asked in the Page Design Studio. Nothing was drawn.', 'nothing_changed' => true);
+        }
+
+        $refused = pg_design_ai_picture_precheck($tree, $earlier, $args);
+
+        if ($refused !== '') {
+            return array('error' => $refused, 'nothing_changed' => true);
         }
 
         $drawn = pg_design_ai_picture_draw($asker, $page, $tree, $args);
@@ -6822,13 +6842,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => $drawn['error'], 'nothing_changed' => true);
         }
 
-        $attrs = array('src' => $drawn['url']);
-
-        if ($drawn['alt'] !== '') {
-            $attrs['alt'] = $drawn['alt'];
-        }
-
-        $op = array('op' => 'update', 'node' => $drawn['node'], 'attrs' => $attrs);
+        $op = pg_design_ai_picture_op($args, $drawn['url']);
     } else {
         $op = pg_design_ai_tool_op($name, $args);
 
@@ -6841,21 +6855,15 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
         return array('error' => $op['error']);
     }
 
-    // The calls for a page add up: each is checked together with the ones
-    // before it, against the tree the request is answered on.
-    $earlier = array();
-
-    foreach ((array) ($state['proposals']['pages'] ?? array()) as $item) {
-        if (pg_design_ai_place_key($item['page_id'] ?? 0, $item['component_id'] ?? 0) === $key) {
-            $earlier = $item['ops'];
-        }
-    }
-
     $ops = $earlier;
     $ops[] = $op;
     $result = pg_design_ai_apply_ops($tree, $ops);
 
     if (!$result['ok']) {
+        if ($drawn) {
+            pg_design_ai_picture_forget($drawn);
+        }
+
         return array('error' => $result['error'], 'nothing_changed' => true);
     }
 

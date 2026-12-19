@@ -1926,10 +1926,19 @@
         });
     }
 
+    // Every picture a proposal places, newest place first: a proposal
+    // drawing two places has a card and a draw for each.
+    function proposalPictures(p) {
+        if (p.pictures && p.pictures.length) {
+            return p.pictures;
+        }
+
+        return p.picture ? [p.picture] : [];
+    }
+
     // A picture the server left to a browser is drawn here once and its
     // card shows it when the server has taken it.
-    function drawPicture(p) {
-        var pic = p.picture;
+    function drawPicture(pic) {
         var key = pic.file_id + ':' + pic.version;
 
         if (picturesStarted[key] || !pic.doc || !window.pgImageEditor || typeof window.pgImageEditor.load !== 'function') {
@@ -1957,10 +1966,12 @@
 
         state.requests.forEach(function (r) {
             (r.proposals || []).forEach(function (p) {
-                if (p.picture && p.picture.file_id === fileId) {
-                    p.picture.pending = false;
-                    p.picture.url = String(p.picture.url).split('?')[0] + '?v=' + stamp;
-                }
+                proposalPictures(p).forEach(function (pic) {
+                    if (pic.file_id === fileId) {
+                        pic.pending = false;
+                        pic.url = String(pic.url).split('?')[0] + '?v=' + stamp;
+                    }
+                });
             });
         });
         draw();
@@ -1969,26 +1980,32 @@
     function picturesSync() {
         state.requests.forEach(function (r) {
             (r.proposals || []).forEach(function (p) {
-                if (p.picture && p.picture.pending) {
-                    drawPicture(p);
-                }
+                proposalPictures(p).forEach(function (pic) {
+                    if (pic.pending) {
+                        drawPicture(pic);
+                    }
+                });
             });
         });
     }
 
     // "Edit in Artifact Canvas": the file opens with its layers; a save
     // writes over it, so the proposal's address stays.
-    function editPicture(p) {
+    function editPicture(pic) {
+        if (!pic) {
+            return;
+        }
+
         if (typeof window.openImageEditor !== 'function') {
             toast(esc(t('canvas_missing')), 'error', 5000);
             return;
         }
 
         window.openImageEditor({
-            fileId: p.picture.file_id,
-            fileName: p.picture.name,
+            fileId: pic.file_id,
+            fileName: pic.name,
             onSaved: function () {
-                pictureDrawn(p.picture.file_id);
+                pictureDrawn(pic.file_id);
             }
         });
     }
@@ -2877,13 +2894,26 @@
         return drawCheck({ check: p.browser });
     }
 
-    // A picture's proposal (board B4): the picture, its size, what it is
-    // made of and where it was saved, then Place, Edit in Artifact Canvas
-    // and Draw again.
-    function drawPictureCard(p) {
-        var pic = p.picture;
+    // A picture's proposal (board B4): a card for each picture it places.
+    // Place on any of them applies the whole proposal.
+    function drawPictureCards(p) {
+        var pictures = proposalPictures(p);
+        var more = (p.ops_count || 0) - pictures.length;
+
+        return pictures.map(function (pic, i) {
+            return drawPictureCard(p, pic, i, more);
+        }).join('');
+    }
+
+    // One picture's card: the picture, its size, what it is made of and
+    // where it was saved, then Place, Edit in Artifact Canvas and Draw
+    // again. The proposal's other lines (its other changes, its words, the
+    // check) are on the first card alone; "more" counts its changes besides
+    // its pictures.
+    function drawPictureCard(p, pic, index, more) {
+        var first = (index === 0);
         var made = pic.width + ' × ' + pic.height + (pic.base ? ' · ' + pic.base : '');
-        var html = '<div class="sd-ai-card" data-proposal="' + p.id + '">' +
+        var html = '<div class="sd-ai-card" data-proposal="' + p.id + '" data-picture="' + index + '">' +
             '<div class="sd-ai-card-head"><span class="bi bi-image" aria-hidden="true"></span><span>' + esc(t('picture_for', { page: p.page_name || '' })) + '</span></div>' +
             '<div class="sd-ai-card-pic" style="aspect-ratio: ' + (pic.width || 2) + ' / ' + (pic.height || 1) + '">' +
             (pic.pending ? '<span class="sd-ai-card-pic-wait"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> ' + esc(t('picture_drawing')) + '</span>'
@@ -2895,10 +2925,10 @@
             '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(made) + '</span></li>' +
             '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(t('picture_saved', { folder: pic.folder })) + '</span></li>' +
             // Place applies the request's other changes of the page too.
-            (p.ops_count > 1 ? '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(p.ops_count === 2 ? t('picture_one_more') : t('picture_more', { n: p.ops_count - 1 })) + '</span></li>' : '') +
-            drawDetails(p) +
+            (first && more > 0 ? '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(more === 1 ? t('picture_one_more') : t('picture_more', { n: more })) + '</span></li>' : '') +
+            (first ? drawDetails(p) : '') +
             '</ul>';
-        html += drawWords(p) + drawCheck(p);
+        html += first ? drawWords(p) + drawCheck(p) : '';
 
         if (p.status === 'pending') {
             html += '<div class="sd-ai-card-foot">' +
@@ -2919,7 +2949,7 @@
     // a line a change, the words it changes, then Apply and Dismiss.
     function drawProposal(p, req) {
         if (p.picture) {
-            return drawPictureCard(p);
+            return drawPictureCards(p);
         }
 
         var n = p.ops_count || 0;
@@ -3225,7 +3255,7 @@
             } else if (act === 'check') {
                 browserCheck(proposal);
             } else if (act === 'picture-edit') {
-                editPicture(proposal);
+                editPicture(proposalPictures(proposal)[parseInt(propEl.getAttribute('data-picture'), 10) || 0]);
             } else if (act === 'picture-again') {
                 pictureAgain();
             } else if (act === 'compare') {
