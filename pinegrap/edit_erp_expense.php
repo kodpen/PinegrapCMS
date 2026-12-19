@@ -290,7 +290,7 @@ $till_options = function ($selected = 0) use ($currency) {
 
         $count++;
         $options .= '<option value="' . (int) $till['id'] . '"' . (((int) $till['id'] === (int) $selected) ? ' selected' : '') . '>'
-            . h($till['name'] . (erp_fx_enabled() ? (' (' . $till_currency . ')') : '')) . '</option>';
+            . h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), erp_fx_enabled())) . '</option>';
     }
 
     return array($options, $count);
