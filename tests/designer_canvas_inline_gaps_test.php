@@ -11,9 +11,8 @@
  * side. The inline element of inline parts is drawn inline (sd-wrap-run),
  * so a space at the edge of its text does not collapse. A one-node redraw
  * of a span inside an em sets the spaces around the em again
- * (_sdCanvasGapSync()); an element's own text after inline children keeps
- * its space (_sdCanvasTextGap()); the inline editor and the value it
- * writes back skip the gaps (_sdInlineOwnRun(), _sdInlineEditValue()).
+ * (_sdCanvasGapSync()); the inline editor and the value it writes back
+ * skip the gaps (_sdInlineOwnRun(), _sdInlineEditValue()).
  * Run in Node; skipped where Node cannot run.
  *
  * @author      Erdal Güral (Kodpen)
@@ -151,15 +150,14 @@ function test_designer_canvas_gap_redraw_and_inline_edit()
 
 	$source = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$cut = canvas_inline_gaps_cut($source, array('_sdEmitNode', '_sdIsPhrasing', '_sdInlineJoins', '_sdEmitKidsRuns',
-		'_sdEmitPlaceKids', '_sdCanvasRunGaps', '_sdCanvasGapText', '_sdCanvasIsGap', '_sdCanvasDrawsGaps', '_sdCanvasTextGap',
-		'_sdCanvasGapSync', '_sdCanvasGapSet', '_sdCanvasTextGapSync', '_sdInlineOwnRun', '_sdInlineEditValue', '_sdInlinePlainText'));
+		'_sdEmitPlaceKids', '_sdCanvasRunGaps', '_sdCanvasGapText', '_sdCanvasIsGap', '_sdCanvasDrawsGaps',
+		'_sdCanvasGapSync', '_sdCanvasGapSet', '_sdInlineOwnRun', '_sdInlineEditValue', '_sdInlinePlainText'));
 	if ($cut === '') return;
 	foreach (array('_sdPhrasingTags', '_SD_INLINE_WRAP_TAGS', '_SD_RUN_GAP_TYPES') as $name) {
 		pg_assert_true(preg_match('/\n    var ' . $name . ' = \[[^\]]*\];/', $source, $m) === 1, $name . ' is in the editor');
 		$cut .= $m[0] . "\n";
 	}
-	// The own text is marked where the canvas draws it, after its gap.
-	pg_assert_true(strpos($source, "if (_sdCanvasTextGap(node, _semText)) innerEl.appendChild(_sdCanvasGapText(doc));") !== false, 'the canvas draws the space before an element\'s own text');
+	pg_assert_true(strpos($source, "var _gaps = _sdCanvasDrawsGaps(node) ? _sdCanvasRunGaps(node.children) : [];") !== false, 'the canvas draws gaps where _sdCanvasDrawsGaps() says');
 	pg_assert_true(strpos($source, "var _own = _sdInlineOwnRun(item.el, _chrome);") !== false, 'the inline edit selects the run _sdInlineOwnRun() finds');
 
 	$harness = <<<'JS'
@@ -198,16 +196,14 @@ var tree = null;
 function findParent(node, root) { var f = null; (function walk(n) { (n.children || []).forEach(function (c) { if (c === node) f = n; walk(c); }); })(root); return f; }
 var wraps = {};
 function _sdCanvasWrapsOf(n) { return wraps[n._id] ? [wraps[n._id]] : []; }
-// Draws a tree the way buildNodeEl() places children, gaps and own text.
+// Draws a tree the way buildNodeEl() places children, gaps and own text
+// (after the children).
 function draw(n) {
     var el = new E({ 'data-sd-id': n._id });
     wraps[n._id] = el;
     var gaps = _sdCanvasDrawsGaps(n) ? _sdCanvasRunGaps(n.children) : [];
     n.children.forEach(function (c, i) { if (gaps[i]) el.appendChild(_sdCanvasGapText(doc)); el.appendChild(draw(c)); });
-    if (n.props.text) {
-        if (_sdCanvasTextGap(n, n.props.text)) el.appendChild(_sdCanvasGapText(doc));
-        var own = doc.createTextNode(n.props.text); own._sdOwnText = true; el.appendChild(own);
-    }
+    if (n.props.text) el.appendChild(doc.createTextNode(n.props.text));
     return el;
 }
 // A one-node redraw: the node's wrapper is drawn again in place.
@@ -224,22 +220,16 @@ inner.props.text = 'with'; redraw(inner);
 res.nested = wraps[p._id].textContent;
 inner.props.text = ': with'; redraw(inner);
 res.back = wraps[p._id].textContent;
-// Two inline levels: strong > em > span, and an inline span's own text after.
+// Two inline levels: strong > em > span, then a span "tail".
 var deep = sem('span', 'end '), em2 = sem('em', '', [deep]), strong = sem('strong', '', [em2]);
-tree = sem('div', '', [sem('span', 'tail', [sem('span', 'Start'), strong])]);
+tree = sem('div', '', [sem('p', '', [sem('span', 'Start'), strong, sem('span', 'tail')])]);
 root = new E({}, [draw(tree)]);
 p = tree.children[0];
 res.deepBefore = wraps[p._id].textContent;
 deep.props.text = 'end'; redraw(deep);
 res.deepAfter = wraps[p._id].textContent;
 res.deepFull = draw(tree).textContent;
-
-// The own text after inline children ("A B tail"), and after a block.
-res.tail = draw(sem('p', 'tail', [sem('span', 'A'), sem('span', 'B')])).textContent;
-res.tailEm = draw(sem('em', 'tail', [sem('span', 'A ')])).textContent;
-res.tailEmJoin = draw(sem('em', '. tail', [sem('span', 'A')])).textContent;
-res.tailBlock = draw(sem('div', 'tail', [sem('div', 'Block')])).textContent;
-res.tailPre = draw(sem('pre', 'tail', [sem('span', 'A')])).textContent;
+res.pre = draw(sem('pre', '', [sem('span', 'A'), sem('span', 'B')])).textContent;
 
 // #16799: the inline edit's run and value skip the gaps.
 var para = draw(sem('p', 'tail', [sem('span', 'A'), sem('span', 'B')]));
@@ -272,20 +262,16 @@ JS;
 	pg_assert_same('Order with', $got['nested'], 'a redraw of the span inside the em draws the space before the em');
 	pg_assert_same('Order: with', $got['back'], 'and takes it away again when the text starts with a colon');
 	pg_assert_same('Start end tail', $got['deepBefore'], 'two inline levels drawn whole');
-	pg_assert_same('Start end tail', $got['deepAfter'], 'a redraw two inline levels down sets the space before the span\'s own text');
+	pg_assert_same('Start end tail', $got['deepAfter'], 'a redraw two inline levels down sets the space after the strong');
 	pg_assert_same($got['deepFull'], $got['deepAfter'], 'the one-node redraw reads as a full redraw');
 
-	pg_assert_same('A B tail', $got['tail'], 'an element\'s own text after inline children keeps its space');
-	pg_assert_same('A tail', $got['tailEm'], 'an inline element keeps the space its child ends with, no second one');
-	pg_assert_same('A. tail', $got['tailEmJoin'], 'an inline element joins a text that starts with punctuation');
-	pg_assert_same('Blocktail', $got['tailBlock'], 'no space is drawn after a block child');
-	pg_assert_same('Atail', $got['tailPre'], 'pre is written with nothing between its parts');
+	pg_assert_same('AB', $got['pre'], 'pre is written with nothing between its parts, so no gap is drawn');
 
 	pg_assert_same(array('tail', 'tail'), $got['run'], 'the inline edit selects the element\'s own text, not a gap');
 	pg_assert_same('tail', $got['value'], 'the value read back leaves the gaps out');
 	pg_assert_same('Z', $got['edited'], 'typing replaces the own text: "Z", never "Ztail"');
 	pg_assert_same('Z', $got['markup'], 'the markup reading leaves the gaps out too');
-	pg_assert_same(2, $got['untouched'], 'reading the value leaves the canvas gaps in place');
+	pg_assert_same(1, $got['untouched'], 'reading the value leaves the canvas gaps in place');
 	pg_assert_same('QZ', $got['typedInGap'], 'a gap typed into is read as text');
 	pg_assert_same(null, $got['noOwn'], 'with no own text the edit opens with a caret');
 }

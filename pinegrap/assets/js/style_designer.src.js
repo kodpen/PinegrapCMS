@@ -14361,8 +14361,8 @@ const StyleDesigner = (function () {
 
     // A redrawn element's text may change whether a space stands before it
     // or before the next child ("Label: " edited to "Label:"): the spaces on
-    // both sides of its wrapper, and the one before its parent's own text,
-    // are set again from its parent's children. Inside an inline parent
+    // both sides of its wrapper are set again from its parent's children.
+    // Inside an inline parent
     // (an em, a strong, a link) its text is also that parent's first or
     // last text, so the spaces around the parent's wrapper are set again
     // too, up through every inline ancestor.
@@ -14379,29 +14379,12 @@ const StyleDesigner = (function () {
             var sib = curEl.nextSibling;
             while (sib && sib.nodeType === 3) sib = sib.nextSibling;
             if (next && sib && sib.getAttribute && sib.getAttribute('data-sd-id') === String(next._id)) _sdCanvasGapSet(sib, gaps[i + 1]);
-            _sdCanvasTextGapSync(curEl.parentNode, parent);
             if (!_sdIsPhrasing(parent)) return;
             var up = _sdCanvasWrapsOf(parent);
             if (up.length !== 1 || !up[0].parentNode) return;
             cur = parent;
             curEl = up[0];
         }
-    }
-
-    // Puts the space before an element's own text (_sdCanvasTextGap()), or
-    // takes it away; `inner` holds the element's children and its text.
-    function _sdCanvasTextGapSync(inner, node) {
-        if (!inner || !inner.childNodes) return;
-        var own = null;
-        for (var k = 0; k < inner.childNodes.length; k++) {
-            if (inner.childNodes[k].nodeType === 3 && inner.childNodes[k]._sdOwnText) own = inner.childNodes[k];
-        }
-        if (!own) return;
-        var prev = own.previousSibling;
-        var has = !!(prev && prev.nodeType === 3 && prev._sdGap);
-        var on = _sdCanvasTextGap(node, own.data);
-        if (on && !has) inner.insertBefore(_sdCanvasGapText(inner.ownerDocument), own);
-        else if (!on && has) inner.removeChild(prev);
     }
 
     // Puts the space before a child's wrapper, or takes it away.
@@ -18098,12 +18081,7 @@ const StyleDesigner = (function () {
                     // here, never sourced from the tree or the server.
                     innerEl.insertAdjacentHTML('beforeend', _semText);
                 } else {
-                    // The space the page shows between the children and
-                    // the text written after them (_sdCanvasTextGap()).
-                    if (_sdCanvasTextGap(node, _semText)) innerEl.appendChild(_sdCanvasGapText(doc));
-                    var _semOwn = doc.createTextNode(_semText);
-                    _semOwn._sdOwnText = true;
-                    innerEl.appendChild(_semOwn);
+                    innerEl.appendChild(doc.createTextNode(_semText));
                 }
             }
             // Drop zone for structural nodes or empty droppable elements
@@ -83629,27 +83607,6 @@ const StyleDesigner = (function () {
         if (node.type !== 'semantic') return true;
         if (_sdIsSentence(node)) return false;
         return ['pre', 'textarea', 'code'].indexOf(String(node.props.tag || '').toLowerCase()) === -1;
-    }
-
-    // Whether a space stands between a semantic element's children and its
-    // own text written after them. An inline element of inline parts
-    // writes its text after a line break only where _sdInlineJoins() keeps
-    // them apart; any other element writes its text on a line of its own,
-    // a space after an inline last child ("A B tail").
-    function _sdCanvasTextGap(node, text) {
-        if (!node || node.type !== 'semantic' || !text || !_sdCanvasDrawsGaps(node)) return false;
-        var prev = null;
-        (node.children || []).forEach(function (c) {
-            if (_sdIsPhrasing(c)) {
-                var part = _sdEmitNode(c, 0, 0, null);
-                if (part !== '') prev = part;
-                return;
-            }
-            prev = (c && c.type === 'semantic' && _SD_INLINE_WRAP_TAGS.indexOf(String(c.props.tag || '').toLowerCase()) !== -1) ? true : null;
-        });
-        if (prev === null) return false;
-        if (prev !== true && _sdIsPhrasing(node)) return !_sdInlineJoins(prev, text);
-        return true;
     }
 
     // Where the canvas draws a space between two children: entry i is true

@@ -1,6 +1,6 @@
 ---
 name: canvas-inline-spaces
-description: How the designer canvas draws the site's spaces between inline parts and before an element's own text (#16660)
+description: How the designer canvas draws the spaces the site shows between inline parts and at the edge of a span's text (sd-wrap-run, _sdCanvasRunGaps(), _sdCanvasDrawsGaps(); #16660)
 ---
 
 ## Why did the canvas lose the space beside an inline part?
@@ -17,9 +17,8 @@ description: How the designer canvas draws the site's spaces between inline part
 - Applied only where `_sdCanvasDrawsGaps(node)`: container, semantic, row and column children (`_SD_RUN_GAP_TYPES`), the kinds the writer runs through `_sdEmitKidsRuns()`; not a sentence (`_sdIsSentence()`, it lays out its own text) and not `pre`, `textarea`, `code` (written on one line with nothing between their parts).
 - The space is a text node marked `_sdGap` (`_sdCanvasGapText()`).
 
-## Where does the canvas draw a space before an element's own text?
-- A semantic element's own text is drawn after its children; `_sdCanvasTextGap(node, text)` puts a gap before it as the writer does: an inline element of inline parts only where `_sdInlineJoins()` keeps its last child and the text apart; any other element after an inline last child (its text stands on a line of its own): "A B tail", not "A Btail". After a block child, none.
-- The own text node is marked `_sdOwnText`, so a redraw finds it (`_sdCanvasTextGapSync()`).
+## Is there a space before a semantic element's own text?
+- No gap is drawn there. The canvas and `generateHTML()` put the text after the children, but the page writer (`_render_tree_node()`) writes it before them for every tag but a link or button with its label last: `<p>tail <span>A</span> <span>B</span></p>` reads "tail A B" on the site, "A Btail" on the canvas. Bug #16814; a gap belongs with that order fix.
 
 ## Is a gap ever part of the element's text?
 - No: the inline editor and the value it writes back skip it (`canvas-gaps-inline-edit.md`, #16799).
@@ -28,6 +27,6 @@ description: How the designer canvas draws the site's spaces between inline part
 - The gap sync of a one-node redraw (`canvas-gaps-redraw.md`, #16798).
 
 ## Where is it tested?
-- `tests/designer_canvas_inline_gaps_test.php` runs `_sdCanvasRunGaps()` in Node on the issue's rows, the span paragraph, strong/em/a/label and a block in the run, and checks the CSS rule and the class. A second test draws trees on a small fake DOM: the own-text space, the redraw and the inline edit.
+- `tests/designer_canvas_inline_gaps_test.php` runs `_sdCanvasRunGaps()` in Node on the issue's rows, the span paragraph, strong/em/a/label and a block in the run, and checks the CSS rule and the class. A second test draws trees on a small fake DOM: the redraw and the inline edit.
 
 Related: docs/memory/designer/canvas-gaps-redraw.md, docs/memory/designer/canvas-gaps-inline-edit.md, docs/memory/designer/node-text-and-whitespace.md, docs/memory/designer/designer-incremental-canvas.md, docs/memory/designer/designer-inline-text-editing.md
