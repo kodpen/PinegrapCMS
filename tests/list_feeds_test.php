@@ -37,8 +37,8 @@ function test_list_feed_candidates_in_page_order()
 		array('id' => 13, 'cfg' => array('regionType' => 'form_item_view')),
 		array('id' => 14, 'cfg' => array('regionType' => 'menu')),
 	);
-	pg_assert_same(array(30, 11, 12), array_column(pg_sw_list_feed_candidates($widgets), 'id'), 'lists only, in page order');
-	pg_assert_same(array('catalog', 'form', 'form'), array_column(pg_sw_list_feed_candidates($widgets), 'kind'), 'their kinds');
+	pg_assert_same(array(30, 11, 12), array_column(pg_sw_list_feed_candidates($widgets, array('ecommerce' => true)), 'id'), 'lists only, in page order');
+	pg_assert_same(array('catalog', 'form', 'form'), array_column(pg_sw_list_feed_candidates($widgets, array('ecommerce' => true)), 'kind'), 'their kinds');
 }
 
 function test_list_feed_candidates_skip_a_list_that_is_not_public()

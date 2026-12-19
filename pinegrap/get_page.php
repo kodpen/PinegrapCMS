@@ -2439,7 +2439,8 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 		$output_channel_description = $_pg_rss_parts['description'];
 		$output_rss_items = $_pg_rss_parts['items'];
 	}
-	elseif ($access_control_type == 'public' && ($_pg_rss_widget = _pg_find_system_widget_on_page($page_id, 'catalog_listing')))
+	// A catalog list draws nothing while E-commerce is off, so it feeds nothing.
+	elseif ($access_control_type == 'public' && pg_sw_feature_off('catalog_listing') === '' && ($_pg_rss_widget = _pg_find_system_widget_on_page($page_id, 'catalog_listing')))
 	{
 		$output_google_declaration = ' xmlns:g="http://base.google.com/ns/1.0"';
 		$_pg_rss_parts = _pg_build_catalog_listing_rss_parts($page_id, $page_name, $_pg_rss_widget);
