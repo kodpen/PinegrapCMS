@@ -4486,6 +4486,13 @@ a.pgie-langthumb:focus-visible {
   line-height: 1.12;
 }
 
+/* A long name takes a second line instead of an ellipsis. */
+.pgie .pgie-kinds4 .pgie-ratio > span:last-child {
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .pgie-ratio-shape i.pgie-fk {
   width: 26px;
   height: 20px;
@@ -4517,7 +4524,7 @@ a.pgie-langthumb:focus-visible {
   position: absolute;
   inset: 0;
   border-radius: 8px;
-  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.35);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pgie-muted) 35%, transparent);
   cursor: copy;
 }
 
@@ -4535,7 +4542,7 @@ a.pgie-langthumb:focus-visible {
   border: 0;
   border-radius: 50%;
   background: var(--c);
-  box-shadow: 0 0 0 2px #ffffff, 0 0 0 3px rgba(0, 0, 0, 0.35), 0 1px 3px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 0 0 2px var(--pgie-knob), var(--pgie-knob-shadow);
   cursor: grab;
   touch-action: none;
 }
@@ -4548,12 +4555,12 @@ a.pgie-langthumb:focus-visible {
 }
 
 .pgie .pgie-gstop.on {
-  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4.5px var(--pgie-sel), 0 1px 3px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 0 0 2px var(--pgie-knob), 0 0 0 4.5px var(--pgie-sel), var(--pgie-knob-shadow);
 }
 
 .pgie .pgie-gstop:focus-visible {
   outline: 0;
-  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4.5px var(--pgie-sel), 0 0 0 9px color-mix(in srgb, var(--pgie-sel) 30%, transparent);
+  box-shadow: 0 0 0 2px var(--pgie-knob), 0 0 0 4.5px var(--pgie-sel), 0 0 0 9px color-mix(in srgb, var(--pgie-sel) 30%, transparent);
 }
 
 .pgie .pgie-gstop.is-off {
@@ -4569,8 +4576,8 @@ a.pgie-langthumb:focus-visible {
   height: 16px;
   margin-left: -8px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.25);
-  box-shadow: 0 0 0 1.5px #ffffff, 0 0 0 2.5px rgba(0, 0, 0, 0.35);
+  background: color-mix(in srgb, var(--pgie-knob) 25%, transparent);
+  box-shadow: 0 0 0 1.5px var(--pgie-knob), var(--pgie-knob-shadow);
   pointer-events: none;
 }
 
@@ -4580,7 +4587,7 @@ a.pgie-langthumb:focus-visible {
   position: absolute;
   left: 50%;
   top: 50%;
-  background: #ffffff;
+  background: var(--pgie-knob);
   transform: translate(-50%, -50%);
 }
 
