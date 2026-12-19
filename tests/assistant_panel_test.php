@@ -101,6 +101,50 @@ function test_assistant_panel_open_stamp_for_the_answer_writer()
 	pg_assert_contains("if (pg_assistant_panel_place(\$request['place'] ?? '') === 'panel') {\n        pg_assistant_panel_mark(", pg_test_function_source('pg_assistant_talk_send'), 'the dashboard card\'s line does not: the card opens the column itself');
 }
 
+function test_assistant_panel_studio_tab_keeps_the_stamp()
+{
+	// The Page Design Studio's Assistant tab: 1 while it is in sight, 0 when
+	// it leaves sight, nothing else touches the stamp.
+	pg_assert_true(pg_assistant_panel_studio_says(array('assistant_open' => '1')), 'in sight: refreshed');
+	pg_assert_true(pg_assistant_panel_studio_says(array('assistant_open' => 1)), 'a number as well');
+	pg_assert_false(pg_assistant_panel_studio_says(array('assistant_open' => '0')), 'left sight: taken away');
+	pg_assert_same(null, pg_assistant_panel_studio_says(array()), 'not said: untouched');
+	pg_assert_same(null, pg_assistant_panel_studio_says(array('assistant_open' => 'yes')), 'anything else: untouched');
+	pg_assert_same(null, pg_assistant_panel_studio_says(array('assistant_open' => array(1))), 'an array: untouched');
+	pg_assert_same(null, pg_assistant_panel_studio_says(null), 'no request');
+
+	// The same stamp and time as the column: a fresh one keeps the bell
+	// and the push quiet for the talk's answer.
+	if (is_dir(PG_FUNCTIONS_DIR . '/data/temp') && is_writable(PG_FUNCTIONS_DIR . '/data/temp')) {
+		$id = 990000002;
+		pg_assistant_panel_studio_keep($id, array('assistant_open' => '1'));
+		pg_assert_true(pg_assistant_panel_open_for($id), 'the tab in sight counts as open');
+		pg_assert_false(ws_talk_answer_rings($id, $id, pg_assistant_panel_open_for($id)), 'no bell line, no push');
+		pg_assistant_panel_studio_keep($id, array());
+		pg_assert_true(pg_assistant_panel_open_for($id), 'a call that says nothing leaves it');
+		pg_assistant_panel_studio_keep($id, array('assistant_open' => '0'));
+		pg_assert_false(pg_assistant_panel_open_for($id), 'the tab left sight: shut');
+		pg_assert_true(ws_talk_answer_rings($id, $id, pg_assistant_panel_open_for($id)), 'the next answer rings again');
+	}
+	pg_assert_contains('pg_assistant_panel_mark((int) $user_id, $open);', pg_test_function_source('pg_assistant_panel_studio_keep'), 'one writer: the column\'s');
+
+	// Every call of the tab goes through the stamp, after the gate.
+	require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+	$panel = pg_test_function_source('pg_design_ai_panel');
+	$gate = strpos($panel, 'if (!pg_design_ai_user_may($user)) {');
+	$keep = strpos($panel, 'pg_assistant_panel_studio_keep((int) $user[\'id\'], $request);');
+	pg_assert_true(($gate !== false) && ($keep !== false) && ($keep > $gate), 'kept after the designer\'s gate');
+	pg_assert_contains("case 'ai_tab_open':", $panel, 'the tab coming into or leaving sight has its call');
+	pg_assert_contains("'ai_tab_open'", file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php'), 'routed');
+
+	// The script says it with every call while the tab is in sight, and
+	// once when the tab leaves sight.
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
+	pg_assert_contains('extra.assistant_open = 1;', $js, 'every call while in sight');
+	pg_assert_contains("post('ai_tab_open', { assistant_open: 0 })", $js, 'leaving sight takes the stamp away');
+	pg_assert_contains("if (!wasOpen) {\n                post('ai_tab_open').catch(", $js, 'coming into sight with the tab read already writes it at once');
+}
+
 function test_assistant_panel_answer_rings_the_bell_only_while_shut()
 {
 	pg_assert_true(ws_talk_answer_rings(5, 5, false), 'shut: the bell\'s line');

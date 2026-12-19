@@ -976,6 +976,12 @@
             load();
         } else {
             draw();
+
+            // Read already: the stamp is written at once all the same, as
+            // opening the panel column writes it.
+            if (!wasOpen) {
+                post('ai_tab_open').catch(function () {});
+            }
         }
 
         clearInterval(state.syncTimer);
@@ -989,7 +995,16 @@
 
     // The column went to another tab.
     function hidden() {
+        var wasOpen = state.open;
+
         state.open = false;
+
+        // Out of sight the bell rings again for the next answer, as when the
+        // panel column is shut.
+        if (wasOpen) {
+            post('ai_tab_open', { assistant_open: 0 }).catch(function () {});
+        }
+
         setButton(false);
         clearInterval(state.syncTimer);
 
@@ -1080,7 +1095,16 @@
     function post(sub, extra) {
         var b = bridge();
 
-        return b.post(sub, extra || {}).then(function (resp) {
+        extra = extra || {};
+
+        // The tab in sight counts as the Assistant open: each call keeps the
+        // person's stamp, as the panel column's readings do, so an answer
+        // read here rings no bell and sends no push.
+        if (state.open && extra.assistant_open === undefined) {
+            extra.assistant_open = 1;
+        }
+
+        return b.post(sub, extra).then(function (resp) {
             if (resp && resp.status === 'success') {
                 return resp;
             }

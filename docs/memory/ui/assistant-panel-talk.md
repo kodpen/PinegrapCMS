@@ -22,6 +22,8 @@ module: assistant_panel
 
 ## Who learns of an answer while the column is shut?
 - The process that writes an answer cannot read the session, so the open state is also a stamp a person, `data/temp/assistant_open_<user id>` (no table or column): `assistant_panel_state` writes or removes it, and `_open`, `_send` from the column (not the dashboard card's), `_attach` and `_sync` refresh it. Not refreshed for 60 s (`PG_ASSISTANT_PANEL_OPEN_TTL`) counts as shut.
+- The Page Design Studio's Assistant tab keeps the same stamp (#16917): while in sight every call of it (`ai_state`, `ai_ask`, the `ai_status` poll) carries `assistant_open=1`; `pg_design_ai_panel()` hands it to `pg_assistant_panel_studio_keep()`, which writes through `pg_assistant_panel_mark()`.
+- Coming into sight with the tab read already posts `ai_tab_open` at once (`shown()`). Leaving sight (another tab of the Studio's column, or the column shut: `hidden()` in `designer_ai.js`) posts `ai_tab_open` with `assistant_open=0`, which takes the stamp away. The tab never touches the panel column's session state.
 - `ws_talk_answer_send()` calls `ws_talk_answer_notice()`: shut, `ws_notify(…, 'agent_answer', message 0)`, one unread line for the talk however many answers come; open, no inbox line, bell or push.
 - The bell shows "Pinegrap AI answered you", place "Assistant", no word of the answer; its link `welcome.php#assistant` opens the column (`ws_talk_inbox_describe()`).
 

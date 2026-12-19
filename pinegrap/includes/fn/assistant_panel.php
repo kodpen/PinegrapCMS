@@ -97,7 +97,8 @@ function pg_assistant_panel_store($user_id)
 /**
  * Writes the person's column open (stamped now) or shut (the stamp taken
  * away). Called by assistant_panel_state and refreshed by every reading of
- * an open column (open, send, sync).
+ * an open column (open, send, sync), and by the Studio's Assistant tab
+ * (pg_assistant_panel_studio_keep()).
  *
  * @param int  $user_id
  * @param bool $open
@@ -118,6 +119,46 @@ function pg_assistant_panel_mark($user_id, $open)
     }
 
     clearstatcache(true, $file);
+}
+
+/**
+ * What a call of the Page Design Studio's Assistant tab says of the
+ * person's open stamp: `assistant_open` 1 while the tab is in sight (the
+ * stamp refreshed, as an open column's reading does), 0 when it leaves
+ * sight (taken away, as shutting the column does), anything else or
+ * nothing: untouched. Pure.
+ *
+ * @param array|null $request the call's body
+ * @return bool|null
+ */
+function pg_assistant_panel_studio_says($request)
+{
+    if (!is_array($request) || !isset($request['assistant_open']) || !is_scalar($request['assistant_open'])) {
+        return null;
+    }
+
+    $said = (string) $request['assistant_open'];
+
+    return ($said === '1') ? true : (($said === '0') ? false : null);
+}
+
+/**
+ * Keeps the person's open stamp from a call of the Studio's Assistant tab
+ * (pg_assistant_panel_studio_says()) through the column's own writer, so
+ * an answer read in the tab rings no bell and sends no push, with the
+ * column's time (PG_ASSISTANT_PANEL_OPEN_TTL).
+ *
+ * @param int        $user_id
+ * @param array|null $request
+ * @return void
+ */
+function pg_assistant_panel_studio_keep($user_id, $request)
+{
+    $open = pg_assistant_panel_studio_says($request);
+
+    if ($open !== null) {
+        pg_assistant_panel_mark((int) $user_id, $open);
+    }
 }
 
 /**
