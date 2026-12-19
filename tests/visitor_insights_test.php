@@ -203,3 +203,18 @@ function test_visitor_ai_bot_state_in_monitor_mode_blocks_nothing()
 	pg_assert_contains(h(lang('Would be blocked (Monitor mode)')), $state);
 	pg_assert_contains(h(lang('Allowed')), pg_visitor_ai_bot_state($allowed, 'monitor'));
 }
+
+// A slowest page whose page row is gone reads "Deleted page" without a link,
+// not "Homepage" linked to the home page; a page that is there keeps its name.
+function test_visitor_speed_pages_name_a_deleted_page()
+{
+	$rows = pg_visitor_label_content_rows(pg_visitor_speed_content_rows(array(
+		array('page_id' => 7, 'page_name' => '', 'deleted' => true, 'views' => 3),
+		array('page_id' => 2, 'page_name' => 'about', 'deleted' => false, 'views' => 2),
+	)));
+
+	pg_assert_same(lang('Deleted page'), $rows[0]['label']);
+	pg_assert_same('', $rows[0]['url']);
+	pg_assert_same('about', $rows[1]['label']);
+	pg_assert_true(substr($rows[1]['url'], -6) === '/about', 'a page links to itself');
+}
