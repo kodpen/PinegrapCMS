@@ -17,6 +17,7 @@ module: image_editor
 ## How is it drawn?
 - One set of numbers, `M.layerColor(l)`: Adjust's `colorMatrix()` of the layer's `colorValues()`, null for none or for a layer that is no picture or filled frame.
 - Stage: `layerNode()` puts the type's drawing in a group with its own SVG filter (`feColorMatrix`, `feComponentTransfer` gamma, `color-interpolation-filters="sRGB"`).
+- Filter tiles: drawn from the layer's loaded picture. A picture no paint has asked for yet (a reopened canvas) is asked for once (`picture()`), and on arrival only the panel is drawn again (`renderPanel()`, not the stage), while the same layer is picked in Adjust under Filters; a failed load leaves the tiles plain and asks no more (#16617: the tiles stayed empty grey boxes on a reopened canvas).
 - Save, animation, export: the image and frame types' `paint()` draw a copy of the picture coloured with `applyColor()` at its own size (at most 16 MP), kept for the next paint (eight copies); a picture that cannot be read back (another site's) paints plain.
 
 ## Where is the code?
@@ -24,6 +25,6 @@ module: image_editor
 - Model, after the canvas crop's section: `layerAdjustable()`, `layerColor()`; `photo` and `canvas` profiles both list `adjust`. In `_adjust.js` Reset clears `adjustTarget()`'s numbers and a helper drops a picture's empty fields.
 
 ## Where is it tested?
-- `tests/image_editor_canvas_adjust_test.php`: which layers take it, the numbers against Adjust's, filters, no vignette or sharpening, the bundle place, the server leaving it to a browser; on an editor the stage's filter values, the saved pixel through the same numbers, a plain picture as before, a cropped frame, the panel, Reset and None, the press.
+- `tests/image_editor_canvas_adjust_test.php`: which layers take it, the numbers against Adjust's, filters, no vignette or sharpening, the bundle place, the server leaving it to a browser; on an editor the stage's filter values, the saved pixel through the same numbers, a plain picture as before, a cropped frame, the panel, Reset and None, the press; the tiles of a picture not yet loaded asking for it once and redrawing the panel only while the same layer is under Filters.
 
 Related: docs/memory/ui/image-editor-adjust.md, docs/memory/ui/image-editor-canvas-crop.md, docs/memory/ui/image-editor-frames.md, docs/memory/ui/image-editor-rail.md

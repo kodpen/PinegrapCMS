@@ -164,13 +164,30 @@
     var filterThumbs = Editor.prototype.filterThumbs;
 
     Editor.prototype.filterThumbs = function () {
-        var l = this.layerAdjustPick(), img = l ? this.pictures[l.src] : null, was = this.img, doc = this.doc, out;
+        var self = this, l = this.layerAdjustPick(), img = l ? this.pictures[l.src] : null, was = this.img, doc = this.doc, out;
 
         if (!l) {
             return filterThumbs.apply(this, arguments);
         }
 
+        // A picture no paint has asked for yet (a reopened canvas): ask for
+        // it once and draw the panel again when it arrives, while the same
+        // layer is still picked under Filters. Only the panel: the stage
+        // already shows the layer. A failed load draws nothing again.
         if (!img || !img.complete) {
+            if (this.thumbsWait !== l.src) {
+                this.thumbsWait = l.src;
+                this.picture(l.src).then(function () {
+                    var now = self.layerAdjustPick();
+
+                    self.thumbsWait = null;
+
+                    if (now && (now.id === l.id) && (self.adjustTab === 'filters')) {
+                        self.renderPanel();
+                    }
+                }, function () {});
+            }
+
             return {};
         }
 
