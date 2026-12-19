@@ -414,7 +414,8 @@ function test_image_draw_data_scale()
 	}
 
 	$none = pg_image_draw_data_scale(0, 0, 5);
-	pg_assert_true(($none['lo'] === 0) && ($none['above'] >= 1) && ($none['hi'] > 0), 'no value at all keeps an axis above zero');
+	pg_assert_same(array(1, 0, 1, 0, 1), array($none['step'], $none['lo'], $none['hi'], $none['below'], $none['above']), 'nothing above or below zero: the axis 0 to 1 in one step');
+	pg_assert_same($none, pg_image_draw_data_scale(0, 1e-9, 5), 'the draw\'s floor of 1e-9 is nothing above zero');
 
 	$sc = pg_image_draw_data_scale(-900, 1200, 5);
 	pg_assert_same(array(500, 3, 3, -1500, 1500), array((int) $sc['step'], $sc['below'], $sc['above'], (int) $sc['lo'], (int) $sc['hi']), 'mixed: both sides with room for their figure');
@@ -442,7 +443,7 @@ function test_image_draw_data_scale_matches_the_model()
 		return;
 	}
 
-	$pairs = array(array(0, 15250), array(0, 1e-9), array(-900, 1200), array(-310, 1e-9), array(-0.3, 0.2), array(-45, 7));
+	$pairs = array(array(0, 15250), array(0, 0), array(0, 1e-9), array(-900, 1200), array(-310, 1e-9), array(-0.3, 0.2), array(-45, 7));
 	$out = array();
 	@exec('node -e ' . escapeshellarg('var M = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js') . '); console.log(JSON.stringify(' . json_encode($pairs) . '.map(function (p) { return M.dataScale(p[0], p[1], 5); })));') . ' 2>&1', $out, $code);
 	pg_assert_same(0, $code, implode("\n", $out));

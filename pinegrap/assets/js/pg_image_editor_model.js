@@ -13998,8 +13998,9 @@
     // A value axis that holds lo..hi with zero on a gridline
     // (pg_image_draw_data_scale()): { step, lo, hi, below, above }, below
     // and above the gridlines under and over zero. Without a value below
-    // zero it is the axis of 0..hi as before; a side reaching near its last
-    // gridline takes one more step, so its figure has room.
+    // zero it is the axis of 0..hi as before, and 0..1 in one step when
+    // nothing is above zero either; a side reaching near its last gridline
+    // takes one more step, so its figure has room.
     function dataScale(lo, hi, steps) {
         var step, below, above;
 
@@ -14010,7 +14011,13 @@
         }
 
         if (!(lo < 0)) {
-            hi = Math.max(hi, 1e-9);
+            // Nothing above zero either (all values 0): one step of 0 to 1,
+            // as a step taken from a near-zero maximum writes every figure
+            // as 0.
+            if (!(hi > 1e-9)) {
+                return { step: 1, lo: 0, hi: 1, below: 0, above: 1 };
+            }
+
             step = dataStep(hi, steps);
             above = count(hi);
 

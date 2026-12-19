@@ -11,7 +11,7 @@ module: image_draw_data
 - One drawing for every place: the model `M.dataScale()` / `M.dataMarks()` (`pg_image_editor_model.js`) and its PHP twin `pg_image_draw_data_scale()` / `pg_image_draw_data_marks()`; the site's Data view (`data-view.md`), the canvas and the Data panel's samples all use them.
 
 ## How is the scale chosen?
-- `pg_image_draw_data_scale($lo, $hi, $steps)` gives step, lo, hi, below and above (gridlines under and over zero). No value below zero: exactly the old axis of 0..max (one more step when the top is near its last gridline), so every earlier drawing is unchanged to the hundredth.
+- `pg_image_draw_data_scale($lo, $hi, $steps)` gives step, lo, hi, below and above (gridlines under and over zero). No value below zero: exactly the old axis of 0..max (one more step when the top is near its last gridline), so every earlier drawing is unchanged to the hundredth. Nothing above zero either (all values 0; the draw floors the top at `1e-9`): 0 to 1 in one step, gridlines `0` and `1` (issue #16523; before, seven gridlines all `0`).
 - A value below zero: the step is taken over max - min; each side gets whole steps, with the same one-more-step rule, so zero lies on a gridline. All values below zero: no step above zero.
 - The zero line is drawn as the baseline; the other gridlines as grid; axis figures keep their minus (`-500`).
 
