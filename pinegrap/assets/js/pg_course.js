@@ -69,8 +69,30 @@
         return view.total > 0 ? Math.round(view.done * 100 / view.total) : 0;
     }
 
+    // The words a refused press shows. A member whose session ended is
+    // asked to sign in again and one whose access ended is told so: trying
+    // again cannot help either of them.
+    function refusal(labels, answer, status) {
+        var error = answer && answer.error;
+        if (error === 'quiz') return text(labels, 'Quiz', answer.need);
+        if (error === 'closed') return text(labels, 'Closed');
+        if (error === 'sign_in' || status === 401) return text(labels, 'Sign in');
+        if (error === 'access') return text(labels, 'Access');
+        if (error === 'rate' || status === 429) return text(labels, 'Rate');
+        return text(labels, 'Failed');
+    }
+
+    // Whether a refused press is sent again once with a fresh token: the
+    // session was renewed while the page stayed open (signed in again by
+    // "Remember me"), so the token the page read first is no longer the
+    // session's.
+    function retryWithNewToken(answer, tried) {
+        return !tried && !!answer && answer.error === 'token';
+    }
+
     if (typeof module === 'object' && module.exports) {
-        module.exports = { text: text, day: day, stateText: stateText, countText: countText, percent: percent };
+        module.exports = { text: text, day: day, stateText: stateText, countText: countText, percent: percent,
+            refusal: refusal, retryWithNewToken: retryWithNewToken };
         return;
     }
 
@@ -247,16 +269,7 @@
         if (data && 'mine' in data) fillMine(data.mine); else fillMine(null);
     }
 
-    // The words a refused press shows.
-    function refusal(answer, status) {
-        var error = answer && answer.error;
-        if (error === 'quiz') return text(labels, 'Quiz', answer.need);
-        if (error === 'closed') return text(labels, 'Closed');
-        if (error === 'rate' || status === 429) return text(labels, 'Rate');
-        return text(labels, 'Failed');
-    }
-
-    function press(button) {
+    function press(button, tried) {
         var block = button.closest('[data-pg-course="done"]');
         var body = new URLSearchParams();
         body.set('lesson', button.getAttribute('data-pg-course-lesson') || '');
@@ -277,8 +290,18 @@
                     if (block) setStatus(block, text(labels, 'Lesson done.'));
                     return;
                 }
+                if (retryWithNewToken(got.answer, tried)) {
+                    return load().then(function (fresh) {
+                        if (fresh && token) {
+                            press(button, true);
+                            return;
+                        }
+                        button.disabled = false;
+                        if (block) setStatus(block, refusal(labels, got.answer, got.status));
+                    });
+                }
                 button.disabled = false;
-                if (block) setStatus(block, refusal(got.answer, got.status));
+                if (block) setStatus(block, refusal(labels, got.answer, got.status));
             })
             .catch(function () {
                 button.disabled = false;
@@ -286,22 +309,25 @@
             });
     }
 
+    // The view of the page's course and the session's token; the promise
+    // gives whether an answer came.
     function load() {
-        root.fetch(config.door + '?page=' + encodeURIComponent(config.page || 0), { credentials: 'same-origin' })
+        return root.fetch(config.door + '?page=' + encodeURIComponent(config.page || 0), { credentials: 'same-origin' })
             .then(function (res) { return res.ok ? res.json() : null; })
             .then(function (data) {
-                if (!data) return;
+                if (!data) return false;
                 token = data.token || '';
                 fill(data);
+                return true;
             })
-            .catch(function () {});
+            .catch(function () { return false; });
     }
 
     doc.addEventListener('click', function (e) {
         var button = e.target && e.target.closest ? e.target.closest('[data-pg-course-press]') : null;
         if (!button || button.disabled) return;
         e.preventDefault();
-        press(button);
+        press(button, false);
     });
 
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', load); else load();
