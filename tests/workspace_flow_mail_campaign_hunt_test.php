@@ -35,6 +35,7 @@ function test_workspace_flow_mail_campaign_hunt_absolute_links()
 		. '<a href="//cdn.example/x">a</a><a href="tel:+905551112233">t</a><a href="sms:123">s</a>'
 		. '<img src="data:image/png;base64,AAA"><img src="//cdn.example/i.png"><img src="cid:logo">'
 		. '<div style="background-image: url(//cdn.example/b.png)"></div><td background="data:image/gif;base64,R0">'
+		. '<td style="background-image:url(\'//cdn.example/q.png\')"></td><td style=\'background-image:url("https://cdn.example/r.png")\'></td>'
 		. '<a href="HTTPS://other.example/u">u</a><a href="/shop">shop</a><img src="files/a.png">'
 		. '</body></html>';
 	$out = pg_mail_page_absolute_links($page, 'https://example.com');
@@ -47,6 +48,8 @@ function test_workspace_flow_mail_campaign_hunt_absolute_links()
 	pg_assert_true(strpos($out, 'src="cid:logo"') !== false, 'an attached picture');
 	pg_assert_true(strpos($out, 'url(//cdn.example/b.png)') !== false, 'a protocol-relative background');
 	pg_assert_true(strpos($out, 'background="data:image/gif;base64,R0"') !== false, 'an inline background');
+	pg_assert_true(strpos($out, 'url(\'//cdn.example/q.png\')') !== false, 'a quoted protocol-relative background');
+	pg_assert_true(strpos($out, 'url("https://cdn.example/r.png")') !== false, 'a quoted whole background');
 	pg_assert_true(strpos($out, 'href="HTTPS://other.example/u"') !== false, 'a whole address in capitals');
 	pg_assert_true(strpos($out, 'href="https://example.com/shop"') !== false, 'a relative link still gets the site');
 	pg_assert_true(strpos($out, 'src="https://example.com/files/a.png"') !== false, 'a relative picture still gets the site');
@@ -80,7 +83,11 @@ function test_workspace_flow_mail_campaign_hunt_group_start_fields()
 	$none = ws_flow_mail_group_texts('Hi ^^name^^', 'Hi ^^name^^', array());
 
 	pg_assert_same(array('subject' => 'Hi ^^name^^', 'body' => 'Hi ^^name^^'), $none, 'no start value: the contact\'s fields wait');
-	pg_assert_same('From the form', ws_flow_mail_group_texts('^^name^^', '', array('name' => 'From the form'))['subject'], 'a start value of the same name comes first, as for one person');
+	$named = ws_flow_mail_group_texts('Hi ^^name^^ ^^first_name^^ ^^last_name^^, ^^code^^', 'Hi[[ ^^first_name^^||]][[ ^^name^^||]]',
+		array('name' => 'Blue Shirt', 'first_name' => 'A', 'last_name' => 'B', 'code' => 'X1'));
+
+	pg_assert_same('Hi ^^name^^ ^^first_name^^ ^^last_name^^, X1', $named['subject'], 'a start value named as a contact\'s field never takes each recipient\'s own name');
+	pg_assert_same('Hi[[ ^^first_name^^||]][[ ^^name^^||]]', $named['body'], 'nor their blocks');
 }
 
 // The start fields are the ones ws_flow_mail_fields() gives before the
