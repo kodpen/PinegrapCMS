@@ -197,7 +197,8 @@ function ws_canvas_chart_check($op)
         return array('error' => $error, 'chart' => null);
     };
     $text = function ($value, $limit) {
-        return (is_string($value) && (mb_strlen(trim($value)) <= $limit)) ? trim(preg_replace('/[\x00-\x1f]+/u', ' ', $value)) : null;
+        // Control characters become a space; U+FFFE and U+FFFF, which XML does not allow, are left out so the drawing parses.
+        return (is_string($value) && (mb_strlen(trim($value)) <= $limit)) ? trim(preg_replace(array('/[\x00-\x1f]+/u', '/[\x{fffe}\x{ffff}]+/u'), array(' ', ''), $value)) : null;
     };
     $numbers = function ($list) use ($max) {
         if (!is_array($list) || ($list === array()) || (array_values($list) !== $list)) {
@@ -210,7 +211,10 @@ function ws_canvas_chart_check($op)
             }
         }
 
-        return array_map('floatval', $list);
+        // Adding 0.0 turns -0 into 0, which PHP 7's number_format() would write as -0.
+        return array_map(function ($n) {
+            return (float) $n + 0.0;
+        }, $list);
     };
 
     $kind = (string) ($op['kind'] ?? '');
@@ -455,6 +459,7 @@ class WsCanvasChartDraw
     private $p;
     private $format;
     private $ids = array();
+    private $note = array();
 
     public function __construct($v, $p, $format)
     {
@@ -475,11 +480,88 @@ class WsCanvasChartDraw
         return (string) round($x, 2);
     }
 
+    // A text; words given as lines are written one tspan a line, which the split keeps as one text layer.
     public function text($name, $x, $y, $words, $role, $colour = null, $anchor = '', $size = null)
     {
         $t = $this->v['type'][$role];
+        $esc = function ($words) {
+            return htmlspecialchars($words, ENT_QUOTES | ENT_XML1, 'UTF-8');
+        };
+        $body = $esc(is_array($words) ? $words[0] : $words);
+
+        if (is_array($words) && (count($words) > 1)) {
+            $body = '';
+
+            foreach ($words as $i => $line) {
+                $body .= '<tspan x="' . $this->n($x) . '"' . ($i ? ' dy="' . $this->step($size ?: $t['size']) . '"' : '') . '>' . $esc($line) . '</tspan>';
+            }
+        }
+
         $this->parts[] = '<text id="' . $this->id($name) . '" x="' . $this->n($x) . '" y="' . $this->n($y) . '" font-family="Inter" font-size="' . ($size ?: $t['size']) . '" font-weight="' . $t['weight'] . '" fill="' . ($colour ?: $this->p[$t['ink']]) . '"'
-            . (($anchor !== '') ? ' text-anchor="' . $anchor . '"' : '') . '>' . htmlspecialchars($words, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
+            . (($anchor !== '') ? ' text-anchor="' . $anchor . '"' : '') . '>' . $body . '</text>';
+    }
+
+    // The distance between two lines of a text of this size.
+    private function step($size)
+    {
+        return (int) round($size * 1.25);
+    }
+
+    // The width of words by the guide's rough width of a character.
+    private function wide($words, $size)
+    {
+        return mb_strlen($words) * $size * 0.56;
+    }
+
+    // Words cut into lines no wider than the room: at spaces, and a word wider than a line at a letter.
+    private function wrap($words, $size, $room)
+    {
+        $most = max(1, (int) floor($room / ($size * 0.56)));
+        $lines = array();
+        $line = '';
+
+        foreach (preg_split('/ +/u', $words) as $word) {
+            while (mb_strlen($word) > $most) {
+                if ($line !== '') {
+                    $lines[] = $line;
+                    $line = '';
+                }
+
+                $lines[] = mb_substr($word, 0, $most);
+                $word = mb_substr($word, $most);
+            }
+
+            $joined = ($line === '') ? $word : $line . ' ' . $word;
+
+            if (($line !== '') && (mb_strlen($joined) > $most)) {
+                $lines[] = $line;
+                $line = $word;
+            } else {
+                $line = $joined;
+            }
+        }
+
+        if (($line !== '') || !$lines) {
+            $lines[] = $line;
+        }
+
+        return $lines;
+    }
+
+    // Words and the size to write them in so they fit the room: smaller down to the least size, then cut with an ellipsis.
+    private function fit($words, $role, $room, $least)
+    {
+        $size = $this->v['type'][$role]['size'];
+
+        if ($this->wide($words, $size) > $room + 0.01) {
+            $size = max($least, min($size, (int) floor($room / (mb_strlen($words) * 0.56))));
+        }
+
+        if ($this->wide($words, $size) > $room + 0.01) {
+            $words = rtrim(mb_substr($words, 0, max(0, (int) floor($room / ($size * 0.56)) - 1))) . "\u{2026}";
+        }
+
+        return array($words, $size);
     }
 
     private function rect($name, $x, $y, $w, $h, $fill)
@@ -521,11 +603,15 @@ class WsCanvasChartDraw
         $t = $this->v['type'];
         $m = $g['margin'];
         $y = $m + $t['title']['size'] * 0.8;
-        $this->text('title', $m, $y, $chart['title'], 'title');
+        $lines = $this->wrap($chart['title'], $t['title']['size'], $w - 2 * $m);
+        $this->text('title', $m, $y, $lines, 'title');
+        $y += (count($lines) - 1) * $this->step($t['title']['size']);
 
         if ($chart['subtitle'] !== '') {
             $y += $s['title_subtitle'] + round($t['subtitle']['size'] * 1.3);
-            $this->text('subtitle', $m, $y, $chart['subtitle'], 'subtitle');
+            $lines = $this->wrap($chart['subtitle'], $t['subtitle']['size'], $w - 2 * $m);
+            $this->text('subtitle', $m, $y, $lines, 'subtitle');
+            $y += (count($lines) - 1) * $this->step($t['subtitle']['size']);
         }
 
         if ($legend) {
@@ -547,8 +633,10 @@ class WsCanvasChartDraw
             }
         }
 
-        if ($chart['note'] !== '') {
-            $this->text('note', $m, $h - $m, $chart['note'], 'note');
+        $this->note = ($chart['note'] !== '') ? $this->wrap($chart['note'], $t['note']['size'], $w - 2 * $m) : array();
+
+        if ($this->note) {
+            $this->text('note', $m, $h - $m - (count($this->note) - 1) * $this->step($t['note']['size']), $this->note, 'note');
         }
 
         return $y + $s['legend_plot'];
@@ -559,23 +647,47 @@ class WsCanvasChartDraw
     {
         $m = $this->v['grid']['margin'];
 
-        return $h - $m - $this->v['type']['axis']['size'] - 14 - (($chart['note'] !== '') ? $this->v['type']['note']['size'] + $this->v['spacing']['plot_note'] : 0);
+        $size = $this->v['type']['note']['size'];
+
+        return $h - $m - $this->v['type']['axis']['size'] - 14 - ($this->note ? $size + $this->v['spacing']['plot_note'] + (count($this->note) - 1) * $this->step($size) : 0);
     }
 
-    // Whether the label at $i is written: every so many, by the widest label and the room between two, and always the last.
-    private function shown($labels, $i, $room, $least = 1)
+    // Where each label under the plot is written, null for one left out: every so many by the widest label and the
+    // room between two, always the last; a label that would reach past the board is moved in, and the labels
+    // next to it are thinned by that much more so none overlap.
+    private function under($labels, $xs, $w, $least = 1)
     {
         $n = count($labels);
-        $widest = max(array_map('mb_strlen', $labels)) * $this->v['type']['axis']['size'] * 0.56;
-        $every = max($least, (int) ceil(($widest + 12) / max($room, 1e-9)));
+        $m = $this->v['grid']['margin'];
+        $size = $this->v['type']['axis']['size'];
+        $at = array();
 
-        return ($i === $n - 1) || (($i % $every === 0) && ($n - 1 - $i >= $every));
+        foreach ($labels as $i => $label) {
+            $half = $this->wide($label, $size) / 2;
+            $at[$i] = min(max($xs[$i], $m + $half), $w - $m - $half);
+        }
+
+        $widest = max(array_map('mb_strlen', $labels)) * $size * 0.56;
+        $shift = max(abs($at[0] - $xs[0]), abs($at[$n - 1] - $xs[$n - 1]));
+        $room = ($n > 1) ? $xs[1] - $xs[0] : 1e9;
+        $every = max($least, (int) ceil(($widest + 12 + $shift) / max($room, 1e-9)));
+
+        foreach ($at as $i => $x) {
+            if (($i !== $n - 1) && (($i % $every !== 0) || ($n - 1 - $i < $every))) {
+                $at[$i] = null;
+            }
+        }
+
+        return $at;
     }
 
     // Gridlines and value labels; returns the top value of the axis.
     private function axis($x0, $x1, $top, $bot, $max)
     {
         $m = $this->v['marks'];
+        // A chart of zeros counts up to one, so its gridlines do not all read 0.
+        $zeros = ($max <= 0);
+        $max = $zeros ? 1.0 : $max;
         $step = ws_canvas_chart_step($max, $m['ticks_max']);
         $n = max(1, (int) ceil($max / $step - 1e-9));
         $decimals = 0;
@@ -585,7 +697,7 @@ class WsCanvasChartDraw
         }
 
         // The largest value carries its label above it: leave a step free when it would end near the top gridline.
-        if ($max > $step * ($n - 0.25)) {
+        if (!$zeros && ($max > $step * ($n - 0.25))) {
             $n++;
         }
 
@@ -625,7 +737,7 @@ class WsCanvasChartDraw
             }
         }
 
-        $peak = $this->axis($x0, $x1, $top, $bot, max(max($totals), 1e-9));
+        $peak = $this->axis($x0, $x1, $top, $bot, max($totals));
         $y = function ($value) use ($top, $bot, $peak) {
             return $bot - ($bot - $top) * $value / $peak;
         };
@@ -634,6 +746,13 @@ class WsCanvasChartDraw
         $bw = min($mk['bar_max'], $band * $mk['bar_band'] / 100 / $k);
         $r = min($mk['bar_radius'], $bw / 2);
         $mark = ($chart['highlight'] !== null) ? $chart['highlight'] : array_search(max($totals), $totals);
+        $xs = array();
+
+        for ($i = 0; $i < $count; $i++) {
+            $xs[] = $x0 + $band * ($i + 0.5);
+        }
+
+        $under = $this->under($chart['labels'], $xs, $w);
 
         for ($i = 0; $i < $count; $i++) {
             $cx = $x0 + $band * ($i + 0.5);
@@ -661,8 +780,8 @@ class WsCanvasChartDraw
                 }
             }
 
-            if ($this->shown($chart['labels'], $i, $band)) {
-                $this->text('label', $cx, $bot + 32, $chart['labels'][$i], 'axis', null, 'middle');
+            if ($under[$i] !== null) {
+                $this->text('label', $under[$i], $bot + 32, $chart['labels'][$i], 'axis', null, 'middle');
             }
 
             if ($i === $mark) {
@@ -686,7 +805,7 @@ class WsCanvasChartDraw
         $bot = $this->bottom($chart, $h);
         $x0 = $g['margin'] + $g['axis_gutter'];
         $x1 = $w - $g['margin'] - 90;
-        $max = 1e-9;
+        $max = 0;
 
         foreach ($chart['series'] as $one) {
             $max = max($max, max($one['values']));
@@ -700,11 +819,11 @@ class WsCanvasChartDraw
         $Y = function ($value) use ($top, $bot, $peak) {
             return $bot - ($bot - $top) * $value / $peak;
         };
-        $every = max(1, (int) ceil($n / 12));
+        $under = $this->under($chart['labels'], array_map($X, range(0, $n - 1)), $w, max(1, (int) ceil($n / 12)));
 
-        for ($i = 0; $i < $n; $i++) {
-            if ($this->shown($chart['labels'], $i, $X(1) - $X(0), $every)) {
-                $this->text('label', $X($i), $bot + 32, $chart['labels'][$i], 'axis', null, 'middle');
+        foreach ($under as $i => $x) {
+            if ($x !== null) {
+                $this->text('label', $x, $bot + 32, $chart['labels'][$i], 'axis', null, 'middle');
             }
         }
 
@@ -801,10 +920,14 @@ class WsCanvasChartDraw
             $lx = $wide ? $cx + $R + 110 : $g['margin'] + $column * ($span + $g['gutter']);
             $rx = $wide ? $w - $g['margin'] : $lx + $span;
             $y = $ly + ($i % $rows) * $pitch;
+            $count = ws_canvas_chart_number($value, $this->format);
+            $cx2 = $rx - (($columns > 1) ? 80 : 100);
+            // The label is cut with an ellipsis where it would run into its count.
+            $label = $this->fit($chart['labels'][$i], 'label', $cx2 - $this->wide($count, $this->v['type']['axis']['size']) - 12 - ($lx + 32), $this->v['type']['label']['size']);
             $this->rect('legend-key', $lx, $y - 16, 18, 18, $colour($i));
-            $this->text('legend', $lx + 32, $y, $chart['labels'][$i], 'label', $this->p['ink']);
+            $this->text('legend', $lx + 32, $y, $label[0], 'label', $this->p['ink']);
             $this->text('legend-share', $rx, $y, round($value / $total * 100) . ' %', 'label', $this->p['ink'], 'end');
-            $this->text('legend-count', $rx - (($columns > 1) ? 80 : 100), $y, ws_canvas_chart_number($value, $this->format), 'axis', null, 'end');
+            $this->text('legend-count', $cx2, $y, $count, 'axis', null, 'end');
         }
     }
 
@@ -832,8 +955,10 @@ class WsCanvasChartDraw
 
     public function tile($chart, $w, $h, $colour)
     {
-        $this->text('label', 40, 72, $chart['label'], 'label');
-        $this->text('figure', 40, 158, $chart['value'], 'figure');
+        $label = $this->fit($chart['label'], 'label', $w - 80, 14);
+        $figure = $this->fit($chart['value'], 'figure', $w - 80, 32);
+        $this->text('label', 40, 72, $label[0], 'label', null, '', $label[1]);
+        $this->text('figure', 40, 158, $figure[0], 'figure', null, '', $figure[1]);
 
         if ($chart['delta'] !== '') {
             // A hyphen, the minus sign or an en dash marks a fall.
@@ -842,8 +967,11 @@ class WsCanvasChartDraw
             $this->path('delta-arrow', $up ? 'M40 206L49 194L58 206Z' : 'M40 194L49 206L58 194Z', $c);
             $this->text('delta', 66, 207, $chart['delta'], 'label', $c);
 
-            if ($chart['vs'] !== '') {
-                $this->text('vs', 82 + mb_strlen($chart['delta']) * 12, 207, $chart['vs'], 'label', $this->p['ink3']);
+            $x = 82 + mb_strlen($chart['delta']) * 12;
+
+            if (($chart['vs'] !== '') && ($w - 40 - $x >= 40)) {
+                $vs = $this->fit($chart['vs'], 'label', $w - 40 - $x, 14);
+                $this->text('vs', $x, 207, $vs[0], 'label', $this->p['ink3'], '', $vs[1]);
             }
         }
 
@@ -852,8 +980,13 @@ class WsCanvasChartDraw
 
     public function sparkline($chart, $w, $h, $colour)
     {
-        $this->text('label', 24, 50, $chart['label'], 'label');
-        $this->text('figure', 24, 92, $chart['value'], 'label', $this->p['ink']);
-        $this->trend($chart['values'], 240, 26, $w - 264, $h - 52, $colour);
+        // The trend starts after the longer of the label and the figure, keeping at least 240 of the strip.
+        $size = $this->v['type']['label']['size'];
+        $start = min($w - 264, max(240, 48 + max($this->wide($chart['label'], $size), $this->wide($chart['value'], $size))));
+        $label = $this->fit($chart['label'], 'label', $start - 48, 14);
+        $figure = $this->fit($chart['value'], 'label', $start - 48, 14);
+        $this->text('label', 24, 50, $label[0], 'label', null, '', $label[1]);
+        $this->text('figure', 24, 92, $figure[0], 'label', $this->p['ink'], '', $figure[1]);
+        $this->trend($chart['values'], $start, 26, $w - 24 - $start, $h - 52, $colour);
     }
 }
